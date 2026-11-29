@@ -33,16 +33,17 @@ export function sessionReceiptTarget(event: MatrixEvent): string | null {
     && (event.content.status === 'read' || event.content.status === 'received') ? relation.event_id : null;
 }
 
-// Older clients sent leading @names without Matrix mention metadata.
-export function addressedMembers(body: unknown, members: Array<{ user_id: string; display_name?: string }>): string[] {
+// Only infer a historical audience when every leading @name is unambiguous.
+function addressedMembers(body: unknown, members: Array<{ user_id: string; display_name?: string }>): string[] {
   if (typeof body !== 'string') return [];
   const ids = new Set<string>();
   for (const word of body.trimStart().split(/\s+/u)) {
-    if (!word.startsWith('@') || word === '@room') break;
+    if (!word.startsWith('@')) break;
+    if (word === '@room') return [];
     const matches = members.filter(member => member && typeof member.user_id === 'string' && (
       member.user_id === word || member.user_id.split(':')[0] === word || '@' + member.display_name === word
     ));
-    if (matches.length !== 1) break;
+    if (matches.length !== 1) return [];
     ids.add(matches[0].user_id);
   }
   return [...ids];
