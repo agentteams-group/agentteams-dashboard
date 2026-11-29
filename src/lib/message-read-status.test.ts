@@ -26,6 +26,36 @@ describe('per-message read members', () => {
       .toEqual([{ userId: '@bob:hs', displayName: 'Bob', state: 'unread', kind: 'agent' }]);
   });
 
+  it('limits legacy addressed messages to their original recipients', () => {
+    const readers = (body: string) => messageReadMembers({ ...message, rawContent: { ...message.rawContent, body } }, evidence, {}).map(m => m.userId);
+    expect(readers('@bob 继续')).toEqual(['@bob:hs']);
+    expect(readers('@alice @bob:hs hello')).toEqual(['@alice:hs', '@bob:hs']);
+    expect(readers('联系 bob@example.org')).toHaveLength(3);
+  });
+
+  it.each(['@bob @room 继续', '@bob @missing 继续', '@room @bob 继续'])(
+    'does not keep a partial inferred audience for %s',
+    (body) => {
+      expect(messageReadMembers({ ...message, rawContent: { ...message.rawContent, body } }, evidence, {}).map(m => m.userId))
+        .toEqual(['@alice:hs', '@bob:hs', '@carol:hs']);
+    },
+  );
+
+  it('does not keep a partial inferred audience when a leading name is shared', () => {
+    const sharedNameAudience = { ...audience, members: audience.members.map(member =>
+      member.user_id === '@carol:hs' ? { ...member, display_name: 'Alice' } : member) };
+    expect(messageReadMembers({ ...message, rawContent: { [READ_AUDIENCE_KEY]: sharedNameAudience, body: '@bob @Alice 继续' } }, evidence, {}).map(m => m.userId))
+      .toEqual(['@alice:hs', '@bob:hs', '@carol:hs']);
+  });
+
+  it('never infers recipients over explicit or explicitly empty mentions', () => {
+    const readWith = (user_ids: string[]) => messageReadMembers({
+      ...message, rawContent: { ...message.rawContent, body: '@bob 继续', 'm.mentions': { user_ids } },
+    }, evidence, {}).map(m => m.userId);
+    expect(readWith(['@alice:hs'])).toEqual(['@alice:hs']);
+    expect(readWith([])).toEqual(['@alice:hs', '@bob:hs', '@carol:hs']);
+  });
+
   it('uses the captured audience without adding later joins or the sender', () => {
     expect(messageReadMembers(message, evidence, {}).map((m) => [m.userId, m.state]))
       .toEqual([['@alice:hs', 'read'], ['@bob:hs', 'unread'], ['@carol:hs', 'unread']]);
