@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -13,6 +13,8 @@ import {
   validateBundleMetrics,
   validateSourceLineMetrics,
 } from './check-quality-gates.mjs';
+import lazyMermaidArchitectureLoader from './lazy-mermaid-architecture-loader.mjs';
+import dagreOnlyMermaidLayoutLoader from './dagre-only-mermaid-layout-loader.mjs';
 
 function write(filePath, content) {
   mkdirSync(path.dirname(filePath), { recursive: true });
@@ -57,6 +59,7 @@ function createBundleFixture(root) {
   for (const name of ['polyfill', 'runtime', 'layout', 'async', 'nested', 'worker', 'worker-dep']) {
     write(path.join(chunksDir, `${name}.js`), `/* ${name} */\n${name.repeat(100)}`);
   }
+  write(path.join(chunksDir, 'font-data.js'), 'export const faces = [{ source: "data:font/woff2;base64,AAAA" }];');
   write(path.join(chunksDir, 'page.js'), [
     '/* page */',
     '(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push([{},100,s=>{',
@@ -85,6 +88,29 @@ const sourceConfig = {
   baseline: [{ path: 'src/baseline.ts', maxLines: 900 }],
 };
 
+test('Mermaid build transforms pin version and defer architecture layout dependencies', () => {
+  const mermaidDir = path.join(process.cwd(), 'node_modules', 'mermaid');
+  const pkg = JSON.parse(readFileSync(path.join(mermaidDir, 'package.json'), 'utf8'));
+  assert.equal(pkg.version, '12.0.0');
+  const architecture = readFileSync(path.join(
+    mermaidDir, 'dist', 'chunks', 'mermaid.core', 'architectureDiagram-NJMV4G6O.mjs',
+  ), 'utf8');
+  const transformed = lazyMermaidArchitectureLoader(architecture);
+  assert.ok(!transformed.includes('import cytoscape from "cytoscape";'));
+  assert.ok(!transformed.includes('cytoscape.use(fcose);\nfunction addServices'));
+  assert.ok(transformed.includes('import("cytoscape")'));
+  assert.ok(transformed.includes('import("cytoscape-fcose")'));
+  assert.ok(transformed.includes('async function layoutArchitecture('));
+  assert.ok(transformed.includes('const cytoscape = await __dashboardLoadCytoscape();'));
+  assert.throws(() => lazyMermaidArchitectureLoader('export default {};'), /expected exactly one/);
+
+  const dagre = readFileSync(path.join(
+    mermaidDir, 'dist', 'chunks', 'mermaid.core', 'dagre-6A5THRUB.mjs',
+  ), 'utf8');
+  assert.match(dagre, /export\s*\{[^}]*\brender\b[^}]*\}/s);
+  assert.equal(dagreOnlyMermaidLayoutLoader(), 'export { render } from "./dagre-6A5THRUB.mjs";');
+});
+
 test('bundle metrics include loadable, nested Turbopack, and worker groups without double counting', () => {
   withTempRepo((root) => {
     createBundleFixture(root);
@@ -97,7 +123,8 @@ test('bundle metrics include loadable, nested Turbopack, and worker groups witho
     assert.equal(metrics.asyncGroups.find((group) => group.id === 'turbopack:101').files, 1);
     assert.equal(metrics.asyncGroups.find((group) => group.id === 'worker:102').files, 2);
     assert.equal(metrics.reachable.files, 8);
-    assert.equal(metrics.allChunks.files, 9);
+    assert.equal(metrics.allChunks.files, 10);
+    assert.deepEqual(metrics.fontDataChunks, ['static/chunks/font-data.js']);
     assert.deepEqual(metrics.unassignedAsyncChunks, []);
     assert.deepEqual(metrics.missingLoadableGroups, []);
 
@@ -131,12 +158,33 @@ test('bundle budgets deduplicate identical increments and preserve same-id varia
   });
 });
 
+test('runtime loadable loader covers a stale loadable manifest entry', () => {
+  withTempRepo((root) => {
+    createBundleFixture(root);
+    write(path.join(root, '.next', 'static', 'chunks', 'runtime-only.js'), '/* runtime-only */\n' + 'r'.repeat(100));
+    rmSync(path.join(root, '.next', 'static', 'chunks', 'async.js'));
+    write(path.join(root, '.next', 'static', 'chunks', 'page.js'), [
+      '(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push([{},100,s=>{',
+      's.v(t=>Promise.all(["static/chunks/runtime-only.js"].map(t=>s.l(t))).then(()=>s(1)))',
+      '}]);',
+    ].join('\n'));
+
+    const metrics = collectBundleMetrics(root, bundleConfig);
+    assert.deepEqual(metrics.missingLoadableGroups, []);
+    assert.deepEqual(metrics.missingLoadableRuntimeGroups, []);
+    assert.deepEqual(metrics.staleLoadableManifestChunks, ['static/chunks/async.js']);
+    const group = metrics.asyncGroups.find((entry) => entry.id === 'loadable:1');
+    assert.deepEqual(group.chunks.map((chunk) => chunk.file), ['.next/static/chunks/runtime-only.js']);
+  });
+});
+
 test('bundle validation reports size, file-count, and async coverage violations', () => {
   const metrics = {
     initial: { files: 21, gzipBytes: 2048 },
     asyncGroups: [{ id: 'chat', files: 2, gzipBytes: 4096 }],
     unassignedAsyncChunks: ['static/chunks/orphan.js'],
     missingLoadableGroups: ['999'],
+    fontDataChunks: ['static/chunks/font-data.js'],
   };
   const violations = validateBundleMetrics(metrics, bundleConfig);
   assert.deepEqual(violations.map((violation) => violation.kind), [
@@ -145,6 +193,7 @@ test('bundle validation reports size, file-count, and async coverage violations'
     'async-gzip',
     'async-coverage',
     'lazy-manifest-coverage',
+    'font-data-chunk',
   ]);
 });
 
@@ -167,7 +216,7 @@ test('bundle collector rejects unsupported routes and unassigned lazy chunks', (
     assert.deepEqual(metrics.missingLoadableGroups, ['999']);
     assert.deepEqual(
       validateBundleMetrics(metrics, bundleConfig).map((violation) => violation.kind),
-      ['async-coverage', 'lazy-manifest-coverage'],
+      ['async-coverage', 'lazy-manifest-coverage', 'lazy-runtime-coverage', 'font-data-chunk'],
     );
   });
 });

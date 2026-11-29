@@ -1,0 +1,13 @@
+{
+  "name": "stream-json",
+  "version": "3.9.0-minio-compat.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./jsonl/Parser.js": "./index.js"
+  },
+  "dependencies": {
+    "stream-json-secure": "npm:stream-json@3.9.0"
+  }
+}

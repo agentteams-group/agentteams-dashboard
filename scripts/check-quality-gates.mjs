@@ -80,6 +80,16 @@ function extractTurbopackAsyncGroups(source) {
   return groups;
 }
 
+function extractTurbopackLoadableGroups(source) {
+  const groups = [];
+  const pattern = /(\d+),[A-Za-z_$][\w$]*=>\{\s*[A-Za-z_$][\w$]*\.v\([A-Za-z_$][\w$]*=>Promise\.all\(\[([\s\S]*?)\]\.map\([^)]*\)\)\)\.then\(\(\)=>[A-Za-z_$][\w$]*\((\d+)\)\)\)\s*\}/g;
+  for (const match of source.matchAll(pattern)) {
+    const files = [...match[2].matchAll(/(["'])(.*?)\1/g)].map((entry) => entry[2]);
+    groups.push({ source: 'turbopack-loadable', id: match[1], moduleId: match[3], files });
+  }
+  return groups;
+}
+
 function extractLoadableModuleIds(source) {
   const ids = new Set();
   for (const match of source.matchAll(/loadableGenerated:\{modules:\[([0-9,]+)\]\}/g)) {
@@ -190,10 +200,15 @@ export function collectBundleMetrics(repoRoot, bundleConfig = { route: '/' }) {
   }));
   const loadableIds = new Set(loadableGroups.map((group) => group.id));
   const turbopackGroups = new Map();
+  const loadableRuntimeGroups = new Map();
   const lazyModuleIds = new Set();
   const referencedChunks = new Set();
   const scanned = new Set();
-  const pending = [...initialReferences, ...loadableGroups.flatMap((group) => group.files)];
+  const pending = [
+    ...initialReferences,
+    ...loadableGroups.flatMap((group) => group.files)
+      .filter((reference) => existsSync(resolveChunkPath(nextDir, reference))),
+  ];
 
   const readChunkSource = (reference) => {
     if (!sourceCache.has(reference)) {
@@ -213,6 +228,15 @@ export function collectBundleMetrics(repoRoot, bundleConfig = { route: '/' }) {
     const source = readChunkSource(reference);
     for (const id of extractLoadableModuleIds(source)) lazyModuleIds.add(id);
     for (const chunk of extractReferencedChunks(source)) referencedChunks.add(chunk);
+    for (const group of extractTurbopackLoadableGroups(source)) {
+      const files = [...new Set(group.files
+        .map(normalizeChunkRef)
+        .filter((file) => file.endsWith('.js')))].sort();
+      const existing = loadableRuntimeGroups.get(group.moduleId) || new Set();
+      for (const file of files) existing.add(file);
+      loadableRuntimeGroups.set(group.moduleId, existing);
+      pending.push(...files);
+    }
     for (const group of extractTurbopackAsyncGroups(source)) {
       const files = [...new Set(group.files
         .map(normalizeChunkRef)
@@ -222,6 +246,26 @@ export function collectBundleMetrics(repoRoot, bundleConfig = { route: '/' }) {
         turbopackGroups.set(key, { source: group.source, id: group.id, files });
       }
       pending.push(...files);
+    }
+  }
+
+  const staleLoadableManifestChunks = [];
+  for (const group of loadableGroups) {
+    const runtimeFiles = loadableRuntimeGroups.get(group.id);
+    const missingManifestFiles = group.files
+      .filter((file) => !existsSync(resolveChunkPath(nextDir, file)));
+    if (runtimeFiles?.size && missingManifestFiles.length > 0) {
+      staleLoadableManifestChunks.push(...missingManifestFiles);
+      // Turbopack can list a chunk that was subsequently merged into another
+      // emitted chunk. The runtime loader is authoritative for what the
+      // browser requests; retain existing manifest files as a conservative
+      // superset, but do not fail on a provably unemitted stale entry.
+      group.files = [...new Set([
+        ...group.files.filter((file) => existsSync(resolveChunkPath(nextDir, file))),
+        ...runtimeFiles,
+      ])].sort();
+    } else if (runtimeFiles?.size) {
+      group.files = [...new Set([...group.files, ...runtimeFiles])].sort();
     }
   }
 
@@ -274,7 +318,10 @@ export function collectBundleMetrics(repoRoot, bundleConfig = { route: '/' }) {
     .filter((reference) => !initialReferenceSet.has(reference) && !assignedReferences.has(reference))
     .sort();
   const missingLoadableGroups = [...lazyModuleIds]
-    .filter((id) => !loadableIds.has(id))
+    .filter((id) => !loadableIds.has(id) && !loadableRuntimeGroups.has(id))
+    .sort((a, b) => Number(a) - Number(b));
+  const missingLoadableRuntimeGroups = [...lazyModuleIds]
+    .filter((id) => !loadableRuntimeGroups.has(id))
     .sort((a, b) => Number(a) - Number(b));
   const reachableChunks = measureChunks(nextDir, [...scanned], cache);
   const allChunks = measureChunks(
@@ -283,6 +330,10 @@ export function collectBundleMetrics(repoRoot, bundleConfig = { route: '/' }) {
       .map((file) => toPosix(path.relative(nextDir, file))),
     cache,
   );
+  const fontDataChunks = walkFiles(path.join(nextDir, 'static', 'chunks'), (file) => file.endsWith('.js'))
+    .map((file) => toPosix(path.relative(nextDir, file)))
+    .filter((reference) => /data:font\/(?:woff2?|ttf);base64,/i.test(readFileSync(resolveChunkPath(nextDir, reference), 'utf8')))
+    .sort();
 
   return {
     initial: { ...summarizeChunks(initialChunks), chunks: initialChunks },
@@ -290,6 +341,9 @@ export function collectBundleMetrics(repoRoot, bundleConfig = { route: '/' }) {
     asyncGroups,
     unassignedAsyncChunks,
     missingLoadableGroups,
+    missingLoadableRuntimeGroups,
+    staleLoadableManifestChunks: [...new Set(staleLoadableManifestChunks)].sort(),
+    fontDataChunks,
     reachable: summarizeChunks(reachableChunks),
     allChunks: summarizeChunks(allChunks),
     measurement: 'JavaScript-only gzip level 9 estimate; initial excludes noModule polyfills and async groups exclude initial chunks',
@@ -349,6 +403,22 @@ export function validateBundleMetrics(metrics, config) {
     metrics.missingLoadableGroups?.length || 0,
     0,
     'modules',
+  );
+
+  check(
+    'lazy-runtime-coverage',
+    'Lazy modules missing from emitted runtime loaders',
+    metrics.missingLoadableRuntimeGroups?.length || 0,
+    0,
+    'modules',
+  );
+
+  check(
+    'font-data-chunk',
+    'Font payloads embedded in JavaScript chunks',
+    metrics.fontDataChunks?.length || 0,
+    0,
+    'files',
   );
 
   return violations;
@@ -557,12 +627,22 @@ function printBundleReport(metrics, violations, warnOnly) {
   }
   stdout(`  Reachable chunks: ${metrics.reachable.files} files, ${formatBytes(metrics.reachable.gzipBytes)} gzip`);
   stdout(`  All build chunks: ${metrics.allChunks.files} files, ${formatBytes(metrics.allChunks.gzipBytes)} gzip`);
+  stdout(`  Font-only JavaScript chunks: ${metrics.fontDataChunks?.length || 0}`);
   stdout(`  Measurement: ${metrics.measurement}`);
   for (const file of metrics.unassignedAsyncChunks || []) {
     stdout(`  UNASSIGNED ${file}`);
   }
   for (const id of metrics.missingLoadableGroups || []) {
     stdout(`  MISSING LOADABLE MANIFEST MODULE ${id}`);
+  }
+  for (const id of metrics.missingLoadableRuntimeGroups || []) {
+    stdout(`  MISSING LOADABLE RUNTIME MODULE ${id}`);
+  }
+  for (const file of metrics.staleLoadableManifestChunks || []) {
+    stdout(`  STALE LOADABLE MANIFEST CHUNK ${file}`);
+  }
+  for (const file of metrics.fontDataChunks || []) {
+    stdout(`  FONT DATA IN JAVASCRIPT ${file}`);
   }
   for (const violation of violations) {
     const actual = violation.unit === 'bytes' ? formatBytes(violation.actual) : `${violation.actual} ${violation.unit}`;
