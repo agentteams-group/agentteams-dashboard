@@ -5,11 +5,27 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/dashboard/copy-button';
 import { apiUrl } from '@/lib/api-base';
-import type { TaskTraceTimeline } from '@/lib/task-tracing';
+import { traceReasoning } from '@/lib/task-tracing';
 import { traceRows, type TraceObservation, type TraceSummary } from '@/lib/tracing-types';
-import { Pager, SpanDetail } from './task-trace-panel';
+function SpanDetail({ observation }: { observation: TraceObservation }) {
+  const reasoning = traceReasoning(observation.output);
+  return <div className="space-y-3 px-2 pb-3 text-xs">
+    {observation.statusMessage && <p className="break-words rounded bg-amber-500/10 p-3">{observation.statusMessage}</p>}
+    {reasoning && <div><h4 className="mb-1 font-medium">模型推理</h4><pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-3">{reasoning}</pre></div>}
+    <div className="grid gap-3 md:grid-cols-2">{(['input', 'output'] as const).map(key => <div key={key}><h4 className="mb-1 font-medium">{key === 'input' ? '输入' : '输出'}</h4><pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-3">{observation[key] == null ? '未采集' : JSON.stringify(observation[key], null, 2)}</pre></div>)}</div>
+    <details><summary className="cursor-pointer">元数据与用量</summary><pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words">{JSON.stringify({ metadata: observation.metadata, usage: observation.usageDetails ?? observation.usage }, null, 2)}</pre></details>
+  </div>;
+}
 
-interface TracePage { trace: TraceSummary; page: TaskTraceTimeline; as_of: string }
+function Pager({ page, total, onChange }: { page: number; total: number; onChange: (_next: number) => void }) {
+  return <nav aria-label="步骤" className="flex items-center justify-between gap-3 text-xs">
+    <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>上一页</Button>
+    <span>步骤 {page} / {Math.max(1, total)}</span>
+    <Button variant="outline" size="sm" disabled={page >= total} onClick={() => onChange(page + 1)}>下一页</Button>
+  </nav>;
+}
+
+interface TracePage { trace: TraceSummary; page: { page: number; total_pages: number; steps: Pick<TraceObservation, 'id' | 'name' | 'type' | 'startTime' | 'endTime' | 'parentObservationId' | 'level' | 'model'>[] }; as_of: string }
 
 async function fetchTrace<T>(trace: string, params: Record<string, string>, signal: AbortSignal): Promise<T> {
   const response = await fetch(apiUrl(`/api/agentteams/traces/${encodeURIComponent(trace)}?${new URLSearchParams(params)}`), { signal });
@@ -54,7 +70,7 @@ export function TraceWaterfall({ trace, initialSpan, onTrace, onSession, onExpor
           <span className="text-right">{observation.endTime ? `${duration} ms` : '—'}</span>
         </button></li>)}</ul>
       {!rows.length && <p className="text-sm text-muted-foreground">当前页没有步骤。</p>}
-      <Pager page={page} total={steps.data.page.total_pages} name="步骤" onChange={next => { setSnapshot(steps.data!.as_of); setPage(next); setSpan(''); }} />
+      <Pager page={page} total={steps.data.page.total_pages} onChange={next => { setSnapshot(steps.data!.as_of); setPage(next); setSpan(''); }} />
     </>}
     {detail.isFetching && <p role="status" className="text-sm text-muted-foreground">正在读取步骤详情…</p>}
     {detail.error && <p role="alert" className="text-sm text-destructive">{detail.error.message}</p>}

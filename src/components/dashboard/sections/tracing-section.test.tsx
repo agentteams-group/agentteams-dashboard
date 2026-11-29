@@ -106,6 +106,8 @@ it('queries server filters, opens a trace, and shows the selected span content',
   expect(within(screen.getByLabelText('Trace 概览')).getByText('500 ms')).toBeTruthy();
   expect(screen.getByText('未计价')).toBeTruthy();
   expect(screen.getByRole('link', { name: /Langfuse/ }).getAttribute('href')).toContain(id);
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   fireEvent.keyDown(screen.getByRole('combobox', { name: '团队' }), { key: 'Enter' });
   fireEvent.click(await screen.findByRole('option', { name: 'Team B (b)' }));
   expect(screen.getByRole('combobox', { name: 'Agent' }).textContent).toBe('全部 Agent');
@@ -205,24 +207,7 @@ it.each(['codex', 'claudecode'])('queries the %s runtime without selecting an Ag
   view.unmount(); client.clear();
 });
 
-it('opens a large task with the overview only and does not request the legacy bundle', async () => {
-  window.history.replaceState(null, '', '#console/governance/tracing?task=main-task&team=a');
-  const fetcher = vi.fn(async (url: string) => traceResponse(url, {
-    task_id: 'main-task', team_id: 'a', as_of: '2026-11-29T10:56:00Z', agents: [],
-    total: { traces: 4, tokens: 9403384, model_calls: 109, tool_calls: 148, error_spans: 637 },
-    metrics_available: true, scope_partial: false,
-  }));
-  vi.stubGlobal('fetch', fetcher);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = render(<QueryClientProvider client={client}><TracingSection /></QueryClientProvider>);
-  expect(await screen.findByLabelText('任务执行概要')).toBeTruthy();
-  const traceRequests = fetcher.mock.calls.filter(([url]) => url.includes('/traces'));
-  expect(traceRequests.map(([url]) => new URL(url, 'http://dashboard.test').searchParams.get('view'))).toEqual([null, 'summary']);
-  expect(traceRequests[1][0]).toContain('/tasks/main-task/view');
-  view.unmount(); client.clear();
-});
-
-it('applies a custom time range and fetches a trace page and one body separately', async () => {
+it('filters the full-width trace table, then opens and pages a waterfall dialog on demand', async () => {
   const id = 'a'.repeat(32);
   const trace = { id, userId: 'android', name: 'worker.turn', timestamp: '2026-11-29T10:05:00Z',
     endTime: '2026-11-29T10:06:00Z', tags: [], stats: { modelCalls: 11, failedModels: 1, toolCalls: 20, failedTools: 2, tokens: 123456, tokenPartial: true } };
@@ -241,8 +226,11 @@ it('applies a custom time range and fetches a trace page and one body separately
   vi.stubGlobal('fetch', fetcher);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(<QueryClientProvider client={client}><TracingSection /></QueryClientProvider>);
-  await screen.findByText(/模型 11 · 失败 1.*工具 20 · 失败 2/);
-  expect(screen.getByText(/Token .*部分/)).toBeTruthy();
+  const table = await screen.findByRole('table');
+  expect(within(table).getByRole('columnheader', { name: '模型调用 / 失败' })).toBeTruthy();
+  expect(within(table).getByRole('cell', { name: /20\s*\/\s*2/ })).toBeTruthy();
+  expect(within(table).getByText('部分')).toBeTruthy();
+  expect(screen.queryByRole('dialog')).toBeNull();
   expect(fetcher.mock.calls.some(([url]) => url.includes('/' + id))).toBe(false);
   fireEvent.keyDown(screen.getByRole('combobox', { name: '时间' }), { key: 'Enter' });
   fireEvent.click(await screen.findByRole('option', { name: '自定义时间' }));
@@ -254,43 +242,17 @@ it('applies a custom time range and fetches a trace page and one body separately
     return params.get('since') === new Date('2026-11-29T10:00').toISOString() &&
       params.get('until') === new Date('2026-11-29T11:00').toISOString() && params.get('page') === '1';
   })).toBe(true));
-  fireEvent.click(await screen.findByRole('button', { name: /worker.turn/ }));
-  await screen.findByText('first-step');
+  fireEvent.click(await screen.findByRole('button', { name: /worker.turn.*查看瀑布/ }));
+  const dialog = await screen.findByRole('dialog', { name: 'Trace 执行瀑布' });
+  await within(dialog).findByText('first-step');
   expect(fetcher.mock.calls.some(([url]) => url.includes('view=span'))).toBe(false);
-  fireEvent.click(within(screen.getByLabelText('步骤')).getByRole('button', { name: '下一页' }));
-  fireEvent.click(await screen.findByRole('button', { name: /second-step/ }));
-  expect(await screen.findByText(/single input body/)).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: '下一页' }));
+  fireEvent.click(await within(dialog).findByRole('button', { name: /second-step/ }));
+  expect(await within(dialog).findByText(/single input body/)).toBeTruthy();
   expect(fetcher.mock.calls.filter(([url]) => url.includes('view=span'))).toHaveLength(1);
   expect(fetcher.mock.calls.some(([url]) => url.includes('view=timeline') && url.includes('page=2') && url.includes('as_of='))).toBe(true);
-  view.unmount(); client.clear();
-});
-
-it('loads the selected team task index before requesting the selected task overview', async () => {
-  const fetcher = vi.fn(async (url: string) => {
-    if (url.includes('options=resources')) return Response.json({ backend: 'langfuse', teams: [{ name: 'a', label: 'Team A' }], workers: [] });
-    if (url.includes('/api/agentteams/tasks')) return Response.json({ tasks: [
-      { task_id: 'android-main', main_task_id: 'android-main', team_id: 'storage-a', title: 'Android regression' },
-      { task_id: 'execution', main_task_id: 'android-main', title: 'Execution only' },
-    ] });
-    if (url.includes('/traces/tasks/android-main')) return Response.json({
-      task_id: 'android-main', team_id: 'storage-a', as_of: '2026-11-29T10:56:00Z', agents: [],
-      total: { traces: 3, tokens: 100, model_calls: 2, tool_calls: 3, error_spans: 0 }, metrics_available: true,
-    });
-    return Response.json({ data: [], meta: { page: 1, totalPages: 0, totalItems: 0 } });
-  });
-  vi.stubGlobal('fetch', fetcher);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = render(<QueryClientProvider client={client}><TracingSection /></QueryClientProvider>);
-  fireEvent.click(await screen.findByRole('button', { name: '任务视图' }));
-  fireEvent.keyDown(screen.getByRole('combobox', { name: '团队' }), { key: 'Enter' });
-  fireEvent.click(await screen.findByRole('option', { name: 'Team A (a)' }));
-  await waitFor(() => expect((screen.getByRole('combobox', { name: '任务' }) as HTMLButtonElement).disabled).toBe(false));
-  expect(fetcher.mock.calls.some(([url]) => url.includes('/api/agentteams/tasks/') && url.includes('team=a'))).toBe(true);
-  expect(fetcher.mock.calls.some(([url]) => url.includes('android-main'))).toBe(false);
-  fireEvent.keyDown(screen.getByRole('combobox', { name: '任务' }), { key: 'Enter' });
-  expect(screen.queryByRole('option', { name: 'Execution only' })).toBeNull();
-  fireEvent.click(await screen.findByRole('option', { name: 'Android regression' }));
-  expect(await screen.findByLabelText('任务执行概要')).toBeTruthy();
-  expect(fetcher.mock.calls.some(([url]) => url.includes('android-main') && url.includes('team=storage-a') && url.includes('view=summary'))).toBe(true);
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByRole('table')).toBeTruthy();
   view.unmount(); client.clear();
 });
