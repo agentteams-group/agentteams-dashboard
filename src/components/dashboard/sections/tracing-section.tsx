@@ -243,7 +243,7 @@ function TracingView({ initial }: { initial: TracingTarget | null }) {
               modalTrigger.current = event.currentTarget.querySelector('button'); setSelected(trace.id); setObservationId('');
             }}>
               <td className="px-4 py-3"><span className="block font-medium">{trace.userId || trace.name || '未知 Worker'}</span>
-                <span className="mt-1 block max-w-[20rem] truncate font-mono text-[11px] text-muted-foreground" title={trace.id}>{trace.id}</span></td>
+                <span className="mt-1 block max-w-[20rem] truncate font-mono text-xs text-muted-foreground" title={trace.id}>{trace.id}</span></td>
               <td className="whitespace-nowrap px-3 py-3">{new Date(trace.timestamp).toLocaleString()}</td>
               <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">{trace.endTime ? new Date(trace.endTime).toLocaleString() : '—'}</td>
               {lazy && <><td className="whitespace-nowrap px-3 py-3 text-right"><TraceCallCount total={trace.stats?.modelCalls} failed={trace.stats?.failedModels} /></td>
