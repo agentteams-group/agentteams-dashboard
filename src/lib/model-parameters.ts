@@ -8,8 +8,10 @@ export interface ModelCapabilities {
 }
 
 export const MODEL_CAPABILITIES: Readonly<Record<string, ModelCapabilities>> = {
-  // https://help.aliyun.com/zh/model-studio/qwen4-max-preview
-  'qwen4-max-preview': { contextWindow: 1_000_000, maxOutputTokens: 393_216, reasoningEfforts: ['low', 'medium', 'xhigh'] },
+  // https://www.alibabacloud.com/help/en/model-studio/qwen4-max
+  'qwen4-max': { contextWindow: 1_000_000, maxOutputTokens: 262_144, reasoningEfforts: ['low', 'high', 'xhigh'] },
+  // Retain the legacy effort selection for already-saved Token Plan connections.
+  'qwen4-max-preview': { contextWindow: 1_000_000, reasoningEfforts: ['low', 'medium', 'xhigh'] },
   // https://help.aliyun.com/zh/model-studio/text-generation-model
   'qwen3.8-max': { contextWindow: 1_000_000, outputLabel: '128K' },
   'qwen3.8-flash': { contextWindow: 1_000_000, outputLabel: '128K' },
@@ -48,7 +50,7 @@ export function readModelRequestParameters(settings: unknown, modelIds: string[]
   const effort = entries.findLast((setting) => setting.name === 'reasoning_effort');
   return {
     maxTokens: output ? String(output.value) : '',
-    outputTokenParameter: output?.name === 'max_completion_tokens' || (!output && modelIds.some((id) => /^gpt-(?:5|6)|^o[134](?:-|$)/.test(id))) ? 'max_completion_tokens' : 'max_tokens',
+    outputTokenParameter: output?.name === 'max_completion_tokens' || (!output && modelIds.some((id) => id === 'qwen4-max' || /^gpt-(?:5|6)|^o[134](?:-|$)/.test(id))) ? 'max_completion_tokens' : 'max_tokens',
     reasoningEffort: effort ? String(effort.value) : '',
   };
 }
