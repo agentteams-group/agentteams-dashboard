@@ -28,7 +28,10 @@ function makeTar(entries: TarEntry[]): Buffer {
   for (const entry of entries) {
     const header = Buffer.alloc(512);
     header.write(entry.name, 0, 100, 'utf8');
-    header.write('0000644\0', 100, 8, 'ascii');
+    // Directory entries need execute/search bits. GNU tar restores the mode
+    // of the archive's './' entry onto the staging root, so a 0644 directory
+    // makes subsequent members impossible to create on POSIX systems.
+    header.write(entry.type === '5' ? '0000755\0' : '0000644\0', 100, 8, 'ascii');
     header.write('0000000\0', 108, 8, 'ascii');
     header.write('0000000\0', 116, 8, 'ascii');
     const data = Buffer.from(entry.data ?? '');
