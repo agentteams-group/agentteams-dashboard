@@ -274,7 +274,7 @@ describe('WorkerCreateDialog creation checks', () => {
 
   it('shows DeepSeek Harness without an experimental label in Worker creation', () => {
     renderDialog();
-    const option = screen.getByRole('option', { name: 'DeepSeek Harness', exact: true });
+    const option = screen.getByRole('option', { name: 'DeepSeek Harness' });
     expect(option).toHaveValue('deepseek-harness');
     expect(screen.queryByRole('option', { name: /DeepSeek.*实验/i })).not.toBeInTheDocument();
   });
