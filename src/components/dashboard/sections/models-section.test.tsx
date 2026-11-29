@@ -192,14 +192,15 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
     expect((model as HTMLInputElement).value).toBe('my-private-model');
   });
 
-  it('shows Qwen 4 Token Plan restrictions after choosing the model', () => {
+  it('offers the production Qwen 4 model and no retired preview preset', () => {
     renderSection('providers');
     fireEvent.click(screen.getByRole('button', { name: '添加连接' }));
     fireEvent.focus(screen.getByRole('combobox', { name: '厂商／平台' }));
     fireEvent.click(screen.getByRole('option', { name: '通义千问 (Qwen)' }));
     fireEvent.focus(screen.getByRole('combobox', { name: '模型 ID' }));
-    fireEvent.click(screen.getByRole('option', { name: 'qwen4-max-preview' }));
-    expect(screen.getByText(/仅支持 Token Plan/)).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'qwen4-max-preview' })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: 'qwen4-max' }));
+    expect(screen.getByText(/非思考 131,072 Token，思考 262,144 Token/)).toBeTruthy();
   });
 
   it('saves a MiniMax M3 mapping through the selected OpenAI-compatible regional endpoint', () => {
