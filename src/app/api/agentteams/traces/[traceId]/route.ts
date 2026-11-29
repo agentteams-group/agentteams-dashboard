@@ -13,7 +13,14 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tra
     const scope = await getTraceScope(request);
     const { traceId } = await context.params;
     const config = await controllerObservabilityConfig(request);
-    if (config.backend !== 'agentloop') return observabilityController(request, `/api/v1/traces/${encodeURIComponent(traceId)}`);
+    if (config.backend !== 'agentloop') {
+      const query = new URLSearchParams();
+      for (const key of ['view', 'page', 'span_id', 'as_of', 'infrastructure']) {
+        const value = request.nextUrl.searchParams.get(key);
+        if (value) query.set(key, value);
+      }
+      return observabilityController(request, `/api/v1/traces/${encodeURIComponent(traceId)}${query.size ? `?${query}` : ''}`);
+    }
     const { getTrace } = await import('@/lib/agentloop-server');
     const result = await getTrace(traceId, scope, config);
     return NextResponse.json({ ...result, backendUrl: identity.level >= 3 ? result.backendUrl : null, langfuseUrl: identity.level >= 3 ? result.langfuseUrl : null });
