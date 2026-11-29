@@ -137,7 +137,11 @@ jobs:
 
       - name: Merge platform images
         run: |
-          make push-manifest \
+          publication=()
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+            publication+=(PUSH_LATEST=)
+          fi
+          make push-manifest "${publication[@]}" \
             SOURCE_TREE="${{ needs.version.outputs.source_tree }}" \
             VERSION="${{ needs.version.outputs.value }}" \
             REGISTRY="${{ env.REGISTRY }}" \

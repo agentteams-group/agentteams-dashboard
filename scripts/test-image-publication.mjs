@@ -31,6 +31,14 @@ for (const version of ['v1.4.0', 'v1.4.0-rc.1']) {
   });
 }
 
+test('manual image builds publish the requested version without moving latest', () => {
+  const workflow = readFileSync(new URL('.github/workflows/build.yml', root), 'utf8');
+  assert.match(workflow, /GITHUB_REF_TYPE" != tag[^]*?PUSH_LATEST=/);
+  const output = commands('push-manifest', 'VERSION=v1.4.4', 'PUSH_LATEST=');
+  assert.match(output, /:v1\.4\.4 /);
+  assert.doesNotMatch(output, /:latest/);
+});
+
 test('unified entry publishes a separate /dashboard image without changing the root image tag', () => {
   const workflow = readFileSync(new URL('.github/workflows/build.yml', root), 'utf8');
   const unified = workflow.slice(workflow.indexOf('  publish-unified:'));
