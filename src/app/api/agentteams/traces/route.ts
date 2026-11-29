@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
     const scope = await getTraceScope(request);
     const config = await controllerObservabilityConfig(request);
     if (request.nextUrl.searchParams.get('options') === 'resources') return NextResponse.json({
-      ...scope, canConfigure: identity.level === 3,
+      ...scope, backend: config.backend ?? "langfuse", canConfigure: identity.level === 3,
       tracingConfigured: Boolean(config.collectorEndpoint && (config.backend === 'agentloop' ? config.agentloop?.project : config.langfuseUrl)),
       tracingEnabled: config.enabled === true,
     });

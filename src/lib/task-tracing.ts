@@ -103,6 +103,7 @@ export interface TaskTraceOverview {
 }
 
 export interface TaskTraceStep {
+  model?: string;
   id: string;
   traceId: string;
   parentObservationId?: string;

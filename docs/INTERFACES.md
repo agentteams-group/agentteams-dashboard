@@ -245,10 +245,17 @@ Higress Console API 固定使用 `v1` 路径。`fallbackConfig` 接受 JSON 对�
 - Higress Provider 响应不会向浏览器返回 Token 值。
 - Higress Console Cookie 仅由服务端代理转发。
 
-#### Browser task trace views
+#### Browser trace views
+
+- **Trace 列表**: `GET /api/agentteams/traces?view=summary&team=…&worker=…&hours=24&page=1`. Custom start-time bounds are sent as RFC 3339 `since` (inclusive), `until` (exclusive). Team, Worker name and time filters are applied before pagination. Rows include Trace ID, Worker, times, model/tool counts, failures and reported tokens. `hasMore` drives navigation; a non-exact total is displayed as a lower bound.
+- **Trace 执行瀑布**: `GET /api/agentteams/traces/{traceId}?view=timeline&page=1`; follows with `view=span&span_id=…` only when a step is selected. Follow-up pages send `as_of`. Linked traces open independently with the same permission checks.
+- **任务视图**: choose Team, then use the existing `GET /api/agentteams/tasks?team=…` to select a main task. The overview stays visible when a Worker name is selected and its timeline loads separately. The following task-view interface is independent of the general trace-list filters.
+
+AgentLoop continues to use its existing list and detail. Explicit session export preserves the full-detail path.
+
 
 The task page calls `GET /api/agentteams/traces/tasks/{taskId}/view`, proxied to the authenticated Controller `/api/v1/tasks/{taskId}/trace-view`. Deploy the companion Controller before this Dashboard.
 
 - `view=summary`: bounded aggregate payload, per-Agent trace counts and reported usage. No individual observations are requested. If metrics are unavailable, the list of accessible Agents remains usable.
-- `view=timeline&agent=…`: one page of lightweight steps. Pass the summary's `as_of` and page keys. Infrastructure HTTP steps are hidden by default and can be included on request.
+- `view=timeline&agent=…`: one page of lightweight steps for the recorded Worker name, even if that Worker was deleted. Pass the summary's `as_of` and page keys. Infrastructure HTTP steps are hidden by default and can be included on request.
 - `view=span&trace_id=…&span_id=…`: one selected observation's detail. The browser never loads the entire task bundle for this view. Existing full-task Controller and CLI APIs are unchanged.

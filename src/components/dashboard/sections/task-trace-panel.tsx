@@ -21,7 +21,7 @@ export async function readTaskTraceView<T>(task: string, team: string, params: R
   return data as T;
 }
 
-function SpanDetail({ observation }: { observation: TraceObservation }) {
+export function SpanDetail({ observation }: { observation: TraceObservation }) {
   const reasoning = traceReasoning(observation.output);
   return <div className="space-y-4 px-4 pb-6 text-xs">
     {observation.statusMessage && <p className="break-words rounded bg-amber-500/10 p-3">{observation.statusMessage}</p>}
@@ -31,7 +31,7 @@ function SpanDetail({ observation }: { observation: TraceObservation }) {
   </div>;
 }
 
-function Pager({ page, total, onChange, name }: { page: number; total: number; onChange: (_next: number) => void; name: string }) {
+export function Pager({ page, total, onChange, name }: { page: number; total: number; onChange: (_next: number) => void; name: string }) {
   return <div aria-label={name} className="flex items-center justify-between gap-3 text-xs">
     <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>上一页</Button>
     <span>{name} {page} / {Math.max(1, total)}</span>

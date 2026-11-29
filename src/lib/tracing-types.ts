@@ -8,6 +8,9 @@ export interface TraceSummary {
   metadata: Record<string, unknown>;
   latency?: number | null;
   totalCost?: number | null;
+  endTime?: string;
+  upstreamTraceId?: string;
+  stats?: { modelCalls: number; failedModels: number; toolCalls: number; failedTools: number; tokens: number | null; tokenPartial: boolean };
 }
 
 export interface TraceObservation {
@@ -38,10 +41,11 @@ export interface TraceDetail extends TraceSummary {
 
 export interface TraceList {
   data: TraceSummary[];
-  meta: { page: number; totalPages: number; totalItems: number };
+  meta: { page: number; totalPages: number; totalItems: number; hasMore?: boolean; totalExact?: boolean };
 }
 
 export interface TraceScope {
+  backend?: "langfuse" | "agentloop";
   canConfigure?: boolean;
   tracingConfigured?: boolean;
   tracingEnabled?: boolean;

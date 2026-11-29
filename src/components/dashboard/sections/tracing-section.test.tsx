@@ -216,7 +216,81 @@ it('opens a large task with the overview only and does not request the legacy bu
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(<QueryClientProvider client={client}><TracingSection /></QueryClientProvider>);
   expect(await screen.findByLabelText('任务执行概要')).toBeTruthy();
-  expect(fetcher.mock.calls.map(([url]) => new URL(url, 'http://dashboard.test').searchParams.get('view'))).toEqual([null, 'summary']);
-  expect(fetcher.mock.calls[1][0]).toContain('/tasks/main-task/view');
+  const traceRequests = fetcher.mock.calls.filter(([url]) => url.includes('/traces'));
+  expect(traceRequests.map(([url]) => new URL(url, 'http://dashboard.test').searchParams.get('view'))).toEqual([null, 'summary']);
+  expect(traceRequests[1][0]).toContain('/tasks/main-task/view');
+  view.unmount(); client.clear();
+});
+
+it('applies a custom time range and fetches a trace page and one body separately', async () => {
+  const id = 'a'.repeat(32);
+  const trace = { id, userId: 'android', name: 'worker.turn', timestamp: '2026-11-29T10:05:00Z',
+    endTime: '2026-11-29T10:06:00Z', tags: [], stats: { modelCalls: 11, failedModels: 1, toolCalls: 20, failedTools: 2, tokens: 123456, tokenPartial: true } };
+  const fetcher = vi.fn(async (url: string) => {
+    const params = new URL(url, 'http://dashboard.test').searchParams;
+    if (params.get('options')) return Response.json({ backend: 'langfuse', teams: [], workers: [] });
+    if (params.get('view') === 'timeline') {
+      const step = params.get('page') === '2' ? 'second-step' : 'first-step';
+      return Response.json({ trace, as_of: '2026-11-29T11:00:00Z', page: { total_pages: 2, steps: [
+        { id: step, name: step, traceId: id, type: 'TOOL', startTime: trace.timestamp, endTime: trace.endTime },
+      ] } });
+    }
+    if (params.get('view') === 'span') return Response.json({ id: 'second-step', name: 'second-step', type: 'TOOL', input: 'single input body' });
+    return Response.json({ data: [trace], meta: { page: 1, totalPages: 1, totalItems: 1 } });
+  });
+  vi.stubGlobal('fetch', fetcher);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(<QueryClientProvider client={client}><TracingSection /></QueryClientProvider>);
+  await screen.findByText(/模型 11 · 失败 1.*工具 20 · 失败 2/);
+  expect(screen.getByText(/Token .*部分/)).toBeTruthy();
+  expect(fetcher.mock.calls.some(([url]) => url.includes('/' + id))).toBe(false);
+  fireEvent.keyDown(screen.getByRole('combobox', { name: '时间' }), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('option', { name: '自定义时间' }));
+  fireEvent.change(screen.getByLabelText('开始时间'), { target: { value: '2026-11-29T10:00' } });
+  fireEvent.change(screen.getByLabelText('结束时间', { exact: true }), { target: { value: '2026-11-29T11:00' } });
+  fireEvent.click(screen.getByRole('button', { name: '查询' }));
+  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => {
+    const params = new URL(url, 'http://dashboard.test').searchParams;
+    return params.get('since') === new Date('2026-11-29T10:00').toISOString() &&
+      params.get('until') === new Date('2026-11-29T11:00').toISOString() && params.get('page') === '1';
+  })).toBe(true));
+  fireEvent.click(await screen.findByRole('button', { name: /worker.turn/ }));
+  await screen.findByText('first-step');
+  expect(fetcher.mock.calls.some(([url]) => url.includes('view=span'))).toBe(false);
+  fireEvent.click(within(screen.getByLabelText('步骤')).getByRole('button', { name: '下一页' }));
+  fireEvent.click(await screen.findByRole('button', { name: /second-step/ }));
+  expect(await screen.findByText(/single input body/)).toBeTruthy();
+  expect(fetcher.mock.calls.filter(([url]) => url.includes('view=span'))).toHaveLength(1);
+  expect(fetcher.mock.calls.some(([url]) => url.includes('view=timeline') && url.includes('page=2') && url.includes('as_of='))).toBe(true);
+  view.unmount(); client.clear();
+});
+
+it('loads the selected team task index before requesting the selected task overview', async () => {
+  const fetcher = vi.fn(async (url: string) => {
+    if (url.includes('options=resources')) return Response.json({ backend: 'langfuse', teams: [{ name: 'a', label: 'Team A' }], workers: [] });
+    if (url.includes('/api/agentteams/tasks')) return Response.json({ tasks: [
+      { task_id: 'android-main', main_task_id: 'android-main', team_id: 'storage-a', title: 'Android regression' },
+      { task_id: 'execution', main_task_id: 'android-main', title: 'Execution only' },
+    ] });
+    if (url.includes('/traces/tasks/android-main')) return Response.json({
+      task_id: 'android-main', team_id: 'storage-a', as_of: '2026-11-29T10:56:00Z', agents: [],
+      total: { traces: 3, tokens: 100, model_calls: 2, tool_calls: 3, error_spans: 0 }, metrics_available: true,
+    });
+    return Response.json({ data: [], meta: { page: 1, totalPages: 0, totalItems: 0 } });
+  });
+  vi.stubGlobal('fetch', fetcher);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(<QueryClientProvider client={client}><TracingSection /></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole('button', { name: '任务视图' }));
+  fireEvent.keyDown(screen.getByRole('combobox', { name: '团队' }), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('option', { name: 'Team A (a)' }));
+  await waitFor(() => expect((screen.getByRole('combobox', { name: '任务' }) as HTMLButtonElement).disabled).toBe(false));
+  expect(fetcher.mock.calls.some(([url]) => url.includes('/api/agentteams/tasks/') && url.includes('team=a'))).toBe(true);
+  expect(fetcher.mock.calls.some(([url]) => url.includes('android-main'))).toBe(false);
+  fireEvent.keyDown(screen.getByRole('combobox', { name: '任务' }), { key: 'Enter' });
+  expect(screen.queryByRole('option', { name: 'Execution only' })).toBeNull();
+  fireEvent.click(await screen.findByRole('option', { name: 'Android regression' }));
+  expect(await screen.findByLabelText('任务执行概要')).toBeTruthy();
+  expect(fetcher.mock.calls.some(([url]) => url.includes('android-main') && url.includes('team=storage-a') && url.includes('view=summary'))).toBe(true);
   view.unmount(); client.clear();
 });
