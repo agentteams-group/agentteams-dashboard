@@ -6,7 +6,7 @@ export const CREATABLE_WORKER_RUNTIMES: { value: WorkerRuntime; label: string }[
   { value: 'qwenpaw', label: 'QwenPaw' },
   { value: 'claudecode', label: 'Claude Code' },
   { value: 'hermes', label: 'Hermes' },
-  { value: 'deepseek-harness', label: 'DeepSeek Harness（实验）' },
+  { value: 'deepseek-harness', label: 'DeepSeek Harness' },
   { value: 'openhuman', label: 'OpenHuman' },
   { value: 'openclaw', label: 'OpenClaw（不推荐）' },
 ];

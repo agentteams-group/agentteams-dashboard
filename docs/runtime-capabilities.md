@@ -4,7 +4,7 @@
 
 ## 总表
 
-| 维度 | OpenClaw | CoPaw（存量） | Hermes | QwenPaw | OpenHuman（存量） | DeepSeek Harness（实验） |
+| 维度 | OpenClaw | CoPaw（存量） | Hermes | QwenPaw | OpenHuman（存量） | DeepSeek Harness |
 | --- | --- | --- | --- | --- | --- | --- |
 | 可否新建 | ✅ | ❌ 已停止新建 | ✅ | ✅ | ❌ 已停止新建 | ✅（实验） |
 | 流式载体 | 上游 m.replace（间接证据） | placeholder m.notice → m.thread 子项 → m.replace 编辑 placeholder | 继承自 hermes-agent 上游 | placeholder m.notice → m.thread "Thinking:\n\n..." → m.replace 编辑 placeholder | 未找到独立实现 | 思考与工具以结构化流呈现（chat 原生适配，依赖上游 streaming） |
@@ -49,9 +49,9 @@
 - 自触发：`m.teamharness.trigger` 表示跨会话自触发的项目请求；错误收尾 `"已处理"` / `"处理异常"` / `"已取消"`。
 - 唯一支持知识库数据面（workspace-files）的运行时。
 
-### DeepSeek Harness（实验）
+### DeepSeek Harness
 
-- 实验性 DeepSeek 工具调用 Harness：思考与工具调用以结构化流呈现，chat 原生适配，依赖上游 streaming（`runtime-meta.ts`）。
+- DeepSeek 工具调用 Harness：思考与工具调用以结构化流呈现，chat 原生适配，依赖上游 streaming（`runtime-meta.ts`）。
 - 矩阵协议维度尚未纳入 §4.1 取证矩阵（`normalize-runtime-matrix.test.ts` 刻意不覆盖——它走泛用渲染路径）；接入新专属行为前先补底稿取证。
 
 ## 生态兼容维护原则（D6）

@@ -14,6 +14,11 @@ describe('runtime options', () => {
     ]);
   });
 
+  it('offers the released DeepSeek Harness under its plain Worker label', () => {
+    expect(CREATABLE_WORKER_RUNTIMES.find(({ value }) => value === 'deepseek-harness'))
+      .toEqual({ value: 'deepseek-harness', label: 'DeepSeek Harness' });
+  });
+
   it('does not offer copaw when creating a manager', () => {
     expect(CREATABLE_MANAGER_RUNTIMES.map((item) => item.value)).toEqual(['qwenpaw', 'deepseek-harness', 'codex', 'hermes', 'claudecode']);
   });

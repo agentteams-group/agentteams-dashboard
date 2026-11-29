@@ -272,6 +272,13 @@ describe('WorkerCreateDialog creation checks', () => {
     expect(screen.queryByText('推荐 QwenPaw。')).not.toBeInTheDocument();
   });
 
+  it('shows DeepSeek Harness without an experimental label in Worker creation', () => {
+    renderDialog();
+    const option = screen.getByRole('option', { name: 'DeepSeek Harness' });
+    expect(option).toHaveValue('deepseek-harness');
+    expect(screen.queryByRole('option', { name: /DeepSeek.*实验/i })).not.toBeInTheDocument();
+  });
+
   it('新建 Worker 的运行时仍可选（暂禁只针对已有对象）', () => {
     renderDialog();
     const runtimeSelect = screen.getByRole('option', { name: 'Hermes' }).closest('select');
