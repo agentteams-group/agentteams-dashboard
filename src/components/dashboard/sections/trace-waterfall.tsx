@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Activity, CircleAlert, Sparkles, Wrench } from 'lucide-react';
+import { CircleAlert, Cpu, Minus, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/dashboard/copy-button';
 import { apiUrl } from '@/lib/api-base';
@@ -27,9 +27,9 @@ function Pager({ page, total, onChange }: { page: number; total: number; onChang
 }
 
 const stepStyles = {
-  model: { label: '模型调用', Icon: Sparkles, badge: 'bg-violet-500/10 text-violet-700 dark:text-violet-300', bar: 'bg-violet-500' },
-  tool: { label: '工具调用', Icon: Wrench, badge: 'bg-teal-500/10 text-teal-700 dark:text-teal-300', bar: 'bg-teal-500' },
-  other: { label: '其他步骤', Icon: Activity, badge: 'bg-slate-500/10 text-slate-700 dark:text-slate-300', bar: 'bg-slate-400' },
+  model: { label: '模型', Icon: Cpu, tone: 'text-sky-800 dark:text-sky-300', bar: 'bg-sky-700 dark:bg-sky-500' },
+  tool: { label: '工具', Icon: Wrench, tone: 'text-teal-800 dark:text-teal-300', bar: 'bg-teal-700 dark:bg-teal-500' },
+  other: { label: '其他', Icon: Minus, tone: 'text-muted-foreground', bar: 'bg-neutral-400 dark:bg-neutral-500' },
 };
 
 interface TracePage { trace: TraceSummary; page: { page: number; total_pages: number; steps: Pick<TraceObservation, 'id' | 'name' | 'type' | 'startTime' | 'endTime' | 'parentObservationId' | 'level' | 'model'>[] }; as_of: string }
@@ -72,8 +72,8 @@ export function TraceWaterfall({ trace, initialSpan, onTrace, onSession, onExpor
     {steps.data && <>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <ul aria-label="步骤类型图例" className="flex flex-wrap gap-2 text-xs">
-          {Object.values(stepStyles).map(({ label, Icon, badge }) => <li key={label} className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 ${badge}`}><Icon className="size-3" aria-hidden="true" />{label}</li>)}
-          <li className="inline-flex items-center gap-1.5 rounded-md bg-destructive/10 px-2 py-1 text-destructive"><CircleAlert className="size-3" aria-hidden="true" />失败</li>
+          {Object.values(stepStyles).map(({ label, bar }) => <li key={label} className="inline-flex items-center gap-1.5 px-1.5 py-1 text-muted-foreground"><span className={`h-1.5 w-3 rounded-sm ${bar}`} aria-hidden="true" />{label}</li>)}
+          <li className="inline-flex items-center gap-1.5 px-1.5 py-1 text-destructive"><CircleAlert className="size-3" aria-hidden="true" />失败</li>
         </ul>
         <p className="text-xs text-muted-foreground">横条显示当前页内的相对时间</p>
       </div>
@@ -81,12 +81,12 @@ export function TraceWaterfall({ trace, initialSpan, onTrace, onSession, onExpor
         <div className="grid min-w-[30rem] grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_6rem] gap-3 border-b bg-muted/45 px-3 py-2 text-xs text-muted-foreground"><span>节点名称</span><span>时间线</span><span className="text-right">耗时</span></div>
         <ul className="min-w-[30rem] divide-y">{rows.map(({ observation, depth, duration, left, width }) => {
           const kind = observation.type === 'GENERATION' ? 'model' : observation.type === 'TOOL' ? 'tool' : 'other';
-          const { Icon, badge, bar, label } = stepStyles[kind];
+          const { Icon, tone, bar, label } = stepStyles[kind];
           const failed = observation.level === 'ERROR';
           return <li key={observation.id}>
             <button type="button" data-step-kind={kind} aria-pressed={span === observation.id} onClick={() => setSpan(observation.id)} className={`grid w-full grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_6rem] items-center gap-3 px-3 py-2 text-left text-xs hover:bg-muted/70 aria-pressed:bg-muted ${failed ? 'bg-destructive/5' : ''}`}>
               <span className="flex min-w-0 items-center gap-2" style={{ paddingLeft: Math.min(6, depth) * 9 }}>
-                <span className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md ${badge}`} title={label}><Icon className="size-3.5" aria-hidden="true" /></span>
+                <span className={`inline-flex size-5 shrink-0 items-center justify-center ${tone}`} title={label}><Icon className="size-3.5" aria-hidden="true" /></span>
                 <span className="min-w-0"><span className="block truncate font-medium" title={observation.name || observation.type}>{observation.name || observation.type}</span>
                   <small className="block truncate text-xs text-muted-foreground">{observation.type}{observation.model ? ` · ${observation.model}` : ''}</small></span>
               </span>
