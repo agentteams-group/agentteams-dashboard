@@ -16,7 +16,7 @@ test('upgrade recognizes a prior unified default image and selects the released 
     printf '%s' "$AGENTTEAMS_DASHBOARD_IMAGE"
   `], {encoding:'utf8'});
   assert.equal(result.status,0,result.stderr);
-  assert.equal(result.stdout,'test/agentteams/agentteams-dashboard:v1.4.3-unified');
+  assert.equal(result.stdout,'test/agentteams/agentteams-dashboard:v1.4.4-unified');
 });
 test('Harness release defaults follow Core and explicit runtime pins remain effective', () => {
   const resolve = ['_normalize_version', '_ver_lt', '_supports_deepseek_harness', 'resolve_image_tags']
