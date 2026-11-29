@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Activity, CircleAlert, Sparkles, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/dashboard/copy-button';
 import { apiUrl } from '@/lib/api-base';
@@ -24,6 +25,12 @@ function Pager({ page, total, onChange }: { page: number; total: number; onChang
     <Button variant="outline" size="sm" disabled={page >= total} onClick={() => onChange(page + 1)}>下一页</Button>
   </nav>;
 }
+
+const stepStyles = {
+  model: { label: '模型调用', Icon: Sparkles, badge: 'bg-violet-500/10 text-violet-700 dark:text-violet-300', bar: 'bg-violet-500' },
+  tool: { label: '工具调用', Icon: Wrench, badge: 'bg-teal-500/10 text-teal-700 dark:text-teal-300', bar: 'bg-teal-500' },
+  other: { label: '其他步骤', Icon: Activity, badge: 'bg-slate-500/10 text-slate-700 dark:text-slate-300', bar: 'bg-slate-400' },
+};
 
 interface TracePage { trace: TraceSummary; page: { page: number; total_pages: number; steps: Pick<TraceObservation, 'id' | 'name' | 'type' | 'startTime' | 'endTime' | 'parentObservationId' | 'level' | 'model'>[] }; as_of: string }
 
@@ -62,13 +69,33 @@ export function TraceWaterfall({ trace, initialSpan, onTrace, onSession, onExpor
     {header?.upstreamTraceId && /^[a-f0-9]{32}$/i.test(header.upstreamTraceId) && <Button size="sm" variant="outline" onClick={() => onTrace(header.upstreamTraceId!)}>查看上游 Worker Trace</Button>}
     {steps.isFetching && <p role="status" className="text-sm text-muted-foreground">正在读取步骤页…</p>}
     {steps.error && <p role="alert" className="text-sm text-destructive">{steps.error.message}</p>}
-    {steps.data && <><p className="text-xs text-muted-foreground">按当前页展示步骤与相对耗时，跨页步骤独立查看。</p>
-      <ul className="divide-y">{rows.map(({ observation, depth, duration, left, width }) => <li key={observation.id}>
-        <button type="button" aria-pressed={span === observation.id} onClick={() => setSpan(observation.id)} className="grid w-full grid-cols-[minmax(0,1fr)_minmax(60px,1fr)_5rem] items-center gap-2 py-2 text-left text-xs hover:bg-muted">
-          <span className="break-words" style={{ paddingLeft: Math.min(6, depth) * 10 }}>{observation.name || observation.type}<small className="block text-muted-foreground">{observation.type}{observation.model ? ` · ${observation.model}` : ''}{observation.level === 'ERROR' ? ' · 失败' : ''}</small></span>
-          <span className="relative h-3 rounded bg-muted"><span className={`absolute h-3 min-w-1 rounded ${observation.level === 'ERROR' ? 'bg-destructive' : 'bg-sky-500'}`} style={{left: `${left}%`, width: `${width}%`}} /></span>
-          <span className="text-right">{observation.endTime ? `${duration} ms` : '—'}</span>
-        </button></li>)}</ul>
+    {steps.data && <>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <ul aria-label="步骤类型图例" className="flex flex-wrap gap-2 text-xs">
+          {Object.values(stepStyles).map(({ label, Icon, badge }) => <li key={label} className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 ${badge}`}><Icon className="size-3" aria-hidden="true" />{label}</li>)}
+          <li className="inline-flex items-center gap-1.5 rounded-md bg-destructive/10 px-2 py-1 text-destructive"><CircleAlert className="size-3" aria-hidden="true" />失败</li>
+        </ul>
+        <p className="text-xs text-muted-foreground">横条显示当前页内的相对时间</p>
+      </div>
+      {rows.length > 0 && <div className="overflow-x-auto rounded-lg border">
+        <div className="grid min-w-[30rem] grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_6rem] gap-3 border-b bg-muted/45 px-3 py-2 text-xs text-muted-foreground"><span>节点名称</span><span>时间线</span><span className="text-right">耗时</span></div>
+        <ul className="min-w-[30rem] divide-y">{rows.map(({ observation, depth, duration, left, width }) => {
+          const kind = observation.type === 'GENERATION' ? 'model' : observation.type === 'TOOL' ? 'tool' : 'other';
+          const { Icon, badge, bar, label } = stepStyles[kind];
+          const failed = observation.level === 'ERROR';
+          return <li key={observation.id}>
+            <button type="button" data-step-kind={kind} aria-pressed={span === observation.id} onClick={() => setSpan(observation.id)} className={`grid w-full grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_6rem] items-center gap-3 px-3 py-2 text-left text-xs hover:bg-muted/70 aria-pressed:bg-muted ${failed ? 'bg-destructive/5' : ''}`}>
+              <span className="flex min-w-0 items-center gap-2" style={{ paddingLeft: Math.min(6, depth) * 9 }}>
+                <span className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md ${badge}`} title={label}><Icon className="size-3.5" aria-hidden="true" /></span>
+                <span className="min-w-0"><span className="block truncate font-medium" title={observation.name || observation.type}>{observation.name || observation.type}</span>
+                  <small className="block truncate text-xs text-muted-foreground">{observation.type}{observation.model ? ` · ${observation.model}` : ''}</small></span>
+              </span>
+              <span className="relative h-4 overflow-hidden rounded bg-muted/65" style={{ backgroundImage: 'linear-gradient(to right, var(--border) 1px, transparent 1px)', backgroundSize: '25% 100%' }}><span className={`absolute top-0.5 h-3 min-w-1 rounded-sm ${failed ? 'bg-destructive' : bar}`} style={{ left: `${left}%`, width: `${width}%` }} /></span>
+              <span className="flex justify-end gap-1 whitespace-nowrap text-right tabular-nums">{failed && <span title="失败" className="text-destructive"><CircleAlert className="size-3.5" aria-hidden="true" /><span className="sr-only">失败</span></span>}{!observation.endTime ? '未结束' : duration >= 1000 ? `${(duration / 1000).toFixed(2)} s` : `${duration} ms`}</span>
+            </button>
+          </li>;
+        })}</ul>
+      </div>}
       {!rows.length && <p className="text-sm text-muted-foreground">当前页没有步骤。</p>}
       <Pager page={page} total={steps.data.page.total_pages} onChange={next => { setSnapshot(steps.data!.as_of); setPage(next); setSpan(''); }} />
     </>}
