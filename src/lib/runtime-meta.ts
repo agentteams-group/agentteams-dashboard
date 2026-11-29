@@ -45,7 +45,7 @@ export const RUNTIME_META: Record<WorkerRuntime, RuntimeMeta> = {
   },
   'deepseek-harness': {
     logo: '/runtime-logos/deepseek-harness.svg',
-    description: '实验性 DeepSeek 工具调用 Harness，思考与工具以结构化流呈现',
+    description: 'DeepSeek 工具调用 Harness，思考与工具以结构化流呈现',
   },
 };
 
