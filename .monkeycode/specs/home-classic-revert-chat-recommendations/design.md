@@ -45,11 +45,9 @@ graph TD
 
 ### 新增：对话命令输入框（hero 内，替代「与AT助手对话」按钮）
 
-- 受控 input：placeholder「今天想完成什么？交给 Agent 开始...」；`Enter` 或点击圆形发送按钮提交。
-- 两个可切换 chip：「+ 添加上下文」「自动分配 Agent」（本地 state，纯视觉态）。
-- 发送：`seedChatDraft(roomID, text)` + `openChatRoom(roomID)`；无房间时仅 `navigate('chat')`，不写草稿。
-- 空文本时发送按钮禁用；`level >= 3` 门控保留（低等级用户不展示输入框）。
-- hero 按钮行不再渲染「查看任务」按钮（任务看板入口保留在「正在推进」标题行）。
+- 受控输入框：「想和 AgentTeams 助手聊什么？」；按 Enter 或点击发送。
+- 沿用平台助手访问等级，确认当前 Matrix 账号已入房且有 `m.room.message` 发送权限。优先默认 Manager，绝不在其不可用时改投其他房间。
+- 使用当前账号发送；收到 Matrix 事件回执后打开原目标房间。请求未结束时禁止重复提交；失败保留文本，不写入或覆盖聊天草稿。
 
 ### 新增：今日推荐（lower 左栏顶部）
 
@@ -69,14 +67,13 @@ interface Recommendation {
 
 1. `useHitlInboxStore` 未决议定（confirmations 中无 resolution）：每条生成「确认 {toolName}」，点击 `openChatRoom(roomId)`。
 2. 活跃任务（`assigned` / `in_progress` / `revision` / `submitted`）第一条：「推进 {title}」，点击 `openTasks(task)`；`submitted` 状态标注「待验收」。
-3. 底部固定快捷指令 chips：「今天先做什么」「生成本周周报」，点击走对话输入框同一发送链路（seed + 深链）。
+3. 底部固定快捷指令 chips：「今天先做什么」「生成本周周报」，仅在助手可访问时显示，点击仅预填会话草稿并打开房间。
 
 ### 布局与聚焦样式
 
 - 页面结构：hero → metrics 指标条 → lower（1.55fr / 1fr 两栏）：左栏「今日推荐」在上、「正在推进」在下垂直堆叠；右栏「工作区资产」。
 - 「正在推进」标题行保留「任务看板」入口；hero 按钮行不再渲染「查看任务」按钮。
 - composer 卡片不画边框（`border: 0`），仅靠输入框底部 1px 边线（`--border`，聚焦时 `--action-primary`）作为视觉边界；裸 input 不画 outline、卡片无聚焦描边；workspace 全局 `input:hover`（特异性 0,5,1）与 `input:focus-visible`（0,2,1）会画柔环与灰描边，须以 `.composer .composerInput:not([type='checkbox']):not([type='radio']):not([type='range']):hover/:focus-visible`（0,6,1）压过：hover/focus 统一回写 `border-color: var(--border)`、`box-shadow: none`、`outline: 0`，聚焦态再将底边线改 `--action-primary`。
-- 窄屏保护（768px 及更窄、含侧栏展开）：`.composerRow` 允许 `flex-wrap: wrap`，chip 设 `flex-shrink: 0` + `white-space: nowrap`，发送按钮 `flex-shrink: 0`，保证 chip 文字完整留在固定 26px 高度内、发送按钮可见。
 - `openTasks` 的 hash 写入收敛到模块级 `openTaskBoard(task)`：渲染期创建的推荐数组不得引用会改写 `window.location.hash` 的组件内闭包（`react-hooks/immutability`），无 projectId 时走 `navigate('tasks')`。
 
 ## Data Models
@@ -87,7 +84,7 @@ interface Recommendation {
 ## Correctness Properties
 
 1. 旧版行为不回退：`level >= 3` 门控、`openTasks` hash 深链、`taskStatus` 状态色、4 项指标计算、时钟分钟级对齐均与 `00f0582` 一致。
-2. 输入框空文本时发送禁用；非空发送必须同时完成「写草稿 + 切 section + 记 pendingChatRoomId」。
+2. 输入框空文本时发送禁用；非空发送必须收到 Matrix 回执，才打开同一房间。
 3. 无 AT 助手房间时只切 section，不产生草稿写入。
 4. 推荐条目上限 3 条且 key 唯一；HITL 条目优先于任务条目。
 5. 全页面仅使用主题令牌颜色与全局字体栈，不引用 `AlimamaDFK`。
@@ -96,12 +93,12 @@ interface Recommendation {
 
 - 任务看板 `loading`：今日推荐展示加载态（「正在加载推荐…」），不展示空态文案。
 - 任务看板 `degraded`：今日推荐展示降级文案，快捷指令仍可用。
-- 无动态推荐：展示空态文案 + 快捷指令 chips 保持可点击。
+- 无动态推荐：展示空态文案；有权限时保留快捷指令。
 
 ## Test Strategy
 
 - 旧布局回归：hero 标题/副标题/时钟、指标条 4 项、今日推荐与正在推进同处左栏（推荐在上）、工作区资产右栏 3 行、`level < 3` 隐藏对话入口。
-- 对话输入框：发送写草稿并深链（`pendingChatRoomId` + `activeSection`）、空文本禁用、chip 切换选中态、无房间降级只切 section。
+- 对话输入框：确认权限后显示、发送一次并跳到同一房间、失败保留输入、无权限隐藏。
 - 今日推荐：HITL 优先且上限 3、点击跳转对应房间/看板、空态、加载态、降级态。
 - `overview-section.test.tsx` 恢复旧断言。
 - a11y-axe 无 critical/serious 违规。
