@@ -106,6 +106,8 @@ it('queries server filters, opens a trace, and shows the selected span content',
   expect(within(screen.getByLabelText('Trace 概览')).getByText('500 ms')).toBeTruthy();
   expect(screen.getByText('未计价')).toBeTruthy();
   expect(screen.getByRole('link', { name: /Langfuse/ }).getAttribute('href')).toContain(id);
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   fireEvent.keyDown(screen.getByRole('combobox', { name: '团队' }), { key: 'Enter' });
   fireEvent.click(await screen.findByRole('option', { name: 'Team B (b)' }));
   expect(screen.getByRole('combobox', { name: 'Agent' }).textContent).toBe('全部 Agent');
@@ -189,5 +191,68 @@ it('does not query traces when the account resource scope cannot be resolved', a
   expect(await screen.findByRole('alert')).toHaveProperty('textContent', '无法确认资源范围');
   expect(fetcher).toHaveBeenCalledOnce();
   expect(fetcher.mock.calls[0][0]).toContain('options=resources');
+  view.unmount(); client.clear();
+});
+
+it.each(['codex', 'claudecode'])('queries the %s runtime without selecting an Agent first', async (runtime) => {
+  const fetcher = vi.fn().mockImplementation((url: string) => Promise.resolve(traceResponse(url,
+    { data: [], meta: { page: 1, totalPages: 0, totalItems: 0 } })));
+  vi.stubGlobal('fetch', fetcher);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(<QueryClientProvider client={client}><TracingSection /></QueryClientProvider>);
+  fireEvent.keyDown(await screen.findByRole('combobox', { name: '运行时' }), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('option', { name: runtime }));
+  fireEvent.click(screen.getByRole('button', { name: '查询' }));
+  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => url.includes(`runtime=${runtime}`))).toBe(true));
+  view.unmount(); client.clear();
+});
+
+it('filters the full-width trace table, then opens and pages a waterfall dialog on demand', async () => {
+  const id = 'a'.repeat(32);
+  const trace = { id, userId: 'android', name: 'worker.turn', timestamp: '2026-11-29T10:05:00Z',
+    endTime: '2026-11-29T10:06:00Z', tags: [], stats: { modelCalls: 11, failedModels: 1, toolCalls: 20, failedTools: 2, tokens: 123456, tokenPartial: true } };
+  const fetcher = vi.fn(async (url: string) => {
+    const params = new URL(url, 'http://dashboard.test').searchParams;
+    if (params.get('options')) return Response.json({ backend: 'langfuse', teams: [], workers: [] });
+    if (params.get('view') === 'timeline') {
+      const step = params.get('page') === '2' ? 'second-step' : 'first-step';
+      return Response.json({ trace, as_of: '2026-11-29T11:00:00Z', page: { total_pages: 2, steps: [
+        { id: step, name: step, traceId: id, type: 'TOOL', startTime: trace.timestamp, endTime: trace.endTime },
+      ] } });
+    }
+    if (params.get('view') === 'span') return Response.json({ id: 'second-step', name: 'second-step', type: 'TOOL', input: 'single input body' });
+    return Response.json({ data: [trace], meta: { page: 1, totalPages: 1, totalItems: 1 } });
+  });
+  vi.stubGlobal('fetch', fetcher);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(<QueryClientProvider client={client}><TracingSection /></QueryClientProvider>);
+  const table = await screen.findByRole('table');
+  expect(within(table).getByRole('columnheader', { name: '模型调用 / 失败' })).toBeTruthy();
+  expect(within(table).getByRole('cell', { name: /20\s*\/\s*2/ })).toBeTruthy();
+  expect(within(table).getByText('部分')).toBeTruthy();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(fetcher.mock.calls.some(([url]) => url.includes('/' + id))).toBe(false);
+  fireEvent.keyDown(screen.getByRole('combobox', { name: '时间' }), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('option', { name: '自定义时间' }));
+  fireEvent.change(screen.getByLabelText('开始时间'), { target: { value: '2026-11-29T10:00' } });
+  fireEvent.change(screen.getByLabelText('结束时间', { exact: true }), { target: { value: '2026-11-29T11:00' } });
+  fireEvent.click(screen.getByRole('button', { name: '查询' }));
+  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => {
+    const params = new URL(url, 'http://dashboard.test').searchParams;
+    return params.get('since') === new Date('2026-11-29T10:00').toISOString() &&
+      params.get('until') === new Date('2026-11-29T11:00').toISOString() && params.get('page') === '1';
+  })).toBe(true));
+  fireEvent.click(await screen.findByRole('button', { name: /worker.turn.*查看瀑布/ }));
+  const dialog = await screen.findByRole('dialog', { name: 'Trace 执行瀑布' });
+  await within(dialog).findByText('first-step');
+  expect(fetcher.mock.calls.some(([url]) => url.includes('view=span'))).toBe(false);
+  fireEvent.click(within(dialog).getByRole('button', { name: '下一页' }));
+  fireEvent.click(await within(dialog).findByRole('button', { name: /second-step/ }));
+  expect(await within(dialog).findByText(/single input body/)).toBeTruthy();
+  expect(fetcher.mock.calls.filter(([url]) => url.includes('view=span'))).toHaveLength(1);
+  expect(fetcher.mock.calls.some(([url]) => url.includes('view=timeline') && url.includes('page=2') && url.includes('as_of='))).toBe(true);
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByRole('table')).toBeTruthy();
   view.unmount(); client.clear();
 });

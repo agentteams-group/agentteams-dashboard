@@ -8,7 +8,7 @@
 
 - **旧版首页**：`00f0582` 提交时的 `WorkspaceHome` 实现（约 110 行，hero 使用 `public/images/workspace-night.webp`）。
 - **WORKSPACE 改版**：`8dfdcb7`–`b6d6968` 五个提交引入的新版首页（助手卡片 composer、LIVE 协作拓扑、今日焦点、HITL 收件箱、插件挂槽、AlimamaDFK 字体）。
-- **对话输入框**：参考用户提供第二张图的命令输入组件（占位文案 + 两个 chip + 圆形发送按钮）。
+- **对话输入框**：参考用户提供第二张图的命令输入组件（占位文案和圆形发送按钮）。
 - **今日推荐**：基于当日任务与待办数据生成的推荐条目列表。
 - **AT 助手房间**：`managers` 中首个带 `roomID` 的 Manager 房间；深链入口为 `openChatRoom(roomId)`。
 
@@ -32,13 +32,10 @@
 
 #### Acceptance Criteria
 
-1. WHEN 首页渲染完成，THE 首页 SHALL 展示对话输入框：占位文案「今天想完成什么？交给 Agent 开始...」、两个可切换 chip（「+ 添加上下文」「自动分配 Agent」）与圆形发送按钮。
-2. WHEN 用户在输入框填入非空文本并点击发送，THE 系统 SHALL 将文本写入 AT 助手房间的 composer 草稿（`agentteams-chat-draft:{roomID}`）并深链进入该助手会话。
-3. IF 输入框文本为空，THE 系统 SHALL 将发送按钮保持禁用态。
-4. WHEN 用户点击「+ 添加上下文」或「自动分配 Agent」chip，THE 系统 SHALL 切换该 chip 的选中态并给出视觉反馈。
-5. IF 无可用 AT 助手房间，THE 系统 SHALL 仅切换到 chat section 而不写入草稿。
-6. WHEN 输入框获得焦点或用户指向 composer，THE 首页 SHALL 不展示任何卡片边框，仅将输入框底部边线加强为主题色。
-7. WHILE 视口宽度为 768px 或更窄（含侧栏展开），THE 首页 SHALL 保持 chip 文字完整位于按钮内且发送按钮可见（chip 不压缩、不溢出固定高度）。
+1. 只有当前登录账号有平台助手访问权限、已加入其 Matrix 房间且有发消息权限时，首页才显示输入框和发送按钮。权限未核实或不足、找不到房间时隐藏这一区域。
+2. 用户提交非空文字后，使用当前账号向该助手房间发送一条消息，收到 Matrix 回执后自动进入同一房间，无需再次点击发送。
+3. 空文本或发送期间禁用发送按钮。发送未确认成功时保留原文并提示，不自动重试。
+4. 不展示「添加上下文」和「自动分配 Agent」；不修改既有会话草稿。
 
 ### Requirement 3：今日推荐
 

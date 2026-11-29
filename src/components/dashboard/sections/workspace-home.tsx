@@ -1,17 +1,17 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ArrowUp, ArrowUpRight, ArrowRight } from 'lucide-react';
+import { ArrowUpRight, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useModels } from '@/hooks/use-agentteams-models';
 import { useSkills } from '@/hooks/use-skill-center';
 import { useMcpServers } from '@/hooks/use-agentteams-mcps';
-import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { useSectionStore } from '@/lib/section-store';
 import { openChatRoom } from '@/lib/open-chat-room';
 import { mainTasks, subtaskProgress } from '@/lib/task-hierarchy';
 import { taskStatus } from '@/lib/task-status';
 import { selectConfirmationList, useHitlInboxStore } from '@/lib/hitl-inbox';
+import { HomeAssistantComposer, useHomeAssistant } from './home-assistant-composer';
 import { seedChatDraft } from './chat/hooks/usePersistedDraft';
 import type { BoardTask } from '@/hooks/use-task-board';
 import type { TeamResponse, ManagerResponse } from '@/lib/agentteams-api';
@@ -61,7 +61,7 @@ export function WorkspaceHome({ teams, managers, workerCount, tasks, loading, de
   teams?: TeamResponse[]; managers?: ManagerResponse[]; workerCount?: number;
   tasks: BoardTask[]; loading: boolean; degraded: boolean;
 }) {
-  const level = useAgentTeamsStore(state => state.userLevel);
+  const assistant = useHomeAssistant(managers, teams);
   const confirmations = useHitlInboxStore(state => state.confirmations);
   const models = useModels();
   const skills = useSkills();
@@ -70,16 +70,11 @@ export function WorkspaceHome({ teams, managers, workerCount, tasks, loading, de
   const active = roots.filter(task => ['assigned', 'in_progress', 'revision', 'submitted'].includes(task.status));
   const featured = active[0];
   const progress = featured ? subtaskProgress(featured, tasks) : null;
-  const [draft, setDraft] = useState('');
-  const [withContext, setWithContext] = useState(false);
-  const [autoAssign, setAutoAssign] = useState(false);
   const navigate = (section: string) => useSectionStore.getState().setActiveSection(section);
-  const sendCommand = (text: string) => {
-    const room = managers?.find(manager => manager.roomID)?.roomID;
-    if (room) {
-      seedChatDraft(room, text);
-      openChatRoom(room);
-    } else navigate('chat');
+  const prepareQuickCommand = (text: string) => {
+    if (!assistant) return;
+    seedChatDraft(assistant.roomId, text);
+    openChatRoom(assistant.roomId);
   };
   const openTasks = (task?: BoardTask) => {
     if (task?.projectId) openTaskBoard(task);
@@ -121,14 +116,8 @@ export function WorkspaceHome({ teams, managers, workerCount, tasks, loading, de
         </h1>
         <WorkspaceClock />
         <div className="flex flex-wrap items-center gap-3">
-          {level >= 3 && <form className={styles.composer} onSubmit={event => { event.preventDefault(); const text = draft.trim(); if (text) { sendCommand(text); setDraft(''); } }}>
-            <input className={styles.composerInput} value={draft} onChange={event => setDraft(event.target.value)} placeholder="今天想完成什么？交给 Agent 开始..." aria-label="向 AT 助手输入指令" />
-            <div className={styles.composerRow}>
-              <button type="button" className={styles.chip} aria-pressed={withContext} onClick={() => setWithContext(value => !value)}>+ 添加上下文</button>
-              <button type="button" className={styles.chip} aria-pressed={autoAssign} onClick={() => setAutoAssign(value => !value)}>自动分配 Agent</button>
-              <button type="submit" className={styles.composerSend} disabled={!draft.trim()} aria-label="发送指令"><ArrowUp className="size-4" /></button>
-            </div>
-          </form>}
+          {assistant && <HomeAssistantComposer
+            key={JSON.stringify([assistant.homeserver, assistant.userId, assistant.syncGeneration, assistant.roomId])} assistant={assistant} />}
         </div>
       </div>
       {featured && <div className={styles.feature}>
@@ -149,10 +138,10 @@ export function WorkspaceHome({ teams, managers, workerCount, tasks, loading, de
           {loading ? <p className={styles.empty}>正在加载推荐…</p>
             : degraded ? <p className={styles.empty}>任务暂时无法加载，请稍后重试。</p>
               : recommendations.length ? recommendations.map(recommendation => <div key={recommendation.key} className={styles.row}><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium" title={recommendation.title}>{recommendation.title}</p><p className="mt-1 truncate text-xs text-muted-foreground">{recommendation.meta}</p></div><Button variant="link" size="sm" onClick={() => recommendation.roomId ? openChatRoom(recommendation.roomId) : openTasks(recommendation.task)}>去处理<ArrowUpRight className="size-3.5" /></Button></div>)
-                : <p role="status" className={styles.empty}>今日暂无推荐，先和 AT 助手说一句吧</p>}
-          <div className={styles.quick}>
-            {QUICK_COMMANDS.map(command => <button key={command} type="button" className={styles.chip} onClick={() => sendCommand(command)}>{command}</button>)}
-          </div>
+                : <p role="status" className={styles.empty}>{assistant ? '今日暂无推荐，先和 AgentTeams助手说一句吧' : '今日暂无推荐'}</p>}
+          {assistant && <div className={styles.quick}>
+            {QUICK_COMMANDS.map(command => <button key={command} type="button" className={styles.chip} onClick={() => prepareQuickCommand(command)}>{command}</button>)}
+          </div>}
         </div>
       </section>
       <section>

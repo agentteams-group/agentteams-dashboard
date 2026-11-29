@@ -4,6 +4,9 @@ import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import axe from 'axe-core';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { matrixApi } from '@/lib/matrix-api';
+import { useMatrixStore } from '@/lib/matrix-store';
 import { WorkspaceHome } from './workspace-home';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { useSectionStore } from '@/lib/section-store';
@@ -18,13 +21,13 @@ const env = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/agentteams-store', () => ({
-  useAgentTeamsStore: (selector: (_state: { userLevel: number }) => unknown) => selector(env),
+  useAgentTeamsStore: Object.assign((selector: (_state: { userLevel: number }) => unknown) => selector(env), { getState: () => env }),
 }));
 vi.mock('@/hooks/use-agentteams-models', () => ({ useModels: () => env.models }));
 vi.mock('@/hooks/use-skill-center', () => ({ useSkills: () => env.skills }));
 vi.mock('@/hooks/use-agentteams-mcps', () => ({ useMcpServers: () => env.tools }));
 
-const MANAGER = { name: 'at-assistant', roomID: '!assistant:test' } as ManagerResponse;
+const MANAGER = { name: 'default', roomID: '!assistant:test', matrixUserID: '@manager:test' } as ManagerResponse;
 const TEAM = { name: 'alpha', teamName: 'Alpha 团队' } as TeamResponse;
 
 function task(overrides: Partial<BoardTask> & { runId: string }): BoardTask {
@@ -50,8 +53,9 @@ function confirmation(id: string, toolName = 'shell_exec') {
 }
 
 function renderHome(props: Partial<Parameters<typeof WorkspaceHome>[0]> = {}) {
+  const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <WorkspaceHome
+    <QueryClientProvider client={query}><WorkspaceHome
       teams={[TEAM]}
       managers={[MANAGER]}
       workerCount={4}
@@ -59,7 +63,7 @@ function renderHome(props: Partial<Parameters<typeof WorkspaceHome>[0]> = {}) {
       loading={false}
       degraded={false}
       {...props}
-    />,
+    /></QueryClientProvider>,
   );
 }
 
@@ -77,13 +81,17 @@ function sectionByTitle(title: string): HTMLElement {
 
 beforeEach(() => {
   env.userLevel = 3;
+  useMatrixStore.setState({ homeserver: 'https://matrix.test', isLoggedIn: true, userId: '@human:test', accessToken: 'test-token', syncGeneration: 0 });
+  vi.spyOn(matrixApi, 'getJoinedRooms').mockResolvedValue({ joined_rooms: ['!assistant:test'] });
+  vi.spyOn(matrixApi, 'getRoomState').mockResolvedValue([]);
+  vi.spyOn(matrixApi, 'sendMessage').mockResolvedValue({ event_id: '$sent' });
   env.models.isSuccess = true;
   useHitlInboxStore.setState({ confirmations: {}, resolutions: {}, pendingChatRoomId: null, pendingProjectKey: null });
   useSectionStore.setState({ activeSection: 'overview', taskCollaboration: null, mentionRoomId: null, notificationsOpen: false });
   localStorage.clear();
   window.location.hash = '';
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('WorkspaceHome — classic layout', () => {
   it('stacks recommendations above the board beside the assets column', () => {
@@ -189,55 +197,73 @@ describe('WorkspaceHome — classic layout', () => {
 });
 
 describe('WorkspaceHome — command composer', () => {
-  it('seeds the assistant room draft and deep-links into the conversation on submit', () => {
-    renderHome();
-
-    const input = screen.getByLabelText('向 AT 助手输入指令');
-    fireEvent.change(input, { target: { value: '汇总今天的阻塞项' } });
-    fireEvent.click(screen.getByRole('button', { name: '发送指令' }));
-
-    expect(localStorage.getItem('agentteams-chat-draft:!assistant:test')).toBe('汇总今天的阻塞项');
-    expect(useSectionStore.getState().activeSection).toBe('chat');
-    expect(useHitlInboxStore.getState().pendingChatRoomId).toBe('!assistant:test');
-    expect((input as HTMLInputElement).value).toBe('');
-  });
-
-  it('keeps the send button disabled for blank input', () => {
-    renderHome();
+  it('sends once to the permitted default Manager as the current user and opens the room after receipt', async () => {
+    let finish!: (_receipt: { event_id: string }) => void;
+    vi.mocked(matrixApi.sendMessage).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    renderHome({ managers: [{ ...MANAGER, name: 'other', roomID: '!other:test' }, MANAGER] });
+    localStorage.setItem('agentteams-chat-draft:!assistant:test', '原来的聊天草稿');
+    const input = await screen.findByLabelText('向 AgentTeams助手输入指令');
+    expect(screen.queryByRole('button', { name: '自动分配 Agent' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '+ 添加上下文' })).toBeNull();
     expect(screen.getByRole('button', { name: '发送指令' })).toBeDisabled();
+    fireEvent.change(input, { target: { value: '  汇总今天的阻塞项  ' } });
+    fireEvent.submit(input.closest('form')!);
+    fireEvent.submit(input.closest('form')!);
+    expect(matrixApi.sendMessage).toHaveBeenCalledExactlyOnceWith('https://matrix.test', 'test-token', '!assistant:test', '汇总今天的阻塞项',
+      expect.objectContaining({ mentions: { user_ids: ['@manager:test'] } }));
+    expect(useSectionStore.getState().activeSection).toBe('overview');
+    finish({ event_id: '$sent' });
+    await waitFor(() => expect(useSectionStore.getState().activeSection).toBe('chat'));
+    expect(useHitlInboxStore.getState().pendingChatRoomId).toBe('!assistant:test');
+    expect(localStorage.getItem('agentteams-chat-draft:!assistant:test')).toBe('原来的聊天草稿');
   });
 
-  it('toggles the composer context and agent-assignment chips', () => {
+  it('keeps the text and does not navigate after a failed send', async () => {
+    vi.mocked(matrixApi.sendMessage).mockRejectedValueOnce(new Error('matrix unavailable'));
     renderHome();
-
-    const chip = screen.getByRole('button', { name: '+ 添加上下文' });
-    expect(chip).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(chip);
-    expect(chip).toHaveAttribute('aria-pressed', 'true');
-    const auto = screen.getByRole('button', { name: '自动分配 Agent' });
-    expect(auto).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(auto);
-    expect(auto).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  it('falls back to the chat section when no assistant room is reachable', () => {
-    renderHome({ managers: [{ name: 'at-assistant' } as ManagerResponse] });
-
-    fireEvent.change(screen.getByLabelText('向 AT 助手输入指令'), { target: { value: '你好' } });
+    const input = await screen.findByLabelText('向 AgentTeams助手输入指令');
+    fireEvent.change(input, { target: { value: '保留这句话' } });
     fireEvent.click(screen.getByRole('button', { name: '发送指令' }));
-
-    expect(useSectionStore.getState().activeSection).toBe('chat');
-    expect(useHitlInboxStore.getState().pendingChatRoomId).toBeNull();
-    expect(localStorage.getItem('agentteams-chat-draft:!assistant:test')).toBeNull();
+    expect(await screen.findByRole('alert')).toHaveTextContent('内容已保留');
+    expect(input).toHaveValue('保留这句话');
+    expect(screen.getByRole('button', { name: '发送指令' })).toBeEnabled();
+    expect(useSectionStore.getState().activeSection).toBe('overview');
   });
 
-  it('hides the composer for users below the assistant level', () => {
+  it('does not show the entry before Matrix permission is verified', async () => {
+    vi.mocked(matrixApi.getRoomState).mockImplementationOnce(() => new Promise(() => {}));
+    renderHome();
+    await waitFor(() => expect(matrixApi.getRoomState).toHaveBeenCalled());
+    expect(screen.queryByLabelText('向 AgentTeams助手输入指令')).toBeNull();
+    expect(screen.queryByRole('button', { name: '今天先做什么' })).toBeNull();
+  });
+
+  it('hides the entry if the joined user cannot send m.room.message', async () => {
+    vi.mocked(matrixApi.getRoomState).mockResolvedValue([{
+      type: 'm.room.power_levels', state_key: '', content: { events_default: 0, events: { 'm.room.message': 50 }, users: { '@human:test': 10 } },
+    }]);
+    renderHome();
+    await waitFor(() => expect(matrixApi.getRoomState).toHaveBeenCalled());
+    expect(screen.queryByLabelText('向 AgentTeams助手输入指令')).toBeNull();
+  });
+
+  it('does not fall back to a different Manager if the default room is not joined', async () => {
+    vi.mocked(matrixApi.getJoinedRooms).mockResolvedValue({ joined_rooms: ['!other:test'] });
+    renderHome({ managers: [{ ...MANAGER, name: 'other', roomID: '!other:test' }, MANAGER] });
+    await waitFor(() => expect(matrixApi.getJoinedRooms).toHaveBeenCalled());
+    expect(matrixApi.getRoomState).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText('向 AgentTeams助手输入指令')).toBeNull();
+  });
+
+  it('hides the entry without an assistant or for users below assistant access level', async () => {
+    const first = renderHome({ managers: [] });
+    await waitFor(() => expect(matrixApi.getJoinedRooms).toHaveBeenCalled());
+    expect(screen.queryByLabelText('向 AgentTeams助手输入指令')).toBeNull();
+    first.unmount();
     env.userLevel = 2;
     renderHome();
-
-    expect(screen.queryByLabelText('向 AT 助手输入指令')).toBeNull();
-    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /查看任务/ })).toBeNull();
+    expect(screen.queryByLabelText('向 AgentTeams助手输入指令')).toBeNull();
+    expect(matrixApi.getRoomState).not.toHaveBeenCalled();
   });
 });
 
@@ -278,10 +304,10 @@ describe('WorkspaceHome — today recommendations', () => {
     expect(window.location.hash).toBe('#workbench/tasks?project=p-1');
   });
 
-  it('sends a quick command straight to the assistant', () => {
+  it('prefills a quick command in the authorized assistant chat', async () => {
     renderHome();
 
-    fireEvent.click(screen.getByRole('button', { name: '今天先做什么' }));
+    fireEvent.click(await screen.findByRole('button', { name: '今天先做什么' }));
 
     expect(localStorage.getItem('agentteams-chat-draft:!assistant:test')).toBe('今天先做什么');
     expect(useSectionStore.getState().activeSection).toBe('chat');
@@ -297,7 +323,7 @@ describe('WorkspaceHome — today recommendations', () => {
     second.unmount();
 
     renderHome({ tasks: [] });
-    expect(within(screen.getByRole('region', { name: '今日推荐' })).getByText('今日暂无推荐，先和 AT 助手说一句吧')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: '今日推荐' })).getByText('今日暂无推荐')).toBeInTheDocument();
   });
 });
 

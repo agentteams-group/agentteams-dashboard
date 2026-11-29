@@ -31,7 +31,8 @@ describe('model-catalog', () => {
 
   it.each([
     ['minimax', 'MiniMax-M3.1-Flash'],
-    ['qwen', 'qwen4-max-preview'],
+    ['qwen', 'qwen4-max'],
+    ['tokenplan', 'qwen4-max'],
     ['deepseek', 'deepseek-flash'],
     ['moonshot', 'kimi-k3.1-pro'],
     ['zhipuai', 'glm-5.3'],
@@ -48,8 +49,35 @@ describe('model-catalog', () => {
   it('preserves manual entry for unknown providers and describes channel constraints', () => {
     expect(providerModelPresets('custom')).toEqual([]);
     expect(providerModelPresets('azure')).toEqual(providerModelPresets('openai'));
-    expect(MODEL_PRESET_NOTES['qwen4-max-preview']).toContain('Token Plan');
+    expect(MODEL_PRESET_NOTES['qwen4-max']).toContain('Token Plan');
+    expect(MODEL_PRESET_NOTES['qwen4-max-preview']).toContain('按正式版计费');
     expect(MODEL_PRESET_NOTES['gpt-6.1-sol']).toContain('Responses');
+  });
+
+  it('does not suggest the retired preview but keeps an existing mapping selectable', () => {
+    expect(providerModelPresets('qwen')).not.toContain('qwen4-max-preview');
+    expect(providerModelPresets('tokenplan')).not.toContain('qwen4-max-preview');
+    expect(BUILTIN_MODEL_ALIASES).not.toContain('qwen4-max-preview');
+    const legacyRoute = {
+      ...routes[0],
+      upstreams: [{ provider: 'openai', weight: 100, modelMapping: { 'team-chat': 'qwen4-max-preview' } }],
+    };
+    const legacy = buildModelSelectionOptions([legacyRoute], providers).find(option => option.alias === 'team-chat');
+    expect(legacy?.kind).toBe('configured');
+    expect(legacy?.binding?.targetModel).toBe('qwen4-max-preview');
+  });
+
+  it('keeps a passthrough connection selectable without an explicit alias mapping', () => {
+    const options = buildModelSelectionOptions([{
+      ...routes[0], name: 'default-ai-route', modelPredicates: [],
+      upstreams: [{ provider: 'qwen', weight: 100, modelMapping: {} }],
+    }], [{ name: 'qwen', type: 'qwen', tokenCount: 1 }]);
+    const catalog = buildModelCandidateCatalog(options);
+    expect(catalog.providers).toContain('qwen');
+    expect(catalog.modelsByProvider.qwen).toContain('qwen3.8-max');
+    expect(options.find(option => option.alias === 'qwen3.8-max')?.binding).toMatchObject({
+      providerName: 'qwen', available: false, passthrough: true,
+    });
   });
 
   it('combines configured aliases with builtin aliases', () => {

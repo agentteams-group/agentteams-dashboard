@@ -192,14 +192,15 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
     expect((model as HTMLInputElement).value).toBe('my-private-model');
   });
 
-  it('shows Qwen 4 Token Plan restrictions after choosing the model', () => {
+  it('offers the production Qwen 4 model and no retired preview preset', () => {
     renderSection('providers');
     fireEvent.click(screen.getByRole('button', { name: '添加连接' }));
     fireEvent.focus(screen.getByRole('combobox', { name: '厂商／平台' }));
     fireEvent.click(screen.getByRole('option', { name: '通义千问 (Qwen)' }));
     fireEvent.focus(screen.getByRole('combobox', { name: '模型 ID' }));
-    fireEvent.click(screen.getByRole('option', { name: 'qwen4-max-preview' }));
-    expect(screen.getByText(/仅支持 Token Plan/)).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'qwen4-max-preview' })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: 'qwen4-max' }));
+    expect(screen.getByText(/非思考 131,072 Token，思考 262,144 Token/)).toBeTruthy();
   });
 
   it('saves a MiniMax M3 mapping through the selected OpenAI-compatible regional endpoint', () => {
@@ -428,7 +429,7 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
     const model = screen.getByRole('combobox', { name: '模型 ID' });
     fireEvent.change(model, { target: { value: 'MiniMax-M3' } });
     fireEvent.click(screen.getByRole('button', { name: '测试模型 MiniMax-M3' }));
-    await screen.findByText(/模型已返回生成内容/);
+    await screen.findByText('连接测试成功，可以正常使用');
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ model: 'MiniMax-M3', token: 'new-key' });
     fireEvent.change(model, { target: { value: 'other-model' } });
     expect(screen.queryByRole('status')).toBeNull();
@@ -456,7 +457,7 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
     await screen.findByText('加入内网白名单？');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: '加入并重试' }));
-    await screen.findByText('approved model replied');
+    await screen.findByText('连接测试成功，可以正常使用');
     const probes = fetchMock.mock.calls.filter(([url]) => !String(url).includes('probe-policy'));
     expect(probes).toHaveLength(2); expect(probes[0][1]?.body).toBe(probes[1][1]?.body);
     if (mode === 'draft') {

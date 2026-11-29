@@ -25,11 +25,12 @@ describe('runtime metadata', () => {
     }
   });
 
-  it('recognises the experimental DeepSeek harness runtime end-to-end', () => {
+  it('describes DeepSeek Harness without an experimental qualifier', () => {
     expect(RUNTIME_LABELS['deepseek-harness']).toBe('DeepSeek Harness');
     const meta = getRuntimeMeta('deepseek-harness');
     expect(meta).not.toBeNull();
     expect(meta?.description).toMatch(/DeepSeek/);
+    expect(meta?.description).not.toMatch(/实验|experimental/i);
   });
 
   it('marks leftover CoPaw instances as upgrade-only', () => {

@@ -34,6 +34,13 @@ describe('Manager-owned development squad provisioning', () => {
     expect(prompt).toContain('不依赖额外安装名为 development-squad 的 Skill');
     expect(prompt).toContain('四个角色均可访问负责仓库');
   });
+  it('plans development and test design in parallel before testing and marking the PR ready', () => {
+    const prompt = developmentSquadPrompt(request);
+    expect(prompt).toContain('规划五个执行节点');
+    expect(prompt).toContain('开发并创建草稿 PR、测试设计并行');
+    expect(prompt).toContain('独立测试依赖开发和测试设计两个节点');
+    expect(prompt).toContain('最后一个节点由同一开发 Worker 负责，依赖独立测试节点');
+  });
   it('preserves an explicit model and requires verification without silently changing it', () => {
     const prompt = developmentSquadPrompt({ ...request, model: 'qwen3.8-plus' });
     expect(prompt).toContain('统一指定模型：qwen3.8-plus');

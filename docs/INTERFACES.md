@@ -244,3 +244,9 @@ Higress Console API 固定使用 `v1` 路径。`fallbackConfig` 接受 JSON 对�
 - Matrix 代理限制可访问的 homeserver 主机。
 - Higress Provider 响应不会向浏览器返回 Token 值。
 - Higress Console Cookie 仅由服务端代理转发。
+
+#### 通用 Trace 列表
+
+- `GET /api/agentteams/traces?view=summary&team=…&worker=…&page=1&hours=24`：按团队、Worker 和开始时间分页。自选起止时间用 RFC 3339 `since`（含）、`until`（不含）。返回当前页 Trace、起止时间（可判断时）、调用及失败次数、已上报 Token。用 `meta.hasMore` 翻页，`meta.totalExact=false` 时记录数只是下界。
+- 点击列表行才在弹窗请求 `GET /api/agentteams/traces/{traceId}?view=timeline&page=1`。后续页沿用返回的 `as_of`，点击某步才请求 `view=span&span_id=…`。
+- 任务视图、全量会话导出、AgentLoop 后端接口保持原样。
