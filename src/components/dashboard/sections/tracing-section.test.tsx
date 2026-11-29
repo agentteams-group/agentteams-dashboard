@@ -204,3 +204,19 @@ it.each(['codex', 'claudecode'])('queries the %s runtime without selecting an Ag
   await waitFor(() => expect(fetcher.mock.calls.some(([url]) => url.includes(`runtime=${runtime}`))).toBe(true));
   view.unmount(); client.clear();
 });
+
+it('opens a large task with the overview only and does not request the legacy bundle', async () => {
+  window.history.replaceState(null, '', '#console/governance/tracing?task=main-task&team=a');
+  const fetcher = vi.fn(async (url: string) => traceResponse(url, {
+    task_id: 'main-task', team_id: 'a', as_of: '2026-11-29T10:56:00Z', agents: [],
+    total: { traces: 4, tokens: 9403384, model_calls: 109, tool_calls: 148, error_spans: 637 },
+    metrics_available: true, scope_partial: false,
+  }));
+  vi.stubGlobal('fetch', fetcher);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(<QueryClientProvider client={client}><TracingSection /></QueryClientProvider>);
+  expect(await screen.findByLabelText('任务执行概要')).toBeTruthy();
+  expect(fetcher.mock.calls.map(([url]) => new URL(url, 'http://dashboard.test').searchParams.get('view'))).toEqual([null, 'summary']);
+  expect(fetcher.mock.calls[1][0]).toContain('/tasks/main-task/view');
+  view.unmount(); client.clear();
+});

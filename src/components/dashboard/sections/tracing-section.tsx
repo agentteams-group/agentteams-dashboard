@@ -9,8 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SectionHeader } from '@/components/dashboard/section-header';
 import { CopyButton } from '@/components/dashboard/copy-button';
-import { TaskTracePanel } from './task-trace-panel';
-import type { TaskTraceBundle } from '@/lib/task-tracing';
+import { TaskTracePanel, readTaskTraceView } from './task-trace-panel';
+import type { TaskTraceOverview } from '@/lib/task-tracing';
 import { TracingSettingsDialog } from './tracing-settings-dialog';
 import { apiUrl } from '@/lib/api-base';
 import { diagnoseTrace, summarizeTrace, traceRows, type TraceDetail, type TraceList, type TraceObservation, type TraceScope } from '@/lib/tracing-types';
@@ -62,9 +62,9 @@ function TracingView({ initial }: { initial: TracingTarget | null }) {
   const needsConfiguration = resources.data?.tracingConfigured === false;
   const tracingReady = !needsConfiguration && resources.data?.tracingEnabled !== false;
   const taskMode = Boolean(filters.task) && !filters.worker && !filters.session;
-  const taskBundle = useQuery({
-    queryKey: ['task-traces', filters.task, filters.team],
-    queryFn: ({ signal }) => read<TaskTraceBundle>(`/tasks/${encodeURIComponent(filters.task)}?${new URLSearchParams({ team: filters.team })}`, signal),
+  const taskOverview = useQuery({
+    queryKey: ['task-trace-overview', filters.task, filters.team],
+    queryFn: ({ signal }) => readTaskTraceView<TaskTraceOverview>(filters.task, filters.team, { view: 'summary' }, signal),
     enabled: taskMode && Boolean(resources.data) && !resources.error && tracingReady,
     retry: false,
   });
@@ -78,7 +78,7 @@ function TracingView({ initial }: { initial: TracingTarget | null }) {
   const detail = useQuery({
     queryKey: ['trace', selected],
     queryFn: ({ signal }) => read<TraceDetail>(`/${encodeURIComponent(selected)}`, signal),
-    enabled: Boolean(selected) && Boolean(resources.data) && !resources.error && tracingReady,
+    enabled: !taskMode && Boolean(selected) && Boolean(resources.data) && !resources.error && tracingReady,
     retry: false,
   });
   const rows = traceRows(detail.data?.observations ?? []);
@@ -128,8 +128,8 @@ function TracingView({ initial }: { initial: TracingTarget | null }) {
     finally { setExporting(false); }
   }
 
-  const header = <SectionHeader title="Tracing" meta={<span className="text-sm text-muted-foreground">{needsConfiguration ? '待配置' : resources.data?.tracingEnabled === false ? '未启用' : taskMode ? `任务链路 · ${taskBundle.data?.traces.length ?? 0} 条 Trace` : `${resources.data?.workers.length ?? 0} 个 Agent · ${list.data?.meta.totalItems ?? 0} 条执行记录`}</span>} actions={
-    <div className="flex flex-wrap items-center gap-2">{tracingReady ? <span className="hidden text-xs text-muted-foreground sm:inline">{taskMode ? '任务全量查询 · 手动刷新' : '每 10 秒自动刷新'}</span> : null}{resources.data?.canConfigure ? <TracingSettingsDialog scope={resources.data} triggerLabel={needsConfiguration ? '配置 Tracing' : tracingReady ? '可观测配置' : '启用 Tracing'} /> : null}<Button variant="outline" size="sm" onClick={() => { void resources.refetch(); if (tracingReady) { if (taskMode) void taskBundle.refetch(); else void list.refetch(); if (selected) void detail.refetch(); } }}><RefreshCw className="mr-2 h-4 w-4" />刷新</Button></div>
+  const header = <SectionHeader title="Tracing" meta={<span className="text-sm text-muted-foreground">{needsConfiguration ? '待配置' : resources.data?.tracingEnabled === false ? '未启用' : taskMode ? `任务链路 · ${taskOverview.data?.total.traces ?? 0} 条 Trace` : `${resources.data?.workers.length ?? 0} 个 Agent · ${list.data?.meta.totalItems ?? 0} 条执行记录`}</span>} actions={
+    <div className="flex flex-wrap items-center gap-2">{tracingReady ? <span className="hidden text-xs text-muted-foreground sm:inline">{taskMode ? '任务概要 · 手动刷新' : '每 10 秒自动刷新'}</span> : null}{resources.data?.canConfigure ? <TracingSettingsDialog scope={resources.data} triggerLabel={needsConfiguration ? '配置 Tracing' : tracingReady ? '可观测配置' : '启用 Tracing'} /> : null}<Button variant="outline" size="sm" onClick={() => { void resources.refetch(); if (tracingReady) { if (taskMode) void taskOverview.refetch(); else void list.refetch(); if (!taskMode && selected) void detail.refetch(); } }}><RefreshCw className="mr-2 h-4 w-4" />刷新</Button></div>
   } />;
 
   if (resources.data && !tracingReady) return <div className="space-y-5">
@@ -194,9 +194,9 @@ function TracingView({ initial }: { initial: TracingTarget | null }) {
     {filters.session ? <p className="break-all text-xs text-muted-foreground">会话：{filters.session} · 展示全部时间范围内的执行轮次</p> : null}
     {list.error ? <p role="alert" className="rounded-lg border border-destructive/30 p-4 text-sm text-destructive">{list.error.message}</p> : null}
     {taskMode ? <>
-      {taskBundle.isFetching ? <p className="rounded-xl border bg-card p-5 text-sm text-muted-foreground">正在读取任务的完整 Trace 链路…</p> : null}
-      {taskBundle.error ? <p role="alert" className="rounded-xl border p-5 text-sm text-muted-foreground">{taskBundle.error.message}</p> : null}
-      {taskBundle.data ? <TaskTracePanel key={filters.task} bundle={taskBundle.data} /> : null}
+      {taskOverview.isFetching ? <p className="rounded-xl border bg-card p-5 text-sm text-muted-foreground">正在读取任务 Trace 概要…</p> : null}
+      {taskOverview.error ? <p role="alert" className="rounded-xl border p-5 text-sm text-muted-foreground">{taskOverview.error.message}</p> : null}
+      {taskOverview.data ? <TaskTracePanel key={JSON.stringify([filters.team, filters.task])} overview={taskOverview.data} /> : null}
     </> : <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
       <div className="min-w-0 overflow-hidden rounded-lg border bg-card">
         <div className="border-b px-4 py-3 text-sm font-medium">执行记录 <span className="text-muted-foreground">{list.data?.meta.totalItems ?? 0}</span></div>

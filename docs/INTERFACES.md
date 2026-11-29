@@ -244,3 +244,11 @@ Higress Console API 固定使用 `v1` 路径。`fallbackConfig` 接受 JSON 对�
 - Matrix 代理限制可访问的 homeserver 主机。
 - Higress Provider 响应不会向浏览器返回 Token 值。
 - Higress Console Cookie 仅由服务端代理转发。
+
+#### Browser task trace views
+
+The task page calls `GET /api/agentteams/traces/tasks/{taskId}/view`, proxied to the authenticated Controller `/api/v1/tasks/{taskId}/trace-view`. Deploy the companion Controller before this Dashboard.
+
+- `view=summary`: bounded aggregate payload, per-Agent trace counts and reported usage. No individual observations are requested. If metrics are unavailable, the list of accessible Agents remains usable.
+- `view=timeline&agent=…`: one page of lightweight steps. Pass the summary's `as_of` and page keys. Infrastructure HTTP steps are hidden by default and can be included on request.
+- `view=span&trace_id=…&span_id=…`: one selected observation's detail. The browser never loads the entire task bundle for this view. Existing full-task Controller and CLI APIs are unchanged.
