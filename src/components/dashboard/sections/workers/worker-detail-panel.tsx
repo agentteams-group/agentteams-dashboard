@@ -603,10 +603,13 @@ export function WorkerDetailPanel({
         }}
         modelOptions={modelOptions}
         modelProvider={view.modelProvider}
+        originalModel={view.model || ''}
         sessionIssue={sessionIssue}
         onSubmit={() => {
           const data = { ...editForm };
           delete data.runtime;
+          if (data.model === (view.model || '')) delete data.model;
+          if (data.approvalMode === view.approvalMode) delete data.approvalMode;
           if (data.image === (view.image || '')) delete data.image;
           updateWorker.mutate({ name: view.name, data }, {
             onSuccess: () => {

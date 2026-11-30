@@ -81,6 +81,7 @@ import {
   TaskDependencies,
   TaskDetailSheet,
   TaskRoomActions,
+  TaskTraceLink,
   taskMetaQuery,
 } from './task-detail-sheet';
 
@@ -156,7 +157,13 @@ function TaskPreview({ task, tasks, project, team, onOpenDetails }: { task: Boar
   const latestProgress = detail.data?.history?.findLast(event => event.action === 'report_progress' && event.note)?.note;
   const created = task.createdAt || (detail.data?.created_at ? new Date(detail.data.created_at).getTime() : 0);
   return <div className="space-y-2">
-    <div className="space-y-2 pr-6"><StatusBadge status={task.status} progress={subtaskProgress(task, tasks)} /><h3 className="text-sm font-semibold leading-6">{task.title}</h3></div>
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <StatusBadge status={task.status} progress={subtaskProgress(task, tasks)} />
+        <TaskTraceLink task={task} teamId={task.teamId ?? project?.teamId} />
+      </div>
+      <h3 className="text-sm font-semibold leading-6">{task.title}</h3>
+    </div>
     <SubtaskProgress task={task} tasks={tasks} />
     <dl className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
       <dt className="text-muted-foreground">创建时间</dt><dd>{created > 0 ? new Date(created).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '暂未提供'}</dd>

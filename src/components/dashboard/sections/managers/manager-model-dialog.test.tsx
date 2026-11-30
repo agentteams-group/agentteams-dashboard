@@ -15,6 +15,15 @@ vi.mock('@/components/ui/dialog', () => ({
   DialogTitle: ({ children }: { children: React.ReactNode }) => <h2>{children}</h2>,
 }));
 
+vi.mock('@/components/ui/select', () => ({
+  Select: ({ children, value, onValueChange }: { children: React.ReactNode; value: string; onValueChange: (_value: string) => void }) =>
+    <select aria-label="运行时" value={value} onChange={event => onValueChange(event.target.value)}>{children}</select>,
+  SelectTrigger: () => null,
+  SelectValue: () => null,
+  SelectContent: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  SelectItem: ({ children, value }: { children: React.ReactNode; value: string }) => <option value={value}>{children}</option>,
+}));
+
 function boundOption(alias: string, providerName: string): ModelSelectionOption {
   return {
     alias,
@@ -108,6 +117,14 @@ describe('ManagerModelDialog Provider → Model', () => {
     fireEvent.click(screen.getByRole('radio', { name: '自动通过' }));
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     expect(onSubmit).toHaveBeenCalledWith('team-chat', 'provider-a', 'qwenpaw', '', 'allow');
+  });
+
+  it('preserves the saved model connection when only the runtime changes', () => {
+    const { onSubmit } = renderDialog({ model: 'team-chat' });
+    expect(providerInput()).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('运行时'), { target: { value: 'codex' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    expect(onSubmit).toHaveBeenCalledWith('team-chat', '', 'codex', '', undefined);
   });
 
   it('未选择连接时禁止保存', () => {

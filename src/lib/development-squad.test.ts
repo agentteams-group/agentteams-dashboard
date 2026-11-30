@@ -30,9 +30,18 @@ describe('Manager-owned development squad provisioning', () => {
     expect(prompt).toContain('稳定 ID 的主 Task');
     expect(prompt).toContain('request-1');
     expect(prompt).toContain('https://github.com/owner/demo');
-    expect(prompt).toContain('https://agentteams.cloud/skills/development-squad/manifest.json');
+    expect(prompt).toContain('curl -fsSL --connect-timeout 10 --max-time 30 https://agentteams.cloud/skills/development-squad/manifest.json');
+    expect(prompt).toContain('清单和角色 Skill 文件都固定用 curl 下载原文');
     expect(prompt).toContain('不依赖额外安装名为 development-squad 的 Skill');
-    expect(prompt).toContain('四个角色均可访问负责仓库');
+    expect(prompt).toContain('spec 中设置 approvalMode: allow');
+    expect(prompt).toContain('先发布四份角色 Skill 到「资产中心 → 技能」');
+    expect(prompt).toContain('agt skill publish -f <技能名>.zip');
+    expect(prompt).toContain('scope=deployment');
+    expect(prompt).toContain('/agents/global/skills/<技能名>/SKILL.md');
+    expect(prompt).toContain('push-worker-skills.sh --worker <Worker 名称> --add-skill <技能名>');
+    expect(prompt).toContain('四份均通过读回才报告 Skill 部署完成');
+    expect(prompt).toContain('配置 GitHub 授权后');
+    expect(prompt).toContain('验证通过后再开始仓库巡检');
   });
   it('plans development and test design in parallel before testing and marking the PR ready', () => {
     const prompt = developmentSquadPrompt(request);
@@ -45,6 +54,11 @@ describe('Manager-owned development squad provisioning', () => {
     const prompt = developmentSquadPrompt({ ...request, model: 'qwen3.8-plus' });
     expect(prompt).toContain('统一指定模型：qwen3.8-plus');
     expect(prompt).toContain('不要换模型');
+  });
+  it('normalizes the pasted GitHub URL before handing it to Manager', async () => {
+    await deployDevelopmentSquad({ ...request, repository: 'https://github.com/owner/demo/' });
+    expect(matrixApi.sendMessage).toHaveBeenCalledWith('https://matrix.test', 'test-only', '!manager:test',
+      expect.stringContaining('负责仓库：https://github.com/owner/demo\n'), expect.anything());
   });
   it('rejects invalid names, repositories or model text before sending', async () => {
     await expect(deployDevelopmentSquad({ ...request, repository: 'https://evil.test/repo' })).rejects.toThrow('owner/repository');

@@ -155,6 +155,7 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
   if ((teamsQuery.isError || workersQuery.isError) && !isConnected) return <ApiErrorState />;
 
   const isTopology = view === 'teams' && teamView === 'topology';
+  const deploySquadAction = location.tab === 'teams' && (<Button size="sm" variant="outline" disabled={!isConnected} onClick={() => setDevelopmentSquadOpen(true)}><Rocket className="mr-1 size-4" aria-hidden="true" />部署开发小队</Button>);
   const controls = <div className="flex min-w-0 flex-wrap items-center gap-3">{!view && <Tabs value={location.tab} onValueChange={(value) => navigate(value as TeamAgentsTab)}><TabsList aria-label="资源分类">
         <TabsTrigger value="teams">团队 <span className="text-muted-foreground tabular-nums">{teams.length}</span></TabsTrigger>
         <TabsTrigger value="agents">Agent <span className="text-muted-foreground tabular-nums">{workers.length}</span></TabsTrigger>
@@ -173,11 +174,11 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
       meta={!isDetail && controls}
       actions={isDetail ? <Button size="sm" variant="outline" onClick={() => navigate(location.tab)}>返回列表</Button> :
         <div className="flex gap-2">
-          {location.tab === 'teams' && <Button size="sm" variant="outline" disabled={!isConnected} onClick={() => setDevelopmentSquadOpen(true)}><Rocket className="mr-1 size-4" aria-hidden="true" />部署开发小队</Button>}
+          {deploySquadAction}
           <Button size="sm" onClick={() => location.tab === 'teams' ? setCreateTeamOpen(true) : setCreateWorkerOpen(true)}>{location.tab === 'teams' ? '创建团队' : '创建 Agent'}</Button>
         </div>} />}
 
-    {isTopology ? <TeamAgentsWorkbench toolbar={controls} search={search} /> : isDetail ? <div className="flex h-[calc(100dvh-15rem)] min-h-[420px] flex-col rounded-xl border bg-card">
+    {isTopology ? <TeamAgentsWorkbench toolbar={controls} extraActions={deploySquadAction} search={search} /> : isDetail ? <div className="flex h-[calc(100dvh-15rem)] min-h-[420px] flex-col rounded-xl border bg-card">
       {!selectedWorker && <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
         <h2 className="min-w-0 font-medium"><OverflowText text={`${location.edit ? '编辑' : '主页'} · ${selectedTeam?.teamName || location.team || location.agent}`} /></h2>
         {selectedTeam && <Button size="sm" variant="outline" onClick={() => setMillforgeTeam(selectedTeam.name)}>千锻 · 团队配置</Button>}

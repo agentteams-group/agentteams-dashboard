@@ -93,7 +93,9 @@ export function ManagerModelDialog({
 
   const providerHint = resolveProviderHint(draft, modelOptions);
   const providerCatalog = buildModelCandidateCatalog(modelOptions);
-  const changed = draft.trim() !== model.trim() || providerTouched || draftRuntime !== runtime || draftImage !== image || draftApprovalMode !== approvalMode;
+  const modelChanged = draft.trim() !== model.trim() || provider.trim() !== (modelProvider ?? '').trim();
+  const modelInvalid = modelChanged && (!draft.trim() || !provider.trim());
+  const changed = modelChanged || draftRuntime !== runtime || draftImage !== image || draftApprovalMode !== approvalMode;
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
@@ -157,17 +159,9 @@ export function ManagerModelDialog({
             取消
           </Button>
           <Button
-            disabled={!changed || saving || !draft.trim() || !provider.trim() || !draftRuntime}
+            disabled={!changed || saving || modelInvalid || !draftRuntime}
             onClick={() => {
-              const trimmedProvider = provider.trim();
-              // 手选优先；未手选但自动跟随 binding 得到了与现值不同的 provider
-              // 也一并下发；与现值相同 / 为空 = 不带（沿用 Controller 现值）。
-              const submittedProvider =
-                providerTouched ||
-                trimmedProvider !== (modelProvider ?? '').trim()
-                  ? trimmedProvider
-                  : '';
-              onSubmit(draft.trim(), submittedProvider || provider.trim(), draftRuntime, draftImage, draftApprovalMode);
+              onSubmit(draft.trim(), modelChanged ? provider.trim() : '', draftRuntime, draftImage, draftApprovalMode);
             }}
           >
             {saving ? (

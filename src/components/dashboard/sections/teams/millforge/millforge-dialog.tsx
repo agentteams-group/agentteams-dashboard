@@ -52,7 +52,7 @@ function MillforgeDialogBody({
       onValueChange={setActiveTab}
       className="flex min-h-0 flex-1 flex-col gap-0"
     >
-      <TabsList className="mx-4 mt-2 h-auto w-fit flex-wrap justify-start gap-1">
+      <TabsList className="mx-4 mt-2 h-auto w-fit shrink-0 flex-wrap justify-start gap-1">
         <TabsTrigger value="inject" className="h-9 px-3 text-xs">
           注入
         </TabsTrigger>
@@ -154,11 +154,11 @@ export function MillforgeDialog({
         data-testid="millforge-dialog"
         className={cn(
           'flex flex-col gap-0 overflow-hidden p-0',
-          'max-h-[80vh] w-full sm:w-[min(900px,calc(100vw-2rem))] sm:max-w-[min(900px,calc(100vw-2rem))]',
+          'h-[80dvh] w-full sm:w-[min(900px,calc(100vw-2rem))] sm:max-w-[min(900px,calc(100vw-2rem))]',
           'max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0',
         )}
       >
-        <DialogHeader className="border-b px-4 py-3 text-left">
+        <DialogHeader className="shrink-0 border-b px-4 py-3 text-left">
           <DialogTitle className="truncate text-base">千锻 — {team.name}</DialogTitle>
           <DialogDescription className="text-xs">
             注入 / 自定义团队 / 模块更新 / 注入历史
