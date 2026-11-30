@@ -15,6 +15,7 @@ import { useSectionStore } from '@/lib/section-store';
 import type { WorkflowItem } from '@/lib/a2ui/workflow';
 import type { BoardTask } from '@/hooks/use-task-board';
 import { useApiTaskBoard } from '@/hooks/use-projects';
+import { useHiddenTaskRoomIds } from '@/hooks/use-room-archive';
 import { mainTasks, subtasksOf, subtaskProgress } from '@/lib/task-hierarchy';
 import { TASK_STATUS, awaitsLeaderReview, taskStatus } from '@/lib/task-status';
 import { TaskCollaborationActions } from '../../task-collaboration-actions';
@@ -135,9 +136,20 @@ const EMPTY_TASK_BOARD: RoomTaskBoard = { tasks: [] };
 export function useRoomTaskData(roomId: string, board: RoomTaskBoard = EMPTY_TASK_BOARD) {
   const roomIds = useMemo(() => new Set([roomId]), [roomId]);
   const tasks = useTaskStore(useShallow((state) => selectTasksByRooms(state.tasks, roomIds)));
-  const roots = mainTasks(board.tasks).filter(task => task.roomId?.replace(/^room:/, '') === roomId || [task, ...subtasksOf(task, board.tasks)].some(child => child.executionRoomId?.replace(/^room:/, '') === roomId))
-    .sort((a, b) => b.createdAt - a.createdAt);
-  const snapshots = tasks.filter(task => !roots.some(root => root.runId === task.runId || root.projectId === task.runId));
+  const matches = useMemo(() => mainTasks(board.tasks).flatMap(task => {
+    const primaryRoom = task.executionRoomId?.replace(/^room:/, '');
+    const childRooms = subtasksOf(task, board.tasks).flatMap(child =>
+      child.executionRoomId ? [child.executionRoomId.replace(/^room:/, '')] : [],
+    );
+    if (task.roomId?.replace(/^room:/, '') !== roomId && primaryRoom !== roomId && !childRooms.includes(roomId)) return [];
+    return [{ task, executionRooms: primaryRoom ? [primaryRoom] : childRooms }];
+  }).sort((a, b) => b.task.createdAt - a.task.createdAt), [board.tasks, roomId]);
+  const hiddenRooms = useHiddenTaskRoomIds([...new Set(matches.flatMap(match => match.executionRooms))]);
+  const roots = matches.filter(({ executionRooms }) =>
+    executionRooms.length === 0 || executionRooms.some(id => !hiddenRooms.has(id)),
+  ).map(({ task }) => task);
+  // A Matrix snapshot must not restore a task hidden by its execution room's status.
+  const snapshots = tasks.filter(task => !matches.some(({ task: root }) => root.runId === task.runId || root.projectId === task.runId));
   return { board, roots, snapshots, count: roots.length + snapshots.length };
 }
 
