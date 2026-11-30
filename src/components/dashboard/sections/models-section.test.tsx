@@ -1,7 +1,7 @@
 'use client';
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LlmProviderResponse } from '@/lib/higress-api';
 import { ModelsSection } from './models-section';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -70,15 +70,6 @@ vi.mock('@/hooks/use-agentteams-mutations', () => ({
   useBindConsumer: () => ({ mutate: vi.fn(), mutateAsync: mutations.bindConsumer, isPending: false }),
 }));
 
-vi.mock('@/components/ui/dialog', () => ({
-  Dialog: ({ children, open }: { children: React.ReactNode; open: boolean }) => open ? <>{children}</> : null,
-  DialogContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  DialogFooter: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  DialogHeader: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  DialogTitle: ({ children }: { children: React.ReactNode }) => <h2>{children}</h2>,
-  DialogDescription: ({ children }: { children: React.ReactNode }) => <p>{children}</p>,
-}));
-
 vi.mock('@/components/ui/alert-dialog', () => ({
   AlertDialog: ({ children, open }: { children: React.ReactNode; open: boolean }) => open ? <>{children}</> : null,
   AlertDialogContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -101,12 +92,15 @@ function renderSection(tab: 'providers' | 'routes' | 'access' = 'providers') {
 }
 
 describe('ModelsSection', { timeout: 20_000 }, () => {
-  it('keeps runtime access in the header and opens the diagnostics in a popover', async () => {
+  beforeEach(() => {
     vi.stubGlobal('ResizeObserver', class {
       observe() {}
       unobserve() {}
       disconnect() {}
     });
+  });
+
+  it('keeps runtime access in the header and opens the diagnostics in a popover', async () => {
     renderSection();
     const trigger = screen.getByRole('button', { name: '运行时模型访问方式' });
     expect(trigger.closest('[data-slot="section-header"]')).not.toBeNull();
@@ -145,6 +139,19 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
     } finally {
       delete providers[0].rawConfigs;
     }
+  });
+
+  it('focuses the edit dialog title without opening the provider choices', async () => {
+    renderSection();
+    fireEvent.click(screen.getByRole('button', { name: '编辑 openai' }));
+    const title = screen.getByRole('heading', { name: '编辑模型连接 - openai' });
+    const providerType = screen.getByRole('combobox', { name: '厂商／平台' });
+
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    expect(providerType.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(providerType);
+    expect(providerType.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('retains provider form input when immediate validation fails', () => {
@@ -335,6 +342,7 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
     fireEvent.click(screen.getByRole('button', { name: '编辑 team-chat' }));
     fireEvent.click(screen.getByRole('button', { name: '保存修改' }));
     expect(mutations.updateRoute).toHaveBeenCalledWith(expect.objectContaining({ name: 'team-chat' }), expect.any(Object));
+    act(() => mutations.updateRoute.mock.calls.at(-1)![1].onSuccess());
 
     fireEvent.click(screen.getByRole('button', { name: '删除 team-chat' }));
     expect(screen.getByText('将删除 team-chat，此操作无法撤销。')).toBeTruthy();

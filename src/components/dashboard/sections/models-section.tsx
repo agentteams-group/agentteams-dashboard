@@ -229,6 +229,7 @@ function ConnectionTestDialog({ provider, onClose }: { provider: LlmProviderResp
 }
 
 function ProviderDialog({ open, provider, onOpenChange }: { open: boolean; provider: LlmProviderResponse | null; onOpenChange: (_open: boolean) => void }) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const create = useCreateModel();
   const update = useUpdateModel();
   const createRoute = useCreateAiRoute();
@@ -314,9 +315,15 @@ function ProviderDialog({ open, provider, onOpenChange }: { open: boolean; provi
   const parameters = form.requestParameters ?? readModelRequestParameters(form.originalRawConfigs?.customSettings, modelIds);
   const efforts = commonReasoningEfforts(modelIds);
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="max-h-[90vh] max-w-[95vw] overflow-y-auto sm:max-w-2xl">
+    <DialogContent
+      className="max-h-[90vh] max-w-[95vw] overflow-y-auto sm:max-w-2xl"
+      onOpenAutoFocus={editing ? (event) => {
+        event.preventDefault();
+        titleRef.current?.focus();
+      } : undefined}
+    >
       <DialogHeader>
-        <DialogTitle>{editing ? '编辑模型连接 - ' + provider?.name : '新增模型连接'}</DialogTitle>
+        <DialogTitle ref={titleRef} tabIndex={-1}>{editing ? '编辑模型连接 - ' + provider?.name : '新增模型连接'}</DialogTitle>
         <DialogDescription>保存 API 地址和密钥，再添加要使用的模型 ID。</DialogDescription>
       </DialogHeader>
       <fieldset disabled={pending || testing} className="min-w-0 space-y-4 py-2">
