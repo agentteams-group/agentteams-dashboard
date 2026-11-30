@@ -6,6 +6,7 @@ import { RoomTasksPanel } from './RoomTasksPanel';
 import { useTaskStore } from '@/lib/task-store';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { useSectionStore } from '@/lib/section-store';
+import { useMatrixStore } from '@/lib/matrix-store';
 
 const getProjectWorkflow = vi.fn();
 const board = vi.hoisted(() => ({ tasks: [] as import('@/hooks/use-task-board').BoardTask[] }));
@@ -79,6 +80,39 @@ describe('RoomTasksPanel（房间任务 tab · 底座接线）', () => {
     expect(cards[1]).toHaveTextContent('已完成的旧任务');
     expect(screen.queryByText('其他会话的新任务')).toBeNull();
   });
+  it('hides tasks with deleted or archived rooms, including matching chat snapshots', async () => {
+    useMatrixStore.setState({ isLoggedIn: true, homeserver: 'https://matrix.test', accessToken: 'test', userId: '@user:test' });
+    const base = { assignedTo: 'leader', dependsOn: [], roomId: '!room:test', createdAt: 1, completedAt: 61001, outcome: null, source: 'api', teamId: 'team' } as const;
+    board.tasks = [
+      { ...base, dependsOn: [], runId: 'removed', title: '已删除房间的任务', status: 'completed', executionRoomId: 'room:!removed:test' },
+      { ...base, dependsOn: [], runId: 'archived', title: '已归档房间的任务', status: 'cancelled', executionRoomId: '!archived:test' },
+      { ...base, dependsOn: [], runId: 'finished', title: '房间仍在的已完成任务', status: 'completed', executionRoomId: '!finished:test' },
+      { ...base, dependsOn: [], runId: 'private', title: '无权查看房间的任务', status: 'in_progress', executionRoomId: '!private:test' },
+      { ...base, dependsOn: [], runId: 'unknown', title: '暂时无法查询房间的任务', status: 'in_progress', executionRoomId: '!unknown:test' },
+      { ...base, dependsOn: [], runId: 'pending', title: '未派发任务', status: 'pending' },
+    ];
+    seedTask({ runId: 'removed', title: '已删除任务的消息快照' });
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+      const path = decodeURIComponent(new URL(input, window.location.href).pathname);
+      if (path.includes('!removed:test')) return Response.json({ errcode: 'M_NOT_FOUND' }, { status: 404 });
+      if (path.includes('!private:test')) return Response.json({ errcode: 'M_FORBIDDEN' }, { status: 403 });
+      if (path.includes('!unknown:test')) return new Response('404 page not found', { status: 404 });
+      return Response.json({ is_task_room: true, archived: path.includes('!archived:test') });
+    }));
+
+    renderPanel();
+
+    await waitFor(() => {
+      expect(screen.queryByText('已删除房间的任务')).not.toBeInTheDocument();
+      expect(screen.queryByText('已归档房间的任务')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('房间仍在的已完成任务')).toBeInTheDocument();
+    expect(screen.getByText('无权查看房间的任务')).toBeInTheDocument();
+    expect(screen.getByText('暂时无法查询房间的任务')).toBeInTheDocument();
+    expect(screen.getByText('未派发任务')).toBeInTheDocument();
+    expect(screen.queryByText('已删除任务的消息快照')).not.toBeInTheDocument();
+    expect(getProjectWorkflow).not.toHaveBeenCalled();
+  });
   it('opens the task execution room and disables collaboration before dispatch', () => {
     const base = { assignedTo: 'leader', dependsOn: [], roomId: '!room:test', createdAt: 1, outcome: null, source: 'controller' } as const;
     board.tasks = [
@@ -131,6 +165,7 @@ describe('RoomTasksPanel（房间任务 tab · 底座接线）', () => {
 
   afterEach(() => {
     cleanup();
+    useMatrixStore.setState(useMatrixStore.getInitialState());
     vi.clearAllMocks();
     vi.unstubAllGlobals();
   });

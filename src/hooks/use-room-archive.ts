@@ -1,18 +1,37 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { matrixApi, type ArchivedRoomFilters } from '@/lib/matrix-api';
+import { queryOptions, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { MatrixRequestError, matrixApi, type ArchivedRoomFilters } from '@/lib/matrix-api';
 import { useMatrixStore } from '@/lib/matrix-store';
 
-export function useRoomArchiveStatus(roomId: string) {
-  const { homeserver, accessToken, userId, isLoggedIn, syncGeneration } = useMatrixStore();
-  return useQuery({
+type RoomArchiveSession = Pick<ReturnType<typeof useMatrixStore.getState>, 'homeserver' | 'accessToken' | 'userId' | 'isLoggedIn' | 'syncGeneration'>;
+
+function isDeletedRoom(error: unknown) {
+  return error instanceof MatrixRequestError && error.status === 404 && error.errcode === 'M_NOT_FOUND';
+}
+
+function roomArchiveQuery({ homeserver, accessToken, userId, isLoggedIn, syncGeneration }: RoomArchiveSession, roomId: string) {
+  return queryOptions({
     queryKey: ['task-room-archive', homeserver, userId, syncGeneration, roomId],
     queryFn: () => matrixApi.getRoomArchiveStatus(homeserver, accessToken, roomId),
     enabled: isLoggedIn && !!homeserver && !!accessToken && !!userId,
     staleTime: 15000,
-    refetchInterval: 30000,
+    refetchInterval: query => isDeletedRoom(query.state.error) ? false : 30000,
     retry: false,
     throwOnError: false,
   });
+}
+
+export function useRoomArchiveStatus(roomId: string) {
+  const session = useMatrixStore();
+  return useQuery(roomArchiveQuery(session, roomId));
+}
+
+export function useHiddenTaskRoomIds(roomIds: string[]) {
+  const session = useMatrixStore();
+  const results = useQueries({ queries: roomIds.map(roomId => roomArchiveQuery(session, roomId)) });
+  return new Set(roomIds.filter((_, index) => {
+    const { data, error } = results[index];
+    return isDeletedRoom(error) || (data?.is_task_room && data.archived);
+  }));
 }
 
 export function useArchivedRooms(filters: ArchivedRoomFilters = {}, enabled = true) {
