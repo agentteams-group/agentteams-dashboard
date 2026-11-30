@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ChevronUp, CircleCheck, CircleX, Clock, Eye, Loader2, MessageSquareReply, RotateCcw } from 'lucide-react';
+import { Activity, AlertTriangle, ChevronUp, CircleCheck, CircleX, Clock, Eye, Loader2, MessageSquareReply, RotateCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -150,11 +150,24 @@ export function OutcomeBadge({ outcome }: { outcome: BoardTask['outcome'] }) {
   );
 }
 
+export function TaskTraceLink({ task, teamId = task.teamId }: { task: BoardTask; teamId?: string }) {
+  if (task.kind === 'project-summary') return null;
+  const query = new URLSearchParams({ task: task.parentTaskId || task.runId });
+  if (teamId) query.set('team', teamId);
+  return <Button asChild variant="ghost" size="icon" className="size-8 text-muted-foreground">
+    <a href={`#console/governance/tracing?${query}`} aria-label="查看任务 Trace" title="查看任务 Trace"
+      onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
+      <Activity className="size-3.5" aria-hidden="true" />
+    </a>
+  </Button>;
+}
+
 export function TaskRoomActions({ task, tasks = [], compact = false }: { task: BoardTask; tasks?: BoardTask[]; compact?: boolean }) {
   const queryClient = useQueryClient();
   const children = subtasksOf(task, tasks);
   return <TaskCollaborationActions task={task} tasks={tasks} compact={compact}>
       {task.roomId && <Button variant="ghost" size={compact ? 'icon' : 'sm'} className={compact ? 'size-8 text-muted-foreground' : 'text-xs text-muted-foreground'} aria-label="查看来源会话" title="查看来源会话" onKeyDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); openChatRoom(task.roomId); }}><MessageSquareReply className="size-3.5" />{!compact && '查看来源会话'}</Button>}
+      {compact && <TaskTraceLink task={task} />}
       {task.status === 'completed' && children.every(child => child.status === 'completed') && <CompletedTaskArchiveAction title={task.title} resolveRooms={async () => {
         const executionTasks = children.length ? children : [task];
         return Promise.all(executionTasks.map(async item => {
@@ -265,7 +278,10 @@ export function TaskDetailSheet({ task, tasks, onSelectTask, teamId, onClose, on
       restoreFocus();
     } : undefined}>
       <SheetHeader className="shrink-0 gap-2 border-b border-border bg-muted/30 pr-12">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="mr-auto">任务详情</span>{task && <StatusBadge status={detail.data?.status === 'submitted' ? 'submitted' : task.status} progress={progress} />}</div>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="mr-auto">任务详情</span>{task && <>
+          <StatusBadge status={detail.data?.status === 'submitted' ? 'submitted' : task.status} progress={progress} />
+          <TaskTraceLink task={task} teamId={task.teamId ?? teamId} />
+        </>}</div>
         <SheetTitle className="line-clamp-2 text-base leading-snug">{task?.title ?? '任务详情'}</SheetTitle>
         <SheetDescription className="line-clamp-1">{taskSummaryText(detail.data?.summary || detail.data?.description || task?.spec) || '查看任务状态、执行说明与交付结果'}</SheetDescription>
         {task && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="min-w-0 truncate" title={task.assignedTo}>负责人 {assignee || '待分配'}</span>{!!progress?.total && <span className="ml-auto tabular-nums">子任务 {progress.completed}/{progress.total} 已完成</span>}{duration && <span>耗时 {duration}</span>}</div>}
