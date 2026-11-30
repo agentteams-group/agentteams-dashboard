@@ -10,7 +10,7 @@ export interface SquadDeploymentResult { teamName: string; managerName: string; 
 
 export function developmentSquadPrompt(request: SquadDeploymentRequest): string {
   return `请部署开发小队，持久记录请求 ${request.requestId}，不要重复创建资源。
-请先读取官网角色清单 https://agentteams.cloud/skills/development-squad/manifest.json，按清单中的相对路径获取四份角色 Skill。使用你现有的资产管理、Worker 管理和团队管理工具完成部署，不依赖额外安装名为 development-squad 的 Skill。
+请先用终端执行 curl -fsSL --connect-timeout 10 --max-time 30 https://agentteams.cloud/skills/development-squad/manifest.json，直接下载并解析原始 JSON。清单和角色 Skill 文件都固定用 curl 下载原文；web_fetch 是网页提取工具，不适合下载这些部署文件。按清单中的相对路径获取四份角色 Skill。使用你现有的资产管理、Worker 管理和团队管理工具完成部署，不依赖额外安装名为 development-squad 的 Skill。
 小队标识：${request.name}
 负责仓库：https://github.com/${request.repository}
 四个角色统一使用 Codex runtime（codex），包括 Leader、开发、代码评审、测试。

@@ -30,7 +30,8 @@ describe('Manager-owned development squad provisioning', () => {
     expect(prompt).toContain('稳定 ID 的主 Task');
     expect(prompt).toContain('request-1');
     expect(prompt).toContain('https://github.com/owner/demo');
-    expect(prompt).toContain('https://agentteams.cloud/skills/development-squad/manifest.json');
+    expect(prompt).toContain('curl -fsSL --connect-timeout 10 --max-time 30 https://agentteams.cloud/skills/development-squad/manifest.json');
+    expect(prompt).toContain('清单和角色 Skill 文件都固定用 curl 下载原文');
     expect(prompt).toContain('不依赖额外安装名为 development-squad 的 Skill');
     expect(prompt).toContain('spec 中设置 approvalMode: allow');
     expect(prompt).toContain('先发布四份角色 Skill 到「资产中心 → 技能」');
