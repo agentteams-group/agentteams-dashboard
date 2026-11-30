@@ -209,8 +209,9 @@ function selectTab(name: RegExp) {
 beforeEach(() => { mockState.searchQuery = ''; mockState.userLevel = 3; localStorage.clear(); vi.stubGlobal('innerWidth', 1440); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it('opens the development squad template from the routed teams view', () => {
+it.each(['cards', 'topology'])('opens the development squad template from the %s teams view', (view) => {
   renderSection('#console/resources/teams', 'teams');
+  if (view === 'topology') fireEvent.click(screen.getByRole('button', { name: '拓扑' }));
   fireEvent.click(screen.getByRole('button', { name: '部署开发小队' }));
   const dialog = screen.getByRole('dialog');
   expect(within(dialog).getByText('研发 Leader')).toBeInTheDocument();

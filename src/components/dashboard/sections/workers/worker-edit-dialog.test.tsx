@@ -112,6 +112,7 @@ function Harness({
         onSubmit={() => onSubmit(value)}
         modelOptions={MODEL_OPTIONS}
         modelProvider={modelProvider}
+        originalModel={initial.model ?? 'team-chat'}
       />
     </TooltipProvider>
   );
@@ -160,6 +161,19 @@ describe('WorkerEditDialog autonomous checks', () => {
     render(<Harness initial={{ runtime: 'hermes' }} onSubmit={() => {}} />);
     expect(screen.getByRole('switch', { name: '自主巡检' })).toBeDisabled();
     expect(screen.getByText('当前运行时暂不支持自主巡检。')).toBeVisible();
+  });
+});
+
+describe('WorkerEditDialog approval', () => {
+  afterEach(cleanup);
+
+  it('saves an approval change when the existing model has no explicit connection', () => {
+    const onSubmit = vi.fn();
+    render(<Harness initial={{ runtime: 'codex', model: 'qwen3.6-plus' }} modelProvider="" basicOnly onSubmit={onSubmit} />);
+    fireEvent.click(screen.getByRole('radio', { name: '自动通过' }));
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ approvalMode: 'allow', model: 'qwen3.6-plus' }));
+    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('modelProvider');
   });
 });
 

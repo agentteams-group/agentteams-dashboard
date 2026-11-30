@@ -437,7 +437,7 @@ function StaleSelectionState({
  * 布局：≥1024 列表 + 拓扑两栏；narrow <1024 单栏，列表 ↔ 拓扑切换
  * （拓扑内「团队列表」返回）。
  */
-export function TeamAgentsWorkbench({ toolbar, search = '' }: { toolbar?: ReactNode; search?: string } = {}) {
+export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { toolbar?: ReactNode; extraActions?: ReactNode; search?: string } = {}) {
   const { data: teams, isLoading, isError, refetch, isRefetching } = useTeams();
   const { data: workers } = useWorkers();
   const { data: managers } = useManagers();
@@ -1044,7 +1044,8 @@ export function TeamAgentsWorkbench({ toolbar, search = '' }: { toolbar?: ReactN
         isRefreshing={isRefetching}
         meta={toolbar}
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {extraActions}
             <Button
               size="sm"
               variant="outline"

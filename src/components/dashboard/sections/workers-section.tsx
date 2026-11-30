@@ -524,6 +524,7 @@ export function WorkersSection() {
           name: worker.name,
           env: worker.envEditable ? (worker.env || {}) : undefined,
           model: worker.model || '',
+          approvalMode: worker.approvalMode,
           llmHeartbeatEnabled: worker.llmHeartbeatEnabled,
           runtime: worker.runtime,
           image: worker.image || '',
@@ -569,6 +570,7 @@ export function WorkersSection() {
       editForm.llmHeartbeatEnabled !== editWorker.llmHeartbeatEnabled ||
       editForm.model !== (editWorker.model || '') ||
       editForm.modelProvider !== undefined ||
+      editForm.approvalMode !== editWorker.approvalMode ||
       editForm.image !== (editWorker.image || '') ||
       editForm.agents !== (editWorker.agents || '') ||
       !arraysEqual(editForm.skills || [], editWorker.skills || []) ||
@@ -583,10 +585,12 @@ export function WorkersSection() {
     void _ignored;
     // Runtime changes go through the conditional handoff endpoint.
     delete data.runtime;
+    if (data.model === (editWorker.model || '')) delete data.model;
+    if (data.approvalMode === editWorker.approvalMode) delete data.approvalMode;
     if (data.image === (editWorker.image || '')) delete data.image;
     if (!envChanged) delete data.env;
     if (editForm.llmHeartbeatEnabled === editWorker.llmHeartbeatEnabled) delete data.llmHeartbeatEnabled;
-    warnIfModelAliasUnbound(editForm.model);
+    if (data.model) warnIfModelAliasUnbound(data.model);
     updateWorker.mutate(
       { name: editWorker.name, data: data as UpdateWorkerRequest },
       {
@@ -910,6 +914,7 @@ export function WorkersSection() {
         onSubmit={handleUpdate}
         modelOptions={modelOptions}
         modelProvider={editWorker?.modelProvider}
+        originalModel={editWorker?.model || ''}
         sessionIssue={sessionIssue}
       />
 

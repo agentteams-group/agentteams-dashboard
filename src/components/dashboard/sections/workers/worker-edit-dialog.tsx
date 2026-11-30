@@ -42,6 +42,7 @@ export function WorkerEditDialog({
   onSubmit,
   modelOptions,
   modelProvider,
+  originalModel,
   sessionIssue,
   envEditable = false,
   basicOnly = false,
@@ -57,6 +58,7 @@ export function WorkerEditDialog({
   modelOptions: ModelSelectionOption[];
   /** 控制器现值（未改不写回；只在表单里出现真变化的值）。 */
   modelProvider?: string;
+  originalModel?: string;
   sessionIssue?: string | null;
   envEditable?: boolean;
   basicOnly?: boolean;
@@ -74,6 +76,9 @@ export function WorkerEditDialog({
   }
   const modelCatalog = buildModelCandidateCatalog(modelOptions ?? []);
   const currentRuntime = value.runtime || '';
+  const model = value.model?.trim() ?? '';
+  const modelChanged = model !== originalModel?.trim() || provider.trim() !== initialProvider;
+  const modelInvalid = modelChanged && (!provider.trim() || !model);
   const handleModelChange = (nextProvider: string, nextModel: string) => {
     const trimmed = nextProvider.trim();
     setProvider(nextProvider);
@@ -181,7 +186,7 @@ export function WorkerEditDialog({
           </Button>
           <Button
             onClick={handleSubmit}
-            disabled={isPending || savingRuntime || !envValid || !provider.trim() || !value.model?.trim()}
+            disabled={isPending || savingRuntime || !envValid || modelInvalid}
           >
             {isPending || savingRuntime ? '保存中...' : '保存'}
           </Button>

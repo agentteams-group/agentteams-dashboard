@@ -256,7 +256,7 @@ export function ManagerDetailPanel({
       setSaving('model');
       setActionError(null);
       try {
-        await updateManager.mutateAsync({ name: managerName, data: { model, modelProvider: provider, runtime, image, approvalMode } });
+        await updateManager.mutateAsync({ name: managerName, data: { model, ...(provider ? { modelProvider: provider } : {}), runtime, image, approvalMode } });
         toast.success('已保存');
         setModelOpen(false);
         finishSave();
