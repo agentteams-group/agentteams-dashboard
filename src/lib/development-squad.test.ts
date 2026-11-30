@@ -33,7 +33,12 @@ describe('Manager-owned development squad provisioning', () => {
     expect(prompt).toContain('https://agentteams.cloud/skills/development-squad/manifest.json');
     expect(prompt).toContain('不依赖额外安装名为 development-squad 的 Skill');
     expect(prompt).toContain('spec 中设置 approvalMode: allow');
-    expect(prompt).toContain('先创建小队并分发 Skill');
+    expect(prompt).toContain('先发布四份角色 Skill 到「资产中心 → 技能」');
+    expect(prompt).toContain('agt skill publish -f <技能名>.zip');
+    expect(prompt).toContain('scope=deployment');
+    expect(prompt).toContain('/agents/global/skills/<技能名>/SKILL.md');
+    expect(prompt).toContain('push-worker-skills.sh --worker <Worker 名称> --add-skill <技能名>');
+    expect(prompt).toContain('四份均通过读回才报告 Skill 部署完成');
     expect(prompt).toContain('配置 GitHub 授权后');
     expect(prompt).toContain('验证通过后再开始仓库巡检');
   });

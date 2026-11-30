@@ -14,10 +14,13 @@ export function developmentSquadPrompt(request: SquadDeploymentRequest): string 
 小队标识：${request.name}
 负责仓库：https://github.com/${request.repository}
 四个角色统一使用 Codex runtime（codex），包括 Leader、开发、代码评审、测试。
-本次一键部署明确要求本小队四个 Worker 的工具审批为自动通过。使用 agt apply -f 递交 Worker YAML，在 spec 中设置 approvalMode: allow。续接同一个部署请求时，对属于该小队的现有 Worker 仅补写 approvalMode。用 agt get workers <名称> 逐个读回 approvalMode，报告真实配置。
+本次一键部署明确要求本小队四个 Worker 的工具审批为自动通过。使用 agt apply -f 递交 Worker YAML，在 spec 中设置 approvalMode: allow。续接同一个部署请求时，只补齐本小队现有 Worker 缺失的审批和角色 Skill 配置。用 agt get workers <名称> 逐个读回 approvalMode，报告真实配置。
 ${request.model?.trim() ? `四个 Agent 统一指定模型：${request.model.trim()}。先验证可用，失败时报告阻塞，不要换模型。` : '创建时使用当前集群默认模型；需要显式填写模型字段时先读取当前默认值。'}
 
-请先创建小队并分发 Skill。拉取角色 Skill、同步到部署资产库、分发并关联 Skill、创建 Team 并等待四个 Agent 就绪。已有同名资产保留编辑；无关同名资源不得覆盖；失败后可继续，报告实际步骤和阻塞。
+部署顺序：先发布四份角色 Skill 到「资产中心 → 技能」的部署级目录，再创建并分发到四个 Worker，最后创建 Team 并等待 Agent 就绪。
+1. 对清单中的每个角色，用 mc stat 检查 \${AGENTTEAMS_STORAGE_PREFIX}/agents/global/skills/<技能名>/SKILL.md。已有资产直接复用，保留已有编辑；只有明确不存在时才从官网下载并打成 ZIP，顶层为 <技能名>/，目录内保留 SKILL.md 和清单中列出的配套文件。逐个执行 agt skill publish -f <技能名>.zip，核对返回的 name 与 scope=deployment，再用 mc stat 读回发布文件。只有下载到 Manager 或复制到 Worker 工作区，不算发布到资产中心。
+2. 对每个 Worker 复用已发布的对应 Skill。仅对缺少分配或文件的 Worker，将已发布的 Skill 备好到 Manager 的 worker-skills 目录，用 worker-management 提供的 push-worker-skills.sh --worker <Worker 名称> --add-skill <技能名> 分发和登记。用 agt get workers <Worker 名称> 核对 skills，确认 \${AGENTTEAMS_STORAGE_PREFIX}/agents/<Worker 名称>/skills/<技能名>/SKILL.md 已落盘。已有正确分配和文件不重复推送。
+3. 逐个报告每份 Skill 的资产发布与 Worker 分发结果；四份均通过读回才报告 Skill 部署完成。遇到权限、发布或分发失败，保留已完成的步骤，报告具体阻塞；续接时只补缺项，不覆盖无关同名资源。
 GitHub 授权：
 ${request.githubMcp ? `Dashboard 已预配受管 GitHub MCP：${request.githubMcp}。小队创建后，对本队四个 Worker 分别运行 agt gateway mcps bind ${request.githubMcp} --worker <Worker 名称>，保留已有其他团队授权。等待同步，用 agt gateway mcps verify ${request.githubMcp} --worker <Worker 名称> 逐个读回。验证任务仓库可读再启动巡检。` : '本次未配置 GitHub MCP。请先部署小队，告知用户可回到团队页的「部署开发小队」为同一个小队配置 GitHub Token。'}
 配置 GitHub 授权后，以实际网关和目标仓库读回结果为准。尚未配置或验证失败时，保留已部署的小队并报告待授权及原因。禁止读取、索取或在聊天中复制访问密钥。验证通过后再开始仓库巡检。
