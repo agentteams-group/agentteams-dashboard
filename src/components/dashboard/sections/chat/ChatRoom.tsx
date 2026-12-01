@@ -46,6 +46,7 @@ import { isDesktopHover } from '@/lib/desktop-interactions';
 import { Button } from '@/components/ui/button';
 import { ChatComposer, type MentionEntry } from './chat-composer';
 import { getDirectExecution, executionControl, EXECUTION_KEY, markStoppedMessages } from '@/lib/direct-execution';
+import { getGroupExecutions, groupControl, groupSteerTargets, groupStopTarget, GROUP_CONTROL_EVENT } from '@/lib/group-execution';
 import { withFileReferences, type FileRef } from '@/lib/file-refs';
 import { parseOutboundCommand } from './composer-commands';
 import { useCopyToClipboard } from '@/lib/use-copy-to-clipboard';
@@ -405,6 +406,10 @@ export function ChatRoom({
     allEvents, userId, roomMembers.map(member => member.userId), workerMatrixUserIds,
   ), [allEvents, userId, roomMembers, workerMatrixUserIds]);
   const canRedirect = directExecution?.status === 'running' || directExecution?.status === 'stopping';
+  const groupExecutions = useMemo(() => getGroupExecutions(
+    taskRoom || canRedirect ? [] : allEvents, userId ?? '',
+    (workerMatrixUserIds ?? []).filter(id => roomMembers.some(member => member.userId === id)),
+  ), [allEvents, canRedirect, roomMembers, taskRoom, userId, workerMatrixUserIds]);
   const replyEnterAction = useAgentTeamsStore(state => state.replyEnterAction);
   const peerRuntime = roomRuntime ?? (directExecution ? runtimeMap[directExecution.agentId]?.runtime : undefined);
 
@@ -542,8 +547,13 @@ export function ChatRoom({
       return;
     } else {
       if (!roomId || !isLoggedIn) return;
+      const targets = !parsed && !fileRefs?.length && !trimmed.startsWith('/')
+        ? groupSteerTargets(groupExecutions,
+          (addressed.mentions ?? []).filter(mention => addressed.content.includes(mention.placeholder)).map(mention => mention.userId))
+        : undefined;
       sendOutbound({ content: addressed.content, options: _options, mentions: addressed.mentions, replyTo, msgtype, fileRefs,
-        control: canRedirect && directExecution && !trimmed.startsWith('/') ? executionControl(directExecution, 'steer') : undefined });
+        control: canRedirect && directExecution && !trimmed.startsWith('/') ? executionControl(directExecution, 'steer')
+          : targets ? groupControl('steer', targets) : undefined });
     }
     // Sending a message immediately ends the typing state, otherwise other
     // members keep seeing "typing" for up to the full timeout window.
@@ -551,12 +561,25 @@ export function ChatRoom({
     clearDraft();
     setMentions([]);
     setReplyTo(null);
-  }, [onSendMessage, roomId, isLoggedIn, homeserver, userId, sendOutbound, stopTyping, replyTo, clearDraft, membershipDenied, agentRole, workerMatrixUserIds, canRedirect, directExecution, canSend]);
+  }, [onSendMessage, roomId, isLoggedIn, homeserver, userId, sendOutbound, stopTyping, replyTo, clearDraft, membershipDenied, agentRole, workerMatrixUserIds, canRedirect, directExecution, canSend, groupExecutions]);
 
   const handleStopExecution = useCallback(() => {
     if (!directExecution || !canRedirect || !canSend || membershipDenied) return;
     void sendOutbound({ content: '停止当前执行', control: executionControl(directExecution, 'stop') });
   }, [directExecution, canRedirect, canSend, membershipDenied, sendOutbound]);
+
+  const groupStopAction = useCallback((message: DisplayMessage) => {
+    if (!canSend || !isLoggedIn || membershipDenied || onSendMessage) return undefined;
+    const target = groupStopTarget(groupExecutions, message);
+    if (!target) return undefined;
+    return () => sendMutation.mutate({ roomId, body: '终止本轮执行',
+      extra: { [GROUP_CONTROL_EVENT]: groupControl('stop', [target]) } }, {
+      onError: error => {
+        const now = Date.now();
+        pushSystemNotice({ id: now, kind: 'error', message: `终止请求发送失败：${error.message}`, createdAt: now, autoRetry: false });
+      },
+    });
+  }, [canSend, groupExecutions, isLoggedIn, membershipDenied, onSendMessage, roomId, sendMutation, pushSystemNotice]);
 
   const handleInputChange = useCallback((content: string) => {
     if (!canSend) return;
@@ -961,6 +984,7 @@ export function ChatRoom({
             _canSend={canSend && isLoggedIn && !membershipDenied}
             _onSend={handleSend}
             onReply={canSend && isLoggedIn && !membershipDenied ? handleReply : undefined}
+            stopAction={groupStopAction}
             onCopy={handleCopy}
             onOpenThread={handleOpenThread}
             onEdit={canSend ? handleEditSubmit : undefined}
