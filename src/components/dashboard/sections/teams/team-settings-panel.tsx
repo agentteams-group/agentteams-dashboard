@@ -29,20 +29,13 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TeamAssistantButton } from './team-assistant-button';
+import { TeamDeleteDialog } from './team-delete-dialog';
 import { useHumans } from '@/hooks/use-agentteams-humans';
 import { CopyButton } from '@/components/dashboard/copy-button';
 import { PhaseBadge } from '@/components/dashboard/phase-badge';
@@ -155,7 +148,6 @@ export function TeamSettingsPanel({
   const [error, setError] = useState<string | null>(null);
   const [notices, setNotices] = useState<string[]>([]);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [confirmName, setConfirmName] = useState('');
   const [deleting, setDeleting] = useState(false);
 
   const updateTeam = useUpdateTeam();
@@ -215,7 +207,7 @@ export function TeamSettingsPanel({
   };
 
   const handleDelete = async () => {
-    if (confirmName.trim() !== team.name || deleting) return;
+    if (deleting || userLevel < 3) return;
     setDeleting(true);
     // 删除前快照（插件 doDeleteTeam）：撤销 = 按快照 createTeam 重建。
     const snapshot = {
@@ -450,16 +442,13 @@ export function TeamSettingsPanel({
                   variant="destructive"
                   className="min-h-11 text-xs"
                   data-testid="danger-delete"
-                  onClick={() => {
-                    setConfirmName('');
-                    setDeleteOpen(true);
-                  }}
+                  onClick={() => setDeleteOpen(true)}
                 >
                   <Trash2 className="size-3.5" aria-hidden="true" />
                   删除团队
                 </Button>
                 <p className="text-xs text-muted-foreground">
-                  成员 Worker 保留（变为未归属）；团队房间与团队配置删除后不可恢复。
+                  删除团队配置并解除成员 Agent 的团队归属。
                 </p>
               </>
             ) : (
@@ -491,52 +480,12 @@ export function TeamSettingsPanel({
         </div>
       </Tabs>
 
-      <Dialog
-        open={deleteOpen}
-        onOpenChange={(open) => {
-          setDeleteOpen(open);
-          if (!open) setConfirmName('');
-        }}
-      >
-        <DialogContent className="max-w-[95vw] sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>删除团队 {team.name}</DialogTitle>
-            <DialogDescription>
-              团队房间与团队配置将删除；成员 Worker 保留（变为未归属）。请核对团队名后确认。
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-1.5 py-2">
-            <Label htmlFor="team-delete-confirm" className="text-xs">
-              输入团队名以确认
-            </Label>
-            <Input
-              id="team-delete-confirm"
-              className="min-h-11 text-xs sm:min-h-9"
-              value={confirmName}
-              placeholder={team.name}
-              onChange={(event) => setConfirmName(event.target.value)}
-            />
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              className="min-h-11 sm:min-h-9"
-              onClick={() => setDeleteOpen(false)}
-            >
-              取消
-            </Button>
-            <Button
-              variant="destructive"
-              className="min-h-11 sm:min-h-9"
-              data-testid="danger-delete-confirm"
-              disabled={confirmName.trim() !== team.name || deleting}
-              onClick={() => void handleDelete()}
-            >
-              {deleting ? '删除中…' : '确认删除'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {userLevel >= 3 && deleteOpen && <TeamDeleteDialog
+        teamName={team.name}
+        deleting={deleting}
+        onCancel={() => setDeleteOpen(false)}
+        onConfirm={() => void handleDelete()}
+      />}
     </div>
   );
 }
