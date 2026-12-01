@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getMatrixHomeserver, getAccessToken } from '../../../proxy-helper';
 import { READ_AUDIENCE_KEY } from '@/lib/message-read-status';
 import { CONTROL_KEY } from '@/lib/direct-execution';
+import { GROUP_CONTROL_EVENT, isGroupControl } from '@/lib/group-execution';
 
 export async function PUT(
   request: NextRequest,
@@ -34,9 +35,14 @@ export async function PUT(
       return NextResponse.json({ error: 'Invalid execution control' }, { status: 400 });
     }
 
-    const txnId = `agentteams_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const group = body[GROUP_CONTROL_EVENT];
+    if (group !== undefined && (!isGroupControl(group) || control || answer || msgtype !== 'm.text'
+      || typeof messageBody !== 'string' || !messageBody.trim() || mediaUrl || fileRefs || newContent || longMessage || artifactComment)) {
+      return NextResponse.json({ error: 'Invalid group execution control' }, { status: 400 });
+    }
+    const txnId = group ? `agentteams_group_${group.transaction_id}` : `agentteams_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const encodedRoomId = encodeURIComponent(roomId);
-    const targetUrl = `${homeserver}/_matrix/client/v3/rooms/${encodedRoomId}/send/m.room.message/${txnId}`;
+    const targetUrl = `${homeserver}/_matrix/client/v3/rooms/${encodedRoomId}/send/${group ? GROUP_CONTROL_EVENT : 'm.room.message'}/${txnId}`;
 
     const messageContent: Record<string, unknown> = {
       msgtype,
@@ -46,8 +52,9 @@ export async function PUT(
       action: control.action, run_id: control.run_id, agent_id: control.agent_id,
     };
     if (answer) messageContent['com.agentteams.answer'] = answer;
+    if (group) Object.assign(messageContent, { version: group.version, action: group.action, targets: group.targets });
 
-    if (body.track_read_status === true && relatesTo?.rel_type !== 'm.replace') {
+    if (body.track_read_status === true && group?.action !== 'stop' && relatesTo?.rel_type !== 'm.replace') {
       // Capture membership before sending; historical messages never consult
       // today's room membership. Failure only omits this optional status.
       try {

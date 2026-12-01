@@ -14,6 +14,7 @@ import { recordSearchProbe } from '@/lib/matrix-capabilities';
 import { useRuntimeMap, useHumanMatrixIds } from '@/components/dashboard/sections/chat/runtime-map-context';
 import { READ_AUDIENCE_KEY, SESSION_RECEIPT_TYPE } from '@/lib/message-read-status';
 import { isAssistantControlEvent } from '@/lib/assistant-control';
+import { isGroupSteerEvent } from '@/lib/group-execution';
 
 // Helper to get Matrix connection params
 function useMatrixParams() {
@@ -659,7 +660,7 @@ export function mergeTimelineEvents(
   currentUserId: string
 ): void {
   for (const event of events) {
-    if (event.type !== 'm.room.message') continue;
+    if (event.type !== 'm.room.message' && !isGroupSteerEvent(event)) continue;
     const formatted = formatMatrixEvent(event, currentUserId);
     if (!formatted) continue;
 
@@ -811,7 +812,7 @@ function normalizeMatrixMessageBody(body: unknown): string {
 
 export function formatMatrixEvent(event: MatrixEvent, currentUserId: string): DisplayMessage | null {
   // Only display message events
-  if (event.type !== 'm.room.message') return null;
+  if (event.type !== 'm.room.message' && !isGroupSteerEvent(event)) return null;
 
   const senderShort = event.sender.startsWith('@')
     ? event.sender.split(':')[0].slice(1)

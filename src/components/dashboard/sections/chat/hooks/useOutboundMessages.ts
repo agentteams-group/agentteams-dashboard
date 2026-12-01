@@ -10,11 +10,12 @@ import { FILE_REFS_CONTENT_KEY, type FileRef } from '@/lib/file-refs';
 import { buildAnswerContent, type ConfirmationAnswerField } from '../confirmation-reply';
 import { type LocalOutboundMessage, type ChatSystemNotice } from '../structures/MessageList';
 import type { MentionEntry } from '../chat-composer';
-import { CONTROL_KEY, type DirectControl } from '@/lib/direct-execution';
+import { CONTROL_KEY } from '@/lib/direct-execution';
+import { GROUP_CONTROL_EVENT, type ChatExecutionControl } from '@/lib/group-execution';
 import type { QueuedMessageRequest } from '@/lib/chat-message-queue';
 
 export interface OutboundMessageParams {
-  control?: DirectControl;
+  control?: ChatExecutionControl;
   content: string;
   options?: { html?: boolean };
   mentions?: MentionEntry[];
@@ -173,7 +174,7 @@ export function buildOutboundRequest(roomId: string, params: OutboundMessagePara
       ...(msgtype ? { msgtype } : {}),
       ...(fileRefs?.length ? { [FILE_REFS_CONTENT_KEY]: { refs: fileRefs } } : {}),
       ...buildAnswerContent(answer),
-      ...(control ? { [CONTROL_KEY]: control } : {}),
+      ...(control ? ('targets' in control ? { [GROUP_CONTROL_EVENT]: control } : { [CONTROL_KEY]: control }) : {}),
     },
     relatesTo: replyTo ? { 'm.in_reply_to': { event_id: replyTo.eventId || replyTo.id } }
       : referenceEventId ? { rel_type: 'm.reference', event_id: referenceEventId } : undefined,
@@ -182,7 +183,7 @@ export function buildOutboundRequest(roomId: string, params: OutboundMessagePara
 
 function buildSystemNoticeFromError(
   err: unknown,
-  payload: { content: string; mentions?: MentionEntry[]; replyTo?: DisplayMessage | null; referenceEventId?: string; answer?: ConfirmationAnswerField; control?: DirectControl },
+  payload: { content: string; mentions?: MentionEntry[]; replyTo?: DisplayMessage | null; referenceEventId?: string; answer?: ConfirmationAnswerField; control?: ChatExecutionControl },
   id: number
 ): ChatSystemNotice {
   const retryAfterMs = getRateLimitRetryDelay(err);
