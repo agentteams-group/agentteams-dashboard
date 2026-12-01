@@ -1,8 +1,9 @@
-import { createRef } from 'react';
+import { createRef, type ReactElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render as renderWithReact, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { QueryProvider } from '@/lib/query-provider';
 import { DashboardHeader } from './header';
 import { MobileQuickBar } from './mobile-quick-bar';
 
@@ -20,6 +21,10 @@ vi.mock('./command-palette', async importOriginal => ({
 }));
 
 afterEach(cleanup);
+
+function render(ui: ReactElement) {
+  return renderWithReact(ui, { wrapper: QueryProvider });
+}
 
 it('opens the shared search field from the mobile bar and forwards the query', async () => {
   const searchRef = createRef<HTMLInputElement>();
