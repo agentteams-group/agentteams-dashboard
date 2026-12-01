@@ -1,7 +1,7 @@
 'use client';
 
 import { isDesktopHover } from '@/lib/desktop-interactions';
-import { awaitsLeaderReview, taskStatus } from '@/lib/task-status';
+import { taskStatus } from '@/lib/task-status';
 
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useShallow } from 'zustand/shallow';

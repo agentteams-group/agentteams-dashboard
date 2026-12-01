@@ -249,10 +249,10 @@ it('announces loading before rendering an empty resource state', () => {
   expect(screen.queryByText('暂无团队，创建团队开始协作。')).not.toBeInTheDocument();
 });
 
-it.each(['cards', 'topology'])('opens the development squad template from the %s teams view', (view) => {
+it.each(['cards', 'topology'])('opens the development squad template from the %s teams view', async (view) => {
   renderSection('#console/resources/teams', 'teams');
   if (view === 'topology') fireEvent.click(screen.getByRole('button', { name: '拓扑' }));
-  fireEvent.click(screen.getByRole('button', { name: '部署开发小队' }));
+  fireEvent.click(await screen.findByRole('button', { name: '部署开发小队' }));
   const dialog = screen.getByRole('dialog');
   expect(within(dialog).getByText('研发 Leader')).toBeInTheDocument();
   expect(within(dialog).getByText('dev-squad-developer')).toBeInTheDocument();
