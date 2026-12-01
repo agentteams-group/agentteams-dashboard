@@ -196,6 +196,9 @@ export function TeamSettingsPanel({
           '空闲超时未确认：后端未回显该字段（controller v1.2.x 的团队 PUT 尚未接收 workerIdleTimeout）',
         );
       }
+      if (data.leaderResponsibilities !== undefined && (updated?.leaderResponsibilities ?? '') !== data.leaderResponsibilities) {
+        nextNotices.push('Leader 职责与关注事项未保存，请检查控制器版本。');
+      }
       if (data.teamName && (updated?.teamName ?? '') !== data.teamName) {
         nextNotices.push('团队名称未生效：请检查后端返回');
       }
@@ -216,6 +219,7 @@ export function TeamSettingsPanel({
       name: team.name,
       ...(team.teamName ? { teamName: team.teamName } : {}),
       ...(team.description ? { description: team.description } : {}),
+      ...(team.leaderResponsibilities ? { leaderResponsibilities: team.leaderResponsibilities } : {}),
       ...(team.leaderName ? { leader: { name: team.leaderName } } : {}),
       workerNames: (team.workerNames ?? []).filter(Boolean),
       ...(team.heartbeatEvery ? { heartbeatEvery: team.heartbeatEvery } : {}),
@@ -327,6 +331,24 @@ export function TeamSettingsPanel({
               />
             </div>
 
+            <div className="space-y-1">
+              <Label htmlFor="team-drawer-leader-responsibilities" className="text-xs">
+                Leader 职责与关注事项
+              </Label>
+              <Textarea
+                id="team-drawer-leader-responsibilities"
+                className="min-h-16 text-xs"
+                rows={3}
+                maxLength={4000}
+                aria-describedby="team-drawer-leader-responsibilities-hint"
+                value={basic.leaderResponsibilities}
+                onChange={(event) => setBasic({ ...basic, leaderResponsibilities: event.target.value })}
+              />
+              <p id="team-drawer-leader-responsibilities-hint" className="text-xs text-muted-foreground">
+                选填。Leader 每轮提醒都会检查这里的事项，也会结合近期任务和对话判断其他值得提醒的变化。
+              </p>
+            </div>
+
             {notices.length > 0 && (
               <div role="status" className="space-y-1 rounded-md border border-status-waiting/30 bg-status-waiting/10 p-2">
                 {notices.map((notice) => (
@@ -360,19 +382,20 @@ export function TeamSettingsPanel({
             </div>
             <div className="space-y-1">
               <Label htmlFor="team-drawer-heartbeat" className="text-xs">
-                Leader 自主巡检间隔（如 10m）
+                Leader 任务巡检间隔（如 5m）
               </Label>
               <Input
                 id="team-drawer-heartbeat"
                 disabled={!supportsHeartbeat}
                 className="min-h-11 text-xs sm:min-h-9"
                 value={basic.heartbeatEvery}
-                placeholder="如 10m（留空 = 清空）"
+                placeholder="如 5m（留空 = 清空）"
                 onChange={(event) =>
                   setBasic({ ...basic, heartbeatEvery: event.target.value })
                 }
               />
-              {!supportsHeartbeat && <p className="text-xs text-muted-foreground">当前 Leader 的运行时尚未报告自主巡检能力。</p>}
+              <p className="text-xs text-muted-foreground">检查团队任务中的阻塞、待确认和待验证状态。助手提醒的周期在会话的「提醒」中设置。</p>
+              {!supportsHeartbeat && <p className="text-xs text-muted-foreground">当前 Leader 的运行时尚未报告任务巡检能力。</p>}
             </div>
             {showPeerMentions && (
               <div className="flex min-h-11 items-center gap-2">

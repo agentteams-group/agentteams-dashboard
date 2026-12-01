@@ -27,6 +27,7 @@ export interface TeamMemberRow {
 export interface TeamBasicDraft {
   teamName: string;
   description: string;
+  leaderResponsibilities: string;
   workerIdleTimeout: string;
   peerMentions?: boolean;
   /** 心跳间隔（如 "10m"）；留空 = 清空回 Controller 默认。 */
@@ -134,6 +135,7 @@ export function buildBasicDraft(team: TeamResponse): TeamBasicDraft {
   return {
     teamName: team.teamName || '',
     description: team.description || '',
+    leaderResponsibilities: team.leaderResponsibilities ?? '',
     workerIdleTimeout: team.workerIdleTimeout || '',
     peerMentions: typeof team.peerMentions === 'boolean' ? team.peerMentions : undefined,
     heartbeatEvery: team.heartbeatEvery || '',
@@ -151,6 +153,8 @@ export function buildBasicUpdate(
   const teamName = draft.teamName.trim();
   if (teamName && teamName !== (team.teamName || '')) data.teamName = teamName;
   if (draft.description !== (team.description || '')) data.description = draft.description;
+  const responsibilities = draft.leaderResponsibilities.trim();
+  if (responsibilities !== (team.leaderResponsibilities ?? '')) data.leaderResponsibilities = responsibilities;
   const idle = draft.workerIdleTimeout.trim();
   if (idle !== (team.workerIdleTimeout || '').trim()) data.workerIdleTimeout = idle;
   if (

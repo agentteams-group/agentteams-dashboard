@@ -60,6 +60,10 @@ describe('Manager-owned development squad provisioning', () => {
     expect(prompt).toContain('AGENTS.md 已落盘');
     expect(prompt).toContain('由 Leader 使用自己的身份');
     expect(prompt).toContain('agt assistant remember-business --team dev-team');
+    expect(prompt).toContain('每轮助手提醒都用已授权的 GitHub MCP');
+    expect(prompt).toContain('使用当前助手提醒周期');
+    expect(prompt).not.toContain('每 30 分钟');
+    expect(prompt).not.toContain('spec.leaderResponsibilities');
   });
   it('preserves an explicit model and requires verification without silently changing it', () => {
     const prompt = developmentSquadPrompt({ ...request, model: 'qwen3.8-plus' });

@@ -68,7 +68,7 @@ export function AssistantReminderSettings({ team, manager, roomId }: { team?: st
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild><Button size="sm" variant="ghost" aria-label="提醒设置" title="提醒设置"><BellRing className="size-4" /><span className="hidden lg:inline">提醒</span></Button></PopoverTrigger>
     <PopoverContent align="end" className="w-80 space-y-4">
-      <div><h3 className="font-medium">助手提醒</h3><p className="mt-1 text-sm text-muted-foreground">定时检查你关注的内容，有新信息才在这个会话提醒你。</p></div>
+      <div><h3 className="font-medium">助手提醒</h3><p className="mt-1 text-sm text-muted-foreground">{team ? 'Leader 会结合团队职责、近期任务和对话，在有值得跟进的变化时主动提醒你。' : '定时检查你关注的内容，有新信息才在这个会话提醒你。'}</p></div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {view ? <>
         <div className="flex items-center justify-between"><label htmlFor={`${id}-enabled`} className="text-sm">定时提醒</label><Switch id={`${id}-enabled`} checked={enabled} onCheckedChange={setEnabled} disabled={saving} /></div>
