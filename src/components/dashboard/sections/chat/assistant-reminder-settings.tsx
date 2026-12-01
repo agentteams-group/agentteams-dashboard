@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { apiUrl } from '@/lib/api-base';
+import { useMatrixStore } from '@/lib/matrix-store';
 
 interface ReminderView {
   owner: string;
@@ -23,6 +24,7 @@ export function AssistantReminderSettings({ team, manager, roomId }: { team?: st
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const id = useId();
+  const chatToken = useMatrixStore(state => state.accessToken);
   const scope = new URLSearchParams(team ? { team } : { manager: manager ?? 'default' }).toString();
   const endpoint = apiUrl(`/api/agentteams/assistant/context?${scope}`);
 
@@ -33,7 +35,10 @@ export function AssistantReminderSettings({ team, manager, roomId }: { team?: st
     setError('');
     void (async () => {
       try {
-        const response = await fetch(endpoint, { cache: 'no-store', signal: controller.signal });
+        const response = await fetch(endpoint, {
+          cache: 'no-store', signal: controller.signal,
+          headers: chatToken ? { Authorization: `Bearer ${chatToken}` } : undefined,
+        });
         if (!response.ok) throw new Error(response.status === 403 ? '只有该会话的管理员可以调整提醒。' : '暂时无法读取提醒设置，请稍后重试。');
         const current = await response.json() as ReminderView;
         if (current.roomId !== roomId) throw new Error('会话已更新，请刷新后重新打开。');
@@ -47,7 +52,7 @@ export function AssistantReminderSettings({ team, manager, roomId }: { team?: st
       }
     })();
     return () => controller.abort();
-  }, [open, endpoint, roomId]);
+  }, [open, endpoint, roomId, chatToken]);
 
   async function save() {
     if (!view) return;
@@ -55,7 +60,10 @@ export function AssistantReminderSettings({ team, manager, roomId }: { team?: st
     setError('');
     try {
       const response = await fetch(endpoint, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        method: 'PUT', headers: {
+          'Content-Type': 'application/json',
+          ...(chatToken ? { Authorization: `Bearer ${chatToken}` } : {}),
+        },
         body: JSON.stringify({ owner: view.owner, revision: view.revision, enabled, everySeconds: Math.round(hours * 3600) }),
       });
       if (!response.ok) throw new Error(response.status === 409 ? '配置或助手已更新，请关闭后重新打开再修改。' : '提醒设置保存失败，请稍后重试。');
