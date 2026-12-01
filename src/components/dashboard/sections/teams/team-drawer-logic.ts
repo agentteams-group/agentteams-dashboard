@@ -162,7 +162,7 @@ export function buildBasicUpdate(
   }
   // 心跳间隔 / 子代理默认模型：与插件 doCfg 同语义——trim 后发送，留空 = null（清空）。
   const heartbeat = draft.heartbeatEvery.trim();
-  if (heartbeat !== (team.heartbeatEvery || '').trim()) data.heartbeatEvery = heartbeat || null;
+  if (heartbeat !== (team.heartbeatEvery || '').trim()) data.heartbeatEvery = heartbeat;
   const subagent = draft.subagentModel.trim();
   if (subagent !== (team.subagentModel || '').trim()) data.subagentModel = subagent || null;
   return { ...data, ...diffLlmTuning(pickLlmTuning(team), llmDraft) };
