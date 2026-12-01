@@ -321,7 +321,7 @@ export function DashboardHeader({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-        {passwordOpen && <AdminPasswordDialog resume={adminPassword.data?.pending} onClose={() => {
+        {passwordOpen && <AdminPasswordDialog resume={adminPassword.data?.pending} managerRestartRequired={adminPassword.data?.managerRestartRequired ?? true} onClose={() => {
           setPasswordOpen(false);
           void adminPassword.refetch();
         }} onChanged={() => {

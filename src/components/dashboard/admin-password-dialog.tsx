@@ -11,10 +11,12 @@ export interface AdminPasswordStatus {
   available: boolean;
   username?: string;
   pending?: boolean;
+  managerRestartRequired?: boolean;
 }
 
-export function AdminPasswordDialog({ resume, onClose, onChanged }: {
+export function AdminPasswordDialog({ resume, managerRestartRequired, onClose, onChanged }: {
   resume?: boolean;
+  managerRestartRequired: boolean;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -58,7 +60,7 @@ export function AdminPasswordDialog({ resume, onClose, onChanged }: {
     <DialogContent className="sm:max-w-md">
       <DialogHeader>
         <DialogTitle>修改管理员密码</DialogTitle>
-        <DialogDescription>修改成功后，请使用新密码重新登录。Docker／Podman 部署中的 Manager 可能短暂重启。</DialogDescription>
+        <DialogDescription>修改成功后，请使用新密码重新登录。{managerRestartRequired ? 'Docker／Podman 部署中的 Manager 可能短暂重启。' : null}</DialogDescription>
       </DialogHeader>
       {resume && <p role="status" className="text-sm text-muted-foreground">有一笔改密尚未完成，请输入上次使用的旧密码和新密码继续。</p>}
       <form className="space-y-4" onSubmit={event => { event.preventDefault(); void changePassword(); }}>
