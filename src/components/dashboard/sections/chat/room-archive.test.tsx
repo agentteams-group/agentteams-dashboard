@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { ArchivedRoomsDialog, CompletedTaskArchiveAction, RoomArchiveAction } from './room-archive';
+import { ArchivedRoomsDialog, TaskArchiveAction, RoomArchiveAction } from './room-archive';
 import { MatrixRequestError } from '@/lib/matrix-api';
 const mocks = vi.hoisted(() => ({ list: vi.fn(), status: vi.fn(), change: vi.fn(), remove: vi.fn() }));
 vi.mock('@/hooks/use-room-archive', () => ({ useArchivedRooms: mocks.list, useRoomArchiveStatus: mocks.status, useSetRoomArchived: () => ({ mutate: mocks.change, mutateAsync: mocks.change }), useDeleteArchivedRoom: () => ({ mutate: mocks.remove }) }));
@@ -14,10 +14,10 @@ beforeEach(() => { mocks.list.mockReturnValue({ data: { rooms: [] }, isSuccess: 
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); });
 describe('Controller-authorized task room controls', () => {
   it('archives every execution room of a completed task without opening chat', async () => {
-    render(<CompletedTaskArchiveAction title="示例任务" resolveRooms={async () => ['!one:test', '!two:test', '!one:test']} />);
+    render(<TaskArchiveAction title="示例任务" resolveRooms={async () => ['!one:test', '!two:test', '!one:test']} />);
     const trigger = screen.getByRole('button', { name: '归档任务 示例任务' });
     fireEvent.click(trigger);
-    const confirmation = screen.getByRole('alertdialog', { name: '归档已完成的任务？' });
+    const confirmation = screen.getByRole('alertdialog', { name: '归档任务？' });
     expect(confirmation).toHaveTextContent('历史消息和产物会保留');
     expect(mocks.change).not.toHaveBeenCalled();
     fireEvent.click(within(confirmation).getByRole('button', { name: '确认归档' }));

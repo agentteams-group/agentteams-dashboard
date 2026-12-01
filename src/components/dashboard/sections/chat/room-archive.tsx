@@ -77,7 +77,7 @@ function RoomActionConfirm({ trigger, title, description, action, destructive, o
   </Popover>;
 }
 
-export function CompletedTaskArchiveAction({ title, resolveRooms }: { title: string; resolveRooms: () => Promise<string[]> }) {
+export function TaskArchiveAction({ title, active = false, resolveRooms }: { title: string; active?: boolean; resolveRooms: () => Promise<string[]> }) {
   const change = useSetRoomArchived();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,9 +96,9 @@ export function CompletedTaskArchiveAction({ title, resolveRooms }: { title: str
   };
   return <span className="inline-flex flex-wrap items-center gap-1" onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
     <RoomActionConfirm
-      trigger={<Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" aria-label={`归档任务 ${title}`} title="归档已完成任务，保留历史消息和产物" disabled={busy}><Archive className="size-3.5" />{busy ? '归档中…' : '归档'}</Button>}
-      title="归档已完成的任务？"
-      description="历史消息和产物会保留，所有成员将停止同步该任务的协作房间。"
+      trigger={<Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" aria-label={`归档任务 ${title}`} title="归档任务，保留历史消息和产物" disabled={busy}><Archive className="size-3.5" />{busy ? '归档中…' : '归档'}</Button>}
+      title="归档任务？"
+      description={`${active ? '任务仍在进行。' : ''}历史消息和产物会保留，所有成员将停止同步该任务的协作房间。`}
       action="确认归档"
       onConfirm={() => void archive()}
     />
