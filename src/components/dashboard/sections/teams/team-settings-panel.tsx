@@ -254,12 +254,14 @@ export function TeamSettingsPanel({
     <div data-slot="team-drawer-body" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden">
       {(chrome === 'full' || tab === 'basic') && <div className="flex shrink-0 items-center gap-2 border-b px-4 py-3">
         {chrome === 'full' && <><Users className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{team.name}</span>
-        <PhaseBadge kind="team" phase={team.phase} className="shrink-0" /></>}
-        {tab === 'basic' && <Button size="sm" data-testid="basic-save" disabled={saving} onClick={() => void handleSaveBasic()}>
-          {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Check className="size-3.5" aria-hidden="true" />}
-          保存基本信息
-        </Button>}
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">{team.name}</span></>}
+        <div className="flex min-h-8 shrink-0 items-center gap-2">
+          {chrome === 'full' && <PhaseBadge kind="team" phase={team.phase} />}
+          {tab === 'basic' && <Button size="sm" data-testid="basic-save" disabled={saving} onClick={() => void handleSaveBasic()}>
+            {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Check className="size-3.5" aria-hidden="true" />}
+            保存基本信息
+          </Button>}
+        </div>
       </div>}
 
       <Tabs value={tab} onValueChange={(next) => {
