@@ -819,10 +819,17 @@ export function ChatRoom({
   const handleSendConfirmation = useCallback((content: string, sender?: string, eventId?: string, answer?: ConfirmationAnswerField): Promise<boolean> => {
     if (membershipDenied) return Promise.resolve(false);
     const reply = buildConfirmationReply(content, sender, workerMatrixUserIds, Boolean(answer));
+    const original = !answer && eventId && allEvents.find(event => event.event_id === eventId && event.sender === sender);
+    const reminder = original ? original.content['org.agentteams.assistant_reminder'] as { recipient?: string } | undefined : undefined;
+    if (original && currentUserId && reminder?.recipient === currentUserId) {
+      // Reminder choices continue the conversation via a native Matrix reply.
+      const replyTo = formatMatrixEvent(original, currentUserId);
+      if (replyTo) return sendOutbound({ ...reply, replyTo });
+    }
     // answer 为空时只发自然语言（v1 工具确认 / 启发式卡），非空时额外带
     // com.agentteams.answer，让运行时能按 confirmation_id 对上本次选择。
     return sendOutbound({ ...reply, referenceEventId: eventId, answer: answer ? { ...answer, agent_id: sender } : undefined });
-  }, [sendOutbound, workerMatrixUserIds, membershipDenied]);
+  }, [sendOutbound, workerMatrixUserIds, membershipDenied, allEvents, currentUserId]);
 
   const handleCancelLocal = useCallback((message: DisplayMessage) => {
     removeLocal(message.id);

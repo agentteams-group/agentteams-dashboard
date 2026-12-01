@@ -719,6 +719,34 @@ describe('ChatRoom HITL reply correlation', () => {
       expect.anything(),
     );
   });
+
+  it('shows analysis above a reminder choice card and sends the choice as a reply to the reminder', () => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true, homeserver: 'https://hs.test', accessToken: 'tok' });
+    const reminder = { title: '研发团队助手', recipient: '@me:test' };
+    const analysis = 'Issue #42 的导出验收标准缺少空数据场景，可能导致回归。';
+    mocks.roomMessagesChunk.push(
+      { event_id: '$reminder', sender: '@agent:test', type: 'm.room.message', origin_server_ts: Date.now(),
+        content: { msgtype: 'm.text', body: `${analysis}\n\n下一步怎么处理？\n1. 为 Issue #42 创建跟进任务\n2. 先补齐验收标准\n3. 暂不跟进`,
+          'org.agentteams.assistant_reminder': reminder } },
+      { event_id: '$info', sender: '@agent:test', type: 'm.room.message', origin_server_ts: Date.now() + 1,
+        content: { msgtype: 'm.text', body: 'PR #43 已通过回归并合并。', 'org.agentteams.assistant_reminder': reminder } },
+    );
+
+    renderChatRoom();
+    const summary = screen.getByText(analysis);
+    const card = screen.getByRole('group', { name: '干预请求' });
+    expect(summary.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('PR #43 已通过回归并合并。')).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole('radio', { name: '为 Issue #42 创建跟进任务' }));
+    fireEvent.click(within(card).getByRole('button', { name: /提交选择/ }));
+    expect(mocks.sendMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.stringContaining('为 Issue #42 创建跟进任务'),
+        relatesTo: { 'm.in_reply_to': { event_id: '$reminder' } },
+      }),
+      expect.anything(),
+    );
+  });
 });
 
 describe('takeRoomSearchDeepLink（B-1：面板命中带回的检索词）', () => {

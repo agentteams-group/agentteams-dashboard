@@ -14,7 +14,7 @@ describe('assistant reminders', () => {
     ingestAssistantReminders('!assistant:test', [event], '@alice:test', true);
     expect(toast).toHaveBeenCalledOnce();
     expect(toast).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
-      position: 'bottom-right', closeButton: true, action: expect.objectContaining({ label: '查看提醒' }),
+      position: 'top-center', closeButton: true, action: expect.objectContaining({ label: '查看提醒' }),
     }));
     const action = vi.mocked(toast).mock.calls[0][1]?.action;
     if (!action || typeof action !== 'object' || !('onClick' in action)) throw new Error('missing reminder action');
@@ -22,6 +22,13 @@ describe('assistant reminders', () => {
     expect(window.location.hash).toBe('#workbench/space/!assistant:test');
     expect(useSectionStore.getState().reminderTarget).toEqual({ roomId: '!assistant:test', eventId: '$digest' });
     expect(useNotificationStore.getState().notifications[0].read).toBe(true);
+  });
+  it('shows the analysis summary in the toast without the choice list', () => {
+    const body = '[Issue #42](https://example.test/42) 的导出验收标准缺少空数据场景，可能导致回归。\n\n接下来怎么处理？\n1. 创建任务\n2. 暂不跟进';
+    ingestAssistantReminders('!assistant:test', [{ ...event, content: { ...event.content, body } }], '@alice:test', true);
+    expect(toast).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+      description: 'Issue #42 的导出验收标准缺少空数据场景，可能导致回归。',
+    }));
   });
   it('keeps one notification across repeated sync batches with its conversation target', () => {
     for (let i = 0; i < 2; i++) ingestAssistantReminders('!assistant:test', [event], '@alice:test', false);
