@@ -11,7 +11,7 @@ import { SectionHeader } from '@/components/dashboard/section-header';
 import { OverflowText } from '@/components/dashboard/overflow-text';
 import { ListPagination, useListPagination } from '@/components/dashboard/list-pagination';
 import { ApiErrorState } from '@/components/dashboard/api-error-state';
-import { useCreateTeam, useCreateWorker } from '@/hooks/use-agentteams-mutations';
+import { useCreateTeam, useCreateWorker, useDeleteTeam } from '@/hooks/use-agentteams-mutations';
 import { useHumans } from '@/hooks/use-agentteams-humans';
 import { useModelSelection } from '@/hooks/use-model-selection';
 import { useTeams } from '@/hooks/use-agentteams-teams';
@@ -22,6 +22,7 @@ import { currentHashParams, hashForSection, type TeamAgentsTab } from '@/lib/nav
 import type { CreateTeamRequest, CreateWorkerRequest } from '@/lib/agentteams-api';
 import { teamHumanMembers } from '@/lib/agentteams-api';
 import { TeamCreateDialog } from '../teams/team-create-dialog';
+import { TeamDeleteDialog } from '../teams/team-delete-dialog';
 import { DevelopmentSquadDialog } from '../teams/development-squad-dialog';
 import { TeamSettingsPanel } from '../teams/team-settings-panel';
 import { MillforgeDialog } from '../teams/millforge/millforge-dialog';
@@ -66,10 +67,12 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
   const queryClient = useQueryClient();
   const createTeam = useCreateTeam();
   const createWorker = useCreateWorker();
+  const deleteTeam = useDeleteTeam();
   const [location, setLocation] = useState<ReturnType<typeof readLocation>>({ tab: view ?? 'teams', team: null, agent: null, edit: false, view: null });
   const [search, setSearch] = useState('');
   const [teamView, setTeamView] = useState<'cards' | 'topology'>('cards');
   const [createTeamOpen, setCreateTeamOpen] = useState(false);
+  const [deleteTeamName, setDeleteTeamName] = useState<string | null>(null);
   const [developmentSquadOpen, setDevelopmentSquadOpen] = useState(false);
   const [createWorkerOpen, setCreateWorkerOpen] = useState(false);
   const [newTeam, setNewTeam] = useState<CreateTeamRequest>(EMPTY_TEAM);
@@ -203,7 +206,14 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
                 <dt className="pt-1 text-muted-foreground">Team Admin</dt><dd className="h-7 min-w-0">{team.admin?.name ? humanChip(team.admin.name) : '未设置'}</dd>
                 <dt className="pt-1 text-muted-foreground">Leader</dt><dd className="h-7 min-w-0">{team.leaderName ? agentChip(team.leaderName) : '未设置'}</dd>
               </dl>
-            </CardContent><div className="flex shrink-0 items-center justify-end gap-2 border-t border-border/60 px-5 py-3"><Button variant="outline" size="sm" onClick={() => navigate('teams', 'team', team.name)}>详情</Button><Button variant="outline" size="sm" onClick={() => navigate('teams', 'team', team.name, true)}>编辑</Button></div></Card>;
+            </CardContent>
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border/60 px-5 py-3">
+                <Button variant="outline" size="sm" onClick={() => navigate('teams', 'team', team.name)}>详情</Button>
+                <Button variant="outline" size="sm" onClick={() => navigate('teams', 'team', team.name, true)}>编辑</Button>
+                {userLevel >= 3 && <Button variant="outline" size="sm" className="text-destructive hover:text-destructive"
+                  aria-label={`删除团队 ${team.teamName || team.name}`} onClick={() => setDeleteTeamName(team.name)}>删除</Button>}
+              </div>
+            </Card>;
           })}
           {teamRows.length === 0 && <p className="py-12 text-sm text-muted-foreground">{query ? '没有匹配的团队' : '暂无团队，创建团队开始协作。'}</p>}
         </div> : <div className={RESOURCE_CARD_GRID} aria-label="Agent 卡片">
@@ -214,6 +224,13 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
         </div>}
       {!teamsQuery.isLoading && !workersQuery.isLoading && <ListPagination {...(location.tab === 'teams' ? teamPage : agentPage)} label={location.tab === 'teams' ? '团队' : 'Agent'} />}
     </>}
+
+    {userLevel >= 3 && deleteTeamName && <TeamDeleteDialog
+      teamName={deleteTeamName}
+      deleting={deleteTeam.isPending}
+      onCancel={() => setDeleteTeamName(null)}
+      onConfirm={() => deleteTeam.mutate(deleteTeamName, { onSuccess: () => setDeleteTeamName(null) })}
+    />}
 
     <DevelopmentSquadDialog open={developmentSquadOpen} onOpenChange={setDevelopmentSquadOpen} onRequested={result => {
       setDevelopmentSquadOpen(false);

@@ -3,6 +3,7 @@
 import { useRef, useEffect, useState, useMemo } from 'react';
 import Image from 'next/image';
 import type { RefObject } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '@/components/theme/theme-provider';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import {
@@ -16,11 +17,13 @@ import {
   Settings,
   Menu,
   ImageIcon,
+  KeyRound,
   LogOut,
   ChevronRight,
 } from 'lucide-react';
 import { isComposing, isDesktopHover } from '@/lib/desktop-interactions';
-import { apiUrl } from '@/lib/api-base';
+import { apiUrl, requestJson } from '@/lib/api-base';
+import { useMatrixStore } from '@/lib/matrix-store';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -44,6 +47,7 @@ import { CommandPalette, useGlobalSearch, type SearchResult } from './command-pa
 import { openChatRoom } from '@/lib/open-chat-room';
 import { AccountAvatar } from './account-avatar';
 import { AvatarEditor } from './avatar-editor';
+import { AdminPasswordDialog, type AdminPasswordStatus } from './admin-password-dialog';
 import type { WorkerResponse, TeamResponse, ManagerResponse, HumanResponse } from '@/lib/agentteams-api';
 
 interface DashboardHeaderProps {
@@ -98,6 +102,7 @@ export function DashboardHeader({
   const waitingForQuery = !!query.trim() && query !== debouncedQuery;
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
 
   const searchResults = useGlobalSearch(query.trim() ? debouncedQuery : '', workers, teams, managers, humans, {
     enabled: paletteOpen && !waitingForQuery,
@@ -105,6 +110,13 @@ export function DashboardHeader({
   });
   const userLevel = useAgentTeamsStore((s) => s.userLevel);
   const sessionUser = useAgentTeamsStore((s) => s.sessionUser);
+  const adminPassword = useQuery({
+    queryKey: ['admin-password-status', sessionUser],
+    queryFn: () => requestJson<AdminPasswordStatus>(apiUrl('/api/agentteams/admin/password')),
+    enabled: !!sessionUser && userLevel === 3,
+    retry: false,
+    throwOnError: false,
+  });
 
   // 退出登录：清服务端 session（at_dash_sess + 残留 _hi_sess）→ 回登录页。
   const handleLogout = () => {
@@ -297,6 +309,11 @@ export function DashboardHeader({
                 <ImageIcon className="mr-2 h-4 w-4" />
                 更换我的头像
               </DropdownMenuItem>
+              {userLevel === 3 && adminPassword.data?.available && adminPassword.data.username === sessionUser &&
+                <DropdownMenuItem onSelect={() => setPasswordOpen(true)}>
+                  <KeyRound className="mr-2 h-4 w-4" aria-hidden="true" />
+                  修改管理员密码
+                </DropdownMenuItem>}
               <DropdownMenuItem onClick={handleLogout} className="text-red-600 dark:text-red-400 focus:text-red-600 dark:focus:text-red-400">
                 <LogOut className="mr-2 h-4 w-4" />
                 退出登录
@@ -304,6 +321,13 @@ export function DashboardHeader({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
+        {passwordOpen && <AdminPasswordDialog resume={adminPassword.data?.pending} managerRestartRequired={adminPassword.data?.managerRestartRequired ?? true} onClose={() => {
+          setPasswordOpen(false);
+          void adminPassword.refetch();
+        }} onChanged={() => {
+          useMatrixStore.getState().logout();
+          handleLogout();
+        }} />}
 
         <Tooltip>
           <TooltipTrigger asChild>

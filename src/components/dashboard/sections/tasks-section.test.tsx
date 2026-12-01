@@ -33,9 +33,10 @@ vi.mock('@/hooks/use-agentteams-workers', () => ({
 vi.mock('@/hooks/use-room-archive', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/hooks/use-room-archive')>();
   const data = { rooms: [] };
-  return { ...actual, useArchivedRooms: () => ({ data }) };
+  return { ...actual, useArchivedRooms: () => ({ data }), useSetRoomArchived: () => ({ mutateAsync: roomNavigation.archive }) };
 });
-vi.mock('@/hooks/use-projects', () => ({
+vi.mock('@/hooks/use-projects', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/hooks/use-projects')>(),
   useApiTaskBoard: () => ({
     projects: [FAKE_PROJECT],
     tasks: viewPreference.tasks,
@@ -65,7 +66,7 @@ vi.mock('@/lib/hitl-inbox', () => ({
   useHitlInboxStore: { getState: () => ({ takePendingProjectKey: () => null }) },
 }));
 const viewPreference = vi.hoisted(() => ({ value: 'projects', tasks: [] as import('@/hooks/use-task-board').BoardTask[], live: {} as Record<string, import('@/lib/task-store').TaskEntry> }));
-const roomNavigation = vi.hoisted(() => ({ open: vi.fn(), joined: ['!execution:test'] as string[] }));
+const roomNavigation = vi.hoisted(() => ({ open: vi.fn(), archive: vi.fn().mockResolvedValue(undefined), joined: ['!execution:test'] as string[] }));
 vi.mock('@/lib/open-chat-room', () => ({ openChatRoom: roomNavigation.open }));
 vi.mock('@/hooks/use-chat-room-access', () => ({ useChatRoomAccess: () => ({ state: 'joined', joinedRooms: roomNavigation.joined }) }));
 // 视图模式/选中项目持久化：直接给 projects 视图 + 选中 proj-1
@@ -94,6 +95,8 @@ const renderSection = () => {
     </QueryClientProvider>,
   );
 };
+const taskCard = (title: RegExp, queries: Pick<typeof screen, 'getAllByRole'> = screen) =>
+  queries.getAllByRole('button', { name: title }).find(button => button.hasAttribute('aria-pressed'))!;
 
 describe('任务看板项目视图：右栏详情独立滚动（9/17 验收反馈）', () => {
   it('does not roll accepted subtask progress back when an older completion message is replayed', () => {
@@ -121,7 +124,7 @@ describe('任务看板项目视图：右栏详情独立滚动（9/17 验收反�
     expect(within(flow).queryByText('分析筛选规则')).toBeNull();
     expect(within(flow).queryByText('实现筛选接口')).toBeNull();
     expect(within(flow).getByText(/子任务 1\/2 已完成/)).toBeInTheDocument();
-    const card = within(flow).getByRole('button', { name: /交付优先级筛选/ });
+    const card = taskCard(/交付优先级筛选/, within(flow));
     const traceLink = within(card).getByRole('link', { name: '查看任务 Trace' });
     expect(traceLink).toHaveAttribute('href', '#console/governance/tracing?task=main&team=team');
     fireEvent.keyDown(traceLink, { key: 'Enter' });
@@ -201,7 +204,7 @@ it('puts the task title before subtask progress and hides an identical task ID',
     { ...base, runId: 'child', parentTaskId: 'delivery-01', title: '实现功能', status: 'completed' },
   ];
   renderSection();
-  const card = screen.getByRole('button', { name: /delivery-01/ });
+  const card = taskCard(/delivery-01/);
   const title = within(card).getByText('delivery-01');
   const progress = within(card).getByLabelText('子任务进度');
   expect(title.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -212,7 +215,7 @@ it('opens the selected task detail and keeps populated groups at a fixed height'
   viewPreference.tasks = [{ runId: 'task-demo', title: '检查交付文件', status: 'in_progress', assignedTo: '分析助手', projectId: 'proj-1', roomId: '', dependsOn: [], createdAt: 0, outcome: null, source: 'api' }];
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ summary: '核对分析结论和原始文件', status: 'submitted', deliverables: ['报告.md'] }), { status: 200 })));
   renderSection();
-  const card = screen.getByRole('button', { name: /检查交付文件/ });
+  const card = taskCard(/检查交付文件/);
   expect(card.closest('[class*="h-[360px]"]')).not.toBeNull();
   expect(within(card).queryByText('进行中')).toBeNull();
   expect(within(card).getByLabelText('任务正在执行')).toHaveClass('motion-safe:animate-spin');
@@ -236,7 +239,7 @@ it('separates lifecycle columns from attention states and places submitted tasks
   const attention = screen.getByRole('region', { name: '需要关注' });
   expect(within(flow).getAllByText(/^(待办|已派发|进行中|待验收|已完成)$/).map(el => el.textContent)).toEqual(['待办', '已派发', '进行中', '待验收', '已完成']);
   expect(within(attention).getAllByText(/^(阻塞|需修订|失败)$/).map(el => el.textContent)).toEqual(['阻塞', '需修订', '失败']);
-  const card = within(flow).getByRole('button', { name: /待确认的报告/ });
+  const card = taskCard(/待确认的报告/, within(flow));
   expect(card.closest('[class*="h-[360px]"]')).toHaveTextContent('待验收');
   expect(within(card).queryByLabelText('任务正在执行')).toBeNull();
   cleanup();
@@ -263,6 +266,7 @@ describe('task collaboration room entry', () => {
     viewPreference.live = {};
     roomNavigation.joined = ['!execution:test'];
     roomNavigation.open.mockClear();
+    roomNavigation.archive.mockClear();
     vi.unstubAllGlobals();
   });
   function task() {
@@ -288,13 +292,13 @@ describe('task collaboration room entry', () => {
     const client = makeQueryClient();
     const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}><TooltipProvider>{children}</TooltipProvider></QueryClientProvider>;
     const { rerender } = render(<TasksSection />, { wrapper });
-    const card = screen.getByRole('button', { name: /执行分析/ });
+    const card = taskCard(/执行分析/);
     const previousColumn = card.closest('[class*="h-[360px]"]')!;
     expect(previousColumn).toHaveTextContent('已派发');
     viewPreference.tasks = viewPreference.tasks.map(item => ({ ...item, status: 'in_progress' }));
     rerender(<TasksSection />);
     await waitFor(() => expect(within(previousColumn as HTMLElement).queryByRole('button', { name: /执行分析/ })).toBeNull());
-    expect(screen.getByRole('button', { name: /执行分析/ }).closest('[class*="h-[360px]"]')).toHaveTextContent('进行中');
+    expect(taskCard(/执行分析/).closest('[class*="h-[360px]"]')).toHaveTextContent('进行中');
     expect(previousColumn.isConnected).toBe(true);
   });
   it('disables an undispatched task room with an explicit reason and makes no metadata request', () => {
@@ -318,7 +322,7 @@ describe('task collaboration room entry', () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
     renderSection();
-    fireEvent.focus(screen.getByRole('button', { name: /执行分析/ }));
+    fireEvent.focus(taskCard(/执行分析/));
     const preview = await screen.findByRole('dialog', { name: '任务预览：执行分析' });
     expect(within(preview).getByText('任务尚未派发，协作房间未创建')).toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
@@ -352,6 +356,54 @@ describe('task collaboration room entry', () => {
     await vi.waitFor(() => expect(roomNavigation.open).toHaveBeenLastCalledWith('!execution:test', 'task-room'));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+  it('cancels a running main task and offers archive independently of its status', async () => {
+    task();
+    Object.assign(viewPreference.tasks[0], { kind: 'main', teamId: 'team', executionRoomId: '!execution:test' });
+    const fetch = vi.fn().mockImplementation(async () => Response.json({ projection: 'applied' }));
+    vi.stubGlobal('fetch', fetch);
+    renderSection();
+    fireEvent.click(screen.getByRole('button', { name: '取消任务 执行分析' }));
+    const dialog = screen.getByRole('dialog', { name: '取消任务' });
+    const confirm = within(dialog).getByRole('button', { name: '确认取消' });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: ' 需求变更 ' } });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/agentteams/tasks/task-room/cancel/?team=team',
+      expect.objectContaining({ method: 'POST', body: '{"reason":"需求变更"}' })));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '归档任务 执行分析' }));
+    const archive = screen.getByRole('alertdialog', { name: '归档任务？' });
+    expect(archive).toHaveTextContent('任务仍在进行');
+    fireEvent.click(within(archive).getByRole('button', { name: '确认归档' }));
+    await waitFor(() => expect(roomNavigation.archive).toHaveBeenCalledWith({ roomId: '!execution:test', archived: true }));
+  });
+  it('cancels only eligible executions of a project card and archives its task rooms', async () => {
+    task();
+    viewPreference.value = 'kanban';
+    const base = { ...viewPreference.tasks[0], teamId: 'team', projectId: 'proj-1' };
+    viewPreference.tasks = [
+      { ...base, runId: 'proj-1', kind: 'project-summary', title: '项目交付' },
+      { ...base, runId: 'active', parentTaskId: 'proj-1', executionRoomId: '!execution:test' },
+      { ...base, runId: 'done', status: 'completed', parentTaskId: 'proj-1', executionRoomId: '!done:test' },
+    ];
+    const fetch = vi.fn().mockImplementation(async (_url: string, options: RequestInit) =>
+      Response.json(options.method === 'POST' ? {} : { submission_id: 'submission-1' }));
+    vi.stubGlobal('fetch', fetch);
+    renderSection();
+    fireEvent.click(screen.getByRole('button', { name: '取消任务 项目交付' }));
+    const dialog = screen.getByRole('dialog', { name: '取消项目任务' });
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: '项目调整' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: '确认取消' }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/agentteams/projects/proj-1/tasks/active/cancel?team=team',
+      expect.objectContaining({ method: 'POST', body: '{"reason":"项目调整","submissionId":"submission-1"}' })));
+    expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1);
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '归档任务 项目交付' }));
+    fireEvent.click(within(screen.getByRole('alertdialog', { name: '归档任务？' })).getByRole('button', { name: '确认归档' }));
+    await waitFor(() => expect(roomNavigation.archive).toHaveBeenCalledTimes(2));
+    expect(roomNavigation.archive).toHaveBeenCalledWith({ roomId: '!execution:test', archived: true });
+    expect(roomNavigation.archive).toHaveBeenCalledWith({ roomId: '!done:test', archived: true });
+  });
   it('opens a lazy preview on focus with real dependencies, assignees and no invented creation time', async () => {
     task();
     viewPreference.tasks.push({ ...viewPreference.tasks[0], runId: 'task-dev', title: '实现修复', assignedTo: '开发助手', status: 'pending', dependsOn: ['task-room'] });
@@ -359,7 +411,7 @@ describe('task collaboration room entry', () => {
     vi.stubGlobal('fetch', fetch);
     renderSection();
     expect(fetch).not.toHaveBeenCalled();
-    const card = screen.getByRole('button', { name: /执行分析/ });
+    const card = taskCard(/执行分析/);
     fireEvent.focus(card);
     const preview = await screen.findByRole('dialog', { name: '任务预览：执行分析' });
     expect(await within(preview).findByText('已完成需求核对')).toBeInTheDocument();
@@ -370,7 +422,7 @@ describe('task collaboration room entry', () => {
     expect(within(preview).getByRole('button', { name: /实现修复/ })).toBeInTheDocument();
     fireEvent.click(within(preview).getByRole('button', { name: /实现修复/ }));
     expect(within(preview).getByText('所选任务：实现修复')).toBeInTheDocument();
-    expect(within(preview).getByRole('button', { name: /执行分析/ })).toHaveAttribute('data-current', 'true');
+    expect(within(preview).getByRole('button', { name: /执行分析 ·/ })).toHaveAttribute('data-current', 'true');
     fireEvent.click(within(preview).getByRole('button', { name: '查看完整详情' }));
     expect(await screen.findByRole('dialog', { name: '执行分析' })).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -390,7 +442,7 @@ describe('task collaboration room entry', () => {
     vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(new Response('{}', { status: 200 }))));
     renderSection();
     expect(screen.getByRole('button', { name: '归档任务 执行分析' })).toBeVisible();
-    fireEvent.focus(screen.getAllByRole('button', { name: /执行分析/ }).find(element => element.hasAttribute('aria-pressed'))!);
+    fireEvent.focus(taskCard(/执行分析/));
     const preview = await screen.findByRole('dialog', { name: '任务预览：执行分析' });
     const project = within(preview).getByRole('region', { name: '项目整体进度' });
     expect(project).toHaveTextContent('测试项目');
@@ -404,7 +456,7 @@ describe('task collaboration room entry', () => {
     const fetch = vi.fn().mockImplementation(() => Promise.resolve(new Response('{"summary":"正在核对"}', { status: 200 })));
     vi.stubGlobal('fetch', fetch);
     renderSection();
-    const card = screen.getByRole('button', { name: /执行分析/ });
+    const card = taskCard(/执行分析/);
     fireEvent.pointerEnter(card, { pointerType: 'mouse' });
     fireEvent.pointerLeave(card);
     await new Promise(resolve => setTimeout(resolve, 280));
@@ -437,7 +489,7 @@ describe('task collaboration room entry', () => {
     const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ room_id: '!execution:test', summary: '协作详情已加载' }), { status: 200 }));
     vi.stubGlobal('fetch', fetch);
     renderSection();
-    fireEvent.click(screen.getByRole('button', { name: /执行分析/ }));
+    fireEvent.click(taskCard(/执行分析/));
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findAllByText('协作详情已加载');
     fireEvent.click(within(dialog).getByRole('button', { name: '进入协作房间' }));

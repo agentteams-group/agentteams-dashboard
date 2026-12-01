@@ -19,7 +19,7 @@
 // the controller schema changes.
 
 import { ApiError, NetworkError } from '@/lib/api-error';
-import { extractErrorDetail, requestJson } from './api-base';
+import { apiUrl, extractErrorDetail, requestJson } from './api-base';
 
 export type ProjectStatus = 'planning' | 'active' | 'paused' | 'completed' | 'unknown';
 
@@ -314,7 +314,7 @@ export function replanProject(
 export function cancelProjectTask(
   projectId: string,
   taskId: string,
-  options: { reason: string; replacementTaskId?: string; teamId?: string },
+  options: { reason: string; replacementTaskId?: string; submissionId?: string; teamId?: string },
 ): Promise<WorkflowResponse> {
   const base = `${PROJECTS_URL}/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}/cancel`;
   const url = options.teamId
@@ -323,7 +323,15 @@ export function cancelProjectTask(
   return requestPost<WorkflowResponse>(url, {
     reason: options.reason,
     ...(options.replacementTaskId ? { replacementTaskId: options.replacementTaskId } : {}),
+    ...(options.submissionId ? { submissionId: options.submissionId } : {}),
   });
+}
+
+export function cancelMainTask(taskId: string, reason: string, teamId?: string) {
+  const team = teamId ? `?team=${encodeURIComponent(teamId)}` : '';
+  return requestPost<{ projection: 'applied' | 'pending' }>(
+    apiUrl(`/api/agentteams/tasks/${encodeURIComponent(taskId)}/cancel${team}`), { reason },
+  );
 }
 
 // ----- project intervention history -----

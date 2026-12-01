@@ -1,108 +1,19 @@
 'use client';
 
 import { useState } from 'react';
-import { Ban, Loader2, ChevronDown } from 'lucide-react';
-import { toast } from 'sonner';
+import { ChevronDown } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Textarea } from '@/components/ui/textarea';
-import { Button } from '@/components/ui/button';
-import { useCancelProjectTask } from '@/hooks/use-projects';
 import { getTaskArtifactUrl, type WorkflowTaskDetail } from '@/lib/agentteams-projects-api';
 import {
   NODE_STATUS_COLOR,
   NODE_STATUS_LABEL,
   normalizeNodeStatus,
   UNCANCELLABLE_STATUSES,
-  toastMutationError,
 } from './workflow-config';
 import { ArtifactLink } from './artifact-link';
 import { MetaEditorEntry } from './meta-editor';
 import { ReleaseControls } from './release-controls';
-
-/** Cancel button for one task row (POST .../tasks/{taskId}/cancel).
- * Renders only for non-terminal tasks; opens a reason dialog. */
-function CancelTaskButton({
-  projectId,
-  taskId,
-  teamId,
-}: {
-  projectId: string;
-  taskId: string;
-  teamId?: string;
-}) {
-  const cancelMutation = useCancelProjectTask();
-  const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState('');
-
-  const handleCancel = () => {
-    cancelMutation.mutate(
-      // Button is disabled while reason is blank; the controller also
-      // 400s on an empty reason as a second line of defense.
-      { projectId, taskId, teamId, reason: reason.trim() },
-      {
-        onSuccess: () => {
-          setOpen(false);
-          setReason('');
-          toast.success('任务已取消', { description: '团队已收到取消通知' });
-        },
-        onError: (err) => toastMutationError('取消任务', err),
-      },
-    );
-  };
-
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        disabled={cancelMutation.isPending}
-        className="inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-red-500/30 bg-red-500/5 text-red-700 dark:text-red-400 hover:bg-red-500/15 transition-colors disabled:opacity-50"
-        title="取消任务"
-      >
-        <Ban className="h-3 w-3" />
-        取消
-      </button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>取消任务</DialogTitle>
-            <DialogDescription>
-              任务将标记为 cancelled，团队会收到取消通知。原因必填。
-            </DialogDescription>
-          </DialogHeader>
-          <Textarea
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="取消原因（必填）"
-            rows={3}
-            className="text-sm"
-          />
-          <DialogFooter>
-            <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
-              关闭
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleCancel}
-              disabled={cancelMutation.isPending || !reason.trim()}
-            >
-              {cancelMutation.isPending && <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />}
-              确认取消
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
+import { TaskCancelAction } from '../task-cancel-action';
 
 /** One task's TaskMeta row: status/assignee/result + artifact download
  *  links (result_path + each deliverable, via the artifact proxy). */
@@ -159,7 +70,7 @@ export function TaskDetailRow({
           </span>
         )}
         {cancellable && (
-          <CancelTaskButton projectId={projectId} taskId={task.task_id} teamId={teamId} />
+          <TaskCancelAction title={task.summary ?? task.task_id} target={{ projectId, taskIds: [task.task_id], teamId }} compact />
         )}
         {hasExtra && (
           <button

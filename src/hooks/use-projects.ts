@@ -6,6 +6,7 @@ import {
   pauseProject,
   resumeProject,
   replanProject,
+  cancelMainTask,
   cancelProjectTask,
   type ProjectSummary,
   type WorkflowResponse,
@@ -158,28 +159,34 @@ export function useReplanProject() {
   });
 }
 
-/** Cancel a single task in a project, then refresh list + detail. */
-export function useCancelProjectTask() {
+export type TaskCancellationTarget =
+  | { taskId: string; teamId?: string }
+  | { projectId: string; taskIds: string[]; teamId?: string };
+
+export function useCancelTask(target: TaskCancellationTarget) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (args: {
-      projectId: string;
-      taskId: string;
-      teamId?: string;
-      reason: string;
-      replacementTaskId?: string;
-    }) =>
-      cancelProjectTask(args.projectId, args.taskId, {
-        reason: args.reason,
-        replacementTaskId: args.replacementTaskId,
-        teamId: args.teamId,
-      }),
-    onSuccess: (workflow, args) => {
-      queryClient.setQueryData(
-        ['agentteams-project-workflow', args.teamId ?? 'any', args.projectId],
-        workflow,
-      );
-      invalidateProjectQueries(queryClient, args.projectId, args.teamId);
+    mutationFn: async (reason: string) => {
+      if (!('projectId' in target)) return cancelMainTask(target.taskId, reason, target.teamId);
+
+      const team = target.teamId ? `?team=${encodeURIComponent(target.teamId)}` : '';
+      // Project executions share the same workflow revision, so cancel them in order.
+      for (const taskId of target.taskIds) {
+        const meta = await requestJson<{ submission_id?: string }>(
+          apiUrl(`/api/agentteams/tasks/${encodeURIComponent(taskId)}/meta${team}`),
+        );
+        await cancelProjectTask(target.projectId, taskId, { reason, teamId: target.teamId, submissionId: meta.submission_id });
+      }
+      return { projection: 'applied' as const };
+    },
+    onSettled: () => {
+      if ('projectId' in target) invalidateProjectQueries(queryClient, target.projectId, target.teamId);
+      else void queryClient.invalidateQueries({ queryKey: ['agentteams-project-workflow'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentteams-task-index'] });
+      void queryClient.invalidateQueries({ queryKey: ['team-tasks'] });
+      for (const taskId of 'projectId' in target ? target.taskIds : [target.taskId]) {
+        void queryClient.invalidateQueries({ queryKey: ['task-detail', taskId] });
+      }
     },
   });
 }

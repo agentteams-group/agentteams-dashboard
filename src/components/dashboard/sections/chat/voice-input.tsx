@@ -87,6 +87,7 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
 
   const start = async () => {
     if (phase !== 'idle' || disabled) return;
+    setSettingsOpen(false);
     setError(null);
     if (!globalThis.isSecureContext) {
       setError('语音输入需要 HTTPS 或 localhost，请使用安全地址打开 Dashboard');
@@ -98,7 +99,6 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
     }
     const current = ++generation.current;
     setPhase('requesting');
-    setSettingsOpen(false);
     onBusyChange(true);
 
     const fail = (message: string) => {
@@ -190,10 +190,13 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
     }
   };
 
+  const recording = phase === 'recording';
+  const processing = phase === 'requesting' || phase === 'transcribing';
+  const actionLabel = recording ? '完成录音' : processing ? '语音处理中' : '开始录音';
+
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1">
+    <div className="flex min-w-0 items-center justify-end gap-1">
       {phase === 'idle' ? (
-        <>
         <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
           <PopoverTrigger asChild>
             <Button variant="ghost" size="sm" className="h-8 w-7 shrink-0 p-0 text-muted-foreground"
@@ -227,34 +230,29 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
             <p className="text-muted-foreground">本地模型首次使用需要加载，之后会缓存。每次最多录制 60 秒，转写后可编辑再发送。</p>
             {!dashscopeAvailable && <p className="text-muted-foreground">请管理员在「设置 → 后端 → 语音识别」配置百炼 API Key 后启用。</p>}
             {provider === 'dashscope' && <p className="text-muted-foreground">录音将发送至百炼，按管理员配置的服务计费。</p>}
-            <Button size="sm" className="w-full gap-2" onClick={start} disabled={disabled}>
-              <Mic className="h-4 w-4" />开始录音
-            </Button>
           </PopoverContent>
         </Popover>
-        <Button ref={voiceTrigger} variant="ghost" size="sm" className="h-8 w-8 shrink-0 p-0 text-muted-foreground" disabled={disabled}
-          aria-label="语音输入" title={`语音输入（${provider === 'local' ? '本地免费' : '百炼付费'}）`}
-          aria-haspopup="dialog" aria-expanded={settingsOpen}
-          onClick={() => setSettingsOpen(true)}>
-          <Mic className="h-4 w-4" />
-        </Button>
-        </>
       ) : (
         <>
-          {phase === 'recording' ? (
-            <Button variant="ghost" size="sm" className="h-7 gap-1 px-1.5 text-red-600" onClick={finishRecording} aria-label="完成录音">
-              <Square className="h-3 w-3 fill-current" /> {seconds}s · 完成
-            </Button>
-          ) : <Loader2 className="h-4 w-4 shrink-0 animate-spin" />}
-          <span role="status" className="max-w-36 truncate text-xs text-muted-foreground" title={progress}>
-            {phase === 'requesting' ? '等待麦克风权限…' : phase === 'recording' ? `${provider === 'local' ? '本地免费' : '百炼付费'} · 录音中` : progress}
+          <span role="status" className="min-w-0 max-w-36 truncate text-xs text-muted-foreground" title={phase === 'transcribing' ? progress : undefined}>
+            {recording ? <>录音中<span aria-hidden="true"> · {seconds}s</span> · {provider === 'local' ? '本地免费' : '百炼付费'}</>
+              : phase === 'requesting' ? '等待麦克风权限…' : progress}
           </span>
           <Button variant="ghost" size="sm" className="h-7 w-7 shrink-0 p-0" onClick={cancel} aria-label="取消语音输入" title="取消语音输入">
             <X className="h-4 w-4" />
           </Button>
         </>
       )}
-      {error && <span role="alert" className="max-w-60 text-xs text-destructive">{error}</span>}
+      {error && <span role="alert" className="min-w-0 max-w-60 text-xs text-destructive">{error}</span>}
+      <Button ref={voiceTrigger} type="button" variant="ghost" size="sm"
+        className={`h-8 w-8 shrink-0 p-0 ${recording ? 'rounded-full bg-neutral-200 text-black hover:bg-neutral-300 hover:text-black dark:hover:bg-neutral-300' : 'text-muted-foreground'}`}
+        disabled={phase === 'idle' && disabled} aria-disabled={processing || undefined} aria-busy={processing || undefined}
+        aria-label={actionLabel} title={phase === 'idle' ? `开始录音（${provider === 'local' ? '本地免费' : '百炼付费'}）` : actionLabel}
+        onClick={recording ? finishRecording : start}>
+        {recording ? <Square className="size-3 fill-current" aria-hidden="true" />
+          : processing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          : <Mic className="h-4 w-4" aria-hidden="true" />}
+      </Button>
     </div>
   );
 }

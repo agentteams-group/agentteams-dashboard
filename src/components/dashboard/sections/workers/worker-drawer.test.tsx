@@ -192,11 +192,25 @@ it('keeps the heartbeat switch read-only for non-admin viewers', async () => {
   expect(await screen.findByRole('switch', { name: '自主巡检' })).toBeDisabled();
 });
 
-it.each(['qwenpaw', 'hermes', 'deepseek-harness', 'claudecode', 'codex'] as const)('disables unsupported standard heartbeat for %s', async (runtime) => {
+it.each(['qwenpaw', 'hermes', 'deepseek-harness', 'claudecode', 'codex'] as const)('disables autonomous checks before a compatible %s image reports readiness', async (runtime) => {
   renderDrawerFor({ ...worker, runtime, envEditable: true, llmHeartbeatEnabled: true });
   expect(screen.getByRole('switch', { name: '自主巡检' })).toBeDisabled();
-  expect(screen.getByText('当前运行时暂不支持自主巡检。')).toBeVisible();
+  expect(screen.getByText('等待运行时就绪并上报自主巡检能力。旧版镜像需升级。')).toBeVisible();
   expect(screen.queryByText('模型调优')).not.toBeInTheDocument();
+});
+
+it.each(['qwenpaw', 'hermes', 'deepseek-harness', 'claudecode', 'codex'] as const)('writes the canonical autonomous checks switch for %s', async (runtime) => {
+  const target: WorkerResponse = { ...worker, runtime, envEditable: true, autonomousChecksAvailable: true, autonomousChecksEnabled: false };
+  const update = vi.spyOn(agentteamsApi, 'updateWorker').mockImplementation(async (_name, data) => {
+    detailState.worker = { ...target, ...data };
+    return detailState.worker as WorkerResponse;
+  });
+  renderDrawerFor(target);
+  const toggle = await screen.findByRole('switch', { name: '自主巡检' });
+  expect(toggle).toBeEnabled();
+  fireEvent.click(toggle);
+  await waitFor(() => expect(update).toHaveBeenCalledWith('worker-a', { autonomousChecksEnabled: true }));
+  await waitFor(() => expect(screen.getByRole('switch', { name: '自主巡检' })).toBeChecked());
 });
 
 const CARDS: Array<{ title: string; content: string }> = [

@@ -92,6 +92,7 @@ const mockState = vi.hoisted(() => ({
   modelOptions: [] as ModelSelectionOption[],
 }));
 const refetchTeams = vi.hoisted(() => vi.fn());
+const deleteTeamMutation = vi.hoisted(() => vi.fn());
 
 vi.mock('@/hooks/use-agentteams-teams', () => ({
   useTeams: () => ({
@@ -127,7 +128,7 @@ vi.mock('@/hooks/use-agentteams-mutations', () => {
     useCreateTeam: hook,
     useCreateWorker: hook,
     useUpdateTeam: hook,
-    useDeleteTeam: hook,
+    useDeleteTeam: () => ({ ...hook(), mutate: deleteTeamMutation }),
     useUpdateWorker: hook,
     useDeleteWorker: hook,
     useWakeWorker: hook,
@@ -206,7 +207,7 @@ function renderSection(hash = '#console/resources/team-agents?tab=teams', view?:
 function selectTab(name: RegExp) {
   fireEvent.mouseDown(screen.getByRole('tab', { name }), { button: 0, ctrlKey: false });
 }
-beforeEach(() => { mockState.searchQuery = ''; mockState.userLevel = 3; localStorage.clear(); vi.stubGlobal('innerWidth', 1440); });
+beforeEach(() => { mockState.searchQuery = ''; mockState.userLevel = 3; deleteTeamMutation.mockReset(); localStorage.clear(); vi.stubGlobal('innerWidth', 1440); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it.each(['cards', 'topology'])('opens the development squad template from the %s teams view', (view) => {
@@ -219,6 +220,43 @@ it.each(['cards', 'topology'])('opens the development squad template from the %s
   expect(within(dialog).getByText('dev-squad-reviewer')).toBeInTheDocument();
   expect(within(dialog).getByText('dev-squad-tester')).toBeInTheDocument();
   expect(within(dialog).getByPlaceholderText('留空使用当前集群默认模型')).toBeInTheDocument();
+});
+
+it('deletes the selected team from its card only after confirming its identifier', async () => {
+  deleteTeamMutation.mockImplementation((_name, options) => options.onSuccess());
+  renderSection('#console/resources/teams', 'teams');
+  fireEvent.click(screen.getByRole('button', { name: '删除团队 Beta' }));
+  const dialog = screen.getByRole('dialog', { name: '删除团队 beta' });
+  const input = within(dialog).getByLabelText('输入团队名以确认');
+  const confirm = within(dialog).getByRole('button', { name: '确认删除' });
+  expect(confirm).toBeDisabled();
+  fireEvent.change(input, { target: { value: 'alpha' } });
+  expect(confirm).toBeDisabled();
+  expect(deleteTeamMutation).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: 'beta' } });
+  fireEvent.click(confirm);
+  expect(deleteTeamMutation).toHaveBeenCalledExactlyOnceWith('beta', expect.objectContaining({ onSuccess: expect.any(Function) }));
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+});
+
+it('does not expose team deletion to a non-admin user', () => {
+  mockState.userLevel = 2;
+  renderSection('#console/resources/teams', 'teams');
+  expect(screen.getAllByRole('button', { name: '详情' })).toHaveLength(2);
+  expect(screen.queryByRole('button', { name: /删除团队/ })).toBeNull();
+});
+
+it('cancels a team card deletion and clears the confirmation input', () => {
+  renderSection('#console/resources/teams', 'teams');
+  const button = screen.getByRole('button', { name: '删除团队 Alpha' });
+  fireEvent.click(button);
+  const dialog = screen.getByRole('dialog', { name: '删除团队 alpha' });
+  fireEvent.change(within(dialog).getByLabelText('输入团队名以确认'), { target: { value: 'alpha' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: '取消' }));
+  expect(dialog).not.toBeInTheDocument();
+  expect(deleteTeamMutation).not.toHaveBeenCalled();
+  fireEvent.click(button);
+  expect(screen.getByLabelText('输入团队名以确认')).toHaveValue('');
 });
 
 describe('Teams page view switch', () => {

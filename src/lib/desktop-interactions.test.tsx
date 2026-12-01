@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, act } from '@testing-library/react';
-import { isComposing, useDesktopInputFocus, useHoverOpen } from './desktop-interactions';
+import { isComposing, useCompositionTracking, useHoverOpen } from './desktop-interactions';
 
 function Harness() {
-  useDesktopInputFocus();
+  useCompositionTracking();
   const hover = useHoverOpen({});
   return <><input aria-label="first" /><textarea aria-label="second" /><input aria-label="readonly" readOnly />
     <button {...hover.triggerProps}>选择</button>{hover.open && <div {...hover.contentProps}><button>选项</button></div>}</>;
@@ -18,11 +18,12 @@ function mouseOver(element: HTMLElement) {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('desktop interactions', () => {
-  it('focuses text inputs on mouse hover without changing their content', () => {
+  it('keeps focus on the field being edited when the pointer passes over another input', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     render(<Harness />);
     const input = screen.getByLabelText('first');
-    mouseOver(input);
+    input.focus();
+    mouseOver(screen.getByLabelText('second'));
     expect(document.activeElement).toBe(input);
     mouseOver(screen.getByLabelText('readonly'));
     expect(document.activeElement).toBe(input);
@@ -38,8 +39,9 @@ describe('desktop interactions', () => {
     mouseOver(screen.getByLabelText('second'));
     expect(document.activeElement).toBe(input);
     fireEvent.compositionEnd(input);
+    expect(isComposing()).toBe(false);
     mouseOver(screen.getByLabelText('second'));
-    expect(document.activeElement).toBe(screen.getByLabelText('second'));
+    expect(document.activeElement).toBe(input);
   });
 
   it('does not focus inputs when the device has no fine hover pointer', () => {

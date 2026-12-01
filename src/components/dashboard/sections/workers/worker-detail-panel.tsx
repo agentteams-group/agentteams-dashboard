@@ -552,11 +552,12 @@ export function WorkerDetailPanel({
         </section>
 
         <WorkerHeartbeatControl
-            enabled={view.llmHeartbeatEnabled}
+            enabled={view.autonomousChecksEnabled ?? view.llmHeartbeatEnabled}
             supported={getRuntimeMeta(view.runtime)?.supportsAutonomousHeartbeat === true}
+            available={view.autonomousChecksAvailable ?? (view.runtime === 'openclaw' ? undefined : false)}
             disabled={userLevel < 3 || !view.envEditable || updateWorker.isPending}
             onCheckedChange={(enabled) => updateWorker.mutate(
-              { name: workerName, data: { llmHeartbeatEnabled: enabled } },
+              { name: workerName, data: view.autonomousChecksEnabled === undefined ? { llmHeartbeatEnabled: enabled } : { autonomousChecksEnabled: enabled } },
               {
                 onSuccess: () => {
                   invalidateWorkerDetail(workerName);

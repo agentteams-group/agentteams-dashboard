@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { apiUrl } from '@/lib/api-base';
+import { useMatrixStore } from '@/lib/matrix-store';
 
 interface ReminderView {
   owner: string;
@@ -19,10 +20,12 @@ export function AssistantReminderSettings({ team, manager, roomId }: { team?: st
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<ReminderView | null>(null);
   const [enabled, setEnabled] = useState(true);
-  const [hours, setHours] = useState(3);
+  const [minutes, setMinutes] = useState('180');
+  const everySeconds = Math.round(Number(minutes) * 60);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const id = useId();
+  const chatToken = useMatrixStore(state => state.accessToken);
   const scope = new URLSearchParams(team ? { team } : { manager: manager ?? 'default' }).toString();
   const endpoint = apiUrl(`/api/agentteams/assistant/context?${scope}`);
 
@@ -33,21 +36,24 @@ export function AssistantReminderSettings({ team, manager, roomId }: { team?: st
     setError('');
     void (async () => {
       try {
-        const response = await fetch(endpoint, { cache: 'no-store', signal: controller.signal });
+        const response = await fetch(endpoint, {
+          cache: 'no-store', signal: controller.signal,
+          headers: chatToken ? { Authorization: `Bearer ${chatToken}` } : undefined,
+        });
         if (!response.ok) throw new Error(response.status === 403 ? '只有该会话的管理员可以调整提醒。' : '暂时无法读取提醒设置，请稍后重试。');
         const current = await response.json() as ReminderView;
         if (current.roomId !== roomId) throw new Error('会话已更新，请刷新后重新打开。');
         if (!controller.signal.aborted) {
           setView(current);
           setEnabled(current.context.enabled);
-          setHours(current.context.everySeconds / 3600);
+          setMinutes(String(current.context.everySeconds / 60));
         }
       } catch (error) {
         if (!controller.signal.aborted) setError(error instanceof Error ? error.message : '读取提醒设置失败。');
       }
     })();
     return () => controller.abort();
-  }, [open, endpoint, roomId]);
+  }, [open, endpoint, roomId, chatToken]);
 
   async function save() {
     if (!view) return;
@@ -55,8 +61,11 @@ export function AssistantReminderSettings({ team, manager, roomId }: { team?: st
     setError('');
     try {
       const response = await fetch(endpoint, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ owner: view.owner, revision: view.revision, enabled, everySeconds: Math.round(hours * 3600) }),
+        method: 'PUT', headers: {
+          'Content-Type': 'application/json',
+          ...(chatToken ? { Authorization: `Bearer ${chatToken}` } : {}),
+        },
+        body: JSON.stringify({ owner: view.owner, revision: view.revision, enabled, everySeconds }),
       });
       if (!response.ok) throw new Error(response.status === 409 ? '配置或助手已更新，请关闭后重新打开再修改。' : '提醒设置保存失败，请稍后重试。');
       setOpen(false);
@@ -68,12 +77,12 @@ export function AssistantReminderSettings({ team, manager, roomId }: { team?: st
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild><Button size="sm" variant="ghost" aria-label="提醒设置" title="提醒设置"><BellRing className="size-4" /><span className="hidden lg:inline">提醒</span></Button></PopoverTrigger>
     <PopoverContent align="end" className="w-80 space-y-4">
-      <div><h3 className="font-medium">助手提醒</h3><p className="mt-1 text-sm text-muted-foreground">定时检查你关注的内容，有新信息才在这个会话提醒你。</p></div>
+      <div><h3 className="font-medium">助手提醒</h3><p className="mt-1 text-sm text-muted-foreground">{team ? 'Leader 会结合团队职责、近期任务和对话，在有值得跟进的变化时主动提醒你。' : '定时检查你关注的内容，有新信息才在这个会话提醒你。'}</p></div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {view ? <>
         <div className="flex items-center justify-between"><label htmlFor={`${id}-enabled`} className="text-sm">定时提醒</label><Switch id={`${id}-enabled`} checked={enabled} onCheckedChange={setEnabled} disabled={saving} /></div>
-        <div className="space-y-2"><label htmlFor={`${id}-hours`} className="text-sm">提醒间隔（小时）</label><Input id={`${id}-hours`} type="number" min={1 / 120} max={8760} step="any" value={hours} onChange={event => setHours(Number(event.target.value))} disabled={saving || !enabled} /></div>
-        <Button className="w-full" disabled={saving || !Number.isFinite(hours) || hours < 1 / 120 || hours > 8760} onClick={() => { void save(); }}>{saving ? '保存中…' : '保存'}</Button>
+        <div className="space-y-2"><label htmlFor={`${id}-minutes`} className="text-sm">提醒间隔（分钟）</label><Input id={`${id}-minutes`} type="number" min={0.5} max={525600} step="any" value={minutes} onChange={event => setMinutes(event.target.value)} disabled={saving || !enabled} /></div>
+        <Button className="w-full" disabled={saving || !Number.isFinite(everySeconds) || everySeconds < 30 || everySeconds > 31536000} onClick={() => { void save(); }}>{saving ? '保存中…' : '保存'}</Button>
       </> : !error && <p role="status" className="text-sm text-muted-foreground">正在读取提醒设置…</p>}
     </PopoverContent>
   </Popover>;

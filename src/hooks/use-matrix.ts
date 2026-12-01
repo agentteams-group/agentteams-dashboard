@@ -13,7 +13,7 @@ import { consumeBufferedEvents } from '@/lib/matrix-sync-buffer';
 import { recordSearchProbe } from '@/lib/matrix-capabilities';
 import { useRuntimeMap, useHumanMatrixIds } from '@/components/dashboard/sections/chat/runtime-map-context';
 import { READ_AUDIENCE_KEY, SESSION_RECEIPT_TYPE } from '@/lib/message-read-status';
-import { isAssistantControlEvent } from '@/lib/assistant-control';
+import { assistantControlRunIds, isAssistantControlEvent, isAssistantProgressEvent } from '@/lib/assistant-control';
 import { isGroupSteerEvent } from '@/lib/group-execution';
 
 // Helper to get Matrix connection params
@@ -1021,6 +1021,7 @@ export function formatMatrixEvents(
   currentUserId: string,
   { includeThreadReplies = false } = {},
 ): DisplayMessage[] {
+  const assistantRuns = assistantControlRunIds(events);
   const messages = new Map<string, DisplayMessage>();
   const pendingRevisions = new Map<string, { message: DisplayMessage; count: number }>();
   const replyCounts = new Map<string, number>();
@@ -1038,7 +1039,7 @@ export function formatMatrixEvents(
   for (const event of [...events].sort((a, b) => a.origin_server_ts - b.origin_server_ts)) {
     if (redactedIds.has(event.event_id)) continue;
     if (event.type === 'm.room.redaction') continue;
-    if (isAssistantControlEvent(event)) continue;
+    if (isAssistantControlEvent(event) || isAssistantProgressEvent(event, assistantRuns)) continue;
 
     const formatted = formatMatrixEvent(event, currentUserId);
     if (!formatted) continue;

@@ -48,6 +48,32 @@ export async function PUT(
       msgtype,
       body: messageBody,
     };
+    const replyTarget = relatesTo?.['m.in_reply_to']?.event_id;
+    if (msgtype === 'm.text' && relatesTo?.is_falling_back !== true
+      && typeof messageBody === 'string' && typeof replyTarget === 'string' && replyTarget.startsWith('$')) {
+      // Matrix clients may omit the optional plaintext reply quote. Preserve it
+      // for text-only runtimes when the user is replying to a real reminder.
+      const lookup = { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(3500) };
+      try {
+        const original = await fetch(`${homeserver}/_matrix/client/v3/rooms/${encodedRoomId}/event/${encodeURIComponent(replyTarget)}`, lookup);
+        if (original.ok) {
+          const parent = await original.json();
+          const marker = parent.content?.['org.agentteams.assistant_reminder'];
+          if (parent.event_id === replyTarget && parent.type === 'm.room.message' && !parent.unsigned?.redacted_because
+            && typeof marker?.requestId === 'string' && typeof marker.recipient === 'string'
+            && typeof parent.sender === 'string' && /^@[^<>\s]+$/.test(parent.sender)
+            && parent.content.msgtype === 'm.text' && typeof parent.content.body === 'string') {
+            const identity = await fetch(`${homeserver}/_matrix/client/v3/account/whoami`, lookup);
+            if (identity.ok && (await identity.json()).user_id === marker.recipient && parent.sender !== marker.recipient) {
+              const quote = parent.content.body.slice(0, 12000).replace(/\r\n?/g, '\n').replace(/\n/g, '\n> ');
+              messageContent.body = `> <${parent.sender}> ${quote}\n\n${messageBody}`;
+            }
+          }
+        }
+      } catch {
+        // The Matrix reply relation still carries the original reference.
+      }
+    }
     if (control) messageContent[CONTROL_KEY] = {
       action: control.action, run_id: control.run_id, agent_id: control.agent_id,
     };
