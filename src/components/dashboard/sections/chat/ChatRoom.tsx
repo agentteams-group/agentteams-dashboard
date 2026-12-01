@@ -13,7 +13,7 @@ import { RoomContextPanel, type RoomContextTab } from './components/RoomContextP
 import { RoomContextTabs } from './components/RoomContextTabs';
 import { RoomTaskActivity } from './components/RoomTaskActivity';
 import type { RoomTaskData } from './components/RoomTasksPanel';
-import { indexRoomReplies } from './room-replies';
+import { getReplyRecipient, indexRoomReplies } from './room-replies';
 import { RoomAttachments } from './components/RoomAttachments';
 import { AttachmentPreviewContext, AttachmentPreviewPanel, type PreviewAttachment } from './attachment-preview';
 import { TaskTopologyPopover } from './components/TaskTopologyPopover';
@@ -529,7 +529,7 @@ export function ChatRoom({
     // Matrix runtimes may classify a two-party Leader room as a group until
     // m.direct account data converges. Address the assistant explicitly so
     // a normal chat message also works with requireMention enabled.
-    const addressed = agentRole === 'leader' && !mentions?.length
+    const addressed = agentRole === 'leader' && !mentions?.length && !getReplyRecipient(replyTo)
       ? buildConfirmationReply(trimmed, workerMatrixUserIds?.[0], workerMatrixUserIds)
       : { content: trimmed, mentions };
 
