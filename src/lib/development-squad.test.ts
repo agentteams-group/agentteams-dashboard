@@ -50,6 +50,17 @@ describe('Manager-owned development squad provisioning', () => {
     expect(prompt).toContain('独立测试依赖开发和测试设计两个节点');
     expect(prompt).toContain('最后一个节点由同一开发 Worker 负责，依赖独立测试节点');
   });
+  it('requires Manager to persist and verify the Leader repository instructions', () => {
+    const prompt = developmentSquadPrompt(request);
+    expect(prompt).toContain('dev-team-leader');
+    expect(prompt).toContain('spec.agents');
+    expect(prompt).toContain('你负责跟进 https://github.com/owner/demo 的 Issue');
+    expect(prompt).toContain('已有不同仓库职责时，保留原配置并报告冲突');
+    expect(prompt).toContain('核对 agents');
+    expect(prompt).toContain('AGENTS.md 已落盘');
+    expect(prompt).toContain('由 Leader 使用自己的身份');
+    expect(prompt).toContain('agt assistant remember-business --team dev-team');
+  });
   it('preserves an explicit model and requires verification without silently changing it', () => {
     const prompt = developmentSquadPrompt({ ...request, model: 'qwen3.8-plus' });
     expect(prompt).toContain('统一指定模型：qwen3.8-plus');
