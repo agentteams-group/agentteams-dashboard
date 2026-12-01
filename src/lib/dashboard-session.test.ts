@@ -21,6 +21,10 @@ function fakeRequest(cookieHeader: string | null) {
 
 beforeEach(() => {
   __resetSessionStoreForTests();
+  // Shared Mode disables the standalone on-disk secret fallback, keeping the
+  // fail-closed cases deterministic even on a developer machine that has a
+  // previously bootstrapped .session-secret.
+  process.env.DASHBOARD_SHARED_MODE = '1';
   process.env.DASHBOARD_SESSION_SECRET = SECRET;
   delete process.env.DASHBOARD_COOKIE_SECURE;
 });

@@ -30,6 +30,9 @@ RUN sed -i "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories && \
 # Install dependencies (lockfile included for reproducible builds)
 # NOTE: If Docker bridge DNS is broken, build with --network=host to use host networking.
 ARG NPM_REGISTRY=https://registry.npmmirror.com
+# The lockfile pins the MinIO-compatible stream-json package from this local
+# vendor archive, so it must exist before npm ci resolves file: dependencies.
+COPY vendor ./vendor
 COPY package.json package-lock.json ./
 # Voice transcription runs in browser WASM; native CPU libraries are bundled by npm.
 ENV ONNXRUNTIME_NODE_INSTALL_CUDA=skip

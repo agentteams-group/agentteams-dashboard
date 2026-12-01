@@ -1,21 +1,26 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, chmodSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
 const tree = 'a'.repeat(40);
 const image = 'registry.example/dashboard:v1.4.1';
-const check = new URL('./check-published-image.mjs', import.meta.url);
+const check = fileURLToPath(new URL('./check-published-image.mjs', import.meta.url));
 function run(manifest, error = '', status = 0) {
   const dir = mkdtempSync(join(tmpdir(), 'dashboard-reuse-'));
   try {
-    const docker = join(dir, 'docker');
-    writeFileSync(docker, '#!/bin/sh\nprintf "%s" "$MANIFEST"\nprintf "%s" "$ERROR" >&2\nexit "$STATUS"\n');
+    const docker = join(dir, process.platform === 'win32' ? 'docker.cmd' : 'docker');
+    const windows = process.platform === 'win32';
+    writeFileSync(docker, windows
+      ? '@echo off\r\necho %MANIFEST%\r\nif defined ERROR echo %ERROR% 1>&2\r\nexit /b %STATUS%\r\n'
+      : '#!/bin/sh\nprintf "%s" "$MANIFEST"\nprintf "%s" "$ERROR" >&2\nexit "$STATUS"\n');
     chmodSync(docker, 0o755);
-    return spawnSync(process.execPath, [check.pathname, image, tree], {
-      encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}`,
+    return spawnSync(process.execPath, [check, image, tree], {
+      encoding: 'utf8', env: { ...process.env, PATH: `${dir}${delimiter}${dirname(process.execPath)}${delimiter}${process.env.PATH}`,
         MANIFEST: JSON.stringify(manifest), ERROR: error, STATUS: String(status), GITHUB_OUTPUT: join(dir, 'output') },
     });
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -62,4 +67,27 @@ test('Docker dependency installation opts out of optional native CUDA only in th
   assert.match(builder, /ENV ONNXRUNTIME_NODE_INSTALL_CUDA=skip/);
   assert.doesNotMatch(runner, /ONNXRUNTIME_NODE_INSTALL_CUDA/);
   assert.match(builder, /npm ci/);
+});
+test('Docker restores the pinned local stream-json vendor archive before npm ci', () => {
+  const dockerfile = readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8');
+  const dockerignore = readFileSync(new URL('../.dockerignore', import.meta.url), 'utf8');
+  const vendorCopy = dockerfile.indexOf('COPY vendor ./vendor');
+  const install = dockerfile.indexOf('RUN npm config set registry');
+  assert.ok(vendorCopy >= 0, 'vendor archive is not copied into the builder');
+  assert.ok(vendorCopy < install, 'npm ci runs before the file: dependency is available');
+  assert.doesNotMatch(dockerignore, /^vendor(?:\/|$)/m);
+  const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const lock = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url), 'utf8'));
+  assert.match(manifest.overrides.minio['stream-json'], /^file:\.\.\/\.\.\/vendor\/stream-json-/);
+  const local = lock.packages['node_modules/stream-json'];
+  const secure = lock.packages['node_modules/stream-json-secure'];
+  assert.equal(local.version, '3.9.0-minio-compat.0');
+  assert.equal(local.resolved, 'file:vendor/stream-json-3.9.0-minio-compat.0.tgz');
+  const archive = readFileSync(new URL('../vendor/stream-json-3.9.0-minio-compat.0.tgz', import.meta.url));
+  const integrity = `sha512-${createHash('sha512').update(archive).digest('base64')}`;
+  assert.equal(local.integrity, integrity, 'vendored archive changed without updating its lockfile integrity');
+  assert.equal(secure.name, 'stream-json');
+  assert.equal(secure.version, '3.9.0');
+  assert.match(secure.resolved, /^https:\/\/registry\.npmjs\.org\/stream-json\/-\/stream-json-3\.9\.0\.tgz$/);
+  assert.match(secure.integrity, /^sha512-/);
 });

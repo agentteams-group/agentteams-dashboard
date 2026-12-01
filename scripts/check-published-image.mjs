@@ -5,7 +5,9 @@ const [image, tree] = process.argv.slice(2);
 if (!image || image.startsWith('-') || !/^[a-f0-9]{40}$/.test(tree ?? '')) {
   throw new Error('Expected an image reference and a Git source tree SHA');
 }
-const inspected = spawnSync('docker', ['buildx', 'imagetools', 'inspect', image, '--raw'], { encoding: 'utf8', timeout: 90_000 });
+const inspected = spawnSync('docker', ['buildx', 'imagetools', 'inspect', image, '--raw'], {
+  encoding: 'utf8', timeout: 90_000, shell: process.platform === 'win32',
+});
 let ready = false;
 if (inspected.status !== 0) {
   if (inspected.stderr?.trim() !== `ERROR: ${image}: not found`) {
