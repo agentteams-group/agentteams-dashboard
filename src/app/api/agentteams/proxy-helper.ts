@@ -200,6 +200,7 @@ export async function proxyToAgentTeams(
     /** Per-request upstream timeout (ms). Defaults to TIMEOUT_MS; long-running
      * compile/inject/import endpoints pass a wider bound. */
     timeoutMs?: number;
+    redirect?: RequestRedirect;
   } = {}
 ): Promise<NextResponse> {
   const { method = request.method, forwardBody = true, contentType } = options;
@@ -211,6 +212,7 @@ export async function proxyToAgentTeams(
   const fetchOptions: RequestInit = {
     method,
     headers: {},
+    redirect: options.redirect,
   };
   if (options.ifMatch) {
     (fetchOptions.headers as Record<string, string>)['If-Match'] = options.ifMatch;
