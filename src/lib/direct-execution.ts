@@ -62,12 +62,14 @@ export function markStoppedMessages(messages: DisplayMessage[], events: MatrixEv
     const key = `${event.sender}:${data.run_id}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const index = typeof data.message_id === 'string' ? result.findIndex(message =>
-      message.sender === event.sender && [message.id, message.eventId, message.turnId,
-        ...(message.sourceEventIds ?? [])].includes(data.message_id as string)) : -1;
+    const messageId = data.message_id ?? data.message_run_id;
+    const index = typeof messageId === 'string' ? result.findIndex(message =>
+      message.sender === event.sender && [message.id, message.eventId, message.turnId, message.runId,
+        ...(message.sourceEventIds ?? [])].includes(messageId)) : -1;
     if (index >= 0) {
       result[index] = { ...result[index], turnState: 'stopped', isStreaming: false };
     } else {
+      if (typeof data.message_run_id === 'string') continue;
       // Cancellation can precede the first response, or its root may be outside
       // the loaded page. Show an acknowledgement without marking another run.
       const acknowledgement: DisplayMessage = { id: event.event_id, eventId: event.event_id, sender: event.sender,

@@ -20,6 +20,7 @@
 import type { DisplayMessage } from '@/hooks/use-matrix';
 import { parseRuntimeApproval, RUNTIME_APPROVAL_KEY } from '@/lib/runtime-approval';
 import type { MatrixEvent } from '@/lib/matrix-api';
+import { isGroupSteerEvent } from '@/lib/group-execution';
 import type { AttachmentPayload, ParsedA2uiBlock } from '@/lib/a2ui/parser';
 import { parseLongMessage, parseEmbeddedAgentReprBlocks } from '@/lib/a2ui/parser';
 import { isAgentPlaceholderBody, normalizeToBlocks } from '@/lib/a2ui/normalize';
@@ -137,7 +138,7 @@ function buildRawIndex(events: MatrixEvent[]): RawIndex {
   };
 
   for (const { event, order } of sorted) {
-    if (event.type !== 'm.room.message' || redacted.has(event.event_id)) continue;
+    if ((event.type !== 'm.room.message' && !isGroupSteerEvent(event)) || redacted.has(event.event_id)) continue;
     const content = (event.content ?? {}) as Record<string, unknown>;
     const relation = content['m.relates_to'] as
       | { rel_type?: string; event_id?: string }

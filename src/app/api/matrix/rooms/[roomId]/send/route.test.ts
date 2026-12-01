@@ -4,6 +4,29 @@ import { PUT } from './route';
 import { matrixApi } from '@/lib/matrix-api';
 
 describe('Matrix room message send route', () => {
+  it('sends one group event with both exact turns and a stable transaction ID', async () => {
+    const group = { version: 1, action: 'steer', transaction_id: 'a'.repeat(32), targets: [
+      { agent_id: '@first:hs', run_id: 'first-run' },
+      { agent_id: '@second:hs', run_id: 'second-run' },
+    ] };
+    const upstream = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ event_id: '$supplement' }));
+    const body = '@开发助手 @测试助手 按更新后的清单执行';
+    const mentions = { user_ids: ['@first:hs', '@second:hs'] };
+    for (const _attempt of [1, 2]) {
+      const request = new NextRequest('http://dashboard.test/api/matrix/rooms/r/send?homeserver=http%3A%2F%2F127.0.0.1%3A6167', {
+        method: 'PUT', headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body, 'm.mentions': mentions, 'com.agentteams.group_control': group }),
+      });
+      expect((await PUT(request, { params: Promise.resolve({ roomId: '!room:test' }) })).status).toBe(200);
+    }
+    expect(upstream).toHaveBeenCalledTimes(2);
+    expect(String(upstream.mock.calls[0][0])).toContain('/send/com.agentteams.group_control/');
+    expect(upstream.mock.calls[1][0]).toBe(upstream.mock.calls[0][0]);
+    expect(JSON.parse(upstream.mock.calls[0][1]!.body as string)).toMatchObject({
+      body, 'm.mentions': mentions, version: 1, action: 'steer', targets: group.targets,
+    });
+  });
+
   it('carries a native approval through both the actual client and send proxy', async () => {
     const answer = { kind: 'tool_approval' as const, confirmation_id: 'req-1', context_id: 'ctx-1', agent_id: '@worker:hs', answer: 'approved' };
     let delivered: Record<string, unknown> | undefined;
