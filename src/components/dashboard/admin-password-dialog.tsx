@@ -58,7 +58,7 @@ export function AdminPasswordDialog({ resume, onClose, onChanged }: {
     <DialogContent className="sm:max-w-md">
       <DialogHeader>
         <DialogTitle>修改管理员密码</DialogTitle>
-        <DialogDescription>Controller 会同步修改 Matrix 和 Higress 的管理员密码。完成后请重新登录。Docker／Podman 部署中的 Manager 可能短暂重启。</DialogDescription>
+        <DialogDescription>修改成功后，请使用新密码重新登录。Docker／Podman 部署中的 Manager 可能短暂重启。</DialogDescription>
       </DialogHeader>
       {resume && <p role="status" className="text-sm text-muted-foreground">有一笔改密尚未完成，请输入上次使用的旧密码和新密码继续。</p>}
       <form className="space-y-4" onSubmit={event => { event.preventDefault(); void changePassword(); }}>
