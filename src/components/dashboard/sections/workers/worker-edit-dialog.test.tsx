@@ -160,7 +160,7 @@ describe('WorkerEditDialog autonomous checks', () => {
   it('disables an unsupported standard switch for another runtime', () => {
     render(<Harness initial={{ runtime: 'hermes' }} onSubmit={() => {}} />);
     expect(screen.getByRole('switch', { name: '自主巡检' })).toBeDisabled();
-    expect(screen.getByText('当前运行时暂不支持自主巡检。')).toBeVisible();
+    expect(screen.getByText('等待运行时就绪并上报自主巡检能力。旧版镜像需升级。')).toBeVisible();
   });
 });
 

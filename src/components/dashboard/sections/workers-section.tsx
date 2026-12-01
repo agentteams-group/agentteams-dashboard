@@ -525,6 +525,7 @@ export function WorkersSection() {
           env: worker.envEditable ? (worker.env || {}) : undefined,
           model: worker.model || '',
           approvalMode: worker.approvalMode,
+          autonomousChecksEnabled: worker.autonomousChecksEnabled,
           llmHeartbeatEnabled: worker.llmHeartbeatEnabled,
           runtime: worker.runtime,
           image: worker.image || '',
@@ -567,6 +568,7 @@ export function WorkersSection() {
     const envChanged = JSON.stringify(editForm.env) !== JSON.stringify(editWorker.envEditable ? (editWorker.env || {}) : undefined);
     const hasChanges =
       envChanged ||
+      editForm.autonomousChecksEnabled !== editWorker.autonomousChecksEnabled ||
       editForm.llmHeartbeatEnabled !== editWorker.llmHeartbeatEnabled ||
       editForm.model !== (editWorker.model || '') ||
       editForm.modelProvider !== undefined ||
@@ -589,6 +591,7 @@ export function WorkersSection() {
     if (data.approvalMode === editWorker.approvalMode) delete data.approvalMode;
     if (data.image === (editWorker.image || '')) delete data.image;
     if (!envChanged) delete data.env;
+    if (editForm.autonomousChecksEnabled === editWorker.autonomousChecksEnabled) delete data.autonomousChecksEnabled;
     if (editForm.llmHeartbeatEnabled === editWorker.llmHeartbeatEnabled) delete data.llmHeartbeatEnabled;
     if (data.model) warnIfModelAliasUnbound(data.model);
     updateWorker.mutate(
@@ -903,6 +906,7 @@ export function WorkersSection() {
       <WorkerEditDialog
         key={editWorker?.name ?? "closed"}
         envEditable={editWorker?.envEditable === true}
+        autonomousChecksAvailable={editWorker?.autonomousChecksAvailable}
         open={!!editWorker}
         workerName={editWorker?.name ?? null}
         value={editForm}

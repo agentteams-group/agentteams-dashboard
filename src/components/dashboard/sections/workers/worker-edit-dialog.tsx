@@ -45,6 +45,7 @@ export function WorkerEditDialog({
   originalModel,
   sessionIssue,
   envEditable = false,
+  autonomousChecksAvailable,
   basicOnly = false,
 
 }: {
@@ -61,6 +62,7 @@ export function WorkerEditDialog({
   originalModel?: string;
   sessionIssue?: string | null;
   envEditable?: boolean;
+  autonomousChecksAvailable?: boolean;
   basicOnly?: boolean;
 
 }) {
@@ -136,10 +138,13 @@ export function WorkerEditDialog({
           {isLegacyCopaw(currentRuntime) && <p className="text-xs text-muted-foreground">CoPaw 已停止新建，可选择 QwenPaw 作为目标运行时。</p>}
           {!basicOnly ? (
             <WorkerHeartbeatControl
-              enabled={value.llmHeartbeatEnabled}
+              enabled={value.autonomousChecksEnabled ?? value.llmHeartbeatEnabled}
               supported={getRuntimeMeta(currentRuntime)?.supportsAutonomousHeartbeat === true}
+              available={autonomousChecksAvailable ?? (currentRuntime === 'openclaw' ? undefined : false)}
               disabled={isPending || !envEditable}
-              onCheckedChange={(checked) => onChange({ ...value, llmHeartbeatEnabled: checked })}
+              onCheckedChange={(checked) => onChange(value.autonomousChecksEnabled === undefined
+                ? { ...value, llmHeartbeatEnabled: checked }
+                : { ...value, autonomousChecksEnabled: checked })}
             />
           ) : null}
           <div className="space-y-2">

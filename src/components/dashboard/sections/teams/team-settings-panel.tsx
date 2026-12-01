@@ -159,7 +159,9 @@ export function TeamSettingsPanel({
     ? '暂时无法连接对话服务，请检查服务状态。'
     : '展开技术详情，查看具体失败原因。';
   const showPeerMentions = typeof team.peerMentions === 'boolean';
-  const supportsHeartbeat = workers.some(worker => (worker.name === team.leaderName || team.workerNames?.includes(worker.name)) && getRuntimeMeta(worker.runtime)?.supportsAutonomousHeartbeat === true);
+  const teamLeader = workers.find(worker => worker.name === team.leaderName);
+  const supportsHeartbeat = getRuntimeMeta(teamLeader?.runtime)?.supportsAutonomousHeartbeat === true &&
+    (teamLeader?.autonomousChecksAvailable ?? teamLeader?.runtime === 'openclaw');
 
   const toggle = (id: string) => {
     setExpanded((previous) => {
@@ -356,7 +358,7 @@ export function TeamSettingsPanel({
             </div>
             <div className="space-y-1">
               <Label htmlFor="team-drawer-heartbeat" className="text-xs">
-                心跳间隔（heartbeatEvery，如 10m）
+                Leader 自主巡检间隔（如 10m）
               </Label>
               <Input
                 id="team-drawer-heartbeat"
@@ -368,7 +370,7 @@ export function TeamSettingsPanel({
                   setBasic({ ...basic, heartbeatEvery: event.target.value })
                 }
               />
-              {!supportsHeartbeat && <p className="text-xs text-muted-foreground">当前团队成员的运行时暂不支持自主巡检。</p>}
+              {!supportsHeartbeat && <p className="text-xs text-muted-foreground">当前 Leader 的运行时尚未报告自主巡检能力。</p>}
             </div>
             {showPeerMentions && (
               <div className="flex min-h-11 items-center gap-2">

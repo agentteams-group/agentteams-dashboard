@@ -67,7 +67,10 @@ export interface WorkerResponse extends LlmTuningFields {
   approvalMode?: 'ask' | 'allow';
   identity?: string;
   /** Present only when the Controller supports OpenClaw autonomous checks. */
+  autonomousChecksEnabled?: boolean;
   llmHeartbeatEnabled?: boolean;
+  autonomousChecksAvailable?: boolean;
+  autonomousChecksEvery?: string;
   env?: Record<string, string>;
   envEditable?: boolean;
   name: string;
@@ -699,6 +702,7 @@ export interface MillforgeRollbackResult {
 }
 
 export interface CreateWorkerRequest {
+  autonomousChecksEnabled?: boolean;
   llmHeartbeatEnabled?: boolean;
   name: string;
   model?: RequestModelAlias;
@@ -718,6 +722,7 @@ export interface CreateWorkerRequest {
 // LLM 调优（#146 缺口 3）：空串 = 清除回默认；缺省 = 不改动。
 export interface UpdateWorkerRequest extends LlmTuningFields {
   approvalMode?: 'ask' | 'allow';
+  autonomousChecksEnabled?: boolean;
   llmHeartbeatEnabled?: boolean;
   env?: Record<string, string>;
   model?: RequestModelAlias;
