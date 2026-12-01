@@ -26,9 +26,8 @@ ${request.githubMcp ? `Dashboard 已预配受管 GitHub MCP：${request.githubMc
 配置 GitHub 授权后，以实际网关和目标仓库读回结果为准。尚未配置或验证失败时，保留已部署的小队并报告待授权及原因。禁止读取、索取或在聊天中复制访问密钥。验证通过后再开始仓库巡检。
 角色对应：${DEVELOPMENT_ROLES.map(role => `${request.name}-${role.id} → ${role.skillName}`).join('；')}。
 
-在部署 ${request.name}-leader 时，用 agt apply -f 将仓库职责写入该 Worker 的 spec.agents，作为 Leader 的 AGENTS.md 内容。写明：“你负责跟进 https://github.com/${request.repository} 的 Issue 和相关 PR。每轮助手提醒都用已授权的 GitHub MCP 检查这个仓库的新 Issue 和重要 PR 变化。结合最近检查、已有任务和用户确认的优先级去重；对首次发现且未跟踪的新 Issue，给出标题、链接和判断依据，在助手会话询问用户是否跟踪。”职责在 MCP 待授权时也要保存。
-续接部署时，先读回 Leader 的 agents 和工作区 AGENTS.md，保留已有自定义内容。只补齐同一仓库的职责，已有不同仓库职责时，保留原配置并报告冲突。通过 agt get workers ${request.name}-leader -o json 核对 agents，并读取对象存储中该 Leader 的工作区文件，核对 AGENTS.md 已落盘且包含同一仓库，再报告保存完成。
-由 Leader 使用自己的身份调用 agt assistant business --team ${request.name} 读取团队共享业务上下文，并用 agt assistant remember-business --team ${request.name} --file <JSON> 保存负责仓库和已确认的 Issue 跟进重点。用读回结果中的 owner 和 revision 合并原有 summary，保存后读回确认。权限验证通过后，通过主动助手公共协议使用当前助手提醒周期。报告开关和周期的实际读回值，由用户在助手会话调整。
+创建 Team 时用 agt apply -f 在 Team YAML 中保存 spec.githubRepository: ${request.repository}，作为系统提供给 Leader 的仓库上下文。续接时先读取团队配置，补齐缺失的仓库。已有不同的仓库时报告冲突并保留现有配置。用 agt get teams ${request.name} -o json 读回 githubRepository，MCP 待授权时也要保存该值。
+GitHub MCP 验证通过后，使用当前助手提醒周期。报告开关和周期的实际读回值，由用户在助手会话调整。
 发现新 Issue 时由 Leader 发送带原始链接、标题和判断依据的待确认提示；没有新信息时提交 skipped 回执。未确认时不得创建 Task、派发开发或创建 PR。
 只有授权用户明确确认某个 Issue 后，才为它创建一条稳定 ID 的主 Task；同一仓库和 Issue 复用该 Task，开发、评审和测试用执行子任务跟进，不再创建 Leader 或新团队。
 确认后分析 Issue 和关联 PR；进入开发后，由开发 Worker 自测，并在获授权时通过 GitHub MCP 创建或更新同一 Draft PR，交接 URL 和完整 head SHA。Tester 独立验证该提交并在结束时复核远端 head；明确要求独立代码评审时安排在开发和测试之间。交付待审核 PR 时，你在初始任务图中规划五个执行节点：需求分析完成后，开发并创建草稿 PR、测试设计并行。独立测试依赖开发和测试设计两个节点。最后一个节点由同一开发 Worker 负责，依赖独立测试节点，将原草稿 PR 转为待审核（ready_for_review）。若原请求只要求草稿或本地交付，则省略最后一个节点。独立测试通过且被测 SHA 与 head 相同后，由开发直接通过 MCP 在原草稿 PR 标记待 Review，并回读状态及 head。开发将成功回执交给 Leader，Leader 结单并在原私聊返回链接，等用户确认合并；用户指定保留草稿时按原请求交付；返工更新原 PR 后重新测试。

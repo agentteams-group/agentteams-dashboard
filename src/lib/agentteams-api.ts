@@ -127,6 +127,7 @@ export interface TeamResponse extends LlmTuningFields {
   teamName: string;
   phase: TeamPhase;
   description: string;
+  githubRepository?: string;
   leaderResponsibilities?: string;
   admin: { name: string; matrixUserId?: string } | null;
   humanMembers: (TeamHumanMember | string)[];
@@ -744,6 +745,7 @@ export interface CreateTeamRequest extends LlmTuningFields {
   name: string;
   teamName?: string;
   description?: string;
+  githubRepository?: string;
   leaderResponsibilities?: string;
   leader?: { name: string };
   admin?: { name: string };

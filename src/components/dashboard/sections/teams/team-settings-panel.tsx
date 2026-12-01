@@ -219,6 +219,7 @@ export function TeamSettingsPanel({
       name: team.name,
       ...(team.teamName ? { teamName: team.teamName } : {}),
       ...(team.description ? { description: team.description } : {}),
+      ...(team.githubRepository ? { githubRepository: team.githubRepository } : {}),
       ...(team.leaderResponsibilities ? { leaderResponsibilities: team.leaderResponsibilities } : {}),
       ...(team.leaderName ? { leader: { name: team.leaderName } } : {}),
       workerNames: (team.workerNames ?? []).filter(Boolean),
