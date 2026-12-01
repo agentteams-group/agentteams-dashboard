@@ -6,6 +6,7 @@ import { Settings, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { WorkspaceNavigation } from './workspace-navigation';
+import { AgentCoreLink } from './agentcore-link';
 import type { DeploymentMode } from './nav-items';
 import type { RoomInfo } from './sections/chat/room-info';
 
@@ -38,7 +39,8 @@ export function MobileSidebar({ agentRooms, open, activeSection, countMap, secti
           <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
             <WorkspaceNavigation mode={mode} agentRooms={agentRooms} activeSection={activeSection} countMap={countMap} sectionsWithNotifications={sectionsWithNotifications} onNavClick={onNavClick} />
           </div>
-          <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="space-y-1 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <AgentCoreLink onClick={onClose} />
             <Button variant="ghost" className="min-h-11 w-full justify-start" aria-label="设置" onClick={() => { onClose(); openSettings(); }}>
               <Settings className="size-4" />设置
             </Button>

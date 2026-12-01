@@ -5,6 +5,7 @@ import { PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { WorkspaceNavigation } from './workspace-navigation';
+import { AgentCoreLink } from './agentcore-link';
 import type { DeploymentMode } from './nav-items';
 import type { RoomInfo } from './sections/chat/room-info';
 
@@ -35,6 +36,7 @@ export function Sidebar({ agentRooms, activeSection, countMap, sectionsWithNotif
         <WorkspaceNavigation mode={mode} onExpandSidebar={onToggleCollapse} agentRooms={agentRooms} activeSection={activeSection} countMap={countMap} sectionsWithNotifications={sectionsWithNotifications} collapsed={collapsed} onNavClick={onNavClick} />
       </div>
       <div className="space-y-1 border-t border-border p-3">
+        <AgentCoreLink collapsed={collapsed} />
         <Button variant="ghost" className={`h-9 min-h-9 w-full gap-2.5 ${collapsed ? 'justify-center px-0' : 'justify-start px-3'}`} onClick={openSettings} aria-label="设置" title={collapsed ? '设置' : undefined}>
           <Settings className="size-4 shrink-0" />{!collapsed && <span>设置</span>}
         </Button>
