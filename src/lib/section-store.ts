@@ -14,6 +14,7 @@ interface SectionState {
   activeSection: string;
   taskCollaboration: { taskId: string; roomId: string } | null;
   mentionRoomId: string | null;
+  reminderTarget: { roomId: string; eventId: string } | null;
   notificationsOpen: boolean;
   setNotificationsOpen: (_open: boolean) => void;
   setActiveSection: (_sectionId: string) => void;
@@ -23,6 +24,7 @@ export const useSectionStore = create<SectionState>()((set) => ({
   activeSection: 'overview',
   taskCollaboration: null,
   mentionRoomId: null,
+  reminderTarget: null,
   notificationsOpen: false,
   setNotificationsOpen: (notificationsOpen) => set({ notificationsOpen }),
   setActiveSection: (sectionId: string) => set((state) => ({

@@ -178,7 +178,9 @@ export function ChatRoom({
 }: ChatRoomProps) {
   const { setAutoScroll } = useChatStore();
   const [autoScroll, setAutoScrollLocal] = useState(true);
+  const pendingReminder = useSectionStore(state => state.reminderTarget?.roomId === roomId ? state.reminderTarget : null);
   const pendingMention = useSectionStore(state => state.mentionRoomId === roomId);
+  const pendingFocus = pendingMention || Boolean(pendingReminder);
   const [newMessagesCount, setNewMessagesCount] = useState(0);
   const [tasksInFlight, setTasksInFlight] = useState(0);
   const [internalContextPanel, setInternalContextPanel] = useState<ChatContextPanel>(null);
@@ -419,7 +421,7 @@ export function ChatRoom({
   // position. Both are best-effort — the sidebar badge is cleared optimistically
   // and UNREAD_GRACE_MS suppresses stale counters until the server confirms.
   const markAllRead = useCallback((targetOverride?: string) => {
-    if (pendingMention) return;
+    if (pendingFocus) return;
     // m.fully_read follows the latest raw event (including edit revisions);
     // m.read must stay on a top-level event so the homeserver clears the
     // room's unread counter. Folded turns no longer collapse these targets.
@@ -438,7 +440,7 @@ export function ChatRoom({
         if (code !== 'M_BAD_JSON') console.warn('Failed to set read marker:', err);
       },
     });
-  }, [chatIr.latestEventId, chatIr.latestTopLevelEventId, readEventId, setReadMarkerMutation, sendReceiptMutation, roomId, pendingMention]);
+  }, [chatIr.latestEventId, chatIr.latestTopLevelEventId, readEventId, setReadMarkerMutation, sendReceiptMutation, roomId, pendingFocus]);
 
   // Single watcher for newly appended messages: scroll down when pinned to
   // the bottom, otherwise accumulate a "new messages" counter for the badge.
@@ -449,7 +451,7 @@ export function ChatRoom({
 
     if (lastChanged) {
       const added = Math.max(0, formattedMessages.length - prevMsgCountRef.current);
-      if (autoScroll && atBottomRef.current && !pendingMention) {
+      if (autoScroll && atBottomRef.current && !pendingFocus) {
         // followOutput already pins the list; this nudge covers media/resize.
         // scrollToBottom reports "at bottom", which is the read-advance trigger.
         scrollRef.current?.scrollToBottom({ smooth: false });
@@ -462,7 +464,7 @@ export function ChatRoom({
 
     prevMsgCountRef.current = formattedMessages.length;
     prevMsgLastIdRef.current = lastId;
-  }, [formattedMessages, autoScroll, pendingMention]);
+  }, [formattedMessages, autoScroll, pendingFocus]);
 
   // Landing position for a freshly opened room: if the read marker is behind
   // the latest message, land on the unread divider without advancing the read
@@ -470,7 +472,7 @@ export function ChatRoom({
   // mount effect already does this, this effect is a fallback for when the
   // read marker query resolves after the message list.
   useEffect(() => {
-    if (pendingMention) return;
+    if (pendingFocus) return;
     if (!messagesQuery.isSuccess || formattedMessages.length === 0) return;
     if (!readMarkerQuery.isSuccess && !readMarkerQuery.isError) return;
     if (didInitialScrollRef.current) return;
@@ -482,7 +484,7 @@ export function ChatRoom({
     } else {
       scrollRef.current?.scrollToBottom({ smooth: false });
     }
-  }, [messagesQuery.isSuccess, formattedMessages, unreadAnchor, chatIr.latestEventId, readMarkerQuery.isSuccess, readMarkerQuery.isError, pendingMention]);
+  }, [messagesQuery.isSuccess, formattedMessages, unreadAnchor, chatIr.latestEventId, readMarkerQuery.isSuccess, readMarkerQuery.isError, pendingFocus]);
 
   // Outbound message cluster (optimistic bubbles + system notices + send),
   // extracted verbatim; markAllRead is injected because sending a message
@@ -647,10 +649,14 @@ export function ChatRoom({
 
   const { isSuccess: messagesReady, hasNextPage: hasOlderMessages, isFetchingNextPage: fetchingOlderMessages, fetchNextPage: fetchOlderMessages } = messagesQuery;
   useEffect(() => {
-    if (!pendingMention || !messagesReady || !userId) return;
+    if (!pendingFocus || !messagesReady || !userId) return;
     didInitialScrollRef.current = true;
-    const finish = () => useSectionStore.setState(state => state.mentionRoomId === roomId ? { mentionRoomId: null } : state);
+    const finish = () => useSectionStore.setState(state => {
+      if (pendingReminder) return state.reminderTarget === pendingReminder ? { reminderTarget: null } : state;
+      return state.mentionRoomId === roomId ? { mentionRoomId: null } : state;
+    });
     const mentioned = allEvents.filter(event => {
+      if (pendingReminder) return event.event_id === pendingReminder.eventId;
       if (event.type !== 'm.room.message' || event.sender === userId) return false;
       const content = (event.content['m.new_content'] ?? event.content) as Record<string, unknown>;
       const mention = content['m.mentions'] as { user_ids?: string[]; room?: boolean } | undefined;
@@ -694,14 +700,14 @@ export function ChatRoom({
     }
     if (hasOlderMessages) {
       if (!fetchingOlderMessages) void fetchOlderMessages().catch(() => {
-        setActionError('读取更早的 @消息失败，请稍后重试。');
+        setActionError(pendingReminder ? '读取提醒失败，请稍后重试。' : '读取更早的 @消息失败，请稍后重试。');
         finish();
       });
     } else {
-      setActionError('未找到 @当前账号的消息，请刷新待办列表。');
+      setActionError(pendingReminder ? '这条提醒已不可用。' : '未找到 @当前账号的消息，请刷新待办列表。');
       finish();
     }
-  }, [pendingMention, messagesReady, hasOlderMessages, fetchingOlderMessages, fetchOlderMessages, allEvents, userId, roomId, homeserver, accessToken, handleAutoScrollChange, setContextPanel]);
+  }, [pendingFocus, pendingReminder, messagesReady, hasOlderMessages, fetchingOlderMessages, fetchOlderMessages, allEvents, userId, roomId, homeserver, accessToken, handleAutoScrollChange, setContextPanel]);
 
   const handleReply = useCallback((message: DisplayMessage) => {
     if (message.status || !message.eventId?.startsWith('$')) return;

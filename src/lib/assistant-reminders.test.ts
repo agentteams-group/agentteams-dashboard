@@ -3,6 +3,7 @@ import { ingestAssistantReminders } from './assistant-reminders';
 import { useNotificationStore } from './notification-store';
 import type { MatrixEvent } from './matrix-api';
 import { toast } from 'sonner';
+import { useSectionStore } from './section-store';
 
 vi.mock('sonner', () => ({ toast: vi.fn() }));
 const event = { event_id: '$digest', sender: '@leader:test', type: 'm.room.message', origin_server_ts: 1,
@@ -12,10 +13,14 @@ describe('assistant reminders', () => {
   it('shows a toast for a new live reminder and opens its original conversation', () => {
     ingestAssistantReminders('!assistant:test', [event], '@alice:test', true);
     expect(toast).toHaveBeenCalledOnce();
+    expect(toast).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+      position: 'bottom-right', closeButton: true, action: expect.objectContaining({ label: '查看提醒' }),
+    }));
     const action = vi.mocked(toast).mock.calls[0][1]?.action;
     if (!action || typeof action !== 'object' || !('onClick' in action)) throw new Error('missing reminder action');
     action.onClick({} as React.MouseEvent<HTMLButtonElement>);
     expect(window.location.hash).toBe('#workbench/space/!assistant:test');
+    expect(useSectionStore.getState().reminderTarget).toEqual({ roomId: '!assistant:test', eventId: '$digest' });
     expect(useNotificationStore.getState().notifications[0].read).toBe(true);
   });
   it('keeps one notification across repeated sync batches with its conversation target', () => {
