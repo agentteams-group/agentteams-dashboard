@@ -71,11 +71,12 @@ function startRecording() {
 }
 
 async function recordAndFinish() {
+  const previousRequests = FakeWorker.instances[0]?.postMessage.mock.calls.length ?? 0;
   const startButton = startRecording();
   const stopButton = await screen.findByRole('button', { name: '完成录音' });
   expect(stopButton).toBe(startButton);
   fireEvent.click(stopButton);
-  await waitFor(() => expect(FakeWorker.instances[0]?.postMessage).toHaveBeenCalled());
+  await waitFor(() => expect(FakeWorker.instances[0]?.postMessage).toHaveBeenCalledTimes(previousRequests + 1));
 }
 
 describe('voice input in the composer', () => {
@@ -95,7 +96,7 @@ describe('voice input in the composer', () => {
     expect(getUserMedia).not.toHaveBeenCalled();
   });
 
-  it('loads no model initially, appends editable text and sends only on user action', async () => {
+  it('loads no model initially, appends successive recordings to the draft and sends only on user action', async () => {
     render(<Composer />);
     expect(FakeWorker.instances).toHaveLength(0);
     expect(screen.queryByRole('button', { name: '语音设置' })).not.toBeInTheDocument();
@@ -108,6 +109,10 @@ describe('voice input in the composer', () => {
     expect(screen.getByRole('button', { name: '发送消息' })).toBeDisabled();
     await act(async () => FakeWorker.instances[0].onmessage?.({ data: { type: 'result', text: '檢查 Nacos 配置。' } }));
     await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('@worker 原有草稿 检查 Nacos 配置。'));
+
+    await recordAndFinish();
+    await act(async () => FakeWorker.instances[0].onmessage?.({ data: { type: 'result', text: '再看一下日誌。' } }));
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('@worker 原有草稿 检查 Nacos 配置。 再看一下日志。'));
     expect(onSend).not.toHaveBeenCalled();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '修改后的文字' } });
     fireEvent.click(screen.getByRole('button', { name: '发送消息' }));

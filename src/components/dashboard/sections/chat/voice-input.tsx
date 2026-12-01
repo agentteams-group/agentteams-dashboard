@@ -245,7 +245,7 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
       )}
       {error && <span role="alert" className="min-w-0 max-w-60 text-xs text-destructive">{error}</span>}
       <Button ref={voiceTrigger} type="button" variant="ghost" size="sm"
-        className={`h-8 w-8 shrink-0 p-0 ${recording ? 'bg-destructive/10 text-destructive hover:bg-destructive/15 hover:text-destructive' : 'text-muted-foreground'}`}
+        className={`h-8 w-8 shrink-0 p-0 ${recording ? 'rounded-full bg-neutral-200 text-black hover:bg-neutral-300 hover:text-black dark:hover:bg-neutral-300' : 'text-muted-foreground'}`}
         disabled={phase === 'idle' && disabled} aria-disabled={processing || undefined} aria-busy={processing || undefined}
         aria-label={actionLabel} title={phase === 'idle' ? `开始录音（${provider === 'local' ? '本地免费' : '百炼付费'}）` : actionLabel}
         onClick={recording ? finishRecording : start}>
