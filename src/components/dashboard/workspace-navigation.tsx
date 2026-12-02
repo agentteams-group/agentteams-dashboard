@@ -6,6 +6,7 @@ import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import type { RoomInfo } from './sections/chat/room-info';
 import { isNavItemVisible, navItems, type DeploymentMode } from './nav-items';
 import { usePluginMenuItems } from '@/lib/plugins/extension-store';
+import { PluginNavItems } from '@/components/plugins/plugin-nav-items';
 import { pluginSectionId } from '@/lib/plugins/types';
 
 export const OBSERVABILITY_PLUGIN_IDS: readonly string[] = ['monitor-panel'];
@@ -102,6 +103,7 @@ export function WorkspaceNavigation({ activeSection, countMap, sectionsWithNotif
           </div>
         );
       })}
+      <PluginNavItems sourceKind="url" activeSection={activeSection} collapsed={!!collapsed} onNavClick={onNavClick} />
     </nav>
   );
 }
