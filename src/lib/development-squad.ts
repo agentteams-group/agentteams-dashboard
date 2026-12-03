@@ -26,7 +26,8 @@ ${request.githubMcp ? `Dashboard 已预配受管 GitHub MCP：${request.githubMc
 配置 GitHub 授权后，以实际网关和目标仓库读回结果为准。尚未配置或验证失败时，保留已部署的小队并报告待授权及原因。禁止读取、索取或在聊天中复制访问密钥。验证通过后再开始仓库巡检。
 角色对应：${DEVELOPMENT_ROLES.map(role => `${request.name}-${role.id} → ${role.skillName}`).join('；')}。
 
-将负责仓库和 Issue 跟进记录保存到 Leader 的共享业务上下文。权限验证通过后，使用现有主动助手公共协议，为当前 Team Admin 配置每 30 分钟一次的只读检查，首次立即扫描。
+创建 Team 时用 agt apply -f 在 Team YAML 中保存 spec.githubRepository: ${request.repository}，作为系统提供给 Leader 的仓库上下文。续接时先读取团队配置，补齐缺失的仓库。已有不同的仓库时报告冲突并保留现有配置。用 agt get teams ${request.name} -o json 读回 githubRepository，MCP 待授权时也要保存该值。
+GitHub MCP 验证通过后，使用当前助手提醒周期。报告开关和周期的实际读回值，由用户在助手会话调整。
 发现新 Issue 时由 Leader 发送带原始链接、标题和判断依据的待确认提示；没有新信息时提交 skipped 回执。未确认时不得创建 Task、派发开发或创建 PR。
 只有授权用户明确确认某个 Issue 后，才为它创建一条稳定 ID 的主 Task；同一仓库和 Issue 复用该 Task，开发、评审和测试用执行子任务跟进，不再创建 Leader 或新团队。
 确认后分析 Issue 和关联 PR；进入开发后，由开发 Worker 自测，并在获授权时通过 GitHub MCP 创建或更新同一 Draft PR，交接 URL 和完整 head SHA。Tester 独立验证该提交并在结束时复核远端 head；明确要求独立代码评审时安排在开发和测试之间。交付待审核 PR 时，你在初始任务图中规划五个执行节点：需求分析完成后，开发并创建草稿 PR、测试设计并行。独立测试依赖开发和测试设计两个节点。最后一个节点由同一开发 Worker 负责，依赖独立测试节点，将原草稿 PR 转为待审核（ready_for_review）。若原请求只要求草稿或本地交付，则省略最后一个节点。独立测试通过且被测 SHA 与 head 相同后，由开发直接通过 MCP 在原草稿 PR 标记待 Review，并回读状态及 head。开发将成功回执交给 Leader，Leader 结单并在原私聊返回链接，等用户确认合并；用户指定保留草稿时按原请求交付；返工更新原 PR 后重新测试。

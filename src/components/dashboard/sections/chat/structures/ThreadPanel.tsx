@@ -19,6 +19,7 @@ import { ComposerReply, ReplyQuote } from '../views/ReplyQuote';
 import { coalesceWorkerTurns } from '../grouper/AgentTurnGrouper';
 import { useRuntimeMap } from '../runtime-map-context';
 import { isManagerSender } from '@/lib/chat-lifecycle-notice';
+import { buildOutboundRequest } from '../hooks/useOutboundMessages';
 
 interface ThreadPanelProps {
   canSend?: boolean;
@@ -117,12 +118,12 @@ export function ThreadPanel({
   const handleSend = useCallback(() => {
     const trimmed = inputValue.trim();
     if (!canSend || !trimmed || !isLoggedIn || sendMutation.isPending) return;
+    const request = buildOutboundRequest(roomId, { content: trimmed, replyTo });
     sendMutation.mutate({
-      roomId,
-      body: trimmed,
+      ...request,
       relatesTo: {
         rel_type: 'm.thread', event_id: rootMessage.id,
-        ...(replyTo ? { 'm.in_reply_to': { event_id: replyTo.eventId || replyTo.id } } : {}),
+        ...request.relatesTo,
       },
     }, { onSuccess: () => setReplyTo(null) });
     setInputValue('');

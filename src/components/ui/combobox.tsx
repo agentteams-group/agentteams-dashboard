@@ -16,7 +16,6 @@ import { Check, ChevronDown } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
-import { useHoverOpen } from '@/lib/desktop-interactions';
 
 export interface ComboboxProps {
   value: string;
@@ -178,9 +177,8 @@ export function Combobox({
   };
 
   const CandidateList = portal ? PopoverContent : 'div';
-  const hover = useHoverOpen({ open: showList, onOpenChange: next => { if (next) openList(); else close(); } });
   const content = (
-    <div ref={containerRef} className={cn('relative w-full min-w-0', className)} {...hover.triggerProps}>
+    <div ref={containerRef} className={cn('relative w-full min-w-0', className)}>
       <Input
         id={id}
         role="combobox"
@@ -201,7 +199,7 @@ export function Combobox({
           if (!disabled) openList();
         }}
         onClick={() => {
-          if (portal && !open && !disabled) openList();
+          if (!open && !disabled) openList();
         }}
         onBlur={() => {
           // 不关闭：直接点击内联候选项时 blur 会先于 mousedown/click；
@@ -217,7 +215,6 @@ export function Combobox({
       {showList ? (
         <CandidateList
           ref={popupRef}
-          {...hover.contentProps}
           className={cn(
             'z-50 min-w-40 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md',
             portal

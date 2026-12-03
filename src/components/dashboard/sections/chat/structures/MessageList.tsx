@@ -12,7 +12,7 @@ import type { FileRef } from '@/lib/file-refs';
 import { MessageSquare, AlertTriangle, RotateCcw, X } from 'lucide-react';
 import type { MentionEntry } from '../chat-composer';
 import type { AnswerSendResult, ConfirmationAnswerField } from '../confirmation-reply';
-import type { DirectControl } from '@/lib/direct-execution';
+import type { ChatExecutionControl } from '@/lib/group-execution';
 import { buildAnswerContent } from '../confirmation-reply';
 import type { WorkerSessionState } from '@/lib/worker-session-state';
 import { CHAT_COLUMN_CLASS } from '../layout';
@@ -30,7 +30,7 @@ export interface ChatSystemNotice {
   /** Rate limits: when an auto-retry is scheduled to fire. */
   retryAfterMs?: number;
   autoRetry: boolean;
-  retryPayload?: { content: string; mentions?: MentionEntry[]; replyTo?: DisplayMessage | null; referenceEventId?: string; answer?: ConfirmationAnswerField; control?: DirectControl };
+  retryPayload?: { content: string; mentions?: MentionEntry[]; replyTo?: DisplayMessage | null; referenceEventId?: string; answer?: ConfirmationAnswerField; control?: ChatExecutionControl };
 }
 
 function SystemNoticeItem({
@@ -115,7 +115,7 @@ function SystemNoticeItem({
  * grouping of the server-backed messages.
  */
 export interface LocalOutboundMessage {
-  control?: DirectControl;
+  control?: ChatExecutionControl;
   answer?: ConfirmationAnswerField;
   referenceEventId?: string;
   clientId: string;
@@ -167,6 +167,7 @@ interface MessageListProps {
   _canSend: boolean;
   _onSend: (_content: string, _options?: { html?: boolean }, _mentions?: import('../chat-composer').MentionEntry[]) => void;
   onReply?: (_message: DisplayMessage) => void;
+  stopAction?: (_message: DisplayMessage) => (() => void) | undefined;
   onCopy?: (_message: DisplayMessage) => boolean | void | Promise<boolean | void>;
   onOpenThread?: (_message: DisplayMessage) => void;
   onEdit?: (_message: DisplayMessage, _newContent: string) => Promise<void> | void;
@@ -220,6 +221,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
     loading,
     className,
     onReply,
+    stopAction,
     onCopy,
     onOpenThread,
     onEdit,
@@ -277,6 +279,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
         replyQuote={replyToId && <ReplyQuote roomId={roomId} eventId={replyToId} target={replyTarget} memberMap={memberMap}
           onJump={replyTarget && onRevealReply ? () => onRevealReply(replyTarget.eventId || replyTarget.id) : undefined} />}
         onReply={onReply}
+        onStopExecution={stopAction?.(gm.message)}
         onCopy={onCopy}
         onOpenThread={onOpenThread}
         onEdit={onEdit}
@@ -293,7 +296,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
         />
       </div>
     );
-  }, [onReply, onCopy, onOpenThread, onEdit, onDelete, onResend, onCancel, onSendConfirmation, onOpenRoomFiles, onOpenWorkerChats, memberMap, readReceipts, currentUserId, senderStatusMap, focusedMentionId, messagesByEventId, onRevealReply, roomId]);
+  }, [onReply, stopAction, onCopy, onOpenThread, onEdit, onDelete, onResend, onCancel, onSendConfirmation, onOpenRoomFiles, onOpenWorkerChats, memberMap, readReceipts, currentUserId, senderStatusMap, focusedMentionId, messagesByEventId, onRevealReply, roomId]);
 
   // Top-edge pagination status: older messages are prepended at the top, so
   // the spinner/button lives at the top instead of the footer (where it would

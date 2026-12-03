@@ -11,7 +11,10 @@ async function forward(request: NextRequest) {
     const value = request.nextUrl.searchParams.get(name);
     if (value) scope.set(name, value);
   }
-  return proxyToAgentTeams(request, getControllerUrl(request), `/api/v1/assistant/context?${scope}`, { forwardBody: request.method === 'PUT' });
+  return proxyToAgentTeams(request, getControllerUrl(request), `/api/v1/assistant/context?${scope}`, {
+    forwardBody: request.method === 'PUT',
+    useChatCredential: true,
+  });
 }
 
 export const GET = forward;

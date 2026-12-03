@@ -200,6 +200,17 @@ describe('proxyToAgentTeams per-session credential (M19 dual track)', () => {
     expect(captured[0].authorization).toBe('Bearer sa-admin-token');
   });
 
+  it('uses the chat credential for assistant settings in a Console session', async () => {
+    process.env.AGENTTEAMS_AUTH_TOKEN = 'sa-admin-token';
+    const { cookieValue } = createSession({ user: 'carol', crLevel: 1, credential: { kind: 'sa' } });
+    const request = requestWith(`${SESSION_COOKIE_NAME}=${cookieValue}`, { authorization: 'Bearer carol-chat-token' });
+    const response = await proxyToAgentTeams(request, authUrl, '/api/v1/assistant/context?team=alpha', {
+      useChatCredential: true,
+    });
+    expect(response.status).toBe(200);
+    expect(captured[0].authorization).toBe('Bearer carol-chat-token');
+  });
+
   it('no session (AUTH_DISABLED path) → falls back to the SA env token', async () => {
     process.env.AGENTTEAMS_AUTH_TOKEN = 'sa-admin-token';
     await proxy(requestWith(null));

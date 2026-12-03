@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getMatrixHomeserver, getAccessToken } from '../../../proxy-helper';
 import { READ_AUDIENCE_KEY } from '@/lib/message-read-status';
 import { CONTROL_KEY } from '@/lib/direct-execution';
+import { GROUP_CONTROL_EVENT, isGroupControl } from '@/lib/group-execution';
 
 export async function PUT(
   request: NextRequest,
@@ -34,20 +35,52 @@ export async function PUT(
       return NextResponse.json({ error: 'Invalid execution control' }, { status: 400 });
     }
 
-    const txnId = `agentteams_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const group = body[GROUP_CONTROL_EVENT];
+    if (group !== undefined && (!isGroupControl(group) || control || answer || msgtype !== 'm.text'
+      || typeof messageBody !== 'string' || !messageBody.trim() || mediaUrl || fileRefs || newContent || longMessage || artifactComment)) {
+      return NextResponse.json({ error: 'Invalid group execution control' }, { status: 400 });
+    }
+    const txnId = group ? `agentteams_group_${group.transaction_id}` : `agentteams_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const encodedRoomId = encodeURIComponent(roomId);
-    const targetUrl = `${homeserver}/_matrix/client/v3/rooms/${encodedRoomId}/send/m.room.message/${txnId}`;
+    const targetUrl = `${homeserver}/_matrix/client/v3/rooms/${encodedRoomId}/send/${group ? GROUP_CONTROL_EVENT : 'm.room.message'}/${txnId}`;
 
     const messageContent: Record<string, unknown> = {
       msgtype,
       body: messageBody,
     };
+    const replyTarget = relatesTo?.['m.in_reply_to']?.event_id;
+    if (msgtype === 'm.text' && relatesTo?.is_falling_back !== true
+      && typeof messageBody === 'string' && typeof replyTarget === 'string' && replyTarget.startsWith('$')) {
+      // Matrix clients may omit the optional plaintext reply quote. Preserve it
+      // for text-only runtimes when the user is replying to a real reminder.
+      const lookup = { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(3500) };
+      try {
+        const original = await fetch(`${homeserver}/_matrix/client/v3/rooms/${encodedRoomId}/event/${encodeURIComponent(replyTarget)}`, lookup);
+        if (original.ok) {
+          const parent = await original.json();
+          const marker = parent.content?.['org.agentteams.assistant_reminder'];
+          if (parent.event_id === replyTarget && parent.type === 'm.room.message' && !parent.unsigned?.redacted_because
+            && typeof marker?.requestId === 'string' && typeof marker.recipient === 'string'
+            && typeof parent.sender === 'string' && /^@[^<>\s]+$/.test(parent.sender)
+            && parent.content.msgtype === 'm.text' && typeof parent.content.body === 'string') {
+            const identity = await fetch(`${homeserver}/_matrix/client/v3/account/whoami`, lookup);
+            if (identity.ok && (await identity.json()).user_id === marker.recipient && parent.sender !== marker.recipient) {
+              const quote = parent.content.body.slice(0, 12000).replace(/\r\n?/g, '\n').replace(/\n/g, '\n> ');
+              messageContent.body = `> <${parent.sender}> ${quote}\n\n${messageBody}`;
+            }
+          }
+        }
+      } catch {
+        // The Matrix reply relation still carries the original reference.
+      }
+    }
     if (control) messageContent[CONTROL_KEY] = {
       action: control.action, run_id: control.run_id, agent_id: control.agent_id,
     };
     if (answer) messageContent['com.agentteams.answer'] = answer;
+    if (group) Object.assign(messageContent, { version: group.version, action: group.action, targets: group.targets });
 
-    if (body.track_read_status === true && relatesTo?.rel_type !== 'm.replace') {
+    if (body.track_read_status === true && group?.action !== 'stop' && relatesTo?.rel_type !== 'm.replace') {
       // Capture membership before sending; historical messages never consult
       // today's room membership. Failure only omits this optional status.
       try {

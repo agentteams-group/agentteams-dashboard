@@ -57,7 +57,18 @@ function field() {
 }
 
 describe('Combobox（可搜索 + 可自由输入）', () => {
-  afterEach(cleanup);
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it.each([false, true])('opens by click and leaves an open list in place when the pointer moves (portal=%s)', (portal) => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    render(<Harness portal={portal} />);
+    fireEvent.pointerEnter(field(), { pointerType: 'mouse' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    fireEvent.click(field());
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    fireEvent.pointerLeave(field(), { pointerType: 'mouse' });
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+  });
 
   it('allows wheel scrolling in portalled options while keeping the dialog background locked', async () => {
     render(<Dialog open><DialogContent aria-describedby={undefined}><DialogTitle>模型配置</DialogTitle><Harness portal options={Array.from({ length: 30 }, (_, index) => `provider-${index}`)} /></DialogContent></Dialog>);

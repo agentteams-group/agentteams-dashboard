@@ -12,6 +12,7 @@ interface EventTileProps {
   isContinuation: boolean;
   replyQuote?: React.ReactNode;
   onReply?: (_message: DisplayMessage) => void;
+  onStopExecution?: () => void;
   onCopy?: (_message: DisplayMessage) => boolean | void | Promise<boolean | void>;
   onOpenThread?: (_message: DisplayMessage) => void;
   onEdit?: (_message: DisplayMessage, _newContent: string) => Promise<void> | void;
@@ -35,6 +36,7 @@ export function EventTile({
   isContinuation,
   replyQuote,
   onReply,
+  onStopExecution,
   onCopy,
   onOpenThread,
   onEdit,
@@ -56,6 +58,7 @@ export function EventTile({
       isContinuation={isContinuation}
       replyQuote={replyQuote}
       onReply={onReply}
+      onStopExecution={onStopExecution}
       onCopy={onCopy}
       onOpenThread={onOpenThread}
       onEdit={onEdit}

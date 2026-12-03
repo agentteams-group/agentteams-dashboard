@@ -65,44 +65,54 @@ afterEach(() => {
 });
 
 function startRecording() {
-  fireEvent.click(screen.getByRole('button', { name: '语音输入' }));
-  fireEvent.click(screen.getByRole('button', { name: '开始录音' }));
+  const button = screen.getByRole('button', { name: '开始录音' });
+  fireEvent.click(button);
+  return button;
 }
 
 async function recordAndFinish() {
-  startRecording();
-  await screen.findByRole('button', { name: '完成录音' });
-  fireEvent.click(screen.getByRole('button', { name: '完成录音' }));
-  await waitFor(() => expect(FakeWorker.instances[0]?.postMessage).toHaveBeenCalled());
+  const previousRequests = FakeWorker.instances[0]?.postMessage.mock.calls.length ?? 0;
+  const startButton = startRecording();
+  const stopButton = await screen.findByRole('button', { name: '完成录音' });
+  expect(stopButton).toBe(startButton);
+  fireEvent.click(stopButton);
+  await waitFor(() => expect(FakeWorker.instances[0]?.postMessage).toHaveBeenCalledTimes(previousRequests + 1));
 }
 
 describe('voice input in the composer', () => {
   it('opens shared chat and voice settings from the down arrow immediately left of the microphone', () => {
     render(<Composer />);
     const trigger = screen.getByRole('button', { name: '聊天输入设置' });
-    expect(trigger.nextElementSibling).toBe(screen.getByRole('button', { name: '语音输入' }));
+    expect(trigger.nextElementSibling).toBe(screen.getByRole('button', { name: '开始录音' }));
     fireEvent.click(trigger);
     expect(screen.getByRole('dialog', { name: '聊天输入设置面板' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: '回复中按 Enter' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: '语音识别方式' })).toHaveValue('local');
     fireEvent.change(screen.getByRole('combobox', { name: '识别语言' }), { target: { value: 'en' } });
     fireEvent.click(trigger);
-    fireEvent.click(screen.getByRole('button', { name: '语音输入' }));
+    fireEvent.click(trigger);
     expect(screen.getByRole('combobox', { name: '识别语言' })).toHaveValue('en');
     expect(screen.getByRole('textbox')).toHaveValue('@worker 原有草稿');
     expect(getUserMedia).not.toHaveBeenCalled();
   });
 
-  it('loads no model initially, appends editable text and sends only on user action', async () => {
+  it('loads no model initially, appends successive recordings to the draft and sends only on user action', async () => {
     render(<Composer />);
     expect(FakeWorker.instances).toHaveLength(0);
     expect(screen.queryByRole('button', { name: '语音设置' })).not.toBeInTheDocument();
     await recordAndFinish();
+    expect(screen.queryByRole('dialog', { name: '聊天输入设置面板' })).not.toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
     expect(FakeWorker.instances[0].postMessage.mock.calls[0][0]).toMatchObject({ language: 'zh' });
     expect(stopTrack).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: '发送消息' })).toBeDisabled();
     await act(async () => FakeWorker.instances[0].onmessage?.({ data: { type: 'result', text: '檢查 Nacos 配置。' } }));
     await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('@worker 原有草稿 检查 Nacos 配置。'));
+
+    await recordAndFinish();
+    await act(async () => FakeWorker.instances[0].onmessage?.({ data: { type: 'result', text: '再看一下日誌。' } }));
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('@worker 原有草稿 检查 Nacos 配置。 再看一下日志。'));
     expect(onSend).not.toHaveBeenCalled();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '修改后的文字' } });
     fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
@@ -179,11 +189,13 @@ describe('voice input in the composer', () => {
     vi.mocked(fetch).mockResolvedValueOnce(Response.json({ dashscopeAvailable: true }))
       .mockResolvedValueOnce(Response.json({ text: '百煉轉寫' }));
     render(<Composer />);
-    fireEvent.click(screen.getByRole('button', { name: '语音输入' }));
+    fireEvent.click(screen.getByRole('button', { name: '聊天输入设置' }));
     await waitFor(() => expect(screen.getByRole('option', { name: '百炼（按量付费）' })).not.toBeDisabled());
     fireEvent.change(screen.getByLabelText('语音识别方式'), { target: { value: 'dashscope' } });
-    fireEvent.click(screen.getByRole('button', { name: '开始录音' }));
-    fireEvent.click(await screen.findByRole('button', { name: '完成录音' }));
+    startRecording();
+    const stopButton = await screen.findByRole('button', { name: '完成录音' });
+    expect(screen.queryByRole('dialog', { name: '聊天输入设置面板' })).not.toBeInTheDocument();
+    fireEvent.click(stopButton);
     await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('@worker 原有草稿 百炼转写'));
     expect(FakeWorker.instances).toHaveLength(0);
     expect(vi.mocked(fetch).mock.calls[1][1]).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'audio/wav' } });

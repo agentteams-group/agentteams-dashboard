@@ -55,7 +55,7 @@ import { useMatrixStore } from '@/lib/matrix-store';
 import { isTeamAdmin } from '@/lib/team-access';
 import styles from './workspace.module.css';
 import { workspaceMenuFor, workspaceMenus } from './workspace-navigation';
-import { isComposing, useDesktopInputFocus } from '@/lib/desktop-interactions';
+import { isComposing, useCompositionTracking } from '@/lib/desktop-interactions';
 
 // Lazy load sections for performance
 const OverviewSection = lazy(() => import('./sections/overview-section').then(m => ({ default: m.OverviewSection })));
@@ -124,7 +124,7 @@ export const pageDescriptions: Record<string, string> = {
 };
 
 export function AgentTeamsDashboard() {
-  useDesktopInputFocus();
+  useCompositionTracking();
   const queryClient = useQueryClient();
   const { activeSection, setActiveSection } = useActiveSection();
   const isConversationSection = activeSection === 'chat' || activeSection === 'my-teams';

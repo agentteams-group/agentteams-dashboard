@@ -10,11 +10,14 @@ import { FILE_REFS_CONTENT_KEY, type FileRef } from '@/lib/file-refs';
 import { buildAnswerContent, type ConfirmationAnswerField } from '../confirmation-reply';
 import { type LocalOutboundMessage, type ChatSystemNotice } from '../structures/MessageList';
 import type { MentionEntry } from '../chat-composer';
-import { CONTROL_KEY, type DirectControl } from '@/lib/direct-execution';
+import { CONTROL_KEY } from '@/lib/direct-execution';
+import { GROUP_CONTROL_EVENT, type ChatExecutionControl } from '@/lib/group-execution';
 import type { QueuedMessageRequest } from '@/lib/chat-message-queue';
+import { escapeHtml } from '@/lib/utils';
+import { getReplyRecipient } from '../room-replies';
 
 export interface OutboundMessageParams {
-  control?: DirectControl;
+  control?: ChatExecutionControl;
   content: string;
   options?: { html?: boolean };
   mentions?: MentionEntry[];
@@ -154,26 +157,37 @@ export function useOutboundMessages({
   };
 }
 
+function mentionLink(userId: string, displayName: string) {
+  return `<a href="https://matrix.to/#/${encodeURIComponent(userId)}">${escapeHtml(displayName)}</a>`;
+}
+
 /** Capture the same body, references and reply target for immediate and queued sends. */
 export function buildOutboundRequest(roomId: string, params: OutboundMessageParams): QueuedMessageRequest {
   const { content, options, mentions, replyTo, msgtype, fileRefs, referenceEventId, answer, control } = params;
   const activeMentions = (mentions ?? []).filter(mention => content.includes(mention.placeholder));
+  const userIds = new Set(activeMentions.map(mention => mention.userId));
+  const recipient = getReplyRecipient(replyTo);
+  let body = content;
   let formattedBody = options?.html ? content : undefined;
   if (activeMentions.length) {
     formattedBody ??= content;
     for (const mention of activeMentions) {
-      formattedBody = formattedBody.replaceAll(mention.placeholder,
-        `<a href="https://matrix.to/#/${encodeURIComponent(mention.userId)}">${mention.displayName}</a>`);
+      formattedBody = formattedBody.replaceAll(mention.placeholder, () => mentionLink(mention.userId, mention.displayName));
     }
   }
+  if (recipient && !userIds.has(recipient.userId)) {
+    userIds.add(recipient.userId);
+    body = `@${recipient.displayName} ${content}`;
+    formattedBody = `${mentionLink(recipient.userId, recipient.displayName)} ${formattedBody ?? escapeHtml(content).replace(/\n/g, '<br />')}`;
+  }
   return {
-    roomId, body: content, formattedBody,
+    roomId, body, formattedBody,
     extra: {
-      ...(activeMentions.length ? { 'm.mentions': { user_ids: activeMentions.map(mention => mention.userId) } } : {}),
+      ...(userIds.size ? { 'm.mentions': { user_ids: [...userIds] } } : {}),
       ...(msgtype ? { msgtype } : {}),
       ...(fileRefs?.length ? { [FILE_REFS_CONTENT_KEY]: { refs: fileRefs } } : {}),
       ...buildAnswerContent(answer),
-      ...(control ? { [CONTROL_KEY]: control } : {}),
+      ...(control ? ('targets' in control ? { [GROUP_CONTROL_EVENT]: control } : { [CONTROL_KEY]: control }) : {}),
     },
     relatesTo: replyTo ? { 'm.in_reply_to': { event_id: replyTo.eventId || replyTo.id } }
       : referenceEventId ? { rel_type: 'm.reference', event_id: referenceEventId } : undefined,
@@ -182,7 +196,7 @@ export function buildOutboundRequest(roomId: string, params: OutboundMessagePara
 
 function buildSystemNoticeFromError(
   err: unknown,
-  payload: { content: string; mentions?: MentionEntry[]; replyTo?: DisplayMessage | null; referenceEventId?: string; answer?: ConfirmationAnswerField; control?: DirectControl },
+  payload: { content: string; mentions?: MentionEntry[]; replyTo?: DisplayMessage | null; referenceEventId?: string; answer?: ConfirmationAnswerField; control?: ChatExecutionControl },
   id: number
 ): ChatSystemNotice {
   const retryAfterMs = getRateLimitRetryDelay(err);

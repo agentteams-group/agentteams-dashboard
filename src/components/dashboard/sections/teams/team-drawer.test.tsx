@@ -402,6 +402,19 @@ describe('TeamDrawer · 基本信息 / LLM 调优', () => {
     );
   });
 
+  it('saves and clears user-entered Leader responsibilities through team settings', async () => {
+    const team = { ...teamFixture, leaderResponsibilities: '跟进验收进度' };
+    renderWithClient(<TeamDrawer team={team} allTeams={[team]} workers={workersFixture} modelOptions={[]} userLevel={3} onOpenChange={vi.fn()} onChanged={vi.fn()} onDeleted={vi.fn()} />);
+    const responsibilities = screen.getByLabelText('Leader 职责与关注事项');
+    expect(responsibilities).toHaveValue('跟进验收进度');
+    fireEvent.change(responsibilities, { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('basic-save'));
+    await waitFor(() => expect(mocks.updateTeamAsync).toHaveBeenCalledWith({
+      name: 'alpha',
+      data: { leaderResponsibilities: '' },
+    }));
+  });
+
   it('retains old tuning values without exposing a second native editor', async () => {
     const team = { ...teamFixture, llmMaxRetries: '7', llmStreamIdleTimeout: '45' };
     renderWithClient(<TeamDrawer team={team} allTeams={[team]} workers={workersFixture} modelOptions={[]} userLevel={3} onOpenChange={vi.fn()} onChanged={vi.fn()} onDeleted={vi.fn()} />);

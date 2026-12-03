@@ -4,6 +4,29 @@ import { PUT } from './route';
 import { matrixApi } from '@/lib/matrix-api';
 
 describe('Matrix room message send route', () => {
+  it('sends one group event with both exact turns and a stable transaction ID', async () => {
+    const group = { version: 1, action: 'steer', transaction_id: 'a'.repeat(32), targets: [
+      { agent_id: '@first:hs', run_id: 'first-run' },
+      { agent_id: '@second:hs', run_id: 'second-run' },
+    ] };
+    const upstream = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ event_id: '$supplement' }));
+    const body = '@开发助手 @测试助手 按更新后的清单执行';
+    const mentions = { user_ids: ['@first:hs', '@second:hs'] };
+    for (const _attempt of [1, 2]) {
+      const request = new NextRequest('http://dashboard.test/api/matrix/rooms/r/send?homeserver=http%3A%2F%2F127.0.0.1%3A6167', {
+        method: 'PUT', headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body, 'm.mentions': mentions, 'com.agentteams.group_control': group }),
+      });
+      expect((await PUT(request, { params: Promise.resolve({ roomId: '!room:test' }) })).status).toBe(200);
+    }
+    expect(upstream).toHaveBeenCalledTimes(2);
+    expect(String(upstream.mock.calls[0][0])).toContain('/send/com.agentteams.group_control/');
+    expect(upstream.mock.calls[1][0]).toBe(upstream.mock.calls[0][0]);
+    expect(JSON.parse(upstream.mock.calls[0][1]!.body as string)).toMatchObject({
+      body, 'm.mentions': mentions, version: 1, action: 'steer', targets: group.targets,
+    });
+  });
+
   it('carries a native approval through both the actual client and send proxy', async () => {
     const answer = { kind: 'tool_approval' as const, confirmation_id: 'req-1', context_id: 'ctx-1', agent_id: '@worker:hs', answer: 'approved' };
     let delivered: Record<string, unknown> | undefined;
@@ -38,6 +61,22 @@ describe('Matrix room message send route', () => {
     const content = JSON.parse(upstream.mock.calls[0][1]!.body as string);
     expect(content['com.agentteams.answer']).toEqual(answer);
     expect(content['m.relates_to']).toEqual({ rel_type: 'm.reference', event_id: '$request' });
+  });
+
+  it.each(['@admin:hs', '@other:hs'])('only carries verified reminder context to all Harnesses for the intended recipient (%s)', async userId => {
+    const upstream = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ event_id: '$reminder', type: 'm.room.message', sender: '@leader:hs',
+        content: { msgtype: 'm.text', body: 'Issue #42\n是否跟进？', 'org.agentteams.assistant_reminder': { requestId: 'run', recipient: '@admin:hs' } } }))
+      .mockResolvedValueOnce(Response.json({ user_id: userId }))
+      .mockResolvedValueOnce(Response.json({ event_id: '$answer' }));
+    const request = new NextRequest('http://dashboard.test/api/matrix/rooms/r/send?homeserver=http%3A%2F%2F127.0.0.1%3A6167', {
+      method: 'PUT', headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body: '好的', 'm.relates_to': { 'm.in_reply_to': { event_id: '$reminder' } } }),
+    });
+    expect((await PUT(request, { params: Promise.resolve({ roomId: '!room:hs' }) })).status).toBe(200);
+    const sent = JSON.parse(upstream.mock.calls[2][1]!.body as string);
+    expect(sent['m.relates_to']).toEqual({ 'm.in_reply_to': { event_id: '$reminder' } });
+    expect(sent.body).toBe(userId === '@admin:hs' ? '> <@leader:hs> Issue #42\n> 是否跟进？\n\n好的' : '好的');
   });
 
   it('rejects a malformed answer before sending a misleading approval message', async () => {

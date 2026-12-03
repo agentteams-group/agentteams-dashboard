@@ -151,25 +151,53 @@ function renderChatRoom(props: Partial<Parameters<typeof ChatRoom>[0]> = {}, run
 }
 
 describe('ChatRoom read-position dual-write', () => {
-  it('quotes a specific message when composing and sending a reply', () => {
+  it('quotes and mentions the sender of a specific message without changing the draft', () => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
     renderChatRoom();
     const original = screen.getByText('第一条').closest<HTMLElement>('[data-chat-message]')!;
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: '针对第一条的回复' } });
     fireEvent.mouseEnter(original.querySelector('[data-chat-message-body]')!);
     fireEvent.click(within(original).getByRole('button', { name: '回复' }));
-    expect(screen.getByText('回复给：peer')).toBeInTheDocument();
-    const input = screen.getByRole('textbox');
+    expect(screen.getByText('回复给：@peer')).toBeInTheDocument();
     expect(input).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: '取消引用回复' }));
-    expect(screen.queryByText('回复给：peer')).not.toBeInTheDocument();
+    expect(screen.queryByText('回复给：@peer')).not.toBeInTheDocument();
+    expect(input).toHaveValue('针对第一条的回复');
     fireEvent.click(within(original).getByRole('button', { name: '回复' }));
-    fireEvent.change(input, { target: { value: '针对第一条的回复' } });
     fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
     expect(mocks.sendMutate).toHaveBeenCalledWith(expect.objectContaining({
-      body: '针对第一条的回复',
+      body: '@peer 针对第一条的回复',
+      extra: { 'm.mentions': { user_ids: ['@peer:test'] } },
+      formattedBody: '<a href="https://matrix.to/#/%40peer%3Atest">peer</a> 针对第一条的回复',
       relatesTo: { 'm.in_reply_to': { event_id: '$old' } },
     }), expect.anything());
     expect(screen.getByText('回复给：peer')).toBeInTheDocument();
+  });
+
+  it('keeps the thread root while mentioning the author of a quoted message in that thread', () => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    mocks.threadMessagesChunk.push({
+      event_id: '$thread-reply', sender: '@reviewer:test', type: 'm.room.message', origin_server_ts: 3000,
+      content: { msgtype: 'm.text', body: '需要复核', 'm.relates_to': { rel_type: 'm.thread', event_id: '$old' } },
+    });
+    renderChatRoom();
+    const original = screen.getByText('第一条').closest<HTMLElement>('[data-chat-message]')!;
+    fireEvent.mouseEnter(original.querySelector('[data-chat-message-body]')!);
+    fireEvent.click(within(original).getByRole('button', { name: '查看话题' }));
+    const panel = within(screen.getByRole('complementary'));
+    const message = panel.getByText('需要复核').closest<HTMLElement>('[data-chat-message]')!;
+    fireEvent.mouseEnter(message.querySelector('[data-chat-message-body]')!);
+    fireEvent.click(within(message).getByRole('button', { name: '回复' }));
+    expect(panel.getByText('回复给：@reviewer')).toBeInTheDocument();
+    fireEvent.change(panel.getByRole('textbox'), { target: { value: '已复核' } });
+    fireEvent.click(panel.getByRole('button', { name: '发送' }));
+    expect(mocks.sendMutate).toHaveBeenCalledWith(expect.objectContaining({
+      body: '@reviewer 已复核',
+      extra: { 'm.mentions': { user_ids: ['@reviewer:test'] } },
+      formattedBody: '<a href="https://matrix.to/#/%40reviewer%3Atest">reviewer</a> 已复核',
+      relatesTo: { rel_type: 'm.thread', event_id: '$old', 'm.in_reply_to': { event_id: '$thread-reply' } },
+    }), expect.anything());
   });
 
   it('renders an edited historical reply with a quote that jumps to the original', () => {
@@ -687,6 +715,34 @@ describe('ChatRoom HITL reply correlation', () => {
         roomId: '!room:test',
         body: expect.stringContaining('【干预答复】'),
         relatesTo: { rel_type: 'm.reference', event_id: '$card' },
+      }),
+      expect.anything(),
+    );
+  });
+
+  it('shows analysis above a reminder choice card and sends the choice as a reply to the reminder', () => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true, homeserver: 'https://hs.test', accessToken: 'tok' });
+    const reminder = { title: '研发团队助手', recipient: '@me:test' };
+    const analysis = 'Issue #42 的导出验收标准缺少空数据场景，可能导致回归。';
+    mocks.roomMessagesChunk.push(
+      { event_id: '$reminder', sender: '@agent:test', type: 'm.room.message', origin_server_ts: Date.now(),
+        content: { msgtype: 'm.text', body: `${analysis}\n\n下一步怎么处理？\n1. 为 Issue #42 创建跟进任务\n2. 先补齐验收标准\n3. 暂不跟进`,
+          'org.agentteams.assistant_reminder': reminder } },
+      { event_id: '$info', sender: '@agent:test', type: 'm.room.message', origin_server_ts: Date.now() + 1,
+        content: { msgtype: 'm.text', body: 'PR #43 已通过回归并合并。', 'org.agentteams.assistant_reminder': reminder } },
+    );
+
+    renderChatRoom();
+    const summary = screen.getByText(analysis);
+    const card = screen.getByRole('group', { name: '干预请求' });
+    expect(summary.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('PR #43 已通过回归并合并。')).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole('radio', { name: '为 Issue #42 创建跟进任务' }));
+    fireEvent.click(within(card).getByRole('button', { name: /提交选择/ }));
+    expect(mocks.sendMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.stringContaining('为 Issue #42 创建跟进任务'),
+        relatesTo: { 'm.in_reply_to': { event_id: '$reminder' } },
       }),
       expect.anything(),
     );

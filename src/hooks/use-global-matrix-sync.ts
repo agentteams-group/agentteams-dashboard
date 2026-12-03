@@ -19,7 +19,7 @@ import {
 } from '@/hooks/use-matrix';
 import { extractMessagePreview } from '@/components/dashboard/sections/chat/room-builders';
 import { ingestAssistantReminders } from '@/lib/assistant-reminders';
-import { isAssistantControlEvent } from '@/lib/assistant-control';
+import { assistantControlRunIds, isAssistantControlEvent, isAssistantProgressEvent } from '@/lib/assistant-control';
 import {
   bufferSyncEvents,
   recordSyncFailure,
@@ -281,10 +281,11 @@ export function useGlobalMatrixSync(): void {
     ) => {
       const timelineEvents = roomData.timeline?.events || [];
       const unread = roomData.unread_notifications;
+      const assistantRuns = assistantControlRunIds(timelineEvents, rid);
       let lastEvent: (typeof timelineEvents)[number] | undefined;
       for (const event of timelineEvents) {
         if (event.type === SESSION_RECEIPT_TYPE) continue;
-        if (isAssistantControlEvent(event)) continue;
+        if (isAssistantControlEvent(event) || isAssistantProgressEvent(event, assistantRuns)) continue;
         if (typeof event.origin_server_ts !== 'number') continue;
         if (!lastEvent || event.origin_server_ts >= (lastEvent.origin_server_ts ?? 0)) {
           lastEvent = event;

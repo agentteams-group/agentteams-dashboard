@@ -15,25 +15,16 @@ export function isDesktopHover(event: { pointerType: string }): boolean {
     && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 }
 
-export function useDesktopInputFocus() {
+export function useCompositionTracking() {
   useEffect(() => {
     const start = (event: CompositionEvent) => { composingElement = event.target; };
     const end = () => { composingElement = null; };
-    const hover = (event: globalThis.PointerEvent) => {
-      if (!isDesktopHover(event)) return;
-      const target = event.target;
-      if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;
-      if (target instanceof HTMLInputElement && !['text', 'search', 'email', 'url', 'tel', 'password', 'number'].includes(target.type)) return;
-      if (!target.disabled && !target.readOnly && document.activeElement !== target) target.focus({ preventScroll: true });
-    };
     document.addEventListener('compositionstart', start, true);
     document.addEventListener('compositionend', end, true);
-    document.addEventListener('pointerover', hover, { passive: true });
     return () => {
       composingElement = null;
       document.removeEventListener('compositionstart', start, true);
       document.removeEventListener('compositionend', end, true);
-      document.removeEventListener('pointerover', hover);
     };
   }, []);
 }

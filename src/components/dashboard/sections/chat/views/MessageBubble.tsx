@@ -33,7 +33,7 @@ import type { ParsedA2uiBlock, AttachmentPayload } from '@/lib/a2ui/parser';
 import { AttachmentCard } from '../attachment-card';
 import { FileRefChips } from './file-ref-chips';
 import { recordToolCalls } from '@/lib/tool-call-counter';
-import { Check, CircleSlash, Copy, Link2, Loader2, PauseCircle, PlayCircle, ListChecks, Paperclip, AlertTriangle } from 'lucide-react';
+import { Check, CircleSlash, Copy, Link2, Loader2, PauseCircle, PlayCircle, ListChecks, Paperclip, AlertTriangle, CircleStop } from 'lucide-react';
 import type { WorkerSessionState } from '@/lib/worker-session-state';
 import type { AnswerSendResult, ConfirmationAnswerField } from '../confirmation-reply';
 import { MessageReadStatus } from '../message-read-status';
@@ -52,6 +52,7 @@ interface MessageBubbleProps {
   isContinuation: boolean;
   replyQuote?: React.ReactNode;
   onReply?: (_message: DisplayMessage) => void;
+  onStopExecution?: () => void;
   onCopy?: (_message: DisplayMessage) => boolean | void | Promise<boolean | void>;
   onOpenThread?: (_message: DisplayMessage) => void;
   onEdit?: (_message: DisplayMessage, _newContent: string) => Promise<void> | void;
@@ -324,6 +325,7 @@ export function MessageBubble({
   isContinuation,
   replyQuote,
   onReply,
+  onStopExecution,
   onCopy,
   onOpenThread,
   onEdit,
@@ -860,6 +862,12 @@ export function MessageBubble({
             onMouseEnter={() => setIsHovered(true)}
             onClick={(e) => e.stopPropagation()}
           >
+            {onStopExecution && (
+              <button type="button" aria-label="终止本轮执行" onClick={onStopExecution}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground">
+                <CircleStop className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
             {message.status === 'sending' && onCancel && (
               <ActionButton title="取消发送" icon={ICON_PATHS.cancel} onClick={() => onCancel(message)} />
             )}

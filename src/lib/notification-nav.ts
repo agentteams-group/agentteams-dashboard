@@ -1,4 +1,5 @@
 import { roomHash } from '@/lib/nav-hash';
+import { useSectionStore } from '@/lib/section-store';
 import type { Notification } from '@/lib/notification-store';
 
 /**
@@ -19,6 +20,9 @@ export function openNotificationTarget(notification: Notification): boolean {
       ? notification.actionUrl
       : null;
   if (!target) return false;
+  if (notification.kind === 'assistant' && notification.roomId && notification.sourceEventId) {
+    useSectionStore.setState({ reminderTarget: { roomId: notification.roomId, eventId: notification.sourceEventId } });
+  }
   if (window.location.hash !== target) {
     window.location.hash = target;
   }

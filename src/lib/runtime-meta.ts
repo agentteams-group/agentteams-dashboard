@@ -7,7 +7,7 @@ import type { WorkerRuntime } from '@/lib/agentteams-api';
 export interface RuntimeMeta {
   /** Product logo, bundled locally; provenance is in public/runtime-logos/README.md. */
   logo: string;
-  /** Standard desired.heartbeat consumption is currently implemented by OpenClaw only. */
+  /** Runtime family with support for model-driven autonomous checks. */
   supportsAutonomousHeartbeat?: boolean;
   /** One-line capability note shown in tooltips and the card feature strip. */
   description: string;
@@ -15,10 +15,12 @@ export interface RuntimeMeta {
 
 export const RUNTIME_META: Record<WorkerRuntime, RuntimeMeta> = {
   claudecode: {
+    supportsAutonomousHeartbeat: true,
     logo: '/runtime-logos/claudecode.svg',
     description: 'Claude Code Harness，支持原生工具、会话与审批',
   },
   codex: {
+    supportsAutonomousHeartbeat: true,
     logo: '/runtime-logos/codex.svg',
     description: 'Codex Harness，支持 Matrix 任务消息与运行时审批回执',
   },
@@ -32,6 +34,7 @@ export const RUNTIME_META: Record<WorkerRuntime, RuntimeMeta> = {
     description: '已停止新建，请升级到 QwenPaw',
   },
   hermes: {
+    supportsAutonomousHeartbeat: true,
     logo: '/runtime-logos/hermes.svg',
     description: '原生 chat 适配，依赖上游 streaming',
   },
@@ -40,10 +43,12 @@ export const RUNTIME_META: Record<WorkerRuntime, RuntimeMeta> = {
     description: '基础兜底渲染，通用 Matrix 协议',
   },
   qwenpaw: {
+    supportsAutonomousHeartbeat: true,
     logo: '/runtime-logos/qwenpaw.svg',
     description: '完整流式协议，思考以 Thinking: 前缀识别',
   },
   'deepseek-harness': {
+    supportsAutonomousHeartbeat: true,
     logo: '/runtime-logos/deepseek-harness.svg',
     description: 'DeepSeek 工具调用 Harness，思考与工具以结构化流呈现',
   },

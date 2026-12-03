@@ -200,6 +200,9 @@ export async function proxyToAgentTeams(
     /** Per-request upstream timeout (ms). Defaults to TIMEOUT_MS; long-running
      * compile/inject/import endpoints pass a wider bound. */
     timeoutMs?: number;
+    /** Use the user's chat credential for private assistant requests from a Console session. */
+    useChatCredential?: boolean;
+    redirect?: RequestRedirect;
   } = {}
 ): Promise<NextResponse> {
   const { method = request.method, forwardBody = true, contentType } = options;
@@ -211,6 +214,7 @@ export async function proxyToAgentTeams(
   const fetchOptions: RequestInit = {
     method,
     headers: {},
+    redirect: options.redirect,
   };
   if (options.ifMatch) {
     (fetchOptions.headers as Record<string, string>)['If-Match'] = options.ifMatch;
@@ -235,19 +239,22 @@ export async function proxyToAgentTeams(
   // a server-side SA env token must NOT shadow the user's chosen credential
   // (that would silently upgrade a scoped L2 request to full admin). The
   // Controller applies native per-token RBAC on this bearer either way.
+  const session = getSessionFromRequest(request);
+  const chatToken = options.useChatCredential && session?.credential.kind === 'sa'
+    ? /^Bearer (\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1]
+    : undefined;
   if (isStatelessAuthMode()) {
     const browserAuth = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
     if (browserAuth) {
       (fetchOptions.headers as Record<string, string>)['authorization'] = `Bearer ${browserAuth}`;
     }
   } else {
-    const session = getSessionFromRequest(request);
     const sessionToken =
       session?.credential.kind === 'matrix' || session?.credential.kind === 'controller-token'
         ? session.credential.token
         : undefined;
     const saToken = await getAuthToken();
-    const authToken = sessionToken || saToken || (
+    const authToken = sessionToken || chatToken || saToken || (
       request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || undefined
     );
     if (authToken) {
@@ -321,8 +328,8 @@ export async function proxyToAgentTeams(
         // user-bound credential. Human and operational-token sessions retain
         // the caller's Authorization header through the Controller boundary.
         const perAddressAuth = backendAuthHeader('controller', target).Authorization;
-        const sessionCredential = getSessionFromRequest(request)?.credential.kind;
-        const userBound = isStatelessAuthMode() || sessionCredential === 'matrix' || sessionCredential === 'controller-token';
+        const sessionCredential = session?.credential.kind;
+        const userBound = isStatelessAuthMode() || !!chatToken || sessionCredential === 'matrix' || sessionCredential === 'controller-token';
         // A saved backend credential must never replace an authenticated user's
         // token: Controller must authorize the actual caller on every request.
         if (perAddressAuth && !userBound) upstreamHeaders.set('authorization', perAddressAuth);

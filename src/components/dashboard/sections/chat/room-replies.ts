@@ -1,6 +1,11 @@
 import type { DisplayMessage } from '@/hooks/use-matrix';
 import type { MatrixEvent } from '@/lib/matrix-api';
 
+export function getReplyRecipient(target?: DisplayMessage | null) {
+  if (!target || target.isMe || !target.sender.startsWith('@')) return;
+  return { userId: target.sender, displayName: target.senderShort };
+}
+
 export function indexRoomReplies(messages: DisplayMessage[], events: MatrixEvent[]) {
   const byEventId = new Map<string, DisplayMessage>();
   for (const message of messages) {

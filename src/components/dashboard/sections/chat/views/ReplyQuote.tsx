@@ -7,6 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { formatMatrixEvent, type DisplayMessage } from '@/hooks/use-matrix';
 import { matrixApi } from '@/lib/matrix-api';
 import { useMatrixStore } from '@/lib/matrix-store';
+import { getReplyRecipient } from '../room-replies';
 
 function originalText(message: DisplayMessage) {
   return message.content.trim() || (message.mediaUrl ? '附件' : '消息');
@@ -44,7 +45,7 @@ export function ComposerReply({ target, memberMap, onCancel }: {
 }) {
   const sender = memberMap?.[target.sender] || target.senderShort;
   return <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-1">
-    <QuoteLine sender={sender} text={originalText(target)} />
+    <QuoteLine sender={getReplyRecipient(target) ? `@${sender}` : sender} text={originalText(target)} />
     <button type="button" aria-label="取消引用回复" className="shrink-0 rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={onCancel}>
       <X className="size-4" aria-hidden="true" />
     </button>

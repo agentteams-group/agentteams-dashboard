@@ -10,14 +10,17 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '
 import { ProjectDagSvg, type DagNodeColor } from '@/components/dashboard/project-dag-svg';
 import type { BoardTask, BoardProject, TaskStatus, ProjectStatus } from '@/hooks/use-task-board';
 import { apiUrl, requestJson } from '@/lib/api-base';
+import { ApiError } from '@/lib/api-error';
 import { openChatRoom } from '@/lib/open-chat-room';
 import { buildTaskDag, buildProjectDag } from '@/lib/project-dag';
 import { OUTCOME_COLOR } from '@/lib/status-colors';
 import { subtasksOf, subtaskProgress } from '@/lib/task-hierarchy';
 import { awaitsLeaderReview, taskStatus } from '@/lib/task-status';
 import { formatElapsedDuration } from '@/lib/assistant-task-notes';
-import { CompletedTaskArchiveAction } from './chat/room-archive';
+import { TaskArchiveAction } from './chat/room-archive';
 import { TaskCollaborationActions } from './task-collaboration-actions';
+import { TaskCancelAction } from './task-cancel-action';
+import { UNCANCELLABLE_STATUSES } from './projects/workflow-config';
 
 export const TASK_STATUS_COLUMNS: Array<{
   key: TaskStatus;
@@ -165,17 +168,33 @@ export function TaskTraceLink({ task, teamId = task.teamId }: { task: BoardTask;
 export function TaskRoomActions({ task, tasks = [], compact = false }: { task: BoardTask; tasks?: BoardTask[]; compact?: boolean }) {
   const queryClient = useQueryClient();
   const children = subtasksOf(task, tasks);
+  const projectSummary = task.kind === 'project-summary';
+  const cancellable = (item: BoardTask) => item.status !== 'unknown' && !UNCANCELLABLE_STATUSES.has(item.status);
+  const projectTasks = (projectSummary ? children : [task]).filter(cancellable);
+  const cancelTarget = task.kind === 'main' && cancellable(task) ? { taskId: task.runId, teamId: task.teamId }
+    : task.kind !== 'main' && task.projectId && projectTasks.length ? { projectId: task.projectId, taskIds: projectTasks.map(item => item.runId), teamId: task.teamId }
+    : null;
+  const executionTasks = [
+    ...((task.executionRoomId || (!children.length && !projectSummary)) ? [task] : []),
+    ...children,
+  ].filter(item => item.executionRoomId || item.status !== 'pending');
+
   return <TaskCollaborationActions task={task} tasks={tasks} compact={compact}>
       {task.roomId && <Button variant="ghost" size={compact ? 'icon' : 'sm'} className={compact ? 'size-8 text-muted-foreground' : 'text-xs text-muted-foreground'} aria-label="查看来源会话" title="查看来源会话" onKeyDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); openChatRoom(task.roomId); }}><MessageSquareReply className="size-3.5" />{!compact && '查看来源会话'}</Button>}
       {compact && <TaskTraceLink task={task} />}
-      {task.status === 'completed' && children.every(child => child.status === 'completed') && <CompletedTaskArchiveAction title={task.title} resolveRooms={async () => {
-        const executionTasks = children.length ? children : [task];
-        return Promise.all(executionTasks.map(async item => {
+      {cancelTarget && <TaskCancelAction key={task.runId} title={task.title} target={cancelTarget} compact={compact} projectSummary={projectSummary} />}
+      {executionTasks.length > 0 && <TaskArchiveAction title={task.title} active={task.status === 'in_progress' || children.some(child => child.status === 'in_progress')} resolveRooms={async () => {
+        const rooms = await Promise.all(executionTasks.map(async item => {
           if (item.executionRoomId) return item.executionRoomId.replace(/^room:/, '');
-          const meta = await queryClient.fetchQuery(taskMetaQuery(item.runId, item.teamId));
-          if (!meta.room_id) throw new Error('协作房间尚未创建，无法归档');
-          return meta.room_id.replace(/^room:/, '');
+          try {
+            const meta = await queryClient.fetchQuery(taskMetaQuery(item.runId, item.teamId));
+            return meta.room_id?.replace(/^room:/, '');
+          } catch (error) {
+            if (error instanceof ApiError && error.status === 404) return;
+            throw error;
+          }
         }));
+        return rooms.filter((room): room is string => Boolean(room));
       }} />}
   </TaskCollaborationActions>;
 }

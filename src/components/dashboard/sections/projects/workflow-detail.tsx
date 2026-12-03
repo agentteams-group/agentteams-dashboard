@@ -42,7 +42,7 @@ import { MetaEditorEntry } from './meta-editor';
 
 // Exported so the task board's project view can embed the governance panel
 // (pause / resume / replan / cancel / artifacts / timeline) for a selected
-// project. Internal helpers (TaskDetailRow, CancelTaskButton, ...) stay
+// project. Internal workflow helpers stay
 // module-private; only the panel itself crosses module boundaries.
 export function WorkflowDetail({
   projectId,

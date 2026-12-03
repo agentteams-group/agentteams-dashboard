@@ -10,16 +10,20 @@ export function ingestAssistantReminders(roomId: string, events: MatrixEvent[], 
     if (event.type !== 'm.room.message' || !marker || typeof marker !== 'object' || event.sender === userId) continue;
     const reminder = marker as Record<string, unknown>;
     if (reminder.recipient !== userId || typeof reminder.title !== 'string' || typeof event.content.body !== 'string') continue;
+    const summary = event.content.body.trim().split(/\r?\n[^\S\r\n]*\r?\n/, 1)[0]
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\s+/g, ' ');
     const notification = { type: 'info' as const, kind: 'assistant' as const, origin: 'system' as const,
-      title: `${reminder.title}发来一条提醒`, message: event.content.body.replace(/\s+/g, ' ').slice(0, 160),
+      title: `${reminder.title}发来一条提醒`, message: summary.length > 160 ? summary.slice(0, 159) + '…' : summary,
       roomId, sourceEventId: event.event_id, recipientId: userId };
     const store = useNotificationStore.getState();
     const key = assistantReminderKey(notification);
     if (key && store.seenAssistantReminders[key]) continue;
     store.addNotification(notification);
     // Historical sync populates the inbox without replaying old toast popups.
-    if (live) toast(notification.title, { description: notification.message.length > 72 ? notification.message.slice(0, 72) + '…' : notification.message, duration: 8000,
-      action: { label: '查看助手会话', onClick: () => {
+    if (live) toast(notification.title, {
+      description: notification.message,
+      position: 'top-center', duration: 12000, closeButton: true,
+      action: { label: '查看提醒', onClick: () => {
         const saved = useNotificationStore.getState().notifications.find(n => n.sourceEventId === event.event_id && n.recipientId === userId);
         if (saved) {
           useNotificationStore.getState().markAsRead(saved.id);

@@ -13,7 +13,7 @@ import { RoomContextPanel, type RoomContextTab } from './components/RoomContextP
 import { RoomContextTabs } from './components/RoomContextTabs';
 import { RoomTaskActivity } from './components/RoomTaskActivity';
 import type { RoomTaskData } from './components/RoomTasksPanel';
-import { indexRoomReplies } from './room-replies';
+import { getReplyRecipient, indexRoomReplies } from './room-replies';
 import { RoomAttachments } from './components/RoomAttachments';
 import { AttachmentPreviewContext, AttachmentPreviewPanel, type PreviewAttachment } from './attachment-preview';
 import { TaskTopologyPopover } from './components/TaskTopologyPopover';
@@ -46,6 +46,7 @@ import { isDesktopHover } from '@/lib/desktop-interactions';
 import { Button } from '@/components/ui/button';
 import { ChatComposer, type MentionEntry } from './chat-composer';
 import { getDirectExecution, executionControl, EXECUTION_KEY, markStoppedMessages } from '@/lib/direct-execution';
+import { getGroupExecutions, groupControl, groupSteerTargets, groupStopTarget, GROUP_CONTROL_EVENT } from '@/lib/group-execution';
 import { withFileReferences, type FileRef } from '@/lib/file-refs';
 import { parseOutboundCommand } from './composer-commands';
 import { useCopyToClipboard } from '@/lib/use-copy-to-clipboard';
@@ -178,7 +179,9 @@ export function ChatRoom({
 }: ChatRoomProps) {
   const { setAutoScroll } = useChatStore();
   const [autoScroll, setAutoScrollLocal] = useState(true);
+  const pendingReminder = useSectionStore(state => state.reminderTarget?.roomId === roomId ? state.reminderTarget : null);
   const pendingMention = useSectionStore(state => state.mentionRoomId === roomId);
+  const pendingFocus = pendingMention || Boolean(pendingReminder);
   const [newMessagesCount, setNewMessagesCount] = useState(0);
   const [tasksInFlight, setTasksInFlight] = useState(0);
   const [internalContextPanel, setInternalContextPanel] = useState<ChatContextPanel>(null);
@@ -405,6 +408,10 @@ export function ChatRoom({
     allEvents, userId, roomMembers.map(member => member.userId), workerMatrixUserIds,
   ), [allEvents, userId, roomMembers, workerMatrixUserIds]);
   const canRedirect = directExecution?.status === 'running' || directExecution?.status === 'stopping';
+  const groupExecutions = useMemo(() => getGroupExecutions(
+    taskRoom || canRedirect ? [] : allEvents, userId ?? '',
+    (workerMatrixUserIds ?? []).filter(id => roomMembers.some(member => member.userId === id)),
+  ), [allEvents, canRedirect, roomMembers, taskRoom, userId, workerMatrixUserIds]);
   const replyEnterAction = useAgentTeamsStore(state => state.replyEnterAction);
   const peerRuntime = roomRuntime ?? (directExecution ? runtimeMap[directExecution.agentId]?.runtime : undefined);
 
@@ -419,7 +426,7 @@ export function ChatRoom({
   // position. Both are best-effort — the sidebar badge is cleared optimistically
   // and UNREAD_GRACE_MS suppresses stale counters until the server confirms.
   const markAllRead = useCallback((targetOverride?: string) => {
-    if (pendingMention) return;
+    if (pendingFocus) return;
     // m.fully_read follows the latest raw event (including edit revisions);
     // m.read must stay on a top-level event so the homeserver clears the
     // room's unread counter. Folded turns no longer collapse these targets.
@@ -438,7 +445,7 @@ export function ChatRoom({
         if (code !== 'M_BAD_JSON') console.warn('Failed to set read marker:', err);
       },
     });
-  }, [chatIr.latestEventId, chatIr.latestTopLevelEventId, readEventId, setReadMarkerMutation, sendReceiptMutation, roomId, pendingMention]);
+  }, [chatIr.latestEventId, chatIr.latestTopLevelEventId, readEventId, setReadMarkerMutation, sendReceiptMutation, roomId, pendingFocus]);
 
   // Single watcher for newly appended messages: scroll down when pinned to
   // the bottom, otherwise accumulate a "new messages" counter for the badge.
@@ -449,7 +456,7 @@ export function ChatRoom({
 
     if (lastChanged) {
       const added = Math.max(0, formattedMessages.length - prevMsgCountRef.current);
-      if (autoScroll && atBottomRef.current && !pendingMention) {
+      if (autoScroll && atBottomRef.current && !pendingFocus) {
         // followOutput already pins the list; this nudge covers media/resize.
         // scrollToBottom reports "at bottom", which is the read-advance trigger.
         scrollRef.current?.scrollToBottom({ smooth: false });
@@ -462,7 +469,7 @@ export function ChatRoom({
 
     prevMsgCountRef.current = formattedMessages.length;
     prevMsgLastIdRef.current = lastId;
-  }, [formattedMessages, autoScroll, pendingMention]);
+  }, [formattedMessages, autoScroll, pendingFocus]);
 
   // Landing position for a freshly opened room: if the read marker is behind
   // the latest message, land on the unread divider without advancing the read
@@ -470,7 +477,7 @@ export function ChatRoom({
   // mount effect already does this, this effect is a fallback for when the
   // read marker query resolves after the message list.
   useEffect(() => {
-    if (pendingMention) return;
+    if (pendingFocus) return;
     if (!messagesQuery.isSuccess || formattedMessages.length === 0) return;
     if (!readMarkerQuery.isSuccess && !readMarkerQuery.isError) return;
     if (didInitialScrollRef.current) return;
@@ -482,7 +489,7 @@ export function ChatRoom({
     } else {
       scrollRef.current?.scrollToBottom({ smooth: false });
     }
-  }, [messagesQuery.isSuccess, formattedMessages, unreadAnchor, chatIr.latestEventId, readMarkerQuery.isSuccess, readMarkerQuery.isError, pendingMention]);
+  }, [messagesQuery.isSuccess, formattedMessages, unreadAnchor, chatIr.latestEventId, readMarkerQuery.isSuccess, readMarkerQuery.isError, pendingFocus]);
 
   // Outbound message cluster (optimistic bubbles + system notices + send),
   // extracted verbatim; markAllRead is injected because sending a message
@@ -529,7 +536,7 @@ export function ChatRoom({
     // Matrix runtimes may classify a two-party Leader room as a group until
     // m.direct account data converges. Address the assistant explicitly so
     // a normal chat message also works with requireMention enabled.
-    const addressed = agentRole === 'leader' && !mentions?.length
+    const addressed = agentRole === 'leader' && !mentions?.length && !getReplyRecipient(replyTo)
       ? buildConfirmationReply(trimmed, workerMatrixUserIds?.[0], workerMatrixUserIds)
       : { content: trimmed, mentions };
 
@@ -542,8 +549,13 @@ export function ChatRoom({
       return;
     } else {
       if (!roomId || !isLoggedIn) return;
+      const targets = !parsed && !fileRefs?.length && !trimmed.startsWith('/')
+        ? groupSteerTargets(groupExecutions,
+          (addressed.mentions ?? []).filter(mention => addressed.content.includes(mention.placeholder)).map(mention => mention.userId))
+        : undefined;
       sendOutbound({ content: addressed.content, options: _options, mentions: addressed.mentions, replyTo, msgtype, fileRefs,
-        control: canRedirect && directExecution && !trimmed.startsWith('/') ? executionControl(directExecution, 'steer') : undefined });
+        control: canRedirect && directExecution && !trimmed.startsWith('/') ? executionControl(directExecution, 'steer')
+          : targets ? groupControl('steer', targets) : undefined });
     }
     // Sending a message immediately ends the typing state, otherwise other
     // members keep seeing "typing" for up to the full timeout window.
@@ -551,12 +563,25 @@ export function ChatRoom({
     clearDraft();
     setMentions([]);
     setReplyTo(null);
-  }, [onSendMessage, roomId, isLoggedIn, homeserver, userId, sendOutbound, stopTyping, replyTo, clearDraft, membershipDenied, agentRole, workerMatrixUserIds, canRedirect, directExecution, canSend]);
+  }, [onSendMessage, roomId, isLoggedIn, homeserver, userId, sendOutbound, stopTyping, replyTo, clearDraft, membershipDenied, agentRole, workerMatrixUserIds, canRedirect, directExecution, canSend, groupExecutions]);
 
   const handleStopExecution = useCallback(() => {
     if (!directExecution || !canRedirect || !canSend || membershipDenied) return;
     void sendOutbound({ content: '停止当前执行', control: executionControl(directExecution, 'stop') });
   }, [directExecution, canRedirect, canSend, membershipDenied, sendOutbound]);
+
+  const groupStopAction = useCallback((message: DisplayMessage) => {
+    if (!canSend || !isLoggedIn || membershipDenied || onSendMessage) return undefined;
+    const target = groupStopTarget(groupExecutions, message);
+    if (!target) return undefined;
+    return () => sendMutation.mutate({ roomId, body: '终止本轮执行',
+      extra: { [GROUP_CONTROL_EVENT]: groupControl('stop', [target]) } }, {
+      onError: error => {
+        const now = Date.now();
+        pushSystemNotice({ id: now, kind: 'error', message: `终止请求发送失败：${error.message}`, createdAt: now, autoRetry: false });
+      },
+    });
+  }, [canSend, groupExecutions, isLoggedIn, membershipDenied, onSendMessage, roomId, sendMutation, pushSystemNotice]);
 
   const handleInputChange = useCallback((content: string) => {
     if (!canSend) return;
@@ -647,10 +672,14 @@ export function ChatRoom({
 
   const { isSuccess: messagesReady, hasNextPage: hasOlderMessages, isFetchingNextPage: fetchingOlderMessages, fetchNextPage: fetchOlderMessages } = messagesQuery;
   useEffect(() => {
-    if (!pendingMention || !messagesReady || !userId) return;
+    if (!pendingFocus || !messagesReady || !userId) return;
     didInitialScrollRef.current = true;
-    const finish = () => useSectionStore.setState(state => state.mentionRoomId === roomId ? { mentionRoomId: null } : state);
+    const finish = () => useSectionStore.setState(state => {
+      if (pendingReminder) return state.reminderTarget === pendingReminder ? { reminderTarget: null } : state;
+      return state.mentionRoomId === roomId ? { mentionRoomId: null } : state;
+    });
     const mentioned = allEvents.filter(event => {
+      if (pendingReminder) return event.event_id === pendingReminder.eventId;
       if (event.type !== 'm.room.message' || event.sender === userId) return false;
       const content = (event.content['m.new_content'] ?? event.content) as Record<string, unknown>;
       const mention = content['m.mentions'] as { user_ids?: string[]; room?: boolean } | undefined;
@@ -694,14 +723,14 @@ export function ChatRoom({
     }
     if (hasOlderMessages) {
       if (!fetchingOlderMessages) void fetchOlderMessages().catch(() => {
-        setActionError('读取更早的 @消息失败，请稍后重试。');
+        setActionError(pendingReminder ? '读取提醒失败，请稍后重试。' : '读取更早的 @消息失败，请稍后重试。');
         finish();
       });
     } else {
-      setActionError('未找到 @当前账号的消息，请刷新待办列表。');
+      setActionError(pendingReminder ? '这条提醒已不可用。' : '未找到 @当前账号的消息，请刷新待办列表。');
       finish();
     }
-  }, [pendingMention, messagesReady, hasOlderMessages, fetchingOlderMessages, fetchOlderMessages, allEvents, userId, roomId, homeserver, accessToken, handleAutoScrollChange, setContextPanel]);
+  }, [pendingFocus, pendingReminder, messagesReady, hasOlderMessages, fetchingOlderMessages, fetchOlderMessages, allEvents, userId, roomId, homeserver, accessToken, handleAutoScrollChange, setContextPanel]);
 
   const handleReply = useCallback((message: DisplayMessage) => {
     if (message.status || !message.eventId?.startsWith('$')) return;
@@ -813,10 +842,17 @@ export function ChatRoom({
   const handleSendConfirmation = useCallback((content: string, sender?: string, eventId?: string, answer?: ConfirmationAnswerField): Promise<boolean> => {
     if (membershipDenied) return Promise.resolve(false);
     const reply = buildConfirmationReply(content, sender, workerMatrixUserIds, Boolean(answer));
+    const original = !answer && eventId && allEvents.find(event => event.event_id === eventId && event.sender === sender);
+    const reminder = original ? original.content['org.agentteams.assistant_reminder'] as { recipient?: string } | undefined : undefined;
+    if (original && currentUserId && reminder?.recipient === currentUserId) {
+      // Reminder choices continue the conversation via a native Matrix reply.
+      const replyTo = formatMatrixEvent(original, currentUserId);
+      if (replyTo) return sendOutbound({ ...reply, replyTo });
+    }
     // answer 为空时只发自然语言（v1 工具确认 / 启发式卡），非空时额外带
     // com.agentteams.answer，让运行时能按 confirmation_id 对上本次选择。
     return sendOutbound({ ...reply, referenceEventId: eventId, answer: answer ? { ...answer, agent_id: sender } : undefined });
-  }, [sendOutbound, workerMatrixUserIds, membershipDenied]);
+  }, [sendOutbound, workerMatrixUserIds, membershipDenied, allEvents, currentUserId]);
 
   const handleCancelLocal = useCallback((message: DisplayMessage) => {
     removeLocal(message.id);
@@ -961,6 +997,7 @@ export function ChatRoom({
             _canSend={canSend && isLoggedIn && !membershipDenied}
             _onSend={handleSend}
             onReply={canSend && isLoggedIn && !membershipDenied ? handleReply : undefined}
+            stopAction={groupStopAction}
             onCopy={handleCopy}
             onOpenThread={handleOpenThread}
             onEdit={canSend ? handleEditSubmit : undefined}

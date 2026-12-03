@@ -29,20 +29,13 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TeamAssistantButton } from './team-assistant-button';
+import { TeamDeleteDialog } from './team-delete-dialog';
 import { useHumans } from '@/hooks/use-agentteams-humans';
 import { CopyButton } from '@/components/dashboard/copy-button';
 import { PhaseBadge } from '@/components/dashboard/phase-badge';
@@ -155,7 +148,6 @@ export function TeamSettingsPanel({
   const [error, setError] = useState<string | null>(null);
   const [notices, setNotices] = useState<string[]>([]);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [confirmName, setConfirmName] = useState('');
   const [deleting, setDeleting] = useState(false);
 
   const updateTeam = useUpdateTeam();
@@ -167,7 +159,9 @@ export function TeamSettingsPanel({
     ? '暂时无法连接对话服务，请检查服务状态。'
     : '展开技术详情，查看具体失败原因。';
   const showPeerMentions = typeof team.peerMentions === 'boolean';
-  const supportsHeartbeat = workers.some(worker => (worker.name === team.leaderName || team.workerNames?.includes(worker.name)) && getRuntimeMeta(worker.runtime)?.supportsAutonomousHeartbeat === true);
+  const teamLeader = workers.find(worker => worker.name === team.leaderName);
+  const supportsHeartbeat = getRuntimeMeta(teamLeader?.runtime)?.supportsAutonomousHeartbeat === true &&
+    (teamLeader?.autonomousChecksAvailable ?? teamLeader?.runtime === 'openclaw');
 
   const toggle = (id: string) => {
     setExpanded((previous) => {
@@ -202,6 +196,9 @@ export function TeamSettingsPanel({
           '空闲超时未确认：后端未回显该字段（controller v1.2.x 的团队 PUT 尚未接收 workerIdleTimeout）',
         );
       }
+      if (data.leaderResponsibilities !== undefined && (updated?.leaderResponsibilities ?? '') !== data.leaderResponsibilities) {
+        nextNotices.push('Leader 职责与关注事项未保存，请检查控制器版本。');
+      }
       if (data.teamName && (updated?.teamName ?? '') !== data.teamName) {
         nextNotices.push('团队名称未生效：请检查后端返回');
       }
@@ -215,13 +212,15 @@ export function TeamSettingsPanel({
   };
 
   const handleDelete = async () => {
-    if (confirmName.trim() !== team.name || deleting) return;
+    if (deleting || userLevel < 3) return;
     setDeleting(true);
     // 删除前快照（插件 doDeleteTeam）：撤销 = 按快照 createTeam 重建。
     const snapshot = {
       name: team.name,
       ...(team.teamName ? { teamName: team.teamName } : {}),
       ...(team.description ? { description: team.description } : {}),
+      ...(team.githubRepository ? { githubRepository: team.githubRepository } : {}),
+      ...(team.leaderResponsibilities ? { leaderResponsibilities: team.leaderResponsibilities } : {}),
       ...(team.leaderName ? { leader: { name: team.leaderName } } : {}),
       workerNames: (team.workerNames ?? []).filter(Boolean),
       ...(team.heartbeatEvery ? { heartbeatEvery: team.heartbeatEvery } : {}),
@@ -260,12 +259,14 @@ export function TeamSettingsPanel({
     <div data-slot="team-drawer-body" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden">
       {(chrome === 'full' || tab === 'basic') && <div className="flex shrink-0 items-center gap-2 border-b px-4 py-3">
         {chrome === 'full' && <><Users className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{team.name}</span>
-        <PhaseBadge kind="team" phase={team.phase} className="shrink-0" /></>}
-        {tab === 'basic' && <Button size="sm" data-testid="basic-save" disabled={saving} onClick={() => void handleSaveBasic()}>
-          {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Check className="size-3.5" aria-hidden="true" />}
-          保存基本信息
-        </Button>}
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">{team.name}</span></>}
+        <div className="flex min-h-8 shrink-0 items-center gap-2">
+          {chrome === 'full' && <PhaseBadge kind="team" phase={team.phase} />}
+          {tab === 'basic' && <Button size="sm" data-testid="basic-save" disabled={saving} onClick={() => void handleSaveBasic()}>
+            {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Check className="size-3.5" aria-hidden="true" />}
+            保存基本信息
+          </Button>}
+        </div>
       </div>}
 
       <Tabs value={tab} onValueChange={(next) => {
@@ -331,6 +332,24 @@ export function TeamSettingsPanel({
               />
             </div>
 
+            <div className="space-y-1">
+              <Label htmlFor="team-drawer-leader-responsibilities" className="text-xs">
+                Leader 职责与关注事项
+              </Label>
+              <Textarea
+                id="team-drawer-leader-responsibilities"
+                className="min-h-16 text-xs"
+                rows={3}
+                maxLength={4000}
+                aria-describedby="team-drawer-leader-responsibilities-hint"
+                value={basic.leaderResponsibilities}
+                onChange={(event) => setBasic({ ...basic, leaderResponsibilities: event.target.value })}
+              />
+              <p id="team-drawer-leader-responsibilities-hint" className="text-xs text-muted-foreground">
+                选填。Leader 每轮提醒都会检查这里的事项，也会结合近期任务和对话判断其他值得提醒的变化。
+              </p>
+            </div>
+
             {notices.length > 0 && (
               <div role="status" className="space-y-1 rounded-md border border-status-waiting/30 bg-status-waiting/10 p-2">
                 {notices.map((notice) => (
@@ -364,19 +383,20 @@ export function TeamSettingsPanel({
             </div>
             <div className="space-y-1">
               <Label htmlFor="team-drawer-heartbeat" className="text-xs">
-                心跳间隔（heartbeatEvery，如 10m）
+                Leader 任务巡检间隔（如 5m）
               </Label>
               <Input
                 id="team-drawer-heartbeat"
                 disabled={!supportsHeartbeat}
                 className="min-h-11 text-xs sm:min-h-9"
                 value={basic.heartbeatEvery}
-                placeholder="如 10m（留空 = 清空）"
+                placeholder="如 5m（留空 = 清空）"
                 onChange={(event) =>
                   setBasic({ ...basic, heartbeatEvery: event.target.value })
                 }
               />
-              {!supportsHeartbeat && <p className="text-xs text-muted-foreground">当前团队成员的运行时暂不支持自主巡检。</p>}
+              <p className="text-xs text-muted-foreground">检查团队任务中的阻塞、待确认和待验证状态。助手提醒的周期在会话的「提醒」中设置。</p>
+              {!supportsHeartbeat && <p className="text-xs text-muted-foreground">当前 Leader 的运行时尚未报告任务巡检能力。</p>}
             </div>
             {showPeerMentions && (
               <div className="flex min-h-11 items-center gap-2">
@@ -450,16 +470,13 @@ export function TeamSettingsPanel({
                   variant="destructive"
                   className="min-h-11 text-xs"
                   data-testid="danger-delete"
-                  onClick={() => {
-                    setConfirmName('');
-                    setDeleteOpen(true);
-                  }}
+                  onClick={() => setDeleteOpen(true)}
                 >
                   <Trash2 className="size-3.5" aria-hidden="true" />
                   删除团队
                 </Button>
                 <p className="text-xs text-muted-foreground">
-                  成员 Worker 保留（变为未归属）；团队房间与团队配置删除后不可恢复。
+                  删除团队配置并解除成员 Agent 的团队归属。
                 </p>
               </>
             ) : (
@@ -491,52 +508,12 @@ export function TeamSettingsPanel({
         </div>
       </Tabs>
 
-      <Dialog
-        open={deleteOpen}
-        onOpenChange={(open) => {
-          setDeleteOpen(open);
-          if (!open) setConfirmName('');
-        }}
-      >
-        <DialogContent className="max-w-[95vw] sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>删除团队 {team.name}</DialogTitle>
-            <DialogDescription>
-              团队房间与团队配置将删除；成员 Worker 保留（变为未归属）。请核对团队名后确认。
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-1.5 py-2">
-            <Label htmlFor="team-delete-confirm" className="text-xs">
-              输入团队名以确认
-            </Label>
-            <Input
-              id="team-delete-confirm"
-              className="min-h-11 text-xs sm:min-h-9"
-              value={confirmName}
-              placeholder={team.name}
-              onChange={(event) => setConfirmName(event.target.value)}
-            />
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              className="min-h-11 sm:min-h-9"
-              onClick={() => setDeleteOpen(false)}
-            >
-              取消
-            </Button>
-            <Button
-              variant="destructive"
-              className="min-h-11 sm:min-h-9"
-              data-testid="danger-delete-confirm"
-              disabled={confirmName.trim() !== team.name || deleting}
-              onClick={() => void handleDelete()}
-            >
-              {deleting ? '删除中…' : '确认删除'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {userLevel >= 3 && deleteOpen && <TeamDeleteDialog
+        teamName={team.name}
+        deleting={deleting}
+        onCancel={() => setDeleteOpen(false)}
+        onConfirm={() => void handleDelete()}
+      />}
     </div>
   );
 }
