@@ -220,7 +220,8 @@ function ConnectionTestDialog({ provider, onClose }: { provider: LlmProviderResp
   const [model, setModel] = useState(models[0] ?? '');
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<ModelProbeResult | null>(null);
-  const handleTest = async () => { setTesting(true); setResult(null); const next = await probeModelConnection({ providerName: provider.name, model: model.trim() }); setResult(next); setTesting(false); };
+  const probeBusyRef = useRef(false);
+  const handleTest = async () => { if (probeBusyRef.current) return; probeBusyRef.current = true; setTesting(true); setResult(null); try { const next = await probeModelConnection({ providerName: provider.name, model: model.trim() }); setResult(next); } finally { probeBusyRef.current = false; setTesting(false); } };
   return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent className="max-w-[95vw] sm:max-w-md" onOpenAutoFocus={(event) => { event.preventDefault(); titleRef.current?.focus(); }}><DialogHeader><DialogTitle ref={titleRef} tabIndex={-1}>{$t('components.dashboard.sections.models-section.ConnectionTestDialog.1', provider.name)}</DialogTitle><DialogDescription>{$t('components.dashboard.sections.models-section.ConnectionTestDialog.2')}</DialogDescription></DialogHeader>
     <div className="min-w-0 space-y-3 py-2"><Label htmlFor="saved-probe-model">{$t('components.dashboard.sections.models-section.ConnectionTestDialog.3')}</Label><Combobox id="saved-probe-model" portal ariaLabel={$t('components.dashboard.sections.models-section.ConnectionTestDialog.4')} value={model} options={models} disabled={testing} placeholder={$t('components.dashboard.sections.models-section.ConnectionTestDialog.5')} onChange={(next) => { setModel(next); setResult(null); }} />
       <p className="text-xs leading-5 text-muted-foreground">{$t('components.dashboard.sections.models-section.ConnectionTestDialog.6')}</p>
@@ -284,14 +285,21 @@ function ProviderDialog({ open, provider, onOpenChange }: { open: boolean; provi
     });
   };
 
+  const probeBusyRef = useRef(false);
   const handleTest = async (model: string) => {
+    if (probeBusyRef.current) return;
+    probeBusyRef.current = true;
     setLastTestModel(model);
     setTestResult(null);
-    const token = tokenInput.split(',')[0]?.trim() || '';
+    const token = tokenInput.split(",")[0]?.trim() || "";
     setTesting(true);
-    const result = await probeModelConnection(token ? { model, type: form.type, protocol: form.protocol, token, baseUrl: form.baseUrl || undefined } : { model, providerName: provider?.name });
-    setTestResult(result);
-    setTesting(false);
+    try {
+      const result = await probeModelConnection(token ? { model, type: form.type, protocol: form.protocol, token, baseUrl: form.baseUrl || undefined } : { model, providerName: provider?.name });
+      setTestResult(result);
+    } finally {
+      probeBusyRef.current = false;
+      setTesting(false);
+    }
   };
 
   const submit = () => {
@@ -351,7 +359,7 @@ function ProviderDialog({ open, provider, onOpenChange }: { open: boolean; provi
           <p className="text-xs leading-5 text-muted-foreground">{$t('components.dashboard.sections.models-section.ProviderDialog.11')}</p>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="connection-api-key">{editing ? $t('components.dashboard.sections.models-section.ProviderDialog.12') : 'API Key *'}</Label>
+          <Label htmlFor="connection-api-key">{editing ? $t('components.dashboard.sections.models-section.ProviderDialog.12') : $t('components.dashboard.sections.models-section.ProviderDialog.49')}</Label>
           <div className="flex flex-wrap gap-2">
             <Input id="connection-api-key" type="password" autoComplete="off" value={tokenInput} onChange={(event) => { setTokenInput(event.target.value); setTestResult(null); }} className="min-w-0 flex-1" placeholder={$t('components.dashboard.sections.models-section.ProviderDialog.13')} />
           </div>
@@ -451,7 +459,7 @@ function RouteDialog({ open, route, providerNames, fallbackConfigWritable, onOpe
         <p className="text-xs text-muted-foreground italic">{$t('components.dashboard.sections.models-section.RouteDialog.24')}</p>
       )}
       {form.modelPredicates.map((predicate, index) => <div className="grid gap-2 md:grid-cols-[150px_1fr_36px]" key={index}><NativeSelect aria-label={$t('components.dashboard.sections.models-section.RouteDialog.25')} disabled={pending} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" value={predicate.matchType} onChange={(event) => setForm({ ...form, modelPredicates: form.modelPredicates.map((item, itemIndex) => itemIndex === index ? { ...item, matchType: event.target.value } : item) })}><option value="EXACT">{$t('components.dashboard.sections.models-section.RouteDialog.26')}</option><option value="PRE">{$t('components.dashboard.sections.models-section.RouteDialog.27')}</option></NativeSelect><Input aria-label={$t('components.dashboard.sections.models-section.RouteDialog.28')} disabled={pending} value={predicate.matchValue} placeholder={predicate.matchType === 'EXACT' ? $t('components.dashboard.sections.models-section.RouteDialog.29') : $t('components.dashboard.sections.models-section.RouteDialog.30')} onChange={(event) => setForm({ ...form, modelPredicates: form.modelPredicates.map((item, itemIndex) => itemIndex === index ? { ...item, matchValue: event.target.value } : item) })} /><Button type="button" variant="ghost" size="icon" disabled={pending} aria-label={$t('components.dashboard.sections.models-section.RouteDialog.31')} onClick={() => setForm({ ...form, modelPredicates: form.modelPredicates.filter((_, itemIndex) => itemIndex !== index) })}><Trash2 className="size-4 text-destructive" /></Button></div>)}</div>
-    <div className="space-y-3 rounded-md border p-3"><div className="flex items-center gap-2"><Input id="route-auth" className="size-4" type="checkbox" checked={form.authConfig.enabled} disabled={pending} onChange={(event) => setForm({ ...form, authConfig: { ...form.authConfig, enabled: event.target.checked } })} /><Label htmlFor="route-auth">{$t('components.dashboard.sections.models-section.RouteDialog.32')}</Label><InfoTip label={$t('components.dashboard.sections.models-section.RouteDialog.33')}>{$t('components.dashboard.sections.models-section.RouteDialog.34')}</InfoTip></div>{form.authConfig.enabled && <div className="flex items-center gap-2"><Input id="key-auth" className="size-4" type="checkbox" checked={form.authConfig.allowedCredentialTypes.includes('key-auth')} disabled={pending} onChange={(event) => setForm({ ...form, authConfig: { ...form.authConfig, allowedCredentialTypes: event.target.checked ? ['key-auth'] : [] } })} /><Label htmlFor="key-auth">Key Auth</Label></div>}
+    <div className="space-y-3 rounded-md border p-3"><div className="flex items-center gap-2"><Input id="route-auth" className="size-4" type="checkbox" checked={form.authConfig.enabled} disabled={pending} onChange={(event) => setForm({ ...form, authConfig: { ...form.authConfig, enabled: event.target.checked } })} /><Label htmlFor="route-auth">{$t('components.dashboard.sections.models-section.RouteDialog.32')}</Label><InfoTip label={$t('components.dashboard.sections.models-section.RouteDialog.33')}>{$t('components.dashboard.sections.models-section.RouteDialog.34')}</InfoTip></div>{form.authConfig.enabled && <div className="flex items-center gap-2"><Input id="key-auth" className="size-4" type="checkbox" checked={form.authConfig.allowedCredentialTypes.includes('key-auth')} disabled={pending} onChange={(event) => setForm({ ...form, authConfig: { ...form.authConfig, allowedCredentialTypes: event.target.checked ? ['key-auth'] : [] } })} /><Label htmlFor="key-auth">{$t('components.dashboard.sections.models-section.RouteDialog.43')}</Label></div>}
       {form.authConfig.enabled && <div className="space-y-2"><div className="flex items-center gap-1"><Label htmlFor="route-consumers">{$t('components.dashboard.sections.models-section.RouteDialog.35')}</Label><InfoTip label={$t('components.dashboard.sections.models-section.RouteDialog.36')}>{$t('components.dashboard.sections.models-section.RouteDialog.37')}</InfoTip></div><ConsumerNamesInput value={form.authConfig.allowedConsumers || []} disabled={pending} onChange={(allowedConsumers) => setForm({ ...form, authConfig: { ...form.authConfig, allowedConsumers } })} /></div>}
     </div>
     <div><Label>{$t('components.dashboard.sections.models-section.RouteDialog.38')}</Label>{fallbackConfigWritable ? <textarea disabled={pending} className="min-h-28 w-full rounded-md border border-input bg-transparent p-3 font-mono text-sm" value={fallbackJson} onChange={(event) => setFallbackJson(event.target.value)} placeholder={'{\n  "maxRetries": 2\n}'} /> : <p className="mt-2 rounded-md border border-border bg-muted/30 p-3 text-sm text-muted-foreground">{$t('components.dashboard.sections.models-section.RouteDialog.39', summarizeFallbackConfig(route?.fallbackConfig))}</p>}</div>
@@ -572,11 +580,11 @@ export function ModelsSection() {
   </div>;
 }
 
-// Console 会话不可用时的降级视图：保留原因说明 + 追加只读模型网关路由目录
-// （Controller #1242，token 鉴权，L1 可读）——治「Console 会话反复失效 → 模型
-// 面整块不可用」的实痛：即使 Console 会话挂了，L1 仍能看到已配置的路由/
-// 模型连接/授权 consumer（编辑仍需有效 Console 会话）。旧 Controller 404 → 隐藏；
-// L2 403 → 权限提示。
+// Fallback view when the Console session is unavailable: keeps the reason note + appends a read-only model gateway route catalog
+// (Controller #1242, token auth, readable by L1) — fixes the real pain "Console session keeps expiring → the whole model
+// surface is unusable": even if the Console session is down, L1 can still see configured routes/
+// model connections/authorized consumers (editing still needs a valid Console session). Old Controller 404 → hidden;
+// L2 403 → permission notice.
 function ModelsSessionFallback({ reason, isLoading }: { reason?: string; isLoading: boolean }) {
   const catalog = useGatewayRouteCatalog();
   return <div className="space-y-4">
