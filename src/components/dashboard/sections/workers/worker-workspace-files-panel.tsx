@@ -1,5 +1,6 @@
 'use client';
 
+import { apiUrl } from '@/lib/api-base';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Download, FileText, Folder, Loader2, RefreshCw, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -60,7 +61,7 @@ export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }
     setState('loading');
     setListError('');
     try {
-      const res = await fetch(`${base}/tree?path=${encodeURIComponent(path)}`, { cache: 'no-store' });
+      const res = await fetch(apiUrl(`${base}/tree?path=${encodeURIComponent(path)}`), { cache: 'no-store' });
       if (res.status === 404 || res.status === 403) {
         setState('unsupported');
         return;
@@ -93,7 +94,7 @@ export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }
     setSaveMessage(null);
     setEditable(true);
     try {
-      const res = await fetch(`${base}/file-content?path=${encodeURIComponent(entry.path)}`, { cache: 'no-store' });
+      const res = await fetch(apiUrl(`${base}/file-content?path=${encodeURIComponent(entry.path)}`), { cache: 'no-store' });
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         setFileState('error');
@@ -115,7 +116,7 @@ export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }
     setSaving(true);
     setSaveMessage(null);
     try {
-      const res = await fetch(`${base}/file-content?path=${encodeURIComponent(selected.path)}`, {
+      const res = await fetch(apiUrl(`${base}/file-content?path=${encodeURIComponent(selected.path)}`), {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ content: draft }),

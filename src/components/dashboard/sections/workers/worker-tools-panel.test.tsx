@@ -61,7 +61,7 @@ describe('B6 WorkerToolsPanel（#1255 消费）', () => {
     expect(screen.getByText('execute_shell_command')).toBeInTheDocument();
     expect(screen.getByText('web_search')).toBeInTheDocument();
     expect(screen.getByText('需配置')).toBeInTheDocument();
-    expect(calls[0].url).toBe('/api/agentteams/workers/w1/tools');
+    expect(calls[0].url).toBe('/api/agentteams/workers/w1/tools/');
   });
 
   it('② GET 404（旧 Controller / L2 跨团队隐藏）→ 占位横幅不报错', async () => {
@@ -106,7 +106,7 @@ describe('B6 WorkerToolsPanel（#1255 消费）', () => {
       expect(screen.getByText('execute_shell_command 已停用')).toBeInTheDocument(),
     );
     expect(calls[1]).toEqual({
-      url: '/api/agentteams/workers/w1/tools/execute_shell_command',
+      url: '/api/agentteams/workers/w1/tools/execute_shell_command/',
       method: 'PATCH',
       body: '{"enabled":false}',
     });
@@ -134,7 +134,7 @@ describe('B6 WorkerToolsPanel（#1255 消费）', () => {
       expect(screen.getByText('web_search 已设为异步执行')).toBeInTheDocument(),
     );
     expect(calls[1]).toEqual({
-      url: '/api/agentteams/workers/w1/tools/web_search',
+      url: '/api/agentteams/workers/w1/tools/web_search/',
       method: 'PATCH',
       body: '{"asyncExecution":true}',
     });

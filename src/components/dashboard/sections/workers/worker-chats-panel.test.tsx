@@ -63,7 +63,7 @@ describe('C WorkerChatsPanel（#1295 消费）', () => {
     render(<WorkerChatsPanel workerName="w1" />);
     expect(await screen.findByText('会话（只读 · Agent 上下文）')).toBeInTheDocument();
     expect(screen.getByText('matrix:!room1:matrix.local')).toBeInTheDocument();
-    expect(calls[0].url).toBe('/api/agentteams/workers/w1/chats');
+    expect(calls[0].url).toBe('/api/agentteams/workers/w1/chats/');
   });
 
   it('② GET 404（旧 Controller / L2 边界外）→ 占位横幅（不渲染空列表）', async () => {

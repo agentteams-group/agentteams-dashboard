@@ -10,9 +10,21 @@ function json(status: number, body: unknown): Response {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe('WorkerWorkspaceFilesPanel', () => {
+  it('loads workspace files under the configured base path', async () => {
+    vi.stubEnv('NEXT_PUBLIC_BASE_PATH', '/dashboard');
+    const fetchMock = vi.fn(async () => json(200, { entries: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<WorkerWorkspaceFilesPanel workerName="worker one" />);
+    await screen.findByText(/工作区/);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/dashboard/api/agentteams/workers/worker%20one/workspace-files/tree/?path=',
+      { cache: 'no-store' },
+    );
+  });
   it('degrades to 不支持 on 404 / 403', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json(403, { error: 'forbidden' })));
     render(<WorkerWorkspaceFilesPanel workerName="w1" />);
@@ -49,7 +61,7 @@ describe('WorkerWorkspaceFilesPanel', () => {
 
     expect(await screen.findByText('已保存')).toBeInTheDocument();
     const put = calls.find((call) => call.method === 'PUT');
-    expect(put?.url).toContain('/file-content?path=MEMORY.md');
+    expect(put?.url).toContain('/file-content/?path=MEMORY.md');
   });
 
   it('degrades to read-only when PUT returns 404', async () => {

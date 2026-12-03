@@ -40,7 +40,8 @@ function mockRoutes(list: RouteMock[]) {
       const method = (init?.method ?? 'GET').toUpperCase();
       const body = typeof init?.body === 'string' ? init.body : undefined;
       calls.push({ url, method, body });
-      const hit = routes.find((r) => r.re.test(url) && r.method === method);
+      const routeUrl = url.replace(/\/(?=\?|$)/, '');
+      const hit = routes.find((r) => r.re.test(routeUrl) && r.method === method);
       const status = hit?.status ?? (hit ? 200 : 404);
       const payload = hit?.body ?? { detail: 'not found' };
       return {
@@ -147,7 +148,7 @@ describe('B4 WorkerChannelsPanel（#1219/#1269 十端点消费，合并版契约
     await waitFor(() => {
       const post = calls.find((c) => c.method === 'POST');
       expect(post).toBeTruthy();
-      expect(post!.url).toMatch(/\/channels\/qq\/restart$/);
+      expect(post!.url).toMatch(/\/channels\/qq\/restart\/$/);
     });
     expect(await screen.findByText(/已重启频道/)).toBeInTheDocument();
   });
@@ -167,7 +168,8 @@ describe('B4 WorkerChannelsPanel（#1219/#1269 十端点消费，合并版契约
         const method = (init?.method ?? 'GET').toUpperCase();
         const body = typeof init?.body === 'string' ? init.body : undefined;
         calls.push({ url, method, body });
-        const hit = qrRoutes.find((r) => r.re.test(url) && r.method === method);
+        const routeUrl = url.replace(/\/(?=\?|$)/, '');
+        const hit = qrRoutes.find((r) => r.re.test(routeUrl) && r.method === method);
         if (url.includes('/qrcode/status')) {
           statusCall += 1;
           const payload = statusCall < 2
