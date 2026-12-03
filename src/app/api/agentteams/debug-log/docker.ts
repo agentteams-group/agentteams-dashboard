@@ -1,3 +1,5 @@
+import { dockerApiFetch } from '@/lib/docker-api-fetch';
+
 // Docker Engine API client that talks through the AgentTeams Controller's
 // reverse proxy (/docker/v1.41/...). The controller allows all read-only GET
 // endpoints plus exec create/start, which is everything the debug-log
@@ -79,7 +81,7 @@ async function dockerFetch(
     if (ctx.token) headers['Authorization'] = `Bearer ${ctx.token}`;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
 
-    const res = await fetch(url, {
+    const res = await dockerApiFetch(url, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,

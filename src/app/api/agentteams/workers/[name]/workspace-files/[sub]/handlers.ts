@@ -1,3 +1,4 @@
+import { dockerApiFetch } from '@/lib/docker-api-fetch';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthToken, getControllerUrl } from '../../../../proxy-helper';
 import { backendAuthHeader } from '@/lib/backend-config';
@@ -141,7 +142,7 @@ async function dockerProxy(
   const url = `${controllerUrl.replace(/\/$/, '')}/docker/${DOCKER_API_VERSION}${path}`;
   let res: Response;
   try {
-    res = await fetch(url, {
+    res = await dockerApiFetch(url, {
       method: head ? 'HEAD' : 'GET',
       headers: authHeader ? { Authorization: authHeader } : {},
       cache: 'no-store',
