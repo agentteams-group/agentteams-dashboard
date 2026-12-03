@@ -34,7 +34,7 @@ export async function GET(
 
   const { name } = await params;
   if (!isValidMcpName(name)) {
-    return NextResponse.json({ error: 'Invalid MCP server name' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.GET.3') }, { status: 400 });
   }
 
   const key = `${MCP_SERVERS_PREFIX}${name}.json`;
@@ -59,7 +59,7 @@ export async function GET(
     if (err instanceof Error && err.message.includes('NoSuchKey')) {
       return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.GET.2') }, { status: 404 });
     }
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.mcps.name.route.GET.4');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }
@@ -75,7 +75,7 @@ export async function PUT(
 
   const { name } = await params;
   if (!isValidMcpName(name)) {
-    return NextResponse.json({ error: 'Invalid MCP server name' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.PUT.8') }, { status: 400 });
   }
 
   const denied = await enforceLevelOnlyRbac(request, 'update', 'mcp', name);
@@ -141,7 +141,7 @@ export async function PUT(
       });
       return NextResponse.json({ success: true, ...config });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Unknown storage error';
+      const message = err instanceof Error ? err.message : $t('app.api.agentteams.mcps.name.route.PUT.9');
       return NextResponse.json({ error: message }, { status: 502 });
     }
   });
@@ -158,7 +158,7 @@ export async function DELETE(
 
   const { name } = await params;
   if (!isValidMcpName(name)) {
-    return NextResponse.json({ error: 'Invalid MCP server name' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.DELETE.4') }, { status: 400 });
   }
 
   const denied = await enforceLevelOnlyRbac(request, 'delete', 'mcp', name);
@@ -177,7 +177,7 @@ export async function DELETE(
       if (err instanceof Error && err.message.includes('NoSuchKey')) {
         return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.DELETE.3') }, { status: 404 });
       }
-      const message = err instanceof Error ? err.message : 'Unknown error';
+      const message = err instanceof Error ? err.message : $t('app.api.agentteams.mcps.name.route.DELETE.5');
       return NextResponse.json({ error: message }, { status: 502 });
     }
   });

@@ -20,7 +20,7 @@ export interface RBACRule {
 // (all actions). server-auth builds a HumanResponse whose permissionLevel
 // is the session level, so this table is consulted on that scale.
 //
-// The controller CR scale is the reverse (1 = 管理员 > 2 = 团队成员 >
+// The controller CR scale is the reverse (1 = admin > 2 = team member >
 // 3 = Worker, docs/usage/import-worker.md) — that scale only appears in
 // the Human management UI (human-types.ts labels), never here.
 const LEVEL_PERMISSIONS: Record<number, Permission[]> = {
@@ -121,7 +121,7 @@ export function getAccessSummary(human: HumanResponse): {
   teamScope: string;
   workerScope: string;
 } {
-  // Session-scale names (see LEVEL_PERMISSIONS header): 3 = 管理员级.
+  // Session-scale names (see LEVEL_PERMISSIONS header): 3 = admin level.
   const levelNames: Record<number, string> = {
     1: $t('lib.rbac-engine.getAccessSummary.1'),
     2: $t('lib.rbac-engine.getAccessSummary.2'),

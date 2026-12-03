@@ -23,8 +23,8 @@ import { auditMutation } from '@/lib/audit-store';
 import { $t } from '@/lib/i18n';
 
 /**
- * 通知写入器 + 可选的落地深链。增删改这类动作通知都应能一键跳到对应资源 tab，
- * 所以 actionUrl 上收到 hook 层、由实体类型决定，调用点不必每条重复写。
+ * Notification writer + optional landing deep link. Create/update/delete notifications should all jump to the matching resource tab in one click,
+ * so actionUrl is lifted to the hook layer and decided by entity type; call sites needn't repeat it each time.
  */
 function useNotify(actionUrl?: string) {
   const addNotification = useNotificationStore((s) => s.addNotification);

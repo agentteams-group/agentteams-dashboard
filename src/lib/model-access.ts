@@ -1,15 +1,15 @@
 import { $t } from '@/lib/i18n';
 /**
- * Human CR spec.modelAccess 的纯逻辑（无 React / window 依赖）。
+ * Pure logic for Human CR spec.modelAccess (no React / window dependency).
  *
- * 契约（controller model_access_handler.go + v1beta1 types.go）：
+ * Contract (controller model_access_handler.go + v1beta1 types.go):
  *   scopes = [{ role?, table?, main?, spawn?, codingCli? }]
- *   - role: '' / '*' / 'team_leader' / 'worker'（空与 * 都表示全部 role）；
- *   - (provider, model) 必须成对；role 为空 = 默认作用域；
- *   - table（共享表引用）与内联 surface 二选一，内联优先（UI 二选一强制）；
- *   - spawn / codingCli 的 inherit = true 表示继承上游（空值合法）；
- *   - 无值 = fail-closed（全锁）。
- * 线形态：codingCli 是数组 [{cli, entries, inherit}]，不是 map。
+ *   - role: '' / '*' / 'team_leader' / 'worker' (empty and * both mean all roles);
+ *   - (provider, model) must come in pairs; empty role = default scope;
+ *   - table (shared table reference) and inline surface are mutually exclusive, inline first (the UI enforces either-or);
+ *   - inherit = true for spawn / codingCli means inherit upstream (empty value valid);
+ *   - no value = fail-closed (everything locked).
+ * Wire form: codingCli is an array [{cli, entries, inherit}], not a map.
  */
 
 export interface ModelAccessPair {
@@ -66,7 +66,7 @@ function asRecord(x: unknown): Record<string, unknown> | null {
     : null;
 }
 
-/** (provider, model) 都是非空字符串。 */
+/** (provider, model) are both non-empty strings. */
 export function isCompletePair(value: unknown): value is ModelAccessPair {
   const record = asRecord(value);
   return (
@@ -116,7 +116,7 @@ function readCodingCli(value: unknown): ModelAccessCliDraft[] {
     }
     return out;
   }
-  // 兼容内部 map 形状（读面历史形态）。
+  // Compatible with the internal map shape (historical read-side form).
   const map = asRecord(value);
   if (map) {
     for (const [cli, item] of Object.entries(map)) {
@@ -141,7 +141,7 @@ export function emptyScope(): ModelAccessScopeDraft {
   };
 }
 
-/** 从人 CR（flat 或 {spec:{...}}）读取 modelAccess 草稿。 */
+/** Read the modelAccess draft from a Human CR (flat or {spec:{...}}). */
 export function draftFromHumanRecord(record: unknown): ModelAccessDraft {
   const root = asRecord(record);
   const holder = asRecord(root?.spec) ?? root;
@@ -209,11 +209,11 @@ export interface PairIssue {
   index: number;
 }
 
-/** 不完整 (provider, model) 行（行内红字 + 保存门）。 */
+/** Incomplete (provider, model) rows (inline red text + save gate). */
 export function findPairIssues(draft: ModelAccessDraft): PairIssue[] {
   const issues: PairIssue[] = [];
   draft.scopes.forEach((scope, scopeIndex) => {
-    if (scope.table.trim()) return; // 共享表模式：内联内容被忽略
+    if (scope.table.trim()) return; // Shared table mode: inline content is ignored
     const check = (
       entries: ModelAccessPair[],
       surface: PairIssue['surface'],
@@ -240,7 +240,7 @@ function cleanPairs(entries: ModelAccessPair[]): ModelAccessPair[] {
     .map((entry) => ({ provider: entry.provider.trim(), model: entry.model.trim() }));
 }
 
-/** 一个 scope → wire 载荷；空 scope → null。 */
+/** One scope → wire payload; empty scope → null. */
 export function serializeScope(
   scope: ModelAccessScopeDraft,
 ): Record<string, unknown> | null {
@@ -249,7 +249,7 @@ export function serializeScope(
   if (role) out.role = role;
   const table = scope.table.trim();
   if (table) {
-    // 共享表与内联授权二选一；表模式只写 table。
+    // Shared table and inline grants are mutually exclusive; table mode writes only table.
     out.table = table;
     return out;
   }
@@ -278,7 +278,7 @@ export function serializeScope(
   return Object.keys(out).length ? out : null;
 }
 
-/** 草稿 → wire 载荷；null = 无有效作用域（保存时按空 scopes 清空 = fail-closed）。 */
+/** Draft → wire payload; null = no effective scope (on save, clears as empty scopes = fail-closed). */
 export function buildModelAccessPayload(
   draft: ModelAccessDraft,
 ): Record<string, unknown> | null {

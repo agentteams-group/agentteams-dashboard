@@ -18,12 +18,12 @@ import { cn } from '@/lib/utils';
 import { $t } from '@/lib/i18n';
 
 /**
- * 「服务端能力」弹层（方案 v3 B-6）。
+ * "Server capabilities" popover (proposal v3 B-6).
  *
- * 位于设置 → 连接的聊天诊断区，说明当前 homeserver 与控制台组合的能力限制。
+ * Located in the chat diagnostics area of Settings → Connection; explains capability limits of the current homeserver and console combination.
  *
- * 清单直接读 `matrix-capabilities` 里已有的状态（含全文检索的实测结论），不发
- * 任何请求；这也让折叠时的「几项受限」计数有东西可算。
+ * The list reads the state already in `matrix-capabilities` (including the verified full-text search conclusion) and sends
+ * no requests; this also gives the collapsed "N limited" count something to compute.
  */
 export function ServerCapabilityPopover() {
   const [open, setOpen] = useState(false);

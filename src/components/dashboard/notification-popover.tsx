@@ -36,7 +36,7 @@ export function NotificationPopover() {
   const userId = useMatrixStore(state => state.userId);
   const notifications = allNotifications.filter(n => !n.recipientId || n.recipientId === userId);
   const count = notifications.filter(n => !n.read).length;
-  // 跳完要把气泡关掉，所以 open 由本组件持有（原来是非受控，关不掉）。
+  // The popover must close after jumping, so open is held by this component (previously uncontrolled and couldn't be closed).
   const open = useSectionStore(state => state.notificationsOpen);
   const setOpen = useSectionStore(state => state.setNotificationsOpen);
   const pending = usePendingTally().total;

@@ -105,7 +105,7 @@ function publishSort(m: SortMode) {
   try {
     localStorage.setItem(SORT_KEY, m);
   } catch {
-    /* storage 不可用忽略 */
+    /* storage unavailable, ignore */
   }
   sortListeners.forEach((fn) => fn());
 }
@@ -115,7 +115,7 @@ function shortUserId(userId: string | null | undefined): string | null {
   return userId.split(':')[0].slice(1);
 }
 
-/** F-4 / 需求 4.4: pending Matrix invites, rendered above the joined room
+/** F-4 / requirement 4.4: pending Matrix invites, rendered above the joined room
  *  list. Each row exposes accept/reject buttons that hit the dashboard's
  *  server-side join/leave proxy (matrixApi.joinRoom / leaveRoom). On a 4xx
  *  response we surface `errcode`/`error` inline; on success the sync loop
@@ -165,7 +165,7 @@ export function InviteInbox() {
       });
       try {
         await matrixApi.leaveRoom(homeserver, accessToken, inv.roomId);
-        // 成功拒绝：从本地缓存移除（sync loop 也会清，但等不到下一次 sync）
+        // Reject succeeded: remove from local cache (the sync loop would also clear it, but we cannot wait for the next sync)
         useInviteStore.getState().dropByRoomId(inv.roomId);
       } catch (err) {
         const detail = err instanceof Error ? err.message : String(err);
@@ -276,10 +276,10 @@ export function ChatRoomSidebar({
   embedded?: boolean;
 }) {
   const [filter, setFilter] = useState('');
-  // 12.15（装验反馈「加上像插件那样的分类」）：空间/全部/群组/私聊——群组=成员>2
-  // （plugin 同款口径）；与排序模式正交。空间（F1.1）= 团队工作单元房间：
-  // 绑定任务上下文的一等协作单元，M1 先取 team 房间口径，空间状态事件
-  // （com.agentteams.space）落地后扩展为显式绑定模型。
+  // 12.15 (install-verification feedback "add categories like the plugin"): spaces/all/groups/DMs: group = more than 2 members
+  // (same basis as the plugin); orthogonal to the sort mode. Space (F1.1) = team work-unit room:
+  // a first-class collaboration unit bound to task context; M1 first uses the team room basis, and will extend to an explicit binding model once the space state event
+  // (com.agentteams.space) lands.
   const [kindFilter, setKindFilter] = useState<KindFilter>('all');
   const filtered = filterRooms(rooms, filter);
   const visible =
@@ -371,8 +371,8 @@ export function ChatRoomSidebar({
         }}
         className={`absolute top-0 right-[-2px] w-1 h-full cursor-col-resize z-10 transition-colors focus:bg-primary/60 focus:outline-none ${isResizing ? 'bg-primary/60' : 'bg-transparent hover:bg-primary/40'}`}
       />}
-      {/* 面板头固定 56px：标题 + 三个图标控件（分类/排序/收起）。分类与
-          搜索下沉到列表工具条，避免头部堆文字；分隔线与房间头水平对齐。 */}
+      {/* Panel header fixed at 56px: title + three icon controls (category/sort/collapse). Category and
+          search move down to the list toolbar to avoid piling text in the header; the divider aligns horizontally with the room header. */}
       <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3">
         <span className="whitespace-nowrap text-xs font-semibold tracking-wide">{title}</span>
         <div className="ml-auto flex shrink-0 items-center gap-1">

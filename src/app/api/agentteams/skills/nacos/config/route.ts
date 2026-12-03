@@ -18,10 +18,10 @@ export async function GET(request: NextRequest) {
   if (denied) return denied;
   try {
     const config = await getNacosConfig();
-    // 密码不出服务端：响应中只回掩码占位符。
+    // Passwords never leave the server: responses return only a mask placeholder.
     return NextResponse.json({ config: maskNacosConfig(config) });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.skills.nacos.config.route.GET.1');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -46,7 +46,7 @@ export async function PUT(request: NextRequest) {
   }
 
   try {
-    // 客户端传回掩码占位符表示"保留已存密码"，从存储回填真实值。
+    // Client sending back the mask placeholder means "keep the stored password"; fill the real value from storage.
     let effectivePassword = password || undefined;
     if (isNacosPasswordMask(effectivePassword)) {
       const saved = await getNacosConfig();
@@ -69,10 +69,10 @@ export async function PUT(request: NextRequest) {
 
     await setNacosConfig(newConfig);
 
-    // 密码不出服务端：响应中只回掩码占位符。
+    // Passwords never leave the server: responses return only a mask placeholder.
     return NextResponse.json({ success: true, config: maskNacosConfig(newConfig) });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.skills.nacos.config.route.PUT.3');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

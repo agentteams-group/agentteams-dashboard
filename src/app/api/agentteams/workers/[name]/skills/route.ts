@@ -63,7 +63,7 @@ export async function GET(
 
     return NextResponse.json({ skills: Array.from(skills).sort() });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown storage error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.workers.name.skills.route.GET.3');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }
@@ -206,7 +206,7 @@ export async function POST(
       note,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown storage error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.workers.name.skills.route.POST.12');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

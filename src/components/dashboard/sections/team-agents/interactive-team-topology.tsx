@@ -36,13 +36,13 @@ import { $t } from '@/lib/i18n';
 export interface InteractiveTeamTopologyProps {
   team: TeamResponse;
   workers: WorkerResponse[] | undefined;
-  /** 全局搜索词：团队名命中保留全部成员，成员名命中只保留命中行。 */
+  /** Global search term: a team-name match keeps all members; a member-name match keeps only matching rows. */
   searchQuery?: string;
-  /** Agent 列表点进来的 Worker：行高亮，便于对照拓扑。 */
+  /** Worker clicked through from the Agent list: row highlighted for easy comparison with the topology. */
   highlightWorkerName?: string | null;
   onOpenWorker: (_worker: WorkerResponse) => void;
   onOpenTeamSettings: (_team: TeamResponse) => void;
-  /** 团队头部设置旁的千锻入口。 */
+  /** Millforge entry next to the settings in the team header. */
   onOpenMillforge?: (_team: TeamResponse) => void;
   onOpenMembers?: () => void;
   inlinePanel?: string;
@@ -51,18 +51,18 @@ export interface InteractiveTeamTopologyProps {
   modelOptions?: ModelSelectionOption[];
   sessionIssue?: string | null;
   onChanged?: () => void;
-  /** narrow 单栏：返回团队列表。 */
+  /** narrow single column: back to the team list. */
   onBack?: () => void;
-  /** Dashboard 会话等级：3 = 管理员（插件侧 L1），行内「拉起就绪」仅 L1 可见。 */
+  /** Dashboard session level: 3 = admin (plugin-side L1); the inline "ensure ready" is visible only to L1. */
   userLevel?: number;
-  /** 宿主布局类（工作台两栏模式传 "h-full" 让 Card 撑满中栏、成员列表内部滚动）。 */
+  /** Host layout class (the workbench two-column mode passes "h-full" so the Card fills the middle column and the member list scrolls inside). */
   className?: string;
 }
 
 /**
- * 行内「拉起就绪」——L1-only，phase 非 Running/Ready 才显（B4）。
- * 独立子组件：mutation 钩子只在该按钮挂载时才跑（老控制器 404 → 隐藏，
- * 失败回落的 toast 由 useEnsureReadyWorker 统一发）。
+ * Inline "ensure ready" — L1-only, shown only when phase isn't Running/Ready (B4).
+ * Separate child component: the mutation hook runs only when this button mounts (old controller 404 → hidden;
+ * failure fallback toasts are emitted centrally by useEnsureReadyWorker).
  */
 function MemberEnsureReadyButton({ workerName }: { workerName: string }) {
   const ensureReady = useEnsureReadyWorker();
@@ -97,13 +97,13 @@ function MemberEnsureReadyButton({ workerName }: { workerName: string }) {
 }
 
 /**
- * 可交互团队拓扑（团队与Agent 合并页的唯一拓扑实现）。
+ * Interactive team topology (the only topology implementation on the merged Teams & Agents page).
  *
- * - leader 只从 Worker 列表解析（`team.leaderName` 是 Worker 名，不是 Manager）；
- * - `team.admin` 与普通用户单独展示在人类成员分区；
- * - 成员行是 div[role=button]（行内「拉起就绪」是嵌套按钮，HTML 不允许
- *   button 套 button）：点击 / Enter / Space 展示 Agent 详情；
- * - 描述、成员与设置均在中栏编辑，文件通过独立 Tab 浏览。
+ * - the leader is resolved only from the Worker list (`team.leaderName` is a Worker name, not a Manager);
+ * - `team.admin` and ordinary users are shown separately in the human members section;
+ * - member rows are div[role=button] (the inline "ensure ready" is a nested button, and HTML disallows
+ *   button inside button): click / Enter / Space shows Agent details;
+ * - description, members and settings are edited in the middle column; files are browsed in a separate Tab.
  */
 export function InteractiveTeamTopology({
   team,
@@ -219,8 +219,8 @@ export function InteractiveTeamTopology({
             disabled={(userLevel ?? 0) < 3}
             onClick={() => onOpenMillforge(team)}
           ><WandSparkles className="size-3.5" aria-hidden="true" />{$t('components.dashboard.sections.team-agents.interactive-team-topology.InteractiveTeamTopology.10')}</Button>}
-          {/* 「查看团队详情」齿轮（≥44px 触控目标）：section 按布局分派——
-              多栏选中该团队（常驻右栏 / dual 抽屉，不弹窗），single 开整面板。 */}
+          {/* "View team details" gear (≥44px touch target): the section dispatches by layout —
+              multi-column selects the team (persistent right column / dual drawer, no popup), single opens the full panel. */}
           <Button
             variant="outline"
             size="icon"

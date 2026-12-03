@@ -5,6 +5,7 @@ import { useVersion } from './use-agentteams-version';
 import { useClusterStatus } from './use-agentteams-cluster-status';
 import { apiUrl } from '@/lib/api-base';
 import type { DeploymentMode } from '@/components/dashboard/nav-items';
+import { $t } from '@/lib/i18n';
 
 interface ModeResponse {
   mode: DeploymentMode;
@@ -13,7 +14,7 @@ interface ModeResponse {
 
 async function fetchMode(): Promise<ModeResponse> {
   const res = await fetch(apiUrl('/api/agentteams/mode'));
-  if (!res.ok) throw new Error('Failed to fetch deployment mode');
+  if (!res.ok) throw new Error($t('hooks.use-deployment-mode.fetchMode.1'));
   return res.json();
 }
 

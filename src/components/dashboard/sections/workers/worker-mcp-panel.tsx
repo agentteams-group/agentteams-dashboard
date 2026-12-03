@@ -1,6 +1,6 @@
 'use client';
 
-// MCP 分配以 Core 的 mcpServers 为准；原生注册表不参与配置读写。
+// MCP assignment follows Core's mcpServers; the native registry takes no part in config read/write.
 
 import { useCallback, useState } from 'react';
 import { AlertCircle, X } from 'lucide-react';
@@ -50,11 +50,11 @@ export function WorkerMcpPanel({
     setSaving(true);
     setSaveError('');
     try {
-      // 只提交 mcpServers：PUT /workers 是全字段更新，带整表单会冲掉别人刚
-      // 改的 model/env 等字段。
+      // Submit only mcpServers: PUT /workers updates all fields, and sending the whole form would overwrite model/env
+      // and other fields someone else just changed.
       await agentteamsApi.updateWorker(workerName, { mcpServers: next });
     } catch (err) {
-      // 403/400 的后端 message 原样展示（如控制器 RBAC / 校验失败原因）。
+      // Show the backend message of 403/400 as is (e.g. controller RBAC / validation failure reason).
       setSaveError(formatErrorMessage(err));
       setSaving(false);
       return;

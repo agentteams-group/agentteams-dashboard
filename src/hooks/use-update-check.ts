@@ -39,7 +39,7 @@ function sleep(ms: number): Promise<void> {
 /**
  * Cache-busting reload. A plain location.reload() can keep hitting a
  * reverse-proxy/CDN-cached HTML document, so the page reloads straight back
- * onto the stale build (the "刷新了但构建号还是旧的" loop). Appending a
+ * onto the stale build (the "refreshed but the build number is still old" loop). Appending a
  * timestamp query param forces every intermediary to treat it as a fresh
  * URL and go to origin; the fresh HTML references the current build's
  * content-hashed chunks, which are also cache-cold by construction.
@@ -57,7 +57,7 @@ function fetchWithTimeout(url: string, init?: RequestInit): Promise<Response> {
 }
 
 /**
- * Manual "检查更新" state machine (设置 → 更新). One click runs two
+ * Manual "检查更新" (check for updates) state machine (设置 → 更新, Settings → Updates). One click runs two
  * independent comparisons:
  *  - page build id vs the running server's build id → stale page detection
  *    (the image was redeployed but this tab never refreshed)

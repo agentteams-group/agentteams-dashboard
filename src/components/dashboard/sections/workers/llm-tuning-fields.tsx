@@ -1,7 +1,7 @@
 'use client';
 
-// LLM 调优字段的共享展示组件（#146 缺口 3）。Worker 面板与团队默认共用，
-// 保证两处入口的字段顺序、单位、默认值提示与校验一致。
+// Shared presentation components for LLM tuning fields (#146 gap 3). Used by the Worker panel and team defaults,
+// ensuring consistent field order, units, default hints and validation at both entry points.
 
 import { Input } from '@/components/ui/input';
 import {

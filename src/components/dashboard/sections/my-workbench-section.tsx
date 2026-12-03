@@ -32,21 +32,21 @@ function formatRelative(ts: number): string {
 }
 
 /**
- * 我的工作台（PRD F4.2）：聚合「等我」事项 —— 待处理干预/审批（HITL
- * 收件箱）、@我的消息（房间 highlight）、暂停项目；每类条目可直达上下文。
- * 优先级：待干预 > 待放行/审批 > @我（F4.3 同一口径）。
+ * My workbench (PRD F4.2): aggregates "waiting on me" items — pending interventions/approvals (HITL
+ * inbox), messages @mentioning me (room highlight), paused projects; every entry type links straight to context.
+ * Priority: pending intervention > pending release/approval > @me (same basis as F4.3).
  */
 export function MyWorkbenchSection({ onNavigate }: { onNavigate?: () => void }) {
-  // selector 只取 map（引用稳定），排序派生走 useMemo —— 直接把
-  // selectConfirmationList 当 selector 会每次返回新数组，触发
-  // useSyncExternalStore 的 getSnapshot 缓存告警并无限重渲染。
+  // The selector only takes the map (stable reference); sorting/derivation goes through useMemo — using
+  // selectConfirmationList directly as a selector would return a new array each time, triggering
+  // useSyncExternalStore's getSnapshot caching warning and infinite re-renders.
   const confirmationsMap = useHitlInboxStore((s) => s.confirmations);
   const confirmations = useMemo(() => selectConfirmationList(confirmationsMap), [confirmationsMap]);
   const invites = useInviteStore((s) => s.invites);
   const roomMeta = useRoomMetaStore((s) => s.meta);
   const roomLabels = useRoomLabels();
 
-  // @我的消息：房间 highlight（@提及未读）Top 列表。
+  // Messages @mentioning me: top list of room highlights (unread mentions).
   const mentionedRooms = useMemo(
     () =>
       Object.entries(roomMeta)
@@ -57,8 +57,8 @@ export function MyWorkbenchSection({ onNavigate }: { onNavigate?: () => void }) 
 
   const interventions = confirmations.filter((c) => c.question);
   const approvals = confirmations.filter((c) => !c.question);
-  // C-4：超过等待窗口的条目默认收起来（不删不丢），卡片标题里的计数仍用全量，
-  // 所以用户不会以为旧的待办自动消失了。
+  // C-4: entries beyond the waiting window are collapsed by default (not deleted or lost); the card title count still uses the full set,
+  // so users won't think old todos vanished automatically.
   const timeoutMs = useInterventionTimeoutMs();
   const [showAgedInterventions, setShowAgedInterventions] = useState(false);
   const [showAgedApprovals, setShowAgedApprovals] = useState(false);
@@ -66,17 +66,17 @@ export function MyWorkbenchSection({ onNavigate }: { onNavigate?: () => void }) 
   const approvalAged = useMemo(() => partitionByAge(approvals, timeoutMs), [approvals, timeoutMs]);
   const shownInterventions = showAgedInterventions ? interventions : interventionAged.fresh;
   const shownApprovals = showAgedApprovals ? approvals : approvalAged.fresh;
-  // 「等我」总数走统一口径（C-1）：比本页分项多出 @我 一项，与导航徽标、
-  // 待办横幅取同一个 selector，不再各算一套。
+  // The "waiting on me" total uses the unified basis (C-1): one more item (@me) than this page's breakdown, from the same
+  // selector as the nav badge and todo banner, not computed separately.
   const pendingCount = usePendingTally().total;
 
   if (pendingCount === 0) return <p className="flex items-center gap-2 py-4 text-sm text-muted-foreground"><Sparkles className="size-4" aria-hidden="true" />{$t('components.dashboard.sections.my-workbench-section.MyWorkbenchSection.1')}</p>;
 
   return (
     <div className="space-y-4">
-      {/* 三栏看板：待干预 / 待审批+邀请 / @我，宽屏并排，窄屏回落单列 */}
+      {/* Three-column board: pending intervention / pending approval + invites / @me; side by side on wide screens, single column on narrow */}
       <div className="space-y-4">
-      {/* 待处理干预（优先级最高） */}
+      {/* Pending interventions (highest priority) */}
       {interventions.length > 0 && <Card className="py-3 border-l-4 border-l-status-waiting">
         <CardContent className="px-4 space-y-2">
           <p className="text-xs font-semibold flex items-center gap-1.5">
@@ -118,7 +118,7 @@ export function MyWorkbenchSection({ onNavigate }: { onNavigate?: () => void }) 
         </CardContent>
       </Card>}
 
-      {/* 待审批 + 邀请 */}
+      {/* Pending approvals + invites */}
       {(approvals.length > 0 || Object.keys(invites).length > 0) && <Card className="py-3 border-l-4 border-l-status-blocked">
         <CardContent className="px-4 space-y-2">
           <p className="text-xs font-semibold flex items-center gap-1.5">
@@ -177,7 +177,7 @@ export function MyWorkbenchSection({ onNavigate }: { onNavigate?: () => void }) 
         </CardContent>
       </Card>}
 
-      {/* @我的消息 */}
+      {/* Messages @mentioning me */}
       {mentionedRooms.length > 0 && <Card className="py-3">
         <CardContent className="px-4 space-y-2">
           <p className="text-xs font-semibold flex items-center gap-1.5">
@@ -213,9 +213,9 @@ export function MyWorkbenchSection({ onNavigate }: { onNavigate?: () => void }) 
 }
 
 /**
- * 「另有 N 条更早待处理」的展开开关。待办不再被上限截断后，长期挂着
- * 没人答的条目会一直堆在这里；收起来只为了不让它淹没新一项，展开后仍然
- * 可以点进房间处理。
+ * Expand toggle for "N more earlier pending items". Now that todos are no longer truncated by a cap, long-unanswered
+ * entries pile up here; collapsing only keeps them from drowning new items, and after expanding you can still
+ * click into the room to handle them.
  */
 function AgedToggle({
   count,

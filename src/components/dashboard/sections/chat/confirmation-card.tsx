@@ -17,16 +17,16 @@ export interface ConfirmationCardPayload {
   parameters?: string;
   approveReply: string;
   rejectReply: string;
-  /** #235：运行时风险等级（CRITICAL/HIGH/MEDIUM/LOW/INFO），按词归色展示。 */
+  /** #235: runtime risk level (CRITICAL/HIGH/MEDIUM/LOW/INFO), colored by word. */
   severity?: string;
-  /** #235：风险明细（findings 摘要行）。 */
+  /** #235: risk details (findings summary lines). */
   riskDetails?: string;
-  /** #235：命中规则数（运行时提供时展示）。 */
+  /** #235: number of rules hit (shown when the runtime provides it). */
   findings?: number;
   /**
-   * #235：运行时请求 ID。有它才能把按钮精确绑定到本次请求
-   * （`/approval approve <id>` + `com.agentteams.answer` 回写）；
-   * 缺失时发送上下文意见，不发送会命中队首的无 ID 命令。
+   * #235: runtime request ID. Only with it can the buttons be bound exactly to this request
+   * (`/approval approve <id>` + `com.agentteams.answer` write-back);
+   * when missing, send a context opinion and do not send an ID-less command that would hit the head of the queue.
    */
   requestId?: string;
   runtimeApproval?: boolean;
@@ -34,9 +34,9 @@ export interface ConfirmationCardPayload {
   contextId?: string;
   resolutionKey?: string;
   sourceEventId?: string;
-  /** #235：取消命令（`/approval cancel <id>`），运行时提供时才出现。 */
+  /** #235: cancel command (`/approval cancel <id>`), present only when the runtime provides it. */
   cancelReply?: string;
-  /** #235：过期时间戳（毫秒）；过期后只读并标「已超时」。 */
+  /** #235: expiry timestamp (ms); after expiry read-only and marked "timed out". */
   expiresAt?: number;
 }
 
@@ -48,12 +48,12 @@ interface ConfirmationCardProps {
 }
 
 /**
- * 解析块 payload → 卡片 payload 的归一适配。
+ * Normalizing adapter: parsed block payload → card payload.
  *
- * 文本启发式路径（Tool Guard / QwenPaw 审批模板）产出驼峰字段
- * （`toolName` / `approveReply`）；`org.agentteams.run` v1 结构化路径是
- * 蛇形字段（`tool_name` / `confirmation_id` / `risk_details`）。两种形状在
- * 这里合成卡片唯一认得的契约，渲染侧不再各自猜测。
+ * The text heuristic path (Tool Guard / QwenPaw approval template) produces camelCase fields
+ * (`toolName` / `approveReply`); the `org.agentteams.run` v1 structured path uses
+ * snake_case fields (`tool_name` / `confirmation_id` / `risk_details`). Both shapes are
+ * merged here into the only contract the card recognizes, so rendering no longer guesses separately.
  */
 export function toConfirmationCardPayload(payload: Record<string, unknown>): ConfirmationCardPayload {
   const str = (value: unknown): string | undefined =>
@@ -63,7 +63,7 @@ export function toConfirmationCardPayload(payload: Record<string, unknown>): Con
     toolName: str(payload.toolName) ?? str(payload.tool_name) ?? $t('components.dashboard.sections.chat.confirmation-card.toConfirmationCardPayload.1'),
     triggeredBy: str(payload.triggeredBy),
     parameters: str(payload.parameters),
-    // v1 结构化路径没有文本命令约定，沿用收件箱抽取的同一套缺省。
+    // The v1 structured path has no text command convention; reuse the same defaults as inbox extraction.
     approveReply: str(payload.approveReply) ?? '/approve',
     rejectReply: str(payload.rejectReply) ?? '拒绝',
     severity: str(payload.severity),
@@ -94,13 +94,13 @@ export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: Con
   const resolutionKey = payload.resolutionKey ?? payload.requestId;
   const feedbackOnly = !payload.requestId;
   const awaitsReceipt = !feedbackOnly && (payload.runtimeApproval === true || /^\/approval\s/.test(payload.approveReply));
-  // 带请求 ID 时与收件箱互通：别处（或别的客户端）处理掉，本卡同步只读。
+  // With a request ID it interoperates with the inbox: handled elsewhere (or by another client), this card syncs to read-only.
   const resolution = useHitlInboxStore((s) =>
     resolutionKey ? s.resolutions[resolutionKey] : undefined,
   );
 
   const [decision, setDecision] = useState<Decision | null>(null);
-  // 发送中 / 未写入房间：撑起「点了不等于已答复」的诚实反馈，失败可重试。
+  // Sending / not written to the room: supports honest "clicking is not the same as answered" feedback, retry on failure.
   const [submitting, setSubmitting] = useState(false);
   const [sendFailed, setSendFailed] = useState(false);
   const [comment, setComment] = useState('');
@@ -110,13 +110,13 @@ export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: Con
   const expired = resolution?.status === 'expired'
     || (resolution?.status !== 'answered' && typeof payload.expiresAt === 'number' && now >= payload.expiresAt);
 
-  // 过期把收件箱条目一起收掉（与 InterventionCard 同一口径），只做一次。
+  // Expiry removes the inbox entry too (same basis as InterventionCard), only once.
   useEffect(() => {
     if (awaitsReceipt || !expired || resolution?.status === 'expired' || resolution?.status === 'answered' || !resolutionKey) return;
     useHitlInboxStore.getState().expireConfirmation(resolutionKey, currentUserId ?? undefined);
   }, [awaitsReceipt, expired, resolution, resolutionKey, currentUserId]);
 
-  // 过期置灰只需要分钟级节拍，不做高频 tick。
+  // Graying out on expiry only needs a minute-level tick, not high frequency.
   useEffect(() => {
     if (typeof payload.expiresAt !== 'number' || resolution?.status === 'answered') return;
     const timer = setInterval(() => setNow(Date.now()), 15000);
@@ -141,8 +141,8 @@ export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: Con
       : undefined;
     setSubmitting(true);
     setSendFailed(false);
-    // `=== true` 而不是「没报错」：未登录 / 发送失败 / 调用方不回报结果
-    // 都算未写入房间，卡片必须留在可重交状态。
+    // `=== true` rather than "no error": not logged in / send failure / caller reporting no result
+    // all count as not written to the room, and the card must stay resubmittable.
     let delivered = false;
     try {
       const result = kind === 'approve'

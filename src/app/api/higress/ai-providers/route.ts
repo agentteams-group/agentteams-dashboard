@@ -5,6 +5,7 @@ import { higressErrorResponse, higressProxyErrorResponse } from '../proxy-helper
 import { requireHigressConsoleAccess } from '../access';
 import { validateProviderPayload } from '@/lib/higress-api';
 import { isRecord, unwrapData, maskProvider } from '../helpers';
+import { $t } from '@/lib/i18n';
 
 function getProviders(body: unknown): Array<Record<string, unknown>> {
   const data = unwrapData(body);
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ providers: masked });
   } catch (err: unknown) {
-    return higressProxyErrorResponse(err, 'Failed to list providers');
+    return higressProxyErrorResponse(err, $t('app.api.higress.ai-providers.route.GET.1'));
   }
 }
 
@@ -59,6 +60,6 @@ export async function POST(request: NextRequest) {
     // Some deployed versions return an empty body, so retain the validated request shape.
     return NextResponse.json(maskProvider(unwrapData(resBody) ?? body), { status: 201 });
   } catch (err: unknown) {
-    return higressProxyErrorResponse(err, 'Failed to create provider');
+    return higressProxyErrorResponse(err, $t('app.api.higress.ai-providers.route.POST.1'));
   }
 }

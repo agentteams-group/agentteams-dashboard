@@ -1,8 +1,8 @@
 'use client';
 
-// 千锻源切换 + pack 选择——Segmented（GitHub/GitCode/自定义，自定义才显
-// URL 输入）+ 派生 resolved_url + 「导入 / 更新」（POST /millforge/import，
-// ref 默认 main）；切换即 PUT /millforge/source 持久化；无 pack → 就地引导导入。
+// Millforge source switch + pack selection — Segmented (GitHub/GitCode/custom; the URL input shows
+// only for custom) + derived resolved_url + "import / update" (POST /millforge/import,
+// ref defaults to main); switching persists immediately via PUT /millforge/source; no pack → inline import guidance.
 
 import { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
@@ -47,7 +47,7 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
     activePack,
   } = core;
 
-  // 文本输入本地草稿（失焦/回车才 PUT——避免逐键持久化）。
+  // Local draft for the text input (PUT only on blur/Enter — avoids per-keystroke persistence).
   const [repoDraft, setRepoDraft] = useState('');
   const [urlDraft, setUrlDraft] = useState('');
   useEffect(() => {

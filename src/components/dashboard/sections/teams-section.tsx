@@ -78,7 +78,7 @@ function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () =>
         <SectionEmptyState
           icon={Users}
           title={hasQuery ? $t('components.dashboard.sections.teams-section.EmptyState.1') : $t('components.dashboard.sections.teams-section.EmptyState.2')}
-          // 搜不到不等于一个都没有：筛选出来的空页不推「创建第一个」。
+          // No search match does not mean there are none: a filtered-empty page does not push "创建第一个".
           action={hasQuery ? undefined : { label: $t('components.dashboard.sections.teams-section.EmptyState.3'), onClick: onCreate }}
         />
       </CardContent>
@@ -220,7 +220,7 @@ export function TeamsSection() {
       description: team.description || '',
       leader: team.leaderName ? { name: team.leaderName } : null,
       workerNames: team.workerNames || [],
-      // 回读团队级 LLM 默认；空串不入表单（避免整对象覆盖时把未设置项写成“清除”）。
+      // Read back team-level LLM default; empty strings stay out of the form (so whole-object overwrite does not write unset items as "clear").
       ...pickLlmTuningSet(team),
     });
   }, []);
@@ -259,7 +259,7 @@ export function TeamsSection() {
   );
 
   const workersList: WorkerResponse[] = workers || [];
-  // 抽屉打开期间跟随列表刷新（成员/阶段/模型保存后立即反映，不必关了重开）。
+  // While the drawer is open follow list refreshes (member/phase/model reflected right after saving, no reopen needed).
   const liveDetailTeam = detailTeam
     ? (teams?.find((team) => team.name === detailTeam.name) ?? detailTeam)
     : null;

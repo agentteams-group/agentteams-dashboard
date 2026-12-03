@@ -32,7 +32,7 @@ import { HtmlPreview } from '@/components/dashboard/html-preview';
 import { DocumentPreview } from '@/components/dashboard/document-preview';
 import { isSlideDocument } from '@/lib/document-preview';
 
-// 敏感过滤共享定义（知识库 v2 server 侧同款，见 lib/sensitive-files）
+// Shared sensitive-filter definition (same as the knowledge base v2 server side, see lib/sensitive-files)
 import { SENSITIVE_PATTERNS } from '@/lib/sensitive-files';
 import { $t, getLocale } from '@/lib/i18n';
 

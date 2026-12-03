@@ -13,11 +13,11 @@
 // browser (level-3 session updates go through the settings dialog, F1b).
 //
 // Per-address credentials (plugin SettingsTabShared parity): every address
-// slot carries an auth mode — 服务自身认证 (plain URL entry, no extra header)
-// / Basic 认证 / Bearer Token (public-gateway Basic or API-key door). Saved
+// slot carries an auth mode — the service's own auth (服务自身认证; plain URL entry, no extra header)
+// / Basic auth / Bearer Token (public-gateway Basic or API-key door). Saved
 // secrets are NEVER echoed back into the inputs: a stored credential shows
-// as the 「已保存 · 留空保持」placeholder and an empty submit inherits the
-// saved value server-side; switching back to 服务自身认证 drops it.
+// as the "已保存 · 留空保持" (saved, leave blank to keep) placeholder and an empty submit inherits the
+// saved value server-side; switching back to the service's own auth drops it.
 // MinIO is the exception: S3 requests sign with Access Key / Secret Key
 // (AGENTTEAMS_FS_ACCESS_KEY / _SECRET_KEY), so its slots show an
 // explanatory note instead of the auth selector.
@@ -47,10 +47,10 @@ type ServerAddrs = { internal?: ServerEntry; external?: ServerEntry };
 
 const REDACTED_SECRET = '***';
 
-/** 保存成功后离开本页，而 setup token 只活在内存 state 里 → 再次打开
- * ?setup=1 时 token 为空；PR-91 之后匿名 GET 只回门形状（不返回已存拓扑），
- * 于是地址全空。把 token 放 sessionStorage（标签页级、关浏览器即失，不做
- * 长期留存），挂载时读回，交给下面 token 驱动的 prefill 重取已存条目。 */
+/** After a successful save we leave this page, and the setup token only lives in in-memory state -> reopening
+ * ?setup=1 leaves the token empty; since PR-91 anonymous GET returns only the gate shape (not the saved topology),
+ * so all addresses are blank. Put the token in sessionStorage (tab-scoped, gone when the browser closes, no
+ * long-term retention), read it back on mount, and let the token-driven prefill below refetch saved entries. */
 const SETUP_TOKEN_STORAGE_KEY = 'agentteams.setupToken';
 
 function readStoredSetupToken(): string {
@@ -65,7 +65,7 @@ function rememberSetupToken(value: string): void {
   try {
     if (value) window.sessionStorage.setItem(SETUP_TOKEN_STORAGE_KEY, value);
   } catch {
-    /* 隐私模式 / storage 不可用：退化成手输 token */
+    /* Privacy mode / storage unavailable: degrade to typing the token by hand */
   }
 }
 
@@ -73,7 +73,7 @@ function forgetSetupToken(): void {
   try {
     window.sessionStorage.removeItem(SETUP_TOKEN_STORAGE_KEY);
   } catch {
-    /* 同上 */
+    /* Same as above */
   }
 }
 
@@ -87,17 +87,17 @@ interface SetupStatusResponse {
   /** F1f3: false when the installer disabled the pre-login token gate
    * (DASHBOARD_SETUP_TOKEN_ENFORCE=0) — the token field is hidden. */
   setupTokenRequired?: boolean;
-  /** 地址模式（对齐工作台插件）：auto/lan/wan；老响应缺省 = auto。 */
+  /** Address mode (matches the workbench plugin): auto/lan/wan; missing in old responses = auto. */
   addressMode?: 'auto' | 'lan' | 'wan';
   /** PR-91 review: absent in the anonymous (pre-login, no token) response —
    * the saved topology is only served to a session or ?token= holder. */
   backends?: Record<BackendName, BackendStatus>;
-  /** 逐地址条目（已脱敏；秘密 '***'）——回填认证方式与「已保存」占位。 */
+  /** Per-address entries (redacted; secrets are '***'): used to restore auth mode and the "saved" placeholder. */
   entries?: Record<BackendName, ServerAddrs>;
-  /** 旧字符串投影（仅 session 响应返回）：{ name: { internal?, external? } }。
-   * 没有 entries 的老响应/匿名响应只能靠它回填槽位。 */
+  /** Old string projection (returned only in session responses): { name: { internal?, external? } }.
+   * Old/anonymous responses without entries can only fill slots from this. */
   config?: Record<string, { internal?: string; external?: string }>;
-  /** 工作缓存里当前生效的地址（「当前生效」徽标）。 */
+  /** Address currently in effect in the working cache ("currently active" badge). */
   effective?: Partial<Record<BackendName, string>>;
   embedded: {
     defaults: Record<BackendName, string | undefined>;
@@ -114,8 +114,8 @@ type TestState =
 
 const EMPTY_TEST: TestState = { status: 'idle' };
 
-/** 认证方式草稿。stored = 该地址该类型已有服务端凭据（秘密不回显，输入框
- * 留空 = 保持不变）；换类型时清零（防止把 A 类型的 stored 误带到 B 类型）。 */
+/** Auth mode draft. stored = the server already has credentials of this type for this address (secrets not echoed; leaving
+ * the input blank = unchanged); reset when the type changes (prevents type A's stored flag carrying into type B). */
 type AuthType = 'none' | 'basic' | 'bearer';
 
 interface SlotDraft {
@@ -150,7 +150,7 @@ function emptyForm(): Record<BackendName, BackendForm> {
   ) as Record<BackendName, BackendForm>;
 }
 
-/** 服务端条目 → 编辑草稿。脱敏值 '***' 不进输入框（只置 stored 标记）。 */
+/** Server entry -> edit draft. Redacted value '***' does not go into the input (only sets the stored flag). */
 function entryToDraft(entry: ServerEntry | undefined): SlotDraft {
   if (entry && typeof entry === 'object') {
     const auth = entry.auth;
@@ -171,10 +171,10 @@ function entryToDraft(entry: ServerEntry | undefined): SlotDraft {
   return { ...EMPTY_SLOT, url: typeof entry === 'string' ? entry : '' };
 }
 
-/** 草稿 → 提交条目（插件 buildAuthEntry 语义）：
- * - 秘密已填 → 显式凭据；
- * - 秘密留空且已存 → 发 '***' 占位，服务端按槽位继承旧秘密；
- * - 凭据不完整 → 降级纯 URL 条目（诚实：不装半个凭据）。 */
+/** Draft -> submitted entry (plugin buildAuthEntry semantics):
+ * - secret filled -> explicit credentials;
+ * - secret blank and already stored -> send '***' placeholder; the server inherits the old secret by slot;
+ * - incomplete credentials -> degrade to a URL-only entry (honest: never save half a credential). */
 function draftToEntry(draft: SlotDraft): ServerEntry | undefined {
   const url = draft.url.trim();
   if (!url) return undefined;
@@ -198,15 +198,15 @@ function draftToEntry(draft: SlotDraft): ServerEntry | undefined {
   return url;
 }
 
-/** 服务端响应 → 表单预填：只填空槽，绝不覆盖用户已输入的地址。
+/** Server response -> form prefill: only fill empty slots, never overwrite addresses the user typed.
  *
- * 槽位身份只能来自按槽位给出的数据：`entries` 存在时**只用 entries**，
- * 空槽保持空。`candidates` 是去掉空槽后的紧凑列表（只存外网时
- * candidates[0] = 外网地址），按下标回填会把外网地址猜进内网
- * （2026-11-07 实测缺陷）。
+ * Slot identity may only come from data given per slot: when `entries` exists use **only entries**,
+ * and empty slots stay empty. `candidates` is a compacted list with empty slots removed (when only the external one is saved
+ * candidates[0] = external address); filling by index would guess the external address into the internal slot
+ * (defect observed 2026-11-07).
  *
- * `entries` 缺失（老响应 / 匿名响应）时才退回 legacy：先按槽位读
- * `data.config[name][slot]`，最后才在两个槽都空时按位置用 candidates。 */
+ * Only when `entries` is missing (old / anonymous response) fall back to legacy: first read
+ * `data.config[name][slot]` by slot, and only when both slots are empty use candidates by position. */
 function applyPrefill(
   data: SetupStatusResponse,
   prev: Record<BackendName, BackendForm>,
@@ -231,8 +231,8 @@ function applyPrefill(
         const legacyUrl = legacy?.[slot];
         if (legacyUrl) next[slot] = { ...EMPTY_SLOT, url: legacyUrl };
       }
-      // 位置回填只作为最后的兜底，且两个槽都空时才用 —— 只要有任一槽已有
-      // 地址（用户输入 / entries / legacy），位置对应关系就不再可信。
+      // Positional filling is only the last resort, used only when both slots are empty: once either slot has an
+      // address (user input / entries / legacy), the positional correspondence can no longer be trusted.
       if (!entries && !next.internal.url.trim() && !next.external.url.trim()) {
         slots.forEach((slot, idx) => {
           const url = candidates[idx] ?? '';
@@ -257,7 +257,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
   const [tests, setTests] = useState<Record<string, TestState>>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  /** 保存成功但协议没探测通的提示（已按 https 落库，需用户确认方向）。 */
+  /** Notice for save succeeded but protocol probe failed (stored as https; user must confirm). */
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -295,9 +295,9 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
     };
   }, []);
 
-  // 重开 ?setup=1 时把上次保存成功的 setup token 读回 state —— 下面的
-  // token 驱动 prefill 会用它带 Authorization 重取已存条目（本页此前只在
-  // 用户手输 token 时才回填，重开即空白）。
+  // When ?setup=1 is reopened, read the last successfully saved setup token back into state: the
+  // token-driven prefill below uses it with Authorization to refetch saved entries (previously this page only
+  // filled them when the user typed the token, so reopening was blank).
   useEffect(() => {
     const saved = readStoredSetupToken();
     if (saved) setToken((prev) => prev || saved);
@@ -325,8 +325,8 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
         .then((data: SetupStatusResponse | null) => {
           if (cancelled || !data) return;
           if (!data.backends && !data.entries) {
-            // 服务端不返回拓扑 = token 不认（PR-91：匿名只回门形状）——丢掉
-            // 过期 token，下次重开不再白跑一次。
+            // Server returns no topology = token not accepted (PR-91: anonymous gets only the gate shape): drop
+            // the expired token so the next reopen does not waste another attempt.
             forgetSetupToken();
             return;
           }
@@ -344,7 +344,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
     };
   }, [token, reconfigure, tokenRequired]);
 
-  // F-3 / 需求 2.1-2.3: when embedded probes say every REQUIRED_BACKEND is
+  // F-3 / requirements 2.1-2.3: when embedded probes say every REQUIRED_BACKEND is
   // healthy, auto-fill the form on first render. Skipped in reconfigure mode
   // (the operator has already saved; the token-driven refetch above owns the
   // prefill) and skipped if the operator already typed anything (we never
@@ -405,9 +405,9 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
             // the save) — the endpoint is no longer an unauthenticated
             // fetch proxy.
             token: token.trim() || undefined,
-            // 草稿凭据一起送探测：门后地址（公网 Basic/API key 门）只有带
-            // 上表单里刚填的凭据才量得到真实可达性；已存秘密回显的 '***'
-            // 由服务端认定为「沿用已存凭据」，不会当密码发出去。
+            // Send draft credentials with the probe: addresses behind a gate (public Basic/API key door) can only be
+            // measured for real reachability with the credentials just typed in the form; the '***' echoed for stored secrets
+            // is treated by the server as "keep using the stored credentials" and is never sent as a password.
             backends: {
               [name]: {
                 internal: internal ? draftToEntry(form[name].internal) : undefined,
@@ -426,14 +426,14 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
               httpOk: boolean;
               ms: number | null;
               detail: string;
-              /** 无协议输入的原始值（服务端解析出确定协议后回填输入框）。 */
+              /** Raw value entered without protocol (filled back into the input once the server resolves a definite protocol). */
               resolvedFrom?: string;
             }>
           >;
         } | null;
         const rows = data?.results?.[name] ?? [];
-        // 无协议地址（host:port）由服务端按 https 优先解析；把解析结果回填到
-        // 输入框，让用户看到实际生效的协议，而不是心里猜。
+        // Protocol-less addresses (host:port) are resolved by the server preferring https; fill the result back into
+        // the input so the user sees the protocol actually in effect instead of guessing.
         const findRow = (url: string) => rows.find((r) => r.url === url || r.resolvedFrom === url);
         const backfilled = { ...form, [name]: { ...form[name] } };
         let touched = false;
@@ -494,9 +494,9 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
     setTests({});
   };
 
-  /** 保存成功后离开本页：F1g —— 先清掉 ?setup=1 深链再 onDone()（一次
-   * reload），否则 reloaded 页面又读到 ?setup=1、forceSetup 仍为真，用户被
-   * 困在本页，只能去找「返回登录页」逃生口（install-verify 9/9 验收）。 */
+  /** We leave this page after a successful save: F1g: first strip the ?setup=1 deep link, then onDone() (one
+   * reload), otherwise the reloaded page reads ?setup=1 again, forceSetup stays true and the user is
+   * stuck here with only the "返回登录页" (back to login) escape hatch (install-verify 9/9 acceptance). */
   const finishSetup = () => {
     if (window.location.search) {
       window.history.replaceState(null, '', window.location.pathname + window.location.hash);
@@ -529,17 +529,17 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string;
-        /** 服务端协议解析结果（后端 → 槽位 → 带协议的地址）。 */
+        /** Server protocol resolution result (backend -> slot -> address with protocol). */
         resolved?: Record<string, { internal?: string; external?: string }>;
-        /** 两路探测都不通、按 https 落地时的告知。 */
+        /** Notice given when both probes fail and it was stored as https. */
         warnings?: Array<{ backend?: string; slot?: 'internal' | 'external'; warning?: string }>;
       };
       if (res.ok && data.ok) {
-        // 保存成功 = token 有效：留一份在 sessionStorage，重开 ?setup=1 才能
-        // 带 Authorization 取回已存地址（匿名 GET 不返回拓扑）。
+        // Successful save = token valid: keep a copy in sessionStorage so reopening ?setup=1 can
+        // fetch saved addresses with Authorization (anonymous GET returns no topology).
         rememberSetupToken(token.trim());
-        // 无协议地址（host:port）已被服务端解析成确定的协议：回填输入框，
-        // 让用户看到真正落库的地址。
+        // Protocol-less addresses (host:port) were resolved by the server to a definite protocol: fill the input,
+        // so the user sees the address actually stored.
         if (data.resolved) {
           const next = { ...form };
           for (const [name, slots] of Object.entries(data.resolved)) {
@@ -554,9 +554,9 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
           setForm(next);
         }
         if (data.warnings && data.warnings.length > 0) {
-          // 服务此刻探测不到：已按安全默认 https 保存（绝不静默存 http），但
-          // 直接进登录页大概率仍失败（明文打到 TLS 端口 = 400）。停在本页把
-          // 方向说清楚，由用户确认。
+          // The service cannot be probed right now: saved as https, the safe default (never silently store http), but
+          // going straight to the login page would likely still fail (plaintext to a TLS port = 400). Stay here and
+          // explain the direction for the user to confirm.
           setSaveNotice($t('components.setup.backend-setup-page.save.1'));
           return;
         }
@@ -569,7 +569,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
         'already-configured': $t('components.setup.backend-setup-page.save.4'),
       };
       const error = data.error ?? '';
-      // token 不认 → 丢掉存下的那份，别让下次重开继续用坏 token。
+      // Token not accepted -> drop the stored copy so the next reopen does not keep using a bad token.
       if (error === 'invalid-token' || error === 'token-required') forgetSetupToken();
       setSaveError(messages[error] || error || $t('components.setup.backend-setup-page.save.5', res.status));
     } catch (err) {
@@ -636,7 +636,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
           )}
         </CardHeader>
         <CardContent className="space-y-6">
-          {/* 地址模式（对齐工作台插件）：自动=内网优先失败切外网；固定档失败不切换。 */}
+          {/* Address mode (matches workbench plugin): auto = internal first, switch to external on failure; fixed modes do not switch. */}
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="address-mode" className="text-sm font-medium">
               {$t('components.setup.backend-setup-page.BackendSetupPage.16')}
@@ -737,8 +737,8 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
                             placeholder={$t('components.setup.backend-setup-page.BackendSetupPage.28')}
                             spellCheck={false}
                           />
-                          {/* 认证方式 + 凭据（秘密永不回显：已存时占位提示，留空保持）。
-                              MinIO 例外：S3 用 Access Key/Secret Key 签名，不提供 Basic/Bearer。 */}
+                          {/* Auth mode + credentials (secrets never echoed: placeholder when stored, leave blank to keep).
+                              MinIO exception: S3 signs with Access Key/Secret Key, so no Basic/Bearer. */}
                           {name === 'minio' ? (
                             <p className="text-xs text-muted-foreground">
                               {$t('components.setup.backend-setup-page.BackendSetupPage.29')}
@@ -758,7 +758,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
                               >
                                 <option value="none">{$t('components.setup.backend-setup-page.BackendSetupPage.31')}</option>
                                 <option value="basic">{$t('components.setup.backend-setup-page.BackendSetupPage.32')}</option>
-                                <option value="bearer">Bearer Token</option>
+                                <option value="bearer">{$t('components.setup.backend-setup-page.BackendSetupPage.43')}</option>
                               </select>
                               {draft.type === 'basic' && (
                                 <>
@@ -805,7 +805,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
 
           {tokenRequired && (
             <div className="space-y-1">
-              <div className="text-sm font-medium">{reconfigure ? 'Setup token' : $t('components.setup.backend-setup-page.BackendSetupPage.37')}</div>
+              <div className="text-sm font-medium">{reconfigure ? $t('components.setup.backend-setup-page.BackendSetupPage.44') : $t('components.setup.backend-setup-page.BackendSetupPage.37')}</div>
               <Input
                 value={token}
                 onChange={(e) => setToken(e.target.value)}

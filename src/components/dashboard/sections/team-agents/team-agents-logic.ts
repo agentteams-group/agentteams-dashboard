@@ -2,24 +2,24 @@ import type { TeamResponse, WorkerResponse } from '@/lib/agentteams-api';
 import { $t } from '@/lib/i18n';
 
 /**
- * 「团队与智能体」合并页的纯逻辑：成员归属、角色、计数、搜索命中、断点。
+ * Pure logic of the merged "Teams & Agents" page: member ownership, roles, counts, search hits, breakpoints.
  *
- * 成员归属只有一条规则（全页共用）：`team.workerNames` 非空时以它为准；
- * 为空时回退到 `worker.team === team.name`。leader 一定来自 Worker 列表，
- * `TeamResponse.leaderName` 从来不是 Manager 名字。
+ * There is only one member ownership rule (shared by the whole page): when `team.workerNames` is non-empty it wins;
+ * when empty, fall back to `worker.team === team.name`. The leader always comes from the Worker list;
+ * `TeamResponse.leaderName` is never a Manager name.
  */
 
 /**
- * 旧 `?tab=` / workers / teams 深链的初始选择意图（页面不再渲染页签，
- * 只把它翻译成一次性的初始选中：teams → 首个团队，agents → 独立 Worker）。
+ * Initial selection intent of the old `?tab=` / workers / teams deep links (the page no longer renders tabs,
+ * it only translates them into a one-time initial selection: teams → first team, agents → standalone Worker).
  */
 export type TeamAgentsInitialIntent = 'teams' | 'agents';
 /**
- * 三档多栏 + 单栏（容器宽度断点，A2）：
- * - triple        ≥1600  列表 + 拓扑 + Inspector 三栏；
- * - triple-compact 1200–1599 三栏（列宽收窄）；
- * - dual          840–1199  列表 + 拓扑两栏，Inspector 为右覆盖层；
- * - single        <840    单栏 drill-down（列表 → 拓扑 → 详情）。
+ * Three multi-column tiers + single column (container width breakpoints, A2):
+ * - triple        ≥1600  three columns: list + topology + Inspector;
+ * - triple-compact 1200–1599 three columns (narrower widths);
+ * - dual          840–1199  two columns: list + topology, Inspector as a right overlay;
+ * - single        <840    single-column drill-down (list → topology → details).
  */
 export type TeamAgentsLayout = 'triple' | 'triple-compact' | 'dual' | 'single';
 export type TeamMemberRole = 'leader' | 'critic' | 'worker';
@@ -38,11 +38,11 @@ export interface TeamAgentCounts {
 
 export interface TeamAgentRow {
   team: TeamResponse;
-  /** 命中成员名（团队名/描述命中时为空数组），用于列表行提示。 */
+  /** Matched member names (empty array when the team name/description matched), for the list row hint. */
   matchedMembers: string[];
 }
 
-/** 页面断点（A2，按容器宽度：triple ≥1600 / triple-compact 1200–1599 / dual 840–1199 / single <840）。 */
+/** Page breakpoints (A2, by container width: triple ≥1600 / triple-compact 1200–1599 / dual 840–1199 / single <840). */
 export const TRIPLE_MIN_WIDTH = 1600;
 export const TRIPLE_COMPACT_MIN_WIDTH = 1200;
 export const DUAL_MIN_WIDTH = 840;
@@ -59,7 +59,7 @@ export const ROLE_LABELS: Record<TeamMemberRole, string> = {
   get worker() { return $t('components.dashboard.sections.team-agents.team-agents-logic.ROLE_LABELS.3'); },
 };
 
-/** Worker 在团队里的展示角色；leader 由 team.leaderName 决定，其余看 worker.role。 */
+/** Worker's display role in a team; the leader is determined by team.leaderName, others by worker.role. */
 export function memberRole(
   worker: Pick<WorkerResponse, 'name' | 'role'>,
   leaderName: string | undefined,
@@ -70,9 +70,9 @@ export function memberRole(
 }
 
 /**
- * 团队成员（唯一匹配规则）：`team.workerNames` 优先，空数组回退 `worker.team`。
- * leader 若在 Worker 列表中存在但尚未投影进 workerNames，仍置顶显示——否则
- * 拓扑上会出现「有 leader 名却没有 leader 行」。
+ * Team members (the only matching rule): `team.workerNames` first, empty array falls back to `worker.team`.
+ * If the leader exists in the Worker list but isn't projected into workerNames yet, it is still shown on top — otherwise
+ * the topology would show "a leader name but no leader row".
  */
 export function teamMemberWorkers(
   team: TeamResponse,
@@ -97,7 +97,7 @@ export function teamMemberWorkers(
   return result;
 }
 
-/** 拓扑成员行：leader 置顶，其余保持 workerNames 顺序。 */
+/** Topology member rows: leader on top, the rest keep workerNames order. */
 export function teamMembers(
   team: TeamResponse,
   workers: WorkerResponse[] | undefined,
@@ -108,7 +108,7 @@ export function teamMembers(
   }));
 }
 
-/** leader Worker（绝不查 Manager 列表）。 */
+/** Leader Worker (never look in the Manager list). */
 export function leaderWorker(
   team: TeamResponse,
   workers: WorkerResponse[] | undefined,
@@ -118,7 +118,7 @@ export function leaderWorker(
 }
 
 export function memberSessionCount(worker: WorkerResponse): number | undefined {
-  // Controller 尚未投影 sessionCount；存在即显示（见任务书「if available」）。
+  // Controller doesn't project sessionCount yet; show it if present (see "if available" in the task brief).
   const value = (worker as WorkerResponse & { sessionCount?: number }).sessionCount;
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
@@ -137,15 +137,15 @@ export function isAbnormalPhase(phase: string | undefined): boolean {
   return Boolean(phase && ABNORMAL_PHASES.has(phase));
 }
 
-/** 「拉起就绪」显示条件（插件 lifecycle 口径）：phase 不在 Running/Ready 才显，空 phase 视为未就绪。 */
+/** Display condition for "start until ready" (「拉起就绪」, plugin lifecycle convention): shown only when phase isn't Running/Ready; empty phase counts as not ready. */
 export function shouldShowEnsureReady(phase: string | undefined | null): boolean {
   const p = (phase || '').trim().toLowerCase();
   return p !== 'running' && p !== 'ready';
 }
 
 /**
- * 团队行排序（插件 buildTeamRows 口径）：leader 名优先（无 leader 取首个
- * 成员名），再回落到团队名，中文排序。
+ * Team row sorting (plugin buildTeamRows convention): leader name first (without a leader, the first
+ * member name), then falling back to team name, Chinese collation.
  */
 export function compareTeamRows(
   a: { team: TeamResponse },
@@ -160,7 +160,7 @@ export function compareTeamRows(
   return key(a.team).localeCompare(key(b.team), 'zh');
 }
 
-/** 团队健康摘要（只按成员状态聚合，不引入第二套成员匹配规则）。 */
+/** Team health summary (aggregates member states only, no second member matching rule). */
 export function teamHealthLabel(counts: TeamAgentCounts): string {
   if (counts.total === 0) return $t('components.dashboard.sections.team-agents.team-agents-logic.teamHealthLabel.1');
   if (counts.abnormal > 0) return $t('components.dashboard.sections.team-agents.team-agents-logic.teamHealthLabel.2');
@@ -174,8 +174,8 @@ function matches(value: string | undefined, query: string): boolean {
 }
 
 /**
- * 团队列表搜索：团队名/显示名/描述命中整行；否则保留成员名命中的团队，
- * 并带回命中成员名（列表行显示「匹配成员」）。
+ * Team list search: a team name/display name/description hit matches the whole row; otherwise keep teams with matching member names
+ * and return the matched names (the list row shows "matched members").
  */
 export function filterTeamRows(
   teams: TeamResponse[] | undefined,
@@ -207,7 +207,7 @@ export function layoutForWidth(width: number): TeamAgentsLayout {
   return 'single';
 }
 
-/** 内容区栅格列数（不含全局侧栏）：triple / triple-compact 3 / dual 2 / single 1。 */
+/** Content grid column count (excluding the global sidebar): triple / triple-compact 3 / dual 2 / single 1. */
 export function contentColumnCount(layout: TeamAgentsLayout): 1 | 2 | 3 {
   if (layout === 'triple' || layout === 'triple-compact') return 3;
   if (layout === 'single') return 1;
@@ -215,9 +215,9 @@ export function contentColumnCount(layout: TeamAgentsLayout): 1 | 2 | 3 {
 }
 
 /**
- * 栅格类（A2，测试按断点断言列定义，避免布局漂移）：
+ * Grid classes (A2, tests assert column definitions per breakpoint to prevent layout drift):
  * triple `[320px_1fr_420px]` / triple-compact `[280px_1fr_360px]` /
- * dual `[300px_1fr]`（Inspector 走右覆盖层，不占栅格列）/ single `grid-cols-1`。
+ * dual `[300px_1fr]` (Inspector uses the right overlay, taking no grid column) / single `grid-cols-1`.
  */
 export function shellGridClass(layout: TeamAgentsLayout): string {
   switch (layout) {
@@ -233,7 +233,7 @@ export function shellGridClass(layout: TeamAgentsLayout): string {
   }
 }
 
-/** hash → 初始选择意图。`?tab=` 优先；旧的 workers/teams 路径别名兜底（默认 teams）。 */
+/** hash → initial selection intent. `?tab=` takes priority; old workers/teams path aliases are the fallback (default teams). */
 export function teamAgentsInitialIntentFromHash(hash: string): TeamAgentsInitialIntent {
   const raw = hash.replace(/^#/, '');
   const [path, query] = raw.split('?');

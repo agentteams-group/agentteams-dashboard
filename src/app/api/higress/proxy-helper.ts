@@ -1,6 +1,7 @@
 // Shared proxy helper for Higress Console API routes
 import { NextResponse } from 'next/server';
 import { addressUrl, backendAuthHeader, readConfigSync } from '@/lib/backend-config';
+import { $t } from '@/lib/i18n';
 
 const TIMEOUT_MS = 15000;
 const FALLBACK_CONFIG_WRITE_ENABLED = process.env.AGENTTEAMS_HIGRESS_FALLBACK_CONFIG_WRITE_ENABLED === 'true';
@@ -20,7 +21,7 @@ const DEFAULT_ALLOWED_HOSTS = [
 
 export class HigressConsoleConfigurationError extends Error {
   constructor(reason: string) {
-    super(`Higress Console deployment configuration error: ${reason}`);
+    super($t('app.api.higress.proxy-helper.HigressConsoleConfigurationError.1', reason));
     this.name = 'HigressConsoleConfigurationError';
   }
 }
@@ -42,7 +43,7 @@ function getAllowedHosts(): string[] {
   }
 
   if (isExternalAdapterMode()) {
-    throw new HigressConsoleConfigurationError('AGENTTEAMS_AI_GATEWAY_ADMIN_ALLOWED_HOSTS must list the Console host');
+    throw new HigressConsoleConfigurationError($t('app.api.higress.proxy-helper.getAllowedHosts.1'));
   }
 
   return DEFAULT_ALLOWED_HOSTS;
@@ -55,7 +56,7 @@ export function validateHigressConsoleURL(
   try {
     const parsed = new URL(url);
     if (!['http:', 'https:'].includes(parsed.protocol)) {
-      throw new HigressConsoleConfigurationError('Console URL must use HTTP or HTTPS');
+      throw new HigressConsoleConfigurationError($t('app.api.higress.proxy-helper.validateHigressConsoleURL.1'));
     }
     const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
     // trustedHosts: hosts saved through the token-gated setup page —
@@ -69,14 +70,14 @@ export function validateHigressConsoleURL(
     }
     const allowed = getAllowedHosts();
     if (!allowed.includes(hostname)) {
-      throw new HigressConsoleConfigurationError(`Console host "${hostname}" is not allowed`);
+      throw new HigressConsoleConfigurationError($t('app.api.higress.proxy-helper.validateHigressConsoleURL.2', hostname));
     }
     return parsed.toString();
   } catch (error) {
     if (error instanceof HigressConsoleConfigurationError) {
       throw error;
     }
-    throw new HigressConsoleConfigurationError('AGENTTEAMS_AI_GATEWAY_ADMIN_URL must be a valid URL');
+    throw new HigressConsoleConfigurationError($t('app.api.higress.proxy-helper.validateHigressConsoleURL.3'));
   }
 }
 
@@ -89,8 +90,8 @@ export function getHigressConsoleURL(): string {
   // host (the env allowlist still governs env-configured and embedded
   // URLs).
   const saved = readConfigSync()?.backends['higress-console'];
-  // 地址条目可能是纯字符串或 {url, auth}（逐地址凭据）——统一经 addressUrl
-  // 取 URL；覆盖凭据由 callHigressConsole 按命中的 Console 地址注入。
+  // An address entry may be a plain string or {url, auth} (per-address credentials) — always get the URL via
+  // addressUrl; override credentials are injected by callHigressConsole based on the matched Console address.
   const savedUrl = addressUrl(saved?.internal) || addressUrl(saved?.external);
   if (savedUrl) {
     const savedHost = new URL(savedUrl).hostname.toLowerCase().replace(/^\[|\]$/g, '');
@@ -99,7 +100,7 @@ export function getHigressConsoleURL(): string {
   const configuredUrl = process.env.AGENTTEAMS_AI_GATEWAY_ADMIN_URL;
   if (!configuredUrl) {
     if (isExternalAdapterMode()) {
-      throw new HigressConsoleConfigurationError('AGENTTEAMS_AI_GATEWAY_ADMIN_URL must be configured');
+      throw new HigressConsoleConfigurationError($t('app.api.higress.proxy-helper.getHigressConsoleURL.1'));
     }
     return validateHigressConsoleURL('http://agentteams-controller:8001');
   }
@@ -116,9 +117,9 @@ export function prepareAiRoutePayload(body: Record<string, unknown>): Record<str
   return payload;
 }
 
-/** 12.16: Set-Cookie 头列表 → 可直接用于下一请求的 Cookie 值串（name=value）。
- *  用于把管理员验证得到的 Console 会话「服务端绑定」进 dashboard 会话
- *  （不转发给浏览器——见 access.ts 的绑定校验）。 */
+/** 12.16: Set-Cookie header list → Cookie value string (name=value) directly usable in the next request.
+ *  Used to "server-bind" the Console session obtained by admin verification into the dashboard session
+ *  (not forwarded to the browser — see the binding check in access.ts). */
 export function collectSetCookieHeader(sourceHeaders: Headers): string | undefined {
   const parts = sourceHeaders
     .getSetCookie()
@@ -165,9 +166,9 @@ export async function callHigressConsole(
 
     const headers = fetchOptions.headers as Record<string, string>;
     headers['Accept'] = 'application/json';
-    // 逐地址覆盖凭据：公网网关 Basic 门（Caddy 等）/ API key 门（Bearer）挡在
-    // Console 前面时，只有命中「已保存的 Console 地址」才注入——凭据只进本次
-    // 请求头，不写日志、不回传浏览器，也不会串到其它后端地址。
+    // Per-address override credentials: when a public gateway Basic gate (Caddy etc.) / API key gate (Bearer) sits
+    // in front of the Console, inject only on a hit of the "saved Console address" — credentials go only into this
+    // request's headers, are not logged, not returned to the browser, and don't leak to other backend addresses.
     Object.assign(headers, backendAuthHeader('higress-console', consoleUrl));
     if (options.cookie) {
       headers['Cookie'] = options.cookie;
@@ -194,10 +195,10 @@ export async function callHigressConsole(
     clearTimeout(timeout);
     const message =
       err instanceof Error && err.name === 'AbortError'
-        ? 'Request timeout'
+        ? $t('app.api.higress.proxy-helper.callHigressConsole.1')
         : err instanceof Error
           ? err.message
-          : 'Unknown error';
+          : $t('app.api.higress.proxy-helper.callHigressConsole.2');
     throw new Error(message);
   }
 }
@@ -210,7 +211,7 @@ export function higressErrorResponse(response: Response, body: unknown): NextRes
         ? body.error
         : typeof body === 'string' && body
           ? body
-          : `Higress Console returned HTTP ${response.status}`;
+          : $t('app.api.higress.proxy-helper.higressErrorResponse.1', response.status);
   return NextResponse.json({ success: false, error: message }, { status: response.status });
 }
 

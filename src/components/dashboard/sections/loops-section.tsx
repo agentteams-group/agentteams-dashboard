@@ -33,7 +33,7 @@ import { currentHashParams } from '@/lib/nav-hash';
 import { LoopDryRunDialog } from './loops/loop-dry-run-dialog';
 import { $t } from '@/lib/i18n';
 
-// 画布按需分包（§8.4）：主 bundle 零画布字节（@xyflow/react ~100KB+）。
+// Canvas code-split on demand (§8.4): zero canvas bytes in the main bundle (@xyflow/react ~100KB+).
 const LoopCanvas = lazy(() => import('./loops/loop-canvas'));
 
 const DRAFTS_STORAGE_KEY = 'agentteams-loop-drafts';
@@ -44,7 +44,7 @@ export interface StoredLoopDraft {
   definition: LoopDefinition;
 }
 
-/** 导给命令面板：全局搜索要能命中循环，而循环只存在本地草案里。 */
+/** Exported to the command palette: global search must hit loops, which exist only in local drafts. */
 export function readDrafts(): StoredLoopDraft[] {
   try {
     const raw = localStorage.getItem(DRAFTS_STORAGE_KEY);
@@ -63,9 +63,9 @@ function writeDrafts(drafts: StoredLoopDraft[]): void {
   }
 }
 
-/** 向房间写循环定义（复用 state-event BFF；管理员）。 */
+/** Write the loop definition to the room (reuses the state-event BFF; admin). */
 async function publishLoopToRoom(roomId: string, def: LoopDefinition): Promise<void> {
-  // state-event BFF 只接受 com.agentteams.* 前缀 —— 循环定义直接复用。
+  // The state-event BFF only accepts the com.agentteams.* prefix — loop definitions reuse it directly.
   const res = await matrixProxyFetch(`/api/matrix/rooms/${encodeURIComponent(roomId)}/state-event`, {
     method: 'POST',
     body: JSON.stringify({
@@ -92,7 +92,7 @@ export function LoopsSection() {
   const [editing, setEditing] = useState<LoopDefinition | null>(null);
   const [bindRoomId, setBindRoomId] = useState<string>('');
 
-  // F5.6：进入循环域即探测 loops 写能力（404=未接通 → 降级徽标）。
+  // F5.6: probe loops write capability on entering the loops area (404 = not wired → degradation badge).
   useEffect(() => {
     void probeLoops();
   }, [probeLoops]);
@@ -101,9 +101,9 @@ export function LoopsSection() {
     setDrafts(readDrafts());
   }, []);
 
-  // 命令面板深链（`#workbench/loop?loop=<id>`）：草案从 localStorage 异步载入，
-  // 所以目标要在 drafts 到位后才能对得上；已在循环页里再次搜索时靠 hashchange
-  // 重跑一遗。
+  // Command palette deep link (`#workbench/loop?loop=<id>`): drafts load asynchronously from localStorage,
+  // so the target can only be matched once drafts arrive; searching again while already on the loops page relies on hashchange
+  // to rerun.
   useEffect(() => {
     const apply = () => {
       const target = currentHashParams()?.get('loop');
@@ -248,7 +248,7 @@ export function LoopsSection() {
 
   const rooms = roomOptions.length > 0 ? roomOptions : Object.entries(roomMeta).map(([id]) => ({ id, name: id }));
 
-  // ── F5.4 运行实例：项目列表 + 从历史运行另存为循环（F5.5 复用）──
+  // ── F5.4 run instances: project list + save a past run as a loop (reuses F5.5) ──
   const [showRuns, setShowRuns] = useState(false);
   const projectsQuery = useQuery({
     queryKey: ['loops-run-instances'],
@@ -313,7 +313,7 @@ export function LoopsSection() {
         title={$t('components.dashboard.sections.loops-section.LoopsSection.1')}
       />
 
-      {/* F5.6 能力徽标（§7.4 降级可见）：loops 写接口未接通时常显 */}
+      {/* F5.6 capability badge (§7.4 visible degradation): always shown while the loops write API is not wired */}
       {!loopsWrite && (
         <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
           <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -322,7 +322,7 @@ export function LoopsSection() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-4">
-        {/* 左栏：模板库 + 我的循环 */}
+        {/* Left column: template library + my loops */}
         <div className="space-y-3">
           <Card className="py-3">
             <CardContent className="px-3 space-y-2">
@@ -388,7 +388,7 @@ export function LoopsSection() {
             </CardContent>
           </Card>
 
-          {/* F5.4 运行实例（P0 只读子项）：项目列表 → 任务中心详情 / 另存为循环 */}
+          {/* F5.4 run instances (P0 read-only subitem): project list → task center detail / save as loop */}
           <Card className="py-3">
             <CardContent className="px-3 space-y-2">
               <button
@@ -444,7 +444,7 @@ export function LoopsSection() {
           </Card>
         </div>
 
-        {/* 右栏：画布 + 工具栏 */}
+        {/* Right column: canvas + toolbar */}
         <Card className="py-3">
           <CardContent className="px-3 space-y-3">
             {!editing ? (

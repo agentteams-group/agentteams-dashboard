@@ -68,7 +68,7 @@ function PairRows({
   return (
     <div className="space-y-1.5">
       {entries.map((entry, index) => {
-        // 两者一填一空 = 不完整行：行内红字先提示，保存门另有汇总拦截。
+        // One filled and one empty = incomplete row: inline red text warns first, and the save gate has its own summary block.
         const incomplete = Boolean(entry.provider.trim()) !== Boolean(entry.model.trim());
         return (
           <div key={index} className="space-y-1">
@@ -93,7 +93,7 @@ function PairRows({
                   patch(index, {
                     ...entry,
                     model,
-                    // 选模型时按 binding 反查 provider；已填 provider 不覆盖。
+                    // Reverse-look up provider by binding when choosing a model; don't overwrite a filled provider.
                     provider:
                       entry.provider.trim() || !model.trim()
                         ? entry.provider
@@ -290,7 +290,7 @@ function ScopeEditor({
                       onValueChange={(value) => setCli(cliIndex, { ...cli, cli: value })}
                       disabled={disabled}
                     >
-                      <SelectTrigger className="w-[150px]" aria-label={`CLI ${cliIndex + 1}`}>
+                      <SelectTrigger className="w-[150px]" aria-label={$t('components.dashboard.sections.humans.human-model-access-dialog.ScopeEditor.18', cliIndex + 1)}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -403,8 +403,8 @@ export function HumanModelAccessDialog({
   const locked = allSurfacesLocked(capabilities);
   const readOnly = !canManage || locked;
   const issues = findPairIssues(draft);
-  // provider / model 候选与其它模型编辑入口同源（use-model-selection）。
-  // 候选为空（Console 会话失效 / 未配路由）时 Combobox 仍可自由输入。
+  // provider / model candidates share the source with other model editing entries (use-model-selection).
+  // With no candidates (Console session expired / no route configured), the Combobox still allows free input.
   const modelSelection = useModelSelection();
   const catalog = useMemo(
     () => buildModelCandidateCatalog(modelSelection.options),

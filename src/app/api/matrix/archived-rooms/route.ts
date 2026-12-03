@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getControllerUrl, proxyToAgentTeams } from '../../agentteams/proxy-helper';
+import { $t } from '@/lib/i18n';
 
 export async function GET(request: NextRequest) {
   try {
@@ -13,6 +14,6 @@ export async function GET(request: NextRequest) {
     response.headers.set('Cache-Control', 'private, no-store');
     return response;
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Unknown error' }, { status: 400 });
+    return NextResponse.json({ error: err instanceof Error ? err.message : $t('app.api.matrix.archived-rooms.route.GET.1') }, { status: 400 });
   }
 }

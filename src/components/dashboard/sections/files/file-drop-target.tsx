@@ -14,7 +14,7 @@ import {
 } from '@/lib/files-drop';
 import { $t } from '@/lib/i18n';
 
-/** 拖拽上传覆盖层：列表 / 树 / 网格共用；drop → 收集文件（含目录递归）。 */
+/** Drag-upload overlay: shared by list / tree / grid; drop → collect files (including recursive directories). */
 export function FileDropTarget({
   children,
   onDrop,
@@ -22,7 +22,7 @@ export function FileDropTarget({
 }: {
   children: React.ReactNode;
   onDrop: (_files: DroppedFile[], _truncated: boolean) => void;
-  /** 树视图目录行：该目录为上传目标（高亮时不透传区域遮罩）。 */
+  /** Tree view directory row: that directory is the upload target (area mask not passed through while highlighted). */
   dropDir?: string | null;
 }) {
   const [active, setActive] = useState(false);

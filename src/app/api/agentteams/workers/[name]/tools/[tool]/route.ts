@@ -4,14 +4,14 @@ import { enforceServerSideRbac } from '@/lib/server-auth';
 import { isValidNameSegment } from '@/lib/skill-package';
 import { $t } from '@/lib/i18n';
 
-// B6 PATCH 单工具（上游 #1255）：声明式、可重试——
-// - body = { enabled?: boolean, asyncExecution?: boolean }，至少一个；
-//   未知字段 → 上游 400（两个可写字段就是全部面，fail-closed）
-// - 本层只做前置校验（worker 名 + 工具名字符集，与上游 toolNamePattern 同值），
-//   授权与语义以 Controller 为权威：
-//   403（L2 跨团队写 / 团队 Leader 只读）/ 404（未知 worker·工具，W8 防探测）/
-//   400（非 qwenpaw 运行时 / body 非法）/ 502 / 503 全部原样透传
-// - 审计由 proxyToAgentTeams 统一挂接（PATCH ∈ AUDITED_METHODS，entity=worker）
+// B6 PATCH a single tool (upstream #1255): declarative, retryable —
+// - body = { enabled?: boolean, asyncExecution?: boolean }, at least one;
+//   unknown field → upstream 400 (the two writable fields are the whole surface, fail-closed)
+// - this layer only pre-validates (worker name + tool name charset, same values as upstream toolNamePattern);
+//   authorization and semantics are authoritative at the Controller:
+//   403 (L2 cross-team write / team Leader read-only) / 404 (unknown worker or tool, W8 anti-probing) /
+//   400 (non-qwenpaw runtime / invalid body) / 502 / 503 all passed through as-is
+// - audit is attached uniformly by proxyToAgentTeams (PATCH ∈ AUDITED_METHODS, entity=worker)
 
 const TOOL_NAME_RE = /^[A-Za-z0-9_]+$/;
 

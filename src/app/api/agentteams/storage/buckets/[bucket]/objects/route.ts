@@ -3,6 +3,7 @@ import { createMinioClient } from '@/lib/minio-client';
 import { enforceLevelOnlyRbac } from '@/lib/server-auth';
 import { isSensitiveObjectKey } from '@/lib/sensitive-files';
 import type { StorageObject } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 export async function GET(
   request: NextRequest,
@@ -23,7 +24,7 @@ export async function GET(
         if (typeof obj.prefix === 'string') {
           objects.push({ key: obj.prefix, size: 0, isPrefix: true });
         } else if (typeof obj.name === 'string') {
-          // 敏感文件（worker 凭据类）不进列表：不暴露其存在性。
+          // Sensitive files (worker credential type) are not listed: their existence is not exposed.
           if (isSensitiveObjectKey(obj.name)) return;
           objects.push({
             key: obj.name,
@@ -39,7 +40,7 @@ export async function GET(
 
     return NextResponse.json({ objects });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown storage error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.storage.buckets.bucket.objects.route.GET.1');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

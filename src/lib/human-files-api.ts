@@ -30,8 +30,8 @@ import {
 } from '@/lib/files-transfer';
 import { $t, getLocale } from '@/lib/i18n';
 
-/** 文件区错误：带 controller 的 code（413 区分 size_exceeded / quota_exceeded，
- * 409 区分 checksum_mismatch，412 冲突）。 */
+/** File area error: carries the controller code (413 distinguishes size_exceeded / quota_exceeded,
+ * 409 distinguishes checksum_mismatch, 412 conflict). */
 export class HumanFilesError extends ApiError {
   readonly code?: string;
 
@@ -47,7 +47,7 @@ export interface HumanFileEntry {
   type: 'file' | 'directory';
   size: number;
   updatedAt?: string;
-  /** 相对存储根的路径（无 files/ 前缀；#1518 query 端点条目）。 */
+  /** Path relative to the storage root (no files/ prefix; #1518 query endpoint entries). */
   path?: string;
   etag?: string;
 }
@@ -57,12 +57,12 @@ export interface HumanFileListResponse {
   entries: HumanFileEntry[];
 }
 
-/** 条目相对文件根路径（老形态无 path → name）。 */
+/** Entry path relative to the file root (old shape without path → name). */
 export function entryRelPath(e: HumanFileEntry): string {
   return e.path ?? e.name;
 }
 
-/** 条目显示名（path 末段优先，老形态 name）。 */
+/** Entry display name (last path segment first, old shape name). */
 export function entryDisplayName(e: HumanFileEntry): string {
   if (e.path) {
     const segs = e.path.split('/');
@@ -265,7 +265,7 @@ async function readError(res: Response, url: string): Promise<HumanFilesError> {
   return new HumanFilesError(message, res.status, url, code);
 }
 
-/** 预签名下载票（GET ?presign=1）。 */
+/** Presigned download ticket (GET ?presign=1). */
 export interface PresignDownloadTicket {
   url: string;
   etag?: string;
@@ -273,12 +273,12 @@ export interface PresignDownloadTicket {
   expiresAt?: string;
 }
 
-/** 预签名不可用 → 回落直下（501 = 部署未开；404/405 旧控制器；5xx 上游故障）。 */
+/** Presign unavailable → fall back to direct download (501 = not enabled in deployment; 404/405 old controller; 5xx upstream failure). */
 function presignUnavailable(status: number): boolean {
   return status === 404 || status === 405 || status === 501 || status === 502 || status === 503;
 }
 
-/** 上传进度回调（0–100；null = 不确定）。 */
+/** Upload progress callback (0–100; null = indeterminate). */
 export type UploadProgressFn = (_percent: number | null) => void;
 
 function xhrSend(o: {
@@ -381,7 +381,7 @@ async function readBodyWithResume(
         /* ignore */
       }
       if (signal?.aborted) throw err;
-      continue; // 断流：带 Range 续传一次
+      continue; // stream broke: resume once with Range
     }
     return {
       blob: concatChunks(chunks, res.headers.get('content-type') ?? ''),
@@ -391,7 +391,7 @@ async function readBodyWithResume(
   throw new NetworkError(url);
 }
 
-/** 文件区读写客户端。读走带 ETag 缓存的 GET；写走预签名/直传 + commit。 */
+/** File area read/write client. Reads use ETag-cached GET; writes use presign/direct upload + commit. */
 export const humanFilesApi = {
   listDirectory: (
     name: string,
@@ -410,7 +410,7 @@ export const humanFilesApi = {
     }));
   },
 
-  /** 递归平铺（#1518 query 端点；游标分页，控制器按整个文件区扫描）。 */
+  /** Recursive flat listing (#1518 query endpoint; cursor pagination, the controller scans the whole file area). */
   listRecursive: async (
     name: string,
     options: { cursor?: string; limit?: number; signal?: AbortSignal } = {},
@@ -446,7 +446,7 @@ export const humanFilesApi = {
     return normalizeTrashEntries(await requestJson<unknown>(url, options.signal));
   },
 
-  /** HEAD 元信息（ETag + 大小；不支持 HEAD → 空对象）。 */
+  /** HEAD metadata (ETag + size; HEAD unsupported → empty object). */
   stat: async (name: string, path: string): Promise<{ etag?: string; size?: number }> => {
     const url = humanFileDownloadUrl(name, path);
     try {
@@ -463,8 +463,8 @@ export const humanFilesApi = {
     }
   },
 
-  /** 下载：ETag 缓存命中 304 → 复用 Blob；大文件先预签名（501 → 直下）；
-   * 断流按 Range 续传（206/416/If-Range）。 */
+  /** Download: ETag cache hit 304 → reuse Blob; large files presign first (501 → direct download);
+   * broken streams resume by Range (206/416/If-Range). */
   download: async (
     name: string,
     path: string,
@@ -487,7 +487,7 @@ export const humanFilesApi = {
           }
         }
       } catch {
-        /* 预签名失败/跨域 → 回落直下 */
+        /* presign failed / cross-origin → fall back to direct download */
       }
     }
     const headers: Record<string, string> = {};
@@ -506,7 +506,7 @@ export const humanFilesApi = {
       return cached.blob;
     }
     if (res.status === 206) {
-      // 服务端直接给了分片：按全量读取路径拼装（起点 0 才完整）。
+      // The server returned a partial directly: assemble via the full-read path (complete only when starting at 0).
       const decision = decideDownloadResponse({
         status: res.status,
         hasCache: false,
@@ -526,7 +526,7 @@ export const humanFilesApi = {
       return blob;
     } catch (err) {
       if (options.signal?.aborted) throw err;
-      // 断流 → 从 0 重试（带 Range 续传的完整路径在 readBodyWithResume）。
+      // Stream broke → retry from 0 (the full path with Range resume is in readBodyWithResume).
       const resumed = await readBodyWithResume(url, headers, options.signal);
       if (resumed.etag) downloadCache.set(key, { blob: resumed.blob, etag: resumed.etag });
       return resumed.blob;
@@ -564,7 +564,7 @@ export const humanFilesApi = {
     }
   },
 
-  /** 读文本 + 同一 GET 的 ETag（在线编辑打开用；不走 304 缓存）。 */
+  /** Read text + the ETag of the same GET (for opening in the online editor; bypasses the 304 cache). */
   readText: async (name: string, path: string): Promise<{ text: string; etag?: string }> => {
     const url = humanFileDownloadUrl(name, path);
     const res = await fetch(url, { cache: 'no-store' });
@@ -572,7 +572,7 @@ export const humanFilesApi = {
     return { text: await res.text(), etag: res.headers.get('etag') ?? undefined };
   },
 
-  /** 直传（PUT；If-Match = 乐观并发；不带 = 覆盖）。 */
+  /** Direct upload (PUT; If-Match = optimistic concurrency; omitted = overwrite). */
   writeFile: async (
     name: string,
     path: string,
@@ -589,7 +589,7 @@ export const humanFilesApi = {
     try {
       data = (await res.json()) as Record<string, unknown>;
     } catch {
-      /* 空 body */
+      /* empty body */
     }
     return {
       path: typeof data.path === 'string' ? stripFilesPrefix(data.path) : path,
@@ -598,7 +598,7 @@ export const humanFilesApi = {
     };
   },
 
-  /** 新建文件夹：写 `<dir>/.keep` 占位（列表隐藏该标记对象）。 */
+  /** New folder: write a `<dir>/.keep` placeholder (the listing hides this marker object). */
   makeDirectory: async (name: string, dir: string): Promise<void> => {
     const clean = dir.replace(/^\/+|\/+$/g, '');
     if (!clean) return;
@@ -613,7 +613,7 @@ export const humanFilesApi = {
     try {
       data = (await res.json()) as Record<string, unknown>;
     } catch {
-      /* 空 body */
+      /* empty body */
     }
     return { trashId: typeof data.trashId === 'string' ? data.trashId : '' };
   },
@@ -655,7 +655,7 @@ export const humanFilesApi = {
     if (!res.ok) throw await readError(res, url);
   },
 
-  /** 上传：预签名（PUT/POST 对象 → commit）不可用时回落直传；支持取消/进度。 */
+  /** Upload: fall back to direct upload when presign (PUT/POST object → commit) is unavailable; supports cancel/progress. */
   uploadFile: async (
     name: string,
     path: string,
@@ -689,7 +689,7 @@ export const humanFilesApi = {
         throw new HumanFilesError(String(maxBytes), 413, base, 'max_bytes');
       }
       if (method === 'PUT') {
-        // 不设 Content-Type：S3 签名头不含它，带上会 403。
+        // No Content-Type: the S3 signed headers don't include it, sending it would 403.
         await xhrSend({ url: String(ticket.url), method, body: file, onProgress: options.onProgress, signal: options.signal });
       } else {
         const fd = new FormData();
@@ -704,7 +704,7 @@ export const humanFilesApi = {
       try {
         data = (await res.json()) as Record<string, unknown>;
       } catch {
-        /* 空 body */
+        /* empty body */
       }
       return {
         path: typeof data.path === 'string' ? stripFilesPrefix(data.path) : path,
@@ -724,7 +724,7 @@ export const humanFilesApi = {
   },
 };
 
-/** 触发浏览器保存（a[download]）。 */
+/** Trigger a browser save (a[download]). */
 export function saveBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');

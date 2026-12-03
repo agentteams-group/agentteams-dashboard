@@ -41,7 +41,7 @@ export async function PUT(request: NextRequest) {
   let url: URL;
   try {
     url = new URL(body.baseUrl.trim());
-    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) throw new Error('invalid endpoint');
+    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) throw new Error($t('app.api.agentteams.speech.config.route.PUT.5'));
   } catch {
     return NextResponse.json({ error: $t('app.api.agentteams.speech.config.route.PUT.2') }, { status: 400 });
   }

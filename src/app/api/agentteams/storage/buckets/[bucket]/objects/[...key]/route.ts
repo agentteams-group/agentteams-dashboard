@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createMinioClient } from '@/lib/minio-client';
 import { enforceLevelOnlyRbac } from '@/lib/server-auth';
+import { $t } from '@/lib/i18n';
 
 export async function DELETE(
   request: NextRequest,
@@ -17,7 +18,7 @@ export async function DELETE(
     await client.removeObject(bucketName, objectKey);
     return NextResponse.json({ success: true });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown storage error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.storage.buckets.bucket.objects.key.route.DELETE.1');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

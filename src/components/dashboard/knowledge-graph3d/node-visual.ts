@@ -4,8 +4,8 @@ import type { G3DPalette } from './palette';
 import { PICK_RADIUS_MIN, nodeRadius } from './camera';
 import type { G3DNodeInput, NodeVisual } from './types';
 
-/** buildNodeVisual 读取的共享状态（主组件 stateRef.current 的结构子集，
- * 结构化传参而非整 ref——纯函数化，零行为差异）。 */
+/** Shared state read by buildNodeVisual (structural subset of the main component's stateRef.current;
+ * passed structurally rather than the whole ref: pure function, zero behavior difference). */
 export interface NodeBuildState {
   palette: G3DPalette;
   colorFor: (_n: G3DNodeInput) => string;
@@ -16,7 +16,7 @@ export interface NodeBuildState {
   labelSet: Set<string>;
 }
 
-// 自绘节点对象——QwenPaw createGraphNodeVisual 同构。
+// Custom-drawn node object, isomorphic to QwenPaw createGraphNodeVisual.
 export function buildNodeVisual(
   n: G3DNodeInput,
   s: NodeBuildState,
@@ -30,7 +30,7 @@ export function buildNodeVisual(
   const obj = new THREE.Group();
   const baseColor = s.colorFor(n);
 
-  // 核心球（MeshStandardMaterial + 自发光同色——QwenPaw 原值）。
+  // Core sphere (MeshStandardMaterial + same-color emissive, original QwenPaw values).
   const coreMat = new THREE.MeshStandardMaterial({
     color: baseColor,
     emissive: new THREE.Color(baseColor),
@@ -51,28 +51,28 @@ export function buildNodeVisual(
   );
   obj.add(core);
 
-  // 拾取放大球（引入，v0.5.0-beta.12 改自适应——用户反馈「命中区还是太小」）。
-  // 可见球半径只有 2.55–4.8 世界单位（link distance 72），而团队合并
-  // 图谱（100+ 节点）fit 后 viewRadius 大，节点屏幕占比远小于官方
-  // 单 agent 记忆图谱（10–40 节点）——同半径不同图规模=屏幕尺寸不同。
-  // 官方在它的图规模下"点得中"，靠不了照抄半径，靠的是目标在屏幕上
-  // 恒有足够像素。这里：单位球几何 + scale 随相机距离联动
-  // （updatePickScales），保证屏幕命中区恒定 ≈15–30px，缩放/换图
-  // 都自适应。material.visible=false = 不渲染，但 mesh 对
-  // THREE.Raycaster 仍可见；force-graph hover/click 走
-  // intersectingObjects(recursive) + getGraphObj 父级回溯到节点组。
-  // 半径 clamp[12,34]：34 < 典型邻节点间距（link 72）→ 不互抢。
+  // Enlarged picking sphere (introduced, made adaptive in v0.5.0-beta.12; user feedback "hit area still too small").
+  // The visible sphere radius is only 2.55–4.8 world units (link distance 72), and the team merged
+  // graph (100+ nodes) has a large viewRadius after fit, so nodes occupy far less screen than in the official
+  // single-agent memory graph (10–40 nodes): same radius at different graph size = different screen size.
+  // The official one is "clickable" at its graph size; copying the radius won't do it, what matters is that the target
+  // always has enough pixels on screen. Here: unit sphere geometry + scale linked to camera distance
+  // (updatePickScales), keeping the screen hit area constant ≈15–30px, adapting to zoom/graph
+  // changes. material.visible=false = not rendered, but the mesh is still visible to
+  // THREE.Raycaster; force-graph hover/click uses
+  // intersectingObjects(recursive) + getGraphObj parent walk back to the node group.
+  // Radius clamp[12,34]: 34 < typical neighbor spacing (link 72) → no mutual stealing.
   const pickMat = new THREE.MeshBasicMaterial({ visible: false });
   const pick = new THREE.Mesh(
     new THREE.SphereGeometry(1, 10, 7),
     pickMat,
   );
   pick.scale.setScalar(PICK_RADIUS_MIN);
-  // 自持点击层 raycast 命中后由此反查节点 id。
+  // The self-held click layer looks up the node id from this after a raycast hit.
   pick.userData.nodeId = n.id;
   obj.add(pick);
 
-  // root 轨道环（QwenPaw 同款 Torus）。
+  // root orbit ring (Torus, same as QwenPaw).
   const orbitMat = new THREE.MeshBasicMaterial({
     color: p.root,
     depthWrite: false,
@@ -96,7 +96,7 @@ export function buildNodeVisual(
   orbit.visible = root;
   obj.add(orbit);
 
-  // 光晕（选中时点亮——QwenPaw glow 同机制）。
+  // Halo (lit when selected; same mechanism as QwenPaw glow).
   const glowMat = new THREE.MeshBasicMaterial({
     color: p.active,
     depthWrite: false,
@@ -111,10 +111,10 @@ export function buildNodeVisual(
   glow.visible = false;
   obj.add(glow);
 
-  // 标签——集合由 graphData memo 预计算（9/17 验收第六轮起=全节点；
-  // 全名走 hover 提示，标签超 22 字截断带省略号）。
-  // SpriteText(text, textHeight世界单位, color)；fontSize=76 是
-  // 画布分辨率（清晰度），不是字号（混淆了两者）。
+  // Labels: the set is precomputed by the graphData memo (since 9/17 acceptance round six = all nodes;
+  // full name via hover tooltip, labels over 22 chars truncated with ellipsis).
+  // SpriteText(text, textHeight in world units, color); fontSize=76 is
+  // canvas resolution (sharpness), not font size (the two were once confused).
   if (s.labelSet.has(n.id)) {
     const raw = String(n.name);
     const text =

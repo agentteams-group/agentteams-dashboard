@@ -24,6 +24,7 @@ import {
 } from './docker';
 import { exportAgentSessions } from './sessions';
 import { exportMatrixMessages } from './matrix';
+import { $t } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -39,17 +40,17 @@ const NOTE_MAX_LENGTH = 500;
 function parseRange(rangeStr: string): number {
   const m = /^(\d+)\s*(m|min|h|hr|hour|d|day)s?$/i.exec(rangeStr.trim());
   if (!m) {
-    throw new Error(`Invalid range format: '${rangeStr}'. Use e.g. 10m, 1h, 1d`);
+    throw new Error($t('app.api.agentteams.debug-log.route.parseRange.1', rangeStr));
   }
   const value = parseInt(m[1], 10);
   const unit = m[2][0].toLowerCase();
   const multiplier = unit === 'm' ? 60 : unit === 'h' ? 3600 : 86400;
   const seconds = value * multiplier;
   if (value <= 0) {
-    throw new Error('Range must be a positive number');
+    throw new Error($t('app.api.agentteams.debug-log.route.parseRange.2'));
   }
   if (seconds > MAX_RANGE_SECONDS) {
-    throw new Error('Range too large: maximum is 30d');
+    throw new Error($t('app.api.agentteams.debug-log.route.parseRange.3'));
   }
   return seconds;
 }
@@ -115,24 +116,24 @@ function noteFor(prefix: string, err: unknown): string {
 
 function parseBody(value: unknown): { body: DebugLogRequest; error?: string } {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    return { body: {}, error: 'Invalid JSON body' };
+    return { body: {}, error: $t('app.api.agentteams.debug-log.route.parseBody.1') };
   }
   const body = value as Record<string, unknown>;
   for (const key of ['range', 'container', 'room', 'homeserver'] as const) {
     if (body[key] !== undefined && typeof body[key] !== 'string') {
-      return { body: {}, error: `Field '${key}' must be a string` };
+      return { body: {}, error: $t('app.api.agentteams.debug-log.route.parseBody.2', key) };
     }
   }
   for (const key of ['redact', 'messagesOnly'] as const) {
     if (body[key] !== undefined && typeof body[key] !== 'boolean') {
-      return { body: {}, error: `Field '${key}' must be a boolean` };
+      return { body: {}, error: $t('app.api.agentteams.debug-log.route.parseBody.3', key) };
     }
   }
-  // 调试包含会话导出与容器日志，始终脱敏（SEC）：关闭脱敏的请求直接拒绝。
+  // Debugging includes session export and container logs, always redacted (SEC): requests disabling redaction are rejected outright.
   if (body.redact === false) {
     return {
       body: {},
-      error: 'PII redaction cannot be disabled: debug bundles are always redacted',
+      error: $t('app.api.agentteams.debug-log.route.parseBody.4'),
     };
   }
   return { body: body as unknown as DebugLogRequest };
@@ -145,7 +146,7 @@ export async function POST(request: NextRequest) {
   try {
     rawBody = await request.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.debug-log.route.POST.1') }, { status: 400 });
   }
   const parsed = parseBody(rawBody);
   if (parsed.error) {
@@ -159,13 +160,13 @@ export async function POST(request: NextRequest) {
     rangeSeconds = parseRange(rangeStr);
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Invalid range' },
+      { error: err instanceof Error ? err.message : $t('app.api.agentteams.debug-log.route.POST.2') },
       { status: 400 }
     );
   }
 
-  // 输出恒走 redactPii/redactJsonStrings（parseBody 已拒绝 redact:false），
-  // 不再消费 body.redact 作为脱敏开关。
+  // Output always goes through redactPii/redactJsonStrings (parseBody already rejects redact:false);
+  // body.redact is no longer consumed as a redaction switch.
   const redact: boolean = true;
   const containerFilter = body.container?.trim() || '';
   const roomFilter = body.room?.trim() || '';
@@ -194,10 +195,10 @@ export async function POST(request: NextRequest) {
     }
     containers = containers.slice(0, MAX_CONTAINERS);
     if (containers.length === MAX_CONTAINERS) {
-      notes.push(`Container listing truncated to ${MAX_CONTAINERS} containers`);
+      notes.push($t('app.api.agentteams.debug-log.route.POST.3', MAX_CONTAINERS));
     }
   } catch (err) {
-    notes.push(noteFor('Container listing failed', err));
+    notes.push(noteFor($t('app.api.agentteams.debug-log.route.POST.4'), err));
   }
 
   // --- Container diagnostics (state + logs) --------------------------------
@@ -211,7 +212,7 @@ export async function POST(request: NextRequest) {
       );
       addFile(files, budget, `container-logs/${name}.state.json`, data);
     } catch (err) {
-      notes.push(noteFor(`${name}: inspect failed`, err));
+      notes.push(noteFor($t('app.api.agentteams.debug-log.route.POST.5', name), err));
     }
     if (budgetExhausted(budget)) break;
     try {
@@ -224,7 +225,7 @@ export async function POST(request: NextRequest) {
       );
       if (stored) containersWithLogs += 1;
     } catch (err) {
-      notes.push(noteFor(`${name}: logs failed`, err));
+      notes.push(noteFor($t('app.api.agentteams.debug-log.route.POST.6', name), err));
     }
   }
 
@@ -240,7 +241,7 @@ export async function POST(request: NextRequest) {
       sessionStats = { sessions: sessions.sessions, events: sessions.events };
       notes.push(...sessions.errors);
     } catch (err) {
-      notes.push(noteFor('Session export failed', err));
+      notes.push(noteFor($t('app.api.agentteams.debug-log.route.POST.7'), err));
     }
   }
 
@@ -273,26 +274,26 @@ export async function POST(request: NextRequest) {
       matrixStats = { rooms: matrix.rooms, messages: matrix.messages };
       if (matrix.error) notes.push(redactPii(matrix.error).slice(0, NOTE_MAX_LENGTH));
     } catch (err) {
-      notes.push(noteFor('Matrix export failed', err));
+      notes.push(noteFor($t('app.api.agentteams.debug-log.route.POST.8'), err));
     }
   } else {
-    notes.push('Matrix export skipped: no Matrix credentials (log in to Matrix first)');
+    notes.push($t('app.api.agentteams.debug-log.route.POST.9'));
   }
 
   if (budget.exhausted) {
-    notes.push(`Collection stopped early: ${budget.reason}`);
+    notes.push($t('app.api.agentteams.debug-log.route.POST.10', budget.reason));
   }
 
   // --- Summary --------------------------------------------------------------
   const summary = [
-    'AgentTeams Debug Log',
-    `Exported at: ${nowStr}`,
-    `Range: last ${rangeStr} (since ${sinceHuman})`,
-    `PII redaction: ${redact ? 'on' : 'off'}`,
+    $t('app.api.agentteams.debug-log.route.POST.11'),
+    $t('app.api.agentteams.debug-log.route.POST.12', nowStr),
+    $t('app.api.agentteams.debug-log.route.POST.13', rangeStr, sinceHuman),
+    $t('app.api.agentteams.debug-log.route.POST.14', redact ? 'on' : 'off'),
     '',
-    `Matrix messages: ${matrixStats.messages} messages from ${matrixStats.rooms} rooms`,
-    `Agent sessions: ${sessionStats.events} events from ${sessionStats.sessions} sessions`,
-    `Container diagnostics: ${containersWithLogs} containers`,
+    $t('app.api.agentteams.debug-log.route.POST.15', matrixStats.messages, matrixStats.rooms),
+    $t('app.api.agentteams.debug-log.route.POST.16', sessionStats.events, sessionStats.sessions),
+    $t('app.api.agentteams.debug-log.route.POST.17', containersWithLogs),
     ...(notes.length > 0 ? ['', 'Notes:', ...notes.map((n) => `  - ${n}`)] : []),
     '',
   ].join('\n');

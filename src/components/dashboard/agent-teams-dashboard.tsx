@@ -305,7 +305,7 @@ export function AgentTeamsDashboard() {
   const inviteCount = Object.keys(invitePending).length;
   const chatCount = unreadRoomCount;
   const teamChatCount = (teams ?? []).filter(team => conversationAccess.joinedRooms?.includes(team.teamRoomID) && (roomMeta[team.teamRoomID]?.unreadCount ?? 0) > 0).length + inviteCount;
-  // 「等我」徽标走统一口径（C-1），与待办横幅、我的工作台同一个数。
+  // The "waiting on me" badge uses the unified convention (C-1), same number as the to-do banner and My Workbench.
   const workbenchCount = usePendingTally().total;
 
   const countMap: Record<string, number> = useMemo(() => ({
@@ -386,8 +386,8 @@ export function AgentTeamsDashboard() {
             mode={mode}
           />
 
-          {/* 窄屏底部常驻栏（C-6）：抽屉仍是完整导航，这里只放三个主路径入口。
-              搜索项复用已有机制——聚焦顶栏搜索框即打开命令面板（与 ⌘/Ctrl+K 同路）。 */}
+          {/* Persistent bottom bar on narrow screens (C-6): the drawer remains the full navigation; here only the three main entry points.
+              The search item reuses the existing mechanism — focusing the top bar search box opens the command palette (same path as ⌘/Ctrl+K). */}
           <MobileQuickBar onSearch={() => searchInputRef.current?.focus()} />
 
           <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-background pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">

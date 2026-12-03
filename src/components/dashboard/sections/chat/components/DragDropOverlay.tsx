@@ -9,9 +9,9 @@ import { $t } from '@/lib/i18n';
  */
 export interface DragDropOverlayProps {
   active: boolean;
-  /** Primary label, e.g. "松开以上传文件". */
+  /** Primary label, e.g. "Release to upload files". */
   label?: string;
-  /** Secondary caption, e.g. "支持多文件，发送到 team-alpha". */
+  /** Secondary caption, e.g. "Multiple files supported, send to team-alpha". */
   description?: string;
 }
 

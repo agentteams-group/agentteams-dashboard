@@ -49,7 +49,7 @@ export function HumanTable({
         </TableHeader>
         <TableBody>
           {humans.map((human) => {
-            // CR 标尺缺省按 2（团队成员）显示，与 controller/插件默认一致
+            // When the CR level is missing, display as 2 (team member), consistent with controller/plugin default
             const level = human.permissionLevel ?? 2;
             return (
               <TableRow

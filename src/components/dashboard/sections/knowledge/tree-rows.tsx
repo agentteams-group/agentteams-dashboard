@@ -1,6 +1,6 @@
 'use client';
 
-// 知识库左侧文件树行组件（自 knowledge-section.tsx 拆分，A5 纯重构）。
+// File tree row components for the knowledge base left side (split from knowledge-section.tsx, A5 pure refactor).
 
 import { FileText, Folder, FolderOpen, Loader2 } from 'lucide-react';
 import type { TreeEntry } from './types';
@@ -28,7 +28,7 @@ export function FileRow({ entry, onFile }: { entry: TreeEntry; onFile: (_p: stri
   );
 }
 
-/** 顶层目录：只列不展开（插件同款——展开仅限 memory/** 与 digest/**）。 */
+/** Top-level directory: listed, not expanded (same as the plugin — expansion only for memory/** and digest/**). */
 export function DirRowReadOnly({ entry }: { entry: TreeEntry }) {
   return (
     <div

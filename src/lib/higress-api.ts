@@ -521,7 +521,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({ error: res.statusText }));
-    throw new Error(data.error || `Higress API error: ${res.status}`);
+    throw new Error(data.error || $t('lib.higress-api.request.1', res.status));
   }
   return res.json();
 }

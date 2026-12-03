@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   if (session.level < 3) {
-    return NextResponse.json({ error: 'Forbidden: admin (L3) required' }, { status: 403 });
+    return NextResponse.json({ error: $t('app.api.dashboard.plugins.route.POST.9') }, { status: 403 });
   }
 
   const contentType = request.headers.get('content-type') || '';

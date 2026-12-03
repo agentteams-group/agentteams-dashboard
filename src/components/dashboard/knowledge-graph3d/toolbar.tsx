@@ -6,7 +6,7 @@ import { $t } from '@/lib/i18n';
 
 const ENGINE_CREDIT = '3d-force-graph (MIT) + three.js (MIT)';
 
-/** 工具条（插件同款：缩放/适配/自动旋转/引擎标注/回到 2D）。 */
+/** Toolbar (same as the plugin: zoom/fit/auto-rotate/engine label/back to 2D). */
 export function Graph3DToolbar({
   ready,
   autoRotate,

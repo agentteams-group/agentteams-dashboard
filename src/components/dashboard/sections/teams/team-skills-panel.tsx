@@ -1,13 +1,13 @@
 'use client';
 
-// 团队技能分区（团队设置抽屉 B4）：目录搜索/上传/自定义/下载 + 成员分配
-// 矩阵 + MCP 卡。全部复用 dashboard 既有资产（useSkills / SkillUploadDialog /
-// SkillEditDialog / McpSelector / PUT /workers）：
-//   · 分配矩阵 = worker × skill 勾选，保存写 PUT /workers {skills}（整字段
-//     替换），按行独立提交；
-//   · MCP 卡 = 成员行显示 mcpServers，编辑走统一 McpSelector，保存写
-//     PUT /workers {mcpServers}；
-//   · 两者都独立于抽屉「保存」按钮（与插件 CrdCfgModal 的团队技能节一致）。
+// Team skills section (team settings drawer B4): catalog search/upload/custom/download + member assignment
+// matrix + MCP card. All reuse existing dashboard assets (useSkills / SkillUploadDialog /
+// SkillEditDialog / McpSelector / PUT /workers):
+//   · Assignment matrix = worker × skill checkboxes; save writes PUT /workers {skills} (whole-field
+//     replacement), submitted independently per row;
+//   · MCP card = member rows show mcpServers, edited through the unified McpSelector; save writes
+//     PUT /workers {mcpServers};
+//   · Both are independent of the drawer's "Save" button (consistent with the team skills section of the plugin CrdCfgModal).
 
 import { useMemo, useState } from 'react';
 import {
@@ -193,7 +193,7 @@ export function TeamSkillsPanel({
 
   return (
     <div className="space-y-4">
-      {/* 技能目录：搜索 / 来源过滤 / 上传 / 下载 / 自定义编辑 */}
+      {/* Skill catalog: search / source filter / upload / download / custom edit */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-0 flex-1">
@@ -321,7 +321,7 @@ export function TeamSkillsPanel({
         )}
       </div>
 
-      {/* 分配矩阵 */}
+      {/* Assignment matrix */}
       <div className="space-y-2">
         <p className="text-xs font-semibold text-muted-foreground">
           {$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.18')}
@@ -396,7 +396,7 @@ export function TeamSkillsPanel({
         </div>
       </div>
 
-      {/* MCP 卡 */}
+      {/* MCP card */}
       <div className="space-y-2">
         <p className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
           <Wrench className="size-3.5" aria-hidden="true" />

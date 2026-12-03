@@ -1,10 +1,10 @@
 'use client';
 
-// B7 worker Coding CLI 面板（#1360 消费）：
-//   · 探测 / settings 脱敏 / 哨兵 *** / 异步安装轮询 / 六场景 preset
-//   · 404 → 占位横幅（中性文案，不裸露上游变更编号）
-//   · 502 容器不可达 / 503 非 embedded → 错误横幅
-//   · 403 写拒绝 → 整面板只读
+// B7 worker Coding CLI panel (consumes #1360):
+//   · probe / settings redaction / sentinel *** / async install polling / six scenario presets
+//   · 404 → placeholder banner (neutral wording, no upstream change numbers exposed)
+//   · 502 container unreachable / 503 not embedded → error banner
+//   · 403 write rejected → whole panel read-only
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Check, Loader2, RefreshCw } from 'lucide-react';
@@ -98,7 +98,7 @@ function normalizeProbe(body: unknown): CodingCliProbeItem[] {
       }
     }
   }
-  // 白名单重映射：未知 CLI id 静默丢弃，面板只展示 qwen-code / opencode / qoder。
+  // Whitelist remap: unknown CLI ids are silently dropped; the panel shows only qwen-code / opencode / qoder.
   return CODING_CLI_IDS.map((id) => {
     const found = byId.get(id);
     return {
@@ -120,7 +120,7 @@ function getModelName(settings: SettingsObject): string {
   return '';
 }
 
-/** QwenCode 顶层 voiceModel（语音/转写模型）；非字符串一律视为未设置。 */
+/** QwenCode top-level voiceModel (voice/transcription model); any non-string counts as unset. */
 function getVoiceModel(settings: SettingsObject): string {
   const value = settings.voiceModel;
   return typeof value === 'string' ? value : '';
@@ -130,7 +130,7 @@ function collectRedacted(
   obj: SettingsObject,
   path: string[] = [],
 ): Array<{ path: string[]; has_value: boolean }> {
-  // 只递归普通对象；数组内脱敏键走 JSON 补丁区。
+  // Recurse only into plain objects; redacted keys inside arrays go to the JSON patch area.
   const out: Array<{ path: string[]; has_value: boolean }> = [];
   for (const [key, value] of Object.entries(obj)) {
     const next = [...path, key];
@@ -202,11 +202,11 @@ export function WorkerCodingCliPanel({
   onChanged,
 }: {
   workerName: string;
-  /** Worker 运行时：QwenCode 卡的「QwenPaw × QwenCode 桥」仅 qwenpaw 渲染。 */
+  /** Worker runtime: the "QwenPaw × QwenCode bridge" on the QwenCode card renders only for qwenpaw. */
   runtime?: WorkerRuntime;
-  /** 模型别名候选（与 Worker 模型编辑同源；空 = 纯自由输入）。 */
+  /** Model alias candidates (same source as Worker model editing; empty = pure free input). */
   modelAliases?: readonly string[];
-  /** 桥模块安装/更新成功后通知父级（抽屉刷新详情）。 */
+  /** Notify the parent after the bridge module is installed/updated (drawer refreshes details). */
   onChanged?: () => void;
 }) {
   const [state, setState] = useState<LoadState>('loading');
@@ -331,9 +331,9 @@ export function WorkerCodingCliPanel({
     if (modelName !== getModelName(settings)) {
       assignPath(diff, ['model', 'name'], modelName);
     }
-    // QwenCode 语音模型（顶层 voiceModel）：留空且从未设置过 → 不写盘（文件里
-    // 不出现该键）；已有值清空 → 空串=清除覆盖（controller settings PUT 只做
-    // 深合并、没有删键语义，与插件 16.142 同口径）。
+    // QwenCode voice model (top-level voiceModel): blank and never set → do not write to disk (the key
+    // does not appear in the file); clearing an existing value → empty string = clear the override (controller settings PUT only
+    // deep-merges and has no key deletion semantics, same as plugin 16.142).
     if (selected === 'qwen-code') {
       const currentVoice = getVoiceModel(settings);
       if (voiceModel.trim() === '') {
@@ -691,7 +691,7 @@ export function WorkerCodingCliPanel({
         />
       </div>
 
-      {/* QwenCode 卡展开后、settings 之前：QwenPaw × QwenCode 桥安装/更新 */}
+      {/* After the QwenCode card is expanded, before settings: QwenPaw × QwenCode bridge install/update */}
       {selected === 'qwen-code' && (
         <WorkerQwenCodeBridgeCard
           workerName={workerName}
@@ -719,9 +719,9 @@ export function WorkerCodingCliPanel({
               disabled={readOnly}
             />
           </label>
-          {/* 语音（Voice）：QwenCode 独有的顶层 voiceModel（对齐插件 16.142）。
-           * 独立分组卡，不与模型/密钥混排；触控目标 h-11（44px），窄屏
-           * min-w-0 + w-full 不横溢，深浅色走主题 token。 */}
+          {/* Voice: QwenCode-only top-level voiceModel (matches plugin 16.142).
+           * Separate group card, not mixed with model/key; touch target h-11 (44px), narrow screens
+           * min-w-0 + w-full without horizontal overflow, light/dark via theme tokens. */}
           {selected === 'qwen-code' && (
             <div className="min-w-0 space-y-1 rounded-md border border-border/60 bg-muted/20 p-2">
               <p className="text-xs font-medium">{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.42')}</p>

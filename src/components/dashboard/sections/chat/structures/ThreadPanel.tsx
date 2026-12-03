@@ -33,7 +33,7 @@ interface ThreadPanelProps {
   workerMatrixUserIds?: string[];
 }
 
-/** 话题 body（无面板外框）：根消息 + Matrix m.thread 回复 + 回复框。 */
+/** Thread body (no panel frame): root message + Matrix m.thread replies + reply box. */
 export function ThreadPanel({
   canSend = true,
   roomId,

@@ -34,7 +34,7 @@ export function SkillDetailDialog({ skill, open, onOpenChange }: SkillDetailDial
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div>
               <span className="text-xs font-medium text-muted-foreground">{$t('components.dashboard.sections.skills.skill-detail-dialog.SkillDetailDialog.3')}</span>
-              <p>{skill.source === 'nacos' ? `Nacos (${skill.sourceAlias || '—'})` : skill.source === 'builtin' ? $t('components.dashboard.sections.skills.skill-detail-dialog.SkillDetailDialog.4') : $t('components.dashboard.sections.skills.skill-detail-dialog.SkillDetailDialog.5')}</p>
+              <p>{skill.source === 'nacos' ? $t('components.dashboard.sections.skills.skill-detail-dialog.SkillDetailDialog.10', skill.sourceAlias || '—') : skill.source === 'builtin' ? $t('components.dashboard.sections.skills.skill-detail-dialog.SkillDetailDialog.4') : $t('components.dashboard.sections.skills.skill-detail-dialog.SkillDetailDialog.5')}</p>
             </div>
             <div>
               <span className="text-xs font-medium text-muted-foreground">{$t('components.dashboard.sections.skills.skill-detail-dialog.SkillDetailDialog.6')}</span>

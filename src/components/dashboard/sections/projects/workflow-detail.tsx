@@ -166,8 +166,8 @@ export function WorkflowDetail({
   }
 
   if (isError || !wf) {
-    // 409 = 同一 project_id 在多个团队存在（(team, project_id) 复合身份），
-    // 单独提示而非笼统的"不可用"。
+    // 409 = the same project_id exists in multiple teams ((team, project_id) composite identity);
+    // show a dedicated notice rather than a generic "unavailable".
     const ambiguous =
       error instanceof ApiError && error.status === 409;
     return (
@@ -196,7 +196,7 @@ export function WorkflowDetail({
           <GitBranch className="h-4 w-4" />
           {wf.title}
           <ProjectStatusBadge status={wf.status} />
-          {/* 项目 meta 编辑（ETag/If-Match；405 → 入口静默隐藏） */}
+          {/* Project meta editing (ETag/If-Match; 405 → entry silently hidden) */}
           <MetaEditorEntry
             kind="project"
             id={wf.project_id}
@@ -405,7 +405,7 @@ export function WorkflowDetail({
         </div>
       )}
 
-      {/* Next runnable tasks (next: 依赖全完成、当前可执行) */}
+      {/* Next runnable tasks (next: all dependencies complete, currently executable) */}
       {wf.next.length > 0 && (
         <div>
           <p className="text-xs font-semibold text-muted-foreground mb-1.5">

@@ -1,21 +1,21 @@
 /**
- * 干预启发式解析（F2.1 降级路径完整形态，2026-10 反馈「Agent 侧没有
- * 卡片功能」）。
+ * Heuristic parsing for interventions (complete form of the F2.1 fallback path; 2026-10 feedback "the agent side has
+ * no card feature").
  *
- * 上游 runtime 未实现 `org.agentteams.run` v2 时，Agent 对澄清问题的
- * 自然回复形态是「引导/提问句 + 文字编号选项列表」（如
- * `想确认一下你指的是哪个：\n1）选项A\n2）选项B`）。本解析器把这类
- * 消息升格为 v2 形态的干预 payload，交给 InterventionCard 渲染 ——
- * 提交后走既有的「转自然语言消息回房间」降级回写，上游零改动。
+ * When the upstream runtime does not implement `org.agentteams.run` v2, an agent's natural reply form for a
+ * clarifying question is "lead-in/question sentence + textually numbered option list" (e.g.
+ * `想确认一下你指的是哪个：\n1）选项A\n2）选项B`). This parser upgrades such
+ * messages into a v2-shaped intervention payload rendered by InterventionCard;
+ * after submission it uses the existing fallback write-back ("convert to a natural-language message back to the room"), with zero upstream changes.
  *
- * 误伤防护（保守解析）：
- * - 代码块（``` 围栏）内的行不参与；
- * - 必须同时存在 问句/引导行（含 ？/? 或以 ：/: 收尾）或题型标签
- *   （如「页面类型（单选）」「内容板块（多选）」）+ ≥2 条连续选项；
- * - 数字 `1） 1. 1、 1)` 与字母 `A. A、 A)`（A-F，大小写均可）均认，两类不混用；
- * - 选项须从 1 / A 连续递增；数字 ≤9、字母 ≤6（序号快捷键上限）；
- * - 圈号 `① ② ③`（①-⑳，用于多选）可写在同一行；
- * - 选项行内不以编号开头的后续正文不并入。
+ * False-positive protection (conservative parsing):
+ * - lines inside code blocks (``` fences) are ignored;
+ * - requires both a question/lead-in line (containing ？/? or ending with ：/:) or a question-type label
+ *   (e.g. "页面类型（单选）", "内容板块（多选）") + at least 2 consecutive options;
+ * - both digits `1） 1. 1、 1)` and letters `A. A、 A)` (A-F, either case) are accepted; the two kinds are not mixed;
+ * - options must increase consecutively from 1 / A; digits ≤9, letters ≤6 (limit of the index shortcut keys);
+ * - circled numbers `① ② ③` (①-⑳, used for multi-select) may be written on the same line;
+ * - subsequent body text inside the option rows that does not start with a number is not merged in.
  */
 
 export interface HeuristicQuestion {
@@ -25,24 +25,24 @@ export interface HeuristicQuestion {
 }
 
 export interface HeuristicIntervention {
-  /** 第一组问题的标题（单问题形态时即唯一问题）。 */
+  /** Title of the first question group (the only question in single-question form). */
   question: string;
   options: Array<{ id: string; label: string }>;
-  /** 多问题形态：一条消息里多组「标题 + 选项」按出现顺序分页。 */
+  /** Multi-question form: multiple "title + options" groups in one message, paged in order of appearance. */
   questions?: HeuristicQuestion[];
-  /** 选项块之前的消息原文（引言等，随卡片一起保留渲染）。 */
+  /** Original message text before the option block (intro etc., still rendered along with the card). */
   before: string;
-  /** 选项块之后的消息原文（同一条消息里的其它问题，保留渲染）。 */
+  /** Original message text after the option block (other questions in the same message, still rendered). */
   after: string;
 }
 
 /**
- * 选项行形态（2026-10 装验 + 兜底）：
- * - 数字 `1） 1. 1、 1) 1 = 1 - 1 →`，字母 `A. A、 A) A = A -`；
- * - 包裹式 `(1) （1） 【1】 (A)`；
- * - `选项1：` 前缀；
- * - HTML 有序列表 `<ol><li>` 会先还原成 `1.` 行（formatted_body 兜底）。
- * 数字与字母两类不可混用。
+ * Option line forms (2026-10 install verification + fallback):
+ * - digits `1） 1. 1、 1) 1 = 1 - 1 →`, letters `A. A、 A) A = A -`;
+ * - wrapped forms `(1) （1） 【1】 (A)`;
+ * - the `选项1：` prefix;
+ * - HTML ordered lists `<ol><li>` are first restored into `1.` lines (formatted_body fallback).
+ * The digit and letter kinds cannot be mixed.
  */
 const SEP_CLASS = '[）).、:：=＝\\-–—|｜→]';
 const DIGIT_MARKER = String.raw`(?:[（(\[【]\s*(\d{1,2})\s*[）)\]】]|(?:选项\s*)?(\d{1,2})\s*${SEP_CLASS})`;
@@ -66,17 +66,17 @@ const ALPHA_INLINE_RE = new RegExp(
 
 const ALPHA_INDEX = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
-/** 圈号选项（多选常用）：必须从 ① 起连续。 */
+/** Circled-number options (common for multi-select): must be consecutive starting from ①. */
 const CIRCLED_INDEX = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
 const CIRCLED_RE = /[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]/g;
 
-/** 引导行最小疑问语义（防误伤「步骤如下：」式普通列表）。 */
+/** Minimum interrogative semantics for a lead-in line (avoids false hits on ordinary lists like "步骤如下："). */
 const GUIDE_HINT_RE = /(哪个|哪些|哪种|是否|要不要|选|(?:请|需要|想|麻烦|先|再)[^：:]{0,8}确认|偏好|倾向|还是)/;
 
-/** 过程/教程语义：即使含「选」也不当作选项提问（防误伤普通 Markdown 列表）。 */
+/** Process/tutorial semantics: not treated as an option question even if it contains "选" (avoids false hits on ordinary Markdown lists). */
 const PROCEDURE_HINT_RE = /(步骤|流程|如下|教程|指南)/;
 
-/** 题型标签：「页面类型（单选）」「内容板块（多选，选你要的）」。 */
+/** Question-type labels: "页面类型（单选）", "内容板块（多选，选你要的）". */
 const TYPE_LABEL_RE = /[（(][^）)]*(?:单选|多选|可多选)[^）)]*[）)]/;
 
 function isQuestionish(line: string): boolean {
@@ -89,7 +89,7 @@ function isQuestionish(line: string): boolean {
   return false;
 }
 
-/** 去掉标题行上的 Markdown 装饰（`**页面类型**：` / `### 页面类型` / `- 页面类型`）。 */
+/** Strip Markdown decoration from a title line (`**页面类型**：` / `### 页面类型` / `- 页面类型`). */
 function stripInlineMarkdown(line: string): string {
   return line
     .replace(/^\s*[-*+]\s+/, '')
@@ -100,7 +100,7 @@ function stripInlineMarkdown(line: string): string {
     .trim();
 }
 
-/** 去掉标题前的序号（`1. 页面类型` / `2、视觉风格`）。 */
+/** Strip the leading index from a title (`1. 页面类型` / `2、视觉风格`). */
 function stripHeadingOrdinal(line: string): string {
   return stripInlineMarkdown(line).replace(/^\d{1,2}\s*[.)、]\s*/, '').trim();
 }
@@ -116,8 +116,8 @@ interface HeadingInfo {
 }
 
 /**
- * 选项块上方的标题行。除问句/引导行外，也接受题型标签（装验三轮：
- * QwenPaw 会写「**页面类型（单选）**」这种无问号的标签头）。
+ * The title line above an option block. Besides question/lead-in lines, question-type labels are accepted (install verification round 3:
+ * QwenPaw writes label headers without a question mark such as "**页面类型（单选）**").
  */
 function parseHeading(line: string): { question: string; multiSelect: boolean } | null {
   const t = stripInlineMarkdown(line);
@@ -138,9 +138,9 @@ function headingAbove(lines: string[], start: number): HeadingInfo | null {
     if (!t) continue;
     const isOptionRow = Boolean(matchOption(t, 'digit') || matchOption(t, 'alpha'));
     if (isOptionRow) {
-      // `1. **页面类型**（单选）` 这类带序号的标题会被 matchOption 当成
-      // 数字选项。去掉序号后若是题型标签，直接认作标题；否则要求它独占
-      // 一段（上一行为空），避免把「1. 是否继续？」这类选项误判成标题。
+      // Numbered titles like `1. **页面类型**（单选）` would be taken by matchOption as
+      // numeric options. If it is a type label once the index is removed, accept it as a title; otherwise require it to be
+      // a paragraph of its own (previous line empty), so options like "1. 是否继续？" are not misjudged as titles.
       const ordinal = stripHeadingOrdinal(t);
       if (ordinal === stripInlineMarkdown(t)) return null;
       const heading = parseHeading(ordinal);
@@ -155,7 +155,7 @@ function headingAbove(lines: string[], start: number): HeadingInfo | null {
   return null;
 }
 
-/** 单行圈号选项（① A ② B …），必须从 ① 起连续。 */
+/** Single-line circled-number options (① A ② B …), must be consecutive starting from ①. */
 function parseCircledLine(line: string): Array<{ id: string; label: string }> | null {
   const t = stripInlineMarkdown(line);
   if (!t) return null;
@@ -176,8 +176,8 @@ function parseCircledLine(line: string): Array<{ id: string; label: string }> | 
 }
 
 /**
- * 单行多选项（`A. 甲 B. 乙 C. 丙` / `1）甲 2）乙`）。QwenPaw 常把整组
- * 选项压成一行，按行扫描会当成「一条选项」而漏掉整组。
+ * Single-line multiple options (`A. 甲 B. 乙 C. 丙` / `1）甲 2）乙`). QwenPaw often squeezes the whole
+ * option group into one line; line-by-line scanning would treat it as "one option" and miss the whole group.
  */
 function parseInlineLine(
   line: string,
@@ -284,7 +284,7 @@ function matchOption(
   return { id: `opt-${upper}`, label: m[3], seq: ALPHA_INDEX.indexOf(upper) + 1 };
 }
 
-/** `<ol start?/type?>` 的列表标记：数字，或 A/a 字母。 */
+/** List markers for `<ol start?/type?>`: digits, or A/a letters. */
 function htmlListMarker(attrs: string, index: number): string {
   const start = Number(/start=["']?(\d+)/i.exec(attrs)?.[1] ?? '1');
   const type = /type=["']?([Aa])/.exec(attrs)?.[1];
@@ -297,9 +297,9 @@ function htmlListMarker(attrs: string, index: number): string {
 }
 
 /**
- * Matrix formatted_body 是 HTML；启发式按纯文本行匹配，先剥标签。
- * 有序列表会先还原成 `1.` 行：只拿到 HTML 时，`<li>` 剥标签会丢掉
- * 编号，导致整组选项漏判。
+ * Matrix formatted_body is HTML; the heuristic matches plain-text lines, so tags are stripped first.
+ * Ordered lists are first restored into `1.` lines: when only HTML is available, stripping `<li>` tags would lose
+ * the numbering and cause the whole option group to be missed.
  */
 function htmlToPlainText(html: string): string {
   const withOrderedLists = html.replace(
@@ -339,7 +339,7 @@ function looksLikeHtml(text: string): boolean {
   return /<\/?[a-z][\s\S]*>/i.test(text);
 }
 
-/** 去掉代码块行与引用行，返回可解析行序号集合的副本。 */
+/** Drop code-block lines and quote lines; return a copy of the set of parseable line numbers. */
 function stripNonContent(body: string): string[] {
   const lines = body.split('\n');
   const out: string[] = [];
@@ -365,7 +365,7 @@ interface OptionGroup {
   multiSelect: boolean;
 }
 
-/** 「标签：A 甲 ／ B 乙」整行形态（线上多题消息常见）。 */
+/** Whole-line "label：A 甲 ／ B 乙" form (common in live multi-question messages). */
 function collectInlineGroups(lines: string[]): OptionGroup[] {
   const groups: OptionGroup[] = [];
   for (let i = 0; i < lines.length; i += 1) {
@@ -417,7 +417,7 @@ function collectInlineGroups(lines: string[]): OptionGroup[] {
   return groups;
 }
 
-/** 扫出所有「标题 + 连续编号选项」组（数字/字母各扫一轮，圈号单行另扫）。 */
+/** Scan all "title + consecutively numbered options" groups (one pass each for digits/letters, plus a separate scan for single-line circled numbers). */
 function collectOptionGroups(lines: string[]): OptionGroup[] {
   const groups: OptionGroup[] = [];
   for (const kind of ['digit', 'alpha'] as const) {
@@ -437,7 +437,7 @@ function collectOptionGroups(lines: string[]): OptionGroup[] {
         const line = lines[cursor] ?? '';
         const trimmed = line.trim();
         if (!trimmed) {
-          // 允许选项块内夹一个空行（其后必须紧跟下一编号）。
+          // One blank line is allowed inside an option block (it must be immediately followed by the next number).
           if (blankGap) break;
           blankGap = true;
           cursor += 1;
@@ -469,7 +469,7 @@ function collectOptionGroups(lines: string[]): OptionGroup[] {
     }
   }
 
-  // 整组选项压成一行（`A. 甲 B. 乙 C. 丙`）：按行内标记切分。
+  // The whole option group squeezed into one line (`A. 甲 B. 乙 C. 丙`): split by inline markers.
   for (let i = 0; i < lines.length; i += 1) {
     for (const kind of ['digit', 'alpha'] as const) {
       const items = parseInlineLine(lines[i] ?? '', kind);
@@ -487,7 +487,7 @@ function collectOptionGroups(lines: string[]): OptionGroup[] {
     }
   }
 
-  // 圈号多选常写在同一行（① A ② B …），题型标签头必须有「多选」语义。
+  // Circled-number multi-select is often written on one line (① A ② B …); the type label header must carry "多选" semantics.
   for (let i = 0; i < lines.length; i += 1) {
     const items = parseCircledLine(lines[i] ?? '');
     if (!items) continue;
@@ -503,10 +503,10 @@ function collectOptionGroups(lines: string[]): OptionGroup[] {
     });
   }
 
-  // 选项直接挂在标题行上（`2. **风格**：A 深色 ／ B 浅色`）。
+  // Options attached directly to the title line (`2. **风格**：A 深色 ／ B 浅色`).
   groups.push(...collectInlineGroups(lines));
 
-  // 多组按出现顺序排列；重叠（标题落在前一组选项范围内）的丢弃，保持保守。
+  // Groups are ordered by appearance; overlapping ones (title falls within the previous group's option range) are dropped, to stay conservative.
   groups.sort((a, b) => a.start - b.start);
   const out: OptionGroup[] = [];
   for (const group of groups) {
@@ -516,8 +516,8 @@ function collectOptionGroups(lines: string[]): OptionGroup[] {
   }
   if (out.length < 2) return out;
 
-  // 组与组之间若有无法归入任何选项组的正文，退回单组形态（其余内容仍走
-  // Markdown 渲染），避免多组分页吞掉正文。
+  // If there is body text between groups that belongs to no option group, fall back to the single-group form (the rest still goes through
+  // Markdown rendering), so multi-group paging does not swallow body text.
   const covered = new Set<number>();
   for (const group of out) {
     covered.add(group.headingIndex);
@@ -539,10 +539,10 @@ export function parseInterventionHeuristic(body: string): HeuristicIntervention 
   const groups = collectOptionGroups(lines);
   if (groups.length === 0) return null;
 
-  // 三段切分：同一消息里的其它问题（选项块前/后）原样保留渲染；多组问题
-  // 随卡片分页展示（2026-10 装验三轮：Agent 会把 6 组单选/多选写进同一条
-  // 消息，标题常是「页面类型（单选）」这种无问号标签）。标题行本身进卡片，
-  // 不进 before/after —— 无信息丢失。
+  // Three-part split: other questions in the same message (before/after the option block) are rendered as they are; multi-group questions
+  // are paged with the card (2026-10 install verification round 3: agents write 6 single/multi-select groups into one
+  // message, with titles often being labels without a question mark like "页面类型（单选）"). The title line itself goes into the card,
+  // not into before/after — no information is lost.
   const first = groups[0];
   const last = groups[groups.length - 1];
   const before = lines.slice(0, first.headingIndex).join('\n').trim();
@@ -563,7 +563,7 @@ export function parseInterventionHeuristic(body: string): HeuristicIntervention 
   };
 }
 
-/** 启发式结果 → v2 confirmation payload（供 InterventionCard 直接消费）。 */
+/** Heuristic result → v2 confirmation payload (consumed directly by InterventionCard). */
 export function heuristicToInterventionPayload(
   heuristic: HeuristicIntervention,
   confirmationId: string

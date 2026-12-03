@@ -42,26 +42,26 @@ const SEVERITY_STYLES: Record<RuntimeReviewIssue['severity'], string> = {
 
 interface ReviewReportCardProps {
   payload: RuntimeReviewReportBlock['payload'];
-  /** 原报告事件 id（修复派单消息引用）。 */
+  /** Original report event id (referenced by the fix dispatch message). */
   eventId?: string;
-  /** 派单/放行说明等以消息发回房间的降级通道。 */
+  /** Degraded channel that sends dispatch/release notes back to the room as messages. */
   onSend?: (_text: string) => void;
 }
 
 /**
- * 结构化审查报告卡（PRD F3.1/F3.2/F3.4）。
+ * Structured review report card (PRD F3.1/F3.2/F3.4).
  *
- * - 报告：verdict + 轮次徽标 + 问题列表（分级/位置/复现/责任节点），
- *   一键折叠为摘要；问题项单条勾选。
- * - 修复派单（F3.2，G2 降级）：勾选问题项生成结构化指令消息发回房间
- *   （任务创建依赖上游契约，派单先以消息形态由 Manager 消费），标注轮次。
- * - 放行（F3.3）：verdict=pass 时放行动作写入房间状态事件
- *   （com.agentteams.release）并落审计，联动工件卡三态。
- * - 自动放行（F3.4）：管理员按空间显式开启（默认关）；pass + 开启时提示
- *   放行入口（同一轮次幂等）。
+ * - Report: verdict + round badge + issue list (severity/location/repro/responsible node),
+ *   collapsible to a summary in one click; issues individually checkable.
+ * - Fix dispatch (F3.2, G2 degradation): checked issues generate a structured instruction message sent back to the room
+ *   (task creation depends on the upstream contract; dispatch is first consumed by the Manager as a message), with round noted.
+ * - Release (F3.3): when verdict=pass the release action writes a room state event
+ *   (com.agentteams.release) and an audit record, linked to the artifact card tri-state.
+ * - Auto release (F3.4): admin enables explicitly per space (off by default); pass + enabled prompts
+ *   the release entry (idempotent within a round).
  */
 export function ReviewReportCard({ payload, eventId, onSend }: ReviewReportCardProps) {
-  // 报告卡所在房间 = 当前活跃房间（聊天面板内渲染；话题面板同房间）。
+  // The report card's room = current active room (rendered in the chat panel; same room for the thread panel).
   const roomId = useRoomMetaStore((s) => s.activeRoomId) ?? undefined;
   const userLevel = useAgentTeamsStore((s) => s.userLevel);
   const currentUserId = useMatrixStore((s) => s.userId);
@@ -73,7 +73,7 @@ export function ReviewReportCard({ payload, eventId, onSend }: ReviewReportCardP
   const blockers = payload.issues.filter((i) => i.severity === 'blocker');
   const suggestions = payload.issues.filter((i) => i.severity === 'suggestion');
 
-  // 放行历史 + 空间配置（同一 state 查询，15s 口径）。
+  // Release history + space config (same state query, 15s rate).
   const stateQuery = useQuery({
     queryKey: ['room-release-state', roomId],
     queryFn: () => fetchRoomState(roomId!),
@@ -168,7 +168,7 @@ export function ReviewReportCard({ payload, eventId, onSend }: ReviewReportCardP
             </button>
           </div>
         </div>
-        {/* 摘要行（折叠态可见） */}
+        {/* Summary line (visible when collapsed) */}
         <p className="text-xs text-muted-foreground">
           {$t('components.dashboard.sections.chat.review-report-card.ReviewReportCard.5', blockers.length, suggestions.length, payload.summary ? ` · ${payload.summary}` : '')}
         </p>

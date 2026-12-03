@@ -138,11 +138,11 @@ export function installedVersionsLabel(versions: string[] | null | undefined): s
 export interface ModuleVersionOption {
   value: string;
   disabled: boolean;
-  /** current = already installed；unavailable = 缺可安装的 zip 制品/校验和. */
+  /** current = already installed; unavailable = no installable zip artifact/checksum. */
   reason: 'current' | 'unavailable' | null;
 }
 
-/** 版本条目是否有可安装制品（安装 payload 需要 .zip + sha256）。 */
+/** Whether a version entry has an installable artifact (the install payload needs .zip + sha256). */
 function installableVersion(version: MillforgeVersion | null | undefined): boolean {
   return (version?.artifacts ?? []).some(
     (artifact) => !!artifact?.sha256 && !!artifact?.name?.endsWith('.zip'),

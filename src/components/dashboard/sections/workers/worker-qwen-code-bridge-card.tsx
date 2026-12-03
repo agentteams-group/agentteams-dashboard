@@ -1,15 +1,15 @@
 'use client';
 
-// Coding CLI 面板 QwenCode 卡内的「QwenPaw × QwenCode 桥」安装/更新栏。
+// "QwenPaw × QwenCode bridge" install/update row inside the QwenCode card of the Coding CLI panel.
 //
-// 口径与工作台 QwenCodeBridgeSection（release-1669）逐条对齐：状态标签 +
-// 频道选择（stable/beta/alpha，默认 stable）+ 版本下拉 + 单个安装/更新/降级
-// 按钮——不逐版本渲染按钮。纯逻辑在 @/lib/qwen-code-bridge（可单测）。
+// Matches the workbench QwenCodeBridgeSection (release-1669) item by item: status label +
+// channel select (stable/beta/alpha, default stable) + version dropdown + a single install/update/downgrade
+// button — no button rendered per version. Pure logic is in @/lib/qwen-code-bridge (unit-testable).
 //
-// 显隐：仅 QwenPaw 运行时渲染（非 qwenpaw 整段不出现，不留 disabled 占位）。
-// 数据面：GET /millforge/index（索引，模块键 qwenpaw-qwencode-bridge）+
-// GET /workers/{name}/plugins（已装，plugin id qwen-code-bridge）+
-// POST /workers/{name}/plugins/install（安装）。
+// Visibility: rendered only for the QwenPaw runtime (otherwise the whole block is absent, no disabled placeholder).
+// Data plane: GET /millforge/index (index, module key qwenpaw-qwencode-bridge) +
+// GET /workers/{name}/plugins (installed, plugin id qwen-code-bridge) +
+// POST /workers/{name}/plugins/install (install).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Check, Loader2, RefreshCw } from 'lucide-react';
@@ -53,7 +53,7 @@ import { $t } from '@/lib/i18n';
 type Props = {
   workerName: string;
   runtime?: WorkerRuntime;
-  /** 安装/更新成功后通知父级（抽屉刷新详情）。 */
+  /** Notify the parent after successful install/update (drawer refreshes detail). */
   onChanged?: () => void;
 };
 
@@ -73,7 +73,7 @@ const STATUS_CLASS: Record<BridgeState, string> = {
   'no-versions': 'border-transparent bg-muted text-muted-foreground',
 };
 
-/** 非 qwenpaw 整段不渲染：外层只做判据，状态/请求都在内层组件里。 */
+/** Non-qwenpaw renders nothing: the outer layer only decides; state/requests live in the inner component. */
 export function WorkerQwenCodeBridgeCard(props: Props) {
   if (!showQwenCodeBridge(props.runtime)) return null;
   return <QwenCodeBridgeBody workerName={props.workerName} onChanged={props.onChanged} />;
@@ -143,7 +143,7 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
     void loadPlugins();
   }, [loadPlugins]);
 
-  // 切频道：重拉该频道索引并重置版本选择（不整卡 reload）。
+  // Channel switch: refetch that channel's index and reset version selection (no whole-card reload).
   useEffect(() => {
     setSelectedVersion('');
     setInstallError('');
@@ -180,14 +180,14 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
             : $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.doInstall.3', target.version),
       );
       onChanged?.();
-      // 写成功后重拉已装列表；刷新失败保留本次安装版本，下次展开重拉。
+      // After a successful write, refetch the installed list; if refresh fails keep this install's version and refetch on next expand.
       try {
         const plugins = await agentteamsApi.getWorkerPlugins(workerName);
         if (aliveRef.current) {
           setInstalled(bridgeInstalledVersion(plugins) ?? target.version);
         }
       } catch {
-        // 保留乐观值
+        // Keep the optimistic value
       }
     } catch (err) {
       if (!aliveRef.current) return;
@@ -232,7 +232,7 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
             disabled={busy}
           >
             <SelectTrigger size="sm" className="min-w-28 text-xs" aria-label={$t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.13')}>
-              {/* 直接给 children：未展开过下拉时 Radix 不会回填选中项文本 */}
+              {/* Pass children directly: Radix won't backfill the selected item text if the dropdown was never opened */}
               <SelectValue>{channel}</SelectValue>
             </SelectTrigger>
             <SelectContent>

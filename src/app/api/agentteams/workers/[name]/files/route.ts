@@ -37,7 +37,7 @@ function stripAgentsPrefix(name: string, objects: StorageObject[]): StorageObjec
       return obj;
     })
     .filter((obj) => obj.key === prefix || obj.key.startsWith(prefix))
-    // B1：敏感文件不进入文件列表（服务端过滤，不是藏按钮）
+    // B1: sensitive files don't enter the file list (server-side filtering, not hiding buttons)
     .filter((obj) => {
       const rel = obj.key.startsWith(prefix) ? obj.key.slice(prefix.length) : '';
       const base = rel.split('/').pop() || '';
@@ -45,7 +45,7 @@ function stripAgentsPrefix(name: string, objects: StorageObject[]): StorageObjec
     });
 }
 
-/** B1：按 {name}/ 前缀剥离后过滤敏感条目（非 agents/ 直列路径复用）。 */
+/** B1: filter sensitive entries after stripping the {name}/ prefix (reused by the non-agents/ direct listing path). */
 function filterSensitive(name: string, objects: StorageObject[]): StorageObject[] {
   const prefix = `${name}/`;
   return objects.filter((obj) => {
@@ -66,9 +66,9 @@ export async function GET(
     return NextResponse.json({ error: $t('app.api.agentteams.workers.name.files.route.GET.1') }, { status: 400 });
   }
 
-  // B1（维护者 1.2.4 联调验收报告）：list 入口同样无可见性判定——
-  // 受限用户可列出范围外 Worker 的全部文件 key。加 RBAC 门 +
-  // 敏感条目过滤（与 download 同定义）。
+  // B1 (maintainer 1.2.4 integration acceptance report): the list entry point likewise had no visibility check —
+  // a restricted user could list all file keys of out-of-scope Workers. Add RBAC gate +
+  // sensitive entry filtering (same definition as download).
   const denied = await enforceServerSideRbac(request, 'view', 'worker', name);
   if (denied) return denied;
 

@@ -566,7 +566,7 @@ export function QwenpawRuntimeConfigPanel({
           </TabsTrigger>
         </TabsList>
 
-        {/* ── ReAct 智能体 ───────────────────────────────── */}
+        {/* ── ReAct agent ───────────────────────────────── */}
         <TabsContent value="basic">
           <SectionCard>
             <FieldRow
@@ -639,7 +639,7 @@ export function QwenpawRuntimeConfigPanel({
           </SectionCard>
         </TabsContent>
 
-        {/* ── 智能体 Loop 设置 ───────────────────────────── */}
+        {/* ── Agent loop settings ───────────────────────────── */}
         <TabsContent value="loop">
           <div className="space-y-2">
             <SectionCard title={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.51')}>
@@ -1015,7 +1015,7 @@ export function QwenpawRuntimeConfigPanel({
                   {loopJsonOpen ? (
                     <div className="mt-2">
                       <Textarea
-                        aria-label="loop JSON"
+                        aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.194')}
                         rows={10}
                         className="min-h-40 w-full font-mono text-xs"
                         disabled={noWrite}
@@ -1140,7 +1140,7 @@ export function QwenpawRuntimeConfigPanel({
           </div>
         </TabsContent>
 
-        {/* ── LLM 自动重试 ──────────────────────────────── */}
+        {/* ── LLM auto retry ──────────────────────────────── */}
         <TabsContent value="retry">
           <SectionCard>
             <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.120')} hint={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.121')}>
@@ -1189,7 +1189,7 @@ export function QwenpawRuntimeConfigPanel({
           </SectionCard>
         </TabsContent>
 
-        {/* ── LLM 并发限流（L1-only）────────────────────── */}
+        {/* ── LLM concurrency throttling (L1-only)────────────────────── */}
         <TabsContent value="rate">
           <SectionCard>
             {!canWrite ? (
@@ -1260,7 +1260,7 @@ export function QwenpawRuntimeConfigPanel({
           </SectionCard>
         </TabsContent>
 
-        {/* ── 上下文管理（L1-only）──────────────────────── */}
+        {/* ── Context management (L1-only)──────────────────────── */}
         <TabsContent value="ctx">
           <SectionCard>
             {!canWrite ? (
@@ -1455,7 +1455,7 @@ export function QwenpawRuntimeConfigPanel({
           </SectionCard>
         </TabsContent>
 
-        {/* ── 长期记忆 ─────────────────────────────────── */}
+        {/* ── Long-term memory ─────────────────────────────────── */}
         <TabsContent value="mem">
           <SectionCard>
             <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.172')} hint="memory_manager_backend">

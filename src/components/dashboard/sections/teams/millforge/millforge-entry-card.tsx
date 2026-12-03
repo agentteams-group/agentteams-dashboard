@@ -1,9 +1,9 @@
 'use client';
 
-// 团队设置的「千锻」入口卡——整卡即按钮：logo + 标题 + 一句说明
-// （注入 / 自定义 / 模块更新 / 历史）+ 右侧 ›，点击打开四 tab 弹窗。
-// disabled + disabledReason：与插件 MillforgeEntryCard 同语义
-// （权限/数据不就绪时整卡禁用并在 title 里给原因）。
+// "MillForge" entry card in team settings — the whole card is a button: logo + title + one-line description
+// (inject / custom / module update / history) + › on the right; click opens the four-tab dialog.
+// disabled + disabledReason: same semantics as the plugin's MillforgeEntryCard
+// (when permissions/data aren't ready the whole card is disabled with the reason in title).
 
 import Image from 'next/image';
 import { ChevronRight } from 'lucide-react';

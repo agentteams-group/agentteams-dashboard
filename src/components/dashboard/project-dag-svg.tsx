@@ -12,7 +12,7 @@ export interface DagNodeColor {
   text: string;
 }
 
-/** 卡住状态（F5.1）：blocked / revision → 红色警示描边 + 定位入口。 */
+/** Stuck state (F5.1): blocked / revision → red warning outline + locate entry. */
 const STUCK_STATUSES = new Set(['blocked', 'revision']);
 
 const CRITICAL_STROKE = '#f59e0b';
@@ -25,13 +25,13 @@ const CRITICAL_STROKE = '#f59e0b';
  * status→color table. Ready nodes (all deps completed, from `next`) get a
  * cyan dashed border + dot.
  *
- * F5.1 编排可视化强化：
- * - 节点显示责任 Agent（assignee 副行）；
- * - 卡住节点（blocked/revision）红色警示描边，onStuckNodeClick 提供定位
- *   入口（跳对应 Agent 会话）；
- * - 条件边（conditional）虚线；
- * - 关键路径（最长链）节点/边 amber 高亮；
- * - onNodeClick 供上层做接力卡/会话跳转。
+ * F5.1 orchestration visualization enhancements:
+ * - nodes show the responsible agent (assignee sub-line);
+ * - stuck nodes (blocked/revision) get a red warning outline; onStuckNodeClick provides a locate
+ *   entry (jump to the corresponding agent session);
+ * - conditional edges are dashed;
+ * - critical path (longest chain) nodes/edges highlighted in amber;
+ * - onNodeClick lets upper layers do relay card/session jumps.
  */
 export function ProjectDagSvg({
   dag,
@@ -55,9 +55,9 @@ export function ProjectDagSvg({
   gapY?: number;
   /** aria-label for the rendered graph. */
   title?: string;
-  /** 节点点击（任意节点：接力卡双向跳转入口）。 */
+  /** Node click (any node: bidirectional jump entry with the relay card). */
   onNodeClick?: (_nodeId: string) => void;
-  /** 卡住节点点击（跳对应 Agent 会话）；未传时卡住节点仍只有警示样式。 */
+  /** Stuck node click (jumps to the corresponding agent session); if not passed, stuck nodes still only have the warning style. */
   onStuckNodeClick?: (_nodeId: string) => void;
   currentNodeId?: string;
   selectedNodeId?: string;

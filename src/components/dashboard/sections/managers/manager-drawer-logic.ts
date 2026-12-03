@@ -1,5 +1,5 @@
-// Manager 详情抽屉的纯逻辑：私聊目标、草稿归一化、错误文案、保存回读判定。
-// 无 React 依赖，node 环境直测。
+// Pure logic of the Manager detail drawer: direct chat target, draft normalization, error copy, post-save read-back checks.
+// No React dependency; tested directly in node environment.
 
 import { ApiError, formatErrorMessage } from '@/lib/api-error';
 import type {
@@ -11,7 +11,7 @@ import { $t } from '@/lib/i18n';
 
 export interface ManagerDmTarget {
   mxid: string;
-  /** 安装时创建的管理员会话（Controller roomID），不是按当前账号动态生成。 */
+  /** Admin session created at install time (Controller roomID), not generated dynamically per current account. */
   roomId?: string;
 }
 
@@ -25,7 +25,7 @@ export function managerVersionLabel(image: string, version?: string): string {
   return value.includes('/') ? $t('components.dashboard.sections.managers.manager-drawer-logic.managerVersionLabel.2') : value;
 }
 
-/** 有 MXID 才可私聊（房间可选：有个人房间就直跳私聊，无则入口隐藏跳转）。 */
+/** Direct chat only with an MXID (room optional: jump straight to the personal room if any, else hide the jump entry). */
 export function dmTargetFor(
   manager: { matrixUserID?: string; roomID?: string } | null | undefined,
 ): ManagerDmTarget | null {
@@ -35,7 +35,7 @@ export function dmTargetFor(
   return roomId ? { mxid, roomId } : { mxid };
 }
 
-/** desired-state 语义：Sleeping / Stopped 视为已休眠（显示「唤醒」）。 */
+/** desired-state semantics: Sleeping / Stopped count as asleep (show "唤醒"). */
 export function isManagerAsleep(state?: string | null): boolean {
   return state === 'Sleeping' || state === 'Stopped';
 }
@@ -60,7 +60,7 @@ export function configDraftFrom(config?: ManagerConfigInfo | null): ManagerConfi
   };
 }
 
-/** 与当前 spec 的 config 比较（trim 后）；true = 有未保存改动。 */
+/** Compare with the current spec config (after trim); true = unsaved changes. */
 export function managerConfigDirty(
   draft: ManagerConfigDraft,
   config?: ManagerConfigInfo | null,
@@ -73,7 +73,7 @@ export function managerConfigDirty(
   );
 }
 
-/** 提交体：整对象替换；空串 = 回退 Controller 默认。 */
+/** Submit body: whole object replacement; empty string = fall back to Controller default. */
 export function managerConfigPayload(draft: ManagerConfigDraft): ManagerConfigInfo {
   return {
     heartbeatInterval: draft.heartbeatInterval.trim(),
@@ -83,8 +83,8 @@ export function managerConfigPayload(draft: ManagerConfigDraft): ManagerConfigIn
 }
 
 /**
- * 文档保存拦截：Controller 只在 soul/agents 非空时写（UpdateManager：
- * `if req.Soul != ""`），空草稿无法清除既有内容——拦下，避免「已保存但没变」。
+ * Document save guard: the Controller writes only when soul/agents are non-empty (UpdateManager:
+ * `if req.Soul != ""`), so an empty draft cannot clear existing content: block it to avoid "saved but unchanged".
  */
 export function managerDocSaveBlocked(draft: string, base: string): boolean {
   return draft.trim() === '' && base.trim() !== '';
@@ -95,7 +95,7 @@ export interface McpDraftNormalized {
   servers?: ManagerMcpServer[];
 }
 
-/** 行草稿归一化：name/url 必须成对；两列都空 = 未填行（丢弃）。 */
+/** Row draft normalization: name/url must come in pairs; both columns empty = unfilled row (dropped). */
 export function normalizeMcpDraft(rows: ManagerMcpServer[]): McpDraftNormalized {
   const incomplete = rows.some(
     (row) => (row.name.trim() !== '') !== (row.url.trim() !== ''),
@@ -122,7 +122,7 @@ export interface EnvDraftNormalized {
   env?: Record<string, string>;
 }
 
-/** key-value 行草稿：key 必填（value 可空）；重复 key 报错。 */
+/** key-value row draft: key required (value may be empty); duplicate keys are an error. */
 export function normalizeEnvDraft(rows: EnvDraftRow[]): EnvDraftNormalized {
   const env: Record<string, string> = {};
   for (const row of rows) {
@@ -140,7 +140,7 @@ export function normalizeEnvDraft(rows: EnvDraftRow[]): EnvDraftNormalized {
   return { env };
 }
 
-/** 保存后回读：键和值都必须一致，缺失变量不能等同于空值。 */
+/** Post-save read-back: both keys and values must match; a missing variable is not the same as an empty value. */
 export function managerEnvApplied(
   requested: Record<string, string>,
   returned: Record<string, string> | undefined,
@@ -154,7 +154,7 @@ export function managerEnvApplied(
   return true;
 }
 
-/** 保存后回读：config 是否原样回来（后端不回显 → false ⇒ 提示「未确认」。 */
+/** Post-save read-back: whether config came back intact (backend does not echo → false ⇒ show "unconfirmed"). */
 export function managerConfigApplied(
   requested: ManagerConfigInfo,
   returned: ManagerConfigInfo | undefined,
@@ -169,7 +169,7 @@ export function managerConfigApplied(
   );
 }
 
-/** Controller 是否回显了任何 ManagerSpec 配置字段（决定「未配置」还是「读不到」）。 */
+/** Whether the Controller echoed any ManagerSpec config field (decides "not configured" vs "cannot read"). */
 export function managerSpecReadable(manager: ManagerResponse | null | undefined): boolean {
   if (!manager) return false;
   return Boolean(
@@ -182,7 +182,7 @@ export function managerSpecReadable(manager: ManagerResponse | null | undefined)
   );
 }
 
-/** 403/404/409 落到可读文案；其余走统一 formatErrorMessage。 */
+/** 403/404/409 mapped to readable copy; the rest use the shared formatErrorMessage. */
 export function managerActionErrorText(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 403) {

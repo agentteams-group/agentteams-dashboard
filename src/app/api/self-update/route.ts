@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
         entity_type: 'system',
         entity_name: 'dashboard-hotfix',
         action: 'self-update',
-        details: `hot-patched ${currentVersion} → ${result.version} (build ${result.buildId}); restarting`,
+        details: $t('app.api.self-update.route.POST.8', currentVersion, result.version, result.buildId),
         severity: 'warning',
         source_ip: identity.sourceIp,
       });

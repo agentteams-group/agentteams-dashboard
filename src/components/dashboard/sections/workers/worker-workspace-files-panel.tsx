@@ -37,9 +37,9 @@ function formatSize(size: number | null | undefined): string {
 }
 
 /**
- * 工作区文件（知识库）只读浏览 + 文本编辑。
- * 读：Controller Docker 代理（dashboard 既有 workspace-files route，老 Controller 亦可用）。
- * 写：Controller PUT workspace-files/file-content（QwenPaw ≥ 2.1；404/403 → 只读降级）。
+ * Workspace files (knowledge base) read-only browsing + text editing.
+ * Read: Controller Docker proxy (the dashboard's existing workspace-files route; also works on old Controllers).
+ * Write: Controller PUT workspace-files/file-content (QwenPaw ≥ 2.1; 404/403 → degrade to read-only).
  */
 export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }) {
   const [dir, setDir] = useState('');

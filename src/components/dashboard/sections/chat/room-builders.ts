@@ -195,9 +195,9 @@ export function buildRooms(
       });
     }
   });
-  // 12.13（装验反馈「看不到项目群」）：/sync 原生房间补齐——资源推导只
-  // 覆盖 team/worker/manager 房间；项目群等普通房间此前完全不可见（插件
-  // 走全量 /sync 可见，行为不一致）。按 meta.roomName 补「其他」分组。
+  // 12.13 (install verification feedback "project groups not visible"): backfill native /sync rooms — resource derivation only
+  // covers team/worker/manager rooms; ordinary rooms like project groups were previously completely invisible (the plugin
+  // sees them via full /sync, inconsistent behavior). Add an "other" group by meta.roomName.
   for (const [rid, meta] of Object.entries(lookup)) {
     if (known.has(rid) || !meta.roomName) continue;
     pushRoom({

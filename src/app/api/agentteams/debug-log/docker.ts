@@ -1,3 +1,4 @@
+import { $t } from '@/lib/i18n';
 // Docker Engine API client that talks through the AgentTeams Controller's
 // reverse proxy (/docker/v1.41/...). The controller allows all read-only GET
 // endpoints plus exec create/start, which is everything the debug-log
@@ -38,7 +39,7 @@ async function readBodyWithLimit(
       if (value) {
         total += value.byteLength;
         if (total > limitBytes) {
-          throw new Error(`Response body exceeds size limit of ${limitBytes} bytes`);
+          throw new Error($t('app.api.agentteams.debug-log.docker.readBodyWithLimit.1', limitBytes));
         }
         chunks.push(value);
       }
@@ -121,7 +122,7 @@ export async function listAgentTeamsContainers(ctx: DockerContext): Promise<stri
     `/containers/json?all=1&filters=${filters}`
   );
   if (!ok) {
-    throw new Error(`Docker API returned ${status} while listing containers`);
+    throw new Error($t('app.api.agentteams.debug-log.docker.listAgentTeamsContainers.1', status));
   }
   const containers = JSON.parse(decodeBody(data)) as Array<{ Names?: string[] }>;
   const names = containers
@@ -152,7 +153,7 @@ export async function inspectContainer(
       container: name,
       image: '',
       restart_count: null,
-      state: { inspect_error: `Docker API returned ${status}` },
+      state: { inspect_error: $t('app.api.agentteams.debug-log.docker.inspectContainer.1', status) },
     };
   }
   const parsed = JSON.parse(decodeBody(data)) as {
@@ -179,7 +180,7 @@ export async function getContainerLogs(
     `/containers/${encodeURIComponent(name)}/logs?stdout=1&stderr=1&timestamps=1&since=${Math.floor(sinceEpochSec)}`
   );
   if (!ok) {
-    throw new Error(`Docker logs returned ${status}: ${truncateText(decodeBody(data))}`);
+    throw new Error($t('app.api.agentteams.debug-log.docker.getContainerLogs.1', status, truncateText(decodeBody(data))));
   }
   return demuxDockerStream(data);
 }
@@ -206,12 +207,12 @@ export async function dockerExec(
   );
   if (!createRes.ok) {
     throw new Error(
-      `exec create failed (${createRes.status}): ${truncateText(decodeBody(createRes.data))}`
+      $t('app.api.agentteams.debug-log.docker.dockerExec.1', createRes.status, truncateText(decodeBody(createRes.data)))
     );
   }
   const created = JSON.parse(decodeBody(createRes.data)) as { Id?: string };
   if (!created.Id) {
-    throw new Error('exec create returned no Id');
+    throw new Error($t('app.api.agentteams.debug-log.docker.dockerExec.2'));
   }
 
   const startRes = await dockerFetch(ctx, `/exec/${created.Id}/start`, {
@@ -221,7 +222,7 @@ export async function dockerExec(
   });
   if (!startRes.ok) {
     throw new Error(
-      `exec start failed (${startRes.status}): ${truncateText(decodeBody(startRes.data))}`
+      $t('app.api.agentteams.debug-log.docker.dockerExec.3', startRes.status, truncateText(decodeBody(startRes.data)))
     );
   }
   return demuxDockerStream(startRes.data);

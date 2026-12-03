@@ -146,7 +146,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
         label: $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.2'),
         severity: cluster ? 'ok' : 'warn',
         detail: cluster
-          ? `${cluster.kubeMode ? 'Kubernetes (incluster)' : 'Embedded (standalone)'}`
+          ? `${cluster.kubeMode ? $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.52') : $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.53')}`
           : $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.3'),
       });
 
@@ -424,9 +424,9 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
 
         {/* Cluster overview stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <SummaryStat icon={<Bot className="w-4 h-4" />} label="Workers" value={workers.length} sub={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.24', workers.filter((w) => w.phase === 'Running' || w.phase === 'Ready').length)} />
+          <SummaryStat icon={<Bot className="w-4 h-4" />} label={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.54')} value={workers.length} sub={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.24', workers.filter((w) => w.phase === 'Running' || w.phase === 'Ready').length)} />
           <SummaryStat icon={<Users className="w-4 h-4" />} label={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.25')} value={teams.length} sub={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.26', teams.filter((t) => t.phase === 'Active').length)} />
-          <SummaryStat icon={<UserCheck className="w-4 h-4" />} label="Humans" value={humans.length} sub={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.27', humans.filter((h) => h.phase === 'Active').length)} />
+          <SummaryStat icon={<UserCheck className="w-4 h-4" />} label={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.55')} value={humans.length} sub={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.27', humans.filter((h) => h.phase === 'Active').length)} />
           <SummaryStat
             icon={<Container className="w-4 h-4" />}
             label={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.28')}

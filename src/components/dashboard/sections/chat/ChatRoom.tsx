@@ -79,28 +79,28 @@ const EDIT_WINDOW_MS = 30 * 60 * 1000;
 export type ChatContextPanel = RoomContextTab | 'attachment-preview' | null;
 
 /**
- * 命令面板命中跳房间消息时写的是 `#workbench/space/<roomId>?q=<词>`（方案 v3 B-1 延伸），
- * 下面两个变量就是那个 `q` 的一次性消费记录。
+ * When a command palette hit jumps to a room message it writes `#workbench/space/<roomId>?q=<term>` (extension of plan v3 B-1);
+ * the two variables below record the one-off consumption of that `q`.
  */
 
-/** 已消费过的深链 hash。 */
+/** Deep-link hash already consumed. */
 let consumedRoomSearchHash: string | null = null;
 
 /**
- * 取当前 hash 上的房间检索深链词；同一个 hash 只交出去一次，拿不到则返回 null。
+ * Take the room search deep-link term from the current hash; each hash is handed out only once, null if none.
  *
- * 为什么「消费过」记在模块级而不是组件 state：ChatRoom 按房间 key 重挂载（见
- * ChatSection），state 会跟着每次换房重来一遍，地址里残留的 `?q=` 就会把搜索条
- * 在另一个房间里再开一次；而 shell 的 hash 同步会在切 section 时把路径后面的查询
- * 参数抹掉（只留下规范 hash），所以「这个深链已经用过了」必须活得比组件久。
+ * Why "consumed" is recorded at module level rather than component state: ChatRoom remounts per room key (see
+ * ChatSection), so state would restart on every room switch and the `?q=` left in the address would open the search bar
+ * again in another room; and the shell's hash sync erases the query params after the path on section switch
+ * (leaving only the canonical hash), so "this deep link was already used" must outlive the component.
  */
 export function takeRoomSearchDeepLink(): string | null {
   if (typeof window === 'undefined') return null;
   const hash = window.location.hash;
   if (hash === consumedRoomSearchHash) return null;
-  // 只在会话页的路径上认领这个词：别的深链（?project= / ?loop=）也可能带 q。
-  // 面板给的消息命中带 roomId（#workbench/space/!room?q=…），同房间再次检索时
-  // 路径又是收敛的 #workbench/space，两种写法都得认。
+  // Only claim this term on chat page paths: other deep links (?project= / ?loop=) may also carry q.
+  // Message hits from the palette carry roomId (#workbench/space/!room?q=…); searching the same room again
+  // has the path converged to #workbench/space, so both forms must be accepted.
   const path = hash.replace(/^#/, '').split('?')[0];
   const chatPath = hashForSection('chat');
   if (path !== chatPath && !path.startsWith(`${chatPath}/`)) return null;
@@ -110,7 +110,7 @@ export function takeRoomSearchDeepLink(): string | null {
   return term;
 }
 
-/** 测试出口：清掉「已消费」记录，让每个用例从干净状态开始。 */
+/** Test hook: clear the "consumed" record so every case starts clean. */
 export function resetRoomSearchDeepLinkForTests(): void {
   consumedRoomSearchHash = null;
 }
@@ -253,8 +253,8 @@ export function ChatRoom({
   const sessionDot = useChatRoomSessionState(roomId, workerMatrixUserIds);
   // Live typing indicators, read receipts and room meta are fed by the global
   // useGlobalMatrixSync loop mounted at dashboard level — no per-room loop here.
-  // f5-1: MessageList 的 imperative handle（timeline 索引空间，含未读分割线
-  // splice 的 +1 偏移修正）。
+  // f5-1: MessageList's imperative handle (timeline index space, including the +1 offset
+  // correction for the spliced unread divider).
   const scrollRef = useRef<MessageListHandle>(null);
   const prevMsgCountRef = useRef(0);
   const prevMsgLastIdRef = useRef<string | null>(null);
@@ -699,7 +699,7 @@ export function ChatRoom({
             if (cancelled) return;
             const root = formatMatrixEvent(rootEvent, userId);
             const reply = formatMatrixEvent(mentioned, userId);
-            if (!root || !reply) throw new Error('Message unavailable');
+            if (!root || !reply) throw new Error($t('components.dashboard.sections.chat.ChatRoom.ChatRoom.33'));
             handleAutoScrollChange(false);
             atBottomRef.current = false;
             setActiveThread(root);
@@ -740,20 +740,20 @@ export function ChatRoom({
 
   const { copy: copyToClipboard } = useCopyToClipboard({ resetMs: 1600 });
 
-  // 写入走 @/lib/use-copy-to-clipboard：内网 http 部署没有 navigator.clipboard，
-  // 那边留了 execCommand 兜底，并把成没成如实回到气泡上的按钮（方案 v3 B-4）。
+  // Writes go through @/lib/use-copy-to-clipboard: intranet http deployments have no navigator.clipboard,
+  // so it keeps an execCommand fallback and truthfully reports success back to the button on the bubble (plan v3 B-4).
   const handleCopy = useCallback(
     (message: DisplayMessage) => copyToClipboard(message.content),
     [copyToClipboard],
   );
 
-  // ── 房间内容搜索（方案 v3 B-1）─────────────────────────────────────────
+  // ── Room content search (plan v3 B-1) ─────────────────────────────────────────
   const [searchOpen, setSearchOpen] = useState(false);
-  // 深链带进来的检索词（从命令面板的消息命中跳进来才有）。
+  // Search term brought in by a deep link (only present when jumping from a command palette message hit).
   const [deepLinkTerm, setDeepLinkTerm] = useState<string | null>(null);
 
-  // 深链消费：除了挂载读一次，还听 hashchange——已经在同一个房间里再次从面板点
-  // 命中时组件不会重挂载，只改地址。读法与 tasks-section 的 `?project=` 一致。
+  // Deep-link consumption: besides reading once on mount, also listen for hashchange: clicking a palette hit again
+  // while already in the same room does not remount, only changes the address. Read the same way as tasks-section's `?project=`.
   useEffect(() => {
     const apply = () => {
       const term = takeRoomSearchDeepLink();
@@ -766,8 +766,8 @@ export function ChatRoom({
     return () => window.removeEventListener('hashchange', apply);
   }, []);
 
-  // Ctrl/⌘+F 开房间搜索，同时拦掉浏览器自己的「在本页查找」：不拦的话用户按习惯
-  // 按下的是另一个东西，而它只能看到已渲染的虚拟列表。
+  // Ctrl/⌘+F opens room search and blocks the browser's own "find in page": without blocking, the habitual
+  // key press gets something else, which can only see the rendered virtual list.
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
@@ -779,8 +779,8 @@ export function ChatRoom({
     return () => window.removeEventListener('keydown', onGlobalKey);
   }, []);
 
-  // 搜索条会 await 加载更旧一页之后再回头定位，那一刻它手里的下标表必须是新的，
-  // 所以用 ref 而不是闭包里的 formattedMessages（跨 await 会读到旧数组）。
+  // The search bar awaits loading an older page before locating again; at that moment its index table must be fresh,
+  // so use a ref instead of the closure's formattedMessages (reading across await would see the old array).
   const messageIndexRef = useRef<Map<string, number>>(new Map());
   useEffect(() => {
     const map = new Map<string, number>();
@@ -792,8 +792,8 @@ export function ChatRoom({
   }, [formattedMessages]);
 
   const handleRevealEvent = useCallback((eventId: string) => {
-    // messageIndexRef 仍作存在性判断/返回值；定位本身走 timeline 索引空间
-    // （f5-1：未读分割线的 +1 偏移由 MessageList.scrollToEvent 修正）。
+    // messageIndexRef is still used for existence check/return value; positioning itself uses the timeline index space
+    // (f5-1: the unread divider's +1 offset is corrected by MessageList.scrollToEvent).
     if (messageIndexRef.current.get(eventId) === undefined) return false;
     return scrollRef.current?.scrollToEvent(eventId) ?? false;
   }, []);
@@ -850,8 +850,8 @@ export function ChatRoom({
       const replyTo = formatMatrixEvent(original, currentUserId);
       if (replyTo) return sendOutbound({ ...reply, replyTo });
     }
-    // answer 为空时只发自然语言（v1 工具确认 / 启发式卡），非空时额外带
-    // com.agentteams.answer，让运行时能按 confirmation_id 对上本次选择。
+    // With empty answer send natural language only (v1 tool confirmation / heuristic card); otherwise also attach
+    // com.agentteams.answer so the runtime can match this choice by confirmation_id.
     return sendOutbound({ ...reply, referenceEventId: eventId, answer: answer ? { ...answer, agent_id: sender } : undefined });
   }, [sendOutbound, workerMatrixUserIds, membershipDenied, allEvents, currentUserId]);
 
@@ -968,8 +968,8 @@ export function ChatRoom({
           )}
           {searchOpen && (
             <RoomSearchBar
-              // 换一次深链就重挂载搜索条：预填词是它的初始值，不追打外部变化；
-              // 关掉搜索条时清掉深链词，手动 Ctrl/⌘+F 重新开出来的是空条。
+              // Remount the search bar when the deep link changes: the prefill is its initial value, external changes are not chased;
+              // clear the deep-link term when the bar is closed, so reopening with Ctrl/⌘+F gives an empty one.
               key={deepLinkTerm ?? 'manual'}
               initialTerm={deepLinkTerm ?? undefined}
               roomId={roomId}
@@ -1018,8 +1018,8 @@ export function ChatRoom({
             onOpenWorkerChats={handleOpenWorkerChats}
             className="flex-1 min-h-0"
           />
-          {/* C (#1295): worker 会话只读面板——头像点击开（「补头」入口；
-              内容 = 会话列表 → agent 上下文详情；404 版本门占位） */}
+          {/* C (#1295): worker session read-only panel, opened by clicking the avatar (the "backfilled header" entry;
+              content = session list -> agent context details; 404 version-gate placeholder) */}
           <Dialog
             open={chatsWorkerName !== null}
             onOpenChange={(o) => {

@@ -52,7 +52,7 @@ export async function POST(
     const safeFileName = file.name.replace(/[<>:"/\\|?*]/g, '_');
     const key = `${keyPrefix}${safeFileName}`;
 
-    // B1：敏感路径禁写（防借上传覆盖 credentials.yaml 等凭证文件）
+    // B1: no writes to sensitive paths (prevents overwriting credential files like credentials.yaml via upload)
     const rel = key.replace(/^agents\//, '').startsWith(`${name}/`) ? key.replace(/^agents\//, '').slice(name.length + 1) : '';
     if (isSensitiveFileName(safeFileName, rel)) {
       return NextResponse.json({ error: $t('app.api.agentteams.workers.name.files.upload.route.POST.4') }, { status: 403 });

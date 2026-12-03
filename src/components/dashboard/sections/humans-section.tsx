@@ -61,7 +61,7 @@ function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () =>
         <SectionEmptyState
           icon={UserCheck}
           title={hasQuery ? $t('components.dashboard.sections.humans-section.EmptyState.1') : $t('components.dashboard.sections.humans-section.EmptyState.2')}
-          // 搜不到不等于一个都没有：筛选出来的空页不推「创建第一个」。
+          // No search match is not the same as having none: an empty page from filtering doesn't push "create the first one".
           action={hasQuery ? undefined : { label: $t('components.dashboard.sections.humans-section.EmptyState.3'), onClick: onCreate }}
         />
       </CardContent>
@@ -91,7 +91,7 @@ export function HumansSection() {
   const [createOpen, setCreateOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [passwordTarget, setPasswordTarget] = useState<HumanResponse | null>(null);
-  // 详情 = 只读弹窗；编辑 = 右侧抽屉（四卡）。
+  // Detail = read-only dialog; edit = right drawer (four cards).
   const [detailHuman, setDetailHuman] = useState<HumanResponse | null>(null);
   const [drawerHuman, setDrawerHuman] = useState<HumanResponse | null>(null);
   const [profileName, setProfileName] = useState<string | null>(null);

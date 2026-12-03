@@ -93,7 +93,7 @@ async function fetchCurrentHuman(request: NextRequest, token: string): Promise<M
       // Any other status: this candidate is up but not helpful — walk on.
     } catch { /* try the next configured Controller */ }
   }
-  throw new Error('Controller unavailable or missing /api/v1/me support');
+  throw new Error($t('app.api.auth.login.route.fetchCurrentHuman.1'));
 }
 
 /** A HumanRecord the legacy fallback can build a session from. */
@@ -255,7 +255,7 @@ async function tryMatrixLogin(username: string, password: string): Promise<Matri
   } catch {
     // Deployment configuration gap, not a credential problem — never 401.
     console.error(`[auth/login] matrix homeserver rejected by the allowlist: ${upstreamHost(homeserver)}`);
-    return { kind: 'unavailable', detail: 'invalid homeserver url' };
+    return { kind: 'unavailable', detail: $t('app.api.auth.login.route.tryMatrixLogin.1') };
   }
 
   const first = await matrixLoginAttempt(username, password, homeserver, 1);
@@ -283,14 +283,14 @@ export async function POST(request: NextRequest) {
       return await attemptControllerTokenLogin(request, controllerToken);
     }
     if (!username || !password) {
-      return NextResponse.json({ success: false, error: 'Username and password are required' }, { status: 400 });
+      return NextResponse.json({ success: false, error: $t('app.api.auth.login.route.POST.1') }, { status: 400 });
     }
 
     if (isExternal) {
       const result = await attemptConsoleLogin(request, username, password, { allowMatrix: false });
       if (result.kind === 'failed') {
         console.warn('[auth/login] final branch: external-invalid-credentials (401)');
-        return NextResponse.json({ success: false, error: 'Invalid username or password' }, { status: 401 });
+        return NextResponse.json({ success: false, error: $t('app.api.auth.login.route.POST.2') }, { status: 401 });
       }
       console.warn(`[auth/login] final branch: external-${result.kind}`);
       return result.response;
@@ -338,7 +338,7 @@ export async function POST(request: NextRequest) {
     // generic message — fail-closed semantics (502) are preserved.
     console.error('[auth/login] internal error:', err);
     return NextResponse.json(
-      { success: false, error: 'Login failed due to an internal server error' },
+      { success: false, error: $t('app.api.auth.login.route.POST.3') },
       { status: 502 },
     );
   }
@@ -499,7 +499,7 @@ async function attemptConsoleLogin(
     return {
       kind: 'misconfigured',
       response: NextResponse.json(
-        { success: false, error: `Session store unavailable: ${err instanceof Error ? err.message : 'unknown'}` },
+        { success: false, error: $t('app.api.auth.login.route.attemptConsoleLogin.5', err instanceof Error ? err.message : 'unknown') },
         { status: 503 },
       ),
     };
@@ -583,7 +583,7 @@ async function attemptControllerTokenLogin(
     }));
   } catch (err) {
     return NextResponse.json(
-      { success: false, error: `Session store unavailable: ${err instanceof Error ? err.message : 'unknown'}` },
+      { success: false, error: $t('app.api.auth.login.route.attemptControllerTokenLogin.2', err instanceof Error ? err.message : 'unknown') },
       { status: 503 },
     );
   }
@@ -662,7 +662,7 @@ async function attemptMatrixLogin(
   if (matrix.kind === 'invalid') {
     return {
       kind: 'invalid',
-      response: NextResponse.json({ success: false, error: 'Invalid username or password' }, { status: 401 }),
+      response: NextResponse.json({ success: false, error: $t('app.api.auth.login.route.attemptMatrixLogin.6') }, { status: 401 }),
     };
   }
   if (matrix.kind === 'unavailable') {
@@ -682,7 +682,7 @@ async function attemptMatrixLogin(
   if (!matrixData.accessToken) {
     return {
       kind: 'invalid',
-      response: NextResponse.json({ success: false, error: 'Invalid username or password' }, { status: 401 }),
+      response: NextResponse.json({ success: false, error: $t('app.api.auth.login.route.attemptMatrixLogin.7') }, { status: 401 }),
     };
   }
 
@@ -736,7 +736,7 @@ async function attemptMatrixLogin(
   } else if (me.kind === 'rejected') {
     return {
       kind: 'invalid',
-      response: NextResponse.json({ success: false, error: 'Invalid Human identity' }, { status: 401 }),
+      response: NextResponse.json({ success: false, error: $t('app.api.auth.login.route.attemptMatrixLogin.8') }, { status: 401 }),
     };
   } else {
     // Legacy path: this Controller predates /api/v1/me (404/405).
@@ -802,7 +802,7 @@ async function attemptMatrixLogin(
   if (!human.name || (crLevel !== 1 && crLevel !== 2 && crLevel !== 3) || !dashLevel) {
     return {
       kind: 'invalid',
-      response: NextResponse.json({ success: false, error: 'Invalid Human identity' }, { status: 401 }),
+      response: NextResponse.json({ success: false, error: $t('app.api.auth.login.route.attemptMatrixLogin.9') }, { status: 401 }),
     };
   }
   // Level 3 (full admin): admin credentials, when supplied, must verify —
@@ -838,7 +838,7 @@ async function attemptMatrixLogin(
     return {
       kind: 'failed',
       response: NextResponse.json(
-        { success: false, error: `Session store unavailable: ${err instanceof Error ? err.message : 'unknown'}` },
+        { success: false, error: $t('app.api.auth.login.route.attemptMatrixLogin.10', err instanceof Error ? err.message : 'unknown') },
         { status: 503 },
       ),
     };

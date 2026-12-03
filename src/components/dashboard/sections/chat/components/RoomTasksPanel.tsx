@@ -52,9 +52,9 @@ function stepLabel(step: WorkflowItem, index: number): string {
 }
 
 /**
- * 房间任务卡：TaskEntry 来自本房间的 Matrix 工作流消息（底座实时事件），
- * 状态/节点用项目 workflow 正源 overlay（与接力卡同 queryKey，避免重复拉取）。
- * runId 不是项目时停探并保留消息快照 —— 不伪造项目状态。
+ * Room task card: TaskEntry comes from this room's Matrix workflow messages (base real-time events),
+ * status/nodes use the authoritative project workflow overlay (same queryKey as the relay card, avoiding duplicate fetches).
+ * When runId is not a project, stop probing and keep the message snapshot: never fabricate project state.
  */
 function RoomTaskCard({ task }: { task: TaskEntry }) {
   const { data, isError, error } = useQuery({
@@ -128,8 +128,8 @@ function RoomTaskCard({ task }: { task: TaskEntry }) {
 }
 
 /**
- * 聚合当前来源房间或执行房间的任务；Controller 每五秒刷新，Matrix
- * 工作流消息补充尚未进入任务索引的卡片。
+ * Aggregate tasks of the current source room or execution room; the Controller refreshes every five seconds, and Matrix
+ * workflow messages supplement cards not yet in the task index.
  */
 export type RoomTaskBoard = { tasks: BoardTask[]; isLoading?: boolean; degraded?: boolean };
 const EMPTY_TASK_BOARD: RoomTaskBoard = { tasks: [] };

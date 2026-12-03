@@ -1,10 +1,10 @@
-// 下载缓存 / Range 续传 / 上传分片的纯逻辑（无 React、无 DOM 依赖）。
+// Pure logic for download cache / Range resume / chunked upload (no React, no DOM dependency).
 //
-// #1544 能力：GET 命中 ETag 时控制器 304（不读 body）；Range 请求返回 206、
-// 越界 416、If-Range 不匹配则回 200 全量。这里把「该走哪个分支」收敛成
-// 纯函数，传输层只负责照做。
+// #1544 capability: on an ETag hit GET the controller returns 304 (no body read); Range requests return 206,
+// out of range 416, and an If-Range mismatch returns 200 full. This collapses "which branch to take" into
+// pure functions; the transport layer just obeys.
 
-/** 大文件走预签名下载的门槛（8 MiB）。 */
+/** Threshold above which large files use presigned download (8 MiB). */
 export const PRESIGN_THRESHOLD_BYTES = 8 * 1024 * 1024;
 
 export function shouldPresign(size: number | undefined): boolean {
@@ -16,7 +16,7 @@ interface CacheEntry {
   etag: string;
 }
 
-/** 进程内 LRU（默认 50 条；key = `${human}:${path}`）。 */
+/** In-process LRU (default 50 entries; key = `${human}:${path}`). */
 export class FileEtagCache {
   private readonly max: number;
   private readonly map = new Map<string, CacheEntry>();
@@ -28,7 +28,7 @@ export class FileEtagCache {
   get(key: string): CacheEntry | undefined {
     const hit = this.map.get(key);
     if (!hit) return undefined;
-    // 触碰即刷新 LRU 顺序。
+    // Touching refreshes the LRU order.
     this.map.delete(key);
     this.map.set(key, hit);
     return hit;
@@ -56,7 +56,7 @@ export class FileEtagCache {
 
 export type ContentRange = { start: number; end: number; total: number | null };
 
-/** 解析 `bytes 100-199/2000`（非法 → null）。 */
+/** Parse `bytes 100-199/2000` (invalid → null). */
 export function parseContentRange(header: string | null | undefined): ContentRange | null {
   if (!header) return null;
   const m = /^bytes\s+(\d+)-(\d+)\/(\d+|\*)$/i.exec(header.trim());
@@ -74,11 +74,11 @@ export type DownloadDecision =
   | { kind: 'restart'; headers: Record<string, string> }
   | { kind: 'full' };
 
-/** 下载响应分流：
- *  304 → 复用本地缓存；
- *  206 → 校验 Content-Range 起点与已收字节一致才 append；
- *  416 → 从头重启；
- *  其它 → 全量。 */
+/** Download response dispatch:
+ *  304 → reuse the local cache;
+ *  206 → append only if the Content-Range start matches the bytes received;
+ *  416 → restart from the beginning;
+ *  other → full. */
 export function decideDownloadResponse(o: {
   status: number;
   hasCache: boolean;
@@ -101,20 +101,20 @@ export function decideDownloadResponse(o: {
   return { kind: 'full' };
 }
 
-/** 续传请求头：Range 起点 + If-Range（服务端版本变了就回 200 全量）。 */
+/** Resume request headers: Range start + If-Range (a changed server version returns 200 full). */
 export function resumeHeaders(received: number, etag?: string | null): Record<string, string> {
   const headers: Record<string, string> = { Range: `bytes=${received}-` };
   if (etag) headers['If-Range'] = etag;
   return headers;
 }
 
-/** 拼接分片（保持顺序；空数组 → 空 Blob）。 */
+/** Concatenate chunks (order preserved; empty array → empty Blob). */
 export function concatChunks(chunks: readonly Uint8Array[], type = ''): Blob {
   if (chunks.length === 0) return new Blob([], { type });
   return new Blob([...chunks] as BlobPart[], { type });
 }
 
-/** 上传分片进度百分比（total 未知/为 0 → null = 不确定态）。 */
+/** Chunk upload progress percentage (total unknown/0 → null = indeterminate). */
 export function uploadPercent(loaded: number, total: number): number | null {
   if (!Number.isFinite(total) || total <= 0) return null;
   return Math.min(100, Math.max(0, Math.round((loaded / total) * 100)));

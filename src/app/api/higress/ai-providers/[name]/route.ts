@@ -5,6 +5,7 @@ import { higressErrorResponse, higressProxyErrorResponse } from '../../proxy-hel
 import { requireHigressConsoleAccess } from '../../access';
 import { validateProviderPayload } from '@/lib/higress-api';
 import { isRecord, unwrapData, maskProvider } from '../../helpers';
+import { $t } from '@/lib/i18n';
 
 // PUT — Update a provider
 export async function PUT(
@@ -32,7 +33,7 @@ export async function PUT(
 
     return NextResponse.json(maskProvider(unwrapData(resBody) ?? provider));
   } catch (err: unknown) {
-    return higressProxyErrorResponse(err, 'Failed to update provider');
+    return higressProxyErrorResponse(err, $t('app.api.higress.ai-providers.name.route.PUT.1'));
   }
 }
 
@@ -57,6 +58,6 @@ export async function DELETE(
 
     return NextResponse.json({ success: true });
   } catch (err: unknown) {
-    return higressProxyErrorResponse(err, 'Failed to delete provider');
+    return higressProxyErrorResponse(err, $t('app.api.higress.ai-providers.name.route.DELETE.1'));
   }
 }

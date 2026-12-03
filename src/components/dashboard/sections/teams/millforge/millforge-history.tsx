@@ -1,7 +1,7 @@
 'use client';
 
-// 千锻注入历史——GET /millforge/injections（留 50，最新在前）：时间/团队/
-// build/整体成败/SOUL·新建逐项计数/core 技能状态；空态与失败重试。
+// Millforge injection history — GET /millforge/injections (keeps 50, newest first): time/team/
+// build/overall success/per-item counts of SOUL·new creations/core skill status; empty state and retry on failure.
 
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';

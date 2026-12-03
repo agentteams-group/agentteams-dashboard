@@ -30,8 +30,8 @@ const DETAIL_FIELDS: Array<[string, (_w: WorkerResponse) => string]> = [
 ];
 
 /**
- * 只读详情弹窗。配置项（运行配置 / 技能 / 审批 / 频道 / 工具 / Coding CLI /
- * LLM 调优…）已迁到右侧详情抽屉 WorkerDrawer；这里只回答「这个 Worker 是什么」。
+ * Read-only detail dialog. Config items (run config / skills / approval / channels / tools / Coding CLI /
+ * LLM tuning…) have moved to the right-side detail drawer WorkerDrawer; this only answers "what is this Worker".
  */
 export function WorkerDetailDialog({
   worker,

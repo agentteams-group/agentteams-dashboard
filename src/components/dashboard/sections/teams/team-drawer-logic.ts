@@ -1,10 +1,10 @@
-// 团队设置抽屉的纯计算层（无 React / 无 IO，单测直接覆盖）。
+// Pure computation layer of the team settings drawer (no React / no IO, directly covered by unit tests).
 //
-// 语义对齐工作台插件「配置团队」：
-//   · 团队成员 = workerMembers 全量替换（leader 角色唯一）；
-//   · 行模型 / 批量模型 = 写入 Worker 的 PUT（只发改动行）；
-//   · 团队级 LLM 调优 = 与基本信息同一次 team PUT，字段级 diff；
-//   · 技能分配 = PUT /workers {skills}（整字段替换），独立于团队保存。
+// Semantics aligned with the workbench plugin's "configure team":
+//   · Team members = full replacement of workerMembers (exactly one leader role);
+//   · Row model / batch model = PUT written to Worker (only changed rows are sent);
+//   · Team-level LLM tuning = same team PUT as basic info, field-level diff;
+//   · Skill assignment = PUT /workers {skills} (whole field replaced), independent of team save.
 
 import type { TeamResponse, UpdateTeamRequest, WorkerResponse } from '@/lib/agentteams-api';
 import { diffLlmTuning, pickLlmTuning, type LlmTuningRecord } from '@/lib/llm-tuning';
@@ -15,11 +15,11 @@ export interface TeamMemberRow {
   name: string;
   role: TeamMemberRole;
   model: string;
-  /** 草稿 provider（空 = 不绑定 provider）；批量画笔/行内弹窗都会改它。 */
+  /** Draft provider (empty = no provider bound); both batch brush and row dialog modify it. */
   provider: string;
-  /** 服务端现值（行内弹窗直写成功后同步，用于「只发改动行」判定）。 */
+  /** Current server value (synced after the row dialog writes directly, used to decide "send changed rows only"). */
   baseModel: string;
-  /** 服务端现值 modelProvider（列表投影可能缺省）。 */
+  /** Current server value of modelProvider (list projection may omit it). */
   baseProvider?: string;
   missing: boolean;
 }
@@ -30,13 +30,13 @@ export interface TeamBasicDraft {
   leaderResponsibilities: string;
   workerIdleTimeout: string;
   peerMentions?: boolean;
-  /** 心跳间隔（如 "10m"）；留空 = 清空回 Controller 默认。 */
+  /** Heartbeat interval (e.g. "10m"); empty = clear back to the Controller default. */
   heartbeatEvery: string;
-  /** 子代理默认模型；留空 = 继承各 Worker 主模型。 */
+  /** Default subagent model; empty = inherit each Worker's main model. */
   subagentModel: string;
 }
 
-/** 团队 + 在服 Worker 列表 → 成员行（Leader 在前，缺失引用标红）。 */
+/** Team + live Worker list → member rows (Leader first, missing references flagged red). */
 export function buildMemberRows(
   team: TeamResponse,
   workers: WorkerResponse[],
@@ -67,7 +67,7 @@ export function missingMemberNames(rows: TeamMemberRow[]): string[] {
   return rows.filter((row) => row.missing).map((row) => row.name);
 }
 
-/** 批量画笔：只刷指定角色的行（留空 = 不改）；provider 一并同步到行。 */
+/** Batch brush: paint only rows of the given role (empty = unchanged); provider is synced to rows too. */
 export function applyBatchModel(
   rows: TeamMemberRow[],
   role: TeamMemberRole,
@@ -85,10 +85,10 @@ export function applyBatchModel(
 }
 
 /**
- * 只收集「真正需要写」的行：
- *   · model 有值且与基线不同；或
- *   · provider 有值且与基线不同（只改 provider 也成对写 model）。
- * modelProvider 只在「非空且真变化」时携带；未改/空 = 不下发（控制器 merge 保持现值）。
+ * Collect only rows that "really need writing":
+ *   · model has a value that differs from the baseline; or
+ *   · provider has a value that differs from the baseline (changing only provider also writes model as a pair).
+ * modelProvider is carried only when "non-empty and really changed"; unchanged/empty = not sent (controller merge keeps the current value).
  */
 export function changedMemberModels(
   rows: TeamMemberRow[],
@@ -111,7 +111,7 @@ export function changedMemberModels(
   return changes;
 }
 
-/** workerMembers 全量替换载荷：Leader 单独给，workerNames 去重且排除 Leader。 */
+/** Full workerMembers replacement payload: Leader given separately, workerNames deduplicated and excluding the Leader. */
 export function buildMemberUpdate(rows: TeamMemberRow[]): {
   leader: { name: string } | null;
   workerNames: string[];
@@ -143,7 +143,7 @@ export function buildBasicDraft(team: TeamResponse): TeamBasicDraft {
   };
 }
 
-/** 基本信息 + 团队 LLM 调优 → PUT diff（未改字段不发；描述/空闲超时清空也发）。 */
+/** Basic info + team LLM tuning → PUT diff (unchanged fields not sent; clearing description/idle timeout is sent). */
 export function buildBasicUpdate(
   team: TeamResponse,
   draft: TeamBasicDraft,
@@ -164,7 +164,7 @@ export function buildBasicUpdate(
   ) {
     data.peerMentions = draft.peerMentions;
   }
-  // 心跳间隔 / 子代理默认模型：与插件 doCfg 同语义——trim 后发送，留空 = null（清空）。
+  // Heartbeat interval / default subagent model: same semantics as the plugin doCfg — send after trim, empty = null (clear).
   const heartbeat = draft.heartbeatEvery.trim();
   if (heartbeat !== (team.heartbeatEvery || '').trim()) data.heartbeatEvery = heartbeat;
   const subagent = draft.subagentModel.trim();
@@ -172,7 +172,7 @@ export function buildBasicUpdate(
   return { ...data, ...diffLlmTuning(pickLlmTuning(team), llmDraft) };
 }
 
-/** 未归属任何团队的 Worker（团队引用集按 leaderName + workerNames 计）。 */
+/** Workers not belonging to any team (team reference set counts leaderName + workerNames). */
 export function standaloneWorkers(
   teams: TeamResponse[] | undefined,
   workers: WorkerResponse[] | undefined,
@@ -185,7 +185,7 @@ export function standaloneWorkers(
   return (workers ?? []).filter((worker) => !referenced.has(worker.name));
 }
 
-/** 并入未归属 Worker：保留原成员，仅追加。 */
+/** Merge in unassigned Workers: keep existing members, append only. */
 export function mergeMember(rows: TeamMemberRow[], worker: WorkerResponse): TeamMemberRow[] {
   if (rows.some((row) => row.name === worker.name)) return rows;
   return [
@@ -210,12 +210,12 @@ export function skillBaseline(workers: WorkerResponse[]): SkillMatrix {
   return baseline;
 }
 
-/** 草稿优先、未触碰的行走服务端基线。 */
+/** Draft wins; untouched rows use the server baseline. */
 export function skillValuesFor(draft: SkillMatrix, baseline: SkillMatrix, name: string): string[] {
   return draft[name] ?? baseline[name] ?? [];
 }
 
-/** 矩阵列 = 目录 ∪ 各成员已分配（目录里被删的残留也要能看见）。 */
+/** Matrix columns = catalog ∪ each member's assigned (leftovers deleted from the catalog must stay visible). */
 export function skillColumns(catalogNames: string[], draft: SkillMatrix, baseline: SkillMatrix): string[] {
   const all = new Set<string>(catalogNames);
   for (const name of Object.keys(baseline)) {
@@ -227,7 +227,7 @@ export function skillColumns(catalogNames: string[], draft: SkillMatrix, baselin
   return [...all].sort((a, b) => a.localeCompare(b));
 }
 
-/** 只输出真正改动的行（集合比较，顺序无关）。 */
+/** Output only rows that actually changed (set comparison, order-independent). */
 export function diffSkillAssignments(
   baseline: SkillMatrix,
   draft: SkillMatrix,

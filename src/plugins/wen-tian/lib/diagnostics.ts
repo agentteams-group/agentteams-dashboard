@@ -77,7 +77,7 @@ export function buildChecks(args: {
   const { cluster, version, workers, teams, humans, infra } = args;
   const checks: CheckResult[] = [];
 
-  // 1. 部署模式识别
+  // 1. Deployment mode detection
   checks.push({
     id: 'deployment-mode',
     label: $t('plugins.wen-tian.lib.diagnostics.buildChecks.1'),
@@ -89,7 +89,7 @@ export function buildChecks(args: {
       : $t('plugins.wen-tian.lib.diagnostics.buildChecks.4'),
   });
 
-  // 2. 组件健康 (Worker / 团队 / Human)
+  // 2. Component health (Worker / team / Human)
   const componentTotals = [
     { name: 'Workers', count: cluster?.totalWorkers ?? 0 },
     { name: $t('plugins.wen-tian.lib.diagnostics.buildChecks.5'), count: cluster?.totalTeams ?? 0 },
@@ -106,7 +106,7 @@ export function buildChecks(args: {
         : $t('plugins.wen-tian.lib.diagnostics.buildChecks.9', zeroComponents.map((c) => c.name).join($t('plugins.wen-tian.lib.diagnostics.buildChecks.8'))),
   });
 
-  // 3. 版本一致性 (Controller / Dashboard)
+  // 3. Version consistency (Controller / Dashboard)
   checks.push({
     id: 'version-consistency',
     label: $t('plugins.wen-tian.lib.diagnostics.buildChecks.10'),
@@ -114,7 +114,7 @@ export function buildChecks(args: {
     detail: analyzeVersion(version, cluster),
   });
 
-  // 4. Worker Phase 分布
+  // 4. Worker Phase distribution
   const { distribution, failures } = analyzeWorkers(workers);
   const failedCount = distribution.Failed ?? 0;
   const pendingCount = distribution.Pending ?? 0;
@@ -139,7 +139,7 @@ export function buildChecks(args: {
     detail: workerDetail,
   });
 
-  // 5. 团队 / Human phase 兜底
+  // 5. Team / Human phase fallback
   const degradedTeams = teams.filter((t) => t.phase === 'Degraded' || t.phase === 'Failed').length;
   const failedHumans = humans.filter((h) => h.phase === 'Failed').length;
   checks.push({
@@ -152,7 +152,7 @@ export function buildChecks(args: {
         : $t('plugins.wen-tian.lib.diagnostics.buildChecks.18', degradedTeams, failedHumans),
   });
 
-  // 6. 基础设施连通性
+  // 6. Infrastructure connectivity
   const minioOk = !!infra?.minio?.healthy;
   const matrixOk = !!infra?.matrix?.healthy;
   const higressOk = !!infra?.higress?.healthy;
@@ -166,7 +166,7 @@ export function buildChecks(args: {
       : `MinIO ${minioOk ? '✓' : '✗'} · Matrix ${matrixOk ? '✓' : '✗'} · Higress ${higressOk ? '✓' : '✗'}`,
   });
 
-  // 7. 严重等级汇总
+  // 7. Severity summary
   const errorCount = checks.filter((c) => c.severity === 'error').length;
   const warnCount = checks.filter((c) => c.severity === 'warn').length;
   checks.push({

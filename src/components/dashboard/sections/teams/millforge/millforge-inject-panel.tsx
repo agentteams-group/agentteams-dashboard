@@ -1,9 +1,9 @@
 'use client';
 
-// 千锻注入面板——注入模式（更新已选 Worker / 新建 Worker 并注入）+ mapping
-// 逐角色选现有 worker / create_workers 行（name/role/model）+ apply soul 开关
-// + 注入按钮；结果表逐 worker 状态（souls/created 逐项 + partial），覆盖前
-// 的 SOUL 冲突须显式确认。写入 Worker CR（Controller PUT/POST /workers）。
+// MillForge inject panel — inject mode (update selected Workers / create Workers and inject) + mapping
+// picking an existing worker per role / create_workers rows (name/role/model) + apply soul switch
+// + inject button; the result table shows per-worker status (souls/created itemized + partial); SOUL conflicts
+// before overwrite require explicit confirmation. Writes the Worker CR (Controller PUT/POST /workers).
 
 import { AlertTriangle, CheckCircle2, Loader2, MinusCircle, XCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -87,7 +87,7 @@ export function MillforgeInjectPanel({
   core: MillforgeCore;
   workers: WorkerResponse[];
   teamName: string;
-  /** 新建 Worker 行的模型候选（与 Worker 模型编辑同源；空 = 纯自由输入）。 */
+  /** Model candidates for new Worker rows (same source as Worker model editing; empty = pure free input). */
   modelAliases?: readonly string[];
 }) {
   const {
@@ -315,7 +315,7 @@ export function MillforgeInjectPanel({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="h-8 text-xs">Worker</TableHead>
+                  <TableHead className="h-8 text-xs">{$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.44')}</TableHead>
                   <TableHead className="h-8 text-xs">{$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.23')}</TableHead>
                   <TableHead className="h-8 text-xs">{$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.24')}</TableHead>
                   <TableHead className="h-8 text-xs">{$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.25')}</TableHead>
@@ -359,7 +359,7 @@ export function MillforgeInjectPanel({
                             onClick={async () => {
                               const ok = await rollbackSoul(row.target);
                               if (ok) {
-                                // 回滚成功即刷新历史（后端已记录 rollback）。
+                                // Refresh history right after a successful rollback (backend already recorded the rollback).
                                 void core.loadInjections();
                               }
                             }}

@@ -361,8 +361,8 @@ function ProjectCard({
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <p className="text-sm font-semibold">{project.name}</p>
-            {/* 项目 meta 编辑入口（仅 Controller API 项目有 meta 端点；
-                405/404 → 入口自隐藏） */}
+            {/* Project meta edit entry (only Controller API projects have the meta endpoint;
+                405/404 → the entry hides itself) */}
             {project.source === 'api' && (
               <MetaEditorEntry
                 kind="project"
@@ -396,7 +396,7 @@ function ProjectCard({
           {project.workers.length > 0 && (
             <span className="flex items-center gap-1">
               <Users className="h-3 w-3" />
-              {project.workers.length} Worker
+              {project.workers.length} {$t('components.dashboard.sections.tasks-section.ProjectCard.7')}
             </span>
           )}
           {inProgress > 0 && (
@@ -515,9 +515,9 @@ export function TasksSection() {
   const archivedRoomIds = useMemo(() => new Set(archivedRooms.data?.rooms.map(room => room.room_id) ?? []), [archivedRooms.data]);
   const clearTasks = useTaskStore((s) => s.clearTasks);
 
-  // D5 双轨：主源 = Controller projects/workflow API（standardized），
-  // 降级 = MinIO 直读看板（API 未部署/Controller 故障时 fallback）。
-  // Matrix 实时事件（useTaskStore）作为叠加层两轨共享。
+  // D5 dual track: primary source = Controller projects/workflow API (standardized),
+  // fallback = board read directly from MinIO (when the API is not deployed / Controller fails).
+  // Matrix real-time events (useTaskStore) are an overlay shared by both tracks.
   const apiBoard = useApiTaskBoard();
   const minioBoard = useMergedTaskBoard({
     refetchInterval: 5000,
@@ -599,17 +599,17 @@ export function TasksSection() {
   >(TASKS_PROJECT_KEY, null, isProjectIdOrNone);
   const [reloadKey, setReloadKey] = useState(0);
 
-  // 项目视图左栏排序（9/16 装验反馈第 2/3/4 轮：左栏项目要能按时间排序）。
-  // 9/16 真机 E2E 定位：独立 ProjectsSection 已并入任务看板（nav-items 注释
-  // 「项目视图已并入任务看板」），修复必须落在本视图——与插件 WorkflowBoard
-  // 同款语义（时间新→旧 默认）。
+  // Left column ordering in the project view (9/16 install-verification feedback rounds 2/3/4: left column projects must be sortable by time).
+  // 9/16 real-machine E2E finding: the standalone ProjectsSection has been merged into the task board (nav-items comment
+  // "project view merged into the task board"), so the fix must land in this view: same semantics as the plugin
+  // WorkflowBoard (newest → oldest by default).
   const [projSort, setProjSort] = useState<'time_desc' | 'time_asc' | 'name'>(
     'time_desc',
   );
-  // 9/17 装验第 7 轮：controller projectSummary 无时间戳（源码实锤：struct
-  // 仅 6 字段）且 proj-<uuid> 无内嵌日期 → 时间排序对 API 项目无数据可用，
-  // 静默退化为名称序。兜底第三源 = 项目房间最后一条消息 ts（与插件
-  // projectActivityTs 同款语义，60s 缓存，limit 1）；名称排序时零请求。
+  // 9/17 install-verification round 7: controller projectSummary has no timestamp (confirmed in source: the struct
+  // has only 6 fields) and proj-<uuid> embeds no date → time sorting has no data for API projects
+  // and silently degrades to name order. Third fallback source = ts of the project room's last message (same semantics as
+  // the plugin's projectActivityTs, 60s cache, limit 1); zero requests when sorting by name.
   const roomTs = useProjectRoomTimestamps(board.projects, projSort !== 'name');
   const sortedProjects = useMemo(() => {
     const list = [...board.projects];
@@ -619,7 +619,7 @@ export function TasksSection() {
       }
       const ta = (a.completedAt ?? a.createdAt) || roomTs.get(a.runId) || 0;
       const tb = (b.completedAt ?? b.createdAt) || roomTs.get(b.runId) || 0;
-      // 无时间戳的条目垫底（与 projects-section/artifacts-section 同款语义）
+      // Entries without timestamps sink to the bottom (same semantics as projects-section/artifacts-section)
       if (!ta && !tb) return a.name.localeCompare(b.name, 'en');
       if (!ta) return 1;
       if (!tb) return -1;
@@ -639,7 +639,7 @@ export function TasksSection() {
   // while rendering a different component" when the dashboard shell (the
   // section guard effect at agent-teams-dashboard line 151-178) re-rendered
   // concurrently, and tripped the task section into an empty render that
-  // looked like "first click on 任务看板 doesn't switch". The mount-only
+  // looked like "first click on the task board doesn't switch". The mount-only
   // effect solves both: store mutation happens post-commit, and any pending
   // key only fires on the first mount of TasksSection (mount-only deps).
   useEffect(() => {
@@ -684,9 +684,9 @@ export function TasksSection() {
   // picks one explicitly.
   const effectiveProjectId = selectedProjectId ?? board.projects[0]?.runId ?? null;
 
-  // 恢复的选中项目若已不在看板（项目被删/改名），清除持久化值——否则每次
-  // 刷新都会闪现第一个项目再兜底，脏 id 还会被反复重新持久化。等 board 有
-  // 数据再判定（加载中 projects 为空，不误清合法存储值；见
+  // If the restored selected project is no longer on the board (deleted/renamed), clear the persisted value: otherwise every
+  // refresh would flash the first project before falling back, and the dirty id would keep being re-persisted. Judge only once board
+  // has data (projects is empty while loading, so valid stored values are not wrongly cleared; see
   // task-selectors.isStaleProjectSelection）。
   useEffect(() => {
     if (isStaleProjectSelection(selectedProjectId, board.projects.map((p) => p.runId))) {
@@ -800,7 +800,7 @@ export function TasksSection() {
                 {$t('components.dashboard.sections.tasks-section.TasksSection.9')}
               </p>
               <p className="text-muted-foreground">
-                Bucket <code className="font-mono">{minioBoard.bucket}</code>{$t('components.dashboard.sections.tasks-section.TasksSection.10')}
+                {$t('components.dashboard.sections.tasks-section.TasksSection.41')} <code className="font-mono">{minioBoard.bucket}</code>{$t('components.dashboard.sections.tasks-section.TasksSection.10')}
                 <code className="font-mono">shared/tasks/, shared/projects/, agents/*/task-history.json</code>
                 {minioBoard.matchedPrefixes.length > 0 && (
                   <>
@@ -897,14 +897,14 @@ export function TasksSection() {
       }} />
 
       {/* View: Projects (cards + selected project plan)
-          9/17 装验反馈 G4：row 容器固定撑满剩余屏高（round-4 同 220px
-          顶部偏移常量）——双栏各自内部滚动，滚到底不再带着整页往下滚
-          （overscroll-contain 双保险）。
-          9/17 验收第六轮：补 lg:grid-rows-[minmax(0,1fr)]——只给容器固定
-          高度时隐式行仍是 auto 轨道，子元素 h-full 百分比对 auto 轨道
-          解析失败（退化为内容高度），右栏 scroller 因此没有约束高度=
-          不可滚动（上一装验轮反馈「右边无法滚动」根因）。minmax(0,1fr)
-          让唯一行=容器全高（定高），h-full 链才逐级成立。 */}
+          9/17 install-verification feedback G4: the row container is fixed to fill the remaining screen height (same 220px
+          top offset constant as round-4): both columns scroll internally, and scrolling to the bottom no longer drags the whole page
+          (overscroll-contain as a second safeguard).
+          9/17 acceptance round six: add lg:grid-rows-[minmax(0,1fr)]: with only a fixed
+          container height, the implicit row is still an auto track, and child h-full percentages
+          fail to resolve against auto tracks (degrading to content height), so the right scroller had no constrained height =
+          not scrollable (root cause of the previous round's "right side won't scroll" feedback). minmax(0,1fr)
+          makes the single row = full container height (definite), so the h-full chain holds at each level. */}
       {view === 'projects' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:h-[calc(100vh-220px)] lg:grid-rows-[minmax(0,1fr)]">
           <div className="lg:col-span-1 space-y-3 lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
@@ -940,7 +940,7 @@ export function TasksSection() {
                     </SelectContent>
                   </Select>
                 </div>
-                {/* 左栏独立滚动（9/16 装验反馈：左栏列表要独立滚动条） */}
+                {/* Left column scrolls independently (9/16 install-verification feedback: the left list needs its own scrollbar) */}
                 <div className="max-h-[calc(100vh-220px)] min-h-[120px] space-y-2 overflow-y-auto p-3">
                   {sortedProjects.map((p) => (
                     <ProjectCard
@@ -959,10 +959,10 @@ export function TasksSection() {
           <div className="lg:col-span-2 lg:h-full">
             {selectedProject ? (
               <Card className="glass-card lg:h-full lg:min-h-0">
-                {/* G4（9/17 装验反馈）：row 已固定撑满屏高 → 右栏详情
-                    直接 h-full 顶满行高（Card py-6 自带上下留白），
-                    内部滚动 + overscroll-contain 止滚轮连锁。移动端
-                    保持旧 max-h（无固定行高）。 */}
+                {/* G4 (9/17 install-verification feedback): row already fixed to screen height → right detail
+                    just uses h-full to fill the row height (Card py-6 provides vertical padding),
+                    internal scroll + overscroll-contain stops scroll chaining. Mobile
+                    keeps the old max-h (no fixed row height). */}
                 <div className="max-h-[calc(100vh-260px)] lg:max-h-none lg:h-full overflow-y-auto overscroll-contain">
                 <CardContent className="p-5 space-y-4">
                   <div className="space-y-1">

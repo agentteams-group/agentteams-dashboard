@@ -1,13 +1,13 @@
 'use client';
 
-// ── 2D 图谱子组件（v4：簇矩形块 + 缩放/平移 + 聚焦）──────────────────────
-// 第 12 轮（装验反馈 9/18 晚「2D 很乱、不够直观、看不清楚」）：
-//   ① 布局=簇矩形块（clusterGridLayout）：hub 横幅置顶 + 成员网格，
-//      块间大留白，标签水平直排永不重叠（网格保证）——直观=「文件夹」；
-//   ② 跨簇边收敛为块-块单线（hub 中心连线、簇对去重）——毛球消失；
-//   ③ 簇轮廓虚线框 = 簇分离视觉锚；
-//   ④ 缩放/平移/聚焦/悬停高亮/Esc 交互与 v3 一致（wheel 锚点缩放 0.25×–8×）。
-// （自 knowledge-section.tsx 拆分，A5 纯重构。）
+// ── 2D graph subcomponent (v4: cluster rectangle blocks + zoom/pan + focus) ──────────────────────
+// Round 12 (install-check feedback 9/18 evening "2D is messy, not intuitive, hard to read"):
+//   ① Layout = cluster rectangle blocks (clusterGridLayout): hub banner on top + member grid,
+//      large gaps between blocks, labels laid out horizontally and never overlapping (grid guarantees it) — intuitive = "folders";
+//   ② Cross-cluster edges converge into one block-to-block line (hub center link, cluster pairs deduplicated) — hairball gone;
+//   ③ Dashed cluster outline box = visual anchor for cluster separation;
+//   ④ Zoom/pan/focus/hover highlight/Esc interactions same as v3 (wheel anchor zoom 0.25×–8×).
+// (Split from knowledge-section.tsx, A5 pure refactor.)
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { nd_virtual } from './shared';
@@ -37,21 +37,21 @@ export function KnowledgeGraph({
   nodes: GNode[];
   edges: GEdge[];
   pos: Map<string, { x: number; y: number }>;
-  /** 节点 id → chip 尺寸（v4 矩形 chip 渲染）。 */
+  /** Node id → chip size (v4 rectangular chip rendering). */
   size: Map<string, { w: number; h: number }>;
-  /** 簇块包围盒（v4 虚线框）。 */
+  /** Cluster block bounding box (v4 dashed box). */
   blocks: ClusterBlock[];
   view: RadialView;
   onSelect: (_path: string, _agent?: string) => void;
-  /** 聚合模式：按 Worker 着色（插件 agentLegend 同款）。 */
+  /** Aggregate mode: color by Worker (same as plugin agentLegend). */
   agentPalette?: { name: string; color: string }[];
-  /** 节点 id → 所属簇 hub id（clusterGridLayout 产出，聚焦归属）。 */
+  /** Node id → owning cluster hub id (produced by clusterGridLayout, for focus membership). */
   sectorOf?: Map<string, string>;
-  /** 簇 hub id 列表（聚焦目标 + 虚线框顺序）。 */
+  /** Cluster hub id list (focus targets + dashed box order). */
   hubs?: string[];
 }) {
   const [hover, setHover] = useState<number | null>(null);
-  // v3：当前视野（初始=自适应 view）、聚焦目标、拖拽态。
+  // v3: current viewport (initial = auto-fit view), focus target, drag state.
   const [vb, setVb] = useState<RadialView>(view);
   const [focus, setFocus] = useState<FocusTarget | null>(null);
   const [panning, setPanning] = useState(false);
@@ -61,8 +61,8 @@ export function KnowledgeGraph({
   const animRaf = useRef(0);
   const dragRef = useRef<{ startX: number; startY: number; vb0: RadialView; moved: boolean } | null>(null);
 
-  // 布局换图（切 Worker/聚合）→ 重置缩放与聚焦（render 阶段状态调整——
-  // React 文档「adjusting state when props change」模式，非 effect setState）。
+  // Layout swap (switch Worker/aggregate) → reset zoom and focus (state adjustment during render —
+  // the React docs "adjusting state when props change" pattern, not setState in an effect).
   const layoutSig = `${view.minX},${view.minY},${view.width},${view.height}#${pos.size}`;
   const [layoutSigRef, setLayoutSigRef] = useState(layoutSig);
   if (layoutSig !== layoutSigRef) {
@@ -70,7 +70,7 @@ export function KnowledgeGraph({
     setVb(view);
     setFocus(null);
   }
-  // 事件处理器/动画帧读 ref 镜像（effect 同步，不在 render 阶段写 ref）。
+  // Event handlers/animation frames read ref mirrors (synced in effects, no ref writes during render).
   useEffect(() => { vbRef.current = vb; });
   useEffect(() => { focusRef.current = focus; });
 
@@ -97,14 +97,14 @@ export function KnowledgeGraph({
   }, [cancelAnim]);
   useEffect(() => cancelAnim, [cancelAnim]);
 
-  // 簇根集合：优先 radialLayout hubs；缺省回退 virtual 根。
+  // Cluster root set: prefer radialLayout hubs; otherwise fall back to virtual roots.
   const hubSet = useMemo(
     () => new Set(hubs && hubs.length > 0 ? hubs : nodes.filter(nd_virtual).map((nd) => nd.id)),
     [hubs, nodes],
   );
-  // 聚焦根=virtual 簇根（分类根/Worker 根，非文件）→ 单击=聚焦簇。
-  // 伪根（无 virtual 根时取度数 top 文件当 hub）仍是文件 → 单击保持预览，
-  // 双击=聚焦其扇区（hubSet 分支）——否则无根图谱全节点都点不开预览。
+  // Focused root = virtual cluster root (category root/Worker root, not a file) → single click = focus cluster.
+  // A pseudo root (top-degree file used as hub when there is no virtual root) is still a file → single click keeps preview,
+  // double click = focus its sector (hubSet branch) — otherwise no node in a rootless graph could open a preview.
   const focusHubSet = useMemo(
     () => new Set([...hubSet].filter((id) => {
       const nd = nodes.find((x) => x.id === id);
@@ -113,7 +113,7 @@ export function KnowledgeGraph({
     [hubSet, nodes],
   );
 
-  // 聚焦集：扇区=全成员；节点=节点+一度邻接。
+  // Focus set: sector = all members; node = node + first-degree neighbors.
   const focusSet = useMemo<Set<string> | null>(() => {
     if (!focus) return null;
     const s = new Set<string>();
@@ -157,7 +157,7 @@ export function KnowledgeGraph({
     animateTo(focusView(pts) ?? view, 320);
   }, [nodes, edges, pos, sectorOf, view, animateTo, cancelAnim]);
 
-  // Esc 退出聚焦。
+  // Esc exits focus.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && focusRef.current) applyFocus(null);
@@ -166,8 +166,8 @@ export function KnowledgeGraph({
     return () => window.removeEventListener('keydown', onKey);
   }, [applyFocus]);
 
-  // wheel 缩放：原生 non-passive 监听（React 合成 onWheel 为 passive，
-  // preventDefault 无效 → 页面会跟着滚）。
+  // wheel zoom: native non-passive listener (React's synthetic onWheel is passive,
+  // preventDefault has no effect → the page would scroll along).
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
@@ -192,7 +192,7 @@ export function KnowledgeGraph({
           }
         }
       } catch {
-        /* jsdom：锚点回退视野中心 */
+        /* jsdom: anchor falls back to viewport center */
       }
       const w1 = vb0.width * factor;
       const h1 = vb0.height * factor;
@@ -213,7 +213,7 @@ export function KnowledgeGraph({
     animateTo(clampZoomView({ minX: cx - w1 / 2, minY: cy - h1 / 2, width: w1, height: h1 }, view), 160);
   }, [animateTo, view]);
 
-  // 拖拽平移（位移 <4px 视为背景单击 → 退出聚焦）。
+  // Drag to pan (displacement <4px counts as a background click → exit focus).
   const onSvgMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0) return;
     cancelAnim();
@@ -233,7 +233,7 @@ export function KnowledgeGraph({
       const ctm = svg.getScreenCTM();
       if (ctm && ctm.a) scale = 1 / ctm.a;
     } catch {
-      /* 回退 bounding rect 换算 */
+      /* fall back to bounding rect conversion */
     }
     if (!panning) setPanning(true);
     setVb({ ...d.vb0, minX: d.vb0.minX - dx * scale, minY: d.vb0.minY - dy * scale });
@@ -255,8 +255,8 @@ export function KnowledgeGraph({
     }
     return set;
   }, [hover, edges]);
-  // 跨簇边收敛：同簇对只画一条 hub→hub 线（块-块语义），簇内边=节点级。
-  // 注意：必须在空态 early return 之前（hook 顺序铁律）。
+  // Cross-cluster edge convergence: only one hub→hub line per cluster pair (block-to-block); intra-cluster edges are node-level.
+  // Note: must be before the empty-state early return (hook order is an iron rule).
   const crossHubEdges = useMemo(() => {
     const seen = new Set<string>();
     const out: Array<{ i: number; a: string; b: string }> = [];
@@ -271,7 +271,7 @@ export function KnowledgeGraph({
     });
     return out;
   }, [edges, nodes, sectorOf]);
-  // v4：网格布局标签永不重叠 → 全节点恒挂标签（不再薄化/白名单）。
+  // v4: grid layout labels never overlap → every node always has a label (no more thinning/allowlist).
   if (nodes.length === 0) {
     return <p className="p-4 text-xs text-muted-foreground">{$t('components.dashboard.sections.knowledge.graph-2d.KnowledgeGraph.1')}</p>;
   }
@@ -308,7 +308,7 @@ export function KnowledgeGraph({
         onMouseUp={onSvgMouseUp}
         onMouseLeave={() => { dragRef.current = null; setPanning(false); }}
       >
-        {/* ③ 簇块虚线框（簇分离视觉锚，替代 v3 扇区边界弧）。 */}
+        {/* ③ Dashed cluster boxes (visual anchor for cluster separation, replaces v3 sector boundary arcs). */}
         {blocks.map((b) => (
           <rect
             key={`blk-${b.hubId}`}
@@ -325,11 +325,11 @@ export function KnowledgeGraph({
             strokeDasharray="4 5"
           />
         ))}
-        {/* ②a 簇内边：节点级（chip 之下，悬停邻边高亮）。 */}
+        {/* ②a Intra-cluster edges: node-level (under chips, adjacent edges highlight on hover). */}
         {edges.map((e, i) => {
           const sa = sectorOf?.get(nodes[e.s].id) ?? nodes[e.s].id;
           const sb = sectorOf?.get(nodes[e.t].id) ?? nodes[e.t].id;
-          if (sa !== sb) return null; // 跨簇边走下面的 hub 线层
+          if (sa !== sb) return null; // cross-cluster edges go to the hub line layer below
           const a = pos.get(nodes[e.s].id);
           const b = pos.get(nodes[e.t].id);
           if (!a || !b) return null;
@@ -347,7 +347,7 @@ export function KnowledgeGraph({
             />
           );
         })}
-        {/* ②b 跨簇边：簇对去重后的 hub→hub 块级单线（v4 毛球治理）。 */}
+        {/* ②b Cross-cluster edges: one block-level hub→hub line after deduplicating cluster pairs (v4 hairball fix). */}
         {crossHubEdges.map(({ a, b }) => {
           const pa = pos.get(a);
           const pb = pos.get(b);
@@ -366,7 +366,7 @@ export function KnowledgeGraph({
             />
           );
         })}
-        {/* ① 节点=矩形 chip（标签恒显，网格保证不重叠；悬停=描边加粗+邻接保留）。 */}
+        {/* ① Nodes = rectangular chips (labels always shown, grid guarantees no overlap; hover = thicker stroke + neighbors kept). */}
         {nodes.map((node, i) => {
           const p = pos.get(node.id);
           const s = size.get(node.id);
@@ -375,7 +375,7 @@ export function KnowledgeGraph({
           const dim = dimmed(node.id);
           const hovered = hover === i;
           const active = hover == null || adjacent.has(i);
-          // 12.12：截断按 CJK 加权宽逐字累加（与 chipWidth 同口径），不再一律 / FONT_W。
+          // 12.12: truncation accumulates CJK-weighted width character by character (same measure as chipWidth), no longer a flat / FONT_W.
           let usedW = 0;
           let maxChars = 0;
           for (let ci = 0; ci < node.label.length; ci += 1) {
@@ -394,7 +394,7 @@ export function KnowledgeGraph({
               onMouseEnter={() => setHover(i)}
               onMouseLeave={() => setHover(null)}
               onClick={(e) => {
-                e.stopPropagation(); // 不触发 svg 背景逻辑（退出聚焦）
+                e.stopPropagation(); // don't trigger the svg background logic (exit focus)
                 if (focusHubSet.has(node.id)) {
                   applyFocus({ kind: 'sector', hubId: node.id });
                   return;
@@ -439,7 +439,7 @@ export function KnowledgeGraph({
           );
         })}
       </svg>
-      {/* ② 聚焦 chip（点按退出）。 */}
+      {/* ② Focus chip (click to exit). */}
       {focus && (
         <button
           type="button"
@@ -449,7 +449,7 @@ export function KnowledgeGraph({
           {$t('components.dashboard.sections.knowledge.graph-2d.KnowledgeGraph.4', focusLabel ?? $t('components.dashboard.sections.knowledge.graph-2d.KnowledgeGraph.3'))}
         </button>
       )}
-      {/* ① 缩放控制。 */}
+      {/* ① Zoom controls. */}
       <div className="absolute right-2 top-2 flex flex-col gap-1">
         <button type="button" onClick={() => zoomBy(1 / 1.5)} title={$t('components.dashboard.sections.knowledge.graph-2d.KnowledgeGraph.5')} aria-label={$t('components.dashboard.sections.knowledge.graph-2d.KnowledgeGraph.6')}
           className="h-6 w-6 rounded-md border border-border bg-background/85 text-sm leading-none hover:bg-accent">{$t('components.dashboard.sections.knowledge.graph-2d.KnowledgeGraph.7')}</button>

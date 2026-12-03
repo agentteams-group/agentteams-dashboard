@@ -15,7 +15,7 @@ export type { CheckResult } from './lib/diagnostics';
 export { DiagnosisReport } from './diagnosis-report';
 
 /**
- * 问天 (WenTian) — bundled plugin: runtime diagnostic assistant.
+ * WenTian (问天) — bundled plugin: runtime diagnostic assistant.
  *
  * Three extension points:
  *   - sidebar-menu : "问天诊断" entry (Stethoscope icon)
@@ -85,7 +85,7 @@ function createHealthWidget(api: DashboardPluginApi) {
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div>
                   <div className="text-xl font-bold">{cluster?.totalWorkers ?? 0}</div>
-                  <div className="text-xs text-muted-foreground">Workers</div>
+                  <div className="text-xs text-muted-foreground">{$t('plugins.wen-tian.index.createHealthWidget.6')}</div>
                 </div>
                 <div>
                   <div className="text-xl font-bold">{cluster?.totalTeams ?? 0}</div>
@@ -93,7 +93,7 @@ function createHealthWidget(api: DashboardPluginApi) {
                 </div>
                 <div>
                   <div className="text-xl font-bold">{cluster?.totalHumans ?? 0}</div>
-                  <div className="text-xs text-muted-foreground">Humans</div>
+                  <div className="text-xs text-muted-foreground">{$t('plugins.wen-tian.index.createHealthWidget.7')}</div>
                 </div>
               </div>
               <Button

@@ -58,7 +58,7 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Login failed');
+        throw new Error(data.error || $t('components.auth.login-page.LoginPage.20'));
       }
 
       // Store Matrix auto-login result if available
@@ -69,7 +69,7 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
       // Small delay to ensure cookie is fully persisted before reload
       setTimeout(() => onLoginSuccess?.(), 100);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      setError(err instanceof Error ? err.message : $t('components.auth.login-page.LoginPage.21'));
     } finally {
       setIsLoading(false);
     }
@@ -93,7 +93,7 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Login failed');
+        throw new Error(data.error || $t('components.auth.login-page.LoginPage.22'));
       }
 
       if (data.matrix?.accessToken) {
@@ -103,7 +103,7 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
       // Small delay to ensure cookie is fully persisted before reload
       setTimeout(() => onLoginSuccess?.(), 100);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      setError(err instanceof Error ? err.message : $t('components.auth.login-page.LoginPage.23'));
     } finally {
       setIsLoading(false);
     }
@@ -259,9 +259,9 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
               </>
             )}
           </Button>
-          {/* 登录页其余部分保持原样：只加一个「配置后端地址」按钮，
-              点击才跳转到 ?setup=1（异地/换机部署需要改地址时用）。
-              服务端 setup token 门控不变（ENFORCE=0 时免 token）。 */}
+          {/* The rest of the login page stays as is: just one "配置后端地址" button,
+              click it to jump to ?setup=1 (used when remote/new-machine deployment needs address changes).
+              Server-side setup token gating unchanged (no token needed when ENFORCE=0). */}
           <div className="pt-1 text-center">
             <Button
               type="button"

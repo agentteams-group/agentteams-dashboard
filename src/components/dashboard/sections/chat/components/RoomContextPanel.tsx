@@ -40,9 +40,9 @@ interface RoomContextPanelProps {
 }
 
 /**
- * 房间右侧悬浮的上下文面板（320px）：任务/成员/文件/话题共用一条
- * tab 头与关闭按钮，数据全部来自 AgentTeams 底座（Matrix + Controller），
- * <lg 统一收成右侧抽屉 —— 不再出现宽度 208/320/256~600 三套侧栏。
+ * Context panel floating on the right of a room (320px): tasks/members/files/threads share one
+ * tab header and close button; all data comes from the AgentTeams base (Matrix + Controller);
+ * below lg it collapses into a right drawer — no more three sidebar widths of 208/320/256~600.
  */
 export function RoomContextPanel({
   canSend = true,

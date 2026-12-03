@@ -44,7 +44,7 @@ export function ConnectionStatus({ isConnected, versionString, mode }: { isConne
       {isFetching && !data && <p className="mt-3 text-xs text-muted-foreground">{$t('components.dashboard.connection-status.ConnectionStatus.16')}</p>}
       {isError && <p className="mt-3 text-xs text-status-waiting">{$t('components.dashboard.connection-status.ConnectionStatus.17')}</p>}
       {error && !isConnected && <p className="mt-3 text-xs text-status-waiting">{error}</p>}
-      {versionString && <p className="mt-3 border-t border-border pt-2 text-xs text-muted-foreground">Core {versionString}</p>}
+      {versionString && <p className="mt-3 border-t border-border pt-2 text-xs text-muted-foreground">{$t('components.dashboard.connection-status.ConnectionStatus.18')} {versionString}</p>}
     </TooltipContent>
   </Tooltip>;
 }

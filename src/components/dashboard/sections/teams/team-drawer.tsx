@@ -1,9 +1,9 @@
 'use client';
 
-// 团队详情右侧抽屉（Sheet，560px / 窄屏全宽）——薄 chrome 包装：
-// Sheet 头（名称 / 阶段 / 就绪概览）+ TeamSettingsPanel（唯一实现，
-// 「团队与Agent」页内联详情复用同一面板，F7 单一数据源）。
-// 入口：团队表格行点击、卡片「详情」或团队名。
+// Right-side team detail drawer (Sheet, 560px / full width on narrow screens): thin chrome wrapper:
+// Sheet header (name / phase / readiness overview) + TeamSettingsPanel (single implementation,
+// the inline details on the "团队与Agent" page reuse the same panel, F7 single data source).
+// Entries: team table row click, card "details" or team name.
 
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { PhaseBadge } from '@/components/dashboard/phase-badge';
@@ -16,7 +16,7 @@ import { $t } from '@/lib/i18n';
 
 export type TeamDrawerProps = {
   team: TeamResponse | null;
-  /** 全部团队（判定未归属 Worker 的引用集）。 */
+  /** All teams (reference set for deciding unassigned Workers). */
   allTeams?: TeamResponse[];
   workers: WorkerResponse[];
   modelOptions: ModelSelectionOption[];
@@ -27,7 +27,7 @@ export type TeamDrawerProps = {
   onDeleted?: () => void;
 };
 
-/** 关闭时整棵子树不挂载：面板内查询/弹窗不会在列表页空跑。 */
+/** The whole subtree is not mounted when closed: queries/dialogs in the panel do not run idle on the list page. */
 export function TeamDrawer(props: TeamDrawerProps) {
   const { team, allTeams, workers, modelOptions, sessionIssue, userLevel, onOpenChange, onChanged, onDeleted } = props;
   if (!team) return null;
@@ -53,7 +53,7 @@ export function TeamDrawer(props: TeamDrawerProps) {
             {team.leaderName && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="truncate">Leader {team.leaderName}</span>
+                <span className="truncate">{$t('components.dashboard.sections.teams.team-drawer.TeamDrawer.3')} {team.leaderName}</span>
               </>
             )}
           </SheetDescription>

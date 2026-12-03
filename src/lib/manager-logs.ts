@@ -1,36 +1,36 @@
-// Manager 容器日志的纯函数：容器名推导 / 尾行数钳制 / 行格式化 / 错误分类。
-// 无 React / window 依赖，node 环境直测。
+// Pure functions for Manager container logs: container name derivation / tail count clamping / line formatting / error classification.
+// No React / window dependency, tested directly in a node environment.
 //
-// 端点 = GET /api/agentteams/managers/{name}/logs?tail=300（Dashboard 代理
-// Controller 的 Docker API `/docker/v1.41/containers/{container}/logs`）——
-// Controller 自身没有 manager 日志路由，只有 docker API 透传面。
+// Endpoint = GET /api/agentteams/managers/{name}/logs?tail=300 (Dashboard proxies the
+// Controller's Docker API `/docker/v1.41/containers/{container}/logs`) —
+// the Controller itself has no manager log route, only the docker API passthrough surface.
 
 import { ApiError } from '@/lib/api-error';
 
-/** 详情抽屉固定的尾行数（插件 ManagerLogsCard 同档）。 */
+/** Fixed tail count for the detail drawer (same tier as plugin ManagerLogsCard). */
 export const MANAGER_LOG_TAIL = 300;
-/** 服务端可接受的最大尾行数。 */
+/** Maximum tail count the server accepts. */
 export const MANAGER_LOG_TAIL_MAX = 2000;
 
 /**
- * Manager CR 名 → 容器名（对齐 controller `auth.ResourcePrefix.ManagerPodName`）：
- * `default` 用共享的 `agentteams-manager`（install 脚本/CMS 服务名兼容），其余
- * 用 `agentteams-manager-<name>`。前缀固定 `agentteams-`（Dashboard 现有
- * logs/[component] 白名单同口径——前端不感知自定义 AGENTTEAMS_RESOURCE_PREFIX）。
+ * Manager CR name → container name (aligned with controller `auth.ResourcePrefix.ManagerPodName`):
+ * `default` uses the shared `agentteams-manager` (compatible with install script/CMS service name), others
+ * use `agentteams-manager-<name>`. The prefix is fixed to `agentteams-` (same convention as the Dashboard's existing
+ * logs/[component] allowlist — the frontend is unaware of a custom AGENTTEAMS_RESOURCE_PREFIX).
  */
 export function managerContainerName(name: string): string {
   const trimmed = name.trim();
   return trimmed === 'default' ? 'agentteams-manager' : `agentteams-manager-${trimmed}`;
 }
 
-/** 尾行数钳制：缺省/非法 → 300，上限 2000。 */
+/** Tail count clamp: missing/invalid → 300, max 2000. */
 export function clampLogTail(raw: string | number | null | undefined): number {
   const parsed = typeof raw === 'number' ? raw : Number.parseInt(String(raw ?? ''), 10);
   if (!Number.isFinite(parsed) || parsed <= 0) return MANAGER_LOG_TAIL;
   return Math.min(Math.floor(parsed), MANAGER_LOG_TAIL_MAX);
 }
 
-/** 展示行（`timestamp message`；error 级别加 ❌）。空消息行丢弃，不臆造。 */
+/** Display line (`timestamp message`; error level adds ❌). Empty message lines are dropped, nothing invented. */
 export function formatManagerLogLines(
   lines: Array<{ timestamp?: string; level?: string; message?: string }> | null | undefined,
 ): string[] {
@@ -49,7 +49,7 @@ export function formatManagerLogLines(
 
 const TIMESTAMPED_LINE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?)\s(.*)$/;
 
-/** Docker 原始日志文本 → LogLine[]（timestamps=1 → 每行 `<ts> <msg>`）。 */
+/** Raw Docker log text → LogLine[] (timestamps=1 → each line `<ts> <msg>`). */
 export function parseManagerLogText(
   text: string,
   component: string,
@@ -67,7 +67,7 @@ export function parseManagerLogText(
   return lines;
 }
 
-/** 日志读取失败的可读分类：404/405 = 端点或容器不存在，403 = 无权，其余可重试。 */
+/** Readable classification of log read failures: 404/405 = endpoint or container missing, 403 = no permission, others retryable. */
 export type ManagerLogErrorKind = 'missing' | 'forbidden' | 'error';
 
 export function classifyManagerLogError(err: unknown): ManagerLogErrorKind {

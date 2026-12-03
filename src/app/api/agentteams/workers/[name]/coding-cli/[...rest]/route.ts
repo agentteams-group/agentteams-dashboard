@@ -5,13 +5,13 @@ import { isValidNameSegment } from '@/lib/skill-package';
 import { isCodingCliId } from '@/lib/coding-cli-presets';
 import { $t } from '@/lib/i18n';
 
-// B7 worker Coding CLI 白名单代理（#1360 消费）。
-// 纪律（与 channels 同）：仅固定路径转发，禁通用反代。
+// B7 worker Coding CLI allowlist proxy (consumed by #1360).
+// Discipline (same as channels): forward fixed paths only, no generic reverse proxy.
 //   GET  {cli}/settings
 //   PUT  {cli}/settings          — RBAC update worker
 //   POST {cli}/install           — RBAC update worker
 //   GET  {cli}/install/{task_id}
-// CLI 白名单：qwen-code、opencode、qoder。其余 rest 组合 400。
+// CLI allowlist: qwen-code, opencode, qoder. Other rest combinations get 400.
 
 interface Endpoint {
   method: 'GET' | 'POST';

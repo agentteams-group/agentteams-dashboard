@@ -97,7 +97,7 @@ function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () =>
         <SectionEmptyState
           icon={Bot}
           title={hasQuery ? $t('components.dashboard.sections.workers-section.EmptyState.1') : $t('components.dashboard.sections.workers-section.EmptyState.2')}
-          // 搜不到不等于一个都没有：筛选出来的空页不推「创建第一个」。
+          // Not found doesn't mean there are none: an empty page from filtering doesn't push "create the first one".
           action={hasQuery ? undefined : { label: $t('components.dashboard.sections.workers-section.EmptyState.3'), onClick: onCreate }}
         />
       </CardContent>
@@ -182,7 +182,7 @@ export function WorkersSection() {
   const [newWorker, setNewWorker] = useState<CreateWorkerRequest>({ name: '', runtime: 'codex' });
   const [editForm, setEditForm] = useState<WorkerEditForm>({});
   const [agentSpecs, setAgentSpecs] = useState<Array<{ name: string; description: string; version: string }>>([]);
-  // modelOptions 来自 useModelSelection（上方）——同源单一实现。
+  // modelOptions comes from useModelSelection (above) — a single implementation from one source.
 
   const filtered = useMemo(() => filterWorkers(workers, searchQuery), [workers, searchQuery]);
   const sorted = useMemo(() => sortWorkers(filtered, sortKey), [filtered, sortKey]);
@@ -334,7 +334,7 @@ export function WorkersSection() {
   // surface a toast.warning so the user knows the worker may fail to call LLMs,
   // but still let the mutation go through.
   const warnIfModelAliasUnbound = useCallback((model: string | undefined) => {
-    // F9②：会话不可用时数据未加载 ≠ 未配置——不误报"无可解析绑定"。
+    // F9②: when the session is unavailable, data not loaded ≠ not configured — don't falsely report "no resolvable binding".
     if (!model || sessionIssue || !aiRoutes || !providers) return;
     const bindings = buildModelBindings([model], aiRoutes, providers);
     if (hasUnavailableModelAliases([model], bindings)) {

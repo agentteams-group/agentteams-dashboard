@@ -1,32 +1,32 @@
 import { $t } from '@/lib/i18n';
-// 工具执行安全（approval_level）Docker 数据面 —— workbench 插件同款
-// （agentteams_connector/router.py L3984-4360 移植，9/18 装验定案「照插件做」）。
+// Tool execution safety (approval_level) Docker data plane — same as the workbench plugin
+// (ported from agentteams_connector/router.py L3984-4360; 9/18 install check decided "follow the plugin").
 //
-// 为什么需要这条数据面：
-//   Controller >= #1216 才有 GET/PUT /api/v1/workers/{name}/approval（L2 团队
-//   scope 读写）；旧 Controller（如生产 v1.2.3）该路由 404。插件在 1.2.4 之前
-//   L1 可见可改，靠的就是下面这条 Controller Docker 代理通道——旧 Controller
-//   即开即用。dashboard 与插件持同一 agentteams-admin SA token（投影 SA），
-//   Docker 代理权限相同（GET/HEAD 恒放行；POST exec 两跳放行——插件实测）。
+// Why this data plane is needed:
+//   Only Controller >= #1216 has GET/PUT /api/v1/workers/{name}/approval (L2 team
+//   scoped read/write); old Controllers (e.g. production v1.2.3) 404 on that route. Before 1.2.4 the plugin's
+//   L1 view/edit relied on the Controller Docker proxy channel below — works out of the box with old
+//   Controllers. dashboard and plugin hold the same agentteams-admin SA token (projected SA), with identical
+//   Docker proxy permissions (GET/HEAD always allowed; POST exec two-hop allowed — verified with the plugin).
 //
-// 读（L1）：archive 直读容器 agent.json（与 KB v2 知识库同通道）：
+// Read (L1): archive read of the container's agent.json directly (same channel as KB v2 knowledge base):
 //   GET {controller}/docker/v1.41/containers/agentteams-worker-{name}/archive?path=
 //       /root/agentteams-fs/agents/{name}/.qwenpaw/workspaces/default/agent.json
-//   （.copaw 布局兜底；候选 HEAD 探测 + 30min 缓存——插件同款）
-//   注意：读的是 app 落盘的持久值。qwenpaw app 改 running-config 时经 per-file
-//   path lock 写回 agent.json，live 值与持久值一致（#1216 pr-body 实锤）。
+//   (.copaw layout fallback; candidate HEAD probing + 30min cache — same as plugin)
+//   Note: this reads the value persisted by the app. When the qwenpaw app changes running-config it writes agent.json via a per-file
+//   path lock, so live and persisted values agree (confirmed in #1216 pr-body).
 //
-// 写（L1）：exec 容器内 python（/opt/venv/qwenpaw/bin/python）：
+// Write (L1): exec python inside the container (/opt/venv/qwenpaw/bin/python):
 //   GET http://127.0.0.1:8088/api/workspace/running-config
-//   → 只改 approval_level 单字段 → 整对象 PUT 回（上游 PUT 持久化收到的
-//     完整对象，部分体抹字段——#1216 同款安全写）→ live 热加载（schedule_
-//     agent_reload 无需重启）→ agent.json 落盘 → push_loop(5s) 同步 MinIO。
-//   exec stdout 被 Docker 代理吞（插件实测）→ 结果写容器 /tmp 文件 +
-//   archive 回读轮询（15s 上限）→ 读 agent.json 验证 → rm 临时文件。
+//   → change only the approval_level field → PUT the whole object back (upstream PUT persists exactly the
+//     object received; a partial body would erase fields — same safe write as #1216) → live hot reload (schedule_
+//     agent_reload, no restart) → agent.json persisted → push_loop(5s) syncs MinIO.
+//   exec stdout is swallowed by the Docker proxy (verified with plugin) → write result to a container /tmp file +
+//   poll it back via archive (15s limit) → read agent.json to verify → rm the temp file.
 //
-// L2（或 Docker 代理不可用）→ 调用方 fallback 到 #1216 REST。
-// copaw legacy worker：容器内无 running-config 路由 → py 报 ERR → 502
-// 「worker 版本不支持」语义透传（插件同款版本门）。
+// L2 (or Docker proxy unavailable) → caller falls back to #1216 REST.
+// copaw legacy worker: no running-config route in the container → py reports ERR → 502
+// passing through "worker version not supported" semantics (same version gate as plugin).
 
 export const APPROVAL_LEVELS = ['STRICT', 'SMART', 'AUTO', 'OFF'] as const;
 export type ApprovalLevel = (typeof APPROVAL_LEVELS)[number];
@@ -47,7 +47,7 @@ export class ApprovalPlaneError extends Error {
 
 const agentJsonCache = new Map<string, { path: string; ts: number }>();
 
-// ── 基础 fetch（Controller Docker 代理）────────────────────────────────
+// ── Base fetch (Controller Docker proxy) ──────────────────────────────
 
 interface PlaneResp {
   status: number;
@@ -82,7 +82,7 @@ async function dockerFetch(
   return { status: res.status, body: Buffer.from(await res.arrayBuffer()) };
 }
 
-// ── 最小 ustar 单文件抽取（Docker archive 产物，KB v2 同款解析）─────────
+// ── Minimal ustar single-file extraction (Docker archive output, same parsing as KB v2) ──
 
 function tarFirstFile(buf: Buffer): string | null {
   for (let off = 0; off + 512 <= buf.length; ) {
@@ -100,7 +100,7 @@ function tarFirstFile(buf: Buffer): string | null {
   return null;
 }
 
-// ── agent.json 路径探测（插件 _kb_workspace 候选同款，30min 缓存）────────
+// ── agent.json path probing (same candidates as plugin _kb_workspace, 30min cache) ──
 
 export async function resolveAgentJsonPath(
   controllerUrl: string,
@@ -141,13 +141,13 @@ export async function resolveAgentJsonPath(
         return cand;
       }
     } catch {
-      // 候选探测失败继续下一个（布局差异）
+      // Candidate probe failed, try the next (layout differences)
     }
   }
   throw new ApprovalPlaneError(502, $t('lib.approval-docker.resolveAgentJsonPath.4'));
 }
 
-// ── 读：archive 直读 agent.json → approval_level ───────────────────────
+// ── Read: archive read of agent.json → approval_level ───────────────
 
 export async function readApprovalDocker(
   controllerUrl: string,
@@ -184,10 +184,10 @@ export async function readApprovalDocker(
   return level;
 }
 
-// ── 写：exec 容器内 python（GET→改→整 PUT running-config）──────────────
+// ── Write: exec python in container (GET → modify → PUT whole running-config) ──
 
 function approvalPyCode(level: string): string {
-  // 与插件 router.py _approval_exec py_code 逐字同构（worker 端口 8088）。
+  // Verbatim isomorphic to plugin router.py _approval_exec py_code (worker port 8088).
   return [
     'import urllib.request, json',
     `LEVEL = ${JSON.stringify(level)}`,
@@ -248,7 +248,7 @@ async function execPythonInWorker(
     throw new ApprovalPlaneError(502, $t('lib.approval-docker.execPythonInWorker.6', stStart.status));
   }
 
-  // 轮询结果文件（exec stdout 被代理吞——插件实测；15s 上限）。
+  // Poll the result file (exec stdout is swallowed by the proxy — verified with plugin; 15s limit).
   let out = '';
   for (let i = 0; i < EXEC_POLL_SECONDS; i++) {
     await new Promise((r) => setTimeout(r, 1000));
@@ -267,14 +267,14 @@ async function execPythonInWorker(
         }
       }
     } catch {
-      // 文件还没写出来，继续轮询
+      // File not written yet, keep polling
     }
   }
   if (!out.includes('rc=')) {
     throw new ApprovalPlaneError(502, $t('lib.approval-docker.execPythonInWorker.7'));
   }
 
-  // 清理临时文件（失败无害——/tmp 重启即清）。
+  // Clean up the temp file (failure is harmless — /tmp is cleared on restart).
   try {
     const stRm = await dockerFetch(controllerUrl, token, `/containers/${container}/exec`, {
       method: 'POST',
@@ -292,7 +292,7 @@ async function execPythonInWorker(
       }
     }
   } catch {
-    // 清理失败无害
+    // Cleanup failure is harmless
   }
   return out;
 }
@@ -313,8 +313,8 @@ export async function writeApprovalDocker(
       $t('lib.approval-docker.writeApprovalDocker.1', first.replace(/^ERR\s*/, '').slice(0, 200)),
     );
   }
-  // 验证 agent.json 落地（best-effort——写回经 per-file path lock，偶发延迟时
-  // verified=null 由前端重读，与插件「设置成功但未回读」同语义）。
+  // Verify agent.json landed (best-effort — write-back goes through a per-file path lock; on occasional delay
+  // verified=null and the frontend re-reads, same semantics as the plugin's "set successfully but not read back").
   let verified: string | null = null;
   try {
     verified = await readApprovalDocker(controllerUrl, token, name);

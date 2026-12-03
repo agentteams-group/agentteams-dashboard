@@ -1,8 +1,8 @@
 'use client';
 
-// Manager 容器日志折叠卡（插件 ManagerLogsCard 的 dashboard 版）：
-// 默认收起、点击才拨号（不轮询），手动刷新；加载 / 空 / 失败 / 无端点 / 无权
-// 各自可读，失败不白屏。
+// Collapsible card for Manager container logs (dashboard version of plugin ManagerLogsCard):
+// collapsed by default, dials only on click (no polling), manual refresh; loading / empty / failed / no endpoint / no permission
+// are each readable; failure doesn't blank the screen.
 
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, Loader2, RefreshCw, Terminal } from 'lucide-react';
@@ -24,7 +24,7 @@ export type ManagerLogState =
   | { kind: 'forbidden' }
   | { kind: 'error'; message: string };
 
-/** 拉容器日志（永不 reject；失败即状态）。 */
+/** Fetch container logs (never rejects; failure is a state). */
 export async function loadManagerLogs(managerName: string): Promise<ManagerLogState> {
   try {
     const lines = formatManagerLogLines(await agentteamsApi.getManagerLogs(managerName));
@@ -42,7 +42,7 @@ export function ManagerLogsCard({
   enabled = true,
 }: {
   managerName: string;
-  /** 日志端点需管理员权限（'manage'）；false = 整卡不显。 */
+  /** The log endpoint needs admin permission ('manage'); false = the whole card is hidden. */
   enabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);

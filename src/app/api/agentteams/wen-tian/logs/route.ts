@@ -54,13 +54,13 @@ const MAX_SESSION_PROMPT_BYTES = 32 * 1024;
 
 function parseRange(rangeStr: string): number {
   const m = /^(\d+)\s*(m|min|h|hr|hour|d|day)s?$/i.exec(rangeStr.trim());
-  if (!m) throw new Error(`Invalid range format: '${rangeStr}'`);
+  if (!m) throw new Error($t('app.api.agentteams.wen-tian.logs.route.parseRange.1', rangeStr));
   const value = parseInt(m[1], 10);
   const unit = m[2][0].toLowerCase();
   const multiplier = unit === 'm' ? 60 : unit === 'h' ? 3600 : 86400;
-  if (value <= 0) throw new Error('Range must be a positive number');
+  if (value <= 0) throw new Error($t('app.api.agentteams.wen-tian.logs.route.parseRange.2'));
   const seconds = value * multiplier;
-  if (seconds > MAX_RANGE_SECONDS) throw new Error('Range too large: maximum is 30d');
+  if (seconds > MAX_RANGE_SECONDS) throw new Error($t('app.api.agentteams.wen-tian.logs.route.parseRange.3'));
   return seconds;
 }
 
@@ -236,41 +236,41 @@ export async function POST(request: NextRequest) {
   if (denied) return denied;
   let rawBody: unknown;
   try { rawBody = await request.json(); } catch {
-    return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
+    return Response.json({ error: $t('app.api.agentteams.wen-tian.logs.route.POST.1') }, { status: 400 });
   }
   if (rawBody === null || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
-    return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
+    return Response.json({ error: $t('app.api.agentteams.wen-tian.logs.route.POST.2') }, { status: 400 });
   }
   const body = rawBody as Record<string, unknown>;
   if (body['range'] !== undefined && typeof body['range'] !== 'string') {
-    return Response.json({ error: "'range' must be a string" }, { status: 400 });
+    return Response.json({ error: $t('app.api.agentteams.wen-tian.logs.route.POST.3') }, { status: 400 });
   }
   if (body['redact'] !== undefined && typeof body['redact'] !== 'boolean') {
-    return Response.json({ error: "'redact' must be a boolean" }, { status: 400 });
+    return Response.json({ error: $t('app.api.agentteams.wen-tian.logs.route.POST.4') }, { status: 400 });
   }
-  // 调试日志始终脱敏（SEC）：关闭脱敏的请求直接拒绝。
+  // Debug logs are always redacted (SEC): requests that turn redaction off are rejected outright.
   if (body['redact'] === false) {
     return Response.json(
-      { error: 'PII redaction cannot be disabled: log bundles are always redacted' },
+      { error: $t('app.api.agentteams.wen-tian.logs.route.POST.5') },
       { status: 400 }
     );
   }
   if (body['symptom'] !== undefined && typeof body['symptom'] !== 'string') {
-    return Response.json({ error: "'symptom' must be a string" }, { status: 400 });
+    return Response.json({ error: $t('app.api.agentteams.wen-tian.logs.route.POST.6') }, { status: 400 });
   }
   if (body['model'] !== undefined && typeof body['model'] !== 'string') {
-    return Response.json({ error: "'model' must be a string" }, { status: 400 });
+    return Response.json({ error: $t('app.api.agentteams.wen-tian.logs.route.POST.7') }, { status: 400 });
   }
   if (body['snapshot'] !== undefined && typeof body['snapshot'] !== 'string') {
-    return Response.json({ error: "'snapshot' must be a string" }, { status: 400 });
+    return Response.json({ error: $t('app.api.agentteams.wen-tian.logs.route.POST.8') }, { status: 400 });
   }
 
   const rangeStr = (body['range'] as string) || '1h';
   let rangeSeconds: number;
   try { rangeSeconds = parseRange(rangeStr); } catch (err) {
-    return Response.json({ error: err instanceof Error ? err.message : 'Invalid range' }, { status: 400 });
+    return Response.json({ error: err instanceof Error ? err.message : $t('app.api.agentteams.wen-tian.logs.route.POST.9') }, { status: 400 });
   }
-  // 输出恒走 redactPii（redact:false 已在校验里拒绝），不再消费 body.redact。
+  // Output always goes through redactPii (redact:false is already rejected in validation); body.redact is no longer consumed.
   const redact: boolean = true;
   const containerFilter = String(body['container'] ?? '').trim();
   const roomFilter = String(body['room'] ?? '').trim();
@@ -282,7 +282,7 @@ export async function POST(request: NextRequest) {
     .slice(0, MAX_SYMPTOM_CHARS);
   const modelOverride = String(body['model'] ?? '').trim();
   if (modelOverride && !/^[\w:.\-/]{1,128}$/.test(modelOverride)) {
-    return Response.json({ error: "'model' contains invalid characters" }, { status: 400 });
+    return Response.json({ error: $t('app.api.agentteams.wen-tian.logs.route.POST.10') }, { status: 400 });
   }
   const snapshot = redactPii(String(body['snapshot'] ?? '').slice(0, MAX_SNAPSHOT_CHARS));
   const controllerUrl = getControllerUrl(request);
@@ -305,8 +305,8 @@ export async function POST(request: NextRequest) {
           containers = await listAgentTeamsContainers(ctx);
           if (containerFilter) containers = containers.filter((n) => n.includes(containerFilter));
           containers = containers.slice(0, MAX_CONTAINERS);
-          if (containers.length === MAX_CONTAINERS) notes.push(`Container listing truncated to ${MAX_CONTAINERS}`);
-        } catch (err) { notes.push(noteFor('Container listing failed', err)); }
+          if (containers.length === MAX_CONTAINERS) notes.push($t('app.api.agentteams.wen-tian.logs.route.POST.11', MAX_CONTAINERS));
+        } catch (err) { notes.push(noteFor($t('app.api.agentteams.wen-tian.logs.route.POST.12'), err)); }
 
         // Phase 2: inspect + logs (keep bounded excerpts for the prompt)
         const containerFacts: string[] = [];
@@ -318,7 +318,7 @@ export async function POST(request: NextRequest) {
           try {
             const diag = await inspectContainer(ctx, name);
             containerFacts.push(containerFactLine(name, diag.image, diag.restart_count, diag.state));
-          } catch (err) { notes.push(noteFor(`${name}: inspect failed`, err)); }
+          } catch (err) { notes.push(noteFor($t('app.api.agentteams.wen-tian.logs.route.POST.13', name), err)); }
           if (budgetExhausted(budget)) break;
           try {
             const logs = await getContainerLogs(ctx, name, sinceEpochSec);
@@ -335,7 +335,7 @@ export async function POST(request: NextRequest) {
               pct: 15 + Math.round((containersWithLogs / Math.max(containers.length, 1)) * 40),
               message: $t('app.api.agentteams.wen-tian.logs.route.start.2', name),
             });
-          } catch (err) { notes.push(noteFor(`${name}: logs failed`, err)); }
+          } catch (err) { notes.push(noteFor($t('app.api.agentteams.wen-tian.logs.route.POST.14', name), err)); }
         }
 
         // Phase 3: sessions
@@ -359,9 +359,9 @@ export async function POST(request: NextRequest) {
               sessionExcerpts.push(`### ${path}\n\`\`\`\n${snippet}\n\`\`\``);
             }
             if (Object.keys(sessions.files).length > sessionExcerpts.length) {
-              notes.push(`Session excerpts truncated to ${sessionExcerpts.length} files in prompt`);
+              notes.push($t('app.api.agentteams.wen-tian.logs.route.POST.15', sessionExcerpts.length));
             }
-          } catch (err) { notes.push(noteFor('Session export failed', err)); }
+          } catch (err) { notes.push(noteFor($t('app.api.agentteams.wen-tian.logs.route.POST.16'), err)); }
         }
 
         // Phase 4: Matrix
@@ -376,20 +376,20 @@ export async function POST(request: NextRequest) {
             });
             matrixStats = { rooms: matrix.rooms, messages: matrix.messages };
             if (matrix.error) notes.push(redactPii(matrix.error).slice(0, 500));
-          } catch (err) { notes.push(noteFor('Matrix export failed', err)); }
+          } catch (err) { notes.push(noteFor($t('app.api.agentteams.wen-tian.logs.route.POST.17'), err)); }
         }
 
-        if (budget.exhausted) notes.push(`Collection stopped early: ${budget.reason}`);
+        if (budget.exhausted) notes.push($t('app.api.agentteams.wen-tian.logs.route.POST.18', budget.reason));
 
         const summary = [
-          'AgentTeams Debug Log',
-          `Exported at: ${new Date().toISOString()}`,
-          `Range: last ${rangeStr} (since ${new Date(sinceEpochSec * 1000).toISOString()})`,
-          `PII redaction: ${redact ? 'on' : 'off'}`,
+          $t('app.api.agentteams.wen-tian.logs.route.POST.19'),
+          $t('app.api.agentteams.wen-tian.logs.route.POST.20', new Date().toISOString()),
+          $t('app.api.agentteams.wen-tian.logs.route.POST.21', rangeStr, new Date(sinceEpochSec * 1000).toISOString()),
+          $t('app.api.agentteams.wen-tian.logs.route.POST.22', redact ? 'on' : 'off'),
           '',
-          `Matrix messages: ${matrixStats.messages} messages from ${matrixStats.rooms} rooms`,
-          `Agent sessions: ${sessionStats.events} events from ${sessionStats.sessions} sessions`,
-          `Container diagnostics: ${containersWithLogs} containers`,
+          $t('app.api.agentteams.wen-tian.logs.route.POST.23', matrixStats.messages, matrixStats.rooms),
+          $t('app.api.agentteams.wen-tian.logs.route.POST.24', sessionStats.events, sessionStats.sessions),
+          $t('app.api.agentteams.wen-tian.logs.route.POST.25', containersWithLogs),
           ...(notes.length > 0 ? ['', 'Notes:', ...notes.map((n) => `  - ${n}`)] : []),
           '',
         ].join('\n');
@@ -400,7 +400,7 @@ export async function POST(request: NextRequest) {
         // Phase 5: LLM analysis (streaming)
         const cfg = getLlmConfig(modelOverride);
         if (!cfg.apiKey) {
-          send('error', { error: 'LLM API key is not configured. Set AGENTTEAMS_LLM_API_KEY.' });
+          send('error', { error: $t('app.api.agentteams.wen-tian.logs.route.POST.26') });
           controller.terminate();
           return;
         }
@@ -419,7 +419,7 @@ export async function POST(request: NextRequest) {
           });
           if (!res.ok) {
             const text = await res.text().catch(() => '');
-            send('error', { error: `LLM returned ${res.status}: ${text}` });
+            send('error', { error: $t('app.api.agentteams.wen-tian.logs.route.POST.27', res.status, text) });
             controller.terminate();
             return;
           }
@@ -451,7 +451,7 @@ export async function POST(request: NextRequest) {
             }
           } finally { reader.releaseLock(); }
         } catch (err) {
-          send('error', { error: err instanceof Error ? err.message : 'LLM call failed' });
+          send('error', { error: err instanceof Error ? err.message : $t('app.api.agentteams.wen-tian.logs.route.POST.28') });
           controller.terminate();
           return;
         }
@@ -460,7 +460,7 @@ export async function POST(request: NextRequest) {
         send('result', { answer });
         controller.terminate();
       } catch (err) {
-        send('error', { error: err instanceof Error ? err.message : 'Unknown error' });
+        send('error', { error: err instanceof Error ? err.message : $t('app.api.agentteams.wen-tian.logs.route.POST.29') });
         controller.terminate();
       }
     },

@@ -79,8 +79,8 @@ export function useOutboundMessages({
   }, []);
 
   const sendOutbound = useCallback((params: OutboundMessageParams): Promise<boolean> => {
-    // 返回值 = 「这条消息是否真的进了房间」。干预卡靠它决定该不该翻成已答复，
-    // 所以未登录 / 没有房间时也必须是明确的 false，而不是 undefined。
+    // Return value = "did this message actually get into the room". The intervention card relies on it to decide whether to flip to answered,
+    // so not logged in / no room must also be an explicit false, not undefined.
     if (!roomId || !isLoggedIn || !userId) return Promise.resolve(false);
     const {
       content, options, mentions, replyTo, clientId, fileRefs, referenceEventId, answer, control,
@@ -123,8 +123,8 @@ export function useOutboundMessages({
         onError: (err) => {
           patchLocal(cid, { status: 'error', error: err.message });
           pushSystemNotice(buildSystemNoticeFromError(err, { content, mentions, replyTo, referenceEventId, answer, control }, ++noticeCounterRef.current));
-          // 失败不 reject：调用方都是 fire-and-forget，reject 会变成未处理的
-          // Promise rejection；用 false 让干预卡能显示「未写入房间」并允许重试。
+          // Do not reject on failure: all callers are fire-and-forget and a rejection would become an unhandled
+          // Promise rejection; false lets the intervention card show "not written to room" and allow retry.
           resolve(false);
         },
       }

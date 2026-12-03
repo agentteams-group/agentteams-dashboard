@@ -1,23 +1,23 @@
 'use client';
 
-// B4 worker 频道矩阵（#1219 68800348 + #1269 e75da919 合并版消费，10 端点；
-// 路由层见 api/agentteams/workers/[name]/channels/[...rest]/route.ts）。
-// 契约形状正源（合并版实读）：
-//   - AgentTeams docs/design/worker-channels-api.md（10 路由/授权表/PUT 语义/版本门）
-//   - QwenPaw server：config.py 路由形状 + pydantic 模型 + conflict.py
-//   - QwenPaw console 渲染层（Control/Channels：builtin 频道表单为硬编码 per-channel，
-//     /schemas 仅插件频道；保存前 conflict-check 预检 enabled 门控）
-//   GET /channels → Record<channel, config+isBuiltin>（凭据不脱敏；isBuiltin=API 元数据，PUT 前必须剥）
-//   GET /types → string[]；GET /schemas → 仅插件注册频道（builtin 无 config_fields → 走模板）
-//   PUT /{channel} → body=完整频道配置 → 200 + 头 X-AgentTeams-MinIO-Persisted（true/false/skipped）
+// B4 worker channel matrix (consumes the merged #1219 68800348 + #1269 e75da919, 10 endpoints;
+// route layer in api/agentteams/workers/[name]/channels/[...rest]/route.ts).
+// Authoritative sources for contract shapes (read from the merged versions):
+//   - AgentTeams docs/design/worker-channels-api.md (10 routes/permission table/PUT semantics/version gate)
+//   - QwenPaw server: config.py route shapes + pydantic models + conflict.py
+//   - QwenPaw console render layer (Control/Channels: builtin channel forms are hardcoded per channel,
+//     /schemas covers plugin channels only; conflict-check precheck before save is gated on enabled)
+//   GET /channels → Record<channel, config+isBuiltin> (credentials not redacted; isBuiltin=API metadata, must be stripped before PUT)
+//   GET /types → string[]; GET /schemas → plugin-registered channels only (builtins have no config_fields → use templates)
+//   PUT /{channel} → body=full channel config → 200 + header X-AgentTeams-MinIO-Persisted (true/false/skipped)
 //   GET /{channel}/health → {channel, status: healthy|unhealthy|disabled, detail}
 //   GET /{channel}/qrcode → {qrcode_img: base64PNG, poll_token}；status?token= → {status, credentials}
-//     （扫码按钮仅 QRCODE_AUTH_HANDLERS 五频道 wechat/wecom/dingtalk/feishu/qq 显示）
+//     (the scan button shows only for the five QRCODE_AUTH_HANDLERS channels wechat/wecom/dingtalk/feishu/qq)
 //   POST /{channel}/restart → {channel, status: restarted, detail}
-//   POST /{channel}/conflict-check → {conflict, agents:[{agent_id,agent_name}]}（2.2.x 独有；
-//     2.0.x worker 自答 404=版本门，原样透传 → 预检失败不阻塞保存，与 console 同语义）
-// builtin 频道表单 = lib/channel-field-templates.ts（单一数据表+通用渲染器，字段集=pydantic 正源）。
-// 降级：Controller 无端点 / qwenpaw 无 channel router → 404 → 占位横幅（版本门双源）。
+//   POST /{channel}/conflict-check → {conflict, agents:[{agent_id,agent_name}]} (2.2.x only;
+//     2.0.x workers answer 404 themselves = version gate, passed through as is → precheck failure doesn't block saving, same semantics as console)
+// builtin channel forms = lib/channel-field-templates.ts (single data table + generic renderer, field set = pydantic as source of truth).
+// Degradation: Controller lacks the endpoint / qwenpaw lacks the channel router → 404 → placeholder banner (dual-source version gate).
 
 import { NativeSelect } from '@/components/ui/native-select';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -80,8 +80,8 @@ interface QrState {
 
 const base = (workerName: string) => `/api/agentteams/workers/${encodeURIComponent(workerName)}/channels`;
 
-// QR 登录只存在于这 5 个频道（QwenPaw QRCODE_AUTH_HANDLERS，
-// qrcode_auth_handler.py:826 实读；其余频道无 handler → qrcode 端点恒 404）
+// QR login exists only for these 5 channels (read from QwenPaw QRCODE_AUTH_HANDLERS,
+// qrcode_auth_handler.py:826; other channels have no handler → the qrcode endpoint always 404s)
 const QR_CHANNELS = new Set(['wechat', 'wecom', 'dingtalk', 'feishu', 'qq']);
 
 export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
@@ -104,7 +104,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
   } | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // 供回调内刷新 health 用（避免闭包旧值）。ref 写在 effect 里（禁 render 期写 ref）。
+  // Used to refresh health inside callbacks (avoids stale closure values). The ref is written in an effect (no ref writes during render).
   const channelsRef = useRef(channels);
   useEffect(() => {
     channelsRef.current = channels;
@@ -129,7 +129,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
             const res = await fetch(`${base(workerName)}/${encodeURIComponent(ch)}/health`, { cache: 'no-store' });
             if (res.ok) next[ch] = (await res.json()) as HealthInfo;
           } catch {
-            // 单频道 health 失败不阻塞列表
+            // A single channel's health failure doesn't block the list
           }
         }),
     );
@@ -164,15 +164,15 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     }
   }, [workerName, loadHealth]);
 
-  // 延迟一个宏任务（同 B5：避免 effect 同步阶段进入 load 的 setState 链）
+  // Delay by one macrotask (same as B5: avoids entering load's setState chain in the effect's synchronous phase)
   useEffect(() => {
     const t = setTimeout(() => void load(), 0);
     return () => clearTimeout(t);
   }, [load]);
 
-  // ── 编辑/保存 ───────────────────────────────────────────────────
-  // 表单字段双路：/schemas 有该频道（插件频道）→ schema 驱动；
-  // 无（builtin 频道，服务端无 config_fields）→ 模板表（channel-field-templates）。
+  // ── Edit/save ───────────────────────────────────────────────────
+  // Two paths for form fields: /schemas has the channel (plugin channel) → schema-driven;
+  // otherwise (builtin channel, server has no config_fields) → template table (channel-field-templates).
   const fieldsFor = useCallback(
     (ch: string): ChannelField[] => {
       const schema = schemas[ch];
@@ -190,7 +190,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
       setSaveMsg(null);
       setConflictPrompt(null);
       const cur = { ...(channels[ch] ?? {}) };
-      delete cur[IS_BUILTIN_KEY]; // API 元数据，不入 PUT body（console 同款剥离）
+      delete cur[IS_BUILTIN_KEY]; // API metadata, not included in the PUT body (same stripping as console)
       setDraft(cur);
       setEditing(ch);
     },
@@ -226,8 +226,8 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
           return;
         }
         const persisted = res.headers.get('x-agentteams-minio-persisted') ?? 'skipped';
-        // 读回验证（插件同款）：保存后 GET，比对发出 payload 的每个键
-        // （只比发出的键——服务端对未发字段补默认值，全量比对会假不一致）
+        // Readback verification (same as the plugin): GET after save and compare each key of the sent payload
+        // (only sent keys are compared — the server fills defaults for unsent fields, so a full comparison would give false mismatches)
         let readbackNote = '';
         try {
           const rb = await fetch(`${base(workerName)}/${encodeURIComponent(editing)}`, { cache: 'no-store' });
@@ -260,11 +260,11 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     if (!editing || saving) return;
     const payload: Record<string, unknown> = { ...draft };
     delete payload[IS_BUILTIN_KEY];
-    // console 频道保存强制 enabled（mirror console keepConsoleEnabled——
-    // 防把 worker 自己的 console 频道关掉）
+    // Saving the console channel forces enabled (mirrors console keepConsoleEnabled —
+    // prevents turning off the worker's own console channel)
     if (editing === 'console') payload.enabled = true;
-    // conflict-check 预检（mirror console handleSubmit：仅 enabled 时查；
-    // 2.0.x worker 无此路由 → 上游 404 透传 = 版本门 → warn 继续，不阻塞保存）
+    // conflict-check precheck (mirrors console handleSubmit: only checked when enabled;
+    // 2.0.x workers lack this route → upstream 404 passthrough = version gate → warn and continue, don't block saving)
     if (payload.enabled === true) {
       try {
         const c = await fetch(`${base(workerName)}/${encodeURIComponent(editing)}/conflict-check`, {
@@ -316,7 +316,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     [loadHealth, workerName],
   );
 
-  // ── 二维码登录（wechat/dingtalk 扫描流）────────────────────────
+  // ── QR code login (wechat/dingtalk scan flow) ─────────────────
   const handleQrcode = useCallback(async (ch: string) => {
     stopPoll();
     setQr(null);
@@ -344,7 +344,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
           setQr((prev) => (prev ? { ...prev, status: st.status, credentials: st.credentials ?? {} } : prev));
           if (st.status !== 'waiting') stopPoll();
         } catch {
-          // 单次轮询失败忽略
+          // Ignore a single poll failure
         }
       }, 2000);
     } catch (err) {
@@ -375,7 +375,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     }
   }, [qr, workerName]);
 
-  // ── 渲染 ───────────────────────────────────────────────────────
+  // ── Render ────────────────────────────────────────────────────
   if (state === 'loading') {
     return (
       <div className="flex items-center gap-2 pt-2 text-xs text-muted-foreground">
@@ -503,7 +503,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
                   </div>
                 </div>
               )}
-              {/* 二维码块行级渲染（「扫码」按钮在行头，未展开编辑也须可见） */}
+              {/* QR block rendered at row level (the "scan" button is in the row header and must be visible even when editing isn't expanded) */}
               {qr && qr.channel === ch && (
                 <div className="space-y-1 border-t border-border/60 p-2">
                   <img
@@ -530,7 +530,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
         })}
       </div>
 
-      {/* 消息面板级渲染（单例，列表下方——编辑区关闭后仍可见） */}
+      {/* Message panel rendered at panel level (singleton, below the list — still visible after the edit area closes) */}
       {saveMsg && <MsgLine msg={saveMsg} />}
       {restartMsg && <MsgLine msg={restartMsg} />}
     </div>
@@ -637,7 +637,7 @@ function FieldControl({
           try {
             onChange(JSON.parse(t));
           } catch {
-            // 非法 JSON 不入 draft（输入显示回退到上次有效值）
+            // Invalid JSON isn't written to the draft (the input display reverts to the last valid value)
           }
         }}
       />

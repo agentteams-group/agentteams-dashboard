@@ -2,26 +2,26 @@ import * as THREE from 'three';
 import type { ForceGraph3DInstance } from '3d-force-graph';
 import type { G3DNodeInput } from './types';
 
-// ── 相机适配（v0.5.0-beta.12：QwenPaw 2.2 MemoryGraphView 逐行移植，开源，
-// 出处已在文件头注明）。官方三处调用时机：
-// ① 建图后 rAF 立即 fit（0ms）——初始视角不再卡默认远位（「无限远」
-// 根因：此前版本只有 onEngineStop fit，引擎收敛前相机停在默认位，
-// fog 把远处节点全吞掉）
-// ② 引擎收敛 onEngineStop → 平滑 480ms 重 fit
-// ③ resize → 220ms 重 fit（仅无选中态）
-// 算法：包围盒中心 target + 视角半径 viewRadius（距 target 最远节点，
-// 下限 30）→ distance = viewRadius / tan(fov/2) × 0.92 → 沿当前视线
-// 方向把相机平移到 distance 处并 lookAt target；同步收紧 zoom 上下限
-// 与 far 平面（官方 applyGraphZoomLimits 同式）。
+// ── Camera fitting (v0.5.0-beta.12: line-by-line port of QwenPaw 2.2 MemoryGraphView, open source,
+// provenance noted in the file header). The three official call times:
+// ① rAF immediately after graph build, fit (0ms) — the initial view no longer sticks at the default far position (root cause of the "infinitely far"
+// issue: earlier versions only fit on onEngineStop; before the engine converged the camera sat at the default position,
+// and fog swallowed all distant nodes)
+// ② engine convergence onEngineStop → smooth 480ms re-fit
+// ③ resize → 220ms re-fit (only when nothing is selected)
+// Algorithm: bounding box center target + view radius viewRadius (distance of the node farthest from target,
+// minimum 30) → distance = viewRadius / tan(fov/2) × 0.92 → move the camera along the current line of sight
+// to distance and lookAt target; also tighten the zoom limits
+// and the far plane (same formula as the official applyGraphZoomLimits).
 // ──
 export const GRAPH_ZOOM_MIN_DISTANCE_FLOOR = 78;
 const GRAPH_ZOOM_MIN_DISTANCE_RATIO = 0.72;
 const GRAPH_ZOOM_MAX_DISTANCE_FLOOR = 420;
 export const GRAPH_ZOOM_MAX_DISTANCE_CEILING = 3600;
 const GRAPH_ZOOM_MAX_DISTANCE_MULTIPLIER = 1.8;
-const GRAPH_ZOOM_MIN_DISTANCE_CAP = 240; // 近景锁定上限（见 applyGraphZoomLimits 注释）
-// 拾取球半径（世界单位）= clamp(相机到 fit 中心距离 × 系数, MIN, MAX)。
-// 系数 0.055：fit 距离处 ≈ 0.033×画面高（15–30px 直径级命中区）。
+const GRAPH_ZOOM_MIN_DISTANCE_CAP = 240; // close-up lock cap (see the comment in applyGraphZoomLimits)
+// Pick sphere radius (world units) = clamp(distance from camera to fit center × factor, MIN, MAX).
+// Factor 0.055: at fit distance ≈ 0.033× view height (hit area of 15–30px diameter).
 export const PICK_RADIUS_COEF = 0.055;
 export const PICK_RADIUS_MIN = 12;
 export const PICK_RADIUS_MAX = 34;
@@ -31,10 +31,10 @@ export function applyGraphZoomLimits(graph: ForceGraph3DInstance, fitDistance: n
     minDistance: number;
     maxDistance: number;
   };
-  // 官方式 minDistance = max(78, fit×0.72) 对大图会把近景锁死
-  // （fit 1000+ → min 720+，放大极限不够）；官方记忆图小无感。
-  // 修正：近景锁定封顶 GRAPH_ZOOM_MIN_DISTANCE_CAP（官方下限 78 起，
-  // 大图最多锁到 240——仍可贴近读节点标签/环）。
+  // The official minDistance = max(78, fit×0.72) locks close-up zoom on large graphs
+  // (fit 1000+ → min 720+, not enough zoom-in range); unnoticeable on the official small memory graphs.
+  // Fix: cap the close-up lock at GRAPH_ZOOM_MIN_DISTANCE_CAP (from the official lower bound of 78,
+  // large graphs lock at most at 240 — still close enough to read node labels/rings).
   controls.minDistance = Math.max(
     GRAPH_ZOOM_MIN_DISTANCE_FLOOR,
     Math.min(
@@ -141,7 +141,7 @@ export function fitGraphModel(
   );
 }
 
-/** 节点半径——QwenPaw graphNodeRadius 同值。 */
+/** Node radius — same value as QwenPaw graphNodeRadius. */
 export function nodeRadius(n: G3DNodeInput, isRoot: boolean, isDirect: boolean, degree: number): number {
   if (isRoot) return 4.8;
   if (isDirect) return 3.55;

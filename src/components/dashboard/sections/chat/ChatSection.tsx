@@ -126,9 +126,9 @@ export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 't
   // badge. We don't re-sort on every keystroke — just pass the meta to
   // buildRooms and sort at the boundary.
   const roomMeta = useRoomMetaStore((s) => s.meta);
-  // Controller 项目工作流是项目群的第二来源：/sync 没采集到 m.room.name 时
-  // source_room_id 仍能补齐侧栏房间。这里始终拉取（enabled=true），同一份
-  // taskFeed 继续驱动 attention 徽标，不额外发起第二套 projects 查询。
+  // The Controller project workflow is the second source of project rooms: when /sync did not capture m.room.name,
+  // source_room_id can still fill in sidebar rooms. Always fetched here (enabled=true); the same
+  // taskFeed keeps driving the attention badge, without a second projects query.
   const taskFeed = useAssistantTaskFeed(undefined, true);
   const taskBoard = useApiTaskBoard();
   const availableRooms = useMemo(

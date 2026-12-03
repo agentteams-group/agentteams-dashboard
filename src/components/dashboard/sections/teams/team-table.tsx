@@ -57,7 +57,7 @@ export function TeamTable({
           <TableRow>
             <TableHead>{$t('components.dashboard.sections.teams.team-table.TeamTable.1')}</TableHead>
             <TableHead>{$t('components.dashboard.sections.teams.team-table.TeamTable.2')}</TableHead>
-            <TableHead>Leader</TableHead>
+            <TableHead>{$t('components.dashboard.sections.teams.team-table.TeamTable.20')}</TableHead>
             <TableHead>{$t('components.dashboard.sections.teams.team-table.TeamTable.3')}</TableHead>
             <TableHead className="text-right">{$t('components.dashboard.sections.teams.team-table.TeamTable.4')}</TableHead>
           </TableRow>
@@ -66,7 +66,7 @@ export function TeamTable({
           {teams.map((team) => {
             const isDeleting = deletingTeamNames.has(team.name);
             return (
-              // 整行点击打开团队设置抽屉（右侧 Sheet）；操作列自行阻断冒泡。
+              // Clicking the whole row opens the team settings drawer (right-side Sheet); the actions column stops propagation itself.
               <TableRow
                 key={team.name}
                 className="cursor-pointer"
@@ -101,7 +101,7 @@ export function TeamTable({
                     </span>
                   </TooltipTrigger>
                   <TooltipContent>
-                    <p>Leader: {team.leaderName || $t('components.dashboard.sections.teams.team-table.TeamTable.6')}</p>
+                    <p>{$t('components.dashboard.sections.teams.team-table.TeamTable.21')} {team.leaderName || $t('components.dashboard.sections.teams.team-table.TeamTable.6')}</p>
                     <p>{$t('components.dashboard.sections.teams.team-table.TeamTable.9', team.leaderReady ? $t('components.dashboard.sections.teams.team-table.TeamTable.7') : $t('components.dashboard.sections.teams.team-table.TeamTable.8'))}</p>
                   </TooltipContent>
                 </Tooltip>

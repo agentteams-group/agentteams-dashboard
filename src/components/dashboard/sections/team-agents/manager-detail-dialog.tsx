@@ -7,8 +7,8 @@ import { DetailDialogShell } from './detail-dialog-shell';
 import { $t } from '@/lib/i18n';
 
 /**
- * 分区标题映射（弹窗标题 `<实体名> · <分区名>`）：与 ManagerDetailPanel /
- * Inspector 分区列表同名同义；未命中的 initialTab 回退「基本信息」。
+ * Section title map (dialog title `<entity name> · <section name>`): same names and meanings as the ManagerDetailPanel /
+ * Inspector section list; an unmatched initialTab falls back to "basic info".
  */
 const MANAGER_SECTION_TITLES: Record<string, string> = {
   get basic() { return $t('components.dashboard.sections.team-agents.manager-detail-dialog.MANAGER_SECTION_TITLES.1'); },
@@ -22,13 +22,13 @@ const MANAGER_SECTION_TITLES: Record<string, string> = {
 };
 
 /**
- * Manager 详情大弹窗（R1 分区直出）：以 chrome={chrome} 嵌入
- * ManagerDetailPanel —— 弹窗标题承担实体身份（`<实体名> · <分区名>`），
- * body 只渲染 initialTab 命中的分区内容；initialTab 缺失/无效时面板回退
- * 'full'（身份头 + 动作条 + 垂直 tab 列表，行为与旧版一致）。
- * body 用 flex 定高 + overflow-hidden，分区内容由面板内部自滚。
- * 编辑入口（onEdit）沿用 #233 口径：工作台不传，Manager 列表页
- * （managers-section）自带编辑抽屉。
+ * Large Manager detail dialog (R1 direct section): embeds ManagerDetailPanel with chrome={chrome}
+ * — the dialog title carries entity identity (`<entity name> · <section name>`),
+ * the body renders only the section matched by initialTab; when initialTab is missing/invalid the panel falls back to
+ * 'full' (identity header + action bar + vertical tab list, same behavior as the old version).
+ * body uses flex fixed height + overflow-hidden; section content scrolls inside the panel.
+ * The edit entry (onEdit) follows the #233 basis: the workbench doesn't pass it; the Manager list page
+ * (managers-section) has its own edit drawer.
  */
 export function ManagerDetailDialog({
   open,
@@ -50,7 +50,7 @@ export function ManagerDetailDialog({
   userLevel: number;
   onDm?: (_mxid: string, _roomId?: string) => void;
   onChanged?: () => void;
-  /** 初始 tab（默认 basic，行为不变）；A3 Inspector 分区直达。 */
+  /** Initial tab (default basic, behavior unchanged); A3 Inspector goes straight to a section. */
   initialTab?: string;
   chrome?: 'full' | 'section';
 }) {

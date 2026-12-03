@@ -51,7 +51,7 @@ export function ManagerEditDialog({
   onOpenChange: (_open: boolean) => void;
   onSubmit: () => void;
   modelOptions: ModelSelectionOption[];
-  /** 控制器现值（未改不写回；只在表单里出现真变化的值）。 */
+  /** Controller current value (not written back if unchanged; only real changes appear in the form). */
   modelProvider?: string;
   sessionIssue?: string | null;
 
@@ -68,7 +68,7 @@ export function ManagerEditDialog({
     const trimmed = nextProvider.trim();
     setProvider(nextProvider);
     const next: ManagerEditForm = { ...value, model: nextModel };
-    // provider 真变化且非空才带；未改（或改回原值）= 不下发，沿用控制器现值。
+    // Include provider only if actually changed and non-empty; unchanged (or reverted) = not sent, keep controller value.
     if (trimmed && trimmed !== initialProvider) next.modelProvider = trimmed;
     else delete next.modelProvider;
     onChange(next);

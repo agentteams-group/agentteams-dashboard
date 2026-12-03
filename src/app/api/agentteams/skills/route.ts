@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ skills: paged, total });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.skills.route.GET.2');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }
@@ -173,7 +173,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, ...metadata }, { status: 201 });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown storage error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.skills.route.POST.9');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

@@ -80,7 +80,7 @@ function createHealthWidget(api: DashboardPluginApi) {
             <div className="grid grid-cols-3 gap-2 text-center">
               <div>
                 <div className="text-xl font-bold">{status.totalWorkers}</div>
-                <div className="text-xs text-muted-foreground">Workers</div>
+                <div className="text-xs text-muted-foreground">{$t('plugins.monitor-panel.index.createHealthWidget.5')}</div>
               </div>
               <div>
                 <div className="text-xl font-bold">{status.totalTeams}</div>
@@ -88,7 +88,7 @@ function createHealthWidget(api: DashboardPluginApi) {
               </div>
               <div>
                 <div className="text-xl font-bold">{status.totalHumans}</div>
-                <div className="text-xs text-muted-foreground">Humans</div>
+                <div className="text-xs text-muted-foreground">{$t('plugins.monitor-panel.index.createHealthWidget.6')}</div>
               </div>
             </div>
           ) : (

@@ -1,37 +1,37 @@
 /**
- * Matrix 侧会话能力清单（方案 v3 B-6，治「功能为什么不在」这类困惑）。
+ * Matrix-side session capability list (plan v3 B-6, addresses "why is this feature missing" confusion).
  *
- * 与 `capability-probe.ts` 不是一回事：那份探测的是 AgentTeams **Controller** 的
- * 可选契约（循环写、项目写、v2 协议块），这一份说的是 **Matrix 会话能力**在
- * 本控制台与 homeserver 两边的支持情况。两者都遵循同一条口径（§7.4 降级可见）：
- * 缺什么要写清是谁缺的，不能留一个没有解释的死按钮。
+ * Not the same as `capability-probe.ts`: that one probes the AgentTeams **Controller**'s
+ * optional contracts (loop writes, project writes, v2 protocol blocks); this one describes **Matrix session capabilities**
+ * as supported by this console and the homeserver. Both follow the same rule (§7.4 visible degradation):
+ * state who is missing what; never leave an unexplained dead button.
  *
- * 每一项必须回答两个问题：本控制台实现到什么程度，以及没实现/不能用时到底是谁
- * 的限制。「服务端能力」和「本控制台能力」混标成「不支持」，会让运营者去翻
- * homeserver 配置，而真正缺的是这里的代码。
+ * Each item must answer two questions: how far this console implements it, and, when unimplemented/unusable, whose
+ * limitation it is. Lumping "server capability" and "console capability" together as "unsupported" would send operators digging through
+ * homeserver config when what is actually missing is code here.
  *
- * 只有全文检索有实测数据：`/search` 关掉索引时返回错误码而不是空结果，检索路径
- * 拿得到确定答案，于是记下来（`recordSearchProbe`），弹层显示「已实测」而不是猜。
- * 其余四项在本仓里是代码事实，不需要探测，也不假装探测过。
+ * Only full-text search has measured data: with indexing off, `/search` returns an error code rather than empty results, so the search path
+ * gets a definitive answer, which is recorded (`recordSearchProbe`); the popover shows "measured" instead of guessing.
+ * The other four are code facts in this repo, need no probing, and don't pretend to be probed.
  */
 
 import type { StatusToken } from '@/lib/status-tokens';
 import { $t } from '@/lib/i18n';
 
-/** 一项能力的支持状态。`server-dependent` 只用于检索这种确实要看服务端的项。 */
+/** Support status of a capability. `server-dependent` is only for items like search that really depend on the server. */
 export type MatrixCapabilityState = 'supported' | 'not-supported' | 'server-dependent';
 
 export interface MatrixCapabilityRow {
   key: 'threads' | 'reactions' | 'search' | 'encryption' | 'push';
   label: string;
   state: MatrixCapabilityState;
-  /** 一句话：能不能用、谁的限制。写给运营者看，不写协议代号以外的黑话。 */
+  /** One sentence: whether it works and whose limitation. Written for operators; no jargon beyond protocol codes. */
   detail: string;
-  /** 检索项的实测结论；其余项恒为 undefined（没有可探测的来源）。 */
+  /** Measured result for the search item; always undefined for others (no probeable source). */
   probe?: { unsupported: boolean; reason?: string; atText: string };
 }
 
-/** 状态 → 徽标 token 与文案（单轨：只走 status token，不引入新色值）。 */
+/** Status → badge token and copy (single track: status tokens only, no new color values). */
 export const MATRIX_CAPABILITY_PRESENTATION: Record<
   MatrixCapabilityState,
   { token: StatusToken; label: string }
@@ -42,22 +42,22 @@ export const MATRIX_CAPABILITY_PRESENTATION: Record<
 };
 
 /**
- * 全文检索的实测结果。
+ * Measured result of full-text search.
  *
- * 记在模块级而不是 store：这是一次 HTTP 调用顺带得到的事实，没有第二个写入方，
- * 也不需要触发重渲染——弹层是用户主动打开时才读它。
+ * Kept at module level, not in a store: it is a fact obtained as a by-product of one HTTP call, has no second writer,
+ * and needs no re-render — the popover reads it only when the user opens it.
  */
 export interface SearchProbe {
   unsupported: boolean;
-  /** 服务端 `error` 原文（如 Synapse 的 "Searching is not enabled"）。 */
+  /** Raw server `error` text (e.g. Synapse's "Searching is not enabled"). */
   reason?: string;
-  /** 探测时刻（epoch ms）。 */
+  /** Probe time (epoch ms). */
   at: number;
 }
 
 let searchProbe: SearchProbe | null = null;
 
-/** 检索路径每次拿到确定结果时调用（可用与不可用两种都记）。 */
+/** Called each time the search path gets a definitive result (record both available and unavailable). */
 export function recordSearchProbe(unsupported: boolean, reason?: string): void {
   searchProbe = { unsupported, ...(reason ? { reason } : {}), at: Date.now() };
 }
@@ -66,12 +66,12 @@ export function getSearchProbe(): SearchProbe | null {
   return searchProbe;
 }
 
-/** 测试出口：清掉实测记录，让每个用例从「未探测」开始。 */
+/** Test hook: clear the measured record so each case starts from "not probed". */
 export function resetSearchProbeForTests(): void {
   searchProbe = null;
 }
 
-/** 探测时刻的短文案；交出去而不是在清单里拼死，方便测试与本地化。 */
+/** Short copy for the probe time; handed out rather than hardcoded in the list, to ease testing and localization. */
 export function probeTimeText(at: number, now: number): string {
   const seconds = Math.max(0, Math.round((now - at) / 1000));
   if (seconds < 60) return $t('lib.matrix-capabilities.probeTimeText.1');
@@ -84,12 +84,12 @@ const SEARCH_UNAVAILABLE_DETAIL =
   $t('lib.matrix-capabilities.SEARCH_UNAVAILABLE_DETAIL.1');
 
 /**
- * 能力清单。四项的依据是代码事实，改动这些实现时要同步这里：
- * - threads：`sections/chat/structures/ThreadPanel.tsx` 与发送侧 `rel_type: 'm.thread'`。
- * - reactions：全仓无 `m.reaction`（既不发也不渲染），所以是「本控制台不支持」，
- *   不能推给 homeserver。
- * - encryption：面是手写 REST 代理，无 olm/megolm，不解密（决断见方案 v3 B-5）。
- * - push：无 pusher 注册、无 push gateway，实时性来自 /sync 长连接。
+ * Capability list. The four items rest on code facts; update here when changing these implementations:
+ * - threads: `sections/chat/structures/ThreadPanel.tsx` and the sending side's `rel_type: 'm.thread'`.
+ * - reactions: no `m.reaction` anywhere in the repo (neither sent nor rendered), so it is "unsupported by this console",
+ *   not something to blame on the homeserver.
+ * - encryption: the surface is a hand-written REST proxy with no olm/megolm and no decryption (decision in plan v3 B-5).
+ * - push: no pusher registration, no push gateway; real-time comes from the /sync long connection.
  */
 export function listMatrixCapabilities(now: number = Date.now()): MatrixCapabilityRow[] {
   const probe = getSearchProbe();

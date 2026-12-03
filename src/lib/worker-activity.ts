@@ -1,7 +1,7 @@
 // Worker "vitals strip" helpers: human-readable durations, status narratives
 // and the three-tier health wording used by WorkerCard v2.
 //
-// Copy rules (任务书 §6.1.3): no AI-tone phrasing, plain ops language.
+// Copy rules (task brief §6.1.3): no AI-tone phrasing, plain ops language.
 
 import type { WorkerResponse } from '@/lib/agentteams-api';
 import { $t } from '@/lib/i18n';
@@ -67,7 +67,7 @@ export function failureSummary(message: string | undefined): string | null {
 }
 
 /**
- * One-sentence "what is it doing right now" line for the card (任务书 §6.1.1-3,
+ * One-sentence "what is it doing right now" line for the card (task brief §6.1.1-3,
  * AC-W4). `stateStartedAt` is the time the worker entered its current phase,
  * so the same field backs both "运行了 X" and "空闲 X" readings.
  */

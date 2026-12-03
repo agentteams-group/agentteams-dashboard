@@ -1,8 +1,8 @@
 'use client';
 
-// Manager 文档（SOUL.md / AGENTS.md）查看 + 编辑弹窗：等宽 textarea，保存前二次
-// 确认。Controller 只在内容非空时写（UpdateManager: `if req.Soul != ""`），
-// 空草稿清不掉既有内容——本地拦下并说明，不制造「已保存但没变」。
+// Manager document (SOUL.md / AGENTS.md) view + edit dialog: monospace textarea, second confirmation before
+// saving. The Controller writes only when content is non-empty (UpdateManager: `if req.Soul != ""`),
+// so an empty draft can't clear existing content — block locally and explain, rather than produce "saved but unchanged".
 
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
@@ -59,7 +59,7 @@ export function ManagerDocDialog({
     setInitMarker(initial);
     setDraft(initial);
   }
-  // 每次打开都从当前 spec 重新起稿（取消后重开不留上次未保存的改动）。
+  // Re-draft from the current spec on each open (unsaved changes don't persist after cancel and reopen).
   if (wasOpen !== open) {
     setWasOpen(open);
     if (open) {

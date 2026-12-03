@@ -54,7 +54,7 @@ export function ManagerTable({
         </TableHeader>
         <TableBody>
           {managers.map((manager) => (
-            // 整行点击打开 Manager 详情抽屉（右侧 Sheet）；操作列自行阻断冒泡。
+            // Clicking a whole row opens the Manager detail drawer (right Sheet); the actions column stops bubbling itself.
             <TableRow
               key={manager.name}
               className="cursor-pointer"

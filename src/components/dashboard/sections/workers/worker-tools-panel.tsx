@@ -1,14 +1,14 @@
 'use client';
 
-// B6 worker 内置工具面板（#1255 消费；上游已合并 main，issue #1254）：
-//   · 声明式单字段 PATCH——Switch 切换即发 {enabled}/{asyncExecution}，
-//     幂等可重试（上游先读后写，无变化 = 200 空操作零上游写入）
-//   · requiresConfig 只做徽章提示——工具配置值可能含凭据，
-//     上游代理边界已剔除，本层永不展示配置内容（fail-closed 定案不放松）
-//   · 404（旧 Controller 未含 #1255 / L2 跨团队 W8 防探测隐藏，不可区分）
-//     → 占位横幅；400（非 qwenpaw 运行时）/ 502 / 503 → 错误横幅 + 重试
-//   · PATCH 403（团队 Leader 只读 / L2 越权写）→ 整面板转只读
-//     （authorizer 是权威，前端锁定只是 UX）
+// B6 worker built-in tools panel (consumes #1255; upstream merged to main, issue #1254):
+//   · Declarative single-field PATCH — toggling a Switch immediately sends {enabled}/{asyncExecution},
+//     idempotent and retryable (upstream reads before writing; no change = 200 no-op with zero upstream writes)
+//   · requiresConfig only shows a badge — tool config values may contain credentials,
+//     stripped at the upstream proxy boundary; this layer never shows config content (fail-closed decision stands)
+//   · 404 (old Controller without #1255 / L2 cross-team W8 anti-probing hide, indistinguishable)
+//     → placeholder banner; 400 (non-qwenpaw runtime) / 502 / 503 → error banner + retry
+//   · PATCH 403 (team Leader read-only / L2 unauthorized write) → whole panel becomes read-only
+//     (the authorizer is authoritative; frontend locking is only UX)
 
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Check, Loader2, RefreshCw } from 'lucide-react';
@@ -34,7 +34,7 @@ export function WorkerToolsPanel({
   runtime,
 }: {
   workerName: string;
-  /** Worker 运行时；驱动工具图标表（未知/空 → 分组图标，不回退 emoji）。 */
+  /** Worker runtime; drives the tool icon map (unknown/empty → group icon, no emoji fallback). */
   runtime?: string;
 }) {
   const [state, setState] = useState<LoadState>('loading');
@@ -47,7 +47,7 @@ export function WorkerToolsPanel({
   const listUrl = `/api/agentteams/workers/${encodeURIComponent(workerName)}/tools`;
 
   const load = useCallback(async () => {
-    // 初值即 'loading'；重试期间沿用旧错误横幅直到响应回来（同 B5 惯例）
+    // Initial value is already 'loading'; during retry keep the old error banner until the response returns (same as B5 convention)
     try {
       const res = await fetch(listUrl, { cache: 'no-store' });
       if (res.status === 404) {
@@ -76,8 +76,8 @@ export function WorkerToolsPanel({
     }
   }, [listUrl]);
 
-  // load 的 catch 分支含 setState——延迟一个宏任务调用，
-  // 保证 effect 同步阶段不进入 load 的 setState 链（react-hooks/set-state-in-effect，同 B5 惯例）
+  // load's catch branch calls setState — invoke deferred by one macrotask,
+  // so the effect's synchronous phase never enters load's setState chain (react-hooks/set-state-in-effect, same as B5 convention)
   useEffect(() => {
     const t = setTimeout(() => void load(), 0);
     return () => clearTimeout(t);
@@ -89,7 +89,7 @@ export function WorkerToolsPanel({
       const key = `${tool}.${field}`;
       setBusy(key);
       setPatchMsg(null);
-      // 乐观更新 + 失败回滚
+      // Optimistic update + rollback on failure
       setTools((prev) => prev.map((t) => (t.name === tool ? { ...t, [field]: value } : t)));
       try {
         const res = await fetch(`${listUrl}/${encodeURIComponent(tool)}`, {
@@ -120,7 +120,7 @@ export function WorkerToolsPanel({
           setPatchMsg({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.3', detail) });
           return;
         }
-        // 200（含空操作）：回传更新条目时防御性同步，非 JSON 也不视为失败
+        // 200 (including no-op): defensively sync when the updated entry is returned; non-JSON is not treated as failure
         try {
           const data = (await res.json()) as Partial<ToolEntry> | null;
           if (data && typeof data === 'object' && 'name' in data) {

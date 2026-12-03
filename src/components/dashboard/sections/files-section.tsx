@@ -147,11 +147,11 @@ function writeStorage(key: string, value: string): void {
   try {
     if (typeof window !== 'undefined') window.localStorage.setItem(key, value);
   } catch {
-    /* 隐私模式 / 配额失败忽略 */
+    /* Ignore privacy mode / quota failures */
   }
 }
 
-/** sessionUser → human 名（Matrix localpart）。 */
+/** sessionUser → human name (Matrix localpart). */
 function humanNameFromSession(user: string | null): string {
   if (!user) return '';
   const local = user.startsWith('@') ? user.slice(1).split(':')[0] : user;
@@ -176,7 +176,7 @@ function entryToTarget(entry: HumanFileEntry, dirPath: string): FileOpTarget {
 }
 
 export interface FilesSectionProps {
-  /** 仅测试/深链用：跳过人员选择。 */
+  /** For tests/deep links only: skip the person picker. */
   initialHuman?: string;
 }
 
@@ -247,7 +247,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
   }, [canAdmin, humans, humanName, initialHuman, sessionUser, matrixUserId]);
 
   const [dirPath, setDirPath] = useState('');
-  // 全局搜索：输入（原始）→ 250ms 去抖后的 term → 递归平铺客户端过滤。
+  // Global search: raw input → term after 250ms debounce → recursive flat client-side filtering.
   const [searchRaw, setSearchRaw] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const searchQuery = useMemo(() => parseSearchQuery(searchRaw), [searchRaw]);
@@ -279,15 +279,15 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
   const uploadFiles = useRef(new Map<string, File>());
   const uploadAborts = useRef(new Map<string, AbortController>());
 
-  // 清空搜索 = 回到当前目录：输入 / 去抖 term / 搜索态焦点一起归零
-  //（命中的文件可能不在当前目录，焦点留着会让详情槽悬空）。
+  // Clearing search = back to current directory: input / debounced term / search-mode focus all reset together
+  // (the matched file may not be in the current directory; keeping focus would leave the detail slot dangling).
   const clearSearch = useCallback(() => {
     setSearchRaw('');
     setSearchTerm('');
     setFocusedPath(null);
   }, []);
 
-  // 输入去抖 250ms；<2 字符 / 清空 → term 归空（不触发请求）。
+  // 250ms input debounce; <2 chars / cleared → term becomes empty (no request).
   useEffect(() => {
     const id = setTimeout(() => {
       setSearchTerm(searchQuery.active ? searchQuery.term : '');
@@ -295,7 +295,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     return () => clearTimeout(id);
   }, [searchQuery.term, searchQuery.active]);
 
-  // 换人 = 换文件区：目录 / 焦点 / 选择 / 上传目标一律归零，避免跨人残留。
+  // Switching person = switching file area: directory / focus / selection / upload target all reset, no carry-over.
   useEffect(() => {
     setDirPath('');
     setFocusedPath(null);
@@ -310,9 +310,9 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
   useEffect(() => writeStorage(FILES_VIEW_STORAGE_KEY, view), [view]);
   useEffect(() => writeStorage(FILE_SORT_STORAGE_KEY, serializeFileSort(sort)), [sort]);
 
-  // ── 数据 ───────────────────────────────────────────────────────────
-  // 缓存策略见 lib/files-refresh.ts：stale-while-revalidate —— 有旧数据先渲染，
-  // 后台重取只更新数据不换骨架；窗口 focus 仅在过期后才重取（不被 staleTime 绕过）。
+  // ── Data ───────────────────────────────────────────────────────────
+  // Caching strategy in lib/files-refresh.ts: stale-while-revalidate — render old data first,
+  // background refetch only updates data without swapping the skeleton; window focus refetches only when stale (staleTime is not bypassed).
   const dirQuery = useQuery({
     queryKey: filesQueryKeys.dir(humanName, dirPath),
     queryFn: ({ signal }) => humanFilesApi.listDirectory(humanName, dirPath, { signal }),
@@ -382,8 +382,8 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
   const entries = recursive ? recursiveEntries : directoryEntries;
 
   const loading = recursive ? recursiveQuery.isPending : dirQuery.isPending;
-  // 有旧数据就先把错误降级成「部分更新失败」提示，不拿错误占位替换整份列表
-  // （递归翻页失败尤其如此：已加载页必须留在屏上）。
+  // With old data present, downgrade the error to a "partial update failed" notice rather than replacing the list with an error placeholder
+  // (especially for failed recursive pagination: loaded pages must stay on screen).
   const listError = recursive
     ? recursiveQuery.data
       ? null
@@ -392,8 +392,8 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
       ? null
       : dirQuery.error;
   const listStatus = listError ? statusOf(listError) : '';
-  // 旧数据仍在屏上时的「部分更新失败」文案（错误占位只留给首屏失败）。
-  // 翻页失败由列表底部的专属提示承载，这里不重复报。
+  // "Partial update failed" copy while old data is still on screen (error placeholder is only for first-load failure).
+  // Pagination failure is handled by the dedicated notice at the bottom of the list; not repeated here.
   const pageError = recursive && recursiveQuery.isFetchNextPageError;
   const staleErrorText = !loading && !listStatus && !pageError
     ? recursive
@@ -405,7 +405,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
         : ''
     : '';
 
-  // 全局搜索数据：首屏 1000 条递归平铺；后续 cursor 只在「加载更多」时显式续拉。
+  // Global search data: first load is 1000 recursive flat entries; later cursors are fetched only explicitly via "load more".
   const searchData = useInfiniteQuery({
     queryKey: filesQueryKeys.searchTerm(humanName, searchTerm),
     queryFn: ({ pageParam, signal }) =>
@@ -423,11 +423,11 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     gcTime: FILES_GC_MS,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-    // 换词时旧结果留屏到新结果到达（配合下面的「搜索中」指示）。
+    // When the term changes, old results stay on screen until new ones arrive (with the "searching" indicator below).
     placeholderData: keepPreviousData,
   });
 
-  // 404/403/501（端点不可用）→ 降级「全局搜索不可用」，当前目录内容照常。
+  // 404/403/501 (endpoint unavailable) → degrade to "global search unavailable"; current directory content works as usual.
   const searchStatus = searchData.error instanceof ApiError ? searchData.error.status : 0;
   const searchUnavailable =
     searchStatus === 404 || searchStatus === 403 || searchStatus === 501;
@@ -440,7 +440,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
 
   const searchRanked = useMemo(
     () => rankSearchResults(searchEntries, searchQuery),
-    // searchQuery 每次渲染新建 → 依赖真正决定匹配的字段。
+    // searchQuery is newly created on each render → depend on the fields that actually determine matching.
     [searchEntries, searchQuery.active, searchQuery.term],
   );
 
@@ -494,7 +494,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     if (!focusedPath) return null;
     const inDir = knownEntries.find((e) => entryRowPath(e, dirPath) === focusedPath);
     if (inDir) return inDir;
-    // 搜索结果里的文件不在当前目录 → 详情槽回落到搜索条目。
+    // File in search results is not in the current directory → detail slot falls back to the search entry.
     return searchEntries.find((e) => entryRowPath(e, '') === focusedPath) ?? null;
   }, [dirPath, focusedPath, knownEntries, searchEntries]);
 
@@ -503,7 +503,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     [dirPath, knownEntries],
   );
 
-  // 选择只保留仍可见的路径（换视图 / 折叠树 / 数据刷新都走这里，静默）。
+  // Selection keeps only still-visible paths (view switch / tree collapse / data refresh all go through here, silently).
   useEffect(() => {
     setSelected((prev) => {
       const next = pruneSelection(visiblePaths, prev);
@@ -511,7 +511,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     });
   }, [visiblePaths]);
 
-  // 数据变化后消失的条目：摘出选择 / 关掉悬空详情，并提示一次。
+  // Entries that vanish after data changes: remove from selection / close dangling detail, and notify once.
   const selectedRef = useRef<SelectionSet>(selected);
   const focusedRef = useRef<string | null>(focusedPath);
   useEffect(() => {
@@ -525,7 +525,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
   useEffect(() => {
     const prev = prevKnownRef.current;
     prevKnownRef.current = knownPathSet;
-    // 搜索态展示的是另一份结果集，目录缓存刷新不该牵动它。
+    // Search mode shows a separate result set; directory cache refreshes should not affect it.
     if (!prev || prev.size === 0 || searchOn) return;
     const vanished: string[] = [];
     for (const p of prev) if (!knownPathSet.has(p)) vanished.push(p);
@@ -545,8 +545,8 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
 
   const targetDir = resolveTargetDir(uploadDir, dirPath);
 
-  // ── 刷新 / 失效（stale-while-revalidate）─────────────────────────────
-  /** 当前视图必要 query（目录 / 递归当前页 / quota）——手动刷新只碰这些。 */
+  // ── Refresh / invalidation (stale-while-revalidate) ─────────────────────
+  /** Queries needed by the current view (directory / current recursive page / quota) — manual refresh touches only these. */
   const refetchCurrent = useCallback(() => {
     if (!humanName) return;
     if (searchOn) {
@@ -558,7 +558,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     void quotaQuery.refetch();
   }, [dirQuery, humanName, quotaQuery, recursive, recursiveQuery, searchData, searchOn]);
 
-  /** 写操作后：只失效相关 key（搜索快照与无关目录不动）。 */
+  /** After writes: invalidate only related keys (search snapshot and unrelated directories untouched). */
   const afterWrite = useCallback(
     (kind: FilesWriteKind, options: { dir?: string; destDir?: string } = {}) => {
       if (!humanName) return;
@@ -570,7 +570,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
       });
       for (const key of keys) void queryClient.invalidateQueries({ queryKey: key });
       if (kind !== 'quota' && kind !== 'purge') {
-        // 结构变了：树懒加载的分支缓存既可能多也可能少，丢掉重拉。
+        // Structure changed: the tree's lazy-loaded branch cache may have extra or missing entries; drop and refetch.
         setChildren(new Map());
         setExpanded(new Set());
         setTreeErrors({});
@@ -579,10 +579,10 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     [dirPath, humanName, queryClient],
   );
 
-  /** 编辑器保存 / 上传队列收尾：内容变化但不重置视图状态。 */
+  /** Editor save / upload queue wrap-up: content changes without resetting view state. */
   const mutateDone = useCallback(() => afterWrite('upload'), [afterWrite]);
 
-  // ── 乐观缓存补丁（返回回滚）─────────────────────────────────────────
+  // ── Optimistic cache patches (return rollback) ──────────────────────────
   const patchDirCache = useCallback(
     (dir: string, patch: (_entries: HumanFileEntry[]) => HumanFileEntry[]): (() => void) => {
       const key = filesQueryKeys.dir(humanName, dir);
@@ -618,7 +618,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     [patchDirCache],
   );
 
-  /** 重命名 / 移动的乐观替换：同目录就地换名，跨目录从源目录摘下再插到目标目录。 */
+  /** Optimistic replacement for rename / move: rename in place within a directory; across directories, remove from source and insert into target. */
   const optimisticMove = useCallback(
     (entry: HumanFileEntry | null, from: string, to: string): (() => void) => {
       const sourceDir = parentDir(from);
@@ -637,7 +637,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     [patchDirCache, removeFromDir, upsertInDir],
   );
 
-  // 页面隐藏不轮询；回到可见且距上次成功 >60s 才后台重取（不换骨架、不清搜索）。
+  // No polling while the page is hidden; on becoming visible, background refetch only if >60s since last success (no skeleton swap, search kept).
   const lastAutoRefresh = useRef(0);
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -667,10 +667,10 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     : recursive
       ? recursiveQuery.isFetching
       : dirQuery.isFetching;
-  // 已有数据时的后台更新：给用户一条轻量提示，不拿骨架盖住列表。
+  // Background update with existing data: give a light notice instead of covering the list with a skeleton.
   const backgroundUpdating = !loading && (refreshing || quotaQuery.isFetching);
 
-  // ── 布局测量 ───────────────────────────────────────────────────────
+  // ── Layout measurement ───────────────────────────────────────────────
   const containerRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState(1200);
@@ -694,7 +694,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
   const columns = columnsFor(listWidthForColumns, multiSelect);
   const panes = panesFor(layout, Boolean(focusedPath && detailEntry));
 
-  // ── 选择 / 焦点 ─────────────────────────────────────────────────────
+  // ── Selection / focus ───────────────────────────────────────────────
   const clearFocusAndSelection = useCallback(() => {
     setFocusedPath(null);
     setSelected(clearSelection());
@@ -708,7 +708,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (trashOpen || quotaOpen || newFolderOpen || renameTarget || moveTarget || editTarget || deleteTarget) return;
-      // 搜索态：Esc 先清空搜索并回到当前目录（再按才清选择 / 焦点）。
+      // Search mode: Esc first clears search and returns to the current directory (press again to clear selection / focus).
       if (searchRaw !== '') {
         clearSearch();
         return;
@@ -804,7 +804,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     });
   }, []);
 
-  // ── 目录导航 ───────────────────────────────────────────────────────
+  // ── Directory navigation ───────────────────────────────────────────
   const enterDir = useCallback((dir: string) => {
     setDirPath(dir);
     setRecursive(false);
@@ -816,7 +816,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     setChildren(new Map());
   }, []);
 
-  /** 搜索结果行：目录 = 进入并清搜索；文件 = 选中详情（保留结果）。 */
+  /** Search result row: directory = enter and clear search; file = select detail (keep results). */
   const activateSearchResult = useCallback(
     (entry: HumanFileEntry) => {
       const path = resultRelPath(entry);
@@ -830,7 +830,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     [clearSearch, enterDir],
   );
 
-  // ── 树懒加载 / 键盘 ────────────────────────────────────────────────
+  // ── Tree lazy loading / keyboard ────────────────────────────────
   const toggleExpand = useCallback(
     async (path: string) => {
       setExpanded((prev) => {
@@ -899,7 +899,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     }
   };
 
-  // ── 下载 ───────────────────────────────────────────────────────────
+  // ── Download ───────────────────────────────────────────────────────
   const doDownload = useCallback(
     async (path: string, name: string, size?: number): Promise<boolean> => {
       try {
@@ -914,7 +914,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     [humanName],
   );
 
-  // ── 上传 ───────────────────────────────────────────────────────────
+  // ── Upload ───────────────────────────────────────────────────────
   const enqueueFiles = useCallback(
     (files: { file: File; relPath: string }[], dir: string) => {
       if (files.length === 0) return;
@@ -940,20 +940,20 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
       }
       const ctrl = new AbortController();
       uploadAborts.current.set(item.id, ctrl);
-      // 拖入目录：先建相对子目录（.keep 占位，失败不阻断——根目录仍可写）。
+      // Directory drag-in: create relative subdirectories first (.keep placeholder; failure doesn't block — root is still writable).
       const parent = item.path.includes('/') ? item.path.slice(0, item.path.lastIndexOf('/')) : '';
       if (parent) {
         try {
           await humanFilesApi.makeDirectory(humanName, parent);
         } catch {
-          /* 子目录创建失败由上传错误统一提示 */
+          /* Subdirectory creation failures are reported uniformly by the upload error */
         }
       }
       try {
         await humanFilesApi.uploadFile(humanName, item.path, file, { signal: ctrl.signal });
         setUploadItems((prev) => markUploadStatus(prev, item.id, 'success'));
         uploadFiles.current.delete(item.id);
-        // 逐项落进当前目录缓存：队列跑完不再整页刷新，只有「收尾」才做一次校正。
+        // Apply items to the current directory cache one by one: no full-page refresh after the queue finishes; only "wrap-up" does one correction.
         upsertInDir(parent, {
           name: item.path.split('/').pop() ?? item.name,
           path: item.path,
@@ -1024,7 +1024,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  // ── 写操作 ─────────────────────────────────────────────────────────
+  // ── Write operations ───────────────────────────────────────────────
   const ensureNoConflict = async (target: string) => {
     const parent = target.includes('/') ? target.slice(0, target.lastIndexOf('/')) : '';
     const name = target.split('/').pop() ?? target;
@@ -1050,7 +1050,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     return out;
   };
 
-  /** 重命名/移动 = 读→写→删（控制器无 move 端点；目录逐文件）。 */
+  /** Rename/move = read → write → delete (controller has no move endpoint; directories are handled file by file). */
   const copyAndRemove = async (from: string, to: string, isDir: boolean) => {
     await ensureNoConflict(to);
     if (!isDir) {
@@ -1077,7 +1077,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
 
   const submitRename = async (plan: { from: string; to: string }) => {
     const entry = knownEntries.find((e) => entryRowPath(e, dirPath) === plan.from) ?? null;
-    // 先换名（同目录就地替换 path），失败回滚并让弹窗显示错误。
+    // Rename first (replace path in place within the directory); on failure roll back and let the dialog show the error.
     const rollback = optimisticMove(entry, plan.from, plan.to);
     try {
       await copyAndRemove(plan.from, plan.to, entry?.type === 'directory');
@@ -1112,7 +1112,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
   const confirmDelete = async (purge: boolean) => {
     if (!deleteTarget) return;
     const target = deleteTarget;
-    // 先从当前目录摘掉（回收站可见性由失效保证），失败回滚。
+    // Remove from the current directory first (recycle bin visibility is ensured by invalidation); roll back on failure.
     const rollback = removeFromDir(parentDir(target.path), target.path);
     let trashId = '';
     try {
@@ -1129,7 +1129,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
         toast.error($t('components.dashboard.sections.files-section.confirmDelete.2'), { description: filesErrorText(err) });
       }
     } else if (trashId) {
-      // 软删成功：撤销条 8s（复用 toast action 形态）。
+      // Soft delete succeeded: 8s undo bar (reuses the toast action pattern).
       toast($t('components.dashboard.sections.files-section.confirmDelete.3'), {
         description: target.name,
         duration: 8000,
@@ -1169,7 +1169,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     setSelected(clearSelection());
     setAnchor(null);
     setFocusedPath(null);
-    // 批量删除只重建当前目录（+ 回收站/配额），已成功的逐项摘掉，不整页刷新。
+    // Batch delete only rebuilds the current directory (+ recycle bin/quota); successful items are removed one by one, no full-page refresh.
     if (deleted.length > 0) afterWrite('delete');
     if (skippedDirs > 0) {
       toast.warning($t('components.dashboard.sections.files-section.confirmBatchDelete.1', skippedDirs));
@@ -1214,7 +1214,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     enqueueFiles(files, targetDir);
   };
 
-  // ── 派生 UI ─────────────────────────────────────────────────────────
+  // ── Derived UI ─────────────────────────────────────────────────────
   const selectionSummary = useMemo(() => {
     const list = knownEntries.map((e) => ({
       path: entryRowPath(e, dirPath),
@@ -1273,7 +1273,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
       null;
     if (!entry) return null;
     const entryPath = entryRowPath(entry, dirPath);
-    // 搜索结果的文件可能不在当前目录：详情里的目录上下文取它自己的父目录。
+    // A search result file may not be in the current directory: detail takes its directory context from the file's own parent.
     const entryDir = searchOn && entry.path ? parentDir(entryPath) : dirPath;
     return (
       <aside className="min-h-0 w-full shrink-0 md:w-[380px]" aria-label={$t('components.dashboard.sections.files-section.detailNode.1')}>
@@ -1308,7 +1308,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
         if (isPageBlankClickTarget(e.target)) clearFocusAndSelection();
       }}
     >
-      {/* 顶部：人员 + 配额 + 工具条 */}
+      {/* Top: person + quota + toolbar */}
       <div className="flex flex-col gap-3 rounded-xl border bg-card p-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -1416,7 +1416,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
           </div>
         </div>
 
-        {/* 面包屑 + 全局搜索 + 视图切换 + 排序 */}
+        {/* Breadcrumbs + global search + view toggle + sorting */}
         <div className="flex flex-wrap items-center gap-2 border-t pt-3">
           {searchOn ? (
             <div className="flex min-w-0 flex-1 items-center gap-2 text-xs" data-testid="files-search-summary">
@@ -1447,7 +1447,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
             </div>
           )}
 
-          {/* 全局搜索（跨目录名称 / 路径）：44px 高；有内容出清除；<2 字符只提示。 */}
+          {/* Global search (cross-directory name / path): 44px tall; clear button when non-empty; <2 chars only shows a hint. */}
           <div className="flex w-full min-w-0 flex-col gap-1 sm:w-[280px]">
             <div className="relative min-w-0">
               <Search
@@ -1547,7 +1547,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
           )}
         </div>
 
-        {/* 端点不可用降级：搜索不生效，当前目录内容照常可见。 */}
+        {/* Endpoint-unavailable fallback: search is inactive; current directory content stays visible. */}
         {searchQuery.active && searchUnavailable && (
           <div
             role="alert"
@@ -1580,7 +1580,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
         />
       )}
 
-      {/* 批量条：sticky 且留在文档流内（不覆盖最后一行），窄屏贴底留 8px 呼吸 */}
+      {/* Batch bar: sticky and stays in document flow (doesn't cover the last row); narrow screens leave 8px breathing room at the bottom */}
       {multiSelect && selected.size > 0 && (
         <div className="sticky bottom-2 z-10 flex flex-wrap items-center gap-2 rounded-xl border bg-card/95 p-2 shadow-sm backdrop-blur">
           <span className="text-xs">
@@ -1605,7 +1605,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
         </div>
       )}
 
-      {/* 主区：列表 + 详情 */}
+      {/* Main area: list + detail */}
       <div className="flex min-h-0 flex-1 gap-3">
         <div ref={listRef} className={cn('flex min-h-0 min-w-0 flex-1 flex-col')}>
           {staleErrorText !== '' && !searchOn && (
@@ -1764,7 +1764,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
         )}
       </div>
 
-      {/* drawer / sheet 浮层 */}
+      {/* drawer / sheet overlays */}
       {overlayOpen && detailEntry && (
         <div
           className={cn(
@@ -1794,7 +1794,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
         </div>
       )}
 
-      {/* 弹窗 */}
+      {/* Dialogs */}
       <NewFolderDialog
         open={newFolderOpen}
         onOpenChange={setNewFolderOpen}
@@ -1841,7 +1841,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
         quota={quota}
         canAdmin={canAdmin}
         onSave={async (bytes) => {
-          // 乐观写配额条：失败回滚，弹窗按 thrown 显示错误。
+          // Optimistically write the quota bar: roll back on failure; the dialog shows the error from what is thrown.
           const key = filesQueryKeys.quota(humanName);
           const prev = queryClient.getQueryData<{ usedBytes: number; quotaBytes: number | null }>(key);
           if (prev) queryClient.setQueryData(key, { ...prev, quotaBytes: bytes });
@@ -1864,7 +1864,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
         onReload={() => void trashQuery.refetch()}
         onRestore={async (entry, overwrite) => {
           await humanFilesApi.restoreTrash(humanName, entry.id, overwrite);
-          // 恢复项落回的目录可能不是当前目录；只失效相关 key，当前目录由刷新校正。
+          // The restored item's directory may not be the current one; only invalidate related keys, and refresh corrects the current directory.
           afterWrite('restore', { dir: parentDir(entry.path) });
         }}
         onPurge={async (entry) => {

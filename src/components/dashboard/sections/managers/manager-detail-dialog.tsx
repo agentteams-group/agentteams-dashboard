@@ -1,8 +1,8 @@
 'use client';
 
-// 已被 ManagerDrawer（右侧 Sheet，配置全套）取代，列表页不再挂载本组件。
-// 保留文件是为后续把「协调团队 / Workers / 任务」只读面板接回抽屉时复用其中
-// 的选择器与任务聚合逻辑——请勿再把它当详情入口。
+// Superseded by ManagerDrawer (right Sheet, full config); the list page no longer mounts this component.
+// The file is kept to reuse its selectors and task aggregation logic when the "coordinated teams / Workers / tasks" read-only panel
+// is wired back into the drawer: do not treat it as a detail entry again.
 
 import { useMemo } from 'react';
 import { useShallow } from 'zustand/shallow';

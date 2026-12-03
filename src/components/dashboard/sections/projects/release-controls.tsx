@@ -23,16 +23,16 @@ interface ReleaseControlsProps {
   projectId: string;
   taskId?: string;
   round?: number;
-  /** 任务归一化状态/验收结论（无放行历史时推导兜底态）。 */
+  /** Normalized task state / acceptance verdict (derives fallback state without release history). */
   taskStatus?: string;
   resultStatus?: string;
   compact?: boolean;
 }
 
 /**
- * 放行控制（PRD F3.3）：读取 `com.agentteams.release` 房间状态事件历史，
- * 显示当前工件态与放行/撤销动作（协作者及以上，附录 B：观察者只读）。
- * 动作经 BFF 写状态事件并落 release.* 审计；撤销生成新记录而非覆盖。
+ * Release control (PRD F3.3): reads `com.agentteams.release` room state event history,
+ * shows current artifact state and release/revoke actions (collaborator and above, Appendix B: observers read-only).
+ * Actions write state events via the BFF and record release.* audit; revoke creates a new record rather than overwriting.
  */
 export function ReleaseControls({
   roomId,

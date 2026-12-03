@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-// ── 主题适配（dashboard 无 antd/无插件 useThemeColors）──────────────────
+// ── Theme adaptation (dashboard has no antd/no plugin useThemeColors) ──────────────────
 export interface G3DPalette {
   surface: string;
   label: string;
@@ -23,8 +23,8 @@ const SSR_FALLBACK: G3DPalette = {
   isDark: false,
 };
 
-/** 任意 CSS 颜色值（oklch/var 展开后）→ 浏览器序列化的 rgb(a) 串
- * （THREE.Color 对 oklch 直解不稳，统一经 DOM 序列化兜底）。 */
+/** Any CSS color value (after oklch/var expansion) → the browser-serialized rgb(a) string
+ * (THREE.Color is unreliable parsing oklch directly, so DOM serialization is the uniform fallback). */
 function resolveCssColor(value: string): string {
   if (!value) return '';
   const probe = document.createElement('span');
@@ -35,8 +35,8 @@ function resolveCssColor(value: string): string {
   return resolved;
 }
 
-/** 读当前主题：.dark 类 + 计算后 CSS 变量（跟随 ThemeProvider 任意
- * 内置/自定义/企业主题——变量由 apply.ts 写到根元素内联样式）。 */
+/** Read the current theme: .dark class + computed CSS variables (follows any ThemeProvider
+ * built-in/custom/enterprise theme — variables are written by apply.ts to root element inline styles). */
 function readPalette(): G3DPalette {
   const root = document.documentElement;
   const cs = window.getComputedStyle(root);
@@ -48,7 +48,7 @@ function readPalette(): G3DPalette {
     label:
       resolveCssColor(cs.getPropertyValue('--foreground').trim()) ||
       (isDark ? 'rgba(255,255,255,0.88)' : '#292522'),
-    // QwenPaw 官方回退值（暖灰，任意主题不违和——原值照抄）。
+    // Official QwenPaw fallback values (warm gray, fits any theme — original values copied as is).
     labelBackground: isDark ? '#2a2622' : '#fffdfb',
     labelBorder: isDark ? 'rgba(255,127,22,0.55)' : '#ffc58f',
     root: '#ff7f16',
@@ -65,7 +65,7 @@ export function useGraph3DPalette(): G3DPalette {
     const root = document.documentElement;
     const mo = new MutationObserver(refresh);
     mo.observe(root, { attributes: true, attributeFilter: ['class', 'style'] });
-    // jsdom 无 matchMedia（测试环境守卫；真浏览器恒有）
+    // jsdom has no matchMedia (test environment guard; real browsers always have it)
     const mq = typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-color-scheme: dark)')
       : null;

@@ -7,7 +7,7 @@ import { agentteamsApi, type PluginMetadataEntry } from '@/lib/agentteams-api';
 import { ApiError } from '@/lib/api-error';
 import { $t } from '@/lib/i18n';
 
-/** Worker 插件只读表（版本 / 启用状态；不提供安装入口）。 */
+/** Read-only Worker plugin table (version / enabled state; no install entry). */
 export function WorkerPluginsCard({ workerName }: { workerName: string }) {
   const [state, setState] = useState<'loading' | 'ready' | 'unsupported' | 'error'>('loading');
   const [plugins, setPlugins] = useState<PluginMetadataEntry[]>([]);

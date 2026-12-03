@@ -58,7 +58,7 @@ export function WorkerEditDialog({
   onOpenChange: (_open: boolean) => void;
   onSubmit: () => void;
   modelOptions: ModelSelectionOption[];
-  /** 控制器现值（未改不写回；只在表单里出现真变化的值）。 */
+  /** Current controller values (unchanged ones are not written back; only values that really changed in the form appear). */
   modelProvider?: string;
   originalModel?: string;
   sessionIssue?: string | null;
@@ -86,7 +86,7 @@ export function WorkerEditDialog({
     const trimmed = nextProvider.trim();
     setProvider(nextProvider);
     const next: WorkerEditForm = { ...value, model: nextModel };
-    // provider 真变化且非空才带；未改（或改回原值）= 不下发，沿用控制器现值。
+    // provider is sent only when really changed and non-empty; unchanged (or changed back) = not sent, keeping the controller's current value.
     if (trimmed && trimmed !== initialProvider) next.modelProvider = trimmed;
     else delete next.modelProvider;
     onChange(next);
@@ -173,7 +173,7 @@ export function WorkerEditDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label>MCP Servers</Label>
+            <Label>{$t('components.dashboard.sections.workers.worker-edit-dialog.WorkerEditDialog.18')}</Label>
             <McpSelector
               value={value.mcpServers || []}
               onChange={(mcpServers) => onChange({ ...value, mcpServers })}

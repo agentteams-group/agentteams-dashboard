@@ -18,32 +18,32 @@ import { useMatrixStore } from '@/lib/matrix-store';
 import { matrixProxyFetch } from '@/lib/matrix-write';
 import { $t, getLocale } from '@/lib/i18n';
 
-// 注：评论读取走 /messages chunk（含自定义 content key），15s 轮询口径。
+// Note: comments are read via the /messages chunk (including the custom content key), polled every 15s.
 async function fetchRoomMessages(roomId: string): Promise<unknown> {
   const res = await matrixProxyFetch(
     `/api/matrix/rooms/${encodeURIComponent(roomId)}/messages?dir=b&limit=200`,
     { method: 'GET' },
   );
-  if (!res.ok) throw new Error(`messages failed (${res.status})`);
+  if (!res.ok) throw new Error($t('components.dashboard.sections.projects.artifact-comment-panel.fetchRoomMessages.1', res.status));
   return res.json();
 }
 
 interface ArtifactCommentPanelProps {
   roomId?: string;
   artifact: string;
-  /** 当前锚点行（预览区点击行号时设置）。 */
+  /** Current anchor line (set when a line number is clicked in the preview). */
   anchorLine: number | null;
-  /** 当前坐标锚点（预览区点击图片时设置，E-1）。 */
+  /** Current coordinate anchor (set when an image is clicked in the preview, E-1). */
   anchorCoordinate?: { x: number; y: number } | null;
-  /** 任务维度指派目标（F6.3 派单消息 @ 对象，如责任 Agent）。 */
+  /** Assignee for the task dimension (the @ target of F6.3 dispatch messages, e.g. the responsible Agent). */
   defaultAssignee?: string;
 }
 
 /**
- * 工件锚点评论（PRD F6.2/F6.3）：
- * - 列表（作者/时间/行锚/解决状态）+ 新增（文本工件按行锚点）；
- * - 评论即房间消息（正文进时间线），解决状态以追加事件回溯；
- * - 批量派发（G2 降级）：勾选评论生成结构化修复指令发回房间。
+ * Artifact anchored comments (PRD F6.2/F6.3):
+ * - list (author/time/line anchor/resolved state) + add (line anchors for text artifacts);
+ * - comments are room messages (body enters the timeline); resolved state is traced back via appended events;
+ * - batch dispatch (G2 downgrade): select comments to generate a structured fix instruction sent back to the room.
  */
 export function ArtifactCommentPanel({
   roomId,

@@ -6,28 +6,28 @@ export const dynamic = 'force-dynamic';
 
 // /api/agentteams/millforge/{...path}
 //
-// 千锻（Millforge）编译/注入域的固定路径白名单转发（禁通用反代）：
+// Fixed path allowlist forwarding for the Millforge (千锻) compile/inject domain (no generic reverse proxy):
 // source（GET/PUT）、import、packs、packs/{pack}/file、compile、
 // inject、inject/preflight、rollback、prompt、parse-team-json、injections。
 //
-// 后端归属（2026-11-08 修正 dashboard 404/405）：
-// - 编译/注入核心域**不在 Controller**，只存在于工作台插件 connector
-//   （agentteams_connector/millforge_api.py，挂在 QwenPaw host 的
-//   /api/agentteams-proxy/millforge/*）→ 本层按 AGENTTEAMS_MILLFORGE_URL
-//   转发到 `<connector>/api/agentteams-proxy/millforge/{rest}`。
-// - 模块更新面（millforge/index、teams/{team}/modules、install）仍是
-//   Controller 路由，走各自 route 文件，不经过本层。
-// connector 不可达 → 503（不伪装 404/405）；上游 404/405 原样给 UI。
+// Backend ownership (2026-11-08, fixing dashboard 404/405):
+// - The compile/inject core domain is **not in the Controller**; it exists only in the workbench plugin connector
+//   (agentteams_connector/millforge_api.py, mounted on the QwenPaw host at
+//   /api/agentteams-proxy/millforge/*) → this layer forwards per AGENTTEAMS_MILLFORGE_URL
+//   to `<connector>/api/agentteams-proxy/millforge/{rest}`.
+// - Module update surfaces (millforge/index, teams/{team}/modules, install) are still
+//   Controller routes, each with its own route file, not through this layer.
+// Connector unreachable → 503 (not disguised as 404/405); upstream 404/405 passed to the UI as is.
 //
-// 读端点保持短超时；import/compile/inject 是长作业（clone 90s、编译器
-// 120s、逐 Worker 注入），按插件前端同量级放宽上游超时。
-// 写端点（source PUT / import / inject / rollback）先过服务端等级门
-// （update = L1），与团队模块安装的纵深防御一致。
+// Read endpoints keep short timeouts; import/compile/inject are long jobs (clone 90s, compiler
+// 120s, per-Worker injection), so the upstream timeout is relaxed to the same order as the plugin frontend.
+// Write endpoints (source PUT / import / inject / rollback) first pass the server-side level gate
+// (update = L1), consistent with the defense in depth for team module installation.
 
 interface Rule {
   forwardBody: boolean;
   timeoutMs?: number;
-  /** 写操作（source PUT / import / inject / rollback）。 */
+  /** Write operations (source PUT / import / inject / rollback). */
   mutates?: boolean;
 }
 
@@ -36,18 +36,18 @@ const LONG_TIMEOUT_MS = 300_000;
 const COMPILE_TIMEOUT_MS = 180_000;
 const ACTION_TIMEOUT_MS = 60_000;
 
-/** 工作台插件 connector 默认地址（docker 侧经 host-gateway 到宿主 QwenPaw）。 */
+/** Default workbench plugin connector address (docker side reaches the host QwenPaw via host-gateway). */
 const DEFAULT_CONNECTOR_URL = 'http://host.docker.internal:8088';
-/** connector 侧的服务端身份，供插件审计归属（不转发任何凭据）。 */
+/** Server-side identity on the connector side, for plugin audit attribution (no credentials forwarded). */
 const IDENTITY_HEADERS = ['x-agentteams-user', 'x-agentteams-user-level'];
 
-/** connector 基址：env 优先，末尾斜杠归一。 */
+/** Connector base URL: env first, trailing slash normalized. */
 function getConnectorUrl(): string {
   const configured = process.env.AGENTTEAMS_MILLFORGE_URL?.trim();
   return (configured || DEFAULT_CONNECTOR_URL).replace(/\/+$/, '');
 }
 
-/** rest 段 → 端点规则；未列入的组合一律 400。 */
+/** rest segment → endpoint rule; unlisted combinations are always 400. */
 function resolveRule(method: string, rest: string[]): Rule | null {
   if (rest.length === 0) return null;
   const [head, second, third] = rest;
@@ -76,7 +76,7 @@ function resolveRule(method: string, rest: string[]): Rule | null {
   return null;
 }
 
-/** pack 名 = 仓库 slug；其余段只允许字面量白名单（禁路径穿越）。 */
+/** pack name = repository slug; other segments allow only a literal allowlist (no path traversal). */
 const PACK_RE = /^(?!\.+$)[A-Za-z0-9._-]+$/;
 
 function forwardQuery(request: NextRequest): string {
@@ -107,7 +107,7 @@ async function forwardToConnector(
     try {
       body = await request.text();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to read request body';
+      const message = err instanceof Error ? err.message : $t('app.api.agentteams.millforge.path.route.forwardToConnector.1');
       return NextResponse.json({ error: message }, { status: 502 });
     }
     headers['content-type'] = 'application/json';
@@ -128,7 +128,7 @@ async function forwardToConnector(
       cache: 'no-store',
     });
     clearTimeout(timer);
-    // 上游 404/405 等错误状态原样给 UI（面板各自降级），不在这里改写。
+    // Upstream 404/405 and other error statuses go to the UI as is (each panel degrades itself), no rewriting here.
     if (res.status === 204) return new NextResponse(null, { status: 204 });
     const data = await res.arrayBuffer();
     const responseHeaders = new Headers();

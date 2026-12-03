@@ -45,7 +45,7 @@ export default async function ReplayPage({
     );
   }
 
-  // 1. 提取所有 jsonl 文件中的原始事件并按时间戳升序排序
+  // 1. Extract raw events from all jsonl files and sort ascending by timestamp
   const allEvents: MatrixEvent[] = [];
   const entries = Object.entries(bundle.files ?? {}).sort(([a], [b]) => a.localeCompare(b));
 
@@ -58,7 +58,7 @@ export default async function ReplayPage({
 
   allEvents.sort((a, b) => a.origin_server_ts - b.origin_server_ts);
 
-  // 2. 加载或回退读取该房间的 hitl.* / release.* 审计记录（D-2）
+  // 2. Load, or fall back to reading, the room's hitl.* / release.* audit records (D-2)
   let auditEvents = bundle.auditEvents ?? [];
   if (auditEvents.length === 0) {
     try {
@@ -68,7 +68,7 @@ export default async function ReplayPage({
         return ref.roomId === bundle.room || ev.entity_name === bundle.room;
       });
     } catch {
-      // 容错读取
+      // Tolerant read
     }
   }
 

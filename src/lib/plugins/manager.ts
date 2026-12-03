@@ -35,7 +35,7 @@ export class PluginManager {
   private deactivateFns = new Map<string, () => void | Promise<void>>();
   private reloadTokens = new Map<string, number>();
   private entryHashes = new Map<string, string>();
-  /** f7-1: 在途激活守卫——同一插件并发 activate 只放行第一次。 */
+  /** f7-1: in-flight activation guard — for concurrent activate of one plugin only the first is let through. */
   private activating = new Set<string>();
   private initPromise: Promise<void> | null = null;
   private devWatcher: ReturnType<typeof setInterval> | null = null;
@@ -210,9 +210,9 @@ export class PluginManager {
     if (!record) throw new Error($t('lib.plugins.manager.activate.1', id));
     if (record.status === 'active') return;
     if (registry.disabledIds.includes(id)) return;
-    // f7-1: 并发 activate（挂起中 enable/disable→enable）的第二次调用在此挡住：
-    // activator.activate 只跑一次，mitt 事件总线（api.ts）不双注册，unregisters
-    // 不被第二次 activate 的初始化清掉。
+    // f7-1: the second call of a concurrent activate (enable/disable→enable while pending) is stopped here:
+    // activator.activate runs only once, the mitt event bus (api.ts) is not double-registered, and unregisters
+    // are not cleared by the second activate's initialization.
     if (this.activating.has(id)) return;
 
     registry.updateStatus(id, 'enabled');
@@ -221,9 +221,9 @@ export class PluginManager {
 
     try {
       const mod = await this.loadModule(record);
-      // f7-1: URL 插件跨网络加载可挂起数秒——挂起期间用户停用了插件的话，
-      // 恢复执行时放弃注入贡献，状态与 disabledIds 保持一致（不再出现开关
-      // 已关但徽标仍是『运行中』的矛盾直到刷新）。
+      // f7-1: loading a URL plugin over the network can hang for seconds — if the user disabled the plugin meanwhile,
+      // give up injecting contributions on resume so state stays consistent with disabledIds (no more contradiction of the switch
+      // being off while the badge still says "running" until refresh).
       if (usePluginRegistry.getState().disabledIds.includes(id)) {
         this.unregisters.delete(id);
         usePluginRegistry.getState().updateStatus(id, 'disabled');

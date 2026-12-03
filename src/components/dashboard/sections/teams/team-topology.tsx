@@ -9,10 +9,10 @@ import { getWorkersForTeam } from './team-selectors';
 import { $t } from '@/lib/i18n';
 
 /**
- * 旧「查看拓扑」弹窗里的静态图（兼容 #console/resources 资源容器）。
+ * Static diagram in the old "view topology" popup (compatible with the #console/resources resource container).
  *
- * Leader 语义修正：`TeamResponse.leaderName` 是 Worker 名，只在 Worker 列表里
- * 解析；`team.admin` 才是 Manager。新「团队与Agent」页不使用本组件，改用
+ * Leader semantics fix: `TeamResponse.leaderName` is a Worker name, resolved only in the Worker
+ * list; `team.admin` is the Manager. The new "Teams & Agents" page doesn't use this component; it uses
  * `sections/team-agents/interactive-team-topology`。
  */
 export function TeamTopologyDiagram({
@@ -32,7 +32,7 @@ export function TeamTopologyDiagram({
         <Crown className="w-4 h-4 text-purple-500" aria-hidden="true" />
         <span className="text-sm font-medium">{team.leaderName || $t('components.dashboard.sections.teams.team-topology.TeamTopologyDiagram.1')}</span>
         <Badge variant="outline" className="text-xs border-purple-500/30 text-purple-600 dark:text-purple-400">
-          Leader
+          {$t('components.dashboard.sections.teams.team-topology.TeamTopologyDiagram.3')}
         </Badge>
       </div>
       <div className="w-0.5 h-6 bg-purple-500/30" />
@@ -43,7 +43,7 @@ export function TeamTopologyDiagram({
         <PhaseBadge kind="team" phase={team.phase} />
         {team.admin?.name && (
           <Badge variant="outline" className="text-xs">
-            Manager {team.admin.name}
+            {$t('components.dashboard.sections.teams.team-topology.TeamTopologyDiagram.4')} {team.admin.name}
           </Badge>
         )}
       </div>

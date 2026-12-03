@@ -13,6 +13,7 @@ import {
   getAccessToken,
   proxyToMatrix,
 } from '../../../proxy-helper';
+import { $t } from '@/lib/i18n';
 
 function isRoomId(value: string): boolean {
   // Matrix room identifiers come in two legal forms:
@@ -46,7 +47,7 @@ export async function POST(
   try {
     roomId = (await params).roomId;
     if (!isRoomId(roomId)) {
-      return NextResponse.json({ errcode: 'M_INVALID_ROOM_ID', error: 'invalid room id' }, { status: 400 });
+      return NextResponse.json({ errcode: 'M_INVALID_ROOM_ID', error: $t('app.api.matrix.rooms.roomId.join.route.POST.1') }, { status: 400 });
     }
     homeserver = getMatrixHomeserver(request);
     accessToken = getAccessToken(request);
@@ -54,7 +55,7 @@ export async function POST(
     if (err instanceof HomeserverValidationError) {
       return NextResponse.json({ errcode: 'M_FORBIDDEN', error: err.reason }, { status: 403 });
     }
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.matrix.rooms.roomId.join.route.POST.2');
     return NextResponse.json({ error: message }, { status: 400 });
   }
 
@@ -73,7 +74,7 @@ export async function POST(
       entity_type: 'system',
       entity_name: roomId,
       action: 'matrix.invite.accept',
-      details: `POST ${path} → upstream ${response.status}`,
+      details: $t('app.api.matrix.rooms.roomId.join.route.POST.3', path, response.status),
       severity: response.status < 400 ? 'info' : 'warning',
       source_ip: request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? undefined,
     });

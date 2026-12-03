@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * 循环预演仿真对话框（方案 v3 F-3）。
+ * Loop dry-run simulation dialog (plan v3 F-3).
  *
- * 解决问题：
- * 循环作者在画布中绘制完成节点与退回条件边后，发布前无法直接感知流转过程与潜在断点。
- * 本组件从 start 出发，基于拓扑连线推导演练执行步骤（Agent/人工/审查/终点），
- * 并动态识别孤立节点或死循环，提供“步骤仿真”逐节点推演动画。
+ * Problem solved:
+ * After a loop author draws completion nodes and fallback condition edges on the canvas, they can't directly see the flow and potential breakpoints before publishing.
+ * This component starts from start, derives the rehearsal steps from the topology edges (Agent/human/review/end),
+ * and dynamically detects isolated nodes or infinite loops, providing a node-by-node "step simulation" animation.
  */
 
 import { useMemo, useState } from 'react';

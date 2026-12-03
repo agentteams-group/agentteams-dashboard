@@ -1,7 +1,7 @@
 'use client';
 
-// Manager MCP Servers 弹窗：name / url / transport 行编辑（插件
-// ManagerDetailPane 同款）。保存为整表替换（空表 = 清空全部）。
+// Manager MCP Servers dialog: name / url / transport row editing (same as the plugin's
+// ManagerDetailPane). Saving replaces the whole table (empty table = clear all).
 
 import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
@@ -42,7 +42,7 @@ export function ManagerMcpDialog({
     setInitMarker(managerName);
     setRows(value.map((row) => ({ ...row })));
   }
-  // 每次打开都从当前 spec 重新起稿（取消后重开不留上次未保存的行）。
+  // Each open starts a fresh draft from the current spec (cancel then reopen keeps no unsaved rows).
   if (wasOpen !== open) {
     setWasOpen(open);
     if (open) {
@@ -83,21 +83,21 @@ export function ManagerMcpDialog({
           {rows.map((row, index) => (
             <div key={index} className="flex flex-wrap items-center gap-2">
               <Input
-                aria-label={`MCP name ${index + 1}`}
+                aria-label={$t('components.dashboard.sections.managers.manager-mcp-dialog.ManagerMcpDialog.10', index + 1)}
                 className="w-32 shrink-0"
                 placeholder="name"
                 value={row.name}
                 onChange={(event) => setRow(index, { name: event.target.value })}
               />
               <Input
-                aria-label={`MCP url ${index + 1}`}
+                aria-label={$t('components.dashboard.sections.managers.manager-mcp-dialog.ManagerMcpDialog.11', index + 1)}
                 className="min-w-32 flex-1 font-mono text-xs"
                 placeholder="http://host/mcp"
                 value={row.url}
                 onChange={(event) => setRow(index, { url: event.target.value })}
               />
               <Input
-                aria-label={`MCP transport ${index + 1}`}
+                aria-label={$t('components.dashboard.sections.managers.manager-mcp-dialog.ManagerMcpDialog.12', index + 1)}
                 className="w-32 shrink-0 font-mono text-xs"
                 placeholder={$t('components.dashboard.sections.managers.manager-mcp-dialog.ManagerMcpDialog.4')}
                 value={row.transport ?? ''}

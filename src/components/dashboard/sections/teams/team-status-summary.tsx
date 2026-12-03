@@ -1,15 +1,15 @@
 'use client';
 
-// 团队「运行状态与房间信息」共享块（单一数据源）：TeamSettingsPanel 基本信息 tab
-// 的「运行状态与房间信息」分区与右栏 Inspector（选中团队时实体头之下）共用，
-// 运行状态、房间与健康度使用相同的数据口径。
+// Shared block for team "runtime status and room info" (single data source): used by the TeamSettingsPanel basic info tab's
+// "runtime status and room info" section and the right-column Inspector (below the entity header when a team is selected);
+// runtime status, room and health use the same data basis.
 //
-// 阶段（StatusDot + PhaseBadge）/ Leader（mono）/ Workers（就绪/总数）/
-// 团队房间（mono + 复制 teamRoomID）/
-// 健康度（健康标签 + 就绪率 X% · 成员健康 N，口径 computeTeamAnalytics）。
+// Phase (StatusDot + PhaseBadge) / Leader (mono) / Workers (ready/total) /
+// team room (mono + copy teamRoomID) /
+// health (health label + readiness X% · member health N, basis computeTeamAnalytics).
 //
-// 复制按钮复用 CopyButton：触控断点下 ≥44px 命中区由 ui/button.tsx 的触控外框
-// 约定保证（min-h-11 min-w-11 → sm:min-h-0 sm:min-w-0）。
+// The copy button reuses CopyButton: ≥44px hit area at touch breakpoints is guaranteed by the touch frame convention
+// in ui/button.tsx (min-h-11 min-w-11 → sm:min-h-0 sm:min-w-0).
 
 import { useMemo } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -31,7 +31,7 @@ function SummaryRow({ label, children }: { label: string; children: React.ReactN
 
 export interface TeamStatusSummaryProps {
   team: TeamResponse;
-  /** 全部 Worker 列表：成员健康口径（无数据时传 []，就绪率仍按团队字段计算）。 */
+  /** Full Worker list: member health basis (pass [] when no data; readiness still computed from team fields). */
   workers: WorkerResponse[];
 }
 
@@ -45,10 +45,10 @@ export function TeamStatusSummary({ team, workers }: TeamStatusSummaryProps) {
           <PhaseBadge kind="team" phase={team.phase} />
         </span>
       </SummaryRow>
-      <SummaryRow label="Leader">
+      <SummaryRow label={$t('components.dashboard.sections.teams.team-status-summary.TeamStatusSummary.7')}>
         <span className="font-mono">{team.leaderName || '-'}</span>
       </SummaryRow>
-      <SummaryRow label="Workers">
+      <SummaryRow label={$t('components.dashboard.sections.teams.team-status-summary.TeamStatusSummary.8')}>
         <span>
           {$t('components.dashboard.sections.teams.team-status-summary.TeamStatusSummary.2', team.readyWorkers, team.totalWorkers)}
         </span>

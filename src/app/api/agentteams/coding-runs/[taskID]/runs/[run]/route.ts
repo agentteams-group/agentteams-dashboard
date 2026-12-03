@@ -2,14 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getControllerUrl, proxyToAgentTeams } from '../../../../proxy-helper';
 import { $t } from '@/lib/i18n';
 
-// 编码执行记录详情（#146 缺口 2，只读）：GET 透传上游
-// `GET /api/v1/coding-runs/{taskID}/runs/{run}`。缺省 `text/plain` 字节透传原始
-// 运行日志（run-YYYYMMDD-HHMMSS.log）；`?format=json` 返回结构化信封
-// {meta, input, output}（上游 v2 @ agentscope-ai/AgentTeams#1381）。taskID 与
-// run 文件名在本地校验（防路径穿越）；`team`（限定团队前缀）与 `format` 查询参数
-// 原样转发，其余丢弃。只读，无审计。
+// Coding run record detail (#146 gap 2, read-only): GET passes through upstream
+// `GET /api/v1/coding-runs/{taskID}/runs/{run}`. By default passes the raw run log through as `text/plain` bytes
+// (run-YYYYMMDD-HHMMSS.log); `?format=json` returns the structured envelope
+// {meta, input, output} (upstream v2 @ agentscope-ai/AgentTeams#1381). taskID and
+// run filename are validated locally (path traversal prevention); the `team` (team prefix restriction) and `format` query params
+// are forwarded as is, others dropped. Read-only, no audit.
 
-// 与上游 isSafeTaskID 对齐：首字符字母数字，其余字母数字 / `.` / `_` / `-`。
+// Aligned with upstream isSafeTaskID: first char alphanumeric, the rest alphanumeric / `.` / `_` / `-`.
 const TASK_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const RUN_FILE = /^run-\d{8}-\d{6}\.log$/;
 

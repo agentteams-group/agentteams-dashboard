@@ -1,6 +1,7 @@
 // PUT /api/matrix/rooms/[roomId]/typing/[userId] - Send typing notification
 import { NextRequest, NextResponse } from 'next/server';
 import { getMatrixHomeserver, getAccessToken } from '../../../../proxy-helper';
+import { $t } from '@/lib/i18n';
 
 export async function PUT(
   request: NextRequest,
@@ -43,7 +44,7 @@ export async function PUT(
       clearTimeout(timeout);
     }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.matrix.rooms.roomId.typing.userId.route.PUT.1');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

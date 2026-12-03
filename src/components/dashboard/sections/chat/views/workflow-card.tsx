@@ -32,7 +32,7 @@ function statusLabel(status?: string) {
   return status;
 }
 
-/** 步骤工件态徽标（F1.3）：任务状态推导，projectId 缺失时不渲染（无任务上下文）。 */
+/** Step artifact state badge (F1.3): derived from task state; not rendered without projectId (no task context). */
 function artifactStateBadgeFor(step: WorkflowItem) {
   return <ArtifactStateBadge info={artifactStateFromTask(step)} />;
 }
@@ -71,7 +71,7 @@ function StepGlyph({ status }: { status?: string }) {
   return <PendingGlyph />;
 }
 
-/** 责任 Agent 徽标（F1.5）：已知该 Agent 的房间时一步直达其会话。 */
+/** Responsible Agent badge (F1.5): when the Agent's room is known, one step to its session. */
 function AssigneeChip({ name }: { name: string }) {
   const { data: workers } = useWorkers();
   const roomId = workers?.find((w) => w.name === name)?.roomID;
@@ -90,9 +90,9 @@ function AssigneeChip({ name }: { name: string }) {
   );
 }
 
-/** 接力卡单步（F1.2）：状态 glyph + 名称 + 责任 Agent + 依赖副行；
- * 有摘要或工件的步骤可点开：摘要 + 工件三态（有来源房间时含放行控制，
- * F3.3）+ 产物直达；15s 正源轮询即时反映。 */
+/** Single step of the relay card (F1.2): status glyph + name + responsible Agent + dependency sub-line;
+ * steps with summary or artifacts can be opened: summary + artifact tri-state (includes release control when there is a source room,
+ * F3.3) + direct artifact link; reflected immediately by 15s source-of-truth polling. */
 function RelayStepRow({
   step,
   index,
@@ -177,11 +177,11 @@ function RelayStepRow({
 export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
   const runId = payload.runId || payload.run_id;
   const [expandedStepId, setExpandedStepId] = useState<string | null>(null);
-  // live 刷新（第 11 轮）：项目工作流卡是一次性发布的快照，任务推进在
-  // controller 侧 → 按 runId 轮询项目 workflow 正源（与任务看板同源同频 15s）
-  // overlay 状态/步骤/参与 Worker。workerflow 卡（type=workerflow）运行时靠
-  // m.replace 实时编辑消息本体（消息管线已聚合）→ 不探正源。
-  // runId 非项目（404/409/400）→ 停探，永久回退快照。
+  // live refresh (round 11): the project workflow card is a one-off published snapshot, task progress happens
+  // on the controller side → poll the project workflow source of truth by runId (same source and 15s rate as the task board)
+  // overlaying state/steps/participating Workers. workerflow cards (type=workerflow) at runtime rely on
+  // m.replace editing the message itself in real time (message pipeline already aggregates) → no source probe.
+  // runId not a project (404/409/400) → stop probing, permanently fall back to the snapshot.
   const isWorkerflow = payload.type === 'workerflow';
   const liveQuery = useQuery({
     queryKey: ['chat-workflow-live', String(runId ?? '')],
@@ -192,7 +192,7 @@ export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
     staleTime: 5000,
   });
   const live = liveQuery.data ? workflowLiveFromProject(liveQuery.data) : null;
-  const liveReady = liveQuery.isSuccess && live != null; // 查询成功=正源接通
+  const liveReady = liveQuery.isSuccess && live != null; // query success = source of truth connected
 
   const title = live?.title || payload.title || payload.name || $t('components.dashboard.sections.chat.views.workflow-card.WorkflowCard.1');
   const status = live?.status ?? payload.status;
@@ -206,8 +206,8 @@ export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
     ? new Date(liveQuery.dataUpdatedAt).toLocaleTimeString(getLocale(), { hour12: false })
     : null;
 
-  // 接力卡 F1.2 双向跳转（正源确认是项目才显示入口，避免 workerflow 卡误跳）：
-  // 卡片 → 任务中心项目详情，复用 HITL 深链通道（setPendingProjectKey + tasks）。
+  // Relay card F1.2 two-way navigation (entry shown only when the source confirms it is a project, to avoid mis-jumps from workerflow cards):
+  // card → project details in the task center, reusing the HITL deep link channel (setPendingProjectKey + tasks).
   const openProjectDetail = () => {
     if (!runId) return;
     useHitlInboxStore.getState().setPendingProjectKey({ id: String(runId) });
@@ -221,7 +221,7 @@ export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
           <CardTitle className="flex items-center gap-2 text-sm">
             <Workflow className="h-4 w-4 text-violet-600 dark:text-violet-400" />
             {title}
-            {/* LIVE 徽标：正源接通且 overlay 生效才显示（快照兜底无噪音）。 */}
+            {/* LIVE badge: shown only when the source is connected and overlay is in effect (snapshot fallback has no noise). */}
             {liveReady && (
               <span
                 className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400"
@@ -257,7 +257,7 @@ export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
               <div className="space-y-1.5">
                 {subagents.map((agent, index) => (
                   <div key={agent.id || agent.name || String(index)} className="flex items-center justify-between gap-3 text-xs">
-                    <span className="min-w-0 truncate">{itemLabel(agent, `Worker ${index + 1}`)}</span>
+                    <span className="min-w-0 truncate">{itemLabel(agent, $t('components.dashboard.sections.chat.views.workflow-card.WorkflowCard.9', index + 1))}</span>
                     <StatusBadge status={agent.status} />
                   </div>
                 ))}

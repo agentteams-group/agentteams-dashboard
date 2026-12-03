@@ -1,19 +1,19 @@
 'use client';
 
-// 团队设置面板（无 Sheet / 无 Dialog 的 body）——「团队与Agent」页内联详情与
-// TeamDrawer 共用的唯一实现（F7 单一数据源）。对齐工作台插件「配置团队」
-// 基本信息 / 成员管理 / Agent 管理三个标签页。
+// Team settings panel (body without Sheet / Dialog): the single implementation shared by the inline detail on the
+// "Teams & Agents" page and TeamDrawer (F7 single source). Aligned with the workbench plugin's "configure team"
+// tabs: basic info / member management / Agent management.
 //
-// 保存边界（与插件一致）：
-//   · 基本信息（含 心跳间隔 / 子代理默认模型）+ 团队 LLM 调优 = 同一次
-//     PUT /teams（字段级 diff；心跳/子代理留空 = null 清空）；
-//   · 团队成员 = PUT /teams（workerMembers 全量替换）+ 只对改动行
+// Save boundaries (consistent with the plugin):
+//   · basic info (incl. heartbeat interval / subagent default model) + team LLM tuning = a single
+//     PUT /teams (field-level diff; blank heartbeat/subagent = null to clear);
+//   · team members = PUT /teams (full replacement of workerMembers) + only for changed rows
 //     PUT /workers {model, modelProvider?}；
-//   · 团队技能 / 分配矩阵 / MCP = 各自独立保存（PUT /workers）。
+//   · team skills / assignment matrix / MCP = each saved independently (PUT /workers).
 //
-// 删除团队带 6 秒撤销（插件 doDeleteTeam 语义）：先快照（含
+// Team deletion has a 6-second undo (plugin doDeleteTeam semantics): snapshot first (including
 // workerMembers / heartbeatEvery / peerMentions / subagentModel），
-// 删除成功后 toast.warning + 「撤销（按快照重建）」= createTeam。
+// after successful deletion toast.warning + "Undo (rebuild from snapshot)" = createTeam.
 
 import { useMemo, useState } from 'react';
 import {
@@ -105,22 +105,22 @@ function SettingsSection({
 
 export type TeamSettingsPanelProps = {
   team: TeamResponse;
-  /** 全部团队（判定未归属 Worker 的引用集）。 */
+  /** All teams (the reference set for deciding unassigned Workers). */
   allTeams?: TeamResponse[];
   workers: WorkerResponse[];
   modelOptions: ModelSelectionOption[];
   sessionIssue?: string | null;
   userLevel: number;
   onChanged?: () => void;
-  /** 删除成功后回调（抽屉 = 关抽屉；内联页 = 清选中回落）。 */
+  /** Callback after successful deletion (drawer = close it; inline page = clear selection and fall back). */
   onDeleted?: () => void;
   initialTab?: string;
   chrome?: 'full' | 'section';
 };
 
 /**
- * 面板根：标题栏（名称 + 阶段 + 保存）+ 可滚动分区体。
- * 调用方必须按 team.name key 重挂载，保证「切队重建草稿、同队草稿不丢」。
+ * Panel root: title bar (name + phase + save) + scrollable section body.
+ * Callers must remount keyed by team.name, guaranteeing "switching teams rebuilds the draft, same team keeps it".
  */
 export function TeamSettingsPanel({
   team,
@@ -184,7 +184,7 @@ export function TeamSettingsPanel({
     setError(null);
     try {
       const updated = await updateTeam.mutateAsync({ name: team.name, data });
-      // 上游 PUT 的静默忽略（空描述 / 未接收 workerIdleTimeout）如实提示。
+      // Report honestly the silent ignores of the upstream PUT (empty description / workerIdleTimeout not accepted).
       const nextNotices: string[] = [];
       if (data.description !== undefined && (updated?.description ?? '') !== data.description) {
         nextNotices.push($t('components.dashboard.sections.teams.team-settings-panel.handleSaveBasic.2'));
@@ -215,7 +215,7 @@ export function TeamSettingsPanel({
   const handleDelete = async () => {
     if (deleting || userLevel < 3) return;
     setDeleting(true);
-    // 删除前快照（插件 doDeleteTeam）：撤销 = 按快照 createTeam 重建。
+    // Snapshot before deletion (plugin doDeleteTeam): undo = rebuild via createTeam from the snapshot.
     const snapshot = {
       name: team.name,
       ...(team.teamName ? { teamName: team.teamName } : {}),
@@ -302,7 +302,7 @@ export function TeamSettingsPanel({
 
             <dl className="grid grid-cols-1 gap-x-8 gap-y-5 rounded-xl border bg-muted/20 p-4 sm:grid-cols-2">
               <div className="space-y-1"><dt className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.team-settings-panel.TeamSettingsPanel.11')}</dt><dd className="text-sm">{humans.find((human) => human.name === team.admin?.name)?.displayName || team.admin?.name || $t('components.dashboard.sections.teams.team-settings-panel.TeamSettingsPanel.12')}</dd></div>
-              <div className="space-y-1"><dt className="text-xs text-muted-foreground">Leader Agent</dt><dd className="break-all text-sm">{team.leaderName || $t('components.dashboard.sections.teams.team-settings-panel.TeamSettingsPanel.13')}</dd></div>
+              <div className="space-y-1"><dt className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.team-settings-panel.TeamSettingsPanel.45')}</dt><dd className="break-all text-sm">{team.leaderName || $t('components.dashboard.sections.teams.team-settings-panel.TeamSettingsPanel.13')}</dd></div>
               <div className="space-y-1"><dt className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.team-settings-panel.TeamSettingsPanel.14')}</dt><dd className="text-sm">{humanNames.size}</dd></div>
               <div className="space-y-1"><dt className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.team-settings-panel.TeamSettingsPanel.15')}</dt><dd className="text-sm">{agentCount}</dd></div>
             </dl>
@@ -423,10 +423,10 @@ export function TeamSettingsPanel({
                   <PhaseBadge kind="team" phase={team.phase} />
                 </span>
               </SummaryRow>
-              <SummaryRow label="Leader">
+              <SummaryRow label={$t('components.dashboard.sections.teams.team-settings-panel.TeamSettingsPanel.46')}>
                 <span className="font-mono">{team.leaderName || '-'}</span>
               </SummaryRow>
-              <SummaryRow label="Workers">
+              <SummaryRow label={$t('components.dashboard.sections.teams.team-settings-panel.TeamSettingsPanel.47')}>
                 <span>
                   {$t('components.dashboard.sections.teams.team-settings-panel.TeamSettingsPanel.31', team.readyWorkers, team.totalWorkers)}
                 </span>

@@ -1,15 +1,15 @@
 'use client';
 
-// 千锻弹窗「模块更新」tab——三平面（团队 / manager / worker，团队面默认
-// 当前团队）：发布索引（GET /millforge/index）× 已装注册表（teams/{name}/
-// modules、workers|managers/{name}/plugins）。每个模块一行：状态标签
-// （可更新 / 已是最新 / 版本不一致）+ 单个版本下拉 + 单个安装/更新按钮
-// （不逐版本堆按钮）。安装复用 Controller 现有 install 端点，执行前二次确认。
-// 旧 Controller 无该读端点（404/405）→ 该平面显示「控制器不支持」，不影响其它 tab。
+// "模块更新" (module update) tab of the MillForge dialog: three planes (team / manager / worker, team plane defaults to
+// the current team): publish index (GET /millforge/index) × installed registry (teams/{name}/
+// modules, workers|managers/{name}/plugins). One row per module: status label
+// (updatable / up to date / version mismatch) + one version dropdown + one install/update button
+// (no pile of per-version buttons). Install reuses the existing Controller install endpoint, with a confirmation first.
+// Old Controller without this read endpoint (404/405) → that plane shows "控制器不支持", other tabs unaffected.
 //
-// CodingCLI 桥（qwenpaw-qwencode-bridge / pluginId qwen-code-bridge）不在此面：
-// 它只服务 QwenPaw × QwenCode，安装/更新入口固定在 CodingCLI → QwenCode 卡，
-// 索引里有也要过滤掉，避免同一模块两处入口版本打架。
+// The CodingCLI bridge (qwenpaw-qwencode-bridge / pluginId qwen-code-bridge) is not on this surface:
+// it only serves QwenPaw × QwenCode, its install/update entry is fixed on the CodingCLI → QwenCode card,
+// and it must be filtered out even if present in the index, to avoid two entries of one module fighting over versions.
 
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -91,7 +91,7 @@ const STATE_CLASSES: Record<ModuleUpdateState | 'inconsistent', string> = {
   inconsistent: 'text-amber-600 dark:text-amber-400 border-amber-500/40',
 };
 
-/** 404/405 = Controller 尚未提供该路由（旧版本）→ 诚实降级。 */
+/** 404/405 = the Controller does not provide the route yet (old version) → honest degradation. */
 function isUnsupported(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 404 || error.status === 405);
 }
@@ -294,7 +294,7 @@ export function MillforgeModulesTab({
   defaultTeam,
   canInstall,
 }: {
-  /** 团队面默认目标（团队抽屉 = 当前团队）。 */
+  /** Default target of the team plane (team drawer = current team). */
   defaultTeam: string;
   canInstall: boolean;
 }) {
@@ -324,7 +324,7 @@ export function MillforgeModulesTab({
     [managers],
   );
 
-  // 团队面默认当前团队；列表里没有该团队时仍用它（抽屉来源即团队 CR）。
+  // Team plane defaults to the current team; still use it when not in the list (the drawer source is the team CR).
   const target = targetKind === 'team' ? teamName : targetKind === 'worker' ? workerName : managerName;
   const targetOptions =
     targetKind === 'team' ? teamOptions : targetKind === 'worker' ? workerOptions : managerOptions;

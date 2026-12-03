@@ -104,8 +104,8 @@ export function WorkerCreateDialog({
   const selected = selections.find((selection) =>
     selection.model === value.model && selection.provider === connection,
   );
-  // B7 21.1: catalog 上标记 trusted 的 MCP server 在新建 Worker 时默认勾选
-  //（操作员可手动取消）；catalog 不可用（旧 Controller 404）时退化为无默认。
+  // B7 21.1: MCP servers marked trusted in the catalog are checked by default when creating a Worker
+  // (the operator can uncheck manually); when the catalog is unavailable (old Controller 404) there are no defaults.
   const mcpCatalog = useMcpCatalog();
   const defaultMcpNames = trustedCatalogServerNames(mcpCatalog);
   const handleTemplateSelect = async (templateName: string) => {
@@ -332,7 +332,7 @@ export function WorkerCreateDialog({
           </div>
 
           <div className="space-y-2 min-w-0">
-            <Label>Soul</Label>
+            <Label>{$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.36')}</Label>
             <SoulField
               value={value.soul || ''}
               onChange={(soul) => onChange({ ...value, soul })}
@@ -362,7 +362,7 @@ export function WorkerCreateDialog({
           </div>
 
           <div className="space-y-2 min-w-0">
-            <Label>MCP Servers</Label>
+            <Label>{$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.37')}</Label>
             <div className="min-w-0 w-full overflow-hidden">
               <McpSelector
                 value={value.mcpServers || []}

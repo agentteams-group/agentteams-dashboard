@@ -28,8 +28,8 @@ interface ModelSelectorProps {
   placeholder?: string;
   disabled?: boolean;
   options?: ModelSelectionOption[];
-  // F9②/F10：Higress 模型数据加载失败（Console 会话失效/不可达/未配置）时的
-  // 显式原因 + 出路——不静默平铺（只显内置组而不说明 = 用户以为 alias 丢了）。
+  // F9②/F10: explicit reason + way out when Higress model data fails to load (Console session invalid / unreachable /
+  // not configured): no silent flat listing (showing only built-ins without explanation = users think aliases are lost).
   sessionIssue?: string | null;
 }
 
@@ -52,8 +52,8 @@ export function ModelSelector({
   const uniqueOptions = [
     ...new Map((options ?? []).map((option) => [option.alias, option])).values(),
   ];
-  // 分组对齐插件（可辨认性）：路由可解析的 alias 与需配路由的内置模板分开两组，
-  // 组内按名称排序（buildModelSelectionOptions 已整体排序，filter 保序）。
+  // Grouping aligned with the plugin (recognizability): route-resolvable aliases and built-in templates needing routes are two groups,
+  // sorted by name within a group (buildModelSelectionOptions already sorts overall, filter preserves order).
   const configuredOptions = uniqueOptions.filter((option) => option.kind === 'configured');
   const builtinOptions = uniqueOptions.filter((option) => option.kind === 'builtin');
   const sglangOptions = uniqueOptions.filter((option) => option.kind === 'sglang');
@@ -70,8 +70,8 @@ export function ModelSelector({
   const selectedRouteAuth = describeRouteAuthorization(
     selectedOption?.kind === 'configured' ? selectedOption.routeAuth : undefined,
   );
-  // 只有用户显式点「自定义别名」才进入输入框；未知当前值保持 Select 可见，
-  // 并在候选顶部补一个“当前值”项（否则 trigger 只显示占位符、候选也看不到）。
+  // Enter the input only when the user explicitly clicks "custom alias"; an unknown current value keeps the Select visible,
+  // with a "current value" item prepended to the candidates (otherwise the trigger shows only the placeholder and candidates are not visible).
   const unknownValue = Boolean(value && !known);
   const customActive = customMode;
 

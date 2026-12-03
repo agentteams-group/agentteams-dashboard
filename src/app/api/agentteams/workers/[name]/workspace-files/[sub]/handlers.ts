@@ -7,35 +7,35 @@ import { isSensitiveFileName } from '@/lib/sensitive-files';
 import { enforceServerSideRbac } from '@/lib/server-auth';
 import { $t } from '@/lib/i18n';
 
-// 知识库 v2（workbench 插件同款数据面：Controller Docker 代理只读）。
-// 9/16 装验定案：「知识库照插件做」——插件 KB 不依赖 #1208 端点，走
-// Controller Docker 代理 tarball，旧 Controller 即开即用；dashboard 换同款
-// 数据面后 404 横幅场景消失（#1208 端点 dashboard 不再消费，上游保留不影响）。
+// Knowledge base v2 (same data plane as the workbench plugin: read-only Controller Docker proxy).
+// 9/16 install-verification decision: "build the knowledge base the way the plugin does" — the plugin KB does not depend on the #1208 endpoint and goes through
+// the Controller Docker proxy tarball, working out of the box on old Controllers; with the dashboard switched to the same
+// data plane, the 404 banner scenario disappears (the dashboard no longer consumes the #1208 endpoint; keeping it upstream has no effect).
 //
-// 数据面（workbench connector/router.py _kb_docker/_kb_workspace 移植）：
+// Data plane (port of _kb_docker/_kb_workspace from the workbench connector/router.py):
 //   GET/HEAD {controller}/docker/v1.41/containers/{agentteams-worker-<name>}/archive?path=...
-//   Authorization 凭据链（服务端，见 resolveDockerAuth）：
+//   Authorization credential chain (server side, see resolveDockerAuth):
 //     per-address controller Basic/Bearer > AGENTTEAMS_AUTH_TOKEN（env/token-file）
-//     > dashboard session（controller-token / Matrix token）；全无 → 401
-//   Controller Docker 代理 GET/HEAD 恒放行（插件实测）；单 tar 上限 20MB（daemon 限制）
-//   工作区探测：候选路径 HEAD archive 并行探测（qwenpaw→copaw→顶层），30min 缓存
-//   （容器挂载决定路径、实际不变；插件同款 5min→30min 调优）
-//   敏感文件：lib/sensitive-files（与插件 _kb_is_sensitive / 文件面板同定义）
+//     > dashboard session (controller-token / Matrix token); none at all → 401
+//   The Controller Docker proxy always allows GET/HEAD (verified with the plugin); single tar limit 20MB (daemon limit)
+//   Workspace probing: candidate paths probed in parallel with HEAD archive (qwenpaw→copaw→top level), 30min cache
+//   (the container mount determines the path and it does not actually change; same 5min→30min tuning as the plugin)
+//   Sensitive files: lib/sensitive-files (same definition as the plugin's _kb_is_sensitive / file panel)
 //
-// KB 布局（插件四分类，dashboard 范围=workers，manager 有独立 console 入口）：
-//   档案=顶层 md 文件 / 文件=其余顶层条目（只列不展开）/ 日记=memory/** / 知识库=digest/**
-//   展开（tree?path=）仅允许 memory/** 与 digest/**（其余顶层目录禁展开——插件同款）。
+// KB layout (the plugin's four categories; dashboard scope = workers, managers have a separate console entry):
+//   Profile = top-level md files / Files = other top-level entries (listed only, not expanded) / Diary = memory/** / Knowledge base = digest/**
+//   Expansion (tree?path=) is only allowed for memory/** and digest/** (other top-level directories cannot be expanded — same as the plugin).
 //
-// 契约（前端无感，面板形状不变）：
+// Contract (transparent to the frontend, panel shapes unchanged):
 //   tree          → { directory, entries:[{kind,name,path,size,modified_at,preview_kind}], has_more, next_cursor }
 //   file-metadata → { etag, modified_at, path, preview_kind, size }
-//   file-content  → { content, encoding, eof, etag, limit, next_offset, offset }（单块 ≤1MB，eof 恒 true）
+//   file-content  → { content, encoding, eof, etag, limit, next_offset, offset } (single chunk ≤1MB, eof always true)
 
 const SUB_WHITELIST: ReadonlySet<string> = new Set(['tree', 'file-metadata', 'file-content']);
 
 const DOCKER_API_VERSION = 'v1.41';
-const MAX_TAR_BYTES = 20 * 1024 * 1024; // daemon archive 上限（插件实测 20MB）
-const MAX_FILE_BYTES = 1024 * 1024; // 单文件预览上限
+const MAX_TAR_BYTES = 20 * 1024 * 1024; // daemon archive limit (20MB as verified with the plugin)
+const MAX_FILE_BYTES = 1024 * 1024; // single-file preview limit
 const WS_CACHE_TTL_MS = 30 * 60 * 1000;
 
 interface TarEntry {
@@ -45,34 +45,34 @@ interface TarEntry {
   isdir: boolean;
 }
 
-// 工作区路径探测缓存（模块级；单实例 dashboard，投影 token 轮换与路径无关）。
+// Workspace path probe cache (module level; single-instance dashboard, projected token rotation is unrelated to the path).
 const wsCache = new Map<string, { ws: string; ts: number }>();
 
 interface TarMember {
   name: string;
   size: number;
   mtime: number;
-  typeflag: string; // '0' 文件 / '5' 目录 / 'x'·'g' pax 扩展 / 其他
-  dataStart: number; // 数据区起点（文件=off+512）
+  typeflag: string; // '0' file / '5' directory / 'x'·'g' pax extension / other
+  dataStart: number; // start of the data area (file = off+512)
 }
 
 /**
- * 最小 ustar 顺序解析（Docker archive 产物；pax 扩展头 'x'/'g' 跳过不产出条目）。
- * Docker archive 条目语义（9/16 真机实测 + 插件 _kb_tar_entries 同款）：
- *   目录请求 = 所请求路径的 basename 根前缀（'default/AGENTS.md'）+ 根成员自身；
- *   文件请求 = 裸文件名成员。消费方（listDir）按 uniform 检测剥离根前缀。
+ * Minimal sequential ustar parsing (output of Docker archive; pax extended headers 'x'/'g' are skipped and yield no entries).
+ * Docker archive entry semantics (verified on a real machine 9/16 + same as the plugin's _kb_tar_entries):
+ *   Directory request = root prefix equal to the basename of the requested path ('default/AGENTS.md') + the root member itself;
+ *   File request = a bare filename member. The consumer (listDir) strips the root prefix by uniform detection.
  */
 function tarMembers(buf: Buffer): TarMember[] {
   const out: TarMember[] = [];
   for (let off = 0; off + 512 <= buf.length; ) {
     const h = buf.subarray(off, off + 512);
-    if (h.every((b) => b === 0)) break; // 终止零块
+    if (h.every((b) => b === 0)) break; // terminating zero block
     const rawName = h.subarray(0, 100).toString('utf8').split('\0')[0];
     const prefix = h.subarray(345, 500).toString('utf8').split('\0')[0];
     const sizeStr = h.subarray(124, 136).toString('utf8').replace(/\0/g, '').trim();
     const mtimeStr = h.subarray(136, 148).toString('utf8').replace(/\0/g, '').trim();
     const size = parseInt(sizeStr || '0', 8);
-    const mtime = parseInt(mtimeStr || '0', 8); // tar mtime 字段=八进制
+    const mtime = parseInt(mtimeStr || '0', 8); // tar mtime field = octal
     const typeflag = String.fromCharCode(h[156] || 0);
     const name = prefix ? `${prefix}/${rawName}` : rawName;
     if (name && typeflag !== 'x' && typeflag !== 'g') {
@@ -98,16 +98,16 @@ function previewKindOf(name: string): string {
 
 const iso = (sec: number) => (sec > 0 ? new Date(sec * 1000).toISOString() : '');
 
-// ── Docker 代理凭据链（服务端独占；凭据只进请求头，不入日志/响应）─────────
-// 优先级（任务书 11/8）：
-//   1. per-address controller 覆盖凭据（公网网关 Basic / API key）——命中时
-//      整体替换 Authorization，不再叠加 SA Bearer（网关是服务前的门）；
-//   2. AGENTTEAMS_AUTH_TOKEN（env / token-file，投影 SA，随轮换重读）；
-//   3. dashboard session 凭据（controller-token → 其 token；matrix → 其
-//      Matrix token，Controller 拒绝时按 401/403 原样回传）；
-//   4. 全无 → 401「未配置 Controller 服务账号 token」。
+// ── Docker proxy credential chain (server side only; credentials go only into request headers, never into logs/responses) ─────────
+// Priority (task brief 11/8):
+//   1. per-address controller override credentials (public gateway Basic / API key) — on a hit
+//      Authorization is replaced entirely, without also adding the SA Bearer (the gateway is the door in front of the service);
+//   2. AGENTTEAMS_AUTH_TOKEN (env / token-file, projected SA, re-read on rotation);
+//   3. dashboard session credentials (controller-token → its token; matrix → its
+//      Matrix token; when the Controller rejects it, 401/403 is passed back as is);
+//   4. none at all → 401 "未配置 Controller 服务账号 token".
 interface DockerAuth {
-  /** Authorization 头值（含 scheme）；undefined = 无任何凭据 */
+  /** Authorization header value (including scheme); undefined = no credentials at all */
   header?: string;
 }
 
@@ -116,7 +116,7 @@ async function resolveDockerAuth(request: NextRequest, controllerUrl: string): P
   if (perAddress) return { header: perAddress };
   const saToken = await getAuthToken();
   if (saToken) return { header: `Bearer ${saToken}` };
-  // per-address / SA 均无 —— 回退到 dashboard 服务端 session 凭据。
+  // Neither per-address nor SA — fall back to the dashboard server-side session credentials.
   const session = getSessionFromRequest(request);
   const credential = session?.credential;
   if (credential && credential.kind !== 'sa' && credential.token) {
@@ -125,7 +125,7 @@ async function resolveDockerAuth(request: NextRequest, controllerUrl: string): P
   return {};
 }
 
-/** Docker 代理 401/403 → 可读文案（状态码原样透传，不折叠成 502）。 */
+/** Docker proxy 401/403 → readable message (status code passed through as is, not collapsed into 502). */
 function dockerAuthMessage(status: number): string {
   return status === 401
     ? $t('app.api.agentteams.workers.name.workspace-files.sub.handlers.dockerAuthMessage.1')
@@ -167,7 +167,7 @@ function jsonError(message: string, status: number): NextResponse {
   return NextResponse.json({ error: message }, { status });
 }
 
-/** 工作区路径探测（插件 _kb_workspace 移植：inspect→候选并行 HEAD，30min 缓存）。 */
+/** Workspace path probe (port of the plugin's _kb_workspace: inspect → parallel HEAD on candidates, 30min cache). */
 async function resolveWorkspace(
   controllerUrl: string,
   authHeader: string | undefined,
@@ -183,7 +183,7 @@ async function resolveWorkspace(
     throw Object.assign(new Error($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.resolveWorkspace.1', container)), { status: 404 });
   }
   if (stInspect.status === 401 || stInspect.status === 403) {
-    // 凭据不足/无权 —— 原样透传状态码，前端可据此提示，不折叠成 502。
+    // Insufficient credentials/no permission — pass the status code through as is so the frontend can hint accordingly; do not collapse into 502.
     throw Object.assign(new Error(dockerAuthMessage(stInspect.status)), { status: stInspect.status });
   }
   if (stInspect.status !== 200) {
@@ -210,12 +210,12 @@ async function resolveWorkspace(
     }
   }
   wsCache.delete(name);
-  // 候选全部 401/403 → 凭据/权限问题（不是「目录不存在」）。
+  // All candidates 401/403 → credential/permission problem (not "directory does not exist").
   const denied = results.find((status) => status === 401 || status === 403);
   if (denied) {
     throw Object.assign(new Error(dockerAuthMessage(denied)), { status: denied });
   }
-  // 候选全部网络失败（dockerProxy 抛错被折叠成 0）→ 502，不误导成 404。
+  // All candidates failed on network (dockerProxy errors are collapsed into 0) → 502, so it is not misreported as 404.
   if (results.every((status) => status === 0)) {
     throw Object.assign(new Error($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.resolveWorkspace.3')), { status: 502 });
   }
@@ -223,13 +223,13 @@ async function resolveWorkspace(
 }
 
 /**
- * 取 {ws}{dir} 的直接子级条目。
- * Docker archive 语义（9/16 真机实测，插件 _kb_tar_entries 同款处理）：
- *   · 目录请求：tar 根 = 所请求路径的 basename（如 'default/AGENTS.md'），
- *     首个成员 = 所请求目录自身；顶层段一致（uniform）时剥离根前缀。
- *   · 文件请求：成员 = 裸文件名（如 '2026-09-04.md'）。
- *   · 个别 daemon 版本可能直接返回相对名（无根前缀）——按插件同款 uniform
- *     检测兼容两种形态。
+ * Get the direct children of {ws}{dir}.
+ * Docker archive semantics (verified on a real machine 9/16, handled the same way as the plugin's _kb_tar_entries):
+ *   · Directory request: tar root = basename of the requested path (e.g. 'default/AGENTS.md'),
+ *     first member = the requested directory itself; strip the root prefix when the top segment is consistent (uniform).
+ *   · File request: member = bare filename (e.g. '2026-09-04.md').
+ *   · Some daemon versions may return relative names directly (no root prefix) — both forms are supported
+ *     using the same uniform detection as the plugin.
  */
 async function listDir(
   controllerUrl: string,
@@ -255,7 +255,7 @@ async function listDir(
   if (r.body.length > MAX_TAR_BYTES) {
     return { status: 502, error: $t('app.api.agentteams.workers.name.workspace-files.sub.handlers.listDir.4') };
   }
-  // 拆段（跳空段与 '.'，对齐插件 parts 语义）
+  // Split into segments (skip empty segments and '.', aligned with the plugin's parts semantics)
   const all = tarMembers(r.body)
     .map((m) => ({
       parts: m.name.split('/').filter((p) => p && p !== '.'),
@@ -265,26 +265,26 @@ async function listDir(
     }))
     .filter((e) => e.parts.length > 0);
   const tops = new Set(all.map((e) => e.parts[0]));
-  const uniform = tops.size === 1; // 目录请求（根前缀一致）→ 剥离首段
+  const uniform = tops.size === 1; // directory request (consistent root prefix) → strip the first segment
   const entries: TarEntry[] = [];
   for (const e of all) {
     const relParts = uniform ? e.parts.slice(1) : e.parts;
-    if (relParts.length === 0) continue; // 所请求目录自身（根成员）——跳过
+    if (relParts.length === 0) continue; // the requested directory itself (root member) — skip
     const rel = relParts.join('/');
-    if (rel.includes('/')) continue; // 只取直接子级（懒展开：子目录点开时再列）
+    if (rel.includes('/')) continue; // only direct children (lazy expansion: subdirectories are listed when opened)
     entries.push({ name: rel, size: e.size, mtime: e.mtime, isdir: e.isdir });
   }
-  // 码元序（非 localeCompare——locale 相关排序跨环境不确定，测试与 UI 均期望稳定序）
+  // Code unit order (not localeCompare — locale-dependent sorting is nondeterministic across environments; both tests and UI expect a stable order)
   entries.sort((a, b) => (a.isdir === b.isdir ? (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) : a.isdir ? -1 : 1));
   return { status: 200, entries };
 }
 
-/** 测试钩子：清工作区探测缓存（30min TTL 会跨用例残留）。 */
+/** Test hook: clear the workspace probe cache (the 30min TTL would otherwise carry across test cases). */
 export function __resetKbCacheForTests(): void {
   wsCache.clear();
 }
 
-/** path 合法性：顶层单文件 或 memory/** / digest/**（展开/读取同域；禁 '..'）。 */
+/** path validity: a single top-level file, or memory/** / digest/** (same domain for expand/read; '..' forbidden). */
 function validateKbPath(path: string): string | null {
   if (!path || path.includes('..') || path.startsWith('/')) return $t('app.api.agentteams.workers.name.workspace-files.sub.handlers.validateKbPath.1');
   const top = path.split('/')[0];
@@ -292,7 +292,7 @@ function validateKbPath(path: string): string | null {
     if (top !== 'memory' && top !== 'digest') return $t('app.api.agentteams.workers.name.workspace-files.sub.handlers.validateKbPath.2');
     return null;
   }
-  return null; // 顶层单文件（档案/文件分类）
+  return null; // single top-level file (Profile/Files categories)
 }
 
 function tooLarge(err: unknown): boolean {
@@ -319,7 +319,7 @@ export async function GET(
   const auth = await resolveDockerAuth(request, controllerUrl);
   const authHeader = auth.header;
   if (!authHeader) {
-    // 无任何服务端凭据：明确 401（此前是 Docker 代理 401 → 折叠成 502）。
+    // No server-side credentials at all: explicit 401 (previously the Docker proxy 401 was collapsed into 502).
     return jsonError($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.GET.3'), 401);
   }
   const container = `${process.env.AGENTTEAMS_RESOURCE_PREFIX || 'agentteams-'}worker-${name}`;
@@ -330,7 +330,7 @@ export async function GET(
 
     if (sub === 'tree') {
       const dir = (qs.get('path') ?? '').replace(/^\/+|\/+$/g, '');
-      // 展开白名单：仅 memory/**·digest/**（顶层目录如 credentials/ 禁展开——插件同款）
+      // Expansion allowlist: only memory/**·digest/** (top-level directories such as credentials/ cannot be expanded — same as the plugin)
       const dirOk = dir === '' || dir === 'memory' || dir === 'digest'
         || dir.startsWith('memory/') || dir.startsWith('digest/');
       if (!dirOk) {
@@ -391,8 +391,8 @@ export async function GET(
           size: file.size,
         });
       }
-      // file-content：?raw=1 → 原始字节直下（对齐插件文件下载）；
-      // 缺省 → JSON 单块返回（≤1MB，面板分块循环首块即 eof）
+      // file-content: ?raw=1 → raw bytes downloaded directly (aligned with the plugin's file download);
+      // default → single JSON chunk (≤1MB; the panel's chunk loop gets eof on the first chunk)
       const rawBytes = r.body.subarray(file.dataStart, file.dataStart + file.size);
       if (qs.get('raw') === '1') {
         const safeName = (path.split('/').pop() ?? 'download').replace(/[^\w.\-一-龥]/g, '_');
@@ -427,13 +427,13 @@ export async function GET(
   }
 }
 
-// ── 文本写回（Controller workspace-files PUT；QwenPaw ≥ 2.1）─────────────
-// 读走 Docker 代理（老 Controller 亦可用），写只有 Controller 有端点：
+// ── Text write-back (Controller workspace-files PUT; QwenPaw ≥ 2.1) ─────────────
+// Reads go through the Docker proxy (works on old Controllers too); only the Controller has an endpoint for writes:
 //   PUT /api/v1/workers/{name}/workspace-files/file-content?path=
-//   body {"content": string}；现有文件必须带 If-Match（读回的 ETag），
-//   新建文件必须不带。客户端不传 If-Match 时这里先 GET 一次拿 ETag，
-//   避免把「已存在文件」误判成新建而吃 400。
-// 404/403/405 → 原样回传，前端降级为只读；409 = 读后文件被改。
+//   body {"content": string}; existing files must send If-Match (the ETag from reading),
+//   new files must not send it. When the client does not send If-Match, do a GET here first to obtain the ETag,
+//   to avoid mistaking an "existing file" for a new one and getting a 400.
+// 404/403/405 → passed back as is, frontend degrades to read-only; 409 = file changed after it was read.
 
 const WRITE_TIMEOUT_MS = 40_000;
 
@@ -482,7 +482,7 @@ export async function PUT(
   let content: string;
   try {
     const body = (await request.json()) as { content?: unknown };
-    if (typeof body?.content !== 'string') throw new Error('content must be a string');
+    if (typeof body?.content !== 'string') throw new Error($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.PUT.7'));
     content = body.content;
   } catch {
     return jsonError($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.PUT.4'), 400);
@@ -505,7 +505,7 @@ export async function PUT(
           const parsed = JSON.parse(probe.body) as { etag?: unknown };
           if (typeof parsed.etag === 'string' && parsed.etag) ifMatch = parsed.etag;
         } catch {
-          // 非 JSON 读回：交给控制器按 existence 判定
+          // non-JSON read-back: let the controller decide based on existence
         }
       } else if (probe.status === 401 || probe.status === 403) {
         return new NextResponse(probe.body, {

@@ -83,23 +83,23 @@ export function describeRouteAuthorization(auth: ModelRouteAuthorization | undef
   return $t('lib.model-catalog.describeRouteAuthorization.4', auth.allowedConsumers.join($t('lib.model-catalog.describeRouteAuthorization.3')));
 }
 
-/** provider / model 候选目录（选择器与自由输入共用同一份派生结果）。 */
+/** provider / model candidate catalog (selector and free input share the same derived result). */
 export interface ModelCandidateCatalog {
-  /** 网关 provider 名（去重排序）。 */
+  /** Gateway provider names (deduplicated, sorted). */
   providers: string[];
-  /** 请求模型 alias（去重排序）。 */
+  /** Request model aliases (deduplicated, sorted). */
   models: string[];
-  /** provider → 该 provider 承载的 alias（供先选 provider 再筛模型）。 */
+  /** provider → aliases hosted by that provider (for choosing provider first, then filtering models). */
   modelsByProvider: Record<string, string[]>;
-  /** alias → provider（选模型后反查，自动补 provider）。 */
+  /** alias → provider (reverse lookup after choosing a model, auto-fills provider). */
   providerByModel: Record<string, string>;
 }
 
 /**
- * 从模型选择项派生 (provider, model) 候选目录。
+ * Derive the (provider, model) candidate catalog from model options.
  *
- * 只收 binding.providerName —— 没有路由映射的 alias（内置模板 / SGLang）
- * 不归属任何 provider，仍留在 models 里供自由输入与模型名选择。
+ * Only collect binding.providerName: aliases without a route mapping (built-in templates / SGLang)
+ * belong to no provider and stay in models for free input and model name selection.
  */
 export function buildModelCandidateCatalog(
   options: readonly ModelSelectionOption[],
@@ -129,8 +129,8 @@ export function buildModelCandidateCatalog(
 }
 
 /**
- * 当前 provider 下的模型候选：命中映射 → 该 provider 的 alias；无映射
- * （空 provider / 未配置路由）→ 全部候选，不误伤自由输入场景。
+ * Model candidates under the current provider: mapping hit → that provider's aliases; no mapping
+ * (empty provider / no configured route) → all candidates, so free input is not harmed.
  */
 export function modelOptionsForProvider(
   catalog: ModelCandidateCatalog,

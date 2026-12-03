@@ -44,10 +44,10 @@ function saveCompletedSteps(completed: Record<number, boolean>): void {
 }
 
 /**
- * 三步引导（PRD F8.2 / F8.3 / 方案 v3 C-7）：
- * ① 加入/打开协作空间 → ② 挑一个模板循环 → ③ 发第一条任务消息。
- * 每步支持完成态勾选并持久化（localStorage）；内置示例空间提供不依赖
- * 外部资源的离线全闭环演练（接力卡、审查报告卡、人工干预卡）。
+ * Three-step guide (PRD F8.2 / F8.3 / plan v3 C-7):
+ * ① join/open a collaboration space → ② pick a template loop → ③ send the first task message.
+ * Each step supports a completion checkmark, persisted (localStorage); the built-in sample space provides an offline
+ * end-to-end drill without external resources (relay card, review report card, human intervention card).
  */
 export function WelcomeSteps({ visible }: { visible: boolean }) {
   const [dismissed, setDismissed] = useState(readDone);

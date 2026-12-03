@@ -77,8 +77,8 @@ async function probe(
 ): Promise<{ status: number; json: () => Promise<unknown> } | { networkError: true }> {
   try {
     const res = await fetch(url, {
-      // 逐地址覆盖凭据（公网网关 Basic / API key 门）优先于 Bearer：
-      // 网关门在前，Bearer 只会被门拒掉。
+      // Per-address override credentials (public gateway Basic / API key gate) take priority over Bearer:
+      // the gateway gate is in front, and Bearer would only be rejected by it.
       headers: { ...authHeaders, Authorization: authHeaders.Authorization ?? `Bearer ${token}` },
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     });

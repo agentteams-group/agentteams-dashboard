@@ -3,8 +3,8 @@ import type { RuntimeConfirmationBlock, RuntimeReviewReportBlock } from '@/lib/a
 import { $t } from '@/lib/i18n';
 
 /**
- * 示例空间的接力卡数据（Workflow Relay Card）。
- * 模拟 Planner -> Coder -> Reviewer 的多 Agent 流转。
+ * Relay card data for the demo space (Workflow Relay Card).
+ * Simulates multi-Agent flow Planner -> Coder -> Reviewer.
  */
 export const DEMO_WORKFLOW_PAYLOAD: WorkflowPayload = {
   id: 'wf-demo-checkout-001',
@@ -47,7 +47,7 @@ export const DEMO_WORKFLOW_PAYLOAD: WorkflowPayload = {
 };
 
 /**
- * 示例空间的审查报告卡数据（Review Report Card）。
+ * Review report card data for the demo space (Review Report Card).
  */
 export const DEMO_REVIEW_PAYLOAD: RuntimeReviewReportBlock['payload'] = {
   verdict: 'pass',
@@ -66,7 +66,7 @@ export const DEMO_REVIEW_PAYLOAD: RuntimeReviewReportBlock['payload'] = {
 };
 
 /**
- * 示例空间的人工干预卡数据（HITL Intervention Card）。
+ * Human intervention card data for the demo space (HITL Intervention Card).
  */
 export const DEMO_INTERVENTION_PAYLOAD: RuntimeConfirmationBlock['payload'] = {
   confirmation_id: 'conf-demo-db-migrate-01',

@@ -1,17 +1,17 @@
-// 敏感文件过滤（共享定义：server 路由 + client 文件面板）。
-// 对齐 workbench 插件 _kb_is_sensitive（agentteams_connector/router.py）：
-// 原先 worker-files-panel / room-files-panel 各持一份重复拷贝，
-// 知识库 v2（docker-proxy 数据面）server 侧过滤需要同一定义 → 提为共享 lib。
+// Sensitive file filtering (shared definition: server routes + client file panels).
+// Aligned with the workbench plugin _kb_is_sensitive (agentteams_connector/router.py):
+// worker-files-panel / room-files-panel each used to hold a duplicate copy;
+// knowledge base v2 (docker-proxy data plane) server-side filtering needs the same definition → lifted into a shared lib.
 export const SENSITIVE_PATTERNS: readonly RegExp[] = [
   /^\.hermes\/config\.yaml$/,
   /^\.(?:qwenpaw|copaw)\.secret(?:\/|$)/,
   /^\.ssh\//,
-  // 插件 _kb_is_sensitive 双规则：credentials 目录本身 + 其下内容
+  // The plugin _kb_is_sensitive dual rule: the credentials directory itself + its contents
   /^credentials$/,
   /^credentials\//,
-  // B1（维护者 1.2.4 联调验收报告）：credentials.yaml 是独立凭证文件，
-  // 不在 credentials/ 目录下——插件 _kb_is_sensitive 同样漏护，
-  // 文件管理视图（比 KB 视图更宽的暴露面）必须覆盖；插件侧已同步补规则。
+  // B1 (maintainer 1.2.4 integration acceptance report): credentials.yaml is a standalone credential file,
+  // not under the credentials/ directory — the plugin _kb_is_sensitive also failed to protect it;
+  // the file management view (a wider exposure than the KB view) must cover it; the plugin side added the rule too.
   /^credentials\.ya?ml$/,
   /^(?:worker|service-account)\.token$/,
   /^openclaw\.json$/,
@@ -19,20 +19,20 @@ export const SENSITIVE_PATTERNS: readonly RegExp[] = [
 ];
 
 /**
- * @param name  文件名（basename）
- * @param rel   相对工作区的路径（如 memory/2026-09-15.md）
- * 任一命中即敏感（插件同款双参语义：顶层文件 name=rel，子目录文件按 rel 判前缀）。
+ * @param name  file name (basename)
+ * @param rel   path relative to the workspace (e.g. memory/2026-09-15.md)
+ * Any match means sensitive (same two-argument semantics as the plugin: top-level files name=rel, subdirectory files match prefixes on rel).
  */
 export function isSensitiveFileName(name: string, rel: string): boolean {
   return SENSITIVE_PATTERNS.some((p) => p.test(rel) || p.test(name));
 }
 
 /**
- * 对象存储 bucket 键的敏感判断。bucket 键常带任意前缀
- * （如 workers/demo/.ssh/id_rsa），SENSITIVE_PATTERNS 的目录规则按
- * 顶层相对路径设计，直接测全键会漏掉嵌在前缀下的敏感目录——
- * 这里对每个相对后缀路径逐级重测（basename 与全键已由
- * isSensitiveFileName 覆盖）。
+ * Sensitivity check for object storage bucket keys. Bucket keys often carry arbitrary prefixes
+ * (e.g. workers/demo/.ssh/id_rsa); the directory rules in SENSITIVE_PATTERNS are designed for
+ * top-level relative paths, so testing the full key alone would miss sensitive directories nested under a prefix —
+ * here each relative suffix path is retested level by level (basename and full key are already covered by
+ * isSensitiveFileName).
  */
 export function isSensitiveObjectKey(key: string): boolean {
   const segments = key.split('/');

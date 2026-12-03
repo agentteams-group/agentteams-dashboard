@@ -17,7 +17,7 @@ const STATE_ICON: Record<ArtifactStateInfo['state'], typeof CircleCheck> = {
   released: CircleCheck,
 };
 
-/** 工件三态徽标（F1.3）：草稿 / 待审 / 已放行；带降级说明时 tooltip 透明呈现。 */
+/** Artifact tri-state badge (F1.3): draft / pending review / released; tooltip shows any degradation note transparently. */
 export function ArtifactStateBadge({ info }: { info: ArtifactStateInfo }) {
   const Icon = STATE_ICON[info.state];
   return (

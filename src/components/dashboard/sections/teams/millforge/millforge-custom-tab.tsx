@@ -1,9 +1,9 @@
 'use client';
 
-// 千锻自定义团队——描述需求表单（成员/任务类型/运行时/最痛 3 问题/团队名）
-// →「生成提示词」（POST /millforge/prompt）+ 复制；粘贴 LLM 返回 JSON →
-//「校验」（POST /millforge/parse-team-json）→ 字段级错误列表；校验通过 →
-//「编译（team_json）」（同一 build 预览，注入仍走「注入」tab）。
+// MillForge custom team: describe-requirements form (members/task types/runtime/top 3 pain points/team name)
+// → "生成提示词" (POST /millforge/prompt) + copy; paste the JSON returned by the LLM →
+// "校验" (POST /millforge/parse-team-json) → field-level error list; after validation passes →
+// "编译（team_json）" (same build preview; injection still uses the "注入" tab).
 
 import { AlertCircle, CheckCircle2, Copy, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';

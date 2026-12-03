@@ -1,27 +1,27 @@
 'use client';
 
-// 3D 知识图谱——**移植自 workbench 插件 Graph3D.tsx（v0.5.0-beta.12，
-// 其本身逐行对齐 QwenPaw 2.2 MemoryGraphView）**：同引擎、同参数、
-// 同交互（自绘节点/自持点击层/相机三时机 fit/拾取球自适应）。
-// 9/17 装验定案「3D 参考插件」——8/17 旧定案「dashboard 2D 简化、
-// 3D 留插件宿主版」自此作废。
+// 3D knowledge graph — **ported from the workbench plugin Graph3D.tsx (v0.5.0-beta.12,
+// which itself aligns line by line with QwenPaw 2.2 MemoryGraphView)**: same engine, same parameters,
+// same interactions (custom-drawn nodes / own click layer / three camera fit moments / adaptive pick spheres).
+// Decided at the 9/17 install check: "3D follows the plugin" — the old 8/17 decision "dashboard gets a simplified 2D,
+// 3D stays in the plugin host version" is void from now on.
 //
-// 与插件源文件的三处适配（其余逐段同构，改动处均留注释）：
-//  ① 宿主无关：React 直接 import（非 QwenPaw host 注入）；
-//  ② 无 antd/i18n：shadcn Button/Switch + 中文直写（dashboard 惯例）；
-//  ③ 主题：插件 useThemeColors → useGraph3DPalette（运行时读计算后
-//     CSS 变量 + .dark 类，跟随 dashboard ThemeProvider 任意主题）。
-//     与插件相同：场景底色/灯光/雾在初始化时定格（主题中途切换不重铺
-//     场景，重进图谱即新主题——插件同款行为）。
+// Three adaptations versus the plugin source file (everything else is isomorphic section by section; changes are commented):
+//  ① Host-agnostic: React is imported directly (not injected by the QwenPaw host);
+//  ② No antd/i18n: shadcn Button/Switch + Chinese written inline (dashboard convention);
+//  ③ Theme: plugin useThemeColors → useGraph3DPalette (reads computed
+//     CSS variables + the .dark class at runtime, following any dashboard ThemeProvider theme).
+//     Same as the plugin: scene background/lights/fog are fixed at init (switching theme midway does not
+//     rebuild the scene; re-entering the graph picks up the new theme — same behavior as the plugin).
 //
-// 开源引用：three.js (MIT) / 3d-force-graph (MIT, Vasturiano) /
-// three-spritetext (MIT, Jay Weisskopf)——版本钉死插件同版
+// Open-source credits: three.js (MIT) / 3d-force-graph (MIT, Vasturiano) /
+// three-spritetext (MIT, Jay Weisskopf) — versions pinned to match the plugin
 // （three 0.185.1 / 3d-force-graph 1.80.0 / three-spritetext 1.10.0）。
 //
-// A5.5 拆分（2026-09-29）：本文件保留主组件与挂载/数据/选中 effect；
-// 相机适配与节点半径在 knowledge-graph3d/camera.ts，主题在 palette.ts，
-// 自绘节点在 node-visual.ts，场景定格（相机/灯/雾/物理力）在 scene.ts，
-// 自持点击层在 click-layer.ts，工具条在 toolbar.tsx，类型在 types.ts。
+// A5.5 split (2026-09-29): this file keeps the main component and the mount/data/selection effects;
+// camera fitting and node radius are in knowledge-graph3d/camera.ts, theme in palette.ts,
+// custom-drawn nodes in node-visual.ts, scene setup (camera/lights/fog/physics forces) in scene.ts,
+// own click layer in click-layer.ts, toolbar in toolbar.tsx, types in types.ts.
 
 import * as React from 'react';
 import * as THREE from 'three';
@@ -47,11 +47,11 @@ export type { G3DNodeInput, G3DLinkInput } from './knowledge-graph3d/types';
 export { useGraph3DPalette } from './knowledge-graph3d/palette';
 export type { G3DPalette } from './knowledge-graph3d/palette';
 
-/** graphData memo 产出的引擎数据形状（node = 输入 + 布局派生字段）。 */
+/** Engine data shape produced by the graphData memo (node = input + layout-derived fields). */
 type G3DNodeDatum = G3DNodeInput & { val: number; _deg: number };
 type G3DLinkDatum = { source: string; target: string; _bi?: boolean };
 
-// ── 主组件 ──────────────────────────────────────────────────────────────
+// ── Main component ──────────────────────────────────────────────────────────────
 export function KnowledgeGraph3D(props: G3DGraph) {
   const {
     nodes,
@@ -68,8 +68,8 @@ export function KnowledgeGraph3D(props: G3DGraph) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const graphRef = React.useRef<Graph3DHandle | null>(null);
   const [ready, setReady] = React.useState(false);
-  // WebGL 能力探测放惰性初始化（渲染期一次，客户端组件挂载即有 DOM）
-  // ——不在 effect 里 setState（react-hooks/set-state-in-effect 规则）。
+  // WebGL capability detection goes in lazy init (once during render; a client component has the DOM on mount)
+  // — no setState inside an effect (react-hooks/set-state-in-effect rule).
   const [webglFail] = React.useState<boolean>(() => {
     try {
       const cv = document.createElement('canvas');
@@ -82,31 +82,31 @@ export function KnowledgeGraph3D(props: G3DGraph) {
   const [initError, setInitError] = React.useState('');
   const [autoRotate, setAutoRotate] = React.useState(false);
   const [selectedId, setSelectedId] = React.useState('');
-  // 选中 ref（onNodeClick 只在 init effect
-  // 注册一次，闭包读不到最新 selectedId，走 ref 同步）。
+  // Selection ref (onNodeClick is registered only
+  // once in the init effect; the closure can't read the latest selectedId, so sync via ref).
   const selIdRef = React.useRef('');
   React.useEffect(() => {
     selIdRef.current = selectedId;
   }, [selectedId]);
-  // fit 中心（拾取球自适应距离基准）+ hover 节点（ref 直改
-  // material，零 re-render——hover 是高频事件）。
+  // Fit center (baseline distance for pick-sphere scaling) + hovered node (ref mutates
+  // material directly, zero re-renders — hover is a high-frequency event).
   const fitTargetRef = React.useRef<{
     x: number;
     y: number;
     z: number;
   } | null>(null);
   const hoverIdRef = React.useRef('');
-  // 库自身 onNodeClick 触发时间戳（自持点击层去重——静止点击库已
-  // 派发回调则跳过；被「拖拽」吞掉的点击库不派发 → 自持层补位）。
+  // Timestamp of the library's own onNodeClick firing (dedup for our click layer — for a still click where the library
+  // already dispatched the callback, skip; clicks swallowed as "drags" are not dispatched → our layer fills in).
   const libClickRef = React.useRef<{ id: string; t: number }>({
     id: '',
     t: 0,
   });
 
-  // 拾取球自适应缩放：所有节点拾取球 scale = clamp(距离×系数, MIN, MAX)。
-  // 相机在 fit 距离处时命中区 ≈ 画面高的 3.3%（15–30px 直径）；放大/
-  // 缩小/换图（viewRadius 变）都保持恒定屏幕尺寸。O(节点数)×1 赋值，
-  // 'change' 事件频率下成本可忽略。
+  // Adaptive pick-sphere scaling: every node pick sphere scale = clamp(distance×factor, MIN, MAX).
+  // With the camera at fit distance the hit area is ≈ 3.3% of view height (15–30px diameter); zooming in/
+  // out/switching graphs (viewRadius changes) keeps a constant screen size. O(node count)×1 assignments,
+  // negligible cost at the 'change' event frequency.
   const updatePickScales = React.useCallback(() => {
     const g = graphRef.current;
     if (!g) return;
@@ -129,9 +129,9 @@ export function KnowledgeGraph3D(props: G3DGraph) {
     });
   }, []);
 
-  // hover 视觉（QwenPaw setHoveredGraphNodeColor 同机制）：悬停节点
-  // 提亮 emissive + 点亮 glow——给用户可见的"对准了"反馈（瞄准辅助，
-  // 比光标变化强一个量级）。选中态由选中 effect 独占，这里不碰选中节点。
+  // Hover visuals (same mechanism as QwenPaw setHoveredGraphNodeColor): the hovered node
+  // gets brighter emissive + lit glow — visible "you're on target" feedback (aiming aid,
+  // an order of magnitude stronger than a cursor change). The selected state is owned by the selection effect; don't touch the selected node here.
   const applyHoverVisual = React.useCallback(
     (id: string, on: boolean) => {
       const v = nodeVisualsRef.current.get(id);
@@ -157,9 +157,9 @@ export function KnowledgeGraph3D(props: G3DGraph) {
     [],
   );
 
-  // QwenPaw 同款 palette——官方从宿主 CSS 变量读，这里用其
-  // 回退值映射（active #d9650b / muted #c7bfb8 / root #ff7f16 /
-  // label 浅底桃边——原值照抄，深色按同色温推导）。
+  // Same palette as QwenPaw — upstream reads it from host CSS variables; here we map
+  // its fallback values (active #d9650b / muted #c7bfb8 / root #ff7f16 /
+  // label light background with peach border — original values copied as is, dark ones derived at the same color temperature).
   const palette = React.useMemo(
     () => ({
       surface: t.surface,
@@ -174,7 +174,7 @@ export function KnowledgeGraph3D(props: G3DGraph) {
     [t],
   );
 
-  // 闭包读最新值（accessor 不随 React 重渲染重建）。
+  // Closures read the latest values (accessors are not rebuilt on React re-render).
   const stateRef = React.useRef({
     palette,
     colorFor,
@@ -193,7 +193,7 @@ export function KnowledgeGraph3D(props: G3DGraph) {
   stateRef.current.onOpenNode = onOpenNode;
   stateRef.current.nodeCount = nodes.length;
 
-  // 度数表（半径 + 标签阈值）。
+  // Degree table (radius + label threshold).
   const degree = React.useMemo(() => {
     const d = new Map<string, number>();
     links.forEach((e) => {
@@ -216,7 +216,7 @@ export function KnowledgeGraph3D(props: G3DGraph) {
   }, [links]);
   stateRef.current.neighborSets = neighborSets;
 
-  // 自绘节点视觉表——nodeThreeObject accessor 写入（buildNodeVisual）。
+  // Custom node visual table — written by the nodeThreeObject accessor (buildNodeVisual).
   const nodeVisualsRef = React.useRef(
     new Map<string, NodeVisual>(),
   );
@@ -247,31 +247,31 @@ export function KnowledgeGraph3D(props: G3DGraph) {
               o.target === l.source,
           ),
       }));
-    // 标签集合——9/17 验收第六轮：全节点挂标签（与插件/QwenPaw 同标准，
-    // 旧 auto≤42 / top14 策略被「不是每个点都有标题」否决）。
-    // nodeThreeObject 建球时读 stateRef.labelSet，渲染期同步写入——
-    // engine 建球在 effect 之后，读到的必是当帧值。
+    // Label set — 9/17 acceptance round six: label every node (same standard as the plugin/QwenPaw;
+    // the old auto≤42 / top14 strategy was rejected for "not every dot has a title").
+    // nodeThreeObject reads stateRef.labelSet when building spheres, written synchronously during render —
+    // the engine builds spheres after effects, so it always reads the current frame's value.
     const labelSet = new Set<string>(nd.map((n) => n.id));
     stateRef.current.labelSet = labelSet;
     return { nodes: nd, links: lk };
-  }, [nodes, links]); // degree 由 links 派生，随 links 同变
+  }, [nodes, links]); // degree is derived from links and changes with links
 
-  // latest-ref：init 效果的 ResizeObserver 闭包只捕获首帧 graphData，
-  // 数据更新后 resize 重 fit 必须用当前节点（官方 resizeAndFit 同理
-  // 取当前 graphModel；此处用 ref 避免闭包陈旧）。
+  // latest-ref: the ResizeObserver closure in the init effect only captures the first frame's graphData,
+  // so a resize re-fit after data updates must use the current nodes (upstream resizeAndFit likewise
+  // takes the current graphModel; a ref here avoids a stale closure).
   const graphDataRef = React.useRef(graphData);
   React.useEffect(() => {
     graphDataRef.current = graphData;
   }, [graphData]);
 
-  // 挂载 3D 图（一次）；数据变化时换 graphData。
+  // Mount the 3D graph (once); swap graphData when data changes.
   React.useEffect(() => {
     const el = containerRef.current;
     if (!el || nodes.length === 0) return;
-    if (webglFail) return; // 惰性初始化已探测过（不重复建 canvas）
+    if (webglFail) return; // already probed in lazy init (don't create another canvas)
     let cancelled = false;
     const p = stateRef.current.palette;
-    // 容器 = 3d 独占 DOM（零 React 子节点）。
+    // Container = DOM owned exclusively by 3d (zero React children).
     try {
       el.replaceChildren();
     } catch {
@@ -279,13 +279,13 @@ export function KnowledgeGraph3D(props: G3DGraph) {
     }
 
     try {
-      // 节点点击激活（root=相机聚焦不选中；其余=切换选中+开预览）。
-      // 库 onNodeClick 与自持点击层共用此出口。
+      // Node click activation (root = camera focus without selecting; others = toggle selection + open preview).
+      // Shared exit for the library onNodeClick and our click layer.
       const handleNodeActivate = (n: G3DNodeInput) => {
         if (stateRef.current.isRoot(n)) {
-          // root 大球不再是"点了没反应"的最大目标——
-          // 官方 onNodeClick=focusGraphNode 同款：相机聚焦到 root
-          // （centerAt 600ms 平滑），不选中。
+          // The big root sphere is no longer the largest "click does nothing" target —
+          // same as upstream onNodeClick=focusGraphNode: the camera focuses on root
+          // (centerAt 600ms smooth), no selection.
           try {
             graphRef.current?.centerAt?.(n.x, n.y, n.z, 600);
           } catch {
@@ -296,11 +296,11 @@ export function KnowledgeGraph3D(props: G3DGraph) {
         const next = selIdRef.current === n.id ? '' : n.id;
         setSelectedId(next);
         onSelect?.(next);
-        // 点文件节点直接开预览（2D 同款）。
+        // Clicking a file node opens the preview directly (same as 2D).
         if (next) stateRef.current.onOpenNode(n);
       };
 
-      // 实例类型化（tsc 对照 d.ts 验证链式调用）。
+      // Instance typing (tsc checks the chained calls against d.ts).
       const graph = new ForceGraph3DImpl(el, {
         controlType: 'orbit',
       })
@@ -309,8 +309,8 @@ export function KnowledgeGraph3D(props: G3DGraph) {
         .backgroundColor(p.surface)
         .numDimensions(3)
         .nodeId('id')
-        // 自绘节点（官方 extend=false 替换默认）+ nodeOpacity
-        // **必须数字**（L1168 直接乘，函数=NaN 全隐形）。
+        // Custom-drawn nodes (upstream extend=false replaces the default) + nodeOpacity
+        // **must be a number** (L1168 multiplies it directly; a function = NaN, everything invisible).
         .nodeRelSize(1)
         .nodeVal((n) => (n as G3DNodeDatum).val)
         .nodeOpacity(1)
@@ -324,7 +324,7 @@ export function KnowledgeGraph3D(props: G3DGraph) {
           return obj;
         })
         .nodeThreeObjectExtend(false)
-        // 官方同款：禁内置 HTML tooltip（自绘标签已覆盖）。
+        // Same as upstream: disable the built-in HTML tooltip (custom labels already cover it).
         .nodeLabel(() => '')
         .linkOpacity(0.64)
         .linkResolution(4)
@@ -341,18 +341,18 @@ export function KnowledgeGraph3D(props: G3DGraph) {
             ? 'rgba(255,255,255,0.6)'
             : 'rgba(0,0,0,0.5)',
         )
-        // 官方双向边曲率 ±0.12（单向 0）。
+        // Upstream bidirectional edge curvature ±0.12 (one-way 0).
         .linkCurvature((l) => ((l as G3DLinkDatum)._bi ? 0.12 : 0))
         .enableNodeDrag(false)
         .enableNavigationControls(true)
-        // 物理参数官方原值（布局尺度 link distance 72！）。
+        // Original upstream physics parameters (layout-scale link distance 72!).
         .d3AlphaDecay(0.038)
         .d3VelocityDecay(0.3)
         .warmupTicks(52)
         .cooldownTicks(160)
         .graphData({ nodes: [], links: [] })
-        // 点击激活逻辑抽成共享函数——库 onNodeClick（静止点击）与
-        // 自持点击层（被吞点击补位）走同一出口，行为完全一致。
+        // Click activation logic extracted into a shared function — the library onNodeClick (still click) and
+        // our click layer (filling in for swallowed clicks) share one exit, with identical behavior.
         .onNodeClick((n) => {
           const node = n as G3DNodeDatum;
           libClickRef.current = {
@@ -363,7 +363,7 @@ export function KnowledgeGraph3D(props: G3DGraph) {
         })
         .onNodeHover((n) => {
           const node = n as G3DNodeDatum | null;
-          // hover 视觉反馈（提亮+glow）——可见的"对准了"提示。
+          // Hover visual feedback (brighten + glow) — a visible "on target" hint.
           const prev = hoverIdRef.current;
           const next = node && !stateRef.current.isRoot(node) ? node.id : '';
           if (prev !== next) {
@@ -372,8 +372,8 @@ export function KnowledgeGraph3D(props: G3DGraph) {
             hoverIdRef.current = next;
           }
           el.style.cursor = next ? 'pointer' : 'default';
-          // 全名提示：root 已有常驻标签不提示（插件同款），其余节点
-          // 显示 名称 + 完整路径 + Worker（聚合）+ 未解析标注。
+          // Full-name tooltip: root already has a permanent label so none (same as the plugin); other nodes
+          // show name + full path + Worker (aggregate) + unresolved marker.
           if (node && next) {
             const lines = [String(node.name)];
             const full =
@@ -393,9 +393,9 @@ export function KnowledgeGraph3D(props: G3DGraph) {
           onSelect?.('');
         });
 
-      // hover 全名提示（自绘 HTML，跟手移动——库内置 nodeLabel 按官方
-      // 同款禁用；静态 SpriteText 截 22 字，完整路径/未解析标注只能
-      // 放这里。9/17 装验反馈 G1「鼠标放上去有全名」）。
+      // Hover full-name tooltip (custom HTML that follows the pointer — the library's built-in nodeLabel is disabled
+      // as upstream does; static SpriteText truncates at 22 chars, so full path/unresolved marker can only
+      // go here. 9/17 install-check feedback G1 "full name on mouse hover").
       const tip = document.createElement('div');
       tip.style.cssText =
         `position:absolute;left:0;top:0;z-index:30;display:none;` +
@@ -428,11 +428,11 @@ export function KnowledgeGraph3D(props: G3DGraph) {
       };
       el.addEventListener('pointermove', onTipMove);
 
-      // 相机/灯/雾/物理力 + 拾取球自适应联动（scene.ts，主题定格）。
+      // Camera/lights/fog/physics forces + adaptive pick-sphere linkage (scene.ts, theme fixed).
       configureGraphScene(graph, p, updatePickScales);
 
-      // 数据灌入 + 官方双 fit：rAF 立即 fit（初始视角根治「无限远」）
-      // + 引擎收敛 onEngineStop 平滑 480ms 重 fit。
+      // Feed data + upstream double fit: immediate fit in rAF (fixes the "infinitely far" initial view)
+      // + smooth 480ms re-fit on engine convergence (onEngineStop).
       graph.graphData(graphData);
       let fitTimer = 0;
       window.requestAnimationFrame(() => {
@@ -465,11 +465,11 @@ export function KnowledgeGraph3D(props: G3DGraph) {
         );
       });
       graphRef.current = graph;
-      // ready 置位走宏任务（effect 内不同步 setState；加载遮罩晚一帧消失=无感）
+      // Set ready via a macrotask (no synchronous setState in effects; the loading mask vanishing a frame late is unnoticeable)
       const readyTimer = window.setTimeout(() => setReady(true), 0);
 
-      // resize → 官方 resizeAndFit：改尺寸 + 220ms 重 fit
-      // （有选中态不重 fit——官方同款保护选中视角）。
+      // resize → upstream resizeAndFit: change size + 220ms re-fit
+      // (no re-fit while something is selected — same as upstream, protects the selected view).
       let resizeFrame = 0;
       const ro = new ResizeObserver(() => {
         const b = el.getBoundingClientRect();
@@ -490,8 +490,8 @@ export function KnowledgeGraph3D(props: G3DGraph) {
       });
       ro.observe(el);
 
-      // 自持点击层（click-layer.ts——「3D 点不动」根因修复，与库
-      // 点击双路去重，详见该模块注释）。
+      // Own click layer (click-layer.ts — root-cause fix for "3D clicks don't work", deduplicated against
+      // the library's clicks on both paths; see that module's comments).
       const detachClickLayer = attachSelfClickLayer(
         el,
         { graphRef, nodeVisualsRef, graphDataRef, libClickRef },
@@ -519,8 +519,8 @@ export function KnowledgeGraph3D(props: G3DGraph) {
         } catch {
           /* noop */
         }
-        // _destructor 不清 DOM——canvas/navInfo 残留会撞 React
-        // 协调（历史修复的根因）。官方 container.replaceChildren() 同款。
+        // _destructor does not clear the DOM — leftover canvas/navInfo would collide with React
+        // reconciliation (root cause of a past fix).  Same as upstream container.replaceChildren().
         try {
           el.replaceChildren();
         } catch {
@@ -530,13 +530,13 @@ export function KnowledgeGraph3D(props: G3DGraph) {
         setReady(false);
       };
     } catch (e) {
-      // 引擎异常 → 降级 2D 不炸 tab（历史修复）。
+      // Engine error → fall back to 2D without blowing up the tab (past fix).
       try {
         el.replaceChildren();
       } catch {
         /* noop */
       }
-      // 宏任务置位（effect 内不同步 setState；cancelled 防卸载后置位）
+      // Set via a macrotask (no synchronous setState in effects; cancelled guards against setting after unmount)
       window.setTimeout(() => {
         if (!cancelled) {
           setInitError(e instanceof Error ? e.message : String(e));
@@ -547,18 +547,18 @@ export function KnowledgeGraph3D(props: G3DGraph) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 数据变化 → 换图 + 重新 fit（选中态清空、visual 表由
-  // nodeThreeObject accessor 重建）。
+  // Data change → swap graph + re-fit (selection cleared, visual table rebuilt by the
+  // nodeThreeObject accessor).
   React.useEffect(() => {
     const g = graphRef.current;
     if (!g || !ready) return;
-    // 清选中走宏任务（effect 内不同步 setState；陈旧选中由选中 effect
-    // 的 has() 守卫兜底——新图节点空间里查不到=直接忽略）。
+    // Clear selection via a macrotask (no synchronous setState in effects; stale selection is covered by the selection effect's
+    // has() guard — not found in the new graph's node space = simply ignored).
     const t = setTimeout(() => setSelectedId(''), 0);
     hoverIdRef.current = '';
     nodeVisualsRef.current.clear();
     g.graphData(graphData);
-    // 官方同款：换数据立即 fit（0ms）+ 引擎收敛后平滑 480ms 重 fit。
+    // Same as upstream: fit immediately on data swap (0ms) + smooth 480ms re-fit after engine convergence.
     window.requestAnimationFrame(() => {
       if (graphRef.current === g) {
         fitGraphModel(g, graphData.nodes, 0, fitTargetRef);
@@ -579,12 +579,12 @@ export function KnowledgeGraph3D(props: G3DGraph) {
     return () => window.clearTimeout(t);
   }, [graphData, ready, updatePickScales]);
 
-  // 选中态 → **直接操作 material**——QwenPaw applyGraphVisualState
-  // 逐行同构（nodeOpacity 不支持 accessor，隐形根因；
-  // 不透明材质调 opacity 无效，必须切 transparent + needsUpdate）。
+  // Selection state → **manipulate material directly** — isomorphic line by line with QwenPaw applyGraphVisualState
+  // (nodeOpacity does not support accessors, the root cause of invisibility;
+  // changing opacity on an opaque material has no effect; must switch transparent + needsUpdate).
   React.useEffect(() => {
-    // 陈旧选中守卫：换图瞬间 selectedId 还是旧图节点 id（清选中走
-    // 宏任务），新图视觉表里查不到 → 跳过本轮（不做全局变暗）。
+    // Stale selection guard: at the moment of a graph swap selectedId is still an old-graph node id (clearing goes
+    // through a macrotask); not found in the new visual table → skip this round (no global dimming).
     if (selectedId && !nodeVisualsRef.current.has(selectedId)) return;
     const p = stateRef.current.palette;
     const nb = selectedId
@@ -633,8 +633,8 @@ export function KnowledgeGraph3D(props: G3DGraph) {
     });
   }, [selectedId, neighborSets]);
 
-  // 自动旋转 = OrbitControls.autoRotate（tick 每帧
-  // controls.update 生效，three-render-objects tick 实锤）。
+  // Auto-rotate = OrbitControls.autoRotate (takes effect via controls.update on every
+  // tick; confirmed in the three-render-objects tick).
   React.useEffect(() => {
     const g = graphRef.current;
     if (!g) return;
@@ -646,8 +646,8 @@ export function KnowledgeGraph3D(props: G3DGraph) {
     }
   }, [autoRotate, ready]);
 
-  // 缩放 = cameraPosition 相对 controls.target 位移（zoom() 未代理，
-  // 历史缺陷修复）。factor<1 放大，>1 缩小。
+  // Zoom = cameraPosition displacement relative to controls.target (zoom() is not proxied,
+  // past bug fix). factor<1 zooms in, >1 zooms out.
   const zoomBy = (factor: number) => {
     const g = graphRef.current;
     if (!g) return;
@@ -707,7 +707,7 @@ export function KnowledgeGraph3D(props: G3DGraph) {
         }}
         onExit3D={onExit3D}
       />
-      {/* 3D 容器零 React 子节点 + 兄弟位遮罩。 */}
+      {/* 3D container with zero React children + sibling mask. */}
       <div
         style={{
           width: '100%',

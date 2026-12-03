@@ -12,12 +12,12 @@ export async function GET(request: NextRequest) {
   const key = request.nextUrl.searchParams.get('key') || '';
 
   if (!bucket || !key) {
-    return NextResponse.json({ error: 'bucket and key are required' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.storage.download.route.GET.3') }, { status: 400 });
   }
 
   try {
     const objectName = decodeURIComponent(key);
-    // 敏感文件（worker 凭据类）与 worker 路由同语义：统一 404。
+    // Sensitive files (worker credential kind) have the same semantics as the worker route: uniform 404.
     if (isSensitiveObjectKey(objectName)) {
       return NextResponse.json({ error: $t('app.api.agentteams.storage.download.route.GET.1') }, { status: 404 });
     }
@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
     if (err && typeof err === 'object' && 'code' in err && (err.code === 'NoSuchKey' || err.code === 'NotFound')) {
       return NextResponse.json({ error: $t('app.api.agentteams.storage.download.route.GET.2') }, { status: 404 });
     }
-    const message = err instanceof Error ? err.message : 'Unknown storage error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.storage.download.route.GET.4');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

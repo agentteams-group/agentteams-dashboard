@@ -1,28 +1,28 @@
 import { $t } from '@/lib/i18n';
 /**
- * model 字段写前校验（对齐插件 G2 纪律，9/13 装验反馈「创建 worker 参考插件」）。
+ * Pre-write validation of the model field (aligned with the plugin's G2 discipline; 9/13 install feedback "model Worker creation on the plugin").
  *
- * 纯函数——WorkerCreateDialog 与建队内联新建 Worker 共用，同一套候选与
- * 判定，行为零分叉。候选 = 网关 alias 组（configured ∪ builtin 16）；
- * SGLang 在服层归 F4 独立 PR（冻结中），此处不引入。
+ * Pure functions — shared by WorkerCreateDialog and inline new-Worker creation during team setup, one set of candidates and
+ * verdicts, zero behavior divergence. Candidates = gateway alias group (configured ∪ builtin 16);
+ * SGLang at the serving layer belongs to a separate F4 PR (frozen), not introduced here.
  *
- * 9/2「/models 事故」硬规则：路径/URL/含空格形态不可能是模型名，
- * 候选列表自身被污染时也必须拦得住（恒生效，不依赖候选可用）。
+ * Hard rule from the 9/2 "/models incident": path/URL/space-containing forms cannot be model names,
+ * and must be blocked even when the candidate list itself is polluted (always in effect, independent of candidate availability).
  */
 
 export interface ModelVerdict {
   level: 'ok' | 'warn' | 'error';
-  /** warn 细分：list=未命中候选；nocands=候选列表不可用（未校验）。 */
+  /** warn subtype: list = no candidate hit; nocands = candidate list unavailable (not validated). */
   reason?: 'list' | 'nocands';
 }
 
-/** 路径/URL/带空格形态 = 模型名不可能是的（恒生效硬规则）。 */
+/** Path/URL/space-containing forms = cannot be a model name (always-on hard rule). */
 export function isPathLikeModel(v: string): boolean {
   const value = (v || '').trim();
   return value.startsWith('/') || value.includes('://') || /\s/.test(value);
 }
 
-/** model 字段写前校验。留空 = 显式「跟随集群默认」（ok，不写 model 字段）。 */
+/** Pre-write validation of the model field. Blank = explicit "follow cluster default" (ok, model field not written). */
 export function validateModelValue(raw: string, candidates: string[]): ModelVerdict {
   const value = (raw || '').trim();
   if (!value) return { level: 'ok' };
@@ -32,7 +32,7 @@ export function validateModelValue(raw: string, candidates: string[]): ModelVerd
   return { level: 'ok' };
 }
 
-/** 判定文案（与插件 modelVerdictText 同构，适配 alias 层措辞）。 */
+/** Verdict text (isomorphic to the plugin's modelVerdictText, wording adapted to the alias layer). */
 export function modelVerdictText(v: ModelVerdict, value: string, candidates: string[]): string {
   if (v.level === 'error') {
     return $t('lib.model-verdict.modelVerdictText.1');

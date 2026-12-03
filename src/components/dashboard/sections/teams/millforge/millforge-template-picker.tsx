@@ -1,8 +1,8 @@
 'use client';
 
-// 千锻模板选择——industry 单选 + domains 多选 + 可选整队组合（INDEX teams，
-// 选中自动填 members 比例/domains）+ members 成员数 + lang；附紧凑浏览：
-// 四组 INDEX 条目点选 → 单文件只读预览（GET /millforge/packs/{pack}/file）。
+// Millforge template selection — single-select industry + multi-select domains + optional whole-team combo (INDEX teams,
+// selecting auto-fills members ratio/domains) + members count + lang; with compact browsing:
+// click an entry in the four INDEX groups → read-only preview of a single file (GET /millforge/packs/{pack}/file).
 
 import { useEffect, useState } from 'react';
 import { AlertCircle, ChevronDown, Loader2 } from 'lucide-react';
@@ -37,7 +37,7 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState('');
 
-  // pack/INDEX 变化 → 复位浏览选择。
+  // pack/INDEX change → reset the browse selection.
   useEffect(() => {
     setBrowseFile('');
     setPreview(null);
@@ -90,8 +90,8 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
     }));
   };
 
-  // 行业 → 领域级联：已选 industry 时 domains 只显示该行业下的域；
-  // 未选 industry 或 INDEX 无 industry 字段（旧包）→ 全显（诚实降级）。
+  // Industry → domain cascade: with an industry selected, domains only shows those under it;
+  // no industry selected or INDEX lacks the industry field (old pack) → show all (honest degradation).
   const domainEntries = (index?.domain || []).filter((entry) => entry.id);
   const hasIndustryInfo = domainEntries.some((entry) => entry.industry);
   const cascadedDomains = spec.industry && hasIndustryInfo
@@ -101,7 +101,7 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
   const onIndustryChange = (value: string) => {
     const next = value === '__none__' ? '' : value;
     setSpec((previous) => {
-      // 级联：切换行业清掉不属于新行业的已选 domains。
+      // Cascade: switching industry clears selected domains that do not belong to the new one.
       let domains = previous.domains || [];
       if (next && hasIndustryInfo) {
         const belonging = new Set(

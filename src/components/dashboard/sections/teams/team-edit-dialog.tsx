@@ -25,8 +25,8 @@ import { $t } from '@/lib/i18n';
 export type TeamEditForm = UpdateTeamRequest & { name?: string };
 
 /**
- * 编辑团队（对齐插件配置团队：成员从已有 Worker 选择替换/移除/添加——
- * 编辑没有自动建站语义，界面上选不出的名字 = 不会产生悬空引用）。
+ * Edit team (matches plugin team config: members are replaced/removed/added from existing Workers;
+ * editing has no auto-creation semantics, a name that cannot be picked in the UI = no dangling reference).
  */
 export function TeamEditDialog({
   open,
@@ -48,8 +48,8 @@ export function TeamEditDialog({
   workers: WorkerResponse[];
 }) {
   const workerNames = value.workerNames ?? [];
-  // 兜底守卫：从服务端载入的存量成员可能已失效（被删的 Worker）——
-  // 界面上选不出的幽灵名仍然红标 + 拦提交（防服务端 400 裸奔）。
+  // Fallback guard: existing members loaded from the server may be stale (deleted Workers):
+  // ghost names not selectable in the UI are still flagged red + block submit (avoids a raw server 400).
   const missingWorkerNames = workerNames.filter(
     (name) => !workers.some((worker) => worker.name === name),
   );

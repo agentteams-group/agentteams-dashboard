@@ -1,7 +1,7 @@
 'use client';
 
-// Manager Skills 弹窗：tags 自由输入 + 技能中心目录快捷添加。
-// 保存语义 = 整表替换（PUT /managers {skills}，非 nil 即整表覆盖）。
+// Manager Skills dialog: free-form tags input + quick add from the skill center catalog.
+// Save semantics = whole-list replacement (PUT /managers {skills}; non-nil overwrites the whole list).
 
 import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
@@ -18,7 +18,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { $t } from '@/lib/i18n';
 
-/** 归一化：按逗号/空格拆、去空、保序去重。 */
+/** Normalize: split by comma/space, drop empties, dedupe preserving order. */
 export function normalizeSkillTags(raw: string[]): string[] {
   const out: string[] = [];
   for (const entry of raw) {
@@ -42,7 +42,7 @@ export function ManagerSkillsDialog({
   open: boolean;
   managerName: string;
   value: string[];
-  /** 技能中心目录（快捷添加；不在目录里的存量条目照常保留）。 */
+  /** Skill center catalog (quick add; existing entries not in the catalog are kept as usual). */
   suggestions?: string[];
   saving: boolean;
   onCancel: () => void;
@@ -57,7 +57,7 @@ export function ManagerSkillsDialog({
     setInitMarker(marker);
     setDraft(value);
   }
-  // 每次打开都从当前 spec 重新起稿（取消后重开不留上次未保存的改动）。
+  // Every open drafts anew from the current spec (reopening after cancel doesn't keep unsaved changes).
   if (wasOpen !== open) {
     setWasOpen(open);
     if (open) {

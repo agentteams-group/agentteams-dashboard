@@ -1,40 +1,40 @@
 'use client';
 
-// 产物（9/14 装验反馈：「在左边加个产物的 tab，照搬插件的产物功能」——方向：
-// 插件 Artifacts.tsx → dashboard 侧边栏 section）。
+// Artifacts (9/14 install-check feedback: "add an artifacts tab on the left, copy the plugin's artifacts feature" — direction:
+// plugin Artifacts.tsx → dashboard sidebar section).
 //
-// 功能对齐插件 Artifacts tab（v0.4.98 再版 9 形态）：
-//   · 正源：Controller 项目产物（#1169 端点，dashboard 走 /api/agentteams/
-//     projects 代理）——项目 → 任务 → 产物文件树，左右分栏
-//   · 排序（时间新→旧/旧→新/名称）+ 团队筛选（纯前端）
-//   · 文件按扩展名分类型（图片/文档/数据/代码/其他）+ 图标
-//   · 预览（md 走 MarkdownMessage、图片 <img>、文本 <pre>）+ 下载
-//     （fetch→blob，代理透传 controller JSON 错误体→显示真实原因）
-//   · 降级横幅：api-not-deployed（404 未升级）/ controller-error（5xx）
+// Feature parity with the plugin Artifacts tab (v0.4.98 reissue 9 form):
+//   · Source of truth: Controller project artifacts (#1169 endpoint; dashboard goes through the /api/agentteams/
+//     projects proxy) — project → task → artifact file tree, left/right split
+//   · Sorting (newest→oldest/oldest→newest/name) + team filter (frontend only)
+//   · Files typed by extension (image/document/data/code/other) + icons
+//   · Preview (md via MarkdownMessage, images <img>, text <pre>) + download
+//     (fetch→blob; the proxy passes through the controller JSON error body → show the real reason)
+//   · Degradation banner: api-not-deployed (404, not upgraded) / controller-error (5xx)
 //
-// 9/14 UX 对齐插件（装验反馈五件，插件 Artifacts.tsx 逐项对照落码）：
-//   ① 排序空转修复——上游列表端点 v1.2.3 无 created_at/updated_at（插件注释
-//     实锤），pluginTs 多源兜底同款：真实字段 → project_id 内嵌日期
-//     （YYYYMMDD 段近似）；树节点第二行显 团队·时间，排序结果可感知
-//   ② 点文件 = 直接开预览（插件文件名列即 openPreview 链接）——此前点行只
-//     选中（列表缩成单条，"像打开文件夹要再开一次"）
-//   ③ 面包屑回上级——右栏顶部 全部产物 › 项目 › 任务，段段可点
-//   ④ 预览框加宽——672px（max-w-2xl）→ 1024px（max-w-5xl）+ 内容 70vh
-//   ⑤ 类型分类——左树加 图片/文档/数据/代码/其他 五分类节点（带计数），
-//     选中即按 kind 过滤（插件房间附件按 kind 分组的同款语义）
+// 9/14 UX alignment with the plugin (five install-check items, implemented by comparing plugin Artifacts.tsx one by one):
+//   ① Fix for sorting doing nothing — upstream list endpoint v1.2.3 has no created_at/updated_at (confirmed by
+//     plugin comments); same multi-source fallback as pluginTs: real fields → date embedded in project_id
+//     (approximated from the YYYYMMDD segment); tree node second line shows team·time so the sort result is visible
+//   ② Clicking a file = open preview directly (the plugin's filename column is an openPreview link) — before, clicking a row only
+//     selected it (list shrank to one row, "like opening a folder and having to open again")
+//   ③ Breadcrumb to go up — top of the right pane All artifacts › project › task, every segment clickable
+//   ④ Wider preview dialog — 672px (max-w-2xl) → 1024px (max-w-5xl) + 70vh content
+//   ⑤ Type categories — left tree adds image/document/data/code/other category nodes (with counts),
+//     selecting one filters by kind (same semantics as the plugin grouping room attachments by kind)
 //
-// dashboard 版差异（如实记录，非照搬项）：
-//   · 无「房间附件扫描」fallback——插件该 fallback 扫 Matrix 房间 m.file，
-//     dashboard 聊天区有独立的文件浏览，不在此 section 重复；
-//   · 无树宽拖拽（侧边栏空间有限，固定 280px）；
-//   · 插件 projectActivityTs 的第三源（项目房间 last_ts）依赖 Matrix 房间
-//     缓存，dashboard 本 section 不持有 → 仅取 字段 + id 内嵌日期两源。
+// Dashboard version differences (recorded honestly, items not copied):
+//   · No "room attachment scan" fallback — the plugin's fallback scans Matrix room m.file;
+//     the dashboard chat area has its own file browser, not duplicated in this section;
+//   · No tree width dragging (limited sidebar space, fixed 280px);
+//   · The third source of the plugin's projectActivityTs (project room last_ts) relies on the Matrix room
+//     cache, which this dashboard section doesn't hold → only the field + id-embedded date sources are used.
 //
-// 数据契约（agentteams-projects-api.ts，与 project_handler.go 对齐）：
+// Data contract (agentteams-projects-api.ts, aligned with project_handler.go):
 //   listProjects()            → { projects, degraded, degradedReason, error }
 //   getProjectWorkflow(id, { includeTasks: true, teamId })
 //                             → tasks_detail[]（deliverables[] + result_path）
-//   getTaskArtifactUrl(id, taskId, path?)  → 下载/预览 URL（白名单在 controller）
+//   getTaskArtifactUrl(id, taskId, path?)  → download/preview URL (allowlist is in the controller)
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { previewMaxBytes, previewMaxBytesLabel } from '@/lib/preview-limit';
@@ -88,7 +88,7 @@ import { DocumentPreview } from '@/components/dashboard/document-preview';
 import { isSlideDocument } from '@/lib/document-preview';
 import { $t } from '@/lib/i18n';
 
-// ── 文件类型（与插件 Artifacts.kindOf 同款扩展名分组）──────────────────
+// ── File types (same extension grouping as plugin Artifacts.kindOf) ──────────────────
 const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp']);
 const DOC_EXT = new Set(['md', 'markdown', 'txt', 'rst', 'pdf', 'doc', 'docx', 'html']);
 const DATA_EXT = new Set(['json', 'csv', 'tsv', 'yaml', 'yml', 'xml', 'sql']);
@@ -120,17 +120,17 @@ const KIND_META: Record<ArtifactKind, { label: string; icon: LucideIcon; classNa
   other: { get label() { return $t('components.dashboard.sections.artifacts-section.KIND_META.5'); }, icon: File, className: 'text-muted-foreground' },
 };
 
-/** 统一文件条目（插件 FileEntry 的 dashboard 版：无 mxc 直链 fallback）。 */
+/** Unified file entry (dashboard version of the plugin FileEntry: no mxc direct-link fallback). */
 interface FileEntry {
   key: string;
   name: string;
   kind: ArtifactKind;
-  source: string; // 项目标题
-  taskLabel: string; // task_id / 指派人
+  source: string; // project title
+  taskLabel: string; // task_id / assignee
   projectId: string;
   teamId?: string;
   taskId: string;
-  /** 下载/预览参数：path=undefined → 结果文件（result_path）。 */
+  /** Download/preview parameter: path=undefined → result file (result_path). */
   path?: string;
 }
 
@@ -149,13 +149,13 @@ interface PreviewState {
   error?: string;
 }
 
-// 预览拉取上限（F6.1 统一配置，默认 5MB）：更大的文件不做内联预览，引导下载。
+// Preview fetch limit (F6.1 unified config, default 5MB): larger files are not previewed inline; guide to download.
 const PREVIEW_MAX_BYTES = previewMaxBytes();
 
-// projectTs（多源兜底时间戳）统一在 @/lib/project-time（9/16 抽出，
-// projects section 拓扑排序复用）。
+// projectTs (multi-source fallback timestamp) is unified in @/lib/project-time (extracted 9/16,
+// reused by the projects section's topological sort).
 
-/** 时间标签（插件 formatTime 同款：当天 HH:MM，跨天 M月D日 HH:MM）。 */
+/** Time label (same as plugin formatTime: HH:MM same day, "M月D日 HH:MM" across days). */
 function formatTime(ts: number): string {
   if (!ts) return '';
   const d = new Date(ts);
@@ -185,7 +185,7 @@ export function ArtifactsSection() {
   const [teamNames, setTeamNames] = useState<string[]>([]);
   const [preview, setPreview] = useState<PreviewState | null>(null);
 
-  // 已自动加载过 tasks_detail 的项目 id（防重复拉取；手动刷新时清空重拉）。
+  // Project ids whose tasks_detail was already auto-loaded (prevents duplicate fetches; cleared and refetched on manual refresh).
   const loadedRef = useRef<Set<string>>(new Set());
 
   const refresh = useCallback(async () => {
@@ -194,7 +194,7 @@ export function ArtifactsSection() {
     try {
       const list = await listProjects();
       setData(list);
-      // 手动刷新 = 全量重拉（分类计数跟着刷新，不残留旧项目的 tasks_detail）。
+      // Manual refresh = full refetch (category counts refresh too, no leftover tasks_detail from old projects).
       loadedRef.current.clear();
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : $t('components.dashboard.sections.artifacts-section.ArtifactsSection.1'));
@@ -205,7 +205,7 @@ export function ArtifactsSection() {
 
   useEffect(() => {
     void refresh();
-    // 团队筛选选项（失败不阻塞主流程）。
+    // Team filter options (failure does not block the main flow).
     agentteamsApi
       .listTeams()
       .then((teams) => setTeamNames(teams.map((t) => t.name)))
@@ -222,7 +222,7 @@ export function ArtifactsSection() {
       if (sort === 'name') return (a.title || a.project_id).localeCompare(b.title || b.project_id);
       const ta = projectTs(a);
       const tb = projectTs(b);
-      // 无时间戳的条目垫底
+      // Entries without a timestamp sink to the bottom
       if (ta === 0 && tb === 0) return a.title.localeCompare(b.title);
       if (ta === 0) return 1;
       if (tb === 0) return -1;
@@ -230,7 +230,7 @@ export function ArtifactsSection() {
     });
   }, [projects, sort, teamFilter]);
 
-  /** 展开项目时懒加载 tasks_detail（对齐插件：树节点按需拉取）。 */
+  /** Lazy-load tasks_detail when a project is expanded (as the plugin does: tree nodes fetch on demand). */
   const loadTasks = useCallback(async (project: ProjectSummary) => {
     setTasksLoading((prev) => ({ ...prev, [project.project_id]: true }));
     setTasksError((prev) => {
@@ -257,9 +257,9 @@ export function ArtifactsSection() {
     }
   }, []);
 
-  // 分类自动加载（9/16 装验反馈：分类计数需展开具体项目后才出现）：项目列表
-  // 就绪后自动拉全部项目的 tasks_detail（并发 3），类型分类计数/全部产物
-  // 立即可用，不再依赖手动展开。
+  // Auto-load for categories (9/16 install-check feedback: category counts only appeared after expanding a project): once the project list
+  // is ready, fetch tasks_detail for all projects automatically (concurrency 3), so type category counts/all artifacts
+  // are available immediately without manual expansion.
   useEffect(() => {
     const pending = projects.filter((p) => !loadedRef.current.has(p.project_id));
     if (pending.length === 0) return;
@@ -289,7 +289,7 @@ export function ArtifactsSection() {
     [loadTasks, tasksByProject],
   );
 
-  /** 全部产物文件条目（仅已展开/已加载的项目——对齐插件按需语义）。 */
+  /** All artifact file entries (expanded/loaded projects only — on-demand semantics like the plugin). */
   const allFiles = useMemo<FileEntry[]>(() => {
     const out: FileEntry[] = [];
     for (const project of projects) {
@@ -333,7 +333,7 @@ export function ArtifactsSection() {
     return out;
   }, [projects, tasksByProject]);
 
-  /** 各类型计数（分类节点角标）。 */
+  /** Count per type (category node badge). */
   const kindCounts = useMemo(() => {
     const counts: Record<ArtifactKind, number> = { image: 0, document: 0, data: 0, code: 0, other: 0 };
     for (const f of allFiles) counts[f.kind] += 1;
@@ -379,7 +379,7 @@ export function ArtifactsSection() {
         }
         const type = res.headers.get('content-type') ?? '';
         if (entry.kind === 'image' || type.startsWith('image/')) {
-          // 图片：<img> 走代理直链（同域，携带会话 cookie）
+          // Image: <img> uses the proxy direct link (same origin, carries session cookie)
           setPreview({ entry, status: 'ready' });
           return;
         }
@@ -389,7 +389,7 @@ export function ArtifactsSection() {
           return;
         }
         const text = await blob.text();
-        // 文本嗅探：含 NUL 字节视为二进制
+        // Text sniffing: containing a NUL byte is treated as binary
         if (text.includes('\u0000')) {
           setPreview({ entry, status: 'binary' });
           return;
@@ -403,7 +403,7 @@ export function ArtifactsSection() {
 
   const degraded = data?.degraded ? data : null;
 
-  /** 面包屑（回到上一级）：全部产物 › 项目 › 任务，段段可点。 */
+  /** Breadcrumb (go up a level): All artifacts › project › task, every segment clickable. */
   const breadcrumb = useMemo(() => {
     const segs: { label: string; onSelect: () => void; active: boolean }[] = [
       { label: $t('components.dashboard.sections.artifacts-section.ArtifactsSection.5'), onSelect: () => setSelected({ kind: 'root' }), active: selected.kind === 'root' },
@@ -502,7 +502,7 @@ export function ArtifactsSection() {
       )}
 
       <div className="flex flex-col lg:flex-row items-stretch overflow-hidden rounded-lg border bg-background/40" style={{ minHeight: 420 }}>
-        {/* 左栏：产物树（全部 / 类型分类 / 项目→任务）；小屏改横排整宽，详情在下 */}
+        {/* Left pane: artifact tree (all / type categories / project→task); on small screens a full-width row with details below */}
         <div className="w-full lg:w-[280px] shrink-0 overflow-y-auto border-b lg:border-b-0 lg:border-r bg-muted/20 p-2 lg:max-h-[calc(100vh-320px)]" style={{ minHeight: 420 }}>
           <TreeRow
             label={$t('components.dashboard.sections.artifacts-section.ArtifactsSection.15')}
@@ -653,7 +653,7 @@ export function ArtifactsSection() {
           )}
         </div>
 
-        {/* 右栏：面包屑（回上级）+ 文件列表 */}
+        {/* Right pane: breadcrumb (go up) + file list */}
         <div className="flex-1 overflow-y-auto p-3" style={{ maxHeight: 'calc(100vh - 320px)', minHeight: 420 }}>
           <nav className="mb-2 flex items-center gap-1 text-xs text-muted-foreground" aria-label={$t('components.dashboard.sections.artifacts-section.ArtifactsSection.22')}>
             {breadcrumb.map((seg, i) => (
@@ -734,7 +734,7 @@ export function ArtifactsSection() {
         </div>
       </div>
 
-      {/* 预览对话框（9/14 加宽：max-w-2xl→max-w-5xl，内容 70vh） */}
+      {/* Preview dialog (widened 9/14: max-w-2xl→max-w-5xl, 70vh content) */}
       <Dialog open={!!preview} onOpenChange={(open) => !open && setPreview(null)}>
         <DialogContent className={preview?.status === 'document'
           ? 'inset-y-0 left-auto right-0 top-0 flex h-dvh w-[min(52rem,100vw)] max-w-none translate-x-0 translate-y-0 flex-col rounded-none sm:max-w-none'
@@ -842,8 +842,8 @@ function TreeRow({
   );
 }
 
-/** 下载（fetch→blob，代理透传 controller JSON 错误体→toast 真实原因）。
- *  与 projects-section 的 ArtifactLink 同款语义（独立实现避免跨 section 耦合）。 */
+/** Download (fetch→blob; the proxy passes through the controller JSON error body → toast the real reason).
+ *  Same semantics as ArtifactLink in projects-section (implemented separately to avoid cross-section coupling). */
 function ArtifactDownloadButton({
   href,
   filename,

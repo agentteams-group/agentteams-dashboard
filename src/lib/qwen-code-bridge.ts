@@ -1,31 +1,31 @@
-// 「QwenPaw × QwenCode 桥」安装/更新的纯逻辑（无 React / 无 DOM，可单测）。
+// Pure logic for installing/updating the "QwenPaw × QwenCode bridge" (no React / no DOM, unit-testable).
 //
-// 口径移植自工作台 QwenCodeBridgeSection + bridgeModuleModel（release-1669，
-// 2026-11-08 千锻模块卡设计）：不逐版本渲染按钮 —— 状态标签（未装 / 可更新 /
-// 已是最新 / 该频道无更新 / 该频道暂无版本）+ 频道选择（stable/beta/alpha）+
-// 版本下拉（当前版本、缺制品版本 disabled）+ 单个安装/更新/降级按钮。
+// Semantics ported from the workbench QwenCodeBridgeSection + bridgeModuleModel (release-1669,
+// 2026-11-08 Millforge module card design): no per-version buttons — a status label (not installed / update available /
+// up to date / no update in this channel / no version in this channel yet) + channel picker (stable/beta/alpha) +
+// version dropdown (current version and versions lacking artifacts are disabled) + a single install/update/downgrade button.
 //
-// 数据面（dashboard）：
-// - 索引：GET /millforge/index?source=github&repo=LUOSENGWA/Millforge&ref=main&channel=<选择>
-// - 已装：GET /workers/{name}/plugins 里 plugin id qwen-code-bridge 的版本
-// - 安装：POST /workers/{name}/plugins/install（body.module = 模块键，
-//   channel = 当前频道）
+// Data plane (dashboard):
+// - Index: GET /millforge/index?source=github&repo=LUOSENGWA/Millforge&ref=main&channel=<selection>
+// - Installed: version of plugin id qwen-code-bridge in GET /workers/{name}/plugins
+// - Install: POST /workers/{name}/plugins/install (body.module = module key,
+//   channel = current channel)
 //
-// 模块键 ≠ pluginId：安装 body 用模块键 qwenpaw-qwencode-bridge，已装对账用
-// plugin id qwen-code-bridge（见 方案与设计/Millforge/模块更新-前端接口-20261108.md §0）。
+// Module key ≠ pluginId: the install body uses the module key qwenpaw-qwencode-bridge, while installed-state matching uses
+// plugin id qwen-code-bridge (see 方案与设计/Millforge/模块更新-前端接口-20261108.md §0).
 
 import type { MillforgeIndex, ModuleInstallRequest, PluginMetadataEntry } from './agentteams-api';
 import { $t } from '@/lib/i18n';
 
-/** 索引模块键（安装 body 的 module 字段）。 */
+/** Index module key (the module field of the install body). */
 export const BRIDGE_MODULE_KEY = 'qwenpaw-qwencode-bridge';
-/** 安装后的 QwenPaw 插件 id（已装列表对账用）。 */
+/** QwenPaw plugin id after installation (used to match against the installed list). */
 export const BRIDGE_PLUGIN_ID = 'qwen-code-bridge';
 
 /**
- * 千锻「模块更新」面不得出现 CodingCLI 桥：它只服务 QwenPaw × QwenCode，
- * 安装/更新入口固定在 CodingCLI → QwenCode 卡里。索引条目按模块键，
- * 已装注册表按插件 id 出现在列表里，两种键都要过滤。
+ * The CodingCLI bridge must not appear on the Millforge "module update" surface: it only serves QwenPaw × QwenCode,
+ * and its install/update entry is fixed in the CodingCLI → QwenCode card. Index entries appear by module key,
+ * the installed registry lists them by plugin id; filter both kinds of key.
  */
 export function isCodingCliBridgeModule(module: string, pluginId?: string | null): boolean {
   return (
@@ -36,7 +36,7 @@ export function isCodingCliBridgeModule(module: string, pluginId?: string | null
   );
 }
 
-/** 本栏固定查询参数（源/仓库/ref 固定；频道由用户选择）。 */
+/** Fixed query params for this section (source/repo/ref fixed; channel chosen by the user). */
 export const BRIDGE_SOURCE = 'github' as const;
 export const BRIDGE_REPO = 'LUOSENGWA/Millforge';
 export const BRIDGE_REF = 'main';
@@ -45,24 +45,24 @@ export const BRIDGE_CHANNELS = ['stable', 'beta', 'alpha'] as const;
 export type BridgeChannel = (typeof BRIDGE_CHANNELS)[number];
 export const BRIDGE_DEFAULT_CHANNEL: BridgeChannel = 'stable';
 
-/** 规范化后的版本条目（artifact/sha256 已从制品清单补齐）。 */
+/** Normalized version entry (artifact/sha256 already filled in from the artifact manifest). */
 export interface BridgeVersion {
   version: string;
-  /** zip 制品文件名（安装 payload 必填）。 */
+  /** zip artifact filename (required in the install payload). */
   artifact: string;
-  /** 制品 sha256（安装 payload 必填；不一致 → 409）。 */
+  /** Artifact sha256 (required in the install payload; mismatch → 409). */
   sha256: string;
   deprecated: boolean;
 }
 
-/** 规范化后的桥模块条目。 */
+/** Normalized bridge module entry. */
 export interface BridgeModule {
-  /** 索引条目的 latest（null = 该频道暂无版本）。 */
+  /** The index entry's latest (null = no version in this channel yet). */
   latest: string | null;
   versions: BridgeVersion[];
 }
 
-/** 桥栏安装状态（ahead = 已装版本高于索引最新，如预装/索引滞后）。 */
+/** Bridge section install status (ahead = installed version is newer than the index latest, e.g. preinstalled/index lag). */
 export type BridgeState =
   | 'not-installed'
   | 'update-available'
@@ -70,34 +70,34 @@ export type BridgeState =
   | 'ahead'
   | 'no-versions';
 
-/** 版本下拉选项（禁用原因给标记，UI 侧拼文案）。 */
+/** Version dropdown option (disabled reasons are flags; the UI composes the text). */
 export interface BridgeOption {
   version: string;
-  /** 已装版本（标「当前」并 disabled）。 */
+  /** Installed version (labeled "current" and disabled). */
   current: boolean;
-  /** 缺 artifact/sha256 等不可安装项（标「不可用」并 disabled）。 */
+  /** Not installable, e.g. missing artifact/sha256 (labeled "unavailable" and disabled). */
   disabled: boolean;
-  /** 默认选中项（最新可安装且非当前）。 */
+  /** Default selection (newest installable that isn't current). */
   defaultSelected: boolean;
 }
 
-/** 选中版本相对已装版本的方向（决定按钮文案）。 */
+/** Direction of the selected version relative to the installed one (decides the button label). */
 export type BridgeDirection = 'install' | 'update' | 'downgrade' | 'current';
 
-/** QwenCode 桥面只在 QwenPaw 运行时出现（其它 runtime 整段不渲染）。 */
+/** The QwenCode bridge surface appears only on the QwenPaw runtime (other runtimes don't render the section at all). */
 export function showQwenCodeBridge(runtime: string | undefined | null): boolean {
   return runtime === 'qwenpaw';
 }
 
-/** 无原型链的普通对象判定（索引形态宽容解析的入口条件）。 */
+/** Plain-object check, prototype-less included (entry condition for lenient index-shape parsing). */
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
- * semver-lite 版本比较：返回 -1 / 0 / 1（a<b / a==b / a>b）。
- * 预发布后缀（`-alpha.2`）按 semver 口径参与比较：`0.1.1-alpha.2 > 0.1.0`
- * 且 `0.1.1-alpha.2 < 0.1.1`；数字段按数值、其余段按字典序。
+ * semver-lite version comparison: returns -1 / 0 / 1 (a<b / a==b / a>b).
+ * Prerelease suffixes (`-alpha.2`) take part per semver: `0.1.1-alpha.2 > 0.1.0`
+ * and `0.1.1-alpha.2 < 0.1.1`; numeric segments compare numerically, others lexicographically.
  */
 export function compareBridgeVersions(a: string, b: string): number {
   const split = (value: string) => {
@@ -136,7 +136,7 @@ export function compareBridgeVersions(a: string, b: string): number {
   return 0;
 }
 
-/** 制品清单里挑 zip（缺省第一个）——安装只认 zip。 */
+/** Pick the zip from the artifact manifest (defaults to the first) — installation accepts only zip. */
 function pickArtifact(raw: Record<string, unknown>, pinned: string): { name: string; sha256: string } | null {
   const artifacts = Array.isArray(raw.artifacts)
     ? raw.artifacts.filter(
@@ -153,7 +153,7 @@ function pickArtifact(raw: Record<string, unknown>, pinned: string): { name: str
   return exact ?? artifacts.find((item) => item.name.endsWith('.zip')) ?? artifacts[0];
 }
 
-/** 单版本条目规范化（补 artifact/sha256；兼容 artifacts 数组形态）。 */
+/** Normalize a single version entry (fill artifact/sha256; supports the artifacts array shape). */
 function normalizeVersion(version: string, raw: Record<string, unknown>): BridgeVersion {
   let artifact = typeof raw.artifact === 'string' ? raw.artifact : '';
   let sha256 = typeof raw.sha256 === 'string' ? raw.sha256 : '';
@@ -167,7 +167,7 @@ function normalizeVersion(version: string, raw: Record<string, unknown>): Bridge
   return { version, artifact, sha256, deprecated: raw.deprecated === true };
 }
 
-/** 版本列表宽容解析：对象 map（上游形态，key=版本号）/ 数组 / 条目自身单版本。 */
+/** Lenient version-list parsing: object map (upstream shape, key=version) / array / entry that is itself a single version. */
 function normalizeVersions(entry: Record<string, unknown>): BridgeVersion[] {
   const raw = entry.versions;
   if (Array.isArray(raw)) {
@@ -190,8 +190,8 @@ function normalizeVersions(entry: Record<string, unknown>): BridgeVersion[] {
 }
 
 /**
- * 索引里找桥模块并规范化（模块键优先；兼容按 pluginId 命名/标注的条目）。
- * 入参用 unknown：索引形态（versions 对象 map / 数组）由本函数宽容解析。
+ * Find the bridge module in the index and normalize it (module key first; also accepts entries named/labeled by pluginId).
+ * The input is unknown: the index shape (versions object map / array) is leniently parsed here.
  */
 export function bridgeModuleFromIndex(index: MillforgeIndex | unknown): BridgeModule | null {
   if (!isPlainObject(index)) return null;
@@ -210,28 +210,28 @@ export function bridgeModuleFromIndex(index: MillforgeIndex | unknown): BridgeMo
   };
 }
 
-/** 可安装 = 制品与校验字段齐全（缺一即索引不完整/400）。 */
+/** Installable = artifact and checksum fields complete (any missing means incomplete index/400). */
 export function bridgeInstallable(version: BridgeVersion): boolean {
   return Boolean(version.artifact) && Boolean(version.sha256);
 }
 
-/** 版本列表：去弃用 → 新版本在前。 */
+/** Version list: drop deprecated → newest first. */
 export function bridgeVersions(module: BridgeModule | null | undefined): BridgeVersion[] {
   return (module?.versions ?? [])
     .filter((version) => !version.deprecated)
     .sort((a, b) => compareBridgeVersions(b.version, a.version));
 }
 
-/** 最新可安装版本号（无 = null）。 */
+/** Newest installable version number (none = null). */
 export function bridgeLatest(versions: BridgeVersion[]): string | null {
   return versions.find(bridgeInstallable)?.version ?? null;
 }
 
 /**
- * 状态判定：
- * - 索引 latest 为 null / 无可安装版本 → no-versions（该频道暂无版本）；
- * - 未装 → not-installed；最新 > 已装 → update-available；
- * - 最新 == 已装 → up-to-date；最新 < 已装 → ahead（该频道无更新）。
+ * Status determination:
+ * - index latest is null / no installable version → no-versions (no version in this channel yet);
+ * - not installed → not-installed; latest > installed → update-available;
+ * - latest == installed → up-to-date; latest < installed → ahead (no update in this channel).
  */
 export function bridgeState({
   installedVersion,
@@ -242,7 +242,7 @@ export function bridgeState({
   versions: BridgeVersion[];
   latest?: string | null;
 }): BridgeState {
-  // latest 显式 null = 该通道暂无版本；undefined（缺字段）交给版本表判定。
+  // latest explicitly null = no version in this channel yet; undefined (field missing) defers to the version table.
   const top = bridgeLatest(versions);
   if (latest === null || !top) return 'no-versions';
   const installed = (installedVersion ?? '').trim();
@@ -254,9 +254,9 @@ export function bridgeState({
 }
 
 /**
- * 版本下拉选项：新版本在前；已装版本标「当前」并 disabled；缺制品/sha256
- * 标「不可用」并 disabled；首个可安装且非当前者 = 默认选中。
- * 低于已装的版本仍列出（允许显式降级，设计文档 §1.3）。
+ * Version dropdown options: newest first; the installed version is labeled "current" and disabled; missing artifact/sha256
+ * is labeled "unavailable" and disabled; the first installable non-current one = default selection.
+ * Versions below the installed one are still listed (explicit downgrade allowed, design doc §1.3).
  */
 export function bridgeOptions(
   versions: BridgeVersion[],
@@ -277,7 +277,7 @@ export function bridgeOptions(
   return options;
 }
 
-/** 选中版本相对已装版本的方向（决定按钮文案）。 */
+/** Direction of the selected version relative to the installed one (decides the button label). */
 export function bridgeDirection(
   version: string,
   installedVersion?: string | null,
@@ -290,12 +290,12 @@ export function bridgeDirection(
   return 'current';
 }
 
-/** 该状态是否需要安装动作（up-to-date / ahead / no-versions 不出按钮）。 */
+/** Whether this status needs an install action (up-to-date / ahead / no-versions show no button). */
 export function bridgeHasAction(state: BridgeState): boolean {
   return state === 'not-installed' || state === 'update-available';
 }
 
-/** 已装插件匹配（plugin id 为准；模块键/显示名兜底，容忍老列表形态）。 */
+/** Installed plugin match (plugin id authoritative; module key/display name as fallback, tolerating old list shapes). */
 export function matchBridgePlugin(
   plugins: PluginMetadataEntry[] | null | undefined,
 ): PluginMetadataEntry | null {
@@ -310,19 +310,19 @@ export function matchBridgePlugin(
   );
 }
 
-/** 已装桥插件版本（无 = null）。 */
+/** Installed bridge plugin version (none = null). */
 export function bridgeInstalledVersion(
   plugins: PluginMetadataEntry[] | null | undefined,
 ): string | null {
   return matchBridgePlugin(plugins)?.version ?? null;
 }
 
-/** 频道显示名（Select label 集中一处，防文案漂移）。 */
+/** Channel display names (Select labels kept in one place to prevent copy drift). */
 export function bridgeChannelLabel(channel: BridgeChannel): string {
   return channel;
 }
 
-/** 安装 body（module 用模块键；channel = 当前选择频道）。 */
+/** Install body (module uses the module key; channel = currently selected channel). */
 export function bridgeInstallBody(
   version: BridgeVersion,
   channel: BridgeChannel,
@@ -341,8 +341,8 @@ export function bridgeInstallBody(
 }
 
 /**
- * 安装失败文案（与千锻模块卡同口径）：409 sha 不一致 / 502 离线 / 404 版本
- * 不存在 / 400 不可安装 / 503 运行时形态不支持。
+ * Install failure messages (same semantics as the Millforge module card): 409 sha mismatch / 502 offline / 404 version
+ * not found / 400 not installable / 503 runtime shape unsupported.
  */
 export function bridgeInstallErrorText(status: number, detail?: string): string {
   const base =

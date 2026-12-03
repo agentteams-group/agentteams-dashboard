@@ -8,13 +8,13 @@ interface UseCopyToClipboardOptions {
 }
 
 /**
- * 写剪贴板，如实返回成没成。
+ * Write to the clipboard and truthfully return whether it succeeded.
  *
- * `navigator.clipboard` 只在安全上下文（https 或 localhost）里存在，而本产品的
- * 常见部署是公司内网的 http 地址：那种环境下 `navigator.clipboard` 是
- * undefined，原来那句 `await navigator.clipboard.writeText(...)` 直接抛
- * TypeError 被 catch 吞掉，于是「复制」按钮点了没有任何反应也看不出失败
- * （方案 v3 B-4）。所以留一条 textarea + execCommand 的兜底。
+ * `navigator.clipboard` exists only in secure contexts (https or localhost), while this product's
+ * common deployment is an http address on a company intranet: there `navigator.clipboard` is
+ * undefined, the former `await navigator.clipboard.writeText(...)` threw a
+ * TypeError swallowed by catch, so clicking "copy" did nothing and the failure was invisible
+ * (plan v3 B-4). Hence a textarea + execCommand fallback.
  */
 async function writeClipboardText(text: string): Promise<boolean> {
   try {
@@ -23,7 +23,7 @@ async function writeClipboardText(text: string): Promise<boolean> {
       return true;
     }
   } catch {
-    // 权限被拒或页面失去焦点，落到下面的兜底。
+    // Permission denied or page lost focus: fall through to the fallback below.
   }
   try {
     const ta = document.createElement('textarea');

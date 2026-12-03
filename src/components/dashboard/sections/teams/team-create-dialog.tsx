@@ -42,10 +42,10 @@ const RUNTIME_OPTIONS: { value: WorkerRuntime; label: string }[] = CREATABLE_WOR
   option.value === 'codex' ? { ...option, label: $t('components.dashboard.sections.teams.team-create-dialog.RUNTIME_OPTIONS.1') } : option,
 );
 
-/** 建队内联新建 Worker 的空白表单（对齐插件 nw 初始态）。
- * role：对齐插件 CrdManage 成员行 { name, role }——新建 Worker 后选择
- * Leader（team_leader）还是普通 Worker（9/13 装验反馈：dashboard 建队 leader
- * 只能从现有的选，应参考插件允许新建即 leader）。 */
+/** Blank form for creating a new Worker inline during team creation (matches the plugin's initial nw state).
+ * role: matches the member row { name, role } of the plugin's CrdManage: after creating a Worker choose
+ * Leader (team_leader) or ordinary Worker (9/13 install verification feedback: dashboard team creation only let the leader
+ * be picked from existing ones; follow the plugin and allow a new one to be the leader). */
 const EMPTY_NEW_WORKER = {
   name: '',
   runtime: 'codex' as WorkerRuntime,
@@ -56,10 +56,10 @@ const EMPTY_NEW_WORKER = {
 };
 
 /**
- * 创建团队（对齐插件建队卡：Worker 从已有 CR 选择，**且可内联新建 Worker**
- * ——9/13 装验反馈，参考插件 CrdManage「＋ 新建 Worker（Worker CRD）」
- * 折叠区：先 POST /workers 显式建 CR，再把名字编入团队；Controller 调和
- * 拉镜像起容器（数分钟就绪），可先保存团队，Worker 就绪后自动生效）。
+ * Create team (matches the plugin's team card: Workers are chosen from existing CRs, **and can also be created inline**
+ * (9/13 install verification feedback, following the plugin CrdManage "＋ 新建 Worker（Worker CRD）"
+ * collapsible: first explicitly create the CR via POST /workers, then add the name to the team; the Controller reconciles,
+ * pulls the image and starts the container (ready in minutes); the team can be saved first and takes effect once the Worker is ready).
  */
 export function TeamCreateDialog({
   open,
@@ -82,25 +82,25 @@ export function TeamCreateDialog({
   workers: WorkerResponse[];
   modelOptions: ModelSelectionOption[];
   sessionIssue?: string | null;
-  /** 内联新建 Worker 成功后回调（上层刷新 workers 查询，新名字进选择列表）。 */
+  /** Callback after inline Worker creation succeeds (parent refreshes the workers query so the new name enters the list). */
   onWorkerCreated?: (_name: string) => void;
 }) {
   const workerNames = value.workerNames ?? [];
-  // 内联新建 Worker 走 POST /workers（CreateWorkerRequest 支持 modelProvider），
-  // 因此与 Worker 创建页共用 provider-first 的 ModelPicker。
+  // Inline Worker creation uses POST /workers (CreateWorkerRequest supports modelProvider),
+  // so it shares the provider-first ModelPicker with the Worker creation page.
   const modelCatalog = buildModelCandidateCatalog(modelOptions ?? []);
 
-  // ── 内联新建 Worker（对齐插件：显式 POST /workers 后入队，不靠隐式自动建站）──
+  // ── Inline Worker creation (matches plugin: explicit POST /workers before adding, no implicit auto-creation) ──
   const [nwOpen, setNwOpen] = useState(false);
   const [nw, setNw] = useState(EMPTY_NEW_WORKER);
   const [nwBusy, setNwBusy] = useState(false);
   const [nwError, setNwError] = useState<string | null>(null);
-  /** 本会话内联新建成功、但父级 workers 查询尚未刷新的条目——并入选项列表，
-   *  让 Leader/Workers 下拉立即可选（否则新名字在下拉里缺席，role=leader
-   *  自动填入的 Leader 值在 Select 中显示空白）。 */
+  /** Entries created inline in this session but not yet in the parent's refreshed workers query: merged into options,
+   *  so the Leader/Workers dropdowns can select them immediately (otherwise the new name is missing from the dropdown and the
+   *  Leader value auto-filled by role=leader shows blank in the Select). */
   const [createdWorkers, setCreatedWorkers] = useState<{ name: string; model?: string }[]>([]);
 
-  // 选项条目 = 已有 Worker + 本会话新建（父级刷新前的补充项，携带创建时填的模型）。
+  // Options = existing Workers + ones created this session (supplement until parent refresh, carrying the model entered at creation).
   const knownNames = new Set(workers.map((worker) => worker.name));
   const createdExtras = createdWorkers
     .filter((entry) => !knownNames.has(entry.name))
@@ -112,7 +112,7 @@ export function TeamCreateDialog({
 
   const selectedWorkers = allWorkers.filter((worker) => workerNames.includes(worker.name));
   const workersWithoutModel = selectedWorkers.filter((worker) => !worker.model?.trim());
-  // Leader 从已有（或本会话新建）Worker 里选；Worker 选项排除当前 Leader（不重复编入）。
+  // Leader is chosen from existing (or newly created) Workers; Worker options exclude the current Leader (no double adding).
   const workerOptions = allWorkers
     .filter((worker) => worker.name !== value.leader?.name)
     .map((worker) => ({
@@ -150,8 +150,8 @@ export function TeamCreateDialog({
         modelProvider: nw.modelProvider.trim() || undefined,
         soul: nw.soul.trim() || undefined,
       });
-      // role=leader：新建 Worker 直接成为本团队 Leader（对齐插件成员行 role
-      // 选择；Controller team CRD 的 team_leader 引用该名字，就绪前保存合法）。
+      // role=leader: the new Worker directly becomes this team's Leader (matches the plugin member row role
+      // choice; the Controller team CRD's team_leader references the name, saving before readiness is valid).
       onChange({
         ...value,
         workerNames: [...workerNames, name],
@@ -187,7 +187,7 @@ export function TeamCreateDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label>Leader *</Label>
+            <Label>{$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.38')}</Label>
             {allWorkers.length > 0 ? (
               <Select
                 value={value.leader?.name || undefined}
@@ -228,7 +228,7 @@ export function TeamCreateDialog({
             />
           </div>
 
-          {/* 内联新建 Worker（对齐插件折叠区；默认收起，建队主路径仍是选已有） */}
+          {/* Inline Worker creation (matches plugin collapsible; collapsed by default, the main path is still picking existing ones) */}
           <div className="rounded-md border border-dashed border-border p-3">
             <Button
               type="button"
@@ -252,8 +252,8 @@ export function TeamCreateDialog({
                   />
                   {nwNameError && <p className="text-xs text-red-600 dark:text-red-400">{nwNameError}</p>}
                 </div>
-                {/* 对齐插件 CrdManage 成员行 { name, role }：新建 Worker 后
-                    选择 Leader（team_leader）还是普通 Worker。 */}
+                {/* Matches the plugin CrdManage member row { name, role }: after creating a Worker
+                    choose Leader (team_leader) or ordinary Worker. */}
                 <div className="space-y-1">
                   <Label className="text-xs">{$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.12')}</Label>
                   <Select
@@ -299,8 +299,8 @@ export function TeamCreateDialog({
                       {$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.19')}
                     </InfoTip>
                   </div>
-                  {/* 内联新建 Worker 实际走 POST /workers，CreateWorkerRequest 支持
-                      modelProvider；与 Worker 创建页同用 provider-first 选择。 */}
+                  {/* Inline Worker creation actually uses POST /workers; CreateWorkerRequest supports
+                      modelProvider; same provider-first selection as the Worker creation page. */}
                   <ModelPicker
                     providers={modelCatalog.providers}
                     provider={nw.modelProvider}

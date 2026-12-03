@@ -76,7 +76,7 @@ export function HumanCreateDialog({
           <div className="space-y-2">
             <Label htmlFor="human-create-permission">{$t('components.dashboard.sections.humans.human-create-dialog.HumanCreateDialog.6')}</Label>
             <Select
-              // CR 标尺（1=管理员 2=团队成员 3=Worker）：默认 2，不默认给管理员
+              // CR scale (1=administrator 2=team member 3=Worker): default 2, never default to administrator
               value={String(value.permissionLevel ?? 2)}
               onValueChange={(v) =>
                 onChange({ ...value, permissionLevel: Number(v) as 1 | 2 | 3 })

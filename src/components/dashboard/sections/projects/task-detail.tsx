@@ -28,9 +28,9 @@ export function TaskDetailRow({
   task: WorkflowTaskDetail;
   projectId: string;
   teamId?: string;
-  /** 项目来源房间（workflow.source_room_id）：有则提供放行控制。 */
+  /** Project source room (workflow.source_room_id): when present, release controls are offered. */
   roomId?: string;
-  /** meta 保存成功 → 刷新工作流（detail 行由详情面板提供）。 */
+  /** meta saved successfully → refresh the workflow (the detail row is provided by the detail panel). */
   onMetaSaved?: () => void;
 }) {
   const deliverables = Array.isArray(task.deliverables)
@@ -38,8 +38,8 @@ export function TaskDetailRow({
     : [];
   const cancellable =
     !!task.status && !UNCANCELLABLE_STATUSES.has(task.status);
-  // 任务级巡检（#1230）：spec / 状态转换审计 / tracing 过滤提示——展开块，
-  // 数据全部来自 includeTasks 的 tasks_detail（history 由转换引擎写入 task meta）。
+  // Task-level inspection (#1230): spec / status transition audit / tracing filter hint — expandable block,
+  // all data from tasks_detail with includeTasks (history is written to task meta by the transition engine).
   const [expanded, setExpanded] = useState(false);
   const history = Array.isArray(task.history) ? task.history : [];
   const hasExtra = !!task.spec_path || history.length > 0;
@@ -134,8 +134,8 @@ export function TaskDetailRow({
       {(task.result_path || deliverables.length > 0) && (
         <div className="flex items-center gap-2 flex-wrap pt-1">
           <span className="text-xs text-muted-foreground shrink-0">{$t('components.dashboard.sections.projects.task-detail.TaskDetailRow.8')}</span>
-          {/* 工件三态 + 放行控制（F1.3/F3.3）：有放行历史以最新记录为准，
-              否则由任务状态推导（15s 正源轮询即时反映） */}
+          {/* Artifact tri-state + release control (F1.3/F3.3): with release history the latest record wins,
+              otherwise derived from task status (reflected immediately by the 15s source-of-truth polling) */}
           <ReleaseControls
             roomId={roomId}
             projectId={projectId}

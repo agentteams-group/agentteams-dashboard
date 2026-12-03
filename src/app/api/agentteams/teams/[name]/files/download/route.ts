@@ -32,9 +32,9 @@ export async function GET(
     return NextResponse.json({ error: $t('app.api.agentteams.teams.name.files.download.route.GET.1') }, { status: 400 });
   }
 
-  // SEC-03：对齐 workers/[name]/files/download 的双门——
-  // ① 服务端 RBAC：team 可见性由会话身份判定（L2 团队范围 / L1 全局只读）；
-  // ② 敏感文件过滤（credentials/.ssh 等）：统一 404，不暴露存在性。
+  // SEC-03: aligned with the double gate of workers/[name]/files/download —
+  // (1) server RBAC: team visibility is decided by session identity (L2 team scope / L1 global read-only);
+  // (2) sensitive file filtering (credentials/.ssh etc.): uniform 404, existence not disclosed.
   const denied = await enforceServerSideRbac(request, 'view', 'team', name);
   if (denied) return denied;
 

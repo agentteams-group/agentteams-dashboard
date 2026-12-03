@@ -7,8 +7,8 @@ import { DetailDialogShell } from './detail-dialog-shell';
 import { $t } from '@/lib/i18n';
 
 /**
- * 分区标题映射（弹窗标题 `<实体名> · <分区名>`）：与面板 detailTabs /
- * Inspector 分区列表同名同义；未命中的 initialTab 回退「基础配置」。
+ * Section title mapping (dialog title `<entity name> · <section name>`): same names and meanings as the panel's detailTabs /
+ * Inspector section list; unmatched initialTab falls back to "基础配置".
  */
 const WORKER_SECTION_TITLES: Record<string, string> = {
   get basic() { return $t('components.dashboard.sections.team-agents.worker-detail-dialog.WORKER_SECTION_TITLES.1'); },
@@ -27,11 +27,11 @@ const WORKER_SECTION_TITLES: Record<string, string> = {
 };
 
 /**
- * Agent 详情大弹窗（R1 分区直出）：以 chrome={chrome} 嵌入
- * WorkerDetailPanel —— 弹窗标题承担实体身份（`<实体名> · <分区名>`），
- * body 只渲染 initialTab 命中的分区内容；initialTab 缺失/无效时面板回退
- * 'full'（完整头部 + 动作条 + 垂直 tab 列表，行为与旧版一致）。
- * body 用 flex 定高 + overflow-hidden，分区内容由面板内部自滚。
+ * Large Agent detail dialog (R1 direct section): embeds
+ * WorkerDetailPanel with chrome={chrome}: the dialog title carries entity identity (`<entity name> · <section name>`),
+ * the body renders only the section content matched by initialTab; with missing/invalid initialTab the panel falls back to
+ * 'full' (full header + action bar + vertical tab list, same behavior as the old version).
+ * body uses fixed flex height + overflow-hidden; section content scrolls inside the panel.
  */
 export function WorkerDetailDialog({
   open,
@@ -54,9 +54,9 @@ export function WorkerDetailDialog({
   userLevel: number;
   onDm?: (_mxid: string, _roomId?: string) => void;
   onChanged?: () => void;
-  /** 面板内删除 Worker 成功后：关弹窗并清选中。 */
+  /** After deleting the Worker inside the panel: close the dialog and clear selection. */
   onDeleted?: () => void;
-  /** 初始 tab（默认 basic，行为不变）；A3 Inspector 分区直达。 */
+  /** Initial tab (default basic, behavior unchanged); A3 Inspector direct section. */
   initialTab?: string;
   chrome?: 'full' | 'section';
 }) {

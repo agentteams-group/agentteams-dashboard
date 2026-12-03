@@ -1,17 +1,17 @@
 import { $t } from '@/lib/i18n';
 /**
- * Loop definition model (PRD F5.2/F5.3/F5.5, §7.1 对象模型).
+ * Loop definition model (PRD F5.2/F5.3/F5.5, §7.1 object model).
  *
- * 循环 = 可发布、可复用、带条件退回的 Agent 工作流定义；执行永远由上游
- * Controller 承载，Dashboard 只做定义/发布/视图/复用（D6 决策）。
+ * Loop = a publishable, reusable Agent workflow definition with conditional send-back; execution is always hosted by the upstream
+ * Controller, the Dashboard only does definition/publish/view/reuse (decision D6).
  *
- * 状态机（§7.2）：draft → published → archived；已发布版本不可变，
- * 修改生成新草稿/新版本；发布与回滚仅管理员。
+ * State machine (§7.2): draft → published → archived; published versions are immutable,
+ * modification creates a new draft/new version; publish and rollback are admin only.
  *
- * 存储（§8.3 Stateless 兼容）：Matrix 房间状态事件
- * `com.agentteams.loop.definition`（stateKey = `loop:<id>:v<version>`，
- * 历史天然不覆盖）+ JSON 导出/导入（G3：上游 loops 写 API 未接通时的
- * 降级载体与模板分发通道）。
+ * Storage (§8.3 Stateless compatible): Matrix room state events
+ * `com.agentteams.loop.definition` (stateKey = `loop:<id>:v<version>`,
+ * history naturally not overwritten) + JSON export/import (G3: degraded carrier and template distribution channel
+ * while the upstream loops write API is not wired up).
  */
 
 export type LoopNodeType = 'start' | 'agent' | 'human' | 'review' | 'condition' | 'end';
@@ -20,9 +20,9 @@ export interface LoopNode {
   id: string;
   type: LoopNodeType;
   label: string;
-  /** agent 节点：责任 Agent（worker 名）。 */
+  /** agent node: responsible Agent (worker name). */
   assignee?: string;
-  /** 审查节点：通过判定流向的下游 id（退回路由见 edges 的 conditional）。 */
+  /** Review node: downstream id taken on pass (send-back routing: see conditional in edges). */
   description?: string;
 }
 
@@ -30,14 +30,14 @@ export interface LoopEdge {
   id: string;
   source: string;
   target: string;
-  /** 条件边 = 退回路由（F5.2：单一退回维度，R2 范围控制）。 */
+  /** Conditional edge = send-back route (F5.2: single send-back dimension, R2 scope control). */
   conditional?: boolean;
-  /** 条件边标注（如「不通过退回实现」）。 */
+  /** Conditional edge label (e.g. "fail, return to implementation"). */
   label?: string;
 }
 
 export interface LoopDefinition {
-  /** 稳定 id（发布后不变；版本递增）。 */
+  /** Stable id (unchanged after publish; version increments). */
   id: string;
   name: string;
   description?: string;
@@ -45,9 +45,9 @@ export interface LoopDefinition {
   status: 'draft' | 'published' | 'archived' | 'rolled_back';
   nodes: LoopNode[];
   edges: LoopEdge[];
-  /** 画布位置快照（F5.2 手动微调持久化；缺省用自动初排）。 */
+  /** Canvas position snapshot (persists F5.2 manual tweaks; auto layout by default). */
   layout?: Record<string, { x: number; y: number }>;
-  /** 发布元数据（draft 时缺省）。 */
+  /** Publish metadata (absent for draft). */
   publishedBy?: string;
   publishedAt?: number;
   updatedBy?: string;
@@ -56,7 +56,7 @@ export interface LoopDefinition {
 
 export const LOOP_STATE_EVENT = 'com.agentteams.loop.definition';
 
-/** 内置模板（F5.5：≥5 个）。一键实例化为草稿。 */
+/** Built-in templates (F5.5: ≥5). One click instantiates a draft. */
 export const LOOP_TEMPLATES: Array<Omit<LoopDefinition, 'version' | 'status' | 'updatedAt'>> = [
   {
     id: 'tpl-product-page',
@@ -176,8 +176,8 @@ export function templateToDraft(tpl: (typeof LOOP_TEMPLATES)[number], actor: str
   };
 }
 
-/** 与 loop-canvas NODE_TYPE_STYLES/NODE_TYPE_LABELS 同款六枚举（f5-2）：
- *  未知 type 的节点会在画布取样式时 TypeError，在结构校验阶段直接拒绝。 */
+/** Same six-value enum as loop-canvas NODE_TYPE_STYLES/NODE_TYPE_LABELS (f5-2):
+ *  nodes of unknown type would cause a TypeError when the canvas looks up styles, so reject at structure validation. */
 const VALID_NODE_TYPES: ReadonlySet<string> = new Set([
   'start',
   'agent',
@@ -187,14 +187,14 @@ const VALID_NODE_TYPES: ReadonlySet<string> = new Set([
   'end',
 ]);
 
-/** 结构校验（导入/状态事件读取共用）：start/end 恰各一、边引用存在节点。 */
+/** Structure validation (shared by import / state event reading): exactly one start and one end, edges reference existing nodes. */
 export function isValidLoopDefinition(value: unknown): value is LoopDefinition {
   if (!value || typeof value !== 'object') return false;
   const d = value as Partial<LoopDefinition>;
   if (typeof d.id !== 'string' || !d.id) return false;
   if (typeof d.name !== 'string' || !d.name) return false;
   if (typeof d.version !== 'number' || d.version < 1) return false;
-  // rolled_back 为回滚产物（类型定义 :44），不得在 readDrafts/导入时被静默过滤。
+  // rolled_back is a rollback product (type definition :44) and must not be silently filtered in readDrafts/import.
   if (
     d.status !== 'draft' &&
     d.status !== 'published' &&
@@ -220,7 +220,7 @@ export function isValidLoopDefinition(value: unknown): value is LoopDefinition {
   return true;
 }
 
-/** 发布前置校验（F5.3）：至少 start→end 可达；draft 才可发布。 */
+/** Pre-publish validation (F5.3): at least start→end reachable; only drafts can be published. */
 export function canPublish(def: LoopDefinition): { ok: boolean; reason?: string } {
   if (def.status !== 'draft') return { ok: false, reason: $t('lib.loop-definition.canPublish.1') };
   const adjacency = new Map<string, string[]>();
@@ -242,7 +242,7 @@ export function canPublish(def: LoopDefinition): { ok: boolean; reason?: string 
   return { ok: true };
 }
 
-/** 回滚前置校验（F-3）：已发布且版本 > 1 允许回滚至上一稳定版本。 */
+/** Pre-rollback validation (F-3): published with version > 1 may roll back to the previous stable version. */
 export function canRollback(def: LoopDefinition): { ok: boolean; reason?: string } {
   if (def.status !== 'published') {
     return { ok: false, reason: $t('lib.loop-definition.canRollback.1') };
@@ -275,9 +275,9 @@ interface DryRunEdge {
 }
 
 /**
- * 循环预演执行路径拓扑模拟（F-3 预演）：
- * 从 start 节点出发，遍历主干分支推演模拟流转序列；识别孤立节点与条件分流，
- * 让循环作者在正式发布前预先审视拓扑闭环。
+ * Loop dry-run execution path topology simulation (F-3 dry run):
+ * from the start node, traverse main branches to simulate the flow sequence; identify isolated nodes and conditional splits,
+ * so loop authors can review topology closure before publishing.
  */
 export function simulateLoopDryRun(def: LoopDefinition): DryRunResult {
   const warnings: string[] = [];
@@ -320,7 +320,7 @@ export function simulateLoopDryRun(def: LoopDefinition): DryRunResult {
       break;
     }
 
-    // 优先选择主干（非条件退回边）
+    // Prefer the main line (non-conditional send-back edges)
     const primary: DryRunEdge | undefined =
       outgoing.find((candidate) => !candidate.conditional) ?? outgoing[0];
     if (!primary) break;

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthToken, getControllerUrl } from '../../proxy-helper';
 import { enforceLevelOnlyRbac } from '@/lib/server-auth';
 import type { LogLine } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 const DEFAULT_TAIL = 500;
 const MAX_TAIL = 10000;
@@ -79,7 +80,7 @@ export async function GET(
   const container = resolveContainerName(decodeURIComponent(component));
   if (!container) {
     return NextResponse.json(
-      { error: `Unknown log component "${component}". Known: ${Object.keys(KNOWN_COMPONENT_CONTAINERS).join(', ')}` },
+      { error: $t('app.api.agentteams.logs.component.route.GET.1', component, Object.keys(KNOWN_COMPONENT_CONTAINERS).join(', ')) },
       { status: 404 }
     );
   }
@@ -104,7 +105,7 @@ export async function GET(
     if (!res.ok) {
       const text = await res.text().catch(() => '');
       return NextResponse.json(
-        { error: `Docker API returned ${res.status}: ${text}` },
+        { error: $t('app.api.agentteams.logs.component.route.GET.2', res.status, text) },
         { status: res.status }
       );
     }
@@ -113,7 +114,7 @@ export async function GET(
     const lines = parseDockerLogs(buffer, component);
     return NextResponse.json(lines);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown log error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.logs.component.route.GET.3');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

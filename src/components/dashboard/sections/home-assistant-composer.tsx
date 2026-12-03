@@ -80,7 +80,7 @@ export function HomeAssistantComposer({ assistant }: { assistant: Assistant }) {
         humanUserIds: [userId],
         mentions: managerUserId ? { user_ids: [managerUserId] } : undefined,
       });
-      if (!receipt.event_id) throw new Error('Missing Matrix send receipt');
+      if (!receipt.event_id) throw new Error($t('components.dashboard.sections.home-assistant-composer.HomeAssistantComposer.5'));
       if (!currentAccount()) return;
       void queryClient.invalidateQueries({ queryKey: ['matrix-messages', roomId] });
       setDraft('');

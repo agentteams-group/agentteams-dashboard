@@ -64,8 +64,8 @@ export function TeamUsersPanel({ team, onChanged }: { team: TeamResponse; onChan
   if (isError) return <p role="alert" className="text-xs text-destructive">{$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.2')}</p>;
 
   return <div className="space-y-3">
-    <label className="grid gap-1 text-xs">Team Admin
-      <NativeSelect aria-label="Team Admin" className="h-10 min-w-0 rounded-md border bg-background px-2" value={admin} disabled={saving} onChange={(event) => setAdmin(event.target.value)}>
+    <label className="grid gap-1 text-xs">{$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.22')}
+      <NativeSelect aria-label={$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.23')} className="h-10 min-w-0 rounded-md border bg-background px-2" value={admin} disabled={saving} onChange={(event) => setAdmin(event.target.value)}>
         <option value="">{$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.3')}</option>
         {admin && !humans.some((human) => human.name === admin) && <option value={admin}>{admin}</option>}
         {humans.map((human) => <option key={human.name} value={human.name}>{human.displayName || human.name} ({human.name})</option>)}

@@ -26,22 +26,22 @@ interface InterventionCardProps {
   sourceRoomId?: string;
   payload: RuntimeConfirmationBlock['payload'];
   /**
-   * 回写通道（方案 v3 C-3）：正文仍是一条房间消息，同时带上
-   * `com.agentteams.answer`（confirmation_id + answer + actor），不再只留自然语言。
-   * 启发式卡的 id 是本机造出来的，不传字段。
-   * 返回值 = 这条答复是否真的进了房间；未进房间不得显示成已答复。
+   * Write-back channel (plan v3 C-3): the body is still one room message, which also carries
+   * `com.agentteams.answer` (confirmation_id + answer + actor), no longer natural language only.
+   * Heuristic cards have locally fabricated ids, so the field is not sent.
+   * Return value = whether this answer actually entered the room; if not, it must not be shown as answered.
    */
   onAnswer: (_text: string, _answer?: ConfirmationAnswerField) => AnswerSendResult;
 }
 
 interface AnswerState {
-  /** 每个问题的选中选项 id（单选一值，多选数组）。 */
+  /** Selected option ids per question (one value for single choice, array for multiple). */
   selections: Record<number, string[]>;
-  /** 自由输入（与选项互斥）。 */
+  /** Free input (mutually exclusive with options). */
   freeText: Record<number, string>;
 }
 
-/** 块 payload → 问题列表（单问题形态包装为单元素数组）。 */
+/** Block payload -> question list (single-question form wrapped as a one-element array). */
 function questionsFromPayload(payload: RuntimeConfirmationBlock['payload']): RuntimeConfirmationQuestion[] {
   if (payload.questions && payload.questions.length > 0) return payload.questions;
   return [
@@ -53,7 +53,7 @@ function questionsFromPayload(payload: RuntimeConfirmationBlock['payload']): Run
   ];
 }
 
-/** 初始答案：推荐项（每题至多一个）默认选中（PRD F2.1）。 */
+/** Initial answers: the recommended option (at most one per question) is selected by default (PRD F2.1). */
 function initialAnswers(questions: RuntimeConfirmationQuestion[]): AnswerState {
   const selections: Record<number, string[]> = {};
   questions.forEach((q, i) => {
@@ -68,7 +68,7 @@ function effectiveExpiry(expiresAt: number | undefined): number | undefined {
   return undefined;
 }
 
-/** 把答案集合压成一条自然语言消息（降级回写形态，PRD F2.1 降级路径）。 */
+/** Compress the answer set into one natural-language message (degraded write-back form, PRD F2.1 degraded path). */
 export function composeAnswerText(
   questions: RuntimeConfirmationQuestion[],
   answers: AnswerState
@@ -84,7 +84,7 @@ export function composeAnswerText(
   return `【干预答复】\n${lines.join('\n')}`;
 }
 
-/** 序号快捷键目标：推荐项置顶后的展示顺序（1-9 指向展示序）。 */
+/** Number shortcut targets: display order with the recommended option first (1-9 follow display order). */
 function orderedOptions(question: RuntimeConfirmationQuestion) {
   const options = question.options ?? [];
   return [...options].sort((a, b) => Number(b.recommended ?? false) - Number(a.recommended ?? false));
@@ -98,15 +98,15 @@ function optionTitle(label: string) {
 }
 
 /**
- * 选项式干预卡（PRD F2.1，M2 降级路径）。
+ * Option-style intervention card (PRD F2.1, M2 degraded path).
  *
- * 上游 `org.agentteams.run` v2 answer 契约就绪前，提交动作把答案转成一条
- * 自然语言消息发回房间（复用工具确认的发送通道），并在卡上以能力徽标
- * 常显「未回写运行时状态」（PRD §7.4 降级可见）。
+ * Until the upstream `org.agentteams.run` v2 answer contract is ready, submitting turns the answers into a
+ * natural-language message sent back to the room (reusing the tool confirmation send channel), and the card
+ * permanently shows a capability badge "not written back to runtime state" (PRD §7.4 visible degradation).
  *
- * 交互规格：推荐项置顶 + 默认选中；序号快捷键 1-9（展示序）；自由输入
- * 与选项互斥；多问题分页逐题作答、末页提交；提交后卡片只读并显示提交人
- * 与时间；超时（expires_at 或可配置等待窗口，默认 30 分钟）置灰禁答并升级通知。
+ * Interaction spec: recommended option first + selected by default; number shortcuts 1-9 (display order); free input
+ * exclusive with options; multiple questions paginated one at a time, submit on the last page; after submit the card is read-only and shows submitter
+ * and time; on timeout (expires_at or configurable wait window, default 30 minutes) greyed out, answering disabled, escalation notification.
  */
 export function InterventionCard({ payload, onAnswer, sourceRoomId }: InterventionCardProps) {
   const currentUserId = useMatrixStore((s) => s.userId);
@@ -126,29 +126,29 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
     ? { selections: {}, freeText: {} }
     : initialAnswers(questions));
   const [page, setPage] = useState(0);
-  // 发送中 / 未写入房间：两者一起撑起 C-3 的诚实反馈，避免「点了就算已答复」。
+  // Sending / not written to room: together they back C-3's honest feedback, avoiding "clicked means answered".
   const [submitting, setSubmitting] = useState(false);
   const [sendFailed, setSendFailed] = useState(false);
   const submitted = useMemo(() => resolution?.status === 'answered' || resolution?.status === 'submitted'
     ? { by: resolution.actor ?? '', at: resolution.timestamp }
     : null, [resolution]);
   const [now, setNow] = useState(() => Date.now());
-  // 挂载时刻（useState 惰性初始化，渲染期只读快照，符合 refs 规范）。
+  // Mount time (lazy useState init; render only reads the snapshot, per refs rules).
   const [mountedAt] = useState(() => Date.now());
   const expiredNotifiedRef = useRef(false);
-  // 等待窗口是用户可调的偏好（C-4）：与收件箱折叠、倒计时读同一个值。
+  // The wait window is a user-adjustable preference (C-4): reads the same value as inbox folding and countdown.
   const timeoutMs = useInterventionTimeoutMs();
 
-  // 超时判定（F2.2）：块级 expires_at 优先；缺省从共享请求时间起算，
-  // 仅在无收件箱条目时回退到卡片挂载时刻。
+  // Timeout check (F2.2): block-level expires_at first; otherwise count from the shared request time,
+  // falling back to card mount time only when there is no inbox entry.
   const expiresAt =
     effectiveExpiry(payload.expires_at) ?? (requestTimestamp ?? mountedAt) + timeoutMs;
   const expired = resolution?.status === 'expired' || (resolution?.status !== 'answered' && now >= expiresAt);
 
-  // ── 交互动作（先于引用它们的 effects 声明）──
+  // ── Interaction actions (declared before the effects that reference them) ──
 
-  // 权限门（PRD F2.1）：带 requested_of 时仅被请求人 / 管理员可提交；
-  // 缺省保持现状语义（房间成员均可答复）。
+  // Permission gate (PRD F2.1): with requested_of only the requested person / admin may submit;
+  // default keeps current semantics (any room member may answer).
   const requestedOf = payload.requested_of;
   const privileged = userLevel >= 3;
   const forbidden = Boolean(requestedOf) && requestedOf !== currentUserId && !privileged;
@@ -165,7 +165,7 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
         : current.includes(optionId)
           ? []
           : [optionId];
-      // 自由输入与选项互斥（PRD F2.1）：选选项即清空该题自由输入。
+      // Free input and options are exclusive (PRD F2.1): choosing an option clears that question's free input.
       return {
         ...prev,
         selections: { ...prev.selections, [questionIndex]: next },
@@ -178,27 +178,27 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
     setAnswers((prev) => ({
       ...prev,
       freeText: { ...prev.freeText, [questionIndex]: text },
-      // 输入即清空该题选项（互斥）。
+      // Typing clears that question's options (exclusive).
       selections: text.trim() ? { ...prev.selections, [questionIndex]: [] } : prev.selections,
     }));
   };
 
-  // 15s 节拍：与全局轮询节奏一致，驱动超时置灰，不引入高频 tick。
+  // 15s tick: matches the global polling rhythm, drives timeout greying without high-frequency ticks.
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 15000);
     return () => clearInterval(timer);
   }, []);
 
-  // 超时升级：只发一次通知（管理员视角事件；管理员身份由用户侧判定，
-  // 观察者/协作者也会收到可见通知 —— 通知中心按现有优先级展示）。
-  // 同时落 hitl.expire 审计（F2.4：actor/任务/耗时）。
+  // Timeout escalation: notify only once (admin-perspective event; admin identity is determined user-side,
+  // observers/collaborators also receive a visible notification, shown by the notification center's existing priority).
+  // Also record a hitl.expire audit entry (F2.4: actor/task/duration).
   useEffect(() => {
     if (!expired || expiredNotifiedRef.current) return;
     expiredNotifiedRef.current = true;
     if (resolution?.status === 'expired') return;
     if (!payload.reply_format) useHitlInboxStore.getState().expireConfirmation(payload.confirmation_id, currentUserId ?? undefined);
-    // 房间定位：本卡只在当前打开的房间的消息流里挂载（切房间时卸载），所以
-    // activeRoomId 就是发出这条干预的房间；通知点击后能直接回到它。
+    // Room location: this card only mounts in the message stream of the open room (unmounts on room switch), so
+    // activeRoomId is the room that raised this intervention; clicking the notification can go straight back.
     const timeoutRoomId = sourceRoomId ?? useRoomMetaStore.getState().activeRoomId;
     addNotification({
       type: 'warning',
@@ -217,9 +217,9 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
     });
   }, [expired, resolution, questions, page, payload.tool_name, payload.confirmation_id, payload.reply_format, requestTimestamp, addNotification, currentUserId, timeoutMs, sourceRoomId]);
 
-  // 序号快捷键 1-9（自由输入聚焦时让位给文本录入）。
-  // 绑定在卡片根节点而非 window：多个干预卡同时可见时，按键只作用于
-  // 获得焦点的卡片，避免一次按键改动所有卡片。
+  // Number shortcuts 1-9 (yield to text entry when free input is focused).
+  // Bound to the card root rather than window: with several intervention cards visible, keys act only on
+  // the focused card, so one key press does not change all cards.
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (submitted || expired) return;
     const target = e.target as HTMLElement | null;
@@ -243,8 +243,8 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
         <p className="mt-1 text-xs text-muted-foreground">
           {resolution?.answer?.replace(/^【干预答复】\s*/, '').replace(/A\d+：/g, '').replace(/\n/g, $t('components.dashboard.sections.chat.intervention-card.InterventionCard.6'))}
         </p>
-        {/* 降级可见（方案 v3 C-3）：答复进的是房间，而运行时至今没有确认通道，
-            所以「已答复」不等于「任务已按所选继续跑」——这一条得写在卡上。 */}
+        {/* Visible degradation (plan v3 C-3): the answer goes into the room, and the runtime still has no acknowledgment channel,
+            so "answered" does not mean "the task continued per the choice": this must be written on the card. */}
         <p className="mt-2 text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.intervention-card.InterventionCard.7')}</p>
       </div>
     );
@@ -264,8 +264,8 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
   const submit = async () => {
     if (!canSubmitPage || locked || forbidden || submitting) return;
     const text = composeAnswerText(questions, answers);
-    // 启发式卡的 confirmation_id 是本机拼的（heuristic:<eventId>:<idx>），运行时并
-    // 没有这张卡；写进房间只会造一个对不上号的关联 id，所以不附结构化字段。
+    // Heuristic cards' confirmation_id is assembled locally (heuristic:<eventId>:<idx>); the runtime has
+    // no such card; writing it to the room would only create an unmatched correlation id, so no structured field is attached.
     const answer: ConfirmationAnswerField | undefined = payload.confirmation_id.startsWith('heuristic:')
       ? undefined
       : {
@@ -282,8 +282,8 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
         };
     setSubmitting(true);
     setSendFailed(false);
-    // `=== true` 而不是只看“没报错”：未登录 / 发送失败 / 调用方不回报结果
-    // 都算未写入房间，卡片得留在可重交的状态。
+    // `=== true` rather than just "no error": not logged in / send failed / caller reports no result
+    // all count as not written to the room, and the card must stay resubmittable.
     let delivered = false;
     try {
       delivered = (await Promise.resolve(onAnswer(text, answer))) === true;
@@ -291,8 +291,8 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
       delivered = false;
     }
     setSubmitting(false);
-    // hitl.answer 审计（F2.4）：actor/问题/所选答案/耗时。发送失败也记一笔：
-    // 用户确实做了这个决定，只是它没能送到房间。
+    // hitl.answer audit (F2.4): actor/question/chosen answer/duration. Record send failures too:
+    // the user did make the decision, it just did not reach the room.
     const requestedAt = requestTimestamp;
     recordHitlAudit({
       action: 'answer',
@@ -307,7 +307,7 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
       setSendFailed(true);
       return;
     }
-    // 收件箱互通（F2.3）：任一处处理，另一处同步消失并保留已答复状态。
+    // Inbox interop (F2.3): handled in either place, the other disappears in sync and keeps the answered state.
     const resolve = payload.reply_format
       ? useHitlInboxStore.getState().submitConfirmation
       : useHitlInboxStore.getState().resolveConfirmation;
@@ -319,9 +319,9 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
   };
 
   return (
-    // Codex 风格（交互选项卡 · 2026-10 反馈）：白底圆角大卡 + 充足留白 +
-    // 序号键提示 + 底部自由输入与深色提交按钮；交互逻辑（推荐默认选中/
-    // 快捷键/互斥/分页/权限/超时/审计）不变。
+    // Codex style (interactive option card · 2026-10 feedback): large white rounded card + generous whitespace +
+    // number key hints + bottom free input and dark submit button; interaction logic (recommended preselect/
+    // shortcuts/exclusivity/pagination/permission/timeout/audit) unchanged.
     <div
       role="group"
       aria-label={$t('components.dashboard.sections.chat.intervention-card.InterventionCard.8')}
@@ -349,7 +349,7 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
           <label className="block space-y-3 text-sm">
             <span>{question.question}</span>
             <NativeSelect
-              aria-label="Team Admin"
+              aria-label={$t('components.dashboard.sections.chat.intervention-card.InterventionCard.28')}
               className="w-full rounded-md border bg-background p-3"
               value={selected[0] ?? ''}
               disabled={locked || forbidden}
@@ -380,7 +380,7 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
                     : 'border-border hover:border-foreground/30 hover:bg-accent/40'
                 } ${locked || forbidden ? 'cursor-not-allowed opacity-60' : ''}`}
               >
-                {/* 单选圆钮 / 多选方钮 */}
+                {/* Single-choice radio / multi-choice checkbox */}
                 <span
                   className={`flex h-4 w-4 shrink-0 items-center justify-center ${question.multi_select ? 'rounded' : 'rounded-full'} border transition-colors ${
                     checked ? 'border-foreground bg-foreground text-background' : 'border-zinc-300 dark:border-zinc-600'
@@ -397,7 +397,7 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
                     )}
                   </span>
                 </span>
-                {/* 序号快捷键提示（Codex 同款右侧方块） */}
+                {/* Number shortcut hint (right-side square, same as Codex) */}
                 <span
                   className="hidden sm:flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border text-xs text-muted-foreground"
                   aria-hidden="true"
@@ -453,7 +453,7 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
         )}
 
         <div className="flex items-center gap-3">
-          {/* 左下：分页指示（Codex 同款「1 / 1」） */}
+          {/* Bottom left: page indicator ("1 / 1", same as Codex) */}
           <span className="text-xs text-muted-foreground tabular-nums">
             {page + 1} / {questions.length}
           </span>
@@ -485,7 +485,7 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
           )}
         </div>
 
-        {/* 能力徽标（§7.4 降级可见）：降级说明收进页脚小字，保持卡面干净 */}
+        {/* Capability badge (§7.4 visible degradation): degradation note tucked into footer small print to keep the card clean */}
         {sendFailed && (
           <p className="flex items-center gap-1 text-xs text-status-failed" role="alert">
             <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />

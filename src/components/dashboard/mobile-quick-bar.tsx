@@ -8,26 +8,26 @@ import { cn } from '@/lib/utils';
 import { $t } from '@/lib/i18n';
 
 /**
- * 移动端底部常驻栏（方案 v3 C-6「移动端主路径」）。
+ * Persistent bottom bar on mobile (plan v3 C-6 "mobile main path").
  *
- * 窄屏只给三个入口 —— 等我 / 空间 / 搜索，抽屉导航（mobile-sidebar）
- * 仍是完整导航，两者互不替代。计数一律走 `usePendingTally()`：与待办横幅、
- * 我的工作台、抽屉徽标同一个口径（C-1），这里不再另算一套。
+ * Narrow screens get only three entries — Waiting on me / Spaces / Search; the drawer navigation (mobile-sidebar)
+ * remains the full navigation, and neither replaces the other. Counts always use `usePendingTally()`: same measure as
+ * the pending banner, my workbench and the drawer badge (C-1); nothing is computed separately here.
  *
- * 导航只写 `window.location.hash`（单一导航路径约定）：`use-active-section`
- * 的 hashchange 监听器统一解析分层 hash 并落到 store，组件自己不调 setter。
+ * Navigation only writes `window.location.hash` (single navigation path convention): the hashchange listener of `use-active-section`
+ * parses layered hashes uniformly into the store; the component doesn't call setters itself.
  */
 
 interface MobileQuickBarProps {
   /**
-   * 打开全局搜索（命令面板）。装配点复用已有机制：聚焦顶栏搜索框 ——
-   * `header.tsx` 的 onFocus 会把面板打开，与 ⌘/Ctrl+K 是同一条路径，
-   * 所以不需要为它新增 store。
+   * Open global search (command palette). The wiring reuses an existing mechanism: focus the top bar search box —
+   * the onFocus in `header.tsx` opens the palette, the same path as ⌘/Ctrl+K,
+   * so no new store is needed for it.
    */
   onSearch: () => void;
 }
 
-/** 徽标文案：0 不显示（由调用方判断），>99 收成 99+。 */
+/** Badge text: 0 is not shown (decided by the caller), >99 collapses to 99+. */
 function badgeText(count: number): string {
   return count > 99 ? '99+' : String(count);
 }
@@ -36,15 +36,15 @@ interface BarButtonProps {
   label: string;
   Icon: typeof Inbox;
   active: boolean;
-  /** 待处理条数；0 或 undefined 时不渲染徽标。 */
+  /** Pending count; no badge rendered when 0 or undefined. */
   count?: number;
   onClick: () => void;
 }
 
 /**
- * 单个栏内按钮。点击区整格高（min-h-14 = 56px，≥44px 触控标准），
- * 图标 + 文案竖排；选中态用 primary，未选中用 muted-foreground，
- * 全部走主题变量 —— light / dark / high-contrast 三套主题自动跟随。
+ * A single button in the bar. The hit area is full height (min-h-14 = 56px, ≥44px touch standard),
+ * icon + label stacked vertically; selected uses primary, unselected muted-foreground,
+ * all via theme variables — light / dark / high-contrast themes follow automatically.
  */
 function BarButton({ label, Icon, active, count, onClick }: BarButtonProps) {
   return (
@@ -59,7 +59,7 @@ function BarButton({ label, Icon, active, count, onClick }: BarButtonProps) {
         active ? 'text-primary font-medium' : 'text-muted-foreground hover:text-foreground'
       )}
     >
-      {/* 选中态顶部指示条：aria-current 已表达状态，这里只是视觉冗余提示。 */}
+      {/* Top indicator for the selected state: aria-current already conveys it; this is only a redundant visual cue. */}
       {active && (
         <span
           aria-hidden="true"
@@ -87,7 +87,7 @@ export function MobileQuickBar({ onSearch }: MobileQuickBarProps) {
   const activeSection = useSectionStore((s) => s.activeSection);
   const pendingCount = usePendingTally().total;
 
-  /** 切分区：只写 hash，剩下交给 use-active-section 的 hashchange 解析。 */
+  /** Switch section: only write the hash, leave the rest to use-active-section's hashchange parsing. */
   const goTo = (sectionId: string) => {
     window.location.hash = `#${hashForSection(sectionId)}`;
   };
@@ -96,8 +96,8 @@ export function MobileQuickBar({ onSearch }: MobileQuickBarProps) {
     <nav
       aria-label={$t('components.dashboard.mobile-quick-bar.MobileQuickBar.1')}
       /*
-        z-30 而不是 z-50：抽屉导航（mobile-sidebar）的遮罩是 z-40、面板是 z-50，
-        抽屉打开时底部栏要一起被压暗并让点击落到遮罩上，不能浮在遮罩之上。
+        z-30 instead of z-50: the drawer navigation (mobile-sidebar) overlay is z-40 and its panel z-50,
+        when the drawer is open the bottom bar must be dimmed too and let clicks fall on the overlay, not float above it.
       */
       className="fixed inset-x-0 bottom-0 z-30 md:hidden border-t border-border bg-card/95 backdrop-blur-sm pb-[env(safe-area-inset-bottom)]"
     >

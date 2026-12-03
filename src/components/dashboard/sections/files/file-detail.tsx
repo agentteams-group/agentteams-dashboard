@@ -181,7 +181,7 @@ export interface FileDetailProps {
   onOpenDir: (_entry: HumanFileEntry) => void;
 }
 
-/** 文件/目录详情卡（外框圆角 10px、不透明、独立滚动）。 */
+/** File/directory detail card (10px outer radius, opaque, scrolls independently). */
 export function FileDetailCard({
   humanName,
   entry,
@@ -301,7 +301,7 @@ export function FileDetailCard({
   );
 }
 
-/** 未选中时的详情栏空态（右栏不得空白）。 */
+/** Empty state of the detail pane when nothing is selected (the right pane must not be blank). */
 export function DetailPlaceholder({
   mode,
   loading,

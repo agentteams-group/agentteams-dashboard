@@ -79,7 +79,7 @@ function ErrorLine({ text }: { text: string }) {
   );
 }
 
-// ── 新建文件夹 ────────────────────────────────────────────────────────
+// ── New folder ────────────────────────────────────────────────────
 export function NewFolderDialog({
   open,
   onOpenChange,
@@ -159,7 +159,7 @@ export function NewFolderDialog({
   );
 }
 
-// ── 重命名 ────────────────────────────────────────────────────────────
+// ── Rename ────────────────────────────────────────────────────────
 export function RenameDialog({
   open,
   onOpenChange,
@@ -245,7 +245,7 @@ export function RenameDialog({
   );
 }
 
-// ── 移动 ──────────────────────────────────────────────────────────────
+// ── Move ──────────────────────────────────────────────────────────
 export function MoveDialog({
   open,
   onOpenChange,
@@ -342,7 +342,7 @@ export function MoveDialog({
   );
 }
 
-// ── 删除确认 ──────────────────────────────────────────────────────────
+// ── Delete confirmation ───────────────────────────────────────────
 export function DeleteConfirmDialog({
   open,
   onOpenChange,
@@ -426,7 +426,7 @@ export function DeleteConfirmDialog({
   );
 }
 
-// ── 配额编辑 ──────────────────────────────────────────────────────────
+// ── Quota editing ─────────────────────────────────────────────────
 export function QuotaDialog({
   open,
   onOpenChange,
@@ -537,7 +537,7 @@ export function QuotaDialog({
   );
 }
 
-// ── 文本在线编辑 ──────────────────────────────────────────────────────
+// ── Online text editing ───────────────────────────────────────────
 export function TextEditorDialog({
   open,
   onOpenChange,
@@ -669,14 +669,14 @@ export function TextEditorDialog({
   );
 }
 
-/** 打开编辑前的大小/类型门（≤1MiB 且扩展名可编辑）。 */
+/** Size/type gate before opening the editor (≤1MiB and editable extension). */
 export function editableReason(target: FileOpTarget | null, maxBytes: number): string | null {
   if (!target || target.isDir) return $t('components.dashboard.sections.files.files-dialogs.editableReason.1');
   if ((target.size ?? 0) > maxBytes) return $t('components.dashboard.sections.files.files-dialogs.editableReason.2');
   return null;
 }
 
-/** 目标目录展示（上传/新建共用同一解析）。 */
+/** Target directory display (shared parsing for upload/new). */
 export function displayTargetDir(uploadDir: string | null | undefined, dirPath: string): string {
   return resolveTargetDir(uploadDir, dirPath);
 }

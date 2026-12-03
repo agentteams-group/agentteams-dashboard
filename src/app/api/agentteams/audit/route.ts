@@ -242,9 +242,9 @@ export async function POST(request: NextRequest) {
       { status: 403 },
     );
   }
-  // 审计写入属 admin-grade 操作，L3-only（manage 门）。常规持久化由
-  // proxy-helper 集中处理（见 audit-store.ts 注释，客户端不再 POST 镜像），
-  // 收紧该端点不影响现有链路。
+  // Audit writes are admin-grade operations, L3-only (manage gate). Regular persistence is handled centrally
+  // by proxy-helper (see audit-store.ts comments; clients no longer POST mirrors);
+  // tightening this endpoint does not affect existing paths.
   const denied = await enforceLevelOnlyRbac(request, 'manage', 'audit', 'write');
   if (denied) return denied;
 

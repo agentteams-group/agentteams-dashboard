@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createMinioClient } from '@/lib/minio-client';
 import { enforceLevelOnlyRbac } from '@/lib/server-auth';
+import { $t } from '@/lib/i18n';
 
 export async function POST(
   request: NextRequest,
@@ -17,7 +18,7 @@ export async function POST(
     const keys = body.keys as string[] | undefined;
 
     if (!keys || !Array.isArray(keys) || keys.length === 0) {
-      return NextResponse.json({ error: 'keys array is required' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.agentteams.storage.buckets.bucket.bulk-delete.route.POST.1') }, { status: 400 });
     }
 
     const client = createMinioClient();
@@ -33,7 +34,7 @@ export async function POST(
           results.push({ key, success: true });
         }
       } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : 'Delete failed';
+        const message = err instanceof Error ? err.message : $t('app.api.agentteams.storage.buckets.bucket.bulk-delete.route.POST.2');
         for (const key of batch) {
           results.push({ key, success: false, error: message });
         }
@@ -45,7 +46,7 @@ export async function POST(
 
     return NextResponse.json({ success: true, deleted: succeeded, failed, results });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Bulk delete failed';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.storage.buckets.bucket.bulk-delete.route.POST.3');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

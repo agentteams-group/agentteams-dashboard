@@ -1,20 +1,20 @@
 import { $t } from '@/lib/i18n';
-// LLM 调优参数（#146 缺口 3）。
+// LLM tuning parameters (#146 gap 3).
 //
-// 数据面：AgentTeams Controller 的 WorkerSpec / TeamSpec llm* 字段
-// （agentteams-controller/api/v1beta1/types.go）。Dashboard 经
-// PUT /api/v1/workers/{name} 与 POST|PUT /api/v1/teams 读写。
+// Data plane: the llm* fields of the AgentTeams Controller's WorkerSpec / TeamSpec
+// (agentteams-controller/api/v1beta1/types.go). The Dashboard reads/writes them via
+// PUT /api/v1/workers/{name} and POST|PUT /api/v1/teams.
 //
-// 归属层级（回答 issue 验收标准 3）：Worker 覆盖 → 团队默认 → QwenPaw
-// registry 兜底。Worker 侧值优先；未设置时继承团队默认；再未设置时用
-// registry 默认。界面只在 Worker 与团队两处提供入口，避免多处重复配置。
+// Precedence (answers issue acceptance criterion 3): Worker override → team default → QwenPaw
+// registry fallback. The Worker value wins; unset inherits the team default; still unset uses the
+// registry default. The UI offers entries only at Worker and team level, avoiding repeated config in several places.
 //
-// 两组语义：
-//   · startup：QwenPaw 启动期读取，改后需重建容器才生效（spec-hash 驱动）。
-//   · stream ：热更新，运行时每次流式请求重读，无需重启（QwenPaw >= 2.2.1）。
+// Two semantic groups:
+//   · startup: read by QwenPaw at startup; changes need a container rebuild to take effect (spec-hash driven).
+//   · stream: hot-updated; the runtime rereads it on every streaming request, no restart (QwenPaw >= 2.2.1).
 //
-// 值语义（对齐上游指针语义）：空串 = 不设置（回退团队默认 / registry 默认）；
-// 非空 = 覆盖。数值须为非负整数或小数。
+// Value semantics (aligned with upstream pointer semantics): empty string = not set (fall back to team / registry default);
+// non-empty = override. Numbers must be non-negative integers or decimals.
 
 export type LlmTuningGroup = 'startup' | 'stream';
 
@@ -35,7 +35,7 @@ export interface LlmTuningField {
   label: string;
   group: LlmTuningGroup;
   unit?: string;
-  /** QwenPaw registry 默认值（来自上游字段注释；stream 组上游未给出固定默认）。 */
+  /** QwenPaw registry default (from upstream field comments; upstream gives no fixed default for the stream group). */
   registryDefault?: string;
 }
 
@@ -62,7 +62,7 @@ export type LlmTuningRecord = Record<LlmTuningKey, string>;
 
 const NON_NEGATIVE_NUMBER = /^\d+(\.\d+)?$/;
 
-/** 空串合法（= 回退默认）；否则须为非负整数或小数。返回错误文案或 null。 */
+/** Empty string is valid (= fall back to default); otherwise must be a non-negative integer or decimal. Returns an error message or null. */
 export function validateLlmTuningValue(value: string): string | null {
   const v = value.trim();
   if (v === '') return null;
@@ -70,7 +70,7 @@ export function validateLlmTuningValue(value: string): string | null {
   return null;
 }
 
-/** 从 Worker/Team 记录提取全部字段（缺省 / 非字符串 → 空串）。 */
+/** Extract all fields from a Worker/Team record (omitted / non-string → empty string). */
 export function pickLlmTuning(record: LlmTuningValues | null | undefined): LlmTuningRecord {
   const out = {} as LlmTuningRecord;
   for (const field of LLM_TUNING_FIELDS) {
@@ -80,7 +80,7 @@ export function pickLlmTuning(record: LlmTuningValues | null | undefined): LlmTu
   return out;
 }
 
-/** 只保留非空字段——用于「整对象覆盖」写路径（团队编辑），空串会被当作“清除”。 */
+/** Keep only non-empty fields — for the "whole object overwrite" write path (team editing), where empty strings would be taken as "clear". */
 export function pickLlmTuningSet(record: LlmTuningValues | null | undefined): LlmTuningValues {
   const out: LlmTuningValues = {};
   for (const field of LLM_TUNING_FIELDS) {
@@ -90,7 +90,7 @@ export function pickLlmTuningSet(record: LlmTuningValues | null | undefined): Ll
   return out;
 }
 
-/** 字段级 diff：仅收集发生变化的键；清空（→ ''）同样计入。 */
+/** Field-level diff: collect only changed keys; clearing (→ '') counts too. */
 export function diffLlmTuning(current: LlmTuningRecord, draft: LlmTuningRecord): LlmTuningValues {
   const diff: LlmTuningValues = {};
   for (const field of LLM_TUNING_FIELDS) {
@@ -99,7 +99,7 @@ export function diffLlmTuning(current: LlmTuningRecord, draft: LlmTuningRecord):
   return diff;
 }
 
-/** 校验整组，返回第一个非法字段（按字段顺序）。 */
+/** Validate the whole group, returning the first invalid field (in field order). */
 export function findLlmTuningError(
   draft: LlmTuningRecord,
 ): { key: LlmTuningKey; label: string; message: string } | null {

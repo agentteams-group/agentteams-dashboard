@@ -1,6 +1,6 @@
 'use client';
 
-// Settings > 后端 tab (F1b + F1c + F1d): the server-side backend address config.
+// Settings > Backend tab (「后端 tab」) (F1b + F1c + F1d): the server-side backend address config.
 //
 // Plugin parity (F1c, decided 9/9 — deployment model is one instance per
 // user, no shared instances): ANY logged-in user (L1 or L2) can view, test
@@ -18,21 +18,21 @@
 //   the service's own auth (plain URL) or a gateway credential — Basic
 //   (public gateway door) / Bearer (API-key door). The saved secret comes
 //   back as '***'; leaving the field blank keeps the stored secret, and
-//   switching back to 服务自身认证 sends a plain URL (clears it). A slot is
+//   switching back to service self-auth (「服务自身认证」) sends a plain URL (clears it). A slot is
 //   NEVER downgraded from {url, auth} to a bare URL string while a
 //   credential is selected — that was the F1d defect (saved Basic/Bearer
 //   dropped on every save).
-// - Per-backend "测试" → POST .../backends/test with the FORM values (draft,
+// - Per-backend Test button (「测试」) → POST .../backends/test with the FORM values (draft,
 //   INCLUDING the draft credential — otherwise a gateway-fronted address
 //   always reports 401): the server probes each address (parallel, one
 //   retry) and returns rows in the plugin's two-layer model — ✅ connected &
 //   usable (ms) / ⚠️ connected but needs auth (401/403) / ❌ classified error
-//   (DNS / refused / timeout / TLS 握手 / TLS 证书 / 连接失败). Draft tests
+//   (DNS / refused / timeout / TLS handshake / TLS certificate / connection failure). Draft tests
 //   never touch the effective cache; a failed test never clears it.
-// - 保存 → POST .../backends (no token). The server re-probes what was saved
+// - Save → POST .../backends (no token). The server re-probes what was saved
 //   and returns effective/switched; the tab then reloads `entries` (so the
 //   redacted secrets confirm what was kept) and auto-runs a test on the saved
-//   list (plugin "保存后自动测一次").
+//   list (plugin "auto-test once after saving").
 //
 // Resolution priority (documented for the user): config file > env vars >
 // embedded defaults. The background re-rank loop re-probes backends with
@@ -72,8 +72,8 @@ import {
 } from '@/lib/backend-names';
 import { $t } from '@/lib/i18n';
 
-/** 脱敏占位（与服务端 REDACTED_SECRET 同值）：秘密字段留空 + 该槽位已有
- * 同类型凭据 → 发送 '***'，服务端按槽位继承旧秘密。 */
+/** Redaction placeholder (same value as server REDACTED_SECRET): secret field left empty + that slot already has
+ * a credential of the same type → send '***', and the server inherits the old secret per slot. */
 const REDACTED_SECRET = '***';
 const STORED_HINT = $t('components.dashboard.settings.backend-tab.STORED_HINT.1');
 
@@ -95,7 +95,7 @@ interface SlotForm {
   username: string;
   password: string;
   token: string;
-  /** 该槽位已保存的凭据类型（秘密被服务端脱敏回显，前端只留占位）。 */
+  /** Credential type saved for the slot (secrets are echoed redacted by the server; the frontend keeps only a placeholder). */
   storedType: 'basic' | 'bearer' | null;
 }
 
@@ -107,9 +107,9 @@ interface BackendForm {
 interface BackendsState {
   configured: boolean;
   backends: Record<string, { configured: boolean; candidates: string[] }>;
-  /** 逐地址条目（服务端 redactBackends）：string 或 {url, auth}（秘密 '***'）。 */
+  /** Per-address entry (server redactBackends): string or {url, auth} (secret '***'). */
   entries?: Record<string, { internal?: AddressEntry; external?: AddressEntry }>;
-  /** 旧字符串投影（仅 session；entries 缺失时的兜底）。 */
+  /** Legacy string projection (session only; fallback when entries is missing). */
   config?: Record<string, { internal?: string; external?: string }>;
   effective?: Record<string, string>;
   embedded?: {
@@ -126,7 +126,7 @@ interface TestRow {
   detail: string;
 }
 
-/** 保存/测试请求里的槽位：纯 URL（服务自身认证）或带凭据的对象。 */
+/** Slot in save/test requests: plain URL (service self-auth) or an object with credentials. */
 type DraftAuth =
   | { type: 'basic'; username: string; password: string }
   | { type: 'bearer'; token: string };
@@ -137,8 +137,8 @@ function emptySlot(url = ''): SlotForm {
   return { url, authType: 'none', username: '', password: '', token: '', storedType: null };
 }
 
-/** entries 槽位 → 表单：secret 永远不回填（服务端只回 '***'），凭据类型 +
- * 用户名用来还原「认证方式」和占位提示。 */
+/** entries slot → form: secret is never refilled (server only returns '***'); credential type +
+ * username are used to restore the "auth method" and placeholder hint. */
 function slotFromEntry(entry: AddressEntry | undefined): SlotForm {
   if (!entry) return emptySlot();
   if (typeof entry === 'string') return emptySlot(entry);
@@ -170,7 +170,7 @@ function initialFields(
     const legacy = state.config?.[name];
     const internal = slotFromEntry(entries?.internal ?? legacy?.internal);
     const external = slotFromEntry(entries?.external ?? legacy?.external);
-    // F-3 / 需求 2.4: an empty `internal` slot paired with a healthy embedded
+    // F-3 / requirement 2.4: an empty `internal` slot paired with a healthy embedded
     // probe gets prefilled with EMBEDDED_DEFAULTS — editable (the operator can
     // overwrite before saving). Required backends always get the default so
     // the slot never stays blank in the standard embedded install. `external`
@@ -190,9 +190,9 @@ function initialFields(
   return out;
 }
 
-/** 表单槽位 → 请求槽位。认证方式为「服务自身认证」= 纯 URL 字符串（服务端
- * 据此清除该槽位旧凭据）；Basic/Bearer 保留对象形态。秘密留空且该槽位已有
- * 同类型凭据时发 '***'（保留旧值）。 */
+/** Form slot → request slot. Auth method "service self-auth" = plain URL string (the server
+ * clears the slot's old credential accordingly); Basic/Bearer keep the object form. When the secret is empty and the slot already has
+ * a credential of the same type, send '***' (keep the old value). */
 function slotPayload(slot: SlotForm): DraftSlot | null {
   const url = slot.url.trim();
   if (!url) return null;
@@ -219,9 +219,9 @@ function buildDraft(fields: Record<string, BackendForm>): Record<string, DraftAd
   return out;
 }
 
-/** 保存前的可读校验：选了 Basic/Bearer 但秘密和已存凭据都没有时，服务端只会
- * 把该槽位静默降级成纯 URL（凭据丢失的旧缺陷换了个入口）。这里先拦住。
- * 返回第一条错误文案，null = 通过。 */
+/** Readable pre-save validation: if Basic/Bearer is chosen with neither a secret nor stored credential, the server would only
+ * silently downgrade the slot to a plain URL (the old lost-credential bug via a new entry point). Block it here first.
+ * Returns the first error message, null = pass. */
 function validateDraft(fields: Record<string, BackendForm>): string | null {
   for (const name of BACKEND_NAMES) {
     const form = fields[name];
@@ -273,8 +273,8 @@ export function BackendTab() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as BackendsState;
       setState(data);
-      // refill: 保存成功后按新的 entries 回填（确认凭据仍是 stored 状态）。
-      // 首次加载自动预填嵌入式默认；回填不再预填（保持用户清空的槽位）。
+      // refill: after a successful save, refill from the new entries (confirm credentials are still in stored state).
+      // First load auto-prefills the embedded default; refill no longer prefills (keeps slots the user cleared).
       setFields((prev) =>
         refill || Object.keys(prev).length === 0 ? initialFields(data, !refill) : prev,
       );
@@ -307,9 +307,9 @@ export function BackendTab() {
     clearFeedback(backend);
   };
 
-  /** 认证方式切换：切回「服务自身认证」= 清凭据（保存时发纯 URL）；
-   * 切到另一种凭据类型时清空秘密输入，且只有同类型的已存秘密才允许
-   * 「留空保持」（发 '***'）。 */
+  /** Auth method switch: back to "service self-auth" = clear credentials (a plain URL is sent on save);
+   * switching to another credential type clears the secret input, and only a stored secret of the same type allows
+   * "leave empty to keep" (sends '***'). */
   const setAuthType = (backend: string, slot: SlotName, authType: AuthType) => {
     const current = fields[backend]?.[slot];
     if (!current || current.authType === authType) return;
@@ -377,7 +377,7 @@ export function BackendTab() {
       setSaveError($t('components.dashboard.settings.backend-tab.handleTestBackend.1'));
       return;
     }
-    // 草稿凭据随请求发送：门后的地址不带表单里刚填的 Basic/Bearer 永远 401。
+    // Draft credentials are sent with the request: a gated address would always 401 without the Basic/Bearer just typed in the form.
     void runTest(buildDraft({ [name]: form }));
   };
 
@@ -412,8 +412,8 @@ export function BackendTab() {
       } | null;
       if (res.ok && data?.ok) {
         setSaved(true);
-        // 重新 GET 回填 entries：确认 Basic/Bearer 凭据仍以 stored（'***'）
-        // 形态存在，而不是被降级成纯 URL。
+        // GET again to refill entries: confirm Basic/Bearer credentials still exist in stored ('***')
+        // form rather than having been downgraded to a plain URL.
         await load(true);
         // The overview infrastructure panel re-resolves per request; nudge it
         // so the health tiles reflect the new addresses promptly.

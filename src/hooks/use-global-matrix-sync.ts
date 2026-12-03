@@ -79,14 +79,14 @@ export function useGlobalMatrixSync(): void {
     let retryDelay = 1000;
     let filterRejected = false;
 
-    // 12.13+：房间名/成员数补采。原实现对「前 80 个已加入房间」做一次
-    // Promise.all 扫描，超过 80 个房间之后的名字永久缺失；且 /sync 的 state
-    // 段只在房间有变更时才下发，安静房间（如 admin-manager DM）在首次 sync
-    // 之后永远等不到 m.room.name。改为：
-    //   1. 不限房间数，按 NAME_PROBE_CONCURRENCY 分批（避免并发风暴）；
-    //   2. 已带 roomName + memberCount 的房间跳过（初始 sync 已给全量 state）；
-    //   3. 探测记录按会话去重，且从 sync 的 rooms.join 反向补采——会话中途
-    //      接受的邀请、初始 sync 之后才加入的房间都不会漏。
+    // 12.13+: backfill room names/member counts. The old implementation did one
+    // Promise.all scan of the "first 80 joined rooms", so names beyond 80 rooms were permanently missing; and /sync's state
+    // section is only sent when a room changes, so quiet rooms (e.g. admin-manager DM) never get m.room.name
+    // after the first sync. Changed to:
+    //   1. No room count limit; batch by NAME_PROBE_CONCURRENCY (avoids request storms);
+    //   2. Skip rooms that already have roomName + memberCount (initial sync already gave full state);
+    //   3. Probe records deduped per session, and backfilled from sync's rooms.join — invites accepted mid-session
+    //      and rooms joined after the initial sync are not missed.
     const nameProbed = new Set<string>();
     const seenJoinedRooms = new Set<string>();
     let nameProbeChain: Promise<void> = Promise.resolve();
@@ -202,9 +202,9 @@ export function useGlobalMatrixSync(): void {
             }
           }),
         );
-        // 房间名/成员数补采：对全部已加入房间（无数量上限）。房间名是未归类
-        // 房间（项目群、admin-manager DM）在侧栏出现的前提；成员数驱动
-        // 群组/私聊分类。已带两者的房间会被 probeRoomNames 跳过。
+        // Room name/member count backfill: for all joined rooms (no limit). The room name is the prerequisite for uncategorized
+        // rooms (project groups, admin-manager DM) to appear in the sidebar; member count drives
+        // group/DM classification. Rooms that already have both are skipped by probeRoomNames.
         probeRoomNames(roomsResp.joined_rooms);
         // Track the queued probe chain so the historical pass only resolves
         // once the backfill settled (and a cancelled effect stops early).
@@ -302,15 +302,15 @@ export function useGlobalMatrixSync(): void {
         metaPartial.unreadCount = unread.notification_count;
         metaPartial.unreadHighlightCount = unread.highlight_count;
       }
-      // 12.15：成员数（sync summary）——群组/私聊分类用；缺省时由
-      // loadHistorical 的 state 计数补齐。
+      // 12.15: member count (sync summary) — used for group/DM classification; when absent,
+      // filled in by loadHistorical's state count.
       const summaryCount = Number(roomData.summary?.['m.joined_member_count']);
       if (Number.isFinite(summaryCount) && summaryCount > 0) {
         metaPartial.memberCount = summaryCount;
       }
-      // 12.13：房间名采集（/sync state 段）——未归类房间（项目群等）
-      // 侧栏可见性的前提；增量 sync 只在改名时携带，老房间由
-      // loadHistorical 的 state 一次性补齐。
+      // 12.13: collect room names (/sync state section) — prerequisite for sidebar visibility of
+      // uncategorized rooms (project groups etc.); incremental sync carries it only on rename, old rooms
+      // are filled in once by loadHistorical's state.
       for (const se of roomData.state?.events || []) {
         if (se.type === 'm.room.name' && typeof se.content?.name === 'string') {
           const nm = se.content.name.trim();
@@ -325,7 +325,7 @@ export function useGlobalMatrixSync(): void {
       }
     };
 
-    /** F-4 / 需求 4.1-4.3: ingest `rooms.invite` from a /sync response.
+    /** F-4 / requirements 4.1-4.3: ingest `rooms.invite` from a /sync response.
      *  The Matrix spec guarantees invite keys are `!room:hs` room IDs (not
      *  aliases) but our join proxy still accepts both, so we pass through
      *  whatever the homeserver sent. Sender + best-effort room name come
@@ -456,11 +456,11 @@ export function useGlobalMatrixSync(): void {
         }
         recordSyncSuccess(maxEventTs);
 
-        // F-4 / 需求 4.1: ingest new invites after the join loop so the
+        // F-4 / requirement 4.1: ingest new invites after the join loop so the
         // roomId set in `rooms.invite` is always the most recent snapshot.
         ingestInvites(resp.rooms?.invite);
 
-        // F-4 / 需求 4.3: a `rooms.leave` entry for a room we never joined
+        // F-4 / requirement 4.3: a `rooms.leave` entry for a room we never joined
         // (the operator explicitly rejected or the inviter revoked the
         // invitation) clears our cached invite entry. Joined rooms that the
         // operator leaves are handled by `forgetRoom` elsewhere — we don't

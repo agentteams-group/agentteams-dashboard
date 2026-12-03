@@ -81,7 +81,7 @@ export function TeamCard({
               <p className="text-muted-foreground text-xs truncate">{team.description}</p>
             )}
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Leader</span>
+              <span className="text-muted-foreground">{$t('components.dashboard.sections.teams.team-card.TeamCard.17')}</span>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span className="text-xs truncate ml-2 cursor-help">
@@ -89,7 +89,7 @@ export function TeamCard({
                   </span>
                 </TooltipTrigger>
                 <TooltipContent>
-                  <p>Leader: {team.leaderName || $t('components.dashboard.sections.teams.team-card.TeamCard.3')}</p>
+                  <p>{$t('components.dashboard.sections.teams.team-card.TeamCard.18')} {team.leaderName || $t('components.dashboard.sections.teams.team-card.TeamCard.3')}</p>
                   <p>{$t('components.dashboard.sections.teams.team-card.TeamCard.6', team.leaderReady ? $t('components.dashboard.sections.teams.team-card.TeamCard.4') : $t('components.dashboard.sections.teams.team-card.TeamCard.5'))}</p>
                 </TooltipContent>
               </Tooltip>

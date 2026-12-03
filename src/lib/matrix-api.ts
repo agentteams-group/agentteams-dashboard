@@ -63,8 +63,8 @@ export interface MatrixEvent {
   type: string;
   origin_server_ts: number;
   /**
-   * 只有 `/search` 返回的事件（和服务端推送）带这个字段；时间线接口不返，因为房间
-   * 已经在请求路径里了。跨房间检索要靠它把命中定位回具体会话。
+   * Only events returned by `/search` (and server pushes) carry this field; the timeline endpoint doesn't, since the room
+   * is already in the request path. Cross-room search relies on it to map hits back to the specific chat.
    */
   room_id?: string;
   state_key?: string;
@@ -223,7 +223,7 @@ export const matrixApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ homeserver, username, password }),
     });
-    await throwIfNotOk(res, 'Login failed');
+    await throwIfNotOk(res, $t('lib.matrix-api.matrixApi.6'));
     return res.json();
   },
 
@@ -236,14 +236,14 @@ export const matrixApi = {
   ): Promise<MatrixSyncResponse> => {
     const url = buildMatrixUrl('/api/matrix/sync', { homeserver, timeout, since, filter });
     const res = await fetch(url, { headers: buildHeaders(accessToken) });
-    await throwIfNotOk(res, 'Sync failed');
+    await throwIfNotOk(res, $t('lib.matrix-api.matrixApi.7'));
     return res.json();
   },
 
   getJoinedRooms: async (homeserver: string, accessToken: string): Promise<MatrixJoinedRoomsResponse> => {
     const url = buildMatrixUrl('/api/matrix/joined-rooms', { homeserver });
     const res = await fetch(url, { headers: buildHeaders(accessToken) });
-    await throwIfNotOk(res, 'Failed to get joined rooms');
+    await throwIfNotOk(res, $t('lib.matrix-api.matrixApi.8'));
     return res.json();
   },
 
@@ -282,7 +282,7 @@ export const matrixApi = {
       headers: { ...buildHeaders(accessToken), 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
     });
-    await throwIfNotOk(res, 'Failed to join room');
+    await throwIfNotOk(res, $t('lib.matrix-api.matrixApi.9'));
     return res.json();
   },
 
@@ -296,7 +296,7 @@ export const matrixApi = {
       headers: { ...buildHeaders(accessToken), 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
     });
-    await throwIfNotOk(res, 'Failed to leave room');
+    await throwIfNotOk(res, $t('lib.matrix-api.matrixApi.10'));
     return res.json();
   },
 
@@ -311,17 +311,17 @@ export const matrixApi = {
       { homeserver, dir: options.dir || 'b', limit: options.limit || 50, from: options.from }
     );
     const res = await fetch(url, { headers: buildHeaders(accessToken) });
-    await throwIfNotOk(res, 'Failed to get messages');
+    await throwIfNotOk(res, $t('lib.matrix-api.matrixApi.11'));
     return res.json();
   },
 
   /**
-   * 房间内容全文检索（方案 v3 B-1）。走 `/api/matrix/search` 代理到上游
+   * Full-text room content search (plan v3 B-1). Proxied upstream via `/api/matrix/search`
    * `/_matrix/client/v3/search`。
    *
-   * 与同文件其它方法不同，这里**不**对 4xx 抛错：Synapse 的搜索索引可以被运营者
-   * 关掉，那是一种能力缺失而不是调用失败，返回 `unsupported: true` 让 UI 显示降级
-   * 提示并退回本地匹配。登录失效（401/403）与上游故障仍照常抛错，不能伪装成降级。
+   * Unlike other methods in this file, 4xx does **not** throw here: operators can turn off Synapse's search index,
+   * which is a missing capability rather than a failed call, so return `unsupported: true` for the UI to show a degradation
+   * notice and fall back to local matching. Expired login (401/403) and upstream failures still throw; they mustn't masquerade as degradation.
    */
   searchRoomMessages: async (
     homeserver: string,
@@ -330,8 +330,8 @@ export const matrixApi = {
     term: string,
     options: { limit?: number; from?: string } = {}
   ): Promise<RoomSearchResult> => {
-    // filter JSON 由 /api/matrix/search 代理按白名单参数拼装（见 buildRoomSearchFilter），
-    // 客户端这边不碰上游查询语法。roomId 为 null 就是不限制房间（跨房间检索）。
+    // The filter JSON is assembled by the /api/matrix/search proxy from whitelisted params (see buildRoomSearchFilter);
+    // the client never touches upstream query syntax. roomId null means no room restriction (cross-room search).
     const url = buildMatrixUrl('/api/matrix/search', {
       homeserver,
       room_id: roomId ?? undefined,
@@ -351,7 +351,7 @@ export const matrixApi = {
       return { hits: [], unsupported: true, reason: searchErrorMessage(body) };
     }
     if (!res.ok) {
-      throw new Error(`Room search failed (${res.status})`);
+      throw new Error($t('lib.matrix-api.matrixApi.12', res.status));
     }
     return parseRoomSearchResponse(body);
   },
@@ -359,7 +359,7 @@ export const matrixApi = {
   getRoomEvent: async (homeserver: string, accessToken: string, roomId: string, eventId: string): Promise<MatrixEvent> => {
     const url = buildMatrixUrl(`/api/matrix/rooms/${encodeURIComponent(roomId)}/event/${encodeURIComponent(eventId)}`, { homeserver });
     const response = await fetch(url, { headers: buildHeaders(accessToken) });
-    await throwIfNotOk(response, 'Failed to get event');
+    await throwIfNotOk(response, $t('lib.matrix-api.matrixApi.13'));
     return response.json();
   },
 
@@ -376,7 +376,7 @@ export const matrixApi = {
       { homeserver, limit: options.limit || 30, from: options.from }
     );
     const res = await fetch(url, { headers: buildHeaders(accessToken) });
-    await throwIfNotOk(res, 'Failed to get thread relations');
+    await throwIfNotOk(res, $t('lib.matrix-api.matrixApi.14'));
     return res.json();
   },
 
@@ -391,7 +391,7 @@ export const matrixApi = {
       { homeserver, userId }
     );
     const res = await fetch(url, { headers: buildHeaders(accessToken) });
-    await throwIfNotOk(res, 'Failed to get read marker');
+    await throwIfNotOk(res, $t('lib.matrix-api.matrixApi.15'));
     return res.json();
   },
 
@@ -411,7 +411,7 @@ export const matrixApi = {
       headers: buildHeaders(accessToken, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({ event_id: eventId }),
     });
-    await throwIfNotOk(res, 'Failed to set read marker');
+    await throwIfNotOk(res, $t('lib.matrix-api.matrixApi.16'));
   },
 
   /**
@@ -434,20 +434,20 @@ export const matrixApi = {
       headers: buildHeaders(accessToken, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({ eventId }),
     });
-    await throwIfNotOk(res, 'Failed to send read receipt');
+    await throwIfNotOk(res, $t('lib.matrix-api.matrixApi.17'));
   },
 
   getRoomMembers: async (homeserver: string, accessToken: string, roomId: string): Promise<MatrixMembersResponse> => {
     const url = buildMatrixUrl(`/api/matrix/rooms/${encodeURIComponent(roomId)}/members`, { homeserver });
     const res = await fetch(url, { headers: buildHeaders(accessToken) });
-    await throwIfNotOk(res, 'Failed to get members');
+    await throwIfNotOk(res, $t('lib.matrix-api.matrixApi.18'));
     return res.json();
   },
 
   getRoomState: async (homeserver: string, accessToken: string, roomId: string): Promise<MatrixRoomStateEvent[]> => {
     const url = buildMatrixUrl(`/api/matrix/rooms/${encodeURIComponent(roomId)}/state`, { homeserver });
     const res = await fetch(url, { headers: buildHeaders(accessToken) });
-    await throwIfNotOk(res, 'Failed to get room state');
+    await throwIfNotOk(res, $t('lib.matrix-api.matrixApi.19'));
     return res.json();
   },
 
@@ -488,7 +488,7 @@ export const matrixApi = {
       headers: { 'Authorization': `Bearer ${accessToken}` },
       body: formData,
     });
-    await throwIfNotOk(res, 'Failed to upload media');
+    await throwIfNotOk(res, $t('lib.matrix-api.matrixApi.20'));
     return res.json();
   },
 
@@ -527,7 +527,7 @@ export const matrixApi = {
       headers: buildHeaders(accessToken, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(messageBody),
     });
-    await throwIfNotOk(res, 'Failed to send message');
+    await throwIfNotOk(res, $t('lib.matrix-api.matrixApi.21'));
     return res.json();
   },
 
@@ -577,7 +577,7 @@ export const matrixApi = {
       headers: buildHeaders(accessToken, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(reason ? { reason } : {}),
     });
-    await throwIfNotOk(res, 'Failed to delete message');
+    await throwIfNotOk(res, $t('lib.matrix-api.matrixApi.22'));
     return res.json();
   },
 };

@@ -178,7 +178,7 @@ async function ensureParameterPlugin(request: NextRequest) {
   const template = await consoleApi(request, '/v1/wasm-plugins/transformer');
   if (!isRecord(template) || typeof template.imageRepository !== 'string') throw new McpManagementError($t('lib.server.mcp-management.ensureParameterPlugin.2'), 503);
   await consoleApi(request, '/v1/wasm-plugins', 'POST', { ...template, version: undefined, name: PARAMETER_PLUGIN, builtIn: false,
-    title: 'AgentTeams MCP upstream parameters', description: 'Scoped MCP backend headers after Consumer authentication', phase: 'AUTHZ', priority: 10 });
+    title: $t('lib.server.mcp-management.ensureParameterPlugin.3'), description: $t('lib.server.mcp-management.ensureParameterPlugin.4'), phase: 'AUTHZ', priority: 10 });
 }
 
 async function applyGateway(request: NextRequest, record: ManagedMcpRecord) {

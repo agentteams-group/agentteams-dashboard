@@ -146,12 +146,12 @@ export function ChatRoomHeader({
             )}
             <span className="inline-flex shrink-0 items-center gap-1" title={$t('components.dashboard.sections.chat.components.ChatRoomHeader.ChatRoomHeader.3')}>
               <UserCheck className="w-3 h-3 text-emerald-500" />
-              {team.readyWorkers}/{team.totalWorkers} Worker
+              {team.readyWorkers}/{team.totalWorkers} {$t('components.dashboard.sections.chat.components.ChatRoomHeader.ChatRoomHeader.8')}
             </span>
             {team.leaderName && (
               <>
                 <span aria-hidden="true" className="shrink-0 text-muted-foreground/60">·</span>
-                <span className="shrink-0 truncate text-muted-foreground">Leader {team.leaderName}</span>
+                <span className="shrink-0 truncate text-muted-foreground">{$t('components.dashboard.sections.chat.components.ChatRoomHeader.ChatRoomHeader.9')} {team.leaderName}</span>
               </>
             )}
           </div>

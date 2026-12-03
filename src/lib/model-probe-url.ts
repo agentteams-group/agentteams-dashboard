@@ -5,7 +5,7 @@ import { $t } from '@/lib/i18n';
 
 export class ModelProbeUrlError extends Error {
   constructor(reason: string) {
-    super(`Base URL rejected: ${reason}`);
+    super($t('lib.model-probe-url.ModelProbeUrlError.1', reason));
     this.name = 'ModelProbeUrlError';
   }
 }

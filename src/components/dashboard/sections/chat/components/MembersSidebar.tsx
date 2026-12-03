@@ -12,7 +12,7 @@ interface MembersPanelProps {
   senderStatusMap: Record<string, WorkerSessionState>;
 }
 
-/** 房间成员 body（无面板外框）：数据 = Matrix room members + Worker 心跳。 */
+/** Room members body (no panel frame): data = Matrix room members + Worker heartbeats. */
 export function MembersPanel({ roomMembers, senderStatusMap }: MembersPanelProps) {
   const runtimeMap = useRuntimeMap();
   const humanNames = useHumanNames();
@@ -39,8 +39,8 @@ export function MembersPanel({ roomMembers, senderStatusMap }: MembersPanelProps
               <span className="relative inline-flex shrink-0">
                 <AccountAvatar kind={workerName ? 'agent' : 'human'} name={workerName || humanNames[member.userId] || member.userId.split(':')[0].replace(/^@/, '')}
                   label={member.displayName} className="size-6" fallbackClassName={`text-xs ${color}`} />
-                {/* A17（9/19）：成员列表头像角落状态灯（与消息头像同款
-                    WorkerSessionCornerDot；人类成员无映射不显）。 */}
+                {/* A17 (9/19): status light at the avatar corner in the member list (same as message avatars
+                    WorkerSessionCornerDot; human members have no mapping and show none). */}
                 {senderStatusMap[member.userId] && (
                   <WorkerSessionCornerDot state={senderStatusMap[member.userId]} ringClassName="ring-card" />
                 )}

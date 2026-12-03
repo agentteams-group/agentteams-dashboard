@@ -5,6 +5,7 @@ import { higressErrorResponse, higressProxyErrorResponse } from '../proxy-helper
 import { requireHigressConsoleAccess } from '../access';
 import { validateAiRoutePayload } from '@/lib/higress-api';
 import { isRecord, unwrapData } from '../helpers';
+import { $t } from '@/lib/i18n';
 
 function getRoutes(body: unknown): unknown[] {
   const data = unwrapData(body);
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ routes: getRoutes(body), fallbackConfigWritable: isRecord(body) && body.fallbackConfigWritable === true });
   } catch (err: unknown) {
-    return higressProxyErrorResponse(err, 'Failed to list routes');
+    return higressProxyErrorResponse(err, $t('app.api.higress.ai-routes.route.GET.1'));
   }
 }
 
@@ -54,6 +55,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(unwrapData(resBody) ?? body, { status: 201 });
   } catch (err: unknown) {
-    return higressProxyErrorResponse(err, 'Failed to create route');
+    return higressProxyErrorResponse(err, $t('app.api.higress.ai-routes.route.POST.1'));
   }
 }

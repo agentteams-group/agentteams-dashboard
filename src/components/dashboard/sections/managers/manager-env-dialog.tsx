@@ -1,9 +1,9 @@
 'use client';
 
-// Manager Env 弹窗：复用 Worker 的 kv 行编辑器（同校验：变量名格式 / 重复 /
-// NUL）。保存为整表替换。
+// Manager Env dialog: reuses the Worker's kv row editor (same validation: variable name format / duplicates /
+// NUL). Save replaces the whole table.
 //
-// 入口以 Controller 返回的 envEditable 为准；保存后由详情面板回读确认。
+// The entry follows envEditable returned by the Controller; after saving, the detail panel reads back to confirm.
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -43,7 +43,7 @@ export function ManagerEnvDialog({
     setInitMarker(managerName);
     setDraft(value);
   }
-  // 每次打开都从当前 spec 重新起稿（取消后重开不留上次未保存的改动）。
+  // Re-draft from the current spec on each open (unsaved changes don't persist after cancel and reopen).
   if (wasOpen !== open) {
     setWasOpen(open);
     if (open) {

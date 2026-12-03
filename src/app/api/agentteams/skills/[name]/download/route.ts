@@ -187,7 +187,7 @@ export async function GET(
 
     return serveZip(name, zipSync(entries));
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.skills.name.download.route.GET.7');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

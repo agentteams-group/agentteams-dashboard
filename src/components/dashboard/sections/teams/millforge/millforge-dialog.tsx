@@ -1,9 +1,9 @@
 'use client';
 
-// 团队详情抽屉「千锻」对话框——顶层四 tab：注入（源/模板/编译预览/注入面板）/
-// 自定义团队 / 模块更新（三平面，团队面默认当前团队）/ 注入历史。
-// mapping 默认按该团队现有成员（leaderName + workerNames）预填；注入成功
-// 静默刷新抽屉数据。无新页面/路由。
+// Team detail drawer Millforge (「千锻」) dialog — four top-level tabs: inject (source/template/compile preview/injection panel) /
+// custom team / module updates (three planes, the team plane defaults to the current team) / injection history.
+// mapping is prefilled by default from the team's existing members (leaderName + workerNames); after a successful injection
+// drawer data refreshes silently. No new page/route.
 
 import { useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
@@ -143,7 +143,7 @@ export function MillforgeDialog({
   team: TeamResponse;
   workers: WorkerResponse[];
   canInstall: boolean;
-  /** 新建 Worker 行的模型候选（父级模型目录；空 = 纯自由输入）。 */
+  /** Model candidates for new Worker rows (parent model catalog; empty = pure free input). */
   modelAliases?: readonly string[];
   onOpenChange: (_open: boolean) => void;
   onInjected?: () => void;

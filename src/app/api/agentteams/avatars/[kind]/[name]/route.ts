@@ -66,12 +66,12 @@ export async function PUT(request: NextRequest, { params }: Params) {
     if (isPreset) {
       const { preset } = JSON.parse(data.toString('utf8'));
       const { presets } = await readAvatarCatalog(kind);
-      if (!presets.some(entry => entry.id === preset)) throw new Error('Invalid preset');
+      if (!presets.some(entry => entry.id === preset)) throw new Error($t('app.api.agentteams.avatars.kind.name.route.PUT.7'));
       image = await readAvatarPreset(preset);
     } else {
       const source = sharp(data, { animated: true, limitInputPixels: 16_000_000 });
       const { format, pages = 1, width, height, pageHeight, delay, loop } = await source.metadata();
-      if (!format || !AVATAR_IMAGE_TYPES.includes(`image/${format}`)) throw new Error('Invalid image');
+      if (!format || !AVATAR_IMAGE_TYPES.includes(`image/${format}`)) throw new Error($t('app.api.agentteams.avatars.kind.name.route.PUT.8'));
       if (pages > 1) {
         if (pages > 120 || width * (pageHeight ?? height) * pages > 16_000_000) {
           return NextResponse.json({ error: $t('app.api.agentteams.avatars.kind.name.route.PUT.5') }, { status: 400 });

@@ -99,7 +99,7 @@ export function HumanSyncPanel({ humanName }: { humanName: string }) {
           </SyncRow>
           {data.updatedBy && <SyncRow label={$t('components.dashboard.sections.humans.human-sync-panel.HumanSyncPanel.9')}>{data.updatedBy}</SyncRow>}
           <div className="flex justify-between gap-3 py-1 border-b border-border/50">
-            <span className="text-muted-foreground shrink-0">Manifest ETag</span>
+            <span className="text-muted-foreground shrink-0">{$t('components.dashboard.sections.humans.human-sync-panel.HumanSyncPanel.13')}</span>
             <div className="flex items-center gap-1 min-w-0 max-w-[65%]">
               <span className="font-mono text-xs truncate">{humanSyncEtagLabel(data.etag)}</span>
               {data.etag && <CopyButton text={data.etag} />}

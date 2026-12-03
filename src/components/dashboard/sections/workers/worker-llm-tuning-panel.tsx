@@ -1,8 +1,8 @@
 'use client';
 
-// LLM 调优面板（#146 缺口 3）。
-// 读回显：GET /api/v1/workers/{name}；保存：PUT /api/v1/workers/{name}（字段级 diff）。
-// 归属层级：Worker 覆盖 → 团队默认 → QwenPaw registry 默认（见 src/lib/llm-tuning.ts）。
+// LLM tuning panel (#146 gap 3).
+// Read display: GET /api/v1/workers/{name}; save: PUT /api/v1/workers/{name} (field-level diff).
+// Precedence: Worker override → team default → QwenPaw registry default (see src/lib/llm-tuning.ts).
 
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Check, Loader2, RotateCcw } from 'lucide-react';
@@ -41,8 +41,8 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
     }
   }, [workerName]);
 
-  // 宿主以 key={worker.name} 重挂载本组件（编辑态随卸载清零）。延迟一个宏任务
-  // 调用 load，避免 effect 同步阶段进入 load 的 setState 链
+  // The host remounts this component with key={worker.name} (edit state cleared on unmount). Delay load by one
+  // macrotask to avoid entering load's setState chain in the effect's synchronous phase
   // （react-hooks/set-state-in-effect）。
   useEffect(() => {
     const timer = setTimeout(() => void load(), 0);
@@ -63,7 +63,7 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
     setSaveMsg(null);
     try {
       await agentteamsApi.updateWorker(workerName, diff);
-      // 本地落值（= 服务端合并结果）：不依赖 PUT 回显形状。
+      // Apply values locally (= server merge result): doesn't depend on the PUT echo shape.
       setCurrent((prev) => (prev ? { ...prev, ...diff } : prev));
       setDraft((prev) => (prev ? { ...prev, ...diff } : prev));
       setSaveMsg({ kind: 'ok', text: $t('components.dashboard.sections.workers.worker-llm-tuning-panel.WorkerLlmTuningPanel.2') });

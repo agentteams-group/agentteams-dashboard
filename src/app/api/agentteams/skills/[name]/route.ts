@@ -64,7 +64,7 @@ export async function GET(
 
     return NextResponse.json({ skill: metadata, files });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.skills.name.route.GET.4');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }
@@ -125,7 +125,7 @@ export async function PUT(
 
     return NextResponse.json({ success: true, ...updated });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.skills.name.route.PUT.6');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }
@@ -174,7 +174,7 @@ export async function DELETE(
 
     return NextResponse.json({ success: true });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.skills.name.route.DELETE.5');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

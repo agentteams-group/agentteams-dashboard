@@ -3,16 +3,16 @@
 import { apiUrl } from '@/lib/api-base';
 import { workerDisplayName } from '@/lib/worker-display-name';
 
-// Worker 详情面板（F7 唯一实现）：WorkerDrawer 与「团队与Agent」页内联详情
-// 共用本组件。对齐工作台插件 WorkerDetailPane：
-// - 状态叙述 + 心跳/最近活动/在跑任务/上次运行/上次完成/loop 预算（D2）；
-// - 竖向配置标签页；只挂载当前分区，编辑模型仍使用确认弹窗；
-// - 「会话」页：WorkerChatsPanel showKindTabs —— 会话/子代理会话双 tab；
-// - 生命周期动作：唤醒 / 休眠 / 重启 / Ensure Ready（仅 Pending/Stopped，
-//   404 → 隐藏）/ Tracing（Langfuse 外链，仅 L1）/ 删除（仅 L1，D8 409
-//   团队占用走友好文案）/ CoPaw 升级；
-// - 头部「私聊」按钮（D1）：复用 dmTargetFor；onDm 缺省回落 hash 导航。
-// 网关探测（WorkerEnvCard 内）、编辑弹窗等均为既有组件复用，不重复实现。
+// Worker detail panel (F7 single implementation): shared by WorkerDrawer and the inline detail on the "Teams & Agents"
+// page. Aligned with the workbench plugin's WorkerDetailPane:
+// - status narrative + heartbeat/last activity/running tasks/last run/last finish/loop budget (D2);
+// - vertical config tabs; only the current section is mounted, model editing still uses a confirm dialog;
+// - "Sessions" tab: WorkerChatsPanel showKindTabs: sessions/subagent sessions dual tabs;
+// - lifecycle actions: wake / sleep / restart / Ensure Ready (Pending/Stopped only,
+//   404 → hidden) / Tracing (Langfuse external link, L1 only) / delete (L1 only, D8 409
+//   team occupancy gets friendly text) / CoPaw upgrade;
+// - header "direct message" button (D1): reuses dmTargetFor; without onDm falls back to hash navigation.
+// Gateway probe (inside WorkerEnvCard), edit dialogs etc. reuse existing components, not reimplemented.
 
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -104,11 +104,11 @@ export type WorkerDetailPanelProps = {
   modelOptions: ModelSelectionOption[];
   sessionIssue?: string | null;
   userLevel: number;
-  /** 提供后头部显示「关闭」按钮（抽屉场景）；内联页面不传。 */
+  /** When provided, the header shows a "close" button (drawer case); inline pages do not pass it. */
   onClose?: () => void;
-  /** 私聊跳转；缺省时回落 hash 导航（roomHash / chat 首页）。 */
+  /** DM navigation; falls back to hash navigation when omitted (roomHash / chat home). */
   onDm?: (_mxid: string, _roomId?: string) => void;
-  /** 根节点附加 class（内联页面用 min-h-0 flex-1 参与父级 flex 布局）。 */
+  /** Extra class for the root node (inline pages use min-h-0 flex-1 to join the parent flex layout). */
   className?: string;
   initialTab?: string;
   chrome?: 'full' | 'section';
@@ -159,12 +159,12 @@ export function WorkerDetailPanel({
       const next = await fetchWorkerDetail(workerName, { force });
       setDetail(next);
     } catch {
-      // 读取失败时保留卡片快照，不阻塞抽屉
+      // Keep the card snapshot on read failure; do not block the drawer
     }
   }, [workerName]);
 
   useEffect(() => {
-    // 状态或运行时变化时刷新详情；列表轮询仅更换对象引用不触发读取。
+    // Refresh details on status or runtime changes; list polling only swapping object references does not trigger a read.
     let alive = true;
     setEnsureReadyUnsupported(false);
     setLoopStatus(null);
@@ -178,7 +178,7 @@ export function WorkerDetailPanel({
     };
   }, [workerName, worker.phase, worker.runtime, worker.state]);
 
-  // loop 预算：按 1:1 Worker 房间 session 查激活 loop；404/失败 → 整行不显。
+  // loop budget: look up the active loop by the 1:1 Worker room session; 404/failure → hide the whole row.
   useEffect(() => {
     if (!view?.roomID) return;
     let alive = true;
@@ -201,7 +201,7 @@ export function WorkerDetailPanel({
     };
   }, [workerName, view?.roomID]);
 
-  // Tracing 跳转目标：可观测配置里的浏览器访问地址（publicUrl > langfuseUrl）。
+  // Tracing target: the browser access address in observability config (publicUrl > langfuseUrl).
   useEffect(() => {
     if (userLevel < 3) {
       setTracingUrl(null);
@@ -497,14 +497,14 @@ export function WorkerDetailPanel({
               }}
             >
               <Rocket className="mr-1 h-3 w-3" />
-              Ensure Ready
+              {$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.70')}
             </Button>
           )}
           {tracingUrl && (
             <Button size="sm" variant="outline" className="text-xs" asChild>
               <a href={tracingUrl} target="_blank" rel="noopener noreferrer">
                 <Activity className="mr-1 h-3 w-3" />
-                Tracing
+                {$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.71')}
               </a>
             </Button>
           )}
@@ -537,7 +537,7 @@ export function WorkerDetailPanel({
           <Row label={$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.48')} value={view.image || $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.49')} />
           <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>{$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.50')}</Button>
         </section>
-        {/* 状态区 */}
+        {/* Status area */}
         <section className="space-y-1.5 rounded-lg border p-2.5" aria-label={$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.51')}>
           <p className="text-xs text-foreground/80" title={buildStatusNarrative(view, now)}>
             {buildStatusNarrative(view, now)}

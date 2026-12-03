@@ -1,6 +1,7 @@
 // GET/PUT /api/matrix/rooms/[roomId]/read-marker - Read/set the m.fully_read account data
 import { NextRequest, NextResponse } from 'next/server';
 import { getMatrixHomeserver, getAccessToken, proxyToMatrix } from '../../../proxy-helper';
+import { $t } from '@/lib/i18n';
 
 interface AccountDataTarget {
   homeserver: string;
@@ -13,7 +14,7 @@ function buildAccountDataTarget(request: NextRequest, roomId: string): AccountDa
   const accessToken = getAccessToken(request);
   const userId = request.nextUrl.searchParams.get('userId');
   if (!userId) {
-    throw new Error('Missing userId parameter');
+    throw new Error($t('app.api.matrix.rooms.roomId.read-marker.route.buildAccountDataTarget.1'));
   }
   const encodedRoomId = encodeURIComponent(roomId);
   const encodedUserId = encodeURIComponent(userId);
@@ -36,7 +37,7 @@ export async function GET(
       forwardBody: false,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.matrix.rooms.roomId.read-marker.route.GET.1');
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }
@@ -50,7 +51,7 @@ export async function PUT(
     const target = buildAccountDataTarget(request, roomId);
     const body = await request.json();
     if (typeof body?.event_id !== 'string' || !body.event_id.trim()) {
-      return NextResponse.json({ error: 'Missing event_id' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.matrix.rooms.roomId.read-marker.route.PUT.1') }, { status: 400 });
     }
     const headers = new Headers(request.headers);
     headers.set('content-type', 'application/json');
@@ -64,7 +65,7 @@ export async function PUT(
       forwardBody: true,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.matrix.rooms.roomId.read-marker.route.PUT.2');
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

@@ -33,12 +33,12 @@ export async function GET(
     return NextResponse.json({ error: $t('app.api.agentteams.workers.name.files.download.route.GET.1') }, { status: 400 });
   }
 
-  // B1（维护者 1.2.4 联调验收报告）：文件下载是独立漏口——原先只查 key 前缀，
-  // 受限用户（L2 团队范围 / L3 只读指定 Worker）可绕过 Worker 可见性取任意
-  // 本 Worker 文件（含 credentials.yaml）。双门：
-  // ① 服务端 RBAC（与 workers 主路由同引擎）：可见性由会话身份判定；
-  // ② 敏感文件过滤（对齐插件 _kb_is_sensitive 共享定义）：统一 404，
-  //    不暴露存在性。
+  // B1 (maintainer 1.2.4 integration acceptance report): file download was a separate hole: it only checked the key prefix,
+  // so restricted users (L2 team scope / L3 read-only designated Workers) could bypass Worker visibility and fetch any
+  // file of this Worker (including credentials.yaml). Two gates:
+  // (1) server-side RBAC (same engine as the main workers route): visibility decided by session identity;
+  // (2) sensitive file filter (aligned with the plugin's shared _kb_is_sensitive definition): uniform 404,
+  //    existence not revealed.
   const denied = await enforceServerSideRbac(request, 'view', 'worker', name);
   if (denied) return denied;
 

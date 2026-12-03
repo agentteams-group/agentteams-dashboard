@@ -69,7 +69,7 @@ function issueText(issue: AccessIssue): string {
   }
 }
 
-/** validateAccessPath 的原因码 → 行内提示（与保存门的校验同一来源）。 */
+/** validateAccessPath reason codes → inline hints (same source as the save gate validation). */
 function pathProblemText(reason: string): string {
   switch (reason) {
     case 'not_files':
@@ -347,7 +347,7 @@ export function HumanWorkspaceAccessDialog({
 
   const grants = draft.grants ?? [];
   const restrictions = draft.restrictions ?? [];
-  // 团队列表读不到时不做 unknown_team 判定（缓存不完整 ≠ 团队不存在）。
+  // No unknown_team check when the team list cannot be read (incomplete cache ≠ team does not exist).
   const teamCatalog =
     teamsLoading || teamsError ? null : teamNames.length > 0 ? teamNames : null;
   const issues = validateAccess(draft, teamCatalog);

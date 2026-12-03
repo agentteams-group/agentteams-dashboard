@@ -8,7 +8,7 @@ import { useUpdateWorker } from '@/hooks/use-agentteams-mutations';
 import type { WorkerResponse } from '@/lib/agentteams-api';
 import { $t } from '@/lib/i18n';
 
-/** 环境变量与网关：env 编辑保存（PUT 合并语义）+ 网关探测。 */
+/** Environment variables and gateway: env edit and save (PUT merge semantics) + gateway probe. */
 export function WorkerEnvCard({ worker, onSaved }: { worker: WorkerResponse; onSaved?: () => void }) {
   const updateWorker = useUpdateWorker();
   const initial = worker.envEditable ? worker.env ?? {} : {};

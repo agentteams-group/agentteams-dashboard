@@ -1,31 +1,31 @@
 'use client';
 
 /**
- * Agent「此刻在做什么」悬浮卡（方案 v3 C-5）。
+ * Agent "what it is doing right now" hover card (proposal v3 C-5).
  *
- * 为什么单独成文件：MessageBubble 只管一条消息怎么摆，这张卡的内容全是
- * 「这个 Agent 此刻的运行事实」——Controller 心跳状态、本房间工作流节点、
- * HITL 待确认。让它自己订阅 store/hook，就不必给 MessageBubble 加 prop：
- * 加 prop 就得改 ChatRoom 的传参，而 C-3 刚交付的答复契约（onSendConfirmation
- * 四参签名）正挂在那条链上。
+ * Why a separate file: MessageBubble only handles how one message is laid out, while this card is all
+ * "runtime facts about this Agent right now": Controller heartbeat status, this room's workflow nodes,
+ * and pending HITL confirmations. Letting it subscribe to stores/hooks itself avoids adding props to MessageBubble:
+ * adding props means changing what ChatRoom passes, and the reply contract C-3 just delivered (the four-argument
+ * onSendConfirmation signature) hangs on that very chain.
  *
- * 挂载条件：只有带 workerName 的头像（= 某个 Worker 发的消息）才挂。人类发送者
- * 和「我自己」的消息本来就没有运行时可报、头像也不可点，多包一层只会造出
- * 按不到的焦点位。
+ * Mount condition: only avatars with a workerName (= messages sent by a Worker) mount it. Human senders
+ * and "my own" messages have no runtime to report and their avatars are not clickable; wrapping them would only create
+ * focus stops that cannot be activated.
  *
- * 诚实性（本卡最重要的一条）：老版本 Controller 不回报 agentStatus /
- * runningTaskCount / lastRunAt / lastFinishAt（`useWorkerAgentStatusMap` 的
- * 注释写明「all fields undefined → falls back to typing + message age」）。
- * 因此：哪一项没有数据就少渲染那一行，绝不写「未知工具」这类填充话术；四项
- * 全缺时整张卡退化成一句「这个服务端没有回报该 Agent 的运行状态」。
- * 任务名同理：TaskEntry 没有「按 Agent 归属」的字段，能归属的只有
- * `steps[].assignedTo`（WorkflowItem）；对不上就退回房间级任务，并在标签上
- * 明写「本房间当前」，不假装那是这个 Agent 的节点。
+ * Honesty (the most important rule for this card): old Controller versions do not report agentStatus /
+ * runningTaskCount / lastRunAt / lastFinishAt (the `useWorkerAgentStatusMap`
+ * comment states "all fields undefined → falls back to typing + message age").
+ * So: any item without data simply drops its row, and filler such as "unknown tool" is never written; if all four
+ * are missing, the whole card degrades to a single line, "this server did not report the Agent's run status".
+ * Same for task names: TaskEntry has no "owned by Agent" field; the only attributable thing is
+ * `steps[].assignedTo` (WorkflowItem). When nothing matches, fall back to the room-level task and say so in the label
+ * ("current in this room"), without pretending it is this Agent's node.
  *
- * 交互：hover 或键盘聚焦头像打开，Esc / 移出 / 点到别处关闭。卡挂在
- * `PopoverAnchor` 上而不是 `PopoverTrigger` 上 —— Trigger 会在按钮的 click 上
- * 叠一层「开合卡片」，触屏下点头像就得两下才生效；Anchor 只负责定位，头像
- * 原有的「打开该 Worker 的只读会话」这一点没动。
+ * Interaction: opens on hover or keyboard focus of the avatar; closes on Esc / pointer leave / outside click. The card hangs
+ * on `PopoverAnchor` rather than `PopoverTrigger`: Trigger would layer "toggle the card" onto
+ * the button's click, so on touch screens tapping the avatar would take two taps; Anchor only positions, and the avatar's
+ * existing "open this Worker's read-only sessions" behavior is untouched.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -48,21 +48,21 @@ import type { StatusToken } from '@/lib/status-tokens';
 import { tasksHash } from '@/lib/nav-hash';
 import { $t } from '@/lib/i18n';
 
-/** 指针从头像移到卡片之间留一点余量，否则鼠标一走到卡上就关了。 */
+/** Leaves some slack while the pointer moves from avatar to card, otherwise it closes as soon as the mouse heads over. */
 const HOVER_CLOSE_GRACE_MS = 150;
 
-/** 卡片里的一行（标签 + 已组好中文措辞的值）；没有数据的行不会进数组。 */
+/** One row in the card (label + already-worded value); rows without data never enter the array. */
 export interface PresenceRow {
   label: string;
   value: string;
-  /** 行尾徽章文字（可选）。 */
+  /** Trailing badge text (optional). */
   badge?: string;
-  /** 徽章用语义状态 token 配色，缺省按 info。 */
+  /** Badge colored with semantic status tokens; defaults to info. */
   token?: StatusToken;
   /**
-   * 归属降级标记（可选，固定 info 配色）：这一行的数据不是按 Agent 归属来的。
-   * 波二出口判据是「降级全部有徽标」，所以只写「本房间当前」的文案不算过关——
-   * 扫一眼行尾就得能看出这是房间的数据、不是这个 Agent 的。
+   * Attribution downgrade marker (optional, fixed info color): this row's data is not attributed per Agent.
+   * The wave-two exit criterion is "every downgrade has a badge", so wording like "current in this room" alone does not pass:
+   * a glance at the row end must show that this is the room's data, not this Agent's.
    */
   scopeBadge?: { label: string; title: string };
 }
@@ -72,7 +72,7 @@ const ROOM_SCOPE_BADGE = {
   get title() { return $t('components.dashboard.sections.chat.agent-presence-card.ROOM_SCOPE_BADGE.2'); },
 };
 
-/** 当前节点/任务名。scope 决定标签措辞，不骗用户。 */
+/** Current node/task name. scope decides the label wording; do not mislead the user. */
 export interface PresenceNode {
   scope: 'agent' | 'room';
   title: string;
@@ -104,7 +104,7 @@ const NODE_STATUS_ZH: Record<string, string> = {
   get queued() { return $t('components.dashboard.sections.chat.agent-presence-card.NODE_STATUS_ZH.17'); },
 };
 
-/** Controller 心跳的 agentStatus 取值（idle/running/disabled）。 */
+/** agentStatus values from the Controller heartbeat (idle/running/disabled). */
 const AGENT_STATUS_ZH: Record<string, string> = {
   get waiting_user() { return $t('components.dashboard.sections.chat.agent-presence-card.AGENT_STATUS_ZH.1'); },
   get running() { return $t('components.dashboard.sections.chat.agent-presence-card.AGENT_STATUS_ZH.2'); },
@@ -131,8 +131,8 @@ function normalize(value: string | undefined): string {
 }
 
 /**
- * 节点责任人是否就是这个 Worker。上游有两种写法：显示名（`designer`）和
- * Matrix 形态（`@designer:server`），后者取 localpart 再比。
+ * Whether the node assignee is this Worker. Upstream writes it two ways: display name (`designer`) and
+ * Matrix form (`@designer:server`); for the latter compare the localpart.
  */
 export function assignedToMatches(assignedTo: string | undefined, workerName: string): boolean {
   const a = normalize(assignedTo);
@@ -162,7 +162,7 @@ function nodeBadge(status: string | undefined): string {
   return NODE_STATUS_ZH[s] ?? (s || $t('components.dashboard.sections.chat.agent-presence-card.nodeBadge.1'));
 }
 
-/** 这个 Agent 名下的节点：优先仍在执行的那一个，其次它名下第一条。 */
+/** Nodes under this Agent: prefer one still executing, otherwise the first one under its name. */
 export function pickAgentNode(
   steps: readonly WorkflowItem[],
   workerName: string,
@@ -175,18 +175,18 @@ export function pickAgentNode(
 }
 
 export interface PresenceRowInput {
-  /** Controller 心跳里的该 Agent 状态；老服务端整片缺失。 */
+  /** This Agent's status in the Controller heartbeat; entirely missing on old servers. */
   status?: WorkerAgentStatusInfo & { phase?: string };
   node?: PresenceNode | null;
-  /** 这个 Agent 引起的待确认工具名。 */
+  /** Names of tools pending confirmation that this Agent triggered. */
   pendingToolName?: string | null;
   now: number;
 }
 
 /**
- * 四行数据的装配规则：缺项即少一行。
- * 「当前工具」这一位只在真的有工具名（HITL 待确认）时才叫工具；
- * 否则退成心跳回报的运行时信息，两者都没有就不出现这一行。
+ * Assembly rule for the four rows: a missing item means one row fewer.
+ * The "current tool" slot is only called a tool when there really is a tool name (HITL pending);
+ * otherwise it falls back to runtime info reported by the heartbeat, and with neither the row does not appear.
  */
 export function buildPresenceRows({
   status,
@@ -228,22 +228,22 @@ export function buildPresenceRows({
 }
 
 export interface AgentPresenceCardProps {
-  /** 该条消息发送者的 MXID：心跳状态表与 HITL 都按它归人。 */
+  /** MXID of this message's sender: both the heartbeat status table and HITL attribute people by it. */
   sender: string;
-  /** 拥有这条消息的 Worker 名；空 = 人类/未知发送者，不挂卡。 */
+  /** Name of the Worker that owns this message; empty = human/unknown sender, no card. */
   workerName?: string;
-  /** 头像旁的显示名，卡片标题沿用，避免两处不同叫法。 */
+  /** Display name next to the avatar; the card title reuses it so the two places do not differ. */
   senderLabel: string;
-  /** ChatRoom 已算好的三态会话点；仅在服务端没回报阶段时作补充说明。 */
+  /** Three-state session dot already computed by ChatRoom; only a supplementary hint when the server reports no phase. */
   senderStatus?: WorkerSessionState | null;
-  /** 头像本体（MessageBubble 里那个按钮，点击行为原封不动）。 */
+  /** The avatar itself (the button in MessageBubble; click behavior unchanged). */
   children: ReactNode;
 }
 
 /**
- * 外层只决定「挂不挂」，不碰任何订阅：人类发送者直接原样输出 children，
- * 于是 MessageBubble 挂载这张卡不带 react-query 依赖（QueryClientProvider
- * 缺失的旧测试页不会被拖下水）。
+ * The outer layer only decides "mount or not" and touches no subscriptions: human senders get children as-is,
+ * so MessageBubble mounting this card carries no react-query dependency (old test pages lacking a
+ * QueryClientProvider are not dragged down).
  */
 export function AgentPresenceCard({
   sender,
@@ -271,18 +271,18 @@ interface HostProps extends Required<Pick<AgentPresenceCardProps, 'sender' | 'wo
 }
 
 /**
- * 交互外壳：只管开合，不订阅任何数据。
+ * Interaction shell: only manages open/close, subscribes to no data.
  *
- * 卡片内容（`PresenceCard`）只在打开时才挂载，所以心跳查询、任务表和项目
- * overlay 这些 react-query 订阅都发生在用户真的看了这一眼之后——常驻在每条
- * 消息的头像上不现实（一个房间几十条消息就是几十份订阅）。
+ * The card content (`PresenceCard`) mounts only when open, so react-query subscriptions such as the heartbeat query,
+ * task table and project overlay happen only after the user actually takes a look: keeping them permanently on every
+ * message avatar is not practical (dozens of messages in a room means dozens of subscriptions).
  */
 function PresenceCardHost({ sender, workerName, senderLabel, senderStatus, children }: HostProps) {
   const [open, setOpen] = useState(false);
   /**
-   * 打开来源：键盘打开才把焦点送进卡片，hover 打开时抢焦点会很吵。
-   * 用 state 不用 ref——它直接决定卡片渲染时的 autoFocus，而渲染期读 ref
-   * 是 react-hooks/refs 的 error（本仓该规则不容豁免）。
+   * Open source: focus moves into the card only for keyboard opens; stealing focus on hover would be noisy.
+   * Uses state, not a ref: it directly decides autoFocus when the card renders, and reading a ref during render
+   * is a react-hooks/refs error (this repo grants no exemption from that rule).
    */
   const [openedBy, setOpenedBy] = useState<'pointer' | 'keyboard'>('pointer');
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -314,7 +314,7 @@ function PresenceCardHost({ sender, workerName, senderLabel, senderStatus, child
     [cancelClose],
   );
 
-  // 外壳可能在计时器还挂着时被卸载（切房间、消息被 m.replace 重排）。
+  // The shell may be unmounted while a timer is still pending (room switch, messages reordered by m.replace).
   useEffect(() => cancelClose, [cancelClose]);
 
   return (
@@ -335,13 +335,13 @@ function PresenceCardHost({ sender, workerName, senderLabel, senderStatus, child
           onMouseLeave={scheduleClose}
           onFocus={() => openBy('keyboard')}
           onBlur={(event) => {
-            // 键盘打开后 Radix 把焦点交给卡片里的链接，头像的 blur 不算「离开」。
+            // After a keyboard open Radix gives focus to the link inside the card; the avatar's blur does not count as "leaving".
             const next = event.relatedTarget as Node | null;
             if (next && contentRef.current?.contains(next)) return;
             scheduleClose();
           }}
-          // 触屏/鼠标点头像仍是原来那一下（打开该 Worker 的只读会话）：
-          // 卡片跟着叠在上面只会挡住面板，所以点下去就把卡关掉。
+          // Touch/mouse clicks on the avatar still do what they did (open this Worker's read-only sessions):
+          // a card stacked on top would only block the panel, so a press closes the card.
           onClick={closeNow}
         >
           {children}
@@ -369,21 +369,21 @@ interface PresenceCardContentProps {
   workerName: string;
   senderLabel: string;
   senderStatus?: AgentPresenceCardProps['senderStatus'];
-  /** 键盘打开时把焦点交给卡内链接，鼠标 hover 不抢焦点。 */
+  /** Give focus to the in-card link on keyboard open; mouse hover does not steal focus. */
   autoFocusLink: boolean;
   contentRef: RefObject<HTMLDivElement | null>;
-  /** 指针移进卡片：取消待关闭计时。 */
+  /** Pointer entered the card: cancel the pending close timer. */
   onArrive: () => void;
-  /** 指针移出 / 焦点离开卡片：延后关闭（留出从头像走到卡上的余量）。 */
+  /** Pointer left / focus left the card: delayed close (slack for moving from avatar to card). */
   onDepart: () => void;
   onClose: () => void;
 }
 
 /**
- * 标题旁的阶段 chip：优先 Controller 回报的容器阶段；老服务端没有阶段字段时
- * 退成 ChatRoom 已算好的三态会话点，并在 title 里写明这是「按输入状态与最近
- * 消息推断」，不冒充服务端回报。四项数据全缺时（见下面的降级）整张卡不渲染它，
- * 免得「运行中」和「服务端没回报状态」同屏自相矛盾。
+ * Phase chip next to the title: prefer the container phase reported by the Controller; when an old server has no phase field,
+ * fall back to the three-state session dot computed by ChatRoom and state in the title that it is "inferred from typing state and latest
+ * messages", not passed off as server-reported. When all four data items are missing (see the downgrade below) the card does not render it,
+ * to avoid "running" and "server did not report status" contradicting each other on one screen.
  */
 function buildHeaderChip(
   status: (WorkerAgentStatusInfo & { phase?: string }) | undefined,
@@ -407,9 +407,9 @@ function buildHeaderChip(
 }
 
 /**
- * 卡片内容层：数据全部自取，不要求 MessageBubble/ChatRoom 多传任何 prop。
- * 只有外壳把卡打开时才挂载，所以这里的心跳表、任务表与项目 overlay 订阅
- * 都是「用户真的看了这一眼」之后才存在。
+ * Card content layer: fetches all data itself, requiring no extra props from MessageBubble/ChatRoom.
+ * Mounted only when the shell opens the card, so the heartbeat table, task table and project overlay subscriptions here
+ * exist only after "the user actually took a look".
  */
 function PresenceCard({
   sender,
@@ -422,25 +422,25 @@ function PresenceCard({
   onDepart,
   onClose,
 }: PresenceCardContentProps) {
-  // 共享 60s 时钟（与状态点同一口径）：时长/「X 分钟前」随它一起走，
-  // 卡片不自己开定时器。
+  // Shared 60s clock (same basis as the status dot): durations / "X minutes ago" advance with it,
+  // the card starts no timer of its own.
   const now = useSessionTick();
-  // 心跳状态表按 MXID 归人；老 Controller 的条目字段全 undefined。
+  // The heartbeat status table attributes by MXID; entries from old Controllers have all fields undefined.
   const status = useWorkerAgentStatusMap()[sender];
   const roomId = useRoomMetaStore((s) => s.activeRoomId) ?? undefined;
   const tasks = useTaskStore((s) => s.tasks);
   const confirmations = useHitlInboxStore((s) => s.confirmations);
 
-  // 本房间最近一次更新的工作流消息（TaskStore 由全局 /sync 写入）。房间级：
-  // 底座没有「按 Agent 查任务」的服务端接口，能归属的只有节点上的 assignedTo。
+  // Most recently updated workflow message in this room (TaskStore written by the global /sync). Room-level:
+  // the base has no server API to "query tasks by Agent"; only assignedTo on nodes is attributable.
   const roomTask = useMemo(() => {
     if (!roomId) return undefined;
     return selectTaskList(tasks).find((task) => task.roomId === roomId);
   }, [tasks, roomId]);
 
-  // 项目正源 overlay（节点名 / 责任人 / 节点状态）。queryKey 与接力卡和
-  // RoomTasksPanel 完全一致 → 同房间命中同一份缓存，不新增一轮轮询；
-  // runId 不是项目（404/409/400）→ isProjectMiss 停探，回退消息快照。
+  // Authoritative project overlay (node name / assignee / node status). queryKey is identical to the relay card and
+  // RoomTasksPanel → same room hits the same cache, no extra polling round;
+  // runId is not a project (404/409/400) → isProjectMiss stops probing, falls back to the message snapshot.
   const { data: project } = useQuery({
     queryKey: ['chat-workflow-live', String(roomTask?.runId ?? '')],
     queryFn: () => getProjectWorkflow(String(roomTask?.runId), { includeTasks: true }),
@@ -449,11 +449,11 @@ function PresenceCard({
     staleTime: 5000,
     refetchInterval: (query) => (isProjectMiss(query.state.error) ? false : 15_000),
   });
-  // overlay 解算放进下面的 useMemo：workflowLiveFromProject 每轮都返回新对象，
-  // 放外面会让下游 memo 每轮重算（exhaustive-deps 也是这么报的）。
+  // Overlay resolution goes in the useMemo below: workflowLiveFromProject returns a new object every time,
+  // leaving it outside would recompute downstream memos every render (exhaustive-deps flags it too).
 
-  // 待确认工具：只认「这个 Agent 引起」的那些（事件发送者就是它，或
-  // triggeredBy 写了它的名字）；别人的待确认不该出现在它的卡上。
+  // Pending-confirmation tools: only those "caused by this Agent" (the event sender is it, or
+  // triggeredBy names it); others' pending confirmations must not appear on its card.
   const pendingToolName = useMemo(() => {
     if (!roomId) return null;
     const mine = selectConfirmationList(confirmations).find(
@@ -467,7 +467,7 @@ function PresenceCard({
     const steps = live && live.steps.length > 0 ? live.steps : (roomTask?.steps ?? []);
     const owned = pickAgentNode(steps, workerName);
     if (owned) return { node: owned, projectId: live?.projectId };
-    // 归属不上就老实给房间级，并让 buildPresenceRows 挂上「房间级」徽标。
+    // If it cannot be attributed, honestly give room-level and let buildPresenceRows attach the "room-level" badge.
     const roomNode: PresenceNode | null = roomTask
       ? { scope: 'room', title: roomTask.title, status: roomTask.status }
       : null;
@@ -479,9 +479,9 @@ function PresenceCard({
     [status, enriched.node, pendingToolName, now],
   );
 
-  // 一条直达链接：项目 overlay 认出来的 project_id 最可信，其次用房间任务的
-  // runId（项目工作流卡的 runId 就是项目 id；workerflow 的 run-xxxx 认不出来时，
-  // 任务看板按 isStaleProjectSelection 忽略未知选中，落点是「打开看板」）。
+  // One direct link: the project_id recognized by the project overlay is most trustworthy, then the room task's
+  // runId (a project workflow card's runId is the project id; when workerflow's run-xxxx is not recognized,
+  // the task board ignores the unknown selection per isStaleProjectSelection, landing on "open board").
   const projectTarget = enriched.projectId ?? roomTask?.runId;
   const boardHash = projectTarget ? tasksHash(projectTarget) : null;
 
@@ -497,8 +497,8 @@ function PresenceCard({
       onMouseEnter={onArrive}
       onMouseLeave={onDepart}
       onBlur={onDepart}
-      // 焦点交给卡内链接由 autoFocusLink 决定（见 CardProps），不让 Radix
-      // 在 hover 打开时抢走焦点——那会让每条消息的鼠标悬停都在跳焦点。
+      // Giving focus to the in-card link is decided by autoFocusLink (see CardProps); do not let Radix
+      // steal focus on hover opens: that would make focus jump on every message mouse hover.
       onOpenAutoFocus={(event) => event.preventDefault()}
       className="w-72 max-w-[85vw] p-3"
       data-presence-card={workerName}
@@ -547,10 +547,10 @@ function PresenceCard({
             <a
               href={boardHash}
               onClick={(event) => {
-                // 单一导航路径约定（与 mobile-quick-bar / header 同一口径）：
-                // 只写 hash，剩下的交给 use-active-section 的 hashchange 解析，
-                // 卡片自己绝不调 setActiveSection。href 仍然保留，右键拷贝链接
-                // 和禁用 JS 时都指向同一个落点。
+                // Single navigation path convention (same basis as mobile-quick-bar / header):
+                // only write the hash and leave the rest to use-active-section's hashchange parsing;
+                // the card never calls setActiveSection itself. href is still kept so right-click copy link
+                // and disabled JS point to the same destination.
                 event.preventDefault();
                 window.location.hash = boardHash;
                 onClose();

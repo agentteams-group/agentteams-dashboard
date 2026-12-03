@@ -686,7 +686,7 @@ export async function GET() {
         matchedPrefixes: [],
         bucket: null,
         scannedAt: Date.now(),
-        error: 'No bucket configured (AGENTTEAMS_FS_BUCKET or AGENTTEAMS_MINIO_BUCKET)',
+        error: $t('app.api.agentteams.team-tasks.handlers.GET.1'),
       },
       { status: 200 },
     );
@@ -704,7 +704,7 @@ export async function GET() {
         matchedPrefixes: [],
         bucket,
         scannedAt: Date.now(),
-        error: err instanceof Error ? err.message : 'MinIO client init failed',
+        error: err instanceof Error ? err.message : $t('app.api.agentteams.team-tasks.handlers.GET.2'),
       },
       { status: 200 },
     );

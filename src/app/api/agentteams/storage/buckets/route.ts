@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createMinioClient, getMinioBucket } from '@/lib/minio-client';
 import { enforceLevelOnlyRbac } from '@/lib/server-auth';
+import { $t } from '@/lib/i18n';
 
 export async function GET(request: NextRequest) {
   const denied = await enforceLevelOnlyRbac(request, 'view', 'storage', 'buckets');
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ buckets });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown storage error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.storage.buckets.route.GET.1');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }
@@ -30,26 +31,26 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.storage.buckets.route.POST.1') }, { status: 400 });
   }
   const bucketName = body.name || body.bucket;
   const denied = await enforceLevelOnlyRbac(request, 'create', 'storage.bucket', bucketName || 'new-bucket');
   if (denied) return denied;
   try {
     if (!bucketName || typeof bucketName !== 'string') {
-      return NextResponse.json({ error: 'Bucket name is required' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.agentteams.storage.buckets.route.POST.2') }, { status: 400 });
     }
 
     const client = createMinioClient();
     const exists = await client.bucketExists(bucketName);
     if (exists) {
-      return NextResponse.json({ error: `Bucket "${bucketName}" already exists` }, { status: 409 });
+      return NextResponse.json({ error: $t('app.api.agentteams.storage.buckets.route.POST.3', bucketName) }, { status: 409 });
     }
 
     await client.makeBucket(bucketName);
     return NextResponse.json({ success: true, name: bucketName }, { status: 201 });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to create bucket';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.storage.buckets.route.POST.4');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

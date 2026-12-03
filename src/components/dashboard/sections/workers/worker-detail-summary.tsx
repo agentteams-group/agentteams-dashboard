@@ -18,7 +18,7 @@ const DETAIL_FIELDS: Array<[string, (_w: WorkerResponse) => string]> = [
   [$t('components.dashboard.sections.workers.worker-detail-summary.DETAIL_FIELDS.11'), (w) => w.lastTaskSummary || '-'],
 ];
 
-/** 右侧详情补充字段；名称、状态、运行时、模型及角色由头部展示。 */
+/** Supplementary fields in the right-side details; name, status, runtime, model and role are shown by the header. */
 export function WorkerDetailSummary({ worker }: { worker: WorkerResponse }) {
   const now = useNowTick(30_000);
   const activityFields: Array<[string, string]> = [
@@ -33,7 +33,7 @@ export function WorkerDetailSummary({ worker }: { worker: WorkerResponse }) {
           key={label}
           className="flex min-w-0 items-baseline justify-between gap-3 py-1 border-b border-border/50"
         >
-          {/* 标签不换行、不被压扁：窄列（抽屉 420px / 分区弹窗）里逐字换行会让数值看起来「没跟着走」。 */}
+          {/* Labels do not wrap or get squashed: in narrow columns (420px drawer / section dialog) per-character wrapping makes values look like they "did not follow". */}
           <span className="shrink-0 whitespace-nowrap text-muted-foreground">{label}</span>
           <span className="min-w-0 max-w-[75%] break-all text-right font-mono text-xs">
             {value}

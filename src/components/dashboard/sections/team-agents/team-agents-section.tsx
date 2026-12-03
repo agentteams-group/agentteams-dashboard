@@ -162,7 +162,7 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
   const deploySquadAction = location.tab === 'teams' && (<Button size="sm" variant="outline" disabled={!isConnected} onClick={() => setDevelopmentSquadOpen(true)}><Rocket className="mr-1 size-4" aria-hidden="true" />{$t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.3')}</Button>);
   const controls = <div className="flex min-w-0 flex-wrap items-center gap-3">{!view && <Tabs value={location.tab} onValueChange={(value) => navigate(value as TeamAgentsTab)}><TabsList aria-label={$t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.4')}>
         <TabsTrigger value="teams">{$t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.5')}<span className="text-muted-foreground tabular-nums">{teams.length}</span></TabsTrigger>
-        <TabsTrigger value="agents">Agent <span className="text-muted-foreground tabular-nums">{workers.length}</span></TabsTrigger>
+        <TabsTrigger value="agents">{$t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.42')} <span className="text-muted-foreground tabular-nums">{workers.length}</span></TabsTrigger>
       </TabsList></Tabs>}
         <Input className="h-9 w-72 max-w-full" aria-label={$t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.6')} placeholder={location.tab === 'teams' ? $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.7') : $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.8')} value={search} onChange={(event) => setSearch(event.target.value)} />
         {view === 'teams' && (
@@ -174,7 +174,7 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
       </div>;
 
   return <div className="space-y-4" data-testid="team-agents-section">
-    {!isTopology && <SectionHeader title={view === 'agents' ? 'Agent' : view === 'teams' ? $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.12') : $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.13')} onRefresh={refresh} isRefreshing={teamsQuery.isRefetching}
+    {!isTopology && <SectionHeader title={view === 'agents' ? $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.43') : view === 'teams' ? $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.12') : $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.13')} onRefresh={refresh} isRefreshing={teamsQuery.isRefetching}
       meta={!isDetail && controls}
       actions={isDetail ? <Button size="sm" variant="outline" onClick={() => navigate(location.tab)}>{$t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.14')}</Button> :
         <div className="flex gap-2">
@@ -203,9 +203,9 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
               {team.description && <OverflowText text={team.description} multiline className="text-xs leading-5 text-muted-foreground" />}
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 text-sm">
                 <dt className="pt-1 text-muted-foreground">{$t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.24', humanNames.length)}</dt><dd className="h-7 min-w-0">{humanNames.length ? memberList(humanNames, humanChip, $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.25', team.teamName || team.name), $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.26')) : $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.27')}</dd>
-                <dt className="pt-1 text-muted-foreground">Agent · {agentNames.length}</dt><dd className="h-7 min-w-0">{agentNames.length ? memberList(agentNames, agentChip, $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.28', team.teamName || team.name), 'Agent') : $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.29')}</dd>
-                <dt className="pt-1 text-muted-foreground">Team Admin</dt><dd className="h-7 min-w-0">{team.admin?.name ? humanChip(team.admin.name) : $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.30')}</dd>
-                <dt className="pt-1 text-muted-foreground">Leader</dt><dd className="h-7 min-w-0">{team.leaderName ? agentChip(team.leaderName) : $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.31')}</dd>
+                <dt className="pt-1 text-muted-foreground">{$t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.44')} {agentNames.length}</dt><dd className="h-7 min-w-0">{agentNames.length ? memberList(agentNames, agentChip, $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.28', team.teamName || team.name), 'Agent') : $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.29')}</dd>
+                <dt className="pt-1 text-muted-foreground">{$t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.45')}</dt><dd className="h-7 min-w-0">{team.admin?.name ? humanChip(team.admin.name) : $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.30')}</dd>
+                <dt className="pt-1 text-muted-foreground">{$t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.46')}</dt><dd className="h-7 min-w-0">{team.leaderName ? agentChip(team.leaderName) : $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.31')}</dd>
               </dl>
             </CardContent>
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border/60 px-5 py-3">
@@ -223,7 +223,7 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
             onEdit={() => navigate('agents', agent.kind, agent.name, true)} />)}
           {agents.length === 0 && <p className="py-12 text-sm text-muted-foreground">{query ? $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.39') : $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.40')}</p>}
         </div>}
-      {!teamsQuery.isLoading && !workersQuery.isLoading && <ListPagination {...(location.tab === 'teams' ? teamPage : agentPage)} label={location.tab === 'teams' ? $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.41') : 'Agent'} />}
+      {!teamsQuery.isLoading && !workersQuery.isLoading && <ListPagination {...(location.tab === 'teams' ? teamPage : agentPage)} label={location.tab === 'teams' ? $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.41') : $t('components.dashboard.sections.team-agents.team-agents-section.TeamAgentsSection.47')} />}
     </>}
 
     {userLevel >= 3 && deleteTeamName && <TeamDeleteDialog

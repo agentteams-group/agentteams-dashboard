@@ -78,7 +78,7 @@ export function HumanAccessDialog({
     teams.join('|') !== currentTeams.join('|') ||
     workers.join('|') !== currentWorkers.join('|');
   const pending = updateHuman.isPending;
-  // 列表读不到时不判悬空（保留已有值，不做无依据的拦截）。
+  // When the list can't be read, don't judge dangling (keep the existing value; no unfounded blocking).
   const unavailableTeams =
     teamsLoading || teamsError ? [] : teams.filter((name) => !teamNames.includes(name));
 

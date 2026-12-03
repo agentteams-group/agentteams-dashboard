@@ -4,6 +4,7 @@ import { isStatelessAuthMode } from '@/lib/static-mode';
 import { getControllerUrl, proxyToAgentTeams } from '../agentteams/proxy-helper';
 import { callHigressConsole, isFallbackConfigWriteEnabled, prepareAiRoutePayload } from './proxy-helper';
 import { getSessionCookie, isRecord } from './helpers';
+import { $t } from '@/lib/i18n';
 
 /**
  * Controller statuses that mean "this deployment's Controller does not serve
@@ -39,10 +40,10 @@ export async function callControllerGateway(
   options: { method?: string; body?: string | Record<string, unknown> } = {},
 ): Promise<{ response: Response; body: unknown }> {
   const asset = /^\/assets\/(models|mcps)$/.test(path);
-  if (!asset && !/^\/v1\/ai\/(providers|routes)(\/[^/]+)?$/.test(path)) throw new Error('Unsupported gateway operation');
+  if (!asset && !/^\/v1\/ai\/(providers|routes)(\/[^/]+)?$/.test(path)) throw new Error($t('app.api.higress.controller-helper.callControllerGateway.1'));
   // External Console-only installations have no Human/Controller login chain.
   if (process.env.AGENTTEAMS_HIGRESS_ADAPTER_MODE === 'external') {
-    if (asset) return { response: Response.json({ error: 'Controller asset management unavailable' }, { status: 501 }), body: null };
+    if (asset) return { response: Response.json({ error: $t('app.api.higress.controller-helper.callControllerGateway.2') }, { status: 501 }), body: null };
     return callConsoleGateway(request, path, options);
   }
   // Provider save and managed-route synchronization are one Controller
@@ -62,7 +63,7 @@ export async function callControllerGateway(
   // credential is the server-side SA (AGENTTEAMS_AUTH_TOKEN / token file),
   // resolved by proxyToAgentTeams — the browser never holds it.
   const isServerSaSession = session?.credential.kind === 'sa';
-  if (!token && !isServerSaSession) throw new Error('A Controller user credential is required');
+  if (!token && !isServerSaSession) throw new Error($t('app.api.higress.controller-helper.callControllerGateway.3'));
   const headers = new Headers(request.headers);
   if (token) {
     headers.set('authorization', `Bearer ${token}`);

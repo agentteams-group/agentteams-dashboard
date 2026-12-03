@@ -484,10 +484,10 @@ function latestEventIdOf(entries: Entry[]): { latest: string; latestTopLevel: st
 
 function lifecyclePauses(events: MatrixEvent[]): Map<string, number> {
   const paused = new Map<string, number>();
-  // 按 origin_server_ts 升序扫描——与 buildRawIndex 及文件头「消息到达顺序
-  // 不能改变结果」契约一致（f3-3）。生产调用链 ChatRoom.tsx 传 dir:'b' 最新
-  // 在前的分页 chunk：倒序输入 [resumed(t2), paused(t1)] 若按到达序处理会以
-  // paused 收尾，worker 被误记 paused。
+  // Scan by origin_server_ts ascending: consistent with buildRawIndex and the file-header contract "message arrival order
+  // must not change the result" (f3-3). The production chain ChatRoom.tsx passes dir:'b' newest-first
+  // paged chunks: processing the reversed input [resumed(t2), paused(t1)] in arrival order would end on
+  // paused, and the worker would be wrongly recorded as paused.
   const sorted = events
     .filter((e) => e.type === 'm.room.message')
     .sort((a, b) => a.origin_server_ts - b.origin_server_ts);

@@ -19,7 +19,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   if (session.level < 3) {
-    return NextResponse.json({ error: 'Forbidden: admin (L3) required' }, { status: 403 });
+    return NextResponse.json({ error: $t('app.api.dashboard.plugins.id.route.DELETE.3') }, { status: 403 });
   }
 
   const { id } = await params;

@@ -1,24 +1,24 @@
 'use client';
 
-// 编码执行记录（#146 缺口 2）：只读查看编码 CLI 的一次性执行记录与原始日志。
+// Coding run records (#146 gap 2): read-only view of one-off coding CLI execution records and raw logs.
 //
-// 数据面：上游只读端点（agentteams-controller/internal/server/coding_runs.go）——
-//   GET /api/v1/coding-runs                     → 列表项（v2 加性字段）
-//   GET /api/v1/coding-runs/{taskID}/runs/{run} → 原始日志（text/plain 字节透传）
-//   …?format=json                               → 结构化信封 {meta, input, output}
+// Data plane: upstream read-only endpoints (agentteams-controller/internal/server/coding_runs.go) —
+//   GET /api/v1/coding-runs                     → list items (v2 additive fields)
+//   GET /api/v1/coding-runs/{taskID}/runs/{run} → raw log (text/plain byte passthrough)
+//   …?format=json                               → structured envelope {meta, input, output}
 //
-// v2 契约 @ agentscope-ai/AgentTeams#1381（2026-10-15 合并）：
-//   · 列表新增 cli / worker / status / exit_code / started_at / ended_at /
-//     log_bytes，来自每个 task 的 runs.jsonl 索引；旧 run 无记录时上游省略
-//     （降级为 v1 task/run/team）。
-//   · started_at 仅来自 runs.jsonl（UTC）；上游明确不从文件名推导（本地时间），
-//     故无记录时本页时间列为未知，仅用文件名做带标注的降级展示，不声称 UTC。
-//   · 详情 ?format=json 提供 meta / input.prompt / output.transcript；
-//     prompt 未镜像时 prompt_available=false。旧 Controller 忽略 format 仍返回
-//     text/plain，本页降级为原始日志渲染。
+// v2 contract @ agentscope-ai/AgentTeams#1381 (merged 2026-10-15):
+//   · the list adds cli / worker / status / exit_code / started_at / ended_at /
+//     log_bytes, from each task's runs.jsonl index; omitted upstream for old runs without records
+//     (degrades to v1 task/run/team).
+//   · started_at comes only from runs.jsonl (UTC); upstream explicitly does not derive it from filenames (local time),
+//     so without a record this page's time column is unknown, using the filename only as a labeled fallback display, not claiming UTC.
+//   · detail ?format=json provides meta / input.prompt / output.transcript;
+//     prompt_available=false when the prompt isn't mirrored. Old Controllers ignore format and still return
+//     text/plain; this page degrades to rendering the raw log.
 //
-// 与聊天区的 QwenPaw 会话上下文（WorkerChatsPanel）不是同一数据面：这里是编码
-// 执行（编码 CLI）的记录，不是 Agent 上下文。
+// Not the same data plane as the QwenPaw chat context in the chat area (WorkerChatsPanel): these are records of
+// coding execution (coding CLI), not Agent context.
 
 import { useCallback, useState } from 'react';
 import { AlertCircle, FileText, Loader2 } from 'lucide-react';
@@ -121,7 +121,7 @@ export function CodingRunsSection() {
                 <TableHead>{$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.8')}</TableHead>
                 <TableHead>{$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.9')}</TableHead>
                 <TableHead>CLI</TableHead>
-                <TableHead>Worker</TableHead>
+                <TableHead>{$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.21')}</TableHead>
                 <TableHead>{$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.10')}</TableHead>
                 <TableHead>{$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.11')}</TableHead>
                 <TableHead>{$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.12')}</TableHead>

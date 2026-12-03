@@ -87,7 +87,7 @@ function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () =>
         <SectionEmptyState
           icon={Crown}
           title={hasQuery ? $t('components.dashboard.sections.managers-section.EmptyState.1') : $t('components.dashboard.sections.managers-section.EmptyState.2')}
-          // 搜不到不等于一个都没有：筛选出来的空页不推「创建第一个」。
+          // No search match does not mean there are none: a filtered-empty page does not push "创建第一个".
           action={hasQuery ? undefined : { label: $t('components.dashboard.sections.managers-section.EmptyState.3'), onClick: onCreate }}
         />
       </CardContent>
@@ -241,7 +241,7 @@ export function ManagersSection({ compact = false, selectedManager }: { compact?
         </DropdownMenuContent>
       </DropdownMenu> : <>
       <SectionHeader
-        title="Managers"
+        title={$t('components.dashboard.sections.managers-section.ManagersSection.22')}
         description={$t('components.dashboard.sections.managers-section.ManagersSection.12')}
         isLive={isConnected}
         onRefresh={() => refetch()}

@@ -37,9 +37,9 @@ export function WorkerCard({
   index: number;
   isSelected: boolean;
   onToggleSelect: () => void;
-  /** 只读详情弹窗。 */
+  /** Read-only detail dialog. */
   onView: () => void;
-  /** 点击卡片其它区域 → 右侧详情抽屉。 */
+  /** Clicking elsewhere on the card → right-side detail drawer. */
   onOpenDrawer: () => void;
   onRestart: () => void;
   onWake: () => void;

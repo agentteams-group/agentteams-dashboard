@@ -1,11 +1,11 @@
 /**
  * Artifact anchored comments over Matrix messages (PRD F6.2/F6.3).
  *
- * 评论以 m.room.message 承载（正文进房间时间线 = 成果沉淀对话流），
- * 锚点元数据放自定义 content key `com.agentteams.artifact_comment`
- * （Stateless 安全：零服务端存储域）。解决状态以一条 action=resolve 的
- * 追加事件表达（历史可回溯，不覆盖原评论）。批量派发（F6.3，G2 降级）
- * 生成结构化指令消息发回房间由 Manager 消费。
+ * Comments are carried by m.room.message (body enters the room timeline = results accumulate in the conversation flow),
+ * anchor metadata goes in the custom content key `com.agentteams.artifact_comment`
+ * (Stateless-safe: zero server storage domains). Resolved state is an appended
+ * event with action=resolve (history stays traceable, original comment not overwritten). Batch dispatch (F6.3, G2 degradation)
+ * generates a structured instruction message sent back to the room for the Manager to consume.
  */
 
 import { matrixProxyFetch } from './matrix-write';
@@ -13,28 +13,28 @@ import { $t } from '@/lib/i18n';
 
 export const ARTIFACT_COMMENT_CONTENT_KEY = 'com.agentteams.artifact_comment';
 
-/** 批量派发的结构化内容 key（E-2）：Manager 可据此建任务，未接契约时正文仍可读。 */
+/** Structured content key for batch dispatch (E-2): the Manager can create tasks from it; without the contract the body remains readable. */
 export const COMMENT_DISPATCH_CONTENT_KEY = 'com.agentteams.comment_dispatch';
 
-/** 图片锚点：相对坐标（0–1，左上为原点），与展示尺寸无关。 */
+/** Image anchor: relative coordinates (0–1, origin top-left), independent of display size. */
 export interface ArtifactCoordinate {
   x: number;
   y: number;
 }
 
 export interface ArtifactComment {
-  /** 工件标识（文件名/路径）。 */
+  /** Artifact identifier (file name/path). */
   artifact: string;
-  /** 行锚点（文本工件；缺省 = 整文件）。 */
+  /** Line anchor (text artifacts; default = whole file). */
   line?: number;
-  /** 坐标锚点（图片工件）。 */
+  /** Coordinate anchor (image artifacts). */
   coordinate?: ArtifactCoordinate;
   body: string;
   author: string;
   ts: number;
-  /** 追加事件类型：缺省 = 评论本体；resolve = 标记解决。 */
+  /** Appended event type: default = the comment itself; resolve = mark resolved. */
   action?: 'comment' | 'resolve';
-  /** resolve 事件指向的原评论时间戳。 */
+  /** Timestamp of the original comment a resolve event points to. */
   resolvesTs?: number;
 }
 
@@ -50,7 +50,7 @@ function asString(v: unknown): string | undefined {
   return typeof v === 'string' && v.length > 0 ? v : undefined;
 }
 
-/** 从 /messages 响应 chunk 提取工件评论（按时间升序，畸形剔除）。 */
+/** Extract artifact comments from a /messages response chunk (ascending by time, malformed dropped). */
 export function parseArtifactComments(chunk: unknown): ArtifactComment[] {
   if (!chunk || typeof chunk !== 'object' || !Array.isArray((chunk as { chunk?: unknown }).chunk)) {
     return [];
@@ -85,7 +85,7 @@ export function parseArtifactComments(chunk: unknown): ArtifactComment[] {
   return comments.sort((a, b) => a.ts - b.ts);
 }
 
-/** 评论列表 → 展示态：本体 + 解决状态回溯（resolve 事件按 resolves_ts 归并）。 */
+/** Comment list → view state: comments + resolution traced back (resolve events merged by resolves_ts). */
 export function resolveCommentThreads(
   comments: ArtifactComment[]
 ): Array<ArtifactComment & { resolvedBy?: string; resolvedAt?: number }> {
@@ -111,13 +111,13 @@ interface SendArtifactCommentInput {
   body: string;
   author: string;
   line?: number;
-  /** 图片坐标锚点（E-1）：相对坐标 0–1。 */
+  /** Image coordinate anchor (E-1): relative coordinates 0–1. */
   coordinate?: ArtifactCoordinate;
   action?: 'comment' | 'resolve';
   resolvesTs?: number;
 }
 
-/** 坐标必须是 0–1 之间的有限数；越界/脏值直接丢弃，不编一个假锚点。 */
+/** Coordinates must be finite numbers within 0–1; out-of-range/dirty values are dropped, no fake anchor invented. */
 function parseCoordinate(raw: unknown): ArtifactCoordinate | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const c = raw as Record<string, unknown>;
@@ -128,7 +128,7 @@ function parseCoordinate(raw: unknown): ArtifactCoordinate | undefined {
   return { x, y };
 }
 
-/** 锚点可读标签：行 / 坐标 / 全文（列表徽标与派单正文共用）。 */
+/** Readable anchor label: line / coordinates / full text (shared by list badges and dispatch body). */
 export function commentAnchorLabel(
   comment: Pick<ArtifactComment, 'line' | 'coordinate'>,
 ): string {
@@ -140,8 +140,8 @@ export function commentAnchorLabel(
 }
 
 /**
- * 工件侧聚合（E-1）：把整房间的评论按工件分组并归并解决状态，
- * 工件详情只取自己那一组即可，不在渲染层重复过滤。
+ * Artifact-side aggregation (E-1): group the whole room's comments by artifact and merge resolved state,
+ * so artifact detail just takes its own group without re-filtering in the render layer.
  */
 export function groupCommentsByArtifact(
   comments: ArtifactComment[],
@@ -159,7 +159,7 @@ export function groupCommentsByArtifact(
   return out;
 }
 
-/** 发送评论（正文进时间线，元数据进自定义 content key）。 */
+/** Send a comment (body into the timeline, metadata into the custom content key). */
 export async function sendArtifactComment(input: SendArtifactCommentInput): Promise<void> {
   const coordinate = input.coordinate ? parseCoordinate(input.coordinate) : undefined;
   const meta: Record<string, unknown> = {
@@ -203,9 +203,9 @@ export interface CommentDispatchPayload {
 }
 
 /**
- * 批量派发（E-2 / PRD F6.3，G2 降级）：正文是 Manager 能直接读懂的结构化指令，
- * 同时带 `com.agentteams.comment_dispatch` 结构化载荷（无上游建任务契约时，
- * 消费端仍可按字段解析；人读的正文永远不会丢）。
+ * Batch dispatch (E-2 / PRD F6.3, G2 degradation): the body is a structured instruction the Manager can read directly,
+ * and also carries a `com.agentteams.comment_dispatch` structured payload (without an upstream task-creation contract,
+ * consumers can still parse by field; the human-readable body is never lost).
  */
 export async function sendCommentDispatch(input: {
   roomId: string;
@@ -249,7 +249,7 @@ export async function sendCommentDispatch(input: {
   if (!res.ok) throw new Error($t('lib.artifact-comment.sendCommentDispatch.6', res.status));
 }
 
-/** 发送普通文本消息（F6.3 批量派发的降级通道）。 */
+/** Send a plain text message (degradation channel for F6.3 batch dispatch). */
 export async function sendRoomText(roomId: string, body: string): Promise<void> {
   const res = await matrixProxyFetch(`/api/matrix/rooms/${encodeURIComponent(roomId)}/send`, {
     method: 'PUT',

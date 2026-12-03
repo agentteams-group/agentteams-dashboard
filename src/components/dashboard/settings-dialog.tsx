@@ -281,7 +281,7 @@ export function SettingsDialog() {
             <div className="space-y-2">
               <Label className="flex items-center gap-2">
                 <Server className="w-3.5 h-3.5" />
-                Matrix Homeserver
+                {$t('components.dashboard.settings-dialog.SettingsDialog.30')}
               </Label>
               {homeserverUrl ? (
                 <Input

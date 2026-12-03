@@ -47,8 +47,8 @@ export async function GET(
     return NextResponse.json({ error: $t('app.api.agentteams.teams.name.files.route.GET.1') }, { status: 400 });
   }
 
-  // SEC-03：对齐 workers/[name]/files 读入口——list 同样加服务端 RBAC 门，
-  // 并过滤敏感条目（credentials/.ssh 等），不向范围外用户暴露文件 key。
+  // SEC-03: aligned with the workers/[name]/files read entry — list also gets a server-side RBAC gate
+  // and filters sensitive entries (credentials/.ssh etc.), not exposing file keys to out-of-scope users.
   const denied = await enforceServerSideRbac(request, 'view', 'team', name);
   if (denied) return denied;
 
@@ -64,7 +64,7 @@ export async function GET(
     // path relative to the team root, then always list under teams/{name}/.
     const base = subPrefix.startsWith(teamRoot) ? subPrefix : `${teamRoot}${subPrefix}`;
     const objects = await listFiles(client, bucket, base);
-    // 范围收敛 + 敏感条目过滤：credentials/.ssh 等不进列表。
+    // Scope narrowing + sensitive entry filtering: credentials/.ssh etc. are not listed.
     const trimmed = objects.filter((obj) => {
       if (obj.key !== base && !obj.key.startsWith(base)) return false;
       return !isSensitiveObjectKey(obj.key);

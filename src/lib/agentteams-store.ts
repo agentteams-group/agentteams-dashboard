@@ -36,8 +36,8 @@ interface AgentTeamsState {
   taskBoardVisible: boolean;
 
   /**
-   * 经典导航开关（PRD §5.4）：开启后侧栏回退到 v1.x 的 13 项三组平铺，
-   * 供老用户过渡。默认关（Workbench 两级导航）。保留一个版本周期。
+   * Classic navigation switch (PRD §5.4): when on, the sidebar falls back to the v1.x flat layout of 13 items in three groups,
+   * for existing users to transition. Off by default (Workbench two-level navigation). Kept for one release cycle.
    */
   classicNavigation: boolean;
 
@@ -211,14 +211,14 @@ export const useAgentTeamsStore = create<AgentTeamsState>()(
         if (s.controllerUrl === 'http://agentteams-controller.agentteams-system:8090') {
           s.controllerUrl = '';
         }
-        // v1 -> v2: both beta features (任务看板/项目) now default to enabled.
+        // v1 -> v2: both beta features (task board/projects) now default to enabled.
         // v1 states were persisted with the old default (false) regardless of
         // whether the user ever touched the switch, so force-enable once and
         // let users opt back out from Settings if they prefer.
         if (s.taskBoardVisible === undefined || s.taskBoardVisible === false) {
           s.taskBoardVisible = true;
         }
-        // v2 -> v3: the standalone 项目 section was merged into the task
+        // v2 -> v3: the standalone projects section was merged into the task
         // board's project view, so projectsVisible is dropped entirely.
         // Unknown persisted keys are ignored by the merge; nothing to do.
         return s as AgentTeamsState;

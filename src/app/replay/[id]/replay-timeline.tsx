@@ -22,7 +22,7 @@ export function ReplayTimeline({
 }: ReplayTimelineProps) {
   const messages = useMemo(() => assembleReplayTimeline(events), [events]);
 
-  // 构建各维度到审计事件的快速索引（D-2）
+  // Build fast indexes from each dimension to audit events (D-2)
   const auditMatches = useMemo(() => {
     const map = new Map<string, AuditEventRecord>();
     for (const audit of auditEvents) {
@@ -57,7 +57,7 @@ export function ReplayTimeline({
               message.sourceEventIds?.includes(highlightEventId)),
         );
 
-        // 匹配该消息对应的 hitl.* 或 release.* 审计归因
+        // Match the hitl.* or release.* audit attribution for this message
         const relatedAudit =
           (message.id ? auditMatches.get(message.id) : undefined) ||
           (message.eventId ? auditMatches.get(message.eventId) : undefined) ||
@@ -81,7 +81,7 @@ export function ReplayTimeline({
               showSender={!isContinuation}
               isContinuation={isContinuation}
               currentUserId=""
-              // 只读回放模式下不提供编辑/重发/删除等修改回调
+              // Read-only replay mode provides no edit/resend/delete mutation callbacks
             />
             {relatedAudit && (
               <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/40 border border-border/50 rounded-md px-2 py-0.5 w-fit">

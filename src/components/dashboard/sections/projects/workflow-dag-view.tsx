@@ -21,7 +21,7 @@ export function WorkflowDagView({
   teamId?: string;
 }) {
   const { data: wf, isLoading, isError } = useProjectWorkflow(projectId, teamId);
-  // 卡住节点定位（F5.1）：责任 Agent 名 → roomID，点击直达其会话。
+  // Stuck node location (F5.1): responsible Agent name → roomID, click to go straight to its conversation.
   const { data: workers } = useWorkers();
   const dag = useMemo(
     () =>

@@ -10,7 +10,7 @@ import { enforceLevelOnlyRbac } from '@/lib/server-auth';
 import { $t } from '@/lib/i18n';
 
 export async function POST(request: NextRequest) {
-  // 全局技能包发布仅限 L3 会话（与 skills POST 的上传门同资源同动作）。
+  // Global skill package publishing is limited to L3 sessions (same resource and action as the skills POST upload gate).
   const denied = await enforceLevelOnlyRbac(request, 'create', 'skill', 'upload');
   if (denied) return denied;
   const contentType = request.headers.get('content-type') || '';
@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
       note: $t('app.api.agentteams.packages.route.POST.7'),
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown storage error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.packages.route.POST.8');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

@@ -24,7 +24,7 @@ import { mxcToDownloadUrl } from '@/lib/matrix-media';
 import { useMatrixStore } from '@/lib/matrix-store';
 import { matrixProxyFetch } from '@/lib/matrix-write';
 
-// 敏感过滤共享定义（知识库 v2 server 侧同款，见 lib/sensitive-files）
+// Shared sensitive-filter definition (same as knowledge base v2 server side, see lib/sensitive-files)
 import { SENSITIVE_PATTERNS } from '@/lib/sensitive-files';
 import { $t, getLocale } from '@/lib/i18n';
 

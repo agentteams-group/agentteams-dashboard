@@ -67,9 +67,9 @@ const EMPTY_TEAM: CreateTeamRequest = { name: '', leader: { name: '' }, workerNa
 const EMPTY_WORKER: CreateWorkerRequest = { name: '', runtime: 'codex' };
 
 /**
- * 统一选择（#233 F1：无页签、无「选择→抽屉」路径）——列表/拓扑里点谁，
- * 详情大弹窗就承载谁的唯一面板（TeamSettingsPanel / WorkerDetailPanel /
- * ManagerDetailPanel，单一实现）。
+ * Unified selection (#233 F1: no tabs, no "select -> drawer" path): whoever is clicked in the list/topology,
+ * the large detail dialog hosts their one and only panel (TeamSettingsPanel / WorkerDetailPanel /
+ * ManagerDetailPanel, single implementation).
  */
 type TeamAgentsSelection =
   | { kind: 'manager'; name: string }
@@ -77,10 +77,10 @@ type TeamAgentsSelection =
   | { kind: 'worker'; name: string };
 
 /**
- * R4 深链兼容：工作台可由四个 section id 挂入（team-agents / resources /
- * workers / teams）。挂载时从 hash 捕获进来的 id，后续 hash 写入以它为准，
- * 避免 motion.div key={activeSection} 因我们的写入而切换、整树 remount
- * 冲掉初始选中。
+ * R4 deep-link compatibility: the workbench can be mounted from four section ids (team-agents / resources /
+ * workers / teams). The incoming id is captured from the hash on mount and later hash writes are based on it,
+ * so that motion.div key={activeSection} does not switch because of our writes and remount the whole tree,
+ * wiping the initial selection.
  */
 function workbenchSectionIdFromHash(hash: string): string {
   const path = hash.replace(/^#/, '').split('?')[0];
@@ -91,12 +91,12 @@ function workbenchSectionIdFromHash(hash: string): string {
 }
 
 /**
- * A2 容器宽度断点：ResizeObserver 量壳的宽度（不是 window.innerWidth——
- * 侧栏折叠 / 容器限宽时两者不一致）。jsdom 无 ResizeObserver → 回落
- * window 宽度 + resize 监听。
+ * A2 container-width breakpoints: ResizeObserver measures the shell width (not window.innerWidth;
+ * the two differ when the sidebar is collapsed or the container width is capped). jsdom has no ResizeObserver -> fall back
+ * to window width + a resize listener.
  */
 function useTeamAgentsLayout<T extends HTMLElement>(containerRef: React.RefObject<T | null>): TeamAgentsLayout {
-  // SSR 首帧固定 triple（服务端/客户端一致），挂载后按实测宽度切换。
+  // The SSR first frame is fixed to triple (server/client agree); after mount it switches by measured width.
   const [layout, setLayout] = useState<TeamAgentsLayout>('triple');
   useEffect(() => {
     const node = containerRef.current;
@@ -116,9 +116,9 @@ function useTeamAgentsLayout<T extends HTMLElement>(containerRef: React.RefObjec
 }
 
 /**
- * 团队行「待决策」计数（A1）：插件用一次聚合请求（attentionPendingByRoom），
- * Dashboard 代理只有按团队的 GET /teams/{name}/attention —— 逐队懒查，
- * 30s 缓存不轮询；404（旧控制器未部署）= 无数据，整枚徽章不显（诚实降级）。
+ * Team row "pending decisions" count (A1): the plugin uses one aggregate request (attentionPendingByRoom),
+ * while the Dashboard proxy only has per-team GET /teams/{name}/attention: lazy per-team queries,
+ * 30s cache without polling; 404 (old controller not deployed) = no data, the whole badge is hidden (honest degradation).
  */
 function useTeamAttentionCount(teamName: string): number {
   const { data } = useQuery({
@@ -160,7 +160,7 @@ function PaneHeader({ title, meta }: { title: string; meta?: string }) {
   );
 }
 
-/** A2：Manager 行（与团队「一个等级」；紫 M 头像 + runtime·model + 状态灯）。 */
+/** A2: Manager row (the "same level" as teams; purple M avatar + runtime·model + status light). */
 function ManagerRow({
   manager,
   selected,
@@ -194,7 +194,7 @@ function ManagerRow({
             variant="outline"
             className="shrink-0 border-border bg-muted/40 text-xs text-muted-foreground"
           >
-            Manager
+            {$t('components.dashboard.sections.team-agents.team-agents-workbench.ManagerRow.1')}
           </Badge>
         </span>
         <span className="truncate text-xs text-muted-foreground">
@@ -207,8 +207,8 @@ function ManagerRow({
 }
 
 /**
- * A1：团队行——头像（leader 首字母兜底）+ 名 + leader 会话灯（A5）+
- * 待决策徽章 + 成员/休眠/异常计数 + 匹配成员提示 + 选中态。
+ * A1: team row: avatar (falls back to leader initial) + name + leader session light (A5) +
+ * pending-decision badge + member/sleeping/error counts + matched-member hint + selected state.
  */
 function TeamListRow({
   row,
@@ -299,7 +299,7 @@ function TeamListRow({
   );
 }
 
-/** A5：独立 Worker 行（会话灯在名字前；未派生不渲染）。 */
+/** A5: standalone Worker row (session light before the name; not rendered if not derived). */
 function StandaloneWorkerRow({
   worker,
   selected,
@@ -329,7 +329,7 @@ function StandaloneWorkerRow({
   );
 }
 
-/** A4：列表底部「智能体（N）」可折叠行（空 = 不渲染）。 */
+/** A4: collapsible "智能体（N）" row at the bottom of the list (empty = not rendered). */
 function StandaloneWorkersRow({
   workers,
   selectedName,
@@ -377,7 +377,7 @@ function StandaloneWorkersRow({
   );
 }
 
-/** 选中未加入团队的智能体时的中栏上下文卡（替代「团队不存在」空态）。 */
+/** Middle-column context card when an agent not in any team is selected (replaces the "team does not exist" empty state). */
 function StandaloneWorkerContextCard({ name, onBack }: { name: string; onBack: () => void }) {
   return (
     <div className="space-y-2.5 p-3">
@@ -403,7 +403,7 @@ function StandaloneWorkerContextCard({ name, onBack }: { name: string; onBack: (
   );
 }
 
-/** A6：选中项已从数据中消失（刷新后改名/删除）→ 回落引导。 */
+/** A6: the selected item has vanished from the data (renamed/deleted after refresh) -> fallback guidance. */
 function StaleSelectionState({
   text,
   buttonLabel,
@@ -425,18 +425,18 @@ function StaleSelectionState({
 }
 
 /**
- * 「团队与智能体」工作台（#233 三栏工作台 − 右侧详情栏 + R2 详情大弹窗）。
+ * "Teams and agents" workbench (#233 three-column workbench minus the right detail column + R2 large detail dialog).
  *
- * 列表（F1 无页签）：Manager 行（仅 L1 可见）+ 团队行（leader 名排序）+
- * 底部「智能体」折叠行；中间 = InteractiveTeamTopology。
- * 详情不再占栏：团队（拓扑头部齿轮 → 按布局分派：多栏选中、单栏弹窗）、
- * 智能体（拓扑成员行 / 智能体行）、Manager（列表 Manager 行）各自打开
- * 承载当前 main 版面板的自适应大弹窗（见 *-detail-dialog.tsx）。
- * dual 断点下 Inspector 走右侧真 Sheet 抽屉（R3：Esc / 遮罩只关抽屉，
- * 保留选中；URL ?inspect=1 反映开合）。
+ * List (F1, no tabs): Manager row (visible to L1 only) + team rows (sorted by leader name) +
+ * collapsible "agents" row at the bottom; middle = InteractiveTeamTopology.
+ * Details no longer take a column: teams (topology header gear -> dispatched by layout: multi-column selects, single-column opens a dialog),
+ * agents (topology member row / agent row) and Managers (Manager row in the list) each open
+ * an adaptive large dialog hosting the current main-version panel (see *-detail-dialog.tsx).
+ * At the dual breakpoint the Inspector is a real right-side Sheet drawer (R3: Esc / overlay only close the drawer,
+ * keeping the selection; URL ?inspect=1 reflects open/closed).
  *
- * 布局：≥1024 列表 + 拓扑两栏；narrow <1024 单栏，列表 ↔ 拓扑切换
- * （拓扑内「团队列表」返回）。
+ * Layout: >=1024 two columns (list + topology); narrow <1024 single column, switching list <-> topology
+ * (return via "团队列表" inside the topology).
  */
 export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { toolbar?: ReactNode; extraActions?: ReactNode; search?: string } = {}) {
   const { data: teams, isLoading, isError, refetch, isRefetching } = useTeams();
@@ -450,34 +450,34 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
   const { options: modelOptions, sessionIssue, isLoading: modelsLoading } = useModelSelection();
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
-  // A2：壳自身作为测量容器（断点跟容器宽度走，不跟 window 走）。
+  // A2: the shell itself is the measured container (breakpoints follow container width, not window).
   const shellRef = useRef<HTMLDivElement>(null);
   const layout = useTeamAgentsLayout(shellRef);
 
   const createTeam = useCreateTeam();
   const createWorker = useCreateWorker();
 
-  // A7：旧 ?tab= / workers / teams 深链 → 一次性初始选择意图（无页签 UI）。
+  // A7: old ?tab= / workers / teams deep links -> one-off initial selection intent (no tab UI).
   const initialIntent = useRef<TeamAgentsInitialIntent>(
     typeof window === 'undefined' ? 'teams' : teamAgentsInitialIntentFromHash(window.location.hash),
   );
-  // 本页消费的深链参数（?team= / ?agent= / ?edit=）。首帧捕获一次——
-  // 早于任何 hash 同步写入把它们剥掉。
+  // Deep-link params consumed by this page (?team= / ?agent= / ?edit=). Captured once on the first frame,
+  // before any hash sync write strips them.
   const initialParams = useRef<URLSearchParams | null | undefined>(undefined);
   if (initialParams.current === undefined) {
     initialParams.current = typeof window === 'undefined' ? null : currentHashParams();
   }
   const initialApplied = useRef(false);
-  // R4：从四个工作台 id 中的哪一个进来（见 workbenchSectionIdFromHash）。
+  // R4: which of the four workbench ids we came in through (see workbenchSectionIdFromHash).
   const sectionId = useRef<string | null>(null);
   if (sectionId.current === null) {
     sectionId.current =
       typeof window === 'undefined' ? 'team-agents' : workbenchSectionIdFromHash(window.location.hash);
   }
 
-  // A4：最新状态 refs——hashchange 监听绑定一次，读这些 ref 而不是闭包
-  // 旧值，做「自身写入的 echo」判定（派生状态 === 当前状态 → no-op）。
-  // 赋值在下方 state 声明之后（避免 TDZ）。
+  // A4: latest-state refs: the hashchange listener is bound once and reads these refs instead of stale closure
+  // values to detect "echo of our own write" (derived state === current state -> no-op).
+  // Assigned after the state declarations below (avoids TDZ).
   const selectionRef = useRef<TeamAgentsSelection | null>(null);
   const detailOpenRef = useRef(false);
   const dialogPanelRef = useRef<string | null>(null);
@@ -489,11 +489,11 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
   const [narrowView, setNarrowView] = useState<'list' | 'topology'>('list');
   const [standaloneExpanded, setStandaloneExpanded] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
-  // A3：当前大弹窗应直达的分区 id（Inspector 分区按钮 / single 齿轮写 'basic'，
-  // 深链 ?panel= 写入）；null = 弹窗落在面板默认分区。
+  // A3: section id the current large dialog should open directly (Inspector section button / single gear writes 'basic',
+  // deep link ?panel= writes it); null = dialog lands on the panel's default section.
   const [dialogPanel, setDialogPanel] = useState<string | null>(null);
   const [inlineTeamPanel, setInlineTeamPanel] = useState<{ name: string; panel: string } | null>(null);
-  // dual 的 Agent / Manager 详情抽屉，团队信息始终在中栏编辑。
+  // Agent / Manager detail drawer in dual; team info is always edited in the middle column.
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [createTeamOpen, setCreateTeamOpen] = useState(false);
@@ -502,8 +502,8 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
   const [newWorker, setNewWorker] = useState<CreateWorkerRequest>(EMPTY_WORKER);
   const [millforgeTeam, setMillforgeTeam] = useState<TeamResponse | null>(null);
 
-  // A4：refs 同步（供 hashchange 监听读最新值）。React Compiler 规则禁止渲染期写 ref，
-  // 因此放到每次渲染后的 effect（无依赖数组）里；事件监听在 paint 后才可能触发。
+  // A4: ref sync (for the hashchange listener to read latest values). React Compiler rules forbid writing refs during render,
+  // so it lives in an effect that runs after every render (no dependency array); listeners can only fire after paint.
   useEffect(() => {
     selectionRef.current = selection;
     detailOpenRef.current = detailOpen;
@@ -512,10 +512,10 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
     drawerOpenRef.current = drawerOpen;
   });
 
-  // 数据到位后应用一次初始选择：?manager= > ?agent= > ?team= 深链优先
-  // （#251「选中资源与编辑意图」+ A5 manager 深链），再按意图兜底
-  // （teams → 首个团队；agents → 展开独立行选首个独立 Worker）。
-  // edit=true 时同时记 ?panel= 直达分区（A3）。
+  // Apply the initial selection once data arrives: ?manager= > ?agent= > ?team= deep links take priority
+  // (#251 "selected resource and edit intent" + A5 manager deep link), then fall back by intent
+  // (teams -> first team; agents -> expand the standalone row and select the first standalone Worker).
+  // With edit=true, also record ?panel= to open the section directly (A3).
   useEffect(() => {
     if (initialApplied.current || !teams) return;
     const params = initialParams.current ?? undefined;
@@ -578,11 +578,11 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
     initialApplied.current = true;
   }, [teams, workers, managers]);
 
-  // A4：URL 状态的单一写入口——选择 / 弹窗 / 分区变化 → hash。
-  // 以进来的 id 为基址（见 sectionId）：?tab= 保留初始深链的页签意图，
-  // ?view=topology 保留初始深链的视图意图（团队页拓扑视图整页渲染本工作台），
-  // team / agent / manager 参数跟选择走，edit / panel 跟弹窗走。
-  // 初始深链未消费前不写（避免抹掉还没读的参数）。
+  // A4: single write entry for URL state: selection / dialog / section changes -> hash.
+  // Based on the incoming id (see sectionId): ?tab= keeps the tab intent of the initial deep link,
+  // ?view=topology keeps its view intent (the team page topology view renders this workbench full page),
+  // team / agent / manager params follow the selection, edit / panel follow the dialog.
+  // Do not write before the initial deep link is consumed (avoids erasing unread params).
   useEffect(() => {
     if (typeof window === 'undefined' || !initialApplied.current) return;
     const base = hashForSection(sectionId.current ?? 'team-agents');
@@ -603,18 +603,18 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
       params.set('edit', 'true');
       if (dialogPanel) params.set('panel', dialogPanel);
     }
-    // R3：?inspect=1 反映 dual 抽屉开合（刷新 / 前进后退可还原）。
+    // R3: ?inspect=1 reflects the dual drawer open/closed (restorable by refresh / back-forward).
     if (selection && selection.kind !== 'team' && layout === 'dual' && drawerOpen) params.set('inspect', '1');
     const next = params.size > 0 ? `${base}?${params.toString()}` : base;
     if (window.location.hash !== `#${next}`) window.location.hash = next;
   }, [selection, detailOpen, dialogPanel, layout, drawerOpen, inlineTeamPanel]);
 
-  // A4：外部 hash 变化（前进 / 后退、搜索深链、跨组件导航）→ 还原选择
-  // 与弹窗状态。自身写入的 echo（派生状态 === 当前状态）no-op，不成环。
+  // A4: external hash changes (back / forward, search deep link, cross-component navigation) -> restore selection
+  // and dialog state. Echoes of our own writes (derived state === current state) are no-ops, so no loop.
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    // 工作台可达的 hash 路径（canonical 合并页 / workers / teams 独立页 /
-    // 裸 console/resources / 旧扁平路径）。
+    // Hash paths that reach the workbench (canonical merged page / standalone workers / teams pages /
+    // bare console/resources / old flat paths).
     const WORKBENCH_HASH_PATHS = new Set([
       'console/resources/team-agents',
       'console/resources/workers',
@@ -634,7 +634,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
       const teamName = params.get('team');
       const editIntent = params.get('edit') === 'true';
       const panel = params.get('panel');
-      // 期望选择：manager > agent > team > 未选中（取数据中仍存在的）。
+      // Expected selection: manager > agent > team > none (taking those still present in the data).
       let desired: TeamAgentsSelection | null = null;
       if (managerName && (managers ?? []).some((item) => item.name === managerName)) {
         desired = { kind: 'manager', name: managerName };
@@ -649,8 +649,8 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
         (desired?.name ?? null) !== (current?.name ?? null);
       if (selectionChanged) {
         setSelection(desired);
-        // 单栏：钻取视图同步（manager → 列表，team / worker → 拓扑，
-        // 未选中 → 列表）。
+        // Single column: sync drill-down view (manager -> list, team / worker -> topology,
+        // nothing selected -> list).
         if (layoutRef.current === 'single') {
           setNarrowView(desired ? (desired.kind === 'manager' ? 'list' : 'topology') : 'list');
         }
@@ -674,9 +674,9 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
         setDetailOpen(openNow);
         setDialogPanel(openNow ? panel : null);
       }
-      // R3：?inspect=1 → dual 抽屉开合（自身写入的 echo 时两值相等 → no-op）。
-      // B：分区弹窗打开期间（edit=true）不据 hash 关抽屉——弹窗与抽屉共存，
-      // 否则 URL 二次写入（先写选区、后补 panel）会让 echo 把抽屉误关。
+      // R3: ?inspect=1 -> dual drawer open/closed (on an echo of our own write both values are equal -> no-op).
+      // B: while the section dialog is open (edit=true) do not close the drawer based on the hash: dialog and drawer coexist,
+      // otherwise the second URL write (selection first, panel added later) would make the echo close the drawer by mistake.
       const inspectNow =
         layoutRef.current === 'dual' && desired !== null && params.get('inspect') === '1';
       if (!editIntent && inspectNow !== drawerOpenRef.current) setDrawerOpen(inspectNow);
@@ -685,7 +685,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [teams, workers, managers]);
 
-  // Agent / Manager 保留选中后展示详情；团队预览只联动中间拓扑。
+  // Agent / Manager show details after selection is kept; team preview only drives the middle topology.
   useEffect(() => {
     if (layout === 'dual' && selection !== null && selection.kind !== 'team') setDrawerOpen(true);
   }, [layout, selection]);
@@ -730,7 +730,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
     [managers, selection],
   );
 
-  // A3 右栏：当前选中项解析出的实体；解析不出 = 未选中占位。
+  // A3 right column: entity resolved from the current selection; unresolvable = not-selected placeholder.
   const inspectorEntity = useMemo<EntityInspectorEntity | null>(() => {
     if (selection?.kind === 'team' && selectedTeam) return { kind: 'team', team: selectedTeam };
     if (selection?.kind === 'worker' && selectedWorker) {
@@ -746,9 +746,9 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
     return null;
   }, [selection, selectedTeam, selectedWorker, selectedManager, teams]);
 
-  // 行为矩阵（A2/A3）：多栏（triple / triple-compact / dual）行点击 =
-  // 只选中（右栏 Inspector 接管详情，不弹大弹窗）；单栏（single）= 原有
-  // 钻取（worker 点击开大弹窗；manager 点击开大弹窗；team 点击切拓扑）。
+  // Behavior matrix (A2/A3): multi-column (triple / triple-compact / dual) row click =
+  // select only (right Inspector takes over details, no large dialog); single column (single) = original
+  // drill-down (worker click opens the large dialog; manager click opens it; team click switches to topology).
   const handleSelectTeam = useCallback((team: TeamResponse) => {
     setInlineTeamPanel(null);
     setSelection({ kind: 'team', name: team.name });
@@ -761,8 +761,8 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
     }
   }, [layout]);
 
-  // 拓扑成员行 / 独立 Worker 行：多栏 = 选中（Inspector 展示）；
-  // 单栏 = 选中 + 打开详情大弹窗。
+  // Topology member row / standalone Worker row: multi-column = select (shown in Inspector);
+  // single column = select + open the large detail dialog.
   const handleOpenWorker = useCallback((worker: WorkerResponse) => {
     setSelection({ kind: 'worker', name: worker.name });
     if (layout === 'single') {
@@ -774,7 +774,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
     }
   }, [layout]);
 
-  // 团队设置在中栏原位展开，保留原面板的配置与管理能力。
+  // Team settings expand in place in the middle column, keeping the original panel's config and management abilities.
   const handleTeamSettingsRequest = useCallback(
     (team: TeamResponse) => {
       setSelection({ kind: 'team', name: team.name });
@@ -786,8 +786,8 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
     [layout],
   );
 
-  // Manager 行：多栏 = 选中（Inspector 展示）；单栏 = 选中 + 打开大弹窗。
-  // 不切 narrow 视图，关弹窗后停在列表（拓扑引导空态不是更好的落点）。
+  // Manager row: multi-column = select (shown in Inspector); single column = select + open the large dialog.
+  // Do not switch the narrow view; after closing the dialog stay on the list (the topology guide empty state is not a better landing spot).
   const handleSelectManager = useCallback((manager: ManagerResponse) => {
     setSelection({ kind: 'manager', name: manager.name });
     if (layout === 'single') {
@@ -798,16 +798,16 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
     }
   }, [layout]);
 
-  // Inspector 分区按钮：打开大弹窗并直达该分区（panel 由写 effect 写
-  // 进 URL ?panel=，刷新 / 回退可还原）。
-  // B：dual 下保持 / 恢复抽屉（弹窗关闭后抽屉仍在，选中不丢）。
+  // Inspector section button: open the large dialog directly at that section (the write effect puts panel
+  // into URL ?panel=, restorable by refresh / back).
+  // B: keep / restore the drawer in dual (it remains after the dialog closes, selection not lost).
   const handleOpenSection = useCallback((panel: string) => {
     setDialogPanel(panel);
     setDetailOpen(true);
     if (layout === 'dual') setDrawerOpen(true);
   }, [layout]);
 
-  // 大弹窗开关：关闭时清分区（写 effect 会把 edit / panel 从 URL 剥掉）。
+  // Large dialog open state: clear the section on close (the write effect strips edit / panel from the URL).
   const handleDetailOpenChange = useCallback((open: boolean) => {
     setDetailOpen(open);
     if (!open) setDialogPanel(null);
@@ -855,13 +855,13 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
   const narrowTopology = narrow && narrowView === 'topology';
   const showList = !narrow || !narrowTopology;
   const showMain = !narrow || narrowTopology;
-  // A2：断点定列（dual 的 Inspector 走右侧覆盖层，不占栅格列）。
+  // A2: columns determined by breakpoint (dual's Inspector uses a right overlay and takes no grid column).
   const gridClass = shellGridClass(layout);
 
   const narrowBack = narrow ? () => setNarrowView('list') : undefined;
 
-  // 中栏拓扑：团队选中 → 该团队；成员 Worker → 所属团队（高亮行）；
-  // 独立 Worker → 上下文卡；Manager / 未选 → 引导。
+  // Middle topology: team selected -> that team; member Worker -> its team (row highlighted);
+  // standalone Worker -> context card; Manager / none -> guidance.
   let topology: React.ReactNode;
   if (selection?.kind === 'team') {
     topology = selectedTeam ? (
@@ -970,7 +970,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
           <>
             {!teamPage && managers && managers.length > 0 && (
               <div className="space-y-1 p-1">
-                <p className="px-1 text-xs font-semibold text-muted-foreground">Managers</p>
+                <p className="px-1 text-xs font-semibold text-muted-foreground">{$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.27')}</p>
                 {managers.map((manager) => (
                   <ManagerRow
                     key={manager.name}
@@ -1107,8 +1107,8 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
             />
           </Pane>
         )}
-        {/* R3：dual 右栏 Inspector = 真 Sheet（遮罩 / 滑入 / 焦点圈 / Esc
-            与遮罩点击关闭）；关闭只隐藏抽屉、保留选中，再点同一行重开。 */}
+        {/* R3: dual right-column Inspector = real Sheet (overlay / slide-in / focus trap / Esc
+            and overlay-click close); closing only hides the drawer and keeps the selection, click the same row to reopen. */}
         {layout === 'dual' && (
           <Sheet modal={false} open={drawerOpen && inspectorEntity !== null && selection?.kind !== 'team'} onOpenChange={(open) => setDrawerOpen(open)}>
             <SheetContent
@@ -1116,7 +1116,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
               side="right"
               data-testid="inspector-drawer"
               className="w-[min(420px,92vw)] gap-0 p-0 sm:max-w-none"
-              // B：分区弹窗打开期间抽屉不因焦点/外部交互被 dismiss（与弹窗共存）。
+              // B: while the section dialog is open, focus/outside interaction does not dismiss the drawer (coexists with the dialog).
               {...drawerDismissGuards(detailOpen)}
             >
               <SheetTitle className="sr-only">{$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.25')}</SheetTitle>
@@ -1137,8 +1137,8 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
         )}
       </div>
 
-      {/* R3（非模态抽屉）：自绘遮罩放在壳外，点它只关抽屉、保留选中。
-          data-slot=sheet-overlay 与 Radix Sheet 的遮罩标记对齐（测试/样式共用）。 */}
+      {/* R3 (non-modal drawer): custom overlay placed outside the shell; clicking it only closes the drawer and keeps the selection.
+          data-slot=sheet-overlay matches the Radix Sheet overlay marker (shared by tests/styles). */}
       {layout === 'dual' && drawerOpen && inspectorEntity !== null && selection?.kind !== 'team' && (
         <div
           data-slot="sheet-overlay"
@@ -1175,9 +1175,9 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
         modelsLoading={modelsLoading}
       />
 
-      {/* R2 详情大弹窗：承载当前 main 版面板，壳见 detail-dialog-shell.tsx。
-          A3：initialTab = 当前分区（Inspector 分区按钮 / 齿轮 / 深链 ?panel=）。
-          接线抽到共享组件 EntitySectionDialogs（卡片编辑抽屉 WorkerDrawer 同源复用）。 */}
+      {/* R2 large detail dialog: hosts the current main-version panel; shell in detail-dialog-shell.tsx.
+          A3: initialTab = current section (Inspector section button / gear / deep link ?panel=).
+          Wiring extracted into the shared EntitySectionDialogs component (reused by the card edit drawer WorkerDrawer). */}
       <EntitySectionDialogs
         entity={inspectorEntity}
         open={detailOpen}

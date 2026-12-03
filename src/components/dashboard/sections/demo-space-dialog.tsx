@@ -71,7 +71,7 @@ export function DemoSpaceDialog({
         </DialogHeader>
 
         <div className="space-y-4 py-2 text-sm">
-          {/* Step 1: Worker 收到任务发出的第一条规划消息 */}
+          {/* Step 1: first planning message the Worker sends after receiving the task */}
           <div className="flex items-start gap-3">
             <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
               <Bot className="h-4 w-4 text-primary" />
@@ -87,19 +87,19 @@ export function DemoSpaceDialog({
             </div>
           </div>
 
-          {/* Step 2: 接力卡展示 */}
+          {/* Step 2: relay card display */}
           <div className="pl-11">
             <p className="text-xs font-semibold text-muted-foreground mb-1.5">{$t('components.dashboard.sections.demo-space-dialog.DemoSpaceDialog.7')}</p>
             <WorkflowCard payload={DEMO_WORKFLOW_PAYLOAD} />
           </div>
 
-          {/* Step 3: 审查报告卡展示 */}
+          {/* Step 3: review report card display */}
           <div className="pl-11">
             <p className="text-xs font-semibold text-muted-foreground mb-1.5">{$t('components.dashboard.sections.demo-space-dialog.DemoSpaceDialog.8')}</p>
             <ReviewReportCard payload={DEMO_REVIEW_PAYLOAD} />
           </div>
 
-          {/* Step 4: 人工干预确认卡 */}
+          {/* Step 4: human intervention confirmation card */}
           <div className="pl-11 space-y-2">
             <p className="text-xs font-semibold text-muted-foreground">{$t('components.dashboard.sections.demo-space-dialog.DemoSpaceDialog.9')}</p>
             <InterventionCard

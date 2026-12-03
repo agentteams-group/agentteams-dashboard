@@ -1,15 +1,15 @@
 'use client';
 
-// 项目/任务 meta（meta.json）编辑弹窗 —— 项目卡片 / 工作流详情 / 任务行三处共用
-// 同一套（对齐工作台插件 16.113 MetaEditorModal）。
+// Project/task meta (meta.json) edit dialog — shared by project cards / workflow details / task rows,
+// one implementation (aligned with workbench plugin 16.113 MetaEditorModal).
 //
-// 行为：
-//   - 打开即 GET 原文 + ETag（pretty 展示；空 meta 显示 {}），
-//   - 保存 = PUT + If-Match；成功 → toast + onSaved（调用方刷新）→ 关闭；
-//   - 409 conflict → 保留编辑内容，自动重读一次换新 ETag，提示「已被他人修改，
-//     重读/覆盖」（重读 = 放弃改动，覆盖 = 以新 ETag 再保存一次）；
-//   - 400/403 等原样展示服务端错误；
-//   - 405/404（老 Controller 路由未部署 / 目标消失）→ 静默关窗 + 隐藏入口。
+// Behavior:
+//   - On open, GET the raw text + ETag (pretty display; empty meta shows {}),
+//   - Save = PUT + If-Match; success → toast + onSaved (caller refreshes) → close;
+//   - 409 conflict → keep edited content, auto re-read once for a new ETag, prompt "modified by someone else,
+//     reload/overwrite" (reload = discard changes, overwrite = save again with the new ETag);
+//   - 400/403 etc. show the server error as is;
+//   - 405/404 (route not deployed on an old Controller / target gone) → close silently + hide the entry point.
 
 import {
   useCallback,
@@ -68,16 +68,16 @@ type Phase = 'loading' | 'ready' | 'error';
 export interface MetaEditorModalProps {
   open: boolean;
   kind: MetaKind;
-  /** 项目 id 或任务 id。 */
+  /** Project id or task id. */
   id: string;
-  /** 弹窗标题里的显示名（缺省用 id）。 */
+  /** Display name in the dialog title (defaults to id). */
   title?: string;
-  /** 任务 meta 的团队消歧键（?team=）。 */
+  /** Team disambiguation key for task meta (?team=). */
   teamId?: string;
   onOpenChange: (_next: boolean) => void;
-  /** 端点不可用（405/404）→ 父级隐藏入口（静默）。 */
+  /** Endpoint unavailable (405/404) → parent hides the entry point (silently). */
   onUnsupported?: () => void;
-  /** 保存成功 → 调用方刷新项目/任务数据。 */
+  /** Save succeeded → caller refreshes project/task data. */
   onSaved?: () => void;
 }
 
@@ -100,7 +100,7 @@ export function MetaEditorModal({
 
   const kindLabel = kind === 'task' ? $t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.1') : $t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.2');
 
-  // keepText = 冲突自动重读（只换新 ETag，不覆盖用户编辑文本）。
+  // keepText = automatic re-read on conflict (only gets a new ETag, doesn't overwrite the user's edited text).
   const read = useCallback(
     async (opts?: { keepText?: boolean; keepNotice?: boolean }) => {
       setPhase('loading');
@@ -145,7 +145,7 @@ export function MetaEditorModal({
     [kind, id, teamId, onUnsupported, onOpenChange],
   );
 
-  // 打开 / 切换目标 → 重置并重新 GET（ETag 可能已变，必须是新鲜读）。
+  // Open / switch target → reset and GET again (ETag may have changed; must be a fresh read).
   useEffect(() => {
     if (!open) return;
     setText('');
@@ -185,7 +185,7 @@ export function MetaEditorModal({
           tone: 'warn',
           text: $t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.7'),
         });
-        // 自动重读一次：只刷新 ETag，用户文本原样保留。
+        // Auto re-read once: refresh only the ETag, keep the user's text as is.
         void read({ keepText: true, keepNotice: true });
         return;
       }
@@ -196,7 +196,7 @@ export function MetaEditorModal({
         });
         return;
       }
-      // 400 / 403 / 428 / 5xx：原样展示服务端错误。
+      // 400 / 403 / 428 / 5xx: show the server error as is.
       setNotice({
         tone: 'error',
         text: e instanceof Error ? e.message : $t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.9'),
@@ -305,7 +305,7 @@ export function MetaEditorModal({
   );
 }
 
-// 405/404 → 该目标本会话内不再渲染入口（组件重挂载也保持隐藏）。
+// 405/404 → no longer render the entry for this target in this session (stays hidden across remounts).
 const unsupportedMetaTargets = new Set<string>();
 const targetKey = (kind: MetaKind, id: string) => `${kind}:${id}`;
 
@@ -317,11 +317,11 @@ export interface MetaEditorEntryProps {
   label?: string;
   className?: string;
   onSaved?: () => void;
-  /** 卡片/行自身可点击时阻止事件冒泡（避免同时触发选中/展开）。 */
+  /** Stop event bubbling when the card/row itself is clickable (avoids also triggering select/expand). */
   stopPropagation?: boolean;
 }
 
-/** 「编辑 meta」入口：默认渲染，GET/PUT 返回 405/404 后静默隐藏（仅支持时可见）。 */
+/** "Edit meta" entry: rendered by default, silently hidden after GET/PUT returns 405/404 (visible only when supported). */
 export function MetaEditorEntry({
   kind,
   id,

@@ -17,7 +17,7 @@ export interface ExportedJsonlRecord {
 }
 
 /**
- * 将 debug-log 导出的扁平化 JSONL 记录反向还原为标准 MatrixEvent 对象。
+ * Reverse the flattened JSONL records exported by debug-log back into standard MatrixEvent objects.
  */
 export function reconstructMatrixEvent(record: ExportedJsonlRecord): MatrixEvent | null {
   const eventId = record.event_id;
@@ -50,7 +50,7 @@ export function reconstructMatrixEvent(record: ExportedJsonlRecord): MatrixEvent
 }
 
 /**
- * 解析单个 JSONL 文件文本，提取出按原始时间戳排序的 MatrixEvent[]。
+ * Parse the text of a single JSONL file and extract MatrixEvent[] sorted by original timestamp.
  */
 export function parseReplayJsonl(jsonlText: string): MatrixEvent[] {
   if (!jsonlText) return [];
@@ -65,7 +65,7 @@ export function parseReplayJsonl(jsonlText: string): MatrixEvent[] {
         events.push(ev);
       }
     } catch {
-      // 容错处理损坏的单行数据
+      // Tolerate corrupted single lines
     }
   }
 

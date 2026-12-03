@@ -21,12 +21,12 @@ import {
 import { $t } from '@/lib/i18n';
 
 /**
- * 仅编辑 model 的最小弹窗（PUT /workers/{name} 为合并语义，只下发 model）。
- * 完整表单编辑仍走列表页的 WorkerEditDialog；抽屉里的模型卡只负责这一件事。
+ * Minimal dialog that edits only model (PUT /workers/{name} has merge semantics; sends model only).
+ * Full form editing still goes through WorkerEditDialog on the list page; the drawer's model card handles only this.
  *
- * 1:1 插件语义：先 Provider 再 Model；provider 只在「用户真的改了」时下发，
- * 未改（含列表投影没带 provider、但解析结果等于现值）不写 modelProvider，
- * 避免外部 Higress 模式被 409 拒绝或把自动推断值写回控制器。
+ * 1:1 plugin semantics: Provider first, then Model; provider is sent only when "the user actually changed it";
+ * unchanged (including list projections without provider but resolving to the current value) does not write modelProvider,
+ * avoiding 409 rejection in external Higress mode or writing an auto-inferred value back to the controller.
  */
 export function WorkerModelDialog({
   open,
@@ -46,20 +46,20 @@ export function WorkerModelDialog({
   workerName: string;
   model: string;
   modelProvider?: string;
-  /** 由模型别名解析出的 provider 提示（只读，未显式填写时展示）。 */
+  /** Provider hint resolved from the model alias (read-only, shown when not explicitly filled). */
   providerHint?: string;
   modelOptions: ModelSelectionOption[];
   sessionIssue?: string | null;
-  /** 覆盖标题；批量画笔传「批量设置模型 - Leader 批」。 */
+  /** Title override; the bulk brush passes "批量设置模型 - Leader 批". */
   title?: string;
   saveLabel?: string;
   /**
-   * 有值时进入批量模式：保存只回调选中值（由调用方刷本地草稿），
-   * 不发 PUT /workers；单 Worker 的直写逻辑保持不变。
+   * With a value, enters batch mode: save only calls back with the selected value (the caller updates local drafts),
+   * no PUT /workers is sent; the single-Worker direct-write logic is unchanged.
    */
   onSave?: (_selection: { provider: string; model: string }) => Promise<void>;
   onOpenChange: (_open: boolean) => void;
-  /** 保存成功后回传本次写入的 model/provider（团队抽屉用它同步行内基线）。 */
+  /** After a successful save, passes back the model/provider written (the team drawer uses it to sync the row baseline). */
   onSaved?: (_result: { model: string; provider: string }) => void;
 }) {
   const initialProvider = (modelProvider ?? '').trim();
@@ -121,7 +121,7 @@ export function WorkerModelDialog({
                 setProviderTouched(true);
                 return;
               }
-              // 选模型时若该 alias 有网关绑定、且用户没手改 provider → 自动跟随。
+              // When picking a model, if the alias has a gateway binding and the user hasn't manually changed provider → follow automatically.
               if (!providerTouched) {
                 const mappedProvider = catalog.providerByModel[nextModel];
                 setProvider(mappedProvider ?? (nextModel ? provider : ''));
@@ -167,7 +167,7 @@ export function WorkerModelDialog({
               const trimmedModel = draft.trim();
               const trimmedProvider = provider.trim();
               if (onSave) {
-                // 批量模式：只回调选择，由调用方刷本地 rows；不发 PUT。
+                // Batch mode: only call back with the choice, the caller refreshes local rows; no PUT.
                 setSaveError(null);
                 setSaving(true);
                 void onSave({ provider: trimmedProvider, model: trimmedModel })
@@ -182,7 +182,7 @@ export function WorkerModelDialog({
               const data: { model: string; modelProvider?: string } = {
                 model: trimmedModel,
               };
-              // 只在 provider 真的变化且非空时下发；未改/空 = 保持控制器现值。
+              // Send only when provider actually changed and is non-empty; unchanged/empty = keep the controller's current value.
               if (trimmedProvider && trimmedProvider !== initialProvider) {
                 data.modelProvider = trimmedProvider;
               }
@@ -198,7 +198,7 @@ export function WorkerModelDialog({
                   },
                   onError: (err) => {
                     setSaveError(formatErrorMessage(err));
-                    // 诊断：只记录方法/路径/脱敏 body（不含 token）。
+                    // Diagnostics: log only method/path/redacted body (no token).
                     console.error($t('components.dashboard.sections.workers.worker-model-dialog.WorkerModelDialog.16'), {
                       request: {
                         method: 'PUT',

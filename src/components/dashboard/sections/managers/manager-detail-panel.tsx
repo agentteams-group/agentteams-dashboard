@@ -1,22 +1,22 @@
 'use client';
 
-// Manager 详情面板：ManagerDrawer 与平台助手设置
-// 共用本组件。1:1 移植工作台插件「管理页 · Manager 详情面板」
-// （ManagerDetailPane / ManagerLogsCard）。
+// Manager details panel: shared by ManagerDrawer and the platform assistant settings.
+// 1:1 port of the workbench plugin's "management page · Manager details panel"
+// (ManagerDetailPane / ManagerLogsCard).
 //
-// 分区：
-//   · 状态卡：唤醒 / 休眠（PUT {state} desired-state 语义）+ 重启
-//     （POST /managers/{name}/restart）+ 健康/心跳摘要；
-//   · 私聊入口（有 MXID 才显示）；
-//   · 模型配置（ModelPicker：Provider → Model，保存 updateManagerModel）；
-//   · SOUL.md / AGENTS.md（查看 + 编辑，PUT 仅非空才写，保存前确认）；
-//   · Skills / MCP Servers / Env（各自整表替换保存）；
-//   · Manager 独有 Config：心跳间隔 / Worker 空闲超时 / 通知频道（整对象替换）；
-//   · 容器日志（折叠卡，tail 300，点击才加载，手动刷新，不轮询）。
+// Sections:
+//   · Status card: wake / sleep (PUT {state} desired-state semantics) + restart
+//     (POST /managers/{name}/restart) + health/heartbeat summary;
+//   · DM entry (shown only when there is an MXID);
+//   · Model config (ModelPicker: Provider → Model, saved via updateManagerModel);
+//   · SOUL.md / AGENTS.md (view + edit, PUT writes only when non-empty, confirm before saving);
+//   · Skills / MCP Servers / Env (each saved as a whole-table replacement);
+//   · Manager-only Config: heartbeat interval / Worker idle timeout / notification channel (whole-object replacement);
+//   · Container logs (collapsible card, tail 300, loaded only on click, manual refresh, no polling).
 //
-// 契约现状（诚实降级）：Controller 的 ManagerResponse / managerToResponse 目前
-// 旧版只映射标量列，详情响应可能不带 soul/agents/skills/mcpServers/config——
-// 摘要显示「未配置」，保存后回读不一致时明示「未确认/未生效」，不假装成功。
+// Current contract state (honest degradation): the Controller's ManagerResponse / managerToResponse currently
+// in old versions only maps scalar columns, so the detail response may lack soul/agents/skills/mcpServers/config —
+// summaries show "not configured", and when the read-back after saving differs it states "unconfirmed/not in effect" rather than faking success.
 
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -92,7 +92,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-/** 配置摘要卡：标题 + 摘要 + 点击进入编辑（只读时禁用）。 */
+/** Config summary card: title + summary + click to edit (disabled when read-only). */
 function ConfigCard({
   icon: Icon,
   title,
@@ -132,14 +132,14 @@ export type ManagerDetailPanelProps = {
   manager: ManagerResponse;
   modelOptions: ModelSelectionOption[];
   sessionIssue?: string | null;
-  /** Dashboard 会话等级：3 = 管理员（插件侧 L1）才能编辑。 */
+  /** Dashboard session level: only 3 = admin (L1 on the plugin side) can edit. */
   userLevel: number;
-  /** 编辑入口（沿用列表页的 ManagerEditDialog：模型 / 运行时 / 镜像）。 */
+  /** Edit entry (reuses the list page's ManagerEditDialog: model / runtime / image). */
   onEdit?: (_manager: ManagerResponse) => void;
   onChanged?: () => void;
-  /** 私聊跳转；缺省 = 有房间就跳私聊房，无房间跳协作空间。 */
+  /** DM jump; default = jump to the DM room if there is a room, otherwise to the collaboration space. */
   onDm?: (_mxid: string, _roomId?: string) => void;
-  /** 根节点附加 class（内联页面用 min-h-0 flex-1 参与父级 flex 布局）。 */
+  /** Extra class on the root node (inline pages use min-h-0 flex-1 to take part in the parent flex layout). */
   className?: string;
   initialTab?: string;
   chrome?: 'full' | 'section';
@@ -217,7 +217,7 @@ export function ManagerDetailPanel({
     onChanged?.();
   }, [managerName, onChanged]);
 
-  // ── 状态操作 ─────────────────────────────────────────────────────────
+  // ── State actions ─────────────────────────────────────────────────────────
   const handleState = useCallback(
     async (target: 'Running' | 'Sleeping') => {
       setActing(target === 'Running' ? 'wake' : 'sleep');
@@ -251,7 +251,7 @@ export function ManagerDetailPanel({
     }
   }, [finishSave, managerName, refresh]);
 
-  // ── 模型 ─────────────────────────────────────────────────────────────
+  // ── Model ─────────────────────────────────────────────────────────────
   const handleModelSave = useCallback(
     async (model: string, provider: string, runtime: string, image: string, approvalMode?: 'ask' | 'allow') => {
       setSaving('model');
@@ -271,7 +271,7 @@ export function ManagerDetailPanel({
     [finishSave, managerName, refresh, updateManager],
   );
 
-  // ── 文档 ─────────────────────────────────────────────────────────────
+  // ── Documents ─────────────────────────────────────────────────────────────
   const handleDocSave = useCallback(
     async (draft: string) => {
       if (!docKind) return;
@@ -337,7 +337,7 @@ export function ManagerDetailPanel({
     [finishSave, managerName, refresh, updateManager],
   );
 
-  // 仅在 Controller 声明 envEditable 时提交，并回读确认保存结果。
+  // Submit only when the Controller declares envEditable, and read back to confirm the save result.
   const handleEnvSave = useCallback(
     async (env: Record<string, string>) => {
       if (!detail?.envEditable) return;
@@ -362,7 +362,7 @@ export function ManagerDetailPanel({
     [detail?.envEditable, finishSave, managerName, refresh, updateManager],
   );
 
-  // ── Manager 独有 Config（整对象替换）──────────────────────────────────
+  // ── Manager-only Config (whole-object replacement) ──────────────────────────────────
   const handleConfigSave = useCallback(async () => {
     const payload = managerConfigPayload(cfg);
     setSaving('config');
@@ -403,7 +403,7 @@ export function ManagerDetailPanel({
   return (
     <div className={`flex min-w-0 flex-col ${className ?? ''}`}>
       {chrome === 'full' && <>
-      {/* 身份头（抽屉场景由 Sheet 关闭键兜底关闭；内联场景由页面返回键兜底） */}
+      {/* Identity header (in the drawer the Sheet close button handles closing; inline, the page back button does) */}
       <div className="shrink-0 border-b px-3 py-3">
         <div className="flex min-w-0 items-center gap-2">
           <AccountAvatar kind="agent" name={view.name} label={view.name} className="size-8 rounded-lg" />
@@ -418,7 +418,7 @@ export function ManagerDetailPanel({
       </div>
 
       <div className="shrink-0 space-y-2 border-b px-3 py-3">
-        {/* 操作区 */}
+        {/* Action area */}
         <div className="flex flex-wrap items-center gap-2">
           {canWrite ? (
             <Button
@@ -560,7 +560,7 @@ export function ManagerDetailPanel({
         { id: 'skills', title: $t('components.dashboard.sections.managers.manager-detail-panel.ManagerDetailPanel.37'), render: () =>
         <ConfigCard
           icon={Tags}
-          title="Skills"
+          title={$t('components.dashboard.sections.managers.manager-detail-panel.ManagerDetailPanel.67')}
           summary={
             skills.length > 0
               ? `${skills.slice(0, 4).join($t('components.dashboard.sections.managers.manager-detail-panel.ManagerDetailPanel.38'))}${skills.length > 4 ? ` +${skills.length - 4}` : ''}`
@@ -575,7 +575,7 @@ export function ManagerDetailPanel({
         { id: 'mcp', title: 'MCP', render: () =>
         <ConfigCard
           icon={Plug}
-          title="MCP Servers"
+          title={$t('components.dashboard.sections.managers.manager-detail-panel.ManagerDetailPanel.68')}
           summary={
             mcpServers.length > 0
               ? mcpServers.map((server) => server.name).join($t('components.dashboard.sections.managers.manager-detail-panel.ManagerDetailPanel.39'))
@@ -679,7 +679,7 @@ export function ManagerDetailPanel({
         { id: 'logs', title: $t('components.dashboard.sections.managers.manager-detail-panel.ManagerDetailPanel.62'), render: () => <ManagerLogsCard managerName={managerName} enabled={canWrite} /> },
       ]} />
 
-      {/* 重启确认 */}
+      {/* Restart confirmation */}
       <AlertDialog open={restartOpen} onOpenChange={setRestartOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

@@ -1,9 +1,9 @@
 'use client';
 
-// 团队成员分区（团队设置抽屉 B3）：Leader + Worker 行、批量模型画笔、
-// 添加/移除成员。保存 = 团队 PUT（workerMembers 全量替换）+ 只对改动的行
-// 逐条 PUT /workers 写模型——行内「改模型」走统一 WorkerModelDialog（直写）。
-// 缺失/悬空引用红标并禁止提交（Controller 侧会 400，界面先拦）。
+// Team members section (team settings drawer B3): Leader + Worker rows, batch model brush,
+// add/remove members. Save = team PUT (full workerMembers replacement) + for changed rows only,
+// one PUT /workers each to write the model — inline "change model" uses the unified WorkerModelDialog (direct write).
+// Missing/dangling references are flagged red and block submit (the Controller would 400; the UI blocks first).
 
 import { useMemo, useState } from 'react';
 import {
@@ -50,7 +50,7 @@ const ROLE_LABEL: Record<TeamMemberRow['role'], string> = {
 
 const BATCH_EMPTY = $t('components.dashboard.sections.teams.team-members-panel.BATCH_EMPTY.1');
 
-/** 批量画笔摘要：provider + model；未选择时提示留空语义。 */
+/** Batch brush summary: provider + model; when unselected, hint at the empty semantics. */
 function batchSummary(batch: { provider: string; model: string }): string {
   if (!batch.model) return BATCH_EMPTY;
   return batch.provider ? `${batch.provider} · ${batch.model}` : batch.model;
@@ -148,12 +148,12 @@ export function TeamMembersPanel({
     setError(null);
     try {
       const { leader, workerNames } = buildMemberUpdate(rows);
-      // 成员集合没变时不要重复 PUT 团队（例如只批量改了模型）。
+      // Don't PUT the team again when the member set is unchanged (e.g. only batch model changes).
       if (memberChanged) {
         await updateTeam.mutateAsync({ name: team.name, data: { workerNames, leader } });
       }
-      // 成员变更成功后再逐行写模型：只发改动行，失败行单独报错。
-      // modelProvider 只在行 provider 真变化且非空时携带（未改 = 保持现值）。
+      // After member changes succeed, write models row by row: send only changed rows, report failed rows individually.
+      // modelProvider is carried only when the row's provider really changed and is non-empty (unchanged = keep current value).
       for (const change of modelChanges) {
         await updateWorker.mutateAsync({
           name: change.name,
@@ -178,7 +178,7 @@ export function TeamMembersPanel({
     }
   };
 
-  // 批量弹窗保存：只刷本地草稿（团队保存时才逐行 PUT）；model 留空 = 清空该批选择。
+  // Batch dialog save: only update local drafts (rows are PUT one by one on team save); empty model = clear that batch selection.
   const applyBatchSelection = async (
     role: 'team_leader' | 'worker',
     selection: { provider: string; model: string },
@@ -198,9 +198,9 @@ export function TeamMembersPanel({
   return (
     <div className="space-y-3">
       <div className="space-y-1.5">
-        <Label>Leader Agent</Label>
+        <Label>{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.36')}</Label>
         <Select value={currentLeader} onValueChange={selectLeader} disabled={saving}>
-          <SelectTrigger className="w-full sm:max-w-md" aria-label="Leader Agent"><SelectValue placeholder={$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.1')} /></SelectTrigger>
+          <SelectTrigger className="w-full sm:max-w-md" aria-label={$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.37')}><SelectValue placeholder={$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.1')} /></SelectTrigger>
           <SelectContent>
             {currentLeader && !leaderOptions.some((worker) => worker.name === currentLeader) && <SelectItem value={currentLeader} disabled>{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.2', currentLeader)}</SelectItem>}
             {leaderOptions.map((worker) => <SelectItem key={worker.name} value={worker.name}>{worker.name}</SelectItem>)}
@@ -211,7 +211,7 @@ export function TeamMembersPanel({
       <div className="overflow-hidden rounded-lg border">
         <table className="w-full table-fixed text-left text-xs">
           <thead className="bg-muted/40 text-muted-foreground">
-            <tr><th className="p-3 font-medium">Agent</th><th className="w-20 p-3 font-medium">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.4')}</th><th className="hidden p-3 font-medium sm:table-cell">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.5')}</th><th className="w-32 p-3 font-medium">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.6')}</th></tr>
+            <tr><th className="p-3 font-medium">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.38')}</th><th className="w-20 p-3 font-medium">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.4')}</th><th className="hidden p-3 font-medium sm:table-cell">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.5')}</th><th className="w-32 p-3 font-medium">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.6')}</th></tr>
           </thead>
           <tbody>{rows.map((row) => {
             const changed = row.model.trim() && row.model.trim() !== row.baseModel.trim();
@@ -235,11 +235,11 @@ export function TeamMembersPanel({
         </table>
       </div>
 
-      {/* 添加成员：只从已有 Worker 选 */}
+      {/* Add member: pick only from existing Workers */}
       <div className="space-y-1">
         <Label className="text-xs">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.14')}</Label>
         {addOptions.length > 0 ? (
-          // key 按成员数重挂载：选完立刻回到占位符（与 MemberPicker 同款手法）。
+          // key remounts by member count: returns to the placeholder immediately after selection (same technique as MemberPicker).
           <Select key={rows.length} onValueChange={addMember}>
             <SelectTrigger className="min-h-11 w-full sm:min-h-9" aria-label={$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.15')}>
               <SelectValue placeholder={$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.16')} />
@@ -392,7 +392,7 @@ export function TeamMembersPanel({
         }}
       />
 
-      {/* 批量画笔复用同一个模型弹窗（唯一一套 ModelPicker），保存只刷本地 rows。 */}
+      {/* The batch brush reuses the same model dialog (the one and only ModelPicker); save only updates local rows. */}
       <WorkerModelDialog
         open={batchDialog === 'team_leader'}
         title={$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.32')}

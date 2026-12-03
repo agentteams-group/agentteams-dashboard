@@ -46,8 +46,8 @@ function toDraft(human: HumanResponse | null): HumanEditDraft {
   return {
     displayName: human?.displayName ?? '',
     email: human?.email ?? '',
-    // 无级别时默认 2（团队成员）——与 controller/插件默认一致（不是 1：
-    // 1 = 管理员，默认给最高权限是错的）。
+    // Default 2 (team member) without a level, consistent with controller/plugin defaults (not 1:
+    // 1 = admin, defaulting to the highest permission is wrong).
     permissionLevel: (human?.permissionLevel ?? 2) as 1 | 2 | 3,
     accessibleTeams: (human?.accessibleTeams ?? []).join(', '),
     accessibleWorkers: (human?.accessibleWorkers ?? []).join(', '),
@@ -101,7 +101,7 @@ export function HumanEditDialog({
   human: HumanResponse | null;
   teams: string[];
   workers: string[];
-  /** 团队候选来源（含加载/失败态）；缺省时只用 teams 列表。 */
+  /** Team candidate source (with loading/failed state); defaults to just the teams list. */
   teamSource?: TeamCandidateSource;
   isPending: boolean;
   onOpenChange: (_open: boolean) => void;
@@ -117,7 +117,7 @@ export function HumanEditDialog({
 
   // Client-side pre-flight for the server's dangling-reference rejection
   // (#1209: missing team/worker → 400 named) — surface it before submit.
-  // 团队列表读不到时不做悬空判定（不能把"列表不完整"当成"团队不存在"）。
+  // No dangling check when the team list cannot be read (an "incomplete list" is not "team does not exist").
   const teamCandidates = teamSource ?? { names: teams };
   const missingTeams =
     teamCandidates.isLoading || teamCandidates.isError

@@ -1,5 +1,5 @@
 /**
- * Layered hash routes for the Workbench IA (PRD §5.3 / 附录 A).
+ * Layered hash routes for the Workbench IA (PRD §5.3 / Appendix A).
  *
  * Section ids stay flat ('chat', 'tasks', …) — this module is the only place
  * that maps between flat section ids and the layered `#workbench/*` /
@@ -24,7 +24,7 @@ export interface ResolvedHash {
 export const RESOURCE_TABS = ['workers', 'teams', 'humans', 'managers'] as const;
 export type ResourceTabId = (typeof RESOURCE_TABS)[number];
 
-/** 「团队与Agent」合并页的页签；旧 workers/teams 路由按此映射。 */
+/** Tabs of the merged "teams and agents" page; old workers/teams routes map by this. */
 export const TEAM_AGENTS_TABS = ['teams', 'agents'] as const;
 export type TeamAgentsTab = (typeof TEAM_AGENTS_TABS)[number];
 
@@ -54,7 +54,7 @@ const SECTION_TO_HASH: Record<string, string> = {
   overview: 'console/system/overview',
 };
 
-/** 旧 workers/teams 路由落到合并页时选中的页签。 */
+/** Tab selected when old workers/teams routes land on the merged page. */
 const LEGACY_TEAM_AGENTS_TAB: Record<string, TeamAgentsTab> = {
   workers: 'agents',
   teams: 'teams',
@@ -110,7 +110,7 @@ export function resourceHash(tab: ResourceTabId): string {
   return `#${SECTION_TO_HASH.resources}/${tab}`;
 }
 
-/** 深链：「团队与Agent」合并页并选中页签（`#console/resources/team-agents?tab=agents`）。 */
+/** Deep link: merged "teams and agents" page with a tab selected (`#console/resources/team-agents?tab=agents`). */
 export function teamAgentsHash(tab?: TeamAgentsTab): string {
   const base = `#${SECTION_TO_HASH['team-agents']}`;
   return tab ? `${base}?tab=${tab}` : base;
@@ -133,8 +133,8 @@ export function platformAssistantSettingsHash(managerName?: string): string {
 }
 
 /**
- * 深链：任务看板并选中某个项目（`#workbench/tasks?project=<runId>`）。
- * 项目就是看板上的选中单元，所以参数名与 `TasksSection` 读的保持一致。
+ * Deep link: task board with a project selected (`#workbench/tasks?project=<runId>`).
+ * The project is the selection unit on the board, so the parameter name matches what `TasksSection` reads.
  */
 export function tasksHash(projectRunId?: string): string {
   const base = `#${SECTION_TO_HASH.tasks}`;
@@ -145,24 +145,24 @@ export function taskCollaborationHash(taskId: string, roomId: string): string {
   return `#workbench/tasks/${encodeURIComponent(taskId)}/collaboration?room=${encodeURIComponent(roomId)}`;
 }
 
-/** 深链：循环页并选中某个循环草案（`#workbench/loop?loop=<id>`）。 */
+/** Deep link: loop page with a loop draft selected (`#workbench/loop?loop=<id>`). */
 export function loopHash(loopId?: string): string {
   const base = `#${SECTION_TO_HASH.loops}`;
   return loopId ? `${base}?loop=${encodeURIComponent(loopId)}` : base;
 }
 
-/** 深链：审计页并按实体类型筛选（`#console/governance/audit?entity=worker`）。 */
+/** Deep link: audit page filtered by entity type (`#console/governance/audit?entity=worker`). */
 export function auditHash(entityType?: string): string {
   const base = `#${SECTION_TO_HASH.audit}`;
   return entityType ? `${base}?entity=${encodeURIComponent(entityType)}` : base;
 }
 
 /**
- * 当前 hash 上的深链查询参数。
+ * Deep-link query parameters on the current hash.
  *
- * 消费端唯一的读取入口：section 组件自己 `split('?')` 会和这里的分层解析
- * 漂移（旧的扁平 hash、`#workbench/space/<roomId>` 都各有写法），所以参数
- * 一律经 `resolveLayeredHash` 解析一次再交出去。
+ * The only read entry point for consumers: section components doing their own `split('?')` would drift from the layered parsing here
+ * (old flat hashes and `#workbench/space/<roomId>` each have their own forms), so parameters
+ * are always parsed once through `resolveLayeredHash` before being handed out.
  */
 export function currentHashParams(): URLSearchParams | null {
   if (typeof window === 'undefined') return null;
@@ -277,7 +277,7 @@ function resolveLayeredHash(hash: string): ResolvedHash | null {
       if (segments[2] === 'coding-runs') return { section: 'coding-runs', params };
       return { section: 'tasks', params };
     }
-    // P1 循环：正式 section（F5.2-F5.5 作者画布/模板库）。
+    // P1 loop: official section (F5.2-F5.5 author canvas/template library).
     if (segments[1] === 'loop') return { section: 'loops', params };
     return null;
   }

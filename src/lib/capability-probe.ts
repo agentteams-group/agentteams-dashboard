@@ -1,16 +1,16 @@
 'use client';
 
 /**
- * Controller 能力探测（PRD F5.6）：启动/使用时探测上游可选契约的可用性，
- * 缺失时 UI 降级（画布→编排视图、派单→指令消息）并以能力徽标注明原因
- * —— 旧 Controller 下无死按钮、无报错弹窗。
+ * Controller capability probe (PRD F5.6): probe availability of optional upstream contracts at startup/use;
+ * when missing, the UI degrades (canvas→orchestration view, dispatch→instruction message) with a capability badge stating why:
+ * no dead buttons and no error popups on old Controllers.
  *
- * 探测口径（对应 PRD §8.2 缺口表）：
- * - loopsWrite（G3）：GET /api/v1/loops/status 是否存在（404/405=未接通）；
- * - projectWrite（G2）：任务/项目创建 BFF 是否可用（本仓尚未提供，恒否，
- *   待上游契约接通后改为真实探测）；
- * - reviewProtocol（G4）：org.agentteams.run v2 干预/报告块是否出现
- *   （运行时才知道 → 由首条结构化块命中时置位，会话级缓存）。
+ * Probe criteria (corresponding to the PRD §8.2 gap table):
+ * - loopsWrite (G3): whether GET /api/v1/loops/status exists (404/405 = not wired up);
+ * - projectWrite (G2): whether the task/project creation BFF is available (not yet provided in this repo, always false,
+ *   to become a real probe once the upstream contract is connected);
+ * - reviewProtocol (G4): whether org.agentteams.run v2 intervention/report blocks appear
+ *   (only known at runtime → set on the first structured block hit, session-level cache).
  */
 
 import { create } from 'zustand';
@@ -18,13 +18,13 @@ import { apiUrl } from '@/lib/api-base';
 import { $t } from '@/lib/i18n';
 
 export interface ControllerCapabilities {
-  /** 循环写 API（G3）：false 时画布产物只能导出 JSON + 手动派单引导。 */
+  /** Loop write API (G3): when false, canvas output can only export JSON + guide manual dispatch. */
   loopsWrite: boolean;
-  /** 项目/任务写 BFF（G2）：false 时派单只生成结构化指令消息。 */
+  /** Project/task write BFF (G2): when false, dispatch only generates a structured instruction message. */
   projectWrite: boolean;
-  /** v2 协议块（G4）：出现过 review.report / 干预选项块即置位。 */
+  /** v2 protocol blocks (G4): set once a review.report / intervention option block has appeared. */
   reviewProtocol: boolean;
-  /** 最近一次探测时间戳（0=未探测）。 */
+  /** Last probe timestamp (0 = not probed). */
   probedAt: number;
 }
 
@@ -33,7 +33,7 @@ interface CapabilityState extends ControllerCapabilities {
   markReviewProtocolSeen: () => void;
 }
 
-/** 探测结果会话级缓存（zustand，不持久化——每次冷启动重探）。 */
+/** Session-level cache of probe results (zustand, not persisted: re-probed on every cold start). */
 export const useCapabilityStore = create<CapabilityState>()((set) => ({
   loopsWrite: false,
   projectWrite: false,
@@ -45,7 +45,7 @@ export const useCapabilityStore = create<CapabilityState>()((set) => ({
       const res = await fetch(apiUrl('/api/agentteams/loops/status'), {
         credentials: 'same-origin',
       });
-      // 200/4xx-业务错（如 401 之外的语义错误）= 端点存在；404/405 = 上游未接。
+      // 200/4xx business errors (semantic errors other than e.g. 401) = endpoint exists; 404/405 = not wired up upstream.
       const exists = res.status !== 404 && res.status !== 405;
       set({ loopsWrite: exists, probedAt: Date.now() });
     } catch {
@@ -59,7 +59,7 @@ export const useCapabilityStore = create<CapabilityState>()((set) => ({
   },
 }));
 
-/** 降级原因文案（能力徽标 tooltip / 降级说明共用，§7.4 降级可见）。 */
+/** Degradation reason copy (shared by capability badge tooltip / degradation note, §7.4 visible degradation). */
 export function capabilityNote(key: keyof Pick<ControllerCapabilities, 'loopsWrite' | 'projectWrite' | 'reviewProtocol'>): string {
   switch (key) {
     case 'loopsWrite':

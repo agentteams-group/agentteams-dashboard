@@ -92,7 +92,7 @@ export function DevelopmentSquadDialog({ open, onOpenChange, onRequested }: {
                 <li>{$t('components.dashboard.sections.teams.development-squad-dialog.DevelopmentSquadDialog.9')}</li>
               </ol>
             </div>
-            <Label htmlFor="squad-github-token">GitHub Token</Label>
+            <Label htmlFor="squad-github-token">{$t('components.dashboard.sections.teams.development-squad-dialog.DevelopmentSquadDialog.29')}</Label>
             <Input id="squad-github-token" type="password" autoComplete="off" maxLength={160} value={token}
               disabled={pending} aria-describedby="squad-github-secret-hint" onChange={event => setToken(event.target.value)} />
             <p id="squad-github-secret-hint" className="text-xs leading-5 text-muted-foreground">{$t('components.dashboard.sections.teams.development-squad-dialog.DevelopmentSquadDialog.10')}</p>

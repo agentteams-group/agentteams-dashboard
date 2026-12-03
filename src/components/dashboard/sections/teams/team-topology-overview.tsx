@@ -13,7 +13,7 @@ export function TopologyOverview() {
           <div className="flex flex-col items-center">
             <div className="flex items-center gap-2 px-3 py-2 rounded-xl border-2 border-purple-500/40 bg-purple-500/10">
               <Crown className="w-4 h-4 text-purple-500" aria-hidden="true" />
-              <span className="text-sm">Manager</span>
+              <span className="text-sm">{$t('components.dashboard.sections.teams.team-topology-overview.TopologyOverview.5')}</span>
             </div>
             <p className="text-xs text-muted-foreground mt-1">{$t('components.dashboard.sections.teams.team-topology-overview.TopologyOverview.2')}</p>
           </div>
@@ -24,7 +24,7 @@ export function TopologyOverview() {
           <div className="flex flex-col items-center">
             <div className="flex items-center gap-2 px-3 py-2 rounded-xl border-2 border-emerald-500/40 bg-emerald-500/10">
               <Users className="w-4 h-4 text-emerald-500" aria-hidden="true" />
-              <span className="text-sm">Teams</span>
+              <span className="text-sm">{$t('components.dashboard.sections.teams.team-topology-overview.TopologyOverview.6')}</span>
             </div>
             <p className="text-xs text-muted-foreground mt-1">{$t('components.dashboard.sections.teams.team-topology-overview.TopologyOverview.3')}</p>
           </div>
@@ -35,7 +35,7 @@ export function TopologyOverview() {
           <div className="flex flex-col items-center">
             <div className="flex items-center gap-2 px-3 py-2 rounded-xl border-2 border-emerald-500/40 bg-emerald-500/10">
               <Bot className="w-4 h-4 text-emerald-500" aria-hidden="true" />
-              <span className="text-sm">Workers</span>
+              <span className="text-sm">{$t('components.dashboard.sections.teams.team-topology-overview.TopologyOverview.7')}</span>
             </div>
             <p className="text-xs text-muted-foreground mt-1">{$t('components.dashboard.sections.teams.team-topology-overview.TopologyOverview.4')}</p>
           </div>

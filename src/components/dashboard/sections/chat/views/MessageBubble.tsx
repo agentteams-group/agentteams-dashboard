@@ -181,7 +181,7 @@ function LifecycleNoticeRow({
       >
         <Icon className="mt-[1px] h-3 w-3 shrink-0" aria-hidden="true" />
         <span className="min-w-0 break-words">
-          <span className="font-medium text-foreground/80">Worker {notice.worker}</span>{' '}
+          <span className="font-medium text-foreground/80">{$t('components.dashboard.sections.chat.views.MessageBubble.LifecycleNoticeRow.3')} {notice.worker}</span>{' '}
           {label}
         </span>
         <MessageTime timestamp={timestamp} />
@@ -248,7 +248,7 @@ function ActionButton({
   title: string;
   icon?: string;
   iconNode?: React.ReactNode;
-  /** 追加到按钮上的色类（复制失败时标红），不传就走默认的 muted。 */
+  /** Color classes appended to the button (red when copy fails); omitted = default muted. */
   tone?: string;
   onClick: (_e: React.MouseEvent) => void;
 }) {
@@ -267,17 +267,17 @@ function ActionButton({
 }
 
 /**
- * 消息操作行上的复制按钮（方案 v3 B-4）。
+ * Copy button on the message action row (proposal v3 B-4).
  *
- * 复制这种操作「点了就该有回执」：原来只调一次 onCopy，不告诉用户成没成，
- * 而内网 http 部署下 navigator.clipboard 直接不存在，点了其实是没复制上的。
- * 这里等调用结果：成功 1.6 秒内把图标换成对勾，失败就明说失败（写入已经过了
- * `@/lib/use-copy-to-clipboard` 的 execCommand 兜底，两条路都不通才报失败），
- * 让用户改用手动选中复制。
+ * Copying is an action that "should give a receipt on click": previously onCopy was just called without telling the user whether it worked,
+ * and on intranet http deployments navigator.clipboard simply does not exist, so a click did not actually copy.
+ * Here we await the call result: on success the icon becomes a check mark for 1.6 seconds; on failure say so plainly (the write has already gone through
+ * the execCommand fallback of `@/lib/use-copy-to-clipboard`, and failure is reported only when both paths fail)
+ * so the user can select and copy manually instead.
  *
- * 不叫 CopyButton 是因为 `@/components/dashboard/copy-button.tsx` 已有一个通用
- * 复制按钮：那个是 Button 壳、只负责写一段文本；消息操作行要贴齐同排的
- * ActionButton 小图标样式，还要能报失败，所以只共用它底下的写入路径。
+ * Not called CopyButton because `@/components/dashboard/copy-button.tsx` already has a generic
+ * copy button: that one is a Button shell that only writes a piece of text; the message action row must match the neighboring
+ * ActionButton small-icon style and be able to report failure, so only the underlying write path is shared.
  */
 function MessageCopyAction({
   message,
@@ -310,7 +310,7 @@ function MessageCopyAction({
       onClick={() => {
         void (async () => {
           const result = await onCopy(message);
-          // 调用方没返回值（旧的 void 型调用点）时不猜失败，按已复制处理。
+          // When the caller returns no value (old void call sites), do not guess failure; treat as copied.
           setState(result === false ? 'failed' : 'copied');
           if (timerRef.current) clearTimeout(timerRef.current);
           timerRef.current = setTimeout(() => setState('idle'), 1600);
@@ -428,8 +428,8 @@ export function MessageBubble({
     }
   }, [message.workerName, message.eventId, toolCallBlockCount, message.isStreaming]);
 
-  // 干预卡答复：额外把结构化回写字段（confirmation_id / answer / actor）递上去，
-  // 并把「是否真的写进了房间」回传给卡片（方案 v3 C-3）。
+  // Intervention card reply: additionally pass the structured write-back fields (confirmation_id / answer / actor),
+  // and return "whether it actually got into the room" to the card (proposal v3 C-3).
   const handleConfirmationApprove = useCallback((reply: string, answer?: ConfirmationAnswerField): AnswerSendResult => {
     if (!onSendConfirmation) return false;
     return onSendConfirmation(reply, message.sender, message.eventId, answer);
@@ -472,7 +472,7 @@ export function MessageBubble({
     }
   }, [editValue, message, onEdit]);
 
-  // 文本保持贴合内容的阅读宽度，不加底色、边框或阴影。
+  // Text keeps a content-fitting reading width, with no background, border or shadow.
   const isTextBubble = message.type === 'm.text' && !message.mediaUrl;
   const bubbleClasses = [
     'break-words text-sm leading-relaxed text-foreground',
@@ -504,11 +504,11 @@ export function MessageBubble({
     >
       {/* Avatar column: mirrors the bubble side (own messages on the right).
           C (#1295): worker senders' avatars are clickable → read-only
-          QwenPaw sessions of that worker ("补头": the headless worker's
+          QwenPaw sessions of that worker ("补头" = filling in the head: the headless worker's
           sessions, viewable from the room).
-          C-5: AgentPresenceCard 只在这一处包一层 hover/焦点悬浮卡。它包的是
-          按钮外面（不是替按钮做 trigger），所以上面那句“可点”与 disabled
-          规则一点没动；没 workerName 的人类发送者由卡片自己原样透出 children。 */}
+          C-5: AgentPresenceCard wraps a hover/focus card only here. It wraps the
+          outside of the button (rather than acting as the button's trigger), so the "clickable" and disabled
+          rules above are unchanged; human senders without workerName get children passed through by the card itself. */}
       <div data-chat-avatar className="w-[30px] shrink-0">
         {showAvatar && (
           <AgentPresenceCard
@@ -638,8 +638,8 @@ export function MessageBubble({
                 }
                 if (processSegments.folded.has(idx)) return null;
                 if (block.type === 'confirmation' && onSendConfirmation) {
-                  // F2.1 分流：v2 结构化提问（question/options/questions）走
-                  // 选项式干预卡；v1 二态工具确认保持原卡（向后兼容）。
+                  // F2.1 routing: v2 structured questions (question/options/questions) go to the
+                  // option-style intervention card; v1 binary tool confirmation keeps the original card (backward compatible).
                   if (isInterventionConfirmation(block)) {
                     return (
                       <div key={idx} className="w-full">
@@ -666,8 +666,8 @@ export function MessageBubble({
                   );
                 }
                 if (block.type === 'review.report') {
-                  // F3.1 结构化审查报告卡；无结构时本分支不触发，
-                  // 消息照常走 Markdown 渲染（降级不丢内容）。
+                  // F3.1 structured review report card; without structure this branch does not trigger,
+                  // and the message renders as Markdown as usual (degradation loses no content).
                   return (
                     <div key={idx} className="w-full">
                       <ReviewReportCard
@@ -748,12 +748,12 @@ export function MessageBubble({
                   );
                 }
                 if (block.type === 'text' && block.text) {
-                  // F2.1 降级完整形态：上游未发 v2 块时，Agent 文本回复中的
-                  // 「问句 + 编号选项」升格为选项式干预卡（提交转自然语言
-                  // 消息回房间）。发卡片能力在 Dashboard 侧，不依赖上游。
-                  // 按 text block 逐个判定：多块消息里每块各自渲染，避免
-                  // 整条消息判定后同一张卡在多个块上重复出现。block.text
-                  // 可能是 formatted_body 的 HTML 片段，解析器内部会先剥标签。
+                  // Full degraded form of F2.1: when upstream sends no v2 block, a "question + numbered options" in the Agent's text
+                  // reply is promoted to an option-style intervention card (submission becomes a natural-language
+                  // message back to the room). The card capability lives on the Dashboard side, independent of upstream.
+                  // Judged per text block: in multi-block messages each block renders separately, avoiding
+                  // the same card appearing on several blocks after a whole-message judgement. block.text
+                  // may be a formatted_body HTML fragment; the parser strips tags first internally.
                   const heuristic =
                     !message.isMe && !message.isStreaming
                       ? parseInterventionHeuristic(block.text)
@@ -761,7 +761,7 @@ export function MessageBubble({
                   if (heuristic && onSendConfirmation) {
                     return (
                       <div key={idx} className="w-full space-y-1.5">
-                        {/* 引言（选项块之前）原样保留 */}
+                        {/* Lead-in (before the options block) kept as-is */}
                         {heuristic.before && (
                           <div data-chat-bubble className={bubbleClasses}>
                             <MarkdownMessage
@@ -780,7 +780,7 @@ export function MessageBubble({
                           )}
                           onAnswer={handleConfirmationApprove}
                         />
-                        {/* 同一条消息里的其它问题（选项块之后）原样保留 */}
+                        {/* Other questions in the same message (after the options block) kept as-is */}
                         {heuristic.after && (
                           <div data-chat-bubble className={bubbleClasses}>
                             <MarkdownMessage

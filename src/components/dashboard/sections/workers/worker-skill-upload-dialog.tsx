@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { useUploadWorkerSkill } from '@/hooks/use-agentteams-worker-skills';
 import { $t } from '@/lib/i18n';
 
-/** 技能包分发弹窗（从旧的详情弹窗抽出，现只在抽屉「技能」卡里打开）。 */
+/** Skill package distribution dialog (extracted from the old detail dialog; now opened only in the drawer's "skills" card). */
 export function WorkerSkillUploadDialog({
   open,
   workerName,
@@ -178,7 +178,7 @@ export function WorkerSkillUploadDialog({
                 setFile(null);
                 onUploaded?.();
               } catch {
-                // 错误横幅由 uploadMutation.isError 渲染
+                // The error banner is rendered by uploadMutation.isError
               }
             }}
           >

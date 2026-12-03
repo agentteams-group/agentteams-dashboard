@@ -418,7 +418,7 @@ export function TreeView({
                 )}
                 <div className="flex min-w-0 items-center gap-1" style={{ paddingLeft: row.depth * 16 }}>
                   {row.isDir ? (
-                    // 24px 视觉 + after 伪元素把命中区扩到 44×44（不撑动树缩进）
+                    // 24px visual + an after pseudo-element enlarges the hit area to 44×44 (without widening tree indentation)
                     <button
                       type="button"
                       className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded hover:bg-accent after:absolute after:-inset-2.5 after:content-[''] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -498,7 +498,7 @@ function Thumb({ humanName, entry }: { humanName: string; entry: HumanFileEntry 
         objectUrl = URL.createObjectURL(blob);
         setUrl(objectUrl);
       } catch {
-        /* 缩略图失败 → 图标兜底 */
+        /* Thumbnail failed → icon fallback */
       }
     };
 

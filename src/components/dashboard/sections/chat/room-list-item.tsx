@@ -31,7 +31,7 @@ function roomTypeIcon(type: RoomInfo['type']) {
     case 'human':
       return <UserCheck className="w-4 h-4 text-cyan-500" />;
     default:
-      // 12.15：通用房间用对话气泡（原先 Hash '#' 像是频道符——装验反馈）。
+      // 12.15: general rooms use a chat bubble (the former Hash '#' looked like a channel symbol: install-verification feedback).
       return <MessageSquare className="w-4 h-4 text-muted-foreground" />;
   }
 }
@@ -80,8 +80,8 @@ export function RoomListItem({
   const pendingCount = useHitlInboxStore((state) =>
     Object.values(state.confirmations).filter((item) => item.roomId === room.id).length,
   );
-  // 阶段名 → 语义色只走 PHASE_STATUS_TOKEN 一处（方案 v3 A-2）；认不出的阶段
-  // （旧服务端可能回别的词）给中性色，不替它编一个运行状态。
+  // Phase name → semantic color goes only through PHASE_STATUS_TOKEN (proposal v3 A-2); unrecognized phases
+  // (old servers may return other words) get a neutral color rather than an invented run state.
   const phaseToken = room.phase ? PHASE_STATUS_TOKEN[room.phase] : undefined;
   const accessible = canOpenConversation(room);
   const accessLabel = room.access && room.access !== 'joined' ? LEADER_ACCESS_LABELS[room.access] : undefined;

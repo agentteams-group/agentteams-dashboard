@@ -16,12 +16,12 @@ export interface MemberPickerOption {
 }
 
 /**
- * 成员名单编辑器（对齐插件 antd Select mode="multiple" 交互）：已选成员
- * 渲染为可删除的 chip，Select 只提供"存在且未选"的名字——从界面上根本
- * 输不出不存在的名字（悬空引用在输入层即不可能）。
+ * Member list editor (aligned with the plugin's antd Select mode="multiple" interaction): selected members
+ * render as removable chips, and the Select offers only names that "exist and are not selected" — the UI simply
+ * cannot input a nonexistent name (dangling references are impossible at the input layer).
  *
- * key={selected.length}：每次增删后重挂载 Select，让触发器回到占位符
- * 状态（已选内容以 chip 呈现，不重复占用触发器）。
+ * key={selected.length}: remount the Select after each add/remove so the trigger returns to the placeholder
+ * state (selected content is shown as chips and doesn't occupy the trigger again).
  */
 export function MemberPicker({
   options,
@@ -43,18 +43,18 @@ export function MemberPicker({
   onRemove: (_value: string) => void;
   placeholder?: string;
   disabled?: boolean;
-  /** 候选还在加载：不渲染选择器，避免"空列表 = 没有成员"的误读。 */
+  /** Candidates still loading: don't render the selector, to avoid misreading "empty list = no members". */
   loading?: boolean;
-  /** 没有可选项且没有任何已选时的说明。 */
+  /** Note for when there are no options and nothing selected. */
   emptyHint?: string;
-  /** 候选已全部被选中时的说明。 */
+  /** Note for when all candidates are already selected. */
   allSelectedHint?: string;
-  /** 仍保留但已不在候选里的值（悬空引用）——红色 chip 标记。 */
+  /** Values still kept but no longer among candidates (dangling references) — marked with red chips. */
   invalidValues?: string[];
   triggerId?: string;
   triggerLabel?: string;
 }) {
-  // 展示层去重：上游数据偶发重复时不会渲染两个同名 chip。
+  // Display-layer dedup: occasional duplicates in upstream data won't render two chips with the same name.
   const selectedValues = [...new Set(selected)];
   const invalid = new Set(invalidValues ?? []);
   const remaining = [
@@ -119,8 +119,8 @@ export function MemberPicker({
   );
 }
 
-/** Worker 选项标签（对齐插件 workerOptionLabel：名字 + 现况；
- *  dashboard WorkerResponse 无 team 字段，只拼模型）。 */
+/** Worker option label (aligned with plugin workerOptionLabel: name + current state;
+ *  dashboard WorkerResponse has no team field, so only the model is appended). */
 export function workerPickerLabel(
   name: string,
   model?: string | null,

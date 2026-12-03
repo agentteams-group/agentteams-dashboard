@@ -1,14 +1,14 @@
 'use client';
 
-// C worker 会话只读面板（上游 #1295 等合并；issue #1293）——
-// 给 AgentTeams 里的无头 QwenPaw Worker「补头」：
-// 用户经 AgentTeams 即可看见 Worker 的 QwenPaw 会话（列表 → agent 上下文详情）。
-//   · detail = **agent 上下文**（可能含压缩历史/未发送工具输出）——
-//     必须标注，区别于实发房间消息（#1293 数据敏感性定案）
-//   · L2 只见自己所在 Matrix 房间的会话（服务端强制 room 级边界）；
-//     越权统一 404（W8 不可探测）——前端 404 = 占位横幅，不渲染空列表
-//   · status 端点仅 QwenPaw ≥2.2.1：旧 runtime 404 → 隐藏状态灯（版本无关门）
-//   · 只读：无发送/编辑面（上游端点只读，本层不造写路径）
+// C worker chats read-only panel (merged upstream #1295 et al.; issue #1293) —
+// gives headless QwenPaw Workers in AgentTeams a "head":
+// users can see a Worker's QwenPaw chats through AgentTeams (list → agent context detail).
+//   · detail = **agent context** (may include compressed history/unsent tool output) —
+//     it must be labeled as such, distinct from messages actually sent to the room (#1293 data sensitivity ruling)
+//   · L2 sees only chats of Matrix rooms they are in (server enforces the room-level boundary);
+//     unauthorized access is uniformly 404 (W8 non-probeable) — frontend 404 = placeholder banner, not an empty list
+//   · the status endpoint exists only on QwenPaw ≥2.2.1: old runtime 404 → hide the status light (version-agnostic gate)
+//   · read-only: no send/edit surface (upstream endpoints are read-only; this layer creates no write path)
 
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, ChevronDown, ChevronRight, Loader2, MessageSquare, RefreshCw } from 'lucide-react';
@@ -28,7 +28,7 @@ interface ChatSpec {
   pinned?: boolean;
   archived?: boolean;
   source?: string;
-  /** 子代理会话判据（QwenPaw ChatSpec 运行时口径，可选；旧 runtime 不投影）。 */
+  /** Subagent chat criteria (QwenPaw ChatSpec runtime semantics, optional; old runtimes don't project them). */
   meta?: Record<string, unknown> | null;
   parent_session_id?: string;
   root_session_id?: string;
@@ -52,8 +52,8 @@ type LoadState = 'loading' | 'ready' | 'hidden' | 'error';
 type ChatStatus = '' | 'idle' | 'running';
 
 function renderContentBlock(block: unknown): string {
-  // content 块可含工具调用/结果（契约 extra=allow）——保守渲染，不猜 schema：
-  // 文本块直出，工具块压成单行标签，其余 JSON 截断
+  // content blocks may contain tool calls/results (contract extra=allow) — render conservatively, don't guess the schema:
+  // text blocks output directly, tool blocks collapsed into a one-line label, other JSON truncated
   if (typeof block === 'string') return block;
   if (block && typeof block === 'object') {
     const b = block as Record<string, unknown>;
@@ -85,17 +85,17 @@ function formatTs(ts?: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// ── 子代理会话（spawn）——运行时口径（移植自工作台插件 WorkerChatsShared）──
-// QwenPaw 没有 /spawns 运行时路由：spawn 就是普通聊天会话，靠 ChatSpec
-// 的 meta.spawn / source / session_id 前缀 / 父子链接区分（旧 runtime
-// 只有前三种，无父子字段 → 树退化为扁平列表，不虚构层级）。
+// ── Subagent chats (spawn) — runtime semantics (ported from the workbench plugin WorkerChatsShared) ──
+// QwenPaw has no /spawns runtime route: a spawn is just an ordinary chat session, distinguished by ChatSpec's
+// meta.spawn / source / session_id prefix / parent-child links (old runtimes
+// have only the first three, no parent/child fields → the tree degrades to a flat list; no invented hierarchy).
 
-/** 会话树键：session_id 优先（父子链接都指向它），缺省回退 chat id。 */
+/** Chat tree key: session_id first (parent/child links point at it), falling back to chat id. */
 export function spawnChatKey(c: ChatSpec): string {
   return String(c.session_id || c.id || '');
 }
 
-/** 是否子代理会话（QwenPaw ChatSpec 判据并集）。 */
+/** Whether this is a subagent chat (union of the QwenPaw ChatSpec criteria). */
 export function isSpawnChat(c: ChatSpec): boolean {
   const meta = c.meta && typeof c.meta === 'object' ? c.meta : {};
   const sid = spawnChatKey(c);
@@ -103,7 +103,7 @@ export function isSpawnChat(c: ChatSpec): boolean {
     meta.spawn === true ||
     meta.spawn === 'true' ||
     c.source === 'spawn' ||
-    // QwenPaw SessionSource 枚举实值（models.py:23）：chat | cron | subagent。
+    // Actual QwenPaw SessionSource enum values (models.py:23): chat | cron | subagent.
     c.source === 'subagent' ||
     sid.startsWith('sub-') ||
     !!c.parent_session_id ||
@@ -111,15 +111,15 @@ export function isSpawnChat(c: ChatSpec): boolean {
   );
 }
 
-/** 树行：chat + 缩进深度 + 是否有子节点（caret 判定）。 */
+/** Tree row: chat + indent depth + whether it has children (caret decision). */
 export interface SpawnChatRow {
   chat: ChatSpec;
   depth: number;
   hasChildren: boolean;
 }
 
-/** spawn 会话 → 扁平树行。父 session 不在本列表（属普通智能体会话）→
- * 该 spawn 落根层；无 parent 字段的旧 runtime 全部落根层（扁平列表）。 */
+/** spawn chats → flattened tree rows. Parent session not in this list (belongs to a normal agent chat) →
+ * that spawn sits at root level; old runtimes without a parent field put everything at root (flat list). */
 export function buildSpawnChatRows(
   chats: ChatSpec[],
   collapsed: ReadonlySet<string> = new Set<string>(),
@@ -149,7 +149,7 @@ export function buildSpawnChatRows(
   for (const arr of kids.values()) arr.sort(byUpdated);
   const out: SpawnChatRow[] = [];
   const seen = new Set<string>();
-  // 折叠节点的整棵子树标记为「有意隐藏」——末段兜底不得把它们当孤儿补回。
+  // Mark the whole subtree of a collapsed node as "intentionally hidden" — the final fallback must not re-add them as orphans.
   const markHidden = (list: ChatSpec[]): void => {
     for (const c of list) {
       const k = spawnChatKey(c);
@@ -172,7 +172,7 @@ export function buildSpawnChatRows(
     }
   };
   walk(roots, 0);
-  // 父链成环/重复键（数据脏）时的兜底：未走到的会话仍以根层展示，不丢行。
+  // Fallback for cyclic parent chains/duplicate keys (dirty data): unvisited chats still show at root level, no rows lost.
   for (const c of chats) {
     const k = spawnChatKey(c);
     if (seen.has(k)) continue;
@@ -182,7 +182,7 @@ export function buildSpawnChatRows(
   return out;
 }
 
-/** spawn 树缩进（深度 → 静态 class，避免动态内联样式）。 */
+/** spawn tree indentation (depth → static class, avoiding dynamic inline styles). */
 const DEPTH_PAD = ['pl-1.5', 'pl-6', 'pl-[42px]', 'pl-[60px]'];
 
 export function WorkerChatsPanel({
@@ -190,8 +190,8 @@ export function WorkerChatsPanel({
   showKindTabs = false,
 }: {
   workerName: string;
-  /** 顶层「智能体会话 / 子代理会话」双 tab（Worker 详情「会话」卡用；
-   * 默认关闭 = 房间抽屉原行为不变，ChatRoom 等既有消费者不受影响）。 */
+  /** Top-level "agent chats / subagent chats" dual tabs (used by the Worker detail "chats" card;
+   * off by default = room drawer behavior unchanged, existing consumers such as ChatRoom unaffected). */
   showKindTabs?: boolean;
 }) {
   const base = `/api/agentteams/workers/${encodeURIComponent(workerName)}/chats`;
@@ -204,7 +204,7 @@ export function WorkerChatsPanel({
   const [detailState, setDetailState] = useState<LoadState>('loading');
   const [detailError, setDetailError] = useState('');
   const [chatStatus, setChatStatus] = useState<ChatStatus>('');
-  // 顶层会话类别（showKindTabs 生效时）：智能体会话 = 非 spawn；子代理 = spawn。
+  // Top-level chat category (when showKindTabs applies): agent chats = non-spawn; subagent = spawn.
   const [kind, setKind] = useState<'agent' | 'spawn'>('agent');
   const [spawnCollapsed, setSpawnCollapsed] = useState<ReadonlySet<string>>(new Set());
 
@@ -269,7 +269,7 @@ export function WorkerChatsPanel({
         const res = await fetch(`${base}/${encodeURIComponent(chatId)}/status`, {
           cache: 'no-store',
         });
-        // 旧 runtime（<2.2.1）无 /status → 404 = 隐藏状态灯（版本无关门）
+        // Old runtime (<2.2.1) lacks /status → 404 = hide the status light (version-agnostic gate)
         if (!res.ok) {
           setChatStatus('');
           return;
@@ -327,8 +327,8 @@ export function WorkerChatsPanel({
     [base, loadStatus],
   );
 
-  // 双 tab 模式按 spawn 标记分流（同一运行时列表，互斥，不重复展示）；
-  // showKindTabs=false（房间抽屉）= 全量走原语义。
+  // Dual-tab mode splits by the spawn mark (same runtime list, mutually exclusive, nothing shown twice);
+  // showKindTabs=false (room drawer) = everything follows the original semantics.
   const agentChats = showKindTabs ? chats.filter((c) => !isSpawnChat(c)) : chats;
   const spawnChats = showKindTabs ? chats.filter(isSpawnChat) : [];
   const spawnRows = showKindTabs ? buildSpawnChatRows(spawnChats, spawnCollapsed) : [];
@@ -367,7 +367,7 @@ export function WorkerChatsPanel({
   }
 
   if (openId && detailState !== 'loading') {
-    // ── 详情视图 ──
+    // ── Detail view ──
     const msgs = detail?.messages ?? [];
     return (
       <div className="space-y-2 pt-2">
@@ -457,7 +457,7 @@ export function WorkerChatsPanel({
     );
   }
 
-  // ── 列表视图 ──
+  // ── List view ──
   const listHeader = (
     <div className="flex items-center justify-between">
       <p className="text-muted-foreground">{$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.13')}</p>
@@ -585,8 +585,8 @@ export function WorkerChatsPanel({
     </div>
   );
 
-  // 顶层双 tab：智能体会话（非 spawn）/ 子代理会话（spawn）——两个 tab 同一
-  // 数据面（运行时 /workers/{name}/chats），不重叠。
+  // Top-level dual tabs: agent chats (non-spawn) / subagent chats (spawn) — both tabs use the same
+  // data plane (runtime /workers/{name}/chats), with no overlap.
   if (showKindTabs) {
     return (
       <div className="pt-2">

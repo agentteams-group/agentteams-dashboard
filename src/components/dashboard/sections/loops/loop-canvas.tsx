@@ -41,7 +41,7 @@ const NODE_TYPE_LABELS: Record<LoopNodeType, string> = {
 };
 
 function definitionToFlow(def: LoopDefinition): { nodes: Node[]; edges: Edge[] } {
-  // 分层初排（layer 同 project-dag 思路）：start=0 列，其余按最长上游链。
+  // Initial layered layout (layer follows the project-dag approach): start = column 0, others by longest upstream chain.
   const layerOf = new Map<string, number>();
   const incoming = new Map<string, number>();
   for (const e of def.edges) incoming.set(e.target, (incoming.get(e.target) ?? 0) + 1);
@@ -67,8 +67,8 @@ function definitionToFlow(def: LoopDefinition): { nodes: Node[]; edges: Edge[] }
     const layer = layerOf.get(n.id) ?? 0;
     const index = perLayer.get(layer) ?? 0;
     perLayer.set(layer, index + 1);
-    // 历史坏草稿可能带未知 type（旧版校验放过）：降级用 agent 样式渲染，
-    // 而不是取 style 时 TypeError 使整个循环分区崩溃（f5-2）。
+    // Legacy bad drafts may carry unknown types (old validation let them through): degrade to agent styling
+    // instead of a TypeError when reading style that would crash the whole loop partition (f5-2).
     const style = NODE_TYPE_STYLES[n.type] ?? NODE_TYPE_STYLES.agent;
     return {
       id: n.id,
@@ -144,10 +144,10 @@ function flowToDefinition(base: LoopDefinition, nodes: Node[], edges: Edge[]): L
 }
 
 /**
- * 循环作者画布（PRD F5.2）：节点类型 Agent/人工/审查/条件/起终点；连线
- * 表达交接（animated 虚线 = 条件退回路由）；自动初排 + 手动拖拽微调
- * （位置存 definition.layout）。本组件经 next/dynamic 按需分包，
- * 主 bundle 零画布字节（PRD §8.4 性能预算）。
+ * Loop author canvas (PRD F5.2): node types Agent/human/review/condition/start-end; edges
+ * express handoffs (animated dashed = conditional return route); initial auto layout + manual drag fine-tuning
+ * (positions stored in definition.layout). This component is code-split on demand via next/dynamic,
+ * with zero canvas bytes in the main bundle (PRD §8.4 performance budget).
  */
 export default function LoopCanvas({
   definition,
@@ -165,7 +165,7 @@ export default function LoopCanvas({
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
       onNodesChangeBase(changes);
-      // 拖动结束的位置变更即时回写（微调持久化到 definition.layout）。
+      // Write position changes back immediately at drag end (fine-tuning persisted to definition.layout).
       const moved = changes.filter((c) => c.type === 'position' && c.position);
       if (moved.length > 0 && !readOnly) {
         setNodes((current) => {
@@ -189,7 +189,7 @@ export default function LoopCanvas({
           eds,
         ),
       );
-      // addEdge 是异步 state；用最新引用回写（下一帧）。
+      // addEdge is async state; write back using the latest reference (next frame).
       queueMicrotask(() => {
         setEdges((current) => {
           onChange(flowToDefinition(definition, nodes, current));

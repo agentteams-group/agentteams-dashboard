@@ -17,11 +17,11 @@ import { HtmlPreview } from '@/components/dashboard/html-preview';
 import { DocumentPreview } from '@/components/dashboard/document-preview';
 import { isSlideDocument } from '@/lib/document-preview';
 
-// ── 产物预览（9/17 验收第六轮：任务看板产物点按=预览，行为对齐产物 tab）────
-// 此前 ArtifactLink 点按=直接下载；装验反馈「加上预览」→ 点按开预览对话框
-// （md 走 MarkdownMessage、图片 <img>、文本 <pre>，上限统一走 preview-limit
-// 配置，F6.1），下载保留为独立图标按钮 + 对话框底部按钮。独立实现避免跨
-// section 耦合（与 artifacts-section 的 ArtifactDownloadButton 同款语义约定）。
+// ── Artifact preview (9/17 acceptance round six: clicking a task board artifact = preview, matching the artifacts tab) ────
+// ArtifactLink click used to download directly; install-verification feedback "add preview" → click opens a preview dialog
+// (md via MarkdownMessage, images <img>, text <pre>, size limit from the shared preview-limit
+// config, F6.1); download kept as a separate icon button + a button at the dialog bottom. Implemented separately to avoid
+// cross-section coupling (same semantic convention as artifacts-section's ArtifactDownloadButton).
 import { previewMaxBytes, previewMaxBytesLabel } from '@/lib/preview-limit';
 import { ArtifactCommentPanel } from './artifact-comment-panel';
 import { $t } from '@/lib/i18n';
@@ -81,9 +81,9 @@ export function ArtifactLink({
 }: {
   href: string;
   label: string;
-  /** 来源房间（F6.2 评论载体）；缺省只读预览。 */
+  /** Source room (F6.2 comment carrier); without it, read-only preview. */
   roomId?: string;
-  /** 责任 Agent（F6.3 批量派单默认指派对象）。 */
+  /** Responsible Agent (F6.3 default assignee for batch dispatch). */
   assignee?: string;
 }) {
   const [downloading, setDownloading] = useState(false);
@@ -104,7 +104,7 @@ export function ArtifactLink({
       try {
         const res = await fetch(href, { cache: 'no-store' });
         if (!res.ok) {
-          // 代理透传 controller JSON 错误体——surface 真实原因。
+          // The proxy passes through the controller JSON error body: surface the real cause.
           let detail = `HTTP ${res.status}`;
           try {
             const body = (await res.json()) as { error?: string; message?: string };
@@ -144,7 +144,7 @@ export function ArtifactLink({
     if (rect.width === 0 || rect.height === 0) return;
     const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
     const y = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
-    // 再点同一处（±1%）视为取消，避免只能靠关窗口清锚点。
+    // Clicking the same spot again (±1%) counts as cancel, so the anchor can't only be cleared by closing the window.
     setAnchorCoordinate((prev) =>
       prev && Math.abs(prev.x - x) < 0.01 && Math.abs(prev.y - y) < 0.01 ? null : { x, y },
     );
@@ -192,8 +192,8 @@ export function ArtifactLink({
   };
   return (
     <>
-      {/* 9/17 装验第 7 轮：下载图标并入产物芯片（一体两键）——独立小按钮
-          挨在芯片旁分不清下载的是哪个产物；现在下载键与产物名同框。 */}
+      {/* 9/17 install-verification round 7: download icon merged into the artifact chip (one body, two keys): a separate small button
+          next to the chip did not make clear which artifact it downloads; now the download key and name share one frame. */}
       <span className="inline-flex items-center overflow-hidden rounded border border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-400 transition-colors">
         <button
           type="button"
@@ -219,8 +219,8 @@ export function ArtifactLink({
         </button>
       </span>
       <Dialog open={!!preview} onOpenChange={(open) => !open && closePreview()}>
-        {/* 9/17 装验第 7 轮：对话框 90vh 封顶 + 自身可滚——内容再高也不
-            超出窗口（此前超高内容把对话框顶破视口）。 */}
+        {/* 9/17 install-verification round 7: dialog capped at 90vh + scrollable itself: however tall the content, it does not
+            exceed the window (previously very tall content pushed the dialog past the viewport). */}
         <DialogContent className={preview?.status === 'document'
           ? 'inset-y-0 left-auto right-0 top-0 flex h-dvh w-[min(52rem,100vw)] max-w-none translate-x-0 translate-y-0 flex-col rounded-none overflow-y-auto sm:max-w-none'
           : 'sm:max-w-5xl max-w-[95vw] max-h-[90vh] overflow-y-auto'}>
@@ -233,7 +233,7 @@ export function ArtifactLink({
               <DocumentPreview url={href} filename={label} />
             </div>
           )}
-          {/* 双轴滚动：宽内容（代码/表格/长 URL）横向滚而不撑破对话框 */}
+          {/* Two-axis scroll: wide content (code/tables/long URLs) scrolls horizontally without bursting the dialog */}
           {preview && preview.status !== 'document' && (
             <div className="max-h-[70vh] min-w-0 overflow-auto rounded-md border bg-muted/20 p-3">
               {preview.status === 'loading' && (
@@ -340,7 +340,7 @@ export function ArtifactLink({
                 ))}
             </div>
           )}
-          {/* F6.2/F6.3 位置级评论 + 批量派发（绑定房间的任务可用） */}
+          {/* F6.2/F6.3 positional comments + batch dispatch (available for tasks bound to a room) */}
           {roomId && preview?.status === 'ready' && (
             <ArtifactCommentPanel
               roomId={roomId}

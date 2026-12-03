@@ -138,7 +138,7 @@ export function WorkerTable({
                     { label: $t('components.dashboard.sections.workers.worker-table.WorkerTable.16'), onSelect: () => onEdit(worker) },
                     ...(worker.state === 'Sleeping' ? [{ label: $t('components.dashboard.sections.workers.worker-table.WorkerTable.17'), onSelect: () => onWake(worker.name), disabled: isActionPending }] : []),
                     ...(worker.state === 'Running' ? [{ label: $t('components.dashboard.sections.workers.worker-table.WorkerTable.18'), onSelect: () => onSleep(worker.name), disabled: isActionPending }] : []),
-                    ...(['Pending', 'Stopped'].includes(worker.phase) ? [{ label: 'Ensure Ready', onSelect: () => onEnsureReady(worker.name), disabled: isActionPending }] : []),
+                    ...(['Pending', 'Stopped'].includes(worker.phase) ? [{ label: $t('components.dashboard.sections.workers.worker-table.WorkerTable.21'), onSelect: () => onEnsureReady(worker.name), disabled: isActionPending }] : []),
                     ...(isLegacyCopaw(worker.runtime) && onUpgradeToQwenPaw ? [{ label: $t('components.dashboard.sections.workers.worker-table.WorkerTable.19'), onSelect: () => onUpgradeToQwenPaw(worker), disabled: isActionPending }] : []),
                     { label: $t('components.dashboard.sections.workers.worker-table.WorkerTable.20'), onSelect: () => onDelete(worker.name), disabled: isActionPending, destructive: true },
                   ]} />

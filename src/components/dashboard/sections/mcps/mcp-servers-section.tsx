@@ -47,8 +47,8 @@ export function McpServersSection() {
 
   const { data: servers = [], refetch, isRefetching } = useMcpServers();
   const deleteMutation = useDeleteMcpServer();
-  // 「谁接了它」列（上游 #1250 部署目录，Controller 只读）——MinIO 注册表不带
-  // 接线关系，此目录是权威源。旧 Controller 404 → catalog.off=true → 隐藏列。
+  // "Who is wired to it" column (upstream #1250 deployment catalog, Controller read-only) — the MinIO registry carries no
+  // wiring relationships; this catalog is the authoritative source. Old Controller 404 → catalog.off=true → hide the column.
   const catalog = useMcpCatalog();
 
   useEffect(() => {
@@ -150,7 +150,7 @@ export function McpServersSection() {
       ) : (
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full min-w-[940px] table-fixed text-sm">
-            <thead><tr className="border-b bg-muted/40 text-left"><th className="w-[28%] px-4 py-3 font-medium">{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.14')}</th><th className="w-[160px] px-4 py-3 font-medium">{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.15')}</th><th className="px-4 py-3 font-medium">{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.16')}</th><th className="w-[100px] px-4 py-3 font-medium">Agent</th><th className="w-[190px] px-4 py-3 text-right font-medium">{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.17')}</th></tr></thead>
+            <thead><tr className="border-b bg-muted/40 text-left"><th className="w-[28%] px-4 py-3 font-medium">{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.14')}</th><th className="w-[160px] px-4 py-3 font-medium">{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.15')}</th><th className="px-4 py-3 font-medium">{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.16')}</th><th className="w-[100px] px-4 py-3 font-medium">{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.47')}</th><th className="w-[190px] px-4 py-3 text-right font-medium">{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.17')}</th></tr></thead>
             <tbody>{pagination.items.map((server) => <tr key={server.name} className="border-b last:border-0 hover:bg-muted/20">
               <td className="px-4 py-4"><button type="button" disabled={server.gatewayOnly || (server.managed && !server.connection)} title={server.name} className={`block max-w-full truncate font-medium ${server.managed && server.connection ? 'hover:underline underline-offset-4' : ''}`} onClick={() => { if (server.managed && server.connection) setDetail(server); }}>{server.name}</button><OverflowText text={server.description || ''} className="mt-1 text-xs leading-5 text-muted-foreground" />
                 {testResults[server.name] && <p className={`mt-2 text-xs ${testResults[server.name].success ? 'text-emerald-600' : 'text-destructive'}`}>{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.20', testResults[server.name].success ? $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.18') : $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.19'), testResults[server.name].message)}</p>}

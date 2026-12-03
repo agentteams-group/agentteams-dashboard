@@ -55,7 +55,7 @@ export function ProjectTimelinePanel({
         if (e instanceof DOMException && e.name === 'AbortError') return;
         setState({
           kind: 'error',
-          // 404 = Controller 尚无该端点（未升级）→ 与检查点面板同款占位文案
+          // 404 = Controller lacks this endpoint (not upgraded) → same placeholder text as the checkpoint panel
           message: loadErrorMessage(e, $t('components.dashboard.sections.project-timeline-panel.ProjectTimelinePanel.1')),
         });
       });

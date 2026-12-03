@@ -49,10 +49,10 @@ function SystemNoticeItem({
     notice.autoRetry && notice.retryAfterMs ? notice.retryAfterMs : 0
   );
 
-  // f4-2: notice 对象来自 useState 数组（useOutboundMessages），身份稳定；
-  // onRetry 却随父级每次重渲染经 useMutation 对象链换新引用。倒计时 effect 若
-  // 把 onRetry 放进 deps，活动房间（流式输出 / typing 持续重渲染）里 start 会
-  // 被反复重置、倒计时永远走不完——用 ref 固定最新回调，deps 收敛到 [notice, canRetry]。
+  // f4-2: the notice object comes from a useState array (useOutboundMessages) and has stable identity;
+  // onRetry, however, gets a new reference through the useMutation object chain on every parent re-render. If the countdown effect
+  // put onRetry in deps, start would be reset repeatedly in an active room (continuous re-renders from streaming output / typing)
+  // and the countdown would never finish: pin the latest callback with a ref and narrow deps to [notice, canRetry].
   const onRetryRef = useRef(onRetry);
   useEffect(() => {
     onRetryRef.current = onRetry;
@@ -201,7 +201,7 @@ interface MessageListProps {
  * Imperative handle exposed to ChatRoom. Everything from ScrollPanelHandle is
  * forwarded verbatim; scrollToEvent adds a jump in the TIMELINE index space
  * (the same items the panel renders, including the unread-divider splice), so
- * reply / search定位 land on the target message instead of one row off (f5-1).
+ * reply / search-locate land on the target message instead of one row off (f5-1).
  */
 export interface MessageListHandle extends ScrollPanelHandle {
   /** Jump to the first timeline item matching id/eventId/sourceEventIds. Returns false when not found. */

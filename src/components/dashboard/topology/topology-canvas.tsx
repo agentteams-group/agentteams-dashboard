@@ -138,9 +138,9 @@ export function TopologyCanvas({
     <div ref={containerRef} className="w-full h-[400px] border border-border rounded-lg bg-card/30 overflow-hidden">
       <svg width={size.width} height={size.height} role="img" aria-label={$t('components.dashboard.topology.topology-canvas.TopologyCanvas.1')}>
         {/* Layer labels */}
-        <text x={12} y={30} className="fill-muted-foreground text-xs font-medium">Managers</text>
-        <text x={12} y={size.height * 0.4 - 10} className="fill-muted-foreground text-xs font-medium">Teams</text>
-        <text x={12} y={size.height * 0.75 - 10} className="fill-muted-foreground text-xs font-medium">Workers</text>
+        <text x={12} y={30} className="fill-muted-foreground text-xs font-medium">{$t('components.dashboard.topology.topology-canvas.TopologyCanvas.3')}</text>
+        <text x={12} y={size.height * 0.4 - 10} className="fill-muted-foreground text-xs font-medium">{$t('components.dashboard.topology.topology-canvas.TopologyCanvas.4')}</text>
+        <text x={12} y={size.height * 0.75 - 10} className="fill-muted-foreground text-xs font-medium">{$t('components.dashboard.topology.topology-canvas.TopologyCanvas.5')}</text>
 
         {/* Edges */}
         {graph.edges.map((edge, i) => {

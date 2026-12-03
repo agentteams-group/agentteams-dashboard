@@ -12,6 +12,7 @@
 
 import { apiUrl } from './api-base';
 import { useMatrixStore } from './matrix-store';
+import { $t } from '@/lib/i18n';
 
 export interface MatrixAuth {
   homeserver: string;
@@ -42,8 +43,8 @@ export async function matrixProxyFetch(
   init: RequestInit = {},
 ): Promise<Response> {
   const { homeserver, accessToken } = currentMatrixAuth();
-  if (!homeserver) throw new Error('Matrix homeserver is not configured');
-  if (!accessToken) throw new Error('Matrix access token is not available');
+  if (!homeserver) throw new Error($t('lib.matrix-write.matrixProxyFetch.1'));
+  if (!accessToken) throw new Error($t('lib.matrix-write.matrixProxyFetch.2'));
 
   const headers = new Headers(init.headers);
   headers.set('Authorization', `Bearer ${accessToken}`);

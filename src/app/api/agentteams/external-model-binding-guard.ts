@@ -3,6 +3,7 @@ import { callHigressConsole } from '../higress/proxy-helper';
 import { getAuthToken } from './proxy-helper';
 import type { AiRoute, LlmProviderResponse } from '@/lib/higress-api';
 import { buildModelBindings, hasUnavailableModelAliases } from '@/lib/model-bindings';
+import { $t } from '@/lib/i18n';
 
 function isExternalAdapterMode(): boolean {
   return process.env.AGENTTEAMS_HIGRESS_ADAPTER_MODE === 'external';
@@ -40,7 +41,7 @@ export async function rejectExternalModelProvider(request: NextRequest): Promise
 
     return NextResponse.json(
       {
-        error: 'External Higress mode uses the request model alias. Remove modelProvider and configure the model alias on an available Higress AI Route.',
+        error: $t('app.api.agentteams.external-model-binding-guard.rejectExternalModelProvider.1'),
       },
       { status: 409 }
     );
@@ -63,7 +64,7 @@ export async function rejectUnavailableExternalModelAlias(
     ]);
     if (!providersResult.response.ok || !routesResult.response.ok) {
       return NextResponse.json(
-        { error: 'External Higress model bindings are unavailable; verify the Console session and configuration' },
+        { error: $t('app.api.agentteams.external-model-binding-guard.rejectUnavailableExternalModelAlias.1') },
         { status: 503 }
       );
     }
@@ -75,14 +76,14 @@ export async function rejectUnavailableExternalModelAlias(
     );
     if (hasUnavailableModelAliases([model], bindings)) {
       return NextResponse.json(
-        { error: `Request model alias "${model}" has no available external Higress binding` },
+        { error: $t('app.api.agentteams.external-model-binding-guard.rejectUnavailableExternalModelAlias.2', model) },
         { status: 409 }
       );
     }
     return null;
   } catch {
     return NextResponse.json(
-      { error: 'External Higress model bindings are unavailable; verify the Console session and configuration' },
+      { error: $t('app.api.agentteams.external-model-binding-guard.rejectUnavailableExternalModelAlias.3') },
       { status: 503 }
     );
   }
@@ -109,7 +110,7 @@ export async function rejectUnavailableExternalWorkerAlias(
     );
     if (!response.ok) {
       return NextResponse.json(
-        { error: 'Worker model alias could not be read before external runtime startup' },
+        { error: $t('app.api.agentteams.external-model-binding-guard.rejectUnavailableExternalWorkerAlias.1') },
         { status: 503 }
       );
     }
@@ -118,7 +119,7 @@ export async function rejectUnavailableExternalWorkerAlias(
     if (typeof worker.modelProvider === 'string' && worker.modelProvider.trim()) {
       return NextResponse.json(
         {
-          error: 'This Worker still references modelProvider. Remove the legacy modelProvider and configure its request model alias on an available Higress AI Route.',
+          error: $t('app.api.agentteams.external-model-binding-guard.rejectUnavailableExternalWorkerAlias.2'),
         },
         { status: 409 }
       );
@@ -126,14 +127,14 @@ export async function rejectUnavailableExternalWorkerAlias(
     const model = typeof worker.model === 'string' && worker.model.trim() ? worker.model.trim() : undefined;
     if (!model) {
       return NextResponse.json(
-        { error: 'Worker requires a request model alias before external runtime startup' },
+        { error: $t('app.api.agentteams.external-model-binding-guard.rejectUnavailableExternalWorkerAlias.3') },
         { status: 409 }
       );
     }
     return rejectUnavailableExternalModelAlias(request, model);
   } catch {
     return NextResponse.json(
-      { error: 'Worker model alias could not be read before external runtime startup' },
+      { error: $t('app.api.agentteams.external-model-binding-guard.rejectUnavailableExternalWorkerAlias.4') },
       { status: 503 }
     );
   }

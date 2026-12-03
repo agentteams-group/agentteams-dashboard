@@ -1,6 +1,7 @@
 // GET /api/agentteams/storage/buckets/[bucket]/stats — Bucket usage statistics
 import { NextRequest, NextResponse } from 'next/server';
 import { createMinioClient } from '@/lib/minio-client';
+import { $t } from '@/lib/i18n';
 
 export async function GET(
   _request: NextRequest,
@@ -33,7 +34,7 @@ export async function GET(
       totalSize,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to get bucket stats';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.storage.buckets.bucket.stats.route.GET.1');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

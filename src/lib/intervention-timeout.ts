@@ -4,24 +4,24 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { $t } from '@/lib/i18n';
 
 /**
- * 干预请求的等待窗口（F2.2 / 方案 v3 C-4）。
+ * Waiting window for intervention requests (F2.2 / plan v3 C-4).
  *
- * 之所以不是 `useState`/`usePersistentState`：同一个阈值同时决定
- * `intervention-card` 的倒计时、HITL 收件箱的「超龄折叠」和我的工作台的
- * 分组。各组件各存一份的话，改一处其余要等重新挂载才跟得上，折叠边界就会
- * 和卡片上的倒计时互相矛盾。这里做成一个外部 store，全应用读同一个值。
+ * It isn't `useState`/`usePersistentState` because one threshold simultaneously drives
+ * the `intervention-card` countdown, the HITL inbox's "overdue collapse", and the grouping on
+ * My Workbench. If each component kept its own copy, changing one would leave others stale until
+ * remount, and the collapse boundary would contradict the card countdown. So it is an external store; the whole app reads one value.
  *
- * SSR 口径沿用仓库既有约定（`use-view-mode`）：服务端和首帧渲染默认值，
- * localStorage 里的偏好**挂载后**才应用，因此不会有 hydration 文本不一致。
+ * SSR follows the repo convention (`use-view-mode`): server and first frame render the default,
+ * the localStorage preference applies only **after mount**, so there is no hydration text mismatch.
  */
 
-// 默认档沿用改造前 `intervention-card.tsx` 里写死的 30 分钟（方案 v3 C-4 只要求
-// 「可配置」，不改动既有人的行为），所以老用户的观感与升级前完全一致。
+// The default tier keeps the 30 minutes previously hardcoded in `intervention-card.tsx` (plan v3 C-4 only asks for
+// "configurable", not to change existing users' behavior), so old users see exactly the same as before upgrading.
 export const DEFAULT_INTERVENTION_TIMEOUT_MS = 30 * 60 * 1000;
 
 const STORAGE_KEY = 'agentteams:intervention-timeout-ms';
 
-/** 可选项；不做自由输入，避免把待办折叠阈值配成一个没人看得懂的数。 */
+/** Options; no free input, so the collapse threshold can't be set to a number nobody understands. */
 export const INTERVENTION_TIMEOUT_PRESETS = [
   { get label() { return $t('lib.intervention-timeout.INTERVENTION_TIMEOUT_PRESETS.1'); }, ms: 10 * 60 * 1000 },
   { get label() { return $t('lib.intervention-timeout.INTERVENTION_TIMEOUT_PRESETS.2'); }, ms: 30 * 60 * 1000 },
@@ -45,9 +45,9 @@ function emit(): void {
 }
 
 /**
- * 读不出档位时一律按「保持默认值」处理：未设置、JSON 损坏、隐私模式读失败
- * 三种情况在这里不做区分 —— 这个偏好只有一种消费方式（选哪一档），没有可供
- * 调用方上报的失败语义；真要排查，看的是 localStorage 里的原始值而不是返回值。
+ * When no tier can be read, always "keep the default": unset, corrupted JSON, and privacy-mode read failure
+ * are not distinguished here — the preference has only one consumption (which tier), with no failure semantics
+ * for callers to report; to investigate, look at the raw localStorage value rather than the return value.
  */
 function readStored(): number | null {
   try {
@@ -63,8 +63,8 @@ function readStored(): number | null {
 let loadedFromStorage = false;
 
 /**
- * 把 localStorage 里的偏好读进 store（幂等，首次调用后才生效）。
- * 由 `useInterventionTimeoutMs()` 的挂载副作用调用，因此每个客户端会话只跑一次。
+ * Reads the localStorage preference into the store (idempotent; effective only after the first call).
+ * Called by the mount effect of `useInterventionTimeoutMs()`, so it runs once per client session.
  */
 function ensureLoaded(): void {
   if (loadedFromStorage) return;
@@ -81,7 +81,7 @@ export function getInterventionTimeoutMs(): number {
   return current;
 }
 
-/** 设置超时并落盘；非法值忽略（只接受预置档位）。 */
+/** Set the timeout and persist it; invalid values ignored (only preset tiers accepted). */
 export function setInterventionTimeoutMs(ms: number): void {
   ensureLoaded();
   if (!isValidTimeout(ms) || ms === current) return;
@@ -89,12 +89,12 @@ export function setInterventionTimeoutMs(ms: number): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(ms));
   } catch {
-    // 持久化是尽力而为，本次会话内仍然生效
+    // Persistence is best-effort; still effective for this session
   }
   emit();
 }
 
-/** 当前阈值（毫秒）。SSR 与首帧返回默认值，挂载后切到已存偏好。 */
+/** Current threshold (ms). Returns the default for SSR and first frame, switches to the stored preference after mount. */
 export function useInterventionTimeoutMs(): number {
   const value = useSyncExternalStore(
     (onChange) => {
@@ -110,7 +110,7 @@ export function useInterventionTimeoutMs(): number {
   return value;
 }
 
-/** 超时通知文案里要读到的同一个数（人类可读）。 */
+/** The same number the timeout notification text reads (human-readable). */
 export function formatInterventionTimeout(ms: number): string {
   const match = INTERVENTION_TIMEOUT_PRESETS.find((p) => p.ms === ms);
   if (match) return match.label;
@@ -118,8 +118,8 @@ export function formatInterventionTimeout(ms: number): string {
 }
 
 /**
- * 一条待办是否已过龄：超过等待窗口仍未被答复。
- * 过龄不代表作废 —— C-4 的要求是不丢、不静默截断，只在 UI 上折叠。
+ * Whether an item is overdue: still unanswered past the waiting window.
+ * Overdue doesn't mean void — C-4 requires no loss and no silent truncation, only collapsing in the UI.
  */
 export function isAgedPending(
   timestamp: number,
@@ -130,9 +130,9 @@ export function isAgedPending(
 }
 
 /**
- * 按等待窗口把待办分成「还在窗口内」和「已过龄」两堆（C-4 的折叠口径）。
- * 入参需已排好序（两处列表都用 `selectConfirmationList`，新的在前），
- * 分堆后各自保持原顺序。过龄的只是收起来，不删、不丢。
+ * Splits items into "within window" and "overdue" by the waiting window (C-4 collapse semantics).
+ * Input must be pre-sorted (both lists use `selectConfirmationList`, newest first);
+ * each bucket keeps its original order. Overdue ones are merely tucked away, not deleted or lost.
  */
 export function partitionByAge<T extends { timestamp: number }>(
   items: T[],

@@ -120,7 +120,7 @@ export function DashboardHeader({
     throwOnError: false,
   });
 
-  // 退出登录：清服务端 session（at_dash_sess + 残留 _hi_sess）→ 回登录页。
+  // Log out: clear the server session (at_dash_sess + leftover _hi_sess) → back to the login page.
   const handleLogout = () => {
     // The login UI is rendered at the ROOT path (page.tsx shows LoginPage when
     // unauthenticated) — there is no /login route (404).
@@ -256,7 +256,7 @@ export function DashboardHeader({
               <DropdownMenuItem
                 key={action.id}
                 onClick={() => {
-                  // 精确深链（如团队与Agent 的 tab）优先；其余仍走 section 导航。
+                  // Exact deep links (e.g. the Teams & Agents tab) take priority; the rest still go through section navigation.
                   if (action.hash) window.location.hash = action.hash;
                   else onNavClick(action.section);
                 }}

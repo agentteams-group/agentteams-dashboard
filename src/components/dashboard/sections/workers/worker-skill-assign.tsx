@@ -1,20 +1,20 @@
 'use client';
 
-// 技能分配（worker × skill 矩阵）：Worker 详情内 spec.skills 勾选。
-// 语义 = 全量覆盖（以本页为准）：PUT /workers skills 非 nil 即整表替换
+// Skill assignment (worker × skill matrix): spec.skills checkboxes inside Worker details.
+// Semantics = full overwrite (this page is authoritative): non-nil skills in PUT /workers replaces the whole list
 // （controller resource_handler.go `if req.Skills != nil { worker.Spec.Skills = req.Skills }`），
-// 保存提交勾选全集，取消勾选 = 移除该技能。保存前不做重读合并：本组件是
-// spec.skills 的全量管理面，期间其他入口（上传/分发）写入的技能会被覆盖——
-// 文案已注明「以本页为准」。
-// 目录 = GET /skills（技能中心同源，MinIO skills bucket）；勾选基线 =
-// 最近一次保存成功的集合（本地基线 savedBase），初始 = worker.skills
-// （CR spec.skills）。不在目录中的存量条目单列（琥珀标记）——真实
-// 场景 = 目录里的技能条目被删除/改名后 spec.skills 的残留（目录技能名
-// 是纯 SkillEntry.name；nacos:// 在仓库里只作注册中心 URL，不是技能名
-// 形态）。全量覆盖会清掉残留，必须让用户看得见。
-// 保存成功后显式 restartWorker：controller 的 spec hash 不含 skills，
-// reconcile 不会重建容器，reconcileMemberSkills 只补文件不重启——与
-// useUploadWorkerSkill 同款：restart 失败 = 软失败（spec 已持久化）。
+// Save submits the full checked set; unchecking = removing that skill. No re-read merge before saving: this component is
+// the full management surface for spec.skills, so skills written meanwhile by other entry points (upload/distribution) get overwritten —
+// the UI copy already states "this page is authoritative".
+// Catalog = GET /skills (same source as the skill center, MinIO skills bucket); checked baseline =
+// the set of the most recent successful save (local baseline savedBase), initially = worker.skills
+// (CR spec.skills). Existing entries not in the catalog are listed separately (amber mark) — the real
+// scenario = leftovers in spec.skills after a catalog skill entry was deleted/renamed (catalog skill names
+// are plain SkillEntry.name; in this repo nacos:// is only used as a registry URL, not a skill name
+// form). A full overwrite removes the leftovers, so the user must be able to see them.
+// After a successful save, explicitly restartWorker: the controller's spec hash does not include skills,
+// reconcile does not recreate the container, and reconcileMemberSkills only adds files without restarting — same as
+// useUploadWorkerSkill: a restart failure = soft failure (spec already persisted).
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, Loader2 } from 'lucide-react';
@@ -33,29 +33,29 @@ export function WorkerSkillAssign({
   worker: WorkerResponse;
   onSaved?: () => void;
 }) {
-  // 目录必须全量：stray 判定依赖完整集合。useSkills 默认 pageSize=200，
-  // 超过 200 条的技能会全部落进 strays 被标「不在目录」，全量覆盖语义下
-  // 可能被用户误判清掉——skills route 无硬上限（内存 slice），传大值一次取全。
+  // The catalog must be complete: stray detection depends on the full set. useSkills defaults to pageSize=200;
+  // skills beyond 200 would all fall into strays, be marked "not in catalog", and under full-overwrite semantics
+  // could be removed by a mistaken user — the skills route has no hard limit (in-memory slice), so pass a large value to fetch all at once.
   const { data: catalog = { skills: [], total: 0 } } = useSkills(undefined, undefined, 1, 10000);
   const qc = useQueryClient();
-  // 仓库既有 worker 更新单一入口：统一失效集合（workers / worker-detail /
-  // cluster-status）+ toast + 通知，不再自建 useMutation。
+  // The repo's single existing entry point for worker updates: unified invalidation set (workers / worker-detail /
+  // cluster-status) + toast + notification; no more hand-built useMutation.
   const updateWorker = useUpdateWorker();
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [inited, setInited] = useState<string | null>(null);
-  // 本地基线 = 最近一次保存成功的集合。保存成功后父级 detailWorker 快照
-  // 不会刷新（onSaved 只 refetch 列表），若仍拿 worker.skills 当基线，
-  // dirty 恒为 true、「已保存」徽章在继续改选时也不消失。
+  // Local baseline = set of the most recent successful save. After a successful save the parent's detailWorker snapshot
+  // is not refreshed (onSaved only refetches the list); if worker.skills were still the baseline,
+  // dirty would stay true and the "saved" badge would not disappear while the selection keeps changing.
   const [savedBase, setSavedBase] = useState<string[] | null>(null);
-  // 成功提示的计数在保存成功瞬间锁定——checked 随后随用户操作继续变化，
-  // 直接渲染 [...checked].length 会把「未保存的当前勾选集」当已保存数。
+  // The count in the success message is locked at the moment of saving — checked keeps changing with user actions,
+  // so rendering [...checked].length directly would count the "unsaved current selection" as saved.
   const [savedCount, setSavedCount] = useState<number | null>(null);
   const [restartNote, setRestartNote] = useState<string | null>(null);
   const [restarting, setRestarting] = useState(false);
 
-  // 勾选基线 = CR spec.skills。React 官方「reset state to respond to props
-  // changes」模式：渲染期间按 name 重置（换 Worker / 重开详情时生效；保存
-  // 成功后 prop 未变 → 不重置，避免把用户勾选冲掉）。
+  // Checked baseline = CR spec.skills. React's official "reset state to respond to props
+  // changes" pattern: reset by name during render (applies when switching Worker / reopening details; after a successful
+  // save the prop is unchanged → no reset, so the user's selection is not wiped).
   if (inited !== worker.name) {
     setInited(worker.name);
     setChecked(new Set(worker.skills ?? []));
@@ -89,16 +89,16 @@ export function WorkerSkillAssign({
     setSavedCount(null);
     setRestartNote(null);
     try {
-      // PUT /workers skills 非 nil = 全表替换（controller 语义）
+      // non-nil skills in PUT /workers = replace the whole table (controller semantics)
       await updateWorker.mutateAsync({ name: worker.name, data: { skills } });
     } catch {
-      // 失败 toast 已由 useUpdateWorker.onSuccess 之外的 onError 统一给出
+      // The failure toast is already given uniformly by onError, apart from useUpdateWorker.onSuccess
       return;
     }
-    // spec.skills 变更不触发 controller 重建容器（qwenpaw spec hash 不含
-    // skills），必须显式 restart 才能让运行中的 Worker 加载新技能集合。
-    // restart 失败 = 软失败：spec 已持久化，下次重启/重建即生效
-    // （同 useUploadWorkerSkill 的软失败处理）。
+    // A spec.skills change does not trigger the controller to recreate the container (the qwenpaw spec hash excludes
+    // skills), so an explicit restart is required for the running Worker to load the new skill set.
+    // restart failure = soft failure: spec is persisted and takes effect on the next restart/recreation
+    // (same soft-failure handling as useUploadWorkerSkill).
     setRestarting(true);
     let note: string | null = null;
     try {
@@ -109,12 +109,12 @@ export function WorkerSkillAssign({
     } finally {
       setRestarting(false);
     }
-    // 基线切到刚提交的集合 → dirty 归零，「已保存」徽章在继续改选时
-    // 随 setSavedCount(null) 消失
+    // Move the baseline to the set just submitted → dirty drops to zero, and the "saved" badge disappears
+    // via setSavedCount(null) when the selection keeps changing
     setSavedBase(skills);
     setSavedCount(skills.length);
     setRestartNote(note);
-    // chips（磁盘已分发文件）同步失效——useUpdateWorker 的失效集合不含此查询
+    // chips (files already distributed to disk) are invalidated too — useUpdateWorker's invalidation set does not include this query
     qc.invalidateQueries({ queryKey: ['agentteams-worker-skills', worker.name] });
     onSaved?.();
   };

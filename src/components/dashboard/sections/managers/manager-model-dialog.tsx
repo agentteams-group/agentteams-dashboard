@@ -1,11 +1,11 @@
 'use client';
 
-// Manager 模型配置弹窗：Provider → Model（与工作台插件 / Worker 模型卡同一
-// ModelPicker，provider-first）。
+// Manager model config dialog: Provider → Model (same as the workbench plugin / Worker model card,
+// ModelPicker, provider-first).
 //
-// spawn / sub 子代理模型：Controller 的 UpdateManagerRequest 目前没有
-// subagentModel 字段（只有 Worker 侧有），下发会被静默忽略——这里不下发，
-// 用一行说明把限制讲清楚，而不是留一个「看起来能存」的输入框。
+// spawn / sub subagent model: the Controller's UpdateManagerRequest currently has no
+// subagentModel field (only the Worker side has it), so sending it would be silently ignored — it is not sent here,
+// and a line of explanation states the limitation, instead of leaving an input that "looks saveable".
 
 import { useState } from 'react';
 import { AgentApprovalMode } from '../shared/agent-approval-mode';
@@ -79,7 +79,7 @@ export function ManagerModelDialog({
     setProvider(modelProvider ?? '');
     setProviderTouched(false);
   }
-  // 每次打开都从当前 spec 重新起稿（取消后重开不留上次未保存的改动）。
+  // Each open starts a fresh draft from the current spec (reopening after cancel keeps no unsaved changes).
   if (wasOpen !== open) {
     setWasOpen(open);
     if (open) {
@@ -129,8 +129,8 @@ export function ManagerModelDialog({
                 return;
               }
               setProvider(nextProvider);
-              // 选模型时若该 alias 有网关绑定、且用户没手改 provider → 自动跟随；
-              // 自动填的值不标 touched，未手选就不下发（沿用 Controller 现值）。
+              // When selecting a model, if the alias has a gateway binding and the user has not manually changed provider → follow automatically;
+              // auto-filled values are not marked touched, so they are not sent unless picked by hand (the Controller's current value is kept).
               if (!providerTouched) {
                 const mappedProvider = providerCatalog.providerByModel[nextModel];
                 setProvider(mappedProvider ?? nextProvider);

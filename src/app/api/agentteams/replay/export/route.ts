@@ -21,7 +21,7 @@ export function replayDir(): string {
   if (process.env.AGENTTEAMS_REPLAY_DIR) {
     return process.env.AGENTTEAMS_REPLAY_DIR;
   }
-  // Windows 开发环境没有 /data/agentteams-dashboard/replays 根目录，回退到系统临时目录或工作区
+  // Windows dev environments have no /data/agentteams-dashboard/replays root; fall back to the system temp dir or workspace
   if (process.platform === 'win32') {
     return path.join(process.cwd(), '.data', 'replays');
   }
@@ -32,8 +32,8 @@ export function isReplayId(id: string): boolean {
   return REPLAY_ID_PATTERN.test(id);
 }
 
-/** 同 audit/route.ts 的 isAuditorLevel：L2+ 可做审计互查（深链只解析审计
- * 事件关联的回放引用），L1 及以下拒绝。 */
+/** Same as isAuditorLevel in audit/route.ts: L2+ can cross-check audits (deep links only resolve replay
+ * references associated with audit events); L1 and below are rejected. */
 function isAuditorLevel(value: string | null): boolean {
   if (!value) return false;
   const level = Number(value);
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.replay.export.route.POST.2') }, { status: 400 });
   }
   const homeserver = typeof body.homeserver === 'string' ? body.homeserver : '';
   const room = typeof body.room === 'string' ? body.room : '';
@@ -59,12 +59,12 @@ export async function POST(request: NextRequest) {
       ? body.sinceEpochSec
       : 0;
   if (!homeserver || !room) {
-    return NextResponse.json({ error: 'homeserver and room are required' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.replay.export.route.POST.3') }, { status: 400 });
   }
 
   const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ?? '';
   if (!token) {
-    return NextResponse.json({ error: 'Missing Matrix access token' }, { status: 401 });
+    return NextResponse.json({ error: $t('app.api.agentteams.replay.export.route.POST.4') }, { status: 401 });
   }
 
   const result = await exportMatrixMessages({
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
   });
   if (result.error || result.messages === 0) {
     return NextResponse.json(
-      { error: result.error || 'no messages exported for the given room filter' },
+      { error: result.error || $t('app.api.agentteams.replay.export.route.POST.5') },
       { status: 502 },
     );
   }
@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
   const dir = replayDir();
   await fs.mkdir(dir, { recursive: true });
 
-  // 收集该房间相关的 hitl.* / release.* 等审计事件快照存入回放包（D-2）
+  // Collect hitl.* / release.* and other audit event snapshots related to the room into the replay package (D-2)
   let auditEvents: AuditEventRecord[] = [];
   try {
     const allAudit = await listAuditEvents({ limit: 500 });
@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
       );
     });
   } catch {
-    // 降级：日志获取失败时不阻塞回放生成
+    // Degrade: failing to get logs does not block replay generation
   }
 
   const bundle = {
@@ -126,10 +126,10 @@ export async function GET(request: NextRequest) {
   const id = url.searchParams.get('id') || '';
   const room = url.searchParams.get('room') || '';
 
-  // 1. 如果传入 room 参数，扫描 replayDir 返回该房间最新的一条回放包引用（用于审计互查深链）
+  // 1. If a room parameter is given, scan replayDir and return the room's latest replay package reference (for audit cross-check deep links)
   if (room) {
-    // ?room= 会枚举回放包引用，与 audit 读同款等级门（L2+）；?id= 的
-    // capability 分支不受此门影响（无身份也可按 id 读取，见下方分支 2）。
+    // ?room= enumerates replay package references, same level gate as audit reads (L2+); the ?id=
+    // capability branch is unaffected by this gate (readable by id even without identity, see branch 2 below).
     const identity = readServerIdentity(request);
     const levelHeader = request.headers.get(SERVER_USER_LEVEL_HEADER);
     if (!identity || !isAuditorLevel(levelHeader)) {
@@ -174,9 +174,9 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // 2. 按 id 查询具体回放详情
+  // 2. Query specific replay details by id
   if (!isReplayId(id)) {
-    return NextResponse.json({ error: 'invalid replay id' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.replay.export.route.GET.2') }, { status: 400 });
   }
   try {
     const raw = await fs.readFile(path.join(replayDir(), `${id}.json`), 'utf8');
@@ -186,7 +186,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
-      return NextResponse.json({ error: 'replay not found' }, { status: 404 });
+      return NextResponse.json({ error: $t('app.api.agentteams.replay.export.route.GET.3') }, { status: 404 });
     }
     throw err;
   }

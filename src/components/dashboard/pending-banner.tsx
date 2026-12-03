@@ -7,15 +7,15 @@ import { usePendingTally } from '@/hooks/use-pending-tally';
 import { $t } from '@/lib/i18n';
 
 /**
- * 待办聚合横幅（PRD F4.3）：「N 条待你处理」按优先级聚合 ——
- * 待干预 > 待审批/邀请 > @我的；点击直达我的工作台；可关闭（本会话）。
- * 数据源 = 现有 Matrix /sync 驱动的 store（不承诺统一 SSE，§8.2 G5）。
+ * Pending aggregation banner (PRD F4.3): "N items waiting for you" aggregated by priority:
+ * interventions > approvals/invites > @-mentions; click goes straight to My Workbench; dismissible (this session).
+ * Data source = the existing Matrix /sync-driven store (no unified SSE promised, §8.2 G5).
  */
 export function PendingBanner() {
   const activeSection = useSectionStore((s) => s.activeSection);
   const setNotificationsOpen = useSectionStore((s) => s.setNotificationsOpen);
-  // C-1：分项与总数取自同一个 selector，横幅里的数字与导航徽标、
-  // 我的工作台永远一致（以前三处各算一套）。
+  // C-1: parts and total come from the same selector, so the banner's numbers always match the nav badge and
+  // My Workbench (previously three places each computed their own).
   const { interventions, approvals, invites, mentionRooms, total } = usePendingTally();
 
   if (total === 0 || activeSection === 'chat' || activeSection === 'my-teams') return null;

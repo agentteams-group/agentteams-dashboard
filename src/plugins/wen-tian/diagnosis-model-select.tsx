@@ -34,7 +34,7 @@ export function DiagnosisModelSelect({
   disabled?: boolean;
 }) {
   const { options, sessionIssue } = useModelSelection();
-  // F9②/F10：sessionIssue = Higress 模型数据加载失败（Console 会话失效/不可达）
+  // F9②/F10: sessionIssue = Higress model data failed to load (Console session invalid/unreachable)
   const configured = options.filter((o) => o.kind === 'configured');
   const builtin = options.filter((o) => o.kind === 'builtin');
   const [customMode, setCustomMode] = useState(false);

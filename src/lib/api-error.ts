@@ -71,7 +71,7 @@ export function formatErrorMessage(err: unknown, fallback = $t('lib.api-error.fo
   if (err instanceof ApiError) {
     if (err.isNetworkError) return err.message;
     const { text, upstreamStatus } = errorBodyDetail(err.message);
-    // 代理已改写上游 HTML 兜底时 status/upstream_status 相同；只有真正不同才标注。
+    // status/upstream_status are equal when the proxy rewrote the upstream HTML fallback; annotate only when truly different.
     const upstream =
       upstreamStatus && upstreamStatus !== err.status ? $t('lib.api-error.formatErrorMessage.2', upstreamStatus) : '';
     if (err.isClientError) return `${text}${upstream}`;

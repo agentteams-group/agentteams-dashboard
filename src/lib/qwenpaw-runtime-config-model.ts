@@ -276,7 +276,7 @@ export function buildRuntimeConfigDiff(
   const diff: Rc = {};
   const has = (key: string) => edits[key] !== undefined;
 
-  // ── 基础 ──────────────────────────────────────────────
+  // ── Basics ──────────────────────────────────────────────
   if (has('max_input_length')) {
     const n = Number(String(edits.max_input_length).trim());
     if (!/^\d+$/.test(String(edits.max_input_length).trim()) || !Number.isFinite(n) || n < 1000) {
@@ -309,7 +309,7 @@ export function buildRuntimeConfigDiff(
     if (v !== String(config.memory_manager_backend ?? '')) diff.memory_manager_backend = v;
   }
 
-  // ── LLM 自动重试 ──────────────────────────────────────
+  // ── LLM auto retry ──────────────────────────────────────
   if (has('llm_retry_enabled') && edits.llm_retry_enabled !== (config.llm_retry_enabled === true)) {
     diff.llm_retry_enabled = edits.llm_retry_enabled === true;
   }
@@ -346,7 +346,7 @@ export function buildRuntimeConfigDiff(
   if (baseChanged && baseNum !== null) diff.llm_backoff_base = baseNum;
   if (capChanged && capNum !== null) diff.llm_backoff_cap = capNum;
 
-  // ── 智能体 Loop 设置 ──────────────────────────────────
+  // ── Agent loop settings ──────────────────────────────────
   let mirrorVal: number | null = null;
   const loopJson = options.loopJson ?? null;
   if (loopJson !== null) {
@@ -378,7 +378,7 @@ export function buildRuntimeConfigDiff(
   }
   if (mirrorVal !== null && mirrorVal !== num(config.max_iters)) diff.max_iters = mirrorVal;
 
-  // ── LLM 并发限流（L1-only 键）──────────────────────────
+  // ── LLM concurrency throttling (L1-only keys)──────────────────────────
   const rateInts: Array<[string, number, number]> = [
     ['llm_max_concurrent', 1, 10000],
     ['llm_max_qpm', 0, 1000000],
@@ -396,7 +396,7 @@ export function buildRuntimeConfigDiff(
     if (n !== num(config[key])) diff[key] = n;
   }
 
-  // ── 上下文管理（L1-only，light_context_config 嵌套合并）─────
+  // ── Context management (L1-only, light_context_config nested merge)─────
   const curLc = cloneObject(config.light_context_config);
   const compact = cloneObject(curLc.context_compact_config);
   const pruning = cloneObject(curLc.tool_result_pruning_config);
@@ -466,7 +466,7 @@ export function buildRuntimeConfigDiff(
     diff.light_context_config = curLc;
   }
 
-  // ── 长期记忆（reme_light_memory_config，L2 白名单键）──────
+  // ── Long-term memory (reme_light_memory_config, L2 allowlisted keys)──────
   const curReme = cloneObject(config.reme_light_memory_config);
   let remeChanged = false;
   const putReme = (key: string, next: unknown) => {
