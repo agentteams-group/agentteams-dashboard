@@ -3,6 +3,7 @@
 // 后端=Controller Docker 代理 tarball 只读（route.ts 内注释）——
 // 404=真实故障（容器/工作区缺失），直接显示服务端错误。
 
+import { apiUrl } from '@/lib/api-base';
 import { assembleGraph } from './graph';
 import {
   base,
@@ -43,7 +44,7 @@ export async function fetchTree(worker: string, dir: string): Promise<TreeEntry[
   for (let page = 0; page < 5; page += 1) {
     const qs = new URLSearchParams({ path: dir });
     if (cursor) qs.set('cursor', cursor);
-    const res = await fetch(`${base(worker)}/tree?${qs.toString()}`, { cache: 'no-store' });
+    const res = await fetch(apiUrl(`${base(worker)}/tree?${qs.toString()}`), { cache: 'no-store' });
     if (!res.ok) throw await httpError(res, `tree ${dir}`);
     const body = await jsonBody<TreeResponse>(res, `tree ${dir}`);
     out.push(...(body.entries ?? []));
@@ -58,7 +59,7 @@ export async function fetchFullContent(worker: string, path: string, cap = MAX_C
   let out = '';
   for (let i = 0; i < cap; i += 1) {
     const qs = new URLSearchParams({ path, offset: String(offset), limit: String(CHUNK) });
-    const res = await fetch(`${base(worker)}/file-content?${qs.toString()}`, { cache: 'no-store' });
+    const res = await fetch(apiUrl(`${base(worker)}/file-content?${qs.toString()}`), { cache: 'no-store' });
     if (!res.ok) throw await httpError(res, `file-content ${path}`);
     const body = await jsonBody<FileContentResponse>(res, `file-content ${path}`);
     out += body.content ?? '';

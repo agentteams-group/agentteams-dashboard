@@ -19,6 +19,7 @@
 // builtin 频道表单 = lib/channel-field-templates.ts（单一数据表+通用渲染器，字段集=pydantic 正源）。
 // 降级：Controller 无端点 / qwenpaw 无 channel router → 404 → 占位横幅（版本门双源）。
 
+import { apiUrl } from '@/lib/api-base';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -125,7 +126,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
         .filter((ch) => map[ch]?.enabled === true)
         .map(async (ch) => {
           try {
-            const res = await fetch(`${base(workerName)}/${encodeURIComponent(ch)}/health`, { cache: 'no-store' });
+            const res = await fetch(apiUrl(`${base(workerName)}/${encodeURIComponent(ch)}/health`), { cache: 'no-store' });
             if (res.ok) next[ch] = (await res.json()) as HealthInfo;
           } catch {
             // 单频道 health 失败不阻塞列表
@@ -138,9 +139,9 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
   const load = useCallback(async () => {
     try {
       const [resCh, resTypes, resSchemas] = await Promise.all([
-        fetch(base(workerName), { cache: 'no-store' }),
-        fetch(`${base(workerName)}/types`, { cache: 'no-store' }),
-        fetch(`${base(workerName)}/schemas`, { cache: 'no-store' }),
+        fetch(apiUrl(base(workerName)), { cache: 'no-store' }),
+        fetch(apiUrl(`${base(workerName)}/types`), { cache: 'no-store' }),
+        fetch(apiUrl(`${base(workerName)}/schemas`), { cache: 'no-store' }),
       ]);
       if (resCh.status === 404 || resTypes.status === 404 || resSchemas.status === 404) {
         setState('unavailable');
@@ -206,7 +207,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
       setSaving(true);
       setSaveMsg(null);
       try {
-        const res = await fetch(`${base(workerName)}/${encodeURIComponent(editing)}`, {
+        const res = await fetch(apiUrl(`${base(workerName)}/${encodeURIComponent(editing)}`), {
           method: 'PUT',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(payload),
@@ -229,7 +230,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
         // （只比发出的键——服务端对未发字段补默认值，全量比对会假不一致）
         let readbackNote = '';
         try {
-          const rb = await fetch(`${base(workerName)}/${encodeURIComponent(editing)}`, { cache: 'no-store' });
+          const rb = await fetch(apiUrl(`${base(workerName)}/${encodeURIComponent(editing)}`), { cache: 'no-store' });
           if (rb.ok) {
             const got = (await rb.json()) as Record<string, unknown>;
             const mismatch = Object.keys(payload).filter(
@@ -266,7 +267,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     // 2.0.x worker 无此路由 → 上游 404 透传 = 版本门 → warn 继续，不阻塞保存）
     if (payload.enabled === true) {
       try {
-        const c = await fetch(`${base(workerName)}/${encodeURIComponent(editing)}/conflict-check`, {
+        const c = await fetch(apiUrl(`${base(workerName)}/${encodeURIComponent(editing)}/conflict-check`), {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(payload),
@@ -300,7 +301,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     async (ch: string) => {
       setRestartMsg(null);
       try {
-        const res = await fetch(`${base(workerName)}/${encodeURIComponent(ch)}/restart`, { method: 'POST' });
+        const res = await fetch(apiUrl(`${base(workerName)}/${encodeURIComponent(ch)}/restart`), { method: 'POST' });
         if (!res.ok) {
           setRestartMsg({ kind: 'err', text: `restart 失败：HTTP ${res.status}` });
           return;
@@ -321,7 +322,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     setQr(null);
     setQrError('');
     try {
-      const res = await fetch(`${base(workerName)}/${encodeURIComponent(ch)}/qrcode`, { cache: 'no-store' });
+      const res = await fetch(apiUrl(`${base(workerName)}/${encodeURIComponent(ch)}/qrcode`), { cache: 'no-store' });
       if (res.status === 404) {
         setQrError('该频道不支持二维码登录（或 qwenpaw 版本无此路由）');
         return;
@@ -334,8 +335,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
       setQr({ channel: ch, img: body.qrcode_img, token: body.poll_token, status: 'waiting', credentials: {} });
       pollRef.current = setInterval(async () => {
         try {
-          const s = await fetch(
-            `${base(workerName)}/${encodeURIComponent(ch)}/qrcode/status?token=${encodeURIComponent(body.poll_token)}`,
+          const s = await fetch(apiUrl(`${base(workerName)}/${encodeURIComponent(ch)}/qrcode/status?token=${encodeURIComponent(body.poll_token)}`),
             { cache: 'no-store' },
           );
           if (!s.ok) return;
@@ -357,7 +357,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     delete current[IS_BUILTIN_KEY];
     const merged = { ...current, ...qr.credentials };
     try {
-      const res = await fetch(`${base(workerName)}/${encodeURIComponent(qr.channel)}`, {
+      const res = await fetch(apiUrl(`${base(workerName)}/${encodeURIComponent(qr.channel)}`), {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(merged),
