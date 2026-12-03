@@ -27,6 +27,8 @@
 // copaw legacy worker：容器内无 running-config 路由 → py 报 ERR → 502
 // 「worker 版本不支持」语义透传（插件同款版本门）。
 
+import { dockerApiFetch } from '@/lib/docker-api-fetch';
+
 export const APPROVAL_LEVELS = ['STRICT', 'SMART', 'AUTO', 'OFF'] as const;
 export type ApprovalLevel = (typeof APPROVAL_LEVELS)[number];
 
@@ -62,7 +64,7 @@ async function dockerFetch(
   const url = `${controllerUrl.replace(/\/$/, '')}/docker/${DOCKER_API_VERSION}${path}`;
   let res: Response;
   try {
-    res = await fetch(url, {
+    res = await dockerApiFetch(url, {
       method: init.method ?? 'GET',
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
