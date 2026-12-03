@@ -37,58 +37,59 @@ import {
 import { toast } from 'sonner';
 import { DirectoryPickerDialog } from './directory-picker-dialog';
 import { TeamSourceNotice } from './team-access-field';
+import { $t } from '@/lib/i18n';
 
 const GRANT_MODES: AccessMode[] = ['read', 'readwrite'];
 const RESTRICTION_MODES: AccessMode[] = ['none', 'read'];
 
 function modeLabel(mode: AccessMode): string {
-  if (mode === 'read') return '只读';
-  if (mode === 'readwrite') return '读写';
-  return '无权限';
+  if (mode === 'read') return $t('components.dashboard.sections.humans.human-workspace-access-dialog.modeLabel.1');
+  if (mode === 'readwrite') return $t('components.dashboard.sections.humans.human-workspace-access-dialog.modeLabel.2');
+  return $t('components.dashboard.sections.humans.human-workspace-access-dialog.modeLabel.3');
 }
 
 function issueText(issue: AccessIssue): string {
   switch (issue.kind) {
     case 'bad_path':
-      return `路径非法：${issue.detail ?? ''}`;
+      return $t('components.dashboard.sections.humans.human-workspace-access-dialog.issueText.1', issue.detail ?? '');
     case 'bad_mode':
-      return `模式越界：${issue.detail ?? ''}（此列表允许 ${issue.list === 'grants' ? 'read / readwrite' : 'none / read'}）`;
+      return $t('components.dashboard.sections.humans.human-workspace-access-dialog.issueText.2', issue.detail ?? '', issue.list === 'grants' ? 'read / readwrite' : 'none / read');
     case 'dup_team':
-      return '同一团队在列表中重复';
+      return $t('components.dashboard.sections.humans.human-workspace-access-dialog.issueText.3');
     case 'unknown_team':
-      return `团队不存在：${issue.detail ?? ''}`;
+      return $t('components.dashboard.sections.humans.human-workspace-access-dialog.issueText.4', issue.detail ?? '');
     case 'empty_team':
-      return '团队不可为空';
+      return $t('components.dashboard.sections.humans.human-workspace-access-dialog.issueText.5');
     case 'no_paths':
-      return '至少需要一条路径';
+      return $t('components.dashboard.sections.humans.human-workspace-access-dialog.issueText.6');
     case 'too_many_rules':
-      return `每列表至多 ${MAX_RULES_PER_LIST} 条规则（当前 ${issue.detail ?? ''}）`;
+      return $t('components.dashboard.sections.humans.human-workspace-access-dialog.issueText.7', MAX_RULES_PER_LIST, issue.detail ?? '');
     case 'too_many_paths':
-      return `每规则至多 ${MAX_PATHS_PER_RULE} 条路径（当前 ${issue.detail ?? ''}）`;
+      return $t('components.dashboard.sections.humans.human-workspace-access-dialog.issueText.8', MAX_PATHS_PER_RULE, issue.detail ?? '');
   }
 }
 
-/** validateAccessPath 的原因码 → 行内提示（与保存门的校验同一来源）。 */
+/** validateAccessPath reason codes → inline hints (same source as the save gate validation). */
 function pathProblemText(reason: string): string {
   switch (reason) {
     case 'not_files':
-      return '路径必须在 files/ 下（例如 files/docs/**）';
+      return $t('components.dashboard.sections.humans.human-workspace-access-dialog.pathProblemText.1');
     case 'absolute':
-      return '不能用绝对路径';
+      return $t('components.dashboard.sections.humans.human-workspace-access-dialog.pathProblemText.2');
     case 'backslash':
-      return '不能包含反斜杠';
+      return $t('components.dashboard.sections.humans.human-workspace-access-dialog.pathProblemText.3');
     case 'control':
-      return '不能包含控制字符';
+      return $t('components.dashboard.sections.humans.human-workspace-access-dialog.pathProblemText.4');
     case 'trailing_slash':
-      return '结尾不能带 /';
+      return $t('components.dashboard.sections.humans.human-workspace-access-dialog.pathProblemText.5');
     case 'empty_segment':
-      return '路径中不能有空段';
+      return $t('components.dashboard.sections.humans.human-workspace-access-dialog.pathProblemText.6');
     case 'dot_segment':
-      return '路径中不能出现 . 或 ..';
+      return $t('components.dashboard.sections.humans.human-workspace-access-dialog.pathProblemText.7');
     case 'reserved':
-      return '顶层保留目录（.trash/.sync/.control）不可授权';
+      return $t('components.dashboard.sections.humans.human-workspace-access-dialog.pathProblemText.8');
     default:
-      return '路径非法';
+      return $t('components.dashboard.sections.humans.human-workspace-access-dialog.pathProblemText.9');
   }
 }
 
@@ -113,7 +114,7 @@ function PathChips({
     const path = input.trim();
     if (!path) return;
     if (paths.includes(path)) {
-      setHint('该路径已在列表中');
+      setHint($t('components.dashboard.sections.humans.human-workspace-access-dialog.add.1'));
       return;
     }
     const problem = validateAccessPath(path);
@@ -139,7 +140,7 @@ function PathChips({
             <button
               type="button"
               className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 sm:size-4"
-              aria-label={`移除路径 ${path}`}
+              aria-label={$t('components.dashboard.sections.humans.human-workspace-access-dialog.PathChips.1', path)}
               disabled={disabled}
               onClick={() => onChange(paths.filter((_, i) => i !== index))}
             >
@@ -147,13 +148,13 @@ function PathChips({
             </button>
           </span>
         ))}
-        {paths.length === 0 && <span className="text-xs text-muted-foreground">未配置路径</span>}
+        {paths.length === 0 && <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.humans.human-workspace-access-dialog.PathChips.2')}</span>}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         <Input
           value={input}
-          placeholder="添加路径（支持 * 和 **）"
-          aria-label="添加路径"
+          placeholder={$t('components.dashboard.sections.humans.human-workspace-access-dialog.PathChips.3')}
+          aria-label={$t('components.dashboard.sections.humans.human-workspace-access-dialog.PathChips.4')}
           className="min-w-[160px] flex-1"
           disabled={disabled || atLimit}
           onChange={(event) => {
@@ -170,13 +171,13 @@ function PathChips({
         <Button
           variant="outline"
           className="min-h-11"
-          aria-label="浏览目录"
-          title="浏览目录"
+          aria-label={$t('components.dashboard.sections.humans.human-workspace-access-dialog.PathChips.5')}
+          title={$t('components.dashboard.sections.humans.human-workspace-access-dialog.PathChips.6')}
           disabled={disabled || atLimit}
           onClick={() => setPickerOpen(true)}
         >
           <FolderOpen className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-          浏览…
+          {$t('components.dashboard.sections.humans.human-workspace-access-dialog.PathChips.7')}
         </Button>
         <Button
           variant="outline"
@@ -184,7 +185,7 @@ function PathChips({
           disabled={disabled || atLimit || input.trim() === ''}
           onClick={add}
         >
-          添加
+          {$t('components.dashboard.sections.humans.human-workspace-access-dialog.PathChips.8')}
         </Button>
       </div>
       {hint && (
@@ -194,7 +195,7 @@ function PathChips({
       )}
       {atLimit && (
         <p className="text-xs text-status-waiting">
-          每规则至多 {MAX_PATHS_PER_RULE} 条路径，已达上限。
+          {$t('components.dashboard.sections.humans.human-workspace-access-dialog.PathChips.9', MAX_PATHS_PER_RULE)}
         </p>
       )}
       {pickerOpen && (
@@ -242,8 +243,8 @@ function RuleRow({
             onValueChange={(value) => onChange({ ...rule, team: value })}
             disabled={disabled}
           >
-            <SelectTrigger className="w-[170px]" aria-label="团队">
-              <SelectValue placeholder="团队" />
+            <SelectTrigger className="w-[170px]" aria-label={$t('components.dashboard.sections.humans.human-workspace-access-dialog.RuleRow.1')}>
+              <SelectValue placeholder={$t('components.dashboard.sections.humans.human-workspace-access-dialog.RuleRow.2')} />
             </SelectTrigger>
             <SelectContent>
               {teams.map((name) => (
@@ -256,8 +257,8 @@ function RuleRow({
         ) : (
           <Input
             value={rule.team}
-            aria-label="团队（自由输入）"
-            placeholder="团队名（自由输入）"
+            aria-label={$t('components.dashboard.sections.humans.human-workspace-access-dialog.RuleRow.3')}
+            placeholder={$t('components.dashboard.sections.humans.human-workspace-access-dialog.RuleRow.4')}
             className="w-[170px]"
             disabled={disabled}
             onChange={(event) => onChange({ ...rule, team: event.target.value })}
@@ -268,7 +269,7 @@ function RuleRow({
           onValueChange={(value) => onChange({ ...rule, mode: value as AccessMode })}
           disabled={disabled}
         >
-          <SelectTrigger className="w-[110px]" aria-label="模式">
+          <SelectTrigger className="w-[110px]" aria-label={$t('components.dashboard.sections.humans.human-workspace-access-dialog.RuleRow.5')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -283,7 +284,7 @@ function RuleRow({
           variant="ghost"
           size="icon"
           className="ml-auto min-h-11 min-w-11 text-destructive hover:text-destructive"
-          aria-label="删除规则"
+          aria-label={$t('components.dashboard.sections.humans.human-workspace-access-dialog.RuleRow.6')}
           disabled={disabled}
           onClick={onRemove}
         >
@@ -346,7 +347,7 @@ export function HumanWorkspaceAccessDialog({
 
   const grants = draft.grants ?? [];
   const restrictions = draft.restrictions ?? [];
-  // 团队列表读不到时不做 unknown_team 判定（缓存不完整 ≠ 团队不存在）。
+  // No unknown_team check when the team list cannot be read (incomplete cache ≠ team does not exist).
   const teamCatalog =
     teamsLoading || teamsError ? null : teamNames.length > 0 ? teamNames : null;
   const issues = validateAccess(draft, teamCatalog);
@@ -367,15 +368,15 @@ export function HumanWorkspaceAccessDialog({
       const result = await agentteamsApi.saveHumanWorkspaceAccess(humanName, draft);
       const submitted = buildWorkspaceAccessPayload(draft);
       if (result.verified || Object.keys(submitted).length === 0) {
-        toast.success('工作区访问已保存');
+        toast.success($t('components.dashboard.sections.humans.human-workspace-access-dialog.save.1'));
         onSaved();
         onOpenChange(false);
       } else {
         onSaved();
-        setWarning('已提交保存，但控制器未回读 workspaceAccess（旧版本不支持或新版本不回显），请核对控制器版本。');
+        setWarning($t('components.dashboard.sections.humans.human-workspace-access-dialog.save.2'));
       }
     } catch (err) {
-      const prefix = err instanceof ApiError && err.status === 403 ? '403 无权限：' : '保存失败：';
+      const prefix = err instanceof ApiError && err.status === 403 ? $t('components.dashboard.sections.humans.human-workspace-access-dialog.save.3') : $t('components.dashboard.sections.humans.human-workspace-access-dialog.save.4');
       setError(`${prefix}${formatErrorMessage(err)}`);
     } finally {
       setBusy(false);
@@ -387,16 +388,16 @@ export function HumanWorkspaceAccessDialog({
     return (
       <div className="space-y-2 rounded-lg border p-3">
         <div className="flex flex-wrap items-baseline gap-2">
-          <span className="text-xs font-semibold">{list === 'grants' ? '授予规则' : '限制规则'}</span>
+          <span className="text-xs font-semibold">{list === 'grants' ? $t('components.dashboard.sections.humans.human-workspace-access-dialog.ruleList.1') : $t('components.dashboard.sections.humans.human-workspace-access-dialog.ruleList.2')}</span>
           <span className="text-xs text-muted-foreground">
             {list === 'grants'
-              ? '为非成员团队加授 files/** 访问'
-              : '收窄默认范围（none = 撤销 / read = 降级）'}
+              ? $t('components.dashboard.sections.humans.human-workspace-access-dialog.ruleList.3')
+              : $t('components.dashboard.sections.humans.human-workspace-access-dialog.ruleList.4')}
           </span>
         </div>
         {rules.length === 0 && (
           <p className="rounded-md border border-dashed p-2 text-xs text-muted-foreground">
-            未配置（{list === 'grants' ? '继承默认' : '不收窄'}）
+            {$t('components.dashboard.sections.humans.human-workspace-access-dialog.ruleList.7', list === 'grants' ? $t('components.dashboard.sections.humans.human-workspace-access-dialog.ruleList.5') : $t('components.dashboard.sections.humans.human-workspace-access-dialog.ruleList.6'))}
           </p>
         )}
         {rules.map((rule, index) => (
@@ -429,7 +430,7 @@ export function HumanWorkspaceAccessDialog({
           }
         >
           <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-          {list === 'grants' ? '添加授予规则' : '添加限制规则'}
+          {list === 'grants' ? $t('components.dashboard.sections.humans.human-workspace-access-dialog.ruleList.8') : $t('components.dashboard.sections.humans.human-workspace-access-dialog.ruleList.9')}
         </Button>
       </div>
     );
@@ -441,17 +442,17 @@ export function HumanWorkspaceAccessDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <DoorOpen className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            工作区访问 · {humanName}
+            {$t('components.dashboard.sections.humans.human-workspace-access-dialog.HumanWorkspaceAccessDialog.1', humanName)}
           </DialogTitle>
           <DialogDescription>
-            只修改 spec.workspaceAccess；路径必须在 files/ 下，支持 *（单段）与 **（多段），每规则至多 {MAX_PATHS_PER_RULE} 条。可手输或用「浏览…」选目录。保存后 re-GET 验证。
+            {$t('components.dashboard.sections.humans.human-workspace-access-dialog.HumanWorkspaceAccessDialog.2', MAX_PATHS_PER_RULE)}
           </DialogDescription>
         </DialogHeader>
 
         <div className="max-h-[62vh] space-y-3 overflow-y-auto py-1">
           {!canManage && (
             <p role="status" className="rounded-md border border-status-waiting/30 bg-status-waiting/5 p-2 text-xs text-status-waiting">
-              只读（403）：需要 L1 管理员权限才能修改工作区访问。
+              {$t('components.dashboard.sections.humans.human-workspace-access-dialog.HumanWorkspaceAccessDialog.3')}
             </p>
           )}
           {error && (
@@ -479,8 +480,8 @@ export function HumanWorkspaceAccessDialog({
 
           <div className="space-y-1.5 rounded-lg border p-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold">默认访问</span>
-              <Badge variant="outline" className="text-xs">读写 files/**</Badge>
+              <span className="text-xs font-semibold">{$t('components.dashboard.sections.humans.human-workspace-access-dialog.HumanWorkspaceAccessDialog.4')}</span>
+              <Badge variant="outline" className="text-xs">{$t('components.dashboard.sections.humans.human-workspace-access-dialog.HumanWorkspaceAccessDialog.5')}</Badge>
             </div>
             <div className="flex flex-wrap gap-1">
               {defaultTeams.length > 0 ? (
@@ -491,12 +492,12 @@ export function HumanWorkspaceAccessDialog({
                 ))
               ) : (
                 <span className="text-xs text-muted-foreground">
-                  无默认团队（无成员关系且未配置 accessibleTeams）
+                  {$t('components.dashboard.sections.humans.human-workspace-access-dialog.HumanWorkspaceAccessDialog.6')}
                 </span>
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              默认访问由成员关系派生，不写字段；限制规则优先于授予规则。
+              {$t('components.dashboard.sections.humans.human-workspace-access-dialog.HumanWorkspaceAccessDialog.7')}
             </p>
           </div>
 
@@ -511,14 +512,14 @@ export function HumanWorkspaceAccessDialog({
             onClick={() => onOpenChange(false)}
             disabled={busy}
           >
-            取消
+            {$t('components.dashboard.sections.humans.human-workspace-access-dialog.HumanWorkspaceAccessDialog.8')}
           </Button>
           <Button
             className="min-h-11"
             onClick={() => void save()}
             disabled={!canManage || busy || issues.length > 0 || !dirty}
           >
-            {busy ? '保存中…' : '保存'}
+            {busy ? $t('components.dashboard.sections.humans.human-workspace-access-dialog.HumanWorkspaceAccessDialog.9') : $t('components.dashboard.sections.humans.human-workspace-access-dialog.HumanWorkspaceAccessDialog.10')}
           </Button>
         </DialogFooter>
       </DialogContent>

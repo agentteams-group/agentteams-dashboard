@@ -1,40 +1,40 @@
 'use client';
 
-// 产物（9/14 装验反馈：「在左边加个产物的 tab，照搬插件的产物功能」——方向：
-// 插件 Artifacts.tsx → dashboard 侧边栏 section）。
+// Artifacts (9/14 install-check feedback: "add an artifacts tab on the left, copy the plugin's artifacts feature" — direction:
+// plugin Artifacts.tsx → dashboard sidebar section).
 //
-// 功能对齐插件 Artifacts tab（v0.4.98 再版 9 形态）：
-//   · 正源：Controller 项目产物（#1169 端点，dashboard 走 /api/agentteams/
-//     projects 代理）——项目 → 任务 → 产物文件树，左右分栏
-//   · 排序（时间新→旧/旧→新/名称）+ 团队筛选（纯前端）
-//   · 文件按扩展名分类型（图片/文档/数据/代码/其他）+ 图标
-//   · 预览（md 走 MarkdownMessage、图片 <img>、文本 <pre>）+ 下载
-//     （fetch→blob，代理透传 controller JSON 错误体→显示真实原因）
-//   · 降级横幅：api-not-deployed（404 未升级）/ controller-error（5xx）
+// Feature parity with the plugin Artifacts tab (v0.4.98 reissue 9 form):
+//   · Source of truth: Controller project artifacts (#1169 endpoint; dashboard goes through the /api/agentteams/
+//     projects proxy) — project → task → artifact file tree, left/right split
+//   · Sorting (newest→oldest/oldest→newest/name) + team filter (frontend only)
+//   · Files typed by extension (image/document/data/code/other) + icons
+//   · Preview (md via MarkdownMessage, images <img>, text <pre>) + download
+//     (fetch→blob; the proxy passes through the controller JSON error body → show the real reason)
+//   · Degradation banner: api-not-deployed (404, not upgraded) / controller-error (5xx)
 //
-// 9/14 UX 对齐插件（装验反馈五件，插件 Artifacts.tsx 逐项对照落码）：
-//   ① 排序空转修复——上游列表端点 v1.2.3 无 created_at/updated_at（插件注释
-//     实锤），pluginTs 多源兜底同款：真实字段 → project_id 内嵌日期
-//     （YYYYMMDD 段近似）；树节点第二行显 团队·时间，排序结果可感知
-//   ② 点文件 = 直接开预览（插件文件名列即 openPreview 链接）——此前点行只
-//     选中（列表缩成单条，"像打开文件夹要再开一次"）
-//   ③ 面包屑回上级——右栏顶部 全部产物 › 项目 › 任务，段段可点
-//   ④ 预览框加宽——672px（max-w-2xl）→ 1024px（max-w-5xl）+ 内容 70vh
-//   ⑤ 类型分类——左树加 图片/文档/数据/代码/其他 五分类节点（带计数），
-//     选中即按 kind 过滤（插件房间附件按 kind 分组的同款语义）
+// 9/14 UX alignment with the plugin (five install-check items, implemented by comparing plugin Artifacts.tsx one by one):
+//   ① Fix for sorting doing nothing — upstream list endpoint v1.2.3 has no created_at/updated_at (confirmed by
+//     plugin comments); same multi-source fallback as pluginTs: real fields → date embedded in project_id
+//     (approximated from the YYYYMMDD segment); tree node second line shows team·time so the sort result is visible
+//   ② Clicking a file = open preview directly (the plugin's filename column is an openPreview link) — before, clicking a row only
+//     selected it (list shrank to one row, "like opening a folder and having to open again")
+//   ③ Breadcrumb to go up — top of the right pane All artifacts › project › task, every segment clickable
+//   ④ Wider preview dialog — 672px (max-w-2xl) → 1024px (max-w-5xl) + 70vh content
+//   ⑤ Type categories — left tree adds image/document/data/code/other category nodes (with counts),
+//     selecting one filters by kind (same semantics as the plugin grouping room attachments by kind)
 //
-// dashboard 版差异（如实记录，非照搬项）：
-//   · 无「房间附件扫描」fallback——插件该 fallback 扫 Matrix 房间 m.file，
-//     dashboard 聊天区有独立的文件浏览，不在此 section 重复；
-//   · 无树宽拖拽（侧边栏空间有限，固定 280px）；
-//   · 插件 projectActivityTs 的第三源（项目房间 last_ts）依赖 Matrix 房间
-//     缓存，dashboard 本 section 不持有 → 仅取 字段 + id 内嵌日期两源。
+// Dashboard version differences (recorded honestly, items not copied):
+//   · No "room attachment scan" fallback — the plugin's fallback scans Matrix room m.file;
+//     the dashboard chat area has its own file browser, not duplicated in this section;
+//   · No tree width dragging (limited sidebar space, fixed 280px);
+//   · The third source of the plugin's projectActivityTs (project room last_ts) relies on the Matrix room
+//     cache, which this dashboard section doesn't hold → only the field + id-embedded date sources are used.
 //
-// 数据契约（agentteams-projects-api.ts，与 project_handler.go 对齐）：
+// Data contract (agentteams-projects-api.ts, aligned with project_handler.go):
 //   listProjects()            → { projects, degraded, degradedReason, error }
 //   getProjectWorkflow(id, { includeTasks: true, teamId })
 //                             → tasks_detail[]（deliverables[] + result_path）
-//   getTaskArtifactUrl(id, taskId, path?)  → 下载/预览 URL（白名单在 controller）
+//   getTaskArtifactUrl(id, taskId, path?)  → download/preview URL (allowlist is in the controller)
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { previewMaxBytes, previewMaxBytesLabel } from '@/lib/preview-limit';
@@ -86,8 +86,9 @@ import { MarkdownMessage } from '@/components/dashboard/sections/chat/markdown-m
 import { HtmlPreview } from '@/components/dashboard/html-preview';
 import { DocumentPreview } from '@/components/dashboard/document-preview';
 import { isSlideDocument } from '@/lib/document-preview';
+import { $t } from '@/lib/i18n';
 
-// ── 文件类型（与插件 Artifacts.kindOf 同款扩展名分组）──────────────────
+// ── File types (same extension grouping as plugin Artifacts.kindOf) ──────────────────
 const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp']);
 const DOC_EXT = new Set(['md', 'markdown', 'txt', 'rst', 'pdf', 'doc', 'docx', 'html']);
 const DATA_EXT = new Set(['json', 'csv', 'tsv', 'yaml', 'yml', 'xml', 'sql']);
@@ -112,24 +113,24 @@ function kindOf(name: string): ArtifactKind {
 }
 
 const KIND_META: Record<ArtifactKind, { label: string; icon: LucideIcon; className: string }> = {
-  image: { label: '图片', icon: FileImage, className: 'text-amber-500' },
-  document: { label: '文档', icon: FileText, className: 'text-blue-500' },
-  data: { label: '数据', icon: Database, className: 'text-emerald-500' },
-  code: { label: '代码', icon: FileCode2, className: 'text-violet-500' },
-  other: { label: '其他', icon: File, className: 'text-muted-foreground' },
+  image: { get label() { return $t('components.dashboard.sections.artifacts-section.KIND_META.1'); }, icon: FileImage, className: 'text-amber-500' },
+  document: { get label() { return $t('components.dashboard.sections.artifacts-section.KIND_META.2'); }, icon: FileText, className: 'text-blue-500' },
+  data: { get label() { return $t('components.dashboard.sections.artifacts-section.KIND_META.3'); }, icon: Database, className: 'text-emerald-500' },
+  code: { get label() { return $t('components.dashboard.sections.artifacts-section.KIND_META.4'); }, icon: FileCode2, className: 'text-violet-500' },
+  other: { get label() { return $t('components.dashboard.sections.artifacts-section.KIND_META.5'); }, icon: File, className: 'text-muted-foreground' },
 };
 
-/** 统一文件条目（插件 FileEntry 的 dashboard 版：无 mxc 直链 fallback）。 */
+/** Unified file entry (dashboard version of the plugin FileEntry: no mxc direct-link fallback). */
 interface FileEntry {
   key: string;
   name: string;
   kind: ArtifactKind;
-  source: string; // 项目标题
-  taskLabel: string; // task_id / 指派人
+  source: string; // project title
+  taskLabel: string; // task_id / assignee
   projectId: string;
   teamId?: string;
   taskId: string;
-  /** 下载/预览参数：path=undefined → 结果文件（result_path）。 */
+  /** Download/preview parameter: path=undefined → result file (result_path). */
   path?: string;
 }
 
@@ -148,13 +149,13 @@ interface PreviewState {
   error?: string;
 }
 
-// 预览拉取上限（F6.1 统一配置，默认 5MB）：更大的文件不做内联预览，引导下载。
+// Preview fetch limit (F6.1 unified config, default 5MB): larger files are not previewed inline; guide to download.
 const PREVIEW_MAX_BYTES = previewMaxBytes();
 
-// projectTs（多源兜底时间戳）统一在 @/lib/project-time（9/16 抽出，
-// projects section 拓扑排序复用）。
+// projectTs (multi-source fallback timestamp) is unified in @/lib/project-time (extracted 9/16,
+// reused by the projects section's topological sort).
 
-/** 时间标签（插件 formatTime 同款：当天 HH:MM，跨天 M月D日 HH:MM）。 */
+/** Time label (same as plugin formatTime: HH:MM same day, "M月D日 HH:MM" across days). */
 function formatTime(ts: number): string {
   if (!ts) return '';
   const d = new Date(ts);
@@ -166,7 +167,7 @@ function formatTime(ts: number): string {
     d.getMonth() === now.getMonth() &&
     d.getDate() === now.getDate();
   if (sameDay) return `${hh}:${mm}`;
-  return `${d.getMonth() + 1}月${d.getDate()}日 ${hh}:${mm}`;
+  return $t('components.dashboard.sections.artifacts-section.formatTime.1', d.getMonth() + 1, d.getDate(), hh, mm);
 }
 
 export function ArtifactsSection() {
@@ -184,7 +185,7 @@ export function ArtifactsSection() {
   const [teamNames, setTeamNames] = useState<string[]>([]);
   const [preview, setPreview] = useState<PreviewState | null>(null);
 
-  // 已自动加载过 tasks_detail 的项目 id（防重复拉取；手动刷新时清空重拉）。
+  // Project ids whose tasks_detail was already auto-loaded (prevents duplicate fetches; cleared and refetched on manual refresh).
   const loadedRef = useRef<Set<string>>(new Set());
 
   const refresh = useCallback(async () => {
@@ -193,10 +194,10 @@ export function ArtifactsSection() {
     try {
       const list = await listProjects();
       setData(list);
-      // 手动刷新 = 全量重拉（分类计数跟着刷新，不残留旧项目的 tasks_detail）。
+      // Manual refresh = full refetch (category counts refresh too, no leftover tasks_detail from old projects).
       loadedRef.current.clear();
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : '项目列表加载失败');
+      setLoadError(err instanceof Error ? err.message : $t('components.dashboard.sections.artifacts-section.ArtifactsSection.1'));
     } finally {
       setLoading(false);
     }
@@ -204,7 +205,7 @@ export function ArtifactsSection() {
 
   useEffect(() => {
     void refresh();
-    // 团队筛选选项（失败不阻塞主流程）。
+    // Team filter options (failure does not block the main flow).
     agentteamsApi
       .listTeams()
       .then((teams) => setTeamNames(teams.map((t) => t.name)))
@@ -221,7 +222,7 @@ export function ArtifactsSection() {
       if (sort === 'name') return (a.title || a.project_id).localeCompare(b.title || b.project_id);
       const ta = projectTs(a);
       const tb = projectTs(b);
-      // 无时间戳的条目垫底
+      // Entries without a timestamp sink to the bottom
       if (ta === 0 && tb === 0) return a.title.localeCompare(b.title);
       if (ta === 0) return 1;
       if (tb === 0) return -1;
@@ -229,7 +230,7 @@ export function ArtifactsSection() {
     });
   }, [projects, sort, teamFilter]);
 
-  /** 展开项目时懒加载 tasks_detail（对齐插件：树节点按需拉取）。 */
+  /** Lazy-load tasks_detail when a project is expanded (as the plugin does: tree nodes fetch on demand). */
   const loadTasks = useCallback(async (project: ProjectSummary) => {
     setTasksLoading((prev) => ({ ...prev, [project.project_id]: true }));
     setTasksError((prev) => {
@@ -249,16 +250,16 @@ export function ArtifactsSection() {
     } catch (err) {
       setTasksError((prev) => ({
         ...prev,
-        [project.project_id]: err instanceof Error ? err.message : '任务加载失败',
+        [project.project_id]: err instanceof Error ? err.message : $t('components.dashboard.sections.artifacts-section.ArtifactsSection.2'),
       }));
     } finally {
       setTasksLoading((prev) => ({ ...prev, [project.project_id]: false }));
     }
   }, []);
 
-  // 分类自动加载（9/16 装验反馈：分类计数需展开具体项目后才出现）：项目列表
-  // 就绪后自动拉全部项目的 tasks_detail（并发 3），类型分类计数/全部产物
-  // 立即可用，不再依赖手动展开。
+  // Auto-load for categories (9/16 install-check feedback: category counts only appeared after expanding a project): once the project list
+  // is ready, fetch tasks_detail for all projects automatically (concurrency 3), so type category counts/all artifacts
+  // are available immediately without manual expansion.
   useEffect(() => {
     const pending = projects.filter((p) => !loadedRef.current.has(p.project_id));
     if (pending.length === 0) return;
@@ -288,7 +289,7 @@ export function ArtifactsSection() {
     [loadTasks, tasksByProject],
   );
 
-  /** 全部产物文件条目（仅已展开/已加载的项目——对齐插件按需语义）。 */
+  /** All artifact file entries (expanded/loaded projects only — on-demand semantics like the plugin). */
   const allFiles = useMemo<FileEntry[]>(() => {
     const out: FileEntry[] = [];
     for (const project of projects) {
@@ -302,7 +303,7 @@ export function ArtifactsSection() {
         if (task.result_path) {
           out.push({
             key: `${project.project_id}/${task.task_id}/result`,
-            name: task.result_path.split('/').pop() || '结果文件',
+            name: task.result_path.split('/').pop() || $t('components.dashboard.sections.artifacts-section.ArtifactsSection.3'),
             kind: kindOf(task.result_path.split('/').pop() || 'result'),
             source: title,
             taskLabel,
@@ -332,7 +333,7 @@ export function ArtifactsSection() {
     return out;
   }, [projects, tasksByProject]);
 
-  /** 各类型计数（分类节点角标）。 */
+  /** Count per type (category node badge). */
   const kindCounts = useMemo(() => {
     const counts: Record<ArtifactKind, number> = { image: 0, document: 0, data: 0, code: 0, other: 0 };
     for (const f of allFiles) counts[f.kind] += 1;
@@ -378,7 +379,7 @@ export function ArtifactsSection() {
         }
         const type = res.headers.get('content-type') ?? '';
         if (entry.kind === 'image' || type.startsWith('image/')) {
-          // 图片：<img> 走代理直链（同域，携带会话 cookie）
+          // Image: <img> uses the proxy direct link (same origin, carries session cookie)
           setPreview({ entry, status: 'ready' });
           return;
         }
@@ -388,24 +389,24 @@ export function ArtifactsSection() {
           return;
         }
         const text = await blob.text();
-        // 文本嗅探：含 NUL 字节视为二进制
+        // Text sniffing: containing a NUL byte is treated as binary
         if (text.includes('\u0000')) {
           setPreview({ entry, status: 'binary' });
           return;
         }
         setPreview({ entry, status: 'ready', text });
       } catch (err) {
-        setPreview({ entry, status: 'error', error: err instanceof Error ? err.message : '预览失败' });
+        setPreview({ entry, status: 'error', error: err instanceof Error ? err.message : $t('components.dashboard.sections.artifacts-section.ArtifactsSection.4') });
       }
     })();
   }, []);
 
   const degraded = data?.degraded ? data : null;
 
-  /** 面包屑（回到上一级）：全部产物 › 项目 › 任务，段段可点。 */
+  /** Breadcrumb (go up a level): All artifacts › project › task, every segment clickable. */
   const breadcrumb = useMemo(() => {
     const segs: { label: string; onSelect: () => void; active: boolean }[] = [
-      { label: '全部产物', onSelect: () => setSelected({ kind: 'root' }), active: selected.kind === 'root' },
+      { label: $t('components.dashboard.sections.artifacts-section.ArtifactsSection.5'), onSelect: () => setSelected({ kind: 'root' }), active: selected.kind === 'root' },
     ];
     if (selected.kind === 'type') {
       segs.push({
@@ -441,7 +442,7 @@ export function ArtifactsSection() {
   return (
     <div className="space-y-4">
       <SectionHeader
-        title="产物"
+        title={$t('components.dashboard.sections.artifacts-section.ArtifactsSection.6')}
         isLive
         onRefresh={() => void refresh()}
         isRefreshing={loading}
@@ -452,9 +453,9 @@ export function ArtifactsSection() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="time_desc">时间 新→旧</SelectItem>
-                <SelectItem value="time_asc">时间 旧→新</SelectItem>
-                <SelectItem value="name">名称 A→Z</SelectItem>
+                <SelectItem value="time_desc">{$t('components.dashboard.sections.artifacts-section.ArtifactsSection.7')}</SelectItem>
+                <SelectItem value="time_asc">{$t('components.dashboard.sections.artifacts-section.ArtifactsSection.8')}</SelectItem>
+                <SelectItem value="name">{$t('components.dashboard.sections.artifacts-section.ArtifactsSection.9')}</SelectItem>
               </SelectContent>
             </Select>
             <Select value={teamFilter} onValueChange={setTeamFilter}>
@@ -462,7 +463,7 @@ export function ArtifactsSection() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">全部团队</SelectItem>
+                <SelectItem value="all">{$t('components.dashboard.sections.artifacts-section.ArtifactsSection.10')}</SelectItem>
                 {teamNames.map((name) => (
                   <SelectItem key={name} value={name}>
                     {name}
@@ -477,7 +478,7 @@ export function ArtifactsSection() {
       {loadError && (
         <div className="flex items-start gap-2 rounded-md border border-red-300 bg-red-50 p-3 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
           <CircleAlert className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-          <span>项目列表加载失败：{loadError}</span>
+          <span>{$t('components.dashboard.sections.artifacts-section.ArtifactsSection.11', loadError)}</span>
         </div>
       )}
 
@@ -487,24 +488,24 @@ export function ArtifactsSection() {
           <div>
             <p className="font-medium">
               {degraded.degradedReason === 'api-not-deployed'
-                ? 'Controller 未升级到含项目产物列表的版本（404）'
-                : 'Controller 项目列表请求失败'}
+                ? $t('components.dashboard.sections.artifacts-section.ArtifactsSection.12')
+                : $t('components.dashboard.sections.artifacts-section.ArtifactsSection.13')}
             </p>
             {degraded.error && (
               <p className="mt-1 break-all text-muted-foreground">{degraded.error.slice(0, 220)}</p>
             )}
             <p className="mt-1 text-muted-foreground">
-              产物功能依赖 Controller 项目端点（#1169）——升级 Controller 后刷新即可。
+              {$t('components.dashboard.sections.artifacts-section.ArtifactsSection.14')}
             </p>
           </div>
         </div>
       )}
 
       <div className="flex flex-col lg:flex-row items-stretch overflow-hidden rounded-lg border bg-background/40" style={{ minHeight: 420 }}>
-        {/* 左栏：产物树（全部 / 类型分类 / 项目→任务）；小屏改横排整宽，详情在下 */}
+        {/* Left pane: artifact tree (all / type categories / project→task); on small screens a full-width row with details below */}
         <div className="w-full lg:w-[280px] shrink-0 overflow-y-auto border-b lg:border-b-0 lg:border-r bg-muted/20 p-2 lg:max-h-[calc(100vh-320px)]" style={{ minHeight: 420 }}>
           <TreeRow
-            label="全部产物"
+            label={$t('components.dashboard.sections.artifacts-section.ArtifactsSection.15')}
             icon={FolderOpen}
             selected={selected.kind === 'root'}
             onClick={() => setSelected({ kind: 'root' })}
@@ -536,7 +537,7 @@ export function ArtifactsSection() {
               <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             )}
             <FolderOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="truncate">项目产物</span>
+            <span className="truncate">{$t('components.dashboard.sections.artifacts-section.ArtifactsSection.16')}</span>
             <span className="ml-auto text-xs text-muted-foreground">
               {sortedProjects.length > 0 ? String(sortedProjects.length) : ''}
             </span>
@@ -544,7 +545,7 @@ export function ArtifactsSection() {
           {projectsGroupOpen && (
             <>
               {sortedProjects.length === 0 && !loading && !degraded && (
-                <p className="px-2 py-3 text-xs text-muted-foreground">暂无项目</p>
+                <p className="px-2 py-3 text-xs text-muted-foreground">{$t('components.dashboard.sections.artifacts-section.ArtifactsSection.17')}</p>
               )}
               {sortedProjects.map((project) => {
                 const tasks = tasksByProject[project.project_id];
@@ -571,7 +572,7 @@ export function ArtifactsSection() {
                           e.stopPropagation();
                           toggleProject(project);
                         }}
-                        aria-label={isExpanded ? '折叠' : '展开'}
+                        aria-label={isExpanded ? $t('components.dashboard.sections.artifacts-section.ArtifactsSection.18') : $t('components.dashboard.sections.artifacts-section.ArtifactsSection.19')}
                       >
                         {tasksLoading[project.project_id] ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -609,7 +610,7 @@ export function ArtifactsSection() {
                           </p>
                         )}
                         {tasks && tasks.length === 0 && (
-                          <p className="px-1.5 py-1 text-xs text-muted-foreground">无任务</p>
+                          <p className="px-1.5 py-1 text-xs text-muted-foreground">{$t('components.dashboard.sections.artifacts-section.ArtifactsSection.20')}</p>
                         )}
                         {tasks?.map((task) => {
                           const taskFiles = allFiles.filter(
@@ -638,7 +639,7 @@ export function ArtifactsSection() {
                                 <span className="truncate text-xs text-muted-foreground">· {task.assigned_to}</span>
                               )}
                               <span className="ml-auto text-xs text-muted-foreground shrink-0">
-                                {taskFiles.length > 0 ? `${taskFiles.length} 文件` : ''}
+                                {taskFiles.length > 0 ? $t('components.dashboard.sections.artifacts-section.ArtifactsSection.21', taskFiles.length) : ''}
                               </span>
                             </div>
                           );
@@ -652,9 +653,9 @@ export function ArtifactsSection() {
           )}
         </div>
 
-        {/* 右栏：面包屑（回上级）+ 文件列表 */}
+        {/* Right pane: breadcrumb (go up) + file list */}
         <div className="flex-1 overflow-y-auto p-3" style={{ maxHeight: 'calc(100vh - 320px)', minHeight: 420 }}>
-          <nav className="mb-2 flex items-center gap-1 text-xs text-muted-foreground" aria-label="当前层级">
+          <nav className="mb-2 flex items-center gap-1 text-xs text-muted-foreground" aria-label={$t('components.dashboard.sections.artifacts-section.ArtifactsSection.22')}>
             {breadcrumb.map((seg, i) => (
               <span key={i} className="flex items-center gap-1 min-w-0">
                 {i > 0 && (
@@ -678,8 +679,8 @@ export function ArtifactsSection() {
               <SearchX className="h-8 w-8" aria-hidden="true" />
               <p className="text-xs">
                 {selected.kind === 'root' && sortedProjects.length > 0
-                  ? '暂无已加载的产物——展开左侧项目加载任务产物'
-                  : '该分类下还没有文件'}
+                  ? $t('components.dashboard.sections.artifacts-section.ArtifactsSection.23')
+                  : $t('components.dashboard.sections.artifacts-section.ArtifactsSection.24')}
               </p>
             </div>
           ) : (
@@ -692,7 +693,7 @@ export function ArtifactsSection() {
                     key={entry.key}
                     className="flex items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-xs cursor-pointer hover:border-border hover:bg-muted/50"
                     onClick={() => openPreview(entry)}
-                    title="点击预览"
+                    title={$t('components.dashboard.sections.artifacts-section.ArtifactsSection.25')}
                   >
                     <KindIcon className={`h-4 w-4 shrink-0 ${meta.className}`} aria-hidden="true" />
                     <div className="min-w-0 flex-1">
@@ -701,7 +702,7 @@ export function ArtifactsSection() {
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
                         {entry.source}
-                        {entry.path ? '' : ' · 结果文件'}
+                        {entry.path ? '' : $t('components.dashboard.sections.artifacts-section.ArtifactsSection.26')}
                       </p>
                     </div>
                     <Badge variant="secondary" className="h-4 px-1 text-xs shrink-0">
@@ -715,7 +716,7 @@ export function ArtifactsSection() {
                         variant="ghost"
                         size="icon"
                         className="h-7 w-7"
-                        title="预览"
+                        title={$t('components.dashboard.sections.artifacts-section.ArtifactsSection.27')}
                         onClick={() => openPreview(entry)}
                       >
                         <Eye className="h-3.5 w-3.5" aria-hidden="true" />
@@ -733,14 +734,14 @@ export function ArtifactsSection() {
         </div>
       </div>
 
-      {/* 预览对话框（9/14 加宽：max-w-2xl→max-w-5xl，内容 70vh） */}
+      {/* Preview dialog (widened 9/14: max-w-2xl→max-w-5xl, 70vh content) */}
       <Dialog open={!!preview} onOpenChange={(open) => !open && setPreview(null)}>
         <DialogContent className={preview?.status === 'document'
           ? 'inset-y-0 left-auto right-0 top-0 flex h-dvh w-[min(52rem,100vw)] max-w-none translate-x-0 translate-y-0 flex-col rounded-none sm:max-w-none'
           : 'sm:max-w-5xl max-w-[95vw]'}>
           <DialogHeader>
             <DialogTitle className="truncate">
-              {preview ? `${preview.entry.name} — 预览` : ''}
+              {preview ? $t('components.dashboard.sections.artifacts-section.ArtifactsSection.28', preview.entry.name) : ''}
             </DialogTitle>
             <DialogDescription className="truncate">
               {preview ? `${preview.entry.source} · ${preview.entry.taskLabel}` : ''}
@@ -759,19 +760,19 @@ export function ArtifactsSection() {
               {preview.status === 'loading' && (
                 <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  加载中…
+                  {$t('components.dashboard.sections.artifacts-section.ArtifactsSection.29')}
                 </div>
               )}
               {preview.status === 'error' && (
                 <p className="flex items-center gap-2 text-xs text-red-600 dark:text-red-400">
                   <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  预览失败：{preview.error}
+                  {$t('components.dashboard.sections.artifacts-section.ArtifactsSection.30')}{preview.error}
                 </p>
               )}
               {preview.status === 'binary' && (
                 <p className="flex items-center gap-2 text-xs text-muted-foreground">
                   <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {`二进制或超过 ${previewMaxBytesLabel()} 的文件不支持内联预览，请直接用「下载」。`}
+                  {$t('components.dashboard.sections.artifacts-section.ArtifactsSection.31', previewMaxBytesLabel())}
                 </p>
               )}
               {preview.status === 'ready' &&
@@ -794,7 +795,7 @@ export function ArtifactsSection() {
                     </div>
                     <HtmlPreview
                       html={preview.text ?? ''}
-                      title={`${preview.entry.name} 预览`}
+                      title={$t('components.dashboard.sections.artifacts-section.ArtifactsSection.32', preview.entry.name)}
                       baseHref={getTaskArtifactUrl(preview.entry.projectId, preview.entry.taskId, preview.entry.path)}
                     />
                   </div>
@@ -841,8 +842,8 @@ function TreeRow({
   );
 }
 
-/** 下载（fetch→blob，代理透传 controller JSON 错误体→toast 真实原因）。
- *  与 projects-section 的 ArtifactLink 同款语义（独立实现避免跨 section 耦合）。 */
+/** Download (fetch→blob; the proxy passes through the controller JSON error body → toast the real reason).
+ *  Same semantics as ArtifactLink in projects-section (implemented separately to avoid cross-section coupling). */
 function ArtifactDownloadButton({
   href,
   filename,
@@ -866,7 +867,7 @@ function ArtifactDownloadButton({
         } catch {
           // non-JSON error body
         }
-        toast.error(`下载失败：${detail}`);
+        toast.error($t('components.dashboard.sections.artifacts-section.handleDownload.1', detail));
         return;
       }
       const blob = await res.blob();
@@ -877,7 +878,7 @@ function ArtifactDownloadButton({
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      toast.error(`下载失败：${err instanceof Error ? err.message : String(err)}`);
+      toast.error($t('components.dashboard.sections.artifacts-section.handleDownload.2', err instanceof Error ? err.message : String(err)));
     } finally {
       setDownloading(false);
     }
@@ -887,7 +888,7 @@ function ArtifactDownloadButton({
       variant="ghost"
       size={withLabel ? 'sm' : 'icon'}
       className={withLabel ? 'h-7 text-xs' : 'h-7 w-7'}
-      title="下载"
+      title={$t('components.dashboard.sections.artifacts-section.ArtifactDownloadButton.1')}
       disabled={downloading}
       onClick={() => void handleDownload()}
     >
@@ -896,7 +897,7 @@ function ArtifactDownloadButton({
       ) : (
         <Download className="h-3.5 w-3.5" aria-hidden="true" />
       )}
-      {withLabel && '下载'}
+      {withLabel && $t('components.dashboard.sections.artifacts-section.ArtifactDownloadButton.2')}
     </Button>
   );
 }

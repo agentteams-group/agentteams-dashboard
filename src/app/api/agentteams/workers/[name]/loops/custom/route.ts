@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getControllerUrl, proxyToAgentTeams } from '../../../../proxy-helper';
 import { enforceServerSideRbac } from '@/lib/server-auth';
 import { isValidNameSegment } from '@/lib/skill-package';
+import { $t } from '@/lib/i18n';
 
 // QwenPaw custom loop modes (worker runtime config → Loop 模式 · 自定义).
 //   GET  /api/v1/workers/{name}/loops/custom
@@ -17,7 +18,7 @@ export async function GET(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.loops.custom.route.GET.1') }, { status: 400 });
   }
   return proxyToAgentTeams(request, getControllerUrl(request), pathFor(name), {
     forwardBody: false,
@@ -31,7 +32,7 @@ export async function POST(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.loops.custom.route.POST.1') }, { status: 400 });
   }
   const denied = await enforceServerSideRbac(request, 'update', 'worker', name);
   if (denied) return denied;

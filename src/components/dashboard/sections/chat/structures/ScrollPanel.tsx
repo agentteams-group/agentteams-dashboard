@@ -5,6 +5,7 @@ import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 import { CHAT_COLUMN_CLASS } from '../layout';
 import type { GroupedMessage } from '../grouper/MainGrouper';
 import { TimelineRail, type TimelineRailHandle } from './TimelineRail';
+import { $t } from '@/lib/i18n';
 
 export interface ScrollPanelHandle {
   scrollToBottom: (_options?: { smooth?: boolean }) => void;
@@ -229,8 +230,8 @@ export const ScrollPanel = React.forwardRef<ScrollPanelHandle, ScrollPanelProps>
       <div className="flex-1 overflow-y-auto flex items-center justify-center">
         {emptyContent || (
           <div className="text-center text-muted-foreground">
-            <p>暂无消息</p>
-            <p className="text-xs mt-1">发送第一条消息开始对话</p>
+            <p>{$t('components.dashboard.sections.chat.structures.ScrollPanel.ScrollPanel.1')}</p>
+            <p className="text-xs mt-1">{$t('components.dashboard.sections.chat.structures.ScrollPanel.ScrollPanel.2')}</p>
           </div>
         )}
       </div>
@@ -240,7 +241,7 @@ export const ScrollPanel = React.forwardRef<ScrollPanelHandle, ScrollPanelProps>
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <span className="sr-only" aria-live="polite">
-        {highlightedIndex === null ? '' : `已定位到第 ${highlightedIndex + 1} 条消息`}
+        {highlightedIndex === null ? '' : $t('components.dashboard.sections.chat.structures.ScrollPanel.ScrollPanel.3', highlightedIndex + 1)}
       </span>
       <Virtuoso
         ref={virtuosoRef}

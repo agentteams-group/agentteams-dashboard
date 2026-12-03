@@ -15,14 +15,16 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { LanguageSwitcher } from '@/components/language-switcher';
+import { $t } from '@/lib/i18n';
 
 interface SetupWizardProps {
   onComplete?: () => void;
 }
 
 const providers = [
-  { value: 'qwen', label: '通义千问 (Qwen)', showBaseUrl: false },
-  { value: 'openai', label: 'OpenAI / 兼容接口', showBaseUrl: true },
+  { value: 'qwen', get label() { return $t('components.setup.setup-wizard.providers.1'); }, showBaseUrl: false },
+  { value: 'openai', get label() { return $t('components.setup.setup-wizard.providers.2'); }, showBaseUrl: true },
 ];
 
 export function SetupWizard({ onComplete }: SetupWizardProps) {
@@ -57,13 +59,13 @@ export function SetupWizard({ onComplete }: SetupWizardProps) {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        throw new Error(data.error || `保存失败 (HTTP ${res.status})`);
+        throw new Error(data.error || $t('components.setup.setup-wizard.handleSave.1', res.status));
       }
 
       setStep(3);
       onComplete?.();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : '保存失败');
+      setError(err instanceof Error ? err.message : $t('components.setup.setup-wizard.handleSave.2'));
     } finally {
       setIsSaving(false);
     }
@@ -71,6 +73,7 @@ export function SetupWizard({ onComplete }: SetupWizardProps) {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
+      <LanguageSwitcher className="fixed right-4 top-4" />
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
           <div className="flex items-center gap-3">
@@ -78,8 +81,8 @@ export function SetupWizard({ onComplete }: SetupWizardProps) {
               <Sparkles className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <CardTitle className="text-lg">首次启动配置</CardTitle>
-              <CardDescription>配置大模型 API 以启用 AI 能力</CardDescription>
+              <CardTitle className="text-lg">{$t('components.setup.setup-wizard.SetupWizard.1')}</CardTitle>
+              <CardDescription>{$t('components.setup.setup-wizard.SetupWizard.2')}</CardDescription>
             </div>
           </div>
         </CardHeader>
@@ -87,7 +90,7 @@ export function SetupWizard({ onComplete }: SetupWizardProps) {
           {step === 1 && (
             <>
               <div className="space-y-2">
-                <Label>模型提供商</Label>
+                <Label>{$t('components.setup.setup-wizard.SetupWizard.3')}</Label>
                 <Select value={provider} onValueChange={setProvider}>
                   <SelectTrigger>
                     <SelectValue />
@@ -116,7 +119,7 @@ export function SetupWizard({ onComplete }: SetupWizardProps) {
               </div>
               {selectedProvider.showBaseUrl && (
                 <div className="space-y-2">
-                  <Label htmlFor="setup-base-url">Base URL（可选）</Label>
+                  <Label htmlFor="setup-base-url">{$t('components.setup.setup-wizard.SetupWizard.4')}</Label>
                   <Input
                     id="setup-base-url"
                     placeholder="https://api.openai.com/v1"
@@ -138,11 +141,11 @@ export function SetupWizard({ onComplete }: SetupWizardProps) {
                 {isSaving ? (
                   <>
                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    保存中...
+                    {$t('components.setup.setup-wizard.SetupWizard.5')}
                   </>
                 ) : (
                   <>
-                    下一步
+                    {$t('components.setup.setup-wizard.SetupWizard.6')}
                     <ChevronRight className="w-4 h-4 ml-2" />
                   </>
                 )}
@@ -156,11 +159,11 @@ export function SetupWizard({ onComplete }: SetupWizardProps) {
                 <Check className="w-6 h-6 text-green-500" />
               </div>
               <div>
-                <p className="font-medium">配置完成</p>
-                <p className="text-sm text-muted-foreground">刷新页面后进入 Dashboard</p>
+                <p className="font-medium">{$t('components.setup.setup-wizard.SetupWizard.7')}</p>
+                <p className="text-sm text-muted-foreground">{$t('components.setup.setup-wizard.SetupWizard.8')}</p>
               </div>
               <Button onClick={() => window.location.reload()} className="w-full">
-                进入 Dashboard
+                {$t('components.setup.setup-wizard.SetupWizard.9')}
               </Button>
             </div>
           )}

@@ -8,10 +8,10 @@ interface CardProps extends React.ComponentProps<"div"> {
   variant?: CardVariant
 }
 
-// 卡片质感单轨（方案 v3 A-1）：三种变体只组合语义 token——底 --card（玻璃底是它的
-// 透射 --card-glass）、边 --border、影 --shadow-card（值由 globals.css 按主题给）。
-// globals.css 里剩下的 `.glass-card` / `.hover-lift` 是给存量调用点的同类实现，
-// 新代码一律用这里的 variant。
+// Single track for card texture (plan v3 A-1): the three variants only compose semantic tokens — background --card (the glass background is its
+// translucent --card-glass), border --border, shadow --shadow-card (values given per theme by globals.css).
+// The remaining `.glass-card` / `.hover-lift` in globals.css are the equivalent implementation for existing call sites;
+// new code always uses the variant here.
 const CARD_VARIANTS: Record<CardVariant, string> = {
   default: "bg-card shadow-card",
   elevated: "bg-card shadow-card ring-1 ring-border",

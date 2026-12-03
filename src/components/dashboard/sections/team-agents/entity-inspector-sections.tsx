@@ -8,20 +8,20 @@ import { TeamSectionDialog } from './team-section-dialog';
 import { WorkerDetailDialog } from './worker-detail-dialog';
 
 export interface EntitySectionDialogsProps {
-  /** 当前实体（null = 全部关闭）。弹窗按 kind 路由到对应详情大弹窗。 */
+  /** Current entity (null = all closed). The dialog routes by kind to the corresponding large detail dialog. */
   entity: EntityInspectorEntity | null;
-  /** 分区弹窗开关。 */
+  /** Section dialog open state. */
   open: boolean;
-  /** 直达分区 id（Inspector 分区按钮 / 深链 ?panel=）；缺省落面板默认分区。 */
+  /** Section id to jump to directly (Inspector section button / deep link ?panel=); default falls to the panel's default section. */
   initialTab?: string | null;
-  /** 弹窗形态：'section' 分区直出 / 'full' 整面板（单栏）。 */
+  /** Dialog form: 'section' shows the section directly / 'full' the whole panel (single column). */
   chrome: 'full' | 'section';
   modelOptions: ModelSelectionOption[];
   sessionIssue?: string | null;
   userLevel: number;
-  /** 团队弹窗的成员 / 管理员候选（仅 team 实体用）。 */
+  /** Member / admin candidates for the team dialog (used only by team entities). */
   allTeams?: TeamResponse[];
-  /** 团队弹窗的 Worker 列表（成员健康 / 计数口径）。 */
+  /** Worker list for the team dialog (member health / counting convention). */
   workers: WorkerResponse[];
   onOpenChange: (_open: boolean) => void;
   onChanged?: () => void;
@@ -29,12 +29,12 @@ export interface EntitySectionDialogsProps {
 }
 
 /**
- * Inspector「分区按钮 → 详情大弹窗」的共享接线（单一实现）：
- * 工作台（triple 右栏 / dual 抽屉 / single 钻取）与卡片编辑抽屉
- * （WorkerDrawer）共用，按 entity.kind 路由到
+ * Shared wiring for Inspector "section button → large detail dialog" (single implementation):
+ * shared by the workbench (triple right column / dual drawer / single drill-down) and the card edit drawer
+ * (WorkerDrawer), routing by entity.kind to
  * TeamDetailDialog / WorkerDetailDialog / ManagerDetailDialog——
- * 与工作台 section 弹窗映射完全一致。
- * 三个弹窗互斥（同一时刻只有一个 entity kind），open 与 kind 同时满足才开。
+ * exactly matching the workbench section dialog mapping.
+ * The three dialogs are mutually exclusive (only one entity kind at a time); one opens only when both open and kind are satisfied.
  */
 export function EntitySectionDialogs({
   entity,

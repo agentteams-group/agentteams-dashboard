@@ -1,3 +1,4 @@
+import { $t } from '@/lib/i18n';
 // Centralized Matrix homeserver URL validation.
 // Prevents SSRF: a user-supplied homeserver must point to a public, approved host
 // and must not target private, link-local or loopback ranges unless explicitly allowed.
@@ -101,7 +102,7 @@ export interface ValidateHomeserverOptions {
 export class HomeserverValidationError extends Error {
   readonly reason: string;
   constructor(reason: string) {
-    super(`Homeserver URL rejected: ${reason}`);
+    super($t('lib.homeserver-allowlist.HomeserverValidationError.1', reason));
     this.name = 'HomeserverValidationError';
     this.reason = reason;
   }
@@ -115,11 +116,11 @@ export function validateHomeserverUrl(
   try {
     parsed = new URL(url);
   } catch {
-    throw new HomeserverValidationError('invalid URL format');
+    throw new HomeserverValidationError($t('lib.homeserver-allowlist.validateHomeserverUrl.1'));
   }
 
   if (!['http:', 'https:'].includes(parsed.protocol)) {
-    throw new HomeserverValidationError('protocol must be http or https');
+    throw new HomeserverValidationError($t('lib.homeserver-allowlist.validateHomeserverUrl.2'));
   }
 
   // URL.hostname keeps the brackets on IPv6 literals — strip them so the
@@ -134,7 +135,7 @@ export function validateHomeserverUrl(
     // no legitimate homeserver lives on the link-local range. An explicit
     // "allow private" can never re-allow the instance metadata endpoint.
     if (isMetadataIpv4(hostname)) {
-      throw new HomeserverValidationError('cloud metadata endpoints are not allowed');
+      throw new HomeserverValidationError($t('lib.homeserver-allowlist.validateHomeserverUrl.3'));
     }
     return parsed;
   }
@@ -146,19 +147,19 @@ export function validateHomeserverUrl(
   }
 
   if (isPrivateIpv4(hostname) || isPrivateIpv6(hostname)) {
-    throw new HomeserverValidationError('private network addresses are not allowed');
+    throw new HomeserverValidationError($t('lib.homeserver-allowlist.validateHomeserverUrl.4'));
   }
 
   const blockedSuffixes = getBlockedSuffixes();
   if (blockedSuffixes.some((suffix) => hostname.endsWith(suffix))) {
-    throw new HomeserverValidationError('internal hostnames are not allowed');
+    throw new HomeserverValidationError($t('lib.homeserver-allowlist.validateHomeserverUrl.5'));
   }
 
   // An explicitly configured allowlist is exclusive: anything not on it is rejected.
   // requireAllowlist makes the built-in allowlist exclusive too, so credentials
   // are only ever sent to an approved host.
   if (process.env.MATRIX_HOMESERVER_ALLOWLIST || options.requireAllowlist) {
-    throw new HomeserverValidationError('host is not in the allowlist');
+    throw new HomeserverValidationError($t('lib.homeserver-allowlist.validateHomeserverUrl.6'));
   }
 
   return parsed;

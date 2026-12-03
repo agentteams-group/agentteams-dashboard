@@ -15,6 +15,7 @@ import { useWorkerFiles } from '@/hooks/use-agentteams-storage';
 import { useCollaborationFiles } from '@/hooks/use-collaboration-files';
 import type { StorageObject } from '@/lib/agentteams-api';
 import type { FileRef } from '@/lib/file-refs';
+import { $t } from '@/lib/i18n';
 
 interface FileRefPickerDialogProps {
   open: boolean;
@@ -114,22 +115,22 @@ export function FileRefPickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg" data-testid="file-ref-picker">
         <DialogHeader>
-          <DialogTitle>选择文件</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.chat.components.FileRefPickerDialog.FileRefPickerDialog.1')}</DialogTitle>
         </DialogHeader>
 
-        {onSendPersonalFile && <div className="flex gap-2" aria-label="文件来源">
-          <Button variant={source === 'personal' ? 'secondary' : 'ghost'} aria-pressed={source === 'personal'} onClick={() => setSource('personal')}>我的文件</Button>
-          {ownerName && <Button variant={source === 'workspace' ? 'secondary' : 'ghost'} aria-pressed={source === 'workspace'} onClick={() => setSource('workspace')}>{kind === 'team' ? '团队共享文件' : '工作空间'}</Button>}
+        {onSendPersonalFile && <div className="flex gap-2" aria-label={$t('components.dashboard.sections.chat.components.FileRefPickerDialog.FileRefPickerDialog.2')}>
+          <Button variant={source === 'personal' ? 'secondary' : 'ghost'} aria-pressed={source === 'personal'} onClick={() => setSource('personal')}>{$t('components.dashboard.sections.chat.components.FileRefPickerDialog.FileRefPickerDialog.3')}</Button>
+          {ownerName && <Button variant={source === 'workspace' ? 'secondary' : 'ghost'} aria-pressed={source === 'workspace'} onClick={() => setSource('workspace')}>{kind === 'team' ? $t('components.dashboard.sections.chat.components.FileRefPickerDialog.FileRefPickerDialog.4') : $t('components.dashboard.sections.chat.components.FileRefPickerDialog.FileRefPickerDialog.5')}</Button>}
         </div>}
         {source === 'personal' && onSendPersonalFile ? <PersonalFilePicker onSend={onSendPersonalFile} onDone={() => onOpenChange(false)} /> : <>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           {prefix ? (
             <Button variant="ghost" size="sm" className="h-6 px-2" onClick={navigateUp}>
               <ArrowUp className="h-3.5 w-3.5 mr-1" />
-              返回上级
+              {$t('components.dashboard.sections.chat.components.FileRefPickerDialog.FileRefPickerDialog.6')}
             </Button>
           ) : (
-            <span>{kind === 'worker' ? 'Worker' : 'Team'} 空间根目录</span>
+            <span>{$t('components.dashboard.sections.chat.components.FileRefPickerDialog.FileRefPickerDialog.7', kind === 'worker' ? 'Worker' : 'Team')}</span>
           )}
           <span className="truncate">{prefix || ''}</span>
         </div>
@@ -141,7 +142,7 @@ export function FileRefPickerDialog({
             </div>
           ) : safeObjects.length === 0 ? (
             <div className="py-8 text-center text-sm text-muted-foreground">
-              {ownerName ? '此目录暂无文件' : '请先选择 Worker 或 Team'}
+              {ownerName ? $t('components.dashboard.sections.chat.components.FileRefPickerDialog.FileRefPickerDialog.8') : $t('components.dashboard.sections.chat.components.FileRefPickerDialog.FileRefPickerDialog.9')}
             </div>
           ) : (
             <ul className="divide-y divide-border/40">
@@ -189,13 +190,13 @@ export function FileRefPickerDialog({
 
         <DialogFooter className="items-center">
           <span className="mr-auto text-xs text-muted-foreground" data-testid="picker-selected-count">
-            已选 {selected.size} 个文件
+            {$t('components.dashboard.sections.chat.components.FileRefPickerDialog.FileRefPickerDialog.10', selected.size)}
           </span>
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-            取消
+            {$t('components.dashboard.sections.chat.components.FileRefPickerDialog.FileRefPickerDialog.11')}
           </Button>
           <Button size="sm" disabled={selected.size === 0} onClick={handleConfirm}>
-            插入引用
+            {$t('components.dashboard.sections.chat.components.FileRefPickerDialog.FileRefPickerDialog.12')}
           </Button>
         </DialogFooter>
         </>}

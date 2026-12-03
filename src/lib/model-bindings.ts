@@ -17,10 +17,10 @@ function matchesPattern(value: string, pattern: string): boolean {
   return new RegExp(expression).test(value);
 }
 
-// 精确匹配 predicate 的 matchType 有**两种写法**：dashboard 建路由写 `EXACT`
-// （models-section.tsx 下拉），Higress Console 原生建路由写 `EQUAL`（shared-deployment
-// 活体数据实锤）。只收 EXACT 会让 Console 建的路由 alias 全部漏收（2026-09-10
-// 装验实报：deepseek-v4-pro 自定义模型不见）。两种都收。
+// The exact-match predicate's matchType has **two spellings**: routes created by the dashboard write `EXACT`
+// (models-section.tsx dropdown), while routes created natively in Higress Console write `EQUAL` (confirmed by live
+// shared-deployment data). Accepting only EXACT would drop all aliases of Console-created routes (2026-09-10
+// install report: custom model deepseek-v4-pro missing). Accept both.
 function isExactMatchType(matchType: string | undefined): boolean {
   return matchType === 'EXACT' || matchType === 'EQUAL';
 }
@@ -108,7 +108,7 @@ function collectAllAliases(
         }
       }
     }
-    // Route modelPredicates (EXACT/EQUAL — Console 原生路由用 EQUAL)
+    // Route modelPredicates (EXACT/EQUAL — Console native routes use EQUAL)
     for (const predicate of route.modelPredicates ?? []) {
       if (isExactMatchType(predicate.matchType)) {
         const alias = typeof predicate.matchValue === 'string' ? predicate.matchValue.trim() : '';
@@ -184,7 +184,7 @@ export function buildModelBindings(
           // Passthrough bindings (empty-predicate route with no explicit mapping)
           // are NOT marked as available since the alias-to-target relationship
           // has not been explicitly configured and verified. They remain
-          // callable at the gateway level but should display as "未验证" in the
+          // callable at the gateway level but should display as "unverified" in the
           // UI so the user knows the mapping is implicit, not explicit.
           available: !isPassthrough && Boolean(provider && targetModel),
           passthrough: isPassthrough,

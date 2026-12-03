@@ -31,6 +31,7 @@ import { SkillSelector } from '@/components/dashboard/sections/skills/skill-sele
 import { McpSelector } from '@/components/dashboard/sections/mcps/mcp-selector';
 import { CREATABLE_WORKER_RUNTIMES } from '@/lib/runtime-options';
 import { InfoTip } from '@/components/dashboard/info-tip';
+import { $t } from '@/lib/i18n';
 
 export interface AgentSpecTemplateOption {
   name: string;
@@ -65,9 +66,9 @@ export function WorkerCreateDialog({
   const infrastructure = useInfrastructure({ enabled: open });
   const gatewayMode = infrastructure.data?.higress?.mode;
   const modelIssue = sessionIssue ?? (modelsLoading
-    ? '正在加载模型列表，请稍候。'
+    ? $t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.1')
     : !gatewayMode
-      ? infrastructure.isLoading ? '正在读取模型连接设置，请稍候。' : '无法读取模型连接设置，请稍后重试。'
+      ? infrastructure.isLoading ? $t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.2') : $t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.3')
       : null);
   const modelId = useId();
   const connectionId = useId();
@@ -103,8 +104,8 @@ export function WorkerCreateDialog({
   const selected = selections.find((selection) =>
     selection.model === value.model && selection.provider === connection,
   );
-  // B7 21.1: catalog 上标记 trusted 的 MCP server 在新建 Worker 时默认勾选
-  //（操作员可手动取消）；catalog 不可用（旧 Controller 404）时退化为无默认。
+  // B7 21.1: MCP servers marked trusted in the catalog are checked by default when creating a Worker
+  // (the operator can uncheck manually); when the catalog is unavailable (old Controller 404) there are no defaults.
   const mcpCatalog = useMcpCatalog();
   const defaultMcpNames = trustedCatalogServerNames(mcpCatalog);
   const handleTemplateSelect = async (templateName: string) => {
@@ -121,7 +122,7 @@ export function WorkerCreateDialog({
     if (!spec?.version) {
       const baseName = templateName.replace(/[^a-z0-9-]/g, '-').substring(0, 63);
       onChange({ ...value, name: baseName });
-      setTemplateNote('该模板缺少版本信息，仅预填名称');
+      setTemplateNote($t('components.dashboard.sections.workers.worker-create-dialog.handleTemplateSelect.1'));
       return;
     }
 
@@ -137,10 +138,10 @@ export function WorkerCreateDialog({
       });
       const parts: string[] = [];
       if (mapping.description) parts.push(mapping.description);
-      if (mapping.from) parts.push(`来源 ${mapping.from}`);
+      if (mapping.from) parts.push($t('components.dashboard.sections.workers.worker-create-dialog.handleTemplateSelect.2', mapping.from));
       setTemplateNote(parts.join(' · ') || null);
     } catch (err) {
-      setTemplateError(err instanceof Error ? err.message : '模板解析失败，可手动填写');
+      setTemplateError(err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-create-dialog.handleTemplateSelect.3'));
       const baseName = templateName.replace(/[^a-z0-9-]/g, '-').substring(0, 63);
       onChange({ ...value, name: baseName });
     } finally {
@@ -152,7 +153,7 @@ export function WorkerCreateDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-w-[95vw] max-h-[90vh] overflow-hidden flex flex-col p-0 gap-0">
         <DialogHeader className="px-6 pt-6 pb-2 shrink-0">
-          <DialogTitle>创建 Worker</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.4')}</DialogTitle>
         </DialogHeader>
 
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-2 space-y-4">
@@ -160,15 +161,15 @@ export function WorkerCreateDialog({
             <div className="rounded-lg border p-3 bg-muted/20 min-w-0">
               <div className="flex items-center gap-2 mb-2">
                 <Wand2 className="h-4 w-4 shrink-0 text-violet-500" />
-                <Label className="text-sm font-medium">从模板创建</Label>
+                <Label className="text-sm font-medium">{$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.5')}</Label>
                 {templateLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
               </div>
               <Select value={selectedTemplate || undefined} onValueChange={handleTemplateSelect} disabled={templateLoading}>
                 <SelectTrigger className="w-full min-w-0">
-                  <SelectValue placeholder="选择 AgentSpec 模板..." />
+                  <SelectValue placeholder={$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.6')} />
                 </SelectTrigger>
                 <SelectContent className="max-w-[min(100vw-2rem,28rem)]">
-                  <SelectItem value="__none__">手动创建</SelectItem>
+                  <SelectItem value="__none__">{$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.7')}</SelectItem>
                   {agentSpecs.map((spec) => (
                     <SelectItem key={spec.name} value={spec.name} className="min-w-0">
                       <span className="block truncate">
@@ -191,14 +192,14 @@ export function WorkerCreateDialog({
               )}
               {selectedTemplate && selectedTemplate !== '__none__' && !templateLoading && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  已按模板预填名称、镜像、运行时与 Soul，可在下方修改后再创建。
+                  {$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.8')}
                 </p>
               )}
             </div>
           )}
 
           <div className="space-y-2 min-w-0">
-            <Label>名称 *</Label>
+            <Label>{$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.9')}</Label>
             <Input
               className="w-full min-w-0"
               value={value.name}
@@ -210,9 +211,9 @@ export function WorkerCreateDialog({
 
           <div className="space-y-2 min-w-0">
             <div className="flex items-center gap-1">
-              <Label>运行时 *</Label>
-              <InfoTip label="运行时选择说明">
-                推荐 QwenPaw。CoPaw 已停止新建；存量实例请在 Worker 卡片上升级。
+              <Label>{$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.10')}</Label>
+              <InfoTip label={$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.11')}>
+                {$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.12')}
               </InfoTip>
             </div>
             <Select
@@ -233,7 +234,7 @@ export function WorkerCreateDialog({
           </div>
 
           <div className="space-y-2 min-w-0">
-            <Label htmlFor={connectionId}>模型连接 *</Label>
+            <Label htmlFor={connectionId}>{$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.13')}</Label>
             <Select
               name="worker-model-connection"
               value={modelProviders.includes(connection) ? connection : ''}
@@ -247,8 +248,8 @@ export function WorkerCreateDialog({
                 });
               }}
             >
-              <SelectTrigger id={connectionId} aria-label="模型连接" className="w-full min-w-0">
-                <SelectValue placeholder="请选择模型连接" />
+              <SelectTrigger id={connectionId} aria-label={$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.14')} className="w-full min-w-0">
+                <SelectValue placeholder={$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.15')} />
               </SelectTrigger>
               <SelectContent>
                 {modelProviders.map((provider) => (
@@ -257,19 +258,19 @@ export function WorkerCreateDialog({
               </SelectContent>
             </Select>
             {gatewayMode === 'external' && connection.includes(' / ') && (
-              <p className="text-xs text-muted-foreground">此连接组由外部网关按模型路由分配，无法单独指定其中一个连接。</p>
+              <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.16')}</p>
             )}
           </div>
 
           <div className="space-y-2 min-w-0">
             <div className="flex items-center gap-1">
-              <Label htmlFor={modelId}>模型 *</Label>
-              <InfoTip label="模型访问与验证说明">
+              <Label htmlFor={modelId}>{$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.17')}</Label>
+              <InfoTip label={$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.18')}>
                 <span className="block">
-                  Worker 通过 AI 网关访问模型，使用 Consumer 凭证认证，无需提供真实 API Key。
+                  {$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.19')}
                 </span>
                 <span className="mt-1 block">
-                  创建后请在编辑页运行「已保存配置的网关验证」，以该 Worker 的 Consumer 身份确认授权与调用。
+                  {$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.20')}
                 </span>
               </InfoTip>
             </div>
@@ -290,8 +291,8 @@ export function WorkerCreateDialog({
                   });
                 }}
               >
-                <SelectTrigger id={modelId} aria-label="模型" className="w-full min-w-0">
-                  <SelectValue placeholder={connection ? '请选择模型' : '请先选择模型连接'}>
+                <SelectTrigger id={modelId} aria-label={$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.21')} className="w-full min-w-0">
+                  <SelectValue placeholder={connection ? $t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.22') : $t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.23')}>
                     {value.model || undefined}
                   </SelectValue>
                 </SelectTrigger>
@@ -310,38 +311,38 @@ export function WorkerCreateDialog({
               </p>
             ) : selections.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                暂无已配置的模型，请先添加模型连接及模型路由。
-                <a href="#console/resources/models" className="ml-1 underline" onClick={() => onOpenChange(false)}>前往模型管理</a>
+                {$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.24')}
+                <a href="#console/resources/models" className="ml-1 underline" onClick={() => onOpenChange(false)}>{$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.25')}</a>
               </p>
             ) : value.model && !selected ? (
-              <p role="alert" className="text-xs text-amber-600 dark:text-amber-400">请先选择模型连接，再选择该连接下的模型。</p>
+              <p role="alert" className="text-xs text-amber-600 dark:text-amber-400">{$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.26')}</p>
             ) : (
-              <p className="text-xs text-muted-foreground">仅显示所选连接下已配置的模型。</p>
+              <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.27')}</p>
             )}
           </div>
 
           <div className="space-y-2 min-w-0">
-            <Label>镜像</Label>
+            <Label>{$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.28')}</Label>
             <Input
               className="w-full min-w-0"
               value={value.image || ''}
               onChange={(e) => onChange({ ...value, image: e.target.value })}
-              placeholder="容器镜像地址（可选）"
+              placeholder={$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.29')}
             />
           </div>
 
           <div className="space-y-2 min-w-0">
-            <Label>Soul</Label>
+            <Label>{$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.36')}</Label>
             <SoulField
               value={value.soul || ''}
               onChange={(soul) => onChange({ ...value, soul })}
-              placeholder="Worker 人格描述（可选）"
+              placeholder={$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.30')}
               rows={3}
             />
           </div>
 
           <div className="space-y-2 min-w-0">
-            <Label>技能</Label>
+            <Label>{$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.31')}</Label>
             <div className="min-w-0 w-full overflow-hidden">
               <SkillSelector
                 value={value.skills || []}
@@ -351,7 +352,7 @@ export function WorkerCreateDialog({
           </div>
 
           <div className="space-y-2 min-w-0">
-            <Label>关联 Agents（逗号分隔）</Label>
+            <Label>{$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.32')}</Label>
             <Input
               className="w-full min-w-0"
               value={value.agents || ''}
@@ -361,7 +362,7 @@ export function WorkerCreateDialog({
           </div>
 
           <div className="space-y-2 min-w-0">
-            <Label>MCP Servers</Label>
+            <Label>{$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.37')}</Label>
             <div className="min-w-0 w-full overflow-hidden">
               <McpSelector
                 value={value.mcpServers || []}
@@ -377,13 +378,13 @@ export function WorkerCreateDialog({
         <DialogFooter className="px-6 py-4 shrink-0 border-t flex-col items-stretch gap-3 sm:flex-col">
           <div className="flex items-center justify-end gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
-              取消
+              {$t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.33')}
             </Button>
             <Button
               onClick={onSubmit}
               disabled={!value.name || !!nameError || isPending || !!modelIssue || !selected}
             >
-              {isPending ? '创建中...' : '创建'}
+              {isPending ? $t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.34') : $t('components.dashboard.sections.workers.worker-create-dialog.WorkerCreateDialog.35')}
             </Button>
           </div>
         </DialogFooter>

@@ -71,6 +71,7 @@ import type { RoomInfo } from './room-info';
 import { MessageReadRoomContext } from './message-read-status';
 import { ingestHitlTimelineEvents } from '@/lib/hitl-inbox';
 import { chatQueueKey, sendQueuedMessage, useChatMessageQueue } from '@/lib/chat-message-queue';
+import { $t } from '@/lib/i18n';
 
 /** Window within which ArrowUp recovers the latest own message for editing. */
 const EDIT_WINDOW_MS = 30 * 60 * 1000;
@@ -78,28 +79,28 @@ const EDIT_WINDOW_MS = 30 * 60 * 1000;
 export type ChatContextPanel = RoomContextTab | 'attachment-preview' | null;
 
 /**
- * 命令面板命中跳房间消息时写的是 `#workbench/space/<roomId>?q=<词>`（方案 v3 B-1 延伸），
- * 下面两个变量就是那个 `q` 的一次性消费记录。
+ * When a command palette hit jumps to a room message it writes `#workbench/space/<roomId>?q=<term>` (extension of plan v3 B-1);
+ * the two variables below record the one-off consumption of that `q`.
  */
 
-/** 已消费过的深链 hash。 */
+/** Deep-link hash already consumed. */
 let consumedRoomSearchHash: string | null = null;
 
 /**
- * 取当前 hash 上的房间检索深链词；同一个 hash 只交出去一次，拿不到则返回 null。
+ * Take the room search deep-link term from the current hash; each hash is handed out only once, null if none.
  *
- * 为什么「消费过」记在模块级而不是组件 state：ChatRoom 按房间 key 重挂载（见
- * ChatSection），state 会跟着每次换房重来一遍，地址里残留的 `?q=` 就会把搜索条
- * 在另一个房间里再开一次；而 shell 的 hash 同步会在切 section 时把路径后面的查询
- * 参数抹掉（只留下规范 hash），所以「这个深链已经用过了」必须活得比组件久。
+ * Why "consumed" is recorded at module level rather than component state: ChatRoom remounts per room key (see
+ * ChatSection), so state would restart on every room switch and the `?q=` left in the address would open the search bar
+ * again in another room; and the shell's hash sync erases the query params after the path on section switch
+ * (leaving only the canonical hash), so "this deep link was already used" must outlive the component.
  */
 export function takeRoomSearchDeepLink(): string | null {
   if (typeof window === 'undefined') return null;
   const hash = window.location.hash;
   if (hash === consumedRoomSearchHash) return null;
-  // 只在会话页的路径上认领这个词：别的深链（?project= / ?loop=）也可能带 q。
-  // 面板给的消息命中带 roomId（#workbench/space/!room?q=…），同房间再次检索时
-  // 路径又是收敛的 #workbench/space，两种写法都得认。
+  // Only claim this term on chat page paths: other deep links (?project= / ?loop=) may also carry q.
+  // Message hits from the palette carry roomId (#workbench/space/!room?q=…); searching the same room again
+  // has the path converged to #workbench/space, so both forms must be accepted.
   const path = hash.replace(/^#/, '').split('?')[0];
   const chatPath = hashForSection('chat');
   if (path !== chatPath && !path.startsWith(`${chatPath}/`)) return null;
@@ -109,7 +110,7 @@ export function takeRoomSearchDeepLink(): string | null {
   return term;
 }
 
-/** 测试出口：清掉「已消费」记录，让每个用例从干净状态开始。 */
+/** Test hook: clear the "consumed" record so every case starts clean. */
 export function resetRoomSearchDeepLinkForTests(): void {
   consumedRoomSearchHash = null;
 }
@@ -252,8 +253,8 @@ export function ChatRoom({
   const sessionDot = useChatRoomSessionState(roomId, workerMatrixUserIds);
   // Live typing indicators, read receipts and room meta are fed by the global
   // useGlobalMatrixSync loop mounted at dashboard level — no per-room loop here.
-  // f5-1: MessageList 的 imperative handle（timeline 索引空间，含未读分割线
-  // splice 的 +1 偏移修正）。
+  // f5-1: MessageList's imperative handle (timeline index space, including the +1 offset
+  // correction for the spliced unread divider).
   const scrollRef = useRef<MessageListHandle>(null);
   const prevMsgCountRef = useRef(0);
   const prevMsgLastIdRef = useRef<string | null>(null);
@@ -276,11 +277,11 @@ export function ChatRoom({
       | { status?: number; errcode?: string; message?: string }
       | null;
     if (!e) return null;
-    if (e.status === 401 || e.errcode === 'M_UNKNOWN_TOKEN') return '登录已过期，请重新登录后再试';
-    if (e.status === 403) return '当前登录账号不在该房间，或无权读取消息';
-    if (e.status === 404) return '房间不存在或已被删除';
-    if (e.status === 429) return '刷新过于频繁，请稍后重试';
-    return `消息加载失败：${e.message || '未知错误'}`;
+    if (e.status === 401 || e.errcode === 'M_UNKNOWN_TOKEN') return $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.1');
+    if (e.status === 403) return $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.2');
+    if (e.status === 404) return $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.3');
+    if (e.status === 429) return $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.4');
+    return $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.6', e.message || $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.5'));
   }, [messagesQuery.error]);
   // Dismissal tracks the *error instance*, not a boolean: a fresh failure
   // (new Error object from a retry/focus refetch) is a different instance
@@ -567,18 +568,18 @@ export function ChatRoom({
 
   const handleStopExecution = useCallback(() => {
     if (!directExecution || !canRedirect || !canSend || membershipDenied) return;
-    void sendOutbound({ content: '停止当前执行', control: executionControl(directExecution, 'stop') });
+    void sendOutbound({ content: $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.7'), control: executionControl(directExecution, 'stop') });
   }, [directExecution, canRedirect, canSend, membershipDenied, sendOutbound]);
 
   const groupStopAction = useCallback((message: DisplayMessage) => {
     if (!canSend || !isLoggedIn || membershipDenied || onSendMessage) return undefined;
     const target = groupStopTarget(groupExecutions, message);
     if (!target) return undefined;
-    return () => sendMutation.mutate({ roomId, body: '终止本轮执行',
+    return () => sendMutation.mutate({ roomId, body: $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.8'),
       extra: { [GROUP_CONTROL_EVENT]: groupControl('stop', [target]) } }, {
       onError: error => {
         const now = Date.now();
-        pushSystemNotice({ id: now, kind: 'error', message: `终止请求发送失败：${error.message}`, createdAt: now, autoRetry: false });
+        pushSystemNotice({ id: now, kind: 'error', message: $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.9', error.message), createdAt: now, autoRetry: false });
       },
     });
   }, [canSend, groupExecutions, isLoggedIn, membershipDenied, onSendMessage, roomId, sendMutation, pushSystemNotice]);
@@ -628,7 +629,7 @@ export function ChatRoom({
       clearDraft();
     } catch (err) {
       // Keep the edit session open so the user can retry.
-      setActionError(err instanceof Error ? err.message : '编辑消息失败');
+      setActionError(err instanceof Error ? err.message : $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.10'));
     }
   }, [editSession, editMutation, roomId, clearDraft]);
 
@@ -698,7 +699,7 @@ export function ChatRoom({
             if (cancelled) return;
             const root = formatMatrixEvent(rootEvent, userId);
             const reply = formatMatrixEvent(mentioned, userId);
-            if (!root || !reply) throw new Error('Message unavailable');
+            if (!root || !reply) throw new Error($t('components.dashboard.sections.chat.ChatRoom.ChatRoom.33'));
             handleAutoScrollChange(false);
             atBottomRef.current = false;
             setActiveThread(root);
@@ -707,7 +708,7 @@ export function ChatRoom({
             finish();
           } catch {
             if (cancelled) return;
-            setActionError('读取 @消息所在的话题失败，请稍后重试。');
+            setActionError($t('components.dashboard.sections.chat.ChatRoom.ChatRoom.11'));
             finish();
           }
         })();
@@ -723,11 +724,11 @@ export function ChatRoom({
     }
     if (hasOlderMessages) {
       if (!fetchingOlderMessages) void fetchOlderMessages().catch(() => {
-        setActionError(pendingReminder ? '读取提醒失败，请稍后重试。' : '读取更早的 @消息失败，请稍后重试。');
+        setActionError(pendingReminder ? $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.12') : $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.13'));
         finish();
       });
     } else {
-      setActionError(pendingReminder ? '这条提醒已不可用。' : '未找到 @当前账号的消息，请刷新待办列表。');
+      setActionError(pendingReminder ? $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.14') : $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.15'));
       finish();
     }
   }, [pendingFocus, pendingReminder, messagesReady, hasOlderMessages, fetchingOlderMessages, fetchOlderMessages, allEvents, userId, roomId, homeserver, accessToken, handleAutoScrollChange, setContextPanel]);
@@ -739,20 +740,20 @@ export function ChatRoom({
 
   const { copy: copyToClipboard } = useCopyToClipboard({ resetMs: 1600 });
 
-  // 写入走 @/lib/use-copy-to-clipboard：内网 http 部署没有 navigator.clipboard，
-  // 那边留了 execCommand 兜底，并把成没成如实回到气泡上的按钮（方案 v3 B-4）。
+  // Writes go through @/lib/use-copy-to-clipboard: intranet http deployments have no navigator.clipboard,
+  // so it keeps an execCommand fallback and truthfully reports success back to the button on the bubble (plan v3 B-4).
   const handleCopy = useCallback(
     (message: DisplayMessage) => copyToClipboard(message.content),
     [copyToClipboard],
   );
 
-  // ── 房间内容搜索（方案 v3 B-1）─────────────────────────────────────────
+  // ── Room content search (plan v3 B-1) ─────────────────────────────────────────
   const [searchOpen, setSearchOpen] = useState(false);
-  // 深链带进来的检索词（从命令面板的消息命中跳进来才有）。
+  // Search term brought in by a deep link (only present when jumping from a command palette message hit).
   const [deepLinkTerm, setDeepLinkTerm] = useState<string | null>(null);
 
-  // 深链消费：除了挂载读一次，还听 hashchange——已经在同一个房间里再次从面板点
-  // 命中时组件不会重挂载，只改地址。读法与 tasks-section 的 `?project=` 一致。
+  // Deep-link consumption: besides reading once on mount, also listen for hashchange: clicking a palette hit again
+  // while already in the same room does not remount, only changes the address. Read the same way as tasks-section's `?project=`.
   useEffect(() => {
     const apply = () => {
       const term = takeRoomSearchDeepLink();
@@ -765,8 +766,8 @@ export function ChatRoom({
     return () => window.removeEventListener('hashchange', apply);
   }, []);
 
-  // Ctrl/⌘+F 开房间搜索，同时拦掉浏览器自己的「在本页查找」：不拦的话用户按习惯
-  // 按下的是另一个东西，而它只能看到已渲染的虚拟列表。
+  // Ctrl/⌘+F opens room search and blocks the browser's own "find in page": without blocking, the habitual
+  // key press gets something else, which can only see the rendered virtual list.
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
@@ -778,8 +779,8 @@ export function ChatRoom({
     return () => window.removeEventListener('keydown', onGlobalKey);
   }, []);
 
-  // 搜索条会 await 加载更旧一页之后再回头定位，那一刻它手里的下标表必须是新的，
-  // 所以用 ref 而不是闭包里的 formattedMessages（跨 await 会读到旧数组）。
+  // The search bar awaits loading an older page before locating again; at that moment its index table must be fresh,
+  // so use a ref instead of the closure's formattedMessages (reading across await would see the old array).
   const messageIndexRef = useRef<Map<string, number>>(new Map());
   useEffect(() => {
     const map = new Map<string, number>();
@@ -791,8 +792,8 @@ export function ChatRoom({
   }, [formattedMessages]);
 
   const handleRevealEvent = useCallback((eventId: string) => {
-    // messageIndexRef 仍作存在性判断/返回值；定位本身走 timeline 索引空间
-    // （f5-1：未读分割线的 +1 偏移由 MessageList.scrollToEvent 修正）。
+    // messageIndexRef is still used for existence check/return value; positioning itself uses the timeline index space
+    // (f5-1: the unread divider's +1 offset is corrected by MessageList.scrollToEvent).
     if (messageIndexRef.current.get(eventId) === undefined) return false;
     return scrollRef.current?.scrollToEvent(eventId) ?? false;
   }, []);
@@ -814,7 +815,7 @@ export function ChatRoom({
       return;
     }
     if (!message.isMe) return;
-    if (!window.confirm('确定删除这条消息吗？此操作不可撤销。')) return;
+    if (!window.confirm($t('components.dashboard.sections.chat.ChatRoom.ChatRoom.16'))) return;
     setActionError(null);
     redactMutation.mutate(
       { roomId, eventId: message.eventId || message.id },
@@ -849,8 +850,8 @@ export function ChatRoom({
       const replyTo = formatMatrixEvent(original, currentUserId);
       if (replyTo) return sendOutbound({ ...reply, replyTo });
     }
-    // answer 为空时只发自然语言（v1 工具确认 / 启发式卡），非空时额外带
-    // com.agentteams.answer，让运行时能按 confirmation_id 对上本次选择。
+    // With empty answer send natural language only (v1 tool confirmation / heuristic card); otherwise also attach
+    // com.agentteams.answer so the runtime can match this choice by confirmation_id.
     return sendOutbound({ ...reply, referenceEventId: eventId, answer: answer ? { ...answer, agent_id: sender } : undefined });
   }, [sendOutbound, workerMatrixUserIds, membershipDenied, allEvents, currentUserId]);
 
@@ -902,8 +903,8 @@ export function ChatRoom({
       {/* Drag-and-drop upload overlay */}
       <DragDropOverlay
         active={canSend && !membershipDenied && dragActive}
-        label="松开以上传文件"
-        description={`支持多文件，发送到 ${roomName}`}
+        label={$t('components.dashboard.sections.chat.ChatRoom.ChatRoom.17')}
+        description={$t('components.dashboard.sections.chat.ChatRoom.ChatRoom.18', roomName)}
       />
       {/* Main chat area */}
       <div data-chat-main className={`flex-1 flex flex-col min-w-0 min-h-0 ${integratedSidebar ? 'pr-10' : ''}`}>
@@ -940,7 +941,7 @@ export function ChatRoom({
                   void messagesQuery.refetch();
                 }}
               >
-                重试
+                {$t('components.dashboard.sections.chat.ChatRoom.ChatRoom.19')}
               </Button>
               <Button
                 variant="ghost"
@@ -967,8 +968,8 @@ export function ChatRoom({
           )}
           {searchOpen && (
             <RoomSearchBar
-              // 换一次深链就重挂载搜索条：预填词是它的初始值，不追打外部变化；
-              // 关掉搜索条时清掉深链词，手动 Ctrl/⌘+F 重新开出来的是空条。
+              // Remount the search bar when the deep link changes: the prefill is its initial value, external changes are not chased;
+              // clear the deep-link term when the bar is closed, so reopening with Ctrl/⌘+F gives an empty one.
               key={deepLinkTerm ?? 'manual'}
               initialTerm={deepLinkTerm ?? undefined}
               roomId={roomId}
@@ -1017,8 +1018,8 @@ export function ChatRoom({
             onOpenWorkerChats={handleOpenWorkerChats}
             className="flex-1 min-h-0"
           />
-          {/* C (#1295): worker 会话只读面板——头像点击开（「补头」入口；
-              内容 = 会话列表 → agent 上下文详情；404 版本门占位） */}
+          {/* C (#1295): worker session read-only panel, opened by clicking the avatar (the "backfilled header" entry;
+              content = session list -> agent context details; 404 version-gate placeholder) */}
           <Dialog
             open={chatsWorkerName !== null}
             onOpenChange={(o) => {
@@ -1027,9 +1028,9 @@ export function ChatRoom({
           >
             <DialogContent className="w-full max-w-[min(100%-2rem,72rem)]">
               <DialogHeader>
-                <DialogTitle>Worker 会话 — {chatsWorkerName}</DialogTitle>
+                <DialogTitle>{$t('components.dashboard.sections.chat.ChatRoom.ChatRoom.20')}{chatsWorkerName}</DialogTitle>
                 <DialogDescription>
-                  只读：该 Worker 的 QwenPaw 会话（Agent 上下文，可能含压缩历史与未发送的工具输出）。
+                  {$t('components.dashboard.sections.chat.ChatRoom.ChatRoom.21')}
                 </DialogDescription>
               </DialogHeader>
               {chatsWorkerName && <WorkerChatsPanel workerName={chatsWorkerName} />}
@@ -1043,13 +1044,13 @@ export function ChatRoom({
                 className="absolute bottom-2 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-3 py-1.5 text-xs shadow-lg hover:bg-primary/90 transition-colors"
               >
                 <ArrowDown className="w-3 h-3" />
-                {newMessagesCount} 条新消息
+                {$t('components.dashboard.sections.chat.ChatRoom.ChatRoom.22', newMessagesCount)}
               </button>
             </div>
           )}
           <AgentActivityTrack roomId={roomId} />
           <TypingIndicator users={typingUsers} />
-          {membershipDenied && <p role="status" className="px-5 py-2 text-sm text-muted-foreground">你尚未加入此房间。请让团队管理员将你添加为团队成员后再聊天。</p>}
+          {membershipDenied && <p role="status" className="px-5 py-2 text-sm text-muted-foreground">{$t('components.dashboard.sections.chat.ChatRoom.ChatRoom.23')}</p>}
           <ChatComposer
             execution={directExecution}
             replyEnterAction={replyEnterAction}
@@ -1069,7 +1070,7 @@ export function ChatRoom({
             onRemoveQueued={id => useChatMessageQueue.getState().remove(queueKey, id)}
             isSending={sendMutation.isPending}
             sendError={sendMutation.error?.message ?? null}
-            placeholder={replyTo ? '写下你的回复…' : agentRole === 'operations' ? '描述你的运维目标，或询问平台运行情况…' : agentRole === 'leader' ? '告诉团队助手，你想推进什么…' : `发送消息给 ${roomName}…`}
+            placeholder={replyTo ? $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.24') : agentRole === 'operations' ? $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.25') : agentRole === 'leader' ? $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.26') : $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.27', roomName)}
             disabled={!canSend || !isLoggedIn || membershipDenied}
             members={roomMembers.map(m => ({ userId: m.userId, displayName: m.displayName }))}
             fileRefTarget={fileRefTarget}
@@ -1090,7 +1091,7 @@ export function ChatRoom({
       {contextPanel !== null && (
         <button
           type="button"
-          aria-label="关闭上下文遮罩"
+          aria-label={$t('components.dashboard.sections.chat.ChatRoom.ChatRoom.28')}
           className="fixed inset-0 z-30 bg-background/70 lg:hidden"
           onClick={() => setContextPanel(null)}
         />
@@ -1108,8 +1109,8 @@ export function ChatRoom({
           variant="ghost" size="sm"
           className="pointer-events-auto absolute right-2 top-1.5 z-50 h-6 w-6 p-0"
           data-context-toggle
-          aria-label={contextPanel ? '收起上下文面板' : '展开上下文面板'}
-          title={contextPanel ? '收起面板' : '展开面板'}
+          aria-label={contextPanel ? $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.29') : $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.30')}
+          title={contextPanel ? $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.31') : $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.32')}
           aria-expanded={contextPanel !== null}
           onClick={event => {
             if (event.detail === 0 || !hoverOpenedFromToggle.current) toggleContextPanel();

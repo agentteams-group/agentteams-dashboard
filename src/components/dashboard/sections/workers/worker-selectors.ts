@@ -48,14 +48,14 @@ export function paginateWorkers(
 }
 
 export interface WorkerGroup {
-  /** 分组键：团队名，未归属为空串。 */
+  /** Group key: team name, empty string when unassigned. */
   team: string;
   workers: WorkerResponse[];
 }
 
 /**
- * 卡片视图按团队分组：具名团队按名称排序，未归属（无 team）放最后。
- * 空组不会出现（输入即已过滤后的列表）。
+ * Card view grouped by team: named teams sorted by name, unassigned (no team) last.
+ * Empty groups never appear (the input is already the filtered list).
  */
 export function groupWorkersByTeam(workers: WorkerResponse[]): WorkerGroup[] {
   const groups = new Map<string, WorkerResponse[]>();

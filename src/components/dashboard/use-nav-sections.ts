@@ -15,9 +15,9 @@ import type { NavArea } from '@/lib/nav-hash';
 /**
  * Sidebar section grouping for the two navigation modes (PRD §5.2 / §5.4):
  *
- * - Workbench (default): two areas — 工作台 (workbench) and 控制台
+ * - Workbench (default): two areas — workbench and console
  *   (console) — each subdivided into labelled groups.
- * - Classic (classicNavigation on): the v1.x flat 基础/运行时/资源中心
+ * - Classic (classicNavigation on): the v1.x flat basics/runtime/resource center
  *   grouping, kept for one release cycle as a migration aid.
  */
 
@@ -59,8 +59,8 @@ export function useNavSections(
         },
       ];
     }
-    // F7.1：Workbench 侧栏隐藏已并入容器（resources tab）的旧资源项；
-    // sectionMap/深链保持原 section 可达（功能零删减）。
+    // F7.1: the Workbench sidebar hides old resource entries already merged into the container (resources tab);
+    // sectionMap/deep links keep the original sections reachable (no functionality removed).
     const workbenchVisible = visible.filter((item) => !item.mergedInto);
 
     return navAreas.map((area) => ({

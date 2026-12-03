@@ -2,6 +2,7 @@ import { toast } from 'sonner';
 import { ApiError } from '@/lib/api-error';
 import type { ProjectStatus, WorkflowNodeStatus } from '@/lib/agentteams-projects-api';
 import type { DagNodeColor } from '@/components/dashboard/project-dag-svg';
+import { $t } from '@/lib/i18n';
 
 // ----- Status config -----
 // Colors live in src/lib/status-colors.ts (shared with tasks-section,
@@ -9,11 +10,11 @@ import type { DagNodeColor } from '@/components/dashboard/project-dag-svg';
 
 // Same Chinese labels as tasks-section's PROJECT_STATUS_LABEL.
 export const PROJECT_STATUS_LABEL: Record<ProjectStatus, string> = {
-  planning: '规划中',
-  active: '进行中',
-  paused: '已暂停',
-  completed: '已完成',
-  unknown: '未知',
+  get planning() { return $t('components.dashboard.sections.projects.workflow-config.PROJECT_STATUS_LABEL.1'); },
+  get active() { return $t('components.dashboard.sections.projects.workflow-config.PROJECT_STATUS_LABEL.2'); },
+  get paused() { return $t('components.dashboard.sections.projects.workflow-config.PROJECT_STATUS_LABEL.3'); },
+  get completed() { return $t('components.dashboard.sections.projects.workflow-config.PROJECT_STATUS_LABEL.4'); },
+  get unknown() { return $t('components.dashboard.sections.projects.workflow-config.PROJECT_STATUS_LABEL.5'); },
 };
 
 export const NODE_STATUS_COLOR: Record<WorkflowNodeStatus, string> = {
@@ -27,12 +28,12 @@ export const NODE_STATUS_COLOR: Record<WorkflowNodeStatus, string> = {
 
 // Mirrors tasks-section column labels (待办/已派发/执行中/已完成/阻塞).
 export const NODE_STATUS_LABEL: Record<WorkflowNodeStatus, string> = {
-  pending: '待办',
-  delegated: '已派发',
-  'in-progress': '执行中',
-  completed: '已完成',
-  revision: '需修订',
-  blocked: '阻塞',
+  get pending() { return $t('components.dashboard.sections.projects.workflow-config.NODE_STATUS_LABEL.1'); },
+  get delegated() { return $t('components.dashboard.sections.projects.workflow-config.NODE_STATUS_LABEL.2'); },
+  get 'in-progress'() { return $t('components.dashboard.sections.projects.workflow-config.NODE_STATUS_LABEL.3'); },
+  get completed() { return $t('components.dashboard.sections.projects.workflow-config.NODE_STATUS_LABEL.4'); },
+  get revision() { return $t('components.dashboard.sections.projects.workflow-config.NODE_STATUS_LABEL.5'); },
+  get blocked() { return $t('components.dashboard.sections.projects.workflow-config.NODE_STATUS_LABEL.6'); },
 };
 
 /** Normalize a raw TaskMeta status to the frontend enum, mirroring the
@@ -86,9 +87,9 @@ export const UNCANCELLABLE_STATUSES = new Set(['completed', 'revision', 'blocked
  * is already paused"). */
 export function toastMutationError(action: string, error: unknown) {
   if (error instanceof ApiError) {
-    toast.error(`项目${action}失败（HTTP ${error.status}）`, { description: error.message });
+    toast.error($t('components.dashboard.sections.projects.workflow-config.toastMutationError.1', action, error.status), { description: error.message });
   } else {
-    toast.error(`项目${action}失败`, {
+    toast.error($t('components.dashboard.sections.projects.workflow-config.toastMutationError.2', action), {
       description: error instanceof Error ? error.message : String(error),
     });
   }

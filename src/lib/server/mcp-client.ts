@@ -1,4 +1,5 @@
 import type { McpToolSchema } from '@/lib/mcp-management';
+import { $t } from '@/lib/i18n';
 
 type Rpc = { jsonrpc: string; id?: number; result?: Record<string, unknown>; error?: unknown };
 
@@ -13,7 +14,7 @@ async function* events(body: ReadableStream<Uint8Array>, signal: AbortSignal) {
       const { value, done } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 2 * 1024 * 1024) throw new Error('MCP 响应超过 2 MB。');
+      if (size > 2 * 1024 * 1024) throw new Error($t('lib.server.mcp-client.events.1'));
       buffer = (buffer + decoder.decode(value, { stream: true })).replace(/\r\n/g, '\n');
       let end: number;
       while ((end = buffer.indexOf('\n\n')) >= 0) {
@@ -38,7 +39,7 @@ export async function withMcpClient<T>(url: string, transport: 'streaminghttp' |
   const common = () => ({ ...headers, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': version, ...(session ? { 'Mcp-Session-Id': session } : {}) });
   async function send(payload: Record<string, unknown>) {
     const res = await fetch(endpoint, { method: 'POST', headers: common(), body: JSON.stringify(payload), signal: controller.signal, redirect: 'error' });
-    if (!res.ok) { await res.body?.cancel(); throw new Error(`MCP 返回 HTTP ${res.status}，请检查网关授权、后端凭证和服务地址。`); }
+    if (!res.ok) { await res.body?.cancel(); throw new Error($t('lib.server.mcp-client.send.1', res.status)); }
     session = res.headers.get('Mcp-Session-Id') ?? session;
     return res;
   }
@@ -60,37 +61,37 @@ export async function withMcpClient<T>(url: string, transport: 'streaminghttp' |
       if (!stream) await iterator.return(undefined);
     } else {
       const text = await response.text();
-      if (text.length > 2 * 1024 * 1024) throw new Error('MCP 响应超过 2 MB。');
+      if (text.length > 2 * 1024 * 1024) throw new Error($t('lib.server.mcp-client.rpc.1'));
       envelope = JSON.parse(text) as Rpc;
     }
-    if (!envelope || envelope.jsonrpc !== '2.0' || envelope.id !== id || envelope.error || !envelope.result) throw new Error(`MCP ${method} 未返回有效结果。`);
+    if (!envelope || envelope.jsonrpc !== '2.0' || envelope.id !== id || envelope.error || !envelope.result) throw new Error($t('lib.server.mcp-client.rpc.2', method));
     return envelope.result;
   }
   try {
     if (transport === 'sse') {
       const res = await fetch(url, { headers: { ...headers, Accept: 'text/event-stream' }, signal: controller.signal, redirect: 'error' });
-      if (!res.ok || !res.body) throw new Error(`SSE 连接失败（HTTP ${res.status}）。`);
+      if (!res.ok || !res.body) throw new Error($t('lib.server.mcp-client.withMcpClient.1', res.status));
       stream = events(res.body, controller.signal);
       let endpointEvent: { event: string; data: string } | undefined;
       while (true) {
         const next = await stream.next();
         if (next.done) break;
         if (next.value.event === 'endpoint') { endpointEvent = next.value; break; }
-        if (next.value.data) throw new Error('SSE 服务未返回有效消息端点，请检查协议和地址。');
+        if (next.value.data) throw new Error($t('lib.server.mcp-client.withMcpClient.2'));
       }
-      if (!endpointEvent) throw new Error('SSE 服务未返回消息端点。');
+      if (!endpointEvent) throw new Error($t('lib.server.mcp-client.withMcpClient.3'));
       const target = new URL(endpointEvent.data, url);
-      if (target.origin !== new URL(url).origin) throw new Error('SSE 消息端点必须与连接地址同源。');
+      if (target.origin !== new URL(url).origin) throw new Error($t('lib.server.mcp-client.withMcpClient.4'));
       endpoint = target.toString();
     }
     const init = await rpc('initialize', { protocolVersion: version, capabilities: {}, clientInfo: { name: 'agentteams-dashboard', version: '1.4.1' } });
-    if (typeof init.protocolVersion !== 'string' || !init.serverInfo) throw new Error('MCP 初始化信息不完整。');
+    if (typeof init.protocolVersion !== 'string' || !init.serverInfo) throw new Error($t('lib.server.mcp-client.withMcpClient.5'));
     version = init.protocolVersion;
     const notification = await send({ jsonrpc: '2.0', method: 'notifications/initialized' });
     await notification.body?.cancel();
     return await action(rpc);
   } catch (error) {
-    if (controller.signal.aborted) throw new Error(`MCP 验证超时（${timeout / 1000} 秒），新配置可能仍在网关生效中，请稍后重试。`);
+    if (controller.signal.aborted) throw new Error($t('lib.server.mcp-client.withMcpClient.6', timeout / 1000));
     throw error;
   } finally {
     controller.abort(); clearTimeout(timer);
@@ -103,11 +104,11 @@ export async function listMcpTools(rpc: (_method: string, _params?: Record<strin
   let cursor: string | undefined;
   for (let page = 0; page < 20; page++) {
     const result = await rpc('tools/list', cursor ? { cursor } : {});
-    if (!Array.isArray(result.tools) || result.tools.some((tool) => !tool || typeof tool.name !== 'string' || !tool.inputSchema || typeof tool.inputSchema !== 'object')) throw new Error('MCP 工具列表格式不正确。');
+    if (!Array.isArray(result.tools) || result.tools.some((tool) => !tool || typeof tool.name !== 'string' || !tool.inputSchema || typeof tool.inputSchema !== 'object')) throw new Error($t('lib.server.mcp-client.listMcpTools.1'));
     tools.push(...result.tools as McpToolSchema[]);
     if (typeof result.nextCursor !== 'string' || !result.nextCursor) return tools;
-    if (result.nextCursor === cursor) throw new Error('MCP 工具分页游标重复。');
+    if (result.nextCursor === cursor) throw new Error($t('lib.server.mcp-client.listMcpTools.2'));
     cursor = result.nextCursor;
   }
-  throw new Error('MCP 工具列表超过分页上限。');
+  throw new Error($t('lib.server.mcp-client.listMcpTools.3'));
 }

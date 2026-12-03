@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react';
 import type { Transition } from 'framer-motion';
 
 /**
- * 动效预算规范（方案 v3 A-7）：
- * 1. 时长约束：微交互与结构过渡恒 ≤ 200ms；
- * 2. 属性约束：只允许操作 transform (位移/缩放) 与 opacity，禁止对 height/width/padding
- *    等触发布局重排（reflow）的几何属性做动画；
- * 3. 无障碍约束：全局尊重 prefers-reduced-motion 与用户显式关闭动效偏好。
+ * Motion budget spec (plan v3 A-7):
+ * 1. Duration constraint: micro-interactions and structural transitions are always ≤ 200ms;
+ * 2. Property constraint: only transform (translate/scale) and opacity may be manipulated; no animating geometric properties
+ *    such as height/width/padding that trigger layout reflow;
+ * 3. Accessibility constraint: globally respect prefers-reduced-motion and the user's explicit disable-motion preference.
  */
 export const MOTION_BUDGET_MS = 200;
 export const MOTION_BUDGET_SEC = 0.2;
@@ -42,8 +42,8 @@ export const MOTION_PRESETS = {
 const STORAGE_KEY = 'agentteams_reduced_motion';
 
 /**
- * 全局动效状态与偏好监听 Hook。
- * 综合系统 media 查询与本地持久化开关，决定当前是否降级为静态/零动效模式。
+ * Hook for global motion state and preference listening.
+ * Combines the system media query and the locally persisted switch to decide whether to degrade to static/zero-motion mode.
  */
 export function useAppReducedMotion(): {
   shouldReduceMotion: boolean;
@@ -95,8 +95,8 @@ export function useAppReducedMotion(): {
 }
 
 /**
- * 根据是否减弱动效安全裁剪 transition 对象：
- * 开启减弱动效时返回 { duration: 0 } 瞬间切换，避免视觉晃动。
+ * Safely trim the transition object according to whether motion is reduced:
+ * with reduced motion on, return { duration: 0 } for an instant switch, avoiding visual jitter.
  */
 export function getSafeTransition(
   baseTransition?: Transition,

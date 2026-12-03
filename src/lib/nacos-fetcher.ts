@@ -2,6 +2,7 @@ import type { Client } from 'minio';
 import { getNacosConfig, type NacosConfig } from '@/lib/skill-center-config';
 import { SKILLS_BUCKET } from '@/lib/skill-center-types';
 import { unzipSync, zipSync } from 'fflate';
+import { $t } from '@/lib/i18n';
 
 export interface NacosZipResult {
   zipBytes: Uint8Array;
@@ -129,7 +130,7 @@ function extractSkillFromMonorepo(
     }
   }
   throw new Error(
-    `无法在技能仓库中找到 "${requestedName}"（仓库中可用的技能目录: ${[...new Set(available)].join(', ')}）。请检查 Nacos 中技能名称是否与仓库目录名一致。`
+    $t('lib.nacos-fetcher.extractSkillFromMonorepo.1', requestedName, [...new Set(available)].join(', '))
   );
 }
 
@@ -144,7 +145,7 @@ function buildSingleSkillZip(
     skillFiles[path.substring(dirPrefix.length)] = data;
   }
   if (Object.keys(skillFiles).length === 0) {
-    throw new Error(`技能目录 "${dirPrefix}" 为空`);
+    throw new Error($t('lib.nacos-fetcher.buildSingleSkillZip.1', dirPrefix));
   }
   return { zipBytes: zipSync(skillFiles), resolvedName };
 }
@@ -245,7 +246,7 @@ export async function fetchNacosSkillZip(
 ): Promise<NacosZipResult> {
   if (!config) {
     config = await getNacosConfig();
-    if (!config) throw new Error('Nacos 未配置');
+    if (!config) throw new Error($t('lib.nacos-fetcher.fetchNacosSkillZip.1'));
   }
 
   const protocol = config.protocol || 'http';
@@ -253,7 +254,7 @@ export async function fetchNacosSkillZip(
   const mode = config.mode || 'services';
 
   const urlMatch = config.registryUrl.match(/^nacos:\/\/([^/]+)\/(.+)$/);
-  if (!urlMatch) throw new Error('Nacos URL 格式无效: ' + config.registryUrl);
+  if (!urlMatch) throw new Error($t('lib.nacos-fetcher.fetchNacosSkillZip.2') + config.registryUrl);
   const [, hostPort, namespace] = urlMatch;
 
   const apiBase = `${protocol}://${hostPort}`;
@@ -280,7 +281,7 @@ export async function fetchNacosSkillZip(
         if (listData.code === 0 && listData.data?.pageItems) {
           const skill = listData.data.pageItems.find((s) => s.name === skillName);
           if (!skill) {
-            throw new Error(`技能 "${skillName}" 未在 Nacos 中注册`);
+            throw new Error($t('lib.nacos-fetcher.fetchNacosSkillZip.3', skillName));
           }
 
           // 1. Preferred: Console download (Nacos handles monorepo extraction server-side)
@@ -371,5 +372,5 @@ export async function fetchNacosSkillZip(
     }
   }
 
-  throw new Error(`无法从 Nacos 获取技能 "${skillName}" 的内容。诊断: ${JSON.stringify(diag)}`);
+  throw new Error($t('lib.nacos-fetcher.fetchNacosSkillZip.4', skillName, JSON.stringify(diag)));
 }

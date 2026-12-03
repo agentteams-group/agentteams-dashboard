@@ -1,7 +1,7 @@
-// 知识库数据面（自 knowledge-section.tsx 拆分，A5 纯重构）。
+// Knowledge base data plane (split out of knowledge-section.tsx, A5 pure refactor).
 // /api/agentteams/workers/[name]/workspace-files/{tree|file-metadata|file-content}
-// 后端=Controller Docker 代理 tarball 只读（route.ts 内注释）——
-// 404=真实故障（容器/工作区缺失），直接显示服务端错误。
+// Backend = read-only Controller Docker proxy tarball (see comments in route.ts) —
+// 404 = real failure (container/workspace missing), show the server error directly.
 
 import { assembleGraph } from './graph';
 import {
@@ -10,29 +10,30 @@ import {
   MAX_CHUNKS,
 } from './shared';
 import type { FileContentResponse, GEdge, GNode, TreeEntry, TreeResponse } from './types';
+import { $t } from '@/lib/i18n';
 
-/** 服务端错误消息提取（401=会话过期友好文案；正文 error/message 优先，解析失败退回状态码）。 */
+/** Server error message extraction (401 = friendly session-expired text; prefer error/message in the body, fall back to status code if parsing fails). */
 async function httpError(res: Response, what: string): Promise<Error> {
-  if (res.status === 401) return new Error('登录已过期，请刷新页面重新登录');
+  if (res.status === 401) return new Error($t('components.dashboard.sections.knowledge.api.httpError.1'));
   let detail = '';
   try {
     const b = (await res.json()) as { error?: string; message?: string };
     if (b?.error) detail = b.error;
     else if (b?.message) detail = b.message;
-  } catch { /* 非 JSON 错误体，保留状态码消息 */ }
+  } catch { /* non-JSON error body, keep the status code message */ }
   return new Error(`${what} → ${detail || `HTTP ${res.status}`}`);
 }
 
 /**
- * 成功路径同样容错：网关冷启动/登录失效时可能以 200 回 HTML 页面，
- * 直接 res.json() 会抛「Unexpected token '<'」这类不可读错误。
+ * The success path is fault tolerant too: on gateway cold start/expired login, an HTML page may come back with 200,
+ * and calling res.json() directly would throw unreadable errors like "Unexpected token '<'".
  */
 async function jsonBody<T>(res: Response, what: string): Promise<T> {
   try {
     return (await res.json()) as T;
   } catch {
     throw new Error(
-      `${what} → 服务返回了非预期的页面而非 JSON（可能登录已过期或网关异常），请刷新页面重新登录`,
+      $t('components.dashboard.sections.knowledge.api.jsonBody.1', what),
     );
   }
 }
@@ -69,9 +70,9 @@ export async function fetchFullContent(worker: string, path: string, cap = MAX_C
   return out;
 }
 
-/** 收集 KB 内全部 md 文件（顶层档案 md + memory/** + digest/**，深度≤4） */
+/** Collect all md files in the KB (top-level profile md + memory/** + digest/**, depth ≤4) */
 async function collectMdFiles(worker: string): Promise<string[]> {
-  const top = await fetchTree(worker, ''); // 顶层失败=致命（工作区不可达）
+  const top = await fetchTree(worker, ''); // top-level failure = fatal (workspace unreachable)
   const files: string[] = top
     .filter((e) => e.kind === 'file' && e.name.toLowerCase().endsWith('.md'))
     .map((e) => e.path);
@@ -81,7 +82,7 @@ async function collectMdFiles(worker: string): Promise<string[]> {
     try {
       entries = await fetchTree(worker, dir);
     } catch {
-      return; // 单目录失败不拖垮全量
+      return; // a single directory failure does not take down the whole run
     }
     for (const e of entries) {
       if (e.kind === 'directory') await walk(e.path, depth + 1);
@@ -89,15 +90,15 @@ async function collectMdFiles(worker: string): Promise<string[]> {
     }
   };
   await Promise.all([walk('memory', 1), walk('digest', 1)]);
-  // 去重（顶层档案与子树不重叠，此处仅防重复）
+  // dedupe (top-level profiles do not overlap the subtrees; this only guards against duplicates)
   return Array.from(new Set(files));
 }
 
-/** 单 Worker 建图（单 Agent 模式与聚合模式每 Worker 共用）：
- *  抓取 ≤cap 个 md（MEMORY.md 若在优先入图）→ assembleGraph。 */
+/** Build the graph for a single Worker (shared by single-Agent mode and each Worker in aggregate mode):
+ *  fetch ≤cap md files (MEMORY.md goes into the graph first if present) → assembleGraph. */
 export async function buildAgentGraph(worker: string, cap: number): Promise<{ nodes: Omit<GNode, 'agent'>[]; edges: GEdge[] }> {
   const files = await collectMdFiles(worker);
-  // MEMORY.md 若在（KB 布局根文件）优先入图
+  // MEMORY.md (KB layout root file) goes into the graph first if present
   const hasMemory = files.includes('MEMORY.md');
   const targets = files.filter((f) => f !== 'MEMORY.md').slice(0, cap - 1);
   const all = hasMemory ? ['MEMORY.md', ...targets] : files.slice(0, cap);

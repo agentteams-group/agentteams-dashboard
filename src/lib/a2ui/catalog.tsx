@@ -25,6 +25,7 @@ import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
+import { $t } from '@/lib/i18n';
 
 // ─── Helper: Create component API with permissive typing ─────────────────────
 // A2UI uses Zod v3 internally, but the project uses Zod v4.
@@ -49,7 +50,7 @@ const ThinkingBlock = createComponentImplementation(
   ThinkingBlockApi,
   ({ props }: { props: Record<string, unknown> }) => {
     const content = typeof props.content === 'string' ? props.content : '';
-    const title = typeof props.title === 'string' && props.title ? props.title : '思考过程';
+    const title = typeof props.title === 'string' && props.title ? props.title : $t('lib.a2ui.catalog.ThinkingBlock.1');
     const isStreaming = props.isStreaming === true;
     const [userOpen, setUserOpen] = useState<boolean | null>(null);
     const open = userOpen ?? isStreaming;
@@ -70,7 +71,7 @@ const ThinkingBlock = createComponentImplementation(
           </span>
           {isStreaming && (
             <span className="text-xs text-amber-500 animate-pulse mr-2">
-              思考中...
+              {$t('lib.a2ui.catalog.ThinkingBlock.2')}
             </span>
           )}
           {open ? (
@@ -122,7 +123,7 @@ function formatJson(value: unknown): string {
 const ToolCallBlock = createComponentImplementation(
   ToolCallBlockApi,
   ({ props }: { props: Record<string, unknown> }) => {
-    const toolName = typeof props.toolName === 'string' ? props.toolName : '工具调用';
+    const toolName = typeof props.toolName === 'string' ? props.toolName : $t('lib.a2ui.catalog.ToolCallBlock.1');
     const status = (props.status as string) ?? 'success';
     const isStreaming = props.isStreaming === true;
     const [userOpen, setUserOpen] = useState<boolean | null>(null);
@@ -141,17 +142,17 @@ const ToolCallBlock = createComponentImplementation(
     const statusBadge: Record<string, React.ReactNode> = {
       success: (
         <span className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
-          <CheckCircle2 className="w-3 h-3" /> 成功
+          <CheckCircle2 className="w-3 h-3" />{$t('lib.a2ui.catalog.ToolCallBlock.2')}
         </span>
       ),
       error: (
         <span className="flex items-center gap-1 text-xs text-red-600 dark:text-red-400">
-          <XCircle className="w-3 h-3" /> 失败
+          <XCircle className="w-3 h-3" />{$t('lib.a2ui.catalog.ToolCallBlock.3')}
         </span>
       ),
       running: (
         <span className="flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400">
-          <Loader2 className="w-3 h-3 animate-spin" /> 执行中
+          <Loader2 className="w-3 h-3 animate-spin" />{$t('lib.a2ui.catalog.ToolCallBlock.4')}
         </span>
       ),
     };
@@ -182,7 +183,7 @@ const ToolCallBlock = createComponentImplementation(
             {argsStr && (
               <div>
                 <p className="text-xs font-medium text-muted-foreground mt-2 mb-1 flex items-center gap-1">
-                  <Zap className="w-3 h-3" /> 参数
+                  <Zap className="w-3 h-3" />{$t('lib.a2ui.catalog.ToolCallBlock.5')}
                 </p>
                 <pre className="text-xs bg-muted/50 rounded p-2 overflow-x-auto whitespace-pre-wrap break-all">
                   {argsStr}
@@ -193,14 +194,14 @@ const ToolCallBlock = createComponentImplementation(
               <div>
                 <div className="flex items-center justify-between mt-2 mb-1">
                   <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" /> 结果
+                    <CheckCircle2 className="w-3 h-3" />{$t('lib.a2ui.catalog.ToolCallBlock.6')}
                   </p>
                   <button
                     onClick={copyResult}
                     className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
                   >
                     {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                    {copied ? '已复制' : '复制'}
+                    {copied ? $t('lib.a2ui.catalog.ToolCallBlock.7') : $t('lib.a2ui.catalog.ToolCallBlock.8')}
                   </button>
                 </div>
                 <pre className="text-xs bg-muted/50 rounded p-2 overflow-x-auto whitespace-pre-wrap break-all max-h-48 overflow-y-auto">
@@ -211,7 +212,7 @@ const ToolCallBlock = createComponentImplementation(
             {isStreaming && !resultStr && (
               <div className="flex items-center gap-2 text-xs text-muted-foreground py-2">
                 <Loader2 className="w-3 h-3 animate-spin" />
-                等待结果...
+                {$t('lib.a2ui.catalog.ToolCallBlock.9')}
               </div>
             )}
           </div>

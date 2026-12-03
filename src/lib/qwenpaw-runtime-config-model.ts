@@ -1,3 +1,4 @@
+import { $t } from '@/lib/i18n';
 // QwenPaw legacy `memory/running-config` model helpers.
 //
 // Ported 1:1 from the workbench plugin `components/WorkerRuntimeConfigCore.tsx`
@@ -127,7 +128,7 @@ export function buildLoopPatch(
   }
   if (edits.iteration_max !== undefined) {
     const n = checkInt(String(edits.iteration_max), 1, 500);
-    if (n === null) return { loop: merged, changed, invalid: '迭代上限须为 1..500 的整数' };
+    if (n === null) return { loop: merged, changed, invalid: $t('lib.qwenpaw-runtime-config-model.buildLoopPatch.1') };
     if (n !== num(it.max_iterations)) {
       it.max_iterations = n;
       changed = true;
@@ -141,7 +142,7 @@ export function buildLoopPatch(
   }
   if (edits.doom_window !== undefined) {
     const n = checkInt(String(edits.doom_window), 2, 100);
-    if (n === null) return { loop: merged, changed, invalid: '重复检测窗口须为 ≥2 的整数' };
+    if (n === null) return { loop: merged, changed, invalid: $t('lib.qwenpaw-runtime-config-model.buildLoopPatch.2') };
     if (n !== num(dl.window_size)) {
       dl.window_size = n;
       changed = true;
@@ -151,7 +152,7 @@ export function buildLoopPatch(
     const s = String(edits.doom_threshold).trim();
     const n = Number(s);
     if (s === '' || !Number.isFinite(n) || n < 0 || n > 1) {
-      return { loop: merged, changed, invalid: '相似度阈值须为 0..1 的数' };
+      return { loop: merged, changed, invalid: $t('lib.qwenpaw-runtime-config-model.buildLoopPatch.3') };
     }
     if (n !== num(dl.similarity_threshold)) {
       dl.similarity_threshold = n;
@@ -162,7 +163,7 @@ export function buildLoopPatch(
     const arr: Array<{ after: number; action: string; prompt: string }> = [];
     for (const st of stages) {
       const n = checkInt(st.after, 1, Number.MAX_SAFE_INTEGER);
-      if (n === null) return { loop: merged, changed, invalid: '重复规则：重复次数须为 ≥1 的整数' };
+      if (n === null) return { loop: merged, changed, invalid: $t('lib.qwenpaw-runtime-config-model.buildLoopPatch.4') };
       arr.push({ after: n, action: st.action, prompt: st.prompt });
     }
     if (JSON.stringify(arr) !== JSON.stringify(dl.stages ?? [])) {
@@ -178,7 +179,7 @@ export function buildLoopPatch(
   }
   if (edits.rubric_prompt !== undefined) {
     const v = String(edits.rubric_prompt);
-    if (v.length > 4000) return { loop: merged, changed, invalid: 'Rubric 提示词过长（上限 4000 字）' };
+    if (v.length > 4000) return { loop: merged, changed, invalid: $t('lib.qwenpaw-runtime-config-model.buildLoopPatch.5') };
     if (v !== String(rb.prompt ?? '')) {
       rb.prompt = v;
       changed = true;
@@ -186,7 +187,7 @@ export function buildLoopPatch(
   }
   if (edits.rubric_interventions !== undefined) {
     const n = checkInt(String(edits.rubric_interventions), 1, 10);
-    if (n === null) return { loop: merged, changed, invalid: 'Rubric 最大干预次数须为 1..10 的整数' };
+    if (n === null) return { loop: merged, changed, invalid: $t('lib.qwenpaw-runtime-config-model.buildLoopPatch.6') };
     if (n !== num(rb.max_interventions)) {
       rb.max_interventions = n;
       changed = true;
@@ -196,7 +197,7 @@ export function buildLoopPatch(
   const gl = sub('goal');
   if (edits.goal_max_iterations !== undefined) {
     const n = checkInt(String(edits.goal_max_iterations), 1, 500);
-    if (n === null) return { loop: merged, changed, invalid: 'Goal 最大迭代须为 1..500 的整数' };
+    if (n === null) return { loop: merged, changed, invalid: $t('lib.qwenpaw-runtime-config-model.buildLoopPatch.7') };
     if (n !== num(gl.max_iterations)) {
       gl.max_iterations = n;
       changed = true;
@@ -204,7 +205,7 @@ export function buildLoopPatch(
   }
   if (edits.goal_max_tokens !== undefined) {
     const n = checkInt(String(edits.goal_max_tokens), 1, 10000000);
-    if (n === null) return { loop: merged, changed, invalid: 'Goal 词元预算须为正整数' };
+    if (n === null) return { loop: merged, changed, invalid: $t('lib.qwenpaw-runtime-config-model.buildLoopPatch.8') };
     if (n !== num(gl.max_tokens)) {
       gl.max_tokens = n;
       changed = true;
@@ -214,7 +215,7 @@ export function buildLoopPatch(
   const ms = sub('mission');
   if (edits.mission_max_iterations !== undefined) {
     const n = checkInt(String(edits.mission_max_iterations), 1, 100);
-    if (n === null) return { loop: merged, changed, invalid: 'Mission 最大迭代须为 1..100 的整数' };
+    if (n === null) return { loop: merged, changed, invalid: $t('lib.qwenpaw-runtime-config-model.buildLoopPatch.9') };
     if (n !== num(ms.max_iterations)) {
       ms.max_iterations = n;
       changed = true;
@@ -223,7 +224,7 @@ export function buildLoopPatch(
   if (edits.mission_max_retries_per_story !== undefined) {
     const n = checkInt(String(edits.mission_max_retries_per_story), 0, 10);
     if (n === null) {
-      return { loop: merged, changed, invalid: 'Mission 每个 Story 最大重试次数须为 0..10 的整数' };
+      return { loop: merged, changed, invalid: $t('lib.qwenpaw-runtime-config-model.buildLoopPatch.10') };
     }
     if (n !== num(ms.max_retries_per_story)) {
       ms.max_retries_per_story = n;
@@ -233,7 +234,7 @@ export function buildLoopPatch(
   if (edits.mission_verify_instructions !== undefined) {
     const v = String(edits.mission_verify_instructions);
     if (v.length > 4000) {
-      return { loop: merged, changed, invalid: 'Mission 验证说明过长（上限 4000 字）' };
+      return { loop: merged, changed, invalid: $t('lib.qwenpaw-runtime-config-model.buildLoopPatch.11') };
     }
     if (v !== String(ms.default_verification_instructions ?? '')) {
       ms.default_verification_instructions = v;
@@ -243,7 +244,7 @@ export function buildLoopPatch(
   if (edits.mission_verify_command !== undefined) {
     const v = String(edits.mission_verify_command);
     if (v.length > 2000) {
-      return { loop: merged, changed, invalid: 'Mission 验证命令过长（上限 2000 字）' };
+      return { loop: merged, changed, invalid: $t('lib.qwenpaw-runtime-config-model.buildLoopPatch.12') };
     }
     if (v !== String(ms.default_verify_command ?? '')) {
       ms.default_verify_command = v;
@@ -275,25 +276,25 @@ export function buildRuntimeConfigDiff(
   const diff: Rc = {};
   const has = (key: string) => edits[key] !== undefined;
 
-  // ── 基础 ──────────────────────────────────────────────
+  // ── Basics ──────────────────────────────────────────────
   if (has('max_input_length')) {
     const n = Number(String(edits.max_input_length).trim());
     if (!/^\d+$/.test(String(edits.max_input_length).trim()) || !Number.isFinite(n) || n < 1000) {
-      return { diff, invalid: '最大输入长度须为 ≥1000 的整数' };
+      return { diff, invalid: $t('lib.qwenpaw-runtime-config-model.buildRuntimeConfigDiff.1') };
     }
     if (n !== num(config.max_input_length)) diff.max_input_length = n;
   }
   if (has('shell_command_timeout')) {
     const t = String(edits.shell_command_timeout).trim();
     if (!/^\d+$/.test(t) || Number(t) < 1 || Number(t) > 86400) {
-      return { diff, invalid: 'Shell 命令超时须为 1..86400 的整数（秒）' };
+      return { diff, invalid: $t('lib.qwenpaw-runtime-config-model.buildRuntimeConfigDiff.2') };
     }
     const n = Number(t);
     if (n !== num(config.shell_command_timeout)) diff.shell_command_timeout = n;
   }
   if (has('shell_command_executable')) {
     const v = String(edits.shell_command_executable).trim();
-    if (!v) return { diff, invalid: 'Shell 可执行文件不可为空' };
+    if (!v) return { diff, invalid: $t('lib.qwenpaw-runtime-config-model.buildRuntimeConfigDiff.3') };
     if (v !== String(config.shell_command_executable ?? '')) diff.shell_command_executable = v;
   }
   if (has('auto_title')) {
@@ -304,17 +305,17 @@ export function buildRuntimeConfigDiff(
   }
   if (has('memory_manager_backend')) {
     const v = String(edits.memory_manager_backend).trim();
-    if (!v) return { diff, invalid: '记忆后端不可为空' };
+    if (!v) return { diff, invalid: $t('lib.qwenpaw-runtime-config-model.buildRuntimeConfigDiff.4') };
     if (v !== String(config.memory_manager_backend ?? '')) diff.memory_manager_backend = v;
   }
 
-  // ── LLM 自动重试 ──────────────────────────────────────
+  // ── LLM auto retry ──────────────────────────────────────
   if (has('llm_retry_enabled') && edits.llm_retry_enabled !== (config.llm_retry_enabled === true)) {
     diff.llm_retry_enabled = edits.llm_retry_enabled === true;
   }
   if (has('llm_max_retries')) {
     if (!isPosInt(String(edits.llm_max_retries))) {
-      return { diff, invalid: '最大重试次数须为正整数' };
+      return { diff, invalid: $t('lib.qwenpaw-runtime-config-model.buildRuntimeConfigDiff.5') };
     }
     const n = Number(edits.llm_max_retries);
     if (n !== num(config.llm_max_retries)) diff.llm_max_retries = n;
@@ -325,14 +326,14 @@ export function buildRuntimeConfigDiff(
   let capChanged = false;
   if (has('llm_backoff_base')) {
     if (!isPosNum(String(edits.llm_backoff_base))) {
-      return { diff, invalid: '退避基数须为正数（秒）' };
+      return { diff, invalid: $t('lib.qwenpaw-runtime-config-model.buildRuntimeConfigDiff.6') };
     }
     baseNum = Number(edits.llm_backoff_base);
     baseChanged = baseNum !== num(config.llm_backoff_base);
   }
   if (has('llm_backoff_cap')) {
     if (!isPosNum(String(edits.llm_backoff_cap))) {
-      return { diff, invalid: '退避上限须为正数（秒）' };
+      return { diff, invalid: $t('lib.qwenpaw-runtime-config-model.buildRuntimeConfigDiff.7') };
     }
     capNum = Number(edits.llm_backoff_cap);
     capChanged = capNum !== num(config.llm_backoff_cap);
@@ -340,12 +341,12 @@ export function buildRuntimeConfigDiff(
   const effectiveBase = baseNum ?? num(config.llm_backoff_base);
   const effectiveCap = capNum ?? num(config.llm_backoff_cap);
   if (effectiveBase !== null && effectiveCap !== null && effectiveCap < effectiveBase) {
-    return { diff, invalid: '退避上限须 ≥ 退避基数' };
+    return { diff, invalid: $t('lib.qwenpaw-runtime-config-model.buildRuntimeConfigDiff.8') };
   }
   if (baseChanged && baseNum !== null) diff.llm_backoff_base = baseNum;
   if (capChanged && capNum !== null) diff.llm_backoff_cap = capNum;
 
-  // ── 智能体 Loop 设置 ──────────────────────────────────
+  // ── Agent loop settings ──────────────────────────────────
   let mirrorVal: number | null = null;
   const loopJson = options.loopJson ?? null;
   if (loopJson !== null) {
@@ -353,7 +354,7 @@ export function buildRuntimeConfigDiff(
     try {
       parsed = JSON.parse(loopJson);
     } catch {
-      return { diff, invalid: 'loop 不是合法 JSON' };
+      return { diff, invalid: $t('lib.qwenpaw-runtime-config-model.buildRuntimeConfigDiff.9') };
     }
     if (JSON.stringify(parsed) !== JSON.stringify(config.loop ?? null)) {
       diff.loop = parsed;
@@ -377,7 +378,7 @@ export function buildRuntimeConfigDiff(
   }
   if (mirrorVal !== null && mirrorVal !== num(config.max_iters)) diff.max_iters = mirrorVal;
 
-  // ── LLM 并发限流（L1-only 键）──────────────────────────
+  // ── LLM concurrency throttling (L1-only keys)──────────────────────────
   const rateInts: Array<[string, number, number]> = [
     ['llm_max_concurrent', 1, 10000],
     ['llm_max_qpm', 0, 1000000],
@@ -389,13 +390,13 @@ export function buildRuntimeConfigDiff(
     if (!has(key)) continue;
     const s = String(edits[key]).trim();
     if (!/^\d+$/.test(s) || Number(s) < lo || Number(s) > hi) {
-      return { diff, invalid: `${key} 须为 ${lo}..${hi} 的整数` };
+      return { diff, invalid: $t('lib.qwenpaw-runtime-config-model.buildRuntimeConfigDiff.10', key, lo, hi) };
     }
     const n = Number(s);
     if (n !== num(config[key])) diff[key] = n;
   }
 
-  // ── 上下文管理（L1-only，light_context_config 嵌套合并）─────
+  // ── Context management (L1-only, light_context_config nested merge)─────
   const curLc = cloneObject(config.light_context_config);
   const compact = cloneObject(curLc.context_compact_config);
   const pruning = cloneObject(curLc.tool_result_pruning_config);
@@ -408,14 +409,14 @@ export function buildRuntimeConfigDiff(
   };
   if (has('context_manager_backend')) {
     const v = String(edits.context_manager_backend).trim();
-    if (!v) return { diff, invalid: '上下文后端不可为空' };
+    if (!v) return { diff, invalid: $t('lib.qwenpaw-runtime-config-model.buildRuntimeConfigDiff.11') };
     if (v !== String(config.context_manager_backend ?? '')) diff.context_manager_backend = v;
   }
   if (has('token_count_estimate_divisor')) {
     const s = String(edits.token_count_estimate_divisor).trim();
     const n = Number(s);
     if (s === '' || !Number.isFinite(n) || n <= 0 || n > 10000) {
-      return { diff, invalid: '上下文管理：词元估算除数须为正数' };
+      return { diff, invalid: $t('lib.qwenpaw-runtime-config-model.buildRuntimeConfigDiff.12') };
     }
     putLc(curLc, 'token_count_estimate_divisor', n);
   }
@@ -430,7 +431,7 @@ export function buildRuntimeConfigDiff(
     const s = String(edits[key]).trim();
     const n = Number(s);
     if (s === '' || !Number.isFinite(n) || n <= 0 || n >= 1) {
-      return { diff, invalid: '上下文管理：比例须为 (0,1) 的数' };
+      return { diff, invalid: $t('lib.qwenpaw-runtime-config-model.buildRuntimeConfigDiff.13') };
     }
     putLc(compact, key, n);
   }
@@ -447,7 +448,7 @@ export function buildRuntimeConfigDiff(
     if (!has(key)) continue;
     const s = String(edits[key]).trim();
     if (!/^\d+$/.test(s) || Number(s) < lo || Number(s) > hi) {
-      return { diff, invalid: `上下文管理：须为 ${lo}..${hi} 的整数` };
+      return { diff, invalid: $t('lib.qwenpaw-runtime-config-model.buildRuntimeConfigDiff.14', lo, hi) };
     }
     putLc(pruning, key, Number(s));
   }
@@ -465,7 +466,7 @@ export function buildRuntimeConfigDiff(
     diff.light_context_config = curLc;
   }
 
-  // ── 长期记忆（reme_light_memory_config，L2 白名单键）──────
+  // ── Long-term memory (reme_light_memory_config, L2 allowlisted keys)──────
   const curReme = cloneObject(config.reme_light_memory_config);
   let remeChanged = false;
   const putReme = (key: string, next: unknown) => {
@@ -481,13 +482,13 @@ export function buildRuntimeConfigDiff(
   if (has('reme_auto_memory_interval')) {
     const s = String(edits.reme_auto_memory_interval).trim();
     if (!/^\d+$/.test(s) || Number(s) < 1 || Number(s) > 1440) {
-      return { diff, invalid: '长期记忆：自动记忆间隔须为 1..1440 的整数' };
+      return { diff, invalid: $t('lib.qwenpaw-runtime-config-model.buildRuntimeConfigDiff.15') };
     }
     putReme('auto_memory_interval', Number(s));
   }
   if (has('reme_dream_cron')) {
     const v = String(edits.reme_dream_cron).trim();
-    if (v.length > 200) return { diff, invalid: '长期记忆：cron 表达式过长（上限 200 字）' };
+    if (v.length > 200) return { diff, invalid: $t('lib.qwenpaw-runtime-config-model.buildRuntimeConfigDiff.16') };
     putReme('dream_cron', v);
   }
   if (remeChanged) diff.reme_light_memory_config = curReme;

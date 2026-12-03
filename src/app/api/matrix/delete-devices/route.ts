@@ -16,6 +16,7 @@ import {
   HomeserverValidationError,
   validateHomeserverUrl,
 } from '@/lib/homeserver-allowlist';
+import { $t } from '@/lib/i18n';
 
 function getAccessToken(request: NextRequest): string {
   const authHeader = request.headers.get('Authorization');
@@ -28,7 +29,7 @@ export async function POST(request: NextRequest) {
   const accessToken = getAccessToken(request);
   if (!accessToken) {
     return NextResponse.json(
-      { error: 'Missing Authorization header (Bearer <access_token>)' },
+      { error: $t('app.api.matrix.delete-devices.route.POST.2') },
       { status: 401 },
     );
   }
@@ -37,12 +38,12 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.matrix.delete-devices.route.POST.3') }, { status: 400 });
   }
   const { homeserver, deviceId } = body as { homeserver?: string; deviceId?: string };
   if (!homeserver || !deviceId) {
     return NextResponse.json(
-      { error: 'Missing required fields: homeserver, deviceId' },
+      { error: $t('app.api.matrix.delete-devices.route.POST.4') },
       { status: 400 },
     );
   }
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          '设备吊销被拒绝：服务端未配置 MATRIX_HOMESERVER_ALLOWLIST（无状态部署必须显式列出允许的 homeserver 主机）',
+          $t('app.api.matrix.delete-devices.route.POST.1'),
         reason: 'allowlist-not-configured',
       },
       { status: 403 },
@@ -68,15 +69,15 @@ export async function POST(request: NextRequest) {
     if (err instanceof HomeserverValidationError) {
       return NextResponse.json({ error: err.message, reason: err.reason }, { status: 403 });
     }
-    return NextResponse.json({ error: 'Invalid homeserver URL' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.matrix.delete-devices.route.POST.5') }, { status: 400 });
   }
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15000);
   try {
-    // 规范端点：DELETE /_matrix/client/v3/devices/{deviceId}（单设备删除）。
-    // POST /_matrix/client/v3/delete_devices 是需 UIA 的批量端点，且不接受
-    // DELETE 方法——旧路径在规范 homeserver（含内嵌 Tuwunel）上只会 404。
+    // Spec endpoint: DELETE /_matrix/client/v3/devices/{deviceId} (single-device deletion).
+    // POST /_matrix/client/v3/delete_devices is a bulk endpoint requiring UIA and does not accept
+    // the DELETE method — the old path only 404s on spec-compliant homeservers (including embedded Tuwunel).
     const res = await fetch(
       `${parsed.origin}/_matrix/client/v3/devices/${encodeURIComponent(deviceId)}`,
       {
@@ -88,13 +89,13 @@ export async function POST(request: NextRequest) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       return NextResponse.json(
-        { error: data.error || data.errmsg || 'Device revocation failed', code: data.errcode },
+        { error: data.error || data.errmsg || $t('app.api.matrix.delete-devices.route.POST.6'), code: data.errcode },
         { status: res.status },
       );
     }
     return NextResponse.json({ success: true });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.matrix.delete-devices.route.POST.7');
     return NextResponse.json({ error: message, reason: 'unreachable' }, { status: 502 });
   } finally {
     clearTimeout(timeout);

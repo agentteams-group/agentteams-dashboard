@@ -23,8 +23,8 @@ export function HealthRing({
   const strokeColor = healthScoreStrokeColor(score);
   const center = size / 2;
 
-  // 数字必须跟着环走：svg 与数字放进同一个 relative 盒子，数字绝对定位到环心；
-  // 字号按直径缩放（100 三个字符在任何尺寸都不溢出）。
+  // The number must follow the ring: put svg and number in the same relative box, number absolutely positioned at the ring center;
+  // font size scales with diameter (the three characters of 100 don't overflow at any size).
   const scoreFontSize = Math.max(8, Math.min(20, Math.round(size * 0.34)));
   return (
     <div className={`inline-flex flex-col items-center gap-0.5 ${className}`}>
@@ -54,7 +54,7 @@ export function HealthRing({
           style={{ transition: 'stroke-dashoffset 0.5s ease' }}
         />
       </svg>
-      {/* Score text centered over the ring（同层 relative 盒子内绝对定位） */}
+      {/* Score text centered over the ring (absolutely positioned inside the same-level relative box) */}
       <span
         className="absolute inset-0 flex items-center justify-center font-bold leading-none"
         style={{ fontSize: scoreFontSize, color: strokeColor }}

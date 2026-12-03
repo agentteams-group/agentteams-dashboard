@@ -1,4 +1,5 @@
 import type { WorkerResponse, TeamResponse, HumanResponse, InfrastructureInfo } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 export interface ClusterStatusSnapshot {
   totalWorkers: number;
@@ -57,11 +58,11 @@ function analyzeVersion(
   version: VersionSnapshot | null,
   cluster: ClusterStatusSnapshot | null
 ): string {
-  if (!version) return '无法获取版本信息';
+  if (!version) return $t('plugins.wen-tian.lib.diagnostics.analyzeVersion.1');
   const parts: string[] = [];
   if (version.controller) parts.push(`Controller ${version.controller}`);
   if (version.dashboard) parts.push(`Dashboard ${version.dashboard}`);
-  if (cluster) parts.push(cluster.kubeMode ? 'K8s 模式' : '嵌入式模式');
+  if (cluster) parts.push(cluster.kubeMode ? $t('plugins.wen-tian.lib.diagnostics.analyzeVersion.2') : $t('plugins.wen-tian.lib.diagnostics.analyzeVersion.3'));
   return parts.join(' · ');
 }
 
@@ -76,108 +77,108 @@ export function buildChecks(args: {
   const { cluster, version, workers, teams, humans, infra } = args;
   const checks: CheckResult[] = [];
 
-  // 1. 部署模式识别
+  // 1. Deployment mode detection
   checks.push({
     id: 'deployment-mode',
-    label: '部署模式识别',
+    label: $t('plugins.wen-tian.lib.diagnostics.buildChecks.1'),
     severity: cluster ? 'ok' : 'warn',
     detail: cluster
       ? cluster.kubeMode
-        ? 'Kubernetes 集群模式'
-        : '嵌入式 (embedded) 模式'
-      : '尚未获取到集群状态',
+        ? $t('plugins.wen-tian.lib.diagnostics.buildChecks.2')
+        : $t('plugins.wen-tian.lib.diagnostics.buildChecks.3')
+      : $t('plugins.wen-tian.lib.diagnostics.buildChecks.4'),
   });
 
-  // 2. 组件健康 (Worker / 团队 / Human)
+  // 2. Component health (Worker / team / Human)
   const componentTotals = [
     { name: 'Workers', count: cluster?.totalWorkers ?? 0 },
-    { name: '团队', count: cluster?.totalTeams ?? 0 },
+    { name: $t('plugins.wen-tian.lib.diagnostics.buildChecks.5'), count: cluster?.totalTeams ?? 0 },
     { name: 'Humans', count: cluster?.totalHumans ?? 0 },
   ];
   const zeroComponents = componentTotals.filter((c) => c.count === 0);
   checks.push({
     id: 'component-health',
-    label: '组件健康',
+    label: $t('plugins.wen-tian.lib.diagnostics.buildChecks.6'),
     severity: zeroComponents.length === componentTotals.length ? 'error' : zeroComponents.length > 0 ? 'warn' : 'ok',
     detail:
       zeroComponents.length === 0
-        ? `Workers ${componentTotals[0].count} · 团队 ${componentTotals[1].count} · Humans ${componentTotals[2].count}`
-        : `未配置组件：${zeroComponents.map((c) => c.name).join('、')}`,
+        ? $t('plugins.wen-tian.lib.diagnostics.buildChecks.7', componentTotals[0].count, componentTotals[1].count, componentTotals[2].count)
+        : $t('plugins.wen-tian.lib.diagnostics.buildChecks.9', zeroComponents.map((c) => c.name).join($t('plugins.wen-tian.lib.diagnostics.buildChecks.8'))),
   });
 
-  // 3. 版本一致性 (Controller / Dashboard)
+  // 3. Version consistency (Controller / Dashboard)
   checks.push({
     id: 'version-consistency',
-    label: '版本一致性',
+    label: $t('plugins.wen-tian.lib.diagnostics.buildChecks.10'),
     severity: !version ? 'warn' : version.controller && version.dashboard ? 'ok' : 'warn',
     detail: analyzeVersion(version, cluster),
   });
 
-  // 4. Worker Phase 分布
+  // 4. Worker Phase distribution
   const { distribution, failures } = analyzeWorkers(workers);
   const failedCount = distribution.Failed ?? 0;
   const pendingCount = distribution.Pending ?? 0;
   let workerSeverity: Severity = 'ok';
-  let workerDetail = `共 ${workers.length} 个 Worker`;
+  let workerDetail = $t('plugins.wen-tian.lib.diagnostics.buildChecks.11', workers.length);
   if (failedCount > 0) {
     workerSeverity = 'error';
-    workerDetail = `${failedCount} 个 Failed: ${failures.slice(0, 3).join(', ')}`;
+    workerDetail = $t('plugins.wen-tian.lib.diagnostics.buildChecks.12', failedCount, failures.slice(0, 3).join(', '));
   } else if (pendingCount > 0 && workers.length > 0) {
     workerSeverity = 'warn';
-    workerDetail = `${pendingCount} 个 Pending`;
+    workerDetail = $t('plugins.wen-tian.lib.diagnostics.buildChecks.13', pendingCount);
   }
   if (workers.length > 0) {
-    workerDetail += ` · 分布: ${Object.entries(distribution)
+    workerDetail += $t('plugins.wen-tian.lib.diagnostics.buildChecks.14', Object.entries(distribution)
       .map(([k, v]) => `${k}=${v}`)
-      .join(', ')}`;
+      .join(', '));
   }
   checks.push({
     id: 'worker-phase',
-    label: 'Worker Phase 分布',
+    label: $t('plugins.wen-tian.lib.diagnostics.buildChecks.15'),
     severity: workerSeverity,
     detail: workerDetail,
   });
 
-  // 5. 团队 / Human phase 兜底
+  // 5. Team / Human phase fallback
   const degradedTeams = teams.filter((t) => t.phase === 'Degraded' || t.phase === 'Failed').length;
   const failedHumans = humans.filter((h) => h.phase === 'Failed').length;
   checks.push({
     id: 'team-human',
-    label: '团队 / Human 状态',
+    label: $t('plugins.wen-tian.lib.diagnostics.buildChecks.16'),
     severity: degradedTeams + failedHumans === 0 ? 'ok' : degradedTeams + failedHumans > 0 ? 'warn' : 'ok',
     detail:
       degradedTeams + failedHumans === 0
-        ? `团队 ${teams.length} · Human ${humans.length} 全部正常`
-        : `Degraded/Failed 团队 ${degradedTeams} · Failed Human ${failedHumans}`,
+        ? $t('plugins.wen-tian.lib.diagnostics.buildChecks.17', teams.length, humans.length)
+        : $t('plugins.wen-tian.lib.diagnostics.buildChecks.18', degradedTeams, failedHumans),
   });
 
-  // 6. 基础设施连通性
+  // 6. Infrastructure connectivity
   const minioOk = !!infra?.minio?.healthy;
   const matrixOk = !!infra?.matrix?.healthy;
   const higressOk = !!infra?.higress?.healthy;
   const infraSev: Severity = !infra ? 'warn' : minioOk && matrixOk && higressOk ? 'ok' : minioOk || matrixOk ? 'warn' : 'error';
   checks.push({
     id: 'infra',
-    label: '基础设施连通性',
+    label: $t('plugins.wen-tian.lib.diagnostics.buildChecks.19'),
     severity: infraSev,
     detail: !infra
-      ? '无法获取基础设施信息'
+      ? $t('plugins.wen-tian.lib.diagnostics.buildChecks.20')
       : `MinIO ${minioOk ? '✓' : '✗'} · Matrix ${matrixOk ? '✓' : '✗'} · Higress ${higressOk ? '✓' : '✗'}`,
   });
 
-  // 7. 严重等级汇总
+  // 7. Severity summary
   const errorCount = checks.filter((c) => c.severity === 'error').length;
   const warnCount = checks.filter((c) => c.severity === 'warn').length;
   checks.push({
     id: 'severity-rollup',
-    label: '严重等级汇总',
+    label: $t('plugins.wen-tian.lib.diagnostics.buildChecks.21'),
     severity: errorCount > 0 ? 'error' : warnCount > 0 ? 'warn' : 'ok',
     detail:
       errorCount > 0
-        ? `${errorCount} 项 error${warnCount > 0 ? `、${warnCount} 项 warn` : ''}，建议立即处理`
+        ? $t('plugins.wen-tian.lib.diagnostics.buildChecks.23', errorCount, warnCount > 0 ? $t('plugins.wen-tian.lib.diagnostics.buildChecks.22', warnCount) : '')
         : warnCount > 0
-          ? `${warnCount} 项 warn，建议排查`
-          : '所有检查通过',
+          ? $t('plugins.wen-tian.lib.diagnostics.buildChecks.24', warnCount)
+          : $t('plugins.wen-tian.lib.diagnostics.buildChecks.25'),
   });
 
   return checks;
@@ -195,33 +196,33 @@ export function buildReport(args: {
   const { cluster, version, workers, teams, humans, infra, checks } = args;
   const { distribution } = analyzeWorkers(workers);
   const lines: string[] = [];
-  lines.push('# 问天诊断报告');
+  lines.push($t('plugins.wen-tian.lib.diagnostics.buildReport.1'));
   lines.push('');
-  lines.push(`生成时间：${new Date().toISOString()}`);
+  lines.push($t('plugins.wen-tian.lib.diagnostics.buildReport.2', new Date().toISOString()));
   lines.push('');
-  lines.push('## 环境');
-  lines.push(`- 部署模式：${cluster ? (cluster.kubeMode ? 'Kubernetes' : 'Embedded') : '未知'}`);
-  lines.push(`- Controller 版本：${version?.controller ?? '未知'}`);
-  lines.push(`- Dashboard 版本：${version?.dashboard ?? '未知'}`);
-  lines.push(`- Workers：${cluster?.totalWorkers ?? workers.length}`);
-  lines.push(`- 团队：${cluster?.totalTeams ?? teams.length}`);
-  lines.push(`- Humans：${cluster?.totalHumans ?? humans.length}`);
+  lines.push($t('plugins.wen-tian.lib.diagnostics.buildReport.3'));
+  lines.push($t('plugins.wen-tian.lib.diagnostics.buildReport.5', cluster ? (cluster.kubeMode ? 'Kubernetes' : 'Embedded') : $t('plugins.wen-tian.lib.diagnostics.buildReport.4')));
+  lines.push($t('plugins.wen-tian.lib.diagnostics.buildReport.7', version?.controller ?? $t('plugins.wen-tian.lib.diagnostics.buildReport.6')));
+  lines.push($t('plugins.wen-tian.lib.diagnostics.buildReport.9', version?.dashboard ?? $t('plugins.wen-tian.lib.diagnostics.buildReport.8')));
+  lines.push($t('plugins.wen-tian.lib.diagnostics.buildReport.10', cluster?.totalWorkers ?? workers.length));
+  lines.push($t('plugins.wen-tian.lib.diagnostics.buildReport.11', cluster?.totalTeams ?? teams.length));
+  lines.push($t('plugins.wen-tian.lib.diagnostics.buildReport.12', cluster?.totalHumans ?? humans.length));
   lines.push('');
-  lines.push('## Worker Phase 分布');
+  lines.push($t('plugins.wen-tian.lib.diagnostics.buildReport.13'));
   if (Object.keys(distribution).length === 0) {
-    lines.push('- 无数据');
+    lines.push($t('plugins.wen-tian.lib.diagnostics.buildReport.14'));
   } else {
     for (const [phase, count] of Object.entries(distribution)) {
       lines.push(`- ${phase}: ${count}`);
     }
   }
   lines.push('');
-  lines.push('## 基础设施');
-  lines.push(`- MinIO：${infra?.minio?.healthy ? '健康' : '异常'} (${infra?.minio?.endpoint ?? 'n/a'})`);
-  lines.push(`- Matrix：${infra?.matrix?.healthy ? '健康' : '异常'} (${infra?.matrix?.homeserver ?? 'n/a'})`);
-  lines.push(`- Higress：${infra?.higress?.healthy ? '健康' : '异常'}`);
+  lines.push($t('plugins.wen-tian.lib.diagnostics.buildReport.15'));
+  lines.push($t('plugins.wen-tian.lib.diagnostics.buildReport.18', infra?.minio?.healthy ? $t('plugins.wen-tian.lib.diagnostics.buildReport.16') : $t('plugins.wen-tian.lib.diagnostics.buildReport.17'), infra?.minio?.endpoint ?? 'n/a'));
+  lines.push($t('plugins.wen-tian.lib.diagnostics.buildReport.21', infra?.matrix?.healthy ? $t('plugins.wen-tian.lib.diagnostics.buildReport.19') : $t('plugins.wen-tian.lib.diagnostics.buildReport.20'), infra?.matrix?.homeserver ?? 'n/a'));
+  lines.push($t('plugins.wen-tian.lib.diagnostics.buildReport.24', infra?.higress?.healthy ? $t('plugins.wen-tian.lib.diagnostics.buildReport.22') : $t('plugins.wen-tian.lib.diagnostics.buildReport.23')));
   lines.push('');
-  lines.push('## 检查项');
+  lines.push($t('plugins.wen-tian.lib.diagnostics.buildReport.25'));
   for (const check of checks) {
     const marker = check.severity === 'error' ? '✗' : check.severity === 'warn' ? '!' : '✓';
     lines.push(`- [${marker}] ${check.label}: ${check.detail}`);
@@ -288,11 +289,11 @@ export function collectSSE(
 // ────────────────────────────────────────────
 
 export const RANGE_OPTIONS = [
-  { value: '10m', label: '最近 10 分钟' },
-  { value: '30m', label: '最近 30 分钟' },
-  { value: '1h', label: '最近 1 小时' },
-  { value: '6h', label: '最近 6 小时' },
-  { value: '1d', label: '最近 1 天' },
+  { value: '10m', get label() { return $t('plugins.wen-tian.lib.diagnostics.RANGE_OPTIONS.1'); } },
+  { value: '30m', get label() { return $t('plugins.wen-tian.lib.diagnostics.RANGE_OPTIONS.2'); } },
+  { value: '1h', get label() { return $t('plugins.wen-tian.lib.diagnostics.RANGE_OPTIONS.3'); } },
+  { value: '6h', get label() { return $t('plugins.wen-tian.lib.diagnostics.RANGE_OPTIONS.4'); } },
+  { value: '1d', get label() { return $t('plugins.wen-tian.lib.diagnostics.RANGE_OPTIONS.5'); } },
 ];
 
 export function filenameFromDisposition(disposition: string | null): string | null {

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { fmtBytes, type UploadItem, type UploadProgress } from '@/lib/files-model';
+import { $t } from '@/lib/i18n';
 
 export function UploadQueuePanel({
   items,
@@ -24,28 +25,28 @@ export function UploadQueuePanel({
     <div className="rounded-xl border bg-card p-3" data-testid="upload-queue">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-medium">
-          上传队列 {progress.finished}/{progress.total}
+          {$t('components.dashboard.sections.files.upload-panel.UploadQueuePanel.1', progress.finished, progress.total)}
           {progress.failed > 0 && (
-            <span className="ml-2 text-destructive">失败 {progress.failed}</span>
+            <span className="ml-2 text-destructive">{$t('components.dashboard.sections.files.upload-panel.UploadQueuePanel.2', progress.failed)}</span>
           )}
         </p>
-        <Button variant="ghost" size="sm" className="min-h-11 sm:min-h-8" onClick={onDismiss} aria-label="收起上传队列">
-          <X className="size-3.5" /> 收起
+        <Button variant="ghost" size="sm" className="min-h-11 sm:min-h-8" onClick={onDismiss} aria-label={$t('components.dashboard.sections.files.upload-panel.UploadQueuePanel.3')}>
+          <X className="size-3.5" />{$t('components.dashboard.sections.files.upload-panel.UploadQueuePanel.4')}
         </Button>
       </div>
-      <Progress value={progress.percent} className="mt-2 h-1.5" aria-label="上传总进度" />
+      <Progress value={progress.percent} className="mt-2 h-1.5" aria-label={$t('components.dashboard.sections.files.upload-panel.UploadQueuePanel.5')} />
       <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto">
         {items.map((item) => (
           <li key={item.id} className="flex min-h-11 items-center gap-2 text-xs">
             <span className="shrink-0">
               {item.status === 'success' ? (
-                <CheckCircle2 className="size-4 text-status-done" aria-label="成功" />
+                <CheckCircle2 className="size-4 text-status-done" aria-label={$t('components.dashboard.sections.files.upload-panel.UploadQueuePanel.6')} />
               ) : item.status === 'failed' ? (
-                <XCircle className="size-4 text-destructive" aria-label="失败" />
+                <XCircle className="size-4 text-destructive" aria-label={$t('components.dashboard.sections.files.upload-panel.UploadQueuePanel.7')} />
               ) : item.status === 'uploading' ? (
-                <Loader2 className="size-4 animate-spin" aria-label="上传中" />
+                <Loader2 className="size-4 animate-spin" aria-label={$t('components.dashboard.sections.files.upload-panel.UploadQueuePanel.8')} />
               ) : (
-                <span className="block size-4 rounded-full border" aria-label="等待" />
+                <span className="block size-4 rounded-full border" aria-label={$t('components.dashboard.sections.files.upload-panel.UploadQueuePanel.9')} />
               )}
             </span>
             <span className="min-w-0 flex-1">
@@ -59,7 +60,7 @@ export function UploadQueuePanel({
             </span>
             {item.status === 'failed' ? (
               <Button variant="ghost" size="sm" className="min-h-11 sm:min-h-8" onClick={() => onRetry(item.id)}>
-                <RotateCcw className="size-3.5" /> 重试
+                <RotateCcw className="size-3.5" />{$t('components.dashboard.sections.files.upload-panel.UploadQueuePanel.10')}
               </Button>
             ) : item.status !== 'success' ? (
               <Button
@@ -67,9 +68,9 @@ export function UploadQueuePanel({
                 size="sm"
                 className={cn('min-h-11 text-muted-foreground sm:min-h-8')}
                 onClick={() => onCancel(item.id)}
-                aria-label={`取消 ${item.name}`}
+                aria-label={$t('components.dashboard.sections.files.upload-panel.UploadQueuePanel.11', item.name)}
               >
-                取消
+                {$t('components.dashboard.sections.files.upload-panel.UploadQueuePanel.12')}
               </Button>
             ) : null}
           </li>

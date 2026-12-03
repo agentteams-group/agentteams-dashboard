@@ -1,5 +1,6 @@
 import type { StorageObject, TeamResponse } from './agentteams-api';
 import { apiUrl, requestJson } from './api-base';
+import { $t } from '@/lib/i18n';
 
 export type CollaborationFileScope = { team: string } | { room: string; taskId?: string };
 
@@ -29,6 +30,6 @@ export async function uploadCollaborationFile(team: string, file: File, prefix: 
   form.append('file', file);
   const res = await fetch(collaborationFilesUrl({ team }, { prefix }), { method: 'POST', body: form });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || `文件上传失败（${res.status}）`);
+  if (!res.ok) throw new Error(data.error || $t('lib.collaboration-files.uploadCollaborationFile.1', res.status));
   return data as { key: string };
 }

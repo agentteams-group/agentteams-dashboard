@@ -6,14 +6,14 @@ import { useInviteStore } from '@/lib/matrix-invite-store';
 import { useRoomMetaStore } from '@/hooks/use-matrix';
 
 /**
- * 「等我」计数（C-1 单一口径）：待干预 / 待审批 / Matrix 邀请 / @我的房间。
+ * "Waiting on me" count (C-1 single basis): pending interventions / pending approvals / Matrix invites / rooms @-mentioning me.
  *
- * 导航徽标、待办横幅、我的工作台三处以前各算各的（有的算邀请、有的算
- * 暂停项目），同一个「N 条待处理」在不同位置数字不一样。统一走这里。
+ * The nav badge, pending banner and My Workbench used to compute separately (some counted invites, some counted
+ * paused projects), so the same "N pending" differed between places. All go through here.
  *
- * selector 只取原始 map（引用稳定），派生走 useMemo：直接把
- * selectPendingTally 当 selector 会每次返回新对象，触发
- * useSyncExternalStore 的 getSnapshot 缓存告警并无限重渲染。
+ * The selector only takes raw maps (stable references), derivation goes through useMemo: using
+ * selectPendingTally directly as a selector would return a new object each time, triggering
+ * useSyncExternalStore's getSnapshot cache warning and infinite re-rendering.
  */
 export function usePendingTally(): PendingTally {
   const confirmations = useHitlInboxStore((s) => s.confirmations);

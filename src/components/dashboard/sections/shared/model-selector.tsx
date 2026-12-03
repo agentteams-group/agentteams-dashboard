@@ -18,6 +18,7 @@ import {
 import type { ModelSelectionOption } from '@/lib/model-catalog';
 import { describeRouteAuthorization } from '@/lib/model-catalog';
 import { InfoTip } from '@/components/dashboard/info-tip';
+import { $t } from '@/lib/i18n';
 
 const CUSTOM_ALIAS = '__custom_alias__';
 
@@ -27,16 +28,15 @@ interface ModelSelectorProps {
   placeholder?: string;
   disabled?: boolean;
   options?: ModelSelectionOption[];
-  // F9②/F10：Higress 模型数据加载失败（Console 会话失效/不可达/未配置）时的
-  // 显式原因 + 出路——不静默平铺（只显内置组而不说明 = 用户以为 alias 丢了）。
+  // F9②/F10: explicit reason + way out when Higress model data fails to load (Console session invalid / unreachable /
+  // not configured): no silent flat listing (showing only built-ins without explanation = users think aliases are lost).
   sessionIssue?: string | null;
 }
 
 function SessionIssueNote({ message }: { message: string }) {
   return (
     <p className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-600 break-words">
-      模型别名组暂不可用：{message}。内置模型与自定义输入仍可使用；以管理员
-      凭据重新登录（Higress Console 轨）后重试即可恢复别名组。
+      {$t('components.dashboard.sections.shared.model-selector.SessionIssueNote.1', message)}
     </p>
   );
 }
@@ -44,7 +44,7 @@ function SessionIssueNote({ message }: { message: string }) {
 export function ModelSelector({
   value,
   onChange,
-  placeholder = '选择模型',
+  placeholder = $t('components.dashboard.sections.shared.model-selector.ModelSelector.1'),
   disabled,
   options,
   sessionIssue,
@@ -52,8 +52,8 @@ export function ModelSelector({
   const uniqueOptions = [
     ...new Map((options ?? []).map((option) => [option.alias, option])).values(),
   ];
-  // 分组对齐插件（可辨认性）：路由可解析的 alias 与需配路由的内置模板分开两组，
-  // 组内按名称排序（buildModelSelectionOptions 已整体排序，filter 保序）。
+  // Grouping aligned with the plugin (recognizability): route-resolvable aliases and built-in templates needing routes are two groups,
+  // sorted by name within a group (buildModelSelectionOptions already sorts overall, filter preserves order).
   const configuredOptions = uniqueOptions.filter((option) => option.kind === 'configured');
   const builtinOptions = uniqueOptions.filter((option) => option.kind === 'builtin');
   const sglangOptions = uniqueOptions.filter((option) => option.kind === 'sglang');
@@ -70,8 +70,8 @@ export function ModelSelector({
   const selectedRouteAuth = describeRouteAuthorization(
     selectedOption?.kind === 'configured' ? selectedOption.routeAuth : undefined,
   );
-  // 只有用户显式点「自定义别名」才进入输入框；未知当前值保持 Select 可见，
-  // 并在候选顶部补一个“当前值”项（否则 trigger 只显示占位符、候选也看不到）。
+  // Enter the input only when the user explicitly clicks "custom alias"; an unknown current value keeps the Select visible,
+  // with a "current value" item prepended to the candidates (otherwise the trigger shows only the placeholder and candidates are not visible).
   const unknownValue = Boolean(value && !known);
   const customActive = customMode;
 
@@ -85,10 +85,10 @@ export function ModelSelector({
             onChange={(event) => onChange(event.target.value)}
             placeholder={placeholder}
             disabled={disabled}
-            aria-label="请求模型别名"
+            aria-label={$t('components.dashboard.sections.shared.model-selector.ModelSelector.2')}
           />
-          <InfoTip label="自定义请求模型别名说明">
-            自定义请求模型别名，将由通配符路由或服务端绑定校验处理。
+          <InfoTip label={$t('components.dashboard.sections.shared.model-selector.ModelSelector.3')}>
+            {$t('components.dashboard.sections.shared.model-selector.ModelSelector.4')}
           </InfoTip>
           {uniqueOptions.length > 0 && (
             <Button
@@ -102,7 +102,7 @@ export function ModelSelector({
                 onChange('');
               }}
             >
-              从列表选择
+              {$t('components.dashboard.sections.shared.model-selector.ModelSelector.5')}
             </Button>
           )}
         </div>
@@ -125,24 +125,24 @@ export function ModelSelector({
         }}
         disabled={disabled}
       >
-        <SelectTrigger className="w-full min-w-0 overflow-hidden" aria-label="请求模型别名">
+        <SelectTrigger className="w-full min-w-0 overflow-hidden" aria-label={$t('components.dashboard.sections.shared.model-selector.ModelSelector.6')}>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent className="max-h-[min(60vh,320px,var(--radix-select-content-available-height))] max-w-[min(100vw-2rem,28rem)]">
           {unknownValue && value && (
             <SelectGroup>
-              <SelectLabel>当前值（不在候选列表）</SelectLabel>
+              <SelectLabel>{$t('components.dashboard.sections.shared.model-selector.ModelSelector.7')}</SelectLabel>
               <SelectItem value={value} className="min-w-0">
                 <span className="block min-w-0 truncate font-mono">{value}</span>
                 <span className="block min-w-0 truncate text-xs text-muted-foreground">
-                  仍会按该别名提交；可从下方改选已有模型
+                  {$t('components.dashboard.sections.shared.model-selector.ModelSelector.8')}
                 </span>
               </SelectItem>
             </SelectGroup>
           )}
           {configuredOptions.length > 0 && (
             <SelectGroup>
-              <SelectLabel>Higress alias（路由可解析）</SelectLabel>
+              <SelectLabel>{$t('components.dashboard.sections.shared.model-selector.ModelSelector.9')}</SelectLabel>
               {configuredOptions.map((option) => (
                 <SelectItem key={option.alias} value={option.alias} className="min-w-0">
                   <span className="flex items-center gap-1.5 min-w-0">
@@ -154,7 +154,7 @@ export function ModelSelector({
                     </span>
                   ) : (
                     <span className="block min-w-0 truncate text-xs text-muted-foreground">
-                      网关路由可解析
+                      {$t('components.dashboard.sections.shared.model-selector.ModelSelector.10')}
                     </span>
                   )}
                   {option.kind === 'configured' && option.routeAuth ? (
@@ -168,18 +168,18 @@ export function ModelSelector({
           )}
           {builtinOptions.length > 0 && (
             <SelectGroup>
-              <SelectLabel>Higress 内置 alias（需配路由映射）</SelectLabel>
+              <SelectLabel>{$t('components.dashboard.sections.shared.model-selector.ModelSelector.11')}</SelectLabel>
               {builtinOptions.map((option) => (
                 <SelectItem key={option.alias} value={option.alias} className="min-w-0">
                   <span className="flex items-center gap-1.5 min-w-0">
                     <span className="font-mono truncate">{option.alias}</span>
                     <Badge variant="secondary" className="text-xs shrink-0">
                       <Sparkles className="mr-0.5 size-2.5" />
-                      内置
+                      {$t('components.dashboard.sections.shared.model-selector.ModelSelector.12')}
                     </Badge>
                   </span>
                   <span className="block min-w-0 truncate text-xs text-muted-foreground">
-                    内置模型，需在「模型管理」配置路由映射
+                    {$t('components.dashboard.sections.shared.model-selector.ModelSelector.13')}
                   </span>
                 </SelectItem>
               ))}
@@ -187,7 +187,7 @@ export function ModelSelector({
           )}
           {sglangOptions.length > 0 && (
             <SelectGroup>
-              <SelectLabel>SGLang 在线模型</SelectLabel>
+              <SelectLabel>{$t('components.dashboard.sections.shared.model-selector.ModelSelector.14')}</SelectLabel>
               {sglangOptions.map((option) => (
                 <SelectItem key={option.alias} value={option.alias} className="min-w-0">
                   <span className="flex items-center gap-1.5 min-w-0">
@@ -198,7 +198,7 @@ export function ModelSelector({
                     </Badge>
                   </span>
                   <span className="block min-w-0 truncate text-xs text-muted-foreground">
-                    SGLang 推理服务在线模型，经 AI 网关路由转发
+                    {$t('components.dashboard.sections.shared.model-selector.ModelSelector.15')}
                   </span>
                 </SelectItem>
               ))}
@@ -207,42 +207,39 @@ export function ModelSelector({
 
           {uniqueOptions.length === 0 && (
             <p className="px-2 py-1.5 text-xs text-muted-foreground">
-              暂无可选模型别名；可选择「自定义别名」手动输入。
+              {$t('components.dashboard.sections.shared.model-selector.ModelSelector.16')}
             </p>
           )}
           {uniqueOptions.length > 0 && <SelectSeparator />}
           <SelectItem value={CUSTOM_ALIAS}>
             <span className="flex items-center gap-1.5 text-muted-foreground">
               <Pencil className="size-3.5" />
-              自定义别名
+              {$t('components.dashboard.sections.shared.model-selector.ModelSelector.17')}
             </span>
           </SelectItem>
         </SelectContent>
       </Select>
       {selectedOption?.kind === 'configured' && selectedOption.binding ? (
         <p className="text-xs text-muted-foreground break-words">
-          通过路由 {selectedOption.binding.routeName} 转发至{' '}
-          {selectedOption.binding.providerName} / {selectedOption.binding.targetModel}
-          {selectedRouteAuth ? `；${selectedRouteAuth}` : ''}
+          {$t('components.dashboard.sections.shared.model-selector.ModelSelector.19', selectedOption.binding.routeName, selectedOption.binding.providerName, selectedOption.binding.targetModel, selectedRouteAuth ? $t('components.dashboard.sections.shared.model-selector.ModelSelector.18', selectedRouteAuth) : '')}
         </p>
       ) : selectedOption?.kind === 'sglang' ? (
         <p className="text-xs text-muted-foreground break-words">
-          SGLang 推理服务在线模型；请求按模型名经 AI 网关路由至本地推理服务。
+          {$t('components.dashboard.sections.shared.model-selector.ModelSelector.20')}
         </p>
       ) : selectedOption?.kind === 'builtin' ? (
         <p className="text-xs text-amber-600/80 break-words">
-          内置模型别名，请求经 AI 网关 Consumer 凭证转发；需先在「模型管理」为其配置路由映射。
+          {$t('components.dashboard.sections.shared.model-selector.ModelSelector.21')}
         </p>
       ) : unknownValue ? (
         <p className="text-xs text-muted-foreground break-words">
-          当前值「{value}」不在候选列表中，仍会按该别名提交；可从下方列表改选已有模型，
-          或选择「自定义别名」手动编辑。
+          {$t('components.dashboard.sections.shared.model-selector.ModelSelector.22')}{value}{$t('components.dashboard.sections.shared.model-selector.ModelSelector.23')}
         </p>
       ) : (
         <p className="text-xs text-muted-foreground break-words">
           {uniqueOptions.length === 0
-            ? '在「模型管理」创建提供商并配置模型映射，保存后此处即可选择。或手动输入模型别名。'
-            : '在「模型管理」配置模型别名后，此处会提供可选项。'}
+            ? $t('components.dashboard.sections.shared.model-selector.ModelSelector.24')
+            : $t('components.dashboard.sections.shared.model-selector.ModelSelector.25')}
         </p>
       )}
       {sessionIssue ? <SessionIssueNote message={sessionIssue} /> : null}

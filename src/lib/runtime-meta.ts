@@ -3,6 +3,7 @@
 // corner badges so the same runtime looks identical everywhere.
 
 import type { WorkerRuntime } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 export interface RuntimeMeta {
   /** Product logo, bundled locally; provenance is in public/runtime-logos/README.md. */
@@ -17,40 +18,40 @@ export const RUNTIME_META: Record<WorkerRuntime, RuntimeMeta> = {
   claudecode: {
     supportsAutonomousHeartbeat: true,
     logo: '/runtime-logos/claudecode.svg',
-    description: 'Claude Code Harness，支持原生工具、会话与审批',
+    get description() { return $t('lib.runtime-meta.RUNTIME_META.1'); },
   },
   codex: {
     supportsAutonomousHeartbeat: true,
     logo: '/runtime-logos/codex.svg',
-    description: 'Codex Harness，支持 Matrix 任务消息与运行时审批回执',
+    get description() { return $t('lib.runtime-meta.RUNTIME_META.2'); },
   },
   openclaw: {
     supportsAutonomousHeartbeat: true,
     logo: '/runtime-logos/openclaw.svg',
-    description: '兼容运行时，资源占用较大，不推荐新建',
+    get description() { return $t('lib.runtime-meta.RUNTIME_META.3'); },
   },
   copaw: {
     logo: '/runtime-logos/copaw.png',
-    description: '已停止新建，请升级到 QwenPaw',
+    get description() { return $t('lib.runtime-meta.RUNTIME_META.4'); },
   },
   hermes: {
     supportsAutonomousHeartbeat: true,
     logo: '/runtime-logos/hermes.svg',
-    description: '原生 chat 适配，依赖上游 streaming',
+    get description() { return $t('lib.runtime-meta.RUNTIME_META.5'); },
   },
   openhuman: {
     logo: '/runtime-logos/openhuman.svg',
-    description: '基础兜底渲染，通用 Matrix 协议',
+    get description() { return $t('lib.runtime-meta.RUNTIME_META.6'); },
   },
   qwenpaw: {
     supportsAutonomousHeartbeat: true,
     logo: '/runtime-logos/qwenpaw.svg',
-    description: '完整流式协议，思考以 Thinking: 前缀识别',
+    get description() { return $t('lib.runtime-meta.RUNTIME_META.7'); },
   },
   'deepseek-harness': {
     supportsAutonomousHeartbeat: true,
     logo: '/runtime-logos/deepseek-harness.svg',
-    description: 'DeepSeek 工具调用 Harness，思考与工具以结构化流呈现',
+    get description() { return $t('lib.runtime-meta.RUNTIME_META.8'); },
   },
 };
 

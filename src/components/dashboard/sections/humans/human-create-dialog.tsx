@@ -20,6 +20,7 @@ import {
 import type { CreateHumanRequest } from '@/lib/agentteams-api';
 import { PERMISSION_LABELS, PERMISSION_LEVELS } from './human-types';
 import { TeamAccessField, type TeamCandidateSource } from './team-access-field';
+import { $t } from '@/lib/i18n';
 
 export function HumanCreateDialog({
   open,
@@ -42,11 +43,11 @@ export function HumanCreateDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-w-[95vw] max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>创建 Human</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.humans.human-create-dialog.HumanCreateDialog.1')}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <Label htmlFor="human-create-name">名称 *</Label>
+            <Label htmlFor="human-create-name">{$t('components.dashboard.sections.humans.human-create-dialog.HumanCreateDialog.2')}</Label>
             <Input
               id="human-create-name"
               value={value.name}
@@ -55,16 +56,16 @@ export function HumanCreateDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="human-create-display-name">显示名称 *</Label>
+            <Label htmlFor="human-create-display-name">{$t('components.dashboard.sections.humans.human-create-dialog.HumanCreateDialog.3')}</Label>
             <Input
               id="human-create-display-name"
               value={value.displayName}
               onChange={(e) => onChange({ ...value, displayName: e.target.value })}
-              placeholder="用户显示名称"
+              placeholder={$t('components.dashboard.sections.humans.human-create-dialog.HumanCreateDialog.4')}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="human-create-email">邮箱</Label>
+            <Label htmlFor="human-create-email">{$t('components.dashboard.sections.humans.human-create-dialog.HumanCreateDialog.5')}</Label>
             <Input
               id="human-create-email"
               value={value.email || ''}
@@ -73,9 +74,9 @@ export function HumanCreateDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="human-create-permission">权限等级</Label>
+            <Label htmlFor="human-create-permission">{$t('components.dashboard.sections.humans.human-create-dialog.HumanCreateDialog.6')}</Label>
             <Select
-              // CR 标尺（1=管理员 2=团队成员 3=Worker）：默认 2，不默认给管理员
+              // CR scale (1=administrator 2=team member 3=Worker): default 2, never default to administrator
               value={String(value.permissionLevel ?? 2)}
               onValueChange={(v) =>
                 onChange({ ...value, permissionLevel: Number(v) as 1 | 2 | 3 })
@@ -94,7 +95,7 @@ export function HumanCreateDialog({
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="human-create-teams">可访问团队</Label>
+            <Label htmlFor="human-create-teams">{$t('components.dashboard.sections.humans.human-create-dialog.HumanCreateDialog.7')}</Label>
             <TeamAccessField
               triggerId="human-create-teams"
               selected={value.accessibleTeams ?? []}
@@ -107,11 +108,11 @@ export function HumanCreateDialog({
               }
             />
             <p className="text-xs text-muted-foreground">
-              只能选择已存在的团队；Controller 会把人拉入对应团队房间。
+              {$t('components.dashboard.sections.humans.human-create-dialog.HumanCreateDialog.8')}
             </p>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="human-create-workers">可访问 Workers（逗号分隔）</Label>
+            <Label htmlFor="human-create-workers">{$t('components.dashboard.sections.humans.human-create-dialog.HumanCreateDialog.9')}</Label>
             <Input
               id="human-create-workers"
               value={value.accessibleWorkers?.join(', ') || ''}
@@ -129,14 +130,14 @@ export function HumanCreateDialog({
         </div>
         <DialogFooter>
           <Button variant="outline" className="min-h-11" onClick={() => onOpenChange(false)}>
-            取消
+            {$t('components.dashboard.sections.humans.human-create-dialog.HumanCreateDialog.10')}
           </Button>
           <Button
             className="min-h-11"
             onClick={onSubmit}
             disabled={!value.name || !value.displayName || isPending}
           >
-            {isPending ? '创建中...' : '创建'}
+            {isPending ? $t('components.dashboard.sections.humans.human-create-dialog.HumanCreateDialog.11') : $t('components.dashboard.sections.humans.human-create-dialog.HumanCreateDialog.12')}
           </Button>
         </DialogFooter>
       </DialogContent>

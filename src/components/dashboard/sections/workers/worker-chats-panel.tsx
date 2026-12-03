@@ -1,20 +1,21 @@
 'use client';
 
-// C worker 会话只读面板（上游 #1295 等合并；issue #1293）——
-// 给 AgentTeams 里的无头 QwenPaw Worker「补头」：
-// 用户经 AgentTeams 即可看见 Worker 的 QwenPaw 会话（列表 → agent 上下文详情）。
-//   · detail = **agent 上下文**（可能含压缩历史/未发送工具输出）——
-//     必须标注，区别于实发房间消息（#1293 数据敏感性定案）
-//   · L2 只见自己所在 Matrix 房间的会话（服务端强制 room 级边界）；
-//     越权统一 404（W8 不可探测）——前端 404 = 占位横幅，不渲染空列表
-//   · status 端点仅 QwenPaw ≥2.2.1：旧 runtime 404 → 隐藏状态灯（版本无关门）
-//   · 只读：无发送/编辑面（上游端点只读，本层不造写路径）
+// C worker chats read-only panel (merged upstream #1295 et al.; issue #1293) —
+// gives headless QwenPaw Workers in AgentTeams a "head":
+// users can see a Worker's QwenPaw chats through AgentTeams (list → agent context detail).
+//   · detail = **agent context** (may include compressed history/unsent tool output) —
+//     it must be labeled as such, distinct from messages actually sent to the room (#1293 data sensitivity ruling)
+//   · L2 sees only chats of Matrix rooms they are in (server enforces the room-level boundary);
+//     unauthorized access is uniformly 404 (W8 non-probeable) — frontend 404 = placeholder banner, not an empty list
+//   · the status endpoint exists only on QwenPaw ≥2.2.1: old runtime 404 → hide the status light (version-agnostic gate)
+//   · read-only: no send/edit surface (upstream endpoints are read-only; this layer creates no write path)
 
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, ChevronDown, ChevronRight, Loader2, MessageSquare, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { $t } from '@/lib/i18n';
 
 interface ChatSpec {
   id: string;
@@ -27,7 +28,7 @@ interface ChatSpec {
   pinned?: boolean;
   archived?: boolean;
   source?: string;
-  /** 子代理会话判据（QwenPaw ChatSpec 运行时口径，可选；旧 runtime 不投影）。 */
+  /** Subagent chat criteria (QwenPaw ChatSpec runtime semantics, optional; old runtimes don't project them). */
   meta?: Record<string, unknown> | null;
   parent_session_id?: string;
   root_session_id?: string;
@@ -51,8 +52,8 @@ type LoadState = 'loading' | 'ready' | 'hidden' | 'error';
 type ChatStatus = '' | 'idle' | 'running';
 
 function renderContentBlock(block: unknown): string {
-  // content 块可含工具调用/结果（契约 extra=allow）——保守渲染，不猜 schema：
-  // 文本块直出，工具块压成单行标签，其余 JSON 截断
+  // content blocks may contain tool calls/results (contract extra=allow) — render conservatively, don't guess the schema:
+  // text blocks output directly, tool blocks collapsed into a one-line label, other JSON truncated
   if (typeof block === 'string') return block;
   if (block && typeof block === 'object') {
     const b = block as Record<string, unknown>;
@@ -70,7 +71,7 @@ function renderContentBlock(block: unknown): string {
       const s = JSON.stringify(b);
       return s.length > 200 ? `${s.slice(0, 200)}…` : s;
     } catch {
-      return '[不可序列化的内容块]';
+      return $t('components.dashboard.sections.workers.worker-chats-panel.renderContentBlock.1');
     }
   }
   return String(block ?? '');
@@ -84,17 +85,17 @@ function formatTs(ts?: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// ── 子代理会话（spawn）——运行时口径（移植自工作台插件 WorkerChatsShared）──
-// QwenPaw 没有 /spawns 运行时路由：spawn 就是普通聊天会话，靠 ChatSpec
-// 的 meta.spawn / source / session_id 前缀 / 父子链接区分（旧 runtime
-// 只有前三种，无父子字段 → 树退化为扁平列表，不虚构层级）。
+// ── Subagent chats (spawn) — runtime semantics (ported from the workbench plugin WorkerChatsShared) ──
+// QwenPaw has no /spawns runtime route: a spawn is just an ordinary chat session, distinguished by ChatSpec's
+// meta.spawn / source / session_id prefix / parent-child links (old runtimes
+// have only the first three, no parent/child fields → the tree degrades to a flat list; no invented hierarchy).
 
-/** 会话树键：session_id 优先（父子链接都指向它），缺省回退 chat id。 */
+/** Chat tree key: session_id first (parent/child links point at it), falling back to chat id. */
 export function spawnChatKey(c: ChatSpec): string {
   return String(c.session_id || c.id || '');
 }
 
-/** 是否子代理会话（QwenPaw ChatSpec 判据并集）。 */
+/** Whether this is a subagent chat (union of the QwenPaw ChatSpec criteria). */
 export function isSpawnChat(c: ChatSpec): boolean {
   const meta = c.meta && typeof c.meta === 'object' ? c.meta : {};
   const sid = spawnChatKey(c);
@@ -102,7 +103,7 @@ export function isSpawnChat(c: ChatSpec): boolean {
     meta.spawn === true ||
     meta.spawn === 'true' ||
     c.source === 'spawn' ||
-    // QwenPaw SessionSource 枚举实值（models.py:23）：chat | cron | subagent。
+    // Actual QwenPaw SessionSource enum values (models.py:23): chat | cron | subagent.
     c.source === 'subagent' ||
     sid.startsWith('sub-') ||
     !!c.parent_session_id ||
@@ -110,15 +111,15 @@ export function isSpawnChat(c: ChatSpec): boolean {
   );
 }
 
-/** 树行：chat + 缩进深度 + 是否有子节点（caret 判定）。 */
+/** Tree row: chat + indent depth + whether it has children (caret decision). */
 export interface SpawnChatRow {
   chat: ChatSpec;
   depth: number;
   hasChildren: boolean;
 }
 
-/** spawn 会话 → 扁平树行。父 session 不在本列表（属普通智能体会话）→
- * 该 spawn 落根层；无 parent 字段的旧 runtime 全部落根层（扁平列表）。 */
+/** spawn chats → flattened tree rows. Parent session not in this list (belongs to a normal agent chat) →
+ * that spawn sits at root level; old runtimes without a parent field put everything at root (flat list). */
 export function buildSpawnChatRows(
   chats: ChatSpec[],
   collapsed: ReadonlySet<string> = new Set<string>(),
@@ -148,7 +149,7 @@ export function buildSpawnChatRows(
   for (const arr of kids.values()) arr.sort(byUpdated);
   const out: SpawnChatRow[] = [];
   const seen = new Set<string>();
-  // 折叠节点的整棵子树标记为「有意隐藏」——末段兜底不得把它们当孤儿补回。
+  // Mark the whole subtree of a collapsed node as "intentionally hidden" — the final fallback must not re-add them as orphans.
   const markHidden = (list: ChatSpec[]): void => {
     for (const c of list) {
       const k = spawnChatKey(c);
@@ -171,7 +172,7 @@ export function buildSpawnChatRows(
     }
   };
   walk(roots, 0);
-  // 父链成环/重复键（数据脏）时的兜底：未走到的会话仍以根层展示，不丢行。
+  // Fallback for cyclic parent chains/duplicate keys (dirty data): unvisited chats still show at root level, no rows lost.
   for (const c of chats) {
     const k = spawnChatKey(c);
     if (seen.has(k)) continue;
@@ -181,7 +182,7 @@ export function buildSpawnChatRows(
   return out;
 }
 
-/** spawn 树缩进（深度 → 静态 class，避免动态内联样式）。 */
+/** spawn tree indentation (depth → static class, avoiding dynamic inline styles). */
 const DEPTH_PAD = ['pl-1.5', 'pl-6', 'pl-[42px]', 'pl-[60px]'];
 
 export function WorkerChatsPanel({
@@ -189,8 +190,8 @@ export function WorkerChatsPanel({
   showKindTabs = false,
 }: {
   workerName: string;
-  /** 顶层「智能体会话 / 子代理会话」双 tab（Worker 详情「会话」卡用；
-   * 默认关闭 = 房间抽屉原行为不变，ChatRoom 等既有消费者不受影响）。 */
+  /** Top-level "agent chats / subagent chats" dual tabs (used by the Worker detail "chats" card;
+   * off by default = room drawer behavior unchanged, existing consumers such as ChatRoom unaffected). */
   showKindTabs?: boolean;
 }) {
   const base = `/api/agentteams/workers/${encodeURIComponent(workerName)}/chats`;
@@ -203,7 +204,7 @@ export function WorkerChatsPanel({
   const [detailState, setDetailState] = useState<LoadState>('loading');
   const [detailError, setDetailError] = useState('');
   const [chatStatus, setChatStatus] = useState<ChatStatus>('');
-  // 顶层会话类别（showKindTabs 生效时）：智能体会话 = 非 spawn；子代理 = spawn。
+  // Top-level chat category (when showKindTabs applies): agent chats = non-spawn; subagent = spawn.
   const [kind, setKind] = useState<'agent' | 'spawn'>('agent');
   const [spawnCollapsed, setSpawnCollapsed] = useState<ReadonlySet<string>>(new Set());
 
@@ -253,7 +254,7 @@ export function WorkerChatsPanel({
       setState('ready');
     } catch (err) {
       setState('error');
-      setLoadError(err instanceof Error ? err.message : '网络错误');
+      setLoadError(err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.1'));
     }
   }, [base]);
 
@@ -268,7 +269,7 @@ export function WorkerChatsPanel({
         const res = await fetch(`${base}/${encodeURIComponent(chatId)}/status`, {
           cache: 'no-store',
         });
-        // 旧 runtime（<2.2.1）无 /status → 404 = 隐藏状态灯（版本无关门）
+        // Old runtime (<2.2.1) lacks /status → 404 = hide the status light (version-agnostic gate)
         if (!res.ok) {
           setChatStatus('');
           return;
@@ -320,14 +321,14 @@ export function WorkerChatsPanel({
         setDetailState('ready');
       } catch (err) {
         setDetailState('error');
-        setDetailError(err instanceof Error ? err.message : '网络错误');
+        setDetailError(err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.2'));
       }
     },
     [base, loadStatus],
   );
 
-  // 双 tab 模式按 spawn 标记分流（同一运行时列表，互斥，不重复展示）；
-  // showKindTabs=false（房间抽屉）= 全量走原语义。
+  // Dual-tab mode splits by the spawn mark (same runtime list, mutually exclusive, nothing shown twice);
+  // showKindTabs=false (room drawer) = everything follows the original semantics.
   const agentChats = showKindTabs ? chats.filter((c) => !isSpawnChat(c)) : chats;
   const spawnChats = showKindTabs ? chats.filter(isSpawnChat) : [];
   const spawnRows = showKindTabs ? buildSpawnChatRows(spawnChats, spawnCollapsed) : [];
@@ -336,7 +337,7 @@ export function WorkerChatsPanel({
     return (
       <div className="flex items-center gap-2 pt-2 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        会话加载中…
+        {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.3')}
       </div>
     );
   }
@@ -346,8 +347,7 @@ export function WorkerChatsPanel({
       <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
         <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>
-          当前无可见会话——仅可查看你所加入房间内的会话；Controller 版本未含会话端点或无该 Worker
-          访问权时同样显示此提示。
+          {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.4')}
         </span>
       </div>
     );
@@ -357,24 +357,24 @@ export function WorkerChatsPanel({
     return (
       <div className="flex items-center gap-2 rounded-md border border-red-300 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
         <Loader2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="flex-1">会话加载失败：{loadError}</span>
+        <span className="flex-1">{$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.5', loadError)}</span>
         <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void load()}>
           <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-          重试
+          {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.6')}
         </Button>
       </div>
     );
   }
 
   if (openId && detailState !== 'loading') {
-    // ── 详情视图 ──
+    // ── Detail view ──
     const msgs = detail?.messages ?? [];
     return (
       <div className="space-y-2 pt-2">
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => setOpenId(null)}>
             <ArrowLeft className="mr-1 h-3 w-3" aria-hidden="true" />
-            返回列表
+            {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.7')}
           </Button>
           <span className="truncate font-mono text-xs">{openId}</span>
           {chatStatus === 'running' && (
@@ -395,30 +395,30 @@ export function WorkerChatsPanel({
             onClick={() => void loadStatus(openId)}
           >
             <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-            刷新状态
+            {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.8')}
           </Button>
         </div>
 
         <div className="rounded-md border border-blue-200 bg-blue-50 p-2 text-xs text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
-          Agent 上下文视图——可能含压缩历史与未发送的工具调用/输出，与实发房间消息不同。
+          {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.9')}
         </div>
 
         {detailState === 'error' && (
           <div className="rounded-md border border-red-300 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
-            详情加载失败：{detailError}
+            {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.10', detailError)}
           </div>
         )}
 
         {detailState === 'hidden' && (
           <div className="rounded-md border border-border/60 bg-muted/30 px-2.5 py-2 text-xs text-muted-foreground">
-            该会话不可见（不在你的访问范围内，或 Controller 不再持有它）。
+            {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.11')}
           </div>
         )}
 
         {detailState === 'ready' && (
           <div className="max-h-[60vh] space-y-1.5 overflow-y-auto pr-1">
             {msgs.length === 0 && (
-              <p className="px-2 py-1 text-xs text-muted-foreground">该会话暂无消息。</p>
+              <p className="px-2 py-1 text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.12')}</p>
             )}
             {msgs.map((m, i) => {
               const blocks = Array.isArray(m.content)
@@ -457,13 +457,13 @@ export function WorkerChatsPanel({
     );
   }
 
-  // ── 列表视图 ──
+  // ── List view ──
   const listHeader = (
     <div className="flex items-center justify-between">
-      <p className="text-muted-foreground">会话（只读 · Agent 上下文）</p>
+      <p className="text-muted-foreground">{$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.13')}</p>
       <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void load()}>
         <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-        刷新
+        {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.14')}
       </Button>
     </div>
   );
@@ -472,7 +472,7 @@ export function WorkerChatsPanel({
     <div className="space-y-1">
       {list.length === 0 && (
         <p className="px-2 py-1 text-xs text-muted-foreground">
-          当前账号在此 Worker 的可见范围内没有会话（L2 仅自己所在房间）。
+          {$t('components.dashboard.sections.workers.worker-chats-panel.chatRows.1')}
         </p>
       )}
       {list.map((c) => (
@@ -488,10 +488,10 @@ export function WorkerChatsPanel({
               <span className="truncate text-xs font-medium">
                 {c.name || c.id.slice(0, 8)}
               </span>
-              {c.pinned && <Badge variant="secondary" className="h-4 px-1 text-xs">置顶</Badge>}
+              {c.pinned && <Badge variant="secondary" className="h-4 px-1 text-xs">{$t('components.dashboard.sections.workers.worker-chats-panel.chatRows.2')}</Badge>}
               {c.archived && (
                 <Badge variant="outline" className="h-4 px-1 text-xs text-muted-foreground">
-                  已归档
+                  {$t('components.dashboard.sections.workers.worker-chats-panel.chatRows.3')}
                 </Badge>
               )}
             </div>
@@ -510,7 +510,7 @@ export function WorkerChatsPanel({
     <div className="grid gap-1">
       {spawnRows.length === 0 && (
         <p className="rounded-md border border-border/60 bg-muted/30 px-2.5 py-2 text-xs text-muted-foreground">
-          暂无子代理会话（该 Worker 当前没有子代理会话）。
+          {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.15')}
         </p>
       )}
       {spawnRows.map(({ chat, depth, hasChildren }) => {
@@ -521,7 +521,7 @@ export function WorkerChatsPanel({
             key={rowKey}
             role="button"
             tabIndex={0}
-            aria-label={`查看会话 ${chat.session_id || chat.id}`}
+            aria-label={$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.16', chat.session_id || chat.id)}
             onClick={() => void openChat(chat.id)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
@@ -535,7 +535,7 @@ export function WorkerChatsPanel({
               <button
                 type="button"
                 aria-expanded={!collapsed}
-                aria-label="展开/收起子会话"
+                aria-label={$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.17')}
                 onClick={(e) => {
                   e.stopPropagation();
                   toggleSpawnCollapsed(rowKey);
@@ -558,10 +558,10 @@ export function WorkerChatsPanel({
                 <span className="truncate text-xs font-medium">
                   {chat.name || chat.id.slice(0, 8)}
                 </span>
-                {chat.pinned && <Badge variant="secondary" className="h-4 px-1 text-xs">置顶</Badge>}
+                {chat.pinned && <Badge variant="secondary" className="h-4 px-1 text-xs">{$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.18')}</Badge>}
                 {chat.archived && (
                   <Badge variant="outline" className="h-4 px-1 text-xs text-muted-foreground">
-                    已归档
+                    {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.19')}
                   </Badge>
                 )}
                 {chat.status && (
@@ -585,8 +585,8 @@ export function WorkerChatsPanel({
     </div>
   );
 
-  // 顶层双 tab：智能体会话（非 spawn）/ 子代理会话（spawn）——两个 tab 同一
-  // 数据面（运行时 /workers/{name}/chats），不重叠。
+  // Top-level dual tabs: agent chats (non-spawn) / subagent chats (spawn) — both tabs use the same
+  // data plane (runtime /workers/{name}/chats), with no overlap.
   if (showKindTabs) {
     return (
       <div className="pt-2">
@@ -603,10 +603,10 @@ export function WorkerChatsPanel({
         >
           <TabsList className="h-9 w-fit">
             <TabsTrigger value="agent" className="text-xs">
-              智能体会话 ({agentChats.length})
+              {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.20', agentChats.length)}
             </TabsTrigger>
             <TabsTrigger value="spawn" className="text-xs">
-              子代理会话 ({spawnChats.length})
+              {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.21', spawnChats.length)}
             </TabsTrigger>
           </TabsList>
           <TabsContent value="agent" className="space-y-2">

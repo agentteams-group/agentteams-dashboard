@@ -13,6 +13,7 @@
 
 import { ApiError, NetworkError, shortErrorMessage } from '@/lib/api-error';
 import { apiUrl, extractErrorDetail } from '@/lib/api-base';
+import { $t } from '@/lib/i18n';
 
 export type ConfigAppliedState =
   | 'applied'
@@ -93,10 +94,10 @@ export async function restartWorkerForConfig(workerName: string): Promise<Restar
  */
 export function describeRestartError(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.status === 404) return 'Worker 不存在或已被删除，请刷新列表后重试';
-    if (err.status === 409) return 'Worker 正在被其他操作更新，请稍后重试';
-    if (err.status === 503) return '当前部署模式不支持重启 Worker（需嵌入式模式）';
+    if (err.status === 404) return $t('lib.worker-config-apply.describeRestartError.1');
+    if (err.status === 409) return $t('lib.worker-config-apply.describeRestartError.2');
+    if (err.status === 503) return $t('lib.worker-config-apply.describeRestartError.3');
     return shortErrorMessage(err);
   }
-  return err instanceof Error ? err.message : '重启失败';
+  return err instanceof Error ? err.message : $t('lib.worker-config-apply.describeRestartError.4');
 }

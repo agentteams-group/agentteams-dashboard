@@ -16,6 +16,7 @@ import { INTERACTIVE_STATES_CLASS } from '@/lib/interaction-states';
 import { canOpenConversation, LEADER_ACCESS_LABELS } from './agent-conversations';
 import { TaskAttention, type ConversationAttention } from './conversation-switcher';
 import type { RoomInfo } from './room-info';
+import { $t } from '@/lib/i18n';
 
 function roomTypeIcon(type: RoomInfo['type']) {
   switch (type) {
@@ -30,7 +31,7 @@ function roomTypeIcon(type: RoomInfo['type']) {
     case 'human':
       return <UserCheck className="w-4 h-4 text-cyan-500" />;
     default:
-      // 12.15：通用房间用对话气泡（原先 Hash '#' 像是频道符——装验反馈）。
+      // 12.15: general rooms use a chat bubble (the former Hash '#' looked like a channel symbol: install-verification feedback).
       return <MessageSquare className="w-4 h-4 text-muted-foreground" />;
   }
 }
@@ -79,8 +80,8 @@ export function RoomListItem({
   const pendingCount = useHitlInboxStore((state) =>
     Object.values(state.confirmations).filter((item) => item.roomId === room.id).length,
   );
-  // 阶段名 → 语义色只走 PHASE_STATUS_TOKEN 一处（方案 v3 A-2）；认不出的阶段
-  // （旧服务端可能回别的词）给中性色，不替它编一个运行状态。
+  // Phase name → semantic color goes only through PHASE_STATUS_TOKEN (proposal v3 A-2); unrecognized phases
+  // (old servers may return other words) get a neutral color rather than an invented run state.
   const phaseToken = room.phase ? PHASE_STATUS_TOKEN[room.phase] : undefined;
   const accessible = canOpenConversation(room);
   const accessLabel = room.access && room.access !== 'joined' ? LEADER_ACCESS_LABELS[room.access] : undefined;
@@ -135,7 +136,7 @@ export function RoomListItem({
               </Badge>
             ) : null}
             <p className="text-xs text-muted-foreground truncate min-w-0">
-              {accessLabel || (teamList ? room.teamRole === 'admin' ? '管理员' : '成员' : room.lastMessagePreview || (room.agentRole === 'operations' ? '资源管理与日常运维' : room.agentRole === 'leader' ? '任务协调 · 与 Leader 私聊' : room.type === 'team' ? '团队协作群聊' : room.type === 'project' ? '项目协作群聊' : '暂无消息'))}
+              {accessLabel || (teamList ? room.teamRole === 'admin' ? $t('components.dashboard.sections.chat.room-list-item.RoomListItem.1') : $t('components.dashboard.sections.chat.room-list-item.RoomListItem.2') : room.lastMessagePreview || (room.agentRole === 'operations' ? $t('components.dashboard.sections.chat.room-list-item.RoomListItem.3') : room.agentRole === 'leader' ? $t('components.dashboard.sections.chat.room-list-item.RoomListItem.4') : room.type === 'team' ? $t('components.dashboard.sections.chat.room-list-item.RoomListItem.5') : room.type === 'project' ? $t('components.dashboard.sections.chat.room-list-item.RoomListItem.6') : $t('components.dashboard.sections.chat.room-list-item.RoomListItem.7')))}
             </p>
           </div>
           {(room.agentRole || teamList) && <TaskAttention counts={attention} pending={attentionPending} />}
@@ -145,8 +146,8 @@ export function RoomListItem({
             <Badge
               variant="secondary"
               className="h-4 px-1.5 text-xs"
-              aria-label={`${pendingCount} 条待处理`}
-              title={`${pendingCount} 条待处理`}
+              aria-label={$t('components.dashboard.sections.chat.room-list-item.RoomListItem.8', pendingCount)}
+              title={$t('components.dashboard.sections.chat.room-list-item.RoomListItem.9', pendingCount)}
             >
               {pendingCount}
             </Badge>
@@ -160,13 +161,13 @@ export function RoomListItem({
               }`}
               aria-label={
                 room.unreadHighlightCount
-                  ? `${room.unreadHighlightCount} 条 @提醒 · ${room.unreadCount} 条未读`
-                  : `${room.unreadCount} 条未读`
+                  ? $t('components.dashboard.sections.chat.room-list-item.RoomListItem.10', room.unreadHighlightCount, room.unreadCount)
+                  : $t('components.dashboard.sections.chat.room-list-item.RoomListItem.11', room.unreadCount)
               }
               title={
                 room.unreadHighlightCount
-                  ? `${room.unreadHighlightCount} 条 @提醒 · ${room.unreadCount} 条未读`
-                  : `${room.unreadCount} 条未读`
+                  ? $t('components.dashboard.sections.chat.room-list-item.RoomListItem.12', room.unreadHighlightCount, room.unreadCount)
+                  : $t('components.dashboard.sections.chat.room-list-item.RoomListItem.13', room.unreadCount)
               }
             />
           ) : null}

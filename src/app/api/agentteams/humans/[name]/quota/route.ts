@@ -5,7 +5,7 @@ import { enforceServerSideRbac } from '@/lib/server-auth';
 export const dynamic = 'force-dynamic';
 
 // GET /api/agentteams/humans/{name}/quota → controller GET /api/v1/humans/{name}/quota
-// { usedBytes, quotaBytes|null }；quotaBytes null = 无限制。
+// { usedBytes, quotaBytes|null }; quotaBytes null = unlimited.
 export async function GET(request: NextRequest, { params }: { params: Promise<{ name: string }> }) {
   const { name } = await params;
   return proxyToAgentTeams(
@@ -16,8 +16,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   );
 }
 
-// PUT /api/v1/humans/{name}/quota — admin only（controller 侧 403）：
-// { quotaBytes: N } 设配额，{ quotaBytes: null } 清除（无限制）。
+// PUT /api/v1/humans/{name}/quota — admin only (403 on the controller side):
+// { quotaBytes: N } sets the quota, { quotaBytes: null } clears it (unlimited).
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ name: string }> }) {
   const { name } = await params;
   const denied = await enforceServerSideRbac(request, 'update', 'team', name);

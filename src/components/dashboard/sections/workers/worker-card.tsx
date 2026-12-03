@@ -9,6 +9,7 @@ import { StatusDot } from '@/components/dashboard/status-dot';
 import { WorkerSessionName } from './worker-session-name';
 import { PhaseBadge, RuntimeBadge } from '@/components/dashboard/phase-badge';
 import type { WorkerResponse } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 function canSleep(worker: WorkerResponse): boolean {
   return worker.phase === 'Running' || worker.phase === 'Ready';
@@ -36,9 +37,9 @@ export function WorkerCard({
   index: number;
   isSelected: boolean;
   onToggleSelect: () => void;
-  /** 只读详情弹窗。 */
+  /** Read-only detail dialog. */
   onView: () => void;
-  /** 点击卡片其它区域 → 右侧详情抽屉。 */
+  /** Clicking elsewhere on the card → right-side detail drawer. */
   onOpenDrawer: () => void;
   onRestart: () => void;
   onWake: () => void;
@@ -64,7 +65,7 @@ export function WorkerCard({
         data-testid="worker-card"
         role="group"
         tabIndex={0}
-        aria-label={`打开 ${worker.name} 详情面板`}
+        aria-label={$t('components.dashboard.sections.workers.worker-card.WorkerCard.1', worker.name)}
         onClick={() => {
           if (!isDeleting) onOpenDrawer();
         }}
@@ -85,7 +86,7 @@ export function WorkerCard({
               className="absolute inset-x-3 top-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-1.5"
             >
               <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
-                删除中，等待 Controller 完成任务
+                {$t('components.dashboard.sections.workers.worker-card.WorkerCard.2')}
               </p>
               <div className="mt-1 h-1 overflow-hidden rounded-full bg-amber-500/20">
                 <div className="deleting-progress-indicator h-full w-2/5 rounded-full bg-amber-500" />
@@ -102,8 +103,8 @@ export function WorkerCard({
                   onToggleSelect();
                 }}
                 className="shrink-0"
-                title={isSelected ? '取消选择' : '选择'}
-                aria-label={isSelected ? '取消选择' : '选择'}
+                title={isSelected ? $t('components.dashboard.sections.workers.worker-card.WorkerCard.3') : $t('components.dashboard.sections.workers.worker-card.WorkerCard.4')}
+                aria-label={isSelected ? $t('components.dashboard.sections.workers.worker-card.WorkerCard.5') : $t('components.dashboard.sections.workers.worker-card.WorkerCard.6')}
                 aria-pressed={isSelected}
                 disabled={isDeleting}
               >
@@ -126,14 +127,14 @@ export function WorkerCard({
 
           <div className="mb-3 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
             <RuntimeBadge runtime={worker.runtime} />
-            <span className="shrink-0">团队</span>
-            <span className="truncate" title={worker.team}>{worker.team || '未分组'}</span>
+            <span className="shrink-0">{$t('components.dashboard.sections.workers.worker-card.WorkerCard.7')}</span>
+            <span className="truncate" title={worker.team}>{worker.team || $t('components.dashboard.sections.workers.worker-card.WorkerCard.8')}</span>
           </div>
           {worker.lastTaskSummary && (
             <p className="mb-3 truncate text-xs" title={worker.lastTaskSummary}>{worker.lastTaskSummary}</p>
           )}
           {worker.message && (
-            <p className="mb-3 text-xs text-amber-600 dark:text-amber-400">有运行提示，查看详情</p>
+            <p className="mb-3 text-xs text-amber-600 dark:text-amber-400">{$t('components.dashboard.sections.workers.worker-card.WorkerCard.9')}</p>
           )}
 
           <div className="flex items-center gap-1.5 mt-auto pt-3 border-t border-border">
@@ -147,11 +148,11 @@ export function WorkerCard({
               }}
             >
               <Eye className="w-3 h-3 mr-1" aria-hidden="true" />
-              详情
+              {$t('components.dashboard.sections.workers.worker-card.WorkerCard.10')}
             </Button>
-            <ResourceListMenu label={`${worker.name} 更多操作`} disabled={isDeleting} items={[
-              { label: '重启', onSelect: onRestart, disabled: isActionPending || isRestarting },
-              { label: sleeping ? '唤醒' : '休眠', onSelect: sleeping ? onWake : onSleep,
+            <ResourceListMenu label={$t('components.dashboard.sections.workers.worker-card.WorkerCard.11', worker.name)} disabled={isDeleting} items={[
+              { label: $t('components.dashboard.sections.workers.worker-card.WorkerCard.12'), onSelect: onRestart, disabled: isActionPending || isRestarting },
+              { label: sleeping ? $t('components.dashboard.sections.workers.worker-card.WorkerCard.13') : $t('components.dashboard.sections.workers.worker-card.WorkerCard.14'), onSelect: sleeping ? onWake : onSleep,
                 disabled: isActionPending || (!sleeping && !canSleep(worker)) },
             ]} />
           </div>

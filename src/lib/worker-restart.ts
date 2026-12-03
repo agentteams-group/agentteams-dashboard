@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { getAuthToken, getControllerUrl, proxyToAgentTeams } from '@/app/api/agentteams/proxy-helper';
+import { $t } from '@/lib/i18n';
 
 async function getControllerBaseUrl(): Promise<string> {
   return (
@@ -35,14 +36,14 @@ async function postWorkerAction(
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) {
-      return { ok: false, status: res.status, error: `${action} 失败 HTTP ${res.status}` };
+      return { ok: false, status: res.status, error: $t('lib.worker-restart.postWorkerAction.1', action, res.status) };
     }
     const body = (await res.json().catch(() => ({}))) as { phase?: string };
     return { ok: true, status: res.status, phase: body.phase };
   } catch (err) {
     return {
       ok: false,
-      error: `${action} 异常: ${err instanceof Error ? err.message : 'unknown'}`,
+      error: $t('lib.worker-restart.postWorkerAction.2', action, err instanceof Error ? err.message : 'unknown'),
     };
   }
 }
@@ -127,7 +128,7 @@ export async function restartWorkerForSkillReload(
     if (!finalWake.ok) {
       return {
         ok: false,
-        error: `重启后未能唤醒 Worker: ${lastWakeError}; ensure-ready: ${ensure.error}; final-wake: ${finalWake.error}`,
+        error: $t('lib.worker-restart.restartWorkerForSkillReload.1', lastWakeError, ensure.error, finalWake.error),
       };
     }
   }
@@ -154,6 +155,6 @@ export async function restartWorkerForSkillReload(
   return {
     ok: false,
     phase,
-    error: `Worker 重启后仍未就绪 (phase=${phase ?? 'unknown'})`,
+    error: $t('lib.worker-restart.restartWorkerForSkillReload.2', phase ?? 'unknown'),
   };
 }

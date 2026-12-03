@@ -74,6 +74,7 @@ import {
   type WorkerLoopCustomMode,
   type WorkerLoopModeInfo,
 } from '@/lib/qwenpaw-loops';
+import { $t } from '@/lib/i18n';
 
 type Banner = { kind: 'ok' | 'warn' | 'err' | 'info'; text: string };
 
@@ -200,7 +201,7 @@ export function QwenpawRuntimeConfigPanel({
     } catch (err) {
       setLoops(null);
       setCustoms(null);
-      setLoopsError(err instanceof Error ? err.message : '加载失败');
+      setLoopsError(err instanceof Error ? err.message : $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.1'));
     } finally {
       setLoopsLoading(false);
     }
@@ -286,7 +287,7 @@ export function QwenpawRuntimeConfigPanel({
       return;
     }
     if (Object.keys(result.diff).length === 0) {
-      setBanner({ kind: 'info', text: '无改动' });
+      setBanner({ kind: 'info', text: $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.2') });
       return;
     }
     setSaving(true);
@@ -310,8 +311,8 @@ export function QwenpawRuntimeConfigPanel({
       setBanner({
         kind: 'ok',
         text: result.diff.loop && memberKind === 'workers'
-          ? '已保存——loop 配置变更将通知团队 Leader；重启后生效'
-          : '已保存——重启后生效',
+          ? $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.3')
+          : $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.4'),
       });
       onChanged?.();
     } catch (err) {
@@ -333,7 +334,7 @@ export function QwenpawRuntimeConfigPanel({
       if (memberKind === 'managers') await agentteamsApi.restartManager(workerName);
       else await restartWorkerForConfig(workerName);
       setNeedsRestart(false);
-      setBanner({ kind: 'ok', text: '已发送重启，配置将重新加载' });
+      setBanner({ kind: 'ok', text: $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.5') });
       onChanged?.();
     } catch (err) {
       setBanner({ kind: 'err', text: describeRestartError(err) });
@@ -347,11 +348,11 @@ export function QwenpawRuntimeConfigPanel({
     const name = templateName.trim();
     const command = (templateCommand.trim() || name).replace(/^\/+/, '');
     if (!name) {
-      setLoopMessage({ kind: 'err', text: '模式名不可为空' });
+      setLoopMessage({ kind: 'err', text: $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.6') });
       return;
     }
     if ((customs ?? []).some((mode) => mode.slash_command === command)) {
-      setLoopMessage({ kind: 'err', text: 'slash 命令已被占用' });
+      setLoopMessage({ kind: 'err', text: $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.7') });
       return;
     }
     setCreating(true);
@@ -362,7 +363,7 @@ export function QwenpawRuntimeConfigPanel({
         buildCustomLoopFromTemplate({
           name,
           slashCommand: command,
-          description: templateDescription.trim() || '自定义 gate 管道（模板创建）',
+          description: templateDescription.trim() || $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.8'),
           template,
           enabledGates: templateGates,
         }),
@@ -372,10 +373,10 @@ export function QwenpawRuntimeConfigPanel({
       setTemplateName('');
       setTemplateCommand('');
       setTemplateDescription('');
-      setLoopMessage({ kind: 'ok', text: '已按模板创建自定义模式' });
+      setLoopMessage({ kind: 'ok', text: $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.9') });
       void loadLoops();
     } catch (err) {
-      setLoopMessage({ kind: 'err', text: err instanceof Error ? err.message : '保存失败' });
+      setLoopMessage({ kind: 'err', text: err instanceof Error ? err.message : $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.10') });
     } finally {
       setCreating(false);
     }
@@ -398,7 +399,7 @@ export function QwenpawRuntimeConfigPanel({
       if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('not an object');
       parsed = body as WorkerLoopCustomMode;
     } catch {
-      setLoopMessage({ kind: 'err', text: 'loop 不是合法 JSON' });
+      setLoopMessage({ kind: 'err', text: $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.11') });
       return;
     }
     setCreating(true);
@@ -407,10 +408,10 @@ export function QwenpawRuntimeConfigPanel({
       await createWorkerLoopCustom(workerName, parsed, memberKind);
       setRawCreateOpen(false);
       setNewJson('');
-      setLoopMessage({ kind: 'ok', text: '已创建' });
+      setLoopMessage({ kind: 'ok', text: $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.12') });
       void loadLoops();
     } catch (err) {
-      setLoopMessage({ kind: 'err', text: err instanceof Error ? err.message : '保存失败' });
+      setLoopMessage({ kind: 'err', text: err instanceof Error ? err.message : $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.13') });
     } finally {
       setCreating(false);
     }
@@ -423,10 +424,10 @@ export function QwenpawRuntimeConfigPanel({
       try {
         // PUT replaces the whole object; we hold the full GET payload.
         await updateWorkerLoopCustom(workerName, { ...mode, enabled }, memberKind);
-        setLoopMessage({ kind: 'ok', text: '已更新' });
+        setLoopMessage({ kind: 'ok', text: $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.14') });
         void loadLoops();
       } catch (err) {
-        setLoopMessage({ kind: 'err', text: err instanceof Error ? err.message : '保存失败' });
+        setLoopMessage({ kind: 'err', text: err instanceof Error ? err.message : $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.15') });
       } finally {
         setBusyId('');
       }
@@ -440,10 +441,10 @@ export function QwenpawRuntimeConfigPanel({
       setLoopMessage(null);
       try {
         await deleteWorkerLoopCustom(workerName, mode.id, memberKind);
-        setLoopMessage({ kind: 'ok', text: '已删除' });
+        setLoopMessage({ kind: 'ok', text: $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.16') });
         void loadLoops();
       } catch (err) {
-        setLoopMessage({ kind: 'err', text: err instanceof Error ? err.message : '保存失败' });
+        setLoopMessage({ kind: 'err', text: err instanceof Error ? err.message : $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.17') });
       } finally {
         setBusyId('');
       }
@@ -469,7 +470,7 @@ export function QwenpawRuntimeConfigPanel({
     return (
       <p className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        运行配置加载中…
+        {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.18')}
       </p>
     );
   }
@@ -479,10 +480,10 @@ export function QwenpawRuntimeConfigPanel({
       <div className="flex items-start gap-2 rounded-md border border-red-300 bg-red-50 p-3 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div className="min-w-0 flex-1 space-y-1">
-          <p>读取运行配置失败：{loadError}</p>
+          <p>{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.19', loadError)}</p>
           <Button variant="outline" size="sm" className="h-9 text-xs" onClick={() => void load()}>
             <RefreshCw className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-            重试
+            {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.20')}
           </Button>
         </div>
       </div>
@@ -517,16 +518,16 @@ export function QwenpawRuntimeConfigPanel({
     <div className="space-y-3">
       {!canWrite ? (
         <p className="rounded-md border border-blue-200 bg-blue-50 p-2 text-xs text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
-          只读：运行配置需要 L1 写权限（团队 Leader / 策略限制）
+          {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.21')}
         </p>
       ) : null}
 
       {banner ? renderBanner(banner) : null}
-      {loadError && config ? renderBanner({ kind: 'err', text: `刷新失败：${loadError}` }) : null}
+      {loadError && config ? renderBanner({ kind: 'err', text: $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.22', loadError) }) : null}
 
       {needsRestart ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
-          <span className="min-w-0 flex-1">已写入，重启后生效</span>
+          <span className="min-w-0 flex-1">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.23')}</span>
           <Button
             size="sm"
             className="h-11 shrink-0 px-4"
@@ -538,7 +539,7 @@ export function QwenpawRuntimeConfigPanel({
             ) : (
               <RotateCw className="mr-1 h-4 w-4" aria-hidden="true" />
             )}
-            立即重启
+            {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.24')}
           </Button>
         </div>
       ) : null}
@@ -546,89 +547,89 @@ export function QwenpawRuntimeConfigPanel({
       <Tabs defaultValue="basic">
         <TabsList className="h-auto w-full justify-start overflow-x-auto">
           <TabsTrigger value="basic" className="shrink-0 px-3 text-xs">
-            ReAct 智能体
+            {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.25')}
           </TabsTrigger>
           <TabsTrigger value="loop" className="shrink-0 px-3 text-xs">
-            智能体 Loop 设置
+            {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.26')}
           </TabsTrigger>
           <TabsTrigger value="retry" className="shrink-0 px-3 text-xs">
-            LLM 自动重试
+            {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.27')}
           </TabsTrigger>
           <TabsTrigger value="rate" className="shrink-0 px-3 text-xs">
-            LLM 并发限流
+            {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.28')}
           </TabsTrigger>
           <TabsTrigger value="ctx" className="shrink-0 px-3 text-xs">
-            上下文管理
+            {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.29')}
           </TabsTrigger>
           <TabsTrigger value="mem" className="shrink-0 px-3 text-xs">
-            长期记忆
+            {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.30')}
           </TabsTrigger>
         </TabsList>
 
-        {/* ── ReAct 智能体 ───────────────────────────────── */}
+        {/* ── ReAct agent ───────────────────────────────── */}
         <TabsContent value="basic">
           <SectionCard>
             <FieldRow
-              label="最大迭代"
-              hint="单次任务最大 LLM 迭代轮数。唯一编辑入口在 智能体 Loop 设置 → 迭代限制；此处只读展示。"
+              label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.31')}
+              hint={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.32')}
             >
               <span className="text-sm" data-testid="max-iters">
                 {String(gates.iterationMax ?? num(config.max_iters) ?? '-')}
               </span>
             </FieldRow>
-            <FieldRow label="最大输入长度" hint="Agent 保留的输入预算（max_input_length，≥1000 Token），并非模型的上下文窗口。请为输出和思考预留空间；修改此值不会扩大模型容量。">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.33')} hint={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.34')}>
               <Input
                 type="number"
                 min={1000}
-                aria-label="最大输入长度"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.35')}
                 className="h-9 w-40 font-mono text-sm"
                 disabled={noWrite}
                 value={valueOf('max_input_length', config.max_input_length)}
                 onChange={(event) => setEdit('max_input_length', event.target.value)}
               />
             </FieldRow>
-            <FieldRow label="Shell 超时" hint="单次 shell 命令超时（秒）。L1-only 键。">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.36')} hint={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.37')}>
               <Input
                 type="number"
                 min={1}
                 max={86400}
-                aria-label="Shell 超时"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.38')}
                 className="h-9 w-40 font-mono text-sm"
                 disabled={noWrite}
                 value={valueOf('shell_command_timeout', config.shell_command_timeout)}
                 onChange={(event) => setEdit('shell_command_timeout', event.target.value)}
               />
             </FieldRow>
-            <FieldRow label="Shell 可执行文件" hint="shell_command_executable；留空回退 $SHELL / /bin/sh。">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.39')} hint={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.40')}>
               <Input
-                aria-label="Shell 可执行文件"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.41')}
                 className="h-9 w-56 font-mono text-sm"
-                placeholder="默认（/bin/sh）"
+                placeholder={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.42')}
                 disabled={noWrite}
                 value={valueOf('shell_command_executable', config.shell_command_executable)}
                 onChange={(event) => setEdit('shell_command_executable', event.target.value)}
               />
             </FieldRow>
-            <FieldRow label="自动标题" hint="会话自动标题（auto_title_config.enabled）。L1-only 键。">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.43')} hint={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.44')}>
               <Switch
-                aria-label="自动标题"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.45')}
                 checked={boolOf('auto_title', asObject(config.auto_title_config).enabled === true)}
                 disabled={noWrite}
                 onCheckedChange={(checked) => setEdit('auto_title', checked)}
               />
             </FieldRow>
-            <FieldRow label="记忆后端" hint="memory_manager_backend：remelight=轻量本地记忆，adbpg=AnalyticDB PG。">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.46')} hint={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.47')}>
               <Select
                 value={valueOf('memory_manager_backend', config.memory_manager_backend || 'remelight')}
                 disabled={noWrite}
                 onValueChange={(next) => setEdit('memory_manager_backend', next)}
               >
-                <SelectTrigger aria-label="记忆后端" className="h-9 w-52 text-sm">
+                <SelectTrigger aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.48')} className="h-9 w-52 text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="remelight">remelight（轻量本地）</SelectItem>
-                  <SelectItem value="adbpg">adbpg（AnalyticDB PG）</SelectItem>
+                  <SelectItem value="remelight">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.49')}</SelectItem>
+                  <SelectItem value="adbpg">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.50')}</SelectItem>
                   {extraMemoryBackend ? (
                     <SelectItem value={extraMemoryBackend}>{extraMemoryBackend}</SelectItem>
                   ) : null}
@@ -638,19 +639,19 @@ export function QwenpawRuntimeConfigPanel({
           </SectionCard>
         </TabsContent>
 
-        {/* ── 智能体 Loop 设置 ───────────────────────────── */}
+        {/* ── Agent loop settings ───────────────────────────── */}
         <TabsContent value="loop">
           <div className="space-y-2">
-            <SectionCard title="Loop 模板">
+            <SectionCard title={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.51')}>
               <p className="mb-2 text-xs text-muted-foreground">
-                选择内置模板，或添加自己的（按模板生成自定义模式）。模板设计：QwenPaw 上游。
+                {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.52')}
               </p>
               <div className="mb-2 flex flex-wrap gap-1.5">
                 {Object.entries(LOOP_TEMPLATE_LABELS).map(([id, label]) => (
                   <button
                     key={id}
                     type="button"
-                    aria-label={`模板 ${label}`}
+                    aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.53', label)}
                     onClick={() => {
                       setTemplate(id);
                       const next: Record<string, boolean> = {};
@@ -666,7 +667,7 @@ export function QwenpawRuntimeConfigPanel({
                 ))}
               </div>
               {(LOOP_TEMPLATES[template] ?? []).length === 0 ? (
-                <p className="text-xs text-muted-foreground">空管道——创建后再逐个添加 gate（高级 JSON）。</p>
+                <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.54')}</p>
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {(LOOP_TEMPLATES[template] ?? []).map((gate) => (
@@ -691,28 +692,28 @@ export function QwenpawRuntimeConfigPanel({
                 onClick={() => setCreateOpen((prev) => !prev)}
               >
                 <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                按模板创建自定义模式
+                {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.55')}
               </Button>
               {createOpen ? (
                 <div className="mt-2 space-y-2 rounded-md border border-dashed p-2">
                   <Input
-                    aria-label="自定义 Loop 模式名"
+                    aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.56')}
                     className="h-9 text-sm"
                     placeholder="my-mode"
                     value={templateName}
                     onChange={(event) => setTemplateName(event.target.value)}
                   />
                   <Input
-                    aria-label="自定义 Loop slash 命令"
+                    aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.57')}
                     className="h-9 text-sm"
                     placeholder={templateName.trim() || 'custom-mode'}
                     value={templateCommand}
                     onChange={(event) => setTemplateCommand(event.target.value)}
                   />
                   <Input
-                    aria-label="自定义 Loop 描述"
+                    aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.58')}
                     className="h-9 text-sm"
-                    placeholder="自定义 gate 管道（模板创建）"
+                    placeholder={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.59')}
                     value={templateDescription}
                     onChange={(event) => setTemplateDescription(event.target.value)}
                   />
@@ -723,30 +724,30 @@ export function QwenpawRuntimeConfigPanel({
                     onClick={() => void createFromTemplate()}
                   >
                     {creating ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
-                    创建
+                    {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.60')}
                   </Button>
                 </div>
               ) : null}
             </SectionCard>
 
-            <SectionCard title="Default 模式 · gate 管道">
+            <SectionCard title={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.61')}>
               <div className="space-y-3">
                 <div className="rounded-md border p-2">
                   <div className="mb-1.5 flex items-center justify-between">
-                    <span className="text-xs font-medium">迭代限制</span>
+                    <span className="text-xs font-medium">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.62')}</span>
                     <Switch
-                      aria-label="启用迭代限制"
+                      aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.63')}
                       checked={boolOf('iteration_enabled', gates.iterationEnabled)}
                       disabled={noWrite}
                       onCheckedChange={(checked) => setEdit('iteration_enabled', checked)}
                     />
                   </div>
-                  <FieldRow label="最大迭代" hint="1..500；保存时同步 legacy max_iters。">
+                  <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.64')} hint={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.65')}>
                     <Input
                       type="number"
                       min={1}
                       max={500}
-                      aria-label="迭代上限"
+                      aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.66')}
                       className="h-9 w-36 font-mono text-sm"
                       disabled={noWrite}
                       value={valueOf('iteration_max', gates.iterationMax ?? 40)}
@@ -754,39 +755,39 @@ export function QwenpawRuntimeConfigPanel({
                     />
                   </FieldRow>
                   {gates.iterationMax === null ? (
-                    <p className="text-xs text-muted-foreground">未显式配置——显示运行时默认 40，保存后落库</p>
+                    <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.67')}</p>
                   ) : null}
                 </div>
 
                 <div className="rounded-md border p-2">
                   <div className="mb-1.5 flex items-center justify-between">
-                    <span className="text-xs font-medium">重复保护</span>
+                    <span className="text-xs font-medium">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.68')}</span>
                     <Switch
-                      aria-label="启用重复保护"
+                      aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.69')}
                       checked={boolOf('doom_enabled', gates.doomEnabled)}
                       disabled={noWrite}
                       onCheckedChange={(checked) => setEdit('doom_enabled', checked)}
                     />
                   </div>
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <FieldRow label="检测窗口" hint="≥2">
+                    <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.70')} hint="≥2">
                       <Input
                         type="number"
                         min={2}
-                        aria-label="重复检测窗口"
+                        aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.71')}
                         className="h-9 w-28 font-mono text-sm"
                         disabled={noWrite}
                         value={valueOf('doom_window', gates.doomWindow ?? '')}
                         onChange={(event) => setEdit('doom_window', event.target.value)}
                       />
                     </FieldRow>
-                    <FieldRow label="相似度阈值" hint="0..1">
+                    <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.72')} hint="0..1">
                       <Input
                         type="number"
                         min={0}
                         max={1}
                         step={0.05}
-                        aria-label="相似度阈值"
+                        aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.73')}
                         className="h-9 w-28 font-mono text-sm"
                         disabled={noWrite}
                         value={valueOf('doom_threshold', gates.doomThreshold ?? '')}
@@ -795,13 +796,13 @@ export function QwenpawRuntimeConfigPanel({
                     </FieldRow>
                   </div>
                   <div className="space-y-1.5">
-                    <p className="text-xs text-muted-foreground">干预规则</p>
+                    <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.74')}</p>
                     {stages.map((stage, index) => (
                       <div key={index} className="flex flex-wrap items-center gap-1.5">
                         <Input
                           type="number"
                           min={1}
-                          aria-label={`重复规则 ${index + 1} 重复次数`}
+                          aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.75', index + 1)}
                           className="h-8 w-20 font-mono text-xs"
                           disabled={noWrite}
                           value={stage.after}
@@ -827,20 +828,20 @@ export function QwenpawRuntimeConfigPanel({
                           }
                         >
                           <SelectTrigger
-                            aria-label={`重复规则 ${index + 1} 动作`}
+                            aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.76', index + 1)}
                             className="h-8 w-32 text-xs"
                           >
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="modify_prompt">注入提醒</SelectItem>
-                            <SelectItem value="stop">终止任务</SelectItem>
+                            <SelectItem value="modify_prompt">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.77')}</SelectItem>
+                            <SelectItem value="stop">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.78')}</SelectItem>
                           </SelectContent>
                         </Select>
                         <Input
-                          aria-label={`重复规则 ${index + 1} 提示词`}
+                          aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.79', index + 1)}
                           className="h-8 min-w-40 flex-1 text-xs"
-                          placeholder="提示词（注入提醒必填）"
+                          placeholder={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.80')}
                           disabled={noWrite}
                           value={stage.prompt}
                           onChange={(event) =>
@@ -856,7 +857,7 @@ export function QwenpawRuntimeConfigPanel({
                           variant="ghost"
                           size="sm"
                           className="h-8 px-2 text-xs text-red-600"
-                          aria-label={`移除重复规则 ${index + 1}`}
+                          aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.81', index + 1)}
                           disabled={noWrite}
                           onClick={() => setDoomStages(stages.filter((_, i) => i !== index))}
                         >
@@ -878,24 +879,24 @@ export function QwenpawRuntimeConfigPanel({
                       }
                     >
                       <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                      添加规则
+                      {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.82')}
                     </Button>
                   </div>
                 </div>
 
                 <div className="rounded-md border p-2">
                   <div className="mb-1.5 flex items-center justify-between">
-                    <span className="text-xs font-medium">完成质量检查</span>
+                    <span className="text-xs font-medium">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.83')}</span>
                     <Switch
-                      aria-label="启用完成质量检查"
+                      aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.84')}
                       checked={boolOf('rubric_enabled', gates.rubricEnabled)}
                       disabled={noWrite}
                       onCheckedChange={(checked) => setEdit('rubric_enabled', checked)}
                     />
                   </div>
-                  <FieldRow label="Rubric 提示词">
+                  <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.85')}>
                     <Textarea
-                      aria-label="Rubric 提示词"
+                      aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.86')}
                       rows={2}
                       className="min-h-16 w-full min-w-56 text-xs"
                       disabled={noWrite}
@@ -903,12 +904,12 @@ export function QwenpawRuntimeConfigPanel({
                       onChange={(event) => setEdit('rubric_prompt', event.target.value)}
                     />
                   </FieldRow>
-                  <FieldRow label="最大干预次数" hint="1..10">
+                  <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.87')} hint="1..10">
                     <Input
                       type="number"
                       min={1}
                       max={10}
-                      aria-label="Rubric 最大干预次数"
+                      aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.88')}
                       className="h-9 w-28 font-mono text-sm"
                       disabled={noWrite}
                       value={valueOf('rubric_interventions', gates.rubricInterventions ?? '')}
@@ -918,25 +919,25 @@ export function QwenpawRuntimeConfigPanel({
                 </div>
 
                 <div className="rounded-md border p-2">
-                  <p className="mb-1 text-xs font-medium">Goal 模式 · 内置参数</p>
+                  <p className="mb-1 text-xs font-medium">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.89')}</p>
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <FieldRow label="最大迭代" hint="1..500">
+                    <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.90')} hint="1..500">
                       <Input
                         type="number"
                         min={1}
                         max={500}
-                        aria-label="Goal 最大迭代"
+                        aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.91')}
                         className="h-9 w-28 font-mono text-sm"
                         disabled={noWrite}
                         value={valueOf('goal_max_iterations', gates.goalMaxIters ?? '')}
                         onChange={(event) => setEdit('goal_max_iterations', event.target.value)}
                       />
                     </FieldRow>
-                    <FieldRow label="词元预算">
+                    <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.92')}>
                       <Input
                         type="number"
                         min={1}
-                        aria-label="Goal 词元预算"
+                        aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.93')}
                         className="h-9 w-32 font-mono text-sm"
                         disabled={noWrite}
                         value={valueOf('goal_max_tokens', gates.goalMaxTokens ?? '')}
@@ -947,26 +948,26 @@ export function QwenpawRuntimeConfigPanel({
                 </div>
 
                 <div className="rounded-md border p-2">
-                  <p className="mb-1 text-xs font-medium">Mission 模式 · 内置参数</p>
+                  <p className="mb-1 text-xs font-medium">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.94')}</p>
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <FieldRow label="最大迭代" hint="1..100">
+                    <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.95')} hint="1..100">
                       <Input
                         type="number"
                         min={1}
                         max={100}
-                        aria-label="Mission 最大迭代"
+                        aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.96')}
                         className="h-9 w-28 font-mono text-sm"
                         disabled={noWrite}
                         value={valueOf('mission_max_iterations', gates.missionMaxIters ?? '')}
                         onChange={(event) => setEdit('mission_max_iterations', event.target.value)}
                       />
                     </FieldRow>
-                    <FieldRow label="每个 Story 最大重试次数" hint="0..10">
+                    <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.97')} hint="0..10">
                       <Input
                         type="number"
                         min={0}
                         max={10}
-                        aria-label="Mission 每个 Story 最大重试次数"
+                        aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.98')}
                         className="h-9 w-28 font-mono text-sm"
                         disabled={noWrite}
                         value={valueOf('mission_max_retries_per_story', gates.missionMaxRetries ?? '')}
@@ -974,9 +975,9 @@ export function QwenpawRuntimeConfigPanel({
                       />
                     </FieldRow>
                   </div>
-                  <FieldRow label="验证说明">
+                  <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.99')}>
                     <Input
-                      aria-label="Mission 验证说明"
+                      aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.100')}
                       className="h-9 w-full min-w-56 text-sm"
                       disabled={noWrite}
                       value={valueOf(
@@ -986,9 +987,9 @@ export function QwenpawRuntimeConfigPanel({
                       onChange={(event) => setEdit('mission_verify_instructions', event.target.value)}
                     />
                   </FieldRow>
-                  <FieldRow label="验证命令">
+                  <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.101')}>
                     <Input
-                      aria-label="Mission 验证命令"
+                      aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.102')}
                       className="h-9 w-full min-w-56 font-mono text-sm"
                       disabled={noWrite}
                       value={valueOf('mission_verify_command', gates.missionVerifyCommand)}
@@ -1009,12 +1010,12 @@ export function QwenpawRuntimeConfigPanel({
                     }}
                   >
                     {loopJsonOpen ? <ChevronDown className="mr-1 h-3 w-3" /> : <ChevronRight className="mr-1 h-3 w-3" />}
-                    高级：编辑整块 JSON
+                    {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.103')}
                   </Button>
                   {loopJsonOpen ? (
                     <div className="mt-2">
                       <Textarea
-                        aria-label="loop JSON"
+                        aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.194')}
                         rows={10}
                         className="min-h-40 w-full font-mono text-xs"
                         disabled={noWrite}
@@ -1022,7 +1023,7 @@ export function QwenpawRuntimeConfigPanel({
                         onChange={(event) => setLoopJson(event.target.value)}
                       />
                       <p className="mt-1 text-xs text-muted-foreground">
-                        loop 为整块替换语义——保存后整个 loop 对象以此 JSON 为准（覆盖上方 gate 编辑）；loop 变更将通知团队 Leader。
+                        {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.104')}
                       </p>
                     </div>
                   ) : null}
@@ -1030,7 +1031,7 @@ export function QwenpawRuntimeConfigPanel({
               </div>
             </SectionCard>
 
-            <SectionCard title="Loop 模式">
+            <SectionCard title={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.105')}>
               <div className="mb-1.5 flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
@@ -1039,7 +1040,7 @@ export function QwenpawRuntimeConfigPanel({
                   onClick={() => void loadLoops()}
                   disabled={loopsLoading}
                 >
-                  {loopsLoading ? '刷新中…' : '刷新'}
+                  {loopsLoading ? $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.106') : $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.107')}
                 </Button>
                 <div className="flex-1" />
                 <Button
@@ -1049,17 +1050,17 @@ export function QwenpawRuntimeConfigPanel({
                   onClick={() => setRawCreateOpen((prev) => !prev)}
                 >
                   <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                  粘贴 JSON 新建
+                  {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.108')}
                 </Button>
               </div>
               {loopMessage ? renderBanner(loopMessage) : null}
               {loopsError ? (
-                renderBanner({ kind: 'info', text: `loop 模式不可用：${loopsError}` })
+                renderBanner({ kind: 'info', text: $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.109', loopsError) })
               ) : (
                 <>
                   {loops ? (
                     <div className="mb-2">
-                      <p className="mb-1 text-xs text-muted-foreground">模式目录</p>
+                      <p className="mb-1 text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.110')}</p>
                       <div className="flex flex-wrap gap-1">
                         {loops.map((mode) => (
                           <Badge key={mode.id} variant="secondary" className="text-xs">
@@ -1070,9 +1071,9 @@ export function QwenpawRuntimeConfigPanel({
                       </div>
                     </div>
                   ) : null}
-                  <p className="mb-1 text-xs text-muted-foreground">自定义 Loop</p>
+                  <p className="mb-1 text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.111')}</p>
                   {customs && customs.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">该 Worker 暂无自定义 loop</p>
+                    <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.112')}</p>
                   ) : null}
                   {customs?.map((mode) => {
                     const modeGates = Array.isArray(mode.gates) ? mode.gates : [];
@@ -1083,7 +1084,7 @@ export function QwenpawRuntimeConfigPanel({
                         className="flex flex-wrap items-center gap-2 border-b border-border/40 py-1.5 text-xs last:border-0"
                       >
                         <Switch
-                          aria-label={`启用自定义 Loop ${mode.id}`}
+                          aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.113', mode.id)}
                           checked={mode.enabled === true}
                           disabled={busyId === mode.id}
                           onCheckedChange={(checked) => void toggleCustom(mode, checked)}
@@ -1094,14 +1095,14 @@ export function QwenpawRuntimeConfigPanel({
                           /{mode.slash_command}
                         </Badge>
                         <span className="text-xs text-muted-foreground">
-                          门禁 {modeGates.length} 个（启用 {enabledGates}）
+                          {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.114', modeGates.length, enabledGates)}
                         </span>
                         <div className="flex-1" />
                         <Button
                           size="sm"
                           variant="ghost"
                           className="h-8 px-2 text-xs text-red-600"
-                          aria-label={`删除自定义 Loop ${mode.id}`}
+                          aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.115', mode.id)}
                           disabled={busyId === mode.id}
                           onClick={() => void removeCustom(mode)}
                         >
@@ -1113,15 +1114,15 @@ export function QwenpawRuntimeConfigPanel({
                   {rawCreateOpen ? (
                     <div className="mt-2">
                       <Textarea
-                        aria-label="自定义 Loop JSON"
+                        aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.116')}
                         rows={8}
                         className="min-h-32 w-full font-mono text-xs"
-                        placeholder="新自定义 loop 完整 JSON（字段：id / name / slash_command / enabled / gates）"
+                        placeholder={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.117')}
                         value={newJson}
                         onChange={(event) => setNewJson(event.target.value)}
                       />
                       <p className="mt-1 text-xs text-muted-foreground">
-                        id 与 slash_command 须小写字母/数字/_/-；重名或 slash 冲突 409，管道校验失败 422。
+                        {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.118')}
                       </p>
                       <Button
                         size="sm"
@@ -1129,7 +1130,7 @@ export function QwenpawRuntimeConfigPanel({
                         disabled={creating}
                         onClick={() => void createFromJson()}
                       >
-                        创建
+                        {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.119')}
                       </Button>
                     </div>
                   ) : null}
@@ -1139,46 +1140,46 @@ export function QwenpawRuntimeConfigPanel({
           </div>
         </TabsContent>
 
-        {/* ── LLM 自动重试 ──────────────────────────────── */}
+        {/* ── LLM auto retry ──────────────────────────────── */}
         <TabsContent value="retry">
           <SectionCard>
-            <FieldRow label="启用自动重试" hint="LLM 调用失败（限流/超时/5xx）时自动重试。">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.120')} hint={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.121')}>
               <Switch
-                aria-label="启用自动重试"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.122')}
                 checked={boolOf('llm_retry_enabled', config.llm_retry_enabled === true)}
                 disabled={noWrite}
                 onCheckedChange={(checked) => setEdit('llm_retry_enabled', checked)}
               />
             </FieldRow>
-            <FieldRow label="最大重试次数" hint="llm_max_retries">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.123')} hint="llm_max_retries">
               <Input
                 type="number"
                 min={1}
-                aria-label="最大重试次数"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.124')}
                 className="h-9 w-36 font-mono text-sm"
                 disabled={noWrite || boolOf('llm_retry_enabled', config.llm_retry_enabled === true) === false}
                 value={valueOf('llm_max_retries', config.llm_max_retries)}
                 onChange={(event) => setEdit('llm_max_retries', event.target.value)}
               />
             </FieldRow>
-            <FieldRow label="退避基数（秒）" hint="第 n 次重试前等待 ≈ 基数 × 2^(n-1)">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.125')} hint={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.126')}>
               <Input
                 type="number"
                 min={0}
                 step={0.5}
-                aria-label="退避基数"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.127')}
                 className="h-9 w-36 font-mono text-sm"
                 disabled={noWrite || boolOf('llm_retry_enabled', config.llm_retry_enabled === true) === false}
                 value={valueOf('llm_backoff_base', config.llm_backoff_base)}
                 onChange={(event) => setEdit('llm_backoff_base', event.target.value)}
               />
             </FieldRow>
-            <FieldRow label="退避上限（秒）" hint="须 ≥ 退避基数">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.128')} hint={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.129')}>
               <Input
                 type="number"
                 min={0}
                 step={0.5}
-                aria-label="退避上限"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.130')}
                 className="h-9 w-36 font-mono text-sm"
                 disabled={noWrite || boolOf('llm_retry_enabled', config.llm_retry_enabled === true) === false}
                 value={valueOf('llm_backoff_cap', config.llm_backoff_cap)}
@@ -1188,27 +1189,27 @@ export function QwenpawRuntimeConfigPanel({
           </SectionCard>
         </TabsContent>
 
-        {/* ── LLM 并发限流（L1-only）────────────────────── */}
+        {/* ── LLM concurrency throttling (L1-only)────────────────────── */}
         <TabsContent value="rate">
           <SectionCard>
             {!canWrite ? (
               <p className="mb-2 text-xs text-muted-foreground">
-                L1-only 字段——需要 Controller 管理 token。
+                {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.131')}
               </p>
             ) : null}
-            <FieldRow label="LLM 并发上限" hint="llm_max_concurrent · 1..10000">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.132')} hint="llm_max_concurrent · 1..10000">
               <Input
                 type="number"
                 min={1}
                 max={10000}
-                aria-label="LLM 并发上限"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.133')}
                 className="h-9 w-36 font-mono text-sm"
                 disabled={noWrite}
                 value={valueOf('llm_max_concurrent', config.llm_max_concurrent)}
                 onChange={(event) => setEdit('llm_max_concurrent', event.target.value)}
               />
             </FieldRow>
-            <FieldRow label="LLM QPM" hint="每分钟请求上限，0=不限制">
+            <FieldRow label="LLM QPM" hint={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.134')}>
               <Input
                 type="number"
                 min={0}
@@ -1220,36 +1221,36 @@ export function QwenpawRuntimeConfigPanel({
                 onChange={(event) => setEdit('llm_max_qpm', event.target.value)}
               />
             </FieldRow>
-            <FieldRow label="限速等待（秒）" hint="触发限速时等待秒数">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.135')} hint={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.136')}>
               <Input
                 type="number"
                 min={0}
                 max={3600}
-                aria-label="限速等待"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.137')}
                 className="h-9 w-36 font-mono text-sm"
                 disabled={noWrite}
                 value={valueOf('llm_rate_limit_pause', config.llm_rate_limit_pause)}
                 onChange={(event) => setEdit('llm_rate_limit_pause', event.target.value)}
               />
             </FieldRow>
-            <FieldRow label="限速抖动（秒）" hint="限速等待的随机抖动">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.138')} hint={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.139')}>
               <Input
                 type="number"
                 min={0}
                 max={3600}
-                aria-label="限速抖动"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.140')}
                 className="h-9 w-36 font-mono text-sm"
                 disabled={noWrite}
                 value={valueOf('llm_rate_limit_jitter', config.llm_rate_limit_jitter)}
                 onChange={(event) => setEdit('llm_rate_limit_jitter', event.target.value)}
               />
             </FieldRow>
-            <FieldRow label="槽位获取超时（秒）" hint="llm_acquire_timeout">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.141')} hint="llm_acquire_timeout">
               <Input
                 type="number"
                 min={1}
                 max={3600}
-                aria-label="槽位获取超时"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.142')}
                 className="h-9 w-36 font-mono text-sm"
                 disabled={noWrite}
                 value={valueOf('llm_acquire_timeout', config.llm_acquire_timeout)}
@@ -1259,38 +1260,38 @@ export function QwenpawRuntimeConfigPanel({
           </SectionCard>
         </TabsContent>
 
-        {/* ── 上下文管理（L1-only）──────────────────────── */}
+        {/* ── Context management (L1-only)──────────────────────── */}
         <TabsContent value="ctx">
           <SectionCard>
             {!canWrite ? (
               <p className="mb-2 text-xs text-muted-foreground">
-                L1-only 字段——需要 Controller 管理 token。
+                {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.143')}
               </p>
             ) : null}
-            <FieldRow label="上下文后端" hint="context_manager_backend">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.144')} hint="context_manager_backend">
               <Select
                 value={valueOf('context_manager_backend', config.context_manager_backend || 'light')}
                 disabled={noWrite}
                 onValueChange={(next) => setEdit('context_manager_backend', next)}
               >
-                <SelectTrigger aria-label="上下文后端" className="h-9 w-48 text-sm">
+                <SelectTrigger aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.145')} className="h-9 w-48 text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="light">light（滚动上下文）</SelectItem>
+                  <SelectItem value="light">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.146')}</SelectItem>
                   {extraContextBackend ? (
                     <SelectItem value={extraContextBackend}>{extraContextBackend}</SelectItem>
                   ) : null}
                 </SelectContent>
               </Select>
             </FieldRow>
-            <FieldRow label="词元估算除数" hint="词元数 = 字符数 ÷ 该值">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.147')} hint={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.148')}>
               <Input
                 type="number"
                 min={0.5}
                 max={10000}
                 step={0.5}
-                aria-label="词元估算除数"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.149')}
                 className="h-9 w-32 font-mono text-sm"
                 disabled={noWrite}
                 value={valueOf(
@@ -1300,9 +1301,9 @@ export function QwenpawRuntimeConfigPanel({
                 onChange={(event) => setEdit('token_count_estimate_divisor', event.target.value)}
               />
             </FieldRow>
-            <FieldRow label="压缩启用" hint="context_compact_config.enabled">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.150')} hint="context_compact_config.enabled">
               <Switch
-                aria-label="压缩启用"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.151')}
                 checked={boolOf(
                   'context_compact_enabled',
                   asObject(asObject(config.light_context_config).context_compact_config).enabled === true,
@@ -1311,13 +1312,13 @@ export function QwenpawRuntimeConfigPanel({
                 onCheckedChange={(checked) => setEdit('context_compact_enabled', checked)}
               />
             </FieldRow>
-            <FieldRow label="压缩阈值比例" hint="(0,1)">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.152')} hint="(0,1)">
               <Input
                 type="number"
                 min={0.05}
                 max={0.99}
                 step={0.05}
-                aria-label="压缩阈值比例"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.153')}
                 className="h-9 w-32 font-mono text-sm"
                 disabled={noWrite}
                 value={valueOf(
@@ -1328,13 +1329,13 @@ export function QwenpawRuntimeConfigPanel({
                 onChange={(event) => setEdit('compact_threshold_ratio', event.target.value)}
               />
             </FieldRow>
-            <FieldRow label="保留阈值比例" hint="(0,1)">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.154')} hint="(0,1)">
               <Input
                 type="number"
                 min={0.05}
                 max={0.99}
                 step={0.05}
-                aria-label="保留阈值比例"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.155')}
                 className="h-9 w-32 font-mono text-sm"
                 disabled={noWrite}
                 value={valueOf(
@@ -1345,9 +1346,9 @@ export function QwenpawRuntimeConfigPanel({
                 onChange={(event) => setEdit('reserve_threshold_ratio', event.target.value)}
               />
             </FieldRow>
-            <FieldRow label="工具结果裁剪" hint="tool_result_pruning_config.enabled">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.156')} hint="tool_result_pruning_config.enabled">
               <Switch
-                aria-label="工具结果裁剪"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.157')}
                 checked={boolOf(
                   'pruning_enabled',
                   asObject(asObject(config.light_context_config).tool_result_pruning_config)
@@ -1357,12 +1358,12 @@ export function QwenpawRuntimeConfigPanel({
                 onCheckedChange={(checked) => setEdit('pruning_enabled', checked)}
               />
             </FieldRow>
-            <FieldRow label="近期保留条数" hint="pruning_recent_n">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.158')} hint="pruning_recent_n">
               <Input
                 type="number"
                 min={0}
                 max={100000}
-                aria-label="近期保留条数"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.159')}
                 className="h-9 w-32 font-mono text-sm"
                 disabled={noWrite}
                 value={valueOf(
@@ -1373,12 +1374,12 @@ export function QwenpawRuntimeConfigPanel({
                 onChange={(event) => setEdit('pruning_recent_n', event.target.value)}
               />
             </FieldRow>
-            <FieldRow label="旧消息上限（字节）" hint="pruning_old_msg_max_bytes">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.160')} hint="pruning_old_msg_max_bytes">
               <Input
                 type="number"
                 min={0}
                 max={1000000000}
-                aria-label="旧消息上限"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.161')}
                 className="h-9 w-36 font-mono text-sm"
                 disabled={noWrite}
                 value={valueOf(
@@ -1389,12 +1390,12 @@ export function QwenpawRuntimeConfigPanel({
                 onChange={(event) => setEdit('pruning_old_msg_max_bytes', event.target.value)}
               />
             </FieldRow>
-            <FieldRow label="近期消息上限（字节）" hint="pruning_recent_msg_max_bytes">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.162')} hint="pruning_recent_msg_max_bytes">
               <Input
                 type="number"
                 min={0}
                 max={1000000000}
-                aria-label="近期消息上限"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.163')}
                 className="h-9 w-36 font-mono text-sm"
                 disabled={noWrite}
                 value={valueOf(
@@ -1405,12 +1406,12 @@ export function QwenpawRuntimeConfigPanel({
                 onChange={(event) => setEdit('pruning_recent_msg_max_bytes', event.target.value)}
               />
             </FieldRow>
-            <FieldRow label="offload 保留天数" hint="offload_retention_days">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.164')} hint="offload_retention_days">
               <Input
                 type="number"
                 min={1}
                 max={3650}
-                aria-label="offload 保留天数"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.165')}
                 className="h-9 w-32 font-mono text-sm"
                 disabled={noWrite}
                 value={valueOf(
@@ -1421,9 +1422,9 @@ export function QwenpawRuntimeConfigPanel({
                 onChange={(event) => setEdit('offload_retention_days', event.target.value)}
               />
             </FieldRow>
-            <FieldRow label="裁剪豁免扩展名" hint="逗号分隔，如 .md, .json">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.166')} hint={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.167')}>
               <Input
-                aria-label="裁剪豁免扩展名"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.168')}
                 className="h-9 w-56 font-mono text-sm"
                 disabled={noWrite}
                 value={valueOf(
@@ -1436,9 +1437,9 @@ export function QwenpawRuntimeConfigPanel({
                 onChange={(event) => setEdit('exempt_file_extensions', event.target.value)}
               />
             </FieldRow>
-            <FieldRow label="裁剪豁免工具" hint="逗号分隔">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.169')} hint={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.170')}>
               <Input
-                aria-label="裁剪豁免工具"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.171')}
                 className="h-9 w-56 font-mono text-sm"
                 disabled={noWrite}
                 value={valueOf(
@@ -1454,64 +1455,64 @@ export function QwenpawRuntimeConfigPanel({
           </SectionCard>
         </TabsContent>
 
-        {/* ── 长期记忆 ─────────────────────────────────── */}
+        {/* ── Long-term memory ─────────────────────────────────── */}
         <TabsContent value="mem">
           <SectionCard>
-            <FieldRow label="记忆后端" hint="memory_manager_backend">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.172')} hint="memory_manager_backend">
               <Select
                 value={valueOf('memory_manager_backend', config.memory_manager_backend || 'remelight')}
                 disabled={noWrite}
                 onValueChange={(next) => setEdit('memory_manager_backend', next)}
               >
-                <SelectTrigger aria-label="长期记忆后端" className="h-9 w-52 text-sm">
+                <SelectTrigger aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.173')} className="h-9 w-52 text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="remelight">remelight（轻量本地）</SelectItem>
-                  <SelectItem value="adbpg">adbpg（AnalyticDB PG）</SelectItem>
+                  <SelectItem value="remelight">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.174')}</SelectItem>
+                  <SelectItem value="adbpg">{$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.175')}</SelectItem>
                   {extraMemoryBackend ? (
                     <SelectItem value={extraMemoryBackend}>{extraMemoryBackend}</SelectItem>
                   ) : null}
                 </SelectContent>
               </Select>
             </FieldRow>
-            <FieldRow label="压缩时摘要" hint="summarize_when_compact">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.176')} hint="summarize_when_compact">
               <Switch
-                aria-label="压缩时摘要"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.177')}
                 checked={boolOf('reme_summarize_when_compact', remeConfig.summarize_when_compact === true)}
                 disabled={noWrite}
                 onCheckedChange={(checked) => setEdit('reme_summarize_when_compact', checked)}
               />
             </FieldRow>
-            <FieldRow label="收件箱推送" hint="inbox_push_enabled">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.178')} hint="inbox_push_enabled">
               <Switch
-                aria-label="收件箱推送"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.179')}
                 checked={boolOf('reme_inbox_push_enabled', remeConfig.inbox_push_enabled === true)}
                 disabled={noWrite}
                 onCheckedChange={(checked) => setEdit('reme_inbox_push_enabled', checked)}
               />
             </FieldRow>
-            <FieldRow label="自动记忆间隔（分钟）" hint="auto_memory_interval · 1..1440">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.180')} hint="auto_memory_interval · 1..1440">
               <Input
                 type="number"
                 min={1}
                 max={1440}
-                aria-label="自动记忆间隔"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.181')}
                 className="h-9 w-32 font-mono text-sm"
                 disabled={noWrite}
                 value={valueOf('reme_auto_memory_interval', remeConfig.auto_memory_interval)}
                 onChange={(event) => setEdit('reme_auto_memory_interval', event.target.value)}
               />
             </FieldRow>
-            <FieldRow label="Dream 定时任务" hint="dream_cron_enabled + dream_cron（cron 表达式）">
+            <FieldRow label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.182')} hint={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.183')}>
               <Switch
-                aria-label="启用 Dream 定时任务"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.184')}
                 checked={boolOf('reme_dream_cron_enabled', remeConfig.dream_cron_enabled === true)}
                 disabled={noWrite}
                 onCheckedChange={(checked) => setEdit('reme_dream_cron_enabled', checked)}
               />
               <Input
-                aria-label="Dream cron 表达式"
+                aria-label={$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.185')}
                 className="h-9 w-40 font-mono text-sm"
                 placeholder="0 23 * * *"
                 disabled={noWrite}
@@ -1527,7 +1528,7 @@ export function QwenpawRuntimeConfigPanel({
                 className="h-auto p-0 text-xs"
                 onClick={() => setMemJsonOpen((prev) => !prev)}
               >
-                {memJsonOpen ? '隐藏配置 JSON' : '查看配置 JSON'}
+                {memJsonOpen ? $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.186') : $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.187')}
               </Button>
               {memJsonOpen ? (
                 <pre className="mt-1.5 max-h-44 overflow-auto rounded-md border bg-muted/30 p-2 font-mono text-xs break-all whitespace-pre-wrap">
@@ -1557,7 +1558,7 @@ export function QwenpawRuntimeConfigPanel({
           ) : (
             <Check className="mr-1 h-4 w-4" aria-hidden="true" />
           )}
-          保存改动
+          {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.188')}
         </Button>
         <Button
           variant="outline"
@@ -1566,7 +1567,7 @@ export function QwenpawRuntimeConfigPanel({
           onClick={handleReset}
         >
           <RefreshCw className="mr-1 h-4 w-4 -scale-x-100" aria-hidden="true" />
-          重置
+          {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.189')}
         </Button>
         <Button
           variant="ghost"
@@ -1575,15 +1576,15 @@ export function QwenpawRuntimeConfigPanel({
           onClick={() => void load()}
         >
           <RefreshCw className="mr-1 h-4 w-4" aria-hidden="true" />
-          刷新
+          {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.190')}
         </Button>
         {changedCount > 0 ? (
           <Badge variant="outline" className="ml-auto border-amber-500/50 text-xs text-amber-700 dark:text-amber-400">
-            已改 {changedCount} 项
+            {$t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.191', changedCount)}
           </Badge>
         ) : (
           <span className="ml-auto text-xs text-muted-foreground">
-            {etag ? `配置版本 ${etag.slice(0, 8)}` : 'QwenPaw 运行配置'}
+            {etag ? $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.192', etag.slice(0, 8)) : $t('components.dashboard.sections.workers.qwenpaw-runtime-config-panel.QwenpawRuntimeConfigPanel.193')}
           </span>
         )}
       </div>

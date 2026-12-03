@@ -1,3 +1,4 @@
+import { $t } from '@/lib/i18n';
 /**
  * Theme system types.
  *
@@ -39,10 +40,10 @@ export const FONT_FAMILY_STACKS: Record<ThemeFontFamily, string> = {
 };
 
 export const FONT_FAMILY_LABELS: Record<ThemeFontFamily, string> = {
-  geist: 'Geist（默认）',
-  system: '系统字',
-  serif: '衬线体',
-  mono: '等宽体',
+  get geist() { return $t('lib.theme.types.FONT_FAMILY_LABELS.1'); },
+  get system() { return $t('lib.theme.types.FONT_FAMILY_LABELS.2'); },
+  get serif() { return $t('lib.theme.types.FONT_FAMILY_LABELS.3'); },
+  get mono() { return $t('lib.theme.types.FONT_FAMILY_LABELS.4'); },
 };
 
 /** Special theme id that follows the OS prefers-color-scheme setting. */
@@ -145,48 +146,48 @@ export interface ColorGroup {
 }
 
 export const EDITABLE_COLOR_GROUPS: ColorGroup[] = [
-  { label: '核心颜色', keys: ['primary', 'primary-foreground', 'background', 'foreground'] },
-  { label: '表面颜色', keys: ['card', 'card-foreground', 'popover', 'popover-foreground'] },
-  { label: '辅助颜色', keys: ['secondary', 'secondary-foreground', 'muted', 'muted-foreground', 'accent', 'accent-foreground'] },
-  { label: '表单与边框', keys: ['border', 'input', 'ring', 'destructive', 'destructive-foreground'] },
-  { label: '侧边栏', keys: ['sidebar', 'sidebar-foreground', 'sidebar-primary', 'sidebar-primary-foreground', 'sidebar-accent', 'sidebar-accent-foreground', 'sidebar-border', 'sidebar-ring'] },
-  { label: '图表颜色', keys: ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'] },
+  { get label() { return $t('lib.theme.types.EDITABLE_COLOR_GROUPS.1'); }, keys: ['primary', 'primary-foreground', 'background', 'foreground'] },
+  { get label() { return $t('lib.theme.types.EDITABLE_COLOR_GROUPS.2'); }, keys: ['card', 'card-foreground', 'popover', 'popover-foreground'] },
+  { get label() { return $t('lib.theme.types.EDITABLE_COLOR_GROUPS.3'); }, keys: ['secondary', 'secondary-foreground', 'muted', 'muted-foreground', 'accent', 'accent-foreground'] },
+  { get label() { return $t('lib.theme.types.EDITABLE_COLOR_GROUPS.4'); }, keys: ['border', 'input', 'ring', 'destructive', 'destructive-foreground'] },
+  { get label() { return $t('lib.theme.types.EDITABLE_COLOR_GROUPS.5'); }, keys: ['sidebar', 'sidebar-foreground', 'sidebar-primary', 'sidebar-primary-foreground', 'sidebar-accent', 'sidebar-accent-foreground', 'sidebar-border', 'sidebar-ring'] },
+  { get label() { return $t('lib.theme.types.EDITABLE_COLOR_GROUPS.6'); }, keys: ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'] },
 ];
 
 /** Human-readable labels (zh) for editor controls. */
 export const EDITABLE_COLOR_LABELS: Record<EditableColorKey, string> = {
-  primary: '主色',
-  'primary-foreground': '主色前景',
-  background: '背景色',
-  foreground: '文字色',
-  card: '卡片背景',
-  'card-foreground': '卡片文字',
-  popover: '弹出层背景',
-  'popover-foreground': '弹出层文字',
-  secondary: '次要色',
-  'secondary-foreground': '次要前景',
-  muted: '弱化背景',
-  'muted-foreground': '次要文字',
-  accent: '强调色',
-  'accent-foreground': '强调前景',
-  destructive: '危险色',
-  'destructive-foreground': '危险前景',
-  border: '边框色',
-  input: '输入框色',
-  ring: '焦点环',
-  'chart-1': '图表 1',
-  'chart-2': '图表 2',
-  'chart-3': '图表 3',
-  'chart-4': '图表 4',
-  'chart-5': '图表 5',
-  sidebar: '侧边栏背景',
-  'sidebar-foreground': '侧边栏文字',
-  'sidebar-primary': '侧边栏主色',
-  'sidebar-primary-foreground': '侧边栏主前景',
-  'sidebar-accent': '侧边栏强调',
-  'sidebar-accent-foreground': '侧边栏强调前景',
-  'sidebar-border': '侧边栏边框',
-  'sidebar-ring': '侧边栏焦点环',
+  get primary() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.1'); },
+  get 'primary-foreground'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.2'); },
+  get background() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.3'); },
+  get foreground() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.4'); },
+  get card() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.5'); },
+  get 'card-foreground'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.6'); },
+  get popover() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.7'); },
+  get 'popover-foreground'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.8'); },
+  get secondary() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.9'); },
+  get 'secondary-foreground'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.10'); },
+  get muted() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.11'); },
+  get 'muted-foreground'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.12'); },
+  get accent() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.13'); },
+  get 'accent-foreground'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.14'); },
+  get destructive() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.15'); },
+  get 'destructive-foreground'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.16'); },
+  get border() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.17'); },
+  get input() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.18'); },
+  get ring() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.19'); },
+  get 'chart-1'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.20'); },
+  get 'chart-2'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.21'); },
+  get 'chart-3'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.22'); },
+  get 'chart-4'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.23'); },
+  get 'chart-5'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.24'); },
+  get sidebar() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.25'); },
+  get 'sidebar-foreground'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.26'); },
+  get 'sidebar-primary'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.27'); },
+  get 'sidebar-primary-foreground'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.28'); },
+  get 'sidebar-accent'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.29'); },
+  get 'sidebar-accent-foreground'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.30'); },
+  get 'sidebar-border'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.31'); },
+  get 'sidebar-ring'() { return $t('lib.theme.types.EDITABLE_COLOR_LABELS.32'); },
 };
 
 export interface RadiusBound {

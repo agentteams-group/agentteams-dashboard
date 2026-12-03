@@ -1,21 +1,21 @@
 import * as THREE from 'three';
 import type { G3DNodeInput, NodeVisual } from './types';
 
-// 自持点击层阈值——3D「点不动」根因修复。库（three-graph-renderer
-// Scene）鼠标拖拽判定无距离阈值：pointerdown 后任意 pointermove（1px 手抖
-// 即触发）置 isPointerDragging，pointerup 时 clickAfterDrag(false) 静默
-// 吞掉点击 → onNodeClick 不触发。容器自行判定「真点击」并手动 raycast
-// 节点拾取球反查命中（与库 hover 同一几何，手感一致）。
+// Own click-layer thresholds — root-cause fix for "3D can't be clicked". The library (three-graph-renderer
+// Scene) has no distance threshold for mouse drag detection: any pointermove after pointerdown (a 1px hand tremor
+// triggers it) sets isPointerDragging, and clickAfterDrag(false) on pointerup silently
+// swallows the click → onNodeClick doesn't fire. The container decides "real click" itself and manually raycasts
+// node pick spheres to resolve the hit (same geometry as library hover, consistent feel).
 const CLICK_TAP_MAX_MOVE_PX = 5;
 const CLICK_TAP_MAX_MS = 500;
 const CLICK_DEDUP_MS = 200;
 
-/** 容器级自持点击层（根因修复「3D 点不动」——库鼠标拖拽判定无距离
- * 阈值，1px 手抖即吞点击；见上方 CLICK_TAP_* 常量注释）。
- * 记录 pointerdown/up：位移 <5px 且 <500ms = 真点击 → raycast 节点
- * 拾取球（PICK 球，与库 hover 同一几何）反查命中 → onActivate。
- * 库监听同元素更早注册先派发：静止点击库已回调 → CLICK_DEDUP_MS
- * 窗口内跳过，双路不重复。返回清理函数（移除两个监听）。 */
+/** Container-level own click layer (root-cause fix for "3D can't be clicked" — the library's mouse drag detection has no distance
+ * threshold, so 1px hand tremor swallows clicks; see the CLICK_TAP_* constant comment above).
+ * Records pointerdown/up: displacement <5px and <500ms = real click → raycast node
+ * pick spheres (PICK spheres, same geometry as library hover) to resolve the hit → onActivate.
+ * Library listeners on the same element registered earlier fire first: for a still click the library already called back → skip within the CLICK_DEDUP_MS
+ * window so the two paths don't duplicate. Returns a cleanup function (removes both listeners). */
 export function attachSelfClickLayer(
   el: HTMLElement,
   refs: {
@@ -50,12 +50,12 @@ export function attachSelfClickLayer(
       moved > CLICK_TAP_MAX_MOVE_PX ||
       held > CLICK_TAP_MAX_MS
     )
-      return; // 真拖拽（旋转视角）/长按——不是点击
+      return; // real drag (rotating view)/long press — not a click
     if (
       performance.now() - refs.libClickRef.current.t <
       CLICK_DEDUP_MS
     )
-      return; // 库已派发（静止点击）
+      return; // library already dispatched (still click)
     const g = refs.graphRef.current;
     const cam = g?.camera?.() as
       | THREE.PerspectiveCamera

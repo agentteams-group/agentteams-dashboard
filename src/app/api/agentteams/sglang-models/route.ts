@@ -12,6 +12,7 @@
 // never break model selection.
 import { NextRequest, NextResponse } from 'next/server';
 import { backendAuthHeader, pickBackendUrl } from '@/lib/backend-config';
+import { $t } from '@/lib/i18n';
 
 const TIMEOUT_MS = 5000;
 
@@ -21,9 +22,9 @@ interface SglangModelsResponse {
   error?: string;
 }
 
-// 地址解析与其它后端同一条链：配置（内网/外网 + 失效切换工作缓存）> env。
-// 旧实现只读 env，setup 页保存的 SGLang 地址在模型列表上不生效。
-// 每次请求现读（不在模块加载时定值），测试可随时改 env / 配置文件。
+// Address resolution uses the same chain as other backends: config (internal/external + failover working cache) > env.
+// The old implementation read only env, so SGLang addresses saved on the setup page did not affect the model list.
+// Read on every request (not fixed at module load), so tests can change env / config files anytime.
 function readSglangUrl(): string {
   return (pickBackendUrl('sglang') || '').trim();
 }
@@ -67,15 +68,15 @@ export async function GET(_request: NextRequest) {
   try {
     const res = await fetch(normalizeModelsUrl(baseUrl), {
       signal: controller.signal,
-      // 逐地址覆盖凭据（SGLang 前的 Basic / Bearer 门）：命中保存的该地址才
-      // 注入；地址不匹配 → 空头，绝不把凭据发到别处。
+      // Per-address override credentials (Basic / Bearer door in front of SGLang): inject only when matching the saved address;
+      // mismatched address → empty headers, never send credentials elsewhere.
       headers: backendAuthHeader('sglang', baseUrl),
     });
     if (!res.ok) {
       const body: SglangModelsResponse = {
         enabled: true,
         models: [],
-        error: `SGLang responded with HTTP ${res.status}`,
+        error: $t('app.api.agentteams.sglang-models.route.GET.1', res.status),
       };
       return NextResponse.json(body, { status: 502 });
     }
@@ -86,7 +87,7 @@ export async function GET(_request: NextRequest) {
     const body: SglangModelsResponse = {
       enabled: true,
       models: [],
-      error: err instanceof Error ? err.message : 'Unknown error',
+      error: err instanceof Error ? err.message : $t('app.api.agentteams.sglang-models.route.GET.2'),
     };
     return NextResponse.json(body, { status: 503 });
   } finally {

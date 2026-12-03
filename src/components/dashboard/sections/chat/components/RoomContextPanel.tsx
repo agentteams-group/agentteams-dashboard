@@ -11,6 +11,7 @@ import { FilesBrowserPanel } from '../views/worker-files-panel';
 import { MembersPanel } from './MembersSidebar';
 import { RoomTasksPanel, type RoomTaskData } from './RoomTasksPanel';
 import { RoomContextTabs } from './RoomContextTabs';
+import { $t } from '@/lib/i18n';
 
 export type RoomContextTab = 'tasks' | 'members' | 'files' | 'thread';
 
@@ -39,9 +40,9 @@ interface RoomContextPanelProps {
 }
 
 /**
- * 房间右侧悬浮的上下文面板（320px）：任务/成员/文件/话题共用一条
- * tab 头与关闭按钮，数据全部来自 AgentTeams 底座（Matrix + Controller），
- * <lg 统一收成右侧抽屉 —— 不再出现宽度 208/320/256~600 三套侧栏。
+ * Context panel floating on the right of a room (320px): tasks/members/files/threads share one
+ * tab header and close button; all data comes from the AgentTeams base (Matrix + Controller);
+ * below lg it collapses into a right drawer — no more three sidebar widths of 208/320/256~600.
  */
 export function RoomContextPanel({
   canSend = true,
@@ -67,15 +68,15 @@ export function RoomContextPanel({
   showCloseButton = true,
 }: RoomContextPanelProps) {
   return (
-    <aside aria-label="会话上下文面板" className="pointer-events-auto absolute inset-y-0 right-0 z-40 flex w-80 max-w-[85%] flex-col overflow-hidden border-l border-border bg-card shadow-xl max-lg:fixed max-lg:max-w-[85vw]">
+    <aside aria-label={$t('components.dashboard.sections.chat.components.RoomContextPanel.RoomContextPanel.1')} className="pointer-events-auto absolute inset-y-0 right-0 z-40 flex w-80 max-w-[85%] flex-col overflow-hidden border-l border-border bg-card shadow-xl max-lg:fixed max-lg:max-w-[85vw]">
       <RoomContextTabs activeTab={activeTab} showMembers={showMembers} showTasks={showTasks} onTabChange={tab => { if (tab) onTabChange(tab); }} memberCount={roomMembers.length} threadCount={threadRoots.length}>
         {showCloseButton ? <Button
           variant="ghost"
           size="sm"
           className="ml-auto h-6 w-6 shrink-0 p-0"
           onClick={onClose}
-          title="关闭面板"
-          aria-label="关闭上下文面板"
+          title={$t('components.dashboard.sections.chat.components.RoomContextPanel.RoomContextPanel.2')}
+          aria-label={$t('components.dashboard.sections.chat.components.RoomContextPanel.RoomContextPanel.3')}
         >
           <PanelRightClose className="h-3.5 w-3.5" />
         </Button> : <span className="ml-auto w-6 shrink-0" />}
@@ -130,9 +131,9 @@ function ThreadList({
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
         <MessagesSquare className="h-8 w-8 text-muted-foreground/50" aria-hidden="true" />
-        <p className="text-xs font-medium">本空间暂无回复话题</p>
+        <p className="text-xs font-medium">{$t('components.dashboard.sections.chat.components.RoomContextPanel.ThreadList.1')}</p>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          在任意消息上使用「回复」开启话题，集中讨论同一项工作。
+          {$t('components.dashboard.sections.chat.components.RoomContextPanel.ThreadList.2')}
         </p>
       </div>
     );
@@ -152,7 +153,7 @@ function ThreadList({
               {memberMap?.[root.sender] ?? root.senderShort}
             </span>
             <span className="shrink-0 font-mono text-xs text-muted-foreground">
-              {root.replyCount} 条回复
+              {root.replyCount}{$t('components.dashboard.sections.chat.components.RoomContextPanel.ThreadList.3')}
             </span>
           </span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">

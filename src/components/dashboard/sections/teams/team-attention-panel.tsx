@@ -25,6 +25,7 @@ import { isUnsupportedEndpointError, loadErrorMessage } from '@/lib/api-error';
 import { openChatRoom } from '@/lib/open-chat-room';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { useSectionStore } from '@/lib/section-store';
+import { $t } from '@/lib/i18n';
 
 type LoadState =
   | { kind: 'idle' }
@@ -39,10 +40,10 @@ const POLL_MS = 15_000;
 function formatRelativeTime(timestamp: number): string {
   if (!Number.isFinite(timestamp)) return '';
   const diff = Date.now() - timestamp;
-  if (diff < 60000) return `${Math.max(1, Math.floor(diff / 1000))}秒前`;
-  if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`;
-  if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`;
-  return `${Math.floor(diff / 86400000)}天前`;
+  if (diff < 60000) return $t('components.dashboard.sections.teams.team-attention-panel.formatRelativeTime.1', Math.max(1, Math.floor(diff / 1000)));
+  if (diff < 3600000) return $t('components.dashboard.sections.teams.team-attention-panel.formatRelativeTime.2', Math.floor(diff / 60000));
+  if (diff < 86400000) return $t('components.dashboard.sections.teams.team-attention-panel.formatRelativeTime.3', Math.floor(diff / 3600000));
+  return $t('components.dashboard.sections.teams.team-attention-panel.formatRelativeTime.4', Math.floor(diff / 86400000));
 }
 
 /**
@@ -63,30 +64,30 @@ function AttentionRow({ item }: { item: TeamAttentionItem }) {
     <>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="truncate font-medium">
-          {item.kind || '提问'}
-          {item.options?.length ? ` · ${item.options.length} 个选项` : ''}
-          {item.freeform ? ' · 自由回答' : ''}
+          {item.kind || $t('components.dashboard.sections.teams.team-attention-panel.AttentionRow.1')}
+          {item.options?.length ? $t('components.dashboard.sections.teams.team-attention-panel.AttentionRow.2', item.options.length) : ''}
+          {item.freeform ? $t('components.dashboard.sections.teams.team-attention-panel.AttentionRow.3') : ''}
         </span>
         <span className="whitespace-nowrap text-xs text-muted-foreground">
           {formatRelativeTime(Date.parse(item.requestedAt))}
         </span>
       </div>
       <div className="mt-0.5 truncate text-xs text-muted-foreground">
-        {item.question || '（无问题文本）'}
+        {item.question || $t('components.dashboard.sections.teams.team-attention-panel.AttentionRow.4')}
       </div>
       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
         <span className="truncate font-mono">{item.projectId || '-'}</span>
         <span className="truncate font-mono">· {item.taskId}</span>
         {item.overdue && pending && (
-          <span className="text-red-600 dark:text-red-400">· 已超时</span>
+          <span className="text-red-600 dark:text-red-400">{$t('components.dashboard.sections.teams.team-attention-panel.AttentionRow.5')}</span>
         )}
-        {item.resolved && <span className="text-emerald-600 dark:text-emerald-400">· 已处理</span>}
+        {item.resolved && <span className="text-emerald-600 dark:text-emerald-400">{$t('components.dashboard.sections.teams.team-attention-panel.AttentionRow.6')}</span>}
         {item.notified === null && pending && (
-          <span className="text-amber-600 dark:text-amber-400">· 未通知</span>
+          <span className="text-amber-600 dark:text-amber-400">{$t('components.dashboard.sections.teams.team-attention-panel.AttentionRow.7')}</span>
         )}
         {item.notified && item.notified.gaps.length > 0 && (
           <span className="text-amber-600 dark:text-amber-400">
-            · 通知缺口 {item.notified.gaps.length}
+            {$t('components.dashboard.sections.teams.team-attention-panel.AttentionRow.8', item.notified.gaps.length)}
           </span>
         )}
       </div>
@@ -156,7 +157,7 @@ export function TeamAttentionPanel({
           if (isUnsupportedEndpointError(e)) {
             setState({ kind: 'not-deployed' });
           } else {
-            setState({ kind: 'error', message: loadErrorMessage(e, '团队待决策加载失败') });
+            setState({ kind: 'error', message: loadErrorMessage(e, $t('components.dashboard.sections.teams.team-attention-panel.run.1')) });
           }
         })
         .finally(() => {
@@ -177,19 +178,19 @@ export function TeamAttentionPanel({
   const count = unresolved.length;
   const truncated = state.kind === 'ok' && state.data.truncated;
 
-  let listBody: ReactNode = <span className="text-muted-foreground">加载中…</span>;
+  let listBody: ReactNode = <span className="text-muted-foreground">{$t('components.dashboard.sections.teams.team-attention-panel.TeamAttentionPanel.1')}</span>;
   if (state.kind === 'error') {
     listBody = <span className="text-muted-foreground">{state.message}</span>;
   } else if (state.kind === 'not-deployed') {
     listBody = (
       <span className="text-muted-foreground">
-        团队待决策端点未部署——Controller 升级到含团队 attention 收件箱（上游 #1503）的版本后这里会聚合
+        {$t('components.dashboard.sections.teams.team-attention-panel.TeamAttentionPanel.2')}
       </span>
     );
   } else if (state.kind === 'ok' && items.length === 0) {
     listBody = (
       <span className="text-muted-foreground">
-        暂无待决策——团队成员发起审批/决策/升级请求后这里会聚合
+        {$t('components.dashboard.sections.teams.team-attention-panel.TeamAttentionPanel.3')}
       </span>
     );
   } else if (state.kind === 'ok') {
@@ -203,7 +204,7 @@ export function TeamAttentionPanel({
         ))}
         {truncated && (
           <span className="block pt-1 text-xs text-muted-foreground">
-            还有更多匹配项——收件箱按上限截断，缩小范围请到项目视图查看
+            {$t('components.dashboard.sections.teams.team-attention-panel.TeamAttentionPanel.4')}
           </span>
         )}
       </>
@@ -223,7 +224,7 @@ export function TeamAttentionPanel({
           <ChevronRight className="h-3.5 w-3.5" />
         )}
         <Inbox className="h-3.5 w-3.5" />
-        <span>团队待决策</span>
+        <span>{$t('components.dashboard.sections.teams.team-attention-panel.TeamAttentionPanel.5')}</span>
         {count > 0 ? (
           <span className="rounded-full bg-sky-500/15 px-1.5 text-xs text-sky-700 dark:text-sky-300">
             {count}
@@ -232,7 +233,7 @@ export function TeamAttentionPanel({
         {overdue.length > 0 ? (
           <span className="flex items-center gap-0.5 rounded-full bg-red-500/15 px-1.5 text-xs text-red-700 dark:text-red-300">
             <AlertTriangle className="h-3 w-3" />
-            超时 {overdue.length}
+            {$t('components.dashboard.sections.teams.team-attention-panel.TeamAttentionPanel.6', overdue.length)}
           </span>
         ) : null}
       </button>

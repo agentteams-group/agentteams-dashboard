@@ -1,7 +1,7 @@
 'use client';
 
-// LLM 调优字段的共享展示组件（#146 缺口 3）。Worker 面板与团队默认共用，
-// 保证两处入口的字段顺序、单位、默认值提示与校验一致。
+// Shared presentation components for LLM tuning fields (#146 gap 3). Used by the Worker panel and team defaults,
+// ensuring consistent field order, units, default hints and validation at both entry points.
 
 import { Input } from '@/components/ui/input';
 import {
@@ -12,6 +12,7 @@ import {
   type LlmTuningKey,
   type LlmTuningRecord,
 } from '@/lib/llm-tuning';
+import { $t } from '@/lib/i18n';
 
 const GROUP_ORDER: readonly LlmTuningGroup[] = ['startup', 'stream'];
 
@@ -41,7 +42,7 @@ export function LlmTuningFields({
                 <label key={field.key} className="space-y-1">
                   <span className="text-xs text-muted-foreground">
                     {field.label}
-                    {field.unit ? `（${field.unit}）` : ''}
+                    {field.unit ? $t('components.dashboard.sections.workers.llm-tuning-fields.LlmTuningFields.1', field.unit) : ''}
                   </span>
                   <Input
                     id={`${idPrefix}-${field.key}`}
@@ -51,7 +52,7 @@ export function LlmTuningFields({
                     disabled={disabled}
                     aria-invalid={invalid}
                     className="h-8 text-xs font-mono"
-                    placeholder={field.registryDefault ? `默认 ${field.registryDefault}` : '默认'}
+                    placeholder={field.registryDefault ? $t('components.dashboard.sections.workers.llm-tuning-fields.LlmTuningFields.2', field.registryDefault) : $t('components.dashboard.sections.workers.llm-tuning-fields.LlmTuningFields.3')}
                     value={value}
                     onChange={(e) => onChange(field.key, e.target.value)}
                   />

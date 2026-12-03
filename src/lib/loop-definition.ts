@@ -1,16 +1,17 @@
+import { $t } from '@/lib/i18n';
 /**
- * Loop definition model (PRD F5.2/F5.3/F5.5, §7.1 对象模型).
+ * Loop definition model (PRD F5.2/F5.3/F5.5, §7.1 object model).
  *
- * 循环 = 可发布、可复用、带条件退回的 Agent 工作流定义；执行永远由上游
- * Controller 承载，Dashboard 只做定义/发布/视图/复用（D6 决策）。
+ * Loop = a publishable, reusable Agent workflow definition with conditional send-back; execution is always hosted by the upstream
+ * Controller, the Dashboard only does definition/publish/view/reuse (decision D6).
  *
- * 状态机（§7.2）：draft → published → archived；已发布版本不可变，
- * 修改生成新草稿/新版本；发布与回滚仅管理员。
+ * State machine (§7.2): draft → published → archived; published versions are immutable,
+ * modification creates a new draft/new version; publish and rollback are admin only.
  *
- * 存储（§8.3 Stateless 兼容）：Matrix 房间状态事件
- * `com.agentteams.loop.definition`（stateKey = `loop:<id>:v<version>`，
- * 历史天然不覆盖）+ JSON 导出/导入（G3：上游 loops 写 API 未接通时的
- * 降级载体与模板分发通道）。
+ * Storage (§8.3 Stateless compatible): Matrix room state events
+ * `com.agentteams.loop.definition` (stateKey = `loop:<id>:v<version>`,
+ * history naturally not overwritten) + JSON export/import (G3: degraded carrier and template distribution channel
+ * while the upstream loops write API is not wired up).
  */
 
 export type LoopNodeType = 'start' | 'agent' | 'human' | 'review' | 'condition' | 'end';
@@ -19,9 +20,9 @@ export interface LoopNode {
   id: string;
   type: LoopNodeType;
   label: string;
-  /** agent 节点：责任 Agent（worker 名）。 */
+  /** agent node: responsible Agent (worker name). */
   assignee?: string;
-  /** 审查节点：通过判定流向的下游 id（退回路由见 edges 的 conditional）。 */
+  /** Review node: downstream id taken on pass (send-back routing: see conditional in edges). */
   description?: string;
 }
 
@@ -29,14 +30,14 @@ export interface LoopEdge {
   id: string;
   source: string;
   target: string;
-  /** 条件边 = 退回路由（F5.2：单一退回维度，R2 范围控制）。 */
+  /** Conditional edge = send-back route (F5.2: single send-back dimension, R2 scope control). */
   conditional?: boolean;
-  /** 条件边标注（如「不通过退回实现」）。 */
+  /** Conditional edge label (e.g. "fail, return to implementation"). */
   label?: string;
 }
 
 export interface LoopDefinition {
-  /** 稳定 id（发布后不变；版本递增）。 */
+  /** Stable id (unchanged after publish; version increments). */
   id: string;
   name: string;
   description?: string;
@@ -44,9 +45,9 @@ export interface LoopDefinition {
   status: 'draft' | 'published' | 'archived' | 'rolled_back';
   nodes: LoopNode[];
   edges: LoopEdge[];
-  /** 画布位置快照（F5.2 手动微调持久化；缺省用自动初排）。 */
+  /** Canvas position snapshot (persists F5.2 manual tweaks; auto layout by default). */
   layout?: Record<string, { x: number; y: number }>;
-  /** 发布元数据（draft 时缺省）。 */
+  /** Publish metadata (absent for draft). */
   publishedBy?: string;
   publishedAt?: number;
   updatedBy?: string;
@@ -55,20 +56,20 @@ export interface LoopDefinition {
 
 export const LOOP_STATE_EVENT = 'com.agentteams.loop.definition';
 
-/** 内置模板（F5.5：≥5 个）。一键实例化为草稿。 */
+/** Built-in templates (F5.5: ≥5). One click instantiates a draft. */
 export const LOOP_TEMPLATES: Array<Omit<LoopDefinition, 'version' | 'status' | 'updatedAt'>> = [
   {
     id: 'tpl-product-page',
-    name: '产品介绍页生产线',
-    description: '架构 ∥ 视觉 → 实现 → 内容 → 审查（不通过退回实现）',
+    get name() { return $t('lib.loop-definition.LOOP_TEMPLATES.1'); },
+    get description() { return $t('lib.loop-definition.LOOP_TEMPLATES.2'); },
     nodes: [
-      { id: 'start', type: 'start', label: '开始' },
-      { id: 'arch', type: 'agent', label: '架构设计', assignee: 'arch-bot' },
-      { id: 'visual', type: 'agent', label: '视觉设计', assignee: 'vision-bot' },
-      { id: 'build', type: 'agent', label: '页面实现', assignee: 'dev-bot' },
-      { id: 'content', type: 'agent', label: '内容填充', assignee: 'content-bot' },
-      { id: 'review', type: 'review', label: '集成审查', assignee: 'review-bot' },
-      { id: 'end', type: 'end', label: '结束' },
+      { id: 'start', type: 'start', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.3'); } },
+      { id: 'arch', type: 'agent', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.4'); }, assignee: 'arch-bot' },
+      { id: 'visual', type: 'agent', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.5'); }, assignee: 'vision-bot' },
+      { id: 'build', type: 'agent', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.6'); }, assignee: 'dev-bot' },
+      { id: 'content', type: 'agent', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.7'); }, assignee: 'content-bot' },
+      { id: 'review', type: 'review', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.8'); }, assignee: 'review-bot' },
+      { id: 'end', type: 'end', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.9'); } },
     ],
     edges: [
       { id: 'e1', source: 'start', target: 'arch' },
@@ -78,43 +79,43 @@ export const LOOP_TEMPLATES: Array<Omit<LoopDefinition, 'version' | 'status' | '
       { id: 'e5', source: 'build', target: 'content' },
       { id: 'e6', source: 'content', target: 'review' },
       { id: 'e7', source: 'review', target: 'end' },
-      { id: 'e8', source: 'review', target: 'build', conditional: true, label: '不通过退回实现' },
+      { id: 'e8', source: 'review', target: 'build', conditional: true, get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.10'); } },
     ],
   },
   {
     id: 'tpl-code-review',
-    name: '代码审查流水线',
-    description: '静态检查 → 人工复核 → 修复（条件退回）→ 合入',
+    get name() { return $t('lib.loop-definition.LOOP_TEMPLATES.11'); },
+    get description() { return $t('lib.loop-definition.LOOP_TEMPLATES.12'); },
     nodes: [
-      { id: 'start', type: 'start', label: '开始' },
-      { id: 'lint', type: 'agent', label: '静态检查', assignee: 'lint-bot' },
-      { id: 'human', type: 'human', label: '人工复核' },
-      { id: 'fix', type: 'agent', label: '问题修复', assignee: 'dev-bot' },
-      { id: 'recheck', type: 'review', label: '复查', assignee: 'review-bot' },
-      { id: 'end', type: 'end', label: '结束' },
+      { id: 'start', type: 'start', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.13'); } },
+      { id: 'lint', type: 'agent', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.14'); }, assignee: 'lint-bot' },
+      { id: 'human', type: 'human', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.15'); } },
+      { id: 'fix', type: 'agent', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.16'); }, assignee: 'dev-bot' },
+      { id: 'recheck', type: 'review', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.17'); }, assignee: 'review-bot' },
+      { id: 'end', type: 'end', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.18'); } },
     ],
     edges: [
       { id: 'e1', source: 'start', target: 'lint' },
       { id: 'e2', source: 'lint', target: 'human' },
-      { id: 'e3', source: 'human', target: 'fix', conditional: true, label: '有问题' },
+      { id: 'e3', source: 'human', target: 'fix', conditional: true, get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.19'); } },
       { id: 'e4', source: 'human', target: 'end' },
       { id: 'e5', source: 'fix', target: 'recheck' },
       { id: 'e6', source: 'recheck', target: 'end' },
-      { id: 'e7', source: 'recheck', target: 'fix', conditional: true, label: '仍有问题' },
+      { id: 'e7', source: 'recheck', target: 'fix', conditional: true, get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.20'); } },
     ],
   },
   {
     id: 'tpl-data-report',
-    name: '数据分析报告',
-    description: '取数 → 清洗 → 分析 → 报告 → 评审',
+    get name() { return $t('lib.loop-definition.LOOP_TEMPLATES.21'); },
+    get description() { return $t('lib.loop-definition.LOOP_TEMPLATES.22'); },
     nodes: [
-      { id: 'start', type: 'start', label: '开始' },
-      { id: 'fetch', type: 'agent', label: '取数', assignee: 'data-bot' },
-      { id: 'clean', type: 'agent', label: '清洗', assignee: 'data-bot' },
-      { id: 'analyze', type: 'agent', label: '分析', assignee: 'analyst-bot' },
-      { id: 'report', type: 'agent', label: '报告生成', assignee: 'writer-bot' },
-      { id: 'review', type: 'review', label: '评审', assignee: 'review-bot' },
-      { id: 'end', type: 'end', label: '结束' },
+      { id: 'start', type: 'start', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.23'); } },
+      { id: 'fetch', type: 'agent', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.24'); }, assignee: 'data-bot' },
+      { id: 'clean', type: 'agent', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.25'); }, assignee: 'data-bot' },
+      { id: 'analyze', type: 'agent', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.26'); }, assignee: 'analyst-bot' },
+      { id: 'report', type: 'agent', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.27'); }, assignee: 'writer-bot' },
+      { id: 'review', type: 'review', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.28'); }, assignee: 'review-bot' },
+      { id: 'end', type: 'end', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.29'); } },
     ],
     edges: [
       { id: 'e1', source: 'start', target: 'fetch' },
@@ -123,19 +124,19 @@ export const LOOP_TEMPLATES: Array<Omit<LoopDefinition, 'version' | 'status' | '
       { id: 'e4', source: 'analyze', target: 'report' },
       { id: 'e5', source: 'report', target: 'review' },
       { id: 'e6', source: 'review', target: 'end' },
-      { id: 'e7', source: 'review', target: 'analyze', conditional: true, label: '结论存疑退回分析' },
+      { id: 'e7', source: 'review', target: 'analyze', conditional: true, get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.30'); } },
     ],
   },
   {
     id: 'tpl-weekly-report',
-    name: '周报生成',
-    description: '汇总各空间动态 → 起草 → 人工润色 → 发布',
+    get name() { return $t('lib.loop-definition.LOOP_TEMPLATES.31'); },
+    get description() { return $t('lib.loop-definition.LOOP_TEMPLATES.32'); },
     nodes: [
-      { id: 'start', type: 'start', label: '开始' },
-      { id: 'collect', type: 'agent', label: '动态汇总', assignee: 'ops-bot' },
-      { id: 'draft', type: 'agent', label: '起草', assignee: 'writer-bot' },
-      { id: 'polish', type: 'human', label: '人工润色' },
-      { id: 'end', type: 'end', label: '结束' },
+      { id: 'start', type: 'start', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.33'); } },
+      { id: 'collect', type: 'agent', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.34'); }, assignee: 'ops-bot' },
+      { id: 'draft', type: 'agent', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.35'); }, assignee: 'writer-bot' },
+      { id: 'polish', type: 'human', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.36'); } },
+      { id: 'end', type: 'end', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.37'); } },
     ],
     edges: [
       { id: 'e1', source: 'start', target: 'collect' },
@@ -146,21 +147,21 @@ export const LOOP_TEMPLATES: Array<Omit<LoopDefinition, 'version' | 'status' | '
   },
   {
     id: 'tpl-doc-polish',
-    name: '文档润色',
-    description: '初稿 → 术语校对 → 润色 → 终审',
+    get name() { return $t('lib.loop-definition.LOOP_TEMPLATES.38'); },
+    get description() { return $t('lib.loop-definition.LOOP_TEMPLATES.39'); },
     nodes: [
-      { id: 'start', type: 'start', label: '开始' },
-      { id: 'terms', type: 'agent', label: '术语校对', assignee: 'doc-bot' },
-      { id: 'polish', type: 'agent', label: '润色', assignee: 'writer-bot' },
-      { id: 'final', type: 'review', label: '终审', assignee: 'review-bot' },
-      { id: 'end', type: 'end', label: '结束' },
+      { id: 'start', type: 'start', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.40'); } },
+      { id: 'terms', type: 'agent', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.41'); }, assignee: 'doc-bot' },
+      { id: 'polish', type: 'agent', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.42'); }, assignee: 'writer-bot' },
+      { id: 'final', type: 'review', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.43'); }, assignee: 'review-bot' },
+      { id: 'end', type: 'end', get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.44'); } },
     ],
     edges: [
       { id: 'e1', source: 'start', target: 'terms' },
       { id: 'e2', source: 'terms', target: 'polish' },
       { id: 'e3', source: 'polish', target: 'final' },
       { id: 'e4', source: 'final', target: 'end' },
-      { id: 'e5', source: 'final', target: 'polish', conditional: true, label: '退回润色' },
+      { id: 'e5', source: 'final', target: 'polish', conditional: true, get label() { return $t('lib.loop-definition.LOOP_TEMPLATES.45'); } },
     ],
   },
 ];
@@ -175,8 +176,8 @@ export function templateToDraft(tpl: (typeof LOOP_TEMPLATES)[number], actor: str
   };
 }
 
-/** 与 loop-canvas NODE_TYPE_STYLES/NODE_TYPE_LABELS 同款六枚举（f5-2）：
- *  未知 type 的节点会在画布取样式时 TypeError，在结构校验阶段直接拒绝。 */
+/** Same six-value enum as loop-canvas NODE_TYPE_STYLES/NODE_TYPE_LABELS (f5-2):
+ *  nodes of unknown type would cause a TypeError when the canvas looks up styles, so reject at structure validation. */
 const VALID_NODE_TYPES: ReadonlySet<string> = new Set([
   'start',
   'agent',
@@ -186,14 +187,14 @@ const VALID_NODE_TYPES: ReadonlySet<string> = new Set([
   'end',
 ]);
 
-/** 结构校验（导入/状态事件读取共用）：start/end 恰各一、边引用存在节点。 */
+/** Structure validation (shared by import / state event reading): exactly one start and one end, edges reference existing nodes. */
 export function isValidLoopDefinition(value: unknown): value is LoopDefinition {
   if (!value || typeof value !== 'object') return false;
   const d = value as Partial<LoopDefinition>;
   if (typeof d.id !== 'string' || !d.id) return false;
   if (typeof d.name !== 'string' || !d.name) return false;
   if (typeof d.version !== 'number' || d.version < 1) return false;
-  // rolled_back 为回滚产物（类型定义 :44），不得在 readDrafts/导入时被静默过滤。
+  // rolled_back is a rollback product (type definition :44) and must not be silently filtered in readDrafts/import.
   if (
     d.status !== 'draft' &&
     d.status !== 'published' &&
@@ -219,9 +220,9 @@ export function isValidLoopDefinition(value: unknown): value is LoopDefinition {
   return true;
 }
 
-/** 发布前置校验（F5.3）：至少 start→end 可达；draft 才可发布。 */
+/** Pre-publish validation (F5.3): at least start→end reachable; only drafts can be published. */
 export function canPublish(def: LoopDefinition): { ok: boolean; reason?: string } {
-  if (def.status !== 'draft') return { ok: false, reason: '仅草稿可发布' };
+  if (def.status !== 'draft') return { ok: false, reason: $t('lib.loop-definition.canPublish.1') };
   const adjacency = new Map<string, string[]>();
   for (const e of def.edges) {
     adjacency.set(e.source, [...(adjacency.get(e.source) ?? []), e.target]);
@@ -237,17 +238,17 @@ export function canPublish(def: LoopDefinition): { ok: boolean; reason?: string 
       }
     }
   }
-  if (!seen.has('end')) return { ok: false, reason: 'start 无法到达 end，请检查连线' };
+  if (!seen.has('end')) return { ok: false, reason: $t('lib.loop-definition.canPublish.2') };
   return { ok: true };
 }
 
-/** 回滚前置校验（F-3）：已发布且版本 > 1 允许回滚至上一稳定版本。 */
+/** Pre-rollback validation (F-3): published with version > 1 may roll back to the previous stable version. */
 export function canRollback(def: LoopDefinition): { ok: boolean; reason?: string } {
   if (def.status !== 'published') {
-    return { ok: false, reason: '仅已发布版本可执行回滚' };
+    return { ok: false, reason: $t('lib.loop-definition.canRollback.1') };
   }
   if (def.version <= 1) {
-    return { ok: false, reason: '当前为初始版本 (v1)，无更早版本可回滚' };
+    return { ok: false, reason: $t('lib.loop-definition.canRollback.2') };
   }
   return { ok: true };
 }
@@ -274,9 +275,9 @@ interface DryRunEdge {
 }
 
 /**
- * 循环预演执行路径拓扑模拟（F-3 预演）：
- * 从 start 节点出发，遍历主干分支推演模拟流转序列；识别孤立节点与条件分流，
- * 让循环作者在正式发布前预先审视拓扑闭环。
+ * Loop dry-run execution path topology simulation (F-3 dry run):
+ * from the start node, traverse main branches to simulate the flow sequence; identify isolated nodes and conditional splits,
+ * so loop authors can review topology closure before publishing.
  */
 export function simulateLoopDryRun(def: LoopDefinition): DryRunResult {
   const warnings: string[] = [];
@@ -297,7 +298,7 @@ export function simulateLoopDryRun(def: LoopDefinition): DryRunResult {
   while (currentId && stepCount < 50) {
     const node = nodeMap.get(currentId);
     if (!node) {
-      warnings.push(`拓扑包含不存在的节点引用：${currentId}`);
+      warnings.push($t('lib.loop-definition.simulateLoopDryRun.1', currentId));
       break;
     }
 
@@ -315,20 +316,20 @@ export function simulateLoopDryRun(def: LoopDefinition): DryRunResult {
 
     const outgoing: DryRunEdge[] = adjacency.get(currentId) ?? [];
     if (outgoing.length === 0) {
-      warnings.push(`节点 [${node.label}] 无任何出度连线，无法到达终点`);
+      warnings.push($t('lib.loop-definition.simulateLoopDryRun.2', node.label));
       break;
     }
 
-    // 优先选择主干（非条件退回边）
+    // Prefer the main line (non-conditional send-back edges)
     const primary: DryRunEdge | undefined =
       outgoing.find((candidate) => !candidate.conditional) ?? outgoing[0];
     if (!primary) break;
     if (outgoing.some((candidate) => candidate.conditional)) {
-      warnings.push(`节点 [${node.label}] 包含条件退回分流，预演遵循主干前进`);
+      warnings.push($t('lib.loop-definition.simulateLoopDryRun.3', node.label));
     }
 
     if (visited.has(primary.target)) {
-      warnings.push(`检测到环路回退路由：${currentId} -> ${primary.target}`);
+      warnings.push($t('lib.loop-definition.simulateLoopDryRun.4', currentId, primary.target));
       break;
     }
 

@@ -14,6 +14,7 @@
 
 import { apiUrl } from '@/lib/api-base';
 import { serializeModelRequestParameters, validateModelRequestParameters } from './model-parameters';
+import { $t } from '@/lib/i18n';
 
 
 export interface FallbackConfig {
@@ -145,32 +146,32 @@ export function parseFallbackConfig(value: string): { config?: FallbackConfig; e
   try {
     const parsed: unknown = JSON.parse(value);
     if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
-      return { error: '回退配置必须是 JSON 对象' };
+      return { error: $t('lib.higress-api.parseFallbackConfig.1') };
     }
     const config = parsed as FallbackConfig;
     const errors = validateFallbackConfig(config);
     return errors.length > 0 ? { error: errors[0] } : { config };
   } catch {
-    return { error: '回退配置必须是有效 JSON' };
+    return { error: $t('lib.higress-api.parseFallbackConfig.2') };
   }
 }
 
 export function validateFallbackConfig(config: FallbackConfig): string[] {
   const errors: string[] = [];
   if (config.enabled !== undefined && typeof config.enabled !== 'boolean') {
-    errors.push('fallbackConfig.enabled 必须是布尔值');
+    errors.push($t('lib.higress-api.validateFallbackConfig.1'));
   }
   if (config.maxRetries !== undefined && (!Number.isInteger(config.maxRetries) || config.maxRetries < 0)) {
-    errors.push('fallbackConfig.maxRetries 必须是非负整数');
+    errors.push($t('lib.higress-api.validateFallbackConfig.2'));
   }
   if (config.retryOn !== undefined && (!Array.isArray(config.retryOn) || config.retryOn.some((item) => typeof item !== 'string'))) {
-    errors.push('fallbackConfig.retryOn 必须是字符串数组');
+    errors.push($t('lib.higress-api.validateFallbackConfig.3'));
   }
   if (config.retryStatusCodes !== undefined && (!Array.isArray(config.retryStatusCodes) || config.retryStatusCodes.some((item) => !Number.isInteger(item)))) {
-    errors.push('fallbackConfig.retryStatusCodes 必须是整数数组');
+    errors.push($t('lib.higress-api.validateFallbackConfig.4'));
   }
   if (config.fallbacks !== undefined && (!Array.isArray(config.fallbacks) || config.fallbacks.some((item) => !item || typeof item !== 'object' || Array.isArray(item)))) {
-    errors.push('fallbackConfig.fallbacks 必须是对象数组');
+    errors.push($t('lib.higress-api.validateFallbackConfig.5'));
   }
   return errors;
 }
@@ -180,77 +181,77 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function validateProviderPayload(value: unknown, isUpdate = false): string[] {
-  if (!isRecord(value)) return ['请求体必须是 JSON 对象'];
+  if (!isRecord(value)) return [$t('lib.higress-api.validateProviderPayload.1')];
 
   const errors: string[] = [];
-  if (!isUpdate && (typeof value.name !== 'string' || !value.name.trim())) errors.push('name 不能为空');
-  if (!isUpdate && (typeof value.type !== 'string' || !value.type.trim())) errors.push('type 不能为空');
-  if (value.type !== undefined && (typeof value.type !== 'string' || !value.type.trim())) errors.push('type 必须是非空字符串');
-  if (value.protocol !== undefined && value.protocol !== 'openai/v1' && value.protocol !== 'original') errors.push('protocol 必须是 openai/v1 或 original');
-  if (value.tokens !== undefined && (!Array.isArray(value.tokens) || value.tokens.some((token) => typeof token !== 'string' || !token.trim()))) errors.push('tokens 必须是非空字符串数组');
-  if (!isUpdate && (!Array.isArray(value.tokens) || value.tokens.length === 0)) errors.push('至少需要一个凭据');
+  if (!isUpdate && (typeof value.name !== 'string' || !value.name.trim())) errors.push($t('lib.higress-api.validateProviderPayload.2'));
+  if (!isUpdate && (typeof value.type !== 'string' || !value.type.trim())) errors.push($t('lib.higress-api.validateProviderPayload.3'));
+  if (value.type !== undefined && (typeof value.type !== 'string' || !value.type.trim())) errors.push($t('lib.higress-api.validateProviderPayload.4'));
+  if (value.protocol !== undefined && value.protocol !== 'openai/v1' && value.protocol !== 'original') errors.push($t('lib.higress-api.validateProviderPayload.5'));
+  if (value.tokens !== undefined && (!Array.isArray(value.tokens) || value.tokens.some((token) => typeof token !== 'string' || !token.trim()))) errors.push($t('lib.higress-api.validateProviderPayload.6'));
+  if (!isUpdate && (!Array.isArray(value.tokens) || value.tokens.length === 0)) errors.push($t('lib.higress-api.validateProviderPayload.7'));
 
   if (value.tokenFailoverConfig !== undefined) {
     const config = value.tokenFailoverConfig;
     if (!isRecord(config) || typeof config.enabled !== 'boolean') {
-      errors.push('tokenFailoverConfig 配置无效');
+      errors.push($t('lib.higress-api.validateProviderPayload.8'));
     } else if (config.enabled) {
       for (const field of ['failureThreshold', 'successThreshold', 'healthCheckInterval'] as const) {
-        if (!Number.isInteger(config[field]) || (config[field] as number) < 1) errors.push(`tokenFailoverConfig.${field} 必须是正整数`);
+        if (!Number.isInteger(config[field]) || (config[field] as number) < 1) errors.push($t('lib.higress-api.validateProviderPayload.9', field));
       }
-      if (typeof config.healthCheckModel !== 'string' || !config.healthCheckModel.trim()) errors.push('tokenFailoverConfig.healthCheckModel 不能为空');
+      if (typeof config.healthCheckModel !== 'string' || !config.healthCheckModel.trim()) errors.push($t('lib.higress-api.validateProviderPayload.10'));
     }
   }
-  if (value.rawConfigs !== undefined && !isRecord(value.rawConfigs)) errors.push('rawConfigs 必须是 JSON 对象');
+  if (value.rawConfigs !== undefined && !isRecord(value.rawConfigs)) errors.push($t('lib.higress-api.validateProviderPayload.11'));
   return errors;
 }
 
 export function validateAiRoutePayload(value: unknown, isUpdate = false): string[] {
-  if (!isRecord(value)) return ['请求体必须是 JSON 对象'];
+  if (!isRecord(value)) return [$t('lib.higress-api.validateAiRoutePayload.1')];
 
   const errors: string[] = [];
-  if (!isUpdate && (typeof value.name !== 'string' || !value.name.trim())) errors.push('name 不能为空');
-  if (!isUpdate && !isRecord(value.pathPredicate)) errors.push('pathPredicate 必须是对象');
-  if (value.pathPredicate !== undefined && (!isRecord(value.pathPredicate) || typeof value.pathPredicate.matchType !== 'string' || value.pathPredicate.matchType !== 'PRE' || typeof value.pathPredicate.matchValue !== 'string' || !value.pathPredicate.matchValue.trim())) errors.push('pathPredicate 必须使用 PRE 前缀匹配');
-  if (value.modelPredicates !== undefined && (!Array.isArray(value.modelPredicates) || value.modelPredicates.some((predicate) => !isRecord(predicate) || typeof predicate.matchType !== 'string' || !['EQUAL', 'PRE'].includes(predicate.matchType) || typeof predicate.matchValue !== 'string' || !predicate.matchValue.trim()))) errors.push('modelPredicates 配置无效（仅支持 EQUAL/PRE）');
+  if (!isUpdate && (typeof value.name !== 'string' || !value.name.trim())) errors.push($t('lib.higress-api.validateAiRoutePayload.2'));
+  if (!isUpdate && !isRecord(value.pathPredicate)) errors.push($t('lib.higress-api.validateAiRoutePayload.3'));
+  if (value.pathPredicate !== undefined && (!isRecord(value.pathPredicate) || typeof value.pathPredicate.matchType !== 'string' || value.pathPredicate.matchType !== 'PRE' || typeof value.pathPredicate.matchValue !== 'string' || !value.pathPredicate.matchValue.trim())) errors.push($t('lib.higress-api.validateAiRoutePayload.4'));
+  if (value.modelPredicates !== undefined && (!Array.isArray(value.modelPredicates) || value.modelPredicates.some((predicate) => !isRecord(predicate) || typeof predicate.matchType !== 'string' || !['EQUAL', 'PRE'].includes(predicate.matchType) || typeof predicate.matchValue !== 'string' || !predicate.matchValue.trim()))) errors.push($t('lib.higress-api.validateAiRoutePayload.5'));
 
-  if (!isUpdate && !Array.isArray(value.upstreams)) errors.push('至少需要一个上游');
+  if (!isUpdate && !Array.isArray(value.upstreams)) errors.push($t('lib.higress-api.validateAiRoutePayload.6'));
   if (value.upstreams !== undefined) {
     if (!Array.isArray(value.upstreams) || value.upstreams.length === 0) {
-      errors.push('至少需要一个上游');
+      errors.push($t('lib.higress-api.validateAiRoutePayload.7'));
     } else {
       let totalWeight = 0;
       for (const upstream of value.upstreams) {
         if (!isRecord(upstream) || typeof upstream.provider !== 'string' || !upstream.provider.trim() || !Number.isInteger(upstream.weight) || (upstream.weight as number) < 0 || (upstream.weight as number) > 100) {
-          errors.push('上游配置无效');
+          errors.push($t('lib.higress-api.validateAiRoutePayload.8'));
           continue;
         }
         totalWeight += upstream.weight as number;
-        if (upstream.modelMapping !== undefined && !isRecord(upstream.modelMapping)) errors.push('上游模型映射必须是对象');
+        if (upstream.modelMapping !== undefined && !isRecord(upstream.modelMapping)) errors.push($t('lib.higress-api.validateAiRoutePayload.9'));
       }
-      if (value.upstreams.length > 1 && totalWeight !== 100) errors.push('多个上游的权重总和必须为 100');
+      if (value.upstreams.length > 1 && totalWeight !== 100) errors.push($t('lib.higress-api.validateAiRoutePayload.10'));
     }
   }
 
   if (value.authConfig !== undefined) {
     const auth = value.authConfig;
     if (!isRecord(auth) || typeof auth.enabled !== 'boolean' || !Array.isArray(auth.allowedCredentialTypes) || auth.allowedCredentialTypes.some((type) => typeof type !== 'string') || (auth.allowedConsumers !== undefined && (!Array.isArray(auth.allowedConsumers) || auth.allowedConsumers.some((consumer) => typeof consumer !== 'string')))) {
-      errors.push('authConfig 配置无效');
+      errors.push($t('lib.higress-api.validateAiRoutePayload.11'));
     } else if (auth.enabled && auth.allowedCredentialTypes.length === 0) {
-      errors.push('启用路由认证时至少需要一种凭据类型');
+      errors.push($t('lib.higress-api.validateAiRoutePayload.12'));
     }
   }
-  if (value.fallbackConfig !== undefined && (!isRecord(value.fallbackConfig) || validateFallbackConfig(value.fallbackConfig as FallbackConfig).length > 0)) errors.push(...(isRecord(value.fallbackConfig) ? validateFallbackConfig(value.fallbackConfig as FallbackConfig) : ['fallbackConfig 必须是 JSON 对象']));
+  if (value.fallbackConfig !== undefined && (!isRecord(value.fallbackConfig) || validateFallbackConfig(value.fallbackConfig as FallbackConfig).length > 0)) errors.push(...(isRecord(value.fallbackConfig) ? validateFallbackConfig(value.fallbackConfig as FallbackConfig) : [$t('lib.higress-api.validateAiRoutePayload.13')]));
   return errors;
 }
 
 export function summarizeFallbackConfig(config: FallbackConfig | undefined): string {
-  if (!config || Object.keys(config).length === 0) return '未配置回退策略';
+  if (!config || Object.keys(config).length === 0) return $t('lib.higress-api.summarizeFallbackConfig.1');
   const parts: string[] = [];
-  if (config.enabled === false) parts.push('已禁用');
-  if (config.maxRetries !== undefined) parts.push(`最大重试 ${config.maxRetries} 次`);
-  if (config.fallbacks?.length) parts.push(`${config.fallbacks.length} 个回退目标`);
-  return parts.length > 0 ? parts.join('，') : '已配置回退策略';
+  if (config.enabled === false) parts.push($t('lib.higress-api.summarizeFallbackConfig.2'));
+  if (config.maxRetries !== undefined) parts.push($t('lib.higress-api.summarizeFallbackConfig.3', config.maxRetries));
+  if (config.fallbacks?.length) parts.push($t('lib.higress-api.summarizeFallbackConfig.4', config.fallbacks.length));
+  return parts.length > 0 ? parts.join($t('lib.higress-api.summarizeFallbackConfig.5')) : $t('lib.higress-api.summarizeFallbackConfig.6');
 }
 
 export function validateModelMappings(rules: ModelMappingRule[]): string[] {
@@ -258,10 +259,10 @@ export function validateModelMappings(rules: ModelMappingRule[]): string[] {
   const exactPatterns = new Set<string>();
   for (const rule of rules) {
     const pattern = rule.pattern.trim();
-    if (!pattern) errors.push('模型映射匹配模式不能为空');
-    if (!rule.targetModel.trim()) errors.push('模型映射目标模型不能为空');
+    if (!pattern) errors.push($t('lib.higress-api.validateModelMappings.1'));
+    if (!rule.targetModel.trim()) errors.push($t('lib.higress-api.validateModelMappings.2'));
     if (pattern && !pattern.includes('*') && !pattern.startsWith('~')) {
-      if (exactPatterns.has(pattern)) errors.push(`模型映射包含重复精确键: ${pattern}`);
+      if (exactPatterns.has(pattern)) errors.push($t('lib.higress-api.validateModelMappings.3', pattern));
       exactPatterns.add(pattern);
     }
   }
@@ -278,24 +279,24 @@ export function serializeModelMappings(rules: ModelMappingRule[]): Record<string
 
 export function validateProviderForm(form: ProviderForm, isUpdate = false): string[] {
   const errors = validateModelMappings(form.modelMappings);
-  if (!isUpdate && !form.name.trim()) errors.push('连接名称不能为空');
-  if (!form.type.trim()) errors.push('请选择厂商／平台');
-  if (['custom', 'tokenplan'].includes(form.type) && !form.baseUrl?.trim()) errors.push('此连接必须填写 API 地址');
-  if (form.baseUrl?.trim() && form.protocol === 'original' && form.type !== 'openai') errors.push('自定义 API 地址请使用 OpenAI 兼容协议');
+  if (!isUpdate && !form.name.trim()) errors.push($t('lib.higress-api.validateProviderForm.1'));
+  if (!form.type.trim()) errors.push($t('lib.higress-api.validateProviderForm.2'));
+  if (['custom', 'tokenplan'].includes(form.type) && !form.baseUrl?.trim()) errors.push($t('lib.higress-api.validateProviderForm.3'));
+  if (form.baseUrl?.trim() && form.protocol === 'original' && form.type !== 'openai') errors.push($t('lib.higress-api.validateProviderForm.4'));
   if (form.requestParameters) errors.push(...validateModelRequestParameters(form.requestParameters, form.modelMappings.map((mapping) => mapping.targetModel.trim()).filter(Boolean), form.protocol));
   if (form.baseUrl?.trim()) {
     try {
       const url = new URL(form.baseUrl.trim());
-      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) errors.push('API 地址须为不含凭据、查询参数和片段的 HTTP(S) Base URL');
-    } catch { errors.push('API 地址格式无效'); }
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) errors.push($t('lib.higress-api.validateProviderForm.5'));
+    } catch { errors.push($t('lib.higress-api.validateProviderForm.6')); }
   }
-  if (!isUpdate && form.tokens.filter(Boolean).length === 0) errors.push('至少需要一个凭据');
+  if (!isUpdate && form.tokens.filter(Boolean).length === 0) errors.push($t('lib.higress-api.validateProviderForm.7'));
   const failover = form.tokenFailoverConfig;
   if (failover?.enabled) {
-    if (failover.failureThreshold < 1) errors.push('失败阈值必须大于等于 1');
-    if (failover.successThreshold < 1) errors.push('成功阈值必须大于等于 1');
-    if (failover.healthCheckInterval < 1) errors.push('健康检查间隔必须大于等于 1 秒');
-    if (!failover.healthCheckModel.trim()) errors.push('健康检查模型不能为空');
+    if (failover.failureThreshold < 1) errors.push($t('lib.higress-api.validateProviderForm.8'));
+    if (failover.successThreshold < 1) errors.push($t('lib.higress-api.validateProviderForm.9'));
+    if (failover.healthCheckInterval < 1) errors.push($t('lib.higress-api.validateProviderForm.10'));
+    if (!failover.healthCheckModel.trim()) errors.push($t('lib.higress-api.validateProviderForm.11'));
   }
   return errors;
 }
@@ -337,11 +338,11 @@ export function serializeProviderForm(form: ProviderForm, isUpdate = false): Cre
 
 export function validateRouteForm(form: RouteForm, providerNames: string[]): string[] {
   const errors: string[] = [];
-  if (!form.name.trim()) errors.push('路由名称不能为空');
-  if (!form.pathPredicate.matchValue.trim()) errors.push('路径匹配规则不能为空');
-  if (form.upstreams.length === 0) errors.push('至少需要一个上游');
+  if (!form.name.trim()) errors.push($t('lib.higress-api.validateRouteForm.1'));
+  if (!form.pathPredicate.matchValue.trim()) errors.push($t('lib.higress-api.validateRouteForm.2'));
+  if (form.upstreams.length === 0) errors.push($t('lib.higress-api.validateRouteForm.3'));
   if (form.upstreams.length > 1 && form.upstreams.reduce((sum, upstream) => sum + upstream.weight, 0) !== 100) {
-    errors.push('多个上游的权重总和必须为 100');
+    errors.push($t('lib.higress-api.validateRouteForm.4'));
   }
   const seenProviders = new Set<string>();
   const duplicateProviders = new Set<string>();
@@ -350,16 +351,16 @@ export function validateRouteForm(form: RouteForm, providerNames: string[]): str
     if (seenProviders.has(upstream.provider)) duplicateProviders.add(upstream.provider);
     seenProviders.add(upstream.provider);
   }
-  for (const duplicate of duplicateProviders) errors.push(`上游提供商不能重复: ${duplicate}`);
+  for (const duplicate of duplicateProviders) errors.push($t('lib.higress-api.validateRouteForm.5', duplicate));
   for (const upstream of form.upstreams) {
-    if (!providerNames.includes(upstream.provider)) errors.push(`上游厂商不存在: ${upstream.provider}`);
+    if (!providerNames.includes(upstream.provider)) errors.push($t('lib.higress-api.validateRouteForm.6', upstream.provider));
     errors.push(...validateModelMappings(upstream.modelMappings));
   }
   for (const predicate of form.modelPredicates) {
-    if (!predicate.matchValue.trim()) errors.push('模型匹配值不能为空');
+    if (!predicate.matchValue.trim()) errors.push($t('lib.higress-api.validateRouteForm.7'));
   }
   if (form.authConfig.enabled && form.authConfig.allowedCredentialTypes.length === 0) {
-    errors.push('启用路由认证时至少需要一种凭据类型');
+    errors.push($t('lib.higress-api.validateRouteForm.8'));
   }
   return errors;
 }
@@ -437,37 +438,37 @@ export function serializeRouteForm(form: RouteForm): CreateAiRouteRequest {
 
 // Supported provider types with display labels
 export const PROVIDER_TYPES = [
-  { value: 'qwen', label: '通义千问 (Qwen)' },
+  { value: 'qwen', get label() { return $t('lib.higress-api.PROVIDER_TYPES.1'); } },
   { value: 'deepseek', label: 'DeepSeek' },
-  { value: 'moonshot', label: 'Kimi (月之暗面)' },
+  { value: 'moonshot', get label() { return $t('lib.higress-api.PROVIDER_TYPES.2'); } },
   { value: 'minimax', label: 'MiniMax' },
-  { value: 'zhipuai', label: '智谱 AI (GLM)' },
+  { value: 'zhipuai', get label() { return $t('lib.higress-api.PROVIDER_TYPES.3'); } },
   { value: 'openai', label: 'OpenAI' },
   { value: 'azure', label: 'Azure OpenAI' },
   { value: 'claude', label: 'Anthropic Claude' },
-  { value: 'tokenplan', label: '阿里云 Token Plan' },
+  { value: 'tokenplan', get label() { return $t('lib.higress-api.PROVIDER_TYPES.4'); } },
   { value: 'gemini', label: 'Google Gemini' },
   { value: 'groq', label: 'Groq' },
   { value: 'grok', label: 'Grok (xAI)' },
   { value: 'openrouter', label: 'OpenRouter' },
-  { value: 'ollama', label: 'Ollama (本地)' },
+  { value: 'ollama', get label() { return $t('lib.higress-api.PROVIDER_TYPES.5'); } },
   { value: 'vllm', label: 'vLLM' },
-  { value: 'baichuan', label: '百川智能' },
-  { value: 'yi', label: '零一万物 (Yi)' },
-  { value: 'baidu', label: '百度文心' },
-  { value: 'hunyuan', label: '腾讯混元' },
-  { value: 'stepfun', label: '阶跃星辰' },
-  { value: 'spark', label: '讯飞星火' },
+  { value: 'baichuan', get label() { return $t('lib.higress-api.PROVIDER_TYPES.6'); } },
+  { value: 'yi', get label() { return $t('lib.higress-api.PROVIDER_TYPES.7'); } },
+  { value: 'baidu', get label() { return $t('lib.higress-api.PROVIDER_TYPES.8'); } },
+  { value: 'hunyuan', get label() { return $t('lib.higress-api.PROVIDER_TYPES.9'); } },
+  { value: 'stepfun', get label() { return $t('lib.higress-api.PROVIDER_TYPES.10'); } },
+  { value: 'spark', get label() { return $t('lib.higress-api.PROVIDER_TYPES.11'); } },
   { value: 'mistral', label: 'Mistral AI' },
   { value: 'cohere', label: 'Cohere' },
-  { value: 'doubao', label: '字节豆包' },
+  { value: 'doubao', get label() { return $t('lib.higress-api.PROVIDER_TYPES.12'); } },
   { value: 'together-ai', label: 'Together AI' },
   { value: 'github', label: 'GitHub Models' },
   { value: 'bedrock', label: 'AWS Bedrock' },
   { value: 'vertex', label: 'Google Vertex AI' },
   { value: 'cloudflare', label: 'Cloudflare Workers AI' },
   { value: 'coze', label: 'Coze' },
-  { value: 'custom', label: '自定义（OpenAI 兼容）' },
+  { value: 'custom', get label() { return $t('lib.higress-api.PROVIDER_TYPES.13'); } },
 ] as const;
 
 // Provider types that need a custom base URL
@@ -520,7 +521,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({ error: res.statusText }));
-    throw new Error(data.error || `Higress API error: ${res.status}`);
+    throw new Error(data.error || $t('lib.higress-api.request.1', res.status));
   }
   return res.json();
 }

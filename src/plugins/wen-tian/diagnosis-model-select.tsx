@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useModelSelection } from '@/hooks/use-model-selection';
+import { $t } from '@/lib/i18n';
 
 // ────────────────────────────────────────────
 // Diagnosis model selector
@@ -33,7 +34,7 @@ export function DiagnosisModelSelect({
   disabled?: boolean;
 }) {
   const { options, sessionIssue } = useModelSelection();
-  // F9②/F10：sessionIssue = Higress 模型数据加载失败（Console 会话失效/不可达）
+  // F9②/F10: sessionIssue = Higress model data failed to load (Console session invalid/unreachable)
   const configured = options.filter((o) => o.kind === 'configured');
   const builtin = options.filter((o) => o.kind === 'builtin');
   const [customMode, setCustomMode] = useState(false);
@@ -56,9 +57,9 @@ export function DiagnosisModelSelect({
             className="flex-1"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder="自定义模型别名，经 AI 网关路由"
+            placeholder={$t('plugins.wen-tian.diagnosis-model-select.DiagnosisModelSelect.1')}
             disabled={disabled}
-            aria-label="诊断模型别名"
+            aria-label={$t('plugins.wen-tian.diagnosis-model-select.DiagnosisModelSelect.2')}
           />
           <Button
             type="button"
@@ -71,12 +72,12 @@ export function DiagnosisModelSelect({
               onChange('');
             }}
           >
-            从列表选择
+            {$t('plugins.wen-tian.diagnosis-model-select.DiagnosisModelSelect.3')}
           </Button>
         </div>
         {sessionIssue && (
           <p className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-600 break-words">
-            模型别名组暂不可用：{sessionIssue}。默认模型与自定义输入仍可使用；以管理员凭据重新登录（Higress Console 轨）后重试即可恢复。
+            {$t('plugins.wen-tian.diagnosis-model-select.DiagnosisModelSelect.4', sessionIssue)}
           </p>
         )}
       </div>
@@ -99,21 +100,21 @@ export function DiagnosisModelSelect({
         }}
         disabled={disabled}
       >
-        <SelectTrigger className="w-full" aria-label="诊断模型">
+        <SelectTrigger className="w-full" aria-label={$t('plugins.wen-tian.diagnosis-model-select.DiagnosisModelSelect.5')}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent className="max-w-[min(100vw-2rem,28rem)]">
           <SelectItem value={DEFAULT_MODEL_VALUE}>
             <span className="flex flex-col">
-              <span className="font-medium">默认模型</span>
+              <span className="font-medium">{$t('plugins.wen-tian.diagnosis-model-select.DiagnosisModelSelect.6')}</span>
               <span className="text-xs text-muted-foreground">
-                服务器配置（AGENTTEAMS_DEFAULT_MODEL），经 AI 网关调用
+                {$t('plugins.wen-tian.diagnosis-model-select.DiagnosisModelSelect.7')}
               </span>
             </span>
           </SelectItem>
           {configured.length > 0 && (
             <SelectGroup>
-              <SelectLabel>已配置的服务商模型</SelectLabel>
+              <SelectLabel>{$t('plugins.wen-tian.diagnosis-model-select.DiagnosisModelSelect.8')}</SelectLabel>
               {configured.map((option) => (
                 <SelectItem key={option.alias} value={option.alias}>
                   <span className="flex flex-col">
@@ -130,12 +131,12 @@ export function DiagnosisModelSelect({
           )}
           {builtin.length > 0 && (
             <SelectGroup>
-              <SelectLabel>内置别名（需配置路由）</SelectLabel>
+              <SelectLabel>{$t('plugins.wen-tian.diagnosis-model-select.DiagnosisModelSelect.9')}</SelectLabel>
               {builtin.map((option) => (
                 <SelectItem key={option.alias} value={option.alias}>
                   <span className="flex items-center gap-1.5">
                     <span className="font-mono">{option.alias}</span>
-                    <Badge variant="secondary" className="text-xs">内置</Badge>
+                    <Badge variant="secondary" className="text-xs">{$t('plugins.wen-tian.diagnosis-model-select.DiagnosisModelSelect.10')}</Badge>
                   </span>
                 </SelectItem>
               ))}
@@ -144,28 +145,27 @@ export function DiagnosisModelSelect({
           <SelectSeparator />
           <SelectItem value={CUSTOM_MODEL_VALUE}>
             <span className="flex items-center gap-1.5 text-muted-foreground">
-              自定义别名…
+              {$t('plugins.wen-tian.diagnosis-model-select.DiagnosisModelSelect.11')}
             </span>
           </SelectItem>
         </SelectContent>
       </Select>
       {value === '' ? (
         <p className="text-xs text-muted-foreground">
-          使用服务器端默认模型执行诊断；可在「模型管理」添加服务商模型后在此选择。
+          {$t('plugins.wen-tian.diagnosis-model-select.DiagnosisModelSelect.12')}
         </p>
       ) : selectedOption?.kind === 'configured' && selectedOption.binding ? (
         <p className="text-xs text-muted-foreground">
-          经路由 {selectedOption.binding.routeName} 转发至{' '}
-          {selectedOption.binding.providerName} / {selectedOption.binding.targetModel}
+          {$t('plugins.wen-tian.diagnosis-model-select.DiagnosisModelSelect.13', selectedOption.binding.routeName, selectedOption.binding.providerName, selectedOption.binding.targetModel)}
         </p>
       ) : selectedOption?.kind === 'builtin' ? (
         <p className="text-xs text-amber-600/80">
-          内置模型别名，需先在「模型管理」为其配置路由映射，否则调用可能失败。
+          {$t('plugins.wen-tian.diagnosis-model-select.DiagnosisModelSelect.14')}
         </p>
       ) : null}
       {sessionIssue && (
         <p className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-600 break-words">
-          模型别名组暂不可用：{sessionIssue}。默认模型与自定义输入仍可使用；以管理员凭据重新登录（Higress Console 轨）后重试即可恢复。
+          {$t('plugins.wen-tian.diagnosis-model-select.DiagnosisModelSelect.15', sessionIssue)}
         </p>
       )}
     </div>

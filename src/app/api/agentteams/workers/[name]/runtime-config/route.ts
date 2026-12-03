@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getControllerUrl, proxyToAgentTeams } from '../../../proxy-helper';
 import { enforceServerSideRbac } from '@/lib/server-auth';
 import { isValidNameSegment } from '@/lib/skill-package';
+import { $t } from '@/lib/i18n';
 
-// B5 worker runtime-config（#1231 消费，spec=方案与设计/.../PR/worker-runtime-config/scope.md）：
-// GET/PUT 透传，状态码原样回传（proxy-helper 既有语义）——
-// - PUT body = 仅改动字段（字段级合并在 Controller 侧完成，未改字段含 loop_config 原样往返）
-// - 旧 Controller 版本（未含 #1231 端点）→ 404 透传 → 前端占位横幅（中性文案，不裸露上游 PR 号）
-// - 409（per-file path lock）透传 status+body → 前端提示稍后重试
-// - 审计由 proxyToAgentTeams 统一挂接（action=runtime-config，entity=worker）
+// B5 worker runtime-config (consumes #1231, spec=方案与设计/.../PR/worker-runtime-config/scope.md):
+// GET/PUT passthrough, status codes returned as is (existing proxy-helper semantics) —
+// - PUT body = changed fields only (field-level merge happens in the Controller; unchanged fields including loop_config round-trip as is)
+// - Old Controller versions (without the #1231 endpoint) → 404 passthrough → frontend placeholder banner (neutral copy, no raw upstream PR number)
+// - 409 (per-file path lock) passes status+body through → frontend suggests retrying later
+// - Auditing is hooked uniformly by proxyToAgentTeams (action=runtime-config, entity=worker)
 
 const pathFor = (name: string) => `/api/v1/workers/${encodeURIComponent(name)}/runtime-config`;
 
@@ -18,7 +19,7 @@ export async function GET(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.runtime-config.route.GET.1') }, { status: 400 });
   }
   const controllerUrl = getControllerUrl(request);
   return proxyToAgentTeams(request, controllerUrl, pathFor(name), {
@@ -34,7 +35,7 @@ export async function PUT(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.runtime-config.route.PUT.1') }, { status: 400 });
   }
   const denied = await enforceServerSideRbac(request, 'update', 'worker', name);
   if (denied) return denied;

@@ -3,6 +3,7 @@ import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { validatePluginManifest, PluginManifestError } from './manifest';
 import type { PluginManifest } from './types';
+import { $t } from '@/lib/i18n';
 
 /**
  * Server-side plugin package handling.
@@ -36,15 +37,15 @@ const ENTRY_FALLBACKS = [
 
 function safeEntryName(entryName: string, pluginId: string, pluginsDir: string): string {
   if (!entryName || entryName.includes('\\')) {
-    throw new PluginManifestError(`插件 ${pluginId}: 压缩包内含非法条目名 "${entryName}"`);
+    throw new PluginManifestError($t('lib.plugins.server-package.safeEntryName.1', pluginId, entryName));
   }
   const normalized = entryName.split('/').filter(Boolean);
   if (normalized.some((seg) => seg === '..' || seg.includes('\0'))) {
-    throw new PluginManifestError(`插件 ${pluginId}: 压缩包内含路径穿越条目 "${entryName}"`);
+    throw new PluginManifestError($t('lib.plugins.server-package.safeEntryName.2', pluginId, entryName));
   }
   const dest = path.join(pluginsDir, ...normalized);
   if (!dest.startsWith(pluginsDir + path.sep)) {
-    throw new PluginManifestError(`插件 ${pluginId}: 压缩包内条目越界 "${entryName}"`);
+    throw new PluginManifestError($t('lib.plugins.server-package.safeEntryName.3', pluginId, entryName));
   }
   return dest;
 }
@@ -75,24 +76,24 @@ export async function installPluginPackage(
 }> {
   const pluginsDir = options.pluginsDir ?? path.join(process.cwd(), 'public', PLUGINS_DIR_NAME);
   if (zipBuffer.length === 0) {
-    throw new PluginManifestError('上传的插件包是空的');
+    throw new PluginManifestError($t('lib.plugins.server-package.installPluginPackage.1'));
   }
   if (zipBuffer.length > MAX_ZIP_BYTES) {
-    throw new PluginManifestError(`插件包超过大小限制（${Math.round(MAX_ZIP_BYTES / 1024 / 1024)}MB）`);
+    throw new PluginManifestError($t('lib.plugins.server-package.installPluginPackage.2', Math.round(MAX_ZIP_BYTES / 1024 / 1024)));
   }
 
   let zip: AdmZip;
   try {
     zip = new AdmZip(zipBuffer);
   } catch {
-    throw new PluginManifestError('上传的文件不是合法的 zip 插件包');
+    throw new PluginManifestError($t('lib.plugins.server-package.installPluginPackage.3'));
   }
 
   // Locate + validate the manifest first, so a bad package is rejected before
   // anything touches disk.
   const manifestEntry = findManifestEntry(zip);
   if (!manifestEntry) {
-    throw new PluginManifestError('插件包中未找到 plugin.json');
+    throw new PluginManifestError($t('lib.plugins.server-package.installPluginPackage.4'));
   }
   let manifest: PluginManifest;
   try {
@@ -100,7 +101,7 @@ export async function installPluginPackage(
     manifest = validatePluginManifest(raw);
   } catch (err) {
     if (err instanceof PluginManifestError) throw err;
-    throw new PluginManifestError(`plugin.json 不是合法的 JSON: ${err instanceof Error ? err.message : String(err)}`);
+    throw new PluginManifestError($t('lib.plugins.server-package.installPluginPackage.5', err instanceof Error ? err.message : String(err)));
   }
 
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
@@ -113,7 +114,7 @@ export async function installPluginPackage(
     if (!entry.isDirectory) expandedBytes += entry.header.size;
     if (expandedBytes > MAX_EXPANDED_BYTES) {
       throw new PluginManifestError(
-        `插件 ${manifest.id} 解压后超过大小限制（${Math.round(MAX_EXPANDED_BYTES / 1024 / 1024)}MB）`
+        $t('lib.plugins.server-package.installPluginPackage.6', manifest.id, Math.round(MAX_EXPANDED_BYTES / 1024 / 1024))
       );
     }
   }
@@ -133,7 +134,7 @@ export async function installPluginPackage(
     }
   } catch (err) {
     await rm(pluginDir, { recursive: true, force: true });
-    throw new PluginManifestError(`解压插件包失败: ${err instanceof Error ? err.message : String(err)}`);
+    throw new PluginManifestError($t('lib.plugins.server-package.installPluginPackage.7', err instanceof Error ? err.message : String(err)));
   }
 
   // Ensure the entry file actually exists; if not, fall back to a built entry
@@ -183,7 +184,7 @@ async function ensureEntry(pluginDir: string, manifest: PluginManifest): Promise
   }
 
   throw new PluginManifestError(
-    `插件 ${manifest.id}: 入口文件 "${entry}" 不在插件包中，且未找到构建产物（${ENTRY_FALLBACKS.join(' / ')}）。请先执行 vite build 后打包 dist/ 与 plugin.json。`
+    $t('lib.plugins.server-package.ensureEntry.1', manifest.id, entry, ENTRY_FALLBACKS.join(' / '))
   );
 }
 
@@ -193,7 +194,7 @@ export async function removePluginPackage(
   options: { pluginsDir?: string } = {}
 ): Promise<void> {
   if (!/^[a-z0-9][a-z0-9-_]{0,63}$/.test(id)) {
-    throw new PluginManifestError('插件 id 非法');
+    throw new PluginManifestError($t('lib.plugins.server-package.removePluginPackage.1'));
   }
   const pluginsDir = options.pluginsDir ?? path.join(process.cwd(), 'public', PLUGINS_DIR_NAME);
   const pluginDir = path.join(pluginsDir, id);

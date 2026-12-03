@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { $t } from '@/lib/i18n';
 
 export interface AdminPasswordStatus {
   available: boolean;
@@ -40,17 +41,17 @@ export function AdminPasswordDialog({ resume, managerRestartRequired, onClose, o
         body: JSON.stringify({ currentPassword: current, newPassword: next }),
       });
       if (!response.ok) {
-        setError(await extractErrorDetail(response, '改密未完成，请用相同的旧密码和新密码重试。'));
+        setError(await extractErrorDetail(response, $t('components.dashboard.admin-password-dialog.changePassword.1')));
         return;
       }
       const result = await response.json() as { changed?: boolean };
       if (result.changed !== true) {
-        setError('Controller 未确认改密结果，请用相同的旧密码和新密码重试。');
+        setError($t('components.dashboard.admin-password-dialog.changePassword.2'));
         return;
       }
       onChanged();
     } catch {
-      setError('改密结果暂未确认，请用相同的旧密码和新密码重试。');
+      setError($t('components.dashboard.admin-password-dialog.changePassword.3'));
     } finally {
       setBusy(false);
     }
@@ -59,32 +60,32 @@ export function AdminPasswordDialog({ resume, managerRestartRequired, onClose, o
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}>
     <DialogContent className="sm:max-w-md">
       <DialogHeader>
-        <DialogTitle>修改管理员密码</DialogTitle>
-        <DialogDescription>修改成功后，请使用新密码重新登录。{managerRestartRequired ? 'Docker／Podman 部署中的 Manager 可能短暂重启。' : null}</DialogDescription>
+        <DialogTitle>{$t('components.dashboard.admin-password-dialog.AdminPasswordDialog.1')}</DialogTitle>
+        <DialogDescription>{$t('components.dashboard.admin-password-dialog.AdminPasswordDialog.2')}{managerRestartRequired ? $t('components.dashboard.admin-password-dialog.AdminPasswordDialog.3') : null}</DialogDescription>
       </DialogHeader>
-      {resume && <p role="status" className="text-sm text-muted-foreground">有一笔改密尚未完成，请输入上次使用的旧密码和新密码继续。</p>}
+      {resume && <p role="status" className="text-sm text-muted-foreground">{$t('components.dashboard.admin-password-dialog.AdminPasswordDialog.4')}</p>}
       <form className="space-y-4" onSubmit={event => { event.preventDefault(); void changePassword(); }}>
         <div className="space-y-2">
-          <Label htmlFor="admin-current-password">当前密码</Label>
+          <Label htmlFor="admin-current-password">{$t('components.dashboard.admin-password-dialog.AdminPasswordDialog.5')}</Label>
           <Input id="admin-current-password" type="password" autoComplete="current-password" value={current}
             onChange={event => setCurrent(event.target.value)} disabled={busy} required />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="admin-new-password">新密码</Label>
+          <Label htmlFor="admin-new-password">{$t('components.dashboard.admin-password-dialog.AdminPasswordDialog.6')}</Label>
           <Input id="admin-new-password" type="password" autoComplete="new-password" value={next}
             onChange={event => setNext(event.target.value)} disabled={busy} required aria-describedby="admin-new-password-hint" />
-          <p id="admin-new-password-hint" className="text-xs text-muted-foreground">使用 8–128 个字符，与当前密码不同。</p>
+          <p id="admin-new-password-hint" className="text-xs text-muted-foreground">{$t('components.dashboard.admin-password-dialog.AdminPasswordDialog.7')}</p>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="admin-confirm-password">确认新密码</Label>
+          <Label htmlFor="admin-confirm-password">{$t('components.dashboard.admin-password-dialog.AdminPasswordDialog.8')}</Label>
           <Input id="admin-confirm-password" type="password" autoComplete="new-password" value={confirmation}
             onChange={event => setConfirmation(event.target.value)} disabled={busy} required aria-invalid={mismatch} />
-          {mismatch && <p className="text-xs text-destructive">两次输入的密码不一致。</p>}
+          {mismatch && <p className="text-xs text-destructive">{$t('components.dashboard.admin-password-dialog.AdminPasswordDialog.9')}</p>}
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <DialogFooter>
-          <Button type="button" variant="outline" disabled={busy} onClick={onClose}>取消</Button>
-          <Button type="submit" disabled={busy || !valid}>{busy ? '修改中…' : '修改密码'}</Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{$t('components.dashboard.admin-password-dialog.AdminPasswordDialog.10')}</Button>
+          <Button type="submit" disabled={busy || !valid}>{busy ? $t('components.dashboard.admin-password-dialog.AdminPasswordDialog.11') : $t('components.dashboard.admin-password-dialog.AdminPasswordDialog.12')}</Button>
         </DialogFooter>
       </form>
     </DialogContent>

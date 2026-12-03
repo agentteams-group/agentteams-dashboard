@@ -1,8 +1,8 @@
 import { apiUrl } from '@/lib/api-base';
 /**
- * HITL 审计上报（PRD F2.4）：干预生命周期事件（request/answer/expire）
- * 经 BFF 落服务端审计 JSONL。fire-and-forget：失败静默（审计缺失不阻塞
- * 交互；服务端 BFF 会用 session 身份归因）。
+ * HITL audit reporting (PRD F2.4): intervention lifecycle events (request/answer/expire)
+ * written to server-side audit JSONL via the BFF. fire-and-forget: failures are silent (missing audit doesn't block
+ * interaction; the server BFF attributes using the session identity).
  */
 
 export interface HitlAuditInput {
@@ -11,11 +11,11 @@ export interface HitlAuditInput {
   roomId?: string;
   toolName?: string;
   question?: string;
-  /** 所选答案（hitl.answer）。 */
+  /** Selected answer (hitl.answer). */
   answer?: string;
-  /** 从请求到答复/超时的耗时毫秒。 */
+  /** Milliseconds elapsed from request to answer/timeout. */
   elapsedMs?: number;
-  /** 会话身份不可用时兜底（Matrix MXID）。 */
+  /** Fallback when session identity is unavailable (Matrix MXID). */
   actor?: string;
 }
 

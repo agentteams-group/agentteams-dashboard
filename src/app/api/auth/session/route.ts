@@ -13,6 +13,7 @@ import { getSessionFromRequest } from '@/lib/dashboard-session';
 import { isStatelessAuthMode } from '@/lib/static-mode';
 import { resolveStaticIdentity } from '@/lib/static-identity';
 import { getControllerUrl } from '../../agentteams/proxy-helper';
+import { $t } from '@/lib/i18n';
 
 export async function GET(request: NextRequest) {
   // F7 stateless mode: no server session — resolve the identity from the
@@ -60,7 +61,7 @@ export async function GET(request: NextRequest) {
       if (response.status === 401 || response.status === 403) {
         return NextResponse.json({ authenticated: false }, { status: 200 });
       }
-      if (!response.ok) return NextResponse.json({ error: 'Controller identity lookup failed' }, { status: 503 });
+      if (!response.ok) return NextResponse.json({ error: $t('app.api.auth.session.route.GET.1') }, { status: 503 });
       const human = await response.json() as { name: string; permissionLevel: number; accessibleTeams?: string[] };
       if (!human.name || ![1, 2, 3].includes(human.permissionLevel)) {
         return NextResponse.json({ authenticated: false }, { status: 200 });
@@ -71,13 +72,13 @@ export async function GET(request: NextRequest) {
       session.user = human.name;
       return NextResponse.json({ authenticated: true, username: session.user, level: session.level, mode: 'matrix', higressSession: false });
     } catch {
-      return NextResponse.json({ error: 'Controller identity lookup failed' }, { status: 503 });
+      return NextResponse.json({ error: $t('app.api.auth.session.route.GET.2') }, { status: 503 });
     }
   }
 
-  // 12.15（装验反馈：luo 登录后模型页仍打 /api/higress/* 拿 401）：
-  // 浏览器是否持有有效 Higress Console 会话——网关管理面的真实门控。
-  // 客户端此前误用 dashboard 会话判定 canManage（登录≠Console 会话）。
+  // 12.15 (install verification feedback: after luo logged in, the model page still hit /api/higress/* and got 401):
+  // whether the browser holds a valid Higress Console session — the real gate of the gateway admin surface.
+  // The client previously misused the dashboard session to determine canManage (login ≠ Console session).
   let higressSession = false;
   try {
     higressSession = (await validateHigressSession(request)).valid;

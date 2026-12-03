@@ -1,14 +1,14 @@
 /**
- * quotaEdit 纯映射（无 React / window 依赖）：人员工作区配额表单。
+ * quotaEdit pure mapping (no React / window dependency): human workspace quota form.
  *
- * 单位口径（十进制，不是 MiB/GiB）：
+ * Unit convention (decimal, not MiB/GiB):
  *   1 MB = 1,000,000 bytes，1 GB = 1,000,000,000 bytes。
  *
- * 语义：
- *   - 容量 / 文件数留空（null）= 不限（API 传 null）；
- *   - 输入 0 = 零额度（API 传 0，不是不限）；
- *   - 回显按最大适用单位（≥1 GB → GB，否则 MB），保留 1 位小数。
- * quotaFiles 为前向兼容字段：当前 Controller 只认 quotaBytes，未知字段被忽略。
+ * Semantics:
+ *   - Capacity / file count left empty (null) = unlimited (API receives null);
+ *   - Input 0 = zero quota (API receives 0, not unlimited);
+ *   - Display uses the largest applicable unit (≥1 GB → GB, otherwise MB), 1 decimal place.
+ * quotaFiles is a forward-compatibility field: the current Controller only recognizes quotaBytes; unknown fields are ignored.
  */
 
 export type QuotaUnit = 'MB' | 'GB';
@@ -18,7 +18,7 @@ export const QUOTA_UNIT_BYTES: Record<QuotaUnit, number> = {
   GB: 1_000_000_000,
 };
 
-/** 配额表单值（null = 留空 = 不限；0 = 零额度）。 */
+/** Quota form values (null = left empty = unlimited; 0 = zero quota). */
 export interface QuotaForm {
   value: number | null;
   unit: QuotaUnit;
@@ -30,12 +30,12 @@ export interface QuotaLike {
   quotaFiles?: number | null;
 }
 
-/** 共享配额视图：GET /humans/{name}/quota 的响应形态。 */
+/** Shared quota view: response shape of GET /humans/{name}/quota. */
 export interface QuotaView extends QuotaLike {
   usedBytes: number;
 }
 
-/** 表单输入的数值归一：非有限数 → null；0 保留（零额度）。 */
+/** Numeric normalization of form input: non-finite → null; 0 kept (zero quota). */
 export function quotaInputNumber(value: unknown): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
   return value;
@@ -50,7 +50,7 @@ export function quotaFormValid(form: QuotaForm): boolean {
   return capOk && filesOk;
 }
 
-/** 容量数值 + 单位 → 字节（十进制；null → null；0 → 0；四舍五入）。 */
+/** Capacity value + unit → bytes (decimal; null → null; 0 → 0; rounded). */
 export function quotaValueToBytes(
   value: number | null,
   unit: QuotaUnit = 'MB',
@@ -59,20 +59,20 @@ export function quotaValueToBytes(
   return Math.round(value * QUOTA_UNIT_BYTES[unit]);
 }
 
-/** 文件数 → 整数（null → null；0 → 0；正数向下取整）。 */
+/** File count → integer (null → null; 0 → 0; positives floored). */
 export function quotaFilesValue(files: number | null): number | null {
   if (files === null || !Number.isFinite(files) || files < 0) return null;
   return Math.floor(files);
 }
 
-/** 数值格式：整数不带小数，非整数保留 1 位。 */
+/** Number format: integers without decimals, non-integers keep 1 place. */
 export function fmtQuotaNumber(value: number): string {
   if (!Number.isFinite(value)) return '—';
   const rounded = Math.round(value * 10) / 10;
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
-/** 字节 → 表单预填（最大适用单位；null / 非数 → 留空）。 */
+/** Bytes → form prefill (largest applicable unit; null / non-number → empty). */
 export function bytesToQuotaInput(bytes: number | null | undefined): {
   value: number | null;
   unit: QuotaUnit;
@@ -80,7 +80,7 @@ export function bytesToQuotaInput(bytes: number | null | undefined): {
   if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) {
     return { value: null, unit: 'MB' };
   }
-  // 0 = 零额度（不是「不限」）：回显 0，不能落成空值。
+  // 0 = zero quota (not "unlimited"): display 0, must not become empty.
   if (bytes === 0) return { value: 0, unit: 'MB' };
   if (bytes >= QUOTA_UNIT_BYTES.GB) {
     return { value: Math.round((bytes / QUOTA_UNIT_BYTES.GB) * 10) / 10, unit: 'GB' };
@@ -91,7 +91,7 @@ export function bytesToQuotaInput(bytes: number | null | undefined): {
   return { value: Math.round((bytes / QUOTA_UNIT_BYTES.MB) * 1e6) / 1e6, unit: 'MB' };
 }
 
-/** 展示层：≥1 GB → GB、≥1 MB → MB、<1 MB → 原 bytes；null → "—"。 */
+/** Display layer: ≥1 GB → GB, ≥1 MB → MB, <1 MB → raw bytes; null → "—". */
 export function formatQuotaValue(bytes: number | null | undefined): string {
   if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return '—';
   if (bytes >= QUOTA_UNIT_BYTES.GB) {
@@ -109,14 +109,14 @@ function groupThousands(n: number): string {
   return sign + s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-/** 实时换算提示（例：`1.5 GB = 1,500,000,000 bytes`）；留空 → ""。 */
+/** Live conversion hint (e.g. `1.5 GB = 1,500,000,000 bytes`); empty → "". */
 export function quotaExactText(value: number | null, unit: QuotaUnit): string {
   const bytes = quotaValueToBytes(value, unit);
   if (bytes === null || value === null) return '';
   return `${fmtQuotaNumber(value)} ${unit} = ${groupThousands(bytes)} bytes`;
 }
 
-/** API 配额 → 表单预填（quotaFiles 缺省 → null）。 */
+/** API quota → form prefill (missing quotaFiles → null). */
 export function quotaToForm(q: QuotaLike | null | undefined): QuotaForm {
   if (!q) return { value: null, unit: 'MB', files: null };
   const hit = bytesToQuotaInput(q.quotaBytes);
@@ -130,7 +130,7 @@ export function quotaToForm(q: QuotaLike | null | undefined): QuotaForm {
   };
 }
 
-/** 表单 → PUT /humans/{name}/quota 载荷（null = 不限，0 = 零额度）。 */
+/** Form → PUT /humans/{name}/quota payload (null = unlimited, 0 = zero quota). */
 export function quotaFormToPayload(form: QuotaForm): {
   quotaBytes: number | null;
   quotaFiles: number | null;

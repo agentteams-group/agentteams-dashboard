@@ -57,15 +57,15 @@ export interface RuntimeToolCallBlock {
 }
 
 /**
- * 选项式干预（PRD F2.1 / §7.3 org.agentteams.run v2 提案，消费侧先行）。
- * 上游 runtime 未发布 v2 时这些字段恒缺省 → 块回落为 v1 工具确认卡，
- * 前向兼容语义与既有未知字段处理一致（不丢消息、文本启发式兜底）。
+ * Option-style intervention (PRD F2.1 / §7.3 org.agentteams.run v2 proposal, consumer side first).
+ * Until upstream runtimes publish v2 these fields are always absent → block falls back to the v1 tool confirmation card;
+ * forward-compatibility matches existing unknown-field handling (no lost messages, text heuristic fallback).
  */
 export interface RuntimeConfirmationOption {
   id: string;
   label: string;
   description?: string;
-  /** Agent 标记的推荐项：置顶 + 默认选中（PRD F2.1）。 */
+  /** Option the Agent marked as recommended: pinned on top + selected by default (PRD F2.1). */
   recommended?: boolean;
 }
 
@@ -88,23 +88,23 @@ export interface RuntimeConfirmationBlock {
     status?: 'pending' | 'answered' | 'cancelled' | 'expired';
     expires_at?: number;
     /**
-     * 工具护栏风险等级（#235）：CRITICAL / HIGH / MEDIUM / LOW / INFO。
-     * 通道适配层把运行时原生审批事件映射到本协议时透传，卡片按等级着色。
+     * Tool guardrail risk level (#235): CRITICAL / HIGH / MEDIUM / LOW / INFO.
+     * Passed through when the channel adapter maps native runtime approval events to this protocol; card colored by level.
      */
     severity?: string;
-    /** 风险明细（findings 摘要）；与 severity 配套展示。 */
+    /** Risk details (findings summary); displayed together with severity. */
     risk_details?: string;
-    /** v2 干预：问题文本（单问题形态）。 */
+    /** v2 intervention: question text (single-question form). */
     question?: string;
-    /** v2 干预：选项列表（与 question 配套）。 */
+    /** v2 intervention: option list (paired with question). */
     options?: RuntimeConfirmationOption[];
-    /** v2 干预：多选（默认单选）。 */
+    /** v2 intervention: multi-select (single-select by default). */
     multi_select?: boolean;
-    /** v2 干预：多问题分页形态。 */
+    /** v2 intervention: multi-question paged form. */
     questions?: RuntimeConfirmationQuestion[];
-    /** v2 提案：答案回传 schema（上游消费约定，Dashboard 仅透传）。 */
+    /** v2 proposal: answer return schema (upstream consumption convention; Dashboard only passes through). */
     answer_schema?: Record<string, unknown>;
-    /** v2 提案：被请求人 MXID；缺省 = 房间全员可答复（现状语义）。 */
+    /** v2 proposal: MXID of the requested responder; default = anyone in the room may answer (current semantics). */
     requested_of?: string;
   };
 }
@@ -114,37 +114,37 @@ export interface RuntimeErrorBlock {
   payload: { kind: RuntimeRunEndingKind; title: string };
 }
 
-/** 问题分级（PRD F3.1：阻断 / 建议）。 */
+/** Issue grading (PRD F3.1: blocking / suggestion). */
 export type ReviewIssueSeverity = 'blocker' | 'suggestion';
 
 export interface RuntimeReviewIssue {
   id: string;
   severity: ReviewIssueSeverity;
-  /** 位置描述（文件/段落/锚点）。 */
+  /** Location description (file/paragraph/anchor). */
   anchor?: string;
-  /** 复现步骤。 */
+  /** Reproduction steps. */
   repro?: string;
-  /** 责任节点（对应项目 workflow 节点 id/名）。 */
+  /** Responsible node (corresponds to project workflow node id/name). */
   owner_node?: string;
 }
 
 export type ReviewVerdict = 'pass' | 'revision_needed' | 'blocked';
 
 /**
- * 结构化审查报告块（PRD F3.1 / §7.3 v2 提案 `review.report`，消费侧先行）。
- * 上游未发布前恒缺省 → 消息按普通 Markdown 渲染（Outcome 语义已由
- * run-ending 卡覆盖），前向兼容不丢内容。
+ * Structured review report block (PRD F3.1 / §7.3 v2 proposal `review.report`, consumer side first).
+ * Always absent until upstream publishes → message renders as plain Markdown (Outcome semantics already
+ * covered by the run-ending card); forward-compatible, no content lost.
  */
 export interface RuntimeReviewReportBlock {
   type: 'review.report';
   payload: {
-    /** 审查轮次（F3.2 修复往返标注「第 N 轮」）。 */
+    /** Review round (F3.2 fix round trips are labeled "round N"). */
     round: number;
     verdict: ReviewVerdict;
     title?: string;
     summary?: string;
     issues: RuntimeReviewIssue[];
-    /** 报告所属项目（跳转任务中心用）。 */
+    /** Project the report belongs to (used to jump to the task center). */
     project_id?: string;
   };
 }
@@ -259,7 +259,7 @@ function normalizeConfirmationQuestions(raw: unknown): RuntimeConfirmationQuesti
 
 /**
  * True when a confirmation block carries the v2 structured question shape
- * (干预卡 F2.1). Without any question field the block renders as the legacy
+ * (intervention card F2.1). Without any question field the block renders as the legacy
  * two-button tool approval card. Accepts both runtime blocks and the wider
  * parsed-block union (ParsedA2uiBlock) so renderers can branch directly.
  */
@@ -297,7 +297,7 @@ export function normalizeConfirmationPayload(raw: unknown): RuntimeConfirmationB
   if (typeof source.parameters === 'string') payload.parameters = source.parameters;
   if (typeof source.external_files === 'string') payload.external_files = source.external_files;
   if (typeof source.expires_at === 'number') payload.expires_at = source.expires_at;
-  // #235 工具护栏风险信息：字符串才收，空串丢弃（卡片按有无字段降级）。
+  // #235 tool guardrail risk info: accept strings only, drop empty strings (card degrades by field presence).
   if (typeof source.severity === 'string' && source.severity.trim()) payload.severity = source.severity.trim();
   if (typeof source.risk_details === 'string' && source.risk_details.trim()) payload.risk_details = source.risk_details.trim();
   // ── v2 intervention fields (additive, forward compatible) ──
@@ -361,7 +361,7 @@ function normalizeReviewIssues(raw: unknown): RuntimeReviewIssue[] | undefined {
 }
 
 /**
- * Normalise a v2 `review.report` block (审查报告卡 F3.1). Requires a numeric
+ * Normalise a v2 `review.report` block (review report card F3.1). Requires a numeric
  * round, a known verdict and at least one well-formed issue; anything else is
  * rejected so the caller falls through to plain Markdown rendering.
  */

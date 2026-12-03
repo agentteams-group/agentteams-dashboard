@@ -2,6 +2,7 @@
 
 import { ProjectStatusBadge } from './status-views';
 import type { ProjectSummary } from '@/lib/agentteams-projects-api';
+import { $t } from '@/lib/i18n';
 
 // ----- Project card (card view) -----
 
@@ -32,7 +33,7 @@ export function ProjectCard({
         {project.project_id}
       </p>
       <p className="text-xs text-muted-foreground mt-1">
-        {project.team_id ? `团队 ${project.team_id} · ` : ''}
+        {project.team_id ? $t('components.dashboard.sections.projects.project-card.ProjectCard.1', project.team_id) : ''}
         {project.plan_type ?? 'dag'} · {project.mode ?? 'project'}
       </p>
     </button>

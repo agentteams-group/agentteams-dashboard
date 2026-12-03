@@ -15,6 +15,7 @@ import type { DisplayMessage } from '@/hooks/use-matrix';
 import type { GroupedMessage } from '../grouper/MainGrouper';
 import { formatMessageTime } from '../format';
 import { interactionActivity } from '../confirmation-reply';
+import { $t, getLocale } from '@/lib/i18n';
 
 export interface TimelineRailHandle {
   /** Reports the data indices currently rendered in the viewport. */
@@ -80,10 +81,10 @@ function buildTicks(items: GroupedMessage[], tickLimit: number): RailTick[] {
     const first = slice.map(messageOf).find((message) => message !== null);
     const span = end - start;
     const label = unread
-      ? '未读消息'
+      ? $t('components.dashboard.sections.chat.structures.TimelineRail.buildTicks.1')
       : first
-        ? `${first.senderShort} · ${formatMessageTime(first.timestamp)}${span > 1 ? `（${span} 条）` : ''}`
-        : `第 ${start + 1} 条`;
+        ? `${first.senderShort} · ${formatMessageTime(first.timestamp)}${span > 1 ? $t('components.dashboard.sections.chat.structures.TimelineRail.buildTicks.2', span) : ''}`
+        : $t('components.dashboard.sections.chat.structures.TimelineRail.buildTicks.3', start + 1);
     ticks.push({ index: start, count: span, label, unread, message: first ?? null });
   }
 
@@ -141,7 +142,7 @@ export const TimelineRail = forwardRef<TimelineRailHandle, TimelineRailProps>(fu
   return (
     <><nav
       ref={railRef}
-      aria-label="会话导航"
+      aria-label={$t('components.dashboard.sections.chat.structures.TimelineRail.TimelineRail.1')}
       data-testid="timeline-rail"
       style={{ gap: `${TICK_GAP}px` }}
       className="pointer-events-none absolute inset-y-3 right-1.5 z-10 flex w-3.5 flex-col items-center overflow-hidden"
@@ -178,10 +179,10 @@ export const TimelineRail = forwardRef<TimelineRailHandle, TimelineRailProps>(fu
         <div id={previewId} role="tooltip" style={{ top: preview.top, right: preview.right }} className="pointer-events-none fixed z-50 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-md">
           <div className="mb-2 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             <span>{previewTick.message?.senderShort ?? previewTick.label}</span>
-            {previewTick.message && <time dateTime={new Date(previewTick.message.timestamp).toISOString()}>{new Date(previewTick.message.timestamp).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}</time>}
+            {previewTick.message && <time dateTime={new Date(previewTick.message.timestamp).toISOString()}>{new Date(previewTick.message.timestamp).toLocaleString(getLocale(), { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}</time>}
           </div>
           <p className="line-clamp-4 whitespace-pre-wrap break-words text-sm">{previewTick.message ? interactionActivity(previewTick.message.content, previewTick.message.rawContent, previewTick.message.isMe) ?? previewTick.message.content : previewTick.label}</p>
-          <p className="mt-2 text-xs text-muted-foreground">点击定位{previewTick.count > 1 ? ` · 此处包含 ${previewTick.count} 条` : ''}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.structures.TimelineRail.TimelineRail.3', previewTick.count > 1 ? $t('components.dashboard.sections.chat.structures.TimelineRail.TimelineRail.2', previewTick.count) : '')}</p>
         </div>, document.body,
       )}
     </>

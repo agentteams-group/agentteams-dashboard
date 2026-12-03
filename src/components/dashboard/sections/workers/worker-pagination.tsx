@@ -2,6 +2,7 @@
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { $t } from '@/lib/i18n';
 
 function buildPageList(current: number, total: number): Array<number | 'ellipsis'> {
   const pages: Array<number | 'ellipsis'> = [];
@@ -32,7 +33,7 @@ export function WorkerPagination({
   return (
     <div className="flex items-center justify-between gap-3 pt-2">
       <p className="text-xs text-muted-foreground">
-        共 {totalItems} 个 Worker，第 {currentPage}/{totalPages} 页
+        {$t('components.dashboard.sections.workers.worker-pagination.WorkerPagination.1', totalItems, currentPage, totalPages)}
       </p>
       <div className="flex items-center gap-2">
         <Button
@@ -43,7 +44,7 @@ export function WorkerPagination({
           onClick={() => onChange(Math.max(1, currentPage - 1))}
         >
           <ChevronLeft className="w-4 h-4 mr-1" aria-hidden="true" />
-          上一页
+          {$t('components.dashboard.sections.workers.worker-pagination.WorkerPagination.2')}
         </Button>
         <div className="flex items-center gap-1">
           {pages.map((p, idx) =>
@@ -72,7 +73,7 @@ export function WorkerPagination({
           disabled={currentPage >= totalPages}
           onClick={() => onChange(Math.min(totalPages, currentPage + 1))}
         >
-          下一页
+          {$t('components.dashboard.sections.workers.worker-pagination.WorkerPagination.3')}
           <ChevronRight className="w-4 h-4 ml-1" aria-hidden="true" />
         </Button>
       </div>

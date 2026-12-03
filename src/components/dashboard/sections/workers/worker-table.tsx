@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/table';
 import type { WorkerResponse } from '@/lib/agentteams-api';
 import { isLegacyCopaw } from '@/lib/runtime-options';
+import { $t } from '@/lib/i18n';
 
 export function WorkerTable({
   workers,
@@ -57,11 +58,11 @@ export function WorkerTable({
         <TableHeader>
           <TableRow>
             <TableHead className="w-10"></TableHead>
-            <TableHead>名称</TableHead>
-            <TableHead>阶段</TableHead>
-            <TableHead>运行时</TableHead>
-            {!compact && <TableHead>团队</TableHead>}
-            <TableHead className="text-right">操作</TableHead>
+            <TableHead>{$t('components.dashboard.sections.workers.worker-table.WorkerTable.1')}</TableHead>
+            <TableHead>{$t('components.dashboard.sections.workers.worker-table.WorkerTable.2')}</TableHead>
+            <TableHead>{$t('components.dashboard.sections.workers.worker-table.WorkerTable.3')}</TableHead>
+            {!compact && <TableHead>{$t('components.dashboard.sections.workers.worker-table.WorkerTable.4')}</TableHead>}
+            <TableHead className="text-right">{$t('components.dashboard.sections.workers.worker-table.WorkerTable.5')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -75,8 +76,8 @@ export function WorkerTable({
               <TableCell>
                 <button
                   onClick={() => onToggleSelect(worker.name)}
-                  title={selectedWorkers.has(worker.name) ? '取消选择' : '选择'}
-                  aria-label={selectedWorkers.has(worker.name) ? '取消选择' : '选择'}
+                  title={selectedWorkers.has(worker.name) ? $t('components.dashboard.sections.workers.worker-table.WorkerTable.6') : $t('components.dashboard.sections.workers.worker-table.WorkerTable.7')}
+                  aria-label={selectedWorkers.has(worker.name) ? $t('components.dashboard.sections.workers.worker-table.WorkerTable.8') : $t('components.dashboard.sections.workers.worker-table.WorkerTable.9')}
                   aria-pressed={selectedWorkers.has(worker.name)}
                   disabled={isDeleting}
                 >
@@ -99,7 +100,7 @@ export function WorkerTable({
               </TableCell>
               <TableCell>
                 <PhaseBadge kind="worker" phase={worker.phase} />
-                {isDeleting && <span role="status" className="ml-2 text-xs text-amber-600">删除中</span>}
+                {isDeleting && <span role="status" className="ml-2 text-xs text-amber-600">{$t('components.dashboard.sections.workers.worker-table.WorkerTable.10')}</span>}
               </TableCell>
               <TableCell>
                 <RuntimeBadge runtime={worker.runtime} withTooltip />
@@ -116,8 +117,8 @@ export function WorkerTable({
                     size="sm"
                     className="h-7 w-7 p-0"
                     onClick={() => onView(worker)}
-                    title="查看详情"
-                    aria-label={`查看 ${worker.name} 详情`}
+                    title={$t('components.dashboard.sections.workers.worker-table.WorkerTable.11')}
+                    aria-label={$t('components.dashboard.sections.workers.worker-table.WorkerTable.12', worker.name)}
                   >
                     <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                   </Button>
@@ -127,19 +128,19 @@ export function WorkerTable({
                     size="sm"
                     className="h-7 w-7 p-0"
                     onClick={() => onOpenChat?.(worker)}
-                    title="打开聊天"
-                    aria-label={`打开 ${worker.name} 聊天`}
+                    title={$t('components.dashboard.sections.workers.worker-table.WorkerTable.13')}
+                    aria-label={$t('components.dashboard.sections.workers.worker-table.WorkerTable.14', worker.name)}
                     disabled={isDeleting || !worker.roomID || !onOpenChat}
                   >
                     <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
                   </Button>
-                  <ResourceListMenu label={`${worker.name} 更多操作`} disabled={isDeleting} items={[
-                    { label: '编辑', onSelect: () => onEdit(worker) },
-                    ...(worker.state === 'Sleeping' ? [{ label: '唤醒', onSelect: () => onWake(worker.name), disabled: isActionPending }] : []),
-                    ...(worker.state === 'Running' ? [{ label: '休眠', onSelect: () => onSleep(worker.name), disabled: isActionPending }] : []),
-                    ...(['Pending', 'Stopped'].includes(worker.phase) ? [{ label: 'Ensure Ready', onSelect: () => onEnsureReady(worker.name), disabled: isActionPending }] : []),
-                    ...(isLegacyCopaw(worker.runtime) && onUpgradeToQwenPaw ? [{ label: '升级到 QwenPaw', onSelect: () => onUpgradeToQwenPaw(worker), disabled: isActionPending }] : []),
-                    { label: '删除', onSelect: () => onDelete(worker.name), disabled: isActionPending, destructive: true },
+                  <ResourceListMenu label={$t('components.dashboard.sections.workers.worker-table.WorkerTable.15', worker.name)} disabled={isDeleting} items={[
+                    { label: $t('components.dashboard.sections.workers.worker-table.WorkerTable.16'), onSelect: () => onEdit(worker) },
+                    ...(worker.state === 'Sleeping' ? [{ label: $t('components.dashboard.sections.workers.worker-table.WorkerTable.17'), onSelect: () => onWake(worker.name), disabled: isActionPending }] : []),
+                    ...(worker.state === 'Running' ? [{ label: $t('components.dashboard.sections.workers.worker-table.WorkerTable.18'), onSelect: () => onSleep(worker.name), disabled: isActionPending }] : []),
+                    ...(['Pending', 'Stopped'].includes(worker.phase) ? [{ label: $t('components.dashboard.sections.workers.worker-table.WorkerTable.21'), onSelect: () => onEnsureReady(worker.name), disabled: isActionPending }] : []),
+                    ...(isLegacyCopaw(worker.runtime) && onUpgradeToQwenPaw ? [{ label: $t('components.dashboard.sections.workers.worker-table.WorkerTable.19'), onSelect: () => onUpgradeToQwenPaw(worker), disabled: isActionPending }] : []),
+                    { label: $t('components.dashboard.sections.workers.worker-table.WorkerTable.20'), onSelect: () => onDelete(worker.name), disabled: isActionPending, destructive: true },
                   ]} />
                 </div>
               </TableCell>

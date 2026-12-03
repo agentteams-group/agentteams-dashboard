@@ -7,13 +7,13 @@ export interface ParsedAuditRef {
 }
 
 /**
- * 从审计事件中提取与 Matrix 会话 / 回放相关的定位信息（D-2）。
+ * Extract location info related to Matrix sessions / replay from audit events (D-2).
  *
- * 审计日志来自两类源头：
- * 1. 治理与 HITL 审计（hitl.request, hitl.answer, hitl.expire 等）：
- *    entity_name 通常为 confirmationId，details JSON 中包含 room_id, confirmation_id。
- * 2. 状态放行审计（release.*）：
- *    entity_name 为 roomId 或 project_id，details JSON 中包含 task_id, eventType, stateKey 等。
+ * Audit logs come from two kinds of source:
+ * 1. governance and HITL audits (hitl.request, hitl.answer, hitl.expire etc.):
+ *    entity_name is usually the confirmationId; the details JSON contains room_id, confirmation_id.
+ * 2. status release audits (release.*):
+ *    entity_name is roomId or project_id; the details JSON contains task_id, eventType, stateKey etc.
  */
 export function parseAuditRef(event: {
   entity_name?: string;
@@ -24,7 +24,7 @@ export function parseAuditRef(event: {
     try {
       detailsObj = JSON.parse(event.details) as Record<string, unknown>;
     } catch {
-      // 容错非 JSON 纯文本 details
+      // Tolerate non-JSON plain-text details
     }
   }
 

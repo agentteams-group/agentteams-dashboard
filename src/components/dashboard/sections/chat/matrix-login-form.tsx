@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useMatrixLogin } from '@/hooks/use-matrix';
 import { useInfrastructure } from '@/hooks/use-agentteams-infrastructure';
+import { $t } from '@/lib/i18n';
 
 export function MatrixLoginForm({ onLoginSuccess }: { onLoginSuccess?: () => void }) {
   const [username, setUsername] = useState('');
@@ -33,15 +34,15 @@ export function MatrixLoginForm({ onLoginSuccess }: { onLoginSuccess?: () => voi
             <Lock className="w-5 h-5 text-primary" />
           </div>
           <div>
-            <h3 className="font-semibold">连接对话</h3>
-            <p className="text-xs text-muted-foreground">使用你的 AgentTeams 账号继续协作</p>
+            <h3 className="font-semibold">{$t('components.dashboard.sections.chat.matrix-login-form.MatrixLoginForm.1')}</h3>
+            <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.matrix-login-form.MatrixLoginForm.2')}</p>
           </div>
         </div>
 
         <div className="space-y-3">
           <details>
-            <summary className="cursor-pointer text-xs text-muted-foreground">高级连接设置</summary>
-            <label className="text-xs text-muted-foreground mb-1 mt-3 block">消息服务地址</label>
+            <summary className="cursor-pointer text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.matrix-login-form.MatrixLoginForm.3')}</summary>
+            <label className="text-xs text-muted-foreground mb-1 mt-3 block">{$t('components.dashboard.sections.chat.matrix-login-form.MatrixLoginForm.4')}</label>
             <Input
               placeholder="http://agentteams-controller:6167"
               value={effectiveHomeserverUrl}
@@ -50,12 +51,12 @@ export function MatrixLoginForm({ onLoginSuccess }: { onLoginSuccess?: () => voi
             />
             {infrastructure?.matrix?.homeserver && (
               <p className="text-xs text-muted-foreground mt-1">
-                从基础设施自动获取: {infrastructure.matrix.homeserver}
+                {$t('components.dashboard.sections.chat.matrix-login-form.MatrixLoginForm.5', infrastructure.matrix.homeserver)}
               </p>
             )}
           </details>
           <div>
-            <label className="text-xs text-muted-foreground mb-1 block">用户名</label>
+            <label className="text-xs text-muted-foreground mb-1 block">{$t('components.dashboard.sections.chat.matrix-login-form.MatrixLoginForm.6')}</label>
             <Input
               placeholder="admin"
               value={username}
@@ -65,7 +66,7 @@ export function MatrixLoginForm({ onLoginSuccess }: { onLoginSuccess?: () => voi
             />
           </div>
           <div>
-            <label className="text-xs text-muted-foreground mb-1 block">密码</label>
+            <label className="text-xs text-muted-foreground mb-1 block">{$t('components.dashboard.sections.chat.matrix-login-form.MatrixLoginForm.7')}</label>
             <Input
               type="password"
               placeholder="••••••••"
@@ -78,7 +79,7 @@ export function MatrixLoginForm({ onLoginSuccess }: { onLoginSuccess?: () => voi
           {loginMutation.isError && (
             <div className="flex items-center gap-2 text-red-500 text-xs">
               <AlertCircle className="w-3 h-3 shrink-0" />
-              <span>{loginMutation.error?.message || '登录失败'}</span>
+              <span>{loginMutation.error?.message || $t('components.dashboard.sections.chat.matrix-login-form.MatrixLoginForm.8')}</span>
             </div>
           )}
           <Button
@@ -89,12 +90,12 @@ export function MatrixLoginForm({ onLoginSuccess }: { onLoginSuccess?: () => voi
             {loginMutation.isPending ? (
               <>
                 <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                登录中...
+                {$t('components.dashboard.sections.chat.matrix-login-form.MatrixLoginForm.9')}
               </>
             ) : (
               <>
                 <LogIn className="w-4 h-4 mr-2" />
-                登录
+                {$t('components.dashboard.sections.chat.matrix-login-form.MatrixLoginForm.10')}
               </>
             )}
           </Button>
@@ -102,7 +103,7 @@ export function MatrixLoginForm({ onLoginSuccess }: { onLoginSuccess?: () => voi
 
         <div className="mt-4 p-3 rounded-lg bg-muted/50">
           <p className="text-xs text-muted-foreground">
-            使用管理员提供的账号和密码。正常登录工作区后，对话会自动连接。
+            {$t('components.dashboard.sections.chat.matrix-login-form.MatrixLoginForm.11')}
           </p>
         </div>
       </CardContent>

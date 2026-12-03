@@ -20,6 +20,7 @@
 
 import { ApiError, NetworkError } from '@/lib/api-error';
 import { apiUrl, extractErrorDetail, requestJson } from './api-base';
+import { $t } from '@/lib/i18n';
 
 export type ProjectStatus = 'planning' | 'active' | 'paused' | 'completed' | 'unknown';
 
@@ -38,10 +39,10 @@ export interface ProjectSummary {
   plan_type?: 'dag' | 'loop';
   team_id?: string;
   mode?: 'project' | 'quick';
-  /** 排序用时间戳。注意：当前 controller 的 ListProjects projectSummary
-   *  并不返回这两个字段（源码实锤：struct 仅 6 字段）——controller 侧
-   *  projectMeta 已有 updated_at（lifecycle 写 API 落盘），补进
-   *  projectSummary 后即自动生效。缺省条目由各排序处垫底退化为名称序。 */
+  /** Timestamps for sorting. Note: the current controller's ListProjects projectSummary
+   *  does not return these two fields (confirmed in source: the struct has only 6 fields) — on the controller side
+   *  projectMeta already has updated_at (persisted by the lifecycle write API); once added to
+   *  projectSummary this takes effect automatically. Entries lacking it sink in each sort, degrading to name order. */
   created_at?: string | number;
   updated_at?: string | number;
 }
@@ -148,7 +149,7 @@ export interface WorkflowTaskDetail {
   deliverables?: unknown[];
   result_path?: string;
   cancel_reason?: string;
-  /** 任务状态转换审计轨迹（#1230 巡检契约；旧版 controller 无此字段）。 */
+  /** Task state transition audit trail (#1230 inspection contract; old controllers lack this field). */
   history?: TaskTransition[];
 }
 
@@ -259,7 +260,7 @@ async function requestPost<T>(url: string, body: unknown): Promise<T> {
   }
   if (!res.ok) {
     const detail = await extractErrorDetail(res, `HTTP ${res.status}`);
-    throw new ApiError(`${detail} from ${url}`, res.status, url);
+    throw new ApiError($t('lib.agentteams-projects-api.requestPost.1', detail, url), res.status, url);
   }
   return (await res.json()) as T;
 }

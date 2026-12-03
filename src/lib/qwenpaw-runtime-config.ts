@@ -21,6 +21,7 @@
 import { ApiError, NetworkError, shortErrorMessage } from '@/lib/api-error';
 import { apiUrl, extractErrorDetail } from '@/lib/api-base';
 import type { Rc } from './qwenpaw-runtime-config-model';
+import { $t } from '@/lib/i18n';
 
 export interface QwenpawRuntimeConfigSnapshot {
   config: Rc;
@@ -88,36 +89,36 @@ export function describeQwenpawLoadError(err: unknown): string {
   if (err instanceof ApiError) {
     switch (err.status) {
       case 404:
-        return '运行配置不可用：Controller 未提供该端点，或当前账号无该 Worker 访问权';
+        return $t('lib.qwenpaw-runtime-config.describeQwenpawLoadError.1');
       case 400:
-        return `该 Worker 不支持运行配置（仅 qwenpaw）：${shortErrorMessage(err)}`;
+        return $t('lib.qwenpaw-runtime-config.describeQwenpawLoadError.2', shortErrorMessage(err));
       case 403:
-        return '无权限读取该 Worker 配置';
+        return $t('lib.qwenpaw-runtime-config.describeQwenpawLoadError.3');
       case 503:
-        return '当前部署模式不支持运行配置（需嵌入式模式）';
+        return $t('lib.qwenpaw-runtime-config.describeQwenpawLoadError.4');
       default:
-        return `读取配置失败：${shortErrorMessage(err)}`;
+        return $t('lib.qwenpaw-runtime-config.describeQwenpawLoadError.5', shortErrorMessage(err));
     }
   }
-  return err instanceof Error ? err.message : '读取配置失败';
+  return err instanceof Error ? err.message : $t('lib.qwenpaw-runtime-config.describeQwenpawLoadError.6');
 }
 
 /** Write-failure copy (409/403/400/503 are the contract's meaningful cases). */
 export function describeQwenpawWriteError(err: unknown): string {
   if (err instanceof ApiError) {
-    if (isStaleConfigError(err)) return '配置已在别处更新，请重新加载后再保存';
+    if (isStaleConfigError(err)) return $t('lib.qwenpaw-runtime-config.describeQwenpawWriteError.1');
     switch (err.status) {
       case 403:
-        return '无权限保存该配置（需要 Controller 管理 token，或字段超出 L2 白名单）';
+        return $t('lib.qwenpaw-runtime-config.describeQwenpawWriteError.2');
       case 400:
-        return `保存被拒绝：${shortErrorMessage(err)}`;
+        return $t('lib.qwenpaw-runtime-config.describeQwenpawWriteError.3', shortErrorMessage(err));
       case 503:
-        return '当前部署模式不支持保存运行配置（需嵌入式模式）';
+        return $t('lib.qwenpaw-runtime-config.describeQwenpawWriteError.4');
       case 404:
-        return '保存失败：该 Worker 或运行配置端点不存在';
+        return $t('lib.qwenpaw-runtime-config.describeQwenpawWriteError.5');
       default:
-        return `保存失败：${shortErrorMessage(err)}`;
+        return $t('lib.qwenpaw-runtime-config.describeQwenpawWriteError.6', shortErrorMessage(err));
     }
   }
-  return err instanceof Error ? err.message : '保存失败';
+  return err instanceof Error ? err.message : $t('lib.qwenpaw-runtime-config.describeQwenpawWriteError.7');
 }

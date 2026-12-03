@@ -1,23 +1,23 @@
 'use client';
 
-// B4 worker 频道矩阵（#1219 68800348 + #1269 e75da919 合并版消费，10 端点；
-// 路由层见 api/agentteams/workers/[name]/channels/[...rest]/route.ts）。
-// 契约形状正源（合并版实读）：
-//   - AgentTeams docs/design/worker-channels-api.md（10 路由/授权表/PUT 语义/版本门）
-//   - QwenPaw server：config.py 路由形状 + pydantic 模型 + conflict.py
-//   - QwenPaw console 渲染层（Control/Channels：builtin 频道表单为硬编码 per-channel，
-//     /schemas 仅插件频道；保存前 conflict-check 预检 enabled 门控）
-//   GET /channels → Record<channel, config+isBuiltin>（凭据不脱敏；isBuiltin=API 元数据，PUT 前必须剥）
-//   GET /types → string[]；GET /schemas → 仅插件注册频道（builtin 无 config_fields → 走模板）
-//   PUT /{channel} → body=完整频道配置 → 200 + 头 X-AgentTeams-MinIO-Persisted（true/false/skipped）
+// B4 worker channel matrix (consumes the merged #1219 68800348 + #1269 e75da919, 10 endpoints;
+// route layer in api/agentteams/workers/[name]/channels/[...rest]/route.ts).
+// Authoritative sources for contract shapes (read from the merged versions):
+//   - AgentTeams docs/design/worker-channels-api.md (10 routes/permission table/PUT semantics/version gate)
+//   - QwenPaw server: config.py route shapes + pydantic models + conflict.py
+//   - QwenPaw console render layer (Control/Channels: builtin channel forms are hardcoded per channel,
+//     /schemas covers plugin channels only; conflict-check precheck before save is gated on enabled)
+//   GET /channels → Record<channel, config+isBuiltin> (credentials not redacted; isBuiltin=API metadata, must be stripped before PUT)
+//   GET /types → string[]; GET /schemas → plugin-registered channels only (builtins have no config_fields → use templates)
+//   PUT /{channel} → body=full channel config → 200 + header X-AgentTeams-MinIO-Persisted (true/false/skipped)
 //   GET /{channel}/health → {channel, status: healthy|unhealthy|disabled, detail}
 //   GET /{channel}/qrcode → {qrcode_img: base64PNG, poll_token}；status?token= → {status, credentials}
-//     （扫码按钮仅 QRCODE_AUTH_HANDLERS 五频道 wechat/wecom/dingtalk/feishu/qq 显示）
+//     (the scan button shows only for the five QRCODE_AUTH_HANDLERS channels wechat/wecom/dingtalk/feishu/qq)
 //   POST /{channel}/restart → {channel, status: restarted, detail}
-//   POST /{channel}/conflict-check → {conflict, agents:[{agent_id,agent_name}]}（2.2.x 独有；
-//     2.0.x worker 自答 404=版本门，原样透传 → 预检失败不阻塞保存，与 console 同语义）
-// builtin 频道表单 = lib/channel-field-templates.ts（单一数据表+通用渲染器，字段集=pydantic 正源）。
-// 降级：Controller 无端点 / qwenpaw 无 channel router → 404 → 占位横幅（版本门双源）。
+//   POST /{channel}/conflict-check → {conflict, agents:[{agent_id,agent_name}]} (2.2.x only;
+//     2.0.x workers answer 404 themselves = version gate, passed through as is → precheck failure doesn't block saving, same semantics as console)
+// builtin channel forms = lib/channel-field-templates.ts (single data table + generic renderer, field set = pydantic as source of truth).
+// Degradation: Controller lacks the endpoint / qwenpaw lacks the channel router → 404 → placeholder banner (dual-source version gate).
 
 import { NativeSelect } from '@/components/ui/native-select';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -38,6 +38,7 @@ import {
   IS_BUILTIN_KEY,
   type ChannelFieldSpec,
 } from '@/lib/channel-field-templates';
+import { $t } from '@/lib/i18n';
 
 type LocalizedText = string | Record<string, string>;
 
@@ -79,8 +80,8 @@ interface QrState {
 
 const base = (workerName: string) => `/api/agentteams/workers/${encodeURIComponent(workerName)}/channels`;
 
-// QR 登录只存在于这 5 个频道（QwenPaw QRCODE_AUTH_HANDLERS，
-// qrcode_auth_handler.py:826 实读；其余频道无 handler → qrcode 端点恒 404）
+// QR login exists only for these 5 channels (read from QwenPaw QRCODE_AUTH_HANDLERS,
+// qrcode_auth_handler.py:826; other channels have no handler → the qrcode endpoint always 404s)
 const QR_CHANNELS = new Set(['wechat', 'wecom', 'dingtalk', 'feishu', 'qq']);
 
 export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
@@ -103,7 +104,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
   } | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // 供回调内刷新 health 用（避免闭包旧值）。ref 写在 effect 里（禁 render 期写 ref）。
+  // Used to refresh health inside callbacks (avoids stale closure values). The ref is written in an effect (no ref writes during render).
   const channelsRef = useRef(channels);
   useEffect(() => {
     channelsRef.current = channels;
@@ -128,7 +129,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
             const res = await fetch(`${base(workerName)}/${encodeURIComponent(ch)}/health`, { cache: 'no-store' });
             if (res.ok) next[ch] = (await res.json()) as HealthInfo;
           } catch {
-            // 单频道 health 失败不阻塞列表
+            // A single channel's health failure doesn't block the list
           }
         }),
     );
@@ -159,19 +160,19 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
       void loadHealth(map);
     } catch (err) {
       setState('error');
-      setLoadError(err instanceof Error ? err.message : '加载失败');
+      setLoadError(err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.1'));
     }
   }, [workerName, loadHealth]);
 
-  // 延迟一个宏任务（同 B5：避免 effect 同步阶段进入 load 的 setState 链）
+  // Delay by one macrotask (same as B5: avoids entering load's setState chain in the effect's synchronous phase)
   useEffect(() => {
     const t = setTimeout(() => void load(), 0);
     return () => clearTimeout(t);
   }, [load]);
 
-  // ── 编辑/保存 ───────────────────────────────────────────────────
-  // 表单字段双路：/schemas 有该频道（插件频道）→ schema 驱动；
-  // 无（builtin 频道，服务端无 config_fields）→ 模板表（channel-field-templates）。
+  // ── Edit/save ───────────────────────────────────────────────────
+  // Two paths for form fields: /schemas has the channel (plugin channel) → schema-driven;
+  // otherwise (builtin channel, server has no config_fields) → template table (channel-field-templates).
   const fieldsFor = useCallback(
     (ch: string): ChannelField[] => {
       const schema = schemas[ch];
@@ -189,7 +190,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
       setSaveMsg(null);
       setConflictPrompt(null);
       const cur = { ...(channels[ch] ?? {}) };
-      delete cur[IS_BUILTIN_KEY]; // API 元数据，不入 PUT body（console 同款剥离）
+      delete cur[IS_BUILTIN_KEY]; // API metadata, not included in the PUT body (same stripping as console)
       setDraft(cur);
       setEditing(ch);
     },
@@ -221,12 +222,12 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
           } catch {
             // non-JSON
           }
-          setSaveMsg({ kind: 'err', text: `保存失败：${detail}` });
+          setSaveMsg({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.2', detail) });
           return;
         }
         const persisted = res.headers.get('x-agentteams-minio-persisted') ?? 'skipped';
-        // 读回验证（插件同款）：保存后 GET，比对发出 payload 的每个键
-        // （只比发出的键——服务端对未发字段补默认值，全量比对会假不一致）
+        // Readback verification (same as the plugin): GET after save and compare each key of the sent payload
+        // (only sent keys are compared — the server fills defaults for unsent fields, so a full comparison would give false mismatches)
         let readbackNote = '';
         try {
           const rb = await fetch(`${base(workerName)}/${encodeURIComponent(editing)}`, { cache: 'no-store' });
@@ -235,19 +236,19 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
             const mismatch = Object.keys(payload).filter(
               (f) => String(payload[f] ?? '') !== String(got[f] ?? ''),
             );
-            readbackNote = mismatch.length > 0 ? `读回不一致（${mismatch.join(', ')}），请手动核对` : '读回验证通过';
+            readbackNote = mismatch.length > 0 ? $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.3', mismatch.join(', ')) : $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.4');
           }
         } catch {
-          readbackNote = '读回验证不可用';
+          readbackNote = $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.5');
         }
         const persistNote =
-          persisted === 'true' ? 'MinIO 基线已收敛' : persisted === 'false' ? 'MinIO 基线未收敛（参考值，非写失败）' : 'MinIO 读回跳过';
-        setSaveMsg({ kind: 'ok', text: `已保存 · ${readbackNote} · ${persistNote}` });
+          persisted === 'true' ? $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.6') : persisted === 'false' ? $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.7') : $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.8');
+        setSaveMsg({ kind: 'ok', text: $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.9', readbackNote, persistNote) });
         setChannels((prev) => ({ ...prev, [editing]: { ...prev[editing], ...payload } }));
         setEditing(null);
         void loadHealth({ ...channelsRef.current, [editing]: { ...channelsRef.current[editing], ...payload } });
       } catch (err) {
-        setSaveMsg({ kind: 'err', text: err instanceof Error ? err.message : '保存失败' });
+        setSaveMsg({ kind: 'err', text: err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.10') });
       } finally {
         setSaving(false);
       }
@@ -259,11 +260,11 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     if (!editing || saving) return;
     const payload: Record<string, unknown> = { ...draft };
     delete payload[IS_BUILTIN_KEY];
-    // console 频道保存强制 enabled（mirror console keepConsoleEnabled——
-    // 防把 worker 自己的 console 频道关掉）
+    // Saving the console channel forces enabled (mirrors console keepConsoleEnabled —
+    // prevents turning off the worker's own console channel)
     if (editing === 'console') payload.enabled = true;
-    // conflict-check 预检（mirror console handleSubmit：仅 enabled 时查；
-    // 2.0.x worker 无此路由 → 上游 404 透传 = 版本门 → warn 继续，不阻塞保存）
+    // conflict-check precheck (mirrors console handleSubmit: only checked when enabled;
+    // 2.0.x workers lack this route → upstream 404 passthrough = version gate → warn and continue, don't block saving)
     if (payload.enabled === true) {
       try {
         const c = await fetch(`${base(workerName)}/${encodeURIComponent(editing)}/conflict-check`, {
@@ -302,20 +303,20 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
       try {
         const res = await fetch(`${base(workerName)}/${encodeURIComponent(ch)}/restart`, { method: 'POST' });
         if (!res.ok) {
-          setRestartMsg({ kind: 'err', text: `restart 失败：HTTP ${res.status}` });
+          setRestartMsg({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.11', res.status) });
           return;
         }
         const body = (await res.json().catch(() => null)) as { status?: string; detail?: string } | null;
-        setRestartMsg({ kind: 'ok', text: `已重启频道（${body?.status ?? 'restarted'}）` });
+        setRestartMsg({ kind: 'ok', text: $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.12', body?.status ?? 'restarted') });
         void loadHealth(channelsRef.current);
       } catch (err) {
-        setRestartMsg({ kind: 'err', text: err instanceof Error ? err.message : 'restart 失败' });
+        setRestartMsg({ kind: 'err', text: err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.13') });
       }
     },
     [loadHealth, workerName],
   );
 
-  // ── 二维码登录（wechat/dingtalk 扫描流）────────────────────────
+  // ── QR code login (wechat/dingtalk scan flow) ─────────────────
   const handleQrcode = useCallback(async (ch: string) => {
     stopPoll();
     setQr(null);
@@ -323,11 +324,11 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     try {
       const res = await fetch(`${base(workerName)}/${encodeURIComponent(ch)}/qrcode`, { cache: 'no-store' });
       if (res.status === 404) {
-        setQrError('该频道不支持二维码登录（或 qwenpaw 版本无此路由）');
+        setQrError($t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.14'));
         return;
       }
       if (!res.ok) {
-        setQrError(`二维码获取失败：HTTP ${res.status}`);
+        setQrError($t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.15', res.status));
         return;
       }
       const body = (await res.json()) as { qrcode_img: string; poll_token: string };
@@ -343,11 +344,11 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
           setQr((prev) => (prev ? { ...prev, status: st.status, credentials: st.credentials ?? {} } : prev));
           if (st.status !== 'waiting') stopPoll();
         } catch {
-          // 单次轮询失败忽略
+          // Ignore a single poll failure
         }
       }, 2000);
     } catch (err) {
-      setQrError(err instanceof Error ? err.message : '二维码获取失败');
+      setQrError(err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.16'));
     }
   }, [stopPoll, workerName]);
 
@@ -363,23 +364,23 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
         body: JSON.stringify(merged),
       });
       if (!res.ok) {
-        setQrError(`凭证回写失败：HTTP ${res.status}`);
+        setQrError($t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.17', res.status));
         return;
       }
       setChannels((prev) => ({ ...prev, [qr.channel]: merged }));
       setQr(null);
-      setSaveMsg({ kind: 'ok', text: '扫码凭证已回写并热加载' });
+      setSaveMsg({ kind: 'ok', text: $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.18') });
     } catch (err) {
-      setQrError(err instanceof Error ? err.message : '凭证回写失败');
+      setQrError(err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.19'));
     }
   }, [qr, workerName]);
 
-  // ── 渲染 ───────────────────────────────────────────────────────
+  // ── Render ────────────────────────────────────────────────────
   if (state === 'loading') {
     return (
       <div className="flex items-center gap-2 pt-2 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        频道配置加载中…
+        {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.20')}
       </div>
     );
   }
@@ -388,7 +389,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     return (
       <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
         <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span>当前 Controller 未提供频道端点，或该 Worker 的 QwenPaw 版本过旧（无 channel 路由）。升级 AgentTeams / Worker 运行时后自动生效。</span>
+        <span>{$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.21')}</span>
       </div>
     );
   }
@@ -397,10 +398,10 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     return (
       <div className="flex items-center gap-2 rounded-md border border-red-300 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
         <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="flex-1">加载失败：{loadError}</span>
+        <span className="flex-1">{$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.22', loadError)}</span>
         <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void load()}>
           <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-          重试
+          {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.23')}
         </Button>
       </div>
     );
@@ -412,7 +413,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
 
   return (
     <div className="space-y-2 pt-2">
-      <p className="text-muted-foreground">频道接入（#1219）</p>
+      <p className="text-muted-foreground">{$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.24')}</p>
 
       <div className="space-y-1">
         {ordered.map((ch) => {
@@ -448,7 +449,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
                       onClick={() => void handleQrcode(ch)}
                     >
                       <QrCode className="mr-1 h-3 w-3" aria-hidden="true" />
-                      扫码
+                      {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.25')}
                     </Button>
                   )}
                   <Button
@@ -458,7 +459,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
                     onClick={() => void handleRestart(ch)}
                   >
                     <RotateCw className="mr-1 h-3 w-3" aria-hidden="true" />
-                    重启
+                    {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.26')}
                   </Button>
                 </div>
               </div>
@@ -477,18 +478,16 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
                   {conflictPrompt && conflictPrompt.channel === ch && (
                     <div className="space-y-1.5 rounded-md border border-red-300 bg-red-50 p-2 dark:border-red-800 dark:bg-red-950/40">
                       <p className="text-xs text-red-700 dark:text-red-300">
-                        Bot 冲突：
-                        {conflictPrompt.agents
+                        {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.28', conflictPrompt.agents
                           .map((a) => (a.agent_name && a.agent_name !== a.agent_id ? `${a.agent_name} (${a.agent_id})` : a.agent_id))
-                          .join('、')}
-                        正在使用相同的 Bot 凭据，保存后对方将被挤下线。
+                          .join($t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.27')))}
                       </p>
                       <div className="flex items-center gap-2">
                         <Button variant="destructive" size="sm" className="h-7 text-xs" onClick={confirmConflictSave}>
-                          仍要保存
+                          {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.29')}
                         </Button>
                         <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setConflictPrompt(null)}>
-                          取消
+                          {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.30')}
                         </Button>
                       </div>
                     </div>
@@ -496,31 +495,31 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
                   <div className="flex items-center gap-2">
                     <Button size="sm" className="h-7 text-xs" disabled={saving} onClick={() => void handleSave()}>
                       {saving ? <Loader2 className="mr-1 h-3 w-3 animate-spin" aria-hidden="true" /> : <Check className="mr-1 h-3 w-3" aria-hidden="true" />}
-                      保存（热加载免重启）
+                      {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.31')}
                     </Button>
                     <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setEditing(null)}>
-                      取消
+                      {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.32')}
                     </Button>
                   </div>
                 </div>
               )}
-              {/* 二维码块行级渲染（「扫码」按钮在行头，未展开编辑也须可见） */}
+              {/* QR block rendered at row level (the "scan" button is in the row header and must be visible even when editing isn't expanded) */}
               {qr && qr.channel === ch && (
                 <div className="space-y-1 border-t border-border/60 p-2">
                   <img
                     src={`data:image/png;base64,${qr.img}`}
-                    alt={`扫码登录 ${ch}`}
+                    alt={$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.33', ch)}
                     className="h-40 w-40"
                   />
                   <p className="text-xs text-muted-foreground">
-                    {qr.status === 'waiting' && '等待扫码…'}
-                    {qr.status === 'success' && '扫码成功，可回写凭证。'}
-                    {qr.status === 'fail' && '扫码失败，请重试。'}
-                    {qr.status === 'expired' && '二维码已过期，请重新获取。'}
+                    {qr.status === 'waiting' && $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.34')}
+                    {qr.status === 'success' && $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.35')}
+                    {qr.status === 'fail' && $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.36')}
+                    {qr.status === 'expired' && $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.37')}
                   </p>
                   {qr.status === 'success' && (
                     <Button size="sm" className="h-7 text-xs" onClick={() => void writeBackCredentials()}>
-                      回写凭证
+                      {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.38')}
                     </Button>
                   )}
                 </div>
@@ -531,7 +530,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
         })}
       </div>
 
-      {/* 消息面板级渲染（单例，列表下方——编辑区关闭后仍可见） */}
+      {/* Message panel rendered at panel level (singleton, below the list — still visible after the edit area closes) */}
       {saveMsg && <MsgLine msg={saveMsg} />}
       {restartMsg && <MsgLine msg={restartMsg} />}
     </div>
@@ -539,7 +538,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
 }
 
 function HealthDot({ info, enabled }: { info?: HealthInfo; enabled: boolean }) {
-  if (!enabled) return <span className="text-xs text-muted-foreground">未启用</span>;
+  if (!enabled) return <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-channels-panel.HealthDot.1')}</span>;
   const cls =
     info?.status === 'healthy'
       ? 'bg-emerald-500'
@@ -550,7 +549,7 @@ function HealthDot({ info, enabled }: { info?: HealthInfo; enabled: boolean }) {
           : 'bg-amber-400';
   return (
     <span
-      title={info?.detail || info?.status || '健康检查中…'}
+      title={info?.detail || info?.status || $t('components.dashboard.sections.workers.worker-channels-panel.HealthDot.2')}
       className={`inline-block h-2 w-2 rounded-full ${cls}`}
       aria-label={info?.status || 'checking'}
     />
@@ -596,7 +595,7 @@ function FieldControl({
         value={String(value ?? '')}
         onChange={(e) => onChange(e.target.value)}
       >
-        <option value="">（空）</option>
+        <option value="">{$t('components.dashboard.sections.workers.worker-channels-panel.FieldControl.1')}</option>
         {(field.options ?? []).map((o) => (
           <option key={o} value={o}>
             {o}
@@ -611,7 +610,7 @@ function FieldControl({
         type="text"
         className="h-8 text-xs"
         value={Array.isArray(value) ? value.map((v) => String(v)).join(', ') : String(value ?? '')}
-        placeholder={localize(field.placeholder) || '逗号分隔，如：@alice:example.org, @bob:example.org'}
+        placeholder={localize(field.placeholder) || $t('components.dashboard.sections.workers.worker-channels-panel.FieldControl.2')}
         onChange={(e) => {
           const t = e.target.value;
           onChange(t.trim() === '' ? [] : t.split(',').map((s) => s.trim()).filter(Boolean));
@@ -628,7 +627,7 @@ function FieldControl({
       <textarea
         className="h-20 w-full rounded-md border bg-transparent px-2 py-1 font-mono text-xs"
         value={text}
-        placeholder='JSON 对象，如：{"!room:example.org": {"require_mention": true}}'
+        placeholder={$t('components.dashboard.sections.workers.worker-channels-panel.FieldControl.3')}
         onChange={(e) => {
           const t = e.target.value.trim();
           if (t === '') {
@@ -638,7 +637,7 @@ function FieldControl({
           try {
             onChange(JSON.parse(t));
           } catch {
-            // 非法 JSON 不入 draft（输入显示回退到上次有效值）
+            // Invalid JSON isn't written to the draft (the input display reverts to the last valid value)
           }
         }}
       />

@@ -1,6 +1,7 @@
 'use client';
 
 import { useId } from 'react';
+import { $t } from '@/lib/i18n';
 
 export function AgentApprovalMode({ value, disabled, onChange }: {
   value?: 'ask' | 'allow';
@@ -10,9 +11,9 @@ export function AgentApprovalMode({ value, disabled, onChange }: {
   const name = useId();
   return (
     <fieldset className="space-y-2" disabled={disabled}>
-      <legend className="text-sm font-medium">工具审批</legend>
+      <legend className="text-sm font-medium">{$t('components.dashboard.sections.shared.agent-approval-mode.AgentApprovalMode.1')}</legend>
       <div className="flex gap-4 text-sm">
-        {([['ask', '请求审批'], ['allow', '自动通过']] as const).map(([mode, label]) => (
+        {([['ask', $t('components.dashboard.sections.shared.agent-approval-mode.AgentApprovalMode.2')], ['allow', $t('components.dashboard.sections.shared.agent-approval-mode.AgentApprovalMode.3')]] as const).map(([mode, label]) => (
           <label key={mode} className="flex items-center gap-2">
             <input type="radio" name={name} value={mode} checked={value === mode} onChange={() => onChange(mode)} />
             {label}
@@ -20,7 +21,7 @@ export function AgentApprovalMode({ value, disabled, onChange }: {
         ))}
       </div>
       <p className="text-xs text-muted-foreground">
-        {value ? '保存后重启 Agent 生效；执行权限保持原有设置。' : '尚未设置，当前保持运行时已有的审批配置。'}
+        {value ? $t('components.dashboard.sections.shared.agent-approval-mode.AgentApprovalMode.4') : $t('components.dashboard.sections.shared.agent-approval-mode.AgentApprovalMode.5')}
       </p>
     </fieldset>
   );

@@ -22,9 +22,10 @@ import {
   type SearchPageState,
 } from '@/lib/files-search';
 import { FileGlyph } from './file-views';
+import { $t } from '@/lib/i18n';
 
-/** 搜索结果行操作：目录只给「进入 / 详情」，文件给「详情 / 下载 / 删除」
- *（与插件同口径；重命名 / 移动在搜索态不提供，避免跨目录上下文歧义）。 */
+/** Search result row actions: directories offer only "enter / details", files "details / download / delete"
+ * (same as the plugin; rename / move not offered in search mode, avoiding cross-directory context ambiguity). */
 export interface SearchRowActions {
   onEnter: (_entry: HumanFileEntry) => void;
   onDetails: (_entry: HumanFileEntry) => void;
@@ -35,9 +36,9 @@ export interface SearchRowActions {
 export interface FileSearchResultsProps {
   ranked: RankedSearch;
   page: SearchPageState;
-  /** 去抖 / 首次请求在途（含「已生效但首屏未回」）。 */
+  /** Debounce / first request in flight (including "in effect but first screen not back"). */
   pending: boolean;
-  /** 非降级错误文案（降级 = 全局搜索不可用，由页面外层提示）。 */
+  /** Non-degraded error copy (degraded = global search unavailable, shown by the page's outer layer). */
   error: string;
   loadingMore: boolean;
   selectedPath: string | null;
@@ -55,7 +56,7 @@ function RowActions({ entry, actions }: { entry: HumanFileEntry; actions: Search
           variant="ghost"
           size="icon"
           className="size-11 sm:size-9"
-          aria-label={`更多操作 ${searchEntryName(entry)}`}
+          aria-label={$t('components.dashboard.sections.files.file-search-results.RowActions.1', searchEntryName(entry))}
           onClick={(e) => e.stopPropagation()}
         >
           <MoreHorizontal className="size-4" />
@@ -64,15 +65,15 @@ function RowActions({ entry, actions }: { entry: HumanFileEntry; actions: Search
       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
         {isDir && (
           <DropdownMenuItem onSelect={() => actions.onEnter(entry)}>
-            <FolderOpen className="size-4" /> 进入
+            <FolderOpen className="size-4" />{$t('components.dashboard.sections.files.file-search-results.RowActions.2')}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={() => actions.onDetails(entry)}>
-          <Info className="size-4" /> 详情
+          <Info className="size-4" />{$t('components.dashboard.sections.files.file-search-results.RowActions.3')}
         </DropdownMenuItem>
         {!isDir && (
           <DropdownMenuItem onSelect={() => actions.onDownload(entry)}>
-            <Download className="size-4" /> 下载
+            <Download className="size-4" />{$t('components.dashboard.sections.files.file-search-results.RowActions.4')}
           </DropdownMenuItem>
         )}
         {!isDir && (
@@ -82,7 +83,7 @@ function RowActions({ entry, actions }: { entry: HumanFileEntry; actions: Search
               className="text-destructive focus:text-destructive"
               onSelect={() => actions.onDelete(entry)}
             >
-              <Trash2 className="size-4" /> 删除
+              <Trash2 className="size-4" />{$t('components.dashboard.sections.files.file-search-results.RowActions.5')}
             </DropdownMenuItem>
           </>
         )}
@@ -139,8 +140,8 @@ function SearchResultRow({
               {name}
               {isDir && <span className="text-muted-foreground"> ›</span>}
             </p>
-            <p className="truncate text-xs text-muted-foreground" title={parent || '根目录'}>
-              {parent === '' ? '根目录' : parent}
+            <p className="truncate text-xs text-muted-foreground" title={parent || $t('components.dashboard.sections.files.file-search-results.SearchResultRow.1')}>
+              {parent === '' ? $t('components.dashboard.sections.files.file-search-results.SearchResultRow.2') : parent}
             </p>
           </div>
         </div>
@@ -153,7 +154,7 @@ function SearchResultRow({
   );
 }
 
-/** 全局搜索结果区：加载 / 失败 / 空态 / 结果列表 / 200 上限 / 分页提示。 */
+/** Global search results area: loading / failure / empty / result list / 200 cap / paging hint. */
 export function FileSearchResults({
   ranked,
   page,
@@ -170,17 +171,17 @@ export function FileSearchResults({
     <div className="min-w-0" data-testid="files-search-results">
       {pending && (
         <p className="py-8 text-center text-xs text-muted-foreground" role="status">
-          搜索中…
+          {$t('components.dashboard.sections.files.file-search-results.FileSearchResults.1')}
         </p>
       )}
       {!pending && error !== '' && (
         <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">
-          搜索失败：{error}
+          {$t('components.dashboard.sections.files.file-search-results.FileSearchResults.2', error)}
         </div>
       )}
       {empty && (
         <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-          没有匹配的文件或文件夹
+          {$t('components.dashboard.sections.files.file-search-results.FileSearchResults.3')}
         </div>
       )}
       {ranked.results.length > 0 && (
@@ -201,16 +202,16 @@ export function FileSearchResults({
       )}
       {ranked.capped && (
         <p className="px-2 pt-2 text-xs text-muted-foreground">
-          仅显示前 {SEARCH_RESULT_CAP} 条，继续输入缩小范围
+          {$t('components.dashboard.sections.files.file-search-results.FileSearchResults.4', SEARCH_RESULT_CAP)}
         </p>
       )}
       {page.hasMore && (
         <div className="flex flex-wrap items-center gap-2 px-2 pt-2">
           <Badge variant="outline" className="text-xs">
-            结果基于前 {page.loaded} 项
+            {$t('components.dashboard.sections.files.file-search-results.FileSearchResults.5', page.loaded)}
           </Badge>
           <Button variant="outline" size="sm" className="min-h-11 sm:min-h-9" disabled={loadingMore} onClick={onLoadMore}>
-            {loadingMore ? '加载中…' : '加载更多'}
+            {loadingMore ? $t('components.dashboard.sections.files.file-search-results.FileSearchResults.6') : $t('components.dashboard.sections.files.file-search-results.FileSearchResults.7')}
           </Button>
         </div>
       )}

@@ -10,6 +10,7 @@ import { StatusDot } from '@/components/dashboard/status-dot';
 import { PhaseBadge } from '@/components/dashboard/phase-badge';
 import { PERMISSION_BADGE_CLASSES, PERMISSION_LABELS } from './human-types';
 import type { HumanResponse } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 function permissionLabel(h: HumanResponse): string {
   const level = h.permissionLevel ?? 2;
@@ -42,7 +43,7 @@ export function HumanCard({
         data-testid="human-card"
         role="group"
         tabIndex={0}
-        aria-label={`打开 ${human.name} 详情`}
+        aria-label={$t('components.dashboard.sections.humans.human-card.HumanCard.1', human.name)}
         onClick={() => onView(human)}
         onKeyDown={(event) => {
           if (event.target !== event.currentTarget) return;
@@ -66,7 +67,7 @@ export function HumanCard({
               <p className="truncate text-xs text-muted-foreground" title={human.name}>{human.name}</p>
             )}
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">权限</span>
+              <span className="text-muted-foreground">{$t('components.dashboard.sections.humans.human-card.HumanCard.2')}</span>
               <Badge
                 variant="outline"
                 className={`text-xs ${PERMISSION_BADGE_CLASSES[level] || ''}`}
@@ -88,11 +89,11 @@ export function HumanCard({
               onClick={() => onView(human)}
             >
               <Eye className="w-3 h-3 mr-1" aria-hidden="true" />
-              详情
+              {$t('components.dashboard.sections.humans.human-card.HumanCard.3')}
             </Button>
-            <ResourceListMenu label={`${human.name} 更多操作`} items={[
-              { label: '编辑', onSelect: () => onEdit(human) },
-              { label: '删除', onSelect: () => onDelete(human.name), destructive: true },
+            <ResourceListMenu label={$t('components.dashboard.sections.humans.human-card.HumanCard.4', human.name)} items={[
+              { label: $t('components.dashboard.sections.humans.human-card.HumanCard.5'), onSelect: () => onEdit(human) },
+              { label: $t('components.dashboard.sections.humans.human-card.HumanCard.6'), onSelect: () => onDelete(human.name), destructive: true },
             ]} />
           </div>
         </CardContent>

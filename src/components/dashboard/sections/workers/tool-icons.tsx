@@ -1,8 +1,8 @@
 'use client';
 
-// Worker 内置工具图标：Dashboard 唯一映射（对齐插件 toolIcons.tsx 的
-// QWENPAW_TOOL_ICONS / TOOL_GROUP_OF）。后端 tool.icon 是 emoji，不直接
-// 渲染；未知运行时/工具名按组回退 lucide 图标，绝不回退 emoji。
+// Worker built-in tool icons: the Dashboard's single mapping (aligned with the plugin toolIcons.tsx's
+// QWENPAW_TOOL_ICONS / TOOL_GROUP_OF). Backend tool.icon is an emoji and isn't rendered
+// directly; unknown runtimes/tool names fall back to a lucide icon by group, never to emoji.
 
 import { createElement } from 'react';
 import {
@@ -40,7 +40,7 @@ import {
 
 type ToolGroup = 'files' | 'web' | 'media' | 'agents' | 'runtime' | 'migration' | 'other';
 
-/** QwenPaw 内置工具名 → lucide 图标（逐行对齐插件 TOOL_PRESENTATION）。 */
+/** QwenPaw built-in tool name → lucide icon (aligned line by line with the plugin TOOL_PRESENTATION). */
 const QWENPAW_TOOL_ICONS: Record<string, LucideIcon> = {
   execute_shell_command: Terminal,
   read_file: FileText,
@@ -77,7 +77,7 @@ const QWENPAW_TOOL_ICONS: Record<string, LucideIcon> = {
   migration_compat_finalize: CheckCheck,
 };
 
-/** 工具名 → 分组（与插件 TOOL_GROUP_OF 同口径）；表外归 other。 */
+/** Tool name → group (same semantics as the plugin TOOL_GROUP_OF); anything not listed is other. */
 const TOOL_GROUP_OF: Record<string, ToolGroup> = {
   read_file: 'files',
   write_file: 'files',
@@ -114,7 +114,7 @@ const TOOL_GROUP_OF: Record<string, ToolGroup> = {
   migration_compat_finalize: 'migration',
 };
 
-/** 组兜底图标（未知运行时 / 未知工具名）。 */
+/** Group fallback icons (unknown runtime / unknown tool name). */
 const TOOL_GROUP_ICONS: Record<ToolGroup, LucideIcon> = {
   files: FileText,
   web: Globe,
@@ -125,18 +125,18 @@ const TOOL_GROUP_ICONS: Record<ToolGroup, LucideIcon> = {
   other: Wrench,
 };
 
-/** 运行时 → 工具图标表（新增运行时在此补一张表）。 */
+/** Runtime → tool icon table (add a table here for a new runtime). */
 const RUNTIME_TOOL_ICONS: Record<string, Record<string, LucideIcon>> = {
   qwenpaw: QWENPAW_TOOL_ICONS,
 };
 
-/** 解析工具图标：运行时表 → 分组兜底（永不返回空）。 */
+/** Resolve a tool icon: runtime table → group fallback (never returns empty). */
 export function resolveToolIcon(runtime: string | undefined, name: string): LucideIcon {
   const key = (runtime ?? '').trim().toLowerCase();
   return RUNTIME_TOOL_ICONS[key]?.[name] ?? TOOL_GROUP_ICONS[TOOL_GROUP_OF[name] ?? 'other'];
 }
 
-/** 单工具图标；包装层带 data-testid，SVG 本身对读屏隐藏。 */
+/** Single tool icon; the wrapper carries data-testid, and the SVG itself is hidden from screen readers. */
 export function WorkerToolIcon({
   name,
   runtime,

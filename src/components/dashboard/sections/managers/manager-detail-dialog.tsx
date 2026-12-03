@@ -1,8 +1,8 @@
 'use client';
 
-// 已被 ManagerDrawer（右侧 Sheet，配置全套）取代，列表页不再挂载本组件。
-// 保留文件是为后续把「协调团队 / Workers / 任务」只读面板接回抽屉时复用其中
-// 的选择器与任务聚合逻辑——请勿再把它当详情入口。
+// Superseded by ManagerDrawer (right Sheet, full config); the list page no longer mounts this component.
+// The file is kept to reuse its selectors and task aggregation logic when the "coordinated teams / Workers / tasks" read-only panel
+// is wired back into the drawer: do not treat it as a detail entry again.
 
 import { useMemo } from 'react';
 import { useShallow } from 'zustand/shallow';
@@ -17,16 +17,17 @@ import type { ManagerResponse, TeamResponse, WorkerResponse } from '@/lib/agentt
 import { getManagedTeams, getManagedWorkers, getManagerSkills } from './manager-selectors';
 import { useTaskStore, selectTaskList } from '@/lib/task-store';
 import { actorFromManager, actorAsLeader } from '@/lib/task-actors';
+import { $t } from '@/lib/i18n';
 
 const DETAIL_FIELDS: Array<[string, (_m: ManagerResponse) => string]> = [
-  ['名称', (m) => m.name],
-  ['状态', (m) => m.state],
-  ['模型', (m) => m.model || '-'],
-  ['运行时', (m) => RUNTIME_LABELS[m.runtime] || m.runtime || '-'],
-  ['镜像', (m) => m.image || '-'],
-  ['版本', (m) => m.version || '-'],
-  ['欢迎消息', (m) => (m.welcomeSent ? '已发送' : '未发送')],
-  ['消息', (m) => m.message || '-'],
+  [$t('components.dashboard.sections.managers.manager-detail-dialog.DETAIL_FIELDS.1'), (m) => m.name],
+  [$t('components.dashboard.sections.managers.manager-detail-dialog.DETAIL_FIELDS.2'), (m) => m.state],
+  [$t('components.dashboard.sections.managers.manager-detail-dialog.DETAIL_FIELDS.3'), (m) => m.model || '-'],
+  [$t('components.dashboard.sections.managers.manager-detail-dialog.DETAIL_FIELDS.4'), (m) => RUNTIME_LABELS[m.runtime] || m.runtime || '-'],
+  [$t('components.dashboard.sections.managers.manager-detail-dialog.DETAIL_FIELDS.5'), (m) => m.image || '-'],
+  [$t('components.dashboard.sections.managers.manager-detail-dialog.DETAIL_FIELDS.6'), (m) => m.version || '-'],
+  [$t('components.dashboard.sections.managers.manager-detail-dialog.DETAIL_FIELDS.7'), (m) => (m.welcomeSent ? $t('components.dashboard.sections.managers.manager-detail-dialog.DETAIL_FIELDS.8') : $t('components.dashboard.sections.managers.manager-detail-dialog.DETAIL_FIELDS.9'))],
+  [$t('components.dashboard.sections.managers.manager-detail-dialog.DETAIL_FIELDS.10'), (m) => m.message || '-'],
 ];
 
 function DetailRow({ label, value, copy }: { label: string; value: string; copy?: string }) {
@@ -73,7 +74,7 @@ function renderTaskRow(
       <span className="text-muted-foreground text-xs">
         {new Date(task.updatedAt).toLocaleTimeString()}
       </span>
-      {running && <Badge variant="outline" className="text-xs px-1 py-0">进行中</Badge>}
+      {running && <Badge variant="outline" className="text-xs px-1 py-0">{$t('components.dashboard.sections.managers.manager-detail-dialog.renderTaskRow.1')}</Badge>}
     </div>
   );
 }
@@ -128,7 +129,7 @@ export function ManagerDetailDialog({
     <Dialog open={!!manager} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-w-[95vw] max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Manager 详情 - {manager?.name}</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.managers.manager-detail-dialog.ManagerDetailDialog.1')}{manager?.name}</DialogTitle>
         </DialogHeader>
         {manager && (
           <div className="space-y-3 py-4 text-sm">
@@ -141,17 +142,17 @@ export function ManagerDetailDialog({
               <DetailRow key={label} label={label} value={read(manager)} />
             ))}
             <DetailRow
-              label="Matrix 用户"
+              label={$t('components.dashboard.sections.managers.manager-detail-dialog.ManagerDetailDialog.2')}
               value={manager.matrixUserID || '-'}
               copy={manager.matrixUserID || undefined}
             />
             <DetailRow
-              label="房间 ID"
+              label={$t('components.dashboard.sections.managers.manager-detail-dialog.ManagerDetailDialog.3')}
               value={manager.roomID || '-'}
               copy={manager.roomID || undefined}
             />
             <div className="pt-2">
-              <p className="text-muted-foreground mb-2">技能</p>
+              <p className="text-muted-foreground mb-2">{$t('components.dashboard.sections.managers.manager-detail-dialog.ManagerDetailDialog.4')}</p>
               <div className="flex flex-wrap gap-1">
                 {skills.map((skill) => (
                   <Badge key={skill} variant="outline" className="text-xs">
@@ -161,7 +162,7 @@ export function ManagerDetailDialog({
               </div>
             </div>
             <div className="pt-2">
-              <p className="text-muted-foreground mb-2">协调的团队</p>
+              <p className="text-muted-foreground mb-2">{$t('components.dashboard.sections.managers.manager-detail-dialog.ManagerDetailDialog.5')}</p>
               <div className="flex flex-wrap gap-1">
                 {managedTeams.length > 0 ? (
                   managedTeams.map((t) => (
@@ -178,7 +179,7 @@ export function ManagerDetailDialog({
               </div>
             </div>
             <div className="pt-2">
-              <p className="text-muted-foreground mb-2">协调的 Workers</p>
+              <p className="text-muted-foreground mb-2">{$t('components.dashboard.sections.managers.manager-detail-dialog.ManagerDetailDialog.6')}</p>
               <div className="flex flex-wrap gap-1">
                 {managedWorkers.length > 0 ? (
                   managedWorkers.map((w) => (
@@ -199,7 +200,7 @@ export function ManagerDetailDialog({
               <div className="flex items-center justify-between mb-2">
                 <p className="text-muted-foreground flex items-center gap-1.5">
                   <Crown className="h-3.5 w-3.5" />
-                  Manager 全局任务
+                  {$t('components.dashboard.sections.managers.manager-detail-dialog.ManagerDetailDialog.7')}
                 </p>
                 <div className="flex items-center gap-2 text-xs">
                   {globalCounts.running > 0 && (
@@ -223,7 +224,7 @@ export function ManagerDetailDialog({
                 </div>
               </div>
               {globalTasks.length === 0 ? (
-                <p className="text-xs text-muted-foreground">该 Manager 暂无 sender 任务</p>
+                <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.managers.manager-detail-dialog.ManagerDetailDialog.8')}</p>
               ) : (
                 <div className="space-y-1.5">
                   {globalTasks.map((task) => renderTaskRow(task, 'global'))}
@@ -234,9 +235,9 @@ export function ManagerDetailDialog({
               <div className="flex items-center justify-between mb-2">
                 <p className="text-muted-foreground flex items-center gap-1.5">
                   <ListTodo className="h-3.5 w-3.5" />
-                  Leader 团队任务
+                  {$t('components.dashboard.sections.managers.manager-detail-dialog.ManagerDetailDialog.9')}
                   <span className="text-xs text-muted-foreground/70">
-                    ({managedTeams.length} 个团队)
+                    {$t('components.dashboard.sections.managers.manager-detail-dialog.ManagerDetailDialog.10', managedTeams.length)}
                   </span>
                 </p>
                 <div className="flex items-center gap-2 text-xs">
@@ -263,8 +264,8 @@ export function ManagerDetailDialog({
               {leaderTasks.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
                   {managedTeams.length > 0
-                    ? '这些团队房间内暂无 workflow 任务'
-                    : '该 Manager 当前不是任何 Team 的 leader'}
+                    ? $t('components.dashboard.sections.managers.manager-detail-dialog.ManagerDetailDialog.11')
+                    : $t('components.dashboard.sections.managers.manager-detail-dialog.ManagerDetailDialog.12')}
                 </p>
               ) : (
                 <div className="space-y-1.5">

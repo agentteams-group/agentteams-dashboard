@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { useWorkers } from '@/hooks/use-agentteams-workers';
 import { agentteamsApi } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 type WorkerStatus =
   | 'pending'
@@ -88,7 +89,7 @@ export function SkillDistributeToWorkerDialog({
         file = await agentteamsApi.downloadNacosSkill(skillName);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : '下载技能失败');
+      setError(err instanceof Error ? err.message : $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.1'));
       setStep('idle');
       return;
     }
@@ -133,12 +134,12 @@ export function SkillDistributeToWorkerDialog({
           { restart: false },
         );
         resolvedName = res.skillName;
-        fileNote = res.note ?? '上传成功';
+        fileNote = res.note ?? $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.2');
         perWorker[workerName].uploaded = true;
         perWorker[workerName].uploadedSkillName = resolvedName;
         perWorker[workerName].fileNote = fileNote;
       } catch (err) {
-        uploadError = err instanceof Error ? err.message : '上传失败';
+        uploadError = err instanceof Error ? err.message : $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.3');
       }
 
       // Files are on disk; now extend `spec.skills` idempotently. We must
@@ -172,14 +173,14 @@ export function SkillDistributeToWorkerDialog({
           }
         } catch (specErr) {
           perWorker[workerName].specError =
-            specErr instanceof Error ? specErr.message : 'spec.skills 更新失败';
+            specErr instanceof Error ? specErr.message : $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.4');
           setWorkerStates((prev) =>
             prev.map((s) =>
               s.name === workerName
                 ? {
                     ...s,
                     status: 'spec-failed' as WorkerStatus,
-                    note: `文件已上传，但 spec.skills 更新失败: ${perWorker[workerName].specError}`,
+                    note: $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.5', perWorker[workerName].specError),
                   }
                 : s,
             ),
@@ -192,7 +193,7 @@ export function SkillDistributeToWorkerDialog({
         setWorkerStates((prev) =>
           prev.map((s) =>
             s.name === workerName
-              ? { ...s, status: 'failed' as WorkerStatus, note: uploadError ?? '上传失败' }
+              ? { ...s, status: 'failed' as WorkerStatus, note: uploadError ?? $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.6') }
               : s,
           ),
         );
@@ -214,7 +215,7 @@ export function SkillDistributeToWorkerDialog({
       setWorkerStates((prev) =>
         prev.map((s) =>
           s.name === workerName
-            ? { ...s, status: 'restarting' as WorkerStatus, note: '重启中...' }
+            ? { ...s, status: 'restarting' as WorkerStatus, note: $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.7') }
             : s,
         ),
       );
@@ -226,7 +227,7 @@ export function SkillDistributeToWorkerDialog({
               ? {
                   ...s,
                   status: 'done' as WorkerStatus,
-                  note: restartRes.note || '已重启',
+                  note: restartRes.note || $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.8'),
                 }
               : s,
           ),
@@ -238,7 +239,7 @@ export function SkillDistributeToWorkerDialog({
               ? {
                   ...s,
                   status: 'failed' as WorkerStatus,
-                  note: `文件与 spec.skills 已就绪，但重启失败: ${err instanceof Error ? err.message : 'unknown'}`,
+                  note: $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.9', err instanceof Error ? err.message : 'unknown'),
                 }
               : s,
           ),
@@ -258,20 +259,20 @@ export function SkillDistributeToWorkerDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Send className="h-5 w-5" />
-            分发技能到 Worker
+            {$t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.10')}
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
           <div className="p-3 rounded-md bg-muted/50 border">
-            <p className="text-xs text-muted-foreground">技能</p>
+            <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.11')}</p>
             <p className="font-mono font-medium">{skillName}</p>
           </div>
 
           {/* Multi-worker selector */}
           <div className="space-y-2">
             <label className="text-sm font-medium">
-              目标 Worker * ({selectedWorkers.length} 个已选)
+              {$t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.12', selectedWorkers.length)}
             </label>
                 {isRunning ? (
               <div className="space-y-1 max-h-48 overflow-y-auto">
@@ -289,7 +290,7 @@ export function SkillDistributeToWorkerDialog({
             ) : (
               <div className="max-h-48 overflow-y-auto rounded-md border divide-y">
                 {workers.length === 0 && (
-                  <p className="p-3 text-sm text-muted-foreground">暂无可用的 Worker</p>
+                  <p className="p-3 text-sm text-muted-foreground">{$t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.13')}</p>
                 )}
                 {workers.map((w) => {
                   const selected = selectedWorkers.includes(w.name);
@@ -316,17 +317,17 @@ export function SkillDistributeToWorkerDialog({
           {isRunning && (
             <div className="space-y-2 p-3 rounded-md border bg-muted/30">
               <StepItem
-                label="下载技能包"
+                label={$t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.14')}
                 activeStep={step}
                 stepKey="downloading"
               />
               <StepItem
-                label={`上传到 ${selectedWorkers.length} 个 Worker`}
+                label={$t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.15', selectedWorkers.length)}
                 activeStep={step}
                 stepKey="uploading"
               />
               <StepItem
-                label="重启 Worker"
+                label={$t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.16')}
                 activeStep={step}
                 stepKey="restarting"
               />
@@ -347,11 +348,11 @@ export function SkillDistributeToWorkerDialog({
               <div className="flex items-start gap-2 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700 dark:border-green-900 dark:bg-green-950 dark:text-green-300">
                 <Check className="h-4 w-4 shrink-0 mt-0.5" />
                 <p>
-                  技能 "{skillName}" 已分发到 {workerStates.filter((s) => s.status === 'done').length} 个 Worker
+                  {$t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.17', skillName, workerStates.filter((s) => s.status === 'done').length)}
                   {workerStates.filter((s) => s.status === 'failed').length > 0 &&
-                    `，${workerStates.filter((s) => s.status === 'failed').length} 个失败`}
+                    $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.18', workerStates.filter((s) => s.status === 'failed').length)}
                   {workerStates.filter((s) => s.status === 'spec-failed').length > 0 &&
-                    `，${workerStates.filter((s) => s.status === 'spec-failed').length} 个部分失败`}
+                    $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.19', workerStates.filter((s) => s.status === 'spec-failed').length)}
                 </p>
               </div>
               {(workerStates.some((s) => s.status === 'failed') || workerStates.some((s) => s.status === 'spec-failed')) && (
@@ -378,10 +379,10 @@ export function SkillDistributeToWorkerDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={handleClose}>
-            {step === 'done' ? '关闭' : '取消'}
+            {step === 'done' ? $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.20') : $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.21')}
           </Button>
           {step === 'done' ? (
-            <Button onClick={handleClose}>完成</Button>
+            <Button onClick={handleClose}>{$t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.22')}</Button>
           ) : (
             <Button
               onClick={handleDistribute}
@@ -390,10 +391,10 @@ export function SkillDistributeToWorkerDialog({
               {isRunning ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {step === 'downloading' ? '下载中...' : step === 'uploading' ? '上传中...' : '重启中...'}
+                  {step === 'downloading' ? $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.23') : step === 'uploading' ? $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.24') : $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.25')}
                 </>
               ) : (
-                `分发到 ${selectedWorkers.length || ''} 个 Worker`
+                $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.SkillDistributeToWorkerDialog.26', selectedWorkers.length || '')
               )}
             </Button>
           )}
@@ -408,20 +409,20 @@ type DistributeStep = 'idle' | 'downloading' | 'uploading' | 'restarting' | 'don
 function workerStateLabel(status: WorkerStatus): string {
   switch (status) {
     case 'uploading':
-      return '上传中';
+      return $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.workerStateLabel.1');
     case 'uploading-done':
-      return '已上传';
+      return $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.workerStateLabel.2');
     case 'restarting':
-      return '重启中';
+      return $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.workerStateLabel.3');
     case 'done':
-      return '完成';
+      return $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.workerStateLabel.4');
     case 'spec-failed':
-      return '部分失败';
+      return $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.workerStateLabel.5');
     case 'failed':
-      return '失败';
+      return $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.workerStateLabel.6');
     case 'pending':
     default:
-      return '等待';
+      return $t('components.dashboard.sections.skills.skill-distribute-to-worker-dialog.workerStateLabel.7');
   }
 }
 

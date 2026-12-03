@@ -1,10 +1,10 @@
 // POST /api/matrix/rooms/[roomId]/state-event - Write a namespaced room state event.
 //
-// 自定义状态事件写通道（PRD F3.3/F3.4 / §8.3 存储选择）：放行记录
-// （com.agentteams.release）、空间配置（com.agentteams.space）等协作资产
-// 以 Matrix 房间状态事件承载 —— Stateless 兼容（零服务端存储域）。
-// 仅允许 `com.agentteams.` 前缀的事件类型（防滥用与仿冒核心事件类型），
-// 写动作按事件域落审计（release.* / space.* / loop.*）。
+// Write channel for custom state events (PRD F3.3/F3.4 / §8.3 storage choice): collaboration assets such as release records
+// (com.agentteams.release) and space config (com.agentteams.space)
+// are carried as Matrix room state events — Stateless compatible (zero server-side storage domain).
+// Only event types with the `com.agentteams.` prefix are allowed (prevents abuse and spoofing of core event types),
+// and write actions are audited by event domain (release.* / space.* / loop.*).
 import { NextRequest, NextResponse } from 'next/server';
 import { HomeserverValidationError } from '@/lib/homeserver-allowlist';
 import { appendAuditEvent } from '@/lib/audit-log';
@@ -14,6 +14,7 @@ import {
   getAccessToken,
   proxyToMatrix,
 } from '../../../proxy-helper';
+import { $t } from '@/lib/i18n';
 
 const ALLOWED_EVENT_PREFIX = 'com.agentteams.';
 
@@ -54,7 +55,7 @@ export async function POST(
   try {
     roomId = (await params).roomId;
     if (!isRoomId(roomId)) {
-      return NextResponse.json({ errcode: 'M_INVALID_ROOM_ID', error: 'invalid room id' }, { status: 400 });
+      return NextResponse.json({ errcode: 'M_INVALID_ROOM_ID', error: $t('app.api.matrix.rooms.roomId.state-event.handlers.POST.1') }, { status: 400 });
     }
     homeserver = getMatrixHomeserver(request);
     accessToken = getAccessToken(request);
@@ -62,7 +63,7 @@ export async function POST(
     if (err instanceof HomeserverValidationError) {
       return NextResponse.json({ errcode: 'M_FORBIDDEN', error: err.reason }, { status: 403 });
     }
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.matrix.rooms.roomId.state-event.handlers.POST.2');
     return NextResponse.json({ error: message }, { status: 400 });
   }
 
@@ -77,20 +78,20 @@ export async function POST(
       ? body.content
       : null!;
     if (!eventType || !content) {
-      return NextResponse.json({ error: 'Missing eventType or content' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.matrix.rooms.roomId.state-event.handlers.POST.3') }, { status: 400 });
     }
     if (!eventType.startsWith(ALLOWED_EVENT_PREFIX)) {
       return NextResponse.json(
-        { error: `eventType must be namespaced under ${ALLOWED_EVENT_PREFIX}*` },
+        { error: $t('app.api.matrix.rooms.roomId.state-event.handlers.POST.4', ALLOWED_EVENT_PREFIX) },
         { status: 400 },
       );
     }
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.matrix.rooms.roomId.state-event.handlers.POST.5') }, { status: 400 });
   }
 
-  // 审计归因（与 matrix.invite.accept 同模式）：优先 dashboard session 身份，
-  // 回退 Matrix token 身份。
+  // Audit attribution (same pattern as matrix.invite.accept): prefer the dashboard session identity,
+  // fall back to the Matrix token identity.
   let actor = 'unknown';
   let actorLevel: number | undefined;
   try {

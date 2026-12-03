@@ -10,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { $t } from '@/lib/i18n';
 
 interface ConfirmDeleteDialogProps {
   open: boolean;
@@ -32,19 +33,19 @@ export function ConfirmDeleteDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>确认删除</AlertDialogTitle>
+          <AlertDialogTitle>{$t('components.dashboard.confirm-delete-dialog.ConfirmDeleteDialog.1')}</AlertDialogTitle>
           <AlertDialogDescription>
-            确定要删除{resourceType} &quot;{itemName}&quot; 吗？此操作不可撤销。
+            {$t('components.dashboard.confirm-delete-dialog.ConfirmDeleteDialog.2', resourceType, itemName)}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isLoading}>取消</AlertDialogCancel>
+          <AlertDialogCancel disabled={isLoading}>{$t('components.dashboard.confirm-delete-dialog.ConfirmDeleteDialog.3')}</AlertDialogCancel>
           <AlertDialogAction
             onClick={onConfirm}
             disabled={isLoading}
             className="bg-destructive text-destructive-foreground"
           >
-            {isLoading ? '删除中...' : '删除'}
+            {isLoading ? $t('components.dashboard.confirm-delete-dialog.ConfirmDeleteDialog.4') : $t('components.dashboard.confirm-delete-dialog.ConfirmDeleteDialog.5')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -4,21 +4,22 @@ import * as React from 'react';
 import { X } from 'lucide-react';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { $t } from '@/lib/i18n';
 
 /**
- * 团队/Agent 工作台详情大弹窗壳（R2）。
+ * Shell for the large team/Agent workbench detail dialog (R2).
  *
- * 尺寸策略（经 cn = twMerge 覆盖 DialogContent 默认类）：
- * - 桌面（≥640px）：w-[min(1200px,94vw)]，max-h-[88vh]
- * - 窄屏（<640px）：w-[96vw]，max-h-[94vh]（近全屏）
- * - 内容区独立滚动（min-h-0 flex-1）；头部 shrink-0 常驻；
- *   右上角关闭按钮（DialogClose，size-11 ≥44px 触控目标）。
+ * Sizing strategy (overrides DialogContent default classes via cn = twMerge):
+ * - Desktop (≥640px): w-[min(1200px,94vw)], max-h-[88vh]
+ * - Narrow (<640px): w-[96vw], max-h-[94vh] (near full screen)
+ * - Content area scrolls independently (min-h-0 flex-1); header is shrink-0 and persistent;
+ *   close button top right (DialogClose, size-11 ≥44px touch target).
  *
- * bodyClassName：
- * - 面板自带滚动链（TeamSettingsPanel 内部 min-h-0 flex-1 overflow-y-auto）：
- *   传 "flex flex-col overflow-hidden"，让面板以 flex-1 撑满并内部自滚；
- * - 面板需要容器滚动（Worker/ManagerDetailPanel，Worker 自带 sticky 头）：
- *   传 "overflow-y-auto"（缺省）。
+ * bodyClassName:
+ * - Panel has its own scroll chain (TeamSettingsPanel internal min-h-0 flex-1 overflow-y-auto):
+ *   pass "flex flex-col overflow-hidden" so the panel fills with flex-1 and scrolls internally;
+ * - Panel needs container scrolling (Worker/ManagerDetailPanel; Worker has its own sticky header):
+ *   pass "overflow-y-auto" (default).
  */
 export function DetailDialogShell({
   open,
@@ -35,7 +36,7 @@ export function DetailDialogShell({
   title: string;
   description?: string;
   children: React.ReactNode;
-  /** 底部操作条（sticky）；面板自带操作区时不传。 */
+  /** Bottom action bar (sticky); not passed when the panel has its own actions. */
   footer?: React.ReactNode;
   bodyClassName?: string;
   contentClassName?: string;
@@ -46,7 +47,7 @@ export function DetailDialogShell({
         aria-label={title}
         showCloseButton={false}
         className={cn(
-          // 覆盖默认弹窗：grid→flex 纵向布局、两套尺寸、整体不滚（内容区独立滚）。
+          // Override the default dialog: grid→flex vertical layout, two size sets, no overall scrolling (content area scrolls independently).
           'flex max-h-[94vh] w-[96vw] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-h-[88vh] sm:w-[min(1200px,94vw)] sm:max-w-[min(1200px,94vw)]',
           contentClassName,
         )}
@@ -55,7 +56,7 @@ export function DetailDialogShell({
           <DialogTitle className="min-w-0 flex-1 truncate text-base leading-none">{title}</DialogTitle>
           <DialogDescription className="sr-only">{description ?? title}</DialogDescription>
           <DialogClose
-            aria-label="关闭"
+            aria-label={$t('components.dashboard.sections.team-agents.detail-dialog-shell.DetailDialogShell.1')}
             className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <X className="size-5" aria-hidden="true" />

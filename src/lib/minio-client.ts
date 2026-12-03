@@ -1,5 +1,6 @@
 import * as Minio from 'minio';
 import { pickBackendUrl } from '@/lib/backend-config';
+import { $t } from '@/lib/i18n';
 
 export interface MinioConfig {
   endPoint: string;
@@ -79,7 +80,7 @@ export function createMinioClient(config?: MinioConfig): Minio.Client {
   const cfg = config || getMinioConfigFromEnv();
   if (!cfg) {
     throw new Error(
-      'MinIO is not configured. Set AGENTTEAMS_FS_ENDPOINT, AGENTTEAMS_FS_ACCESS_KEY and AGENTTEAMS_FS_SECRET_KEY.'
+      $t('lib.minio-client.createMinioClient.1')
     );
   }
   return new Minio.Client({

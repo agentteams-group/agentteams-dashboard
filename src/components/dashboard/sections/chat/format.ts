@@ -1,4 +1,5 @@
 import { escapeHtml, sanitizeHtml } from '@/lib/utils';
+import { $t, getLocale } from '@/lib/i18n';
 
 const AVATAR_COLORS = [
   'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400',
@@ -20,7 +21,7 @@ export function getAvatarColor(userId: string): string {
 }
 
 export function formatTime(ts: number): string {
-  return new Date(ts).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  return new Date(ts).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' });
 }
 
 export function formatMessageTime(ts: number): string {
@@ -28,7 +29,7 @@ export function formatMessageTime(ts: number): string {
   const time = formatTime(ts);
   if (!isDifferentDay(ts, now.getTime())) return time;
   now.setDate(now.getDate() - 1);
-  if (!isDifferentDay(ts, now.getTime())) return `昨天 ${time}`;
+  if (!isDifferentDay(ts, now.getTime())) return $t('components.dashboard.sections.chat.format.formatMessageTime.1', time);
   const date = new Date(ts);
   return `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${time}`;
 }
@@ -39,9 +40,9 @@ export function formatDate(ts: number): string {
   const yesterday = new Date(today);
   yesterday.setDate(yesterday.getDate() - 1);
 
-  if (d.toDateString() === today.toDateString()) return '今天';
-  if (d.toDateString() === yesterday.toDateString()) return '昨天';
-  return d.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' });
+  if (d.toDateString() === today.toDateString()) return $t('components.dashboard.sections.chat.format.formatDate.1');
+  if (d.toDateString() === yesterday.toDateString()) return $t('components.dashboard.sections.chat.format.formatDate.2');
+  return d.toLocaleDateString(getLocale(), { month: 'long', day: 'numeric' });
 }
 
 export function isDifferentDay(ts1: number, ts2: number): boolean {

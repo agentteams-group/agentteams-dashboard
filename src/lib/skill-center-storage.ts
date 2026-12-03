@@ -9,13 +9,14 @@ import {
   CUSTOM_SKILL_MARKER,
 } from './skill-center-types';
 import { isValidNameSegment, parseSkillFrontmatter } from './skill-package';
+import { $t } from '@/lib/i18n';
 
 export { SKILLS_BUCKET, SKILLS_METADATA_PREFIX, SKILL_NAME_PATTERN, GLOBAL_SKILLS_PREFIX, CUSTOM_SKILL_MARKER };
 
-// 结构化最小客户端面（minio Client 结构满足；测试可注入鸭子类型替身）。
-// 按函数收窄到实际用到的方法，避免要求完整 Client 的 100+ 成员。
-// 迭代协议用宽 done?: boolean 形状（标准 IteratorResult 联合的超集，
-// 兼容手写测试替身）；消费端经 as AsyncIterable 收窄。
+// Structured minimal client surface (structurally satisfied by the minio Client; tests can inject duck-typed stubs).
+// Narrowed per function to the methods actually used, to avoid requiring the full Client's 100+ members.
+// The iteration protocol uses the wide done?: boolean shape (superset of the standard IteratorResult union,
+// compatible with hand-written test stubs); consumers narrow via as AsyncIterable.
 export interface SkillObjectListItem {
   name?: string;
   prefix?: string;
@@ -50,8 +51,8 @@ export interface SkillGetObject {
   ) => Promise<SkillReadStream>;
 }
 
-/** getSkillMetadata 的事件式读取面（on 必选——真实 minio Client 满足；
- * 事件驱动的测试替身不经此函数）。 */
+/** Event-style read surface of getSkillMetadata (on is required — satisfied by the real minio Client;
+ * event-driven test stubs don't go through this function). */
 export interface SkillGetObjectEvents {
   getObject: (
     _bucket: string,
@@ -270,7 +271,7 @@ export async function syncNacosSkills(config: NacosConfig): Promise<{
   if (!urlMatch) {
     return {
       nacosSkills: [],
-      updatedConfig: { ...config, lastSyncAt: new Date().toISOString(), lastSyncStatus: 'error' as const, lastSyncError: '无效的 Nacos URL 格式' },
+      updatedConfig: { ...config, lastSyncAt: new Date().toISOString(), lastSyncStatus: 'error' as const, lastSyncError: $t('lib.skill-center-storage.syncNacosSkills.1') },
     };
   }
 
@@ -295,15 +296,15 @@ export async function syncNacosSkills(config: NacosConfig): Promise<{
       if (loginRes.ok) {
         const loginData = await loginRes.json() as { accessToken?: string };
         accessToken = loginData.accessToken || '';
-        loginInfo = accessToken ? '已认证' : '登录成功但无 token';
+        loginInfo = accessToken ? $t('lib.skill-center-storage.syncNacosSkills.2') : $t('lib.skill-center-storage.syncNacosSkills.3');
       } else {
-        loginInfo = `登录失败 HTTP ${loginRes.status}`;
+        loginInfo = $t('lib.skill-center-storage.syncNacosSkills.4', loginRes.status);
       }
     } catch (err) {
-      loginInfo = `登录异常: ${err instanceof Error ? err.message : 'unknown'}`;
+      loginInfo = $t('lib.skill-center-storage.syncNacosSkills.5', err instanceof Error ? err.message : 'unknown');
     }
   } else {
-    loginInfo = '无凭据，跳过登录';
+    loginInfo = $t('lib.skill-center-storage.syncNacosSkills.6');
   }
 
   const tokenParam = accessToken ? `&accessToken=${encodeURIComponent(accessToken)}` : '';
@@ -330,7 +331,7 @@ export async function syncNacosSkills(config: NacosConfig): Promise<{
           ...config,
           lastSyncAt: new Date().toISOString(),
           lastSyncStatus: 'error' as const,
-          lastSyncError: `Nacos 请求失败: HTTP ${response.status}\n模式: ${mode}\n登录: ${loginInfo}\nURL: ${listUrl}\n响应: ${errorBody.substring(0, 500)}`,
+          lastSyncError: $t('lib.skill-center-storage.syncNacosSkills.7', response.status, mode, loginInfo, listUrl, errorBody.substring(0, 500)),
         },
       };
     }
@@ -381,7 +382,7 @@ export async function syncNacosSkills(config: NacosConfig): Promise<{
       }))
       .filter((s) => !!s.name);
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Nacos 连接失败';
+    const message = err instanceof Error ? err.message : $t('lib.skill-center-storage.syncNacosSkills.8');
     return {
       nacosSkills: [],
       updatedConfig: { ...config, lastSyncAt: new Date().toISOString(), lastSyncStatus: 'error' as const, lastSyncError: message },
@@ -392,7 +393,7 @@ export async function syncNacosSkills(config: NacosConfig): Promise<{
   if (!bucket) {
     return {
       nacosSkills: [],
-      updatedConfig: { ...config, lastSyncAt: new Date().toISOString(), lastSyncStatus: 'error' as const, lastSyncError: 'MinIO 未配置' },
+      updatedConfig: { ...config, lastSyncAt: new Date().toISOString(), lastSyncStatus: 'error' as const, lastSyncError: $t('lib.skill-center-storage.syncNacosSkills.9') },
     };
   }
 

@@ -3,20 +3,21 @@
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MemberPicker } from '@/components/dashboard/sections/shared/member-picker';
+import { $t } from '@/lib/i18n';
 
 /**
- * Human「可访问团队」的候选来源（对齐工作台插件 ChipPicker：候选来自
- * Team CRD 列表，chips 呈现已选，只能从候选里添加）。
+ * Candidate source for a Human's "accessible teams" (aligned with the workbench plugin ChipPicker: candidates come from
+ * the Team CRD list, chips show the selection, and only candidates can be added).
  *
- * isError / isLoading 必须传进来：团队列表读不到时不能假装"没有团队"
- * （那会把已有值当悬空引用、或让用户以为团队被删了）。
+ * isError / isLoading must be passed in: when the team list cannot be read we must not pretend "there are no teams"
+ * (that would treat existing values as dangling references, or make users think teams were deleted).
  */
 export interface TeamCandidateSource {
-  /** useTeams() 的团队名；加载失败时可能是上一次成功的数据（保留不动）。 */
+  /** Team names from useTeams(); on load failure may be the last successful data (kept untouched). */
   names: string[];
   isLoading?: boolean;
   isError?: boolean;
-  /** 失败原因（403/404/网络，可选，仅用于可见说明）。 */
+  /** Failure reason (403/404/network, optional, only for a visible explanation). */
   errorMessage?: string;
   onRetry?: () => void;
 }
@@ -27,7 +28,7 @@ export function uniqueTeamNames(values: readonly string[]): string[] {
 
 export function TeamSourceNotice({
   source,
-  retryLabel = '重试加载团队',
+  retryLabel = $t('components.dashboard.sections.humans.team-access-field.TeamSourceNotice.1'),
 }: {
   source: TeamCandidateSource;
   retryLabel?: string;
@@ -39,9 +40,7 @@ export function TeamSourceNotice({
         className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive"
       >
         <span className="min-w-0 flex-1 break-words">
-          团队列表加载失败
-          {source.errorMessage ? `：${source.errorMessage}` : ''}
-          ；已有团队保留不动，暂不能新增或校验团队。
+          {$t('components.dashboard.sections.humans.team-access-field.TeamSourceNotice.3', source.errorMessage ? $t('components.dashboard.sections.humans.team-access-field.TeamSourceNotice.2', source.errorMessage) : '')}
         </span>
         {source.onRetry && (
           <Button
@@ -61,7 +60,7 @@ export function TeamSourceNotice({
   if (source.isLoading) {
     return (
       <p role="status" className="text-xs text-muted-foreground">
-        团队列表加载中…
+        {$t('components.dashboard.sections.humans.team-access-field.TeamSourceNotice.4')}
       </p>
     );
   }
@@ -69,8 +68,8 @@ export function TeamSourceNotice({
 }
 
 /**
- * 可访问团队字段：候选 chips 多选（无逗号手输），悬空团队名保留可见
- * 并给出明确移除动作，而不是静默丢弃。
+ * Accessible teams field: multi-select via candidate chips (no comma-separated typing); dangling team names stay visible
+ * with a clear remove action, instead of being silently dropped.
  */
 export function TeamAccessField({
   selected,
@@ -78,7 +77,7 @@ export function TeamAccessField({
   onChange,
   disabled = false,
   triggerId,
-  triggerLabel = '可访问团队',
+  triggerLabel = $t('components.dashboard.sections.humans.team-access-field.TeamAccessField.1'),
 }: {
   selected: string[];
   source: TeamCandidateSource;
@@ -89,7 +88,7 @@ export function TeamAccessField({
 }) {
   const selectedNames = uniqueTeamNames(selected);
   const candidateNames = uniqueTeamNames(source.names);
-  // 加载中/失败时不判悬空：列表不完整不代表团队不存在。
+  // Do not judge dangling while loading/failed: an incomplete list does not mean the team does not exist.
   const unavailable =
     source.isLoading || source.isError
       ? []
@@ -101,10 +100,10 @@ export function TeamAccessField({
   };
 
   const emptyHint = source.isError
-    ? '团队列表不可用，暂不能新增团队'
+    ? $t('components.dashboard.sections.humans.team-access-field.TeamAccessField.2')
     : source.isLoading
-      ? '团队列表加载中…'
-      : '暂无可选团队（先在团队页创建）';
+      ? $t('components.dashboard.sections.humans.team-access-field.TeamAccessField.3')
+      : $t('components.dashboard.sections.humans.team-access-field.TeamAccessField.4');
 
   return (
     <div className="space-y-2">
@@ -117,9 +116,9 @@ export function TeamAccessField({
         invalidValues={unavailable}
         onAdd={add}
         onRemove={(name) => onChange(selectedNames.filter((item) => item !== name))}
-        placeholder="选择团队添加…"
+        placeholder={$t('components.dashboard.sections.humans.team-access-field.TeamAccessField.5')}
         emptyHint={emptyHint}
-        allSelectedHint="已选全部可访问团队"
+        allSelectedHint={$t('components.dashboard.sections.humans.team-access-field.TeamAccessField.6')}
         loading={source.isLoading && candidateNames.length === 0}
         disabled={disabled}
         triggerId={triggerId}
@@ -131,8 +130,7 @@ export function TeamAccessField({
           className="space-y-1.5 rounded-md border border-destructive/30 bg-destructive/5 p-2"
         >
           <p className="text-xs text-destructive">
-            以下团队不存在或不可用：{unavailable.join('、')}
-            （保留不会自动清除；保存会被服务端拒绝，请先移除）
+            {$t('components.dashboard.sections.humans.team-access-field.TeamAccessField.8', unavailable.join($t('components.dashboard.sections.humans.team-access-field.TeamAccessField.7')))}
           </p>
           <Button
             type="button"
@@ -142,7 +140,7 @@ export function TeamAccessField({
             disabled={disabled}
             onClick={() => onChange(selectedNames.filter((name) => !unavailable.includes(name)))}
           >
-            移除不可用团队
+            {$t('components.dashboard.sections.humans.team-access-field.TeamAccessField.9')}
           </Button>
         </div>
       )}

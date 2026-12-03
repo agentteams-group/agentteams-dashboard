@@ -1,4 +1,5 @@
 import type { PluginModule } from './types';
+import { $t } from '@/lib/i18n';
 
 /**
  * Dynamic plugin module loading.
@@ -51,7 +52,7 @@ export async function loadUrlPluginModule(
   }
   const mod = await runtimeImport(url);
   if (typeof mod !== 'object' || mod === null) {
-    throw new Error(`插件入口模块无效: ${url}`);
+    throw new Error($t('lib.plugins.loader.loadUrlPluginModule.1', url));
   }
   return mod as PluginModule;
 }
@@ -59,7 +60,7 @@ export async function loadUrlPluginModule(
 export async function fetchManifestJson(manifestUrl: string): Promise<unknown> {
   const res = await fetch(manifestUrl, { credentials: 'omit' });
   if (!res.ok) {
-    throw new Error(`获取 plugin.json 失败: HTTP ${res.status} (${manifestUrl})`);
+    throw new Error($t('lib.plugins.loader.fetchManifestJson.1', res.status, manifestUrl));
   }
   return await res.json();
 }

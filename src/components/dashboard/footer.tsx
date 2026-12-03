@@ -2,6 +2,7 @@
 
 import { Wifi, WifiOff, Activity, Globe, Clock, RefreshCw, MessageSquare } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
+import { $t } from '@/lib/i18n';
 
 interface DashboardFooterProps {
   isConnected: boolean;
@@ -34,7 +35,7 @@ export function DashboardFooter({
         ) : (
           <WifiOff className="w-3 h-3 text-amber-500" />
         )}
-        <span>{isConnected ? '已连接' : '未连接'}</span>
+        <span>{isConnected ? $t('components.dashboard.footer.DashboardFooter.1') : $t('components.dashboard.footer.DashboardFooter.2')}</span>
         {isConnected && connectionLatency != null && (
           <>
             <Separator orientation="vertical" className="h-3" />
@@ -54,12 +55,12 @@ export function DashboardFooter({
         </div>
       </>}
       <Separator orientation="vertical" className="hidden h-3 md:block" />
-      <div className="hidden items-center gap-1 md:flex" title="上次刷新">
+      <div className="hidden items-center gap-1 md:flex" title={$t('components.dashboard.footer.DashboardFooter.3')}>
         <Clock className="size-3" />
         <span>{lastRefreshText}</span>
       </div>
       <Separator orientation="vertical" className="hidden h-3 md:block" />
-      <div className="hidden items-center gap-1 md:flex" title="重连间隔">
+      <div className="hidden items-center gap-1 md:flex" title={$t('components.dashboard.footer.DashboardFooter.4')}>
         <RefreshCw className="size-3" />
         <span>{reconnectInterval / 1000}s</span>
       </div>
@@ -71,9 +72,9 @@ export function DashboardFooter({
         <span>
           {matrixLoggedIn
             ? matrixSyncing
-              ? '消息同步中'
-              : '对话已连接'
-            : '对话未连接'}
+              ? $t('components.dashboard.footer.DashboardFooter.5')
+              : $t('components.dashboard.footer.DashboardFooter.6')
+            : $t('components.dashboard.footer.DashboardFooter.7')}
         </span>
         {matrixLoggedIn && (
           <span className={`w-1.5 h-1.5 rounded-full ${matrixSyncing ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`} />

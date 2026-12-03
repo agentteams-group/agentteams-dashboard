@@ -8,6 +8,7 @@
 //   409 runtime_unknown{runtime,supported} / 403 / 404|405 / 502
 
 import { MemberConfigError } from './member-config-api';
+import { $t } from '@/lib/i18n';
 
 export type WriteErrorKind =
   | { kind: 'stale_rev' }
@@ -39,7 +40,7 @@ function textOf(e: unknown): string {
 
 function supportedText(body: Record<string, unknown> | null): string {
   if (!body) return '';
-  if (Array.isArray(body.supported)) return (body.supported as string[]).join('、');
+  if (Array.isArray(body.supported)) return (body.supported as string[]).join($t('lib.member-config-errors.supportedText.1'));
   if (typeof body.supported === 'string') return body.supported;
   return '';
 }

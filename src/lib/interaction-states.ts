@@ -1,84 +1,84 @@
 /**
- * 交互五态的同一套写法（方案 v3 A-5）。
+ * One shared way to write the five interaction states (plan v3 A-5).
  *
- * 一个「能用的东西」在五个时刻都要看得出状态：悬停（hover）、按下（active）、
- * 键盘聚焦（focus-visible）、禁用（disabled）、正在忙（loading / aria-busy）。
- * `Button` 基元本来就有 hover / focus-visible / disabled，缺按下和「忙」；房间项、
- * 任务卡这类自己拼 className 的可点面各有各的子集，最常见的后果是键盘用户
- * Tab 上去看不出焦点在哪（房间项只有 `hover:bg-accent` + framer 的 whileTap）。
+ * Something "usable" must show its state at five moments: hover, active (pressed),
+ * focus-visible (keyboard focus), disabled, and busy (loading / aria-busy).
+ * The `Button` primitive already has hover / focus-visible / disabled and lacks pressed and "busy"; clickable surfaces
+ * that build their own className, such as room items and task cards, each have a different subset. The most common result is that keyboard users
+ * Tab onto them and can't see where focus is (room items only have `hover:bg-accent` + framer's whileTap).
  *
- * 所以这里把「一个可点面」该带的五个状态收成一处，样式值仍走主题变量
- * （`--ring` / `--background`），不改任何颜色口径；`Button` 的焦点环与这里的
- * 是同一套（`ring-ring/50` + 3px），从哪儿聚焦看起来都一样。
+ * So the five states a "clickable surface" should carry are gathered in one place here; style values still use theme variables
+ * (`--ring` / `--background`) without changing any color convention; `Button`'s focus ring and this one
+ * are the same (`ring-ring/50` + 3px), looking identical wherever focus comes from.
  */
 
 /**
- * 非 `Button` 的可点面里，除悬停以外的四态（按下、键盘聚焦、禁用、正在忙）。
+ * For clickable surfaces other than `Button`, the four states besides hover (pressed, keyboard focus, disabled, busy).
  *
- * 单独拆出来是因为选中态通常自带底色（当前房间是 emerald 淡底）：跟通用
- * `hover:bg-accent` 撞在同一个元素上，谁生效取决于样式表顺序，看不出来也调不动。
- * 悬停由调用方按「未选中才换底色」自己写。
+ * Split out because a selected state usually brings its own background (the current room is a light emerald): colliding with the generic
+ * `hover:bg-accent` on one element, which one wins depends on stylesheet order — invisible and impossible to tune.
+ * Hover is written by the caller as "change background only when not selected".
  */
 export const INTERACTIVE_STATES_CLASS = [
-  // 只动颜色与位移，过渡时长跟 Button 的 transition-all 同量级。
+  // Only color and displacement animate; transition duration is the same order as Button's transition-all.
   'transition-[background-color,border-color,box-shadow,transform] duration-150',
-  // 按下：与 Button 的 active 一致，1px 的回坐。
+  // Pressed: same as Button's active, a 1px settle-back.
   'active:translate-y-px active:duration-75',
-  // 键盘聚焦：和 Button 用同一枚焦点环（--ring，3px，配 offset 才在玻璃底上看得见）。
+  // Keyboard focus: the same focus ring as Button (--ring, 3px; needs an offset to be visible on glass backgrounds).
   'outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background',
-  // 禁用：既不响应指针，也给出可辨的褪色。
+  // Disabled: no pointer response, plus a recognizable fade.
   'disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50',
-  // 忙：光标先说明「点了有用，只是还没完」，避免用户连点。
+  // Busy: the cursor first says "your click worked, it just isn't finished", so users don't click repeatedly.
   'aria-busy:cursor-progress',
 ].join(' ');
 
 /**
- * 完整五态（含悬停换底色），给没有选中态概念的可点面用。
+ * The full five states (including hover background change), for clickable surfaces with no concept of selection.
  */
 export const INTERACTIVE_SURFACE_CLASS = [
   INTERACTIVE_STATES_CLASS,
-  // 悬停
+  // Hover
   'hover:bg-accent hover:text-accent-foreground',
 ].join(' ');
 
 /**
- * 可点卡片的五态（任务卡、项目卡）。
+ * Five states for clickable cards (task cards, project cards).
  *
- * 卡片的反馈放在位移和边框上，不能像行那样换底色：`glass-card` 的底是
- * `--card-glass`（半透 + 毛玻璃），hover 一旦换成 `--accent`，玻璃质感就跳没了。
- * `.hover-lift` 只给了悬停抬起，没有键盘焦点 / 按下 / 禁用，而且任务卡本身是个
- * `div`：键盘根本走不到它上面，Tab 过去也看不出焦点在哪——这一步才是要补的。
+ * Card feedback lives in displacement and border; it can't swap the background like a row: the `glass-card` background is
+ * `--card-glass` (translucent + frosted glass), and once hover switches to `--accent` the glass texture vanishes.
+ * `.hover-lift` only provides hover lift, with no keyboard focus / pressed / disabled, and the task card itself is a
+ * `div`: the keyboard can't reach it at all and Tab shows no focus location — that is the part to fix.
  */
 export const INTERACTIVE_CARD_CLASS = [
   'cursor-pointer transition-[transform,box-shadow,border-color] duration-200',
-  // 悬停：抬起 2px，跟 `.hover-lift` 一致；只给愿意动的人（motion-safe）。
+  // Hover: lift 2px, matching `.hover-lift`; only for those who accept motion (motion-safe).
   'motion-safe:hover:-translate-y-0.5 motion-safe:hover:shadow-[var(--elevation-card)]',
-  // 按下：坐回原位，比悬停更短。
+  // Pressed: sit back to the original position, shorter than hover.
   'active:translate-y-0 active:duration-75',
-  // 键盘聚焦：和 Button 同一枚焦点环。
+  // Keyboard focus: the same focus ring as Button.
   'outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background',
-  // 禁用 / 忙：卡片没有原生 disabled，用 aria 那一对。
+  // Disabled / busy: cards have no native disabled, so use the aria pair.
   'aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-busy:cursor-progress',
 ].join(' ');
 
 /**
- * 可点面的选中态（当前房间、选中的 worker、展开的任务卡）。
+ * Selected state of a clickable surface (current room, selected worker, expanded task card).
  *
- * 用 emerald 而不是 `--primary`：这台机器的 `--primary` 是近黑 / 近白（高对比
- * 主题是黄），选中底色会整个变掉；emerald 是本产品一路在用的强调色（消息气泡
- * 自己那侧、房间图标都是它），A-1 收敛的是六个运行状态色，不含品牌强调色。
+ * Uses emerald rather than `--primary`: on this machine `--primary` is near-black / near-white (yellow in the high-contrast
+ * theme), which would change the selected background entirely; emerald is the accent this product has used all along (the own side
+ * of message bubbles and room icons use it). A-1 converged the six run-status colors, not the brand accent.
  */
 export const SELECTED_SURFACE_CLASS = 'bg-emerald-500/10 border-emerald-500/30';
 
 /**
- * 给一个 div 补上按钮的键盘语义：Enter 与空格都触发（空格还要 preventDefault，
- * 否则页面会先滚一段）。用法：
- * `onKeyDown={handleActivate(onClick)}`，并配 `role="button" tabIndex={0}`。
+ * Give a div button keyboard semantics: both Enter and Space trigger (Space also needs preventDefault,
+ * otherwise the page scrolls first). Usage:
+ * `onKeyDown={handleActivate(onClick)}`, together with `role="button" tabIndex={0}`.
  */
 export function handleActivate(onClick: () => void) {
   return function HandleActivate(event: React.KeyboardEvent<HTMLElement>) {
     if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
-    // 空格落在滚动容器上会默认翻页，这里替浏览器接管。
+    // Space on a scroll container pages by default; take over from the browser here.
     event.preventDefault();
     onClick();
   };

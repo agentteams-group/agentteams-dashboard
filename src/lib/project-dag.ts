@@ -28,7 +28,7 @@ export interface DagNode {
   ready: boolean;
   /** 0-based dependency depth; used for vertical layout. */
   layer: number;
-  /** 责任 Agent（F5.1：节点上显示"谁在做"）。 */
+  /** Responsible Agent (F5.1: show "who is doing it" on the node). */
   assignee?: string;
 }
 
@@ -37,7 +37,7 @@ export interface DagEdge {
   source: string;
   /** The depending (downstream) node id. */
   target: string;
-  /** 条件边（workflow edge.conditional）：虚线渲染（F5.1 依赖边语义）。 */
+  /** Conditional edge (workflow edge.conditional): rendered dashed (F5.1 dependency edge semantics). */
   conditional?: boolean;
 }
 
@@ -295,10 +295,10 @@ export function buildWorkflowDag(
 }
 
 /**
- * 关键路径（F5.1）：从入度为 0 的起点到汇点的最长节点链（按层深计），
- * 返回路径上的节点 id 集合 —— SVG 里对路径上的节点/边做高亮，
- * "1 屏看懂谁卡在主线" 的"主线"即此链。环路由 layering 的 pass 上限
- * 防护，同样以最长不重复链计算。
+ * Critical path (F5.1): longest node chain from in-degree-0 starts to sinks (counted by layer depth);
+ * returns the set of node ids on the path; the SVG highlights nodes/edges on it,
+ * this chain is the "main line" of "see in one screen who is stuck on the main line". Cycles are guarded by layering's pass
+ * limit, likewise computed as the longest non-repeating chain.
  */
 export function criticalPathOf(dag: ProjectDag): Set<string> {
   if (dag.nodes.length === 0) return new Set();
@@ -308,7 +308,7 @@ export function criticalPathOf(dag: ProjectDag): Set<string> {
     list.push(e.target);
     downstream.set(e.source, list);
   }
-  // depth(node) = 该节点到汇点的最长剩余链长；记忆化遍历（pass 上限防环）。
+  // depth(node) = longest remaining chain length from the node to a sink; memoized traversal (pass limit guards cycles).
   const depth = new Map<string, number>();
   const visit = (id: string, seen: Set<string>): number => {
     const memo = depth.get(id);

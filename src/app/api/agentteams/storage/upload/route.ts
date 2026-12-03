@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Readable } from 'node:stream';
 import { createMinioClient } from '@/lib/minio-client';
 import { enforceLevelOnlyRbac } from '@/lib/server-auth';
+import { $t } from '@/lib/i18n';
 
 export async function POST(request: NextRequest) {
   const denied = await enforceLevelOnlyRbac(request, 'create', 'storage', 'upload');
@@ -11,7 +12,7 @@ export async function POST(request: NextRequest) {
   const contentType = request.nextUrl.searchParams.get('contentType') || 'application/octet-stream';
 
   if (!bucket || !key) {
-    return NextResponse.json({ error: 'bucket and key are required' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.storage.upload.route.POST.1') }, { status: 400 });
   }
 
   try {
@@ -38,7 +39,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, key: objectName });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown storage error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.storage.upload.route.POST.2');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

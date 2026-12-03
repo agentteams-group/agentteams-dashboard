@@ -1,12 +1,13 @@
 'use client';
 
-// 团队设置的「千锻」入口卡——整卡即按钮：logo + 标题 + 一句说明
-// （注入 / 自定义 / 模块更新 / 历史）+ 右侧 ›，点击打开四 tab 弹窗。
-// disabled + disabledReason：与插件 MillforgeEntryCard 同语义
-// （权限/数据不就绪时整卡禁用并在 title 里给原因）。
+// "MillForge" entry card in team settings — the whole card is a button: logo + title + one-line description
+// (inject / custom / module update / history) + › on the right; click opens the four-tab dialog.
+// disabled + disabledReason: same semantics as the plugin's MillforgeEntryCard
+// (when permissions/data aren't ready the whole card is disabled with the reason in title).
 
 import Image from 'next/image';
 import { ChevronRight } from 'lucide-react';
+import { $t } from '@/lib/i18n';
 
 export function MillforgeEntryCard({
   onClick,
@@ -22,7 +23,7 @@ export function MillforgeEntryCard({
       <button
         type="button"
         data-testid="millforge-card"
-        aria-label="千锻"
+        aria-label={$t('components.dashboard.sections.teams.millforge.millforge-entry-card.MillforgeEntryCard.1')}
         title={disabled ? disabledReason : undefined}
         aria-disabled={disabled || undefined}
         disabled={disabled}
@@ -43,9 +44,9 @@ export function MillforgeEntryCard({
           className="h-[30px] w-auto max-w-14 shrink-0"
         />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-xs font-semibold">千锻</span>
+          <span className="truncate text-xs font-semibold">{$t('components.dashboard.sections.teams.millforge.millforge-entry-card.MillforgeEntryCard.2')}</span>
           <span className="truncate text-xs text-muted-foreground">
-            注入 / 自定义 / 模块更新 / 历史
+            {$t('components.dashboard.sections.teams.millforge.millforge-entry-card.MillforgeEntryCard.3')}
           </span>
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

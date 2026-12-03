@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getControllerUrl, proxyToAgentTeams } from '../../../../proxy-helper';
 import { enforceServerSideRbac } from '@/lib/server-auth';
 import { isValidNameSegment } from '@/lib/skill-package';
+import { $t } from '@/lib/i18n';
 
 // POST /api/agentteams/workers/{name}/runtime-config/restart
 //
@@ -24,7 +25,7 @@ export async function POST(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.runtime-config.restart.route.POST.1') }, { status: 400 });
   }
   const denied = await enforceServerSideRbac(request, 'wake', 'worker', name);
   if (denied) return denied;

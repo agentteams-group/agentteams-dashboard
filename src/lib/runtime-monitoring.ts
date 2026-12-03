@@ -1,3 +1,4 @@
+import { $t } from '@/lib/i18n';
 export interface RuntimeMetrics {
   state: string;
   startedAt: string | null;
@@ -49,9 +50,9 @@ export function formatMemory(bytes: number | null | undefined): string {
 }
 
 export function runtimeSourceMessage(target: RuntimeTarget): string | null {
-  if (target.availability === 'unsupported') return '当前部署或外部 Agent 暂无容器数据源';
-  if (target.availability === 'missing') return '容器不存在，暂无监控数据';
-  if (target.availability === 'error') return '数据源暂时不可用，请刷新重试';
-  if (target.metrics?.usageError) return '资源用量暂不可用，运行状态仍可查看';
+  if (target.availability === 'unsupported') return $t('lib.runtime-monitoring.runtimeSourceMessage.1');
+  if (target.availability === 'missing') return $t('lib.runtime-monitoring.runtimeSourceMessage.2');
+  if (target.availability === 'error') return $t('lib.runtime-monitoring.runtimeSourceMessage.3');
+  if (target.metrics?.usageError) return $t('lib.runtime-monitoring.runtimeSourceMessage.4');
   return null;
 }

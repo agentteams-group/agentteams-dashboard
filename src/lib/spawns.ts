@@ -1,4 +1,4 @@
-// spawns.ts — pure derivation for the project "子会话" tree and its lazy
+// spawns.ts — pure derivation for the project "sub-session" tree and its lazy
 // message stream (no React / no fetch, node-env testable).
 //
 // The controller already groups spawns per worker and returns a flat list with

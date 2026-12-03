@@ -8,6 +8,7 @@
  * Usage:  fetch(apiUrl('/api/auth/login'), { ... })
  */
 import { ApiError, NetworkError } from './api-error';
+import { $t } from '@/lib/i18n';
 export function apiUrl(path: string): string {
   // NEXT_PUBLIC_BASE_PATH is baked at build time by Next.js.
   const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
@@ -55,7 +56,7 @@ export async function requestJson<T>(url: string, signal?: AbortSignal): Promise
   }
   if (!res.ok) {
     const detail = await extractErrorDetail(res, `HTTP ${res.status}`);
-    throw new ApiError(`${detail} from ${url}`, res.status, url);
+    throw new ApiError($t('lib.api-base.requestJson.1', detail, url), res.status, url);
   }
   // Defensive: some proxy backends return HTML error pages with status 200
   // (e.g. middleware rewrites). Detect non-JSON content-type early so callers
@@ -66,7 +67,7 @@ export async function requestJson<T>(url: string, signal?: AbortSignal): Promise
   if (contentType && contentType.includes('text/html')) {
     const text = await res.text().catch(() => '');
     throw new ApiError(
-      `API returned non-JSON response (${contentType}): ${text.slice(0, 200)}`,
+      $t('lib.api-base.requestJson.2', contentType, text.slice(0, 200)),
       res.status,
       url,
     );
@@ -76,7 +77,7 @@ export async function requestJson<T>(url: string, signal?: AbortSignal): Promise
   } catch (err) {
     const message = err instanceof Error ? err.message : 'unknown';
     throw new ApiError(
-      `Failed to parse API JSON response: ${message}`,
+      $t('lib.api-base.requestJson.3', message),
       res.status,
       url,
       err,

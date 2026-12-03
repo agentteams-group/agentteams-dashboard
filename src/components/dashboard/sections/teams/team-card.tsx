@@ -18,6 +18,7 @@ import {
 import { StatusDot } from '@/components/dashboard/status-dot';
 import { PhaseBadge } from '@/components/dashboard/phase-badge';
 import type { TeamResponse, WorkerResponse } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 export function TeamCard({
   team,
@@ -61,7 +62,7 @@ export function TeamCard({
                 type="button"
                 className="font-medium truncate text-left hover:underline"
                 onClick={() => onView(team)}
-                title="打开团队设置"
+                title={$t('components.dashboard.sections.teams.team-card.TeamCard.1')}
               >
                 {team.name}
               </button>
@@ -71,7 +72,7 @@ export function TeamCard({
 
           {isDeleting && (
             <p role="status" className="mb-3 text-xs font-medium text-amber-600 dark:text-amber-400">
-              删除中，等待 Controller 完成任务
+              {$t('components.dashboard.sections.teams.team-card.TeamCard.2')}
             </p>
           )}
 
@@ -80,7 +81,7 @@ export function TeamCard({
               <p className="text-muted-foreground text-xs truncate">{team.description}</p>
             )}
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Leader</span>
+              <span className="text-muted-foreground">{$t('components.dashboard.sections.teams.team-card.TeamCard.17')}</span>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span className="text-xs truncate ml-2 cursor-help">
@@ -88,13 +89,13 @@ export function TeamCard({
                   </span>
                 </TooltipTrigger>
                 <TooltipContent>
-                  <p>Leader: {team.leaderName || '未指定'}</p>
-                  <p>就绪状态: {team.leaderReady ? '已就绪' : '未就绪'}</p>
+                  <p>{$t('components.dashboard.sections.teams.team-card.TeamCard.18')} {team.leaderName || $t('components.dashboard.sections.teams.team-card.TeamCard.3')}</p>
+                  <p>{$t('components.dashboard.sections.teams.team-card.TeamCard.6', team.leaderReady ? $t('components.dashboard.sections.teams.team-card.TeamCard.4') : $t('components.dashboard.sections.teams.team-card.TeamCard.5'))}</p>
                 </TooltipContent>
               </Tooltip>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">成员就绪</span>
+              <span className="text-muted-foreground">{$t('components.dashboard.sections.teams.team-card.TeamCard.7')}</span>
               <span className="text-xs">
                 {team.readyWorkers}/{team.totalWorkers}
               </span>
@@ -109,7 +110,7 @@ export function TeamCard({
               onClick={() => onView(team)}
             >
               <Eye className="w-3 h-3 mr-1" aria-hidden="true" />
-              详情
+              {$t('components.dashboard.sections.teams.team-card.TeamCard.8')}
             </Button>
             <Popover
               open={isAddWorkerOpen}
@@ -120,8 +121,8 @@ export function TeamCard({
                   variant="ghost"
                   size="sm"
                   className="h-7 text-xs"
-                  title="添加 Worker"
-                  aria-label={`为 ${team.name} 添加 Worker`}
+                  title={$t('components.dashboard.sections.teams.team-card.TeamCard.9')}
+                  aria-label={$t('components.dashboard.sections.teams.team-card.TeamCard.10', team.name)}
                   disabled={isDeleting}
                 >
                   <UserPlus className="w-3 h-3" aria-hidden="true" />
@@ -130,11 +131,11 @@ export function TeamCard({
               <PopoverContent className="w-56 p-2" align="end">
                 <div className="space-y-1">
                   <p className="text-xs font-medium px-2 py-1 text-muted-foreground">
-                    可添加的 Workers
+                    {$t('components.dashboard.sections.teams.team-card.TeamCard.11')}
                   </p>
                   {availableWorkers.length === 0 ? (
                     <p className="text-xs text-muted-foreground px-2 py-2">
-                      没有可添加的 Worker
+                      {$t('components.dashboard.sections.teams.team-card.TeamCard.12')}
                     </p>
                   ) : (
                     <div className="max-h-40 overflow-y-auto">
@@ -155,10 +156,10 @@ export function TeamCard({
                 </div>
               </PopoverContent>
             </Popover>
-            <ResourceListMenu label={`${team.name} 更多操作`} disabled={isDeleting} items={[
-              { label: '查看拓扑', onSelect: () => onShowTopology(team) },
-              { label: '编辑', onSelect: () => onEdit(team) },
-              { label: '删除', onSelect: () => onDelete(team.name), destructive: true },
+            <ResourceListMenu label={$t('components.dashboard.sections.teams.team-card.TeamCard.13', team.name)} disabled={isDeleting} items={[
+              { label: $t('components.dashboard.sections.teams.team-card.TeamCard.14'), onSelect: () => onShowTopology(team) },
+              { label: $t('components.dashboard.sections.teams.team-card.TeamCard.15'), onSelect: () => onEdit(team) },
+              { label: $t('components.dashboard.sections.teams.team-card.TeamCard.16'), onSelect: () => onDelete(team.name), destructive: true },
             ]} />
           </div>
         </CardContent>

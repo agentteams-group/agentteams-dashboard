@@ -1,32 +1,33 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { $t } from '@/lib/i18n';
 
-// Worker 工具执行安全（approval_level 四档）——双数据面 BFF 的前端状态。
+// Worker tool execution safety (four approval_level tiers) — frontend state for the dual-data-plane BFF.
 //
-// BFF（/api/agentteams/workers/{name}/approval）契约：
+// BFF (/api/agentteams/workers/{name}/approval) contract:
 //   GET 200 {approval_level, source: 'controller' | 'docker-archive'}
-//   GET 403 {error, l2_hint}      → L2 读不到（旧 Controller；升级 #1216 后自动开放）
-//   GET 404 {error}               → 整节隐藏（Worker 不存在/两平面均不可用）
-//   PUT 200 {ok, level, verified, source}（verified=null → 重读确认）
-//   PUT 400/403/404/409           → error 文案透传
+//   GET 403 {error, l2_hint}      → not readable for L2 (old Controller; opens automatically after upgrading to #1216)
+//   GET 404 {error}               → hide the whole section (Worker does not exist/both planes unavailable)
+//   PUT 200 {ok, level, verified, source} (verified=null → re-read to confirm)
+//   PUT 400/403/404/409           → error message passed through
 //
-// 平面顺序（BFF 侧）：读写均 REST 优先 → 404 且 L1 + env flag
-// （AGENTTEAMS_APPROVAL_DOCKER_PLANE=1）时 Docker 兜底（9/18 定案 + 评审修订：
-// Docker 平面默认关，REST 优先，含 Controller 侧审计）。
+// Plane order (BFF side): both read and write try REST first → on 404, with L1 + env flag
+// (AGENTTEAMS_APPROVAL_DOCKER_PLANE=1), fall back to Docker (9/18 decision + review revision:
+// the Docker plane is off by default, REST first, including Controller-side audit).
 //
-// 状态清零：调用方以 key={worker.name} 挂载本组件（换 worker 即重挂载），
-// effect 体内零同步 setState（loading 初始值 true；load 的 setState 全在
-// 首个 await 之后）——react-hooks/set-state-in-effect 规则合规。
+// State reset: the caller mounts this component with key={worker.name} (switching worker remounts),
+// zero synchronous setState in the effect body (loading starts as true; all setState in load comes
+// after the first await) — complies with the react-hooks/set-state-in-effect rule.
 
 export const APPROVAL_LEVELS = ['STRICT', 'SMART', 'AUTO', 'OFF'] as const;
 export type ApprovalLevel = (typeof APPROVAL_LEVELS)[number];
 
 export const APPROVAL_LEVEL_LABELS: Record<ApprovalLevel, string> = {
-  STRICT: '严格',
-  SMART: '智能',
-  AUTO: '自动',
-  OFF: '关闭',
+  get STRICT() { return $t('hooks.use-worker-approval.APPROVAL_LEVEL_LABELS.1'); },
+  get SMART() { return $t('hooks.use-worker-approval.APPROVAL_LEVEL_LABELS.2'); },
+  get AUTO() { return $t('hooks.use-worker-approval.APPROVAL_LEVEL_LABELS.3'); },
+  get OFF() { return $t('hooks.use-worker-approval.APPROVAL_LEVEL_LABELS.4'); },
 };
 
 interface ApprovalGetResp {
@@ -45,15 +46,15 @@ interface ApprovalPutResp {
 }
 
 export interface WorkerApprovalState {
-  /** 404（Worker 不存在/两平面均不可用）→ 整节隐藏。 */
+  /** 404 (Worker does not exist/both planes unavailable) → hide the whole section. */
   off: boolean;
-  /** 读 403（端点未上线/账号无权限）→ 琥珀提示，不报错；文案随 reason。 */
+  /** Read 403 (endpoint not live/account lacks permission) → amber hint, no error; text depends on reason. */
   l2Hint: boolean;
-  /** 琥珀提示具体文案（l2_hint 透传）。 */
+  /** Specific amber hint text (l2_hint passed through). */
   l2HintText: string | null;
   loading: boolean;
   level: ApprovalLevel | null;
-  /** 数据面来源（controller / docker-archive / docker-exec）。 */
+  /** Data plane source (controller / docker-archive / docker-exec). */
   source: string | null;
   saving: boolean;
   error: string | null;
@@ -70,7 +71,7 @@ export function useWorkerApproval(workerName: string | null): WorkerApprovalStat
   const [off, setOff] = useState(false);
   const [l2Hint, setL2Hint] = useState(false);
   const [l2HintText, setL2HintText] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true); // 初始 true：挂载即加载（无 effect 同步 setState）
+  const [loading, setLoading] = useState(true); // starts true: load on mount (no synchronous setState in the effect)
   const [level, setLevelState] = useState<ApprovalLevel | null>(null);
   const [source, setSource] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -105,7 +106,7 @@ export function useWorkerApproval(workerName: string | null): WorkerApprovalStat
         setL2Hint(false);
         setL2HintText(null);
         setLevelState(null);
-        setError(`加载失败（${res.status}）`);
+        setError($t('hooks.use-worker-approval.useWorkerApproval.1', res.status));
         return;
       }
       const data = (await res.json()) as ApprovalGetResp;
@@ -119,7 +120,7 @@ export function useWorkerApproval(workerName: string | null): WorkerApprovalStat
       setL2Hint(false);
       setL2HintText(null);
       setLevelState(null);
-      setError('加载工具执行安全级别失败');
+      setError($t('hooks.use-worker-approval.useWorkerApproval.2'));
     } finally {
       setLoading(false);
     }
@@ -127,9 +128,9 @@ export function useWorkerApproval(workerName: string | null): WorkerApprovalStat
 
   useEffect(() => {
     if (!workerName) return;
-    // 状态清零放 async IIFE（React Compiler set-state-in-effect 规则不穿透
-    // async 边界+嵌套调用——仓库既有 hook 同款结构；key 重挂载保证换 worker
-    // 状态清零，cancelled 由卸载后 setState no-op 兜底（React 18+）。
+    // State reset goes into an async IIFE (the React Compiler set-state-in-effect rule does not see through
+    // async boundaries + nested calls — same structure as existing hooks in the repo; key remounting guarantees state reset
+    // on worker switch, and cancelled is backed by setState being a no-op after unmount (React 18+).
     (async () => {
       setOff(false);
       setL2Hint(false);
@@ -157,7 +158,7 @@ export function useWorkerApproval(workerName: string | null): WorkerApprovalStat
           },
         );
         if (!res.ok) {
-          let detail = `设置失败（${res.status}）`;
+          let detail = $t('hooks.use-worker-approval.useWorkerApproval.3', res.status);
           try {
             const d = (await res.clone().json()) as { error?: string; detail?: string };
             if (d.error) detail = d.error;
@@ -174,13 +175,13 @@ export function useWorkerApproval(workerName: string | null): WorkerApprovalStat
         setLevelState(verified ?? applied);
         setSource(data.source ?? null);
         setOff(false);
-        // verified=null（写成功但回读未确认）→ 延迟重读一次（插件同语义）。
+        // verified=null (write succeeded but read-back unconfirmed) → delayed re-read once (same semantics as the plugin).
         if (verified === null) {
           setTimeout(() => void load(), 800);
         }
         return true;
       } catch {
-        setError('设置工具执行安全级别失败');
+        setError($t('hooks.use-worker-approval.useWorkerApproval.4'));
         return false;
       } finally {
         setSaving(false);

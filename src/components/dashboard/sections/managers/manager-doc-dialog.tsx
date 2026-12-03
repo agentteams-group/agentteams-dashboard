@@ -1,8 +1,8 @@
 'use client';
 
-// Manager 文档（SOUL.md / AGENTS.md）查看 + 编辑弹窗：等宽 textarea，保存前二次
-// 确认。Controller 只在内容非空时写（UpdateManager: `if req.Soul != ""`），
-// 空草稿清不掉既有内容——本地拦下并说明，不制造「已保存但没变」。
+// Manager document (SOUL.md / AGENTS.md) view + edit dialog: monospace textarea, second confirmation before
+// saving. The Controller writes only when content is non-empty (UpdateManager: `if req.Soul != ""`),
+// so an empty draft can't clear existing content — block locally and explain, rather than produce "saved but unchanged".
 
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
@@ -25,12 +25,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { $t } from '@/lib/i18n';
 
 export type ManagerDocKind = 'soul' | 'agents';
 
 export const MANAGER_DOC_META: Record<ManagerDocKind, { file: string; hint: string }> = {
-  soul: { file: 'SOUL.md', hint: '人格 / 身份定义（Manager 的自我描述）' },
-  agents: { file: 'AGENTS.md', hint: '操作规则 / 纪律（Manager 的工作约束）' },
+  soul: { file: 'SOUL.md', get hint() { return $t('components.dashboard.sections.managers.manager-doc-dialog.MANAGER_DOC_META.1'); } },
+  agents: { file: 'AGENTS.md', get hint() { return $t('components.dashboard.sections.managers.manager-doc-dialog.MANAGER_DOC_META.2'); } },
 };
 
 export function ManagerDocDialog({
@@ -58,7 +59,7 @@ export function ManagerDocDialog({
     setInitMarker(initial);
     setDraft(initial);
   }
-  // 每次打开都从当前 spec 重新起稿（取消后重开不留上次未保存的改动）。
+  // Re-draft from the current spec on each open (unsaved changes don't persist after cancel and reopen).
   if (wasOpen !== open) {
     setWasOpen(open);
     if (open) {
@@ -72,7 +73,7 @@ export function ManagerDocDialog({
 
   const requestSave = () => {
     if (draft.trim() === '' && initial.trim() !== '') {
-      setLocalError('空内容无法清除既有值（Controller 仅应用非空值），已保留原值');
+      setLocalError($t('components.dashboard.sections.managers.manager-doc-dialog.requestSave.1'));
       return;
     }
     setLocalError(null);
@@ -84,20 +85,20 @@ export function ManagerDocDialog({
       <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
         <DialogContent className="flex h-[86vh] max-w-none flex-col gap-0 overflow-hidden p-0 w-[min(96vw,960px)] max-sm:h-[100dvh] max-sm:w-full max-sm:rounded-none">
           <DialogHeader className="shrink-0 border-b px-5 py-3 text-left">
-            <DialogTitle>编辑 {meta.file}</DialogTitle>
+            <DialogTitle>{$t('components.dashboard.sections.managers.manager-doc-dialog.ManagerDocDialog.1', meta.file)}</DialogTitle>
             <DialogDescription>{meta.hint}</DialogDescription>
           </DialogHeader>
 
           <div className="min-h-0 flex-1 p-4">
             <textarea
-              aria-label={`${meta.file} 内容`}
+              aria-label={$t('components.dashboard.sections.managers.manager-doc-dialog.ManagerDocDialog.2', meta.file)}
               className="h-full min-h-[300px] w-full resize-none rounded-md border bg-background p-3 font-mono text-xs leading-relaxed"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               placeholder={
                 kind === 'soul'
-                  ? 'SOUL.md 内容（人格 / 身份定义）'
-                  : 'AGENTS.md 内容（操作规则 / 纪律）'
+                  ? $t('components.dashboard.sections.managers.manager-doc-dialog.ManagerDocDialog.3')
+                  : $t('components.dashboard.sections.managers.manager-doc-dialog.ManagerDocDialog.4')
               }
             />
           </div>
@@ -109,20 +110,20 @@ export function ManagerDocDialog({
               </p>
             ) : (
               <p className="mr-auto text-xs text-muted-foreground">
-                {draft.length} 字符{changed ? ' · 有未保存修改' : ''}
+                {$t('components.dashboard.sections.managers.manager-doc-dialog.ManagerDocDialog.6', draft.length, changed ? $t('components.dashboard.sections.managers.manager-doc-dialog.ManagerDocDialog.5') : '')}
               </p>
             )}
             <Button variant="outline" onClick={onCancel}>
-              取消
+              {$t('components.dashboard.sections.managers.manager-doc-dialog.ManagerDocDialog.7')}
             </Button>
             <Button disabled={!changed || saving} onClick={requestSave}>
               {saving ? (
                 <>
                   <Loader2 className="mr-1 size-3.5 animate-spin" aria-hidden="true" />
-                  保存中…
+                  {$t('components.dashboard.sections.managers.manager-doc-dialog.ManagerDocDialog.8')}
                 </>
               ) : (
-                '保存'
+                $t('components.dashboard.sections.managers.manager-doc-dialog.ManagerDocDialog.9')
               )}
             </Button>
           </DialogFooter>
@@ -132,13 +133,13 @@ export function ManagerDocDialog({
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>确认覆盖 {meta.file}？</AlertDialogTitle>
+            <AlertDialogTitle>{$t('components.dashboard.sections.managers.manager-doc-dialog.ManagerDocDialog.10', meta.file)}</AlertDialogTitle>
             <AlertDialogDescription>
-              保存会整篇覆盖该 Manager 的 {meta.file}，AgentTeams Controller 将在下次调谐时下发到容器。
+              {$t('components.dashboard.sections.managers.manager-doc-dialog.ManagerDocDialog.11', meta.file)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={saving}>取消</AlertDialogCancel>
+            <AlertDialogCancel disabled={saving}>{$t('components.dashboard.sections.managers.manager-doc-dialog.ManagerDocDialog.12')}</AlertDialogCancel>
             <AlertDialogAction
               disabled={saving}
               onClick={() => {
@@ -146,7 +147,7 @@ export function ManagerDocDialog({
                 onSubmit(draft);
               }}
             >
-              确认保存
+              {$t('components.dashboard.sections.managers.manager-doc-dialog.ManagerDocDialog.13')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

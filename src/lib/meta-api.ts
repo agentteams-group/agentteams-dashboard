@@ -1,27 +1,27 @@
-// 项目/任务 meta（meta.json）读写域 — 对齐工作台插件 16.113 契约。
+// Project/task meta (meta.json) read/write domain — aligned with the workbench plugin 16.113 contract.
 //
-// 端点（Controller，逐字）：
-//   GET /api/v1/projects/{id}/meta   200 = meta.json 原文（不重排）+ ETag 响应头
-//                                    404 = 项目不存在/无权（W4 不泄露）
-//   PUT /api/v1/projects/{id}/meta   必带 If-Match（缺失 → 428）；不匹配 → 409
-//                                    {"code":"conflict"}；200 → 新内容 ETag
-//   GET/PUT /api/v1/tasks/{id}/meta  同项目契约；同 id 跨多团队 →
-//                                    409 {"code":"ambiguous_task"}，需 ?team= 重试
-//   老 Controller（路由未部署）→ 405 → 入口静默隐藏（不报错）
+// Endpoints (Controller, verbatim):
+//   GET /api/v1/projects/{id}/meta   200 = raw meta.json (not reordered) + ETag response header
+//                                    404 = project missing/no permission (W4 no disclosure)
+//   PUT /api/v1/projects/{id}/meta   If-Match required (missing → 428); mismatch → 409
+//                                    {"code":"conflict"}; 200 → ETag of the new content
+//   GET/PUT /api/v1/tasks/{id}/meta  same contract as projects; same id across multiple teams →
+//                                    409 {"code":"ambiguous_task"}, retry with ?team=
+//   Old Controller (route not deployed) → 405 → entry silently hidden (no error)
 //
-// 传输走裸 fetch：① 200 body 是 meta.json 原文，逐字显示/原样写回（json()
-// 会丢格式）；② 409 body 的 code 是区分 conflict / ambiguous_task 的唯一依据。
-// ETag/If-Match 是响应头/请求头，不经过 JSON 封装。
+// Transport uses bare fetch: (1) the 200 body is raw meta.json, shown verbatim/written back as is (json()
+// would lose formatting); (2) the code in the 409 body is the only way to tell conflict from ambiguous_task.
+// ETag/If-Match are response/request headers and don't go through the JSON envelope.
 
 import { ApiError, NetworkError } from './api-error';
 import { apiUrl } from './api-base';
 
-/** meta.json 体量上限（与入口「大文本提示/拒绝」共用）。 */
+/** meta.json size cap (shared with the entry's "large text notice/reject"). */
 export const META_MAX_BYTES = 256 * 1024;
 
-/** meta 请求错误：显式携带 status + 409 body 的 code。 */
+/** meta request error: explicitly carries status + the code from the 409 body. */
 export class MetaApiError extends ApiError {
-  /** 409 body 的 code："conflict" | "ambiguous_task"。 */
+  /** code in the 409 body: "conflict" | "ambiguous_task". */
   readonly code?: string;
 
   constructor(message: string, status: number, endpoint: string, code?: string) {
@@ -32,12 +32,12 @@ export class MetaApiError extends ApiError {
 }
 
 export type MetaErrorKind =
-  | 'unsupported' // 405：老 Controller 路由未部署
-  | 'conflict' // 409：If-Match 不匹配
-  | 'ambiguous' // 409 ambiguous_task：同 id 跨多团队
-  | 'not_found' // 404：目标不存在（同样按端点不可用处理，入口隐藏）
+  | 'unsupported' // 405: route not deployed on old Controller
+  | 'conflict' // 409: If-Match mismatch
+  | 'ambiguous' // 409 ambiguous_task: same id across multiple teams
+  | 'not_found' // 404: target doesn't exist (also treated as endpoint unavailable, entry hidden)
   | 'forbidden' // 401/403
-  | 'other'; // 428/5xx/网络等
+  | 'other'; // 428/5xx/network etc.
 
 function metaErrorStatus(e: unknown): number | undefined {
   if (e !== null && typeof e === 'object') {
@@ -57,7 +57,7 @@ function metaErrorCode(e: unknown): string | undefined {
   return undefined;
 }
 
-/** 错误分类（纯函数，可测）。 */
+/** Error classification (pure function, testable). */
 export function classifyMetaError(e: unknown): MetaErrorKind {
   const status = metaErrorStatus(e);
   if (status === 405) return 'unsupported';
@@ -69,7 +69,7 @@ export function classifyMetaError(e: unknown): MetaErrorKind {
   return 'other';
 }
 
-/** 端点不可用（405 未部署 / 404 目标消失）：入口隐藏 + 静默降级。 */
+/** Endpoint unavailable (405 not deployed / 404 target gone): hide the entry + degrade silently. */
 export function isMetaEndpointUnavailable(e: unknown): boolean {
   const kind = classifyMetaError(e);
   return kind === 'unsupported' || kind === 'not_found';
@@ -77,8 +77,8 @@ export function isMetaEndpointUnavailable(e: unknown): boolean {
 
 export type MetaValidationError = 'empty' | 'invalid_json' | 'not_object' | 'oversize';
 
-/** meta 编辑器校验（纯函数）：必须是 JSON 对象；空对象 {} 合法（= 清空）。
- *  空串 / 非法 JSON / 数组 / 标量 / 超 256 KiB 一律拒绝保存（行内红字）。 */
+/** meta editor validation (pure function): must be a JSON object; an empty object {} is valid (= clear).
+ *  Empty string / invalid JSON / array / scalar / over 256 KiB are all rejected on save (inline red text). */
 export function validateMetaJson(
   text: string,
 ): { ok: true } | { ok: false; error: MetaValidationError } {
@@ -99,7 +99,7 @@ export function validateMetaJson(
   return { ok: true };
 }
 
-/** 请求头（纯函数）：PUT 必须带 If-Match（缺失服务端 428）。 */
+/** Request headers (pure function): PUT must carry If-Match (server returns 428 if missing). */
 export function buildMetaHeaders(
   method: 'GET' | 'PUT',
   ifMatch?: string,
@@ -110,7 +110,7 @@ export function buildMetaHeaders(
   return headers;
 }
 
-/** 编辑器展示文本：空 meta → `{}`；合法 JSON → pretty；非法原文原样返回。 */
+/** Editor display text: empty meta → `{}`; valid JSON → pretty; invalid raw text returned as is. */
 export function formatMetaText(raw: string): string {
   const trimmed = raw.trim();
   if (trimmed === '') return '{}';
@@ -122,9 +122,9 @@ export function formatMetaText(raw: string): string {
 }
 
 export interface MetaReadResult {
-  /** meta.json 原文（逐字，不重排）。 */
+  /** Raw meta.json (verbatim, not reordered). */
   raw: string;
-  /** ETag（PUT 的 If-Match 值；老 Controller 可能为空）。 */
+  /** ETag (the If-Match value for PUT; may be empty on old Controllers). */
   etag: string;
 }
 
@@ -175,12 +175,12 @@ async function metaRequest(
   return { raw, etag };
 }
 
-/** GET 项目 meta。 */
+/** GET project meta. */
 export function getProjectMeta(id: string): Promise<MetaReadResult> {
   return metaRequest(`/projects/${encodeURIComponent(id)}/meta`, { method: 'GET' });
 }
 
-/** PUT 项目 meta（body = 新原文；If-Match = GET 读回的 ETag）。 */
+/** PUT project meta (body = new raw text; If-Match = the ETag read back by GET). */
 export function saveProjectMeta(id: string, raw: string, etag: string): Promise<MetaReadResult> {
   return metaRequest(`/projects/${encodeURIComponent(id)}/meta`, {
     method: 'PUT',
@@ -189,13 +189,13 @@ export function saveProjectMeta(id: string, raw: string, etag: string): Promise<
   });
 }
 
-/** GET 任务 meta（?team= 消歧：同 id 跨多团队时 409 ambiguous_task）。 */
+/** GET task meta (?team= disambiguates: 409 ambiguous_task when the same id spans multiple teams). */
 export function getTaskMeta(id: string, team?: string): Promise<MetaReadResult> {
   const qs = team ? `?team=${encodeURIComponent(team)}` : '';
   return metaRequest(`/tasks/${encodeURIComponent(id)}/meta${qs}`, { method: 'GET' });
 }
 
-/** PUT 任务 meta（与项目同契约；?team= 消歧）。 */
+/** PUT task meta (same contract as projects; ?team= disambiguates). */
 export function saveTaskMeta(
   id: string,
   raw: string,

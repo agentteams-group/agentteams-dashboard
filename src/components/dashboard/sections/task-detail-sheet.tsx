@@ -21,6 +21,7 @@ import { TaskArchiveAction } from './chat/room-archive';
 import { TaskCollaborationActions } from './task-collaboration-actions';
 import { TaskCancelAction } from './task-cancel-action';
 import { UNCANCELLABLE_STATUSES } from './projects/workflow-config';
+import { $t } from '@/lib/i18n';
 
 export const TASK_STATUS_COLUMNS: Array<{
   key: TaskStatus;
@@ -31,89 +32,89 @@ export const TASK_STATUS_COLUMNS: Array<{
 }> = [
   {
     key: 'pending',
-    label: '待办',
-    description: '已交给团队 Leader，等待分析、拆分和派发',
+    get label() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.1'); },
+    get description() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.2'); },
     color: 'text-muted-foreground bg-muted border-border',
     icon: Clock,
   },
   {
     key: 'assigned',
-    label: '已派发',
-    description: 'Leader 已拆分并派发给 Worker，等待接单',
+    get label() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.3'); },
+    get description() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.4'); },
     color: 'text-foreground bg-muted border-border',
     icon: ChevronUp,
   },
   {
     key: 'in_progress',
-    label: '进行中',
-    description: 'Worker 正在执行',
+    get label() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.5'); },
+    get description() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.6'); },
     color: 'text-status-running bg-status-running/5 border-status-running/15',
     icon: Loader2,
   },
   {
     key: 'submitted',
-    label: '待验收',
-    description: '已提交结果，等待验收',
+    get label() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.7'); },
+    get description() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.8'); },
     color: 'text-status-waiting bg-status-waiting/5 border-status-waiting/15',
     icon: CircleCheck,
   },
   {
     key: 'completed',
-    label: '已完成',
-    description: 'Worker 报完成,Manager 已确认',
+    get label() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.9'); },
+    get description() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.10'); },
     color: 'text-status-done bg-status-done/5 border-status-done/15',
     icon: CircleCheck,
   },
   {
     key: 'revision',
-    label: '需修订',
-    description: 'Manager 验收未通过,打回重做',
+    get label() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.11'); },
+    get description() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.12'); },
     color: 'text-status-waiting bg-status-waiting/5 border-status-waiting/15',
     icon: RotateCcw,
   },
   {
     key: 'failed',
-    label: '失败',
-    description: '执行失败,需要人工介入',
+    get label() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.13'); },
+    get description() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.14'); },
     color: 'text-status-failed bg-status-failed/5 border-status-failed/15',
     icon: CircleX,
   },
   {
     key: 'blocked',
-    label: '阻塞',
-    description: '等待依赖项完成或外部解锁',
+    get label() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.15'); },
+    get description() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.16'); },
     color: 'text-status-waiting bg-status-waiting/5 border-status-waiting/15',
     icon: AlertTriangle,
   },
   {
     key: 'cancelled',
-    label: '已取消',
-    description: '任务已终止，不再执行',
+    get label() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.17'); },
+    get description() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.18'); },
     color: 'text-muted-foreground bg-muted border-border',
     icon: CircleX,
   },
   {
     key: 'unknown',
-    label: '未知',
-    description: '状态未知',
+    get label() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.19'); },
+    get description() { return $t('components.dashboard.sections.task-detail-sheet.TASK_STATUS_COLUMNS.20'); },
     color: 'text-muted-foreground bg-muted border-border',
     icon: Eye,
   },
 ];
 
 export const PROJECT_STATUS_LABEL: Record<ProjectStatus, string> = {
-  planning: '规划中',
-  active: '进行中',
-  paused: '已暂停',
-  completed: '已完成',
-  unknown: '未知',
+  get planning() { return $t('components.dashboard.sections.task-detail-sheet.PROJECT_STATUS_LABEL.1'); },
+  get active() { return $t('components.dashboard.sections.task-detail-sheet.PROJECT_STATUS_LABEL.2'); },
+  get paused() { return $t('components.dashboard.sections.task-detail-sheet.PROJECT_STATUS_LABEL.3'); },
+  get completed() { return $t('components.dashboard.sections.task-detail-sheet.PROJECT_STATUS_LABEL.4'); },
+  get unknown() { return $t('components.dashboard.sections.task-detail-sheet.PROJECT_STATUS_LABEL.5'); },
 };
 
 const OUTCOME_LABEL: Record<NonNullable<BoardTask['outcome']>, string> = {
-  SUCCESS: '成功',
-  SUCCESS_WITH_NOTES: '成功 (附注)',
-  REVISION_NEEDED: '需修订',
-  BLOCKED: '阻塞',
+  get SUCCESS() { return $t('components.dashboard.sections.task-detail-sheet.OUTCOME_LABEL.1'); },
+  get SUCCESS_WITH_NOTES() { return $t('components.dashboard.sections.task-detail-sheet.OUTCOME_LABEL.2'); },
+  get REVISION_NEEDED() { return $t('components.dashboard.sections.task-detail-sheet.OUTCOME_LABEL.3'); },
+  get BLOCKED() { return $t('components.dashboard.sections.task-detail-sheet.OUTCOME_LABEL.4'); },
 };
 
 export const DAG_NODE_FILL: Record<string, DagNodeColor> = {
@@ -131,7 +132,7 @@ export const DAG_NODE_FILL: Record<string, DagNodeColor> = {
 export function StatusBadge({ status, progress }: { status: TaskStatus; progress?: { total: number; completed: number } }) {
   const cfg = TASK_STATUS_COLUMNS.find((c) => c.key === status);
   if (!cfg) {
-    return <Badge variant="outline" className="text-xs">未知</Badge>;
+    return <Badge variant="outline" className="text-xs">{$t('components.dashboard.sections.task-detail-sheet.StatusBadge.1')}</Badge>;
   }
   const reviewing = awaitsLeaderReview(status, progress);
   const Icon = reviewing ? Eye : cfg.icon;
@@ -158,7 +159,7 @@ export function TaskTraceLink({ task, teamId = task.teamId }: { task: BoardTask;
   const query = new URLSearchParams({ task: task.parentTaskId || task.runId });
   if (teamId) query.set('team', teamId);
   return <Button asChild variant="ghost" size="icon" className="size-8 text-muted-foreground">
-    <a href={`#console/governance/tracing?${query}`} aria-label="查看任务 Trace" title="查看任务 Trace"
+    <a href={`#console/governance/tracing?${query}`} aria-label={$t('components.dashboard.sections.task-detail-sheet.TaskTraceLink.1')} title={$t('components.dashboard.sections.task-detail-sheet.TaskTraceLink.2')}
       onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
       <Activity className="size-3.5" aria-hidden="true" />
     </a>
@@ -180,7 +181,7 @@ export function TaskRoomActions({ task, tasks = [], compact = false }: { task: B
   ].filter(item => item.executionRoomId || item.status !== 'pending');
 
   return <TaskCollaborationActions task={task} tasks={tasks} compact={compact}>
-      {task.roomId && <Button variant="ghost" size={compact ? 'icon' : 'sm'} className={compact ? 'size-8 text-muted-foreground' : 'text-xs text-muted-foreground'} aria-label="查看来源会话" title="查看来源会话" onKeyDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); openChatRoom(task.roomId); }}><MessageSquareReply className="size-3.5" />{!compact && '查看来源会话'}</Button>}
+      {task.roomId && <Button variant="ghost" size={compact ? 'icon' : 'sm'} className={compact ? 'size-8 text-muted-foreground' : 'text-xs text-muted-foreground'} aria-label={$t('components.dashboard.sections.task-detail-sheet.TaskRoomActions.1')} title={$t('components.dashboard.sections.task-detail-sheet.TaskRoomActions.2')} onKeyDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); openChatRoom(task.roomId); }}><MessageSquareReply className="size-3.5" />{!compact && $t('components.dashboard.sections.task-detail-sheet.TaskRoomActions.3')}</Button>}
       {compact && <TaskTraceLink task={task} />}
       {cancelTarget && <TaskCancelAction key={task.runId} title={task.title} target={cancelTarget} compact={compact} projectSummary={projectSummary} />}
       {executionTasks.length > 0 && <TaskArchiveAction title={task.title} active={task.status === 'in_progress' || children.some(child => child.status === 'in_progress')} resolveRooms={async () => {
@@ -212,17 +213,17 @@ export function TaskDependencies({ task, tasks, project, showSingleTask = false 
     return buildTaskDag([task, ...descendants.map(child => ({ ...child, dependsOn: child.dependsOn.some(id => ids.has(id)) ? child.dependsOn.filter(id => ids.has(id)) : [task.runId] }))]);
   }, [tasks, task, showSingleTask]);
   const selected = tasks.find(item => item.runId === selectedId) ?? task;
-  const graphTitle = showSingleTask ? '任务依赖图' : '项目任务分工与依赖';
+  const graphTitle = showSingleTask ? $t('components.dashboard.sections.task-detail-sheet.TaskDependencies.1') : $t('components.dashboard.sections.task-detail-sheet.TaskDependencies.2');
   return (
-    <section className="space-y-2"><h4 className="text-xs font-medium">{showSingleTask || !children.length ? graphTitle : '子任务分工与依赖'}</h4>
+    <section className="space-y-2"><h4 className="text-xs font-medium">{showSingleTask || !children.length ? graphTitle : $t('components.dashboard.sections.task-detail-sheet.TaskDependencies.3')}</h4>
       {dag && dag.nodes.length > 0 ? <>
-        {!children.length && project && <section aria-label="项目整体进度" className="rounded-lg bg-muted/40 px-3 py-2 text-center text-xs"><p className="truncate font-medium" title={project.name}>{project.name}</p><p className="mt-1 text-muted-foreground">项目{PROJECT_STATUS_LABEL[project.status] ?? '状态待同步'} · 已完成 {dag.nodes.filter(node => node.status === 'completed').length}/{dag.nodes.length}</p></section>}
-        {dag.nodes.length > 1 && <p className="text-xs text-muted-foreground">{children.length ? '顶部为主任务；下方展示子任务及其前置依赖。' : '连线表示前置依赖，不是父子任务；前置任务完成后，下游任务才能开始。'}</p>}
+        {!children.length && project && <section aria-label={$t('components.dashboard.sections.task-detail-sheet.TaskDependencies.4')} className="rounded-lg bg-muted/40 px-3 py-2 text-center text-xs"><p className="truncate font-medium" title={project.name}>{project.name}</p><p className="mt-1 text-muted-foreground">{$t('components.dashboard.sections.task-detail-sheet.TaskDependencies.6', PROJECT_STATUS_LABEL[project.status] ?? $t('components.dashboard.sections.task-detail-sheet.TaskDependencies.5'), dag.nodes.filter(node => node.status === 'completed').length, dag.nodes.length)}</p></section>}
+        {dag.nodes.length > 1 && <p className="text-xs text-muted-foreground">{children.length ? $t('components.dashboard.sections.task-detail-sheet.TaskDependencies.7') : $t('components.dashboard.sections.task-detail-sheet.TaskDependencies.8')}</p>}
         <div className="max-h-[32rem] overflow-auto rounded-xl border border-border/70 bg-muted/35 p-3 [&>svg]:mx-auto">
           <ProjectDagSvg dag={dag} nodeColors={DAG_NODE_FILL} neutral colorByStatus nodeWidth={172} nodeHeight={48} gapY={88} title={graphTitle} currentNodeId={task.runId} selectedNodeId={selectedId} onNodeClick={setSelectedId} />
         </div>
-        <div className="space-y-1.5 rounded-lg border border-border/70 bg-card px-3 py-2.5 text-xs"><p className="font-medium">所选任务：{selected.title}</p><div className="flex flex-wrap items-center gap-2 text-muted-foreground"><span>{selected.assignedTo || (subtasksOf(selected, tasks).length ? '团队 Leader 协调' : '未分配')}</span><StatusBadge status={selected.status} progress={subtaskProgress(selected, tasks)} /></div></div>
-      </> : <p className="text-xs text-muted-foreground">该任务暂无项目分工信息</p>}
+        <div className="space-y-1.5 rounded-lg border border-border/70 bg-card px-3 py-2.5 text-xs"><p className="font-medium">{$t('components.dashboard.sections.task-detail-sheet.TaskDependencies.9', selected.title)}</p><div className="flex flex-wrap items-center gap-2 text-muted-foreground"><span>{selected.assignedTo || (subtasksOf(selected, tasks).length ? $t('components.dashboard.sections.task-detail-sheet.TaskDependencies.10') : $t('components.dashboard.sections.task-detail-sheet.TaskDependencies.11'))}</span><StatusBadge status={selected.status} progress={subtaskProgress(selected, tasks)} /></div></div>
+      </> : <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.task-detail-sheet.TaskDependencies.12')}</p>}
     </section>
   );
 }
@@ -269,7 +270,7 @@ export function taskSummaryText(value?: string) {
 
 export function SubtaskProgress({ task, tasks }: { task: BoardTask; tasks: BoardTask[] }) {
   const progress = subtaskProgress(task, tasks);
-  return progress.total > 0 ? <div aria-label="子任务进度" className="space-y-1.5 text-xs text-muted-foreground"><p>子任务 {progress.completed}/{progress.total} 已完成 <span className="float-right tabular-nums">{progress.percent}%</span></p><Progress value={progress.percent} aria-label="子任务完成百分比" aria-valuenow={progress.percent} className={`h-1.5 bg-muted ${progress.completed === progress.total ? '[&_[data-slot=progress-indicator]]:bg-status-done' : '[&_[data-slot=progress-indicator]]:bg-status-running'}`} /></div> : null;
+  return progress.total > 0 ? <div aria-label={$t('components.dashboard.sections.task-detail-sheet.SubtaskProgress.1')} className="space-y-1.5 text-xs text-muted-foreground"><p>{$t('components.dashboard.sections.task-detail-sheet.SubtaskProgress.2', progress.completed, progress.total)}<span className="float-right tabular-nums">{progress.percent}%</span></p><Progress value={progress.percent} aria-label={$t('components.dashboard.sections.task-detail-sheet.SubtaskProgress.3')} aria-valuenow={progress.percent} className={`h-1.5 bg-muted ${progress.completed === progress.total ? '[&_[data-slot=progress-indicator]]:bg-status-done' : '[&_[data-slot=progress-indicator]]:bg-status-running'}`} /></div> : null;
 }
 
 export function TaskDetailSheet({ task, tasks, onSelectTask, teamId, onClose, onOpenProject, restoreFocus }: {
@@ -297,32 +298,32 @@ export function TaskDetailSheet({ task, tasks, onSelectTask, teamId, onClose, on
       restoreFocus();
     } : undefined}>
       <SheetHeader className="shrink-0 gap-2 border-b border-border bg-muted/30 pr-12">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="mr-auto">任务详情</span>{task && <>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="mr-auto">{$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.1')}</span>{task && <>
           <StatusBadge status={detail.data?.status === 'submitted' ? 'submitted' : task.status} progress={progress} />
           <TaskTraceLink task={task} teamId={task.teamId ?? teamId} />
         </>}</div>
-        <SheetTitle className="line-clamp-2 text-base leading-snug">{task?.title ?? '任务详情'}</SheetTitle>
-        <SheetDescription className="line-clamp-1">{taskSummaryText(detail.data?.summary || detail.data?.description || task?.spec) || '查看任务状态、执行说明与交付结果'}</SheetDescription>
-        {task && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="min-w-0 truncate" title={task.assignedTo}>负责人 {assignee || '待分配'}</span>{!!progress?.total && <span className="ml-auto tabular-nums">子任务 {progress.completed}/{progress.total} 已完成</span>}{duration && <span>耗时 {duration}</span>}</div>}
+        <SheetTitle className="line-clamp-2 text-base leading-snug">{task?.title ?? $t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.2')}</SheetTitle>
+        <SheetDescription className="line-clamp-1">{taskSummaryText(detail.data?.summary || detail.data?.description || task?.spec) || $t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.3')}</SheetDescription>
+        {task && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="min-w-0 truncate" title={task.assignedTo}>{$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.5', assignee || $t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.4'))}</span>{!!progress?.total && <span className="ml-auto tabular-nums">{$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.6', progress.completed, progress.total)}</span>}{duration && <span>{$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.7', duration)}</span>}</div>}
       </SheetHeader>
       {task && <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5 custom-scrollbar">
-        {parent && <Button variant="ghost" size="sm" onClick={() => onSelectTask(parent)}>返回主任务：{parent.title}</Button>}
-        {children.length > 0 && <section aria-label="子任务列表" className="space-y-2"><h3 className="text-sm font-medium">子任务（{children.length}）</h3>{children.map(child => <button key={child.runId} className="flex w-full items-start justify-between gap-3 rounded-lg border border-border p-3 text-left hover:bg-muted/40" onClick={() => onSelectTask(child)}><span className="min-w-0 text-sm"><span className="block">{child.title}</span><span className="mt-1 block text-xs text-muted-foreground">{child.assignedTo || '未分配'}</span></span><StatusBadge status={child.status} /></button>)}</section>}
+        {parent && <Button variant="ghost" size="sm" onClick={() => onSelectTask(parent)}>{$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.8', parent.title)}</Button>}
+        {children.length > 0 && <section aria-label={$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.9')} className="space-y-2"><h3 className="text-sm font-medium">{$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.10', children.length)}</h3>{children.map(child => <button key={child.runId} className="flex w-full items-start justify-between gap-3 rounded-lg border border-border p-3 text-left hover:bg-muted/40" onClick={() => onSelectTask(child)}><span className="min-w-0 text-sm"><span className="block">{child.title}</span><span className="mt-1 block text-xs text-muted-foreground">{child.assignedTo || $t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.11')}</span></span><StatusBadge status={child.status} /></button>)}</section>}
         {task.outcome && <OutcomeBadge outcome={task.outcome} />}
         <TaskRoomActions task={{ ...task, teamId: task.teamId ?? teamId }} tasks={tasks} />
         <dl className="grid grid-cols-[5rem_1fr] gap-x-4 gap-y-3 text-sm">
-          {duration && <><dt className="text-muted-foreground">总耗时</dt><dd>{duration}</dd></>}
-          <dt className="text-muted-foreground">负责人</dt><dd>{task.assignedTo || (children.length ? '团队 Leader 协调' : '未分配')}</dd>
-          <dt className="text-muted-foreground">任务编号</dt><dd className="break-all font-mono text-xs">{task.runId}</dd>
-          {task.projectId && onOpenProject && <><dt className="text-muted-foreground">所属项目</dt><dd><button className="text-primary hover:underline" onClick={onOpenProject}>查看项目详情</button></dd></>}
-          {task.dependsOn.length > 0 && <><dt className="text-muted-foreground">前置依赖</dt><dd className="break-all">{task.dependsOn.join('、')}</dd></>}
+          {duration && <><dt className="text-muted-foreground">{$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.12')}</dt><dd>{duration}</dd></>}
+          <dt className="text-muted-foreground">{$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.13')}</dt><dd>{task.assignedTo || (children.length ? $t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.14') : $t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.15'))}</dd>
+          <dt className="text-muted-foreground">{$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.16')}</dt><dd className="break-all font-mono text-xs">{task.runId}</dd>
+          {task.projectId && onOpenProject && <><dt className="text-muted-foreground">{$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.17')}</dt><dd><button className="text-primary hover:underline" onClick={onOpenProject}>{$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.18')}</button></dd></>}
+          {task.dependsOn.length > 0 && <><dt className="text-muted-foreground">{$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.19')}</dt><dd className="break-all">{task.dependsOn.join($t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.20'))}</dd></>}
         </dl>
-        {detail.isLoading && <p role="status" className="text-sm text-muted-foreground">正在加载详情…</p>}
-        {detail.isError && <div role="alert" className="text-sm text-status-failed">详情暂时无法加载<Button variant="ghost" size="sm" onClick={() => void detail.refetch()}>重试</Button></div>}
+        {detail.isLoading && <p role="status" className="text-sm text-muted-foreground">{$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.21')}</p>}
+        {detail.isError && <div role="alert" className="text-sm text-status-failed">{$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.22')}<Button variant="ghost" size="sm" onClick={() => void detail.refetch()}>{$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.23')}</Button></div>}
         <TaskDependencies key={task.runId} task={task} tasks={tasks} />
-        <section className="space-y-2"><h3 className="text-sm font-medium">任务说明</h3><p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{detail.data?.description || detail.data?.spec || detail.data?.summary || task.spec || '暂无补充说明'}</p></section>
-        {(detail.data?.result_summary || detail.data?.result_path) && <section className="space-y-2"><h3 className="text-sm font-medium">执行结果</h3><p className="whitespace-pre-wrap break-all text-sm leading-6 text-muted-foreground">{detail.data.result_summary || detail.data.result_path}</p></section>}
-        {!!detail.data?.deliverables?.length && <section className="space-y-2"><h3 className="text-sm font-medium">交付文件</h3><ul className="space-y-2">{detail.data.deliverables.map((file, i) => <li key={i} className="break-all rounded-md border border-border px-3 py-2 text-sm">{typeof file === 'string' ? file : file.name || file.path || file.description || '交付文件'}</li>)}</ul></section>}
+        <section className="space-y-2"><h3 className="text-sm font-medium">{$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.24')}</h3><p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{detail.data?.description || detail.data?.spec || detail.data?.summary || task.spec || $t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.25')}</p></section>
+        {(detail.data?.result_summary || detail.data?.result_path) && <section className="space-y-2"><h3 className="text-sm font-medium">{$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.26')}</h3><p className="whitespace-pre-wrap break-all text-sm leading-6 text-muted-foreground">{detail.data.result_summary || detail.data.result_path}</p></section>}
+        {!!detail.data?.deliverables?.length && <section className="space-y-2"><h3 className="text-sm font-medium">{$t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.27')}</h3><ul className="space-y-2">{detail.data.deliverables.map((file, i) => <li key={i} className="break-all rounded-md border border-border px-3 py-2 text-sm">{typeof file === 'string' ? file : file.name || file.path || file.description || $t('components.dashboard.sections.task-detail-sheet.TaskDetailSheet.28')}</li>)}</ul></section>}
       </div>}
     </SheetContent>
   </Sheet>;

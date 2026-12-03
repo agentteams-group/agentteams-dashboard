@@ -11,6 +11,7 @@
 
 import { ApiError, NetworkError } from '@/lib/api-error';
 import { apiUrl, extractErrorDetail } from '@/lib/api-base';
+import { $t } from '@/lib/i18n';
 
 export interface WorkerLoopModeInfo {
   id: string;
@@ -122,10 +123,10 @@ export const LOOP_TEMPLATES: Record<string, LoopGateType[]> = {
 };
 
 export const LOOP_TEMPLATE_LABELS: Record<string, string> = {
-  safe: '安全运行',
-  research: '预算研究',
-  quality: '质量优先',
-  blank: '空管道',
+  get safe() { return $t('lib.qwenpaw-loops.LOOP_TEMPLATE_LABELS.1'); },
+  get research() { return $t('lib.qwenpaw-loops.LOOP_TEMPLATE_LABELS.2'); },
+  get quality() { return $t('lib.qwenpaw-loops.LOOP_TEMPLATE_LABELS.3'); },
+  get blank() { return $t('lib.qwenpaw-loops.LOOP_TEMPLATE_LABELS.4'); },
 };
 
 export const LOOP_GATE_DEFS: Record<
@@ -133,13 +134,13 @@ export const LOOP_GATE_DEFS: Record<
   { title: string; desc: string; defaults: Record<string, unknown> }
 > = {
   iteration: {
-    title: '迭代限制',
-    desc: '固定迭代次数后停止。',
+    get title() { return $t('lib.qwenpaw-loops.LOOP_GATE_DEFS.1'); },
+    get desc() { return $t('lib.qwenpaw-loops.LOOP_GATE_DEFS.2'); },
     defaults: { max_iterations: 40 },
   },
   doom_loop: {
-    title: '重复保护',
-    desc: '检测重复工具调用并改变策略。',
+    get title() { return $t('lib.qwenpaw-loops.LOOP_GATE_DEFS.3'); },
+    get desc() { return $t('lib.qwenpaw-loops.LOOP_GATE_DEFS.4'); },
     defaults: {
       window_size: 3,
       similarity_threshold: 1,
@@ -158,31 +159,31 @@ export const LOOP_GATE_DEFS: Record<
     },
   },
   token_budget: {
-    title: '词元预算',
-    desc: '限制提示与生成词元用量。',
+    get title() { return $t('lib.qwenpaw-loops.LOOP_GATE_DEFS.5'); },
+    get desc() { return $t('lib.qwenpaw-loops.LOOP_GATE_DEFS.6'); },
     defaults: { max_total_tokens: 120000 },
   },
   timeout: {
-    title: '循环时限',
-    desc: '超过耗时后在下一个循环边界停止。',
+    get title() { return $t('lib.qwenpaw-loops.LOOP_GATE_DEFS.7'); },
+    get desc() { return $t('lib.qwenpaw-loops.LOOP_GATE_DEFS.8'); },
     defaults: { max_seconds: 1800 },
   },
   tool_call_budget: {
-    title: '工具调用预算',
-    desc: '限制全部调用与指定工具。',
+    get title() { return $t('lib.qwenpaw-loops.LOOP_GATE_DEFS.9'); },
+    get desc() { return $t('lib.qwenpaw-loops.LOOP_GATE_DEFS.10'); },
     defaults: { max_calls: 30, per_tool: {} },
   },
   qualitative_rubric: {
-    title: '定性完成检查',
-    desc: '结束前检查无工具调用的文本回复。',
+    get title() { return $t('lib.qwenpaw-loops.LOOP_GATE_DEFS.11'); },
+    get desc() { return $t('lib.qwenpaw-loops.LOOP_GATE_DEFS.12'); },
     defaults: {
       rubric: 'Every explicit user requirement must be addressed.',
       max_evaluations: 1,
     },
   },
   completion_rubric: {
-    title: '完成信号检查',
-    desc: '检查文本回复中的完成信号。',
+    get title() { return $t('lib.qwenpaw-loops.LOOP_GATE_DEFS.13'); },
+    get desc() { return $t('lib.qwenpaw-loops.LOOP_GATE_DEFS.14'); },
     defaults: {
       prompt:
         'Treat the task as complete only when every explicit user requirement has been addressed. If any requirement remains, the task is incomplete and work must continue until it is addressed.',

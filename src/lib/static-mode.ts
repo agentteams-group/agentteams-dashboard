@@ -14,6 +14,7 @@
  */
 
 import { NextResponse } from 'next/server';
+import { $t } from '@/lib/i18n';
 
 export type StaticCapability =
   | 'storage'
@@ -44,16 +45,16 @@ const STATIC_DEGRADED_PREFIXES: Array<{
   capability: StaticCapability;
   label: string;
 }> = [
-  { prefix: '/api/agentteams/storage/', capability: 'storage', label: '对象存储（MinIO）' },
-  { prefix: '/api/higress/ai-routes', capability: 'gateway', label: '网关 AI 路由管理（Higress Console）' },
-  { prefix: '/api/higress/ai-providers', capability: 'gateway', label: '网关模型提供方管理（Higress Console）' },
-  { prefix: '/api/agentteams/wen-tian/logs', capability: 'logs', label: '节点日志' },
-  { prefix: '/api/agentteams/logs/', capability: 'logs', label: '组件日志' },
-  { prefix: '/api/agentteams/debug-log', capability: 'logs', label: '调试日志' },
-  { prefix: '/api/agentteams/agentspecs/', capability: 'nacos', label: 'Nacos Agent 目录' },
-  { prefix: '/api/agentteams/skills/nacos', capability: 'nacos', label: 'Nacos 技能目录' },
-  { prefix: '/api/agentteams/models/probe', capability: 'gateway', label: '模型连接测试' },
-  { prefix: '/api/agentteams/infrastructure', capability: 'infrastructure', label: '基础设施健康探测' },
+  { prefix: '/api/agentteams/storage/', capability: 'storage', get label() { return $t('lib.static-mode.STATIC_DEGRADED_PREFIXES.1'); } },
+  { prefix: '/api/higress/ai-routes', capability: 'gateway', get label() { return $t('lib.static-mode.STATIC_DEGRADED_PREFIXES.2'); } },
+  { prefix: '/api/higress/ai-providers', capability: 'gateway', get label() { return $t('lib.static-mode.STATIC_DEGRADED_PREFIXES.3'); } },
+  { prefix: '/api/agentteams/wen-tian/logs', capability: 'logs', get label() { return $t('lib.static-mode.STATIC_DEGRADED_PREFIXES.4'); } },
+  { prefix: '/api/agentteams/logs/', capability: 'logs', get label() { return $t('lib.static-mode.STATIC_DEGRADED_PREFIXES.5'); } },
+  { prefix: '/api/agentteams/debug-log', capability: 'logs', get label() { return $t('lib.static-mode.STATIC_DEGRADED_PREFIXES.6'); } },
+  { prefix: '/api/agentteams/agentspecs/', capability: 'nacos', get label() { return $t('lib.static-mode.STATIC_DEGRADED_PREFIXES.7'); } },
+  { prefix: '/api/agentteams/skills/nacos', capability: 'nacos', get label() { return $t('lib.static-mode.STATIC_DEGRADED_PREFIXES.8'); } },
+  { prefix: '/api/agentteams/models/probe', capability: 'gateway', get label() { return $t('lib.static-mode.STATIC_DEGRADED_PREFIXES.9'); } },
+  { prefix: '/api/agentteams/infrastructure', capability: 'infrastructure', get label() { return $t('lib.static-mode.STATIC_DEGRADED_PREFIXES.10'); } },
 ];
 
 /**
@@ -69,7 +70,7 @@ export function statelessDegradedResponse(pathname: string): NextResponse | null
       return NextResponse.json(
         {
           success: false,
-          error: `「${label}」需要服务端凭据，当前为无状态部署（服务端零凭据），该功能不可用`,
+          error: $t('lib.static-mode.statelessDegradedResponse.1', label),
           code: 'STATIC_MODE_UNAVAILABLE',
           capability,
         },

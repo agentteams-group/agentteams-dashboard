@@ -106,10 +106,10 @@ function parseRangeGroup(group: string): Predicate | null {
   const tokens = group.trim().split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return () => true;
   const predicates: Predicate[] = [];
-  // f6-1: 比较符被空白与版本号拆开（'>= 1.0.0' → ['>=', '1.0.0']）时先并回
-  // 一个 token——parseComparator 的正则会把独立 '>=' 回溯成 op='>'、
-  // target='='，经 Number('=')=NaN 返回 null。'-' 不匹配比较符正则，连字符
-  // 区间 '1.2.3 - 2.0.0' 不受影响。
+  // f6-1: when whitespace separates a comparator from its version ('>= 1.0.0' → ['>=', '1.0.0']), first merge them back
+  // into one token — parseComparator's regex would backtrack a lone '>=' into op='>',
+  // target='=', which returns null via Number('=')=NaN. '-' does not match the comparator regex, so hyphen
+  // ranges '1.2.3 - 2.0.0' are unaffected.
   // Merge hyphen ranges "a - b".
   for (let i = 0; i < tokens.length; i++) {
     if (i < tokens.length - 1 && /^(>=|<=|==|=|>|<|\^|~)$/.test(tokens[i])) {

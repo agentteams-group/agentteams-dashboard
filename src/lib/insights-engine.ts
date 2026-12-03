@@ -3,6 +3,7 @@
 
 import type { WorkerResponse, TeamResponse, ManagerResponse, InfrastructureInfo } from '@/lib/agentteams-api';
 import type { DeploymentMode } from '@/components/dashboard/nav-items';
+import { $t } from '@/lib/i18n';
 
 export interface Insight {
   id: string;
@@ -29,8 +30,8 @@ export function computeInsights(
       id: 'disconnected',
       severity: 'critical',
       category: 'connectivity',
-      message: 'Controller 未连接',
-      detail: '无法连接到 AgentTeams Controller，请检查网络和配置',
+      message: $t('lib.insights-engine.computeInsights.1'),
+      detail: $t('lib.insights-engine.computeInsights.2'),
     });
   }
 
@@ -43,7 +44,7 @@ export function computeInsights(
       id: 'failed-workers',
       severity: 'critical',
       category: 'health',
-      message: `${failedWorkers.length} 个 Worker 处于失败状态`,
+      message: $t('lib.insights-engine.computeInsights.3', failedWorkers.length),
       detail: failedWorkers.map((w) => w.name).join(', '),
       actionSection: 'workers',
     });
@@ -56,7 +57,7 @@ export function computeInsights(
       id: 'stuck-pending',
       severity: 'warning',
       category: 'health',
-      message: `${pendingWorkers.length} 个 Worker 长时间处于 Pending`,
+      message: $t('lib.insights-engine.computeInsights.4', pendingWorkers.length),
       detail: pendingWorkers.map((w) => w.name).join(', '),
       actionSection: 'workers',
     });
@@ -69,7 +70,7 @@ export function computeInsights(
       id: 'unassigned-workers',
       severity: 'info',
       category: 'configuration',
-      message: `${unassignedWorkers.length} 个 Worker 未分配团队`,
+      message: $t('lib.insights-engine.computeInsights.5', unassignedWorkers.length),
       detail: unassignedWorkers.map((w) => w.name).join(', '),
       actionSection: 'teams',
     });
@@ -82,7 +83,7 @@ export function computeInsights(
       id: 'no-model-workers',
       severity: 'warning',
       category: 'configuration',
-      message: `${noModelWorkers.length} 个 Worker 未配置模型`,
+      message: $t('lib.insights-engine.computeInsights.6', noModelWorkers.length),
       detail: noModelWorkers.map((w) => w.name).join(', '),
       actionSection: 'workers',
     });
@@ -96,7 +97,7 @@ export function computeInsights(
         id: 'degraded-teams',
         severity: 'warning',
         category: 'health',
-        message: `${degradedTeams.length} 个团队处于降级状态`,
+        message: $t('lib.insights-engine.computeInsights.7', degradedTeams.length),
         detail: degradedTeams.map((t) => t.teamName || t.name).join(', '),
         actionSection: 'teams',
       });
@@ -108,7 +109,7 @@ export function computeInsights(
         id: 'failed-teams',
         severity: 'critical',
         category: 'health',
-        message: `${failedTeams.length} 个团队处于失败状态`,
+        message: $t('lib.insights-engine.computeInsights.8', failedTeams.length),
         detail: failedTeams.map((t) => t.teamName || t.name).join(', '),
         actionSection: 'teams',
       });
@@ -123,7 +124,7 @@ export function computeInsights(
         id: 'low-readiness',
         severity: 'warning',
         category: 'capacity',
-        message: `${lowReadinessTeams.length} 个团队就绪率低于 50%`,
+        message: $t('lib.insights-engine.computeInsights.9', lowReadinessTeams.length),
         detail: lowReadinessTeams.map((t) => `${t.teamName || t.name} (${t.readyWorkers}/${t.totalWorkers})`).join(', '),
         actionSection: 'teams',
       });
@@ -144,7 +145,7 @@ export function computeInsights(
         id: 'unhealthy-services',
         severity: 'warning',
         category: 'connectivity',
-        message: `${unhealthyServices.length} 个基础设施服务异常`,
+        message: $t('lib.insights-engine.computeInsights.10', unhealthyServices.length),
         detail: unhealthyServices.join(', '),
       });
     }
@@ -156,7 +157,7 @@ export function computeInsights(
       id: 'all-good',
       severity: 'info',
       category: 'health',
-      message: '所有系统运行正常',
+      message: $t('lib.insights-engine.computeInsights.11'),
     });
   }
 

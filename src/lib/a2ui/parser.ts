@@ -29,6 +29,7 @@ import {
   RUNTIME_BLOCK_PROTOCOL_VERSION,
 } from './protocol';
 import type { WorkflowPayload } from './workflow';
+import { $t } from '@/lib/i18n';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -153,7 +154,7 @@ function parseV1RunBlocks(source: Record<string, unknown>, isStreaming: boolean)
         break;
       }
       case 'review.report': {
-        // v2 审查报告块（F3.1）：上游未发时恒缺省，文本启发式照常兜底。
+        // v2 review report block (F3.1): always absent when upstream doesn't send it; text heuristics still back it up.
         const normalised = normalizeReviewReportPayload(candidate);
         if (!normalised) continue;
         blocks.push({ type: 'review.report', payload: normalised.payload as unknown as Record<string, unknown> });
@@ -424,7 +425,7 @@ export function parseToolGuardConfirmation(body: string): Record<string, unknown
 
   return {
     runtime: 'Tool Guard',
-    toolName: field('Tool\\s*\\/\\s*工具') || '未知工具',
+    toolName: field('Tool\\s*\\/\\s*工具') || $t('lib.a2ui.parser.parseToolGuardConfirmation.2'),
     triggeredBy: field('Triggered by\\s*\\/\\s*触发来源'),
     parameters,
     externalFiles,
@@ -509,7 +510,7 @@ export function parseRuntimeApprovalConfirmation(body: string): Record<string, u
 
   return {
     runtime: 'Tool Guard',
-    toolName: field('Tool') || '未知工具',
+    toolName: field('Tool') || $t('lib.a2ui.parser.parseRuntimeApprovalConfirmation.1'),
     ...(severity ? { severity } : {}),
     ...(findingsRaw ? { findings: Number(findingsRaw) } : {}),
     ...(riskDetails ? { riskDetails } : {}),
@@ -538,7 +539,7 @@ function extractApprovalRequestId(body: string): string | undefined {
 
 /** Bullet lines between `Risk Details:` and the next section (or the fence). */
 function extractApprovalRiskDetails(body: string): string | undefined {
-  // 冒号后的 `**` 是 Markdown 加粗收尾，一并吃掉，否则首行残留星号。
+  // The `**` after the colon is the closing of Markdown bold; consume it too, otherwise the first line keeps stray asterisks.
   const start = body.match(/\*{0,2}Risk Details\*{0,2}\s*[:：]\s*\**\s*/i);
   if (!start || start.index === undefined) return undefined;
   const rest = body.slice(start.index + start[0].length);
@@ -577,7 +578,7 @@ export function parseLongMessage(value: unknown): AttachmentPayload | null {
 /**
  * Runtime run-ending sentinels (copaw / qwenpaw finalize an m.replace edit
  * with one of these exact bodies). Only whole-body exact matches qualify —
- * the same words inside a longer sentence stay plain text (任务书 R10).
+ * the same words inside a longer sentence stay plain text (task brief R10).
  *
  *   已取消   → cancelled (Task cancelled by the operator)
  *   处理异常 → failed    (runtime crashed while handling)
@@ -590,9 +591,9 @@ export interface RunEndingPayload {
 
 export function parseRunEnding(body: string): RunEndingPayload | null {
   const text = body.trim();
-  if (text === '已取消') return { kind: 'cancelled', title: '任务已取消' };
-  if (text === '处理异常') return { kind: 'failed', title: '任务异常' };
-  if (text === '已处理') return { kind: 'quiet', title: '已处理（无回复）' };
+  if (text === '已取消') return { kind: 'cancelled', title: $t('lib.a2ui.parser.parseRunEnding.1') };
+  if (text === '处理异常') return { kind: 'failed', title: $t('lib.a2ui.parser.parseRunEnding.2') };
+  if (text === '已处理') return { kind: 'quiet', title: $t('lib.a2ui.parser.parseRunEnding.3') };
   return null;
 }
 
@@ -600,7 +601,7 @@ export function parseRunEnding(body: string): RunEndingPayload | null {
  * Hermes/openhuman heuristic: these runtimes emit no AgentTeams structured
  * keys, so a process m.notice that mentions tool invocation ("tool: …",
  * "calling …", "invoking …") is surfaced as a low-confidence tool_call card
- * instead of being folded into a thinking card (任务书 §6.2.3 / R11).
+ * instead of being folded into a thinking card (task brief §6.2.3 / R11).
  */
 const TOOL_KEYWORD_RE = /\b(tool|calling|invoking)\b/i;
 const TOOL_NAME_RE = /(?:tool|calling|invoking)\s*[:：]?\s*`?([A-Za-z0-9_\-.]+)`?/i;

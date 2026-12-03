@@ -1,14 +1,14 @@
 'use client';
 
-// 可搜索、可自由输入的 Combobox（Popover + Input + 候选列表）。
+// A searchable Combobox that also allows free input (Popover + Input + candidate list).
 //
-// 为什么不是 Select：模型授权 / CodingCLI 模型名 / provider 这些字段的候选
-// 来自网关配置，配置缺失时必须还能手填（fail-open 的输入路径），纯 Select
-// 会把用户锁死在空候选里。allowCustom 默认 true：键入即写回 value；回车/
-// 失焦只负责收起（值已提交，不会丢）。allowCustom=false 时键入只用于过滤，
-// 失焦回退到已选值。
+// Why not Select: candidates for fields like model authorization / CodingCLI model name / provider
+// come from gateway config, and manual entry must still work when config is missing (fail-open input path); a plain Select
+// would lock users into empty candidates. allowCustom defaults to true: typing writes straight back to value; Enter/
+// blur only collapse (value already committed, not lost). With allowCustom=false typing only filters,
+// and blur reverts to the selected value.
 //
-// 无新依赖：Popover 走已有的 @radix-ui/react-popover，样式 token 与 Select 一致。
+// No new dependency: Popover uses the existing @radix-ui/react-popover; style tokens match Select.
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
@@ -16,6 +16,7 @@ import { Check, ChevronDown } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { $t } from '@/lib/i18n';
 
 export interface ComboboxProps {
   value: string;
@@ -23,13 +24,13 @@ export interface ComboboxProps {
   onChange: (_value: string) => void;
   placeholder?: string;
   disabled?: boolean;
-  /** false = 只能从候选里选（键入仅过滤）；默认 true = 允许自由输入。 */
+  /** false = can only pick from candidates (typing only filters); default true = free input allowed. */
   allowCustom?: boolean;
   id?: string;
   className?: string;
   inputClassName?: string;
   ariaLabel?: string;
-  /** 无候选时的提示（allowCustom=false 才需要，true 时直接收起列表）。 */
+  /** Hint when there are no candidates (only needed with allowCustom=false; with true the list just collapses). */
   emptyText?: string;
   /** Render candidates outside a scrolling dialog, anchored below the field. */
   portal?: boolean;
@@ -46,12 +47,12 @@ export function Combobox({
   className,
   inputClassName,
   ariaLabel,
-  emptyText = '无候选项',
+  emptyText = $t('components.ui.combobox.Combobox.1'),
   portal = false,
 }: ComboboxProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
-  // -1 = 未用方向键/悬停指定，回车按自由输入处理（不劫持用户手填的值）。
+  // -1 = not set by arrow keys/hover; Enter is treated as free input (does not hijack the user's typed value).
   const [active, setActive] = useState(-1);
   const [draft, setDraft] = useState<string | null>(null);
   const listId = useId();
@@ -163,7 +164,7 @@ export function Combobox({
         choose(filtered[activeIndex]);
         return;
       }
-      // 自由输入：值已在键入时提交，回车只收起；不可自由输入时回退草稿。
+      // Free input: the value was committed while typing, Enter only collapses; when free input is not allowed, revert the draft.
       close();
       return;
     }
@@ -202,8 +203,8 @@ export function Combobox({
           if (!open && !disabled) openList();
         }}
         onBlur={() => {
-          // 不关闭：直接点击内联候选项时 blur 会先于 mousedown/click；
-          // 关闭交给外部 pointerdown / Escape / Tab。
+          // Do not close: when clicking an inline candidate directly, blur precedes mousedown/click;
+          // closing is left to external pointerdown / Escape / Tab.
           if (!allowCustom) setDraft(null);
         }}
         onKeyDown={handleKeyDown}

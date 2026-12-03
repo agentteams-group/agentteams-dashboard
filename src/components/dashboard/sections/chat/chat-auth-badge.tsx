@@ -11,6 +11,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { MatrixLoginForm } from './matrix-login-form';
+import { $t } from '@/lib/i18n';
 
 export function ChatAuthBadge({
   isLoggedIn,
@@ -39,7 +40,7 @@ export function ChatAuthBadge({
           className="shrink-0 gap-1 border-emerald-500/30 text-xs text-emerald-600 dark:text-emerald-400"
         >
           <Unlock className="w-3 h-3" aria-hidden="true" />
-          对话已连接
+          {$t('components.dashboard.sections.chat.chat-auth-badge.ChatAuthBadge.1')}
         </Badge>
         <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={shortId ?? ''}>
           {shortId}
@@ -49,8 +50,8 @@ export function ChatAuthBadge({
           size="sm"
           className="h-6 w-6 shrink-0 p-0 text-muted-foreground"
           onClick={onLogout}
-          title="断开对话连接"
-          aria-label="断开对话连接"
+          title={$t('components.dashboard.sections.chat.chat-auth-badge.ChatAuthBadge.2')}
+          aria-label={$t('components.dashboard.sections.chat.chat-auth-badge.ChatAuthBadge.3')}
         >
           <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
         </Button>
@@ -66,7 +67,7 @@ export function ChatAuthBadge({
           className="text-xs gap-1 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
         >
           <Unlock className="w-3 h-3" aria-hidden="true" />
-          对话已连接
+          {$t('components.dashboard.sections.chat.chat-auth-badge.ChatAuthBadge.4')}
         </Badge>
         <Badge variant="outline" className="text-xs font-mono max-w-[120px] truncate">
           {shortId}
@@ -78,7 +79,7 @@ export function ChatAuthBadge({
           onClick={onLogout}
         >
           <LogOut className="w-3 h-3 mr-1" aria-hidden="true" />
-          登出
+          {$t('components.dashboard.sections.chat.chat-auth-badge.ChatAuthBadge.5')}
         </Button>
       </div>
     );
@@ -88,12 +89,12 @@ export function ChatAuthBadge({
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="h-7 text-xs gap-1" onClick={onLoginClick}>
           <LogIn className="w-3 h-3" aria-hidden="true" />
-          连接对话
+          {$t('components.dashboard.sections.chat.chat-auth-badge.ChatAuthBadge.6')}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-[95vw] sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>连接你的 Agent</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.chat.chat-auth-badge.ChatAuthBadge.7')}</DialogTitle>
         </DialogHeader>
         <MatrixLoginForm onLoginSuccess={() => onLoginDialogChange(false)} />
       </DialogContent>

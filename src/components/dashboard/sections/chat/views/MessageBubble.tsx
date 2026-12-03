@@ -45,6 +45,7 @@ import { parseWorkflowNotice, type WorkflowNotice } from '@/lib/chat-workflow-no
 import { formatMessageTime } from '../format';
 import { TaskAssignmentCard } from '../task-assignment-card';
 import { useHumanNames, useRuntimeMap } from '../runtime-map-context';
+import { $t } from '@/lib/i18n';
 
 interface MessageBubbleProps {
   message: DisplayMessage;
@@ -94,7 +95,7 @@ function TurnStateNote({
     return (
       <p className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground" data-turn-state="stopped">
         <CircleSlash className="h-3 w-3 shrink-0" aria-hidden="true" />
-        已停止
+        {$t('components.dashboard.sections.chat.views.MessageBubble.TurnStateNote.1')}
       </p>
     );
   }
@@ -102,7 +103,7 @@ function TurnStateNote({
     return (
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground/70" data-turn-state="detached">
         <Link2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-        原消息不在当前加载范围，以下为该话题中的回复
+        {$t('components.dashboard.sections.chat.views.MessageBubble.TurnStateNote.2')}
       </p>
     );
   }
@@ -110,7 +111,7 @@ function TurnStateNote({
     return (
       <p className="flex items-center gap-1.5 text-xs text-status-waiting" data-turn-state="interrupted">
         <CircleSlash className="h-3 w-3 shrink-0" aria-hidden="true" />
-        本轮未生成最终答复
+        {$t('components.dashboard.sections.chat.views.MessageBubble.TurnStateNote.3')}
       </p>
     );
   }
@@ -118,7 +119,7 @@ function TurnStateNote({
     return (
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground" data-turn-state="pending">
         <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />
-        等待回复…
+        {$t('components.dashboard.sections.chat.views.MessageBubble.TurnStateNote.4')}
       </p>
     );
   }
@@ -145,7 +146,7 @@ function WorkflowNoticeRow({ notice, sender, timestamp }: { notice: WorkflowNoti
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground/70">
           <span>{sender}</span><MessageTime timestamp={timestamp} />
           <details className="w-full">
-            <summary className="w-fit cursor-pointer text-xs text-muted-foreground/70 hover:text-foreground">原始通知</summary>
+            <summary className="w-fit cursor-pointer text-xs text-muted-foreground/70 hover:text-foreground">{$t('components.dashboard.sections.chat.views.MessageBubble.WorkflowNoticeRow.1')}</summary>
             <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-words border-t border-border/40 pt-2 font-mono text-xs leading-5">{notice.body}</pre>
           </details>
         </div>
@@ -169,8 +170,8 @@ function LifecycleNoticeRow({
   const Icon = notice.kind === 'paused' ? PauseCircle : PlayCircle;
   const label =
     notice.kind === 'paused'
-      ? '已自动暂停，指派任务后将自动恢复'
-      : '已自动恢复';
+      ? $t('components.dashboard.sections.chat.views.MessageBubble.LifecycleNoticeRow.1')
+      : $t('components.dashboard.sections.chat.views.MessageBubble.LifecycleNoticeRow.2');
   return (
     <div className="flex justify-center py-1" data-lifecycle-notice={notice.kind}>
       <div
@@ -180,7 +181,7 @@ function LifecycleNoticeRow({
       >
         <Icon className="mt-[1px] h-3 w-3 shrink-0" aria-hidden="true" />
         <span className="min-w-0 break-words">
-          <span className="font-medium text-foreground/80">Worker {notice.worker}</span>{' '}
+          <span className="font-medium text-foreground/80">{$t('components.dashboard.sections.chat.views.MessageBubble.LifecycleNoticeRow.3')} {notice.worker}</span>{' '}
           {label}
         </span>
         <MessageTime timestamp={timestamp} />
@@ -247,7 +248,7 @@ function ActionButton({
   title: string;
   icon?: string;
   iconNode?: React.ReactNode;
-  /** 追加到按钮上的色类（复制失败时标红），不传就走默认的 muted。 */
+  /** Color classes appended to the button (red when copy fails); omitted = default muted. */
   tone?: string;
   onClick: (_e: React.MouseEvent) => void;
 }) {
@@ -266,17 +267,17 @@ function ActionButton({
 }
 
 /**
- * 消息操作行上的复制按钮（方案 v3 B-4）。
+ * Copy button on the message action row (proposal v3 B-4).
  *
- * 复制这种操作「点了就该有回执」：原来只调一次 onCopy，不告诉用户成没成，
- * 而内网 http 部署下 navigator.clipboard 直接不存在，点了其实是没复制上的。
- * 这里等调用结果：成功 1.6 秒内把图标换成对勾，失败就明说失败（写入已经过了
- * `@/lib/use-copy-to-clipboard` 的 execCommand 兜底，两条路都不通才报失败），
- * 让用户改用手动选中复制。
+ * Copying is an action that "should give a receipt on click": previously onCopy was just called without telling the user whether it worked,
+ * and on intranet http deployments navigator.clipboard simply does not exist, so a click did not actually copy.
+ * Here we await the call result: on success the icon becomes a check mark for 1.6 seconds; on failure say so plainly (the write has already gone through
+ * the execCommand fallback of `@/lib/use-copy-to-clipboard`, and failure is reported only when both paths fail)
+ * so the user can select and copy manually instead.
  *
- * 不叫 CopyButton 是因为 `@/components/dashboard/copy-button.tsx` 已有一个通用
- * 复制按钮：那个是 Button 壳、只负责写一段文本；消息操作行要贴齐同排的
- * ActionButton 小图标样式，还要能报失败，所以只共用它底下的写入路径。
+ * Not called CopyButton because `@/components/dashboard/copy-button.tsx` already has a generic
+ * copy button: that one is a Button shell that only writes a piece of text; the message action row must match the neighboring
+ * ActionButton small-icon style and be able to report failure, so only the underlying write path is shared.
  */
 function MessageCopyAction({
   message,
@@ -293,7 +294,7 @@ function MessageCopyAction({
   }, []);
 
   const label =
-    state === 'copied' ? '已复制到剪贴板' : state === 'failed' ? '复制失败，请手动选中文字复制' : '复制';
+    state === 'copied' ? $t('components.dashboard.sections.chat.views.MessageBubble.MessageCopyAction.1') : state === 'failed' ? $t('components.dashboard.sections.chat.views.MessageBubble.MessageCopyAction.2') : $t('components.dashboard.sections.chat.views.MessageBubble.MessageCopyAction.3');
 
   return (
     <ActionButton
@@ -309,7 +310,7 @@ function MessageCopyAction({
       onClick={() => {
         void (async () => {
           const result = await onCopy(message);
-          // 调用方没返回值（旧的 void 型调用点）时不猜失败，按已复制处理。
+          // When the caller returns no value (old void call sites), do not guess failure; treat as copied.
           setState(result === false ? 'failed' : 'copied');
           if (timerRef.current) clearTimeout(timerRef.current);
           timerRef.current = setTimeout(() => setState('idle'), 1600);
@@ -427,8 +428,8 @@ export function MessageBubble({
     }
   }, [message.workerName, message.eventId, toolCallBlockCount, message.isStreaming]);
 
-  // 干预卡答复：额外把结构化回写字段（confirmation_id / answer / actor）递上去，
-  // 并把「是否真的写进了房间」回传给卡片（方案 v3 C-3）。
+  // Intervention card reply: additionally pass the structured write-back fields (confirmation_id / answer / actor),
+  // and return "whether it actually got into the room" to the card (proposal v3 C-3).
   const handleConfirmationApprove = useCallback((reply: string, answer?: ConfirmationAnswerField): AnswerSendResult => {
     if (!onSendConfirmation) return false;
     return onSendConfirmation(reply, message.sender, message.eventId, answer);
@@ -467,11 +468,11 @@ export function MessageBubble({
       setIsEditing(false);
       setEditError(null);
     } catch (err) {
-      setEditError(err instanceof Error ? err.message : '编辑失败');
+      setEditError(err instanceof Error ? err.message : $t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.1'));
     }
   }, [editValue, message, onEdit]);
 
-  // 文本保持贴合内容的阅读宽度，不加底色、边框或阴影。
+  // Text keeps a content-fitting reading width, with no background, border or shadow.
   const isTextBubble = message.type === 'm.text' && !message.mediaUrl;
   const bubbleClasses = [
     'break-words text-sm leading-relaxed text-foreground',
@@ -489,7 +490,7 @@ export function MessageBubble({
 
   const activity = interactionActivity(message.content, message.rawContent, message.isMe);
   if (activity) {
-    return <div role="status" className="flex items-center gap-2 py-2 pl-11 text-xs text-muted-foreground"><Check className="size-3.5 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{message.isMe ? '你' : senderLabel} · {activity}</span><MessageTime timestamp={message.timestamp} />{message.status === 'sending' && <span>发送中…</span>}{message.status === 'error' && <Button size="sm" variant="ghost" className="h-6 text-xs text-destructive" onClick={() => onResend?.(message)}>发送失败，重试</Button>}</div>;
+    return <div role="status" className="flex items-center gap-2 py-2 pl-11 text-xs text-muted-foreground"><Check className="size-3.5 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{message.isMe ? $t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.2') : senderLabel} · {activity}</span><MessageTime timestamp={message.timestamp} />{message.status === 'sending' && <span>{$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.3')}</span>}{message.status === 'error' && <Button size="sm" variant="ghost" className="h-6 text-xs text-destructive" onClick={() => onResend?.(message)}>{$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.4')}</Button>}</div>;
   }
 
   return (
@@ -503,11 +504,11 @@ export function MessageBubble({
     >
       {/* Avatar column: mirrors the bubble side (own messages on the right).
           C (#1295): worker senders' avatars are clickable → read-only
-          QwenPaw sessions of that worker ("补头": the headless worker's
+          QwenPaw sessions of that worker ("补头" = filling in the head: the headless worker's
           sessions, viewable from the room).
-          C-5: AgentPresenceCard 只在这一处包一层 hover/焦点悬浮卡。它包的是
-          按钮外面（不是替按钮做 trigger），所以上面那句“可点”与 disabled
-          规则一点没动；没 workerName 的人类发送者由卡片自己原样透出 children。 */}
+          C-5: AgentPresenceCard wraps a hover/focus card only here. It wraps the
+          outside of the button (rather than acting as the button's trigger), so the "clickable" and disabled
+          rules above are unchanged; human senders without workerName get children passed through by the card itself. */}
       <div data-chat-avatar className="w-[30px] shrink-0">
         {showAvatar && (
           <AgentPresenceCard
@@ -523,8 +524,8 @@ export function MessageBubble({
                 e.stopPropagation();
                 if (message.workerName && onOpenWorkerChats) onOpenWorkerChats(message.workerName);
               }}
-              title={message.workerName && onOpenWorkerChats ? `查看 ${senderLabel} 的会话` : undefined}
-              aria-label={message.workerName && onOpenWorkerChats ? `查看 ${senderLabel} 的会话` : undefined}
+              title={message.workerName && onOpenWorkerChats ? $t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.5', senderLabel) : undefined}
+              aria-label={message.workerName && onOpenWorkerChats ? $t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.6', senderLabel) : undefined}
               className={
                 message.workerName && onOpenWorkerChats
                   ? 'relative h-[30px] w-[30px] cursor-pointer rounded-[9px] transition-opacity hover:opacity-80 focus:outline-none focus:ring-2 focus:ring-primary/50'
@@ -551,33 +552,33 @@ export function MessageBubble({
                 className="shrink-0 text-xs text-muted-foreground italic"
                 title={
                   message.revisionCount
-                    ? `已编辑 ${message.revisionCount} 次`
-                    : '已编辑（服务端未回报编辑次数）'
+                    ? $t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.7', message.revisionCount)
+                    : $t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.8')
                 }
               >
-                已编辑
+                {$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.9')}
               </span>
             )}
             {message.status === 'sending' && (
-              <span className="shrink-0 text-xs text-muted-foreground italic">发送中...</span>
+              <span className="shrink-0 text-xs text-muted-foreground italic">{$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.10')}</span>
             )}
             {message.status === 'error' && (
-              <span className="shrink-0 text-xs text-status-failed italic">发送失败</span>
+              <span className="shrink-0 text-xs text-status-failed italic">{$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.11')}</span>
             )}
             {/* Keep the timestamp and receipt next to the sender on either side. */}
             <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
               <MessageTime timestamp={message.timestamp} />
               {message.isMe && message.status === 'sending' && (
-                <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" aria-label="发送中" />
+                <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" aria-label={$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.12')} />
               )}
               {message.isMe && message.status === 'error' && (
-                <span className="text-red-500 font-medium" title="发送失败">!</span>
+                <span className="text-red-500 font-medium" title={$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.13')}>!</span>
               )}
               {message.isMe && !message.status && (
                 isReadByOthers ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-500" aria-label="已读" />
+                  <Check className="w-3.5 h-3.5 text-emerald-500" aria-label={$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.14')} />
                 ) : (
-                  <Check className="w-3.5 h-3.5 text-muted-foreground" aria-label="已发送" />
+                  <Check className="w-3.5 h-3.5 text-muted-foreground" aria-label={$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.15')} />
                 )
               )}
             </span>
@@ -609,10 +610,10 @@ export function MessageBubble({
               )}
               <div className="flex items-center gap-1.5">
                 <Button size="sm" className="h-6 px-2 text-xs" onClick={submitEdit}>
-                  保存
+                  {$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.16')}
                 </Button>
                 <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={cancelEdit}>
-                  取消
+                  {$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.17')}
                 </Button>
               </div>
             </div>
@@ -637,8 +638,8 @@ export function MessageBubble({
                 }
                 if (processSegments.folded.has(idx)) return null;
                 if (block.type === 'confirmation' && onSendConfirmation) {
-                  // F2.1 分流：v2 结构化提问（question/options/questions）走
-                  // 选项式干预卡；v1 二态工具确认保持原卡（向后兼容）。
+                  // F2.1 routing: v2 structured questions (question/options/questions) go to the
+                  // option-style intervention card; v1 binary tool confirmation keeps the original card (backward compatible).
                   if (isInterventionConfirmation(block)) {
                     return (
                       <div key={idx} className="w-full">
@@ -665,8 +666,8 @@ export function MessageBubble({
                   );
                 }
                 if (block.type === 'review.report') {
-                  // F3.1 结构化审查报告卡；无结构时本分支不触发，
-                  // 消息照常走 Markdown 渲染（降级不丢内容）。
+                  // F3.1 structured review report card; without structure this branch does not trigger,
+                  // and the message renders as Markdown as usual (degradation loses no content).
                   return (
                     <div key={idx} className="w-full">
                       <ReviewReportCard
@@ -724,7 +725,7 @@ export function MessageBubble({
                     <div key={idx} className="w-full rounded-xl border border-border/60 bg-card/70 px-3 py-1 shadow-sm">
                       <div className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>正在生成交互内容...</span>
+                        <span>{$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.18')}</span>
                       </div>
                     </div>
                   );
@@ -747,12 +748,12 @@ export function MessageBubble({
                   );
                 }
                 if (block.type === 'text' && block.text) {
-                  // F2.1 降级完整形态：上游未发 v2 块时，Agent 文本回复中的
-                  // 「问句 + 编号选项」升格为选项式干预卡（提交转自然语言
-                  // 消息回房间）。发卡片能力在 Dashboard 侧，不依赖上游。
-                  // 按 text block 逐个判定：多块消息里每块各自渲染，避免
-                  // 整条消息判定后同一张卡在多个块上重复出现。block.text
-                  // 可能是 formatted_body 的 HTML 片段，解析器内部会先剥标签。
+                  // Full degraded form of F2.1: when upstream sends no v2 block, a "question + numbered options" in the Agent's text
+                  // reply is promoted to an option-style intervention card (submission becomes a natural-language
+                  // message back to the room). The card capability lives on the Dashboard side, independent of upstream.
+                  // Judged per text block: in multi-block messages each block renders separately, avoiding
+                  // the same card appearing on several blocks after a whole-message judgement. block.text
+                  // may be a formatted_body HTML fragment; the parser strips tags first internally.
                   const heuristic =
                     !message.isMe && !message.isStreaming
                       ? parseInterventionHeuristic(block.text)
@@ -760,7 +761,7 @@ export function MessageBubble({
                   if (heuristic && onSendConfirmation) {
                     return (
                       <div key={idx} className="w-full space-y-1.5">
-                        {/* 引言（选项块之前）原样保留 */}
+                        {/* Lead-in (before the options block) kept as-is */}
                         {heuristic.before && (
                           <div data-chat-bubble className={bubbleClasses}>
                             <MarkdownMessage
@@ -779,7 +780,7 @@ export function MessageBubble({
                           )}
                           onAnswer={handleConfirmationApprove}
                         />
-                        {/* 同一条消息里的其它问题（选项块之后）原样保留 */}
+                        {/* Other questions in the same message (after the options block) kept as-is */}
                         {heuristic.after && (
                           <div data-chat-bubble className={bubbleClasses}>
                             <MarkdownMessage
@@ -824,16 +825,16 @@ export function MessageBubble({
             <MessageTime timestamp={message.timestamp} />
             {/* element-web style delivery ticks for my own messages */}
             {message.isMe && message.status === 'sending' && (
-              <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" aria-label="发送中" />
+              <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" aria-label={$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.19')} />
             )}
             {message.isMe && message.status === 'error' && (
-              <span className="text-red-500 font-medium" title="发送失败">!</span>
+              <span className="text-red-500 font-medium" title={$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.20')}>!</span>
             )}
             {message.isMe && !message.status && (
               isReadByOthers ? (
-                <Check className="w-3.5 h-3.5 text-emerald-500" aria-label="已读" />
+                <Check className="w-3.5 h-3.5 text-emerald-500" aria-label={$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.21')} />
               ) : (
-                <Check className="w-3.5 h-3.5 text-muted-foreground" aria-label="已发送" />
+                <Check className="w-3.5 h-3.5 text-muted-foreground" aria-label={$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.22')} />
               )
             )}
           </div>
@@ -848,46 +849,46 @@ export function MessageBubble({
               onOpenThread(message);
             }}
             className="mt-1 inline-flex items-center gap-1 rounded-full border border-border/60 bg-card px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:text-primary"
-            title="查看话题"
+            title={$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.23')}
           >
             <span>↩</span>
-            {message.replyCount} 条回复
+            {$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.24', message.replyCount)}
           </button>
         )}
 
           <div
             role="group"
-            aria-label="消息操作"
+            aria-label={$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.25')}
             className={`mt-1 flex min-h-7 items-center gap-1 text-muted-foreground ${actionsVisible ? '' : 'pointer-events-none opacity-0 focus-within:pointer-events-auto focus-within:opacity-100'} ${message.isMe ? 'self-end' : 'self-start'}`}
             onMouseEnter={() => setIsHovered(true)}
             onClick={(e) => e.stopPropagation()}
           >
             {onStopExecution && (
-              <button type="button" aria-label="终止本轮执行" onClick={onStopExecution}
+              <button type="button" aria-label={$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.26')} onClick={onStopExecution}
                 className="inline-flex h-7 w-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground">
                 <CircleStop className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
             {message.status === 'sending' && onCancel && (
-              <ActionButton title="取消发送" icon={ICON_PATHS.cancel} onClick={() => onCancel(message)} />
+              <ActionButton title={$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.27')} icon={ICON_PATHS.cancel} onClick={() => onCancel(message)} />
             )}
             {message.status === 'error' && onResend && (
-              <ActionButton title="重新发送" icon={ICON_PATHS.resend} onClick={() => onResend(message)} />
+              <ActionButton title={$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.28')} icon={ICON_PATHS.resend} onClick={() => onResend(message)} />
             )}
             {message.status === 'error' && onDelete && (
-              <ActionButton title="移除" icon={ICON_PATHS.trash} onClick={() => onDelete(message)} />
+              <ActionButton title={$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.29')} icon={ICON_PATHS.trash} onClick={() => onDelete(message)} />
             )}
             {message.isMe && !message.status && onEdit && (
-              <ActionButton title="编辑" icon={ICON_PATHS.edit} onClick={startEdit} />
+              <ActionButton title={$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.30')} icon={ICON_PATHS.edit} onClick={startEdit} />
             )}
             {message.isMe && !message.status && onDelete && (
-              <ActionButton title="删除" icon={ICON_PATHS.trash} onClick={() => onDelete(message)} />
+              <ActionButton title={$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.31')} icon={ICON_PATHS.trash} onClick={() => onDelete(message)} />
             )}
             {onReply && !message.status && (
-              <ActionButton title="回复" icon={ICON_PATHS.reply} onClick={() => onReply(message)} />
+              <ActionButton title={$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.32')} icon={ICON_PATHS.reply} onClick={() => onReply(message)} />
             )}
             {onOpenThread && (
-              <ActionButton title="查看话题" icon={ICON_PATHS.thread} onClick={() => onOpenThread(message)} />
+              <ActionButton title={$t('components.dashboard.sections.chat.views.MessageBubble.MessageBubble.33')} icon={ICON_PATHS.thread} onClick={() => onOpenThread(message)} />
             )}
             {onCopy && <MessageCopyAction message={message} onCopy={onCopy} />}
           </div>

@@ -5,6 +5,7 @@ import { Check, CheckCircle2, MessageSquare, PlayCircle, RefreshCcw, Send, Spark
 import { Button } from '@/components/ui/button';
 import { useSectionStore } from '@/lib/section-store';
 import { DemoSpaceDialog } from './demo-space-dialog';
+import { $t } from '@/lib/i18n';
 
 const STEPS_KEY = 'agentteams-welcome-steps-done';
 const COMPLETED_STEPS_KEY = `${STEPS_KEY}_progress`;
@@ -43,10 +44,10 @@ function saveCompletedSteps(completed: Record<number, boolean>): void {
 }
 
 /**
- * 三步引导（PRD F8.2 / F8.3 / 方案 v3 C-7）：
- * ① 加入/打开协作空间 → ② 挑一个模板循环 → ③ 发第一条任务消息。
- * 每步支持完成态勾选并持久化（localStorage）；内置示例空间提供不依赖
- * 外部资源的离线全闭环演练（接力卡、审查报告卡、人工干预卡）。
+ * Three-step guide (PRD F8.2 / F8.3 / plan v3 C-7):
+ * ① join/open a collaboration space → ② pick a template loop → ③ send the first task message.
+ * Each step supports a completion checkmark, persisted (localStorage); the built-in sample space provides an offline
+ * end-to-end drill without external resources (relay card, review report card, human intervention card).
  */
 export function WelcomeSteps({ visible }: { visible: boolean }) {
   const [dismissed, setDismissed] = useState(readDone);
@@ -84,24 +85,24 @@ export function WelcomeSteps({ visible }: { visible: boolean }) {
   }> = [
     {
       icon: MessageSquare,
-      title: '① 打开协作空间',
-      hint: '空间 = 和 Agent 一起干活的房间',
+      title: $t('components.dashboard.sections.welcome-steps.WelcomeSteps.1'),
+      hint: $t('components.dashboard.sections.welcome-steps.WelcomeSteps.2'),
       go: 'chat',
-      goLabel: '进入空间',
+      goLabel: $t('components.dashboard.sections.welcome-steps.WelcomeSteps.3'),
     },
     {
       icon: RefreshCcw,
-      title: '② 挑一个模板循环',
-      hint: '流程画一次，复用无数次（可选）',
+      title: $t('components.dashboard.sections.welcome-steps.WelcomeSteps.4'),
+      hint: $t('components.dashboard.sections.welcome-steps.WelcomeSteps.5'),
       go: 'loops',
-      goLabel: '浏览模板',
+      goLabel: $t('components.dashboard.sections.welcome-steps.WelcomeSteps.6'),
     },
     {
       icon: Send,
-      title: '③ 发第一条任务消息',
-      hint: '@Agent 说清做什么，接力开始',
+      title: $t('components.dashboard.sections.welcome-steps.WelcomeSteps.7'),
+      hint: $t('components.dashboard.sections.welcome-steps.WelcomeSteps.8'),
       go: 'chat',
-      goLabel: '去发消息',
+      goLabel: $t('components.dashboard.sections.welcome-steps.WelcomeSteps.9'),
     },
   ];
 
@@ -114,10 +115,10 @@ export function WelcomeSteps({ visible }: { visible: boolean }) {
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-emerald-500" aria-hidden="true" />
             <p className="text-sm font-semibold">
-              三步跑通第一个闭环
+              {$t('components.dashboard.sections.welcome-steps.WelcomeSteps.10')}
               {allCompleted && (
                 <span className="ml-2 text-xs font-normal text-emerald-600 dark:text-emerald-400">
-                  （已全部完成，棒！）
+                  {$t('components.dashboard.sections.welcome-steps.WelcomeSteps.11')}
                 </span>
               )}
             </p>
@@ -130,10 +131,10 @@ export function WelcomeSteps({ visible }: { visible: boolean }) {
               onClick={() => setDemoOpen(true)}
             >
               <PlayCircle className="h-3.5 w-3.5" />
-              离线体验示例闭环 (免后端)
+              {$t('components.dashboard.sections.welcome-steps.WelcomeSteps.12')}
             </Button>
             <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={finish}>
-              跳过（不再显示）
+              {$t('components.dashboard.sections.welcome-steps.WelcomeSteps.13')}
             </Button>
           </div>
         </div>
@@ -164,8 +165,8 @@ export function WelcomeSteps({ visible }: { visible: boolean }) {
                         ? 'border-emerald-600 bg-emerald-600 text-white'
                         : 'border-muted-foreground/40 hover:border-foreground'
                     }`}
-                    title={isDone ? '取消已完成' : '标记为此步骤已完成'}
-                    aria-label={`标记第 ${idx + 1} 步为${isDone ? '未完成' : '已完成'}`}
+                    title={isDone ? $t('components.dashboard.sections.welcome-steps.WelcomeSteps.14') : $t('components.dashboard.sections.welcome-steps.WelcomeSteps.15')}
+                    aria-label={$t('components.dashboard.sections.welcome-steps.WelcomeSteps.18', idx + 1, isDone ? $t('components.dashboard.sections.welcome-steps.WelcomeSteps.16') : $t('components.dashboard.sections.welcome-steps.WelcomeSteps.17'))}
                   >
                     {isDone && <Check className="h-3 w-3 stroke-[3]" />}
                   </button>
@@ -183,12 +184,12 @@ export function WelcomeSteps({ visible }: { visible: boolean }) {
                       setActive(step.go);
                     }}
                   >
-                    {isDone ? '再次前往' : step.goLabel}
+                    {isDone ? $t('components.dashboard.sections.welcome-steps.WelcomeSteps.19') : step.goLabel}
                   </Button>
                   {isDone && (
                     <span className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
                       <CheckCircle2 className="h-3 w-3" />
-                      已完成
+                      {$t('components.dashboard.sections.welcome-steps.WelcomeSteps.20')}
                     </span>
                   )}
                 </div>

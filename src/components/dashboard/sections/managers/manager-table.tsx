@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/table';
 import type { ManagerResponse } from '@/lib/agentteams-api';
 import { isLegacyCopaw } from '@/lib/runtime-options';
+import { $t } from '@/lib/i18n';
 
 export function ManagerTable({
   managers,
@@ -42,18 +43,18 @@ export function ManagerTable({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>名称</TableHead>
-            <TableHead>阶段</TableHead>
-            <TableHead>模型</TableHead>
-            <TableHead>运行时</TableHead>
-            <TableHead>欢迎消息</TableHead>
+            <TableHead>{$t('components.dashboard.sections.managers.manager-table.ManagerTable.1')}</TableHead>
+            <TableHead>{$t('components.dashboard.sections.managers.manager-table.ManagerTable.2')}</TableHead>
+            <TableHead>{$t('components.dashboard.sections.managers.manager-table.ManagerTable.3')}</TableHead>
+            <TableHead>{$t('components.dashboard.sections.managers.manager-table.ManagerTable.4')}</TableHead>
+            <TableHead>{$t('components.dashboard.sections.managers.manager-table.ManagerTable.5')}</TableHead>
             <TableHead>Matrix ID</TableHead>
-            <TableHead className="text-right">操作</TableHead>
+            <TableHead className="text-right">{$t('components.dashboard.sections.managers.manager-table.ManagerTable.6')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {managers.map((manager) => (
-            // 整行点击打开 Manager 详情抽屉（右侧 Sheet）；操作列自行阻断冒泡。
+            // Clicking a whole row opens the Manager detail drawer (right Sheet); the actions column stops bubbling itself.
             <TableRow
               key={manager.name}
               className="cursor-pointer"
@@ -86,7 +87,7 @@ export function ManagerTable({
                       {manager.model || '-'}
                     </span>
                   </TooltipTrigger>
-                  <TooltipContent>完整模型名: {manager.model || '未设置'}</TooltipContent>
+                  <TooltipContent>{$t('components.dashboard.sections.managers.manager-table.ManagerTable.8', manager.model || $t('components.dashboard.sections.managers.manager-table.ManagerTable.7'))}</TooltipContent>
                 </Tooltip>
               </TableCell>
               <TableCell>
@@ -98,18 +99,18 @@ export function ManagerTable({
                 {manager.welcomeSent ? (
                   <div className="flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5 text-green-500" aria-hidden="true" />
-                    <span className="text-xs text-green-600 dark:text-green-400">已发送</span>
+                    <span className="text-xs text-green-600 dark:text-green-400">{$t('components.dashboard.sections.managers.manager-table.ManagerTable.9')}</span>
                   </div>
                 ) : (
                   <div className="flex items-center gap-1">
                     <XCircle className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
-                    <span className="text-xs text-muted-foreground">未发送</span>
+                    <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.managers.manager-table.ManagerTable.10')}</span>
                   </div>
                 )}
               </TableCell>
               <TableCell>
                 {manager.matrixUserID ? (
-                  <TruncatedId value={manager.matrixUserID} label="Matrix 用户 ID" />
+                  <TruncatedId value={manager.matrixUserID} label={$t('components.dashboard.sections.managers.manager-table.ManagerTable.11')} />
                 ) : (
                   <span className="text-xs text-muted-foreground">-</span>
                 )}
@@ -124,8 +125,8 @@ export function ManagerTable({
                     size="sm"
                     className="h-7 w-7 p-0"
                     onClick={() => onView(manager)}
-                    title="查看详情"
-                    aria-label={`查看 ${manager.name} 详情`}
+                    title={$t('components.dashboard.sections.managers.manager-table.ManagerTable.12')}
+                    aria-label={$t('components.dashboard.sections.managers.manager-table.ManagerTable.13', manager.name)}
                   >
                     <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                   </Button>
@@ -135,10 +136,10 @@ export function ManagerTable({
                       size="sm"
                       className="h-7 px-2 text-xs"
                       onClick={() => onUpgradeToQwenPaw(manager)}
-                      title="升级到 QwenPaw"
-                      aria-label={`升级 ${manager.name} 到 QwenPaw`}
+                      title={$t('components.dashboard.sections.managers.manager-table.ManagerTable.14')}
+                      aria-label={$t('components.dashboard.sections.managers.manager-table.ManagerTable.15', manager.name)}
                     >
-                      升级
+                      {$t('components.dashboard.sections.managers.manager-table.ManagerTable.16')}
                     </Button>
                   )}
                   <Button
@@ -146,8 +147,8 @@ export function ManagerTable({
                     size="sm"
                     className="h-7 w-7 p-0"
                     onClick={() => onEdit(manager)}
-                    title="编辑"
-                    aria-label={`编辑 ${manager.name}`}
+                    title={$t('components.dashboard.sections.managers.manager-table.ManagerTable.17')}
+                    aria-label={$t('components.dashboard.sections.managers.manager-table.ManagerTable.18', manager.name)}
                   >
                     <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                   </Button>
@@ -156,8 +157,8 @@ export function ManagerTable({
                     size="sm"
                     className="h-7 w-7 p-0 text-destructive hover:text-destructive"
                     onClick={() => onDelete(manager.name)}
-                    title="删除"
-                    aria-label={`删除 ${manager.name}`}
+                    title={$t('components.dashboard.sections.managers.manager-table.ManagerTable.19')}
+                    aria-label={$t('components.dashboard.sections.managers.manager-table.ManagerTable.20', manager.name)}
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   </Button>

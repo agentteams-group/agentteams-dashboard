@@ -1,9 +1,9 @@
 'use client';
 
-// 团队详情抽屉「千锻」对话框——顶层四 tab：注入（源/模板/编译预览/注入面板）/
-// 自定义团队 / 模块更新（三平面，团队面默认当前团队）/ 注入历史。
-// mapping 默认按该团队现有成员（leaderName + workerNames）预填；注入成功
-// 静默刷新抽屉数据。无新页面/路由。
+// Team detail drawer Millforge (「千锻」) dialog — four top-level tabs: inject (source/template/compile preview/injection panel) /
+// custom team / module updates (three planes, the team plane defaults to the current team) / injection history.
+// mapping is prefilled by default from the team's existing members (leaderName + workerNames); after a successful injection
+// drawer data refreshes silently. No new page/route.
 
 import { useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
@@ -27,6 +27,7 @@ import { MillforgeModulesTab } from './millforge-modules-tab';
 import { MillforgeSourcePack } from './millforge-source-pack';
 import { MillforgeTemplatePicker } from './millforge-template-picker';
 import { useMillforgeCore } from './use-millforge-core';
+import { $t } from '@/lib/i18n';
 
 const PANE = 'min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-3';
 
@@ -54,16 +55,16 @@ function MillforgeDialogBody({
     >
       <TabsList className="mx-4 mt-2 h-auto w-fit shrink-0 flex-wrap justify-start gap-1">
         <TabsTrigger value="inject" className="h-9 px-3 text-xs">
-          注入
+          {$t('components.dashboard.sections.teams.millforge.millforge-dialog.MillforgeDialogBody.1')}
         </TabsTrigger>
         <TabsTrigger value="custom" className="h-9 px-3 text-xs">
-          自定义团队
+          {$t('components.dashboard.sections.teams.millforge.millforge-dialog.MillforgeDialogBody.2')}
         </TabsTrigger>
         <TabsTrigger value="modules" className="h-9 px-3 text-xs">
-          模块更新
+          {$t('components.dashboard.sections.teams.millforge.millforge-dialog.MillforgeDialogBody.3')}
         </TabsTrigger>
         <TabsTrigger value="history" className="h-9 px-3 text-xs">
-          注入历史
+          {$t('components.dashboard.sections.teams.millforge.millforge-dialog.MillforgeDialogBody.4')}
         </TabsTrigger>
       </TabsList>
 
@@ -81,17 +82,17 @@ function MillforgeDialogBody({
             {core.compiling ? (
               <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
             ) : null}
-            编译预览
+            {$t('components.dashboard.sections.teams.millforge.millforge-dialog.MillforgeDialogBody.5')}
           </Button>
           <span className="text-xs text-muted-foreground">
-            编译仅预览 SOUL——注入才写入 Worker CR
+            {$t('components.dashboard.sections.teams.millforge.millforge-dialog.MillforgeDialogBody.6')}
           </span>
         </div>
 
         {core.compileError ? (
           <Alert variant="destructive">
             <AlertCircle className="size-4" aria-hidden="true" />
-            <AlertTitle>编译失败</AlertTitle>
+            <AlertTitle>{$t('components.dashboard.sections.teams.millforge.millforge-dialog.MillforgeDialogBody.7')}</AlertTitle>
             <AlertDescription className="max-h-40 overflow-auto font-mono text-xs break-all whitespace-pre-wrap">
               {core.compileError}
             </AlertDescription>
@@ -101,8 +102,7 @@ function MillforgeDialogBody({
         {core.build ? (
           <div className="space-y-2">
             <p className="text-xs font-semibold text-muted-foreground">
-              编译预览（build {core.build.build_id} ·{' '}
-              {core.build.source === 'custom' ? '自定义（team_json）' : '模板'}）
+              {$t('components.dashboard.sections.teams.millforge.millforge-dialog.MillforgeDialogBody.10', core.build.build_id, core.build.source === 'custom' ? $t('components.dashboard.sections.teams.millforge.millforge-dialog.MillforgeDialogBody.8') : $t('components.dashboard.sections.teams.millforge.millforge-dialog.MillforgeDialogBody.9'))}
             </p>
             <MillforgeBuildPreview build={core.build} />
             <MillforgeInjectPanel
@@ -143,7 +143,7 @@ export function MillforgeDialog({
   team: TeamResponse;
   workers: WorkerResponse[];
   canInstall: boolean;
-  /** 新建 Worker 行的模型候选（父级模型目录；空 = 纯自由输入）。 */
+  /** Model candidates for new Worker rows (parent model catalog; empty = pure free input). */
   modelAliases?: readonly string[];
   onOpenChange: (_open: boolean) => void;
   onInjected?: () => void;
@@ -159,9 +159,9 @@ export function MillforgeDialog({
         )}
       >
         <DialogHeader className="shrink-0 border-b px-4 py-3 text-left">
-          <DialogTitle className="truncate text-base">千锻 — {team.name}</DialogTitle>
+          <DialogTitle className="truncate text-base">{$t('components.dashboard.sections.teams.millforge.millforge-dialog.MillforgeDialog.1', team.name)}</DialogTitle>
           <DialogDescription className="text-xs">
-            注入 / 自定义团队 / 模块更新 / 注入历史
+            {$t('components.dashboard.sections.teams.millforge.millforge-dialog.MillforgeDialog.2')}
           </DialogDescription>
         </DialogHeader>
         {open ? (

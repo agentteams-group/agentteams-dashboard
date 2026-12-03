@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { nacosSyncEngine } from '@/lib/nacos-sync-engine';
 import { getNacosConfig } from '@/lib/skill-center-config';
 import { enforceLevelOnlyRbac } from '@/lib/server-auth';
+import { $t } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +12,7 @@ export async function POST(request: NextRequest) {
   try {
     const config = await getNacosConfig();
     if (!config) {
-      return NextResponse.json({ error: 'Nacos 未配置' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.agentteams.skills.nacos.full-sync.route.POST.1') }, { status: 400 });
     }
 
     const result = await nacosSyncEngine.fullSync();
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
       failed: result.failed,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : '同步失败';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.skills.nacos.full-sync.route.POST.2');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

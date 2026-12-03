@@ -74,35 +74,36 @@ import {
 } from '@/lib/backend-config';
 import { appendAuditEvent } from '@/lib/audit-log';
 import { isAddressLike, resolveBackendUrl } from '@/lib/backend-url-resolve';
+import { $t } from '@/lib/i18n';
 
 type BackendNameSet = Record<string, BackendName>;
 
-/** 槽位条目解析：字符串（服务自身认证）或 {url, auth?}（显式覆盖凭据）。
- * 凭据的「留空 / *** = 继承旧值」在 updateConfig 的按槽位合并里处理，这里
- * 只校验形状与地址形态。地址允许省略协议（`host:port`）：协议由
- * resolveBackendUrl 解析（https 优先）后再落盘，本函数不擅自补 http://。 */
+/** Slot entry parsing: string (the service's own auth) or {url, auth?} (explicit override credentials).
+ * "Blank / *** = inherit old value" for credentials is handled in updateConfig's per-slot merge; here
+ * only shape and address form are validated. The address may omit the protocol (`host:port`): the protocol is
+ * resolved by resolveBackendUrl (https first) before persisting; this function does not add http:// on its own. */
 function parseSlot(candidate: unknown): { entry?: AddressEntry; error?: string } {
   if (candidate === undefined || candidate === null || candidate === '') return {};
   if (typeof candidate === 'string') {
-    if (!isAddressLike(candidate)) return { error: 'must be an http(s) URL' };
+    if (!isAddressLike(candidate)) return { error: $t('app.api.agentteams.setup.backends.route.parseSlot.1') };
     return { entry: normalizeHttpUrl(candidate) };
   }
   if (typeof candidate !== 'object' || Array.isArray(candidate)) {
-    return { error: 'must be a string or { url, auth }' };
+    return { error: $t('app.api.agentteams.setup.backends.route.parseSlot.2') };
   }
   const obj = candidate as { url?: unknown; auth?: unknown };
   const rawUrl = typeof obj.url === 'string' ? obj.url : '';
-  if (!isAddressLike(rawUrl)) return { error: 'url must be an http(s) URL' };
+  if (!isAddressLike(rawUrl)) return { error: $t('app.api.agentteams.setup.backends.route.parseSlot.3') };
   const url = normalizeHttpUrl(rawUrl);
   if (obj.auth === undefined || obj.auth === null) return { entry: { url } };
   if (typeof obj.auth !== 'object' || Array.isArray(obj.auth)) {
-    return { error: 'auth must be an object' };
+    return { error: $t('app.api.agentteams.setup.backends.route.parseSlot.4') };
   }
   const auth = obj.auth as Record<string, unknown>;
   const type = typeof auth.type === 'string' ? auth.type.trim().toLowerCase() : '';
   if (type === 'basic') {
     const username = typeof auth.username === 'string' ? auth.username.trim() : '';
-    if (!username) return { error: 'auth.username is required for basic auth' };
+    if (!username) return { error: $t('app.api.agentteams.setup.backends.route.parseSlot.5') };
     const password = typeof auth.password === 'string' ? auth.password.trim() : '';
     return { entry: { url, auth: { type: 'basic', username, password } } };
   }
@@ -110,28 +111,28 @@ function parseSlot(candidate: unknown): { entry?: AddressEntry; error?: string }
     const token = typeof auth.token === 'string' ? auth.token.trim() : '';
     return { entry: { url, auth: { type: 'bearer', token } } };
   }
-  return { error: 'auth.type must be "basic" or "bearer"' };
+  return { error: $t('app.api.agentteams.setup.backends.route.parseSlot.6') };
 }
 
 function parseBackendsPayload(
   raw: unknown,
 ): { backends?: Partial<Record<BackendName, BackendAddrs>>; error?: string } {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { error: 'backends must be an object' };
+    return { error: $t('app.api.agentteams.setup.backends.route.parseBackendsPayload.1') };
   }
   const out: Partial<Record<BackendName, BackendAddrs>> = {};
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     if (!(key in BACKEND_NAMES_SET)) {
-      return { error: `unknown backend "${key}"` };
+      return { error: $t('app.api.agentteams.setup.backends.route.parseBackendsPayload.2', key) };
     }
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
-      return { error: `backend "${key}" must be an object` };
+      return { error: $t('app.api.agentteams.setup.backends.route.parseBackendsPayload.3', key) };
     }
     const entry = value as Record<string, unknown>;
     const addrs: BackendAddrs = {};
     for (const slot of ['internal', 'external'] as const) {
       const parsed = parseSlot(entry[slot]);
-      if (parsed.error) return { error: `backend "${key}" ${slot} ${parsed.error}` };
+      if (parsed.error) return { error: $t('app.api.agentteams.setup.backends.route.parseBackendsPayload.4', key, slot, parsed.error) };
       if (parsed.entry) addrs[slot] = parsed.entry;
     }
     if (addrs.internal || addrs.external) out[key as BackendName] = addrs;
@@ -143,7 +144,7 @@ const BACKEND_NAMES_SET: BackendNameSet = Object.fromEntries(
   BACKEND_NAMES.map((name) => [name, name]),
 );
 
-/** 协议探测失败的告知（UI 展示用）：哪个槽位、用户原输入、落地的 URL。 */
+/** Notice of protocol probe failure (for UI display): which slot, the user's original input, and the URL stored. */
 export interface BackendResolveWarning {
   backend: BackendName;
   slot: 'internal' | 'external';
@@ -154,15 +155,15 @@ export interface BackendResolveWarning {
 
 interface ResolvedPayload {
   backends: Partial<Record<BackendName, BackendAddrs>>;
-  /** 后端 → 槽位 → 解析后的地址（UI 用来自动回填输入框）。 */
+  /** backend → slot → resolved address (used by the UI to auto-fill inputs). */
   resolved: Partial<Record<BackendName, { internal?: string; external?: string }>>;
   warnings: BackendResolveWarning[];
 }
 
-/** 保存前逐个地址解析协议（https 优先，见 backend-url-resolve）。显式
- * http(s) 地址原样保留；无协议 `host:port` 探测后落成确定 URL，探测不到则
- * 按 https 落地并回报 warning —— 绝不静默存成 http（TLS 端口收明文会被
- * nginx 以 400 拒绝）。凭据随条目原样保留。 */
+/** Resolve the protocol of each address before saving (https first, see backend-url-resolve). Explicit
+ * http(s) addresses are kept as is; protocol-less `host:port` is probed into a definite URL, and if probing fails it is
+ * stored as https and a warning is reported — never silently saved as http (a TLS port receiving plaintext is
+ * rejected by nginx with 400). Credentials are kept with the entry as is. */
 async function resolveBackendsPayload(
   sent: Partial<Record<BackendName, BackendAddrs>>,
 ): Promise<ResolvedPayload> {
@@ -181,7 +182,7 @@ async function resolveBackendsPayload(
           const input = addressUrl(item);
           if (!input) return;
           const result = await resolveBackendUrl(input);
-          if (!isHttpUrl(result.url)) return; // 非 http(s) → 不落库（merge 同样丢）
+          if (!isHttpUrl(result.url)) return; // not http(s) → not persisted (merge drops it as well)
           if (result.warning) {
             warnings.push({ backend: name, slot, input, url: result.url, warning: result.warning });
           }
@@ -239,7 +240,7 @@ export async function GET(request: NextRequest) {
   // / embedded defaults (hardcoded in the source, not deployment data).
   const session = getSessionFromRequest(request);
   const queryToken = request.nextUrl.searchParams.get('token');
-  // F-7 / 需求 2.7-2.8: prefer the Authorization Bearer header so the token
+  // F-7 / Requirements 2.7-2.8: prefer the Authorization Bearer header so the token
   // never lands in access logs, browser history, or referer headers. The
   // query-string form (?token=) is kept as a one-cycle compatibility alias
   // for old bookmarks / documentation links — both paths call the same
@@ -264,15 +265,15 @@ export async function GET(request: NextRequest) {
   }
 
   // Two shapes for the owner view:
-  //   entries — 新增的逐地址条目（string | {url, auth}），秘密一律 '***'
-  //             （basic: password、bearer: token；username 保留用于回显），
-  //             前端据此回填认证方式 /「已保存 · 留空保持」占位。
-  //   config  — 旧的字符串投影（仅 session；settings 后端 tab 仍按
-  //             `{internal?: string}` 读取，保持向后兼容，不破坏老客户端）。
+  //   entries — the new per-address entries (string | {url, auth}), secrets always '***'
+  //             (basic: password, bearer: token; username is kept for echo),
+  //             from which the frontend fills in the auth method / "saved · leave blank to keep" placeholder.
+  //   config  — the old string projection (session only; the settings backend tab still reads
+  //             it as `{internal?: string}`, kept backward compatible so old clients do not break).
   const legacyConfig = session && config ? projectLegacyConfig(config.backends) : undefined;
   const redactedEntries = config ? redactBackends(config.backends) : {};
 
-  // Effective (working-cache) address per backend — the "当前生效" badge data.
+  // Effective (working-cache) address per backend — the "currently in effect" badge data.
   // Working-cache first; before the first successful probe (fresh boot) the
   // resolved candidate is what the next request will actually use, so it is
   // reported too (never guessed in the anonymous branch above).
@@ -295,7 +296,7 @@ export async function GET(request: NextRequest) {
   });
 }
 
-/** 旧字符串投影：{ name: { internal: url, external: url } }（无凭据信息）。 */
+/** Old string projection: { name: { internal: url, external: url } } (no credential information). */
 function projectLegacyConfig(
   backends: Partial<Record<BackendName, BackendAddrs>>,
 ): Record<string, { internal?: string; external?: string }> {
@@ -326,10 +327,10 @@ export async function POST(request: NextRequest) {
     rawMode === 'lan' || rawMode === 'wan' || rawMode === 'auto' ? rawMode : undefined;
   const parsed = parseBackendsPayload(body?.backends);
   if (parsed.error || !parsed.backends) {
-    return NextResponse.json({ error: parsed.error ?? 'invalid payload' }, { status: 400 });
+    return NextResponse.json({ error: parsed.error ?? $t('app.api.agentteams.setup.backends.route.POST.1') }, { status: 400 });
   }
   if (Object.keys(parsed.backends).length === 0) {
-    return NextResponse.json({ error: 'at least one address is required' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.setup.backends.route.POST.2') }, { status: 400 });
   }
 
   const session = getSessionFromRequest(request);
@@ -341,12 +342,12 @@ export async function POST(request: NextRequest) {
     // session may save. Standalone keeps the F1c any-user behavior.
     if (isSharedMode() && session.level < 3) {
       return NextResponse.json(
-        { error: 'shared-mode: only admin (L1) may save backend config' },
+        { error: $t('app.api.agentteams.setup.backends.route.POST.3') },
         { status: 403 },
       );
     }
-    // 协议解析（https 优先）必须在鉴权之后、合并落盘之前 —— 无协议输入在
-    // 解析时要发网络探测，未授权调用方不得触发。
+    // Protocol resolution (https first) must come after authorization and before merge/persist — resolving protocol-less input
+    // sends network probes, which unauthorized callers must not be able to trigger.
     const prepared = await resolveBackendsPayload(parsed.backends);
     const result = await updateConfig(prepared.backends, addressMode);
     if (!result.ok) {
@@ -382,7 +383,7 @@ export async function POST(request: NextRequest) {
     }
   }
   const existed = await configExists();
-  // 同 session 分支：鉴权通过后再解析协议（https 优先），再合并落盘。
+  // Same as the session branch: resolve the protocol (https first) only after authorization passes, then merge and persist.
   const prepared = await resolveBackendsPayload(parsed.backends);
   const result = existed
     ? await updateConfig(prepared.backends, addressMode)
@@ -421,7 +422,7 @@ async function auditConfigWrite(
       entity_type: 'system',
       entity_name: 'backend-config',
       action: 'config.write',
-      details: changed ? `changed: ${changed}` : 'no-op (identical)',
+      details: changed ? $t('app.api.agentteams.setup.backends.route.auditConfigWrite.1', changed) : $t('app.api.agentteams.setup.backends.route.auditConfigWrite.2'),
       severity: 'warning',
       source_ip: request.headers.get('x-forwarded-for')?.split(',')[0]?.trim(),
     });
@@ -430,8 +431,8 @@ async function auditConfigWrite(
   }
 }
 
-/** 审计用的「保存后」快照：只取本次提交的后端，值来自真正落盘的配置
- * （已按槽位合并凭据）——这样 '***' 占位不会被误报成秘密变更。 */
+/** "After save" snapshot for audit: only the backends submitted this time, with values from the actually persisted config
+ * (credentials already merged per slot) — so '***' placeholders are not misreported as secret changes. */
 function savedSentBackends(
   sent: Partial<Record<BackendName, BackendAddrs>>,
 ): Partial<Record<BackendName, BackendAddrs>> {
@@ -443,8 +444,8 @@ function savedSentBackends(
   return out;
 }
 
-/** 槽位签名：URL + 认证方式 + 秘密（**秘密只用于相等比较，绝不写进
- * details**——审计日志不得落凭据）。 */
+/** Slot signature: URL + auth method + secret (**the secret is only used for equality comparison and is never written into
+ * details** — audit logs must not store credentials). */
 interface SlotSignature {
   url: string;
   auth: string;
@@ -476,7 +477,7 @@ function diffBackends(
     const a = after[name as BackendName];
     if (!a) continue; // merge keeps unsent backends — nothing to report
     if (!b) {
-      // 新增后端：只报槽位名（键名里没有凭据）。
+      // New backend: report only slot names (key names carry no credentials).
       changed.push(`${name}+(${Object.keys(a).join(',')})`);
       continue;
     }

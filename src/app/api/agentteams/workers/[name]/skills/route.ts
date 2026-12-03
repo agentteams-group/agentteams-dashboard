@@ -9,8 +9,9 @@ import {
 } from '@/lib/skill-package';
 import { restartWorkerForSkillReload } from '@/lib/worker-restart';
 import { enforceServerSideRbac } from '@/lib/server-auth';
+import { $t } from '@/lib/i18n';
 
-const SYNC_FAILED_NOTE = '技能已上传，Worker 最长约 5 分钟内自动发现';
+const SYNC_FAILED_NOTE = $t('app.api.agentteams.workers.name.skills.route.SYNC_FAILED_NOTE.1');
 
 async function restartWorker(workerName: string, request: NextRequest): Promise<{ ok: boolean; error?: string }> {
   return restartWorkerForSkillReload(workerName, undefined, request);
@@ -24,13 +25,13 @@ export async function GET(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.skills.route.GET.1') }, { status: 400 });
   }
 
   const client = createMinioClient();
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.skills.route.GET.2') }, { status: 503 });
   }
 
   try {
@@ -62,7 +63,7 @@ export async function GET(
 
     return NextResponse.json({ skills: Array.from(skills).sort() });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown storage error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.workers.name.skills.route.GET.3');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }
@@ -73,7 +74,7 @@ export async function POST(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.skills.route.POST.1') }, { status: 400 });
   }
 
   const denied = await enforceServerSideRbac(request, 'update', 'worker', name);
@@ -81,26 +82,26 @@ export async function POST(
 
   const contentType = request.headers.get('content-type') || '';
   if (!contentType.includes('multipart/form-data')) {
-    return NextResponse.json({ error: '需要 multipart/form-data 请求' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.skills.route.POST.2') }, { status: 400 });
   }
 
   const client = createMinioClient();
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.skills.route.POST.3') }, { status: 503 });
   }
 
   try {
     const form = await request.formData();
     const file = form.get('file') as File | null;
     if (!file || !file.name) {
-      return NextResponse.json({ error: '缺少技能包文件' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.agentteams.workers.name.skills.route.POST.4') }, { status: 400 });
     }
     if (!file.name.toLowerCase().endsWith('.zip')) {
-      return NextResponse.json({ error: '技能包须为 .zip 文件' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.agentteams.workers.name.skills.route.POST.5') }, { status: 400 });
     }
     if (file.size > SKILL_PACKAGE_MAX_BYTES) {
-      return NextResponse.json({ error: '技能包超过 64 MB 大小限制' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.agentteams.workers.name.skills.route.POST.6') }, { status: 400 });
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -109,7 +110,7 @@ export async function POST(
     try {
       parsed = parseSkillPackage(bytes);
     } catch (err) {
-      const message = err instanceof Error ? err.message : '技能包校验失败';
+      const message = err instanceof Error ? err.message : $t('app.api.agentteams.workers.name.skills.route.POST.7');
       return NextResponse.json({ error: message }, { status: 400 });
     }
 
@@ -147,7 +148,7 @@ export async function POST(
     if (!skillMdOk) {
       return NextResponse.json(
         {
-          error: '技能包已上传但 SKILL.md 验证失败，请重试或检查对象存储',
+          error: $t('app.api.agentteams.workers.name.skills.route.POST.8'),
         },
         { status: 502 },
       );
@@ -173,7 +174,7 @@ export async function POST(
     if (observedCount !== expectedCount) {
       return NextResponse.json(
         {
-          error: `技能包落盘不完整：预期 ${expectedCount} 个文件，实际发现 ${observedCount} 个，请重试。`,
+          error: $t('app.api.agentteams.workers.name.skills.route.POST.9', expectedCount, observedCount),
         },
         { status: 502 },
       );
@@ -187,12 +188,12 @@ export async function POST(
     if (shouldRestart) {
       const restart = await restartWorker(name, request);
       if (restart.ok) {
-        note = '已通知 Worker 加载新技能';
+        note = $t('app.api.agentteams.workers.name.skills.route.POST.10');
       } else {
         note = SYNC_FAILED_NOTE;
       }
     } else {
-      note = '技能文件已写入，等待批量重启';
+      note = $t('app.api.agentteams.workers.name.skills.route.POST.11');
     }
 
     return NextResponse.json({
@@ -205,7 +206,7 @@ export async function POST(
       note,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown storage error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.workers.name.skills.route.POST.12');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

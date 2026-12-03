@@ -14,6 +14,7 @@ import { useMatrixStore } from '@/lib/matrix-store';
 import { hasNotificationTarget, openNotificationTarget } from '@/lib/notification-nav';
 import { formatDistanceToNow } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
+import { $t } from '@/lib/i18n';
 
 const typeIcons: Record<string, React.ComponentType<{ className?: string }>> = {
   success: CheckCircle2,
@@ -35,7 +36,7 @@ export function NotificationPopover() {
   const userId = useMatrixStore(state => state.userId);
   const notifications = allNotifications.filter(n => !n.recipientId || n.recipientId === userId);
   const count = notifications.filter(n => !n.read).length;
-  // 跳完要把气泡关掉，所以 open 由本组件持有（原来是非受控，关不掉）。
+  // The popover must close after jumping, so open is held by this component (previously uncontrolled and couldn't be closed).
   const open = useSectionStore(state => state.notificationsOpen);
   const setOpen = useSectionStore(state => state.setNotificationsOpen);
   const pending = usePendingTally().total;
@@ -43,7 +44,7 @@ export function NotificationPopover() {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-9 w-9 relative" aria-label={`通知（${count} 条未读）${pending ? `，${pending} 条待处理` : ''}`}>
+        <Button variant="ghost" size="icon" className="h-9 w-9 relative" aria-label={$t('components.dashboard.notification-popover.NotificationPopover.2', count, pending ? $t('components.dashboard.notification-popover.NotificationPopover.1', pending) : '')}>
           <Bell className="w-4 h-4" aria-hidden="true" />
           {(count > 0 || pending > 0) && (
             <span className="absolute -right-1 -top-1 rounded-full bg-primary px-1 text-xs text-primary-foreground" aria-hidden="true">{pending > 0 ? pending > 99 ? '99+' : pending : '•'}</span>
@@ -52,21 +53,21 @@ export function NotificationPopover() {
       </SheetTrigger>
       <SheetContent className="w-full sm:max-w-xl gap-0">
         <SheetHeader className="border-b">
-          <SheetTitle>通知{pending > 0 && <span className="ml-2 text-sm font-normal text-muted-foreground">{pending} 条待处理</span>}</SheetTitle>
-          <SheetDescription className="sr-only">处理审批、答复和 @提醒，查看系统通知。</SheetDescription>
+          <SheetTitle>{$t('components.dashboard.notification-popover.NotificationPopover.3')}{pending > 0 && <span className="ml-2 text-sm font-normal text-muted-foreground">{$t('components.dashboard.notification-popover.NotificationPopover.4', pending)}</span>}</SheetTitle>
+          <SheetDescription className="sr-only">{$t('components.dashboard.notification-popover.NotificationPopover.5')}</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
         <div className="p-4"><MyWorkbenchSection onNavigate={() => setOpen(false)} /></div>
         <div className="flex items-center justify-between p-3 border-b">
-          <span className="text-sm">系统与助手通知{count > 0 && <span className="ml-2 text-xs text-muted-foreground">{count} 条未读</span>}</span>
+          <span className="text-sm">{$t('components.dashboard.notification-popover.NotificationPopover.6')}{count > 0 && <span className="ml-2 text-xs text-muted-foreground">{$t('components.dashboard.notification-popover.NotificationPopover.7', count)}</span>}</span>
           <div className="flex gap-1">
             <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => markAllRead(userId)}>
               <Check className="w-3 h-3 mr-1" />
-              全部已读
+              {$t('components.dashboard.notification-popover.NotificationPopover.8')}
             </Button>
             <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => clearAll(userId)}>
               <Trash2 className="w-3 h-3 mr-1" />
-              清空
+              {$t('components.dashboard.notification-popover.NotificationPopover.9')}
             </Button>
           </div>
         </div>
@@ -75,7 +76,7 @@ export function NotificationPopover() {
         <div>
           {notifications.length === 0 ? (
             <div className="p-6 text-center text-sm text-muted-foreground">
-              暂无通知
+              {$t('components.dashboard.notification-popover.NotificationPopover.10')}
             </div>
           ) : (
             <div className="divide-y">
@@ -111,9 +112,9 @@ export function NotificationPopover() {
                             }
                             className="text-xs shrink-0"
                           >
-                            {n.kind === 'assistant' ? '助手提醒' : n.type === 'success' ? '成功' :
-                             n.type === 'error' ? '错误' :
-                             n.type === 'warning' ? '警告' : '信息'}
+                            {n.kind === 'assistant' ? $t('components.dashboard.notification-popover.NotificationPopover.11') : n.type === 'success' ? $t('components.dashboard.notification-popover.NotificationPopover.12') :
+                             n.type === 'error' ? $t('components.dashboard.notification-popover.NotificationPopover.13') :
+                             n.type === 'warning' ? $t('components.dashboard.notification-popover.NotificationPopover.14') : $t('components.dashboard.notification-popover.NotificationPopover.15')}
                           </Badge>
                         </div>
                         <p className="text-xs text-muted-foreground truncate mt-0.5">
@@ -127,7 +128,7 @@ export function NotificationPopover() {
                       </p>
                       {hasTarget && (
                         <span className="inline-flex items-center gap-0.5 text-xs text-primary">
-                          {n.kind === 'assistant' ? '查看助手会话' : '查看上下文'}
+                          {n.kind === 'assistant' ? $t('components.dashboard.notification-popover.NotificationPopover.16') : $t('components.dashboard.notification-popover.NotificationPopover.17')}
                           <ArrowRight className="h-3 w-3" aria-hidden="true" />
                         </span>
                       )}

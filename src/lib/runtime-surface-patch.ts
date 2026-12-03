@@ -6,6 +6,7 @@
 // be parsed at save time (never re-writing a masked "***").
 
 import { isSensitiveUnchanged, type SurfaceField } from './runtime-surface';
+import { $t } from '@/lib/i18n';
 
 export function getPath(obj: Record<string, unknown>, key: string): unknown {
   let cur: unknown = obj;
@@ -52,7 +53,7 @@ export function applySensitiveObjectText(
     try {
       setPath(patch, field.key, JSON.parse(raw));
     } catch {
-      errors[field.key] = 'JSON 格式不对';
+      errors[field.key] = $t('lib.runtime-surface-patch.applySensitiveObjectText.1');
       break;
     }
   }

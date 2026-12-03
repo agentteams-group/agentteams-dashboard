@@ -1,10 +1,10 @@
-// 项目时间戳（时间排序共用）——9/16 从 artifacts-section 抽出，projects
-// section 拓扑视图排序复用，单源不再复制。
+// Project timestamps (shared for time sorting) — extracted from artifacts-section on 9/16, reused by the projects
+// section topology view sorting; single source, no more copies.
 //
-// 插件 projectActivityTs 同款多源兜底：上游 ListProjects 的 projectSummary
-// 可能无时间戳字段（v1.2.3 实测全无 created_at/updated_at——插件注释实锤），
-// 此时用 project_id 内嵌日期近似（YYYYMMDD 段），时间排序不空转。
-// （插件第三源=项目房间 last_ts，依赖 Matrix 房间缓存，dashboard 不持有。）
+// Same multi-source fallback as plugin projectActivityTs: upstream ListProjects' projectSummary
+// may have no timestamp fields (v1.2.3 verified to lack created_at/updated_at entirely — confirmed in plugin comments),
+// in which case approximate with the date embedded in project_id (YYYYMMDD segment) so time sorting isn't a no-op.
+// (The plugin's third source = project room last_ts, relies on the Matrix room cache, which dashboard doesn't hold.)
 export function projectTs(p: {
   project_id?: string;
   created_at?: string | number;

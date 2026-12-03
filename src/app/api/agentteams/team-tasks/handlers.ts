@@ -44,6 +44,7 @@
 import { NextResponse } from 'next/server';
 import type { Client } from 'minio';
 import { createMinioClient, getMinioBucket } from '@/lib/minio-client';
+import { $t } from '@/lib/i18n';
 
 // ----- Public response types -----
 
@@ -309,7 +310,7 @@ function normalizeTask(
       (typeof meta.task_title === 'string' && meta.task_title) ||
       (typeof meta.title === 'string' && meta.title) ||
       (typeof meta.name === 'string' && meta.name) ||
-      '未命名任务',
+      $t('app.api.agentteams.team-tasks.handlers.normalizeTask.1'),
     status,
     assignedTo:
       (typeof meta.assigned_to === 'string' && meta.assigned_to) ||
@@ -685,7 +686,7 @@ export async function GET() {
         matchedPrefixes: [],
         bucket: null,
         scannedAt: Date.now(),
-        error: 'No bucket configured (AGENTTEAMS_FS_BUCKET or AGENTTEAMS_MINIO_BUCKET)',
+        error: $t('app.api.agentteams.team-tasks.handlers.GET.1'),
       },
       { status: 200 },
     );
@@ -703,7 +704,7 @@ export async function GET() {
         matchedPrefixes: [],
         bucket,
         scannedAt: Date.now(),
-        error: err instanceof Error ? err.message : 'MinIO client init failed',
+        error: err instanceof Error ? err.message : $t('app.api.agentteams.team-tasks.handlers.GET.2'),
       },
       { status: 200 },
     );

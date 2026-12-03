@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 import { STATUS_TOKENS, type StatusToken } from '@/lib/status-tokens';
 
 /**
- * 亮色主题下六个 token 的真色近似值，只在拿不到计算样式时用（SSR、jsdom）。
- * 与 globals.css `:root` 里的 oklch 同调，不是第二套调色盘：真色一律以解算结果为准。
+ * Approximate real colors of the six tokens in the light theme, used only when computed styles are unavailable (SSR, jsdom).
+ * Same tones as the oklch values in globals.css `:root`, not a second palette: resolved real colors always take precedence.
  */
 const LIGHT_FALLBACK: Record<StatusToken, string> = {
   running: '#0d8a80',
@@ -17,8 +17,8 @@ const LIGHT_FALLBACK: Record<StatusToken, string> = {
 };
 
 /**
- * 把 var() 解成浏览器算完的真色。探针写法与 `knowledge-graph3d/palette.ts` 一致：
- * Recharts 的 `fill` 是 SVG 属性，而属性里不认 var()，只能在渲染前解算。
+ * Resolve var() into the browser's computed real color. Same probe technique as `knowledge-graph3d/palette.ts`:
+ * Recharts' `fill` is an SVG attribute, and attributes don't understand var(), so it must be resolved before render.
  */
 function resolveCssColor(value: string): string {
   if (typeof window === 'undefined' || typeof document === 'undefined') return '';
@@ -41,8 +41,8 @@ function readStatusColors(): Record<StatusToken, string> {
 }
 
 /**
- * 当前主题下六个语义状态 token 的真色，给图表 / canvas 这类不接受 var() 的地方用。
- * 首屏返回亮色兜底，挂载后按实际主题解算，并跟随根元素 class/style 变化（切主题即更新）。
+ * Real colors of the six semantic status tokens under the current theme, for charts / canvas and other places that don't accept var().
+ * First paint returns the light fallback; after mount it resolves per the actual theme and follows root class/style changes (updates on theme switch).
  */
 export function useStatusColors(): Record<StatusToken, string> {
   const [colors, setColors] = useState<Record<StatusToken, string>>(LIGHT_FALLBACK);

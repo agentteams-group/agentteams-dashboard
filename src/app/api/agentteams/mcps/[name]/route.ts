@@ -3,6 +3,7 @@ import { createMinioClient, getMinioBucket } from '@/lib/minio-client';
 import { enforceLevelOnlyRbac } from '@/lib/server-auth';
 import { publicMcpRecord, readMcpRecord, withMcpRecordLock, type ManagedMcpRecord } from '@/lib/server/mcp-management';
 import { requireHigressConsoleAccess } from '@/app/api/higress/access';
+import { $t } from '@/lib/i18n';
 
 const MCP_SERVERS_PREFIX = 'mcp-servers/';
 
@@ -28,12 +29,12 @@ export async function GET(
 ) {
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.GET.1') }, { status: 503 });
   }
 
   const { name } = await params;
   if (!isValidMcpName(name)) {
-    return NextResponse.json({ error: 'Invalid MCP server name' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.GET.3') }, { status: 400 });
   }
 
   const key = `${MCP_SERVERS_PREFIX}${name}.json`;
@@ -56,9 +57,9 @@ export async function GET(
     return NextResponse.json(config);
   } catch (err: unknown) {
     if (err instanceof Error && err.message.includes('NoSuchKey')) {
-      return NextResponse.json({ error: 'MCP 服务器不存在' }, { status: 404 });
+      return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.GET.2') }, { status: 404 });
     }
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.mcps.name.route.GET.4');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }
@@ -69,12 +70,12 @@ export async function PUT(
 ) {
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.PUT.1') }, { status: 503 });
   }
 
   const { name } = await params;
   if (!isValidMcpName(name)) {
-    return NextResponse.json({ error: 'Invalid MCP server name' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.PUT.8') }, { status: 400 });
   }
 
   const denied = await enforceLevelOnlyRbac(request, 'update', 'mcp', name);
@@ -84,7 +85,7 @@ export async function PUT(
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: '请求体格式错误' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.PUT.2') }, { status: 400 });
   }
 
   const key = `${MCP_SERVERS_PREFIX}${name}.json`;
@@ -103,22 +104,22 @@ export async function PUT(
       existing = JSON.parse(data.toString('utf-8')) as McpServerConfig;
     } catch (err: unknown) {
       if (err instanceof Error && err.message.includes('NoSuchKey')) {
-        return NextResponse.json({ error: 'MCP 服务器不存在' }, { status: 404 });
+        return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.PUT.3') }, { status: 404 });
       }
-      return NextResponse.json({ error: '读取失败' }, { status: 502 });
+      return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.PUT.4') }, { status: 502 });
     }
 
-    if ((existing as unknown as ManagedMcpRecord).managed) return NextResponse.json({ error: '请通过 MCP 接入流程更新受管服务。' }, { status: 409 });
+    if ((existing as unknown as ManagedMcpRecord).managed) return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.PUT.5') }, { status: 409 });
 
     const url = body.url ?? existing.url;
     const transport = body.transport ?? existing.transport;
     const description = body.description !== undefined ? body.description : existing.description;
 
     if (!url || typeof url !== 'string' || !url.startsWith('http')) {
-      return NextResponse.json({ error: 'URL 须为有效的 HTTP(S) 地址' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.PUT.6') }, { status: 400 });
     }
     if (!transport || !['sse', 'streaminghttp'].includes(transport)) {
-      return NextResponse.json({ error: 'transport 须为 "sse" 或 "streaminghttp"' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.PUT.7') }, { status: 400 });
     }
 
     const config: McpServerConfig = {
@@ -140,7 +141,7 @@ export async function PUT(
       });
       return NextResponse.json({ success: true, ...config });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Unknown storage error';
+      const message = err instanceof Error ? err.message : $t('app.api.agentteams.mcps.name.route.PUT.9');
       return NextResponse.json({ error: message }, { status: 502 });
     }
   });
@@ -152,19 +153,19 @@ export async function DELETE(
 ) {
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.DELETE.1') }, { status: 503 });
   }
 
   const { name } = await params;
   if (!isValidMcpName(name)) {
-    return NextResponse.json({ error: 'Invalid MCP server name' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.DELETE.4') }, { status: 400 });
   }
 
   const denied = await enforceLevelOnlyRbac(request, 'delete', 'mcp', name);
   if (denied) return denied;
 
   return withMcpRecordLock(name, async () => {
-    if ((await readMcpRecord(name))?.managed) return NextResponse.json({ error: '请通过 MCP 服务详情删除受管服务。' }, { status: 409 });
+    if ((await readMcpRecord(name))?.managed) return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.DELETE.2') }, { status: 409 });
 
     const key = `${MCP_SERVERS_PREFIX}${name}.json`;
 
@@ -174,9 +175,9 @@ export async function DELETE(
       return NextResponse.json({ success: true });
     } catch (err: unknown) {
       if (err instanceof Error && err.message.includes('NoSuchKey')) {
-        return NextResponse.json({ error: 'MCP 服务器不存在' }, { status: 404 });
+        return NextResponse.json({ error: $t('app.api.agentteams.mcps.name.route.DELETE.3') }, { status: 404 });
       }
-      const message = err instanceof Error ? err.message : 'Unknown error';
+      const message = err instanceof Error ? err.message : $t('app.api.agentteams.mcps.name.route.DELETE.5');
       return NextResponse.json({ error: message }, { status: 502 });
     }
   });

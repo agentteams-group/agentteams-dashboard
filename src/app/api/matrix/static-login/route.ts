@@ -26,6 +26,7 @@ import {
   HomeserverValidationError,
   validateHomeserverUrl,
 } from '@/lib/homeserver-allowlist';
+import { $t } from '@/lib/i18n';
 
 const DEVICE_NAME = 'dashboard';
 
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
 
     if (!homeserver || !username || !password) {
       return NextResponse.json(
-        { error: 'Missing required fields: homeserver, username, password' },
+        { error: $t('app.api.matrix.static-login.route.POST.2') },
         { status: 400 },
       );
     }
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            '登录被拒绝：服务端未配置 MATRIX_HOMESERVER_ALLOWLIST（无状态部署必须显式列出允许的 homeserver 主机）',
+            $t('app.api.matrix.static-login.route.POST.1'),
           reason: 'allowlist-not-configured',
         },
         { status: 403 },
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
           { status: 403 },
         );
       }
-      return NextResponse.json({ error: 'Invalid homeserver URL' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.matrix.static-login.route.POST.3') }, { status: 400 });
     }
 
     const loginUrl = `${parsed.origin}/_matrix/client/v3/login`;
@@ -91,7 +92,7 @@ export async function POST(request: NextRequest) {
         // Auth error: DEFINITIVE (plugin failover semantics) — surface the
         // homeserver's error verbatim; the client must not walk the list.
         return NextResponse.json(
-          { error: data.error || data.errmsg || 'Login failed', code: data.errcode },
+          { error: data.error || data.errmsg || $t('app.api.matrix.static-login.route.POST.4'), code: data.errcode },
           { status: res.status },
         );
       }
@@ -103,7 +104,7 @@ export async function POST(request: NextRequest) {
   } catch (err: unknown) {
     // Network failure (refused/timeout/DNS): the client walks to the next
     // configured address (502 = "this address is unreachable").
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.matrix.static-login.route.POST.5');
     return NextResponse.json({ error: message, reason: 'unreachable' }, { status: 502 });
   }
 }

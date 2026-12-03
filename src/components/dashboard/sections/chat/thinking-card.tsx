@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ChevronDown, ChevronRight, Lightbulb, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { EventDebugInfo } from '@/components/dashboard/event-debug-info';
+import { $t } from '@/lib/i18n';
 
 interface ThinkingCardProps {
   title?: string;
@@ -29,7 +30,7 @@ export function ThinkingCard({
 }: ThinkingCardProps) {
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
   const open = userOpen ?? Boolean(isStreaming);
-  const resolvedTitle = title ?? '思考过程';
+  const resolvedTitle = title ?? $t('components.dashboard.sections.chat.thinking-card.ThinkingCard.1');
 
   if (embedded) {
     return (
@@ -42,11 +43,11 @@ export function ThinkingCard({
           )}
           <span className="truncate">{resolvedTitle}</span>
           {isStreaming && (
-            <span className="text-xs text-emerald-500 animate-pulse">思考中...</span>
+            <span className="text-xs text-emerald-500 animate-pulse">{$t('components.dashboard.sections.chat.thinking-card.ThinkingCard.2')}</span>
           )}
         </div>
         <pre className={`mt-1 whitespace-pre-wrap font-mono text-xs text-muted-foreground ${isStreaming ? 'animate-pulse' : ''}`}>
-          {content || (isStreaming ? '正在思考...' : '')}
+          {content || (isStreaming ? $t('components.dashboard.sections.chat.thinking-card.ThinkingCard.3') : '')}
         </pre>
         {eventId && (
           <div className="mt-2">
@@ -74,7 +75,7 @@ export function ThinkingCard({
           )}
           <span className="truncate">{resolvedTitle}</span>
           {isStreaming && (
-            <span className="text-xs text-emerald-500 animate-pulse">思考中...</span>
+            <span className="text-xs text-emerald-500 animate-pulse">{$t('components.dashboard.sections.chat.thinking-card.ThinkingCard.4')}</span>
           )}
         </span>
         {open ? (
@@ -86,7 +87,7 @@ export function ThinkingCard({
       {open && (
         <div className="px-3 pb-3">
           <pre className={`text-xs whitespace-pre-wrap font-mono text-muted-foreground ${isStreaming ? 'animate-pulse' : ''}`}>
-            {content || (isStreaming ? '正在思考...' : '')}
+            {content || (isStreaming ? $t('components.dashboard.sections.chat.thinking-card.ThinkingCard.5') : '')}
           </pre>
           {eventId && (
             <div className="mt-2">

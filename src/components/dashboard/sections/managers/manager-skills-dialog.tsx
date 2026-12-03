@@ -1,7 +1,7 @@
 'use client';
 
-// Manager Skills 弹窗：tags 自由输入 + 技能中心目录快捷添加。
-// 保存语义 = 整表替换（PUT /managers {skills}，非 nil 即整表覆盖）。
+// Manager Skills dialog: free-form tags input + quick add from the skill center catalog.
+// Save semantics = whole-list replacement (PUT /managers {skills}; non-nil overwrites the whole list).
 
 import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
@@ -16,8 +16,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { $t } from '@/lib/i18n';
 
-/** 归一化：按逗号/空格拆、去空、保序去重。 */
+/** Normalize: split by comma/space, drop empties, dedupe preserving order. */
 export function normalizeSkillTags(raw: string[]): string[] {
   const out: string[] = [];
   for (const entry of raw) {
@@ -41,7 +42,7 @@ export function ManagerSkillsDialog({
   open: boolean;
   managerName: string;
   value: string[];
-  /** 技能中心目录（快捷添加；不在目录里的存量条目照常保留）。 */
+  /** Skill center catalog (quick add; existing entries not in the catalog are kept as usual). */
   suggestions?: string[];
   saving: boolean;
   onCancel: () => void;
@@ -56,7 +57,7 @@ export function ManagerSkillsDialog({
     setInitMarker(marker);
     setDraft(value);
   }
-  // 每次打开都从当前 spec 重新起稿（取消后重开不留上次未保存的改动）。
+  // Every open drafts anew from the current spec (reopening after cancel doesn't keep unsaved changes).
   if (wasOpen !== open) {
     setWasOpen(open);
     if (open) {
@@ -78,9 +79,9 @@ export function ManagerSkillsDialog({
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
       <DialogContent className="max-w-[95vw] sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Skills 配置 - {managerName}</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.managers.manager-skills-dialog.ManagerSkillsDialog.1', managerName)}</DialogTitle>
           <DialogDescription>
-            保存为整表替换（清空全部 = 提交空表）。不在技能中心目录里的存量条目会原样保留。
+            {$t('components.dashboard.sections.managers.manager-skills-dialog.ManagerSkillsDialog.2')}
           </DialogDescription>
         </DialogHeader>
 
@@ -93,27 +94,27 @@ export function ManagerSkillsDialog({
             }}
           >
             <Input
-              aria-label="添加技能名"
+              aria-label={$t('components.dashboard.sections.managers.manager-skills-dialog.ManagerSkillsDialog.3')}
               value={input}
               onChange={(event) => setInput(event.target.value)}
-              placeholder="输入技能名后回车（如 nacos://team/skills 或本地技能名）"
+              placeholder={$t('components.dashboard.sections.managers.manager-skills-dialog.ManagerSkillsDialog.4')}
             />
             <Button type="submit" variant="outline" disabled={!input.trim()}>
               <Plus className="mr-1 size-3.5" aria-hidden="true" />
-              添加
+              {$t('components.dashboard.sections.managers.manager-skills-dialog.ManagerSkillsDialog.5')}
             </Button>
           </form>
 
           <div className="flex min-h-8 flex-wrap gap-1.5">
             {draft.length === 0 ? (
-              <span className="text-xs text-muted-foreground">暂未配置技能</span>
+              <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.managers.manager-skills-dialog.ManagerSkillsDialog.6')}</span>
             ) : (
               draft.map((skill) => (
                 <Badge key={skill} variant="secondary" className="gap-1 pr-1">
                   {skill}
                   <button
                     type="button"
-                    aria-label={`移除技能 ${skill}`}
+                    aria-label={$t('components.dashboard.sections.managers.manager-skills-dialog.ManagerSkillsDialog.7', skill)}
                     className="rounded-full p-0.5 hover:bg-muted"
                     onClick={() => setDraft((rows) => rows.filter((row) => row !== skill))}
                   >
@@ -126,7 +127,7 @@ export function ManagerSkillsDialog({
 
           {catalogOnly.length > 0 ? (
             <div className="space-y-1.5">
-              <p className="text-xs text-muted-foreground">技能中心目录（点击添加）</p>
+              <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.managers.manager-skills-dialog.ManagerSkillsDialog.8')}</p>
               <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
                 {catalogOnly.slice(0, 100).map((name) => (
                   <button
@@ -145,10 +146,10 @@ export function ManagerSkillsDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={onCancel}>
-            取消
+            {$t('components.dashboard.sections.managers.manager-skills-dialog.ManagerSkillsDialog.9')}
           </Button>
           <Button disabled={saving} onClick={() => onSubmit(normalizeSkillTags(draft))}>
-            {saving ? '保存中…' : changed ? '保存' : '保存（无改动）'}
+            {saving ? $t('components.dashboard.sections.managers.manager-skills-dialog.ManagerSkillsDialog.10') : changed ? $t('components.dashboard.sections.managers.manager-skills-dialog.ManagerSkillsDialog.11') : $t('components.dashboard.sections.managers.manager-skills-dialog.ManagerSkillsDialog.12')}
           </Button>
         </DialogFooter>
       </DialogContent>

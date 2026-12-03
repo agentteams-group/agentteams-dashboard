@@ -35,6 +35,7 @@ import { HumanDeleteDialog } from './human-delete-dialog';
 import { HumanModelAccessDialog } from './human-model-access-dialog';
 import { HumanQuotaDialog } from './human-quota-dialog';
 import { HumanWorkspaceAccessDialog } from './human-workspace-access-dialog';
+import { $t } from '@/lib/i18n';
 
 function CardButton({
   icon,
@@ -192,14 +193,14 @@ function HumanDrawerContent({
 
   const quota = quotaQuery.data;
   const quotaSubtitle = quotaQuery.isError
-    ? '配额读取失败（点开重试）'
+    ? $t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.1')
     : quotaQuery.isLoading
-      ? '读取中…'
+      ? $t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.2')
       : quota
         ? quota.quotaBytes !== null
-          ? `已用 ${formatQuotaValue(quota.usedBytes)} / 上限 ${formatQuotaValue(quota.quotaBytes)}`
-          : `无限制 · 已用 ${formatQuotaValue(quota.usedBytes)}`
-        : '未读取';
+          ? $t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.3', formatQuotaValue(quota.usedBytes), formatQuotaValue(quota.quotaBytes))
+          : $t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.4', formatQuotaValue(quota.usedBytes))
+        : $t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.5');
 
   const refreshConfig = () => {
     void queryClient.invalidateQueries({ queryKey: ['agentteams-human-config', human.name] });
@@ -224,7 +225,7 @@ function HumanDrawerContent({
               <AccountAvatar kind="human" name={human.name} className="size-9" />
               <div className="min-w-0 flex-1">
                 <SheetTitle className="flex flex-wrap items-center gap-1.5 text-base">
-                  <span>编辑人员</span>
+                  <span>{$t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.6')}</span>
                   <Badge variant="outline" className={`text-xs ${PERMISSION_BADGE_CLASSES[level] || ''}`}>
                     {PERMISSION_LABELS[level] || `L${level}`}
                   </Badge>
@@ -233,20 +234,20 @@ function HumanDrawerContent({
                   <span className="min-w-0 truncate font-medium text-foreground">{human.name}</span>
                   <StatusDot phase={human.phase} />
                   <PhaseBadge kind="human" phase={human.phase} />
-                  <span className="min-w-0 break-all font-mono">{human.matrixUserID || '无 Matrix 用户'}</span>
+                  <span className="min-w-0 break-all font-mono">{human.matrixUserID || $t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.7')}</span>
                 </SheetDescription>
               </div>
             </div>
           </SheetHeader>
 
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden px-4 py-4">
-            <section className="space-y-1.5 rounded-lg border p-3" aria-label="基本信息">
-              <InfoRow label="显示名称">{human.displayName || '-'}</InfoRow>
-              <InfoRow label="邮箱">{human.email || '-'}</InfoRow>
-              <InfoRow label="备注">{human.note || '-'}</InfoRow>
-              <InfoRow label="房间">{human.rooms?.length ?? 0} 个</InfoRow>
+            <section className="space-y-1.5 rounded-lg border p-3" aria-label={$t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.8')}>
+              <InfoRow label={$t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.9')}>{human.displayName || '-'}</InfoRow>
+              <InfoRow label={$t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.10')}>{human.email || '-'}</InfoRow>
+              <InfoRow label={$t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.11')}>{human.note || '-'}</InfoRow>
+              <InfoRow label={$t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.12')}>{$t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.13', human.rooms?.length ?? 0)}</InfoRow>
               {human.initialPassword && (
-                <InfoRow label="初始密码">
+                <InfoRow label={$t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.14')}>
                   <span className="inline-flex min-w-0 items-center gap-1">
                     <span className="truncate font-mono">{human.initialPassword}</span>
                     <CopyButton text={human.initialPassword} />
@@ -257,21 +258,21 @@ function HumanDrawerContent({
 
             {!canManage && (
               <p role="status" className="rounded-md border border-status-waiting/30 bg-status-waiting/5 p-2 text-xs text-status-waiting">
-                只读（403）：配置人员需要 L1 管理员（Controller 管理员 token）。
+                {$t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.15')}
               </p>
             )}
 
             <div className="space-y-2">
               <CardButton
                 icon={<Shield className="h-4 w-4" aria-hidden="true" />}
-                title="访问与权限"
-                subtitle={`L${level} · 团队 ${accessibleTeams.length} · Worker ${accessibleWorkers.length}`}
+                title={$t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.16')}
+                subtitle={$t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.17', level, accessibleTeams.length, accessibleWorkers.length)}
                 disabled={!canManage}
                 onClick={() => setAccessOpen(true)}
               />
               <CardButton
                 icon={<HardDrive className="h-4 w-4" aria-hidden="true" />}
-                title="工作区容量配额"
+                title={$t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.18')}
                 subtitle={quotaSubtitle}
                 onClick={() => {
                   if (quotaQuery.isError) void quotaQuery.refetch();
@@ -280,38 +281,38 @@ function HumanDrawerContent({
               />
               <CardButton
                 icon={<Brain className="h-4 w-4" aria-hidden="true" />}
-                title="模型授权"
+                title={$t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.19')}
                 subtitle={
                   configFailed
-                    ? '读取失败（点开重试）'
+                    ? $t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.20')
                     : configQuery.isLoading
-                      ? '读取中…'
+                      ? $t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.21')
                       : modelScopes.length
-                        ? `${modelScopes.length} 个作用域`
-                        : '未配置（fail-closed）'
+                        ? $t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.22', modelScopes.length)
+                        : $t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.23')
                 }
                 disabled={!canManage}
                 onClick={() => openConfigDialog(() => setModelOpen(true))}
               />
               <CardButton
                 icon={<DoorOpen className="h-4 w-4" aria-hidden="true" />}
-                title="工作区访问"
+                title={$t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.24')}
                 subtitle={
                   configFailed
-                    ? '读取失败（点开重试）'
+                    ? $t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.25')
                     : configQuery.isLoading
-                      ? '读取中…'
+                      ? $t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.26')
                       : grants || restrictions
-                        ? `授予 ${grants} 条 · 限制 ${restrictions} 条`
-                        : '未配置（继承默认）'
+                        ? $t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.27', grants, restrictions)
+                        : $t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.28')
                 }
                 disabled={!canManage}
                 onClick={() => openConfigDialog(() => setWorkspaceOpen(true))}
               />
             </div>
 
-            <section className="space-y-2 rounded-lg border border-destructive/30 p-3" aria-label="危险区">
-              <p className="text-xs font-semibold text-destructive">危险区</p>
+            <section className="space-y-2 rounded-lg border border-destructive/30 p-3" aria-label={$t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.29')}>
+              <p className="text-xs font-semibold text-destructive">{$t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.30')}</p>
               <Button
                 variant="outline"
                 className="min-h-11 w-full justify-start text-destructive hover:text-destructive"
@@ -319,10 +320,10 @@ function HumanDrawerContent({
                 onClick={() => setDeleteOpen(true)}
               >
                 <Trash2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                删除人员
+                {$t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.31')}
               </Button>
               <p className="text-xs text-muted-foreground">
-                删除 Human CR：Matrix 账号停用并离开全部房间；文件区保留。不可撤销。
+                {$t('components.dashboard.sections.humans.human-drawer.HumanDrawerContent.32')}
               </p>
             </section>
           </div>

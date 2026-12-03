@@ -1,6 +1,7 @@
 import type { ExtensionPointId, PluginManifest } from './types';
 import { EXTENSION_POINTS } from './types';
 import { satisfies } from './semver';
+import { $t } from '@/lib/i18n';
 
 /**
  * plugin.json parsing and validation.
@@ -37,28 +38,28 @@ export function validatePluginManifest(
   options: ValidateManifestOptions = {}
 ): PluginManifest {
   if (!isRecord(input)) {
-    throw new PluginManifestError('plugin.json 必须是 JSON 对象');
+    throw new PluginManifestError($t('lib.plugins.manifest.validatePluginManifest.1'));
   }
 
   const id = input.id;
   if (typeof id !== 'string' || !ID_PATTERN.test(id)) {
-    throw new PluginManifestError('manifest.id 只能包含小写字母、数字、"-" 和 "_"');
+    throw new PluginManifestError($t('lib.plugins.manifest.validatePluginManifest.2'));
   }
 
   const name = typeof input.name === 'string' && input.name.trim() ? input.name.trim() : id;
   const version = input.version;
   if (typeof version !== 'string' || !/^\d+\.\d+\.\d+/.test(version.trim())) {
-    throw new PluginManifestError(`插件 ${id}: manifest.version 必须是语义化版本 (如 1.0.0)`);
+    throw new PluginManifestError($t('lib.plugins.manifest.validatePluginManifest.3', id));
   }
 
   const entry = input.entry;
   if (!isRecord(entry)) {
-    throw new PluginManifestError(`插件 ${id}: manifest.entry 缺失`);
+    throw new PluginManifestError($t('lib.plugins.manifest.validatePluginManifest.4', id));
   }
   const dashboardEntry = entry.dashboard;
   if (typeof dashboardEntry !== 'string' || dashboardEntry.trim().length === 0) {
     throw new PluginManifestError(
-      `插件 ${id}: manifest.entry.dashboard 缺失（Dashboard 插件必须提供 JS 入口）`
+      $t('lib.plugins.manifest.validatePluginManifest.5', id)
     );
   }
 
@@ -80,13 +81,13 @@ export function validatePluginManifest(
 
   if (input.extensionPoints !== undefined) {
     if (!Array.isArray(input.extensionPoints)) {
-      throw new PluginManifestError(`插件 ${id}: extensionPoints 必须是数组`);
+      throw new PluginManifestError($t('lib.plugins.manifest.validatePluginManifest.6', id));
     }
     const points: ExtensionPointId[] = [];
     for (const p of input.extensionPoints) {
       if (!EXTENSION_POINTS.includes(p as ExtensionPointId)) {
         throw new PluginManifestError(
-          `插件 ${id}: 未知扩展点 "${String(p)}"，可选值: ${EXTENSION_POINTS.join(', ')}`
+          $t('lib.plugins.manifest.validatePluginManifest.7', id, String(p), EXTENSION_POINTS.join(', '))
         );
       }
       points.push(p as ExtensionPointId);
@@ -96,14 +97,14 @@ export function validatePluginManifest(
 
   if (input.permissions !== undefined) {
     if (!Array.isArray(input.permissions) || input.permissions.some((x) => typeof x !== 'string')) {
-      throw new PluginManifestError(`插件 ${id}: permissions 必须是字符串数组`);
+      throw new PluginManifestError($t('lib.plugins.manifest.validatePluginManifest.8', id));
     }
     manifest.permissions = input.permissions as string[];
   }
 
   if (input.dependencies !== undefined) {
     if (!Array.isArray(input.dependencies) || input.dependencies.some((x) => typeof x !== 'string')) {
-      throw new PluginManifestError(`插件 ${id}: dependencies 必须是字符串数组`);
+      throw new PluginManifestError($t('lib.plugins.manifest.validatePluginManifest.9', id));
     }
     manifest.dependencies = input.dependencies as string[];
   }
@@ -124,7 +125,7 @@ export function validatePluginManifest(
   if (!options.skipVersionCheck && declaredRange && options.dashboardVersion) {
     if (!satisfies(options.dashboardVersion, declaredRange)) {
       throw new PluginManifestError(
-        `插件 ${id} 需要 Dashboard 版本 ${declaredRange}，当前为 ${options.dashboardVersion}`
+        $t('lib.plugins.manifest.validatePluginManifest.10', id, declaredRange, options.dashboardVersion)
       );
     }
   }
@@ -135,7 +136,7 @@ export function validatePluginManifest(
 /** Validates a contribution id (used across all register* methods). */
 export function validateContributionId(pluginId: string, id: unknown): string {
   if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9-_]{0,63}$/i.test(id)) {
-    throw new Error(`插件 ${pluginId}: 扩展项 id 非法（允许字母、数字、"-"、"_"）`);
+    throw new Error($t('lib.plugins.manifest.validateContributionId.1', pluginId));
   }
   return id;
 }

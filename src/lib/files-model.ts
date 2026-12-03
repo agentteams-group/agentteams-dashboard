@@ -1,10 +1,11 @@
-// 文件管理域纯模型：格式化 / 排序 / 视图 / 列分档 / 选择 / 上传队列 /
-// 配额 / 路径校验。全部无 React、无 window 依赖，可直接单测。
+// Pure model for the file management domain: formatting / sorting / views / column tiers / selection / upload queue /
+// quota / path validation. No React or window dependency anywhere, directly unit-testable.
 
 import type { HumanFileEntry } from '@/lib/human-files-api';
 import { entryDisplayName, entryRelPath, isEntryDir } from '@/lib/human-files-api';
+import { $t } from '@/lib/i18n';
 
-// ── 触控 / 格式化 ──────────────────────────────────────────────────────
+// ── Touch / formatting ──────────────────────────────────────────────────────
 export const TOUCH = {
   rowMinHeight: 44,
   btnMinSize: 40,
@@ -12,7 +13,7 @@ export const TOUCH = {
   iconGap: 8,
 } as const;
 
-/** 可读大小（B / KB / MB / GB；缺失 → "—"）。 */
+/** Human-readable size (B / KB / MB / GB; missing → "—"). */
 export function fmtBytes(n: number | undefined | null): string {
   if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) return '—';
   if (n < 1024) return `${n} B`;
@@ -26,7 +27,7 @@ export function fmtBytes(n: number | undefined | null): string {
   return `${v.toFixed(1)} ${units[i]}`;
 }
 
-/** 可读时间（"YYYY-MM-DD HH:mm"；缺失/非法 → ""）。 */
+/** Human-readable time ("YYYY-MM-DD HH:mm"; missing/invalid → ""). */
 export function fmtTs(iso: string | undefined | null): string {
   if (!iso) return '';
   const d = new Date(iso);
@@ -36,15 +37,15 @@ export function fmtTs(iso: string | undefined | null): string {
 }
 
 const ERROR_TEXT: Record<number, string> = {
-  400: '路径非法',
-  403: '无权限',
-  404: '无权限或不存在',
-  409: '目标路径已存在',
-  412: '内容冲突（etag 不匹配）——刷新后重试',
-  503: '存储暂不可用，请稍后重试',
+  get 400() { return $t('lib.files-model.ERROR_TEXT.1'); },
+  get 403() { return $t('lib.files-model.ERROR_TEXT.2'); },
+  get 404() { return $t('lib.files-model.ERROR_TEXT.3'); },
+  get 409() { return $t('lib.files-model.ERROR_TEXT.4'); },
+  get 412() { return $t('lib.files-model.ERROR_TEXT.5'); },
+  get 503() { return $t('lib.files-model.ERROR_TEXT.6'); },
 };
 
-/** 文件域统一错误 → 文案（403/404/409/412/413/503 统一口径）。 */
+/** Unified file-domain error → message (one convention for 403/404/409/412/413/503). */
 export function filesErrorText(err: unknown): string {
   const status =
     err && typeof err === 'object' && 'status' in err
@@ -55,43 +56,43 @@ export function filesErrorText(err: unknown): string {
       ? String((err as { code?: unknown }).code ?? '')
       : '';
   if (status === 413) {
-    if (code === 'size_exceeded') return '大小超限（单文件 ≤ 64MiB）';
-    if (code === 'quota_exceeded') return '配额已满';
-    return '上传失败（大小超限或配额已满）';
+    if (code === 'size_exceeded') return $t('lib.files-model.filesErrorText.1');
+    if (code === 'quota_exceeded') return $t('lib.files-model.filesErrorText.2');
+    return $t('lib.files-model.filesErrorText.3');
   }
   if (status === 503 || code === 'storage_unavailable') {
     return ERROR_TEXT[503];
   }
   if (status && ERROR_TEXT[status]) return ERROR_TEXT[status];
   if (err instanceof Error && err.message) return err.message.replace(/ from .*$/, '');
-  return '操作失败';
+  return $t('lib.files-model.filesErrorText.4');
 }
 
-/** 扩展名（小写，无扩展名 → ""）。 */
+/** Extension (lowercase, no extension → ""). */
 export function extOf(name: string): string {
   const i = name.lastIndexOf('.');
   return i > 0 && i < name.length - 1 ? name.slice(i + 1).toLowerCase() : '';
 }
 
-/** 类型列：文件夹 / 扩展名大写 / 文件。 */
+/** Type column: folder / uppercase extension / file. */
 export function fileTypeLabel(e: HumanFileEntry): string {
-  if (isEntryDir(e)) return '文件夹';
+  if (isEntryDir(e)) return $t('lib.files-model.fileTypeLabel.1');
   const ext = extOf(entryDisplayName(e));
-  return ext ? ext.toUpperCase() : '文件';
+  return ext ? ext.toUpperCase() : $t('lib.files-model.fileTypeLabel.2');
 }
 
-/** 大小列：目录 → "—"。 */
+/** Size column: directory → "—". */
 export function sizeCell(e: HumanFileEntry): string {
   return isEntryDir(e) ? '—' : fmtBytes(e.size);
 }
 
-/** ETag 脱敏（展示前 12 位）。 */
+/** ETag masking (show first 12 characters). */
 export function maskEtag(etag: string | undefined | null): string {
   if (!etag) return '—';
   return etag.length > 12 ? `${etag.slice(0, 12)}…` : etag;
 }
 
-// ── 排序 ──────────────────────────────────────────────────────────────
+// ── Sorting ──────────────────────────────────────────────────────────────
 export type FileSortKey = 'name' | 'size' | 'type' | 'updatedAt';
 export type SortDir = 'asc' | 'desc';
 
@@ -128,7 +129,7 @@ export function nextFileSort(cur: FileSort, key: FileSortKey): FileSort {
   return { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' };
 }
 
-/** 名称比较（numeric + 中文，大小写不敏感）：列表排序与全局搜索同一口径。 */
+/** Name comparison (numeric + Chinese, case-insensitive): same convention for list sorting and global search. */
 export function compareEntryName(a: HumanFileEntry, b: HumanFileEntry): number {
   return entryDisplayName(a).localeCompare(entryDisplayName(b), 'zh-Hans-CN', {
     numeric: true,
@@ -174,7 +175,7 @@ function compareEntry(a: HumanFileEntry, b: HumanFileEntry, sort: FileSort): num
   return cmp * sign;
 }
 
-/** 排序副本：目录恒在前（与方向无关），文件之间再按列比较。 */
+/** Sorted copy: directories always first (regardless of direction), then files compared by column. */
 export function sortFileEntries(
   entries: readonly HumanFileEntry[],
   sort: FileSort,
@@ -187,7 +188,7 @@ export function sortFileEntries(
   });
 }
 
-/** 树视图逐层排序（根层 + 每个已加载子层）。 */
+/** Tree view sorted level by level (root level + each loaded child level). */
 export function sortTreeLevels(
   roots: readonly HumanFileEntry[],
   children: ReadonlyMap<string, readonly HumanFileEntry[]>,
@@ -198,7 +199,7 @@ export function sortTreeLevels(
   return { roots: sortFileEntries(roots, sort), children: out };
 }
 
-// ── 三视图 / 树 ────────────────────────────────────────────────────────
+// ── Three views / tree ────────────────────────────────────────────────────────
 export type FilesView = 'list' | 'tree' | 'grid';
 export const FILES_VIEW_STORAGE_KEY = 'dashboard.filesView';
 
@@ -208,7 +209,7 @@ export function parseFilesView(raw: unknown): FilesView {
   return 'list';
 }
 
-/** 网格最小列数：≤600 → 2；≤900 → 3；≤1400 → 4；否则 5。 */
+/** Minimum grid columns: ≤600 → 2; ≤900 → 3; ≤1400 → 4; otherwise 5. */
 export function gridMinCols(width: number): number {
   if (width <= 600) return 2;
   if (width <= 900) return 3;
@@ -216,7 +217,7 @@ export function gridMinCols(width: number): number {
   return 5;
 }
 
-/** 传入路径的全部祖先路径（不含自身）。 */
+/** All ancestor paths of the given path (excluding itself). */
 export function ancestorsOf(path: string): string[] {
   const parts = path.split('/');
   const out: string[] = [];
@@ -224,7 +225,7 @@ export function ancestorsOf(path: string): string[] {
   return out;
 }
 
-/** 每级缩进：depth*16px。 */
+/** Indent per level: depth*16px. */
 export function treeIndent(depth: number): number {
   return depth < 0 ? 0 : depth * 16;
 }
@@ -238,7 +239,7 @@ export interface TreeRow {
   entry: HumanFileEntry;
 }
 
-/** 深度优先拍平（父在子前；未展开目录不出子项）。 */
+/** Depth-first flattening (parent before children; unexpanded directories emit no children). */
 export function flattenTree(opts: {
   roots: readonly HumanFileEntry[];
   children: ReadonlyMap<string, readonly HumanFileEntry[]>;
@@ -261,7 +262,7 @@ export function flattenTree(opts: {
   return rows;
 }
 
-/** 树已知条目（根 + 已加载子层；折叠不丢已选）。 */
+/** Entries known to the tree (root + loaded child levels; collapsing does not lose selection). */
 export function collectTreeEntries(
   roots: readonly HumanFileEntry[],
   children: ReadonlyMap<string, readonly HumanFileEntry[]>,
@@ -293,7 +294,7 @@ export interface TreeNavRow {
   isDir: boolean;
 }
 
-/** 键盘导航 → 新 index；Right/Enter 落在目录上触发 onToggle。 */
+/** Keyboard navigation → new index; Right/Enter on a directory triggers onToggle. */
 export function treeKeyNav(
   state: { rows: readonly TreeNavRow[]; index: number },
   key: TreeNavKey,
@@ -309,7 +310,7 @@ export function treeKeyNav(
   return index;
 }
 
-// ── 列表列分档（按实测列表宽）─────────────────────────────────────────
+// ── List column tiers (by measured list width) ─────────────────────────────────────────
 export type FilesColumn = 'select' | 'name' | 'size' | 'type' | 'modified' | 'actions' | 'more';
 
 export const COLUMN_TRACK: Record<FilesColumn, string> = {
@@ -338,7 +339,7 @@ export function listGrid(columns: readonly FilesColumn[]): string {
   return columns.map((c) => COLUMN_TRACK[c]).join(' ');
 }
 
-/** 树视图轨道与列表一致：展开箭头在名称单元格内部，不单独占轨道。 */
+/** Tree view tracks match the list: the expand arrow is inside the name cell and takes no separate track. */
 export function treeGrid(columns: readonly FilesColumn[]): string {
   return listGrid(columns);
 }
@@ -358,7 +359,7 @@ export interface FilesColumns {
   showMultiSelect: boolean;
 }
 
-/** 列自适应：≥900 全列 / 700–899 收类型·修改 / <700 操作收「更多」。 */
+/** Column responsiveness: ≥900 all columns / 700–899 hide type·modified / <700 actions collapse into "more". */
 export function columnsFor(listWidth: number, multiSelect: boolean): FilesColumns {
   const w = Number.isFinite(listWidth) && listWidth > 0 ? listWidth : 0;
   const columns: FilesColumn[] = [];
@@ -384,7 +385,7 @@ export function columnsFor(listWidth: number, multiSelect: boolean): FilesColumn
   };
 }
 
-// ── 布局（列表 + 详情）─────────────────────────────────────────────────
+// ── Layout (list + details) ─────────────────────────────────────────────────
 export type FilesLayoutMode = 'split' | 'drawer' | 'sheet';
 
 export const SPLIT_MIN_WIDTH = 1024;
@@ -444,7 +445,7 @@ export function detailState(o: {
   return 'pick';
 }
 
-// ── 选择 / 焦点 ────────────────────────────────────────────────────────
+// ── Selection / focus ────────────────────────────────────────────────────────
 export type SelectionSet = ReadonlySet<string>;
 
 export function toggleSelection(
@@ -543,7 +544,7 @@ export interface RowClickIntent {
   range: boolean;
 }
 
-/** 行点击意图：无修饰且未多选 → 只设焦点。 */
+/** Row click intent: no modifiers and no multi-selection → only set focus. */
 export function rowClickIntent(o: {
   multiSelect: boolean;
   shiftKey: boolean;
@@ -577,7 +578,7 @@ export function isPageBlankClickTarget(target: EventTarget | null): boolean {
   return el.closest('aside') === null;
 }
 
-// ── 上传队列 ──────────────────────────────────────────────────────────
+// ── Upload queue ──────────────────────────────────────────────────────────
 export type UploadItemStatus = 'waiting' | 'uploading' | 'success' | 'failed';
 
 export const UPLOAD_CONCURRENCY = 2;
@@ -689,7 +690,7 @@ export function uploadProgress(items: readonly UploadItem[]): UploadProgress {
   };
 }
 
-// ── 配额（十进制）──────────────────────────────────────────────────────
+// ── Quota (decimal) ──────────────────────────────────────────────────────
 export type QuotaUnit = 'MB' | 'GB';
 
 export const QUOTA_UNIT_BYTES: Record<QuotaUnit, number> = {
@@ -776,13 +777,13 @@ export function quotaFormToPayload(form: QuotaForm): { bytes: number | null; fil
   };
 }
 
-/** 配额使用率（0–100；无限制 → null）。 */
+/** Quota usage rate (0–100; unlimited → null). */
 export function quotaPercent(q: QuotaView | null | undefined): number | null {
   if (!q || typeof q.quotaBytes !== 'number' || q.quotaBytes <= 0) return null;
   return Math.min(100, Math.round((q.usedBytes / q.quotaBytes) * 100));
 }
 
-// ── 路径校验 / 重命名 / 移动 ───────────────────────────────────────────
+// ── Path validation / rename / move ───────────────────────────────────────────
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 
 export type PathIssue = 'absolute' | 'dotdot' | 'badchar' | 'reserved' | 'empty';
@@ -876,7 +877,7 @@ export function renamePath(
   return { ok: true, plan: { from: from.path, to, name: name.path } };
 }
 
-/** 上传目标目录：树选中目录优先，空 = 当前目录。 */
+/** Upload target directory: the tree's selected directory takes priority; empty = current directory. */
 export function resolveTargetDir(uploadDir: string | null | undefined, dirPath: string): string {
   return (uploadDir || dirPath || '').replace(/\/+$/, '');
 }
@@ -886,7 +887,7 @@ export function targetDirLabel(target: string, rootLabel: string): string {
   return clean === '' ? rootLabel : `${clean}/`;
 }
 
-// ── 文本编辑 ──────────────────────────────────────────────────────────
+// ── Text editing ──────────────────────────────────────────────────────────
 export const TEXT_EDIT_MAX_BYTES = 1024 * 1024;
 
 const EDITABLE_EXT = new Set([
@@ -916,14 +917,14 @@ export function needsUnsavedConfirm(content: string, baseline: string): boolean 
   return content !== baseline;
 }
 
-// ── 其它 ──────────────────────────────────────────────────────────────
-/** 行键 / 选择键：优先条目自带 path；老形态（只有 name）按当前目录拼。 */
+// ── Other ──────────────────────────────────────────────────────────────
+/** Row key / selection key: prefer the entry's own path; legacy shape (name only) is joined with the current directory. */
 export function entryRowPath(e: HumanFileEntry, dirPath: string): string {
   if (e.path) return e.path.replace(/\/+$/, '');
   return joinRelPath(dirPath, e.name);
 }
 
-/** 给老形态条目补全 path（树子层 / 递归平铺统一用）。 */
+/** Fill in path for legacy-shape entries (used uniformly by tree child levels / recursive flattening). */
 export function withDirPaths(
   entries: readonly HumanFileEntry[],
   dirPath: string,
@@ -933,7 +934,7 @@ export function withDirPaths(
   );
 }
 
-/** 目录已加载的直接子项数（只统计已加载条目，不发请求）。 */
+/** Number of loaded direct children of a directory (counts only loaded entries, sends no requests). */
 export function loadedChildCount(entries: readonly HumanFileEntry[], dirPath: string): number {
   const base = dirPath.replace(/\/+$/, '');
   if (!base) return 0;

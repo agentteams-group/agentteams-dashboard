@@ -8,6 +8,7 @@ import {
   type BackendName,
 } from '@/lib/backend-config';
 import type { InfrastructureInfo } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 const TIMEOUT_MS = 5000;
 
@@ -116,7 +117,7 @@ async function checkKubernetes(): Promise<InfrastructureInfo['kubernetes']> {
                 resolve('unknown');
               }
             } else {
-              reject(new Error(`status ${res.statusCode}`));
+              reject(new Error($t('app.api.agentteams.infrastructure.route.checkKubernetes.1', res.statusCode)));
             }
           });
         }
@@ -181,7 +182,7 @@ async function checkExternalService(name: BackendName, endpoint: string | undefi
   }
 
   try {
-    // 逐地址覆盖凭据（Basic / Bearer 网关门）：只在命中保存的该后端地址时注入。
+    // Per-address override credentials (Basic / Bearer gateway gate): injected only on a hit of that saved backend address.
     const res = await fetchWithTimeout(new URL('/', endpoint).toString(), {
       headers: backendAuthHeader(name, endpoint),
     });
@@ -196,7 +197,7 @@ async function checkExternalService(name: BackendName, endpoint: string | undefi
       configured: true,
       endpoint,
       state: 'unreachable' as const,
-      error: error instanceof Error ? error.message : 'Unknown error',
+      error: error instanceof Error ? error.message : $t('app.api.agentteams.infrastructure.route.checkExternalService.1'),
     };
   }
 }
@@ -218,8 +219,8 @@ async function checkHigressGateway(endpoint: string | undefined) {
     const probeUrl = new URL('/v1/chat/completions', endpoint).toString();
     const res = await fetchWithTimeout(probeUrl, {
       method: 'POST',
-      // 逐地址覆盖凭据：网关前的 Basic 门 / API key 门命中保存地址时注入；
-      // 未配置则保持原来的匿名探测语义（401/403 也算数据面可达）。
+      // Per-address override credentials: injected when the Basic gate / API key gate in front of the gateway hits the saved address;
+      // when not configured, keep the original anonymous probe semantics (401/403 also counts as data plane reachable).
       headers: {
         'Content-Type': 'application/json',
         ...backendAuthHeader('higress-gateway', endpoint),
@@ -234,7 +235,7 @@ async function checkHigressGateway(endpoint: string | undefined) {
       state,
       httpStatus: res.status,
       ...(state === 'unreachable'
-        ? { error: 'AI route /v1/chat/completions not proxied (HTTP 404)' }
+        ? { error: $t('app.api.agentteams.infrastructure.route.checkHigressGateway.1') }
         : {}),
     };
   } catch (error) {
@@ -242,7 +243,7 @@ async function checkHigressGateway(endpoint: string | undefined) {
       configured: true,
       endpoint,
       state: 'unreachable' as const,
-      error: error instanceof Error ? error.message : 'Unknown error',
+      error: error instanceof Error ? error.message : $t('app.api.agentteams.infrastructure.route.checkHigressGateway.2'),
     };
   }
 }

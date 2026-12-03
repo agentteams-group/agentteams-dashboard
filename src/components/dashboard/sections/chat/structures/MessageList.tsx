@@ -16,6 +16,7 @@ import type { ChatExecutionControl } from '@/lib/group-execution';
 import { buildAnswerContent } from '../confirmation-reply';
 import type { WorkerSessionState } from '@/lib/worker-session-state';
 import { CHAT_COLUMN_CLASS } from '../layout';
+import { $t } from '@/lib/i18n';
 
 /**
  * System notice rendered inline in the message stream (rate-limit / send
@@ -48,10 +49,10 @@ function SystemNoticeItem({
     notice.autoRetry && notice.retryAfterMs ? notice.retryAfterMs : 0
   );
 
-  // f4-2: notice 对象来自 useState 数组（useOutboundMessages），身份稳定；
-  // onRetry 却随父级每次重渲染经 useMutation 对象链换新引用。倒计时 effect 若
-  // 把 onRetry 放进 deps，活动房间（流式输出 / typing 持续重渲染）里 start 会
-  // 被反复重置、倒计时永远走不完——用 ref 固定最新回调，deps 收敛到 [notice, canRetry]。
+  // f4-2: the notice object comes from a useState array (useOutboundMessages) and has stable identity;
+  // onRetry, however, gets a new reference through the useMutation object chain on every parent re-render. If the countdown effect
+  // put onRetry in deps, start would be reset repeatedly in an active room (continuous re-renders from streaming output / typing)
+  // and the countdown would never finish: pin the latest callback with a ref and narrow deps to [notice, canRetry].
   const onRetryRef = useRef(onRetry);
   useEffect(() => {
     onRetryRef.current = onRetry;
@@ -92,15 +93,15 @@ function SystemNoticeItem({
           disabled={!canRetry}
           onClick={() => onRetry(notice)}
           className="shrink-0 inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-foreground/10 transition-colors"
-          title="重新发送"
+          title={$t('components.dashboard.sections.chat.structures.MessageList.SystemNoticeItem.1')}
         >
           <RotateCcw className="w-3 h-3" />
-          重试
+          {$t('components.dashboard.sections.chat.structures.MessageList.SystemNoticeItem.2')}
         </button>
         <button
           onClick={() => onDismiss(notice)}
           className="shrink-0 rounded p-0.5 hover:bg-foreground/10 transition-colors"
-          title="关闭"
+          title={$t('components.dashboard.sections.chat.structures.MessageList.SystemNoticeItem.3')}
         >
           <X className="w-3 h-3" />
         </button>
@@ -200,7 +201,7 @@ interface MessageListProps {
  * Imperative handle exposed to ChatRoom. Everything from ScrollPanelHandle is
  * forwarded verbatim; scrollToEvent adds a jump in the TIMELINE index space
  * (the same items the panel renders, including the unread-divider splice), so
- * reply / search定位 land on the target message instead of one row off (f5-1).
+ * reply / search-locate land on the target message instead of one row off (f5-1).
  */
 export interface MessageListHandle extends ScrollPanelHandle {
   /** Jump to the first timeline item matching id/eventId/sourceEventIds. Returns false when not found. */
@@ -305,7 +306,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
     if (isFetchingNextPage) {
       return (
         <div className={`mx-auto flex w-full ${CHAT_COLUMN_CLASS} justify-center px-4 py-2`}>
-          <span className="text-xs text-muted-foreground animate-pulse">正在加载更早的消息...</span>
+          <span className="text-xs text-muted-foreground animate-pulse">{$t('components.dashboard.sections.chat.structures.MessageList.MessageList.1')}</span>
         </div>
       );
     }
@@ -316,7 +317,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
             onClick={onLoadMore}
             className="text-xs text-muted-foreground hover:text-foreground transition-colors"
           >
-            加载更早消息
+            {$t('components.dashboard.sections.chat.structures.MessageList.MessageList.2')}
           </button>
         </div>
       );
@@ -324,7 +325,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
     if (grouped.length > 0) {
       return (
         <div className={`mx-auto flex w-full ${CHAT_COLUMN_CLASS} justify-center px-4 py-2`}>
-          <span className="text-xs text-muted-foreground/60">已经到最早的消息了</span>
+          <span className="text-xs text-muted-foreground/60">{$t('components.dashboard.sections.chat.structures.MessageList.MessageList.3')}</span>
         </div>
       );
     }
@@ -374,8 +375,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
             <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
               <MessageSquare className="w-6 h-6 text-muted-foreground/60" />
             </div>
-            <p className="text-sm">还没有消息</p>
-            <p className="text-xs">发送第一条消息开始对话</p>
+            <p className="text-sm">{$t('components.dashboard.sections.chat.structures.MessageList.MessageList.4')}</p>
+            <p className="text-xs">{$t('components.dashboard.sections.chat.structures.MessageList.MessageList.5')}</p>
           </div>
         }
       />

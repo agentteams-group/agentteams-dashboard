@@ -32,6 +32,7 @@ import {
   REQUIRED_BACKENDS,
   type BackendName,
 } from './backend-names';
+import { $t } from '@/lib/i18n';
 
 export { BACKEND_NAMES, EMBEDDED_DEFAULTS, REQUIRED_BACKENDS, type BackendName };
 
@@ -60,23 +61,23 @@ loadFs().catch(() => {
   /* jsdom etc.: readConfigSync returns null, async writers throw at call time */
 });
 
-/** 每地址覆盖凭据（对齐工作台插件 config_entries.AuthEntry）：
- * - basic → 公网网关 Basic 门（Caddy 等）
- * - bearer → 网关 API key 门（Higress 等），即 Bearer token
- * 无 auth 的条目 = 用服务自身认证（controller token / matrix token /
- * SGLang 无鉴权）。MinIO 例外：S3 请求用 Access Key/Secret Key 签名
- * （AGENTTEAMS_FS_ACCESS_KEY / AGENTTEAMS_FS_SECRET_KEY），不是
- * Authorization 的 Basic/Bearer，因此不在本表语义内。 */
+/** Per-address override credentials (aligned with the workbench plugin's config_entries.AuthEntry):
+ * - basic → public gateway Basic gate (Caddy etc.)
+ * - bearer → gateway API key gate (Higress etc.), i.e. Bearer token
+ * An entry without auth = use the service's own authentication (controller token / matrix token /
+ * SGLang without auth). MinIO exception: S3 requests are signed with Access Key/Secret Key
+ * (AGENTTEAMS_FS_ACCESS_KEY / AGENTTEAMS_FS_SECRET_KEY), not
+ * Authorization Basic/Bearer, so it is outside the semantics of this table. */
 export type BackendAuth =
   | { type: 'basic'; username: string; password: string }
   | { type: 'bearer'; token: string };
 
-/** 地址条目：字符串（服务自身认证，内网默认形态）或 {url, auth?}（显式
- * 覆盖凭据）。与插件同构，语义不得简化成「只是一个 URL」。 */
+/** Address entry: a string (service's own auth, the default intranet form) or {url, auth?} (explicit
+ * override credentials). Same structure as the plugin; semantics must not be reduced to "just a URL". */
 export type AddressEntry = string | { url: string; auth?: BackendAuth };
 
-/** 脱敏占位符（与插件 "***" 同源）：回传浏览器的秘密字段、以及用户留空
- * 提交时的「保持不变」信号。 */
+/** Redaction placeholder (same origin as the plugin's "***"): secret fields sent back to the browser, and the
+ * "keep unchanged" signal when the user submits them blank. */
 export const REDACTED_SECRET = '***';
 
 export interface BackendAddrs {
@@ -86,16 +87,16 @@ export interface BackendAddrs {
 
 const ADDRESS_SLOTS = ['internal', 'external'] as const;
 
-/** 地址条目 → URL 字符串（str 原样；对象取 .url；其他 → ''）。所有按
- * 后端名解析 URL 的调用点都经这里，不各自读 .internal/.external。 */
+/** Address entry → URL string (str as-is; object takes .url; others → ''). Every call site that resolves a URL by
+ * backend name goes through here instead of reading .internal/.external itself. */
 export function addressUrl(entry: AddressEntry | undefined | null): string {
   if (typeof entry === 'string') return entry.trim();
   if (entry && typeof entry === 'object' && typeof entry.url === 'string') return entry.url.trim();
   return '';
 }
 
-/** 凭据归一（插件 _normalize_auth 语义）：basic 需 username+password，
- * bearer 需 token；空串与脱敏占位 '***' 视为未填（不写盘、不回填）。 */
+/** Credential normalization (plugin _normalize_auth semantics): basic needs username+password,
+ * bearer needs token; empty strings and the redaction placeholder '***' count as unfilled (not written to disk, not filled back). */
 function normalizeAuth(raw: unknown): BackendAuth | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const a = raw as Record<string, unknown>;
@@ -114,12 +115,12 @@ function normalizeAuth(raw: unknown): BackendAuth | null {
   return null;
 }
 
-/** 地址条目归一：string → 归一化 URL；对象要求 url 通过 normalizeHttpUrl +
- * isHttpUrl，凭据不完整则塌回纯 URL 条目（诚实：不落半个凭据，且配置文件
- * 的规范形态 = 服务自身认证就是字符串）。
- * 落盘值必须带协议：无协议的 `host:port` 在保存前已由
- * backend-url-resolve 解析成确定的 http(s) URL（https 优先），读盘时不再
- * 猜测协议——这里丢掉无协议条目，免得候选表里出现不可拨号的地址。 */
+/** Address entry normalization: string → normalized URL; an object requires url to pass normalizeHttpUrl +
+ * isHttpUrl, and incomplete credentials collapse to a URL-only entry (honest: never persist half a credential, and the
+ * canonical config-file form of service's own auth is a string).
+ * Persisted values must include a scheme: a scheme-less `host:port` has already been resolved before saving by
+ * backend-url-resolve into a definite http(s) URL (https first), and reading from disk no longer
+ * guesses the scheme: scheme-less entries are dropped here so the candidate table has no undialable addresses. */
 function normalizeEntry(raw: unknown): AddressEntry | undefined {
   if (typeof raw === 'string') {
     const url = normalizeHttpUrl(raw);
@@ -133,11 +134,11 @@ function normalizeEntry(raw: unknown): AddressEntry | undefined {
   return auth ? { url, auth } : url;
 }
 
-/** 保存合并（插件 merge_address_entries 语义，按槽位位置配对）：
- * - 新条目 = 字符串 → 原样（显式降级为服务自身认证，丢弃旧凭据）；
- * - 对象无 auth / type 非 basic|bearer → 同样丢弃旧凭据，存纯 URL；
- * - 秘密字段为空或 '***' → 继承旧条目同类型同名字段（脱敏回传 = 保持不变）；
- * - 继承后凭据仍不完整 → 降级为纯 URL 条目（插件同语义）。 */
+/** Save merge (plugin merge_address_entries semantics, paired by slot position):
+ * - new entry = string → as-is (explicit downgrade to service's own auth, discarding old credentials);
+ * - object without auth / type not basic|bearer → also discard old credentials, store URL only;
+ * - secret field empty or '***' → inherit the same-type, same-name field of the old entry (redacted echo = keep unchanged);
+ * - credentials still incomplete after inheriting → downgrade to a URL-only entry (same as the plugin). */
 export function mergeAddressEntry(
   oldEntry: AddressEntry | undefined,
   newEntry: unknown,
@@ -177,8 +178,8 @@ export function mergeAddressEntry(
   return token && token !== REDACTED_SECRET ? { url, auth: { type: 'bearer', token } } : url;
 }
 
-/** 读取脱敏（插件 redact）：秘密字段一律 '***'，username 保留（非机密，
- * 前端回显）；无凭据条目回传字符串或 {url}——明文凭据永不出服务端。 */
+/** Read redaction (plugin redact): secret fields are always '***', username is kept (not secret,
+ * echoed by the frontend); entries without credentials return a string or {url}: plaintext credentials never leave the server. */
 export function redactAddressEntry(entry: AddressEntry | undefined): AddressEntry | undefined {
   if (entry === undefined) return undefined;
   if (typeof entry === 'string') return entry;
@@ -209,8 +210,8 @@ export function redactBackends(
   return out;
 }
 
-/** 地址模式（对齐工作台插件）：auto=内网优先并自动回退外网；lan=只用内网；
- * wan=只用外网。固定档失败不静默切换（与插件 _pinned_note 同语义）。 */
+/** Address mode (aligned with the workbench plugin): auto = intranet first with automatic fallback to external; lan = intranet only;
+ * wan = external only. A pinned mode that fails does not switch silently (same semantics as the plugin's _pinned_note). */
 export type AddressMode = 'auto' | 'lan' | 'wan';
 export const ADDRESS_MODES: AddressMode[] = ['auto', 'lan', 'wan'];
 
@@ -233,27 +234,27 @@ async function tokenFilePath(): Promise<string> {
 // URL validation
 // ---------------------------------------------------------------------------
 
-/** 无 `//` 的 scheme（ws:/javascript: 等）：规范形态就是原样，交由
- * isHttpUrl 拒绝；它们与 `host:port` 的区分只靠已知前缀表（`localhost:8090`
- * 里的 `localhost:` 是主机名，不是协议）。 */
+/** Schemes without `//` (ws:/javascript: etc.): the canonical form is the input itself, left for
+ * isHttpUrl to reject; only a known-prefix table distinguishes them from `host:port` (the `localhost:` in `localhost:8090`
+ * is a hostname, not a scheme). */
 const NON_HTTP_SCHEME = /^(ws|wss|ftp|ftps|file|data|mailto|javascript|blob):/i;
 
-/** 是否带 scheme（`http://`、`ftp://`、`javascript:` …）。无协议的用户输入
- * （异地部署常用的 `host:port`）返回 false —— 协议由 backend-url-resolve 的
- * 探测决定（https 优先），这里不再擅自补 `http://`。 */
+/** Whether there is a scheme (`http://`, `ftp://`, `javascript:` …). Scheme-less user input
+ * (`host:port`, common for remote deployments) returns false: the scheme is decided by backend-url-resolve's
+ * probe (https first); `http://` is no longer added here on our own. */
 export function hasScheme(value: string | undefined | null): boolean {
   const raw = typeof value === 'string' ? value.trim() : '';
   if (!raw) return false;
   return /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(raw) || NON_HTTP_SCHEME.test(raw);
 }
 
-/** 地址规范化：
- * - 空串原样；
- * - 已带 http/https → 保留协议、去尾斜杠；
- * - 无协议 → 原样返回 `host:port[/path]`（去尾斜杠），**不补 http://**：
- *   TLS 端口存成 http 会被 nginx 以 400 拒绝（plain HTTP request was sent to
- *   HTTPS port），协议由 backend-url-resolve 探测决定；
- * - 其它 scheme（ws:/javascript: 等）原样返回，交由 isHttpUrl 拒绝。 */
+/** Address normalization:
+ * - empty string as-is;
+ * - already has http/https → keep the scheme, strip trailing slash;
+ * - no scheme → return `host:port[/path]` as-is (strip trailing slash), **without adding http://**:
+ *   a TLS port stored as http is rejected by nginx with 400 (plain HTTP request was sent to
+ *   HTTPS port); the scheme is decided by the backend-url-resolve probe;
+ * - other schemes (ws:/javascript: etc.) returned as-is, left for isHttpUrl to reject. */
 export function normalizeHttpUrl(value: string | undefined | null): string {
   const raw = typeof value === 'string' ? value.trim() : '';
   if (!raw) return '';
@@ -373,7 +374,7 @@ export function normalizeConfig(parsed: unknown): DashboardConfig | null {
     const entry = candidate.backends[name];
     if (!entry || typeof entry !== 'object') continue;
     const out: BackendAddrs = {};
-    // 槽位条目：string（服务自身认证）或 {url, auth?}——两种形态同一归一。
+    // Slot entry: string (service's own auth) or {url, auth?}: both forms get the same normalization.
     const internal = normalizeEntry(entry.internal);
     const external = normalizeEntry(entry.external);
     if (internal) out.internal = internal;
@@ -462,7 +463,7 @@ export async function updateConfig(
   // Per-address credentials (plugin merge_address_entries parity): the pair
   // is matched by SLOT position — a basic/bearer secret that is empty or the
   // '***' redaction placeholder inherits the saved secret of the same slot
-  // and type, and an explicit 服务自身认证 entry (plain string) drops it.
+  // and type, and an explicit service's-own-auth entry (plain string) drops it.
   const existingCfg = readConfigSync();
   const existing = existingCfg?.backends ?? {};
   const merged: DashboardConfig['backends'] = { ...existing };
@@ -518,7 +519,7 @@ export function backendCandidates(name: BackendName, config: DashboardConfig | n
   const mode = config?.addressMode ?? 'auto';
   if (mode !== 'wan') add(addressUrl(config?.backends[name]?.internal));
   if (mode !== 'lan') add(addressUrl(config?.backends[name]?.external));
-  // 固定档下没有匹配槽位 → 仍给 env 兜底（env 是部署级默认，不是“另一条链路”）。
+  // No matching slot under a pinned mode → still give the env fallback (env is the deployment-level default, not "another link").
   if (out.length === 0) add(envAddr(name));
   else if (mode === 'auto') add(envAddr(name));
   return out;
@@ -600,8 +601,8 @@ export function orderedCandidates(name: BackendName): string[] {
 // auth_for_url / headers_with_auth / build_auth_map)
 // ---------------------------------------------------------------------------
 
-/** 凭据反查归一：去 http(s):// 前缀 + 去尾斜杠（两侧同口径）。scheme 无关
- * → 同一个地址条目的 http/https 候选变体命中同一份凭据（插件 X1c）。 */
+/** Normalization for credential lookup: strip the http(s):// prefix + trailing slash (same basis on both sides). Scheme-independent
+ * → http/https candidate variants of one address entry hit the same credential (plugin X1c). */
 function authMatchKey(value: string): string {
   return value.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
 }
@@ -613,7 +614,7 @@ function toBase64(value: string): string {
   return btoa(binary);
 }
 
-/** 权威凭据表：全仓唯一出处；拨号点只调 backendAuthHeader，不各写各的。 */
+/** Authoritative credential table: the single source in the repo; dial sites only call backendAuthHeader rather than each writing their own. */
 export function authForUrl(name: BackendName, url: string): BackendAuth | null {
   const addrs = readConfigSync()?.backends[name];
   if (!addrs) return null;
@@ -629,7 +630,7 @@ export function authForUrl(name: BackendName, url: string): BackendAuth | null {
   return null;
 }
 
-/** 凭据 → Authorization 头（无凭据 → {}）。只动 Authorization 一个头。 */
+/** Credential → Authorization header (no credential → {}). Only the Authorization header is touched. */
 export function authHeaderFor(auth: BackendAuth | null | undefined): Record<string, string> {
   if (!auth) return {};
   if (auth.type === 'basic') {
@@ -638,9 +639,9 @@ export function authHeaderFor(auth: BackendAuth | null | undefined): Record<stri
   return { Authorization: `Bearer ${auth.token}` };
 }
 
-/** 请求层：该后端地址的覆盖凭据头（无 → {}）。
- * 命中时整体替换 Authorization（网关 Basic/API key 门 = 服务前的门，与
- * 插件 headers_with_auth 同语义）。凭据只进请求头：不写日志、不回传浏览器。 */
+/** Request layer: override credential header for this backend address (none → {}).
+ * On a hit it replaces Authorization entirely (gateway Basic/API key gate = the gate in front of the service, same as
+ * the plugin's headers_with_auth). Credentials only go into request headers: never logged, never sent back to the browser. */
 export function backendAuthHeader(name: BackendName, url: string): Record<string, string> {
   return authHeaderFor(authForUrl(name, url));
 }
@@ -795,21 +796,21 @@ export interface ProbeRow {
   httpOk: boolean;
   ms: number | null;
   detail: string;
-  /** 用户填写的原始地址（仅当省略协议、由 backend-url-resolve 解析后才带；
-   * UI 用它把输入框回填成解析结果）。 */
+  /** Raw address entered by the user (only present when the scheme was omitted and resolved by backend-url-resolve;
+   * the UI uses it to fill the input back with the resolved result). */
   resolvedFrom?: string;
 }
 
 // ---------------------------------------------------------------------------
 // Error classification (port of plugin selfcheck._classify_error)
 //
-// Three-layer semantics: "TLS 证书错误" is reserved for certificate
+// Three-layer semantics: "TLS certificate error" is reserved for certificate
 // verification failures; a handshake interruption is NOT a certificate error
 // (often a middlebox / fake-ip).
 // ---------------------------------------------------------------------------
 
 export function classifyProbeError(err: unknown, timedOut: boolean): string {
-  if (timedOut) return '连接超时（网络慢或地址不可达）';
+  if (timedOut) return $t('lib.backend-config.classifyProbeError.1');
   // undici wraps the real error in `TypeError: fetch failed` — walk the cause
   // chain collecting codes and messages.
   const codes: string[] = [];
@@ -823,37 +824,37 @@ export function classifyProbeError(err: unknown, timedOut: boolean): string {
   }
   const msg = messages.join(' | ');
   if (codes.includes('ENOTFOUND') || codes.includes('EAI_AGAIN') || /getaddrinfo|ENOTFOUND/i.test(msg)) {
-    return 'DNS 解析失败 — 检查域名拼写或内网 IP';
+    return $t('lib.backend-config.classifyProbeError.2');
   }
-  if (codes.includes('ECONNREFUSED')) return '连接被拒绝 — 端口未开放或服务未启动（公网地址若确认端口开放，亦可能为中间盒/DPI RST 拦截）';
-  if (codes.includes('ETIMEDOUT')) return '连接超时（网络慢或地址不可达）';
+  if (codes.includes('ECONNREFUSED')) return $t('lib.backend-config.classifyProbeError.3');
+  if (codes.includes('ETIMEDOUT')) return $t('lib.backend-config.classifyProbeError.4');
   if (
     /CERTIFICATE_VERIFY_FAILED|certificate verify failed|certificate has expired|certificate is not yet valid|self[- ]signed|unable to verify the first certificate|unable to get local issuer|UNABLE_TO_VERIFY_LEAF_SIGNATURE/i.test(msg)
   ) {
-    return 'TLS 证书校验失败 — 证书不受信任（自签/过期/链不完整）';
+    return $t('lib.backend-config.classifyProbeError.5');
   }
   if (codes.includes('EPROTO') || /TLS|SSL|wrong version number|unexpected eof|handshake/i.test(msg)) {
-    return `TLS 握手失败（加密协商被中断）— 常见于：部署机代理/中间盒拦截、DNS 解析到非公网 IP（fake-ip）、服务端协议不匹配｜detail: ${msg.slice(0, 220)}`;
+    return $t('lib.backend-config.classifyProbeError.6', msg.slice(0, 220));
   }
   if (codes.includes('ECONNRESET') || codes.includes('EPIPE') || /socket hang up/i.test(msg)) {
-    return '连接被重置(RST) — 常见于：中间盒/DPI 拦截（SNI+TLS 栈指纹）、服务端主动断开、网络不稳定';
+    return $t('lib.backend-config.classifyProbeError.7');
   }
-  return `连接失败: ${msg.slice(0, 120) || 'unknown error'}`;
+  return $t('lib.backend-config.classifyProbeError.8', msg.slice(0, 120) || 'unknown error');
 }
 
 // Non-public address segments (port of plugin _FAKE_IP_HINTS): when DNS is
 // hijacked by a proxy, resolution lands in these ranges and the visible error
 // looks like a TLS failure while the root cause is on the deployment host.
 const IP_SEGMENT_HINTS: Array<{ match: (_ip: string) => boolean; label: string }> = [
-  { match: (ip) => ip.startsWith('198.18.') || ip.startsWith('198.19.'), label: 'fake-ip 段（代理/Clash 常用，非公网）' },
+  { match: (ip) => ip.startsWith('198.18.') || ip.startsWith('198.19.'), get label() { return $t('lib.backend-config.IP_SEGMENT_HINTS.1'); } },
   {
     match: (ip) => ip.startsWith('::ffff:198.18.') || ip.startsWith('::ffff:198.19.'),
-    label: 'fake-ip 段（v4 映射，代理 DNS 劫持典型）',
+    get label() { return $t('lib.backend-config.IP_SEGMENT_HINTS.2'); },
   },
-  { match: (ip) => ip.startsWith('fdfe:') || ip.startsWith('fc') || ip.startsWith('fd'), label: 'IPv6 ULA 私有段（非公网）' },
+  { match: (ip) => ip.startsWith('fdfe:') || ip.startsWith('fc') || ip.startsWith('fd'), get label() { return $t('lib.backend-config.IP_SEGMENT_HINTS.3'); } },
   {
     match: (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|169\.254\.)/.test(ip),
-    label: '内网/保留段（非公网）',
+    get label() { return $t('lib.backend-config.IP_SEGMENT_HINTS.4'); },
   },
 ];
 
@@ -871,12 +872,12 @@ export async function resolveIpHint(url: string): Promise<string> {
       const labels = [
         ...new Set(ips.map((ip) => IP_SEGMENT_HINTS.find((h) => h.match(ip))?.label).filter((l): l is string => !!l)),
       ];
-      return labels.length > 0 ? labels.join('；') : '';
+      return labels.length > 0 ? labels.join($t('lib.backend-config.describe.1')) : '';
     };
     // IP literal: no DNS involved — only state the segment.
     if (net.isIP(host) !== 0) {
       const note = describe([host]);
-      return note ? `该 IP 属于${note}` : '';
+      return note ? $t('lib.backend-config.resolveIpHint.1', note) : '';
     }
     const dns = await import('node:dns');
     const infos = await dns.promises.lookup(host, { all: true });
@@ -884,7 +885,7 @@ export async function resolveIpHint(url: string): Promise<string> {
     if (ips.length === 0) return '';
     const note = describe(ips);
     if (!note) return '';
-    return `解析到 ${ips.join('/')} — ${note}：域名部署机的 DNS 可能被代理劫持，检查系统代理/DNS 设置（服务端证书本身可能没问题）`;
+    return $t('lib.backend-config.resolveIpHint.2', ips.join('/'), note);
   } catch {
     return '';
   }
@@ -906,16 +907,16 @@ async function probeFetchWithVettedRedirects(url: string, init: RequestInit, max
     if (!location || hop >= maxHops) return res;
     const next = new URL(location, current).toString();
     if (!isTestTargetAllowed(next)) {
-      throw new Error(`probe redirect refused: target host "${new URL(next).hostname}" not allowed`);
+      throw new Error($t('lib.backend-config.probeFetchWithVettedRedirects.1', new URL(next).hostname));
     }
     current = next;
   }
 }
 
-/** 探测用凭据头：草稿凭据（未保存的表单值）优先——设置页「测试」必须能
- * 量到门后地址的真实可达性，否则填了 Basic 账号密码也永远停在 401。
- * 草稿凭据不完整或带 '***'（已存秘密的回显占位）时不算凭据：回落到该地址
- * 已存的凭据，绝不把占位符当密码发出去。 */
+/** Credential header for probing: draft credentials (unsaved form values) take priority: the settings page "Test" must be able
+ * to measure real reachability of an address behind a gate, otherwise it stays at 401 even with Basic username/password filled in.
+ * Draft credentials that are incomplete or contain '***' (echo placeholder for a stored secret) do not count: fall back to the
+ * credentials already stored for the address, and never send the placeholder as a password. */
 function probeAuthHeaders(
   name: BackendName,
   url: string,
@@ -941,10 +942,10 @@ async function probeOnce(
       signal: controller.signal,
       headers: {
         ...(spec.body ? { 'content-type': 'application/json' } : {}),
-        // 逐地址覆盖凭据：门后（公网 Basic 门 / API key 门）的后端不带凭据探测
-        // 会停在 401/403（httpOk=false），永远进不了 effective 选举，设置页的
-        // 「当前生效」就永远空着。MinIO 用 Access Key/Secret Key（S3 签名），
-        // 不在这套 Authorization 语义里 —— 显式跳过。
+        // Per-address override credentials: a backend behind a gate (public Basic gate / API key gate) probed without them
+        // stops at 401/403 (httpOk=false) and never makes the effective election, leaving the settings page
+        // "currently effective" forever empty. MinIO uses Access Key/Secret Key (S3 signing),
+        // outside these Authorization semantics: explicitly skipped.
         ...(name === 'minio' ? {} : probeAuthHeaders(name, url, draftAuth)),
       },
       body: spec.body,
@@ -952,14 +953,14 @@ async function probeOnce(
     const latencyMs = Date.now() - startedAt;
     if (name === 'higress-gateway' && res.status === 404) {
       // 404 = the gateway answered, but the AI route is missing.
-      return { ok: true, httpOk: false, status: 404, latencyMs, error: '网关在线，AI 路由缺失（HTTP 404）' };
+      return { ok: true, httpOk: false, status: 404, latencyMs, error: $t('lib.backend-config.probeOnce.1') };
     }
     return { ok: true, httpOk: res.status < 400, status: res.status, latencyMs };
   } catch (err) {
     const timedOut = err instanceof Error && err.name === 'AbortError';
     let error = classifyProbeError(err, timedOut);
     const hint = await resolveIpHint(url);
-    if (hint) error = `${error}｜${hint}`;
+    if (hint) error = $t('lib.backend-config.probeOnce.2', error, hint);
     return { ok: false, httpOk: false, latencyMs: Date.now() - startedAt, error };
   } finally {
     clearTimeout(timeout);
@@ -981,20 +982,20 @@ export async function probeBackend(
 }
 
 /** Convert a probe result into a UI row (plugin config_test row semantics).
- * `resolvedFrom` 只在地址是「无协议输入 → 解析结果」时传入（不同的原值）。 */
+ * `resolvedFrom` is passed only when the address came from "scheme-less input → resolved result" (a different original value). */
 export function toProbeRow(url: string, r: ProbeResult, resolvedFrom?: string): ProbeRow {
   const resolved = resolvedFrom && resolvedFrom !== url ? { resolvedFrom } : {};
   if (r.ok) {
     const detail =
       r.error ??
       (r.httpOk
-        ? `HTTP ${r.status}，正常`
+        ? $t('lib.backend-config.toProbeRow.1', r.status)
         : r.status === 401 || r.status === 403
-          ? `已连通，HTTP ${r.status}（需鉴权）`
-          : `已连通，HTTP ${r.status}（状态异常）`);
+          ? $t('lib.backend-config.toProbeRow.2', r.status)
+          : $t('lib.backend-config.toProbeRow.3', r.status));
     return { url, ok: true, httpOk: r.httpOk, ms: r.latencyMs, detail, ...resolved };
   }
-  return { url, ok: false, httpOk: false, ms: null, detail: r.error ?? '不可达', ...resolved };
+  return { url, ok: false, httpOk: false, ms: null, detail: r.error ?? $t('lib.backend-config.toProbeRow.4'), ...resolved };
 }
 
 // ---------------------------------------------------------------------------

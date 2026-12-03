@@ -24,6 +24,7 @@ import { PERMISSION_LABELS, PERMISSION_LEVELS } from './human-types';
 import { MemberPicker } from '../shared/member-picker';
 import { TeamAccessField, type TeamCandidateSource } from './team-access-field';
 import { InfoTip } from '@/components/dashboard/info-tip';
+import { $t } from '@/lib/i18n';
 
 export function parseNameList(value: string): string[] {
   return value
@@ -45,8 +46,8 @@ function toDraft(human: HumanResponse | null): HumanEditDraft {
   return {
     displayName: human?.displayName ?? '',
     email: human?.email ?? '',
-    // 无级别时默认 2（团队成员）——与 controller/插件默认一致（不是 1：
-    // 1 = 管理员，默认给最高权限是错的）。
+    // Default 2 (team member) without a level, consistent with controller/plugin defaults (not 1:
+    // 1 = admin, defaulting to the highest permission is wrong).
     permissionLevel: (human?.permissionLevel ?? 2) as 1 | 2 | 3,
     accessibleTeams: (human?.accessibleTeams ?? []).join(', '),
     accessibleWorkers: (human?.accessibleWorkers ?? []).join(', '),
@@ -100,7 +101,7 @@ export function HumanEditDialog({
   human: HumanResponse | null;
   teams: string[];
   workers: string[];
-  /** 团队候选来源（含加载/失败态）；缺省时只用 teams 列表。 */
+  /** Team candidate source (with loading/failed state); defaults to just the teams list. */
   teamSource?: TeamCandidateSource;
   isPending: boolean;
   onOpenChange: (_open: boolean) => void;
@@ -116,7 +117,7 @@ export function HumanEditDialog({
 
   // Client-side pre-flight for the server's dangling-reference rejection
   // (#1209: missing team/worker → 400 named) — surface it before submit.
-  // 团队列表读不到时不做悬空判定（不能把"列表不完整"当成"团队不存在"）。
+  // No dangling check when the team list cannot be read (an "incomplete list" is not "team does not exist").
   const teamCandidates = teamSource ?? { names: teams };
   const missingTeams =
     teamCandidates.isLoading || teamCandidates.isError
@@ -130,20 +131,20 @@ export function HumanEditDialog({
     <Dialog open={!!human} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-w-[95vw] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>编辑 Human - {human?.name}</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.humans.human-edit-dialog.HumanEditDialog.1')}{human?.name}</DialogTitle>
         </DialogHeader>
         {human && (
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>显示名称</Label>
+              <Label>{$t('components.dashboard.sections.humans.human-edit-dialog.HumanEditDialog.2')}</Label>
               <Input
                 value={draft.displayName}
                 onChange={(e) => setDraft({ ...draft, displayName: e.target.value })}
-                placeholder="用户显示名称"
+                placeholder={$t('components.dashboard.sections.humans.human-edit-dialog.HumanEditDialog.3')}
               />
             </div>
             <div className="space-y-2">
-              <Label>邮箱</Label>
+              <Label>{$t('components.dashboard.sections.humans.human-edit-dialog.HumanEditDialog.4')}</Label>
               <Input
                 value={draft.email}
                 onChange={(e) => setDraft({ ...draft, email: e.target.value })}
@@ -152,9 +153,9 @@ export function HumanEditDialog({
             </div>
             <div className="space-y-2">
               <div className="flex items-center gap-1">
-                <Label>权限等级</Label>
-                <InfoTip label="权限等级说明">
-                  L1 = 管理员（Controller 管理员 token；Matrix 登录获得 L2）
+                <Label>{$t('components.dashboard.sections.humans.human-edit-dialog.HumanEditDialog.5')}</Label>
+                <InfoTip label={$t('components.dashboard.sections.humans.human-edit-dialog.HumanEditDialog.6')}>
+                  {$t('components.dashboard.sections.humans.human-edit-dialog.HumanEditDialog.7')}
                 </InfoTip>
               </div>
               <Select
@@ -174,7 +175,7 @@ export function HumanEditDialog({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="human-edit-teams">可访问团队（留空 = 清空）</Label>
+              <Label htmlFor="human-edit-teams">{$t('components.dashboard.sections.humans.human-edit-dialog.HumanEditDialog.8')}</Label>
               <TeamAccessField
                 triggerId="human-edit-teams"
                 selected={parseNameList(draft.accessibleTeams)}
@@ -188,7 +189,7 @@ export function HumanEditDialog({
               />
             </div>
             <div className="space-y-2">
-              <Label>可访问 Workers（留空 = 清空）</Label>
+              <Label>{$t('components.dashboard.sections.humans.human-edit-dialog.HumanEditDialog.9')}</Label>
               <MemberPicker
                 options={workers.map((worker) => ({ value: worker, label: worker }))}
                 selected={parseNameList(draft.accessibleWorkers)}
@@ -208,20 +209,20 @@ export function HumanEditDialog({
                       .join(', '),
                   })
                 }
-                placeholder="选择 Worker 添加…"
+                placeholder={$t('components.dashboard.sections.humans.human-edit-dialog.HumanEditDialog.10')}
               />
               {missingWorkers.length > 0 && (
                 <p className="text-xs text-destructive">
-                  以下 Workers 不存在：{missingWorkers.join('、')}（服务端拒绝悬空引用，请核对后再保存）
+                  {$t('components.dashboard.sections.humans.human-edit-dialog.HumanEditDialog.12', missingWorkers.join($t('components.dashboard.sections.humans.human-edit-dialog.HumanEditDialog.11')))}
                 </p>
               )}
             </div>
             <div className="space-y-2">
-              <Label>备注</Label>
+              <Label>{$t('components.dashboard.sections.humans.human-edit-dialog.HumanEditDialog.13')}</Label>
               <Textarea
                 value={draft.note}
                 onChange={(e) => setDraft({ ...draft, note: e.target.value })}
-                placeholder="备注（可选）"
+                placeholder={$t('components.dashboard.sections.humans.human-edit-dialog.HumanEditDialog.14')}
                 rows={2}
               />
             </div>
@@ -229,7 +230,7 @@ export function HumanEditDialog({
         )}
         <DialogFooter>
           <Button variant="outline" className="min-h-11" onClick={() => onOpenChange(false)}>
-            取消
+            {$t('components.dashboard.sections.humans.human-edit-dialog.HumanEditDialog.15')}
           </Button>
           <Button
             className="min-h-11"
@@ -238,7 +239,7 @@ export function HumanEditDialog({
               !hasChanges || missingTeams.length > 0 || missingWorkers.length > 0 || isPending
             }
           >
-            {isPending ? '保存中...' : '保存'}
+            {isPending ? $t('components.dashboard.sections.humans.human-edit-dialog.HumanEditDialog.16') : $t('components.dashboard.sections.humans.human-edit-dialog.HumanEditDialog.17')}
           </Button>
         </DialogFooter>
       </DialogContent>

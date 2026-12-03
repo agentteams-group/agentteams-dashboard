@@ -1,3 +1,4 @@
+import { $t } from '@/lib/i18n';
 /** Matrix transport contract shared by the six Harness adapters. */
 export const RUNTIME_APPROVAL_KEY = 'org.agentteams.approval';
 export interface RuntimeApproval {
@@ -35,7 +36,7 @@ export function parseRuntimeApproval(value: unknown): RuntimeApproval | undefine
 export function runtimeApprovalPayload(data: RuntimeApproval): Record<string, unknown> {
   const id = data.request_id;
   const replies = data.reply_format === 'com.agentteams.answer'
-    ? [`批准请求 ${id}`, `拒绝请求 ${id}`]
+    ? [$t('lib.runtime-approval.runtimeApprovalPayload.1', id), $t('lib.runtime-approval.runtimeApprovalPayload.2', id)]
     : data.runtime === 'codex'
     ? [`/approve ${id} ${data.context_id}`, `/reject ${id} ${data.context_id}`]
     : data.runtime === 'openclaw'

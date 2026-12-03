@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createMinioClient } from '@/lib/minio-client';
 import { enforceLevelOnlyRbac } from '@/lib/server-auth';
 import { isSensitiveObjectKey } from '@/lib/sensitive-files';
+import { $t } from '@/lib/i18n';
 
 const PRESIGN_EXPIRY_SECONDS = 15 * 60;
 
@@ -12,14 +13,14 @@ export async function GET(request: NextRequest) {
   const key = request.nextUrl.searchParams.get('key') || '';
 
   if (!bucket || !key) {
-    return NextResponse.json({ error: 'bucket and key are required' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.storage.presign.route.GET.2') }, { status: 400 });
   }
 
   try {
-    // 敏感文件不签发预签名 URL（与 download 路由同语义，统一 404）。
+    // No presigned URLs for sensitive files (same semantics as the download route, uniform 404).
     const objectName = decodeURIComponent(key);
     if (isSensitiveObjectKey(objectName)) {
-      return NextResponse.json({ error: '文件不存在' }, { status: 404 });
+      return NextResponse.json({ error: $t('app.api.agentteams.storage.presign.route.GET.1') }, { status: 404 });
     }
 
     const client = createMinioClient();
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
     );
     return NextResponse.json({ url });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown storage error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.storage.presign.route.GET.3');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.storage.presign.route.POST.2') }, { status: 400 });
   }
 
   const { bucket, key, contentType } = body;
@@ -50,13 +51,13 @@ export async function POST(request: NextRequest) {
   try {
     const bucketName = decodeURIComponent(bucket ?? '');
     if (!bucketName || !key) {
-      return NextResponse.json({ error: 'bucket and key are required' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.agentteams.storage.presign.route.POST.3') }, { status: 400 });
     }
 
-    // 敏感文件不签发预签名 URL（与 GET 分支同语义，统一 404）。
+    // No presigned URLs for sensitive files (same semantics as the GET branch, uniform 404).
     const objectName = decodeURIComponent(key);
     if (isSensitiveObjectKey(objectName)) {
-      return NextResponse.json({ error: '文件不存在' }, { status: 404 });
+      return NextResponse.json({ error: $t('app.api.agentteams.storage.presign.route.POST.1') }, { status: 404 });
     }
 
     const client = createMinioClient();
@@ -67,7 +68,7 @@ export async function POST(request: NextRequest) {
     );
     return NextResponse.json({ url, fields: contentType ? { 'Content-Type': contentType } : {} });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown storage error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.storage.presign.route.POST.4');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

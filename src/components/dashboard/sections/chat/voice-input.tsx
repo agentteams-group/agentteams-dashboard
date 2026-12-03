@@ -9,6 +9,7 @@ import { apiUrl } from '@/lib/api-base';
 import { decodeSpeechRecording, encodeSpeechWav, MAX_SPEECH_SECONDS } from '@/lib/speech-audio';
 import { normalizeSpeechTranscript } from '@/lib/speech-transcript';
 import { ChatInputSettings } from '@/components/dashboard/settings/chat-input-settings';
+import { $t } from '@/lib/i18n';
 
 type Phase = 'idle' | 'requesting' | 'recording' | 'transcribing';
 
@@ -80,7 +81,7 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
 
   const finishRecording = () => {
     setPhase('transcribing');
-    setProgress('正在处理录音…');
+    setProgress($t('components.dashboard.sections.chat.voice-input.finishRecording.1'));
     recorder.current?.stop();
     releaseMicrophone();
   };
@@ -90,11 +91,11 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
     setSettingsOpen(false);
     setError(null);
     if (!globalThis.isSecureContext) {
-      setError('语音输入需要 HTTPS 或 localhost，请使用安全地址打开 Dashboard');
+      setError($t('components.dashboard.sections.chat.voice-input.start.1'));
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      setError('当前浏览器不支持录音，请使用新版 Chrome、Edge 或 Safari');
+      setError($t('components.dashboard.sections.chat.voice-input.start.2'));
       return;
     }
     const current = ++generation.current;
@@ -110,7 +111,7 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
     };
     const accept = async (text: string) => {
       if (current !== generation.current) return;
-      if (!text.trim()) { fail('未识别到语音，请重试'); return; }
+      if (!text.trim()) { fail($t('components.dashboard.sections.chat.voice-input.accept.1')); return; }
       try {
         const normalized = await normalizeSpeechTranscript(text, language);
         if (current !== generation.current) return;
@@ -118,7 +119,7 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
         setPhase('idle');
         onBusyChange(false);
       } catch {
-        fail('语音文字转换失败，请重试');
+        fail($t('components.dashboard.sections.chat.voice-input.accept.2'));
       }
     };
 
@@ -131,7 +132,7 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
       recorder.current = capture;
       const chunks: Blob[] = [];
       capture.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-      capture.onerror = () => fail('麦克风录音中断，请重试');
+      capture.onerror = () => fail($t('components.dashboard.sections.chat.voice-input.start.3'));
       capture.onstop = async () => {
         releaseMicrophone();
         if (current !== generation.current) return;
@@ -140,7 +141,7 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
           const audio = await decodeSpeechRecording(new Blob(chunks, { type: capture.mimeType }));
           if (current !== generation.current) return;
           if (provider === 'dashscope') {
-            setProgress('百炼正在识别…');
+            setProgress($t('components.dashboard.sections.chat.voice-input.start.4'));
             const controller = new AbortController();
             request.current = controller;
             const timeout = setTimeout(() => controller.abort(), 65000);
@@ -150,28 +151,28 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
                 body: encodeSpeechWav(audio), signal: controller.signal,
               });
               const result = await response.json();
-              if (!response.ok) throw new Error(result.error || '语音识别失败，请重试');
+              if (!response.ok) throw new Error(result.error || $t('components.dashboard.sections.chat.voice-input.start.5'));
               await accept(result.text);
             } finally {
               clearTimeout(timeout);
             }
           } else {
-            setProgress('正在加载本地语音模型，首次使用需要稍等…');
+            setProgress($t('components.dashboard.sections.chat.voice-input.start.6'));
             worker.current ??= new Worker(new URL('./speech.worker.ts', import.meta.url), { type: 'module' });
             worker.current.onmessage = event => {
               if (current !== generation.current) return;
               const result = event.data;
-              if (result.type === 'progress') setProgress(`正在加载本地语音模型 ${result.progress}%`);
-              if (result.type === 'recognizing') setProgress('正在本地识别…');
+              if (result.type === 'progress') setProgress($t('components.dashboard.sections.chat.voice-input.start.7', result.progress));
+              if (result.type === 'recognizing') setProgress($t('components.dashboard.sections.chat.voice-input.start.8'));
               if (result.type === 'result') void accept(result.text);
               if (result.type === 'error') fail(result.error);
             };
-            worker.current.onerror = () => fail('本地语音识别无法启动，请重试');
+            worker.current.onerror = () => fail($t('components.dashboard.sections.chat.voice-input.start.9'));
             const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
             worker.current.postMessage({ audio, language, assetBase: new URL(`${basePath}/speech/ff41770`, window.location.origin).href }, [audio.buffer]);
           }
         } catch (cause) {
-          fail(cause instanceof Error && cause.name !== 'AbortError' ? cause.message : '语音识别超时，请重试');
+          fail(cause instanceof Error && cause.name !== 'AbortError' ? cause.message : $t('components.dashboard.sections.chat.voice-input.start.10'));
         }
       };
       capture.start();
@@ -185,14 +186,14 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
       }, 250);
     } catch (cause) {
       fail(cause instanceof DOMException && cause.name === 'NotAllowedError'
-        ? '麦克风权限未开启，请允许录音后重试'
-        : '无法打开麦克风，请检查设备后重试');
+        ? $t('components.dashboard.sections.chat.voice-input.start.11')
+        : $t('components.dashboard.sections.chat.voice-input.start.12'));
     }
   };
 
   const recording = phase === 'recording';
   const processing = phase === 'requesting' || phase === 'transcribing';
-  const actionLabel = recording ? '完成录音' : processing ? '语音处理中' : '开始录音';
+  const actionLabel = recording ? $t('components.dashboard.sections.chat.voice-input.VoiceInput.1') : processing ? $t('components.dashboard.sections.chat.voice-input.VoiceInput.2') : $t('components.dashboard.sections.chat.voice-input.VoiceInput.3');
 
   return (
     <div className="flex min-w-0 items-center justify-end gap-1">
@@ -200,45 +201,45 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
         <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
           <PopoverTrigger asChild>
             <Button variant="ghost" size="sm" className="h-8 w-7 shrink-0 p-0 text-muted-foreground"
-              aria-label="聊天输入设置" title="聊天输入设置">
+              aria-label={$t('components.dashboard.sections.chat.voice-input.VoiceInput.4')} title={$t('components.dashboard.sections.chat.voice-input.VoiceInput.5')}>
               <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </PopoverTrigger>
-          <PopoverContent side="top" align="end" sideOffset={8} collisionPadding={16} aria-label="聊天输入设置面板"
+          <PopoverContent side="top" align="end" sideOffset={8} collisionPadding={16} aria-label={$t('components.dashboard.sections.chat.voice-input.VoiceInput.6')}
             onInteractOutside={event => { if (event.target instanceof Node && voiceTrigger.current?.contains(event.target)) event.preventDefault(); }}
             className="max-h-[min(32rem,75dvh)] w-[min(22rem,calc(100vw-2rem))] space-y-3 overflow-y-auto rounded-xl p-4 text-xs">
-            <p className="text-sm font-medium">聊天输入</p>
+            <p className="text-sm font-medium">{$t('components.dashboard.sections.chat.voice-input.VoiceInput.7')}</p>
             <ChatInputSettings className="space-y-3" />
-            <p className="border-t border-border/60 pt-3 text-sm font-medium">语音输入</p>
+            <p className="border-t border-border/60 pt-3 text-sm font-medium">{$t('components.dashboard.sections.chat.voice-input.VoiceInput.8')}</p>
             <label className="flex items-center justify-between gap-3">
-              <span>语音识别方式</span>
-              <NativeSelect aria-label="语音识别方式" value={provider} onChange={event => setProvider(event.target.value as 'local' | 'dashscope')}
+              <span>{$t('components.dashboard.sections.chat.voice-input.VoiceInput.9')}</span>
+              <NativeSelect aria-label={$t('components.dashboard.sections.chat.voice-input.VoiceInput.10')} value={provider} onChange={event => setProvider(event.target.value as 'local' | 'dashscope')}
                 className="min-w-0 w-52 rounded-md border bg-background p-2 text-sm">
-                <option value="local">本地免费（音频不上传）</option>
-                <option value="dashscope" disabled={!dashscopeAvailable}>百炼（按量付费）</option>
+                <option value="local">{$t('components.dashboard.sections.chat.voice-input.VoiceInput.11')}</option>
+                <option value="dashscope" disabled={!dashscopeAvailable}>{$t('components.dashboard.sections.chat.voice-input.VoiceInput.12')}</option>
               </NativeSelect>
             </label>
             <label className="flex items-center justify-between gap-3">
-              <span>识别语言</span>
-              <NativeSelect aria-label="识别语言" value={language} onChange={event => setLanguage(event.target.value as 'zh' | 'en' | 'auto')}
+              <span>{$t('components.dashboard.sections.chat.voice-input.VoiceInput.13')}</span>
+              <NativeSelect aria-label={$t('components.dashboard.sections.chat.voice-input.VoiceInput.14')} value={language} onChange={event => setLanguage(event.target.value as 'zh' | 'en' | 'auto')}
                 className="min-w-0 w-52 rounded-md border bg-background p-2 text-sm">
-                <option value="zh">中文（简体）</option>
+                <option value="zh">{$t('components.dashboard.sections.chat.voice-input.VoiceInput.15')}</option>
                 <option value="en">English</option>
-                <option value="auto">自动识别</option>
+                <option value="auto">{$t('components.dashboard.sections.chat.voice-input.VoiceInput.16')}</option>
               </NativeSelect>
             </label>
-            <p className="text-muted-foreground">本地模型首次使用需要加载，之后会缓存。每次最多录制 60 秒，转写后可编辑再发送。</p>
-            {!dashscopeAvailable && <p className="text-muted-foreground">请管理员在「设置 → 后端 → 语音识别」配置百炼 API Key 后启用。</p>}
-            {provider === 'dashscope' && <p className="text-muted-foreground">录音将发送至百炼，按管理员配置的服务计费。</p>}
+            <p className="text-muted-foreground">{$t('components.dashboard.sections.chat.voice-input.VoiceInput.17')}</p>
+            {!dashscopeAvailable && <p className="text-muted-foreground">{$t('components.dashboard.sections.chat.voice-input.VoiceInput.18')}</p>}
+            {provider === 'dashscope' && <p className="text-muted-foreground">{$t('components.dashboard.sections.chat.voice-input.VoiceInput.19')}</p>}
           </PopoverContent>
         </Popover>
       ) : (
         <>
           <span role="status" className="min-w-0 max-w-36 truncate text-xs text-muted-foreground" title={phase === 'transcribing' ? progress : undefined}>
-            {recording ? <>录音中<span aria-hidden="true"> · {seconds}s</span> · {provider === 'local' ? '本地免费' : '百炼付费'}</>
-              : phase === 'requesting' ? '等待麦克风权限…' : progress}
+            {recording ? <>{$t('components.dashboard.sections.chat.voice-input.VoiceInput.20')}<span aria-hidden="true"> · {seconds}s</span> · {provider === 'local' ? $t('components.dashboard.sections.chat.voice-input.VoiceInput.21') : $t('components.dashboard.sections.chat.voice-input.VoiceInput.22')}</>
+              : phase === 'requesting' ? $t('components.dashboard.sections.chat.voice-input.VoiceInput.23') : progress}
           </span>
-          <Button variant="ghost" size="sm" className="h-7 w-7 shrink-0 p-0" onClick={cancel} aria-label="取消语音输入" title="取消语音输入">
+          <Button variant="ghost" size="sm" className="h-7 w-7 shrink-0 p-0" onClick={cancel} aria-label={$t('components.dashboard.sections.chat.voice-input.VoiceInput.24')} title={$t('components.dashboard.sections.chat.voice-input.VoiceInput.25')}>
             <X className="h-4 w-4" />
           </Button>
         </>
@@ -247,7 +248,7 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
       <Button ref={voiceTrigger} type="button" variant="ghost" size="sm"
         className={`h-8 w-8 shrink-0 p-0 ${recording ? 'rounded-full bg-neutral-200 text-black hover:bg-neutral-300 hover:text-black dark:hover:bg-neutral-300' : 'text-muted-foreground'}`}
         disabled={phase === 'idle' && disabled} aria-disabled={processing || undefined} aria-busy={processing || undefined}
-        aria-label={actionLabel} title={phase === 'idle' ? `开始录音（${provider === 'local' ? '本地免费' : '百炼付费'}）` : actionLabel}
+        aria-label={actionLabel} title={phase === 'idle' ? $t('components.dashboard.sections.chat.voice-input.VoiceInput.28', provider === 'local' ? $t('components.dashboard.sections.chat.voice-input.VoiceInput.26') : $t('components.dashboard.sections.chat.voice-input.VoiceInput.27')) : actionLabel}
         onClick={recording ? finishRecording : start}>
         {recording ? <Square className="size-3 fill-current" aria-hidden="true" />
           : processing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

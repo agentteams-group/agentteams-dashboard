@@ -8,6 +8,7 @@ import { ThinkingCard } from '../thinking-card';
 import { StreamingCard } from '../streaming-card';
 import { MarkdownMessage } from '../markdown-message';
 import { ToolCallView, type ToolCallPayload } from './toolcalls';
+import { $t } from '@/lib/i18n';
 
 interface RunProcessDisclosureProps {
   /** Contiguous thinking / tool-call blocks of one run segment. */
@@ -110,10 +111,10 @@ export function RunProcessDisclosure({
   }, [blocks, live, open]);
 
   const parts: string[] = [];
-  if (thinkingCount > 0) parts.push(`思考 ${thinkingCount}`);
-  if (toolCount > 0) parts.push(`工具 ${toolCount}`);
-  if (failedCount > 0) parts.push(`失败 ${failedCount}`);
-  const detail = live ? '正在处理' : parts.join(' · ');
+  if (thinkingCount > 0) parts.push($t('components.dashboard.sections.chat.views.run-process-disclosure.RunProcessDisclosure.1', thinkingCount));
+  if (toolCount > 0) parts.push($t('components.dashboard.sections.chat.views.run-process-disclosure.RunProcessDisclosure.2', toolCount));
+  if (failedCount > 0) parts.push($t('components.dashboard.sections.chat.views.run-process-disclosure.RunProcessDisclosure.3', failedCount));
+  const detail = live ? $t('components.dashboard.sections.chat.views.run-process-disclosure.RunProcessDisclosure.4') : parts.join(' · ');
 
   return (
     <section
@@ -137,7 +138,7 @@ export function RunProcessDisclosure({
         ) : (
           <Lightbulb className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         )}
-        <span className="shrink-0 font-medium text-foreground/80">过程</span>
+        <span className="shrink-0 font-medium text-foreground/80">{$t('components.dashboard.sections.chat.views.run-process-disclosure.RunProcessDisclosure.5')}</span>
         <span className="min-w-0 truncate">{detail}</span>
         {failedCount > 0 && (
           <TriangleAlert className="h-3 w-3 shrink-0 text-red-500" aria-hidden="true" />
@@ -168,7 +169,7 @@ export function RunProcessDisclosure({
                   ...tool,
                   isStreaming: false,
                   status: !tool.status || ['pending', 'running', 'in_progress', 'queued'].includes(tool.status)
-                    ? '结果未确认'
+                    ? $t('components.dashboard.sections.chat.views.run-process-disclosure.RunProcessDisclosure.6')
                     : tool.status,
                 }
               : block.payload;

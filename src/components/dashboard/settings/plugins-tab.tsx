@@ -25,6 +25,7 @@ import {
   type ExtensionPointId,
   type PluginRecord,
 } from '@/lib/plugins/types';
+import { $t } from '@/lib/i18n';
 
 /**
  * Settings → 插件 tab: install / enable / disable / uninstall plugins and
@@ -32,11 +33,11 @@ import {
  */
 
 const STATUS_LABELS: Record<PluginRecord['status'], string> = {
-  installed: '已安装',
-  enabled: '加载中',
-  active: '运行中',
-  disabled: '已停用',
-  error: '错误',
+  get installed() { return $t('components.dashboard.settings.plugins-tab.STATUS_LABELS.1'); },
+  get enabled() { return $t('components.dashboard.settings.plugins-tab.STATUS_LABELS.2'); },
+  get active() { return $t('components.dashboard.settings.plugins-tab.STATUS_LABELS.3'); },
+  get disabled() { return $t('components.dashboard.settings.plugins-tab.STATUS_LABELS.4'); },
+  get error() { return $t('components.dashboard.settings.plugins-tab.STATUS_LABELS.5'); },
 };
 
 export function PluginsTab() {
@@ -56,10 +57,10 @@ export function PluginsTab() {
     setInstalling(true);
     try {
       const record = await pluginManager.installFromUrl(url);
-      toast.success(`插件「${record.manifest.name}」安装成功`);
+      toast.success($t('components.dashboard.settings.plugins-tab.handleInstall.1', record.manifest.name));
       setInstallUrl('');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '插件安装失败');
+      toast.error(err instanceof Error ? err.message : $t('components.dashboard.settings.plugins-tab.handleInstall.2'));
     } finally {
       setInstalling(false);
     }
@@ -76,15 +77,15 @@ export function PluginsTab() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        throw new Error(data?.error || `上传失败: HTTP ${res.status}`);
+        throw new Error(data?.error || $t('components.dashboard.settings.plugins-tab.handleUploadPackage.1', res.status));
       }
       if (!data?.manifestUrl) {
-        throw new Error('服务端未返回 manifestUrl');
+        throw new Error($t('components.dashboard.settings.plugins-tab.handleUploadPackage.2'));
       }
       const record = await pluginManager.installFromUrl(data.manifestUrl, { persist: false });
-      toast.success(`插件「${record.manifest.name}」上传并安装成功`);
+      toast.success($t('components.dashboard.settings.plugins-tab.handleUploadPackage.3', record.manifest.name));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '插件包上传失败');
+      toast.error(err instanceof Error ? err.message : $t('components.dashboard.settings.plugins-tab.handleUploadPackage.4'));
     }
   };
 
@@ -101,7 +102,7 @@ export function PluginsTab() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    toast.success(`已下载「${manifest.name}」的清单`);
+    toast.success($t('components.dashboard.settings.plugins-tab.handleDownloadManifest.1', manifest.name));
   };
 
   const handleToggle = async (record: PluginRecord, nextEnabled: boolean) => {
@@ -111,13 +112,13 @@ export function PluginsTab() {
         await pluginManager.enable(record.manifest.id);
         const after = usePluginRegistry.getState().records[record.manifest.id];
         if (after?.status === 'error') {
-          toast.error(`插件激活失败: ${after.error ?? '未知错误'}`);
+          toast.error($t('components.dashboard.settings.plugins-tab.handleToggle.2', after.error ?? $t('components.dashboard.settings.plugins-tab.handleToggle.1')));
         } else {
-          toast.success(`插件「${record.manifest.name}」已启用`);
+          toast.success($t('components.dashboard.settings.plugins-tab.handleToggle.3', record.manifest.name));
         }
       } else {
         await pluginManager.disable(record.manifest.id);
-        toast.success(`插件「${record.manifest.name}」已停用`);
+        toast.success($t('components.dashboard.settings.plugins-tab.handleToggle.4', record.manifest.name));
       }
     } finally {
       setBusyId(null);
@@ -128,7 +129,7 @@ export function PluginsTab() {
     setBusyId(record.manifest.id);
     try {
       await pluginManager.uninstall(record.manifest.id);
-      toast.success(`插件「${record.manifest.name}」已卸载`);
+      toast.success($t('components.dashboard.settings.plugins-tab.handleUninstall.1', record.manifest.name));
     } finally {
       setBusyId(null);
     }
@@ -138,7 +139,7 @@ export function PluginsTab() {
     setBusyId(record.manifest.id);
     try {
       await pluginManager.reload(record.manifest.id);
-      toast.success(`插件「${record.manifest.name}」已重新加载`);
+      toast.success($t('components.dashboard.settings.plugins-tab.handleReload.1', record.manifest.name));
     } finally {
       setBusyId(null);
     }
@@ -150,7 +151,7 @@ export function PluginsTab() {
       <div className="space-y-2">
         <Label className="flex items-center gap-2">
           <DownloadCloud className="w-3.5 h-3.5" />
-          从 URL 安装插件
+          {$t('components.dashboard.settings.plugins-tab.PluginsTab.1')}
         </Label>
         <div className="flex gap-2">
           <Input
@@ -161,12 +162,11 @@ export function PluginsTab() {
           />
           <Button onClick={() => void handleInstall()} disabled={installing || !installUrl.trim()}>
             {installing ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : null}
-            安装
+            {$t('components.dashboard.settings.plugins-tab.PluginsTab.2')}
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          指向插件的 plugin.json 清单文件。开发模式下可用 create-dashboard-plugin
-          脚手架启动本地开发服务器后,将其地址填入此处联调。
+          {$t('components.dashboard.settings.plugins-tab.PluginsTab.3')}
         </p>
       </div>
 
@@ -174,7 +174,7 @@ export function PluginsTab() {
       <div className="space-y-2">
         <Label className="flex items-center gap-2">
           <Upload className="w-3.5 h-3.5" />
-          上传插件包
+          {$t('components.dashboard.settings.plugins-tab.PluginsTab.4')}
         </Label>
         <div className="flex gap-2">
           <input
@@ -194,12 +194,11 @@ export function PluginsTab() {
             onClick={() => fileInputRef.current?.click()}
           >
             <FileJson className="w-3.5 h-3.5 mr-1" />
-            选择插件包（zip）并安装
+            {$t('components.dashboard.settings.plugins-tab.PluginsTab.5')}
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          选择包含 plugin.json 和构建产物的 zip 包（先执行 vite build 再打包 dist/ 与
-          plugin.json）。服务端解压到 public/plugins 后自动发现并激活，刷新后保留。
+          {$t('components.dashboard.settings.plugins-tab.PluginsTab.6')}
         </p>
       </div>
 
@@ -207,18 +206,18 @@ export function PluginsTab() {
       <div className="space-y-2">
         <Label className="flex items-center gap-2">
           <Puzzle className="w-3.5 h-3.5" />
-          已安装插件（{plugins.length}）
+          {$t('components.dashboard.settings.plugins-tab.PluginsTab.7', plugins.length)}
         </Label>
 
         {!ready && (
           <p className="text-xs text-muted-foreground flex items-center gap-1.5">
             <Loader2 className="w-3 h-3 animate-spin" />
-            正在发现并加载插件…
+            {$t('components.dashboard.settings.plugins-tab.PluginsTab.8')}
           </p>
         )}
 
         {plugins.length === 0 && ready && (
-          <p className="text-xs text-muted-foreground">暂无插件</p>
+          <p className="text-xs text-muted-foreground">{$t('components.dashboard.settings.plugins-tab.PluginsTab.9')}</p>
         )}
 
         {plugins.map((record) => {
@@ -245,13 +244,13 @@ export function PluginsTab() {
                   {STATUS_LABELS[record.status]}
                 </Badge>
                 <Badge variant="secondary" className="text-xs">
-                  {record.source.kind === 'bundled' ? '内置' : 'URL'}
+                  {record.source.kind === 'bundled' ? $t('components.dashboard.settings.plugins-tab.PluginsTab.10') : 'URL'}
                 </Badge>
                 <Switch
                   checked={enabled}
                   disabled={busy}
                   onCheckedChange={(next) => void handleToggle(record, next)}
-                  aria-label={`启用插件 ${manifest.name}`}
+                  aria-label={$t('components.dashboard.settings.plugins-tab.PluginsTab.11', manifest.name)}
                 />
               </div>
 
@@ -271,7 +270,7 @@ export function PluginsTab() {
                     size="icon"
                     className="h-7 w-7"
                     onClick={() => handleDownloadManifest(record)}
-                    title="下载 plugin.json"
+                    title={$t('components.dashboard.settings.plugins-tab.PluginsTab.12')}
                   >
                     <DownloadCloud className="w-3.5 h-3.5" />
                   </Button>
@@ -282,7 +281,7 @@ export function PluginsTab() {
                       className="h-7 w-7"
                       disabled={busy}
                       onClick={() => void handleReload(record)}
-                      title="重新加载"
+                      title={$t('components.dashboard.settings.plugins-tab.PluginsTab.13')}
                     >
                       {busy ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -298,7 +297,7 @@ export function PluginsTab() {
                       className="h-7 w-7 text-destructive"
                       disabled={busy}
                       onClick={() => void handleUninstall(record)}
-                      title="卸载"
+                      title={$t('components.dashboard.settings.plugins-tab.PluginsTab.14')}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>

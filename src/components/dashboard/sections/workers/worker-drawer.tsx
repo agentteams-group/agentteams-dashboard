@@ -1,9 +1,9 @@
 'use client';
 
-// Worker 详情右侧抽屉——薄 chrome 包装：Dialog 壳（右侧滑入 560px /
-// 窄屏全宽）+ WorkerDetailPanel（唯一实现，「团队与Agent」页内联详情
-// 复用同一面板，F7 单一数据源）。
-// 入口：Worker 列表行点击。
+// Worker details right-side drawer — thin chrome wrapper: Dialog shell (slides in from the right at 560px /
+// full width on narrow screens) + WorkerDetailPanel (the only implementation; the inline details of the "teams and agents" page
+// reuse the same panel, F7 single data source).
+// Entry: clicking a Worker list row.
 
 import {
   Dialog,
@@ -15,6 +15,7 @@ import {
 import type { WorkerResponse } from '@/lib/agentteams-api';
 import type { ModelSelectionOption } from '@/lib/model-catalog';
 import { WorkerDetailPanel } from './worker-detail-panel';
+import { $t } from '@/lib/i18n';
 
 type WorkerDrawerProps = {
   worker: WorkerResponse | null;
@@ -26,7 +27,7 @@ type WorkerDrawerProps = {
   onDeleted?: () => void;
 };
 
-/** 关闭时整棵子树不挂载：抽屉内各面板的 useQuery 不会在列表页空跑。 */
+/** The whole subtree is not mounted when closed: useQuery in the drawer panels does not run idly on the list page. */
 export function WorkerDrawer({ worker, onOpenChange, ...rest }: WorkerDrawerProps) {
   if (!worker) return null;
   return (
@@ -36,8 +37,8 @@ export function WorkerDrawer({ worker, onOpenChange, ...rest }: WorkerDrawerProp
         showCloseButton={false}
       >
         <DialogHeader className="sr-only">
-          <DialogTitle>Worker 详情</DialogTitle>
-          <DialogDescription>Worker 详情面板</DialogDescription>
+          <DialogTitle>{$t('components.dashboard.sections.workers.worker-drawer.WorkerDrawer.1')}</DialogTitle>
+          <DialogDescription>{$t('components.dashboard.sections.workers.worker-drawer.WorkerDrawer.2')}</DialogDescription>
         </DialogHeader>
         <WorkerDetailPanel
           key={worker.name}

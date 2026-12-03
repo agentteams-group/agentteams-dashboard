@@ -14,6 +14,7 @@ import { ThemeProvider } from '@/components/theme/theme-provider';
 import { Toaster } from '@/components/ui/sonner';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { $t } from '@/lib/i18n';
 
 type AuthState =
   | { status: 'loading' }
@@ -193,13 +194,13 @@ export default function Home() {
         <div className="min-h-screen flex items-center justify-center bg-background p-4">
           <div className="w-full max-w-md rounded-lg border p-6 text-center space-y-3">
             <AlertCircle className="w-8 h-8 mx-auto text-amber-500" />
-            <h2 className="text-lg font-semibold">后端不可达</h2>
+            <h2 className="text-lg font-semibold">{$t('app.page.Home.1')}</h2>
             <p className="text-sm text-muted-foreground">
-              无法连接 Controller 以校验当前凭据。若你的登录凭据仍然有效，恢复后端连接后重试即可，无需重新登录。
+              {$t('app.page.Home.2')}
             </p>
             <Button onClick={() => window.location.reload()}>
               <RefreshCw className="w-4 h-4 mr-2" />
-              重试
+              {$t('app.page.Home.3')}
             </Button>
           </div>
         </div>

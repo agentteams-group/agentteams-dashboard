@@ -1,3 +1,4 @@
+import { $t } from '@/lib/i18n';
 /**
  * Client-side configuration store (F7 stateless terminal state).
  *
@@ -131,18 +132,18 @@ export function validateClientAddress(
   try {
     parsed = new URL(url.trim());
   } catch {
-    return '不是合法的 URL';
+    return $t('lib.client-config-store.validateClientAddress.1');
   }
   if (!['http:', 'https:'].includes(parsed.protocol)) {
-    return '仅支持 http/https';
+    return $t('lib.client-config-store.validateClientAddress.2');
   }
-  if (!parsed.hostname) return '缺少主机名';
+  if (!parsed.hostname) return $t('lib.client-config-store.validateClientAddress.3');
   const port = parsed.port ? Number(parsed.port) : parsed.protocol === 'https:' ? 443 : 80;
-  if (!Number.isInteger(port) || port < 1 || port > 65535) return '端口非法';
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return $t('lib.client-config-store.validateClientAddress.4');
   // Kind-specific sanity: the Matrix Client-Server API lives on a homeserver
   // root; a trailing path is almost always a copy/paste mistake.
   if (kind === 'matrix' && parsed.pathname !== '/' && parsed.pathname !== '') {
-    return 'Matrix 地址应为服务器根地址（不带路径）';
+    return $t('lib.client-config-store.validateClientAddress.5');
   }
   return null;
 }

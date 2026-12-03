@@ -1,6 +1,7 @@
 import { getNacosConfig } from '@/lib/skill-center-config';
 import { getNacosAccessToken } from '@/lib/nacos-fetcher';
 import type { NacosConfig } from '@/lib/skill-center-types';
+import { $t } from '@/lib/i18n';
 
 export interface AgentSpecWorkerHint {
   suggested_name?: string;
@@ -103,11 +104,11 @@ async function resolveNacosApi(): Promise<
   { apiBase: string; namespace: string; tokenParam: string; config: NacosConfig } | { error: string }
 > {
   const config = await getNacosConfig();
-  if (!config) return { error: 'Nacos 未配置' };
+  if (!config) return { error: $t('lib.agentspec-fetcher.resolveNacosApi.1') };
 
   const protocol = config.protocol || 'https';
   const urlMatch = config.registryUrl.match(/^nacos:\/\/([^/]+)\/(.+)$/);
-  if (!urlMatch) return { error: 'Nacos URL 格式无效' };
+  if (!urlMatch) return { error: $t('lib.agentspec-fetcher.resolveNacosApi.2') };
   const [, hostPort, namespace] = urlMatch;
 
   const accessToken = await getNacosAccessToken(config);
@@ -144,22 +145,22 @@ export async function fetchAgentSpec(name: string, version: string): Promise<Age
     });
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      return { ok: false, error: `AgentSpec API 返回 HTTP ${res.status}: ${text.substring(0, 200)}` };
+      return { ok: false, error: $t('lib.agentspec-fetcher.fetchAgentSpec.1', res.status, text.substring(0, 200)) };
     }
     data = (await res.json()) as typeof data;
   } catch (err) {
-    return { ok: false, error: `AgentSpec API 不可用: ${err instanceof Error ? err.message : 'unknown'}` };
+    return { ok: false, error: $t('lib.agentspec-fetcher.fetchAgentSpec.2', err instanceof Error ? err.message : 'unknown') };
   }
 
   if (data.code !== 0 || !data.data?.content) {
-    return { ok: false, error: data.message || 'AgentSpec 内容为空' };
+    return { ok: false, error: data.message || $t('lib.agentspec-fetcher.fetchAgentSpec.3') };
   }
 
   let content: AgentSpecContent;
   try {
     content = JSON.parse(data.data.content) as AgentSpecContent;
   } catch {
-    return { ok: false, error: 'AgentSpec content 不是合法 JSON' };
+    return { ok: false, error: $t('lib.agentspec-fetcher.fetchAgentSpec.4') };
   }
 
   return {
