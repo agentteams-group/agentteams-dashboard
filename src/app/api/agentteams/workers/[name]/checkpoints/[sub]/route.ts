@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getControllerUrl, proxyToAgentTeams } from '../../../../proxy-helper';
 import { isValidNameSegment } from '@/lib/skill-package';
+import { $t } from '@/lib/i18n';
 
 // Worker 检查点只读代理（Controller worker_checkpoints.go）：
 //   GET /api/v1/workers/{name}/checkpoints/graph?limit=
@@ -20,10 +21,10 @@ export async function GET(
 ) {
   const { name, sub } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.checkpoints.sub.route.GET.1') }, { status: 400 });
   }
   if (!SUB_WHITELIST.has(sub)) {
-    return NextResponse.json({ error: `不支持的子路径：${sub}` }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.checkpoints.sub.route.GET.2', sub) }, { status: 400 });
   }
   // graph 白名单只有 limit；其余参数由上游拒绝（薄透传，不重复实现）。
   const search = sub === 'graph' ? request.nextUrl.search : '';

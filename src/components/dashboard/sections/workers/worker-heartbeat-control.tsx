@@ -3,6 +3,7 @@
 import { useId } from 'react';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { $t } from '@/lib/i18n';
 
 export function WorkerHeartbeatControl({
   enabled,
@@ -19,9 +20,9 @@ export function WorkerHeartbeatControl({
 }) {
   const id = useId();
   return (
-    <section className="space-y-2 rounded-md border p-3" aria-label="自主巡检">
+    <section className="space-y-2 rounded-md border p-3" aria-label={$t('components.dashboard.sections.workers.worker-heartbeat-control.WorkerHeartbeatControl.1')}>
       <div className="flex items-center justify-between gap-3">
-        <Label htmlFor={id}>自主巡检</Label>
+        <Label htmlFor={id}>{$t('components.dashboard.sections.workers.worker-heartbeat-control.WorkerHeartbeatControl.2')}</Label>
         <Switch
           id={id}
           checked={enabled ?? false}
@@ -30,12 +31,12 @@ export function WorkerHeartbeatControl({
         />
       </div>
       <p className="text-xs text-muted-foreground">
-        定时调用模型检查待办，会产生 Token 用量。关闭后仍可处理收到的消息和任务。记忆整理等独立定时任务不受影响。
+        {$t('components.dashboard.sections.workers.worker-heartbeat-control.WorkerHeartbeatControl.3')}
       </p>
-      {!supported ? <p className="text-xs text-muted-foreground">当前运行时暂不支持自主巡检。</p> : available === false ? (
-        <p className="text-xs text-muted-foreground">等待运行时就绪并上报自主巡检能力。旧版镜像需升级。</p>
+      {!supported ? <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-heartbeat-control.WorkerHeartbeatControl.4')}</p> : available === false ? (
+        <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-heartbeat-control.WorkerHeartbeatControl.5')}</p>
       ) : typeof enabled !== 'boolean' ? (
-        <p className="text-xs text-muted-foreground">当前 Controller 尚未提供此设置，请升级后使用。</p>
+        <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-heartbeat-control.WorkerHeartbeatControl.6')}</p>
       ) : null}
     </section>
   );

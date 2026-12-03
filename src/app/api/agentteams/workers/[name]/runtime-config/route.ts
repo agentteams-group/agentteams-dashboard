@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getControllerUrl, proxyToAgentTeams } from '../../../proxy-helper';
 import { enforceServerSideRbac } from '@/lib/server-auth';
 import { isValidNameSegment } from '@/lib/skill-package';
+import { $t } from '@/lib/i18n';
 
 // B5 worker runtime-config（#1231 消费，spec=方案与设计/.../PR/worker-runtime-config/scope.md）：
 // GET/PUT 透传，状态码原样回传（proxy-helper 既有语义）——
@@ -18,7 +19,7 @@ export async function GET(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.runtime-config.route.GET.1') }, { status: 400 });
   }
   const controllerUrl = getControllerUrl(request);
   return proxyToAgentTeams(request, controllerUrl, pathFor(name), {
@@ -34,7 +35,7 @@ export async function PUT(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.runtime-config.route.PUT.1') }, { status: 400 });
   }
   const denied = await enforceServerSideRbac(request, 'update', 'worker', name);
   if (denied) return denied;

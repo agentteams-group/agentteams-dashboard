@@ -61,6 +61,7 @@ import {
   type TeamAgentsInitialIntent,
   type TeamAgentsLayout,
 } from './team-agents-logic';
+import { $t } from '@/lib/i18n';
 
 const EMPTY_TEAM: CreateTeamRequest = { name: '', leader: { name: '' }, workerNames: [] };
 const EMPTY_WORKER: CreateWorkerRequest = { name: '', runtime: 'codex' };
@@ -266,12 +267,12 @@ function TeamListRow({
                 variant="outline"
                 className="shrink-0 border-amber-500/40 bg-amber-500/10 text-xs text-amber-600 dark:text-amber-400"
               >
-                待决策 {attentionCount}
+                {$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamListRow.1', attentionCount)}
               </Badge>
             )}
             {counts.sleeping > 0 && (
               <Badge variant="outline" className="shrink-0 px-1.5 text-xs">
-                休眠 {counts.sleeping}
+                {$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamListRow.2', counts.sleeping)}
               </Badge>
             )}
             {counts.abnormal > 0 && (
@@ -279,18 +280,18 @@ function TeamListRow({
                 variant="outline"
                 className="shrink-0 border-destructive/40 bg-destructive/10 px-1.5 text-xs text-destructive"
               >
-                异常 {counts.abnormal}
+                {$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamListRow.3', counts.abnormal)}
               </Badge>
             )}
             {matchedMembers.length > 0 && (
-              <span className="min-w-0 truncate text-xs text-primary" title={`匹配成员：${matchedMembers.join('、')}`}>
-                匹配成员：{matchedMembers.join('、')}
+              <span className="min-w-0 truncate text-xs text-primary" title={$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamListRow.5', matchedMembers.join($t('components.dashboard.sections.team-agents.team-agents-workbench.TeamListRow.4')))}>
+                {$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamListRow.7', matchedMembers.join($t('components.dashboard.sections.team-agents.team-agents-workbench.TeamListRow.6')))}
               </span>
             )}
           </span>
           <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
             <span className="min-w-0 truncate hover:underline" title={team.name}>{team.name}</span>
-            <span className="shrink-0">· 成员 {humanCount} · Agent {counts.total}</span>
+            <span className="shrink-0">{$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamListRow.8', humanCount, counts.total)}</span>
           </span>
         </span>
       </button>
@@ -350,7 +351,7 @@ function StandaloneWorkersRow({
         onClick={onToggle}
         className="flex min-h-11 w-full cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
-        <span className="min-w-0 truncate">智能体（{workers.length}）</span>
+        <span className="min-w-0 truncate">{$t('components.dashboard.sections.team-agents.team-agents-workbench.StandaloneWorkersRow.1', workers.length)}</span>
         {expanded ? (
           <ChevronDown className="ml-auto size-3.5 shrink-0" aria-hidden="true" />
         ) : (
@@ -360,7 +361,7 @@ function StandaloneWorkersRow({
       {expanded && (
         <div className="space-y-0.5 p-1.5">
           <p className="px-1 text-xs text-muted-foreground">
-            智能体——能运行、能被私聊，不参与团队任务；点名字看详情，在团队设置里可加进团队。
+            {$t('components.dashboard.sections.team-agents.team-agents-workbench.StandaloneWorkersRow.2')}
           </p>
           {workers.map((worker) => (
             <StandaloneWorkerRow
@@ -383,20 +384,20 @@ function StandaloneWorkerContextCard({ name, onBack }: { name: string; onBack: (
       <div className="flex min-w-0 items-center gap-2">
         <span className="min-w-0 flex-1 truncate text-sm font-semibold">{name}</span>
         <Badge variant="outline" className="shrink-0 text-xs">
-          智能体（不属于任何团队）
+          {$t('components.dashboard.sections.team-agents.team-agents-workbench.StandaloneWorkerContextCard.1')}
         </Badge>
       </div>
       <div className="flex items-start gap-2 rounded-md border bg-muted/20 p-2 text-xs">
         <Info className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <p className="min-w-0">
-          智能体（不属于任何团队）：能运行、能被私聊，但不参与团队任务。
+          {$t('components.dashboard.sections.team-agents.team-agents-workbench.StandaloneWorkerContextCard.2')}
           <span className="mt-1 block text-muted-foreground">
-            加进团队：打开目标团队 → 团队设置 →「添加智能体」一键加入。
+            {$t('components.dashboard.sections.team-agents.team-agents-workbench.StandaloneWorkerContextCard.3')}
           </span>
         </p>
       </div>
       <Button size="sm" variant="outline" className="min-h-11 text-xs sm:min-h-9" onClick={onBack}>
-        回团队列表
+        {$t('components.dashboard.sections.team-agents.team-agents-workbench.StandaloneWorkerContextCard.4')}
       </Button>
     </div>
   );
@@ -884,10 +885,10 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
         className="h-full"
       />
     ) : (
-      <Pane label="团队拓扑">
+      <Pane label={$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.1')}>
         <StaleSelectionState
-          text="所选团队已不在最新数据中"
-          buttonLabel="回列表"
+          text={$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.2')}
+          buttonLabel={$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.3')}
           onBack={clearSelection}
         />
       </Pane>
@@ -895,7 +896,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
   } else if (selection?.kind === 'worker' && selectedWorker) {
     if (standalone.some((item) => item.name === selectedWorker.name)) {
       topology = (
-        <Pane label="团队拓扑">
+        <Pane label={$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.4')}>
           <StandaloneWorkerContextCard name={selectedWorker.name} onBack={clearSelection} />
         </Pane>
       );
@@ -926,10 +927,10 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
           className="h-full"
         />
       ) : (
-        <Pane label="团队拓扑">
+        <Pane label={$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.5')}>
           <StaleSelectionState
-            text="所选 Worker 已不在最新数据中"
-            buttonLabel="回列表"
+            text={$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.6')}
+            buttonLabel={$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.7')}
             onBack={clearSelection}
           />
         </Pane>
@@ -937,34 +938,34 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
     }
   } else if (selection?.kind === 'worker' && !selectedWorker) {
     topology = (
-      <Pane label="团队拓扑">
+      <Pane label={$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.8')}>
         <StaleSelectionState
-          text="所选 Worker 已不在最新数据中"
-          buttonLabel="回列表"
+          text={$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.9')}
+          buttonLabel={$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.10')}
           onBack={clearSelection}
         />
       </Pane>
     );
   } else {
     topology = (
-      <Pane label="团队拓扑">
+      <Pane label={$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.11')}>
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 p-4 text-center">
-          <p className="text-sm font-semibold">选择团队</p>
-          <p className="text-xs text-muted-foreground">点列表中的团队查看其拓扑</p>
+          <p className="text-sm font-semibold">{$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.12')}</p>
+          <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.13')}</p>
         </div>
       </Pane>
     );
   }
 
   const listPane = (
-    <Pane label="团队列表">
+    <Pane label={$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.14')}>
       <PaneHeader
-        title={teamPage ? '团队' : '团队与智能体'}
+        title={teamPage ? $t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.15') : $t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.16')}
         meta={hasSearch ? `${teamRows.length} / ${teams?.length ?? 0}` : `${teams?.length ?? 0}`}
       />
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overflow-x-hidden p-1.5 custom-scrollbar">
         {isLoading ? (
-          <p className="px-2 py-8 text-center text-xs text-muted-foreground">加载中…</p>
+          <p className="px-2 py-8 text-center text-xs text-muted-foreground">{$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.17')}</p>
         ) : (
           <>
             {!teamPage && managers && managers.length > 0 && (
@@ -983,7 +984,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
             {teamRows.length === 0 ? (
               <div className="space-y-2 px-2 py-6 text-center">
                 <p className="text-xs text-muted-foreground">
-                  {hasSearch ? '没有匹配的团队 / 成员' : '暂无团队'}
+                  {hasSearch ? $t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.18') : $t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.19')}
                 </p>
                 {!hasSearch && (
                   <Button
@@ -992,7 +993,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
                     className="min-h-11 text-xs sm:min-h-9"
                     onClick={() => setCreateTeamOpen(true)}
                   >
-                    创建团队
+                    {$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.20')}
                   </Button>
                 )}
               </div>
@@ -1039,7 +1040,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
   return (
     <div className="space-y-3" data-testid="team-agents-section" data-layout={layout}>
       <SectionHeader
-        title="团队与智能体"
+        title={$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.21')}
         onRefresh={refresh}
         isRefreshing={isRefetching}
         meta={toolbar}
@@ -1053,7 +1054,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
               onClick={() => setCreateWorkerOpen(true)}
             >
               <Bot className="size-3.5" aria-hidden="true" />
-              创建智能体
+              {$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.22')}
             </Button>
             <Button
               size="sm"
@@ -1061,7 +1062,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
               onClick={() => setCreateTeamOpen(true)}
             >
               <Plus className="size-3.5" aria-hidden="true" />
-              创建团队
+              {$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.23')}
             </Button>
           </div>
         }
@@ -1095,7 +1096,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
           </motion.div>
         )}
         {(layout === 'triple' || layout === 'triple-compact') && selection?.kind !== 'team' && (
-          <Pane label="实体详情">
+          <Pane label={$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.24')}>
             <EntityInspector
               entity={inspectorEntity}
               workers={workers ?? []}
@@ -1118,8 +1119,8 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
               // B：分区弹窗打开期间抽屉不因焦点/外部交互被 dismiss（与弹窗共存）。
               {...drawerDismissGuards(detailOpen)}
             >
-              <SheetTitle className="sr-only">实体详情</SheetTitle>
-              <SheetDescription className="sr-only">当前选中实体（团队 / 智能体 / Manager）的详情分区</SheetDescription>
+              <SheetTitle className="sr-only">{$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.25')}</SheetTitle>
+              <SheetDescription className="sr-only">{$t('components.dashboard.sections.team-agents.team-agents-workbench.TeamAgentsWorkbench.26')}</SheetDescription>
               {inspectorEntity && (
                 <EntityInspector
                   entity={inspectorEntity}

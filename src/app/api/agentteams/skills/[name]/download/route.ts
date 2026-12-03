@@ -14,6 +14,7 @@ import { saveSkillMetadata } from '@/lib/skill-center-storage';
 import { zipSync, unzipSync } from 'fflate';
 import { fetchNacosSkillZip, cacheSkillContent } from '@/lib/nacos-fetcher';
 import type { NacosZipResult } from '@/lib/nacos-fetcher';
+import { $t } from '@/lib/i18n';
 
 async function getSkillMetadata(client: Client, skillName: string): Promise<SkillEntry | null> {
   const key = `${SKILLS_METADATA_PREFIX}${skillName}.json`;
@@ -97,12 +98,12 @@ export async function GET(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法技能名称' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.skills.name.download.route.GET.1') }, { status: 400 });
   }
 
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.skills.name.download.route.GET.2') }, { status: 503 });
   }
 
   try {
@@ -112,7 +113,7 @@ export async function GET(
       const prefix = `${GLOBAL_SKILLS_PREFIX}${name}/`;
       const files = await listSkillFiles(client, name, bucket, prefix);
       if (!files.includes('SKILL.md')) {
-        return NextResponse.json({ error: '技能不存在' }, { status: 404 });
+        return NextResponse.json({ error: $t('app.api.agentteams.skills.name.download.route.GET.3') }, { status: 404 });
       }
       const entries: Record<string, Uint8Array> = {};
       for (const file of files) {
@@ -138,7 +139,7 @@ export async function GET(
       // Cache is empty or is a stale monorepo — fetch from Nacos.
       const config = await getNacosConfig();
       if (!config) {
-        return NextResponse.json({ error: 'Nacos 未配置，无法自动拉取技能内容' }, { status: 400 });
+        return NextResponse.json({ error: $t('app.api.agentteams.skills.name.download.route.GET.4') }, { status: 400 });
       }
 
       let nacosResult: NacosZipResult;
@@ -146,7 +147,7 @@ export async function GET(
         nacosResult = await fetchNacosSkillZip(name, config);
       } catch (nacosErr) {
         return NextResponse.json({
-          error: nacosErr instanceof Error ? nacosErr.message : 'Nacos 下载失败',
+          error: nacosErr instanceof Error ? nacosErr.message : $t('app.api.agentteams.skills.name.download.route.GET.5'),
         }, { status: 502 });
       }
 
@@ -175,7 +176,7 @@ export async function GET(
 
     const fileNames = await listSkillFiles(client, name);
     if (fileNames.length === 0) {
-      return NextResponse.json({ error: '技能文件不存在' }, { status: 404 });
+      return NextResponse.json({ error: $t('app.api.agentteams.skills.name.download.route.GET.6') }, { status: 404 });
     }
 
     const entries: Record<string, Uint8Array> = {};

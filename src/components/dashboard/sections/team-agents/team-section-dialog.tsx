@@ -4,6 +4,7 @@ import type { TeamResponse, WorkerResponse } from '@/lib/agentteams-api';
 import type { ModelSelectionOption } from '@/lib/model-catalog';
 import { TeamSettingsPanel } from '../teams/team-settings-panel';
 import { DetailDialogShell } from './detail-dialog-shell';
+import { $t } from '@/lib/i18n';
 
 /**
  * 分区映射（弹窗标题 `<实体名> · <分区名>`，按钮文字 = 分区名）：
@@ -11,12 +12,12 @@ import { DetailDialogShell } from './detail-dialog-shell';
  * （team-skills → agents；llm / danger → basic）；未命中的 initialTab 回退 basic。
  */
 const TEAM_PANELS: Record<string, { tab: string; title: string }> = {
-  basic: { tab: 'basic', title: '基本信息' },
-  users: { tab: 'users', title: '团队成员' },
-  'team-skills': { tab: 'agents', title: '团队技能' },
-  llm: { tab: 'basic', title: 'LLM 调优' },
-  agents: { tab: 'agents', title: '智能体管理' },
-  danger: { tab: 'basic', title: '危险区' },
+  basic: { tab: 'basic', get title() { return $t('components.dashboard.sections.team-agents.team-section-dialog.TEAM_PANELS.1'); } },
+  users: { tab: 'users', get title() { return $t('components.dashboard.sections.team-agents.team-section-dialog.TEAM_PANELS.2'); } },
+  'team-skills': { tab: 'agents', get title() { return $t('components.dashboard.sections.team-agents.team-section-dialog.TEAM_PANELS.3'); } },
+  llm: { tab: 'basic', get title() { return $t('components.dashboard.sections.team-agents.team-section-dialog.TEAM_PANELS.4'); } },
+  agents: { tab: 'agents', get title() { return $t('components.dashboard.sections.team-agents.team-section-dialog.TEAM_PANELS.5'); } },
+  danger: { tab: 'basic', get title() { return $t('components.dashboard.sections.team-agents.team-section-dialog.TEAM_PANELS.6'); } },
 };
 
 /**
@@ -64,7 +65,7 @@ export function TeamSectionDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`${team.name} · ${panel.title}`}
-      description="团队基本信息、LLM 调参与成员管理"
+      description={$t('components.dashboard.sections.team-agents.team-section-dialog.TeamSectionDialog.1')}
       bodyClassName="flex flex-col overflow-hidden"
     >
       {/* 按 team.name key 重挂载：切队重建草稿、同队草稿不丢（面板契约）。 */}

@@ -4,6 +4,7 @@ import { isValidNameSegment } from '@/lib/skill-package';
 import type { StorageObject } from '@/lib/agentteams-api';
 import { enforceServerSideRbac } from '@/lib/server-auth';
 import { isSensitiveFileName } from '@/lib/sensitive-files';
+import { $t } from '@/lib/i18n';
 
 function listFiles(client: ReturnType<typeof createMinioClient>, bucket: string, prefix: string): Promise<StorageObject[]> {
   return new Promise((resolve, reject) => {
@@ -62,7 +63,7 @@ export async function GET(
   const { name } = await params;
   const subPrefix = request.nextUrl.searchParams.get('prefix') ?? '';
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.files.route.GET.1') }, { status: 400 });
   }
 
   // B1（维护者 1.2.4 联调验收报告）：list 入口同样无可见性判定——
@@ -73,7 +74,7 @@ export async function GET(
 
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.files.route.GET.2') }, { status: 503 });
   }
 
   try {
@@ -101,6 +102,6 @@ export async function GET(
     const agentsObjects = stripAgentsPrefix(name, await tryList(`agents/${rootPrefix}`));
     return NextResponse.json({ objects: agentsObjects, prefix: '' });
   } catch {
-    return NextResponse.json({ error: '无法读取 Worker 文件' }, { status: 502 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.files.route.GET.3') }, { status: 502 });
   }
 }

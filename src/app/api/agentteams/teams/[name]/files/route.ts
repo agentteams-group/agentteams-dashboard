@@ -4,6 +4,7 @@ import { isValidNameSegment } from '@/lib/skill-package';
 import { enforceServerSideRbac } from '@/lib/server-auth';
 import { isSensitiveObjectKey } from '@/lib/sensitive-files';
 import type { StorageObject } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 // AgentTeams team workspace layout (see team-tasks/route.ts):
 //   teams/{team}/shared/tasks/{task-id}/meta.json
@@ -43,7 +44,7 @@ export async function GET(
   const { name } = await params;
   const subPrefix = request.nextUrl.searchParams.get('prefix') ?? '';
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Team 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.teams.name.files.route.GET.1') }, { status: 400 });
   }
 
   // SEC-03：对齐 workers/[name]/files 读入口——list 同样加服务端 RBAC 门，
@@ -53,7 +54,7 @@ export async function GET(
 
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.teams.name.files.route.GET.2') }, { status: 503 });
   }
 
   try {
@@ -74,6 +75,6 @@ export async function GET(
       root: teamRoot,
     });
   } catch {
-    return NextResponse.json({ error: '无法读取 Team 文件' }, { status: 502 });
+    return NextResponse.json({ error: $t('app.api.agentteams.teams.name.files.route.GET.3') }, { status: 502 });
   }
 }

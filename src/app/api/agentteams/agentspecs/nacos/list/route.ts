@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getNacosConfig } from '@/lib/skill-center-config';
 import { getNacosAccessToken } from '@/lib/nacos-fetcher';
+import { $t } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,13 +19,13 @@ export interface AgentSpecSummary {
 export async function GET() {
   const config = await getNacosConfig();
   if (!config) {
-    return NextResponse.json({ error: 'Nacos 未配置' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.agentspecs.nacos.list.route.GET.1') }, { status: 400 });
   }
 
   const protocol = config.protocol || 'https';
   const urlMatch = config.registryUrl.match(/^nacos:\/\/([^/]+)\/(.+)$/);
   if (!urlMatch) {
-    return NextResponse.json({ error: 'Nacos URL 格式无效' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.agentspecs.nacos.list.route.GET.2') }, { status: 400 });
   }
   const [, hostPort, namespace] = urlMatch;
   const apiBase = `${protocol}://${hostPort}`;
@@ -50,7 +51,7 @@ export async function GET() {
         const text = await res.text().catch(() => '');
         return NextResponse.json({
           items,
-          note: `AgentSpecs API 返回 HTTP ${res.status}: ${text.substring(0, 200)}`,
+          note: $t('app.api.agentteams.agentspecs.nacos.list.route.GET.3', res.status, text.substring(0, 200)),
         });
       }
 
@@ -82,7 +83,7 @@ export async function GET() {
   } catch (err) {
     return NextResponse.json({
       items,
-      note: `AgentSpecs API 不可用: ${err instanceof Error ? err.message : 'unknown'}`,
+      note: $t('app.api.agentteams.agentspecs.nacos.list.route.GET.4', err instanceof Error ? err.message : 'unknown'),
     });
   }
 }

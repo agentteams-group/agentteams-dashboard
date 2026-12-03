@@ -1,4 +1,5 @@
 'use client';
+import { $t } from '@/lib/i18n';
 
 interface ReadMarkerProps {
   label?: string;
@@ -6,9 +7,9 @@ interface ReadMarkerProps {
   unreadCount?: number;
 }
 
-export function ReadMarker({ label = '未读消息', unreadCount }: ReadMarkerProps) {
+export function ReadMarker({ label = $t('components.dashboard.sections.chat.components.ReadMarker.ReadMarker.1'), unreadCount }: ReadMarkerProps) {
   const displayLabel =
-    typeof unreadCount === 'number' && unreadCount > 0 ? `${label} · ${unreadCount} 条` : label;
+    typeof unreadCount === 'number' && unreadCount > 0 ? $t('components.dashboard.sections.chat.components.ReadMarker.ReadMarker.2', label, unreadCount) : label;
   return (
     <div
       className="flex items-center gap-2 px-4 py-2 select-none"

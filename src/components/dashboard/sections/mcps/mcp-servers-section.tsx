@@ -31,6 +31,7 @@ import { McpSetupDialog } from './mcp-setup-dialog';
 import { McpDetailDialog } from './mcp-detail-dialog';
 import { mcpManagementApi } from '@/lib/mcp-management-api';
 import { MCP_KIND_LABELS } from '@/lib/mcp-management';
+import { $t } from '@/lib/i18n';
 
 export function McpServersSection() {
   const [search, setSearch] = useState('');
@@ -87,7 +88,7 @@ export function McpServersSection() {
       if (servers.find((s) => s.name === deleteTarget)?.managed) { await mcpManagementApi.remove(deleteTarget); refetch(); }
       else await deleteMutation.mutateAsync(deleteTarget);
       setDeleteTarget(null);
-    } catch (e) { setActionError(e instanceof Error ? e.message : '删除失败。'); setDeleteTarget(null); }
+    } catch (e) { setActionError(e instanceof Error ? e.message : $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.1')); setDeleteTarget(null); }
   }, [deleteTarget, deleteMutation, servers, refetch]);
 
   const handleTest = useCallback(async (server: McpServerConfig) => {
@@ -108,7 +109,7 @@ export function McpServersSection() {
     } catch (error) {
       setTestResults((prev) => ({
         ...prev,
-        [server.name]: { success: false, message: error instanceof Error ? (error.message || '测试失败') : '测试失败' },
+        [server.name]: { success: false, message: error instanceof Error ? (error.message || $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.2')) : $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.3') },
       }));
     } finally {
       setTestingServer(null);
@@ -117,9 +118,9 @@ export function McpServersSection() {
 
   return (
     <div className="space-y-4">
-      <SectionHeader title={`MCP 工具 · ${servers.length}`} onRefresh={handleRefresh} isRefreshing={isRefetching}
-        meta={<Input aria-label="搜索 MCP" placeholder="搜索 MCP 服务器..." value={search} onChange={(event) => setSearch(event.target.value)} className="h-9 w-72" />}
-        actions={<><Button size="sm" onClick={() => { setManagedEdit(undefined); setSetupOpen(true); }}>接入 MCP</Button><ResourceListMenu label="MCP 更多操作" items={[{ label: '登记已有网关地址', onSelect: () => { setEditingServer(undefined); setDialogOpen(true); } }]} /></>} />
+      <SectionHeader title={$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.4', servers.length)} onRefresh={handleRefresh} isRefreshing={isRefetching}
+        meta={<Input aria-label={$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.5')} placeholder={$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.6')} value={search} onChange={(event) => setSearch(event.target.value)} className="h-9 w-72" />}
+        actions={<><Button size="sm" onClick={() => { setManagedEdit(undefined); setSetupOpen(true); }}>{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.7')}</Button><ResourceListMenu label={$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.8')} items={[{ label: $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.9'), onSelect: () => { setEditingServer(undefined); setDialogOpen(true); } }]} /></>} />
       <McpOnboardingPanel />
       {actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}
 
@@ -128,14 +129,14 @@ export function McpServersSection() {
           <CardContent className="p-0">
             <SectionEmptyState
               icon={Wifi}
-              title={servers.length === 0 ? '暂无 MCP 服务器配置' : '没有匹配的 MCP 服务器'}
+              title={servers.length === 0 ? $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.10') : $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.11')}
               description={
-                servers.length === 0 ? '接入已有 MCP、HTTP API 或数据库，再分配给需要使用的 Agent。' : undefined
+                servers.length === 0 ? $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.12') : undefined
               }
               action={
                 servers.length === 0
                   ? {
-                      label: '接入 MCP',
+                      label: $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.13'),
                       onClick: () => {
                         setManagedEdit(undefined);
                         setSetupOpen(true);
@@ -149,18 +150,18 @@ export function McpServersSection() {
       ) : (
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full min-w-[940px] table-fixed text-sm">
-            <thead><tr className="border-b bg-muted/40 text-left"><th className="w-[28%] px-4 py-3 font-medium">名称 / 用途</th><th className="w-[160px] px-4 py-3 font-medium">接入方式</th><th className="px-4 py-3 font-medium">网关状态</th><th className="w-[100px] px-4 py-3 font-medium">Agent</th><th className="w-[190px] px-4 py-3 text-right font-medium">操作</th></tr></thead>
+            <thead><tr className="border-b bg-muted/40 text-left"><th className="w-[28%] px-4 py-3 font-medium">{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.14')}</th><th className="w-[160px] px-4 py-3 font-medium">{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.15')}</th><th className="px-4 py-3 font-medium">{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.16')}</th><th className="w-[100px] px-4 py-3 font-medium">Agent</th><th className="w-[190px] px-4 py-3 text-right font-medium">{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.17')}</th></tr></thead>
             <tbody>{pagination.items.map((server) => <tr key={server.name} className="border-b last:border-0 hover:bg-muted/20">
               <td className="px-4 py-4"><button type="button" disabled={server.gatewayOnly || (server.managed && !server.connection)} title={server.name} className={`block max-w-full truncate font-medium ${server.managed && server.connection ? 'hover:underline underline-offset-4' : ''}`} onClick={() => { if (server.managed && server.connection) setDetail(server); }}>{server.name}</button><OverflowText text={server.description || ''} className="mt-1 text-xs leading-5 text-muted-foreground" />
-                {testResults[server.name] && <p className={`mt-2 text-xs ${testResults[server.name].success ? 'text-emerald-600' : 'text-destructive'}`}>{testResults[server.name].success ? '连接成功' : '连接失败'}：{testResults[server.name].message}</p>}
+                {testResults[server.name] && <p className={`mt-2 text-xs ${testResults[server.name].success ? 'text-emerald-600' : 'text-destructive'}`}>{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.20', testResults[server.name].success ? $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.18') : $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.19'), testResults[server.name].message)}</p>}
               </td>
-              <td className="px-4 py-4"><Badge variant="outline">{server.kind ? MCP_KIND_LABELS[server.kind] : server.connection ? MCP_KIND_LABELS[server.connection.kind] : '地址登记'}</Badge><p className="mt-1.5 text-xs text-muted-foreground">{server.transport === 'sse' ? 'SSE' : 'Streamable HTTP'}</p></td>
-              <td className="px-4 py-4"><span className={`text-xs ${server.verification?.success ? 'text-emerald-600' : server.gatewayState === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}>{server.gatewayState === 'error' ? '接入失败' : server.gatewayOnly ? '已在网关配置' : server.verification?.success ? `已验证 · ${server.toolCount ?? server.verification.tools?.length ?? 0} 个工具` : server.managed ? '已启用 · 待验证' : '未验证网关'}</span><OverflowText text={server.url} className="mt-1.5 text-xs text-muted-foreground" /></td>
-              <td className="whitespace-nowrap px-4 py-4 text-xs text-muted-foreground">{server.gatewayOnly ? '未登记' : server.managed ? `${server.authorizedWorkerCount ?? server.authorizedWorkers?.length ?? 0} 个已授权` : catalog.off ? '待分配' : `${(catalog.workersByServer.get(server.name) ?? []).length} 个已配置`}</td>
+              <td className="px-4 py-4"><Badge variant="outline">{server.kind ? MCP_KIND_LABELS[server.kind] : server.connection ? MCP_KIND_LABELS[server.connection.kind] : $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.21')}</Badge><p className="mt-1.5 text-xs text-muted-foreground">{server.transport === 'sse' ? 'SSE' : 'Streamable HTTP'}</p></td>
+              <td className="px-4 py-4"><span className={`text-xs ${server.verification?.success ? 'text-emerald-600' : server.gatewayState === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}>{server.gatewayState === 'error' ? $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.22') : server.gatewayOnly ? $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.23') : server.verification?.success ? $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.24', server.toolCount ?? server.verification.tools?.length ?? 0) : server.managed ? $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.25') : $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.26')}</span><OverflowText text={server.url} className="mt-1.5 text-xs text-muted-foreground" /></td>
+              <td className="whitespace-nowrap px-4 py-4 text-xs text-muted-foreground">{server.gatewayOnly ? $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.27') : server.managed ? $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.28', server.authorizedWorkerCount ?? server.authorizedWorkers?.length ?? 0) : catalog.off ? $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.29') : $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.30', (catalog.workersByServer.get(server.name) ?? []).length)}</td>
               <td className="px-4 py-4"><div className="flex items-center justify-end gap-1 whitespace-nowrap">
-                {server.gatewayOnly || (server.managed && !server.connection) ? <span className="text-xs text-muted-foreground">{server.gatewayOnly ? '在 Higress 中管理' : '管理员可管理'}</span> : <><Button variant="ghost" size="sm" disabled={testingServer === server.name} onClick={() => handleTest(server)}>{testingServer === server.name ? '测试中…' : '测试'}</Button>
-                  <Button variant="ghost" size="sm" onClick={() => { if (server.managed) setDetail(server); else { setEditingServer(server); setDialogOpen(true); } }}>{server.managed ? '详情' : '编辑'}</Button>
-                  <ResourceListMenu label={`更多操作 ${server.name}`} items={[{ label: server.managed ? '删除服务' : '删除登记', onSelect: () => setDeleteTarget(server.name) }]} /></>}
+                {server.gatewayOnly || (server.managed && !server.connection) ? <span className="text-xs text-muted-foreground">{server.gatewayOnly ? $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.31') : $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.32')}</span> : <><Button variant="ghost" size="sm" disabled={testingServer === server.name} onClick={() => handleTest(server)}>{testingServer === server.name ? $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.33') : $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.34')}</Button>
+                  <Button variant="ghost" size="sm" onClick={() => { if (server.managed) setDetail(server); else { setEditingServer(server); setDialogOpen(true); } }}>{server.managed ? $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.35') : $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.36')}</Button>
+                  <ResourceListMenu label={$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.37', server.name)} items={[{ label: server.managed ? $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.38') : $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.39'), onSelect: () => setDeleteTarget(server.name) }]} /></>}
               </div></td>
             </tr>)}</tbody>
           </table>
@@ -199,18 +200,17 @@ export function McpServersSection() {
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>确认删除</AlertDialogTitle>
-            <AlertDialogDescription>{servers.find((s) => s.name === deleteTarget)?.managed ? '将删除网关服务和目录记录。请先移除已授权 Agent，服务仍有 Agent 使用时无法删除。' : '仅删除目录登记，不撤销网关授权，也不修改 Worker 配置。'}
-              确定要删除 MCP 服务器“{deleteTarget}”吗？
+            <AlertDialogTitle>{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.40')}</AlertDialogTitle>
+            <AlertDialogDescription>{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.43', servers.find((s) => s.name === deleteTarget)?.managed ? $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.41') : $t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.42'))}{deleteTarget}{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.44')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogCancel>{$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.45')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              删除
+              {$t('components.dashboard.sections.mcps.mcp-servers-section.McpServersSection.46')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

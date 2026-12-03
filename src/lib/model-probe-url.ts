@@ -1,3 +1,4 @@
+import { $t } from '@/lib/i18n';
 // URL guard for user-supplied model provider Base URLs.
 // Prevents SSRF: a browser-supplied baseUrl must not target loopback, private,
 // link-local or cluster-internal hosts unless the operator explicitly opts in.
@@ -70,11 +71,11 @@ export function validateModelProbeBaseUrl(raw: string): URL {
   try {
     parsed = new URL(raw);
   } catch {
-    throw new ModelProbeUrlError('URL 格式无效');
+    throw new ModelProbeUrlError($t('lib.model-probe-url.validateModelProbeBaseUrl.1'));
   }
 
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new ModelProbeUrlError('仅支持 http/https 协议');
+    throw new ModelProbeUrlError($t('lib.model-probe-url.validateModelProbeBaseUrl.2'));
   }
 
   // URL.hostname keeps brackets on IPv6 literals — strip them.
@@ -93,6 +94,6 @@ export function validateModelProbeBaseUrl(raw: string): URL {
   }
 
   throw new ModelProbeUrlError(
-    '不允许探测内网或本地地址；如确需探测局域网模型服务（vLLM/Ollama 等），请设置 MODEL_PROBE_ALLOW_PRIVATE_NETWORK=1 或 MODEL_PROBE_ALLOW_HOSTS'
+    $t('lib.model-probe-url.validateModelProbeBaseUrl.3')
   );
 }

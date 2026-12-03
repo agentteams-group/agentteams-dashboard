@@ -9,6 +9,7 @@ import { useMatrixRoomSearch } from '@/hooks/use-matrix';
 import { formatDate, formatTime, shortUserId, type MemberMap } from '@/components/dashboard/sections/chat/format';
 import type { MatrixEvent } from '@/lib/matrix-api';
 import { highlightSnippet, searchableBody, searchInLoadedMessages, type RoomSearchHit } from '@/lib/matrix-search';
+import { $t } from '@/lib/i18n';
 
 /** 命中不在已加载窗口时，最多往前翻几页去找（每页 50 条）。 */
 const MAX_EARLIER_PAGES = 8;
@@ -76,7 +77,7 @@ function HitRow({
               {snippet.after}
             </>
           ) : (
-            body || '（该消息没有可搜索的正文）'
+            body || $t('components.dashboard.sections.chat.room-search-bar.HitRow.1')
           )}
         </span>
       </button>
@@ -203,14 +204,14 @@ export function RoomSearchBar({
   const countLabel =
     hits.length === 0
       ? debounced.trim().length >= 2
-        ? '无命中'
+        ? $t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.1')
         : ''
-      : `${activeIndex + 1}/${hits.length}${total && total > hits.length ? `·约${total}` : ''}`;
+      : `${activeIndex + 1}/${hits.length}${total && total > hits.length ? $t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.2', total) : ''}`;
 
   return (
     <div
       role="search"
-      aria-label="在房间中搜索"
+      aria-label={$t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.3')}
       className="shrink-0 border-b border-border bg-card px-3 py-2 space-y-1.5"
     >
       <div className="flex items-center gap-2">
@@ -221,8 +222,8 @@ export function RoomSearchBar({
             value={term}
             onChange={(e) => setTerm(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="搜索房间消息内容，Enter 跳下一条"
-            aria-label="搜索房间消息内容"
+            placeholder={$t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.4')}
+            aria-label={$t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.5')}
             className="h-8 pl-8 pr-2 text-sm"
           />
         </div>
@@ -234,7 +235,7 @@ export function RoomSearchBar({
           className="h-8 w-8 p-0 shrink-0"
           onClick={() => step(-1)}
           disabled={hits.length === 0}
-          aria-label="上一条命中"
+          aria-label={$t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.6')}
         >
           <ArrowUp className="w-3.5 h-3.5" />
         </Button>
@@ -244,25 +245,25 @@ export function RoomSearchBar({
           className="h-8 w-8 p-0 shrink-0"
           onClick={() => step(1)}
           disabled={hits.length === 0}
-          aria-label="下一条命中"
+          aria-label={$t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.7')}
         >
           <ArrowDown className="w-3.5 h-3.5" />
         </Button>
-        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 shrink-0" onClick={onClose} aria-label="关闭搜索">
+        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 shrink-0" onClick={onClose} aria-label={$t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.8')}>
           <X className="w-3.5 h-3.5" />
         </Button>
       </div>
 
       {unsupported && (
         <p className="text-xs text-status-waiting">
-          该服务端不支持内容检索{result?.reason ? `（${result.reason}）` : ''}，已退回只搜索已加载的消息。
+          {$t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.10', result?.reason ? $t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.9', result.reason) : '')}
         </p>
       )}
       {searchingEarlier && (
-        <p className="text-xs text-muted-foreground">命中不在当前窗口，正在加载更早的消息…</p>
+        <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.11')}</p>
       )}
       {hits.length > 0 && (
-        <ul className="max-h-56 overflow-y-auto space-y-0.5" aria-label="命中列表">
+        <ul className="max-h-56 overflow-y-auto space-y-0.5" aria-label={$t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.12')}>
           {hits.slice(0, 50).map((hit) => (
             <HitRow
               key={hit.event.event_id}
@@ -281,7 +282,7 @@ export function RoomSearchBar({
       )}
       {hits.length === 0 && debounced.trim().length >= 2 && !search.isFetching && (
         <p className="text-xs text-muted-foreground">
-          {unsupported ? '已加载的消息里没有这句话' : '这个房间里没有搜到这句话'}
+          {unsupported ? $t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.13') : $t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.14')}
         </p>
       )}
     </div>

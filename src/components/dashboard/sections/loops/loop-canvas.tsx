@@ -20,23 +20,24 @@ import {
   type LoopNode,
   type LoopNodeType,
 } from '@/lib/loop-definition';
+import { $t } from '@/lib/i18n';
 
 const NODE_TYPE_STYLES: Record<LoopNodeType, { bg: string; border: string; badge: string }> = {
-  start: { bg: '#f0fdf4', border: '#22c55e', badge: '起' },
+  start: { bg: '#f0fdf4', border: '#22c55e', get badge() { return $t('components.dashboard.sections.loops.loop-canvas.NODE_TYPE_STYLES.1'); } },
   agent: { bg: '#eff6ff', border: '#3b82f6', badge: 'A' },
-  human: { bg: '#fefce8', border: '#eab308', badge: '人' },
-  review: { bg: '#faf5ff', border: '#a855f7', badge: '审' },
-  condition: { bg: '#fff7ed', border: '#f97316', badge: '条' },
-  end: { bg: '#fef2f2', border: '#ef4444', badge: '终' },
+  human: { bg: '#fefce8', border: '#eab308', get badge() { return $t('components.dashboard.sections.loops.loop-canvas.NODE_TYPE_STYLES.2'); } },
+  review: { bg: '#faf5ff', border: '#a855f7', get badge() { return $t('components.dashboard.sections.loops.loop-canvas.NODE_TYPE_STYLES.3'); } },
+  condition: { bg: '#fff7ed', border: '#f97316', get badge() { return $t('components.dashboard.sections.loops.loop-canvas.NODE_TYPE_STYLES.4'); } },
+  end: { bg: '#fef2f2', border: '#ef4444', get badge() { return $t('components.dashboard.sections.loops.loop-canvas.NODE_TYPE_STYLES.5'); } },
 };
 
 const NODE_TYPE_LABELS: Record<LoopNodeType, string> = {
-  start: '起点',
+  get start() { return $t('components.dashboard.sections.loops.loop-canvas.NODE_TYPE_LABELS.1'); },
   agent: 'Agent',
-  human: '人工',
-  review: '审查',
-  condition: '条件',
-  end: '终点',
+  get human() { return $t('components.dashboard.sections.loops.loop-canvas.NODE_TYPE_LABELS.2'); },
+  get review() { return $t('components.dashboard.sections.loops.loop-canvas.NODE_TYPE_LABELS.3'); },
+  get condition() { return $t('components.dashboard.sections.loops.loop-canvas.NODE_TYPE_LABELS.4'); },
+  get end() { return $t('components.dashboard.sections.loops.loop-canvas.NODE_TYPE_LABELS.5'); },
 };
 
 function definitionToFlow(def: LoopDefinition): { nodes: Node[]; edges: Edge[] } {

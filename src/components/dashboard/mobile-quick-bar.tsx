@@ -5,6 +5,7 @@ import { useSectionStore } from '@/lib/section-store';
 import { usePendingTally } from '@/hooks/use-pending-tally';
 import { hashForSection } from '@/lib/nav-hash';
 import { cn } from '@/lib/utils';
+import { $t } from '@/lib/i18n';
 
 /**
  * 移动端底部常驻栏（方案 v3 C-6「移动端主路径」）。
@@ -93,7 +94,7 @@ export function MobileQuickBar({ onSearch }: MobileQuickBarProps) {
 
   return (
     <nav
-      aria-label="快捷导航"
+      aria-label={$t('components.dashboard.mobile-quick-bar.MobileQuickBar.1')}
       /*
         z-30 而不是 z-50：抽屉导航（mobile-sidebar）的遮罩是 z-40、面板是 z-50，
         抽屉打开时底部栏要一起被压暗并让点击落到遮罩上，不能浮在遮罩之上。
@@ -103,7 +104,7 @@ export function MobileQuickBar({ onSearch }: MobileQuickBarProps) {
       <ul className="flex items-stretch">
         <li className="flex-1">
           <BarButton
-            label="待处理"
+            label={$t('components.dashboard.mobile-quick-bar.MobileQuickBar.2')}
             Icon={Inbox}
             active={false}
             count={pendingCount}
@@ -112,14 +113,14 @@ export function MobileQuickBar({ onSearch }: MobileQuickBarProps) {
         </li>
         <li className="flex-1">
           <BarButton
-            label="助手"
+            label={$t('components.dashboard.mobile-quick-bar.MobileQuickBar.3')}
             Icon={MessageSquare}
             active={activeSection === 'chat'}
             onClick={() => goTo('chat')}
           />
         </li>
         <li className="flex-1">
-          <BarButton label="搜索" Icon={Search} active={false} onClick={onSearch} />
+          <BarButton label={$t('components.dashboard.mobile-quick-bar.MobileQuickBar.4')} Icon={Search} active={false} onClick={onSearch} />
         </li>
       </ul>
     </nav>

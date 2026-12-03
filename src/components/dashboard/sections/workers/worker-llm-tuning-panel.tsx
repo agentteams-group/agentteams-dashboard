@@ -16,6 +16,7 @@ import {
   type LlmTuningRecord,
 } from '@/lib/llm-tuning';
 import { LlmTuningFields } from './llm-tuning-fields';
+import { $t } from '@/lib/i18n';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -35,7 +36,7 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
       setDraft(picked);
       setState('ready');
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : '加载失败');
+      setLoadError(err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-llm-tuning-panel.WorkerLlmTuningPanel.1'));
       setState('error');
     }
   }, [workerName]);
@@ -65,9 +66,9 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
       // 本地落值（= 服务端合并结果）：不依赖 PUT 回显形状。
       setCurrent((prev) => (prev ? { ...prev, ...diff } : prev));
       setDraft((prev) => (prev ? { ...prev, ...diff } : prev));
-      setSaveMsg({ kind: 'ok', text: '已保存（启动期参数需重建容器生效）' });
+      setSaveMsg({ kind: 'ok', text: $t('components.dashboard.sections.workers.worker-llm-tuning-panel.WorkerLlmTuningPanel.2') });
     } catch (err) {
-      setSaveMsg({ kind: 'err', text: err instanceof Error ? err.message : '保存失败' });
+      setSaveMsg({ kind: 'err', text: err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-llm-tuning-panel.WorkerLlmTuningPanel.3') });
     } finally {
       setSaving(false);
     }
@@ -77,7 +78,7 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
     return (
       <div className="flex items-center gap-2 pt-2 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        LLM 调优参数加载中…
+        {$t('components.dashboard.sections.workers.worker-llm-tuning-panel.WorkerLlmTuningPanel.4')}
       </div>
     );
   }
@@ -85,14 +86,14 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
   if (state === 'error' || !current || !draft) {
     return (
       <div className="space-y-1 pt-2">
-        <p className="text-muted-foreground">LLM 调优参数</p>
+        <p className="text-muted-foreground">{$t('components.dashboard.sections.workers.worker-llm-tuning-panel.WorkerLlmTuningPanel.5')}</p>
         <p className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
           <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
-          {loadError || '该 Worker 未读到 LLM 调优参数（Controller 升级后自动开放）'}
+          {loadError || $t('components.dashboard.sections.workers.worker-llm-tuning-panel.WorkerLlmTuningPanel.6')}
         </p>
         <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => void load()}>
           <RotateCcw className="mr-1 h-3 w-3" aria-hidden="true" />
-          重试
+          {$t('components.dashboard.sections.workers.worker-llm-tuning-panel.WorkerLlmTuningPanel.7')}
         </Button>
       </div>
     );
@@ -105,9 +106,9 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
     <div className="space-y-2 pt-2">
       <p
         className="text-muted-foreground"
-        title="归属层级：Worker 覆盖 → 团队默认 → QwenPaw registry 默认。留空 = 不设置（逐级继承）。"
+        title={$t('components.dashboard.sections.workers.worker-llm-tuning-panel.WorkerLlmTuningPanel.8')}
       >
-        LLM 调优参数（Worker 覆盖团队默认）
+        {$t('components.dashboard.sections.workers.worker-llm-tuning-panel.WorkerLlmTuningPanel.9')}
       </p>
 
       <LlmTuningFields
@@ -118,13 +119,13 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
       />
 
       <p className="text-xs text-muted-foreground">
-        留空表示不设置：先继承团队默认，再回退 QwenPaw 默认。「重试与限流」改动需重建容器生效；「流式超时」即时生效。
+        {$t('components.dashboard.sections.workers.worker-llm-tuning-panel.WorkerLlmTuningPanel.10')}
       </p>
 
       {error && (
         <p className="flex items-center gap-1 text-xs text-red-600 dark:text-red-400">
           <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
-          {error.label}：{error.message}
+          {$t('components.dashboard.sections.workers.worker-llm-tuning-panel.WorkerLlmTuningPanel.11', error.label, error.message)}
         </p>
       )}
 
@@ -140,7 +141,7 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
           ) : (
             <Check className="mr-1 h-3 w-3" aria-hidden="true" />
           )}
-          保存改动
+          {$t('components.dashboard.sections.workers.worker-llm-tuning-panel.WorkerLlmTuningPanel.12')}
         </Button>
         <Button
           size="sm"
@@ -151,7 +152,7 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
             setSaveMsg(null);
           }}
         >
-          撤销
+          {$t('components.dashboard.sections.workers.worker-llm-tuning-panel.WorkerLlmTuningPanel.13')}
         </Button>
         {saveMsg && (
           <span

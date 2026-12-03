@@ -54,13 +54,14 @@ import {
   type MillforgeModuleEntry,
   type ModuleUpdateState,
 } from '@/lib/module-updates';
+import { $t } from '@/lib/i18n';
 
 type TargetKind = 'team' | 'worker' | 'manager';
 type ReleaseChannel = NonNullable<MillforgeIndexQuery['channel']>;
 
 const CHANNELS: ReleaseChannel[] = ['alpha', 'beta', 'stable'];
 const TARGET_LABELS: Record<TargetKind, string> = {
-  team: '团队',
+  get team() { return $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.TARGET_LABELS.1'); },
   worker: 'Worker',
   manager: 'Manager',
 };
@@ -75,11 +76,11 @@ interface InstalledRow {
 }
 
 const STATE_LABELS: Record<ModuleUpdateState | 'inconsistent', string> = {
-  'update-available': '可更新',
-  uptodate: '已是最新',
-  'not-installed': '未安装',
-  unknown: '未知',
-  inconsistent: '版本不一致',
+  get 'update-available'() { return $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.STATE_LABELS.1'); },
+  get uptodate() { return $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.STATE_LABELS.2'); },
+  get 'not-installed'() { return $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.STATE_LABELS.3'); },
+  get unknown() { return $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.STATE_LABELS.4'); },
+  get inconsistent() { return $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.STATE_LABELS.5'); },
 };
 
 const STATE_CLASSES: Record<ModuleUpdateState | 'inconsistent', string> = {
@@ -163,12 +164,12 @@ function ModuleRow({
   const pickedDisabled = !!options.find((option) => option.value === picked)?.disabled;
   const direction = picked ? moduleInstallDirection(picked, currentVersion) : 'install';
   const actionLabel = state === 'inconsistent'
-    ? '统一到此版本'
+    ? $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.ModuleRow.1')
     : direction === 'install'
-      ? '安装'
+      ? $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.ModuleRow.2')
       : direction === 'downgrade'
-        ? '降级'
-        : '更新';
+        ? $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.ModuleRow.3')
+        : $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.ModuleRow.4');
   const isRunner = entry.kind === 'runner';
 
   return (
@@ -180,7 +181,7 @@ function ModuleRow({
         ) : null}
         {entry.kind ? (
           <Badge variant="secondary" className="text-xs">
-            {isRunner ? 'runner（不可安装）' : entry.kind}
+            {isRunner ? $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.ModuleRow.5') : entry.kind}
           </Badge>
         ) : null}
         <Badge variant="outline" className={`text-xs ${STATE_CLASSES[state]}`}>
@@ -188,20 +189,20 @@ function ModuleRow({
         </Badge>
         {installed?.consistent === false ? (
           <Badge variant="outline" className={`text-xs ${STATE_CLASSES.inconsistent}`}>
-            团队内版本不一致
+            {$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.ModuleRow.6')}
           </Badge>
         ) : null}
         {installed?.loaded === false ? (
           <Badge variant="outline" className="text-xs text-muted-foreground">
-            未加载
+            {$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.ModuleRow.7')}
           </Badge>
         ) : null}
         <span className="ml-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span>
-            当前 <span className="font-mono">{installedVersionsLabel(versions)}</span>
+            {$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.ModuleRow.8')}<span className="font-mono">{installedVersionsLabel(versions)}</span>
           </span>
           <span>
-            最新 <span className="font-mono">{entry.latest ?? '—'}</span>
+            {$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.ModuleRow.9')}<span className="font-mono">{entry.latest ?? '—'}</span>
           </span>
         </span>
       </div>
@@ -227,8 +228,8 @@ function ModuleRow({
         {!isRunner && pickable && options.length > 0 ? (
           <>
             <Select value={picked ?? undefined} onValueChange={setPicked}>
-              <SelectTrigger className="h-9 min-w-40 text-xs" aria-label={`${entry.module} 版本`}>
-                <SelectValue placeholder="选择版本" />
+              <SelectTrigger className="h-9 min-w-40 text-xs" aria-label={$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.ModuleRow.10', entry.module)}>
+                <SelectValue placeholder={$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.ModuleRow.11')} />
               </SelectTrigger>
               <SelectContent>
                 {options.map((option) => (
@@ -240,9 +241,9 @@ function ModuleRow({
                   >
                     {option.value}
                     {option.reason === 'current'
-                      ? '（当前）'
+                      ? $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.ModuleRow.12')
                       : option.reason === 'unavailable'
-                        ? '（不可用）'
+                        ? $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.ModuleRow.13')
                         : ''}
                   </SelectItem>
                 ))}
@@ -268,21 +269,21 @@ function ModuleRow({
           </>
         ) : null}
         {!canInstall && pickable ? (
-          <span className="text-xs text-muted-foreground">更新需要管理员（L1）权限。</span>
+          <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.ModuleRow.14')}</span>
         ) : null}
         {isRunner ? (
-          <span className="text-xs text-muted-foreground">runner 模块不通过插件安装。</span>
+          <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.ModuleRow.15')}</span>
         ) : null}
         {!isRunner && pickable && options.length === 0 ? (
           <span className="text-xs text-muted-foreground">
-            索引中无版本条目（制品/校验字段缺失），暂不可安装。
+            {$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.ModuleRow.16')}
           </span>
         ) : null}
         {state === 'uptodate' ? (
-          <span className="text-xs text-muted-foreground">已是最新，无需操作。</span>
+          <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.ModuleRow.17')}</span>
         ) : null}
         {state === 'unknown' && !isRunner ? (
-          <span className="text-xs text-muted-foreground">索引未给出可更新版本。</span>
+          <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.ModuleRow.18')}</span>
         ) : null}
       </div>
     </div>
@@ -389,12 +390,12 @@ export function MillforgeModulesTab({
           : await agentteamsApi.installManagerPlugin(target, body);
       const memberCount = result.updated?.length ?? 0;
       toast.success(
-        `模块「${pending.entry.module}」已更新${memberCount > 0 ? `（${memberCount} 个成员）` : ''}`,
+        $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.runInstall.2', pending.entry.module, memberCount > 0 ? $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.runInstall.1', memberCount) : ''),
       );
       setPending(null);
       await queryClient.invalidateQueries({ queryKey: ['module-installed'] });
     } catch (error) {
-      toast.error(`模块更新失败：${formatErrorMessage(error)}`);
+      toast.error($t('components.dashboard.sections.teams.millforge.millforge-modules-tab.runInstall.3', formatErrorMessage(error)));
     } finally {
       setInstalling(false);
     }
@@ -407,9 +408,9 @@ export function MillforgeModulesTab({
     <div className="space-y-3" data-testid="millforge-modules-tab">
       <div className="flex flex-wrap items-end gap-2">
         <div className="space-y-1">
-          <Label className="text-xs">发布通道</Label>
+          <Label className="text-xs">{$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.1')}</Label>
           <Select value={channel} onValueChange={(value) => setChannel(value as ReleaseChannel)}>
-            <SelectTrigger className="h-8 w-24 text-xs" aria-label="发布通道">
+            <SelectTrigger className="h-8 w-24 text-xs" aria-label={$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.2')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -422,12 +423,12 @@ export function MillforgeModulesTab({
           </Select>
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">目标类型</Label>
+          <Label className="text-xs">{$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.3')}</Label>
           <Select
             value={targetKind}
             onValueChange={(value) => setTargetKind(value as TargetKind)}
           >
-            <SelectTrigger className="h-8 w-28 text-xs" aria-label="目标类型">
+            <SelectTrigger className="h-8 w-28 text-xs" aria-label={$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.4')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -451,7 +452,7 @@ export function MillforgeModulesTab({
             disabled={targetOptions.length === 0}
           >
             <SelectTrigger className="h-8 w-44 text-xs" aria-label={TARGET_LABELS[targetKind]}>
-              <SelectValue placeholder={targetOptions.length === 0 ? '暂无可选目标' : '选择目标'} />
+              <SelectValue placeholder={targetOptions.length === 0 ? $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.5') : $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.6')} />
             </SelectTrigger>
             <SelectContent>
               {targetOptions.map((name) => (
@@ -476,29 +477,29 @@ export function MillforgeModulesTab({
             className={`size-3.5 ${indexQuery.isFetching || installedQuery.isFetching ? 'animate-spin' : ''}`}
             aria-hidden="true"
           />
-          刷新
+          {$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.7')}
         </Button>
       </div>
 
       {indexQuery.isLoading ? (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Loader2 className="size-3 animate-spin" aria-hidden="true" />
-          正在读取发布索引…
+          {$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.8')}
         </p>
       ) : null}
 
       {indexQuery.isError ? (
         <Alert variant={indexUnsupported ? 'default' : 'destructive'} className="py-2">
           <AlertCircle className="size-4" aria-hidden="true" />
-          <AlertTitle>{indexUnsupported ? '控制器不支持' : '发布索引读取失败'}</AlertTitle>
+          <AlertTitle>{indexUnsupported ? $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.9') : $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.10')}</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-2 text-xs">
             <span>
               {indexUnsupported
-                ? '当前 Controller 未提供 /millforge/index（404/405）——升级 Controller 后可用。'
+                ? $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.11')
                 : formatErrorMessage(indexQuery.error)}
             </span>
             <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => void indexQuery.refetch()}>
-              重试
+              {$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.12')}
             </Button>
           </AlertDescription>
         </Alert>
@@ -507,11 +508,11 @@ export function MillforgeModulesTab({
       {installedQuery.isError ? (
         <Alert variant={installedUnsupported ? 'default' : 'destructive'} className="py-2">
           <AlertCircle className="size-4" aria-hidden="true" />
-          <AlertTitle>{installedUnsupported ? '控制器不支持' : '已安装模块读取失败'}</AlertTitle>
+          <AlertTitle>{installedUnsupported ? $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.13') : $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.14')}</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-2 text-xs">
             <span>
               {installedUnsupported
-                ? `当前 Controller 未提供 ${TARGET_LABELS[targetKind]} 模块读端点（404/405）——升级 Controller 后可用。`
+                ? $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.15', TARGET_LABELS[targetKind])
                 : formatErrorMessage(installedQuery.error)}
             </span>
             <Button
@@ -520,17 +521,17 @@ export function MillforgeModulesTab({
               className="h-7 text-xs"
               onClick={() => void installedQuery.refetch()}
             >
-              重试
+              {$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.16')}
             </Button>
           </AlertDescription>
         </Alert>
       ) : null}
 
-      {!target ? <p className="text-xs text-muted-foreground">请选择一个目标以查看已安装版本。</p> : null}
+      {!target ? <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.17')}</p> : null}
 
       {!indexQuery.isLoading && !indexQuery.isError ? (
         <div className="space-y-2">
-          {rows.length === 0 ? <p className="text-xs text-muted-foreground">索引中暂无模块</p> : null}
+          {rows.length === 0 ? <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.18')}</p> : null}
           {rows.map(({ entry, rawEntry, installed: current }) => (
             <ModuleRow
               key={entry.module}
@@ -543,7 +544,7 @@ export function MillforgeModulesTab({
           ))}
           {unmatched.length > 0 ? (
             <div className="space-y-1 pt-1">
-              <p className="text-xs text-muted-foreground">索引外的已安装模块（只读）</p>
+              <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.19')}</p>
               <div className="flex flex-wrap gap-1">
                 {unmatched.map((row) => (
                   <Badge key={row.module} variant="outline" className="font-mono text-xs">
@@ -567,19 +568,18 @@ export function MillforgeModulesTab({
           <AlertDialogHeader>
             <AlertDialogTitle>
               {pending
-                ? `${moduleInstallDirection(pending.version, pending.currentVersion) === 'install' ? '安装' : '更新'} ${pending.entry.module}`
-                : '确认更新模块'}
+                ? `${moduleInstallDirection(pending.version, pending.currentVersion) === 'install' ? $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.20') : $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.21')} ${pending.entry.module}`
+                : $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.22')}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              将把{TARGET_LABELS[targetKind]}「{target}」的模块
+              {$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.23', TARGET_LABELS[targetKind], target)}
               <span className="font-mono"> {pending?.entry.module} </span>
-              从 {pending?.installedLabel ?? '未安装'} 更新到
-              <span className="font-mono"> {pending?.version} </span>（{channel} 通道）。更新会下载并校验发布包，
-              然后推送到目标运行时。
+              {$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.25', pending?.installedLabel ?? $t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.24'))}
+              <span className="font-mono"> {pending?.version} </span>{$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.26', channel)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={installing}>取消</AlertDialogCancel>
+            <AlertDialogCancel disabled={installing}>{$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.27')}</AlertDialogCancel>
             <AlertDialogAction
               disabled={installing}
               onClick={(event) => {
@@ -590,7 +590,7 @@ export function MillforgeModulesTab({
               {installing ? (
                 <Loader2 className="mr-1 size-4 animate-spin" aria-hidden="true" />
               ) : null}
-              确认更新
+              {$t('components.dashboard.sections.teams.millforge.millforge-modules-tab.MillforgeModulesTab.28')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

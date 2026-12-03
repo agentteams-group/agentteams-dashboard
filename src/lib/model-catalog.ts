@@ -4,6 +4,7 @@
 
 import type { AiRoute, LlmProviderResponse } from '@/lib/higress-api';
 import { buildModelBindings, listAvailableRequestModelAliases, type AgentTeamsModelBinding } from '@/lib/model-bindings';
+import { $t } from '@/lib/i18n';
 
 export const PROVIDER_MODEL_PRESETS: Readonly<Record<string, readonly string[]>> = {
   // https://developers.openai.com/api/docs/models
@@ -36,18 +37,18 @@ export const BUILTIN_MODEL_ALIASES: readonly string[] = [
   ...new Set(Object.values(PROVIDER_MODEL_PRESETS).flat()),
 ];
 
-const RESPONSES_TOOL_NOTE = '该型号的工具调用需使用 Responses API；Chat Completions 配置不能视为已完成 Agent 工具调用适配。';
+const RESPONSES_TOOL_NOTE = $t('lib.model-catalog.RESPONSES_TOOL_NOTE.1');
 export const MODEL_PRESET_NOTES: Readonly<Record<string, string>> = {
-  'qwen4-max': '千问 4 正式版。百炼按地域选择接入地址；Token Plan 请使用套餐专用 API Key 和套餐接入地址。输出上限：非思考 131,072 Token，思考 262,144 Token；思考档位：low、high、xhigh。',
-  'qwen4-max-preview': '旧版 Token Plan 模型 ID，已结束预览。已有请求会转到 qwen4-max 并按正式版计费，新增连接请选择 qwen4-max。',
-  'MiniMax-M3': 'MiniMax M3 支持 OpenAI 兼容接口。中国站与国际站分别使用 api.minimax.cn/v1、api.minimax.io/v1，请按 API Key 所属站点配置接入地址。',
-  'MiniMax-M3.1-Flash': 'MiniMax M3.1 Flash 支持 OpenAI 兼容接口，始终开启思考。中国站与国际站分别使用 api.minimax.cn/v1、api.minimax.io/v1，请按 API Key 所属站点配置接入地址。',
-  'deepseek-flash': 'DeepSeek 官方 API 的 V4.1 Flash ID 为 deepseek-flash；百炼等渠道的模型 ID 可能不同，请按实际接入渠道填写。',
-  'kimi-k2.5': 'Kimi 官方平台已下线该型号；已有配置仍保留，新增配置请选 Kimi K3 / K3.1。',
+  get 'qwen4-max'() { return $t('lib.model-catalog.MODEL_PRESET_NOTES.1'); },
+  get 'qwen4-max-preview'() { return $t('lib.model-catalog.MODEL_PRESET_NOTES.2'); },
+  get 'MiniMax-M3'() { return $t('lib.model-catalog.MODEL_PRESET_NOTES.3'); },
+  get 'MiniMax-M3.1-Flash'() { return $t('lib.model-catalog.MODEL_PRESET_NOTES.4'); },
+  get 'deepseek-flash'() { return $t('lib.model-catalog.MODEL_PRESET_NOTES.5'); },
+  get 'kimi-k2.5'() { return $t('lib.model-catalog.MODEL_PRESET_NOTES.6'); },
   'gpt-6-astra': RESPONSES_TOOL_NOTE,
   'gpt-6.1-sol': RESPONSES_TOOL_NOTE,
   'gpt-6.1-terra': RESPONSES_TOOL_NOTE,
-  'gpt-6-luna': '启用思考的工具调用需使用 Responses API；Chat Completions 工具调用仅支持 reasoning_effort=none。',
+  get 'gpt-6-luna'() { return $t('lib.model-catalog.MODEL_PRESET_NOTES.7'); },
 };
 
 export interface ModelSelectionOption {
@@ -77,9 +78,9 @@ export interface ModelRouteAuthorization {
  */
 export function describeRouteAuthorization(auth: ModelRouteAuthorization | undefined): string | null {
   if (!auth) return null;
-  if (!auth.enabled) return '路由未启用认证（无 Consumer 限制）';
-  if (auth.allowedConsumers.length === 0) return '已启用认证，未限定 Consumer';
-  return `授权 Consumer：${auth.allowedConsumers.join('、')}`;
+  if (!auth.enabled) return $t('lib.model-catalog.describeRouteAuthorization.1');
+  if (auth.allowedConsumers.length === 0) return $t('lib.model-catalog.describeRouteAuthorization.2');
+  return $t('lib.model-catalog.describeRouteAuthorization.4', auth.allowedConsumers.join($t('lib.model-catalog.describeRouteAuthorization.3')));
 }
 
 /** provider / model 候选目录（选择器与自由输入共用同一份派生结果）。 */

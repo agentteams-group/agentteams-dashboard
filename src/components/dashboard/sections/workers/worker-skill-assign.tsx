@@ -24,6 +24,7 @@ import { useSkills } from '@/hooks/use-skill-center';
 import { useUpdateWorker } from '@/hooks/use-agentteams-mutations';
 import { agentteamsApi } from '@/lib/agentteams-api';
 import type { WorkerResponse } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 export function WorkerSkillAssign({
   worker,
@@ -102,9 +103,9 @@ export function WorkerSkillAssign({
     let note: string | null = null;
     try {
       const reload = await agentteamsApi.restartWorker(worker.name);
-      if (reload?.success === false) note = reload?.note || 'Worker 重启未确认';
+      if (reload?.success === false) note = reload?.note || $t('components.dashboard.sections.workers.worker-skill-assign.handleSave.1');
     } catch (err) {
-      note = err instanceof Error ? err.message : 'Worker 重启失败';
+      note = err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-skill-assign.handleSave.2');
     } finally {
       setRestarting(false);
     }
@@ -141,12 +142,12 @@ export function WorkerSkillAssign({
   if (allNames.length === 0 && baseSkills.size === 0) {
     return (
       <div className="pt-2">
-        <p className="text-muted-foreground mb-1">技能分配</p>
+        <p className="text-muted-foreground mb-1">{$t('components.dashboard.sections.workers.worker-skill-assign.WorkerSkillAssign.1')}</p>
         <p className="text-xs text-muted-foreground">
-          技能目录为空——先在「资源中心 → 技能」上传技能包，或直接在上方上传。
+          {$t('components.dashboard.sections.workers.worker-skill-assign.WorkerSkillAssign.2')}
         </p>
         <p className="text-xs text-muted-foreground">
-          此处改动不影响上方「已分发技能（磁盘文件）」列表。
+          {$t('components.dashboard.sections.workers.worker-skill-assign.WorkerSkillAssign.3')}
         </p>
       </div>
     );
@@ -155,7 +156,7 @@ export function WorkerSkillAssign({
   return (
     <div className="pt-2">
       <div className="flex items-center justify-between mb-1">
-        <p className="text-muted-foreground">技能分配（保存 = 以本页为准全量覆盖）</p>
+        <p className="text-muted-foreground">{$t('components.dashboard.sections.workers.worker-skill-assign.WorkerSkillAssign.4')}</p>
         <div className="flex gap-1">
           <Button
             variant="ghost"
@@ -163,7 +164,7 @@ export function WorkerSkillAssign({
             className="h-6 px-2 text-xs"
             onClick={() => { setChecked(new Set(allNames)); clearSavedBadge(); }}
           >
-            全选
+            {$t('components.dashboard.sections.workers.worker-skill-assign.WorkerSkillAssign.5')}
           </Button>
           <Button
             variant="ghost"
@@ -171,17 +172,15 @@ export function WorkerSkillAssign({
             className="h-6 px-2 text-xs"
             onClick={() => { setChecked(new Set()); clearSavedBadge(); }}
           >
-            清空
+            {$t('components.dashboard.sections.workers.worker-skill-assign.WorkerSkillAssign.6')}
           </Button>
         </div>
       </div>
       <p className="text-xs text-muted-foreground mb-2">
-        勾选要分配给该 Worker 的技能；取消勾选即移除。保存将按勾选全集覆盖
-        spec.skills 并重启 Worker——期间由其他入口（上传/分发）写入的技能会被覆盖。
-        此处改动不影响上方「已分发技能（磁盘文件）」列表。
+        {$t('components.dashboard.sections.workers.worker-skill-assign.WorkerSkillAssign.7')}
         {strays.length > 0 && (
           <span className="text-amber-600 dark:text-amber-400">
-            有 {strays.length} 个已分配技能不在目录中，保存前请确认是否保留。
+            {$t('components.dashboard.sections.workers.worker-skill-assign.WorkerSkillAssign.8', strays.length)}
           </span>
         )}
       </p>
@@ -223,7 +222,7 @@ export function WorkerSkillAssign({
             />
             <span className="font-mono">{s}</span>
             <Badge variant="outline" className="text-xs px-1 h-4 text-amber-600 dark:text-amber-400">
-              不在目录
+              {$t('components.dashboard.sections.workers.worker-skill-assign.WorkerSkillAssign.9')}
             </Badge>
           </label>
         ))}
@@ -239,16 +238,16 @@ export function WorkerSkillAssign({
           ) : (
             <Check className="w-3 h-3 mr-1" />
           )}
-          保存分配
+          {$t('components.dashboard.sections.workers.worker-skill-assign.WorkerSkillAssign.10')}
         </Button>
         {savedCount !== null && (
           <span className="text-xs text-green-600 dark:text-green-400">
-            已保存（{savedCount} 个技能）
+            {$t('components.dashboard.sections.workers.worker-skill-assign.WorkerSkillAssign.11', savedCount)}
           </span>
         )}
         {savedCount !== null && restartNote && (
           <span className="text-xs text-amber-600 dark:text-amber-400">
-            {restartNote}（技能分配已保存，重启后生效）
+            {$t('components.dashboard.sections.workers.worker-skill-assign.WorkerSkillAssign.12', restartNote)}
           </span>
         )}
       </div>

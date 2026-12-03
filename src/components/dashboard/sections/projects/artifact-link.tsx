@@ -24,6 +24,7 @@ import { isSlideDocument } from '@/lib/document-preview';
 // section 耦合（与 artifacts-section 的 ArtifactDownloadButton 同款语义约定）。
 import { previewMaxBytes, previewMaxBytesLabel } from '@/lib/preview-limit';
 import { ArtifactCommentPanel } from './artifact-comment-panel';
+import { $t } from '@/lib/i18n';
 const ARTIFACT_PREVIEW_MAX_BYTES = previewMaxBytes();
 const ARTIFACT_IMAGE_EXTS = new Set([
   'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico', 'avif',
@@ -59,7 +60,7 @@ function SourceView({
             key={lineNo}
             className={`flex ${anchored ? 'bg-sky-500/15' : 'hover:bg-accent/40'} rounded cursor-pointer`}
             onClick={() => onAnchor(anchored ? null : lineNo)}
-            title={`点击${anchored ? '取消' : '锚定'} L${lineNo} 评论`}
+            title={$t('components.dashboard.sections.projects.artifact-link.SourceView.3', anchored ? $t('components.dashboard.sections.projects.artifact-link.SourceView.1') : $t('components.dashboard.sections.projects.artifact-link.SourceView.2'), lineNo)}
           >
             <span className="w-8 shrink-0 select-none text-right pr-2 text-muted-foreground/60">
               {lineNo}
@@ -134,7 +135,7 @@ export function ArtifactLink({
           ctype.includes('text/html') || ['html', 'htm'].includes(artifactExt(label));
         setPreview({ status: 'ready', text, isHtml });
       } catch (err) {
-        setPreview({ status: 'error', error: err instanceof Error ? err.message : '预览失败' });
+        setPreview({ status: 'error', error: err instanceof Error ? err.message : $t('components.dashboard.sections.projects.artifact-link.openPreview.1') });
       }
     })();
   };
@@ -169,7 +170,7 @@ export function ArtifactLink({
         } catch {
           // non-JSON error body; keep the status
         }
-        toast.error('产物下载失败', { description: detail });
+        toast.error($t('components.dashboard.sections.projects.artifact-link.handleDownload.1'), { description: detail });
         return;
       }
       const blob = await res.blob();
@@ -182,7 +183,7 @@ export function ArtifactLink({
       a.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
-      toast.error('产物下载失败', {
+      toast.error($t('components.dashboard.sections.projects.artifact-link.handleDownload.2'), {
         description: err instanceof Error ? err.message : String(err),
       });
     } finally {
@@ -198,7 +199,7 @@ export function ArtifactLink({
           type="button"
           onClick={openPreview}
           className="inline-flex items-center gap-1 px-1.5 py-0.5 text-xs hover:bg-amber-500/15"
-          title={`预览：${href}`}
+          title={$t('components.dashboard.sections.projects.artifact-link.ArtifactLink.1', href)}
         >
           <FolderKanban className="h-3 w-3" />
           {label}
@@ -208,7 +209,7 @@ export function ArtifactLink({
           onClick={() => void handleDownload()}
           disabled={downloading}
           className="inline-flex h-[22px] w-5 items-center justify-center border-l border-amber-500/30 hover:bg-amber-500/15 disabled:opacity-50"
-          title={`下载：${label}`}
+          title={$t('components.dashboard.sections.projects.artifact-link.ArtifactLink.2', label)}
         >
           {downloading ? (
             <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
@@ -224,7 +225,7 @@ export function ArtifactLink({
           ? 'inset-y-0 left-auto right-0 top-0 flex h-dvh w-[min(52rem,100vw)] max-w-none translate-x-0 translate-y-0 flex-col rounded-none overflow-y-auto sm:max-w-none'
           : 'sm:max-w-5xl max-w-[95vw] max-h-[90vh] overflow-y-auto'}>
           <DialogHeader>
-            <DialogTitle className="truncate">{label} — 预览</DialogTitle>
+            <DialogTitle className="truncate">{$t('components.dashboard.sections.projects.artifact-link.ArtifactLink.3', label)}</DialogTitle>
             <DialogDescription className="truncate font-mono">{href}</DialogDescription>
           </DialogHeader>
           {preview?.status === 'document' && (
@@ -238,19 +239,19 @@ export function ArtifactLink({
               {preview.status === 'loading' && (
                 <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  加载中…
+                  {$t('components.dashboard.sections.projects.artifact-link.ArtifactLink.4')}
                 </div>
               )}
               {preview.status === 'error' && (
                 <p className="flex items-center gap-2 text-xs text-red-600 dark:text-red-400">
                   <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  预览失败：{preview.error}
+                  {$t('components.dashboard.sections.projects.artifact-link.ArtifactLink.5')}{preview.error}
                 </p>
               )}
               {preview.status === 'binary' && (
                 <p className="flex items-center gap-2 text-xs text-muted-foreground">
                   <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {`二进制或超过 ${previewMaxBytesLabel()} 的文件不支持内联预览，请用「下载」。`}
+                  {$t('components.dashboard.sections.projects.artifact-link.ArtifactLink.6', previewMaxBytesLabel())}
                 </p>
               )}
               {preview.status === 'ready' &&
@@ -262,7 +263,7 @@ export function ArtifactLink({
                         alt={label}
                         onClick={handleImageAnchor}
                         className="max-w-full max-h-[60vh] rounded-md object-contain cursor-crosshair"
-                        title="点击图片任意位置锚定坐标评论（再点同一处取消）"
+                        title={$t('components.dashboard.sections.projects.artifact-link.ArtifactLink.7')}
                       />
                       {anchorCoordinate && (
                         <span
@@ -278,8 +279,8 @@ export function ArtifactLink({
                     {roomId && (
                       <p className="text-xs text-muted-foreground">
                         {anchorCoordinate
-                          ? `已锚定 (${Math.round(anchorCoordinate.x * 100)}%, ${Math.round(anchorCoordinate.y * 100)}%)，再点同一处取消`
-                          : '点击图片任意位置锚定坐标评论'}
+                          ? $t('components.dashboard.sections.projects.artifact-link.ArtifactLink.8', Math.round(anchorCoordinate.x * 100), Math.round(anchorCoordinate.y * 100))
+                          : $t('components.dashboard.sections.projects.artifact-link.ArtifactLink.9')}
                       </p>
                     )}
                   </div>
@@ -298,7 +299,7 @@ export function ArtifactLink({
                         ) : (
                           <Download className="h-3.5 w-3.5" aria-hidden="true" />
                         )}
-                        下载
+                        {$t('components.dashboard.sections.projects.artifact-link.ArtifactLink.10')}
                       </Button>
                       <Button
                         variant="ghost"
@@ -311,7 +312,7 @@ export function ArtifactLink({
                         ) : (
                           <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
                         )}
-                        {showSource ? '预览' : '源码'}
+                        {showSource ? $t('components.dashboard.sections.projects.artifact-link.ArtifactLink.11') : $t('components.dashboard.sections.projects.artifact-link.ArtifactLink.12')}
                       </Button>
                     </div>
                     {showSource ? (
@@ -323,7 +324,7 @@ export function ArtifactLink({
                     ) : (
                       <HtmlPreview
                         html={preview.text ?? ''}
-                        title={`${label} 预览`}
+                        title={$t('components.dashboard.sections.projects.artifact-link.ArtifactLink.13', label)}
                         baseHref={href}
                       />
                     )}
@@ -361,7 +362,7 @@ export function ArtifactLink({
               ) : (
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              下载
+              {$t('components.dashboard.sections.projects.artifact-link.ArtifactLink.14')}
             </Button>
           </DialogFooter>
         </DialogContent>

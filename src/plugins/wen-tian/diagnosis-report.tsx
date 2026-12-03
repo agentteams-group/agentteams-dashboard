@@ -5,6 +5,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Check, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { $t } from '@/lib/i18n';
 
 // ────────────────────────────────────────────
 // Report rendering
@@ -27,7 +28,7 @@ function ReportCodeBlock({ language, children }: { language?: string; children: 
           size="icon"
           className="h-6 w-6 opacity-60 group-hover:opacity-100 transition-opacity"
           onClick={handleCopy}
-          title="复制代码"
+          title={$t('plugins.wen-tian.diagnosis-report.ReportCodeBlock.1')}
         >
           {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
         </Button>

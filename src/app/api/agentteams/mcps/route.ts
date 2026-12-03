@@ -4,6 +4,7 @@ import { createMinioClient, getMinioBucket } from '@/lib/minio-client';
 import { enforceLevelOnlyRbac, readServerIdentity } from '@/lib/server-auth';
 import { publicMcpRecord, readMcpRecord, withMcpRecordLock, type ManagedMcpRecord } from '@/lib/server/mcp-management';
 import { callControllerAsset } from '@/app/api/higress/controller-helper';
+import { $t } from '@/lib/i18n';
 
 const MCP_SERVERS_PREFIX = 'mcp-servers/';
 
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest) {
 
     const bucket = getMinioBucket();
     if (!bucket) {
-      return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+      return NextResponse.json({ error: $t('app.api.agentteams.mcps.route.GET.1') }, { status: 503 });
     }
 
     const client = createMinioClient();
@@ -83,14 +84,14 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.mcps.route.POST.1') }, { status: 503 });
   }
 
   let body: { name?: string; url?: string; transport?: string; type?: string; timeout?: number; headers?: Record<string, string>; description?: string };
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: '请求体格式错误' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.mcps.route.POST.2') }, { status: 400 });
   }
 
   const denied = await enforceLevelOnlyRbac(request, 'create', 'mcp', body.name ?? 'new-mcp');
@@ -99,17 +100,17 @@ export async function POST(request: NextRequest) {
   const { name, url, transport, type, timeout, headers, description } = body;
 
   if (!name || !isValidMcpName(name)) {
-    return NextResponse.json({ error: 'MCP 服务器名称不合法（仅允许字母、数字、点、下划线、连字符）' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.mcps.route.POST.3') }, { status: 400 });
   }
   if (!url || typeof url !== 'string' || !url.startsWith('http')) {
-    return NextResponse.json({ error: 'MCP 服务器 URL 须为有效的 HTTP(S) 地址' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.mcps.route.POST.4') }, { status: 400 });
   }
   if (!transport || !['sse', 'streaminghttp'].includes(transport)) {
-    return NextResponse.json({ error: 'transport 须为 "sse" 或 "streaminghttp"' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.mcps.route.POST.5') }, { status: 400 });
   }
 
   return withMcpRecordLock(name, async () => {
-    if ((await readMcpRecord(name))?.managed) return NextResponse.json({ error: '名称已被受管 MCP 服务占用。' }, { status: 409 });
+    if ((await readMcpRecord(name))?.managed) return NextResponse.json({ error: $t('app.api.agentteams.mcps.route.POST.6') }, { status: 409 });
 
     const now = new Date().toISOString();
     const config: McpServerConfig = {

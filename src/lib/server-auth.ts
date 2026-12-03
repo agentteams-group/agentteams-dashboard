@@ -13,6 +13,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkPermission, checkPermissionByLevel, type Permission } from '@/lib/rbac-engine';
 import type { HumanResponse } from '@/lib/agentteams-api';
 import { appendAuditEvent } from '@/lib/audit-log';
+import { $t } from '@/lib/i18n';
 
 export const SERVER_USER_HEADER = 'x-agentteams-user';
 export const SERVER_USER_LEVEL_HEADER = 'x-agentteams-user-level';
@@ -153,14 +154,14 @@ export async function enforceLevelOnlyRbac(
     entity_type: 'system',
     entity_name: resourceName,
     action: `rbac.deny.${action}`,
-    details: `权限等级 ${identity.level} 不允许 "${action}" ${resourceType} 操作`,
+    details: $t('lib.server-auth.enforceLevelOnlyRbac.1', identity.level, action, resourceType),
     severity: 'warning',
     source_ip: identity.sourceIp,
   });
   return NextResponse.json(
     {
       success: false,
-      error: `权限等级 ${identity.level} 不允许 "${action}" ${resourceType} 操作`,
+      error: $t('lib.server-auth.enforceLevelOnlyRbac.2', identity.level, action, resourceType),
       action,
       resourceType,
       resourceName,

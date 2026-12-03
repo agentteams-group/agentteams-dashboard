@@ -25,6 +25,7 @@ import {
   recordSyncFailure,
   recordSyncSuccess,
 } from '@/lib/matrix-sync-buffer';
+import { $t } from '@/lib/i18n';
 
 /**
  * Parallel `GET /rooms/{id}/state` probes for room names / member counts.
@@ -167,7 +168,7 @@ export function useGlobalMatrixSync(): void {
         useTaskStore.getState().upsertTask(
           {
             runId: workflow.runId || workflow.run_id || event.event_id,
-            title: workflow.title || workflow.name || '未命名任务',
+            title: workflow.title || workflow.name || $t('hooks.use-global-matrix-sync.ingestWorkflowEvents.1'),
             status: workflow.status || 'unknown',
             roomId: rid,
             senderMatrixUserId: event.sender || '',

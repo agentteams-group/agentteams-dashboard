@@ -4,6 +4,7 @@ import { useId } from 'react';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { $t } from '@/lib/i18n';
 
 export function ChatInputSettings({ className = 'space-y-3 rounded-lg border p-4' }: { className?: string }) {
   const id = useId();
@@ -11,18 +12,18 @@ export function ChatInputSettings({ className = 'space-y-3 rounded-lg border p-4
   const setAction = useAgentTeamsStore(state => state.setReplyEnterAction);
 
   return (
-    <section className={className} aria-label="聊天输入设置">
+    <section className={className} aria-label={$t('components.dashboard.settings.chat-input-settings.ChatInputSettings.1')}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Label htmlFor={id}>回复中按 Enter</Label>
+        <Label htmlFor={id}>{$t('components.dashboard.settings.chat-input-settings.ChatInputSettings.2')}</Label>
         <Select value={action} onValueChange={value => setAction(value === 'queue' ? 'queue' : 'send')}>
           <SelectTrigger id={id} className="w-36"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="send">立即发送</SelectItem>
-            <SelectItem value="queue">排队</SelectItem>
+            <SelectItem value="send">{$t('components.dashboard.settings.chat-input-settings.ChatInputSettings.3')}</SelectItem>
+            <SelectItem value="queue">{$t('components.dashboard.settings.chat-input-settings.ChatInputSettings.4')}</SelectItem>
           </SelectContent>
         </Select>
       </div>
-      <p className="text-xs leading-5 text-muted-foreground">仅在 Agent 回复中生效；点击“发送”始终立即发送。Shift+Enter 换行。</p>
+      <p className="text-xs leading-5 text-muted-foreground">{$t('components.dashboard.settings.chat-input-settings.ChatInputSettings.5')}</p>
     </section>
   );
 }

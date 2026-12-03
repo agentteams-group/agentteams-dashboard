@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getControllerUrl, proxyToAgentTeams } from '../../../proxy-helper';
 import { isValidNameSegment } from '@/lib/skill-package';
+import { $t } from '@/lib/i18n';
 
 // B6 worker 内置工具设置（上游 #1255 已合并 main；issue #1254）：
 // GET 透传，状态码原样回传（proxy-helper 既有语义）——
@@ -19,7 +20,7 @@ export async function GET(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.tools.route.GET.1') }, { status: 400 });
   }
   const controllerUrl = getControllerUrl(request);
   return proxyToAgentTeams(request, controllerUrl, pathFor(name), {

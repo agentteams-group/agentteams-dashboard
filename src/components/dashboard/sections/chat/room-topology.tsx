@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import type { RoomInfo } from './room-info';
 import type { RoomMember } from '@/hooks/use-matrix';
+import { $t } from '@/lib/i18n';
 
 export function RoomTopology({
   rooms,
@@ -51,7 +52,7 @@ export function RoomTopology({
       <div className="space-y-3">
         <h3 className="text-sm font-semibold flex items-center gap-2">
           <Hash className="w-4 h-4 text-emerald-500" />
-          当前房间
+          {$t('components.dashboard.sections.chat.room-topology.RoomTopology.1')}
         </h3>
         <Card className="glass-card">
           <CardContent className="p-3">
@@ -68,12 +69,12 @@ export function RoomTopology({
             {topology.currentRoom.parentTeam && (
               <div className="flex items-center gap-1 mt-1 text-xs">
                 <Users className="w-3 h-3 text-muted-foreground" />
-                <span>团队: {topology.currentRoom.parentTeam}</span>
+                <span>{$t('components.dashboard.sections.chat.room-topology.RoomTopology.2', topology.currentRoom.parentTeam)}</span>
               </div>
             )}
             {topology.teamMembers.length > 0 && (
               <div className="mt-2 pt-2 border-t">
-                <p className="text-xs text-muted-foreground mb-1">当前成员 ({topology.teamMembers.length})</p>
+                <p className="text-xs text-muted-foreground mb-1">{$t('components.dashboard.sections.chat.room-topology.RoomTopology.3', topology.teamMembers.length)}</p>
                 <div className="space-y-1">
                   {topology.teamMembers.map((m) => (
                     <div key={m.userId} className="flex items-center gap-1.5">
@@ -90,7 +91,7 @@ export function RoomTopology({
             )}
             {topology.relatedRooms.length > 0 && (
               <div className="mt-2 pt-2 border-t">
-                <p className="text-xs text-muted-foreground mb-1">同团队房间</p>
+                <p className="text-xs text-muted-foreground mb-1">{$t('components.dashboard.sections.chat.room-topology.RoomTopology.4')}</p>
                 <div className="space-y-1">
                   {topology.relatedRooms.slice(0, 3).map(r => (
                     <div key={r.id} className="flex items-center gap-1 text-xs">
@@ -114,7 +115,7 @@ export function RoomTopology({
     <div className="space-y-3">
       <h3 className="text-sm font-semibold flex items-center gap-2">
         <Users className="w-4 h-4 text-emerald-500" />
-        房间拓扑
+        {$t('components.dashboard.sections.chat.room-topology.RoomTopology.5')}
       </h3>
       {topology.overview.map(({ team, workers: teamWorkers, managers: teamManagers }) => (
         <Card key={team.id} className="glass-card">
@@ -132,7 +133,7 @@ export function RoomTopology({
                   <Crown className="w-3 h-3 text-violet-500" />
                   <span className="font-medium">{mgr.name}</span>
                   <span className="text-muted-foreground">↔</span>
-                  <span className="text-muted-foreground">团队</span>
+                  <span className="text-muted-foreground">{$t('components.dashboard.sections.chat.room-topology.RoomTopology.6')}</span>
                 </div>
               ))}
               {teamWorkers.map((wr) => (
@@ -140,11 +141,11 @@ export function RoomTopology({
                   <Bot className="w-3 h-3 text-emerald-500" />
                   <span className="font-medium">{wr.name}</span>
                   <span className="text-muted-foreground">↔</span>
-                  <span className="text-muted-foreground">团队</span>
+                  <span className="text-muted-foreground">{$t('components.dashboard.sections.chat.room-topology.RoomTopology.7')}</span>
                 </div>
               ))}
               {teamWorkers.length === 0 && teamManagers.length === 0 && (
-                <p className="text-xs text-muted-foreground">暂无成员</p>
+                <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.room-topology.RoomTopology.8')}</p>
               )}
             </div>
           </CardContent>

@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/dialog';
 import { humanFilesApi, joinHumanDir } from '@/lib/human-files-api';
 import { cn } from '@/lib/utils';
+import { $t } from '@/lib/i18n';
 
 const ROOT = '';
 
@@ -161,15 +162,15 @@ export function DirectoryPickerDialog({
     }
   };
 
-  const label = (rel: string) => (rel ? rel.split('/').pop() || rel : '根目录');
+  const label = (rel: string) => (rel ? rel.split('/').pop() || rel : $t('components.dashboard.sections.humans.directory-picker-dialog.label.1'));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[95vw] sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>选择目录</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.humans.directory-picker-dialog.DirectoryPickerDialog.1')}</DialogTitle>
           <DialogDescription>
-            工作区 files/ 下的目录树；点目录即填入当前路径行（根目录 = files/**，可在输入框继续手改）。
+            {$t('components.dashboard.sections.humans.directory-picker-dialog.DirectoryPickerDialog.2')}
           </DialogDescription>
         </DialogHeader>
 
@@ -179,16 +180,16 @@ export function DirectoryPickerDialog({
               role="alert"
               className="rounded-md border border-status-waiting/30 bg-status-waiting/5 p-2 text-xs text-status-waiting"
             >
-              目录列表不可用
+              {$t('components.dashboard.sections.humans.directory-picker-dialog.DirectoryPickerDialog.3')}
             </p>
             <p className="text-xs text-muted-foreground">
-              请手动输入路径（例如 files/docs/**）；浏览不可用不影响保存。
+              {$t('components.dashboard.sections.humans.directory-picker-dialog.DirectoryPickerDialog.4')}
             </p>
           </div>
         ) : (
           <div
             role="tree"
-            aria-label="工作区目录"
+            aria-label={$t('components.dashboard.sections.humans.directory-picker-dialog.DirectoryPickerDialog.5')}
             className="max-h-[52vh] space-y-0.5 overflow-y-auto py-1"
           >
             {rows.map((row, i) => {
@@ -217,7 +218,7 @@ export function DirectoryPickerDialog({
                   <button
                     type="button"
                     className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    aria-label={`${row.expanded ? '收起' : '展开'} ${label(row.path)}`}
+                    aria-label={`${row.expanded ? $t('components.dashboard.sections.humans.directory-picker-dialog.DirectoryPickerDialog.6') : $t('components.dashboard.sections.humans.directory-picker-dialog.DirectoryPickerDialog.7')} ${label(row.path)}`}
                     onClick={(event) => {
                       event.stopPropagation();
                       toggle(row.path);
@@ -242,10 +243,10 @@ export function DirectoryPickerDialog({
                     <span className="shrink-0 font-mono text-xs text-muted-foreground">files/</span>
                   )}
                   {state?.status === 'error' && (
-                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">不可访问</span>
+                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">{$t('components.dashboard.sections.humans.directory-picker-dialog.DirectoryPickerDialog.8')}</span>
                   )}
                   {loaded && state.dirs.length === 0 && (
-                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">无子目录</span>
+                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">{$t('components.dashboard.sections.humans.directory-picker-dialog.DirectoryPickerDialog.9')}</span>
                   )}
                 </div>
               );
@@ -255,7 +256,7 @@ export function DirectoryPickerDialog({
 
         <DialogFooter>
           <Button variant="outline" className="min-h-11" onClick={() => onOpenChange(false)}>
-            {unavailable ? '关闭' : '取消'}
+            {unavailable ? $t('components.dashboard.sections.humans.directory-picker-dialog.DirectoryPickerDialog.10') : $t('components.dashboard.sections.humans.directory-picker-dialog.DirectoryPickerDialog.11')}
           </Button>
         </DialogFooter>
       </DialogContent>

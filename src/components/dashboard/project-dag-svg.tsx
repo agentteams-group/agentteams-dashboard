@@ -2,6 +2,7 @@
 
 import { useId, useMemo } from 'react';
 import { criticalPathOf, layoutProjectDag, type ProjectDag } from '@/lib/project-dag';
+import { $t } from '@/lib/i18n';
 
 /** SVG node colors, keyed by status. Callers pass their own table
  * (task-board statuses vs workflow statuses) so the renderer stays shared. */
@@ -88,7 +89,7 @@ export function ProjectDagSvg({
       height={renderedHeight}
       viewBox={`0 0 ${width} ${renderedHeight}`}
       role={onNodeClick || onStuckNodeClick ? 'group' : 'img'}
-      aria-label={title ?? '项目任务依赖图'}
+      aria-label={title ?? $t('components.dashboard.project-dag-svg.ProjectDagSvg.1')}
     >
       {dag.edges.map((e, i) => {
         const a = positions.get(e.source);
@@ -139,13 +140,13 @@ export function ProjectDagSvg({
             onClick={clickable ? handleClick : undefined}
             role={clickable ? 'button' : undefined}
             tabIndex={clickable ? 0 : undefined}
-            aria-label={clickable ? `${n.title} · ${n.assignee || '未分配'}` : undefined}
+            aria-label={clickable ? `${n.title} · ${n.assignee || $t('components.dashboard.project-dag-svg.ProjectDagSvg.2')}` : undefined}
             aria-pressed={clickable ? n.id === selectedNodeId : undefined}
             data-current={n.id === currentNodeId || undefined}
             onKeyDown={clickable ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleClick(); } } : undefined}
             className={clickable ? 'cursor-pointer' : undefined}
           >
-            <title>{stuck ? `${n.title}（卡住 — 点击定位责任 Agent）` : n.title}</title>
+            <title>{stuck ? $t('components.dashboard.project-dag-svg.ProjectDagSvg.3', n.title) : n.title}</title>
             {!neutral && n.id === currentNodeId && <rect x={p.x - 4} y={p.y - 4} width={W + 8} height={H + (assignee ? 12 : 0) + 8} rx={10} fill="none" stroke="currentColor" strokeDasharray="4 3" opacity={0.6} />}
             <rect
               x={p.x}
@@ -158,7 +159,7 @@ export function ProjectDagSvg({
               strokeWidth={colorByStatus && n.id === selectedNodeId ? 2 : neutral ? 1 : n.id === selectedNodeId ? 2 : stuck ? 2.2 : onCritical && !n.ready ? 1.8 : n.ready ? 1.8 : 1}
               strokeDasharray={!neutral && n.ready ? '5 3' : undefined}
             />
-            {neutral && !statusLabels && n.status === 'completed' && <path data-completed="true" aria-label="已完成" d={`M ${p.x + W - 20} ${p.y + 14} l 3 3 l 6 -6`} fill="none" stroke="#16a34a" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />}
+            {neutral && !statusLabels && n.status === 'completed' && <path data-completed="true" aria-label={$t('components.dashboard.project-dag-svg.ProjectDagSvg.4')} d={`M ${p.x + W - 20} ${p.y + 14} l 3 3 l 6 -6`} fill="none" stroke="#16a34a" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />}
             {statusLabels && <g><rect x={p.x + W - 62} y={p.y + 9} width={52} height={19} rx={5} fill={['in_progress', 'completed'].includes(n.status) ? 'rgba(16,185,129,0.15)' : 'var(--muted)'} /><text x={p.x + W - 36} y={p.y + 22} textAnchor="middle" fontSize={10} fill={['in_progress', 'completed'].includes(n.status) ? '#047857' : 'var(--muted-foreground)'}>{statusLabels[n.status] ?? n.status}</text></g>}
             {!neutral && n.ready && (
               <circle cx={p.x + 10} cy={p.y + H / 2 - (assignee ? 6 : 0)} r={3} fill="#22d3ee" />
@@ -185,7 +186,7 @@ export function ProjectDagSvg({
                 fill={currentNodeId ? 'currentColor' : 'rgba(113,113,122,0.9)'}
                 fontFamily="inherit"
               >
-                {assignee ? `@${assignee}` : '未分配'}
+                {assignee ? `@${assignee}` : $t('components.dashboard.project-dag-svg.ProjectDagSvg.5')}
               </text>
             )}
           </g>

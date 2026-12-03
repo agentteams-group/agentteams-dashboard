@@ -18,11 +18,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import type { MillforgeCore, MillforgeSourceSeg } from './use-millforge-core';
+import { $t } from '@/lib/i18n';
 
 const SEGMENTS: { value: MillforgeSourceSeg; label: string }[] = [
   { value: 'github', label: 'GitHub' },
   { value: 'gitcode', label: 'GitCode' },
-  { value: 'custom', label: '自定义' },
+  { value: 'custom', get label() { return $t('components.dashboard.sections.teams.millforge.millforge-source-pack.SEGMENTS.1'); } },
 ];
 
 export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
@@ -61,7 +62,7 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex overflow-hidden rounded-md border" role="group" aria-label="千锻源">
+        <div className="inline-flex overflow-hidden rounded-md border" role="group" aria-label={$t('components.dashboard.sections.teams.millforge.millforge-source-pack.MillforgeSourcePack.1')}>
           {SEGMENTS.map((segment) => (
             <button
               key={segment.value}
@@ -80,9 +81,9 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
         </div>
         {seg === 'custom' ? (
           <Input
-            aria-label="自定义仓库 URL"
+            aria-label={$t('components.dashboard.sections.teams.millforge.millforge-source-pack.MillforgeSourcePack.2')}
             className="h-9 min-w-0 flex-[2_1_240px] text-xs"
-            placeholder="自定义仓库 URL（https）"
+            placeholder={$t('components.dashboard.sections.teams.millforge.millforge-source-pack.MillforgeSourcePack.3')}
             value={urlDraft}
             onChange={(event) => setUrlDraft(event.target.value)}
             onBlur={() => {
@@ -91,9 +92,9 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
           />
         ) : (
           <Input
-            aria-label="仓库（org/repo）"
+            aria-label={$t('components.dashboard.sections.teams.millforge.millforge-source-pack.MillforgeSourcePack.4')}
             className="h-9 min-w-0 flex-[2_1_240px] text-xs"
-            placeholder="repo（org/repo）"
+            placeholder={$t('components.dashboard.sections.teams.millforge.millforge-source-pack.MillforgeSourcePack.5')}
             value={repoDraft}
             onChange={(event) => setRepoDraft(event.target.value)}
             onBlur={() => {
@@ -102,7 +103,7 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
           />
         )}
         <Input
-          aria-label="分支 / Tag（ref）"
+          aria-label={$t('components.dashboard.sections.teams.millforge.millforge-source-pack.MillforgeSourcePack.6')}
           className="h-9 w-28 text-xs"
           placeholder="ref"
           value={ref}
@@ -120,20 +121,20 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
           ) : (
             <RefreshCw className="size-3.5" aria-hidden="true" />
           )}
-          {hasPack ? '更新' : '导入'}
+          {hasPack ? $t('components.dashboard.sections.teams.millforge.millforge-source-pack.MillforgeSourcePack.7') : $t('components.dashboard.sections.teams.millforge.millforge-source-pack.MillforgeSourcePack.8')}
         </Button>
       </div>
 
       {source?.resolved_url ? (
         <p className="truncate font-mono text-xs text-muted-foreground">
-          派生 URL：{source.resolved_url}
+          {$t('components.dashboard.sections.teams.millforge.millforge-source-pack.MillforgeSourcePack.9', source.resolved_url)}
         </p>
       ) : null}
 
       {sourceError ? (
         <Alert variant="destructive">
           <AlertCircle className="size-4" aria-hidden="true" />
-          <AlertTitle>源配置失败</AlertTitle>
+          <AlertTitle>{$t('components.dashboard.sections.teams.millforge.millforge-source-pack.MillforgeSourcePack.10')}</AlertTitle>
           <AlertDescription className="break-all font-mono text-xs">{sourceError}</AlertDescription>
         </Alert>
       ) : null}
@@ -152,7 +153,7 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
       {packsError ? (
         <Alert variant="destructive">
           <AlertCircle className="size-4" aria-hidden="true" />
-          <AlertTitle>模板包列表加载失败</AlertTitle>
+          <AlertTitle>{$t('components.dashboard.sections.teams.millforge.millforge-source-pack.MillforgeSourcePack.11')}</AlertTitle>
           <AlertDescription className="break-all font-mono text-xs">{packsError}</AlertDescription>
         </Alert>
       ) : null}
@@ -160,18 +161,18 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
       {hasPack ? (
         <div className="space-y-1">
           <Label htmlFor="millforge-pack" className="text-xs font-semibold text-muted-foreground">
-            模板包（pack）
+            {$t('components.dashboard.sections.teams.millforge.millforge-source-pack.MillforgeSourcePack.12')}
           </Label>
           <Select value={pack || undefined} onValueChange={setPack}>
             <SelectTrigger id="millforge-pack" className="h-9 w-full text-xs">
-              <SelectValue placeholder="选择已导入的模板包" />
+              <SelectValue placeholder={$t('components.dashboard.sections.teams.millforge.millforge-source-pack.MillforgeSourcePack.13')} />
             </SelectTrigger>
             <SelectContent>
               {packs.map((candidate) => (
                 <SelectItem key={candidate.pack} value={candidate.pack} className="text-xs">
                   {candidate.pack}
                   {candidate.meta?.commit ? ` · ${String(candidate.meta.commit).slice(0, 7)}` : ''}
-                  {candidate.parse_error ? '（INDEX 解析失败）' : ''}
+                  {candidate.parse_error ? $t('components.dashboard.sections.teams.millforge.millforge-source-pack.MillforgeSourcePack.14') : ''}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -181,8 +182,8 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
               {activePack.meta?.url
                 ? `${activePack.meta.url}${activePack.meta.ref ? ` · ref ${activePack.meta.ref}` : ''}`
                 : ''}
-              {activePack.meta?.imported_at ? ` · 导入时间 ${activePack.meta.imported_at}` : ''}
-              {activePack.parse_error ? ` · INDEX 解析失败：${activePack.parse_error}` : ''}
+              {activePack.meta?.imported_at ? $t('components.dashboard.sections.teams.millforge.millforge-source-pack.MillforgeSourcePack.15', activePack.meta.imported_at) : ''}
+              {activePack.parse_error ? $t('components.dashboard.sections.teams.millforge.millforge-source-pack.MillforgeSourcePack.16', activePack.parse_error) : ''}
             </p>
           ) : null}
         </div>
@@ -190,8 +191,7 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
         <Alert>
           <AlertCircle className="size-4" aria-hidden="true" />
           <AlertDescription className="text-xs">
-            尚未导入模板包——选择源（GitHub / GitCode / 自定义）后点「导入」。
-            {packsError ? '' : '若提示控制器不支持，请升级 Controller。'}
+            {$t('components.dashboard.sections.teams.millforge.millforge-source-pack.MillforgeSourcePack.18', packsError ? '' : $t('components.dashboard.sections.teams.millforge.millforge-source-pack.MillforgeSourcePack.17'))}
           </AlertDescription>
         </Alert>
       ) : null}

@@ -5,6 +5,7 @@ import { getSessionFromRequest } from '@/lib/dashboard-session';
 import { isValidNameSegment } from '@/lib/skill-package';
 import { isSensitiveFileName } from '@/lib/sensitive-files';
 import { enforceServerSideRbac } from '@/lib/server-auth';
+import { $t } from '@/lib/i18n';
 
 // 知识库 v2（workbench 插件同款数据面：Controller Docker 代理只读）。
 // 9/16 装验定案：「知识库照插件做」——插件 KB 不依赖 #1208 端点，走
@@ -127,8 +128,8 @@ async function resolveDockerAuth(request: NextRequest, controllerUrl: string): P
 /** Docker 代理 401/403 → 可读文案（状态码原样透传，不折叠成 502）。 */
 function dockerAuthMessage(status: number): string {
   return status === 401
-    ? 'Dashboard 服务端无 Controller 管理凭据（Docker 代理返回 401）'
-    : '当前账号无 Docker 代理权限（Docker 代理返回 403）';
+    ? $t('app.api.agentteams.workers.name.workspace-files.sub.handlers.dockerAuthMessage.1')
+    : $t('app.api.agentteams.workers.name.workspace-files.sub.handlers.dockerAuthMessage.2');
 }
 
 async function dockerProxy(
@@ -152,8 +153,8 @@ async function dockerProxy(
     throw Object.assign(
       new Error(
         timedOut
-          ? `Docker 代理请求超时（>${timeoutMs}ms）`
-          : `Docker 代理请求失败：${err instanceof Error ? err.message : String(err)}`,
+          ? $t('app.api.agentteams.workers.name.workspace-files.sub.handlers.dockerProxy.1', timeoutMs)
+          : $t('app.api.agentteams.workers.name.workspace-files.sub.handlers.dockerProxy.2', err instanceof Error ? err.message : String(err)),
       ),
       { status: 502 },
     );
@@ -179,14 +180,14 @@ async function resolveWorkspace(
   const container = `${process.env.AGENTTEAMS_RESOURCE_PREFIX || 'agentteams-'}worker-${name}`;
   const stInspect = await dockerProxy(controllerUrl, authHeader, `/containers/${container}/json`, false, 15_000);
   if (stInspect.status === 404) {
-    throw Object.assign(new Error(`容器 ${container} 不存在`), { status: 404 });
+    throw Object.assign(new Error($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.resolveWorkspace.1', container)), { status: 404 });
   }
   if (stInspect.status === 401 || stInspect.status === 403) {
     // 凭据不足/无权 —— 原样透传状态码，前端可据此提示，不折叠成 502。
     throw Object.assign(new Error(dockerAuthMessage(stInspect.status)), { status: stInspect.status });
   }
   if (stInspect.status !== 200) {
-    throw Object.assign(new Error(`容器探测失败（Docker API ${stInspect.status}）`), { status: 502 });
+    throw Object.assign(new Error($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.resolveWorkspace.2', stInspect.status)), { status: 502 });
   }
 
   const home = `/root/agentteams-fs/agents/${name}`;
@@ -216,9 +217,9 @@ async function resolveWorkspace(
   }
   // 候选全部网络失败（dockerProxy 抛错被折叠成 0）→ 502，不误导成 404。
   if (results.every((status) => status === 0)) {
-    throw Object.assign(new Error('Docker 代理请求失败：工作区候选路径全部不可达'), { status: 502 });
+    throw Object.assign(new Error($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.resolveWorkspace.3')), { status: 502 });
   }
-  throw Object.assign(new Error(`未找到工作区目录（容器 ${container} 可能仍在启动中）`), { status: 404 });
+  throw Object.assign(new Error($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.resolveWorkspace.4', container)), { status: 404 });
 }
 
 /**
@@ -244,15 +245,15 @@ async function listDir(
     `/containers/${container}/archive?path=${encodeURIComponent(target)}`,
     false,
   );
-  if (r.status === 404) return { status: 404, error: `路径不存在：${dir || '(工作区根)'}` };
+  if (r.status === 404) return { status: 404, error: $t('app.api.agentteams.workers.name.workspace-files.sub.handlers.listDir.2', dir || $t('app.api.agentteams.workers.name.workspace-files.sub.handlers.listDir.1')) };
   if (r.status === 401 || r.status === 403) {
     return { status: r.status, error: dockerAuthMessage(r.status) };
   }
   if (r.status !== 200 && r.status !== 304) {
-    return { status: 502, error: `工作区列取失败（Docker API ${r.status}）` };
+    return { status: 502, error: $t('app.api.agentteams.workers.name.workspace-files.sub.handlers.listDir.3', r.status) };
   }
   if (r.body.length > MAX_TAR_BYTES) {
-    return { status: 502, error: '工作区体积超出 20MB tar 上限，无法列取（大工作区可后续走 exec 兜底）' };
+    return { status: 502, error: $t('app.api.agentteams.workers.name.workspace-files.sub.handlers.listDir.4') };
   }
   // 拆段（跳空段与 '.'，对齐插件 parts 语义）
   const all = tarMembers(r.body)
@@ -285,10 +286,10 @@ export function __resetKbCacheForTests(): void {
 
 /** path 合法性：顶层单文件 或 memory/** / digest/**（展开/读取同域；禁 '..'）。 */
 function validateKbPath(path: string): string | null {
-  if (!path || path.includes('..') || path.startsWith('/')) return '非法路径';
+  if (!path || path.includes('..') || path.startsWith('/')) return $t('app.api.agentteams.workers.name.workspace-files.sub.handlers.validateKbPath.1');
   const top = path.split('/')[0];
   if (path.includes('/')) {
-    if (top !== 'memory' && top !== 'digest') return '仅 memory/** 与 digest/** 支持展开/读取';
+    if (top !== 'memory' && top !== 'digest') return $t('app.api.agentteams.workers.name.workspace-files.sub.handlers.validateKbPath.2');
     return null;
   }
   return null; // 顶层单文件（档案/文件分类）
@@ -304,10 +305,10 @@ export async function GET(
 ) {
   const { name, sub } = await params;
   if (!isValidNameSegment(name)) {
-    return jsonError('非法 Worker 名', 400);
+    return jsonError($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.GET.1'), 400);
   }
   if (!SUB_WHITELIST.has(sub)) {
-    return jsonError(`不支持的子路径：${sub}`, 400);
+    return jsonError($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.GET.2', sub), 400);
   }
   // Defense-in-depth second gate (main #117 keeps this on the v2 data plane
   // too): records an audit trail and enforces the dashboard level matrix;
@@ -319,7 +320,7 @@ export async function GET(
   const authHeader = auth.header;
   if (!authHeader) {
     // 无任何服务端凭据：明确 401（此前是 Docker 代理 401 → 折叠成 502）。
-    return jsonError('未配置 Controller 服务账号 token，知识库 Docker 代理不可用', 401);
+    return jsonError($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.GET.3'), 401);
   }
   const container = `${process.env.AGENTTEAMS_RESOURCE_PREFIX || 'agentteams-'}worker-${name}`;
   const qs = request.nextUrl.searchParams;
@@ -333,10 +334,10 @@ export async function GET(
       const dirOk = dir === '' || dir === 'memory' || dir === 'digest'
         || dir.startsWith('memory/') || dir.startsWith('digest/');
       if (!dirOk) {
-        return jsonError('仅 memory/** 与 digest/** 支持展开', 400);
+        return jsonError($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.GET.4'), 400);
       }
       const r = await listDir(controllerUrl, authHeader, container, ws, dir);
-      if (r.status !== 200 || !r.entries) return jsonError(r.error ?? '列取失败', r.status);
+      if (r.status !== 200 || !r.entries) return jsonError(r.error ?? $t('app.api.agentteams.workers.name.workspace-files.sub.handlers.GET.5'), r.status);
       const entries = r.entries
         .filter((e) => !isSensitiveFileName(e.name, dir ? `${dir}/${e.name}` : e.name))
         .map((e) => ({
@@ -360,7 +361,7 @@ export async function GET(
       const bad = validateKbPath(path);
       if (bad) return jsonError(bad, 400);
       if (isSensitiveFileName(path.split('/').pop() ?? path, path)) {
-        return jsonError('敏感文件不可读取', 400);
+        return jsonError($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.GET.6'), 400);
       }
       const target = `${ws}/${path}`;
       const r = await dockerProxy(
@@ -369,17 +370,17 @@ export async function GET(
         `/containers/${container}/archive?path=${encodeURIComponent(target)}`,
         false,
       );
-      if (r.status === 404) return jsonError(`文件不存在：${path}`, 404);
+      if (r.status === 404) return jsonError($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.GET.7', path), 404);
       if (r.status === 401 || r.status === 403) {
         return jsonError(dockerAuthMessage(r.status), r.status);
       }
       if (r.status !== 200 && r.status !== 304) {
-        return jsonError(`文件读取失败（Docker API ${r.status}）`, 502);
+        return jsonError($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.GET.8', r.status), 502);
       }
       const file = tarMembers(r.body).find((m) => m.typeflag === '0' || m.typeflag === '');
-      if (!file) return jsonError(`文件不存在：${path}`, 404);
+      if (!file) return jsonError($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.GET.9', path), 404);
       if (file.size > MAX_FILE_BYTES) {
-        return jsonError(`文件超出 1MB 预览上限（${(file.size / 1024 / 1024).toFixed(1)}MB）`, 502);
+        return jsonError($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.GET.10', (file.size / 1024 / 1024).toFixed(1)), 502);
       }
       if (sub === 'file-metadata') {
         return NextResponse.json({
@@ -415,10 +416,10 @@ export async function GET(
         offset: 0,
       });
     }
-    return jsonError(`不支持的子路径：${sub}`, 400);
+    return jsonError($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.GET.11', sub), 400);
   } catch (err) {
     const status = (err as { status?: number })?.status ?? (tooLarge(err) ? 502 : 500);
-    const message = err instanceof Error ? err.message : '知识库读取失败';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.workers.name.workspace-files.sub.handlers.GET.12');
     if (process.env.NODE_ENV !== 'test') {
       console.error(`[kb] ${name} ${sub}: ${message}`);
     }
@@ -466,14 +467,14 @@ export async function PUT(
 ) {
   const { name, sub } = await params;
   if (!isValidNameSegment(name)) {
-    return jsonError('非法 Worker 名', 400);
+    return jsonError($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.PUT.1'), 400);
   }
   if (sub !== 'file-content') {
-    return jsonError('仅 file-content 支持写入', 400);
+    return jsonError($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.PUT.2'), 400);
   }
   const path = request.nextUrl.searchParams.get('path') ?? '';
   if (!path || path.includes('..') || path.startsWith('/')) {
-    return jsonError('非法路径', 400);
+    return jsonError($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.PUT.3'), 400);
   }
   const denied = await enforceServerSideRbac(request, 'update', 'worker', name);
   if (denied) return denied;
@@ -484,10 +485,10 @@ export async function PUT(
     if (typeof body?.content !== 'string') throw new Error('content must be a string');
     content = body.content;
   } catch {
-    return jsonError('请求体须为 {"content": string}', 400);
+    return jsonError($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.PUT.4'), 400);
   }
   if (content.length > MAX_FILE_BYTES) {
-    return jsonError('内容超出 1MB 写入上限', 400);
+    return jsonError($t('app.api.agentteams.workers.name.workspace-files.sub.handlers.PUT.5'), 400);
   }
 
   const controllerUrl = getControllerUrl(request);
@@ -527,7 +528,7 @@ export async function PUT(
       headers: { 'content-type': written.contentType },
     });
   } catch (err) {
-    return jsonError(err instanceof Error ? err.message : '工作区文件写入失败', 502);
+    return jsonError(err instanceof Error ? err.message : $t('app.api.agentteams.workers.name.workspace-files.sub.handlers.PUT.6'), 502);
   }
 }
 

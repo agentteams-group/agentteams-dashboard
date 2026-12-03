@@ -7,6 +7,7 @@ import {
 } from '@/lib/skill-center-config';
 import type { NacosConfig } from '@/lib/skill-center-config';
 import { enforceLevelOnlyRbac } from '@/lib/server-auth';
+import { $t } from '@/lib/i18n';
 
 function isValidNacosUrl(url: string): boolean {
   return /^nacos:\/\/[a-zA-Z0-9._-]+(:[0-9]+)?\/[a-zA-Z0-9._-]+$/.test(url);
@@ -32,14 +33,14 @@ export async function PUT(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: '请求体格式错误' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.skills.nacos.config.route.PUT.1') }, { status: 400 });
   }
 
   const { registryUrl, namespace, alias, protocol, apiPrefix, mode, username, password } = body;
 
   if (!registryUrl || !isValidNacosUrl(registryUrl)) {
     return NextResponse.json(
-      { error: 'Nacos 注册中心 URL 格式无效（须为 nacos://host[:port]/namespace 格式）' },
+      { error: $t('app.api.agentteams.skills.nacos.config.route.PUT.2') },
       { status: 400 }
     );
   }

@@ -16,6 +16,7 @@ import {
   HomeserverValidationError,
   validateHomeserverUrl,
 } from '@/lib/homeserver-allowlist';
+import { $t } from '@/lib/i18n';
 
 function getAccessToken(request: NextRequest): string {
   const authHeader = request.headers.get('Authorization');
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          '设备吊销被拒绝：服务端未配置 MATRIX_HOMESERVER_ALLOWLIST（无状态部署必须显式列出允许的 homeserver 主机）',
+          $t('app.api.matrix.delete-devices.route.POST.1'),
         reason: 'allowlist-not-configured',
       },
       { status: 403 },

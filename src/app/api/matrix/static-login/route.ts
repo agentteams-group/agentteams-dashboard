@@ -26,6 +26,7 @@ import {
   HomeserverValidationError,
   validateHomeserverUrl,
 } from '@/lib/homeserver-allowlist';
+import { $t } from '@/lib/i18n';
 
 const DEVICE_NAME = 'dashboard';
 
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            '登录被拒绝：服务端未配置 MATRIX_HOMESERVER_ALLOWLIST（无状态部署必须显式列出允许的 homeserver 主机）',
+            $t('app.api.matrix.static-login.route.POST.1'),
           reason: 'allowlist-not-configured',
         },
         { status: 403 },

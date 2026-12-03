@@ -18,6 +18,7 @@ import { RUNTIME_LABELS, TEAM_PHASE_LABELS } from '@/lib/phase-colors';
 import type { WorkerSessionState } from '@/lib/worker-session-state';
 import type { RoomContextTab } from './RoomContextPanel';
 import type { RoomInfo } from '../room-info';
+import { $t } from '@/lib/i18n';
 
 interface ChatRoomHeaderProps {
   compact?: boolean;
@@ -66,8 +67,8 @@ function ContextChip({
       size="sm"
       className="h-8 gap-1.5 px-2 text-sm max-sm:gap-1 max-sm:px-1.5"
       onClick={onClick}
-      title={`${active ? '隐藏' : '显示'}${label}`}
-      aria-label={`${active ? '隐藏' : '显示'}${label}`}
+      title={`${active ? $t('components.dashboard.sections.chat.components.ChatRoomHeader.ContextChip.1') : $t('components.dashboard.sections.chat.components.ChatRoomHeader.ContextChip.2')}${label}`}
+      aria-label={`${active ? $t('components.dashboard.sections.chat.components.ChatRoomHeader.ContextChip.3') : $t('components.dashboard.sections.chat.components.ChatRoomHeader.ContextChip.4')}${label}`}
       aria-pressed={active}
     >
       <Icon className="h-4 w-4" />
@@ -134,7 +135,7 @@ export function ChatRoomHeader({
           )}
         </div>
         {agentRole ? !headerTitle && (
-          <p className="mt-1 truncate text-sm text-muted-foreground">{agentRole === 'operations' ? '你的平台管理助手 · 资源、部署与日常运维' : '你的团队助手 · 目标拆解、任务协调与交付'}</p>
+          <p className="mt-1 truncate text-sm text-muted-foreground">{agentRole === 'operations' ? $t('components.dashboard.sections.chat.components.ChatRoomHeader.ChatRoomHeader.1') : $t('components.dashboard.sections.chat.components.ChatRoomHeader.ChatRoomHeader.2')}</p>
         ) : compactTeam ? null : team ? (
           <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
             {teamName && teamName !== roomName && (
@@ -143,7 +144,7 @@ export function ChatRoomHeader({
                 <span className="truncate">{teamName}</span>
               </span>
             )}
-            <span className="inline-flex shrink-0 items-center gap-1" title="就绪 Worker / 总 Worker">
+            <span className="inline-flex shrink-0 items-center gap-1" title={$t('components.dashboard.sections.chat.components.ChatRoomHeader.ChatRoomHeader.3')}>
               <UserCheck className="w-3 h-3 text-emerald-500" />
               {team.readyWorkers}/{team.totalWorkers} Worker
             </span>
@@ -165,26 +166,26 @@ export function ChatRoomHeader({
         {taskAction ?? <ContextChip
           active={activePanel === 'tasks'}
           icon={ListTodo}
-          label="任务"
+          label={$t('components.dashboard.sections.chat.components.ChatRoomHeader.ChatRoomHeader.4')}
           onClick={() => onTogglePanel('tasks')}
         />}
         {!agentRole && <ContextChip
           active={activePanel === 'members'}
           icon={Users}
-          label="成员"
+          label={$t('components.dashboard.sections.chat.components.ChatRoomHeader.ChatRoomHeader.5')}
           count={memberCount}
           onClick={() => onTogglePanel('members')}
         />}
         <ContextChip
           active={activePanel === 'files'}
           icon={FolderTree}
-          label="文件"
+          label={$t('components.dashboard.sections.chat.components.ChatRoomHeader.ChatRoomHeader.6')}
           onClick={() => onTogglePanel('files')}
         />
         <ContextChip
           active={activePanel === 'thread'}
           icon={MessagesSquare}
-          label="话题"
+          label={$t('components.dashboard.sections.chat.components.ChatRoomHeader.ChatRoomHeader.7')}
           count={threadCount}
           onClick={() => onTogglePanel('thread')}
         />

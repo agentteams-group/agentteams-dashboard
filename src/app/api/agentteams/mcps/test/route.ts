@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { enforceLevelOnlyRbac } from '@/lib/server-auth';
 import { withMcpClient } from '@/lib/server/mcp-client';
+import { $t } from '@/lib/i18n';
 
 interface McpTestRequestBody {
   url?: unknown;
@@ -40,21 +41,21 @@ function parseJsonRpcPayload(raw: string): { ok: boolean; detail?: string } {
       error?: { message?: string };
     };
     if (parsed.error) {
-      return { ok: false, detail: `MCP 错误: ${parsed.error.message ?? '未知错误'}` };
+      return { ok: false, detail: $t('app.api.agentteams.mcps.test.route.parseJsonRpcPayload.2', parsed.error.message ?? $t('app.api.agentteams.mcps.test.route.parseJsonRpcPayload.1')) };
     }
     if (parsed.result) {
       const server = parsed.result.serverInfo?.name;
       const version = parsed.result.protocolVersion;
       const detail = server
-        ? `${server}${version ? ` (协议 ${version})` : ''}`
+        ? `${server}${version ? $t('app.api.agentteams.mcps.test.route.parseJsonRpcPayload.3', version) : ''}`
         : version
-          ? `协议 ${version}`
+          ? $t('app.api.agentteams.mcps.test.route.parseJsonRpcPayload.4', version)
           : undefined;
       return { ok: true, detail };
     }
-    return { ok: false, detail: '响应缺少 result 字段' };
+    return { ok: false, detail: $t('app.api.agentteams.mcps.test.route.parseJsonRpcPayload.5') };
   } catch {
-    return { ok: false, detail: 'JSON 解析失败' };
+    return { ok: false, detail: $t('app.api.agentteams.mcps.test.route.parseJsonRpcPayload.6') };
   }
 }
 
@@ -66,7 +67,7 @@ function parseJsonRpcPayload(raw: string): { ok: boolean; detail?: string } {
  */
 function parseMcpResponse(raw: string): { ok: boolean; detail?: string } {
   const trimmed = raw.trim();
-  if (!trimmed) return { ok: false, detail: '空响应' };
+  if (!trimmed) return { ok: false, detail: $t('app.api.agentteams.mcps.test.route.parseMcpResponse.1') };
   if (trimmed.startsWith('{')) return parseJsonRpcPayload(trimmed);
 
   // SSE stream: scan data: frames for the first JSON-RPC payload.
@@ -77,7 +78,7 @@ function parseMcpResponse(raw: string): { ok: boolean; detail?: string } {
     const parsed = parseJsonRpcPayload(frame);
     if (parsed.ok || parsed.detail) return parsed;
   }
-  return { ok: false, detail: 'SSE 流中未找到 JSON-RPC 响应' };
+  return { ok: false, detail: $t('app.api.agentteams.mcps.test.route.parseMcpResponse.2') };
 }
 
 function sanitizeHeaders(input: unknown): Record<string, string> {
@@ -91,15 +92,15 @@ function sanitizeHeaders(input: unknown): Record<string, string> {
 
 function describeHttpFailure(status: number, transport: string): string {
   if (status === 401 || status === 403) {
-    return `鉴权失败 (${status})：请检查登记配置中的 Authorization 等请求头`;
+    return $t('app.api.agentteams.mcps.test.route.describeHttpFailure.1', status);
   }
   if (status === 404) {
-    return '端点不存在 (404)：请检查 MCP Server 地址路径';
+    return $t('app.api.agentteams.mcps.test.route.describeHttpFailure.2');
   }
   if (status === 405) {
-    return `方法不被允许 (405)：端点不接受 ${transport === 'sse' ? 'GET' : 'POST'} 握手，请检查 transport 类型（sse / streaminghttp）`;
+    return $t('app.api.agentteams.mcps.test.route.describeHttpFailure.3', transport === 'sse' ? 'GET' : 'POST');
   }
-  return `连接失败 (${status})`;
+  return $t('app.api.agentteams.mcps.test.route.describeHttpFailure.4', status);
 }
 
 /**
@@ -117,12 +118,12 @@ export async function POST(request: NextRequest) {
   try {
     body = (await request.json()) as McpTestRequestBody;
   } catch {
-    return jsonResult({ success: false, message: '请求体不是合法 JSON' }, 400);
+    return jsonResult({ success: false, message: $t('app.api.agentteams.mcps.test.route.POST.1') }, 400);
   }
 
   const url = typeof body.url === 'string' ? body.url.trim() : '';
   if (!url || !/^https?:\/\//i.test(url)) {
-    return jsonResult({ success: false, message: 'MCP Server 地址不合法（需以 http:// 或 https:// 开头）' }, 400);
+    return jsonResult({ success: false, message: $t('app.api.agentteams.mcps.test.route.POST.2') }, 400);
   }
 
   const transport = body.transport === 'sse' ? 'sse' : 'streaminghttp';
@@ -141,7 +142,7 @@ export async function POST(request: NextRequest) {
       // The first event advertises a POST endpoint; it is not an initialize
       // response. Reuse the client that follows that endpoint and matches IDs.
       await withMcpClient(url, transport, headers, timeoutMs, async () => undefined);
-      return jsonResult({ success: true, message: 'SSE 初始化成功', statusCode: 200, latencyMs: Date.now() - startedAt });
+      return jsonResult({ success: true, message: $t('app.api.agentteams.mcps.test.route.POST.3'), statusCode: 200, latencyMs: Date.now() - startedAt });
     }
 
     // Streamable HTTP: initialize is a single POST returning JSON or SSE.
@@ -182,24 +183,24 @@ export async function POST(request: NextRequest) {
     if (!parsed.ok) {
       return jsonResult({
         success: false,
-        message: `连接成功但 MCP 握手失败: ${parsed.detail ?? '未知错误'}`,
+        message: $t('app.api.agentteams.mcps.test.route.POST.5', parsed.detail ?? $t('app.api.agentteams.mcps.test.route.POST.4')),
         statusCode: response.status,
         latencyMs,
       });
     }
     return jsonResult({
       success: true,
-      message: `连接成功${parsed.detail ? `: ${parsed.detail}` : ''}`,
+      message: $t('app.api.agentteams.mcps.test.route.POST.6', parsed.detail ? `: ${parsed.detail}` : ''),
       statusCode: response.status,
       latencyMs,
     });
   } catch (error) {
     const latencyMs = Date.now() - startedAt;
     if (error instanceof Error && error.name === 'AbortError') {
-      return jsonResult({ success: false, message: `连接超时（${timeoutMs}ms）`, latencyMs });
+      return jsonResult({ success: false, message: $t('app.api.agentteams.mcps.test.route.POST.7', timeoutMs), latencyMs });
     }
-    const reason = error instanceof Error && error.message ? error.message : '未知网络错误';
-    return jsonResult({ success: false, message: `无法连接: ${reason}`, latencyMs });
+    const reason = error instanceof Error && error.message ? error.message : $t('app.api.agentteams.mcps.test.route.POST.8');
+    return jsonResult({ success: false, message: $t('app.api.agentteams.mcps.test.route.POST.9', reason), latencyMs });
   } finally {
     clearTimeout(timer);
   }

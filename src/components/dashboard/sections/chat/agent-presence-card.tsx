@@ -46,6 +46,7 @@ import { formatAgoZh, formatDurationZh } from '@/lib/worker-activity';
 import { PHASE_STATUS_TOKEN, statusBadgeClass } from '@/lib/status-tokens';
 import type { StatusToken } from '@/lib/status-tokens';
 import { tasksHash } from '@/lib/nav-hash';
+import { $t } from '@/lib/i18n';
 
 /** 指针从头像移到卡片之间留一点余量，否则鼠标一走到卡上就关了。 */
 const HOVER_CLOSE_GRACE_MS = 150;
@@ -67,9 +68,8 @@ export interface PresenceRow {
 }
 
 const ROOM_SCOPE_BADGE = {
-  label: '房间级',
-  title:
-    '这个任务没有按 Agent 归属的字段（TaskEntry 只有 steps[].assignedTo / subagents[].assignedTo 能对上），对不上时只能给房间级数据',
+  get label() { return $t('components.dashboard.sections.chat.agent-presence-card.ROOM_SCOPE_BADGE.1'); },
+  get title() { return $t('components.dashboard.sections.chat.agent-presence-card.ROOM_SCOPE_BADGE.2'); },
 };
 
 /** 当前节点/任务名。scope 决定标签措辞，不骗用户。 */
@@ -85,38 +85,38 @@ const FAILED_NODE_STATUSES = new Set(['failed', 'error', 'cancelled', 'canceled'
 const BLOCKED_NODE_STATUSES = new Set(['blocked', 'paused', 'on_hold']);
 
 const NODE_STATUS_ZH: Record<string, string> = {
-  running: '进行中',
-  in_progress: '进行中',
-  active: '进行中',
-  done: '已完成',
-  completed: '已完成',
-  success: '已完成',
-  succeeded: '已完成',
-  failed: '失败',
-  error: '失败',
-  cancelled: '已取消',
-  canceled: '已取消',
-  aborted: '已中止',
-  blocked: '已阻塞',
-  paused: '已暂停',
-  on_hold: '挂起',
-  pending: '等待中',
-  queued: '排队中',
+  get running() { return $t('components.dashboard.sections.chat.agent-presence-card.NODE_STATUS_ZH.1'); },
+  get in_progress() { return $t('components.dashboard.sections.chat.agent-presence-card.NODE_STATUS_ZH.2'); },
+  get active() { return $t('components.dashboard.sections.chat.agent-presence-card.NODE_STATUS_ZH.3'); },
+  get done() { return $t('components.dashboard.sections.chat.agent-presence-card.NODE_STATUS_ZH.4'); },
+  get completed() { return $t('components.dashboard.sections.chat.agent-presence-card.NODE_STATUS_ZH.5'); },
+  get success() { return $t('components.dashboard.sections.chat.agent-presence-card.NODE_STATUS_ZH.6'); },
+  get succeeded() { return $t('components.dashboard.sections.chat.agent-presence-card.NODE_STATUS_ZH.7'); },
+  get failed() { return $t('components.dashboard.sections.chat.agent-presence-card.NODE_STATUS_ZH.8'); },
+  get error() { return $t('components.dashboard.sections.chat.agent-presence-card.NODE_STATUS_ZH.9'); },
+  get cancelled() { return $t('components.dashboard.sections.chat.agent-presence-card.NODE_STATUS_ZH.10'); },
+  get canceled() { return $t('components.dashboard.sections.chat.agent-presence-card.NODE_STATUS_ZH.11'); },
+  get aborted() { return $t('components.dashboard.sections.chat.agent-presence-card.NODE_STATUS_ZH.12'); },
+  get blocked() { return $t('components.dashboard.sections.chat.agent-presence-card.NODE_STATUS_ZH.13'); },
+  get paused() { return $t('components.dashboard.sections.chat.agent-presence-card.NODE_STATUS_ZH.14'); },
+  get on_hold() { return $t('components.dashboard.sections.chat.agent-presence-card.NODE_STATUS_ZH.15'); },
+  get pending() { return $t('components.dashboard.sections.chat.agent-presence-card.NODE_STATUS_ZH.16'); },
+  get queued() { return $t('components.dashboard.sections.chat.agent-presence-card.NODE_STATUS_ZH.17'); },
 };
 
 /** Controller 心跳的 agentStatus 取值（idle/running/disabled）。 */
 const AGENT_STATUS_ZH: Record<string, string> = {
-  waiting_user: '等待人工',
-  running: '运行中',
-  idle: '空闲',
-  disabled: '已停用',
+  get waiting_user() { return $t('components.dashboard.sections.chat.agent-presence-card.AGENT_STATUS_ZH.1'); },
+  get running() { return $t('components.dashboard.sections.chat.agent-presence-card.AGENT_STATUS_ZH.2'); },
+  get idle() { return $t('components.dashboard.sections.chat.agent-presence-card.AGENT_STATUS_ZH.3'); },
+  get disabled() { return $t('components.dashboard.sections.chat.agent-presence-card.AGENT_STATUS_ZH.4'); },
 };
 
 const SESSION_STATE_ZH: Record<WorkerSessionState, string> = {
-  waiting_user: '等待人工',
-  running: '运行中',
-  done: '刚完成',
-  idle: '空闲',
+  get waiting_user() { return $t('components.dashboard.sections.chat.agent-presence-card.SESSION_STATE_ZH.1'); },
+  get running() { return $t('components.dashboard.sections.chat.agent-presence-card.SESSION_STATE_ZH.2'); },
+  get done() { return $t('components.dashboard.sections.chat.agent-presence-card.SESSION_STATE_ZH.3'); },
+  get idle() { return $t('components.dashboard.sections.chat.agent-presence-card.SESSION_STATE_ZH.4'); },
 };
 
 const SESSION_STATE_TOKEN: Record<WorkerSessionState, StatusToken> = {
@@ -145,7 +145,7 @@ export function assignedToMatches(assignedTo: string | undefined, workerName: st
 }
 
 function nodeTitle(step: WorkflowItem): string {
-  return step.title || step.name || step.id || '未命名节点';
+  return step.title || step.name || step.id || $t('components.dashboard.sections.chat.agent-presence-card.nodeTitle.1');
 }
 
 function nodeToken(status: string | undefined): StatusToken {
@@ -159,7 +159,7 @@ function nodeToken(status: string | undefined): StatusToken {
 
 function nodeBadge(status: string | undefined): string {
   const s = normalize(status);
-  return NODE_STATUS_ZH[s] ?? (s || '未知');
+  return NODE_STATUS_ZH[s] ?? (s || $t('components.dashboard.sections.chat.agent-presence-card.nodeBadge.1'));
 }
 
 /** 这个 Agent 名下的节点：优先仍在执行的那一个，其次它名下第一条。 */
@@ -198,7 +198,7 @@ export function buildPresenceRows({
 
   if (node) {
     rows.push({
-      label: node.scope === 'agent' ? '当前节点' : '本房间当前',
+      label: node.scope === 'agent' ? $t('components.dashboard.sections.chat.agent-presence-card.buildPresenceRows.1') : $t('components.dashboard.sections.chat.agent-presence-card.buildPresenceRows.2'),
       value: node.title,
       ...(node.status ? { badge: nodeBadge(node.status), token: nodeToken(node.status) } : {}),
       ...(node.scope === 'room' ? { scopeBadge: ROOM_SCOPE_BADGE } : {}),
@@ -206,23 +206,23 @@ export function buildPresenceRows({
   }
 
   if (pendingToolName) {
-    rows.push({ label: '等待确认', value: pendingToolName, badge: 'HITL', token: 'waiting' });
+    rows.push({ label: $t('components.dashboard.sections.chat.agent-presence-card.buildPresenceRows.3'), value: pendingToolName, badge: 'HITL', token: 'waiting' });
   } else if (status) {
     const parts: string[] = [];
     if (status.agentStatus) {
       parts.push(AGENT_STATUS_ZH[normalize(status.agentStatus)] ?? status.agentStatus);
     }
     if (typeof status.runningTaskCount === 'number' && status.runningTaskCount > 0) {
-      parts.push(`${status.runningTaskCount} 个任务在跑`);
+      parts.push($t('components.dashboard.sections.chat.agent-presence-card.buildPresenceRows.4', status.runningTaskCount));
     }
-    if (parts.length > 0) rows.push({ label: '运行时', value: parts.join(' · ') });
+    if (parts.length > 0) rows.push({ label: $t('components.dashboard.sections.chat.agent-presence-card.buildPresenceRows.5'), value: parts.join(' · ') });
   }
 
   const running = status?.lastRunAt ? formatDurationZh(status.lastRunAt, now) : null;
-  if (running) rows.push({ label: '已运行', value: `运行了 ${running}` });
+  if (running) rows.push({ label: $t('components.dashboard.sections.chat.agent-presence-card.buildPresenceRows.6'), value: $t('components.dashboard.sections.chat.agent-presence-card.buildPresenceRows.7', running) });
 
   const finished = status?.lastFinishAt ? formatAgoZh(status.lastFinishAt, now) : null;
-  if (finished) rows.push({ label: '最近状态变更', value: `${finished}完成` });
+  if (finished) rows.push({ label: $t('components.dashboard.sections.chat.agent-presence-card.buildPresenceRows.8'), value: $t('components.dashboard.sections.chat.agent-presence-card.buildPresenceRows.9', finished) });
 
   return rows;
 }
@@ -393,14 +393,14 @@ function buildHeaderChip(
     return {
       label: status.phase,
       token: PHASE_STATUS_TOKEN[status.phase] ?? 'info',
-      title: '容器阶段（Controller 回报）',
+      title: $t('components.dashboard.sections.chat.agent-presence-card.buildHeaderChip.1'),
     };
   }
   if (senderStatus) {
     return {
       label: SESSION_STATE_ZH[senderStatus],
       token: SESSION_STATE_TOKEN[senderStatus],
-      title: '按输入状态与最近消息推断（服务端未回报阶段）',
+      title: $t('components.dashboard.sections.chat.agent-presence-card.buildHeaderChip.2'),
     };
   }
   return null;
@@ -517,7 +517,7 @@ function PresenceCard({
 
       {rows.length === 0 ? (
         <p className="mt-2 text-xs text-muted-foreground" role="status">
-          这个服务端没有回报该 Agent 的运行状态
+          {$t('components.dashboard.sections.chat.agent-presence-card.PresenceCard.1')}
         </p>
       ) : (
         <>
@@ -559,7 +559,7 @@ function PresenceCard({
               className="mt-2.5 inline-flex items-center gap-1.5 self-start rounded-md border border-border/60 px-2 py-1 text-xs text-muted-foreground transition-colors hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             >
               <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>在任务看板打开</span>
+              <span>{$t('components.dashboard.sections.chat.agent-presence-card.PresenceCard.2')}</span>
             </a>
           )}
         </>

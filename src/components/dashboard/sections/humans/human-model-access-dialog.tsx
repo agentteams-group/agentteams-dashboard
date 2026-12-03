@@ -44,6 +44,7 @@ import {
   type ModelCandidateCatalog,
 } from '@/lib/model-catalog';
 import { toast } from 'sonner';
+import { $t } from '@/lib/i18n';
 
 const CLI_OPTIONS = ['qwen-code', 'opencode', 'qoder'] as const;
 const NO_TABLE = '__none__';
@@ -76,7 +77,7 @@ function PairRows({
                 value={entry.provider}
                 options={catalog.providers}
                 ariaLabel={`provider ${index + 1}`}
-                placeholder="provider（如 higress）"
+                placeholder={$t('components.dashboard.sections.humans.human-model-access-dialog.PairRows.1')}
                 className="min-w-[120px] flex-1"
                 disabled={disabled}
                 onChange={(provider) => patch(index, { ...entry, provider })}
@@ -85,7 +86,7 @@ function PairRows({
                 value={entry.model}
                 options={modelOptionsForProvider(catalog, entry.provider)}
                 ariaLabel={`model ${index + 1}`}
-                placeholder="model（路由 alias）"
+                placeholder={$t('components.dashboard.sections.humans.human-model-access-dialog.PairRows.2')}
                 className="min-w-[120px] flex-1"
                 disabled={disabled}
                 onChange={(model) =>
@@ -104,7 +105,7 @@ function PairRows({
                 variant="ghost"
                 size="icon"
                 className="min-h-11 min-w-11 shrink-0 text-muted-foreground"
-                aria-label={`删除模型行 ${index + 1}`}
+                aria-label={$t('components.dashboard.sections.humans.human-model-access-dialog.PairRows.3', index + 1)}
                 disabled={disabled}
                 onClick={() => onChange(entries.filter((_, i) => i !== index))}
               >
@@ -112,7 +113,7 @@ function PairRows({
               </Button>
             </div>
             {incomplete && (
-              <p className="text-xs text-destructive">provider 与 model 需成对填写</p>
+              <p className="text-xs text-destructive">{$t('components.dashboard.sections.humans.human-model-access-dialog.PairRows.4')}</p>
             )}
           </div>
         );
@@ -125,7 +126,7 @@ function PairRows({
         onClick={() => onChange([...entries, { provider: '', model: '' }])}
       >
         <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-        添加 (provider, model)
+        {$t('components.dashboard.sections.humans.human-model-access-dialog.PairRows.5')}
       </Button>
     </div>
   );
@@ -183,7 +184,7 @@ function ScopeEditor({
   return (
     <div className="space-y-2 rounded-lg border p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold">作用域 {index + 1}</span>
+        <span className="text-xs font-semibold">{$t('components.dashboard.sections.humans.human-model-access-dialog.ScopeEditor.1', index + 1)}</span>
         <Button
           variant="ghost"
           size="sm"
@@ -192,13 +193,13 @@ function ScopeEditor({
           disabled={disabled}
         >
           <Trash2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-          移除作用域
+          {$t('components.dashboard.sections.humans.human-model-access-dialog.ScopeEditor.2')}
         </Button>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="space-y-1">
-          <Label className="text-xs">角色</Label>
+          <Label className="text-xs">{$t('components.dashboard.sections.humans.human-model-access-dialog.ScopeEditor.3')}</Label>
           <Select
             value={scope.role || DEFAULT_ROLE}
             onValueChange={(value) =>
@@ -206,7 +207,7 @@ function ScopeEditor({
             }
             disabled={disabled}
           >
-            <SelectTrigger className="w-full" aria-label={`作用域 ${index + 1} 角色`}>
+            <SelectTrigger className="w-full" aria-label={$t('components.dashboard.sections.humans.human-model-access-dialog.ScopeEditor.4', index + 1)}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -219,7 +220,7 @@ function ScopeEditor({
           </Select>
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">共享表（可选）</Label>
+          <Label className="text-xs">{$t('components.dashboard.sections.humans.human-model-access-dialog.ScopeEditor.5')}</Label>
           <Select
             value={scope.table || NO_TABLE}
             onValueChange={(value) =>
@@ -227,11 +228,11 @@ function ScopeEditor({
             }
             disabled={disabled}
           >
-            <SelectTrigger className="w-full" aria-label={`作用域 ${index + 1} 共享表`}>
+            <SelectTrigger className="w-full" aria-label={$t('components.dashboard.sections.humans.human-model-access-dialog.ScopeEditor.6', index + 1)}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={NO_TABLE}>不使用共享表（内联授权）</SelectItem>
+              <SelectItem value={NO_TABLE}>{$t('components.dashboard.sections.humans.human-model-access-dialog.ScopeEditor.7')}</SelectItem>
               {tableOptions.map((name) => (
                 <SelectItem key={name} value={name}>
                   {name}
@@ -244,11 +245,11 @@ function ScopeEditor({
 
       {scope.table ? (
         <p className="text-xs text-muted-foreground">
-          共享表与内联授权二选一：当前作用域只引用表「{scope.table}」，内联配置不写入。
+          {$t('components.dashboard.sections.humans.human-model-access-dialog.ScopeEditor.8', scope.table)}
         </p>
       ) : (
         <div className="space-y-2">
-          <SurfaceSection title="主模型" hint="(provider, model) 成对；空 = 全锁">
+          <SurfaceSection title={$t('components.dashboard.sections.humans.human-model-access-dialog.ScopeEditor.9')} hint={$t('components.dashboard.sections.humans.human-model-access-dialog.ScopeEditor.10')}>
             <PairRows
               entries={scope.main}
               catalog={catalog}
@@ -257,7 +258,7 @@ function ScopeEditor({
             />
           </SurfaceSection>
 
-          <SurfaceSection title="spawn" hint="空值可继承主模型">
+          <SurfaceSection title="spawn" hint={$t('components.dashboard.sections.humans.human-model-access-dialog.ScopeEditor.11')}>
             <label className="flex items-center gap-2 text-xs">
               <Switch
                 checked={scope.spawn.inherit === true}
@@ -265,9 +266,9 @@ function ScopeEditor({
                   onChange({ ...scope, spawn: { ...scope.spawn, inherit: checked || undefined } })
                 }
                 disabled={disabled}
-                aria-label={`作用域 ${index + 1} spawn 继承`}
+                aria-label={$t('components.dashboard.sections.humans.human-model-access-dialog.ScopeEditor.12', index + 1)}
               />
-              继承主模型（不再填 entries）
+              {$t('components.dashboard.sections.humans.human-model-access-dialog.ScopeEditor.13')}
             </label>
             {!scope.spawn.inherit && (
               <PairRows
@@ -310,9 +311,9 @@ function ScopeEditor({
                           setCli(cliIndex, { ...cli, inherit: checked || undefined })
                         }
                         disabled={disabled}
-                        aria-label={`CLI ${cliIndex + 1} 继承`}
+                        aria-label={$t('components.dashboard.sections.humans.human-model-access-dialog.ScopeEditor.14', cliIndex + 1)}
                       />
-                      继承
+                      {$t('components.dashboard.sections.humans.human-model-access-dialog.ScopeEditor.15')}
                     </label>
                     <Button
                       variant="ghost"
@@ -326,7 +327,7 @@ function ScopeEditor({
                       }
                       disabled={disabled}
                     >
-                      移除 CLI
+                      {$t('components.dashboard.sections.humans.human-model-access-dialog.ScopeEditor.16')}
                     </Button>
                   </div>
                   {!cli.inherit && (
@@ -352,7 +353,7 @@ function ScopeEditor({
                 }
               >
                 <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                添加 CLI
+                {$t('components.dashboard.sections.humans.human-model-access-dialog.ScopeEditor.17')}
               </Button>
             </div>
           </SurfaceSection>
@@ -423,11 +424,11 @@ export function HumanModelAccessDialog({
     setError('');
     try {
       await agentteamsApi.saveHumanModelAccess(humanName, buildModelAccessPayload(draft));
-      toast.success('模型授权已保存');
+      toast.success($t('components.dashboard.sections.humans.human-model-access-dialog.save.1'));
       onSaved();
       onOpenChange(false);
     } catch (err) {
-      const prefix = err instanceof ApiError && err.status === 403 ? '403 无权限：' : '';
+      const prefix = err instanceof ApiError && err.status === 403 ? $t('components.dashboard.sections.humans.human-model-access-dialog.save.2') : '';
       setError(`${prefix}${formatErrorMessage(err)}`);
     } finally {
       setBusy(false);
@@ -440,17 +441,17 @@ export function HumanModelAccessDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Brain className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            模型授权 · {humanName}
+            {$t('components.dashboard.sections.humans.human-model-access-dialog.HumanModelAccessDialog.1', humanName)}
           </DialogTitle>
           <DialogDescription>
-            读-改-写只更新 spec.modelAccess；无有效作用域 = fail-closed（该人员名下 Worker 默认全部模型锁定）。
+            {$t('components.dashboard.sections.humans.human-model-access-dialog.HumanModelAccessDialog.2')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="max-h-[62vh] space-y-3 overflow-y-auto py-1">
           {readOnly && (
             <p role="status" className="rounded-md border border-status-waiting/30 bg-status-waiting/5 p-2 text-xs text-status-waiting">
-              只读（403）：{locked ? '当前授权由上游继承或策略限制。' : '需要 L1 管理员权限才能修改模型授权。'}
+              {$t('components.dashboard.sections.humans.human-model-access-dialog.HumanModelAccessDialog.5', locked ? $t('components.dashboard.sections.humans.human-model-access-dialog.HumanModelAccessDialog.3') : $t('components.dashboard.sections.humans.human-model-access-dialog.HumanModelAccessDialog.4'))}
             </p>
           )}
           {error && (
@@ -460,12 +461,12 @@ export function HumanModelAccessDialog({
           )}
           {draft.scopes.length === 0 && (
             <p className="rounded-md border border-status-waiting/30 bg-status-waiting/5 p-2 text-xs text-status-waiting">
-              未配置模型授权（fail-closed）：添加作用域并授权 (provider, model) 对后保存。
+              {$t('components.dashboard.sections.humans.human-model-access-dialog.HumanModelAccessDialog.6')}
             </p>
           )}
           {issues.length > 0 && (
             <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
-              有 {issues.length} 行 (provider, model) 不完整——补全或删除后再保存。
+              {$t('components.dashboard.sections.humans.human-model-access-dialog.HumanModelAccessDialog.7', issues.length)}
             </p>
           )}
 
@@ -497,7 +498,7 @@ export function HumanModelAccessDialog({
             }}
           >
             <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
-            添加作用域
+            {$t('components.dashboard.sections.humans.human-model-access-dialog.HumanModelAccessDialog.8')}
           </Button>
         </div>
 
@@ -508,14 +509,14 @@ export function HumanModelAccessDialog({
             onClick={() => onOpenChange(false)}
             disabled={busy}
           >
-            取消
+            {$t('components.dashboard.sections.humans.human-model-access-dialog.HumanModelAccessDialog.9')}
           </Button>
           <Button
             className="min-h-11"
             onClick={() => void save()}
             disabled={readOnly || busy || issues.length > 0 || !dirty}
           >
-            {busy ? '保存中…' : '保存'}
+            {busy ? $t('components.dashboard.sections.humans.human-model-access-dialog.HumanModelAccessDialog.10') : $t('components.dashboard.sections.humans.human-model-access-dialog.HumanModelAccessDialog.11')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -5,6 +5,7 @@ import { createMinioClient, getMinioBucket } from '@/lib/minio-client';
 import { isValidNameSegment } from '@/lib/skill-package';
 import { enforceServerSideRbac } from '@/lib/server-auth';
 import { isSensitiveFileName } from '@/lib/sensitive-files';
+import { $t } from '@/lib/i18n';
 
 async function tryStatAndGet(
   client: Client,
@@ -29,7 +30,7 @@ export async function GET(
   const key = rawKey.startsWith('agents/') ? rawKey.slice('agents/'.length) : rawKey;
 
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.files.download.route.GET.1') }, { status: 400 });
   }
 
   // B1（维护者 1.2.4 联调验收报告）：文件下载是独立漏口——原先只查 key 前缀，
@@ -44,16 +45,16 @@ export async function GET(
   const relKey = key.startsWith(`${name}/`) ? key.slice(name.length + 1) : '';
   const base = relKey.split('/').pop() || '';
   if (isSensitiveFileName(base, relKey)) {
-    return NextResponse.json({ error: '文件不存在' }, { status: 404 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.files.download.route.GET.2') }, { status: 404 });
   }
 
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.files.download.route.GET.3') }, { status: 503 });
   }
 
   if (!key.startsWith(`${name}/`)) {
-    return NextResponse.json({ error: '非法 Worker 文件路径' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.files.download.route.GET.4') }, { status: 400 });
   }
 
   try {
@@ -63,7 +64,7 @@ export async function GET(
       result = await tryStatAndGet(client, bucket, `agents/${key}`);
     }
     if (!result) {
-      return NextResponse.json({ error: '文件不存在' }, { status: 404 });
+      return NextResponse.json({ error: $t('app.api.agentteams.workers.name.files.download.route.GET.5') }, { status: 404 });
     }
 
     const { stat, stream: nodeStream } = result;
@@ -75,6 +76,6 @@ export async function GET(
 
     return new NextResponse(webStream, { headers });
   } catch {
-    return NextResponse.json({ error: '无法读取 Worker 文件' }, { status: 502 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.files.download.route.GET.6') }, { status: 502 });
   }
 }

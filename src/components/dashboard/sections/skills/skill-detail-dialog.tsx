@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import type { SkillEntry } from '@/lib/skill-center-types';
+import { $t, getLocale } from '@/lib/i18n';
 
 interface SkillDetailDialogProps {
   skill: SkillEntry | null;
@@ -27,31 +28,31 @@ export function SkillDetailDialog({ skill, open, onOpenChange }: SkillDetailDial
         </DialogHeader>
         <div className="space-y-3 py-4">
           <div className="space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">描述</span>
-            <p className="text-sm">{skill.description || '无'}</p>
+            <span className="text-xs font-medium text-muted-foreground">{$t('components.dashboard.sections.skills.skill-detail-dialog.SkillDetailDialog.1')}</span>
+            <p className="text-sm">{skill.description || $t('components.dashboard.sections.skills.skill-detail-dialog.SkillDetailDialog.2')}</p>
           </div>
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div>
-              <span className="text-xs font-medium text-muted-foreground">来源</span>
-              <p>{skill.source === 'nacos' ? `Nacos (${skill.sourceAlias || '—'})` : skill.source === 'builtin' ? '内置' : '自定义'}</p>
+              <span className="text-xs font-medium text-muted-foreground">{$t('components.dashboard.sections.skills.skill-detail-dialog.SkillDetailDialog.3')}</span>
+              <p>{skill.source === 'nacos' ? `Nacos (${skill.sourceAlias || '—'})` : skill.source === 'builtin' ? $t('components.dashboard.sections.skills.skill-detail-dialog.SkillDetailDialog.4') : $t('components.dashboard.sections.skills.skill-detail-dialog.SkillDetailDialog.5')}</p>
             </div>
             <div>
-              <span className="text-xs font-medium text-muted-foreground">版本</span>
+              <span className="text-xs font-medium text-muted-foreground">{$t('components.dashboard.sections.skills.skill-detail-dialog.SkillDetailDialog.6')}</span>
               <p>{skill.version || '—'}</p>
             </div>
             <div>
-              <span className="text-xs font-medium text-muted-foreground">文件数</span>
+              <span className="text-xs font-medium text-muted-foreground">{$t('components.dashboard.sections.skills.skill-detail-dialog.SkillDetailDialog.7')}</span>
               <p>{skill.fileCount}</p>
             </div>
             <div>
-              <span className="text-xs font-medium text-muted-foreground">创建时间</span>
-              <p>{new Date(skill.createdAt).toLocaleString('zh-CN')}</p>
+              <span className="text-xs font-medium text-muted-foreground">{$t('components.dashboard.sections.skills.skill-detail-dialog.SkillDetailDialog.8')}</span>
+              <p>{new Date(skill.createdAt).toLocaleString(getLocale())}</p>
             </div>
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            关闭
+            {$t('components.dashboard.sections.skills.skill-detail-dialog.SkillDetailDialog.9')}
           </Button>
         </DialogFooter>
       </DialogContent>

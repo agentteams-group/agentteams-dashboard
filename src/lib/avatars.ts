@@ -1,4 +1,5 @@
 import { apiUrl } from './api-base';
+import { $t } from '@/lib/i18n';
 
 export type AvatarKind = 'human' | 'agent';
 
@@ -8,19 +9,19 @@ export interface AvatarCatalog {
 }
 
 const ANIMAL_NAMES = [
-  '狐狸', '熊猫', '小猫', '兔子', '水豚', '浣熊', '猫头鹰', '柴犬',
-  '企鹅', '海獭', '小象', '小鹿', '刺猬', '考拉', '小狮子', '青蛙',
+  $t('lib.avatars.ANIMAL_NAMES.1'), $t('lib.avatars.ANIMAL_NAMES.2'), $t('lib.avatars.ANIMAL_NAMES.3'), $t('lib.avatars.ANIMAL_NAMES.4'), $t('lib.avatars.ANIMAL_NAMES.5'), $t('lib.avatars.ANIMAL_NAMES.6'), $t('lib.avatars.ANIMAL_NAMES.7'), $t('lib.avatars.ANIMAL_NAMES.8'),
+  $t('lib.avatars.ANIMAL_NAMES.9'), $t('lib.avatars.ANIMAL_NAMES.10'), $t('lib.avatars.ANIMAL_NAMES.11'), $t('lib.avatars.ANIMAL_NAMES.12'), $t('lib.avatars.ANIMAL_NAMES.13'), $t('lib.avatars.ANIMAL_NAMES.14'), $t('lib.avatars.ANIMAL_NAMES.15'), $t('lib.avatars.ANIMAL_NAMES.16'),
 ];
 
 const MODEL_GIRLS = [
-  ['deepseek', 'DeepSeek'], ['gpt', 'GPT'], ['qwen', '千问'], ['claude', 'Claude'],
+  ['deepseek', 'DeepSeek'], ['gpt', 'GPT'], ['qwen', $t('lib.avatars.MODEL_GIRLS.1')], ['claude', 'Claude'],
   ['kimi', 'Kimi'], ['glm', 'GLM'], ['gemini', 'Gemini'], ['grok', 'Grok'],
 ] as const;
 
 export function builtInAvatarCatalog(kind: AvatarKind): AvatarCatalog {
   const series = kind === 'agent'
-    ? [{ id: 'animal', label: '卡通动物' }, { id: 'pixelbot', label: '像素机器人' }, { id: 'model-girl', label: '模型娘' }]
-    : [{ id: 'open-peeps', label: '手绘人物' }, { id: 'shapes', label: '几何图形' }];
+    ? [{ id: 'animal', label: $t('lib.avatars.builtInAvatarCatalog.1') }, { id: 'pixelbot', label: $t('lib.avatars.builtInAvatarCatalog.2') }, { id: 'model-girl', label: $t('lib.avatars.builtInAvatarCatalog.3') }]
+    : [{ id: 'open-peeps', label: $t('lib.avatars.builtInAvatarCatalog.4') }, { id: 'shapes', label: $t('lib.avatars.builtInAvatarCatalog.5') }];
   return {
     series,
     presets: series.flatMap(({ id, label }) => {

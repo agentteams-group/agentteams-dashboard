@@ -1,3 +1,4 @@
+import { $t } from '@/lib/i18n';
 // Shared Phase Colors & Labels for AgentTeams Dashboard
 // Used by overview charts, worker/team/manager sections, and status dots
 //
@@ -26,32 +27,32 @@ export const WORKER_PHASE_COLORS: Record<string, string> = {
 // ============ Chinese Labels ============
 
 export const WORKER_PHASE_LABELS: Record<string, string> = {
-  Running: '运行中',
-  Ready: '就绪',
-  Sleeping: '休眠中',
-  Failed: '失败',
-  Pending: '等待中',
-  Stopped: '已停止',
-  Updating: '更新中',
+  get Running() { return $t('lib.phase-colors.WORKER_PHASE_LABELS.1'); },
+  get Ready() { return $t('lib.phase-colors.WORKER_PHASE_LABELS.2'); },
+  get Sleeping() { return $t('lib.phase-colors.WORKER_PHASE_LABELS.3'); },
+  get Failed() { return $t('lib.phase-colors.WORKER_PHASE_LABELS.4'); },
+  get Pending() { return $t('lib.phase-colors.WORKER_PHASE_LABELS.5'); },
+  get Stopped() { return $t('lib.phase-colors.WORKER_PHASE_LABELS.6'); },
+  get Updating() { return $t('lib.phase-colors.WORKER_PHASE_LABELS.7'); },
 };
 
 export const TEAM_PHASE_LABELS: Record<string, string> = {
-  Pending: '等待中',
-  Active: '活跃',
-  Degraded: '降级',
-  Failed: '失败',
+  get Pending() { return $t('lib.phase-colors.TEAM_PHASE_LABELS.1'); },
+  get Active() { return $t('lib.phase-colors.TEAM_PHASE_LABELS.2'); },
+  get Degraded() { return $t('lib.phase-colors.TEAM_PHASE_LABELS.3'); },
+  get Failed() { return $t('lib.phase-colors.TEAM_PHASE_LABELS.4'); },
 };
 
 export const MANAGER_PHASE_LABELS: Record<string, string> = {
-  Running: '运行中',
-  Pending: '等待中',
-  Failed: '失败',
+  get Running() { return $t('lib.phase-colors.MANAGER_PHASE_LABELS.1'); },
+  get Pending() { return $t('lib.phase-colors.MANAGER_PHASE_LABELS.2'); },
+  get Failed() { return $t('lib.phase-colors.MANAGER_PHASE_LABELS.3'); },
 };
 
 export const HUMAN_PHASE_LABELS: Record<string, string> = {
-  Pending: '等待中',
-  Active: '活跃',
-  Failed: '失败',
+  get Pending() { return $t('lib.phase-colors.HUMAN_PHASE_LABELS.1'); },
+  get Active() { return $t('lib.phase-colors.HUMAN_PHASE_LABELS.2'); },
+  get Failed() { return $t('lib.phase-colors.HUMAN_PHASE_LABELS.3'); },
 };
 
 export const RUNTIME_LABELS: Record<string, string> = {

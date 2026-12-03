@@ -4,6 +4,7 @@
  */
 
 import { createMinioClient, getMinioBucket } from '@/lib/minio-client';
+import { $t } from '@/lib/i18n';
 
 const CONFIG_OBJECT_KEY = 'skills/config/nacos.json';
 
@@ -63,7 +64,7 @@ export async function getNacosConfig(): Promise<NacosConfig | null> {
 export async function setNacosConfig(config: NacosConfig): Promise<void> {
   const client = createMinioClient();
   const bucket = getMinioBucket();
-  if (!bucket) throw new Error('MinIO 未配置');
+  if (!bucket) throw new Error($t('lib.skill-center-config.setNacosConfig.1'));
 
   const data: SkillCenterConfigData = {
     nacos: config,

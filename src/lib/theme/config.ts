@@ -1,5 +1,6 @@
 import type { ExportedTheme, ThemeBase, ThemeDefinition, ThemeFontFamily, ThemeAnimationSpeed, ThemeBackgroundType, ThemeGradientDirection } from './types';
 import { RADIUS_BOUNDS, FONT_SIZE_BOUNDS, SPACING_BOUNDS } from './types';
+import { $t } from '@/lib/i18n';
 
 const FONT_FAMILY_VALUES: ThemeFontFamily[] = ['geist', 'system', 'serif', 'mono'];
 const ANIMATION_SPEED_VALUES: ThemeAnimationSpeed[] = ['none', 'slow', 'normal', 'fast'];
@@ -41,17 +42,17 @@ export function normalizeThemeDefinition(
   options: { allowBuiltin?: boolean; allowEnterprise?: boolean } = {}
 ): ThemeDefinition {
   if (!isRecord(input)) {
-    throw new ThemeConfigError('主题配置必须是 JSON 对象');
+    throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.1'));
   }
 
   const id = input.id;
   if (typeof id !== 'string' || !ID_PATTERN.test(id)) {
-    throw new ThemeConfigError('主题 id 只能包含小写字母、数字、"-" 和 "_"，且以字母/数字开头');
+    throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.2'));
   }
 
   const base = input.base;
   if (base !== 'light' && base !== 'dark') {
-    throw new ThemeConfigError('主题 base 必须是 "light" 或 "dark"');
+    throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.3'));
   }
 
   let name = typeof input.name === 'string' && input.name.trim() ? input.name.trim() : id;
@@ -64,14 +65,14 @@ export function normalizeThemeDefinition(
 
   const variables = input.variables;
   if (variables !== undefined) {
-    if (!isRecord(variables)) throw new ThemeConfigError('variables 必须是对象');
+    if (!isRecord(variables)) throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.4'));
     const clean: Record<string, string> = {};
     for (const [key, value] of Object.entries(variables)) {
       if (!key.startsWith('--')) {
-        throw new ThemeConfigError(`CSS 变量名必须以 "--" 开头: ${key}`);
+        throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.5', key));
       }
       if (typeof value !== 'string' || value.length === 0 || value.length > 256) {
-        throw new ThemeConfigError(`CSS 变量值必须是非空字符串: ${key}`);
+        throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.6', key));
       }
       clean[key] = value;
     }
@@ -80,24 +81,24 @@ export function normalizeThemeDefinition(
 
   if (input.radius !== undefined) {
     const radius = Number(input.radius);
-    if (!Number.isFinite(radius)) throw new ThemeConfigError('radius 必须是数字 (rem)');
+    if (!Number.isFinite(radius)) throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.7'));
     theme.radius = clamp(radius, RADIUS_BOUNDS.min, RADIUS_BOUNDS.max);
   }
   if (input.fontSize !== undefined) {
     const fontSize = Number(input.fontSize);
-    if (!Number.isFinite(fontSize)) throw new ThemeConfigError('fontSize 必须是数字 (px)');
+    if (!Number.isFinite(fontSize)) throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.8'));
     theme.fontSize = clamp(fontSize, FONT_SIZE_BOUNDS.min, FONT_SIZE_BOUNDS.max);
   }
   if (input.spacing !== undefined) {
     const spacing = Number(input.spacing);
-    if (!Number.isFinite(spacing)) throw new ThemeConfigError('spacing 必须是数字 (rem)');
+    if (!Number.isFinite(spacing)) throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.9'));
     theme.spacing = clamp(spacing, SPACING_BOUNDS.min, SPACING_BOUNDS.max);
   }
 
   if (input.fontFamily !== undefined) {
     const family = input.fontFamily;
     if (typeof family !== 'string' || !FONT_FAMILY_VALUES.includes(family as ThemeFontFamily)) {
-      throw new ThemeConfigError(`fontFamily 必须是 ${FONT_FAMILY_VALUES.join(' / ')} 之一`);
+      throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.10', FONT_FAMILY_VALUES.join(' / ')));
     }
     theme.fontFamily = family as ThemeFontFamily;
   }
@@ -105,7 +106,7 @@ export function normalizeThemeDefinition(
   if (input.animationSpeed !== undefined) {
     const speed = input.animationSpeed;
     if (typeof speed !== 'string' || !ANIMATION_SPEED_VALUES.includes(speed as ThemeAnimationSpeed)) {
-      throw new ThemeConfigError(`animationSpeed 必须是 ${ANIMATION_SPEED_VALUES.join(' / ')} 之一`);
+      throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.11', ANIMATION_SPEED_VALUES.join(' / ')));
     }
     theme.animationSpeed = speed as ThemeAnimationSpeed;
   }
@@ -113,7 +114,7 @@ export function normalizeThemeDefinition(
   if (input.backgroundType !== undefined) {
     const bgType = input.backgroundType;
     if (typeof bgType !== 'string' || !BACKGROUND_TYPE_VALUES.includes(bgType as ThemeBackgroundType)) {
-      throw new ThemeConfigError(`backgroundType 必须是 ${BACKGROUND_TYPE_VALUES.join(' / ')} 之一`);
+      throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.12', BACKGROUND_TYPE_VALUES.join(' / ')));
     }
     theme.backgroundType = bgType as ThemeBackgroundType;
   }
@@ -121,11 +122,11 @@ export function normalizeThemeDefinition(
   if (input.gradientColors !== undefined) {
     const colors = input.gradientColors;
     if (!Array.isArray(colors) || colors.length < 2) {
-      throw new ThemeConfigError('gradientColors 必须包含至少 2 个颜色值');
+      throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.13'));
     }
     for (const c of colors) {
       if (typeof c !== 'string' || !/^[#a-fA-F0-9]{3,8}$/.test(c) && !c.startsWith('oklch')) {
-        throw new ThemeConfigError(`gradientColors 中的值必须是合法的 CSS 颜色: ${c}`);
+        throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.14', c));
       }
     }
     theme.gradientColors = colors as string[];
@@ -134,7 +135,7 @@ export function normalizeThemeDefinition(
   if (input.gradientDirection !== undefined) {
     const dir = input.gradientDirection;
     if (typeof dir !== 'string' || !GRADIENT_DIRECTION_VALUES.includes(dir as ThemeGradientDirection)) {
-      throw new ThemeConfigError(`gradientDirection 必须是 ${GRADIENT_DIRECTION_VALUES.join(' / ')} 之一`);
+      throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.15', GRADIENT_DIRECTION_VALUES.join(' / ')));
     }
     theme.gradientDirection = dir as ThemeGradientDirection;
   }
@@ -142,7 +143,7 @@ export function normalizeThemeDefinition(
   if (input.surfaceTransparency !== undefined) {
     const t = Number(input.surfaceTransparency);
     if (!Number.isFinite(t) || t < 0 || t > 1) {
-      throw new ThemeConfigError('surfaceTransparency 必须是 0 到 1 之间的数字');
+      throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.16'));
     }
     theme.surfaceTransparency = t;
   }
@@ -150,7 +151,7 @@ export function normalizeThemeDefinition(
   if (input.backdropBlur !== undefined) {
     const b = Number(input.backdropBlur);
     if (!Number.isFinite(b) || b < 0 || b > 40) {
-      throw new ThemeConfigError('backdropBlur 必须是 0 到 40 之间的数字 (px)');
+      throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.17'));
     }
     theme.backdropBlur = b;
   }
@@ -158,7 +159,7 @@ export function normalizeThemeDefinition(
   if (input.noiseOpacity !== undefined) {
     const n = Number(input.noiseOpacity);
     if (!Number.isFinite(n) || n < 0 || n > 1) {
-      throw new ThemeConfigError('noiseOpacity 必须是 0 到 1 之间的数字');
+      throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.18'));
     }
     theme.noiseOpacity = n;
   }
@@ -166,7 +167,7 @@ export function normalizeThemeDefinition(
   if (input.particleDensity !== undefined) {
     const p = Number(input.particleDensity);
     if (!Number.isFinite(p) || p < 0 || p > 100) {
-      throw new ThemeConfigError('particleDensity 必须是 0 到 100 之间的数字');
+      throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.19'));
     }
     theme.particleDensity = p;
   }
@@ -174,7 +175,7 @@ export function normalizeThemeDefinition(
   if (input.bodyClass !== undefined) {
     const cls = input.bodyClass;
     if (typeof cls !== 'string' || cls.length > 64 || !/^[a-zA-Z_][a-zA-Z0-9_-]*$/.test(cls)) {
-      throw new ThemeConfigError('bodyClass 必须是合法 CSS 类名（字母开头，最多 64 字符）');
+      throw new ThemeConfigError($t('lib.theme.config.normalizeThemeDefinition.20'));
     }
     theme.bodyClass = cls;
   }
@@ -191,9 +192,9 @@ export function parseExportedTheme(json: string): ThemeDefinition {
   try {
     parsed = JSON.parse(json);
   } catch {
-    throw new ThemeConfigError('文件不是合法的 JSON');
+    throw new ThemeConfigError($t('lib.theme.config.parseExportedTheme.1'));
   }
-  if (!isRecord(parsed)) throw new ThemeConfigError('主题文件必须是 JSON 对象');
+  if (!isRecord(parsed)) throw new ThemeConfigError($t('lib.theme.config.parseExportedTheme.2'));
 
   const payload = parsed as Partial<ExportedTheme>;
   const candidate = payload.kind === 'agentteams-dashboard-theme' ? payload.theme : parsed;

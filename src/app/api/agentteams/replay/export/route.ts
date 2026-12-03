@@ -6,6 +6,7 @@ import { exportMatrixMessages } from '../../debug-log/matrix';
 import { readServerIdentity, SERVER_USER_LEVEL_HEADER } from '@/lib/server-auth';
 import { listAuditEvents, type AuditEventRecord } from '@/lib/audit-log';
 import { parseAuditRef } from '@/lib/replay/audit-ref';
+import { $t } from '@/lib/i18n';
 
 /**
  * D3 replay export: turns a Matrix room's message history into a sanitized,
@@ -42,7 +43,7 @@ function isAuditorLevel(value: string | null): boolean {
 export async function POST(request: NextRequest) {
   const identity = readServerIdentity(request);
   if (!identity) {
-    return NextResponse.json({ error: '登录后才能导出会话回放' }, { status: 401 });
+    return NextResponse.json({ error: $t('app.api.agentteams.replay.export.route.POST.1') }, { status: 401 });
   }
 
   let body: { homeserver?: string; room?: string; sinceEpochSec?: number };
@@ -133,7 +134,7 @@ export async function GET(request: NextRequest) {
     const levelHeader = request.headers.get(SERVER_USER_LEVEL_HEADER);
     if (!identity || !isAuditorLevel(levelHeader)) {
       return NextResponse.json(
-        { success: false, error: '需要审计权限', requiredLevel: 2 },
+        { success: false, error: $t('app.api.agentteams.replay.export.route.GET.1'), requiredLevel: 2 },
         { status: 403 },
       );
     }

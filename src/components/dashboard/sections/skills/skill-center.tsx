@@ -29,6 +29,7 @@ import { NacosConfigDialog } from './nacos-config-dialog';
 import { SkillEditDialog } from './skill-edit-dialog';
 import { SkillDetailDialog } from './skill-detail-dialog';
 import { SkillDistributeToWorkerDialog } from './skill-distribute-to-worker-dialog';
+import { $t } from '@/lib/i18n';
 
 interface SkillCenterProps {
   onRefresh?: () => void;
@@ -97,21 +98,21 @@ export function SkillCenter({ onRefresh, mcpServers = [] }: SkillCenterProps) {
 
   return (
     <div className="space-y-4">
-      <SectionHeader title={`技能 · ${total}`} onRefresh={handleRefresh} isRefreshing={isRefetching}
+      <SectionHeader title={$t('components.dashboard.sections.skills.skill-center.SkillCenter.1', total)} onRefresh={handleRefresh} isRefreshing={isRefetching}
         meta={<div className="flex flex-wrap items-center gap-2">
-          <Input aria-label="搜索技能" placeholder="搜索技能..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} className="h-9 w-64" />
-          <NativeSelect aria-label="技能来源" value={sourceFilter} onChange={(event) => { setSourceFilter(event.target.value as typeof sourceFilter); setPage(1); }} className="h-9 rounded-md border border-input bg-background px-3 text-sm">
-            <option value="all">全部来源</option><option value="builtin">内置</option><option value="custom">自定义</option><option value="nacos">Nacos</option>
+          <Input aria-label={$t('components.dashboard.sections.skills.skill-center.SkillCenter.2')} placeholder={$t('components.dashboard.sections.skills.skill-center.SkillCenter.3')} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} className="h-9 w-64" />
+          <NativeSelect aria-label={$t('components.dashboard.sections.skills.skill-center.SkillCenter.4')} value={sourceFilter} onChange={(event) => { setSourceFilter(event.target.value as typeof sourceFilter); setPage(1); }} className="h-9 rounded-md border border-input bg-background px-3 text-sm">
+            <option value="all">{$t('components.dashboard.sections.skills.skill-center.SkillCenter.5')}</option><option value="builtin">{$t('components.dashboard.sections.skills.skill-center.SkillCenter.6')}</option><option value="custom">{$t('components.dashboard.sections.skills.skill-center.SkillCenter.7')}</option><option value="nacos">Nacos</option>
           </NativeSelect>
         </div>}
-        actions={<><Button variant="outline" size="sm" onClick={() => setNacosConfigOpen(true)}>配置 Nacos</Button><Button size="sm" onClick={() => setUploadOpen(true)}>上传技能</Button></>} />
+        actions={<><Button variant="outline" size="sm" onClick={() => setNacosConfigOpen(true)}>{$t('components.dashboard.sections.skills.skill-center.SkillCenter.8')}</Button><Button size="sm" onClick={() => setUploadOpen(true)}>{$t('components.dashboard.sections.skills.skill-center.SkillCenter.9')}</Button></>} />
 
       {isError && (
         <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
           <div>
-            <p className="font-medium">获取技能列表失败</p>
-            <p className="mt-1">{error?.message ?? '无法连接后端服务，请检查 API 状态'}</p>
+            <p className="font-medium">{$t('components.dashboard.sections.skills.skill-center.SkillCenter.10')}</p>
+            <p className="mt-1">{error?.message ?? $t('components.dashboard.sections.skills.skill-center.SkillCenter.11')}</p>
           </div>
         </div>
       )}
@@ -120,15 +121,15 @@ export function SkillCenter({ onRefresh, mcpServers = [] }: SkillCenterProps) {
         <Card>
           <CardContent className="p-0">
             <SectionEmptyState
-              title={skills.length === 0 && mcpServers.length === 0 ? '暂无技能' : '没有匹配的技能'}
+              title={skills.length === 0 && mcpServers.length === 0 ? $t('components.dashboard.sections.skills.skill-center.SkillCenter.12') : $t('components.dashboard.sections.skills.skill-center.SkillCenter.13')}
               description={
                 skills.length === 0 && mcpServers.length === 0
-                  ? '技能可以从本地包上传，也可以下发给 Worker'
+                  ? $t('components.dashboard.sections.skills.skill-center.SkillCenter.14')
                   : undefined
               }
               action={
                 skills.length === 0 && mcpServers.length === 0
-                  ? { label: '上传技能', onClick: () => setUploadOpen(true) }
+                  ? { label: $t('components.dashboard.sections.skills.skill-center.SkillCenter.15'), onClick: () => setUploadOpen(true) }
                   : undefined
               }
             />
@@ -141,11 +142,11 @@ export function SkillCenter({ onRefresh, mcpServers = [] }: SkillCenterProps) {
           <table className="w-full min-w-[800px] table-fixed text-sm">
             <thead>
               <tr className="border-b bg-muted/50">
-                <th className="text-left p-3 font-medium">技能名称</th>
-                <th className="w-[30%] text-left p-3 font-medium">描述</th>
-                <th className="text-left p-3 font-medium">来源</th>
-                <th className="w-20 text-left p-3 font-medium">文件数</th>
-                <th className="w-[240px] text-right p-3 font-medium">操作</th>
+                <th className="text-left p-3 font-medium">{$t('components.dashboard.sections.skills.skill-center.SkillCenter.16')}</th>
+                <th className="w-[30%] text-left p-3 font-medium">{$t('components.dashboard.sections.skills.skill-center.SkillCenter.17')}</th>
+                <th className="text-left p-3 font-medium">{$t('components.dashboard.sections.skills.skill-center.SkillCenter.18')}</th>
+                <th className="w-20 text-left p-3 font-medium">{$t('components.dashboard.sections.skills.skill-center.SkillCenter.19')}</th>
+                <th className="w-[240px] text-right p-3 font-medium">{$t('components.dashboard.sections.skills.skill-center.SkillCenter.20')}</th>
               </tr>
             </thead>
             <tbody>
@@ -160,21 +161,21 @@ export function SkillCenter({ onRefresh, mcpServers = [] }: SkillCenterProps) {
                       </Badge>
                     ) : skill.source === 'builtin' ? (
                       <Badge variant="outline" className="text-xs">
-                        内置
+                        {$t('components.dashboard.sections.skills.skill-center.SkillCenter.21')}
                       </Badge>
                     ) : (
                       <Badge variant="secondary" className="text-xs">
-                        自定义
+                        {$t('components.dashboard.sections.skills.skill-center.SkillCenter.22')}
                       </Badge>
                     )}
                   </td>
                   <td className="p-3">{skill.fileCount}</td>
                   <td className="p-3 text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <Button variant="ghost" size="sm" onClick={() => setDetailSkill(skill)}>详情</Button>
-                      {skill.source === 'custom' && <Button variant="ghost" size="sm" onClick={() => setEditingSkill(skill)}>编辑</Button>}
-                      <Button variant="ghost" size="sm" onClick={() => setDistributeSkill(skill)}>分发</Button>
-                      {skill.source === 'custom' && <ResourceListMenu label={`更多操作 ${skill.name}`} items={[{ label: '删除技能', onSelect: () => setDeleteTarget(skill) }]} />}
+                      <Button variant="ghost" size="sm" onClick={() => setDetailSkill(skill)}>{$t('components.dashboard.sections.skills.skill-center.SkillCenter.23')}</Button>
+                      {skill.source === 'custom' && <Button variant="ghost" size="sm" onClick={() => setEditingSkill(skill)}>{$t('components.dashboard.sections.skills.skill-center.SkillCenter.24')}</Button>}
+                      <Button variant="ghost" size="sm" onClick={() => setDistributeSkill(skill)}>{$t('components.dashboard.sections.skills.skill-center.SkillCenter.25')}</Button>
+                      {skill.source === 'custom' && <ResourceListMenu label={$t('components.dashboard.sections.skills.skill-center.SkillCenter.26', skill.name)} items={[{ label: $t('components.dashboard.sections.skills.skill-center.SkillCenter.27'), onSelect: () => setDeleteTarget(skill) }]} />}
 
                     </div>
                   </td>
@@ -202,7 +203,7 @@ export function SkillCenter({ onRefresh, mcpServers = [] }: SkillCenterProps) {
 
       {!isError && total > PAGE_SIZE && (
         <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>共 {total} 项，第 {page}/{totalPages} 页</span>
+          <span>{$t('components.dashboard.sections.skills.skill-center.SkillCenter.28', total, page, totalPages)}</span>
           <div className="flex gap-1">
             <Button
               variant="outline"
@@ -210,7 +211,7 @@ export function SkillCenter({ onRefresh, mcpServers = [] }: SkillCenterProps) {
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
-              上一页
+              {$t('components.dashboard.sections.skills.skill-center.SkillCenter.29')}
             </Button>
             <Button
               variant="outline"
@@ -218,7 +219,7 @@ export function SkillCenter({ onRefresh, mcpServers = [] }: SkillCenterProps) {
               disabled={page >= totalPages}
               onClick={() => setPage((p) => p + 1)}
             >
-              下一页
+              {$t('components.dashboard.sections.skills.skill-center.SkillCenter.30')}
             </Button>
           </div>
         </div>
@@ -258,23 +259,23 @@ export function SkillCenter({ onRefresh, mcpServers = [] }: SkillCenterProps) {
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>确认删除</AlertDialogTitle>
+            <AlertDialogTitle>{$t('components.dashboard.sections.skills.skill-center.SkillCenter.31')}</AlertDialogTitle>
             <AlertDialogDescription>
-              确定要删除技能"{deleteTarget?.name}"吗？此操作不可撤销。
+              {$t('components.dashboard.sections.skills.skill-center.SkillCenter.32')}{deleteTarget?.name}{$t('components.dashboard.sections.skills.skill-center.SkillCenter.33')}
               {deleteTarget && (
                 <p className="mt-2 text-xs text-muted-foreground">
-                  注意：已使用此技能的 Worker 可能受影响。
+                  {$t('components.dashboard.sections.skills.skill-center.SkillCenter.34')}
                 </p>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogCancel>{$t('components.dashboard.sections.skills.skill-center.SkillCenter.35')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              删除
+              {$t('components.dashboard.sections.skills.skill-center.SkillCenter.36')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

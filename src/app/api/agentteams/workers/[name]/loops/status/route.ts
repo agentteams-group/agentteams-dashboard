@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getControllerUrl, proxyToAgentTeams } from '../../../../proxy-helper';
 import { isValidNameSegment } from '@/lib/skill-package';
+import { $t } from '@/lib/i18n';
 
 // Worker 激活 loop 状态（抽屉状态卡的 loop 预算行）：
 //   GET /api/v1/workers/{name}/loops/status?session_id=matrix:{roomID}
@@ -13,11 +14,11 @@ export async function GET(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.loops.status.route.GET.1') }, { status: 400 });
   }
   const sessionId = request.nextUrl.searchParams.get('session_id') ?? '';
   if (!sessionId) {
-    return NextResponse.json({ error: 'session_id 必填' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.loops.status.route.GET.2') }, { status: 400 });
   }
   const controllerUrl = getControllerUrl(request);
   return proxyToAgentTeams(

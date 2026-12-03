@@ -3,6 +3,7 @@ import type { WorkflowResponse } from '@/lib/agentteams-projects-api';
 import { managerRoomIds } from '@/lib/task-actors';
 import { workerIdentityName } from '@/lib/worker-display-name';
 import type { RoomInfo } from './room-info';
+import { $t } from '@/lib/i18n';
 
 export interface RoomMetaInput {
   lastMessageTs?: number;
@@ -24,10 +25,10 @@ function managerDisplayName(
   lookup: RoomMetaByRoomId,
   multiple: boolean,
 ): string {
-  if (rid === manager.roomID) return multiple ? `AgentTeams助手 · ${manager.name}` : 'AgentTeams助手';
+  if (rid === manager.roomID) return multiple ? $t('components.dashboard.sections.chat.room-builders.managerDisplayName.1', manager.name) : $t('components.dashboard.sections.chat.room-builders.managerDisplayName.2');
   const named = lookup[rid]?.roomName;
-  if (named) return named === 'AT助手' || named === 'AT 助手' ? 'AgentTeams助手' : named;
-  return `${manager.name} 对话`;
+  if (named) return named === 'AT助手' || named === 'AT 助手' ? $t('components.dashboard.sections.chat.room-builders.managerDisplayName.3') : named;
+  return $t('components.dashboard.sections.chat.room-builders.managerDisplayName.4', manager.name);
 }
 
 /**
@@ -92,7 +93,7 @@ export function buildRooms(
         ?? managers?.find((manager) => manager.name === team.leaderName);
       pushRoom({
         id: team.leaderDMRoomID,
-        name: `${team.teamName || team.name}助手`,
+        name: $t('components.dashboard.sections.chat.room-builders.buildRooms.1', team.teamName || team.name),
         type: 'manager',
         agentRole: 'leader',
         members: leader?.matrixUserID ? [leader.matrixUserID] : [],
@@ -111,7 +112,7 @@ export function buildRooms(
       const teamWorkers = workerMxidByTeam.get(team.name);
       pushRoom({
         id: team.teamRoomID,
-        name: lookup[team.teamRoomID]?.roomName || `${team.name} 团队房间`,
+        name: lookup[team.teamRoomID]?.roomName || $t('components.dashboard.sections.chat.room-builders.buildRooms.2', team.name),
         type: 'team',
         members: team.workerNames || [],
         workerMatrixUserIds: (team.workerNames || [])
@@ -129,7 +130,7 @@ export function buildRooms(
     if (worker.roomID) {
       pushRoom({
         id: worker.roomID,
-        name: workerIdentityName(worker.identity) || lookup[worker.roomID]?.roomName || `${worker.name} 房间`,
+        name: workerIdentityName(worker.identity) || lookup[worker.roomID]?.roomName || $t('components.dashboard.sections.chat.room-builders.buildRooms.3', worker.name),
         type: 'worker',
         members: [worker.matrixUserID].filter(Boolean),
         parentTeam: worker.team,
@@ -184,7 +185,7 @@ export function buildRooms(
       if (!rid || !/^![^:]+:.+$/.test(rid)) continue;
       pushRoom({
         id: rid,
-        name: lookup[rid]?.roomName || workflow.title || `项目 ${workflow.project_id}`,
+        name: lookup[rid]?.roomName || workflow.title || $t('components.dashboard.sections.chat.room-builders.buildRooms.4', workflow.project_id),
         type: 'project',
         members: [],
         parentTeam: workflow.team_id,
@@ -248,12 +249,12 @@ export function sortRoomsByRecency(rooms: RoomInfo[]): RoomInfo[] {
 export const ROOM_TYPE_ORDER: RoomInfo['type'][] = ['team', 'project', 'worker', 'manager', 'human', 'unknown'];
 
 export const ROOM_TYPE_LABELS: Record<RoomInfo['type'], string> = {
-  team: '团队',
-  project: '项目',
+  get team() { return $t('components.dashboard.sections.chat.room-builders.ROOM_TYPE_LABELS.1'); },
+  get project() { return $t('components.dashboard.sections.chat.room-builders.ROOM_TYPE_LABELS.2'); },
   worker: 'Agent',
   manager: 'Manager',
   human: 'Human',
-  unknown: '房间',
+  get unknown() { return $t('components.dashboard.sections.chat.room-builders.ROOM_TYPE_LABELS.3'); },
 };
 
 export interface RoomTypeGroup {
@@ -287,10 +288,10 @@ export function extractMessagePreview(event: {
   if (event.type && event.type !== 'm.room.message') return undefined;
   const content = event.content;
   if (!content) return undefined;
-  if (content.msgtype === 'm.image') return '[图片]';
-  if (content.msgtype === 'm.file') return '[文件]';
-  if (content.msgtype === 'm.audio') return '[音频]';
-  if (content.msgtype === 'm.video') return '[视频]';
+  if (content.msgtype === 'm.image') return $t('components.dashboard.sections.chat.room-builders.extractMessagePreview.1');
+  if (content.msgtype === 'm.file') return $t('components.dashboard.sections.chat.room-builders.extractMessagePreview.2');
+  if (content.msgtype === 'm.audio') return $t('components.dashboard.sections.chat.room-builders.extractMessagePreview.3');
+  if (content.msgtype === 'm.video') return $t('components.dashboard.sections.chat.room-builders.extractMessagePreview.4');
   const body = content.body;
   if (typeof body !== 'string') return undefined;
   const flat = body.replace(/\s+/g, ' ').trim();

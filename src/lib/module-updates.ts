@@ -9,6 +9,7 @@
 // bundle module is the index `pluginId`, not the index module key.
 
 import { compareSemver } from './version';
+import { $t } from '@/lib/i18n';
 
 export interface MillforgeArtifact {
   name: string;
@@ -130,7 +131,7 @@ export function moduleUpdateState(
 /** Current-version label for a row; empty when the module is absent. */
 export function installedVersionsLabel(versions: string[] | null | undefined): string {
   const unique = Array.from(new Set((versions ?? []).filter((version) => version.trim().length > 0)));
-  return unique.length > 0 ? unique.join(' / ') : '未安装';
+  return unique.length > 0 ? unique.join(' / ') : $t('lib.module-updates.installedVersionsLabel.1');
 }
 
 /** One selectable index version (version dropdown). */

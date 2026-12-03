@@ -5,6 +5,7 @@ import { createMinioClient, getMinioBucket } from '@/lib/minio-client';
 import { isValidNameSegment } from '@/lib/skill-package';
 import { enforceServerSideRbac } from '@/lib/server-auth';
 import { isSensitiveObjectKey } from '@/lib/sensitive-files';
+import { $t } from '@/lib/i18n';
 
 async function tryStatAndGet(
   client: Client,
@@ -28,7 +29,7 @@ export async function GET(
   const key = request.nextUrl.searchParams.get('key') || '';
 
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Team 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.teams.name.files.download.route.GET.1') }, { status: 400 });
   }
 
   // SEC-03：对齐 workers/[name]/files/download 的双门——
@@ -39,22 +40,22 @@ export async function GET(
 
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.teams.name.files.download.route.GET.2') }, { status: 503 });
   }
 
   if (!key.startsWith(`teams/${name}/`)) {
-    return NextResponse.json({ error: '非法 Team 文件路径' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.teams.name.files.download.route.GET.3') }, { status: 400 });
   }
 
   if (isSensitiveObjectKey(key)) {
-    return NextResponse.json({ error: '文件不存在' }, { status: 404 });
+    return NextResponse.json({ error: $t('app.api.agentteams.teams.name.files.download.route.GET.4') }, { status: 404 });
   }
 
   try {
     const client = createMinioClient();
     const result = await tryStatAndGet(client, bucket, key);
     if (!result) {
-      return NextResponse.json({ error: '文件不存在' }, { status: 404 });
+      return NextResponse.json({ error: $t('app.api.agentteams.teams.name.files.download.route.GET.5') }, { status: 404 });
     }
 
     const { stat, stream: nodeStream } = result;
@@ -66,6 +67,6 @@ export async function GET(
 
     return new NextResponse(webStream, { headers });
   } catch {
-    return NextResponse.json({ error: '无法读取 Team 文件' }, { status: 502 });
+    return NextResponse.json({ error: $t('app.api.agentteams.teams.name.files.download.route.GET.6') }, { status: 502 });
   }
 }

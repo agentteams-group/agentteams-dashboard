@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { agentteamsApi } from '@/lib/agentteams-api';
 import { useWorkers } from './use-agentteams-workers';
+import { $t } from '@/lib/i18n';
 
 export function useWorkerSkills(workerName: string | null) {
   const { data: workers = [] } = useWorkers();
@@ -101,7 +102,7 @@ export function useUploadWorkerSkill() {
         }
         specUpdated = true;
       } catch (err) {
-        specError = err instanceof Error ? err.message : 'spec.skills 更新失败';
+        specError = err instanceof Error ? err.message : $t('hooks.use-agentteams-worker-skills.useUploadWorkerSkill.1');
       }
 
       // 3) Only when both the files and spec.skills are in place do we ask
@@ -115,10 +116,10 @@ export function useUploadWorkerSkill() {
         try {
           const reload = await agentteamsApi.restartWorker(workerName);
           reloadOk = reload?.success !== false;
-          if (!reloadOk) reloadError = reload?.note ?? 'Worker 重启未确认';
+          if (!reloadOk) reloadError = reload?.note ?? $t('hooks.use-agentteams-worker-skills.useUploadWorkerSkill.2');
         } catch (err) {
           reloadOk = false;
-          reloadError = err instanceof Error ? err.message : 'Worker 重启失败';
+          reloadError = err instanceof Error ? err.message : $t('hooks.use-agentteams-worker-skills.useUploadWorkerSkill.3');
         }
       }
 

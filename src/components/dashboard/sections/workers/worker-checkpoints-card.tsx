@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { $t, getLocale } from '@/lib/i18n';
 
 interface CheckpointNode {
   ref: string;
@@ -36,7 +37,7 @@ type State =
 function fmtTime(ms: number): string {
   if (!ms) return '-';
   try {
-    return new Date(ms).toLocaleString('zh-CN', { hour12: false });
+    return new Date(ms).toLocaleString(getLocale(), { hour12: false });
   } catch {
     return '-';
   }
@@ -79,7 +80,7 @@ export function WorkerCheckpointsCard({ workerName }: { workerName: string }) {
         },
       });
     } catch (err) {
-      setState({ kind: 'error', message: err instanceof Error ? err.message : '网络错误' });
+      setState({ kind: 'error', message: err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-checkpoints-card.WorkerCheckpointsCard.1') });
     }
   }, [workerName]);
 
@@ -92,7 +93,7 @@ export function WorkerCheckpointsCard({ workerName }: { workerName: string }) {
     return (
       <div className="flex items-center gap-2 p-2.5 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        检查点加载中…
+        {$t('components.dashboard.sections.workers.worker-checkpoints-card.WorkerCheckpointsCard.2')}
       </div>
     );
   }
@@ -100,7 +101,7 @@ export function WorkerCheckpointsCard({ workerName }: { workerName: string }) {
   if (state.kind === 'unsupported') {
     return (
       <p className="rounded-lg border border-dashed p-2.5 text-xs text-muted-foreground">
-        该 Controller 不支持检查点读取（需 QwenPaw ≥ 2.1）。
+        {$t('components.dashboard.sections.workers.worker-checkpoints-card.WorkerCheckpointsCard.3')}
       </p>
     );
   }
@@ -108,7 +109,7 @@ export function WorkerCheckpointsCard({ workerName }: { workerName: string }) {
   if (state.kind === 'unavailable') {
     return (
       <p className="rounded-lg border border-dashed p-2.5 text-xs text-muted-foreground">
-        检查点暂不可用（Worker 未运行或运行时不支持）。
+        {$t('components.dashboard.sections.workers.worker-checkpoints-card.WorkerCheckpointsCard.4')}
       </p>
     );
   }
@@ -117,10 +118,10 @@ export function WorkerCheckpointsCard({ workerName }: { workerName: string }) {
     return (
       <div className="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
         <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="flex-1">检查点读取失败：{state.message}</span>
+        <span className="flex-1">{$t('components.dashboard.sections.workers.worker-checkpoints-card.WorkerCheckpointsCard.5', state.message)}</span>
         <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void load()}>
           <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-          重试
+          {$t('components.dashboard.sections.workers.worker-checkpoints-card.WorkerCheckpointsCard.6')}
         </Button>
       </div>
     );
@@ -130,7 +131,7 @@ export function WorkerCheckpointsCard({ workerName }: { workerName: string }) {
   if (graph.nodes.length === 0) {
     return (
       <p className="rounded-lg border border-dashed p-2.5 text-xs text-muted-foreground">
-        暂无检查点{status.auto_enabled ? '（自动快照已开启，执行一轮后出现）' : '（自动快照未开启）'}。
+        {$t('components.dashboard.sections.workers.worker-checkpoints-card.WorkerCheckpointsCard.9', status.auto_enabled ? $t('components.dashboard.sections.workers.worker-checkpoints-card.WorkerCheckpointsCard.7') : $t('components.dashboard.sections.workers.worker-checkpoints-card.WorkerCheckpointsCard.8'))}
       </p>
     );
   }
@@ -138,12 +139,12 @@ export function WorkerCheckpointsCard({ workerName }: { workerName: string }) {
   return (
     <div className="space-y-2 text-xs">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline" className="text-xs">共 {graph.summary.total}</Badge>
-        <Badge variant="outline" className="text-xs">自动 {graph.summary.auto}</Badge>
-        <Badge variant="outline" className="text-xs">快照 {graph.summary.snapshots}</Badge>
+        <Badge variant="outline" className="text-xs">{$t('components.dashboard.sections.workers.worker-checkpoints-card.WorkerCheckpointsCard.10', graph.summary.total)}</Badge>
+        <Badge variant="outline" className="text-xs">{$t('components.dashboard.sections.workers.worker-checkpoints-card.WorkerCheckpointsCard.11', graph.summary.auto)}</Badge>
+        <Badge variant="outline" className="text-xs">{$t('components.dashboard.sections.workers.worker-checkpoints-card.WorkerCheckpointsCard.12', graph.summary.snapshots)}</Badge>
         <span className="text-muted-foreground">
-          {status.auto_enabled ? '自动快照已开启' : '自动快照未开启'}
-          {graph.truncated ? ' · 已截断' : ''}
+          {status.auto_enabled ? $t('components.dashboard.sections.workers.worker-checkpoints-card.WorkerCheckpointsCard.13') : $t('components.dashboard.sections.workers.worker-checkpoints-card.WorkerCheckpointsCard.14')}
+          {graph.truncated ? $t('components.dashboard.sections.workers.worker-checkpoints-card.WorkerCheckpointsCard.15') : ''}
         </span>
       </div>
       <ul className="space-y-1">

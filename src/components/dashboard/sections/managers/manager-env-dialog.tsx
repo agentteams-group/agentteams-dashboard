@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { WorkerEnvEditor } from '@/components/dashboard/sections/workers/worker-env-editor';
+import { $t } from '@/lib/i18n';
 
 export function ManagerEnvDialog({
   open,
@@ -55,9 +56,9 @@ export function ManagerEnvDialog({
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
       <DialogContent className="max-w-[95vw] sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>环境变量 - {managerName}</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.managers.manager-env-dialog.ManagerEnvDialog.1', managerName)}</DialogTitle>
           <DialogDescription>
-            每行一个环境变量；保存为整表替换（清空全部 = 保存空表）。
+            {$t('components.dashboard.sections.managers.manager-env-dialog.ManagerEnvDialog.2')}
           </DialogDescription>
         </DialogHeader>
 
@@ -69,10 +70,10 @@ export function ManagerEnvDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={onCancel}>
-            取消
+            {$t('components.dashboard.sections.managers.manager-env-dialog.ManagerEnvDialog.3')}
           </Button>
           <Button disabled={saving || !valid} onClick={() => onSubmit(draft)}>
-            {saving ? '保存中…' : '保存'}
+            {saving ? $t('components.dashboard.sections.managers.manager-env-dialog.ManagerEnvDialog.4') : $t('components.dashboard.sections.managers.manager-env-dialog.ManagerEnvDialog.5')}
           </Button>
         </DialogFooter>
       </DialogContent>

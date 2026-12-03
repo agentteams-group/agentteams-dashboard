@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readServerIdentity } from '@/lib/server-auth';
+import { $t } from '@/lib/i18n';
 
 export async function rejectEnvironmentWrite(request: NextRequest) {
   const body = await request.clone().json().catch(() => null);
   if (body && Object.hasOwn(body, 'env') && readServerIdentity(request)?.level !== 3) {
-    return NextResponse.json({ error: '环境变量仅允许管理员修改' }, { status: 403 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.environment-access.rejectEnvironmentWrite.1') }, { status: 403 });
   }
   return null;
 }

@@ -71,6 +71,7 @@ import type { RoomInfo } from './room-info';
 import { MessageReadRoomContext } from './message-read-status';
 import { ingestHitlTimelineEvents } from '@/lib/hitl-inbox';
 import { chatQueueKey, sendQueuedMessage, useChatMessageQueue } from '@/lib/chat-message-queue';
+import { $t } from '@/lib/i18n';
 
 /** Window within which ArrowUp recovers the latest own message for editing. */
 const EDIT_WINDOW_MS = 30 * 60 * 1000;
@@ -276,11 +277,11 @@ export function ChatRoom({
       | { status?: number; errcode?: string; message?: string }
       | null;
     if (!e) return null;
-    if (e.status === 401 || e.errcode === 'M_UNKNOWN_TOKEN') return '登录已过期，请重新登录后再试';
-    if (e.status === 403) return '当前登录账号不在该房间，或无权读取消息';
-    if (e.status === 404) return '房间不存在或已被删除';
-    if (e.status === 429) return '刷新过于频繁，请稍后重试';
-    return `消息加载失败：${e.message || '未知错误'}`;
+    if (e.status === 401 || e.errcode === 'M_UNKNOWN_TOKEN') return $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.1');
+    if (e.status === 403) return $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.2');
+    if (e.status === 404) return $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.3');
+    if (e.status === 429) return $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.4');
+    return $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.6', e.message || $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.5'));
   }, [messagesQuery.error]);
   // Dismissal tracks the *error instance*, not a boolean: a fresh failure
   // (new Error object from a retry/focus refetch) is a different instance
@@ -567,18 +568,18 @@ export function ChatRoom({
 
   const handleStopExecution = useCallback(() => {
     if (!directExecution || !canRedirect || !canSend || membershipDenied) return;
-    void sendOutbound({ content: '停止当前执行', control: executionControl(directExecution, 'stop') });
+    void sendOutbound({ content: $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.7'), control: executionControl(directExecution, 'stop') });
   }, [directExecution, canRedirect, canSend, membershipDenied, sendOutbound]);
 
   const groupStopAction = useCallback((message: DisplayMessage) => {
     if (!canSend || !isLoggedIn || membershipDenied || onSendMessage) return undefined;
     const target = groupStopTarget(groupExecutions, message);
     if (!target) return undefined;
-    return () => sendMutation.mutate({ roomId, body: '终止本轮执行',
+    return () => sendMutation.mutate({ roomId, body: $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.8'),
       extra: { [GROUP_CONTROL_EVENT]: groupControl('stop', [target]) } }, {
       onError: error => {
         const now = Date.now();
-        pushSystemNotice({ id: now, kind: 'error', message: `终止请求发送失败：${error.message}`, createdAt: now, autoRetry: false });
+        pushSystemNotice({ id: now, kind: 'error', message: $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.9', error.message), createdAt: now, autoRetry: false });
       },
     });
   }, [canSend, groupExecutions, isLoggedIn, membershipDenied, onSendMessage, roomId, sendMutation, pushSystemNotice]);
@@ -628,7 +629,7 @@ export function ChatRoom({
       clearDraft();
     } catch (err) {
       // Keep the edit session open so the user can retry.
-      setActionError(err instanceof Error ? err.message : '编辑消息失败');
+      setActionError(err instanceof Error ? err.message : $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.10'));
     }
   }, [editSession, editMutation, roomId, clearDraft]);
 
@@ -707,7 +708,7 @@ export function ChatRoom({
             finish();
           } catch {
             if (cancelled) return;
-            setActionError('读取 @消息所在的话题失败，请稍后重试。');
+            setActionError($t('components.dashboard.sections.chat.ChatRoom.ChatRoom.11'));
             finish();
           }
         })();
@@ -723,11 +724,11 @@ export function ChatRoom({
     }
     if (hasOlderMessages) {
       if (!fetchingOlderMessages) void fetchOlderMessages().catch(() => {
-        setActionError(pendingReminder ? '读取提醒失败，请稍后重试。' : '读取更早的 @消息失败，请稍后重试。');
+        setActionError(pendingReminder ? $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.12') : $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.13'));
         finish();
       });
     } else {
-      setActionError(pendingReminder ? '这条提醒已不可用。' : '未找到 @当前账号的消息，请刷新待办列表。');
+      setActionError(pendingReminder ? $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.14') : $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.15'));
       finish();
     }
   }, [pendingFocus, pendingReminder, messagesReady, hasOlderMessages, fetchingOlderMessages, fetchOlderMessages, allEvents, userId, roomId, homeserver, accessToken, handleAutoScrollChange, setContextPanel]);
@@ -814,7 +815,7 @@ export function ChatRoom({
       return;
     }
     if (!message.isMe) return;
-    if (!window.confirm('确定删除这条消息吗？此操作不可撤销。')) return;
+    if (!window.confirm($t('components.dashboard.sections.chat.ChatRoom.ChatRoom.16'))) return;
     setActionError(null);
     redactMutation.mutate(
       { roomId, eventId: message.eventId || message.id },
@@ -902,8 +903,8 @@ export function ChatRoom({
       {/* Drag-and-drop upload overlay */}
       <DragDropOverlay
         active={canSend && !membershipDenied && dragActive}
-        label="松开以上传文件"
-        description={`支持多文件，发送到 ${roomName}`}
+        label={$t('components.dashboard.sections.chat.ChatRoom.ChatRoom.17')}
+        description={$t('components.dashboard.sections.chat.ChatRoom.ChatRoom.18', roomName)}
       />
       {/* Main chat area */}
       <div data-chat-main className={`flex-1 flex flex-col min-w-0 min-h-0 ${integratedSidebar ? 'pr-10' : ''}`}>
@@ -940,7 +941,7 @@ export function ChatRoom({
                   void messagesQuery.refetch();
                 }}
               >
-                重试
+                {$t('components.dashboard.sections.chat.ChatRoom.ChatRoom.19')}
               </Button>
               <Button
                 variant="ghost"
@@ -1027,9 +1028,9 @@ export function ChatRoom({
           >
             <DialogContent className="w-full max-w-[min(100%-2rem,72rem)]">
               <DialogHeader>
-                <DialogTitle>Worker 会话 — {chatsWorkerName}</DialogTitle>
+                <DialogTitle>{$t('components.dashboard.sections.chat.ChatRoom.ChatRoom.20')}{chatsWorkerName}</DialogTitle>
                 <DialogDescription>
-                  只读：该 Worker 的 QwenPaw 会话（Agent 上下文，可能含压缩历史与未发送的工具输出）。
+                  {$t('components.dashboard.sections.chat.ChatRoom.ChatRoom.21')}
                 </DialogDescription>
               </DialogHeader>
               {chatsWorkerName && <WorkerChatsPanel workerName={chatsWorkerName} />}
@@ -1043,13 +1044,13 @@ export function ChatRoom({
                 className="absolute bottom-2 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-3 py-1.5 text-xs shadow-lg hover:bg-primary/90 transition-colors"
               >
                 <ArrowDown className="w-3 h-3" />
-                {newMessagesCount} 条新消息
+                {$t('components.dashboard.sections.chat.ChatRoom.ChatRoom.22', newMessagesCount)}
               </button>
             </div>
           )}
           <AgentActivityTrack roomId={roomId} />
           <TypingIndicator users={typingUsers} />
-          {membershipDenied && <p role="status" className="px-5 py-2 text-sm text-muted-foreground">你尚未加入此房间。请让团队管理员将你添加为团队成员后再聊天。</p>}
+          {membershipDenied && <p role="status" className="px-5 py-2 text-sm text-muted-foreground">{$t('components.dashboard.sections.chat.ChatRoom.ChatRoom.23')}</p>}
           <ChatComposer
             execution={directExecution}
             replyEnterAction={replyEnterAction}
@@ -1069,7 +1070,7 @@ export function ChatRoom({
             onRemoveQueued={id => useChatMessageQueue.getState().remove(queueKey, id)}
             isSending={sendMutation.isPending}
             sendError={sendMutation.error?.message ?? null}
-            placeholder={replyTo ? '写下你的回复…' : agentRole === 'operations' ? '描述你的运维目标，或询问平台运行情况…' : agentRole === 'leader' ? '告诉团队助手，你想推进什么…' : `发送消息给 ${roomName}…`}
+            placeholder={replyTo ? $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.24') : agentRole === 'operations' ? $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.25') : agentRole === 'leader' ? $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.26') : $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.27', roomName)}
             disabled={!canSend || !isLoggedIn || membershipDenied}
             members={roomMembers.map(m => ({ userId: m.userId, displayName: m.displayName }))}
             fileRefTarget={fileRefTarget}
@@ -1090,7 +1091,7 @@ export function ChatRoom({
       {contextPanel !== null && (
         <button
           type="button"
-          aria-label="关闭上下文遮罩"
+          aria-label={$t('components.dashboard.sections.chat.ChatRoom.ChatRoom.28')}
           className="fixed inset-0 z-30 bg-background/70 lg:hidden"
           onClick={() => setContextPanel(null)}
         />
@@ -1108,8 +1109,8 @@ export function ChatRoom({
           variant="ghost" size="sm"
           className="pointer-events-auto absolute right-2 top-1.5 z-50 h-6 w-6 p-0"
           data-context-toggle
-          aria-label={contextPanel ? '收起上下文面板' : '展开上下文面板'}
-          title={contextPanel ? '收起面板' : '展开面板'}
+          aria-label={contextPanel ? $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.29') : $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.30')}
+          title={contextPanel ? $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.31') : $t('components.dashboard.sections.chat.ChatRoom.ChatRoom.32')}
           aria-expanded={contextPanel !== null}
           onClick={event => {
             if (event.detail === 0 || !hoverOpenedFromToggle.current) toggleContextPanel();

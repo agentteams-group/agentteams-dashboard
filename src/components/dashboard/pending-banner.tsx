@@ -4,6 +4,7 @@ import { BellRing } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useSectionStore } from '@/lib/section-store';
 import { usePendingTally } from '@/hooks/use-pending-tally';
+import { $t } from '@/lib/i18n';
 
 /**
  * 待办聚合横幅（PRD F4.3）：「N 条待你处理」按优先级聚合 ——
@@ -21,9 +22,9 @@ export function PendingBanner() {
 
   const approvalCount = approvals + invites;
   const parts: string[] = [];
-  if (interventions > 0) parts.push(`${interventions} 条待干预`);
-  if (approvalCount > 0) parts.push(`${approvalCount} 条待审批`);
-  if (mentionRooms > 0) parts.push(`${mentionRooms} 个房间 @你`);
+  if (interventions > 0) parts.push($t('components.dashboard.pending-banner.PendingBanner.1', interventions));
+  if (approvalCount > 0) parts.push($t('components.dashboard.pending-banner.PendingBanner.2', approvalCount));
+  if (mentionRooms > 0) parts.push($t('components.dashboard.pending-banner.PendingBanner.3', mentionRooms));
 
   return (
     <div
@@ -32,7 +33,7 @@ export function PendingBanner() {
     >
       <BellRing className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span className="flex-1 truncate">
-        {total} 条待你处理（{parts.join(' · ')}）
+        {$t('components.dashboard.pending-banner.PendingBanner.4', total, parts.join(' · '))}
       </span>
       <Button
         variant="ghost"
@@ -40,7 +41,7 @@ export function PendingBanner() {
         className="h-5 px-2 text-xs text-inherit hover:bg-sky-500/20"
         onClick={() => setNotificationsOpen(true)}
       >
-        去处理
+        {$t('components.dashboard.pending-banner.PendingBanner.5')}
       </Button>
     </div>
   );

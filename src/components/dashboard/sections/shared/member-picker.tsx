@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { $t } from '@/lib/i18n';
 
 export interface MemberPickerOption {
   value: string;
@@ -27,7 +28,7 @@ export function MemberPicker({
   selected,
   onAdd,
   onRemove,
-  placeholder = '选择成员添加…',
+  placeholder = $t('components.dashboard.sections.shared.member-picker.MemberPicker.1'),
   disabled = false,
   loading = false,
   emptyHint,
@@ -71,7 +72,7 @@ export function MemberPicker({
             <span
               key={name}
               data-invalid={invalid.has(name) || undefined}
-              title={invalid.has(name) ? '该团队不存在或不可用' : undefined}
+              title={invalid.has(name) ? $t('components.dashboard.sections.shared.member-picker.MemberPicker.2') : undefined}
               className={`inline-flex min-h-11 max-w-full items-center gap-1 rounded-md border bg-muted/50 px-2 py-0.5 text-xs sm:min-h-6 ${
                 invalid.has(name) ? 'border-destructive/50 text-destructive' : 'border-border'
               }`}
@@ -79,7 +80,7 @@ export function MemberPicker({
               <span className="min-w-0 truncate">{name}</span>
               <button
                 type="button"
-                aria-label={`移除 ${name}`}
+                aria-label={$t('components.dashboard.sections.shared.member-picker.MemberPicker.3', name)}
                 onClick={() => onRemove(name)}
                 disabled={disabled}
                 className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 sm:size-4"
@@ -92,7 +93,7 @@ export function MemberPicker({
       )}
       {loading ? (
         <p role="status" className="text-xs text-muted-foreground">
-          加载中…
+          {$t('components.dashboard.sections.shared.member-picker.MemberPicker.4')}
         </p>
       ) : remaining.length > 0 ? (
         <Select key={selectedValues.length} onValueChange={onAdd} disabled={disabled}>
@@ -110,8 +111,8 @@ export function MemberPicker({
       ) : (
         <p className="text-xs text-muted-foreground">
           {selectedValues.length > 0
-            ? (allSelectedHint ?? '已无其他可选成员')
-            : (emptyHint ?? '暂无可选成员（先到 Worker 列表创建）')}
+            ? (allSelectedHint ?? $t('components.dashboard.sections.shared.member-picker.MemberPicker.5'))
+            : (emptyHint ?? $t('components.dashboard.sections.shared.member-picker.MemberPicker.6'))}
         </p>
       )}
     </div>
@@ -124,5 +125,5 @@ export function workerPickerLabel(
   name: string,
   model?: string | null,
 ): string {
-  return model?.trim() ? `${name}（${model.trim()}）` : name;
+  return model?.trim() ? $t('components.dashboard.sections.shared.member-picker.workerPickerLabel.1', name, model.trim()) : name;
 }

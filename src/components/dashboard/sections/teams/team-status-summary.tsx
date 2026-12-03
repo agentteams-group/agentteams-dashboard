@@ -18,6 +18,7 @@ import { PhaseBadge } from '@/components/dashboard/phase-badge';
 import { StatusDot } from '@/components/dashboard/status-dot';
 import { computeTeamAnalytics } from '@/lib/team-analytics';
 import type { TeamResponse, WorkerResponse } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 function SummaryRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -38,7 +39,7 @@ export function TeamStatusSummary({ team, workers }: TeamStatusSummaryProps) {
   const analytics = useMemo(() => computeTeamAnalytics(team, workers), [team, workers]);
   return (
     <div className="space-y-1 rounded-md bg-muted/20 p-2">
-      <SummaryRow label="阶段">
+      <SummaryRow label={$t('components.dashboard.sections.teams.team-status-summary.TeamStatusSummary.1')}>
         <span className="flex items-center gap-1.5">
           <StatusDot phase={team.phase} />
           <PhaseBadge kind="team" phase={team.phase} />
@@ -49,21 +50,21 @@ export function TeamStatusSummary({ team, workers }: TeamStatusSummaryProps) {
       </SummaryRow>
       <SummaryRow label="Workers">
         <span>
-          {team.readyWorkers}/{team.totalWorkers} 就绪
+          {$t('components.dashboard.sections.teams.team-status-summary.TeamStatusSummary.2', team.readyWorkers, team.totalWorkers)}
         </span>
       </SummaryRow>
-      <SummaryRow label="团队房间">
+      <SummaryRow label={$t('components.dashboard.sections.teams.team-status-summary.TeamStatusSummary.3')}>
         {team.teamRoomID ? (
           <span className="flex min-w-0 items-center gap-1">
             <span className="truncate font-mono">{team.teamRoomID}</span>
-            <CopyButton text={team.teamRoomID} label="复制团队房间 ID" className="shrink-0" />
+            <CopyButton text={team.teamRoomID} label={$t('components.dashboard.sections.teams.team-status-summary.TeamStatusSummary.4')} className="shrink-0" />
           </span>
         ) : (
           '-'
         )}
       </SummaryRow>
 
-      <SummaryRow label="健康度">
+      <SummaryRow label={$t('components.dashboard.sections.teams.team-status-summary.TeamStatusSummary.5')}>
         <span className="flex flex-wrap items-center gap-1.5">
           <Badge
             variant={analytics.trend === 'critical' ? 'destructive' : analytics.trend === 'healthy' ? 'secondary' : 'outline'}
@@ -72,7 +73,7 @@ export function TeamStatusSummary({ team, workers }: TeamStatusSummaryProps) {
             {analytics.label}
           </Badge>
           <span className="text-muted-foreground">
-            就绪率 {analytics.readinessPct}% · 成员健康 {analytics.healthScore}
+            {$t('components.dashboard.sections.teams.team-status-summary.TeamStatusSummary.6', analytics.readinessPct, analytics.healthScore)}
           </span>
         </span>
       </SummaryRow>

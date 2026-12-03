@@ -31,6 +31,7 @@ import { getAuthToken, getControllerUrl } from '../../agentteams/proxy-helper';
 import { createSession, sessionCookieHeader } from '@/lib/dashboard-session';
 import { backendAuthHeader, orderedCandidates, pickBackendUrl } from '@/lib/backend-config';
 import { validateHomeserverUrl } from '@/lib/homeserver-allowlist';
+import { $t } from '@/lib/i18n';
 
 // Matrix homeserver for password login — resolved PER LOGIN ATTEMPT
 // (post-merge review Block 1): saved config (setup page) > env > embedded
@@ -432,9 +433,9 @@ async function attemptConsoleLogin(
           {
             success: false,
             error:
-              `Higress Console 部署配置错误（管理员账号暂时无法登录，这不是账号或密码问题）：${err.message}。` +
-              `请将环境变量 AGENTTEAMS_AI_GATEWAY_ADMIN_ALLOWED_HOSTS 设为包含该 Console 主机名（逗号分隔），` +
-              `或通过受保护的「后端配置」页面保存 Console 地址后重建 Dashboard 容器。`,
+              $t('app.api.auth.login.route.attemptConsoleLogin.1', err.message) +
+              $t('app.api.auth.login.route.attemptConsoleLogin.2') +
+              $t('app.api.auth.login.route.attemptConsoleLogin.3'),
           },
           { status: 503 }
         ),
@@ -470,7 +471,7 @@ async function attemptConsoleLogin(
       response: NextResponse.json(
         {
           success: false,
-          error: '认证服务暂时不可用（Console 登录超时/不可达），请稍后重试',
+          error: $t('app.api.auth.login.route.attemptConsoleLogin.4'),
           retryable: true,
         },
         { status: 503 },
@@ -569,7 +570,7 @@ async function attemptControllerTokenLogin(
   controllerToken: string,
 ): Promise<NextResponse> {
   if (!(await verifyControllerToken(request, controllerToken))) {
-    return NextResponse.json({ success: false, error: 'Controller 管理员 token 无效' }, { status: 401 });
+    return NextResponse.json({ success: false, error: $t('app.api.auth.login.route.attemptControllerTokenLogin.1') }, { status: 401 });
   }
 
   let cookieValue: string;
@@ -670,7 +671,7 @@ async function attemptMatrixLogin(
       response: NextResponse.json(
         {
           success: false,
-          error: '认证服务暂时不可用（Matrix 登录超时/不可达），请稍后重试',
+          error: $t('app.api.auth.login.route.attemptMatrixLogin.1'),
           retryable: true,
         },
         { status: 503 },
@@ -709,7 +710,7 @@ async function attemptMatrixLogin(
   const adminVerificationFailed = (): MatrixAttempt => ({
     kind: 'invalid',
     response: NextResponse.json(
-      { success: false, error: '管理员账号验证失败（账号或密码不正确）' },
+      { success: false, error: $t('app.api.auth.login.route.adminVerificationFailed.1') },
       { status: 401 },
     ),
   });
@@ -721,7 +722,7 @@ async function attemptMatrixLogin(
     console.error('[auth/login] identity lookup failed:', error);
     return {
       kind: 'failed',
-      response: NextResponse.json({ success: false, error: 'Controller 无法验证用户身份，请确认已升级 Controller 并配置对应 Human' }, { status: 502 }),
+      response: NextResponse.json({ success: false, error: $t('app.api.auth.login.route.attemptMatrixLogin.2') }, { status: 502 }),
     };
   }
 
@@ -766,7 +767,7 @@ async function attemptMatrixLogin(
         return {
           kind: 'failed',
           response: NextResponse.json(
-            { success: false, error: 'Controller 不可达，无法验证用户身份：请检查 Controller 地址配置，或升级 Controller 后重试' },
+            { success: false, error: $t('app.api.auth.login.route.attemptMatrixLogin.3') },
             { status: 502 },
           ),
         };
@@ -786,8 +787,8 @@ async function attemptMatrixLogin(
             {
               success: false,
               error:
-                '旧版 Controller 无法验证该 Matrix 账号的权限：请在「L1 账号管理员验证」中填写管理员账号与密码，' +
-                '或改用 Controller 管理员 token 登录，或升级 Controller 后重试',
+                $t('app.api.auth.login.route.attemptMatrixLogin.4') +
+                $t('app.api.auth.login.route.attemptMatrixLogin.5'),
             },
             { status: 401 },
           ),

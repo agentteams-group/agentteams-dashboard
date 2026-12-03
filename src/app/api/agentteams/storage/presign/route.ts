@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createMinioClient } from '@/lib/minio-client';
 import { enforceLevelOnlyRbac } from '@/lib/server-auth';
 import { isSensitiveObjectKey } from '@/lib/sensitive-files';
+import { $t } from '@/lib/i18n';
 
 const PRESIGN_EXPIRY_SECONDS = 15 * 60;
 
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
     // 敏感文件不签发预签名 URL（与 download 路由同语义，统一 404）。
     const objectName = decodeURIComponent(key);
     if (isSensitiveObjectKey(objectName)) {
-      return NextResponse.json({ error: '文件不存在' }, { status: 404 });
+      return NextResponse.json({ error: $t('app.api.agentteams.storage.presign.route.GET.1') }, { status: 404 });
     }
 
     const client = createMinioClient();
@@ -56,7 +57,7 @@ export async function POST(request: NextRequest) {
     // 敏感文件不签发预签名 URL（与 GET 分支同语义，统一 404）。
     const objectName = decodeURIComponent(key);
     if (isSensitiveObjectKey(objectName)) {
-      return NextResponse.json({ error: '文件不存在' }, { status: 404 });
+      return NextResponse.json({ error: $t('app.api.agentteams.storage.presign.route.POST.1') }, { status: 404 });
     }
 
     const client = createMinioClient();

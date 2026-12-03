@@ -13,13 +13,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { $t } from '@/lib/i18n';
 
 export type BulkAction = 'sleep' | 'wake' | 'delete';
 
 const ACTION_LABEL: Record<BulkAction, string> = {
-  sleep: '休眠',
-  wake: '唤醒',
-  delete: '删除',
+  get sleep() { return $t('components.dashboard.sections.workers.worker-bulk-bar.ACTION_LABEL.1'); },
+  get wake() { return $t('components.dashboard.sections.workers.worker-bulk-bar.ACTION_LABEL.2'); },
+  get delete() { return $t('components.dashboard.sections.workers.worker-bulk-bar.ACTION_LABEL.3'); },
 };
 
 export function WorkerBulkBar({
@@ -40,14 +41,14 @@ export function WorkerBulkBar({
           exit={{ opacity: 0, y: 20 }}
           className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 glass-card px-4 py-3 rounded-xl border border-border shadow-lg flex items-center gap-3"
         >
-          <span className="text-sm font-medium">已选择 {count} 个 Worker</span>
+          <span className="text-sm font-medium">{$t('components.dashboard.sections.workers.worker-bulk-bar.WorkerBulkBar.1', count)}</span>
           <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => onTrigger('wake')}>
             <SunMedium className="w-3 h-3 mr-1" aria-hidden="true" />
-            批量唤醒
+            {$t('components.dashboard.sections.workers.worker-bulk-bar.WorkerBulkBar.2')}
           </Button>
           <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => onTrigger('sleep')}>
             <MoonStar className="w-3 h-3 mr-1" aria-hidden="true" />
-            批量休眠
+            {$t('components.dashboard.sections.workers.worker-bulk-bar.WorkerBulkBar.3')}
           </Button>
           <Button
             variant="ghost"
@@ -56,11 +57,11 @@ export function WorkerBulkBar({
             onClick={() => onTrigger('delete')}
           >
             <Trash2 className="w-3 h-3 mr-1" aria-hidden="true" />
-            批量删除
+            {$t('components.dashboard.sections.workers.worker-bulk-bar.WorkerBulkBar.4')}
           </Button>
           <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onClear}>
             <XSquare className="w-3 h-3 mr-1" aria-hidden="true" />
-            取消选择
+            {$t('components.dashboard.sections.workers.worker-bulk-bar.WorkerBulkBar.5')}
           </Button>
         </motion.div>
       )}
@@ -83,19 +84,19 @@ export function WorkerBulkConfirm({
     <AlertDialog open={!!action} onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>确认批量操作</AlertDialogTitle>
+          <AlertDialogTitle>{$t('components.dashboard.sections.workers.worker-bulk-bar.WorkerBulkConfirm.1')}</AlertDialogTitle>
           <AlertDialogDescription>
-            确定要{action ? ACTION_LABEL[action] : ''} {count} 个 Worker 吗？
-            {action === 'delete' && '此操作不可撤销。'}
+            {$t('components.dashboard.sections.workers.worker-bulk-bar.WorkerBulkConfirm.2', action ? ACTION_LABEL[action] : '', count)}
+            {action === 'delete' && $t('components.dashboard.sections.workers.worker-bulk-bar.WorkerBulkConfirm.3')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>取消</AlertDialogCancel>
+          <AlertDialogCancel>{$t('components.dashboard.sections.workers.worker-bulk-bar.WorkerBulkConfirm.4')}</AlertDialogCancel>
           <AlertDialogAction
             onClick={onConfirm}
             className={action === 'delete' ? 'bg-destructive text-destructive-foreground' : ''}
           >
-            确认
+            {$t('components.dashboard.sections.workers.worker-bulk-bar.WorkerBulkConfirm.5')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

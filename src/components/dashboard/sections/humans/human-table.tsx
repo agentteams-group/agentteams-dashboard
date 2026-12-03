@@ -17,6 +17,7 @@ import {
   TableCell,
 } from '@/components/ui/table';
 import type { HumanResponse } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 function permissionLabel(level: number): string {
   return PERMISSION_LABELS[level] || `L${level}`;
@@ -40,10 +41,10 @@ export function HumanTable({
       <Table className="min-w-[640px] table-fixed">
         <TableHeader>
           <TableRow>
-            <TableHead className="w-[40%]">用户</TableHead>
-            <TableHead>状态</TableHead>
-            <TableHead>角色</TableHead>
-            <TableHead className="text-right">操作</TableHead>
+            <TableHead className="w-[40%]">{$t('components.dashboard.sections.humans.human-table.HumanTable.1')}</TableHead>
+            <TableHead>{$t('components.dashboard.sections.humans.human-table.HumanTable.2')}</TableHead>
+            <TableHead>{$t('components.dashboard.sections.humans.human-table.HumanTable.3')}</TableHead>
+            <TableHead className="text-right">{$t('components.dashboard.sections.humans.human-table.HumanTable.4')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -92,17 +93,17 @@ export function HumanTable({
                       variant="ghost"
                       size="sm"
                       onClick={() => onView(human)}
-                      title="查看详情"
-                      aria-label={`查看 ${human.name} 详情`}
+                      title={$t('components.dashboard.sections.humans.human-table.HumanTable.5')}
+                      aria-label={$t('components.dashboard.sections.humans.human-table.HumanTable.6', human.name)}
                     >
-                      详情
+                      {$t('components.dashboard.sections.humans.human-table.HumanTable.7')}
                     </Button>
-                    <ResourceListMenu label={`${human.name} 更多操作`} items={[
-                      { label: '编辑', onSelect: () => onEdit(human) },
+                    <ResourceListMenu label={$t('components.dashboard.sections.humans.human-table.HumanTable.8', human.name)} items={[
+                      { label: $t('components.dashboard.sections.humans.human-table.HumanTable.9'), onSelect: () => onEdit(human) },
                       ...(onResetPassword && human.passwordResetAvailable
-                        ? [{ label: '重置密码', onSelect: () => onResetPassword(human) }]
+                        ? [{ label: $t('components.dashboard.sections.humans.human-table.HumanTable.10'), onSelect: () => onResetPassword(human) }]
                         : []),
-                      { label: '删除', onSelect: () => onDelete(human.name), destructive: true },
+                      { label: $t('components.dashboard.sections.humans.human-table.HumanTable.11'), onSelect: () => onDelete(human.name), destructive: true },
                     ]} />
                   </div>
                 </TableCell>

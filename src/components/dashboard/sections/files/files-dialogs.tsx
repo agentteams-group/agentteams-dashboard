@@ -30,6 +30,7 @@ import {
 } from '@/lib/files-model';
 import { filesErrorText } from '@/lib/files-model';
 import { humanFilesApi, HumanFilesError } from '@/lib/human-files-api';
+import { $t } from '@/lib/i18n';
 
 export interface FileOpTarget {
   path: string;
@@ -105,7 +106,7 @@ export function NewFolderDialog({
   const submit = async () => {
     const valid = validateFileName(name);
     if (!valid.ok) {
-      setError(valid.issue === 'reserved' ? '该名称为系统保留名' : '名称不能包含 / 或 \\');
+      setError(valid.issue === 'reserved' ? $t('components.dashboard.sections.files.files-dialogs.submit.1') : $t('components.dashboard.sections.files.files-dialogs.submit.2'));
       return;
     }
     setBusy(true);
@@ -123,22 +124,22 @@ export function NewFolderDialog({
     <DialogShell
       open={open}
       onOpenChange={onOpenChange}
-      title="新建文件夹"
-      description={targetDir ? `目标位置：${targetDir}/` : '目标位置：我的文件（根目录）'}
+      title={$t('components.dashboard.sections.files.files-dialogs.NewFolderDialog.1')}
+      description={targetDir ? $t('components.dashboard.sections.files.files-dialogs.NewFolderDialog.2', targetDir) : $t('components.dashboard.sections.files.files-dialogs.NewFolderDialog.3')}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
-            取消
+            {$t('components.dashboard.sections.files.files-dialogs.NewFolderDialog.4')}
           </Button>
           <Button onClick={() => void submit()} disabled={busy || !name.trim()}>
             {busy && <Loader2 className="size-4 animate-spin" />}
-            创建
+            {$t('components.dashboard.sections.files.files-dialogs.NewFolderDialog.5')}
           </Button>
         </>
       }
     >
       <div className="space-y-2">
-        <Label htmlFor="hf-new-folder">文件夹名称</Label>
+        <Label htmlFor="hf-new-folder">{$t('components.dashboard.sections.files.files-dialogs.NewFolderDialog.6')}</Label>
         <Input
           id="hf-new-folder"
           autoFocus
@@ -150,7 +151,7 @@ export function NewFolderDialog({
           onKeyDown={(e) => {
             if (e.key === 'Enter') void submit();
           }}
-          placeholder="例如 docs"
+          placeholder={$t('components.dashboard.sections.files.files-dialogs.NewFolderDialog.7')}
         />
         <ErrorLine text={error} />
       </div>
@@ -188,10 +189,10 @@ export function RenameDialog({
     if (!plan.ok) {
       const text =
         plan.issue === 'same_name'
-          ? '名称未变化'
+          ? $t('components.dashboard.sections.files.files-dialogs.submit.3')
           : plan.issue === 'invalid_name'
-            ? '名称非法（不能包含 / 或 \\，不能是保留名）'
-            : '路径非法';
+            ? $t('components.dashboard.sections.files.files-dialogs.submit.4')
+            : $t('components.dashboard.sections.files.files-dialogs.submit.5');
       setError(text);
       return;
     }
@@ -210,22 +211,22 @@ export function RenameDialog({
     <DialogShell
       open={open}
       onOpenChange={onOpenChange}
-      title="重命名"
+      title={$t('components.dashboard.sections.files.files-dialogs.RenameDialog.1')}
       description={target ? target.path : undefined}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
-            取消
+            {$t('components.dashboard.sections.files.files-dialogs.RenameDialog.2')}
           </Button>
           <Button onClick={() => void submit()} disabled={busy || !name.trim()}>
             {busy && <Loader2 className="size-4 animate-spin" />}
-            保存
+            {$t('components.dashboard.sections.files.files-dialogs.RenameDialog.3')}
           </Button>
         </>
       }
     >
       <div className="space-y-2">
-        <Label htmlFor="hf-rename">新名称</Label>
+        <Label htmlFor="hf-rename">{$t('components.dashboard.sections.files.files-dialogs.RenameDialog.4')}</Label>
         <Input
           id="hf-rename"
           autoFocus
@@ -278,10 +279,10 @@ export function MoveDialog({
     if (!plan.ok) {
       const text =
         plan.issue === 'into_self'
-          ? '不能移动到自身或自身的子目录'
+          ? $t('components.dashboard.sections.files.files-dialogs.submit.6')
           : plan.issue === 'same_dir'
-            ? '目标与当前位置相同'
-            : '路径非法（禁止 ../ 与绝对路径）';
+            ? $t('components.dashboard.sections.files.files-dialogs.submit.7')
+            : $t('components.dashboard.sections.files.files-dialogs.submit.8');
       setError(text);
       return;
     }
@@ -300,22 +301,22 @@ export function MoveDialog({
     <DialogShell
       open={open}
       onOpenChange={onOpenChange}
-      title="移动到"
-      description={target ? `将 ${target.name} 移动到目标目录` : undefined}
+      title={$t('components.dashboard.sections.files.files-dialogs.MoveDialog.1')}
+      description={target ? $t('components.dashboard.sections.files.files-dialogs.MoveDialog.2', target.name) : undefined}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
-            取消
+            {$t('components.dashboard.sections.files.files-dialogs.MoveDialog.3')}
           </Button>
           <Button onClick={() => void submit()} disabled={busy}>
             {busy && <Loader2 className="size-4 animate-spin" />}
-            移动
+            {$t('components.dashboard.sections.files.files-dialogs.MoveDialog.4')}
           </Button>
         </>
       }
     >
       <div className="space-y-2">
-        <Label htmlFor="hf-move">目标目录（留空 = 根目录）</Label>
+        <Label htmlFor="hf-move">{$t('components.dashboard.sections.files.files-dialogs.MoveDialog.5')}</Label>
         <Input
           id="hf-move"
           autoFocus
@@ -383,16 +384,16 @@ export function DeleteConfirmDialog({
     <DialogShell
       open={open}
       onOpenChange={onOpenChange}
-      title={count > 1 ? `删除 ${count} 项` : '删除文件'}
+      title={count > 1 ? $t('components.dashboard.sections.files.files-dialogs.DeleteConfirmDialog.1', count) : $t('components.dashboard.sections.files.files-dialogs.DeleteConfirmDialog.2')}
       description={target ? target.path : undefined}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
-            取消
+            {$t('components.dashboard.sections.files.files-dialogs.DeleteConfirmDialog.3')}
           </Button>
           <Button variant="destructive" onClick={() => void submit()} disabled={busy}>
             {busy && <Loader2 className="size-4 animate-spin" />}
-            删除
+            {$t('components.dashboard.sections.files.files-dialogs.DeleteConfirmDialog.4')}
           </Button>
         </>
       }
@@ -406,17 +407,17 @@ export function DeleteConfirmDialog({
             disabled={count > 1}
             onChange={(e) => setSoft(e.target.checked)}
           />
-          移入回收站（可恢复）
+          {$t('components.dashboard.sections.files.files-dialogs.DeleteConfirmDialog.5')}
         </label>
         {!soft && count === 1 && (
           <p className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            将立即彻底删除，不可恢复。
+            {$t('components.dashboard.sections.files.files-dialogs.DeleteConfirmDialog.6')}
           </p>
         )}
         {count > 1 && (
           <p className="text-xs text-muted-foreground">
-            批量删除统一移入回收站；目录会被跳过并提示。
+            {$t('components.dashboard.sections.files.files-dialogs.DeleteConfirmDialog.7')}
           </p>
         )}
         <ErrorLine text={error} />
@@ -458,12 +459,12 @@ export function QuotaDialog({
 
   const submit = async () => {
     if (invalid) {
-      setError('请输入 ≥0 的数值，留空表示不限');
+      setError($t('components.dashboard.sections.files.files-dialogs.submit.9'));
       return;
     }
     const form = { value: parsed, unit, files: null };
     if (!quotaFormValid(form)) {
-      setError('配额值非法');
+      setError($t('components.dashboard.sections.files.files-dialogs.submit.10'));
       return;
     }
     setBusy(true);
@@ -481,18 +482,18 @@ export function QuotaDialog({
     <DialogShell
       open={open}
       onOpenChange={onOpenChange}
-      title="编辑配额"
+      title={$t('components.dashboard.sections.files.files-dialogs.QuotaDialog.1')}
       description={
-        canAdmin ? '留空 = 不限；0 = 零额度（十进制：1 MB = 1,000,000 bytes）' : '仅管理员可修改'
+        canAdmin ? $t('components.dashboard.sections.files.files-dialogs.QuotaDialog.2') : $t('components.dashboard.sections.files.files-dialogs.QuotaDialog.3')
       }
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
-            取消
+            {$t('components.dashboard.sections.files.files-dialogs.QuotaDialog.4')}
           </Button>
           <Button onClick={() => void submit()} disabled={busy || !canAdmin}>
             {busy && <Loader2 className="size-4 animate-spin" />}
-            保存
+            {$t('components.dashboard.sections.files.files-dialogs.QuotaDialog.5')}
           </Button>
         </>
       }
@@ -500,7 +501,7 @@ export function QuotaDialog({
       <div className="space-y-3">
         <div className="grid grid-cols-[minmax(0,1fr)_110px] gap-2">
           <div className="space-y-2">
-            <Label htmlFor="hf-quota">容量</Label>
+            <Label htmlFor="hf-quota">{$t('components.dashboard.sections.files.files-dialogs.QuotaDialog.6')}</Label>
             <Input
               id="hf-quota"
               inputMode="decimal"
@@ -510,11 +511,11 @@ export function QuotaDialog({
                 setRaw(e.target.value);
                 setError('');
               }}
-              placeholder="留空 = 不限"
+              placeholder={$t('components.dashboard.sections.files.files-dialogs.QuotaDialog.7')}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="hf-quota-unit">单位</Label>
+            <Label htmlFor="hf-quota-unit">{$t('components.dashboard.sections.files.files-dialogs.QuotaDialog.8')}</Label>
             <NativeSelect
               id="hf-quota-unit"
               value={unit}
@@ -528,7 +529,7 @@ export function QuotaDialog({
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          {raw.trim() === '' ? '不限' : quotaExactText(parsed, unit)}
+          {raw.trim() === '' ? $t('components.dashboard.sections.files.files-dialogs.QuotaDialog.9') : quotaExactText(parsed, unit)}
         </p>
         <ErrorLine text={error} />
       </div>
@@ -611,7 +612,7 @@ export function TextEditorDialog({
 
   const requestClose = (next: boolean) => {
     if (!next && needsUnsavedConfirm(text, baseline)) {
-      if (!window.confirm('有未保存的修改，确定关闭？')) return;
+      if (!window.confirm($t('components.dashboard.sections.files.files-dialogs.requestClose.1'))) return;
     }
     onOpenChange(next);
   };
@@ -620,29 +621,29 @@ export function TextEditorDialog({
     <Dialog open={open} onOpenChange={requestClose}>
       <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>编辑 {target?.name ?? ''}</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.files.files-dialogs.TextEditorDialog.1', target?.name ?? '')}</DialogTitle>
           <DialogDescription>
-            不超过 1 MiB 的文本文件；保存使用 If-Match，冲突（412）时选择重新加载或覆盖。
+            {$t('components.dashboard.sections.files.files-dialogs.TextEditorDialog.2')}
           </DialogDescription>
         </DialogHeader>
         {conflict && (
           <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-status-waiting/40 bg-status-waiting/10 p-2 text-xs">
             <AlertTriangle className="size-4 shrink-0 text-status-waiting" />
-            <span className="min-w-0 flex-1">文件已被他人修改（412）。</span>
+            <span className="min-w-0 flex-1">{$t('components.dashboard.sections.files.files-dialogs.TextEditorDialog.3')}</span>
             <Button size="sm" variant="outline" onClick={() => void load()}>
-              重新加载
+              {$t('components.dashboard.sections.files.files-dialogs.TextEditorDialog.4')}
             </Button>
             <Button size="sm" variant="destructive" onClick={() => void save(true)}>
-              覆盖保存
+              {$t('components.dashboard.sections.files.files-dialogs.TextEditorDialog.5')}
             </Button>
           </div>
         )}
         <div className="min-h-0 flex-1">
           {loading ? (
-            <p className="py-8 text-center text-xs text-muted-foreground">加载中…</p>
+            <p className="py-8 text-center text-xs text-muted-foreground">{$t('components.dashboard.sections.files.files-dialogs.TextEditorDialog.6')}</p>
           ) : (
             <textarea
-              aria-label="文件内容"
+              aria-label={$t('components.dashboard.sections.files.files-dialogs.TextEditorDialog.7')}
               value={text}
               onChange={(e) => setText(e.target.value)}
               spellCheck={false}
@@ -656,11 +657,11 @@ export function TextEditorDialog({
         <ErrorLine text={error} />
         <DialogFooter>
           <Button variant="ghost" onClick={() => requestClose(false)} disabled={busy}>
-            取消
+            {$t('components.dashboard.sections.files.files-dialogs.TextEditorDialog.8')}
           </Button>
           <Button onClick={() => void save(false)} disabled={busy || loading}>
             {busy && <Loader2 className="size-4 animate-spin" />}
-            保存
+            {$t('components.dashboard.sections.files.files-dialogs.TextEditorDialog.9')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -670,8 +671,8 @@ export function TextEditorDialog({
 
 /** 打开编辑前的大小/类型门（≤1MiB 且扩展名可编辑）。 */
 export function editableReason(target: FileOpTarget | null, maxBytes: number): string | null {
-  if (!target || target.isDir) return '目录不可编辑';
-  if ((target.size ?? 0) > maxBytes) return '文件超过 1 MiB，无法在线编辑';
+  if (!target || target.isDir) return $t('components.dashboard.sections.files.files-dialogs.editableReason.1');
+  if ((target.size ?? 0) > maxBytes) return $t('components.dashboard.sections.files.files-dialogs.editableReason.2');
   return null;
 }
 

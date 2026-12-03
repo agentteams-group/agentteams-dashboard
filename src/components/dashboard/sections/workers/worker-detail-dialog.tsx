@@ -9,23 +9,24 @@ import { countToolCalls24h } from '@/lib/tool-call-counter';
 import { formatAgoZh, formatDurationZh } from '@/lib/worker-activity';
 import { useNowTick } from '@/hooks/use-now-tick';
 import type { WorkerResponse } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 const DETAIL_FIELDS: Array<[string, (_w: WorkerResponse) => string]> = [
-  ['名称', (w) => w.name],
-  ['状态', (w) => w.state],
-  ['运行时', (w) => RUNTIME_LABELS[w.runtime] || w.runtime],
-  ['运行时说明', (w) => getRuntimeMeta(w.runtime)?.description || '-'],
-  ['模型', (w) => w.model || '-'],
-  ['镜像', (w) => w.image || '-'],
-  ['团队', (w) => w.team || '-'],
-  ['角色', (w) => w.role || '-'],
-  ['关联 Agents', (w) => w.agents || '-'],
-  ['Matrix 用户', (w) => w.matrixUserID || '-'],
-  ['房间 ID', (w) => w.roomID || '-'],
-  ['容器管理', (w) => (w.containerManaged ? '是' : '否')],
-  ['容器状态', (w) => w.containerState || '-'],
-  ['消息', (w) => w.message || '-'],
-  ['最近任务', (w) => w.lastTaskSummary || '-'],
+  [$t('components.dashboard.sections.workers.worker-detail-dialog.DETAIL_FIELDS.1'), (w) => w.name],
+  [$t('components.dashboard.sections.workers.worker-detail-dialog.DETAIL_FIELDS.2'), (w) => w.state],
+  [$t('components.dashboard.sections.workers.worker-detail-dialog.DETAIL_FIELDS.3'), (w) => RUNTIME_LABELS[w.runtime] || w.runtime],
+  [$t('components.dashboard.sections.workers.worker-detail-dialog.DETAIL_FIELDS.4'), (w) => getRuntimeMeta(w.runtime)?.description || '-'],
+  [$t('components.dashboard.sections.workers.worker-detail-dialog.DETAIL_FIELDS.5'), (w) => w.model || '-'],
+  [$t('components.dashboard.sections.workers.worker-detail-dialog.DETAIL_FIELDS.6'), (w) => w.image || '-'],
+  [$t('components.dashboard.sections.workers.worker-detail-dialog.DETAIL_FIELDS.7'), (w) => w.team || '-'],
+  [$t('components.dashboard.sections.workers.worker-detail-dialog.DETAIL_FIELDS.8'), (w) => w.role || '-'],
+  [$t('components.dashboard.sections.workers.worker-detail-dialog.DETAIL_FIELDS.9'), (w) => w.agents || '-'],
+  [$t('components.dashboard.sections.workers.worker-detail-dialog.DETAIL_FIELDS.10'), (w) => w.matrixUserID || '-'],
+  [$t('components.dashboard.sections.workers.worker-detail-dialog.DETAIL_FIELDS.11'), (w) => w.roomID || '-'],
+  [$t('components.dashboard.sections.workers.worker-detail-dialog.DETAIL_FIELDS.12'), (w) => (w.containerManaged ? $t('components.dashboard.sections.workers.worker-detail-dialog.DETAIL_FIELDS.13') : $t('components.dashboard.sections.workers.worker-detail-dialog.DETAIL_FIELDS.14'))],
+  [$t('components.dashboard.sections.workers.worker-detail-dialog.DETAIL_FIELDS.15'), (w) => w.containerState || '-'],
+  [$t('components.dashboard.sections.workers.worker-detail-dialog.DETAIL_FIELDS.16'), (w) => w.message || '-'],
+  [$t('components.dashboard.sections.workers.worker-detail-dialog.DETAIL_FIELDS.17'), (w) => w.lastTaskSummary || '-'],
 ];
 
 /**
@@ -41,15 +42,15 @@ export function WorkerDetailDialog({
 }) {
   const now = useNowTick(30_000);
   const activityFields = worker ? [
-    ['持续时长', worker.stateStartedAt ? formatDurationZh(worker.stateStartedAt, now) || '-' : '-'],
-    ['最近活动', worker.lastActivityAt ? formatAgoZh(worker.lastActivityAt, now) || '-' : '-'],
-    ['工具调用（24 小时）', `${countToolCalls24h(worker.name, now)} 次`],
+    [$t('components.dashboard.sections.workers.worker-detail-dialog.WorkerDetailDialog.1'), worker.stateStartedAt ? formatDurationZh(worker.stateStartedAt, now) || '-' : '-'],
+    [$t('components.dashboard.sections.workers.worker-detail-dialog.WorkerDetailDialog.2'), worker.lastActivityAt ? formatAgoZh(worker.lastActivityAt, now) || '-' : '-'],
+    [$t('components.dashboard.sections.workers.worker-detail-dialog.WorkerDetailDialog.3'), $t('components.dashboard.sections.workers.worker-detail-dialog.WorkerDetailDialog.4', countToolCalls24h(worker.name, now))],
   ] : [];
   return (
     <Dialog open={!!worker} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[min(100%-2rem,40rem)] sm:max-w-[min(100%-2rem,40rem)] max-h-[85vh] overflow-y-auto overflow-x-hidden">
         <DialogHeader>
-          <DialogTitle>Worker 详情 - {worker?.name}</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.workers.worker-detail-dialog.WorkerDetailDialog.5')}{worker?.name}</DialogTitle>
         </DialogHeader>
         {worker && (
           <div className="min-w-0 space-y-3 py-2 text-sm">

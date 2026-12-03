@@ -16,6 +16,7 @@
  */
 
 import type { StatusToken } from '@/lib/status-tokens';
+import { $t } from '@/lib/i18n';
 
 /** 一项能力的支持状态。`server-dependent` 只用于检索这种确实要看服务端的项。 */
 export type MatrixCapabilityState = 'supported' | 'not-supported' | 'server-dependent';
@@ -35,9 +36,9 @@ export const MATRIX_CAPABILITY_PRESENTATION: Record<
   MatrixCapabilityState,
   { token: StatusToken; label: string }
 > = {
-  'supported': { token: 'done', label: '支持' },
-  'not-supported': { token: 'blocked', label: '本控制台不支持' },
-  'server-dependent': { token: 'waiting', label: '取决于服务端' },
+  'supported': { token: 'done', get label() { return $t('lib.matrix-capabilities.MATRIX_CAPABILITY_PRESENTATION.1'); } },
+  'not-supported': { token: 'blocked', get label() { return $t('lib.matrix-capabilities.MATRIX_CAPABILITY_PRESENTATION.2'); } },
+  'server-dependent': { token: 'waiting', get label() { return $t('lib.matrix-capabilities.MATRIX_CAPABILITY_PRESENTATION.3'); } },
 };
 
 /**
@@ -73,14 +74,14 @@ export function resetSearchProbeForTests(): void {
 /** 探测时刻的短文案；交出去而不是在清单里拼死，方便测试与本地化。 */
 export function probeTimeText(at: number, now: number): string {
   const seconds = Math.max(0, Math.round((now - at) / 1000));
-  if (seconds < 60) return '刚刚';
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} 分钟前`;
-  if (seconds < 86_400) return `${Math.floor(seconds / 3600)} 小时前`;
-  return `${Math.floor(seconds / 86_400)} 天前`;
+  if (seconds < 60) return $t('lib.matrix-capabilities.probeTimeText.1');
+  if (seconds < 3600) return $t('lib.matrix-capabilities.probeTimeText.2', Math.floor(seconds / 60));
+  if (seconds < 86_400) return $t('lib.matrix-capabilities.probeTimeText.3', Math.floor(seconds / 3600));
+  return $t('lib.matrix-capabilities.probeTimeText.4', Math.floor(seconds / 86_400));
 }
 
 const SEARCH_UNAVAILABLE_DETAIL =
-  'Synapse 的事件索引可以被运营者关掉（search_indexing_enabled）。关掉后 /search 返回错误码而不是空结果，本控制台会明写降级原因，并退回当前会话已加载的消息：命中的范围只有已加载窗口。发起一次检索后这里会显示实测结论。';
+  $t('lib.matrix-capabilities.SEARCH_UNAVAILABLE_DETAIL.1');
 
 /**
  * 能力清单。四项的依据是代码事实，改动这些实现时要同步这里：
@@ -94,12 +95,12 @@ export function listMatrixCapabilities(now: number = Date.now()): MatrixCapabili
   const probe = getSearchProbe();
   const searchRow: MatrixCapabilityRow = {
     key: 'search',
-    label: '内容检索（search）',
+    label: $t('lib.matrix-capabilities.listMatrixCapabilities.1'),
     state: probe ? (probe.unsupported ? 'not-supported' : 'supported') : 'server-dependent',
     detail: probe
       ? probe.unsupported
-        ? `已实测：这个 homeserver 没有可用的全文检索${probe.reason ? `——${probe.reason}` : ''}。检索退回当前会话已加载的消息。`
-        : '已实测：服务端全文检索可用，能搜到历史消息。'
+        ? $t('lib.matrix-capabilities.listMatrixCapabilities.2', probe.reason ? `——${probe.reason}` : '')
+        : $t('lib.matrix-capabilities.listMatrixCapabilities.3')
       : SEARCH_UNAVAILABLE_DETAIL,
     ...(probe ? { probe: { unsupported: probe.unsupported, ...(probe.reason ? { reason: probe.reason } : {}), atText: probeTimeText(probe.at, now) } } : {}),
   };
@@ -107,32 +108,32 @@ export function listMatrixCapabilities(now: number = Date.now()): MatrixCapabili
   return [
     {
       key: 'threads',
-      label: '话题回复（threads）',
+      label: $t('lib.matrix-capabilities.listMatrixCapabilities.4'),
       state: 'supported',
       detail:
-        '回复会挂到原消息上（m.thread），右侧话题面板展开；运行时发来的 thread 子消息同样读得到。',
+        $t('lib.matrix-capabilities.listMatrixCapabilities.5'),
     },
     {
       key: 'reactions',
-      label: '表情回应（reactions）',
+      label: $t('lib.matrix-capabilities.listMatrixCapabilities.6'),
       state: 'not-supported',
       detail:
-        '本控制台没有收发 m.reaction 的入口：既不能给消息加表情，别处加的表情也不会出现在这里。这是控制台的实现缺口，不是 homeserver 的限制。',
+        $t('lib.matrix-capabilities.listMatrixCapabilities.7'),
     },
     searchRow,
     {
       key: 'encryption',
-      label: '加密房间（E2EE）',
+      label: $t('lib.matrix-capabilities.listMatrixCapabilities.8'),
       state: 'not-supported',
       detail:
-        '本控制台不提供也不承诺端到端加密：消息经服务端代理明文转发，也不解密。不要在需要长期留存的协作房间开启加密——加密消息在这里读不出来。信任边界见 docs/trust-boundary.md。',
+        $t('lib.matrix-capabilities.listMatrixCapabilities.9'),
     },
     {
       key: 'push',
-      label: '离线推送（push）',
+      label: $t('lib.matrix-capabilities.listMatrixCapabilities.10'),
       state: 'not-supported',
       detail:
-        '本控制台不注册 Matrix pusher，也没有 push gateway：页面开着时靠 /sync 长连接收到新消息，关掉页面后不会推送到手机。通知中心只汇总控制台运行期间观察到的待办。',
+        $t('lib.matrix-capabilities.listMatrixCapabilities.11'),
     },
   ];
 }

@@ -12,6 +12,7 @@ import { Users } from 'lucide-react';
 import type { TeamResponse, WorkerResponse } from '@/lib/agentteams-api';
 import type { ModelSelectionOption } from '@/lib/model-catalog';
 import { TeamSettingsPanel } from './team-settings-panel';
+import { $t } from '@/lib/i18n';
 
 export type TeamDrawerProps = {
   team: TeamResponse | null;
@@ -44,10 +45,10 @@ export function TeamDrawer(props: TeamDrawerProps) {
           </SheetTitle>
           <SheetDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
             <StatusDot phase={team.phase} />
-            <span className="truncate">{team.teamName || '未设置显示名'}</span>
+            <span className="truncate">{team.teamName || $t('components.dashboard.sections.teams.team-drawer.TeamDrawer.1')}</span>
             <span aria-hidden="true">·</span>
             <span>
-              {team.readyWorkers}/{team.totalWorkers} Workers 就绪
+              {$t('components.dashboard.sections.teams.team-drawer.TeamDrawer.2', team.readyWorkers, team.totalWorkers)}
             </span>
             {team.leaderName && (
               <>

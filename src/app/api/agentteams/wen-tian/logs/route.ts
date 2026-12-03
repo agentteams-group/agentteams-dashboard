@@ -31,6 +31,7 @@ import {
 import { exportAgentSessions } from '../../debug-log/sessions';
 import { exportMatrixMessages } from '../../debug-log/matrix';
 import { getAuthToken, getControllerUrl } from '../../proxy-helper';
+import { $t } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -100,7 +101,7 @@ function tailText(text: string, maxBytes: number): string {
   const cut = text.slice(text.length - maxBytes);
   const firstNl = cut.indexOf('\n');
   const aligned = firstNl >= 0 ? cut.slice(firstNl + 1) : cut;
-  return `…(前文已截断，仅保留尾部)\n${aligned}`;
+  return $t('app.api.agentteams.wen-tian.logs.route.tailText.1', aligned);
 }
 
 /** Compact one-line docker inspect facts for the prompt. */
@@ -143,90 +144,90 @@ function buildPrompt(args: {
 }): string {
   const { symptom, snapshot, summary, containerFacts, containerLogExcerpts, sessionExcerpts } = args;
   return [
-    '你是 AgentTeams 多 Agent 协作平台的资深 SRE 故障诊断专家，擅长从症状描述、环境快照与日志证据中定位根因并给出可落地的修复方案。',
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.1'),
     '',
-    '# AgentTeams 平台背景',
-    '- Controller / Orchestrator：平台控制面，管理 Worker、团队（Team）、Human 的生命周期与任务调度，并反向代理 Docker API',
-    '- Agent Worker：承载 Agent 的容器，运行时为 OpenClaw / Hermes / QwenPaw（存量 CoPaw 仍可运行），通过环境变量 AGENTTEAMS_WORKER_NAME 标识',
-    '- 团队（Team）/ Human：多 Agent 协作单元与人类成员；团队有 Leader（manager Worker）与成员 Worker，就绪状态依赖心跳',
-    '- Matrix：消息中间件，承载团队房间、DM、Human 登录；房间创建失败会阻塞协作流程',
-    '- MinIO：对象存储，保存工件与部分会话数据',
-    '- Higress AI 网关：模型流量入口（Provider → AI Route → 模型别名），负责认证、路由与限流',
-    '- 部署形态：Docker 嵌入式（embedded）或 Kubernetes 集群内（incluster）',
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.2'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.3'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.4'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.5'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.6'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.7'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.8'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.9'),
     '',
-    '# 常见故障域（按此清单系统排查）',
-    '- Worker 一直 Pending / Failed：镜像拉取失败、端口冲突、容器启动即退出（看 exitCode/OOMKilled/重启次数）',
-    '- 模型调用失败：API Key 无效、模型别名无 AI 路由、网关限流（429）、上游超时',
-    '- Matrix 故障：homeserver 不可达、Human 登录失败、房间创建/加入失败、消息发送超时',
-    '- MinIO 故障：endpoint 不可达、bucket 不存在、凭据失效',
-    '- 团队协作故障：Leader 未就绪、成员 Worker 不足、心跳超时、任务队列积压、Agent 间通信超时',
-    '- 会话/上下文问题：上下文溢出、会话文件损坏、工具调用失败循环',
-    '- 资源问题：CPU/内存/磁盘耗尽、容器被 OOM Kill、重启循环',
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.10'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.11'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.12'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.13'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.14'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.15'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.16'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.17'),
     '',
-    '# 分析步骤',
-    '1. 提炼症状：明确故障现象、影响范围与紧急程度；将用户描述与日志证据相互印证。',
-    '2. 容器状态扫描：先看容器 facts（state/exitCode/restarts/OOMKilled），异常容器优先深入。',
-    '3. 日志扫描：在容器日志与会话摘录中识别 ERROR、WARN、Exception、Traceback、Timeout、Retry、refused、panic、OOM 等关键事件。',
-    '4. 时间线重建：按时间戳排序关键事件，找出第一个异常，标注因果链。',
-    '5. 关联上下文：用 trace_id / request_id / session_id / agent_id / 房间 ID 串联不同模块的日志。',
-    '6. 假设验证：对照上面故障域清单逐项排查，用日志证据支持或排除，按置信度排序。',
-    '7. 给出方案与缺口：输出可执行的修复步骤；证据不足时明确列出需要补充的信息。',
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.18'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.19'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.20'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.21'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.22'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.23'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.24'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.25'),
     '',
-    '# 输出格式（严格遵循，输出中文，将渲染为 Markdown 报告）',
-    '## 🩺 诊断结论',
-    '第一行：一句话结论。第二行：`严重程度：🔴 紧急 | 🟠 严重 | 🟡 注意 | 🟢 健康`（四选一）。',
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.26'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.27'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.28'),
     '',
-    '## 📋 诊断概要',
-    '| 检查项 | 结果 |',
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.29'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.30'),
     '| --- | --- |',
-    '覆盖：用户症状是否复现、容器健康、模型链路、消息链路、存储链路等 4-8 行。',
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.31'),
     '',
-    '## 🕐 关键事件时间线',
-    '| 时间 | 服务/模块 | 级别 | 事件摘要 | 证据 |',
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.32'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.33'),
     '| --- | --- | --- | --- | --- |',
-    '按时间升序；证据列引用原始日志片段（简短引用）。没有可靠事件时写“未捕获到关键异常事件”。',
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.34'),
     '',
-    '## 🔍 根因分析',
-    '按置信度从高到低编号列出，每条格式：`### 根因 N：<标题>（置信度：高/中/低）`，正文给出证据链与推理，明确区分“已确认事实”与“推测”。',
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.35'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.36'),
     '',
-    '## 🛠️ 修复建议',
-    '### 立即执行',
-    '编号步骤；命令、配置修改用 ```bash / ```yaml 代码块给出，可直接复制执行。',
-    '### 后续优化',
-    '编号列表，防止问题复发的长期改进项。',
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.37'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.38'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.39'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.40'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.41'),
     '',
-    '## 🛡️ 预防措施',
-    '2-5 条建议（监控告警、配额、演练等）。',
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.42'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.43'),
     '',
-    '## ❓ 需要补充的信息',
-    '证据不足需用户补充的日志/指标/配置；没有则写“暂无，当前证据已足够支撑结论”。',
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.44'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.45'),
     '',
-    '# 注意事项',
-    '- 不得编造日志中不存在的证据；引用日志时保持原文。',
-    '- 用户症状描述只是线索，必须以日志证据为准；两者矛盾时要指出。',
-    '- 日志摘录可能被截断，结论需考虑截断的影响。',
-    '- 建议的生产环境操作：先备份、灰度、观察，再全量。',
-    '- 全文使用中文，术语（如 Worker、Team、Matrix、MinIO）保留英文原名。',
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.46'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.47'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.48'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.49'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.50'),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.51'),
     '',
     '---',
     '',
-    '以下为本次诊断的输入数据：',
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.52'),
     '',
-    '## 用户症状描述',
-    symptom || '（用户未填写症状描述，请基于日志与环境快照做全面巡检式诊断）',
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.53'),
+    symptom || $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.54'),
     '',
-    ...(snapshot ? ['## 环境快照（Dashboard 采集）', snapshot, ''] : []),
-    '## 采集统计',
+    ...(snapshot ? [$t('app.api.agentteams.wen-tian.logs.route.buildPrompt.55'), snapshot, ''] : []),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.56'),
     summary,
     '',
-    '## 容器状态 Facts',
-    ...(containerFacts.length > 0 ? containerFacts : ['- 未采集到容器信息']),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.57'),
+    ...(containerFacts.length > 0 ? containerFacts : [$t('app.api.agentteams.wen-tian.logs.route.buildPrompt.58')]),
     '',
-    '## 容器日志摘录（尾部）',
-    ...(containerLogExcerpts.length > 0 ? containerLogExcerpts : ['（无容器日志）']),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.59'),
+    ...(containerLogExcerpts.length > 0 ? containerLogExcerpts : [$t('app.api.agentteams.wen-tian.logs.route.buildPrompt.60')]),
     '',
-    '## Agent 会话摘录（尾部）',
-    ...(sessionExcerpts.length > 0 ? sessionExcerpts : ['（无会话数据）']),
+    $t('app.api.agentteams.wen-tian.logs.route.buildPrompt.61'),
+    ...(sessionExcerpts.length > 0 ? sessionExcerpts : [$t('app.api.agentteams.wen-tian.logs.route.buildPrompt.62')]),
   ].join('\n');
 }
 
@@ -298,7 +299,7 @@ export async function POST(request: NextRequest) {
       };
       try {
         // Phase 1: list containers
-        send('progress', { phase: 'listing', pct: 5, message: '正在扫描容器…' });
+        send('progress', { phase: 'listing', pct: 5, message: $t('app.api.agentteams.wen-tian.logs.route.start.1') });
         let containers: string[] = [];
         try {
           containers = await listAgentTeamsContainers(ctx);
@@ -332,7 +333,7 @@ export async function POST(request: NextRequest) {
             send('progress', {
               phase: 'collecting',
               pct: 15 + Math.round((containersWithLogs / Math.max(containers.length, 1)) * 40),
-              message: `正在收集 ${name} 的日志…`,
+              message: $t('app.api.agentteams.wen-tian.logs.route.start.2', name),
             });
           } catch (err) { notes.push(noteFor(`${name}: logs failed`, err)); }
         }
@@ -342,7 +343,7 @@ export async function POST(request: NextRequest) {
         let sessionPromptBytes = 0;
         let sessionStats = { sessions: 0, events: 0 };
         if (containers.length > 0 && !budgetExhausted(budget)) {
-          send('progress', { phase: 'sessions', pct: 60, message: '正在导出 Agent 会话记录…' });
+          send('progress', { phase: 'sessions', pct: 60, message: $t('app.api.agentteams.wen-tian.logs.route.start.3') });
           try {
             const stop = () => budgetExhausted(budget);
             const sessions = await exportAgentSessions(ctx, containers, sinceEpochSec, redact, stop);
@@ -366,7 +367,7 @@ export async function POST(request: NextRequest) {
         // Phase 4: Matrix
         let matrixStats = { rooms: 0, messages: 0 };
         if (matrixToken && homeserver) {
-          send('progress', { phase: 'matrix', pct: 75, message: '正在导出 Matrix 消息…' });
+          send('progress', { phase: 'matrix', pct: 75, message: $t('app.api.agentteams.wen-tian.logs.route.start.4') });
           try {
             const stop = () => budgetExhausted(budget);
             const matrix = await exportMatrixMessages({
@@ -393,7 +394,7 @@ export async function POST(request: NextRequest) {
           '',
         ].join('\n');
 
-        send('progress', { phase: 'bundling', pct: 90, message: '日志收集完成，正在提交 AI 分析…' });
+        send('progress', { phase: 'bundling', pct: 90, message: $t('app.api.agentteams.wen-tian.logs.route.start.5') });
         send('summary', { summary, fileCount: containerLogExcerpts.length + sessionExcerpts.length, totalBytes: budget.totalBytes });
 
         // Phase 5: LLM analysis (streaming)
@@ -406,7 +407,7 @@ export async function POST(request: NextRequest) {
 
         const prompt = buildPrompt({ symptom, snapshot, summary, containerFacts, containerLogExcerpts, sessionExcerpts });
 
-        send('progress', { phase: 'analyzing', pct: 95, message: `AI（${cfg.model}）正在分析日志…` });
+        send('progress', { phase: 'analyzing', pct: 95, message: $t('app.api.agentteams.wen-tian.logs.route.start.6', cfg.model) });
 
         const chatUrl = `${cfg.baseUrl.replace(/\/$/, '')}/chat/completions`;
         let answer = '';
@@ -455,7 +456,7 @@ export async function POST(request: NextRequest) {
           return;
         }
 
-        send('progress', { phase: 'done', pct: 100, message: '分析完成' });
+        send('progress', { phase: 'done', pct: 100, message: $t('app.api.agentteams.wen-tian.logs.route.start.7') });
         send('result', { answer });
         controller.terminate();
       } catch (err) {

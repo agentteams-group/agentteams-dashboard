@@ -9,6 +9,7 @@ import { useManagers } from '@/hooks/use-agentteams-managers';
 import { useNotificationStore } from '@/lib/notification-store';
 import { resourceHash } from '@/lib/nav-hash';
 import type { WorkerResponse, TeamResponse, ManagerResponse } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 function detectWorkerChanges(prev: WorkerResponse[], curr: WorkerResponse[]) {
   const prevMap = new Map(prev.map((w) => [w.name, w]));
@@ -23,7 +24,7 @@ function detectWorkerChanges(prev: WorkerResponse[], curr: WorkerResponse[]) {
     if (p.phase !== w.phase) {
       const severity = w.phase === 'Failed' ? 'error' : w.phase === 'Running' || w.phase === 'Ready' ? 'info' : 'warning';
       notifications.push({
-        title: `Worker "${w.name}" 状态变更`,
+        title: $t('hooks.use-phase-watcher.detectWorkerChanges.1', w.name),
         message: `${p.phase} → ${w.phase}`,
         severity,
       });
@@ -35,8 +36,8 @@ function detectWorkerChanges(prev: WorkerResponse[], curr: WorkerResponse[]) {
   for (const p of prev) {
     if (!currMap.has(p.name)) {
       notifications.push({
-        title: `Worker "${p.name}" 已移除`,
-        message: '该 Worker 已从集群中删除',
+        title: $t('hooks.use-phase-watcher.detectWorkerChanges.2', p.name),
+        message: $t('hooks.use-phase-watcher.detectWorkerChanges.3'),
         severity: 'warning',
       });
     }
@@ -55,7 +56,7 @@ function detectTeamChanges(prev: TeamResponse[], curr: TeamResponse[]) {
     if (p.phase !== t.phase) {
       const severity = t.phase === 'Failed' ? 'error' : t.phase === 'Active' ? 'info' : 'warning';
       notifications.push({
-        title: `团队 "${t.teamName || t.name}" 状态变更`,
+        title: $t('hooks.use-phase-watcher.detectTeamChanges.1', t.teamName || t.name),
         message: `${p.phase} → ${t.phase}`,
         severity,
       });

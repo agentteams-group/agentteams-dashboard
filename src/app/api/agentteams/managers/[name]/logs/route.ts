@@ -4,6 +4,7 @@ import { enforceLevelOnlyRbac } from '@/lib/server-auth';
 import { isValidNameSegment } from '@/lib/skill-package';
 import { clampLogTail, managerContainerName, parseManagerLogText } from '@/lib/manager-logs';
 import { demuxDockerStream } from '../../../debug-log/docker';
+import { $t } from '@/lib/i18n';
 
 // GET /api/agentteams/managers/{name}/logs?tail=300
 //
@@ -27,7 +28,7 @@ export async function GET(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Manager 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.managers.name.logs.route.GET.1') }, { status: 400 });
   }
 
   const denied = await enforceLevelOnlyRbac(request, 'manage', 'container-log', name);

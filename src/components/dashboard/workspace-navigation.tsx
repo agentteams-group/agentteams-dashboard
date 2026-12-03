@@ -7,21 +7,22 @@ import type { RoomInfo } from './sections/chat/room-info';
 import { isNavItemVisible, navItems, type DeploymentMode } from './nav-items';
 import { usePluginMenuItems } from '@/lib/plugins/extension-store';
 import { pluginSectionId } from '@/lib/plugins/types';
+import { $t } from '@/lib/i18n';
 
 export const OBSERVABILITY_PLUGIN_IDS: readonly string[] = ['monitor-panel'];
 
 export const workspaceMenus = [
-  { id: 'overview', label: '首页', icon: Home, sections: ['overview'] },
-  { id: 'chat', label: '助手', icon: Bot, sections: ['chat', 'platform-assistant-settings'] },
-  { id: 'my-teams', label: '我的团队', icon: Users, sections: ['my-teams'] },
-  { id: 'workbench', label: '工作台', icon: Hammer, sections: ['tasks', 'artifacts', 'coding-runs'] },
-  { id: 'models', label: '资产中心', icon: Library, sections: ['models', 'tools', 'skills', 'knowledge', 'files'] },
-  { id: 'resources', label: '成员与团队', icon: Users, sections: ['resources', 'workers', 'humans', 'teams'] },
-  { id: 'tracing', label: '观测与治理', icon: Activity, sections: ['plugin-route:monitor-panel/monitor', 'tracing', 'audit'] },
+  { id: 'overview', get label() { return $t('components.dashboard.workspace-navigation.workspaceMenus.1'); }, icon: Home, sections: ['overview'] },
+  { id: 'chat', get label() { return $t('components.dashboard.workspace-navigation.workspaceMenus.2'); }, icon: Bot, sections: ['chat', 'platform-assistant-settings'] },
+  { id: 'my-teams', get label() { return $t('components.dashboard.workspace-navigation.workspaceMenus.3'); }, icon: Users, sections: ['my-teams'] },
+  { id: 'workbench', get label() { return $t('components.dashboard.workspace-navigation.workspaceMenus.4'); }, icon: Hammer, sections: ['tasks', 'artifacts', 'coding-runs'] },
+  { id: 'models', get label() { return $t('components.dashboard.workspace-navigation.workspaceMenus.5'); }, icon: Library, sections: ['models', 'tools', 'skills', 'knowledge', 'files'] },
+  { id: 'resources', get label() { return $t('components.dashboard.workspace-navigation.workspaceMenus.6'); }, icon: Users, sections: ['resources', 'workers', 'humans', 'teams'] },
+  { id: 'tracing', get label() { return $t('components.dashboard.workspace-navigation.workspaceMenus.7'); }, icon: Activity, sections: ['plugin-route:monitor-panel/monitor', 'tracing', 'audit'] },
 ];
 
 export function workspaceMenuFor(section: string) {
-  if (section === 'loops') return { id: 'settings', label: '设置', icon: Settings, sections: ['loops'] };
+  if (section === 'loops') return { id: 'settings', label: $t('components.dashboard.workspace-navigation.workspaceMenuFor.1'), icon: Settings, sections: ['loops'] };
   return workspaceMenus.find(menu => menu.sections.includes(section));
 }
 
@@ -48,7 +49,7 @@ export function WorkspaceNavigation({ activeSection, countMap, sectionsWithNotif
   }, [activeSection]);
 
   return (
-    <nav aria-label="主要功能" className="space-y-1 px-3 py-3">
+    <nav aria-label={$t('components.dashboard.workspace-navigation.WorkspaceNavigation.1')} className="space-y-1 px-3 py-3">
       {workspaceMenus.map(menu => {
         const active = menu.sections.includes(activeSection);
         const items = menu.sections.flatMap<{ id: string; label: string }>(section => {
@@ -83,17 +84,17 @@ export function WorkspaceNavigation({ activeSection, countMap, sectionsWithNotif
               <Icon className="size-4 shrink-0" aria-hidden="true" />
               {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{menu.label}</span>}
               {count > 0 && <span className={`rounded-full bg-primary/10 px-1.5 text-xs text-primary ${collapsed ? 'absolute right-0 top-0' : 'ml-auto'}`}>{count > 99 ? '99+' : count}</span>}
-              {notification && !active && count === 0 && <span aria-label="有新动态" className="ml-auto size-2 rounded-full bg-primary" />}
+              {notification && !active && count === 0 && <span aria-label={$t('components.dashboard.workspace-navigation.WorkspaceNavigation.2')} className="ml-auto size-2 rounded-full bg-primary" />}
               {grouped && !collapsed && <ChevronDown aria-hidden="true" className={`ml-auto size-4 shrink-0 transition-transform ${expanded ? '' : '-rotate-90'}`} />}
             </button>
             {grouped && !collapsed && (
-              <div id={`${id}-${menu.id}`} role="group" aria-label={`${menu.label}分类`} hidden={!expanded} className="ml-5 mt-0.5 space-y-0.5 pl-3">
+              <div id={`${id}-${menu.id}`} role="group" aria-label={$t('components.dashboard.workspace-navigation.WorkspaceNavigation.3', menu.label)} hidden={!expanded} className="ml-5 mt-0.5 space-y-0.5 pl-3">
                 {items.map(item => (
-                  <button key={item.id} type="button" aria-label={item.id === 'humans' ? '用户' : item.label} data-nav-section={item.id} aria-current={activeSection === item.id ? 'page' : undefined}
-                    title={item.id === 'humans' ? '用户' : item.label}
+                  <button key={item.id} type="button" aria-label={item.id === 'humans' ? $t('components.dashboard.workspace-navigation.WorkspaceNavigation.4') : item.label} data-nav-section={item.id} aria-current={activeSection === item.id ? 'page' : undefined}
+                    title={item.id === 'humans' ? $t('components.dashboard.workspace-navigation.WorkspaceNavigation.5') : item.label}
                     onClick={() => onNavClick(item.id)}
                     className={`relative flex h-9 min-h-9 w-full items-center gap-2 rounded-md px-3 text-left text-sm transition-colors focus-visible:outline-1 focus-visible:outline-ring ${activeSection === item.id ? 'bg-[#F1F2F2] font-medium text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}>
-                    <span className="min-w-0 truncate">{item.id === 'humans' ? '用户' : item.label}</span>
+                    <span className="min-w-0 truncate">{item.id === 'humans' ? $t('components.dashboard.workspace-navigation.WorkspaceNavigation.6') : item.label}</span>
                     {(countMap[item.id] ?? 0) > 0 && <span className="ml-auto text-xs tabular-nums">{countMap[item.id] > 99 ? '99+' : countMap[item.id]}</span>}
                   </button>
                 ))}

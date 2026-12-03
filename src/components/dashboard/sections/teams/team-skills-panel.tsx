@@ -60,6 +60,7 @@ import {
   skillValuesFor,
   type SkillMatrix,
 } from './team-drawer-logic';
+import { $t } from '@/lib/i18n';
 
 const PAGE_SIZE = 6;
 
@@ -199,7 +200,7 @@ export function TeamSkillsPanel({
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               className="min-h-11 pl-8 text-xs sm:min-h-9"
-              placeholder="搜索技能…"
+              placeholder={$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.1')}
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);
@@ -214,14 +215,14 @@ export function TeamSkillsPanel({
               setPage(1);
             }}
           >
-            <SelectTrigger className="min-h-11 w-28 text-xs sm:min-h-9" aria-label="技能来源">
+            <SelectTrigger className="min-h-11 w-28 text-xs sm:min-h-9" aria-label={$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.2')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">全部</SelectItem>
-              <SelectItem value="custom">自定义</SelectItem>
+              <SelectItem value="all">{$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.3')}</SelectItem>
+              <SelectItem value="custom">{$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.4')}</SelectItem>
               <SelectItem value="nacos">Nacos</SelectItem>
-              <SelectItem value="builtin">内置</SelectItem>
+              <SelectItem value="builtin">{$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.5')}</SelectItem>
             </SelectContent>
           </Select>
           <Button
@@ -230,7 +231,7 @@ export function TeamSkillsPanel({
             className="min-h-11 text-xs sm:min-h-9"
             onClick={() => void refetch()}
             disabled={isFetching}
-            aria-label="刷新技能目录"
+            aria-label={$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.6')}
           >
             <RefreshCw className={`size-3.5 ${isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />
           </Button>
@@ -240,14 +241,14 @@ export function TeamSkillsPanel({
             onClick={() => setUploadOpen(true)}
           >
             <Plus className="size-3.5" aria-hidden="true" />
-            上传技能
+            {$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.7')}
           </Button>
         </div>
 
         <div className="divide-y rounded-md border">
           {pageSkills.length === 0 ? (
             <p className="p-3 text-xs text-muted-foreground">
-              {catalog.skills.length === 0 ? '技能目录为空——可上传技能包。' : '没有匹配的技能。'}
+              {catalog.skills.length === 0 ? $t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.8') : $t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.9')}
             </p>
           ) : (
             pageSkills.map((skill) => (
@@ -256,13 +257,13 @@ export function TeamSkillsPanel({
                   {skill.name}
                 </span>
                 <Badge variant="secondary" className="shrink-0 text-xs">
-                  {skill.source === 'custom' ? '自定义' : skill.source === 'nacos' ? 'Nacos' : '内置'}
+                  {skill.source === 'custom' ? $t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.10') : skill.source === 'nacos' ? 'Nacos' : $t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.11')}
                 </Badge>
                 <Button
                   variant="ghost"
                   size="icon"
                   className="size-11 shrink-0 sm:size-9"
-                  aria-label={`下载 ${skill.name}`}
+                  aria-label={$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.12', skill.name)}
                   onClick={() => void handleDownload(skill)}
                 >
                   <Download className="size-3.5" aria-hidden="true" />
@@ -272,7 +273,7 @@ export function TeamSkillsPanel({
                     variant="ghost"
                     size="icon"
                     className="size-11 shrink-0 sm:size-9"
-                    aria-label={`编辑 ${skill.name}`}
+                    aria-label={$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.13', skill.name)}
                     onClick={() => setEditSkill(skill)}
                   >
                     <Pencil className="size-3.5" aria-hidden="true" />
@@ -282,7 +283,7 @@ export function TeamSkillsPanel({
                   variant="ghost"
                   size="icon"
                   className="size-11 shrink-0 sm:size-9"
-                  aria-label={`查看 ${skill.name}`}
+                  aria-label={$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.14', skill.name)}
                   onClick={() => setDetailSkill(skill)}
                 >
                   <Info className="size-3.5" aria-hidden="true" />
@@ -294,7 +295,7 @@ export function TeamSkillsPanel({
         {filtered.length > PAGE_SIZE && (
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>
-              共 {filtered.length} 条，第 {safePage}/{totalPages} 页
+              {$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.15', filtered.length, safePage, totalPages)}
             </span>
             <div className="flex gap-1">
               <Button
@@ -304,7 +305,7 @@ export function TeamSkillsPanel({
                 disabled={safePage <= 1}
                 onClick={() => setPage(safePage - 1)}
               >
-                上一页
+                {$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.16')}
               </Button>
               <Button
                 variant="outline"
@@ -313,7 +314,7 @@ export function TeamSkillsPanel({
                 disabled={safePage >= totalPages}
                 onClick={() => setPage(safePage + 1)}
               >
-                下一页
+                {$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.17')}
               </Button>
             </div>
           </div>
@@ -323,19 +324,19 @@ export function TeamSkillsPanel({
       {/* 分配矩阵 */}
       <div className="space-y-2">
         <p className="text-xs font-semibold text-muted-foreground">
-          成员分配矩阵（勾选 = 分配给该成员；保存独立于团队保存）
+          {$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.18')}
         </p>
         {members.length === 0 ? (
-          <p className="text-xs text-muted-foreground">团队暂无可用成员。</p>
+          <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.19')}</p>
         ) : columns.length === 0 ? (
-          <p className="text-xs text-muted-foreground">技能目录为空，先上传技能。</p>
+          <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.20')}</p>
         ) : (
           <div className="min-w-0 overflow-hidden rounded-md border" data-testid="skill-matrix">
             <div className="max-h-64 overflow-auto">
               <table className="w-full text-xs">
                 <thead>
                   <tr className="bg-muted/50">
-                    <th className="sticky left-0 z-10 bg-muted/50 p-2 text-left font-medium">成员</th>
+                    <th className="sticky left-0 z-10 bg-muted/50 p-2 text-left font-medium">{$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.21')}</th>
                     {columns.map((skill) => (
                       <th key={skill} className="p-2 text-center font-medium" title={skill}>
                         <span className="block max-w-[72px] truncate font-mono">{skill}</span>
@@ -387,10 +388,10 @@ export function TeamSkillsPanel({
             ) : (
               <Check className="size-3.5" aria-hidden="true" />
             )}
-            保存分配
+            {$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.22')}
           </Button>
           <span className="text-xs text-muted-foreground">
-            {changed.length > 0 ? `${changed.length} 个成员待保存` : '保存 = 按勾选全集覆盖 spec.skills'}
+            {changed.length > 0 ? $t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.23', changed.length) : $t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.24')}
           </span>
         </div>
       </div>
@@ -399,7 +400,7 @@ export function TeamSkillsPanel({
       <div className="space-y-2">
         <p className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
           <Wrench className="size-3.5" aria-hidden="true" />
-          成员 MCP（保存独立于团队保存）
+          {$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.25')}
         </p>
         <div className="space-y-1.5">
           {members.map((worker) => (
@@ -409,7 +410,7 @@ export function TeamSkillsPanel({
             >
               <span className="min-w-0 flex-1 truncate font-mono text-xs">{worker.name}</span>
               {(worker.mcpServers ?? []).length === 0 ? (
-                <span className="text-xs text-muted-foreground">未分配 MCP</span>
+                <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.26')}</span>
               ) : (
                 (worker.mcpServers ?? []).map((server) => (
                   <Badge key={server.name} variant="secondary" className="shrink-0 gap-1 text-xs">
@@ -422,10 +423,10 @@ export function TeamSkillsPanel({
                 variant="outline"
                 size="sm"
                 className="min-h-11 shrink-0 text-xs sm:min-h-9"
-                aria-label={`编辑 ${worker.name} MCP`}
+                aria-label={$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.27', worker.name)}
                 onClick={() => openMcp(worker)}
               >
-                编辑 MCP
+                {$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.28')}
               </Button>
             </div>
           ))}
@@ -455,15 +456,15 @@ export function TeamSkillsPanel({
       <Dialog open={!!mcpTarget} onOpenChange={(open) => !open && setMcpTarget(null)}>
         <DialogContent className="max-w-[95vw] sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>编辑 MCP - {mcpTarget?.name}</DialogTitle>
+            <DialogTitle>{$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.29')}{mcpTarget?.name}</DialogTitle>
             <DialogDescription>
-              仅分配已登记的 MCP 地址；保存写 Worker 的 spec.mcpServers（全量替换）。
+              {$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.30')}
             </DialogDescription>
           </DialogHeader>
           <McpSelector value={mcpDraft} onChange={setMcpDraft} />
           <DialogFooter>
             <Button variant="outline" className="min-h-11 sm:min-h-9" onClick={() => setMcpTarget(null)}>
-              取消
+              {$t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.31')}
             </Button>
             <Button
               className="min-h-11 sm:min-h-9"
@@ -471,7 +472,7 @@ export function TeamSkillsPanel({
               disabled={savingMcp}
               onClick={() => void handleSaveMcp()}
             >
-              {savingMcp ? '保存中…' : '保存 MCP'}
+              {savingMcp ? $t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.32') : $t('components.dashboard.sections.teams.team-skills-panel.TeamSkillsPanel.33')}
             </Button>
           </DialogFooter>
         </DialogContent>

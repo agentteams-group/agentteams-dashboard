@@ -8,6 +8,7 @@ import {
   SKILLS_METADATA_PREFIX,
 } from '@/lib/skill-center-types';
 import { enforceLevelOnlyRbac } from '@/lib/server-auth';
+import { $t } from '@/lib/i18n';
 
 async function getSkillMetadata(client: Client, skillName: string): Promise<SkillEntry | null> {
   const key = `${SKILLS_METADATA_PREFIX}${skillName}.json`;
@@ -44,19 +45,19 @@ export async function GET(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法技能名称' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.skills.name.route.GET.1') }, { status: 400 });
   }
 
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.skills.name.route.GET.2') }, { status: 503 });
   }
 
   try {
     const client = createMinioClient();
     const metadata = await getSkillMetadata(client, name);
     if (!metadata) {
-      return NextResponse.json({ error: '技能不存在' }, { status: 404 });
+      return NextResponse.json({ error: $t('app.api.agentteams.skills.name.route.GET.3') }, { status: 404 });
     }
 
     const files = await listSkillFiles(client, name);
@@ -74,12 +75,12 @@ export async function PUT(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法技能名称' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.skills.name.route.PUT.1') }, { status: 400 });
   }
 
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.skills.name.route.PUT.2') }, { status: 503 });
   }
 
   const denied = await enforceLevelOnlyRbac(request, 'update', 'skill', name);
@@ -89,19 +90,19 @@ export async function PUT(
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: '请求体格式错误' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.skills.name.route.PUT.3') }, { status: 400 });
   }
 
   try {
     const client = createMinioClient();
     const metadata = await getSkillMetadata(client, name);
     if (!metadata) {
-      return NextResponse.json({ error: '技能不存在' }, { status: 404 });
+      return NextResponse.json({ error: $t('app.api.agentteams.skills.name.route.PUT.4') }, { status: 404 });
     }
 
     // Nacos skills cannot be edited
     if (metadata.source === 'nacos') {
-      return NextResponse.json({ error: 'Nacos 来源的技能不可编辑' }, { status: 403 });
+      return NextResponse.json({ error: $t('app.api.agentteams.skills.name.route.PUT.5') }, { status: 403 });
     }
 
     const updated: SkillEntry = {
@@ -135,12 +136,12 @@ export async function DELETE(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法技能名称' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.skills.name.route.DELETE.1') }, { status: 400 });
   }
 
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.skills.name.route.DELETE.2') }, { status: 503 });
   }
 
   const denied = await enforceLevelOnlyRbac(request, 'delete', 'skill', name);
@@ -150,12 +151,12 @@ export async function DELETE(
     const client = createMinioClient();
     const metadata = await getSkillMetadata(client, name);
     if (!metadata) {
-      return NextResponse.json({ error: '技能不存在' }, { status: 404 });
+      return NextResponse.json({ error: $t('app.api.agentteams.skills.name.route.DELETE.3') }, { status: 404 });
     }
 
     // Nacos skills cannot be deleted
     if (metadata.source === 'nacos') {
-      return NextResponse.json({ error: 'Nacos 来源的技能不可删除' }, { status: 403 });
+      return NextResponse.json({ error: $t('app.api.agentteams.skills.name.route.DELETE.4') }, { status: 403 });
     }
 
     // Delete metadata

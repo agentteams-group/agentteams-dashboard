@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getControllerUrl, proxyToAgentTeams } from '../../../proxy-helper';
 import { isValidNameSegment } from '@/lib/skill-package';
+import { $t } from '@/lib/i18n';
 
 // C worker 会话只读列表（上游 #1295，等合并；issue #1293）：
 // GET 透传，状态码原样回传（proxy-helper 既有语义）——
@@ -23,7 +24,7 @@ export async function GET(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.chats.route.GET.1') }, { status: 400 });
   }
   const controllerUrl = getControllerUrl(request);
   return proxyToAgentTeams(request, controllerUrl, pathFor(name, request.nextUrl.search), {

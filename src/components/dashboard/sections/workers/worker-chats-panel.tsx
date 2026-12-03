@@ -15,6 +15,7 @@ import { ArrowLeft, ChevronDown, ChevronRight, Loader2, MessageSquare, RefreshCw
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { $t } from '@/lib/i18n';
 
 interface ChatSpec {
   id: string;
@@ -70,7 +71,7 @@ function renderContentBlock(block: unknown): string {
       const s = JSON.stringify(b);
       return s.length > 200 ? `${s.slice(0, 200)}…` : s;
     } catch {
-      return '[不可序列化的内容块]';
+      return $t('components.dashboard.sections.workers.worker-chats-panel.renderContentBlock.1');
     }
   }
   return String(block ?? '');
@@ -253,7 +254,7 @@ export function WorkerChatsPanel({
       setState('ready');
     } catch (err) {
       setState('error');
-      setLoadError(err instanceof Error ? err.message : '网络错误');
+      setLoadError(err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.1'));
     }
   }, [base]);
 
@@ -320,7 +321,7 @@ export function WorkerChatsPanel({
         setDetailState('ready');
       } catch (err) {
         setDetailState('error');
-        setDetailError(err instanceof Error ? err.message : '网络错误');
+        setDetailError(err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.2'));
       }
     },
     [base, loadStatus],
@@ -336,7 +337,7 @@ export function WorkerChatsPanel({
     return (
       <div className="flex items-center gap-2 pt-2 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        会话加载中…
+        {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.3')}
       </div>
     );
   }
@@ -346,8 +347,7 @@ export function WorkerChatsPanel({
       <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
         <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>
-          当前无可见会话——仅可查看你所加入房间内的会话；Controller 版本未含会话端点或无该 Worker
-          访问权时同样显示此提示。
+          {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.4')}
         </span>
       </div>
     );
@@ -357,10 +357,10 @@ export function WorkerChatsPanel({
     return (
       <div className="flex items-center gap-2 rounded-md border border-red-300 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
         <Loader2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="flex-1">会话加载失败：{loadError}</span>
+        <span className="flex-1">{$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.5', loadError)}</span>
         <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void load()}>
           <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-          重试
+          {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.6')}
         </Button>
       </div>
     );
@@ -374,7 +374,7 @@ export function WorkerChatsPanel({
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => setOpenId(null)}>
             <ArrowLeft className="mr-1 h-3 w-3" aria-hidden="true" />
-            返回列表
+            {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.7')}
           </Button>
           <span className="truncate font-mono text-xs">{openId}</span>
           {chatStatus === 'running' && (
@@ -395,30 +395,30 @@ export function WorkerChatsPanel({
             onClick={() => void loadStatus(openId)}
           >
             <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-            刷新状态
+            {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.8')}
           </Button>
         </div>
 
         <div className="rounded-md border border-blue-200 bg-blue-50 p-2 text-xs text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
-          Agent 上下文视图——可能含压缩历史与未发送的工具调用/输出，与实发房间消息不同。
+          {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.9')}
         </div>
 
         {detailState === 'error' && (
           <div className="rounded-md border border-red-300 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
-            详情加载失败：{detailError}
+            {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.10', detailError)}
           </div>
         )}
 
         {detailState === 'hidden' && (
           <div className="rounded-md border border-border/60 bg-muted/30 px-2.5 py-2 text-xs text-muted-foreground">
-            该会话不可见（不在你的访问范围内，或 Controller 不再持有它）。
+            {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.11')}
           </div>
         )}
 
         {detailState === 'ready' && (
           <div className="max-h-[60vh] space-y-1.5 overflow-y-auto pr-1">
             {msgs.length === 0 && (
-              <p className="px-2 py-1 text-xs text-muted-foreground">该会话暂无消息。</p>
+              <p className="px-2 py-1 text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.12')}</p>
             )}
             {msgs.map((m, i) => {
               const blocks = Array.isArray(m.content)
@@ -460,10 +460,10 @@ export function WorkerChatsPanel({
   // ── 列表视图 ──
   const listHeader = (
     <div className="flex items-center justify-between">
-      <p className="text-muted-foreground">会话（只读 · Agent 上下文）</p>
+      <p className="text-muted-foreground">{$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.13')}</p>
       <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void load()}>
         <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-        刷新
+        {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.14')}
       </Button>
     </div>
   );
@@ -472,7 +472,7 @@ export function WorkerChatsPanel({
     <div className="space-y-1">
       {list.length === 0 && (
         <p className="px-2 py-1 text-xs text-muted-foreground">
-          当前账号在此 Worker 的可见范围内没有会话（L2 仅自己所在房间）。
+          {$t('components.dashboard.sections.workers.worker-chats-panel.chatRows.1')}
         </p>
       )}
       {list.map((c) => (
@@ -488,10 +488,10 @@ export function WorkerChatsPanel({
               <span className="truncate text-xs font-medium">
                 {c.name || c.id.slice(0, 8)}
               </span>
-              {c.pinned && <Badge variant="secondary" className="h-4 px-1 text-xs">置顶</Badge>}
+              {c.pinned && <Badge variant="secondary" className="h-4 px-1 text-xs">{$t('components.dashboard.sections.workers.worker-chats-panel.chatRows.2')}</Badge>}
               {c.archived && (
                 <Badge variant="outline" className="h-4 px-1 text-xs text-muted-foreground">
-                  已归档
+                  {$t('components.dashboard.sections.workers.worker-chats-panel.chatRows.3')}
                 </Badge>
               )}
             </div>
@@ -510,7 +510,7 @@ export function WorkerChatsPanel({
     <div className="grid gap-1">
       {spawnRows.length === 0 && (
         <p className="rounded-md border border-border/60 bg-muted/30 px-2.5 py-2 text-xs text-muted-foreground">
-          暂无子代理会话（该 Worker 当前没有子代理会话）。
+          {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.15')}
         </p>
       )}
       {spawnRows.map(({ chat, depth, hasChildren }) => {
@@ -521,7 +521,7 @@ export function WorkerChatsPanel({
             key={rowKey}
             role="button"
             tabIndex={0}
-            aria-label={`查看会话 ${chat.session_id || chat.id}`}
+            aria-label={$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.16', chat.session_id || chat.id)}
             onClick={() => void openChat(chat.id)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
@@ -535,7 +535,7 @@ export function WorkerChatsPanel({
               <button
                 type="button"
                 aria-expanded={!collapsed}
-                aria-label="展开/收起子会话"
+                aria-label={$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.17')}
                 onClick={(e) => {
                   e.stopPropagation();
                   toggleSpawnCollapsed(rowKey);
@@ -558,10 +558,10 @@ export function WorkerChatsPanel({
                 <span className="truncate text-xs font-medium">
                   {chat.name || chat.id.slice(0, 8)}
                 </span>
-                {chat.pinned && <Badge variant="secondary" className="h-4 px-1 text-xs">置顶</Badge>}
+                {chat.pinned && <Badge variant="secondary" className="h-4 px-1 text-xs">{$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.18')}</Badge>}
                 {chat.archived && (
                   <Badge variant="outline" className="h-4 px-1 text-xs text-muted-foreground">
-                    已归档
+                    {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.19')}
                   </Badge>
                 )}
                 {chat.status && (
@@ -603,10 +603,10 @@ export function WorkerChatsPanel({
         >
           <TabsList className="h-9 w-fit">
             <TabsTrigger value="agent" className="text-xs">
-              智能体会话 ({agentChats.length})
+              {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.20', agentChats.length)}
             </TabsTrigger>
             <TabsTrigger value="spawn" className="text-xs">
-              子代理会话 ({spawnChats.length})
+              {$t('components.dashboard.sections.workers.worker-chats-panel.WorkerChatsPanel.21', spawnChats.length)}
             </TabsTrigger>
           </TabsList>
           <TabsContent value="agent" className="space-y-2">

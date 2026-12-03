@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useRef, useEffect } from 'react';
 import type { WorkerResponse, TeamResponse, ManagerResponse } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 interface TopologyNode {
   id: string;
@@ -135,7 +136,7 @@ export function TopologyCanvas({
 
   return (
     <div ref={containerRef} className="w-full h-[400px] border border-border rounded-lg bg-card/30 overflow-hidden">
-      <svg width={size.width} height={size.height} role="img" aria-label="集群拓扑图：Manager → Team → Worker 三层节点与连线">
+      <svg width={size.width} height={size.height} role="img" aria-label={$t('components.dashboard.topology.topology-canvas.TopologyCanvas.1')}>
         {/* Layer labels */}
         <text x={12} y={30} className="fill-muted-foreground text-xs font-medium">Managers</text>
         <text x={12} y={size.height * 0.4 - 10} className="fill-muted-foreground text-xs font-medium">Teams</text>
@@ -174,7 +175,7 @@ export function TopologyCanvas({
               onMouseEnter={() => setHoveredNode(node.id)}
               onMouseLeave={() => setHoveredNode(null)}
             >
-              <title>{`${node.label}（${node.type} / ${node.phase}）`}</title>
+              <title>{$t('components.dashboard.topology.topology-canvas.TopologyCanvas.2', node.label, node.type, node.phase)}</title>
               {/* Outer ring (phase color) */}
               <circle cx={node.x} cy={node.y} r={radius + 3} fill={phaseFill} opacity={0.3} />
               {/* Main circle */}

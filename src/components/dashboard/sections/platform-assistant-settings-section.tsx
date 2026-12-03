@@ -13,11 +13,12 @@ import { currentHashParams, hashForSection, platformAssistantSettingsHash } from
 import { openChatRoom } from '@/lib/open-chat-room';
 import { ManagerDetailPanel } from './managers/manager-detail-panel';
 import { ManagersSection } from './managers-section';
+import { $t } from '@/lib/i18n';
 
 export function PlatformAssistantSettingsSection() {
   const userLevel = useAgentTeamsStore(state => state.userLevel);
   return userLevel >= 3 ? <AssistantSettings userLevel={userLevel} />
-    : <p className="p-6 text-sm text-muted-foreground">仅管理员可以配置平台助手。</p>;
+    : <p className="p-6 text-sm text-muted-foreground">{$t('components.dashboard.sections.platform-assistant-settings-section.PlatformAssistantSettingsSection.1')}</p>;
 }
 
 function AssistantSettings({ userLevel }: { userLevel: number }) {
@@ -35,23 +36,23 @@ function AssistantSettings({ userLevel }: { userLevel: number }) {
 
   if (isError) return <ApiErrorState onRetry={() => void refetch()} />;
   return <div className="space-y-4">
-    <SectionHeader title="平台助手设置" onRefresh={() => void refetch()} isRefreshing={isRefetching}
+    <SectionHeader title={$t('components.dashboard.sections.platform-assistant-settings-section.AssistantSettings.1')} onRefresh={() => void refetch()} isRefreshing={isRefetching}
       actions={<>{managers.length === 0 && <ManagersSection compact />}<Button size="sm" variant="outline" onClick={() => {
         if (selected?.roomID) openChatRoom(selected.roomID);
         else window.location.hash = hashForSection('chat');
-      }}><ArrowLeft className="size-4" />返回对话</Button></>} />
+      }}><ArrowLeft className="size-4" />{$t('components.dashboard.sections.platform-assistant-settings-section.AssistantSettings.2')}</Button></>} />
     {managers.length > 1 && <div className="flex items-center gap-3">
-      <label id="assistant-instance-label" className="text-sm font-medium">助手实例</label>
+      <label id="assistant-instance-label" className="text-sm font-medium">{$t('components.dashboard.sections.platform-assistant-settings-section.AssistantSettings.3')}</label>
       <Select value={selected?.name ?? ''} onValueChange={name => {
         setRequestedName(name);
         window.location.hash = platformAssistantSettingsHash(name);
-      }}><SelectTrigger aria-labelledby="assistant-instance-label" className="w-64"><SelectValue placeholder="选择助手实例" /></SelectTrigger>
+      }}><SelectTrigger aria-labelledby="assistant-instance-label" className="w-64"><SelectValue placeholder={$t('components.dashboard.sections.platform-assistant-settings-section.AssistantSettings.4')} /></SelectTrigger>
         <SelectContent>{managers.map(manager => <SelectItem key={manager.name} value={manager.name}>{manager.name}</SelectItem>)}</SelectContent>
       </Select>
     </div>}
-    {isLoading ? <p role="status" className="p-6 text-sm text-muted-foreground">正在加载平台助手…</p> : selected ?
+    {isLoading ? <p role="status" className="p-6 text-sm text-muted-foreground">{$t('components.dashboard.sections.platform-assistant-settings-section.AssistantSettings.5')}</p> : selected ?
       <ManagerDetailPanel key={selected.name} manager={selected} modelOptions={modelOptions} sessionIssue={sessionIssue} userLevel={userLevel}
         onChanged={() => void refetch()} className="h-[calc(100dvh-18rem)] min-h-[420px] overflow-hidden rounded-xl border bg-card" /> :
-      <p role="status" className="rounded-xl border p-6 text-sm text-muted-foreground">{requestedName ? '未找到该助手实例，请从实例管理中选择或创建。' : '尚未配置平台助手，请从实例管理中新建助手。'}</p>}
+      <p role="status" className="rounded-xl border p-6 text-sm text-muted-foreground">{requestedName ? $t('components.dashboard.sections.platform-assistant-settings-section.AssistantSettings.6') : $t('components.dashboard.sections.platform-assistant-settings-section.AssistantSettings.7')}</p>}
   </div>;
 }

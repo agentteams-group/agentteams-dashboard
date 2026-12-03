@@ -15,6 +15,7 @@ import { GROUP_CONTROL_EVENT, type ChatExecutionControl } from '@/lib/group-exec
 import type { QueuedMessageRequest } from '@/lib/chat-message-queue';
 import { escapeHtml } from '@/lib/utils';
 import { getReplyRecipient } from '../room-replies';
+import { $t } from '@/lib/i18n';
 
 export interface OutboundMessageParams {
   control?: ChatExecutionControl;
@@ -205,7 +206,7 @@ function buildSystemNoticeFromError(
     return {
       id,
       kind: 'rate-limited',
-      message: `消息发送失败：服务商限流中，${Math.ceil(retryAfterMs / 1000)} 秒后自动重试`,
+      message: $t('components.dashboard.sections.chat.hooks.useOutboundMessages.buildSystemNoticeFromError.1', Math.ceil(retryAfterMs / 1000)),
       createdAt: Date.now(),
       retryAfterMs,
       autoRetry: true,
@@ -215,7 +216,7 @@ function buildSystemNoticeFromError(
   return {
     id,
     kind: 'error',
-    message: `消息发送失败：${err instanceof Error ? err.message : '未知错误'}`,
+    message: $t('components.dashboard.sections.chat.hooks.useOutboundMessages.buildSystemNoticeFromError.3', err instanceof Error ? err.message : $t('components.dashboard.sections.chat.hooks.useOutboundMessages.buildSystemNoticeFromError.2')),
     createdAt: Date.now(),
     autoRetry: false,
     retryPayload: payload,

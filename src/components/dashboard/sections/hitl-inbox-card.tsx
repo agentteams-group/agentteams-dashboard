@@ -27,13 +27,14 @@ import {
   useInterventionTimeoutMs,
 } from '@/lib/intervention-timeout';
 import type { ProjectSummary } from '@/lib/agentteams-projects-api';
+import { $t } from '@/lib/i18n';
 
 function formatRelativeTime(timestamp: number): string {
   const diff = Date.now() - timestamp;
-  if (diff < 60000) return `${Math.max(1, Math.floor(diff / 1000))}秒前`;
-  if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`;
-  if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`;
-  return `${Math.floor(diff / 86400000)}天前`;
+  if (diff < 60000) return $t('components.dashboard.sections.hitl-inbox-card.formatRelativeTime.1', Math.max(1, Math.floor(diff / 1000)));
+  if (diff < 3600000) return $t('components.dashboard.sections.hitl-inbox-card.formatRelativeTime.2', Math.floor(diff / 60000));
+  if (diff < 86400000) return $t('components.dashboard.sections.hitl-inbox-card.formatRelativeTime.3', Math.floor(diff / 3600000));
+  return $t('components.dashboard.sections.hitl-inbox-card.formatRelativeTime.4', Math.floor(diff / 86400000));
 }
 
 function openProject(key: PendingProjectKey) {
@@ -99,13 +100,13 @@ export function HitlInboxCard() {
         <div className="flex flex-wrap items-center justify-between gap-2">
         <CardTitle className="text-sm font-semibold flex items-center gap-2">
           <ShieldAlert className="w-4 h-4 text-amber-500" />
-          待决策
+          {$t('components.dashboard.sections.hitl-inbox-card.HitlInboxCard.1')}
           <Badge variant="outline" className="text-xs h-4 px-1.5 border-amber-500/30 text-amber-600 dark:text-amber-400">
             {confirmations.length + pausedProjects.length}
           </Badge>
           {pendingInvites.length > 0 && (
             <Badge variant="outline" className="text-xs h-4 px-1.5 border-sky-500/30 text-sky-600 dark:text-sky-400">
-              待接受的 Matrix 邀请 {pendingInvites.length}
+              {$t('components.dashboard.sections.hitl-inbox-card.HitlInboxCard.2', pendingInvites.length)}
             </Badge>
           )}
         </CardTitle>
@@ -126,10 +127,10 @@ export function HitlInboxCard() {
             className="w-full text-left rounded-lg border border-sky-500/20 bg-sky-500/5 hover:bg-sky-500/10 px-3 py-2 transition-colors"
           >
             <div className="text-sm font-medium">
-              {pendingInvites.length} 个房间邀请未处理
+              {$t('components.dashboard.sections.hitl-inbox-card.HitlInboxCard.3', pendingInvites.length)}
             </div>
             <div className="mt-0.5 text-xs text-muted-foreground">
-              打开聊天面板查看
+              {$t('components.dashboard.sections.hitl-inbox-card.HitlInboxCard.4')}
             </div>
           </button>
         )}
@@ -153,7 +154,7 @@ export function HitlInboxCard() {
               ) : (
                 <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
               )}
-              另有 {aged.length} 条更早待处理（超过 {formatInterventionTimeout(timeoutMs)}）
+              {$t('components.dashboard.sections.hitl-inbox-card.HitlInboxCard.5', aged.length, formatInterventionTimeout(timeoutMs))}
             </button>
             {showAged &&
               aged.map((item) => (
@@ -182,7 +183,7 @@ function TimeoutPicker({ timeoutMs }: { timeoutMs: number }) {
   return (
     <label className="flex items-center gap-1 text-xs text-muted-foreground">
       <TimerReset className="h-3 w-3 shrink-0" aria-hidden="true" />
-      <span>干预等待窗口</span>
+      <span>{$t('components.dashboard.sections.hitl-inbox-card.TimeoutPicker.1')}</span>
       <NativeSelect
         value={timeoutMs}
         onChange={(e) => setInterventionTimeoutMs(Number(e.target.value))}
@@ -214,7 +215,7 @@ function ConfirmationRow({ item, roomLabel }: { item: HitlConfirmation; roomLabe
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-medium truncate flex items-center gap-1.5">
-          {isIntervention ? '执行中提问 · ' : '工具审批 · '}
+          {isIntervention ? $t('components.dashboard.sections.hitl-inbox-card.ConfirmationRow.1') : $t('components.dashboard.sections.hitl-inbox-card.ConfirmationRow.2')}
           {isIntervention ? item.question : item.toolName}
           {!isIntervention && <ApprovalSeverityBadge severity={item.severity} />}
         </span>
@@ -242,7 +243,7 @@ function PausedProjectRow({ project }: { project: ProjectSummary }) {
           {project.title}
         </span>
         <Badge variant="outline" className="text-xs h-4 px-1.5 border-violet-500/30 text-violet-600 dark:text-violet-400">
-          已暂停
+          {$t('components.dashboard.sections.hitl-inbox-card.PausedProjectRow.1')}
         </Badge>
       </div>
       <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">

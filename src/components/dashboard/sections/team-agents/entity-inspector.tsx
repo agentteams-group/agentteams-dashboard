@@ -66,6 +66,7 @@ import { dmTargetFor, isManagerAsleep } from '../managers/manager-drawer-logic';
 import { TeamStatusSummary } from '../teams/team-status-summary';
 import { WorkerDetailSummary } from '../workers/worker-detail-summary';
 import { ROLE_LABELS, memberRole } from './team-agents-logic';
+import { $t } from '@/lib/i18n';
 
 interface SectionEntry {
   /** 分区 panel id（弹窗直达用，写 URL ?panel=；团队侧由弹窗翻译成真实 tab）。 */
@@ -75,12 +76,12 @@ interface SectionEntry {
 
 /** Agent 分区 = WorkerDetailPanel 的 tab（同 id，弹窗可直达）。 */
 const WORKER_SECTIONS: SectionEntry[] = [
-  { id: 'basic', title: '基础配置' },
+  { id: 'basic', get title() { return $t('components.dashboard.sections.team-agents.entity-inspector.WORKER_SECTIONS.1'); } },
   { id: 'mcp', title: 'MCP' },
-  { id: 'skills', title: '技能' },
-  { id: 'runtime', title: '高级配置' },
-  { id: 'workspace-files', title: '工作区文件' },
-  { id: 'chats', title: '会话' },
+  { id: 'skills', get title() { return $t('components.dashboard.sections.team-agents.entity-inspector.WORKER_SECTIONS.2'); } },
+  { id: 'runtime', get title() { return $t('components.dashboard.sections.team-agents.entity-inspector.WORKER_SECTIONS.3'); } },
+  { id: 'workspace-files', get title() { return $t('components.dashboard.sections.team-agents.entity-inspector.WORKER_SECTIONS.4'); } },
+  { id: 'chats', get title() { return $t('components.dashboard.sections.team-agents.entity-inspector.WORKER_SECTIONS.5'); } },
 ];
 
 /**
@@ -89,24 +90,24 @@ const WORKER_SECTIONS: SectionEntry[] = [
  * （team-skills → agents；llm / danger → basic；users → users）。
  */
 const TEAM_SECTIONS: SectionEntry[] = [
-  { id: 'basic', title: '基本信息' },
-  { id: 'users', title: '团队成员' },
-  { id: 'team-skills', title: '团队技能' },
-  { id: 'llm', title: 'LLM 调优' },
-  { id: 'agents', title: '智能体管理' },
-  { id: 'danger', title: '危险区' },
+  { id: 'basic', get title() { return $t('components.dashboard.sections.team-agents.entity-inspector.TEAM_SECTIONS.1'); } },
+  { id: 'users', get title() { return $t('components.dashboard.sections.team-agents.entity-inspector.TEAM_SECTIONS.2'); } },
+  { id: 'team-skills', get title() { return $t('components.dashboard.sections.team-agents.entity-inspector.TEAM_SECTIONS.3'); } },
+  { id: 'llm', get title() { return $t('components.dashboard.sections.team-agents.entity-inspector.TEAM_SECTIONS.4'); } },
+  { id: 'agents', get title() { return $t('components.dashboard.sections.team-agents.entity-inspector.TEAM_SECTIONS.5'); } },
+  { id: 'danger', get title() { return $t('components.dashboard.sections.team-agents.entity-inspector.TEAM_SECTIONS.6'); } },
 ];
 
 /** Manager 分区 = ManagerDetailPanel 现有的八个 tab。 */
 const MANAGER_SECTIONS: SectionEntry[] = [
-  { id: 'basic', title: '基本信息' },
-  { id: 'model', title: '模型' },
-  { id: 'prompts', title: '提示词' },
-  { id: 'skills', title: '技能' },
+  { id: 'basic', get title() { return $t('components.dashboard.sections.team-agents.entity-inspector.MANAGER_SECTIONS.1'); } },
+  { id: 'model', get title() { return $t('components.dashboard.sections.team-agents.entity-inspector.MANAGER_SECTIONS.2'); } },
+  { id: 'prompts', get title() { return $t('components.dashboard.sections.team-agents.entity-inspector.MANAGER_SECTIONS.3'); } },
+  { id: 'skills', get title() { return $t('components.dashboard.sections.team-agents.entity-inspector.MANAGER_SECTIONS.4'); } },
   { id: 'mcp', title: 'MCP' },
-  { id: 'env', title: '环境变量' },
-  { id: 'config', title: '运行参数' },
-  { id: 'logs', title: '日志' },
+  { id: 'env', get title() { return $t('components.dashboard.sections.team-agents.entity-inspector.MANAGER_SECTIONS.5'); } },
+  { id: 'config', get title() { return $t('components.dashboard.sections.team-agents.entity-inspector.MANAGER_SECTIONS.6'); } },
+  { id: 'logs', get title() { return $t('components.dashboard.sections.team-agents.entity-inspector.MANAGER_SECTIONS.7'); } },
 ];
 
 export type EntityInspectorEntity =
@@ -132,8 +133,8 @@ export interface EntityInspectorProps {
 }
 
 function roleBadgeClass(label: string): string {
-  if (label === '负责人') return 'border-primary/40 bg-primary/10 text-primary';
-  if (label === '评审') return 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400';
+  if (label === $t('components.dashboard.sections.team-agents.entity-inspector.roleBadgeClass.1')) return 'border-primary/40 bg-primary/10 text-primary';
+  if (label === $t('components.dashboard.sections.team-agents.entity-inspector.roleBadgeClass.2')) return 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400';
   if (label === 'Manager' || label === 'Team') return 'border-border bg-muted/40 text-muted-foreground';
   return 'border-border bg-muted/40 text-muted-foreground';
 }
@@ -159,11 +160,11 @@ export function EntityInspector({
   if (!entity) {
     return (
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 p-4 text-center">
-        <p className="text-sm font-semibold">未选中实体</p>
+        <p className="text-sm font-semibold">{$t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.1')}</p>
         <p className="text-xs text-muted-foreground">
-          从列表或拓扑中选择一个团队 / 智能体 / Manager，
+          {$t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.2')}
           <br />
-          这里会显示它的详情与快速操作。
+          {$t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.3')}
         </p>
       </div>
     );
@@ -238,7 +239,7 @@ export function EntityInspector({
           {onClose && (
             <button
               type="button"
-              aria-label="关闭 Inspector"
+              aria-label={$t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.4')}
               onClick={onClose}
               className="ml-auto flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
@@ -296,7 +297,7 @@ export function EntityInspector({
                 ) : (
                   <Moon className="mr-1 size-3.5" aria-hidden="true" />
                 )}
-                {entity.worker.phase === 'Sleeping' || entity.worker.phase === 'Stopped' ? '唤醒' : '休眠'}
+                {entity.worker.phase === 'Sleeping' || entity.worker.phase === 'Stopped' ? $t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.5') : $t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.6')}
               </Button>
               <Button
                 size="sm"
@@ -307,7 +308,7 @@ export function EntityInspector({
                   setRestarting(true);
                   try {
                     await agentteamsApi.restartWorker(entity.worker.name);
-                    toast.success(`Worker "${entity.worker.name}" 重启中`);
+                    toast.success($t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.7', entity.worker.name));
                     onChanged?.();
                   } catch (err) {
                     toast.error(formatErrorMessage(err));
@@ -317,12 +318,12 @@ export function EntityInspector({
                 }}
               >
                 <RefreshCw className={`mr-1 size-3.5 ${restarting ? 'animate-spin' : ''}`} aria-hidden="true" />
-                重启
+                {$t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.8')}
               </Button>
               {dmTargetFor(entity.worker) ? (
                 <Button size="sm" variant="outline" className="text-xs" onClick={() => openDm(dmTargetFor(entity.worker))}>
                   <MessageCircle className="mr-1 size-3.5" aria-hidden="true" />
-                  私聊
+                  {$t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.9')}
                 </Button>
               ) : null}
               {canWrite && (
@@ -333,7 +334,7 @@ export function EntityInspector({
                   onClick={() => setDeleteTarget({ kind: 'worker', name: entity.worker.name })}
                 >
                   <Trash2 className="mr-1 size-3.5" aria-hidden="true" />
-                  删除
+                  {$t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.10')}
                 </Button>
               )}
             </>
@@ -347,10 +348,10 @@ export function EntityInspector({
                 onClick={() => setDeleteTarget({ kind: 'team', name: entity.team.name })}
               >
                 <Trash2 className="mr-1 size-3.5" aria-hidden="true" />
-                删除团队
+                {$t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.11')}
               </Button>
             ) : (
-              <p className="text-xs text-muted-foreground">删除团队需要管理员（L1）权限</p>
+              <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.12')}</p>
             ))}
           {isManager && (
             <>
@@ -372,7 +373,7 @@ export function EntityInspector({
                   ) : (
                     <Moon className="mr-1 size-3.5" aria-hidden="true" />
                   )}
-                  {isManagerAsleep(entity.manager.state) ? '唤醒' : '休眠'}
+                  {isManagerAsleep(entity.manager.state) ? $t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.13') : $t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.14')}
                 </Button>
               )}
               {canWrite && (
@@ -384,7 +385,7 @@ export function EntityInspector({
                   onClick={async () => {
                     try {
                       await agentteamsApi.restartManager(entity.manager.name);
-                      toast.success('已发送重启');
+                      toast.success($t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.15'));
                       onChanged?.();
                     } catch (err) {
                       toast.error(formatErrorMessage(err));
@@ -392,7 +393,7 @@ export function EntityInspector({
                   }}
                 >
                   <RefreshCw className="mr-1 size-3.5" aria-hidden="true" />
-                  重启
+                  {$t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.16')}
                 </Button>
               )}
               {dmTargetFor(entity.manager) ? (
@@ -403,7 +404,7 @@ export function EntityInspector({
                   onClick={() => openDm(dmTargetFor(entity.manager))}
                 >
                   <MessageCircle className="mr-1 size-3.5" aria-hidden="true" />
-                  私聊
+                  {$t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.17')}
                 </Button>
               ) : null}
             </>
@@ -413,8 +414,8 @@ export function EntityInspector({
 
       {/* 分区列表 + 常驻只读详情（独立滚动；只读，可编辑面在分区弹窗）。 */}
       <div className="min-h-0 flex-1 overflow-y-auto p-2 custom-scrollbar">
-        <p className="px-1.5 pb-1 pt-0.5 text-xs font-semibold text-muted-foreground">详情分区</p>
-        <ul className="space-y-0.5" aria-label="详情分区">
+        <p className="px-1.5 pb-1 pt-0.5 text-xs font-semibold text-muted-foreground">{$t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.18')}</p>
+        <ul className="space-y-0.5" aria-label={$t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.19')}>
           {sections.map((entry, index) => (
             <li key={`${entry.id}-${index}`} className="min-w-0">
               <button
@@ -432,7 +433,7 @@ export function EntityInspector({
             team 的只读摘要在头部（TeamStatusSummary），manager 无现成只读组件。 */}
         {entity.kind === 'worker' && (
           <div className="mt-2 border-t pt-2">
-            <p className="px-1.5 pb-1 text-xs font-semibold text-muted-foreground">只读详情</p>
+            <p className="px-1.5 pb-1 text-xs font-semibold text-muted-foreground">{$t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.20')}</p>
             <WorkerDetailSummary worker={entity.worker} />
           </div>
         )}
@@ -443,22 +444,22 @@ export function EntityInspector({
           <AlertDialogHeader>
             <AlertDialogTitle>
               {deleteTarget?.kind === 'worker'
-                ? `删除 Worker ${deleteTarget.name}？`
-                : `删除团队 ${deleteTarget?.name ?? ''}？`}
+                ? $t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.21', deleteTarget.name)
+                : $t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.22', deleteTarget?.name ?? '')}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {deleteTarget?.kind === 'worker'
-                ? '容器与相关配置将被删除，不可恢复。'
-                : '团队房间与团队配置将删除；成员 Worker 保留（变为智能体）。'}
+                ? $t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.23')
+                : $t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.24')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogCancel>{$t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.25')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              确认删除
+              {$t('components.dashboard.sections.team-agents.entity-inspector.EntityInspector.26')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

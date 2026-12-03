@@ -15,6 +15,7 @@
 
 import { create } from 'zustand';
 import { apiUrl } from '@/lib/api-base';
+import { $t } from '@/lib/i18n';
 
 export interface ControllerCapabilities {
   /** 循环写 API（G3）：false 时画布产物只能导出 JSON + 手动派单引导。 */
@@ -62,10 +63,10 @@ export const useCapabilityStore = create<CapabilityState>()((set) => ({
 export function capabilityNote(key: keyof Pick<ControllerCapabilities, 'loopsWrite' | 'projectWrite' | 'reviewProtocol'>): string {
   switch (key) {
     case 'loopsWrite':
-      return '当前 Controller 未提供循环写接口（上游 #1253 未接通）：画布产物可导出 JSON 供 Manager 引用，无法一键下发执行';
+      return $t('lib.capability-probe.capabilityNote.1');
     case 'projectWrite':
-      return '当前未提供任务创建接口：修复派单以结构化指令消息发回房间，由 Manager 消费';
+      return $t('lib.capability-probe.capabilityNote.2');
     case 'reviewProtocol':
-      return '尚未观测到上游 v2 结构化块：审查报告按 Markdown 约定渲染，干预为工具确认二态';
+      return $t('lib.capability-probe.capabilityNote.3');
   }
 }

@@ -1,4 +1,5 @@
 import type { TeamResponse, WorkerResponse } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 /**
  * 「团队与智能体」合并页的纯逻辑：成员归属、角色、计数、搜索命中、断点。
@@ -53,9 +54,9 @@ const ABNORMAL_PHASES = new Set(['Failed', 'Degraded', 'Error']);
 const CRITIC_ROLES = new Set(['critic', 'reviewer', 'review', '评审']);
 
 export const ROLE_LABELS: Record<TeamMemberRole, string> = {
-  leader: '负责人',
-  critic: '评审',
-  worker: '成员',
+  get leader() { return $t('components.dashboard.sections.team-agents.team-agents-logic.ROLE_LABELS.1'); },
+  get critic() { return $t('components.dashboard.sections.team-agents.team-agents-logic.ROLE_LABELS.2'); },
+  get worker() { return $t('components.dashboard.sections.team-agents.team-agents-logic.ROLE_LABELS.3'); },
 };
 
 /** Worker 在团队里的展示角色；leader 由 team.leaderName 决定，其余看 worker.role。 */
@@ -160,12 +161,12 @@ export function compareTeamRows(
 }
 
 /** 团队健康摘要（只按成员状态聚合，不引入第二套成员匹配规则）。 */
-export function teamHealthLabel(counts: TeamAgentCounts): '健康' | '降级' | '异常' | '休眠' {
-  if (counts.total === 0) return '降级';
-  if (counts.abnormal > 0) return '异常';
-  if (counts.ready === counts.total) return '健康';
-  if (counts.sleeping === counts.total) return '休眠';
-  return '降级';
+export function teamHealthLabel(counts: TeamAgentCounts): string {
+  if (counts.total === 0) return $t('components.dashboard.sections.team-agents.team-agents-logic.teamHealthLabel.1');
+  if (counts.abnormal > 0) return $t('components.dashboard.sections.team-agents.team-agents-logic.teamHealthLabel.2');
+  if (counts.ready === counts.total) return $t('components.dashboard.sections.team-agents.team-agents-logic.teamHealthLabel.3');
+  if (counts.sleeping === counts.total) return $t('components.dashboard.sections.team-agents.team-agents-logic.teamHealthLabel.4');
+  return $t('components.dashboard.sections.team-agents.team-agents-logic.teamHealthLabel.5');
 }
 
 function matches(value: string | undefined, query: string): boolean {

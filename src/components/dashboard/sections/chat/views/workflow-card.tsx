@@ -15,6 +15,7 @@ import type { WorkflowItem, WorkflowPayload } from '@/lib/a2ui/workflow';
 import { CircleCheck, CircleX, CornerDownRight, ExternalLink, Loader2, Workflow } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { $t, getLocale } from '@/lib/i18n';
 
 const COMPLETE_STATUSES = new Set(['completed', 'success', 'done']);
 const ERROR_STATUSES = new Set(['failed', 'error', 'cancelled', 'canceled']);
@@ -24,10 +25,10 @@ function itemLabel(item: WorkflowItem, fallback: string) {
 }
 
 function statusLabel(status?: string) {
-  if (!status) return '等待中';
-  if (COMPLETE_STATUSES.has(status)) return '已完成';
-  if (ERROR_STATUSES.has(status || '')) return '失败';
-  if (status === 'in_progress' || status === 'running') return '进行中';
+  if (!status) return $t('components.dashboard.sections.chat.views.workflow-card.statusLabel.1');
+  if (COMPLETE_STATUSES.has(status)) return $t('components.dashboard.sections.chat.views.workflow-card.statusLabel.2');
+  if (ERROR_STATUSES.has(status || '')) return $t('components.dashboard.sections.chat.views.workflow-card.statusLabel.3');
+  if (status === 'in_progress' || status === 'running') return $t('components.dashboard.sections.chat.views.workflow-card.statusLabel.4');
   return status;
 }
 
@@ -81,7 +82,7 @@ function AssigneeChip({ name }: { name: string }) {
     <button
       type="button"
       onClick={() => openChatRoom(roomId)}
-      title={`打开 ${name} 的会话`}
+      title={$t('components.dashboard.sections.chat.views.workflow-card.AssigneeChip.1', name)}
       className="shrink-0 text-muted-foreground hover:text-violet-600 dark:hover:text-violet-400 transition-colors"
     >
       @{name}
@@ -117,7 +118,7 @@ function RelayStepRow({
         className={`flex w-full items-center gap-2 text-left text-xs ${expandable ? 'cursor-pointer rounded hover:bg-accent/50' : 'cursor-default'}`}
       >
         <StepGlyph status={step.status} />
-        <span className="min-w-0 flex-1 truncate">{itemLabel(step, `步骤 ${index + 1}`)}</span>
+        <span className="min-w-0 flex-1 truncate">{itemLabel(step, $t('components.dashboard.sections.chat.views.workflow-card.RelayStepRow.1', index + 1))}</span>
         {step.assignedTo && <AssigneeChip name={step.assignedTo} />}
         <span className="text-muted-foreground">{statusLabel(step.status)}</span>
       </button>
@@ -126,7 +127,7 @@ function RelayStepRow({
           {step.dependsOn && step.dependsOn.length > 0 && (
             <p className="flex items-center gap-1 text-xs text-muted-foreground">
               <CornerDownRight className="h-3 w-3 shrink-0" aria-hidden="true" />
-              依赖：{step.dependsOn.join('、')}
+              {$t('components.dashboard.sections.chat.views.workflow-card.RelayStepRow.3', step.dependsOn.join($t('components.dashboard.sections.chat.views.workflow-card.RelayStepRow.2')))}
             </p>
           )}
           {expandable && expanded && (
@@ -136,7 +137,7 @@ function RelayStepRow({
               )}
               {(step.deliverableCount || step.resultPath) && (
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-xs text-muted-foreground shrink-0">工件：</span>
+                  <span className="text-xs text-muted-foreground shrink-0">{$t('components.dashboard.sections.chat.views.workflow-card.RelayStepRow.4')}</span>
                   {projectId && step.id && sourceRoomId ? (
                     <ReleaseControls
                       roomId={sourceRoomId}
@@ -160,7 +161,7 @@ function RelayStepRow({
                   )}
                   {!projectId && step.deliverableCount ? (
                     <span className="text-xs text-muted-foreground">
-                      {step.deliverableCount} 个交付物
+                      {$t('components.dashboard.sections.chat.views.workflow-card.RelayStepRow.5', step.deliverableCount)}
                     </span>
                   ) : null}
                 </div>
@@ -193,7 +194,7 @@ export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
   const live = liveQuery.data ? workflowLiveFromProject(liveQuery.data) : null;
   const liveReady = liveQuery.isSuccess && live != null; // 查询成功=正源接通
 
-  const title = live?.title || payload.title || payload.name || '工作流';
+  const title = live?.title || payload.title || payload.name || $t('components.dashboard.sections.chat.views.workflow-card.WorkflowCard.1');
   const status = live?.status ?? payload.status;
   const subagents =
     live && live.subagents.length > 0 ? live.subagents : Array.isArray(payload.subagents) ? payload.subagents : [];
@@ -202,7 +203,7 @@ export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
   const completedSteps = steps.filter((step) => COMPLETE_STATUSES.has(step.status || '')).length;
   const progress = steps.length ? (completedSteps / steps.length) * 100 : 0;
   const liveStamp = liveReady
-    ? new Date(liveQuery.dataUpdatedAt).toLocaleTimeString('zh-CN', { hour12: false })
+    ? new Date(liveQuery.dataUpdatedAt).toLocaleTimeString(getLocale(), { hour12: false })
     : null;
 
   // 接力卡 F1.2 双向跳转（正源确认是项目才显示入口，避免 workerflow 卡误跳）：
@@ -224,7 +225,7 @@ export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
             {liveReady && (
               <span
                 className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400"
-                title={`controller 正源 15s 轮询 · 最近更新 ${liveStamp}`}
+                title={$t('components.dashboard.sections.chat.views.workflow-card.WorkflowCard.2', liveStamp)}
               >
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden="true" />
                 live {liveStamp}
@@ -240,7 +241,7 @@ export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
                 onClick={openProjectDetail}
               >
                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                项目详情
+                {$t('components.dashboard.sections.chat.views.workflow-card.WorkflowCard.3')}
               </Button>
             )}
             <StatusBadge status={status} />
@@ -251,8 +252,8 @@ export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
       {(subagents.length > 0 || steps.length > 0) && (
         <CardContent className="space-y-4 px-4 pt-4">
           {subagents.length > 0 && (
-            <section aria-label="参与 Worker">
-              <p className="mb-2 text-xs font-medium text-muted-foreground">参与 Worker</p>
+            <section aria-label={$t('components.dashboard.sections.chat.views.workflow-card.WorkflowCard.4')}>
+              <p className="mb-2 text-xs font-medium text-muted-foreground">{$t('components.dashboard.sections.chat.views.workflow-card.WorkflowCard.5')}</p>
               <div className="space-y-1.5">
                 {subagents.map((agent, index) => (
                   <div key={agent.id || agent.name || String(index)} className="flex items-center justify-between gap-3 text-xs">
@@ -264,12 +265,12 @@ export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
             </section>
           )}
           {steps.length > 0 && (
-            <section aria-label="执行步骤">
+            <section aria-label={$t('components.dashboard.sections.chat.views.workflow-card.WorkflowCard.6')}>
               <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
-                <span>执行步骤</span>
+                <span>{$t('components.dashboard.sections.chat.views.workflow-card.WorkflowCard.7')}</span>
                 <span>{completedSteps}/{steps.length}</span>
               </div>
-              <Progress value={progress} aria-label={`执行进度 ${completedSteps}/${steps.length}`} />
+              <Progress value={progress} aria-label={$t('components.dashboard.sections.chat.views.workflow-card.WorkflowCard.8', completedSteps, steps.length)} />
               <div className="mt-2 space-y-1.5">
                 {steps.map((step, index) => (
                   <RelayStepRow

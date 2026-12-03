@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getControllerUrl, proxyToAgentTeams } from '../../../../proxy-helper';
+import { $t } from '@/lib/i18n';
 
 // 编码执行记录详情（#146 缺口 2，只读）：GET 透传上游
 // `GET /api/v1/coding-runs/{taskID}/runs/{run}`。缺省 `text/plain` 字节透传原始
@@ -18,10 +19,10 @@ export async function GET(
 ) {
   const { taskID, run } = await params;
   if (taskID.length > 128 || !TASK_ID.test(taskID)) {
-    return NextResponse.json({ error: '非法任务 ID' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.coding-runs.taskID.runs.run.route.GET.1') }, { status: 400 });
   }
   if (!RUN_FILE.test(run)) {
-    return NextResponse.json({ error: '非法执行记录 ID' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.coding-runs.taskID.runs.run.route.GET.2') }, { status: 400 });
   }
   const controllerUrl = getControllerUrl(request);
   const team = request.nextUrl.searchParams.get('team');

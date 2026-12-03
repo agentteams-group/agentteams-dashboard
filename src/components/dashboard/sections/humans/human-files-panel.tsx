@@ -24,6 +24,7 @@ import {
   joinHumanDir,
   type HumanFileEntry,
 } from '@/lib/human-files-api';
+import { $t } from '@/lib/i18n';
 
 // Read-only browser for one human's file area: directory listing with
 // breadcrumbs, per-file download, and the recycle bin. Uploads, edits, delete
@@ -57,7 +58,7 @@ function ErrorBlock({ error, onRetry }: { error: unknown; onRetry: () => void })
       <span className="min-w-0 flex-1 break-words">{state.message}</span>
       {state.kind === 'error' && (
         <Button variant="ghost" size="sm" onClick={onRetry}>
-          重试
+          {$t('components.dashboard.sections.humans.human-files-panel.ErrorBlock.1')}
         </Button>
       )}
     </div>
@@ -145,7 +146,7 @@ export function HumanFilesPanel({
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
-      toast.error('下载失败', { description: describeHumanFileError(err).message });
+      toast.error($t('components.dashboard.sections.humans.human-files-panel.handleDownload.1'), { description: describeHumanFileError(err).message });
     } finally {
       setDownloading(null);
     }
@@ -182,7 +183,7 @@ export function HumanFilesPanel({
           type="button"
           onClick={() => void handleDownload(path, entry.name.split('/').pop() ?? entry.name)}
           disabled={downloading === path}
-          aria-label={`下载 ${entry.name}`}
+          aria-label={$t('components.dashboard.sections.humans.human-files-panel.fileRow.1', entry.name)}
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded hover:bg-accent disabled:opacity-50"
         >
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -197,7 +198,7 @@ export function HumanFilesPanel({
         <div
           className="inline-flex items-center gap-1 rounded-lg bg-muted p-[3px]"
           role="group"
-          aria-label="文件视图"
+          aria-label={$t('components.dashboard.sections.humans.human-files-panel.HumanFilesPanel.1')}
         >
           <button
             type="button"
@@ -205,7 +206,7 @@ export function HumanFilesPanel({
             onClick={() => setMode('browse')}
             className={tabClass(browsing)}
           >
-            文件
+            {$t('components.dashboard.sections.humans.human-files-panel.HumanFilesPanel.2')}
           </button>
           <button
             type="button"
@@ -213,19 +214,19 @@ export function HumanFilesPanel({
             onClick={() => setMode('trash')}
             className={tabClass(!browsing)}
           >
-            回收站
+            {$t('components.dashboard.sections.humans.human-files-panel.HumanFilesPanel.3')}
           </button>
         </div>
         <Button variant="ghost" size="sm" onClick={refresh} disabled={!active || busy}>
           <RefreshCw className={cn('mr-1 h-3.5 w-3.5', busy && 'animate-spin')} aria-hidden="true" />
-          刷新
+          {$t('components.dashboard.sections.humans.human-files-panel.HumanFilesPanel.4')}
         </Button>
       </div>
 
       {browsing && (
         <div className="flex flex-wrap items-center gap-1 text-xs">
           {recursive ? (
-            <span className="px-1.5 py-1 text-muted-foreground">全部文件（按路径平铺）</span>
+            <span className="px-1.5 py-1 text-muted-foreground">{$t('components.dashboard.sections.humans.human-files-panel.HumanFilesPanel.5')}</span>
           ) : (
             crumbs.map((crumb, index) => (
               <span key={crumb.path || 'root'} className="flex items-center gap-1">
@@ -254,7 +255,7 @@ export function HumanFilesPanel({
               checked={recursive}
               onChange={(event) => setRecursive(event.target.checked)}
             />
-            全部文件（递归）
+            {$t('components.dashboard.sections.humans.human-files-panel.HumanFilesPanel.6')}
           </label>
         </div>
       )}
@@ -267,7 +268,7 @@ export function HumanFilesPanel({
         ) : (
           <div className="space-y-2">
             {(recursiveQuery.data?.pages ?? []).flatMap((page) => page.entries).length === 0 ? (
-              <EmptyBlock text="这个文件区还没有文件" />
+              <EmptyBlock text={$t('components.dashboard.sections.humans.human-files-panel.HumanFilesPanel.7')} />
             ) : (
               <ul className="divide-y divide-border/50">
                 {(recursiveQuery.data?.pages ?? [])
@@ -289,7 +290,7 @@ export function HumanFilesPanel({
                   disabled={recursiveQuery.isFetchingNextPage}
                   onClick={() => void recursiveQuery.fetchNextPage()}
                 >
-                  {recursiveQuery.isFetchingNextPage ? '加载中…' : '加载更多'}
+                  {recursiveQuery.isFetchingNextPage ? $t('components.dashboard.sections.humans.human-files-panel.HumanFilesPanel.8') : $t('components.dashboard.sections.humans.human-files-panel.HumanFilesPanel.9')}
                 </Button>
               </div>
             )}
@@ -301,7 +302,7 @@ export function HumanFilesPanel({
         ) : dirQuery.isPending ? (
           <SkeletonRows />
         ) : dirQuery.data.entries.length === 0 ? (
-          <EmptyBlock text="这个目录还是空的" />
+          <EmptyBlock text={$t('components.dashboard.sections.humans.human-files-panel.HumanFilesPanel.10')} />
         ) : (
           <ul className="divide-y divide-border/50">
             {dirQuery.data.entries.map((entry) =>
@@ -314,28 +315,28 @@ export function HumanFilesPanel({
       ) : trashQuery.isPending ? (
         <SkeletonRows />
       ) : trashQuery.data.length === 0 ? (
-        <EmptyBlock text="回收站是空的" />
+        <EmptyBlock text={$t('components.dashboard.sections.humans.human-files-panel.HumanFilesPanel.11')} />
       ) : (
         <div className="space-y-2">
           <ul className="divide-y divide-border/50">
             {trashQuery.data.map((entry) => (
               <li key={entry.id} className="flex min-h-[44px] flex-col justify-center gap-0.5 py-2">
-                <span className="truncate font-mono text-xs" title={entry.path || '(未知路径)'}>
-                  {entry.path || '(未知路径)'}
+                <span className="truncate font-mono text-xs" title={entry.path || $t('components.dashboard.sections.humans.human-files-panel.HumanFilesPanel.12')}>
+                  {entry.path || $t('components.dashboard.sections.humans.human-files-panel.HumanFilesPanel.13')}
                 </span>
                 <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <span>{formatFileSize(entry.size)}</span>
                   <span>{formatHumanFileTime(entry.deletedAt)}</span>
-                  {entry.caller && <span>删除者 {entry.caller}</span>}
+                  {entry.caller && <span>{$t('components.dashboard.sections.humans.human-files-panel.HumanFilesPanel.14', entry.caller)}</span>}
                 </span>
               </li>
             ))}
           </ul>
           <p className="flex items-center gap-1 text-xs text-muted-foreground">
             <Badge variant="outline" className="text-xs">
-              只读
+              {$t('components.dashboard.sections.humans.human-files-panel.HumanFilesPanel.15')}
             </Badge>
-            恢复与彻底删除由插件执行，这里只做查看。
+            {$t('components.dashboard.sections.humans.human-files-panel.HumanFilesPanel.16')}
           </p>
         </div>
       )}

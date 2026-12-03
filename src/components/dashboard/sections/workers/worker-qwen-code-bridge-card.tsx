@@ -48,6 +48,7 @@ import {
   type BridgeState,
 } from '@/lib/qwen-code-bridge';
 import { toast } from 'sonner';
+import { $t } from '@/lib/i18n';
 
 type Props = {
   workerName: string;
@@ -57,11 +58,11 @@ type Props = {
 };
 
 const STATUS_LABEL: Record<BridgeState, string> = {
-  'not-installed': '未装',
-  'update-available': '可更新',
-  'up-to-date': '已是最新',
-  ahead: '该频道无更新',
-  'no-versions': '该频道暂无版本',
+  get 'not-installed'() { return $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.STATUS_LABEL.1'); },
+  get 'update-available'() { return $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.STATUS_LABEL.2'); },
+  get 'up-to-date'() { return $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.STATUS_LABEL.3'); },
+  get ahead() { return $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.STATUS_LABEL.4'); },
+  get 'no-versions'() { return $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.STATUS_LABEL.5'); },
 };
 
 const STATUS_CLASS: Record<BridgeState, string> = {
@@ -109,8 +110,8 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
       setInstalled(null);
       setPluginsNote(
         err instanceof ApiError && (err.status === 404 || err.status === 403)
-          ? '该 Worker 未提供插件列表（无法检测已装版本）'
-          : `已装版本读取失败：${formatErrorMessage(err)}`,
+          ? $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.1')
+          : $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.2', formatErrorMessage(err)),
       );
     }
   }, [workerName]);
@@ -132,7 +133,7 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
     } catch (err) {
       if (!aliveRef.current || reqId !== indexReqRef.current) return;
       setModule(null);
-      setIndexError(formatErrorMessage(err, '索引获取失败'));
+      setIndexError(formatErrorMessage(err, $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.3')));
     } finally {
       if (aliveRef.current && reqId === indexReqRef.current) setIndexLoading(false);
     }
@@ -159,7 +160,7 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
   const target = versions.find((version) => version.version === activeVersion) ?? null;
   const direction = bridgeDirection(activeVersion, installed);
   const actionLabel =
-    direction === 'update' ? '更新' : direction === 'downgrade' ? '降级' : '安装';
+    direction === 'update' ? $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.4') : direction === 'downgrade' ? $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.5') : $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.6');
   const selectable = options.some((option) => !option.disabled);
 
   const doInstall = async () => {
@@ -173,10 +174,10 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
       setInstalled(target.version);
       toast.success(
         currentDirection === 'update'
-          ? `QwenPaw × QwenCode 桥已更新到 ${target.version}`
+          ? $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.doInstall.1', target.version)
           : currentDirection === 'downgrade'
-            ? `QwenPaw × QwenCode 桥已降级到 ${target.version}`
-            : `QwenPaw × QwenCode 桥已安装 ${target.version}`,
+            ? $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.doInstall.2', target.version)
+            : $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.doInstall.3', target.version),
       );
       onChanged?.();
       // 写成功后重拉已装列表；刷新失败保留本次安装版本，下次展开重拉。
@@ -200,10 +201,10 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
   };
 
   return (
-    <Card className="gap-0 py-0" aria-label="QwenPaw × QwenCode 桥">
+    <Card className="gap-0 py-0" aria-label={$t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.7')}>
       <CardContent className="space-y-2 p-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold">QwenPaw × QwenCode 桥</span>
+          <span className="text-xs font-semibold">{$t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.8')}</span>
           <span className="truncate font-mono text-xs text-muted-foreground">
             {BRIDGE_MODULE_KEY}
           </span>
@@ -211,12 +212,12 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
             {indexLoading ? (
               <span className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                索引加载中
+                {$t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.9')}
               </span>
             ) : (
-              <Badge className={`text-xs ${STATUS_CLASS[state]}`} aria-label="桥安装状态">
+              <Badge className={`text-xs ${STATUS_CLASS[state]}`} aria-label={$t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.10')}>
                 {state === 'ahead' && installed
-                  ? `已装 ${installed}`
+                  ? $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.11', installed)
                   : STATUS_LABEL[state]}
               </Badge>
             )}
@@ -224,13 +225,13 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">频道</span>
+          <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.12')}</span>
           <Select
             value={channel}
             onValueChange={(value) => setChannel(value as BridgeChannel)}
             disabled={busy}
           >
-            <SelectTrigger size="sm" className="min-w-28 text-xs" aria-label="发布频道">
+            <SelectTrigger size="sm" className="min-w-28 text-xs" aria-label={$t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.13')}>
               {/* 直接给 children：未展开过下拉时 Radix 不会回填选中项文本 */}
               <SelectValue>{channel}</SelectValue>
             </SelectTrigger>
@@ -250,19 +251,19 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
             onClick={() => void loadIndex(channel)}
           >
             <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-            刷新
+            {$t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.14')}
           </Button>
         </div>
 
         {!indexLoading && state === 'ahead' && (
           <p className="text-xs text-muted-foreground">
-            该频道无更新（已装 {installed} 高于索引最新 {module?.latest ?? '—'}）。
+            {$t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.15')}{installed}{$t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.16', module?.latest ?? '—')}
           </p>
         )}
 
         {!indexLoading && state === 'no-versions' && (
           <p className="text-xs text-muted-foreground">
-            {installed ? `该频道暂无可用版本（已装 ${installed}）。` : '该频道暂无可用版本。'}
+            {installed ? $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.17', installed) : $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.18')}
           </p>
         )}
 
@@ -270,7 +271,7 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
           <Alert variant="destructive" className="p-2">
             <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
             <AlertTitle className="flex flex-wrap items-center gap-2 text-xs">
-              索引获取失败 · 重试
+              {$t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.19')}
               <Button
                 variant="outline"
                 size="sm"
@@ -278,7 +279,7 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
                 disabled={busy || indexLoading}
                 onClick={() => void loadIndex(channel)}
               >
-                重试
+                {$t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.20')}
               </Button>
             </AlertTitle>
             <AlertDescription className="text-xs">{indexError}</AlertDescription>
@@ -294,8 +295,8 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
               onValueChange={setSelectedVersion}
               disabled={busy}
             >
-              <SelectTrigger size="sm" className="w-full text-xs sm:flex-1" aria-label="目标版本">
-                <SelectValue placeholder="选择版本">
+              <SelectTrigger size="sm" className="w-full text-xs sm:flex-1" aria-label={$t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.21')}>
+                <SelectValue placeholder={$t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.22')}>
                   {activeVersion || undefined}
                 </SelectValue>
               </SelectTrigger>
@@ -308,9 +309,9 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
                     className="text-xs"
                   >
                     {option.current
-                      ? `${option.version} · 当前`
+                      ? $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.23', option.version)
                       : option.disabled
-                        ? `${option.version} · 不可用`
+                        ? $t('components.dashboard.sections.workers.worker-qwen-code-bridge-card.QwenCodeBridgeBody.24', option.version)
                         : option.version}
                   </SelectItem>
                 ))}

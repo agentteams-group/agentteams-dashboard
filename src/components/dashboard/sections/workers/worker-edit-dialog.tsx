@@ -27,6 +27,7 @@ import { SkillSelector } from '@/components/dashboard/sections/skills/skill-sele
 import { McpSelector } from '@/components/dashboard/sections/mcps/mcp-selector';
 import { isLegacyCopaw } from '@/lib/runtime-options';
 import { getRuntimeMeta } from '@/lib/runtime-meta';
+import { $t } from '@/lib/i18n';
 
 export interface WorkerEditForm extends UpdateWorkerRequest {
   name?: string;
@@ -106,14 +107,14 @@ export function WorkerEditDialog({
     <Dialog open={open} onOpenChange={(next) => { if (!savingRuntime) onOpenChange(next); }}>
       <DialogContent onOpenAutoFocus={event => event.preventDefault()} className="sm:max-w-lg max-w-[95vw] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>编辑 Worker - {workerName}</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.workers.worker-edit-dialog.WorkerEditDialog.1')}{workerName}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
             <div className="flex items-center gap-1">
-              <Label>请求模型别名</Label>
-              <InfoTip label="模型访问与验证说明">
-                Worker 通过 AI 网关访问模型。已配置别名仅表示存在模型映射，请运行「已保存配置的网关验证」确认授权与调用。
+              <Label>{$t('components.dashboard.sections.workers.worker-edit-dialog.WorkerEditDialog.2')}</Label>
+              <InfoTip label={$t('components.dashboard.sections.workers.worker-edit-dialog.WorkerEditDialog.3')}>
+                {$t('components.dashboard.sections.workers.worker-edit-dialog.WorkerEditDialog.4')}
               </InfoTip>
             </div>
             <ModelPicker
@@ -123,19 +124,19 @@ export function WorkerEditDialog({
               model={value.model ?? ''}
               modelsByProvider={modelCatalog.modelsByProvider}
               allModels={modelCatalog.models}
-              modelPlaceholder="例如 team-chat"
-              providerPlaceholder="选择或输入 Provider"
+              modelPlaceholder={$t('components.dashboard.sections.workers.worker-edit-dialog.WorkerEditDialog.5')}
+              providerPlaceholder={$t('components.dashboard.sections.workers.worker-edit-dialog.WorkerEditDialog.6')}
               onChange={handleModelChange}
             />
             {sessionIssue ? (
               <p className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-600 break-words">
-                模型别名组暂不可用：{sessionIssue}。内置模型与自定义输入仍可使用。
+                {$t('components.dashboard.sections.workers.worker-edit-dialog.WorkerEditDialog.7', sessionIssue)}
               </p>
             ) : null}
           </div>
           <AgentApprovalMode value={value.approvalMode} disabled={isPending || savingRuntime} onChange={(approvalMode) => onChange({ ...value, approvalMode })} />
           {open && workerName && <WorkerRuntimeHandoff ref={runtimeHandoff} key={workerName} name={workerName} runtime={currentRuntime} />}
-          {isLegacyCopaw(currentRuntime) && <p className="text-xs text-muted-foreground">CoPaw 已停止新建，可选择 QwenPaw 作为目标运行时。</p>}
+          {isLegacyCopaw(currentRuntime) && <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-edit-dialog.WorkerEditDialog.8')}</p>}
           {!basicOnly ? (
             <WorkerHeartbeatControl
               enabled={value.autonomousChecksEnabled ?? value.llmHeartbeatEnabled}
@@ -148,23 +149,23 @@ export function WorkerEditDialog({
             />
           ) : null}
           <div className="space-y-2">
-            <Label>镜像</Label>
+            <Label>{$t('components.dashboard.sections.workers.worker-edit-dialog.WorkerEditDialog.9')}</Label>
             <Input
               value={value.image || ''}
               onChange={(e) => onChange({ ...value, image: e.target.value })}
-              placeholder="容器镜像地址（可选）"
+              placeholder={$t('components.dashboard.sections.workers.worker-edit-dialog.WorkerEditDialog.10')}
             />
           </div>
           {!basicOnly && <>
           <div className="space-y-2">
-            <Label>技能</Label>
+            <Label>{$t('components.dashboard.sections.workers.worker-edit-dialog.WorkerEditDialog.11')}</Label>
             <SkillSelector
               value={value.skills || []}
               onChange={(skills) => onChange({ ...value, skills })}
             />
           </div>
           <div className="space-y-2">
-            <Label>关联 Agents（逗号分隔）</Label>
+            <Label>{$t('components.dashboard.sections.workers.worker-edit-dialog.WorkerEditDialog.12')}</Label>
             <Input
               value={value.agents || ''}
               onChange={(e) => onChange({ ...value, agents: e.target.value || undefined })}
@@ -179,21 +180,21 @@ export function WorkerEditDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label>环境变量</Label>
-            {envEditable ? <WorkerEnvEditor key={workerName} value={value.env || {}} onChange={(env) => onChange({ ...value, env })} onValidityChange={setEnvValid} /> : <p className="text-xs text-muted-foreground">需要管理员权限及支持环境变量编辑的 Controller。</p>}
+            <Label>{$t('components.dashboard.sections.workers.worker-edit-dialog.WorkerEditDialog.13')}</Label>
+            {envEditable ? <WorkerEnvEditor key={workerName} value={value.env || {}} onChange={(env) => onChange({ ...value, env })} onValidityChange={setEnvValid} /> : <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-edit-dialog.WorkerEditDialog.14')}</p>}
           </div>
           {workerName && <WorkerGatewayProbe key={workerName} workerName={workerName} />}
           </>}
         </div>
         <DialogFooter>
           <Button variant="outline" disabled={savingRuntime} onClick={() => onOpenChange(false)}>
-            取消
+            {$t('components.dashboard.sections.workers.worker-edit-dialog.WorkerEditDialog.15')}
           </Button>
           <Button
             onClick={handleSubmit}
             disabled={isPending || savingRuntime || !envValid || modelInvalid}
           >
-            {isPending || savingRuntime ? '保存中...' : '保存'}
+            {isPending || savingRuntime ? $t('components.dashboard.sections.workers.worker-edit-dialog.WorkerEditDialog.16') : $t('components.dashboard.sections.workers.worker-edit-dialog.WorkerEditDialog.17')}
           </Button>
         </DialogFooter>
       </DialogContent>

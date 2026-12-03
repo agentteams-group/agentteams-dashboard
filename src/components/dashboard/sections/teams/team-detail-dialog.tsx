@@ -8,19 +8,20 @@ import { TeamHealthPanel } from './team-health-panel';
 import { TeamAttentionPanel } from './team-attention-panel';
 import type { TeamResponse, WorkerResponse } from '@/lib/agentteams-api';
 import { getWorkersForTeam } from './team-selectors';
+import { $t } from '@/lib/i18n';
 
 const DETAIL_FIELDS: Array<[string, (_t: TeamResponse) => string]> = [
-  ['名称', (t) => t.name],
-  ['团队名称', (t) => t.teamName || '-'],
-  ['描述', (t) => t.description || '-'],
+  [$t('components.dashboard.sections.teams.team-detail-dialog.DETAIL_FIELDS.1'), (t) => t.name],
+  [$t('components.dashboard.sections.teams.team-detail-dialog.DETAIL_FIELDS.2'), (t) => t.teamName || '-'],
+  [$t('components.dashboard.sections.teams.team-detail-dialog.DETAIL_FIELDS.3'), (t) => t.description || '-'],
   ['Leader', (t) => t.leaderName || '-'],
-  ['Leader 就绪', (t) => (t.leaderReady ? '是' : '否')],
+  [$t('components.dashboard.sections.teams.team-detail-dialog.DETAIL_FIELDS.4'), (t) => (t.leaderReady ? $t('components.dashboard.sections.teams.team-detail-dialog.DETAIL_FIELDS.5') : $t('components.dashboard.sections.teams.team-detail-dialog.DETAIL_FIELDS.6'))],
   ['Workers', (t) => `${t.readyWorkers}/${t.totalWorkers}`],
-  ['人类成员', (t) => (t.humanMembers || []).map((member) => typeof member === 'string' ? member : member.name).join(', ') || '-'],
-  ['Worker 列表', (t) => (t.workerNames || []).join(', ') || '-'],
-  ['团队房间', (t) => t.teamRoomID || '-'],
-  ['空闲超时', (t) => t.workerIdleTimeout || '-'],
-  ['消息', (t) => t.message || '-'],
+  [$t('components.dashboard.sections.teams.team-detail-dialog.DETAIL_FIELDS.7'), (t) => (t.humanMembers || []).map((member) => typeof member === 'string' ? member : member.name).join(', ') || '-'],
+  [$t('components.dashboard.sections.teams.team-detail-dialog.DETAIL_FIELDS.8'), (t) => (t.workerNames || []).join(', ') || '-'],
+  [$t('components.dashboard.sections.teams.team-detail-dialog.DETAIL_FIELDS.9'), (t) => t.teamRoomID || '-'],
+  [$t('components.dashboard.sections.teams.team-detail-dialog.DETAIL_FIELDS.10'), (t) => t.workerIdleTimeout || '-'],
+  [$t('components.dashboard.sections.teams.team-detail-dialog.DETAIL_FIELDS.11'), (t) => t.message || '-'],
 ];
 
 function TeamWorkersList({
@@ -34,13 +35,13 @@ function TeamWorkersList({
   if (teamWorkers.length === 0) {
     return (
       <div className="pt-3 border-t border-border">
-        <p className="text-muted-foreground text-xs">该团队暂无 Worker</p>
+        <p className="text-muted-foreground text-xs">{$t('components.dashboard.sections.teams.team-detail-dialog.TeamWorkersList.1')}</p>
       </div>
     );
   }
   return (
     <div className="pt-3 border-t border-border">
-      <p className="text-muted-foreground mb-2">团队中的 Workers</p>
+      <p className="text-muted-foreground mb-2">{$t('components.dashboard.sections.teams.team-detail-dialog.TeamWorkersList.2')}</p>
       <div className="space-y-2">
         {teamWorkers.map((w) => (
           <div key={w.name} className="flex items-center gap-2 p-2 rounded-lg bg-background/50">
@@ -68,7 +69,7 @@ export function TeamDetailDialog({
     <Dialog open={!!team} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-w-[95vw] max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>团队详情 - {team?.name}</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.teams.team-detail-dialog.TeamDetailDialog.1')}{team?.name}</DialogTitle>
         </DialogHeader>
         {team && (
           <div className="space-y-3 py-4 text-sm">
@@ -91,9 +92,9 @@ export function TeamDetailDialog({
             ))}
             {team.leaderHeartbeat && (
               <div className="pt-2">
-                <p className="text-muted-foreground mb-1">Leader 心跳</p>
+                <p className="text-muted-foreground mb-1">{$t('components.dashboard.sections.teams.team-detail-dialog.TeamDetailDialog.2')}</p>
                 <p className="text-xs font-mono">
-                  启用: {team.leaderHeartbeat.enabled ? '是' : '否'} / 间隔: {team.leaderHeartbeat.every}
+                  {$t('components.dashboard.sections.teams.team-detail-dialog.TeamDetailDialog.5', team.leaderHeartbeat.enabled ? $t('components.dashboard.sections.teams.team-detail-dialog.TeamDetailDialog.3') : $t('components.dashboard.sections.teams.team-detail-dialog.TeamDetailDialog.4'), team.leaderHeartbeat.every)}
                 </p>
               </div>
             )}

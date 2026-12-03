@@ -43,6 +43,7 @@ import { TeamEditDialog, type TeamEditForm } from './teams/team-edit-dialog';
 import { TeamDrawer } from './teams/team-drawer';
 import { TeamTopologyDialog } from './teams/team-topology-dialog';
 import { PaginationFooter } from './teams/team-pagination';
+import { $t } from '@/lib/i18n';
 
 function TeamsSkeleton({ viewMode }: { viewMode: 'card' | 'table' | 'compact' }) {
   if (viewMode === 'card') {
@@ -76,9 +77,9 @@ function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () =>
       <CardContent className="p-0">
         <SectionEmptyState
           icon={Users}
-          title={hasQuery ? '没有匹配的团队' : '暂无团队'}
+          title={hasQuery ? $t('components.dashboard.sections.teams-section.EmptyState.1') : $t('components.dashboard.sections.teams-section.EmptyState.2')}
           // 搜不到不等于一个都没有：筛选出来的空页不推「创建第一个」。
-          action={hasQuery ? undefined : { label: '创建第一个团队', onClick: onCreate }}
+          action={hasQuery ? undefined : { label: $t('components.dashboard.sections.teams-section.EmptyState.3'), onClick: onCreate }}
         />
       </CardContent>
     </Card>
@@ -134,7 +135,7 @@ export function TeamsSection() {
       currentPage={safePage}
       totalPages={totalPages}
       totalItems={sortedTeams.length}
-      label="团队"
+      label={$t('components.dashboard.sections.teams-section.TeamsSection.1')}
       onChange={setCurrentPage}
     />
   );
@@ -155,7 +156,7 @@ export function TeamsSection() {
     a.download = `agentteams-teams-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success('团队数据已导出');
+    toast.success($t('components.dashboard.sections.teams-section.TeamsSection.2'));
   }, [teams]);
 
   const handleCreate = useCallback(() => {
@@ -192,10 +193,10 @@ export function TeamsSection() {
             if (stillExists) {
               setDeleteError({
                 team: teamName,
-                message: '接口返回成功但团队仍存在，可能未完全删除',
+                message: $t('components.dashboard.sections.teams-section.TeamsSection.3'),
                 kind: 'warning',
               });
-              toast.warning(`团队 "${teamName}" 可能未完全删除，请检查后端状态`);
+              toast.warning($t('components.dashboard.sections.teams-section.TeamsSection.4', teamName));
             }
           });
         }, 2000);
@@ -248,7 +249,7 @@ export function TeamsSection() {
         { name: teamName, data: { workerNames: next, leader: team.leaderName ? { name: team.leaderName } : null } },
         {
           onSuccess: () => {
-            toast.success(`已将 Worker "${workerName}" 添加到团队 "${teamName}"`);
+            toast.success($t('components.dashboard.sections.teams-section.TeamsSection.5', workerName, teamName));
             setAddWorkerPopoverOpen(null);
           },
         },
@@ -270,22 +271,22 @@ export function TeamsSection() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title={`团队${teams ? ` · ${teams.length}` : ''}`}
-        description="管理团队和协作配置"
+        title={$t('components.dashboard.sections.teams-section.TeamsSection.6', teams ? ` · ${teams.length}` : '')}
+        description={$t('components.dashboard.sections.teams-section.TeamsSection.7')}
         isLive={isConnected}
         onRefresh={() => refetch()}
         isRefreshing={isRefetching}
         actions={
           <div className="flex gap-2">
-            <ResourceListMenu label="列表更多操作" items={[
-              { label: '导出 JSON', onSelect: handleExport, disabled: !teams || teams.length === 0 },
+            <ResourceListMenu label={$t('components.dashboard.sections.teams-section.TeamsSection.8')} items={[
+              { label: $t('components.dashboard.sections.teams-section.TeamsSection.9'), onSelect: handleExport, disabled: !teams || teams.length === 0 },
             ]} />
             <Button
               size="sm"
               onClick={() => setCreateOpen(true)}
             >
               <Plus className="w-4 h-4 mr-1" aria-hidden="true" />
-              创建团队
+              {$t('components.dashboard.sections.teams-section.TeamsSection.10')}
             </Button>
           </div>
         }
@@ -302,7 +303,7 @@ export function TeamsSection() {
         >
           <p className="leading-relaxed break-all">
             <span className="font-medium">
-              团队 &quot;{deleteError.team}&quot; 删除{deleteError.kind === 'error' ? '失败' : '可能未完成'}：
+              {$t('components.dashboard.sections.teams-section.TeamsSection.13', deleteError.team, deleteError.kind === 'error' ? $t('components.dashboard.sections.teams-section.TeamsSection.11') : $t('components.dashboard.sections.teams-section.TeamsSection.12'))}
             </span>
             {deleteError.message}
           </p>
@@ -311,7 +312,7 @@ export function TeamsSection() {
             size="sm"
             className="h-6 w-6 shrink-0 p-0"
             onClick={() => setDeleteError(null)}
-            aria-label="关闭错误提示"
+            aria-label={$t('components.dashboard.sections.teams-section.TeamsSection.14')}
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
@@ -340,11 +341,11 @@ export function TeamsSection() {
               <TabsList className="h-8">
                 <TabsTrigger value="card" className="px-2 py-1 text-xs gap-1">
                   <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
-                  卡片
+                  {$t('components.dashboard.sections.teams-section.TeamsSection.15')}
                 </TabsTrigger>
                 <TabsTrigger value="table" className="px-2 py-1 text-xs gap-1">
                   <List className="w-3.5 h-3.5" aria-hidden="true" />
-                  表格
+                  {$t('components.dashboard.sections.teams-section.TeamsSection.16')}
                 </TabsTrigger>
               </TabsList>
             </Tabs>
@@ -452,7 +453,7 @@ export function TeamsSection() {
       <ConfirmDeleteDialog
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
-        resourceType="团队"
+        resourceType={$t('components.dashboard.sections.teams-section.TeamsSection.17')}
         itemName={deleteTarget ?? ''}
         onConfirm={handleDelete}
         isLoading={deleteTeam.isPending}

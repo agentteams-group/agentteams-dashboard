@@ -2,6 +2,7 @@
 
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
+import { $t } from '@/lib/i18n';
 
 const WorkersSection = lazy(() => import('./workers-section').then(m => ({ default: m.WorkersSection })));
 const TeamsSection = lazy(() => import('./teams-section').then(m => ({ default: m.TeamsSection })));
@@ -59,7 +60,7 @@ export function ResourcesSection() {
     <div className="space-y-4">
       <Suspense
         fallback={
-          <div className="py-16 text-center text-sm text-muted-foreground">加载资源视图…</div>
+          <div className="py-16 text-center text-sm text-muted-foreground">{$t('components.dashboard.sections.resources-section.ResourcesSection.1')}</div>
         }
       >
         {activeTab === 'workers' && <WorkersSection />}

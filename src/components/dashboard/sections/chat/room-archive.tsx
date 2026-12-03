@@ -11,11 +11,12 @@ import { useArchivedRooms, useRoomArchiveStatus, useSetRoomArchived, useDeleteAr
 import { useMatrixStore } from '@/lib/matrix-store';
 import { MatrixRequestError, type ArchivedRoomFilters } from '@/lib/matrix-api';
 import type { RoomInfo } from './room-info';
+import { $t } from '@/lib/i18n';
 
 export function archiveError(error: unknown): string {
   return error instanceof MatrixRequestError && error.status === 404
-    ? '当前服务尚未支持任务房间归档，请升级 Controller 和 Matrix 服务。'
-    : error instanceof Error ? error.message : '操作失败，请重试';
+    ? $t('components.dashboard.sections.chat.room-archive.archiveError.1')
+    : error instanceof Error ? error.message : $t('components.dashboard.sections.chat.room-archive.archiveError.2');
 }
 
 export function ArchivedRoomsDialog({ onSelectRoom }: { onSelectRoom: (_id: string) => void }) {
@@ -26,22 +27,22 @@ export function ArchivedRoomsDialog({ onSelectRoom }: { onSelectRoom: (_id: stri
   const [filters, setFilters] = useState<ArchivedRoomFilters>({});
   const list = useArchivedRooms(filters, open);
   return <Dialog open={open} onOpenChange={setOpen}>
-    <Button variant="outline" size="sm" onClick={() => setOpen(true)}><Archive className="size-4" />归档任务</Button>
+    <Button variant="outline" size="sm" onClick={() => setOpen(true)}><Archive className="size-4" />{$t('components.dashboard.sections.chat.room-archive.ArchivedRoomsDialog.1')}</Button>
     <DialogContent className="max-h-[80dvh] overflow-y-auto">
-      <DialogTitle>归档任务</DialogTitle>
-      <DialogDescription>保留历史消息和附件。取消归档后可继续协作。</DialogDescription>
+      <DialogTitle>{$t('components.dashboard.sections.chat.room-archive.ArchivedRoomsDialog.2')}</DialogTitle>
+      <DialogDescription>{$t('components.dashboard.sections.chat.room-archive.ArchivedRoomsDialog.3')}</DialogDescription>
       <form className="flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); setFilters(role === 'all' ? {} : { [role]: account.trim() || userId || '' }); }}>
-        <NativeSelect aria-label="按账号角色查询" value={role} onChange={event => setRole(event.target.value as typeof role)} className="h-9 rounded-md border border-input bg-background px-2 text-sm">
-          <option value="all">我可访问的全部</option><option value="team_admin">团队管理员</option><option value="human_member">人类成员</option>
+        <NativeSelect aria-label={$t('components.dashboard.sections.chat.room-archive.ArchivedRoomsDialog.4')} value={role} onChange={event => setRole(event.target.value as typeof role)} className="h-9 rounded-md border border-input bg-background px-2 text-sm">
+          <option value="all">{$t('components.dashboard.sections.chat.room-archive.ArchivedRoomsDialog.5')}</option><option value="team_admin">{$t('components.dashboard.sections.chat.room-archive.ArchivedRoomsDialog.6')}</option><option value="human_member">{$t('components.dashboard.sections.chat.room-archive.ArchivedRoomsDialog.7')}</option>
         </NativeSelect>
-        {role !== 'all' && <Input className="min-w-0 flex-1 basis-40" aria-label="Matrix 账号" placeholder={userId ?? '@账号:服务器'} value={account} onChange={event => setAccount(event.target.value)} />}
-        <Button type="submit" variant="secondary" size="sm" className="h-9">查询</Button>
+        {role !== 'all' && <Input className="min-w-0 flex-1 basis-40" aria-label={$t('components.dashboard.sections.chat.room-archive.ArchivedRoomsDialog.8')} placeholder={userId ?? $t('components.dashboard.sections.chat.room-archive.ArchivedRoomsDialog.9')} value={account} onChange={event => setAccount(event.target.value)} />}
+        <Button type="submit" variant="secondary" size="sm" className="h-9">{$t('components.dashboard.sections.chat.room-archive.ArchivedRoomsDialog.10')}</Button>
       </form>
-      {list.isLoading && <p role="status">正在加载归档任务…</p>}
-      {list.isError && <div role="alert">{archiveError(list.error)}<Button variant="ghost" size="sm" onClick={() => { void list.refetch(); }}>重试</Button></div>}
-      {list.isSuccess && !list.data.rooms.length && <p className="text-sm text-muted-foreground">没有符合条件的归档任务</p>}
+      {list.isLoading && <p role="status">{$t('components.dashboard.sections.chat.room-archive.ArchivedRoomsDialog.11')}</p>}
+      {list.isError && <div role="alert">{archiveError(list.error)}<Button variant="ghost" size="sm" onClick={() => { void list.refetch(); }}>{$t('components.dashboard.sections.chat.room-archive.ArchivedRoomsDialog.12')}</Button></div>}
+      {list.isSuccess && !list.data.rooms.length && <p className="text-sm text-muted-foreground">{$t('components.dashboard.sections.chat.room-archive.ArchivedRoomsDialog.13')}</p>}
       <div className="space-y-1">{list.data?.rooms.map(room => <Button key={room.room_id} variant="ghost" className="h-auto w-full justify-start py-3 text-left" onClick={() => { setOpen(false); onSelectRoom(room.room_id); }}>
-        <Archive className="size-4 shrink-0" /><span className="min-w-0"><span className="block truncate">{room.name || '任务房间'}</span><span className="block truncate text-xs text-muted-foreground">{room.room_meta?.teamName || room.room_id}</span></span>
+        <Archive className="size-4 shrink-0" /><span className="min-w-0"><span className="block truncate">{room.name || $t('components.dashboard.sections.chat.room-archive.ArchivedRoomsDialog.14')}</span><span className="block truncate text-xs text-muted-foreground">{room.room_meta?.teamName || room.room_id}</span></span>
       </Button>)}</div>
     </DialogContent>
   </Dialog>;
@@ -67,7 +68,7 @@ function RoomActionConfirm({ trigger, title, description, action, destructive, o
       <h3 id={titleId} className="text-sm font-semibold">{title}</h3>
       <p id={descriptionId} className="text-xs leading-5 text-muted-foreground">{description}</p>
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>取消</Button>
+        <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>{$t('components.dashboard.sections.chat.room-archive.RoomActionConfirm.1')}</Button>
         <Button type="button" variant={destructive ? 'destructive' : 'default'} size="sm" onClick={() => {
           setOpen(false);
           onConfirm();
@@ -86,7 +87,7 @@ export function TaskArchiveAction({ title, active = false, resolveRooms }: { tit
     setError(null);
     try {
       const rooms = [...new Set(await resolveRooms())];
-      if (!rooms.length) throw new Error('协作房间尚未创建，无法归档');
+      if (!rooms.length) throw new Error($t('components.dashboard.sections.chat.room-archive.archive.1'));
       for (const roomId of rooms) await change.mutateAsync({ roomId, archived: true });
     } catch (error) {
       setError(archiveError(error));
@@ -96,10 +97,10 @@ export function TaskArchiveAction({ title, active = false, resolveRooms }: { tit
   };
   return <span className="inline-flex flex-wrap items-center gap-1" onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
     <RoomActionConfirm
-      trigger={<Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" aria-label={`归档任务 ${title}`} title="归档任务，保留历史消息和产物" disabled={busy}><Archive className="size-3.5" />{busy ? '归档中…' : '归档'}</Button>}
-      title="归档任务？"
-      description={`${active ? '任务仍在进行。' : ''}历史消息和产物会保留，所有成员将停止同步该任务的协作房间。`}
-      action="确认归档"
+      trigger={<Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" aria-label={$t('components.dashboard.sections.chat.room-archive.TaskArchiveAction.1', title)} title={$t('components.dashboard.sections.chat.room-archive.TaskArchiveAction.2')} disabled={busy}><Archive className="size-3.5" />{busy ? $t('components.dashboard.sections.chat.room-archive.TaskArchiveAction.3') : $t('components.dashboard.sections.chat.room-archive.TaskArchiveAction.4')}</Button>}
+      title={$t('components.dashboard.sections.chat.room-archive.TaskArchiveAction.5')}
+      description={$t('components.dashboard.sections.chat.room-archive.TaskArchiveAction.7', active ? $t('components.dashboard.sections.chat.room-archive.TaskArchiveAction.6') : '')}
+      action={$t('components.dashboard.sections.chat.room-archive.TaskArchiveAction.8')}
       onConfirm={() => void archive()}
     />
     {error && <span role="alert" className="text-xs text-destructive">{error}</span>}
@@ -114,21 +115,21 @@ export function RoomArchiveAction({ room }: { room: RoomInfo }) {
   const { archived, can_archive: canArchive, can_delete: canDelete } = status.data;
   const busy = change.isPending || remove.isPending;
   return <div className="flex items-center gap-1">
-    {archived && <span className="whitespace-nowrap text-xs text-muted-foreground">已归档<span className="hidden lg:inline"> · 只读</span></span>}
+    {archived && <span className="whitespace-nowrap text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.room-archive.RoomArchiveAction.1')}<span className="hidden lg:inline">{$t('components.dashboard.sections.chat.room-archive.RoomArchiveAction.2')}</span></span>}
     {canArchive && (archived
-      ? <Button variant="ghost" size="sm" aria-label="取消归档" title="取消归档" disabled={busy} onClick={() => change.mutate({ roomId: room.id, archived: false })}><ArchiveRestore className="size-4" />取消归档</Button>
+      ? <Button variant="ghost" size="sm" aria-label={$t('components.dashboard.sections.chat.room-archive.RoomArchiveAction.3')} title={$t('components.dashboard.sections.chat.room-archive.RoomArchiveAction.4')} disabled={busy} onClick={() => change.mutate({ roomId: room.id, archived: false })}><ArchiveRestore className="size-4" />{$t('components.dashboard.sections.chat.room-archive.RoomArchiveAction.5')}</Button>
       : <RoomActionConfirm
-        trigger={<Button variant="ghost" size="sm" aria-label="归档" title="归档" disabled={busy}><Archive className="size-4" />归档</Button>}
-        title="归档任务房间？"
-        description="归档后，所有成员将停止同步此房间。请确认任务已完成，且产物已同步到工作区。"
-        action="确认归档"
+        trigger={<Button variant="ghost" size="sm" aria-label={$t('components.dashboard.sections.chat.room-archive.RoomArchiveAction.6')} title={$t('components.dashboard.sections.chat.room-archive.RoomArchiveAction.7')} disabled={busy}><Archive className="size-4" />{$t('components.dashboard.sections.chat.room-archive.RoomArchiveAction.8')}</Button>}
+        title={$t('components.dashboard.sections.chat.room-archive.RoomArchiveAction.9')}
+        description={$t('components.dashboard.sections.chat.room-archive.RoomArchiveAction.10')}
+        action={$t('components.dashboard.sections.chat.room-archive.RoomArchiveAction.11')}
         onConfirm={() => change.mutate({ roomId: room.id, archived: true })}
       />)}
     {archived && canDelete && <RoomActionConfirm
-      trigger={<Button variant="ghost" size="sm" aria-label="删除房间" title="删除房间" disabled={busy}><Trash2 className="size-4" /><span className="hidden xl:inline">删除房间</span></Button>}
-      title="永久删除房间？"
-      description="房间消息将无法恢复。工作区产物会保留。"
-      action="永久删除"
+      trigger={<Button variant="ghost" size="sm" aria-label={$t('components.dashboard.sections.chat.room-archive.RoomArchiveAction.12')} title={$t('components.dashboard.sections.chat.room-archive.RoomArchiveAction.13')} disabled={busy}><Trash2 className="size-4" /><span className="hidden xl:inline">{$t('components.dashboard.sections.chat.room-archive.RoomArchiveAction.14')}</span></Button>}
+      title={$t('components.dashboard.sections.chat.room-archive.RoomArchiveAction.15')}
+      description={$t('components.dashboard.sections.chat.room-archive.RoomArchiveAction.16')}
+      action={$t('components.dashboard.sections.chat.room-archive.RoomArchiveAction.17')}
       destructive
       onConfirm={() => remove.mutate(room.id)}
     />}

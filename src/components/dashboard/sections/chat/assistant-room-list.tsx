@@ -4,13 +4,14 @@ import { Bot, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { canOpenConversation, LEADER_ACCESS_LABELS } from './agent-conversations';
 import type { RoomInfo } from './room-info';
+import { $t } from '@/lib/i18n';
 
 export function AssistantRoomList({ rooms, selectedRoomId, onSelectRoom }: {
   rooms: RoomInfo[]; selectedRoomId: string | null; onSelectRoom: (_roomId: string) => void;
 }) {
   const groups = [
-    { label: 'AgentTeams助手', role: 'operations', empty: '当前账号没有可用的 AgentTeams助手私聊。' },
-    { label: '团队助手', role: 'leader', empty: '团队助手仅对你担任 Team Admin 的团队开放。' },
+    { label: $t('components.dashboard.sections.chat.assistant-room-list.AssistantRoomList.1'), role: 'operations', empty: $t('components.dashboard.sections.chat.assistant-room-list.AssistantRoomList.2') },
+    { label: $t('components.dashboard.sections.chat.assistant-room-list.AssistantRoomList.3'), role: 'leader', empty: $t('components.dashboard.sections.chat.assistant-room-list.AssistantRoomList.4') },
   ];
   return <div className="max-h-[min(480px,65dvh)] space-y-3 overflow-y-auto p-2">
     {groups.map(group => {

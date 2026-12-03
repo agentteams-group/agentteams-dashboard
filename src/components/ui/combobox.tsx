@@ -16,6 +16,7 @@ import { Check, ChevronDown } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { $t } from '@/lib/i18n';
 
 export interface ComboboxProps {
   value: string;
@@ -46,7 +47,7 @@ export function Combobox({
   className,
   inputClassName,
   ariaLabel,
-  emptyText = '无候选项',
+  emptyText = $t('components.ui.combobox.Combobox.1'),
   portal = false,
 }: ComboboxProps) {
   const [open, setOpen] = useState(false);

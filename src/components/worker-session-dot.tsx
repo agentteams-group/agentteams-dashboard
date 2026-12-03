@@ -1,6 +1,7 @@
 'use client';
 
 import type { WorkerSessionState } from '@/lib/worker-session-state';
+import { $t } from '@/lib/i18n';
 
 // 8px session dot (A17). Palette (9/14 design freeze):
 //   blue #3b82f6 = running (breathing, 1.2s pulse)
@@ -11,11 +12,11 @@ import type { WorkerSessionState } from '@/lib/worker-session-state';
 // inline animation cannot be overridden.
 
 const STATE_STYLE: Record<WorkerSessionState, { color: string; label: string; pulse: boolean }> = {
-  running: { color: '#3b82f6', label: '运行中', pulse: true },
-  waiting_user: { color: '#d97706', label: '等待人工', pulse: false },
-  done: { color: '#52c41a', label: '运行完成', pulse: false },
+  running: { color: '#3b82f6', get label() { return $t('components.worker-session-dot.STATE_STYLE.1'); }, pulse: true },
+  waiting_user: { color: '#d97706', get label() { return $t('components.worker-session-dot.STATE_STYLE.2'); }, pulse: false },
+  done: { color: '#52c41a', get label() { return $t('components.worker-session-dot.STATE_STYLE.3'); }, pulse: false },
   // Theme token: the old fixed #c0c4cc is ~1.6:1 on light backgrounds (UI-02).
-  idle: { color: 'var(--muted-foreground)', label: '无任务', pulse: false },
+  idle: { color: 'var(--muted-foreground)', get label() { return $t('components.worker-session-dot.STATE_STYLE.4'); }, pulse: false },
 };
 
 export function WorkerSessionDot({
@@ -48,13 +49,13 @@ export function WorkerSessionRunningDot({ running }: { running: boolean }) {
 // surface color. Same three states / colors as the message-bubble dots.
 // The parent element must be `relative`.
 const CORNER_STYLE: Record<WorkerSessionState, { className: string; label: string }> = {
-  waiting_user: { className: 'bg-amber-500', label: '等待人工' },
+  waiting_user: { className: 'bg-amber-500', get label() { return $t('components.worker-session-dot.CORNER_STYLE.1'); } },
   running: {
     className: 'worker-status-breathe bg-sky-500',
-    label: '运行中',
+    get label() { return $t('components.worker-session-dot.CORNER_STYLE.2'); },
   },
-  done: { className: 'bg-emerald-500', label: '已完成（10 分钟内）' },
-  idle: { className: 'bg-zinc-400/70', label: '空闲' },
+  done: { className: 'bg-emerald-500', get label() { return $t('components.worker-session-dot.CORNER_STYLE.3'); } },
+  idle: { className: 'bg-zinc-400/70', get label() { return $t('components.worker-session-dot.CORNER_STYLE.4'); } },
 };
 
 export function WorkerSessionCornerDot({

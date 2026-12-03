@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 import { buildThemeInitScript } from "@/lib/theme/init-script";
 import { THEME_STORAGE_KEY } from "@/lib/theme/types";
 import { ClientAuthInstaller } from "@/components/client-auth-installer";
+import { $t, LOCALE_COOKIE, DEFAULT_LOCALE, isLocale } from '@/lib/i18n';
 
 const geistSans = GeistSans;
 const geistMono = GeistMono;
@@ -13,20 +15,24 @@ const geistMono = GeistMono;
 const themeInitScript = buildThemeInitScript(THEME_STORAGE_KEY);
 
 export const metadata: Metadata = {
-  title: "AgentTeams Dashboard - AI 集群管理面板",
-  description: "AgentTeams 控制器仪表盘，管理 Workers、Teams、Managers 和基础设施",
+  get title() { return $t('app.layout.metadata.1'); },
+  get description() { return $t('app.layout.metadata.2'); },
   icons: {
     icon: `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/agentteams-logo.svg`,
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Reading the cookie also renders every page per request, so server and
+  // client agree on the language during hydration.
+  const requested = (await cookies()).get(LOCALE_COOKIE)?.value;
+  const locale = isLocale(requested) ? requested : DEFAULT_LOCALE;
   return (
-    <html lang="zh-CN" className={`${geistSans.variable} ${geistMono.variable} font-sans`} suppressHydrationWarning>
+    <html lang={locale} className={`${geistSans.variable} ${geistMono.variable} font-sans`} suppressHydrationWarning>
       <head>
         {/* Apply the persisted theme before first paint (no FOUC). */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />

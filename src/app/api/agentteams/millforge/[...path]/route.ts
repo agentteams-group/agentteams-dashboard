@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { enforceLevelOnlyRbac } from '@/lib/server-auth';
+import { $t } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
@@ -151,7 +152,7 @@ async function forwardToConnector(
     );
     return NextResponse.json(
       {
-        error: '工作台插件 connector 不可达（AGENTTEAMS_MILLFORGE_URL）',
+        error: $t('app.api.agentteams.millforge....path.route.forwardToConnector.1'),
         detail,
       },
       { status: 503 },
@@ -162,10 +163,10 @@ async function forwardToConnector(
 async function forward(request: NextRequest, rest: string[], method: string) {
   const rule = resolveRule(method, rest);
   if (!rule) {
-    return NextResponse.json({ error: '不支持的千锻端点' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.millforge....path.route.forward.1') }, { status: 400 });
   }
   if (rest.length >= 2 && rest[0] === 'packs' && !PACK_RE.test(rest[1])) {
-    return NextResponse.json({ error: '非法模板包名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.millforge....path.route.forward.2') }, { status: 400 });
   }
   if (rule.mutates) {
     const denied = await enforceLevelOnlyRbac(request, 'update', 'millforge', rest.join('/'));

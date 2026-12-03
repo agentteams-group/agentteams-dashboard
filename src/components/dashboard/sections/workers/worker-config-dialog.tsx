@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { $t } from '@/lib/i18n';
 
 export function WorkerConfigDialog({
   open,
@@ -32,10 +33,10 @@ export function WorkerConfigDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl max-w-[95vw]">
         <DialogHeader>
-          <DialogTitle>JSON 应用</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.workers.worker-config-dialog.WorkerConfigDialog.1')}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3 py-4">
-          <Label>粘贴 Worker JSON 配置</Label>
+          <Label>{$t('components.dashboard.sections.workers.worker-config-dialog.WorkerConfigDialog.2')}</Label>
           <Textarea
             value={value}
             onChange={(e) => onChange(e.target.value)}
@@ -53,13 +54,13 @@ export function WorkerConfigDialog({
               onChange('');
             }}
           >
-            取消
+            {$t('components.dashboard.sections.workers.worker-config-dialog.WorkerConfigDialog.3')}
           </Button>
           <Button
             onClick={onApply}
             disabled={isPending || !value.trim()}
           >
-            {isPending ? '创建中...' : '应用'}
+            {isPending ? $t('components.dashboard.sections.workers.worker-config-dialog.WorkerConfigDialog.4') : $t('components.dashboard.sections.workers.worker-config-dialog.WorkerConfigDialog.5')}
           </Button>
         </DialogFooter>
       </DialogContent>

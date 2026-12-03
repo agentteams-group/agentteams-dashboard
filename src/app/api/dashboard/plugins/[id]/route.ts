@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { removePluginPackage } from '@/lib/plugins/server-package';
 import { PluginManifestError } from '@/lib/plugins/manifest';
 import { getSessionFromRequest } from '@/lib/dashboard-session';
+import { $t } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +30,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     if (err instanceof PluginManifestError) {
       return NextResponse.json({ error: err.message }, { status: 400 });
     }
-    console.error('[plugins] 删除插件失败:', err);
-    return NextResponse.json({ error: '删除插件失败' }, { status: 500 });
+    console.error($t('app.api.dashboard.plugins.id.route.DELETE.1'), err);
+    return NextResponse.json({ error: $t('app.api.dashboard.plugins.id.route.DELETE.2') }, { status: 500 });
   }
 }

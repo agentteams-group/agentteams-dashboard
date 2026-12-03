@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { pluginSectionId, type DashboardPluginApi } from '@/lib/plugins/types';
 import { asNumber, isObject, type ClusterStatusSnapshot } from './lib/diagnostics';
 import { createDiagnosticsPage } from './diagnostics-page';
+import { $t } from '@/lib/i18n';
 
 export { analyzeWorkers, buildChecks, buildReport } from './lib/diagnostics';
 export type { CheckResult } from './lib/diagnostics';
@@ -72,13 +73,13 @@ function createHealthWidget(api: DashboardPluginApi) {
         <CardHeader className="pb-2">
           <CardTitle className="text-sm flex items-center gap-1.5">
             <Stethoscope className="w-4 h-4 text-primary" />
-            环境健康概览
-            <Badge variant="outline" className="text-xs ml-auto">问天</Badge>
+            {$t('plugins.wen-tian.index.createHealthWidget.1')}
+            <Badge variant="outline" className="text-xs ml-auto">{$t('plugins.wen-tian.index.createHealthWidget.2')}</Badge>
           </CardTitle>
         </CardHeader>
         <CardContent className="text-sm space-y-2">
           {loading && !cluster ? (
-            <p className="text-muted-foreground text-xs">加载中…</p>
+            <p className="text-muted-foreground text-xs">{$t('plugins.wen-tian.index.createHealthWidget.3')}</p>
           ) : (
             <>
               <div className="grid grid-cols-3 gap-2 text-center">
@@ -88,7 +89,7 @@ function createHealthWidget(api: DashboardPluginApi) {
                 </div>
                 <div>
                   <div className="text-xl font-bold">{cluster?.totalTeams ?? 0}</div>
-                  <div className="text-xs text-muted-foreground">团队</div>
+                  <div className="text-xs text-muted-foreground">{$t('plugins.wen-tian.index.createHealthWidget.4')}</div>
                 </div>
                 <div>
                   <div className="text-xl font-bold">{cluster?.totalHumans ?? 0}</div>
@@ -102,7 +103,7 @@ function createHealthWidget(api: DashboardPluginApi) {
                 onClick={() => api.dashboard.navigate(pluginSectionId('wen-tian', 'diagnose'))}
               >
                 <Stethoscope className="w-3.5 h-3.5 mr-1" />
-                打开问天诊断
+                {$t('plugins.wen-tian.index.createHealthWidget.5')}
               </Button>
             </>
           )}
@@ -125,7 +126,7 @@ export function activate(api: DashboardPluginApi): void {
   unregisterFns.push(
     api.registerRoute({
       id: 'diagnose',
-      title: '问天诊断',
+      title: $t('plugins.wen-tian.index.activate.1'),
       component: DiagnosticsPage,
     })
   );
@@ -133,7 +134,7 @@ export function activate(api: DashboardPluginApi): void {
   unregisterFns.push(
     api.registerMenuItem({
       id: 'wen-tian-diagnose',
-      label: '问天诊断',
+      label: $t('plugins.wen-tian.index.activate.2'),
       icon: 'stethoscope',
       target: { type: 'plugin-route', routeId: 'diagnose' },
     })
@@ -142,13 +143,13 @@ export function activate(api: DashboardPluginApi): void {
   unregisterFns.push(
     api.registerWidget({
       id: 'wen-tian-health',
-      title: '环境健康概览',
+      title: $t('plugins.wen-tian.index.activate.3'),
       component: HealthWidget,
       size: 'md',
     })
   );
 
-  api.log.info('问天诊断插件已激活');
+  api.log.info($t('plugins.wen-tian.index.activate.4'));
 }
 
 export function deactivate(): void {

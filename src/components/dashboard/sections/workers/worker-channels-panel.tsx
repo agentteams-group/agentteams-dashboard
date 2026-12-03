@@ -38,6 +38,7 @@ import {
   IS_BUILTIN_KEY,
   type ChannelFieldSpec,
 } from '@/lib/channel-field-templates';
+import { $t } from '@/lib/i18n';
 
 type LocalizedText = string | Record<string, string>;
 
@@ -159,7 +160,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
       void loadHealth(map);
     } catch (err) {
       setState('error');
-      setLoadError(err instanceof Error ? err.message : '加载失败');
+      setLoadError(err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.1'));
     }
   }, [workerName, loadHealth]);
 
@@ -221,7 +222,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
           } catch {
             // non-JSON
           }
-          setSaveMsg({ kind: 'err', text: `保存失败：${detail}` });
+          setSaveMsg({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.2', detail) });
           return;
         }
         const persisted = res.headers.get('x-agentteams-minio-persisted') ?? 'skipped';
@@ -235,19 +236,19 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
             const mismatch = Object.keys(payload).filter(
               (f) => String(payload[f] ?? '') !== String(got[f] ?? ''),
             );
-            readbackNote = mismatch.length > 0 ? `读回不一致（${mismatch.join(', ')}），请手动核对` : '读回验证通过';
+            readbackNote = mismatch.length > 0 ? $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.3', mismatch.join(', ')) : $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.4');
           }
         } catch {
-          readbackNote = '读回验证不可用';
+          readbackNote = $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.5');
         }
         const persistNote =
-          persisted === 'true' ? 'MinIO 基线已收敛' : persisted === 'false' ? 'MinIO 基线未收敛（参考值，非写失败）' : 'MinIO 读回跳过';
-        setSaveMsg({ kind: 'ok', text: `已保存 · ${readbackNote} · ${persistNote}` });
+          persisted === 'true' ? $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.6') : persisted === 'false' ? $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.7') : $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.8');
+        setSaveMsg({ kind: 'ok', text: $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.9', readbackNote, persistNote) });
         setChannels((prev) => ({ ...prev, [editing]: { ...prev[editing], ...payload } }));
         setEditing(null);
         void loadHealth({ ...channelsRef.current, [editing]: { ...channelsRef.current[editing], ...payload } });
       } catch (err) {
-        setSaveMsg({ kind: 'err', text: err instanceof Error ? err.message : '保存失败' });
+        setSaveMsg({ kind: 'err', text: err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.10') });
       } finally {
         setSaving(false);
       }
@@ -302,14 +303,14 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
       try {
         const res = await fetch(`${base(workerName)}/${encodeURIComponent(ch)}/restart`, { method: 'POST' });
         if (!res.ok) {
-          setRestartMsg({ kind: 'err', text: `restart 失败：HTTP ${res.status}` });
+          setRestartMsg({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.11', res.status) });
           return;
         }
         const body = (await res.json().catch(() => null)) as { status?: string; detail?: string } | null;
-        setRestartMsg({ kind: 'ok', text: `已重启频道（${body?.status ?? 'restarted'}）` });
+        setRestartMsg({ kind: 'ok', text: $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.12', body?.status ?? 'restarted') });
         void loadHealth(channelsRef.current);
       } catch (err) {
-        setRestartMsg({ kind: 'err', text: err instanceof Error ? err.message : 'restart 失败' });
+        setRestartMsg({ kind: 'err', text: err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.13') });
       }
     },
     [loadHealth, workerName],
@@ -323,11 +324,11 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     try {
       const res = await fetch(`${base(workerName)}/${encodeURIComponent(ch)}/qrcode`, { cache: 'no-store' });
       if (res.status === 404) {
-        setQrError('该频道不支持二维码登录（或 qwenpaw 版本无此路由）');
+        setQrError($t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.14'));
         return;
       }
       if (!res.ok) {
-        setQrError(`二维码获取失败：HTTP ${res.status}`);
+        setQrError($t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.15', res.status));
         return;
       }
       const body = (await res.json()) as { qrcode_img: string; poll_token: string };
@@ -347,7 +348,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
         }
       }, 2000);
     } catch (err) {
-      setQrError(err instanceof Error ? err.message : '二维码获取失败');
+      setQrError(err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.16'));
     }
   }, [stopPoll, workerName]);
 
@@ -363,14 +364,14 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
         body: JSON.stringify(merged),
       });
       if (!res.ok) {
-        setQrError(`凭证回写失败：HTTP ${res.status}`);
+        setQrError($t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.17', res.status));
         return;
       }
       setChannels((prev) => ({ ...prev, [qr.channel]: merged }));
       setQr(null);
-      setSaveMsg({ kind: 'ok', text: '扫码凭证已回写并热加载' });
+      setSaveMsg({ kind: 'ok', text: $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.18') });
     } catch (err) {
-      setQrError(err instanceof Error ? err.message : '凭证回写失败');
+      setQrError(err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.19'));
     }
   }, [qr, workerName]);
 
@@ -379,7 +380,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     return (
       <div className="flex items-center gap-2 pt-2 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        频道配置加载中…
+        {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.20')}
       </div>
     );
   }
@@ -388,7 +389,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     return (
       <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
         <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span>当前 Controller 未提供频道端点，或该 Worker 的 QwenPaw 版本过旧（无 channel 路由）。升级 AgentTeams / Worker 运行时后自动生效。</span>
+        <span>{$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.21')}</span>
       </div>
     );
   }
@@ -397,10 +398,10 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     return (
       <div className="flex items-center gap-2 rounded-md border border-red-300 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
         <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="flex-1">加载失败：{loadError}</span>
+        <span className="flex-1">{$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.22', loadError)}</span>
         <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void load()}>
           <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-          重试
+          {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.23')}
         </Button>
       </div>
     );
@@ -412,7 +413,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
 
   return (
     <div className="space-y-2 pt-2">
-      <p className="text-muted-foreground">频道接入（#1219）</p>
+      <p className="text-muted-foreground">{$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.24')}</p>
 
       <div className="space-y-1">
         {ordered.map((ch) => {
@@ -448,7 +449,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
                       onClick={() => void handleQrcode(ch)}
                     >
                       <QrCode className="mr-1 h-3 w-3" aria-hidden="true" />
-                      扫码
+                      {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.25')}
                     </Button>
                   )}
                   <Button
@@ -458,7 +459,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
                     onClick={() => void handleRestart(ch)}
                   >
                     <RotateCw className="mr-1 h-3 w-3" aria-hidden="true" />
-                    重启
+                    {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.26')}
                   </Button>
                 </div>
               </div>
@@ -477,18 +478,16 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
                   {conflictPrompt && conflictPrompt.channel === ch && (
                     <div className="space-y-1.5 rounded-md border border-red-300 bg-red-50 p-2 dark:border-red-800 dark:bg-red-950/40">
                       <p className="text-xs text-red-700 dark:text-red-300">
-                        Bot 冲突：
-                        {conflictPrompt.agents
+                        {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.28', conflictPrompt.agents
                           .map((a) => (a.agent_name && a.agent_name !== a.agent_id ? `${a.agent_name} (${a.agent_id})` : a.agent_id))
-                          .join('、')}
-                        正在使用相同的 Bot 凭据，保存后对方将被挤下线。
+                          .join($t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.27')))}
                       </p>
                       <div className="flex items-center gap-2">
                         <Button variant="destructive" size="sm" className="h-7 text-xs" onClick={confirmConflictSave}>
-                          仍要保存
+                          {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.29')}
                         </Button>
                         <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setConflictPrompt(null)}>
-                          取消
+                          {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.30')}
                         </Button>
                       </div>
                     </div>
@@ -496,10 +495,10 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
                   <div className="flex items-center gap-2">
                     <Button size="sm" className="h-7 text-xs" disabled={saving} onClick={() => void handleSave()}>
                       {saving ? <Loader2 className="mr-1 h-3 w-3 animate-spin" aria-hidden="true" /> : <Check className="mr-1 h-3 w-3" aria-hidden="true" />}
-                      保存（热加载免重启）
+                      {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.31')}
                     </Button>
                     <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setEditing(null)}>
-                      取消
+                      {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.32')}
                     </Button>
                   </div>
                 </div>
@@ -509,18 +508,18 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
                 <div className="space-y-1 border-t border-border/60 p-2">
                   <img
                     src={`data:image/png;base64,${qr.img}`}
-                    alt={`扫码登录 ${ch}`}
+                    alt={$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.33', ch)}
                     className="h-40 w-40"
                   />
                   <p className="text-xs text-muted-foreground">
-                    {qr.status === 'waiting' && '等待扫码…'}
-                    {qr.status === 'success' && '扫码成功，可回写凭证。'}
-                    {qr.status === 'fail' && '扫码失败，请重试。'}
-                    {qr.status === 'expired' && '二维码已过期，请重新获取。'}
+                    {qr.status === 'waiting' && $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.34')}
+                    {qr.status === 'success' && $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.35')}
+                    {qr.status === 'fail' && $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.36')}
+                    {qr.status === 'expired' && $t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.37')}
                   </p>
                   {qr.status === 'success' && (
                     <Button size="sm" className="h-7 text-xs" onClick={() => void writeBackCredentials()}>
-                      回写凭证
+                      {$t('components.dashboard.sections.workers.worker-channels-panel.WorkerChannelsPanel.38')}
                     </Button>
                   )}
                 </div>
@@ -539,7 +538,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
 }
 
 function HealthDot({ info, enabled }: { info?: HealthInfo; enabled: boolean }) {
-  if (!enabled) return <span className="text-xs text-muted-foreground">未启用</span>;
+  if (!enabled) return <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-channels-panel.HealthDot.1')}</span>;
   const cls =
     info?.status === 'healthy'
       ? 'bg-emerald-500'
@@ -550,7 +549,7 @@ function HealthDot({ info, enabled }: { info?: HealthInfo; enabled: boolean }) {
           : 'bg-amber-400';
   return (
     <span
-      title={info?.detail || info?.status || '健康检查中…'}
+      title={info?.detail || info?.status || $t('components.dashboard.sections.workers.worker-channels-panel.HealthDot.2')}
       className={`inline-block h-2 w-2 rounded-full ${cls}`}
       aria-label={info?.status || 'checking'}
     />
@@ -596,7 +595,7 @@ function FieldControl({
         value={String(value ?? '')}
         onChange={(e) => onChange(e.target.value)}
       >
-        <option value="">（空）</option>
+        <option value="">{$t('components.dashboard.sections.workers.worker-channels-panel.FieldControl.1')}</option>
         {(field.options ?? []).map((o) => (
           <option key={o} value={o}>
             {o}
@@ -611,7 +610,7 @@ function FieldControl({
         type="text"
         className="h-8 text-xs"
         value={Array.isArray(value) ? value.map((v) => String(v)).join(', ') : String(value ?? '')}
-        placeholder={localize(field.placeholder) || '逗号分隔，如：@alice:example.org, @bob:example.org'}
+        placeholder={localize(field.placeholder) || $t('components.dashboard.sections.workers.worker-channels-panel.FieldControl.2')}
         onChange={(e) => {
           const t = e.target.value;
           onChange(t.trim() === '' ? [] : t.split(',').map((s) => s.trim()).filter(Boolean));
@@ -628,7 +627,7 @@ function FieldControl({
       <textarea
         className="h-20 w-full rounded-md border bg-transparent px-2 py-1 font-mono text-xs"
         value={text}
-        placeholder='JSON 对象，如：{"!room:example.org": {"require_mention": true}}'
+        placeholder={$t('components.dashboard.sections.workers.worker-channels-panel.FieldControl.3')}
         onChange={(e) => {
           const t = e.target.value.trim();
           if (t === '') {

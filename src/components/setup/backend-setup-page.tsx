@@ -34,6 +34,8 @@ import {
   REQUIRED_BACKENDS,
   type BackendName,
 } from '@/lib/backend-names';
+import { LanguageSwitcher } from '@/components/language-switcher';
+import { $t } from '@/lib/i18n';
 
 // Server address-entry shape (duplicated as TYPES only — the server module is
 // never imported into this client bundle). Secrets arrive as '***'.
@@ -266,7 +268,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
         if (cancelled || !data) {
           if (!cancelled) {
             setLoading(false);
-            setLoadError('读取后端配置状态失败，请刷新重试');
+            setLoadError($t('components.setup.backend-setup-page.BackendSetupPage.1'));
           }
           return;
         }
@@ -285,7 +287,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
       .catch(() => {
         if (!cancelled) {
           setLoading(false);
-          setLoadError('读取后端配置状态失败，请刷新重试');
+          setLoadError($t('components.setup.backend-setup-page.BackendSetupPage.2'));
         }
       });
     return () => {
@@ -448,14 +450,14 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
           for (const { slot, url } of filled) {
             const row = findRow(url);
             if (!row) {
-              next[`${name}:${slot}`] = { status: 'fail', detail: '无测试结果' };
+              next[`${name}:${slot}`] = { status: 'fail', detail: $t('components.setup.backend-setup-page.BackendSetupPage.3') };
               continue;
             }
             if (row.ok && row.httpOk) {
               next[`${name}:${slot}`] = { status: 'ok', detail: `${row.ms ?? '-'}ms · ${row.detail}` };
             } else if (row.ok) {
               next[`${name}:${slot}`] = {
-                status: row.detail.includes('需鉴权') ? 'auth' : 'fail',
+                status: row.detail.includes($t('components.setup.backend-setup-page.BackendSetupPage.4')) ? 'auth' : 'fail',
                 detail: row.detail,
               };
             } else {
@@ -467,7 +469,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
       } catch (err) {
         setTests((prev) => ({
           ...prev,
-          ...Object.fromEntries(filled.map((e) => [`${name}:${e.slot}`, { status: 'fail' as const, detail: err instanceof Error ? err.message : '测试请求失败' }])),
+          ...Object.fromEntries(filled.map((e) => [`${name}:${e.slot}`, { status: 'fail' as const, detail: err instanceof Error ? err.message : $t('components.setup.backend-setup-page.BackendSetupPage.5') }])),
         }));
       }
     },
@@ -555,23 +557,23 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
           // 服务此刻探测不到：已按安全默认 https 保存（绝不静默存 http），但
           // 直接进登录页大概率仍失败（明文打到 TLS 端口 = 400）。停在本页把
           // 方向说清楚，由用户确认。
-          setSaveNotice('未探测到服务，已按 https 保存；若只支持 http，请显式写 http://');
+          setSaveNotice($t('components.setup.backend-setup-page.save.1'));
           return;
         }
         finishSetup();
         return;
       }
       const messages: Record<string, string> = {
-        'token-required': '缺少首次启动 token',
-        'invalid-token': '首次启动 token 不正确（见服务器日志 docker logs <容器>，或 env DASHBOARD_SETUP_TOKEN）',
-        'already-configured': '后端已配置过；请刷新页面（或让管理员在设置里修改）',
+        'token-required': $t('components.setup.backend-setup-page.save.2'),
+        'invalid-token': $t('components.setup.backend-setup-page.save.3'),
+        'already-configured': $t('components.setup.backend-setup-page.save.4'),
       };
       const error = data.error ?? '';
       // token 不认 → 丢掉存下的那份，别让下次重开继续用坏 token。
       if (error === 'invalid-token' || error === 'token-required') forgetSetupToken();
-      setSaveError(messages[error] || error || `保存失败（HTTP ${res.status}）`);
+      setSaveError(messages[error] || error || $t('components.setup.backend-setup-page.save.5', res.status));
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : '保存失败');
+      setSaveError(err instanceof Error ? err.message : $t('components.setup.backend-setup-page.save.6'));
     } finally {
       setSaving(false);
     }
@@ -590,13 +592,13 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
       <div className="flex min-h-screen items-center justify-center p-4">
         <Card className="max-w-md">
           <CardHeader>
-            <CardTitle>后端配置</CardTitle>
+            <CardTitle>{$t('components.setup.backend-setup-page.BackendSetupPage.6')}</CardTitle>
             <CardDescription>{loadError}</CardDescription>
           </CardHeader>
           <CardContent>
             <Button variant="outline" onClick={() => window.location.reload()}>
               <RefreshCw className="mr-2 size-4" />
-              刷新
+              {$t('components.setup.backend-setup-page.BackendSetupPage.7')}
             </Button>
           </CardContent>
         </Card>
@@ -606,18 +608,15 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
 
   return (
     <div className="flex min-h-screen items-start justify-center bg-muted/30 p-4 md:p-8">
+      <LanguageSwitcher className="fixed right-4 top-4" />
       <Card className="w-full max-w-2xl">
-        <CardHeader>
-          <CardTitle className="text-lg">{reconfigure ? '后端配置' : '后端配置（首次启动）'}</CardTitle>
+        <CardHeader className="relative">
+          <LanguageSwitcher className="absolute right-4 top-4 h-9 w-9" />
+          <CardTitle className="text-lg">{reconfigure ? $t('components.setup.backend-setup-page.BackendSetupPage.8') : $t('components.setup.backend-setup-page.BackendSetupPage.9')}</CardTitle>
           <CardDescription>
-            {reconfigure
-              ? `覆盖现有后端配置${tokenRequired ? '（登录前保存需要 setup token）' : '（本实例已关闭登录前 token 验证，直接保存即可）'}。保存后回到登录页；配置在挂载卷中，重启不丢失。登录前默认看不到已保存的具体值；token 在本标签页内记住（关闭浏览器即失效），再次打开本页会自动带它取回已存地址。`
-              : 'Dashboard 还没有可用的后端地址。填写后保存即可登录；配置保存在挂载卷中，重启不丢失。'}
-            每个后端可只填一个地址；「内网」= 容器/集群网络，「外网」= 跨网段备用（自动切换）。
-            「测试」一次验证该后端填写的全部地址（✅ 可用 / ⚠️ 已连通需鉴权 / ❌ 不可达，含原因分类）。
-            「认证方式」：服务自身认证 = 不额外加头；Basic / Bearer 用于地址前面的公网网关门（Basic 门 / API key 门）。
-            MinIO 例外：用 Access Key / Secret Key 签名，不走该认证方式。
-            已保存的密码或 token 不回显，留空即保持不变；切回「服务自身认证」= 清除该地址已存凭据。
+            {$t('components.setup.backend-setup-page.BackendSetupPage.14', reconfigure
+              ? $t('components.setup.backend-setup-page.BackendSetupPage.12', tokenRequired ? $t('components.setup.backend-setup-page.BackendSetupPage.10') : $t('components.setup.backend-setup-page.BackendSetupPage.11'))
+              : $t('components.setup.backend-setup-page.BackendSetupPage.13'))}
           </CardDescription>
           {reconfigure && (
             <button
@@ -632,7 +631,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
               }}
               className="self-start text-xs text-muted-foreground transition-colors hover:text-foreground"
             >
-              ← 返回登录页
+              {$t('components.setup.backend-setup-page.BackendSetupPage.15')}
             </button>
           )}
         </CardHeader>
@@ -640,7 +639,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
           {/* 地址模式（对齐工作台插件）：自动=内网优先失败切外网；固定档失败不切换。 */}
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="address-mode" className="text-sm font-medium">
-              地址模式
+              {$t('components.setup.backend-setup-page.BackendSetupPage.16')}
             </label>
             <select
               id="address-mode"
@@ -651,16 +650,16 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
               }}
               className="h-9 rounded-md border bg-background px-2 text-sm"
             >
-              <option value="auto">自动（内网优先，失败切外网）</option>
-              <option value="lan">固定内网（失败不切换）</option>
-              <option value="wan">固定外网（失败不切换）</option>
+              <option value="auto">{$t('components.setup.backend-setup-page.BackendSetupPage.17')}</option>
+              <option value="lan">{$t('components.setup.backend-setup-page.BackendSetupPage.18')}</option>
+              <option value="wan">{$t('components.setup.backend-setup-page.BackendSetupPage.19')}</option>
             </select>
           </div>
           {embeddedHealthy && (
             <div className="flex items-center justify-between rounded-md border bg-muted/50 px-3 py-2">
-              <span className="text-sm">检测到嵌入式部署（内置地址可用）</span>
+              <span className="text-sm">{$t('components.setup.backend-setup-page.BackendSetupPage.20')}</span>
               <Button size="sm" variant="outline" onClick={applyEmbeddedDefaults}>
-                使用内置默认地址
+                {$t('components.setup.backend-setup-page.BackendSetupPage.21')}
               </Button>
             </div>
           )}
@@ -678,15 +677,15 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
                     {BACKEND_LABELS[name]}
                     {REQUIRED_BACKENDS.includes(name) && (
                       <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-                        必需
+                        {$t('components.setup.backend-setup-page.BackendSetupPage.22')}
                       </span>
                     )}
                     {effectiveUrl && (
                       <span
                         className="max-w-64 truncate rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-normal text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                        title={`当前生效：${effectiveUrl}`}
+                        title={$t('components.setup.backend-setup-page.BackendSetupPage.23', effectiveUrl)}
                       >
-                        当前生效：{effectiveUrl}
+                        {$t('components.setup.backend-setup-page.BackendSetupPage.24', effectiveUrl)}
                       </span>
                     )}
                     <Button
@@ -696,7 +695,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
                       disabled={!hasAny || isTesting}
                       onClick={() => runTest(name)}
                     >
-                      {isTesting ? <Loader2 className="size-3.5 animate-spin" /> : '测试'}
+                      {isTesting ? <Loader2 className="size-3.5 animate-spin" /> : $t('components.setup.backend-setup-page.BackendSetupPage.25')}
                     </Button>
                   </div>
                   <div className="grid gap-3 md:grid-cols-2">
@@ -704,7 +703,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
                       const key = `${name}:${slot}`;
                       const test = tests[key] ?? EMPTY_TEST;
                       const draft = form[name][slot];
-                      const slotLabel = slot === 'internal' ? '内网地址' : '外网地址（备用）';
+                      const slotLabel = slot === 'internal' ? $t('components.setup.backend-setup-page.BackendSetupPage.26') : $t('components.setup.backend-setup-page.BackendSetupPage.27');
                       return (
                         <div key={slot} className="space-y-1">
                           <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -735,20 +734,19 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
                           <Input
                             value={draft.url}
                             onChange={(e) => setSlot(name, slot, { url: e.target.value })}
-                            placeholder="host:port（自动识别 https / http）"
+                            placeholder={$t('components.setup.backend-setup-page.BackendSetupPage.28')}
                             spellCheck={false}
                           />
                           {/* 认证方式 + 凭据（秘密永不回显：已存时占位提示，留空保持）。
                               MinIO 例外：S3 用 Access Key/Secret Key 签名，不提供 Basic/Bearer。 */}
                           {name === 'minio' ? (
                             <p className="text-xs text-muted-foreground">
-                              MinIO 用 Access Key / Secret Key 签名（AGENTTEAMS_FS_ACCESS_KEY /
-                              AGENTTEAMS_FS_SECRET_KEY），不走 Basic/Bearer —— 这里只填地址。
+                              {$t('components.setup.backend-setup-page.BackendSetupPage.29')}
                             </p>
                           ) : (
                             <div className="flex flex-wrap items-center gap-2">
                               <select
-                                aria-label={`${slotLabel}认证方式`}
+                                aria-label={$t('components.setup.backend-setup-page.BackendSetupPage.30', slotLabel)}
                                 value={draft.type}
                                 onChange={(e) =>
                                   setSlot(name, slot, {
@@ -758,8 +756,8 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
                                 }
                                 className="h-8 rounded-md border bg-background px-2 text-xs"
                               >
-                                <option value="none">服务自身认证</option>
-                                <option value="basic">Basic 认证</option>
+                                <option value="none">{$t('components.setup.backend-setup-page.BackendSetupPage.31')}</option>
+                                <option value="basic">{$t('components.setup.backend-setup-page.BackendSetupPage.32')}</option>
                                 <option value="bearer">Bearer Token</option>
                               </select>
                               {draft.type === 'basic' && (
@@ -768,7 +766,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
                                     className="h-8 min-w-24 flex-1 text-xs"
                                     value={draft.username}
                                     onChange={(e) => setSlot(name, slot, { username: e.target.value })}
-                                    placeholder="用户名"
+                                    placeholder={$t('components.setup.backend-setup-page.BackendSetupPage.33')}
                                     spellCheck={false}
                                     autoComplete="off"
                                   />
@@ -777,7 +775,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
                                     type="password"
                                     value={draft.password}
                                     onChange={(e) => setSlot(name, slot, { password: e.target.value })}
-                                    placeholder={draft.stored ? '密码（已保存 · 留空保持）' : '密码'}
+                                    placeholder={draft.stored ? $t('components.setup.backend-setup-page.BackendSetupPage.34') : $t('components.setup.backend-setup-page.BackendSetupPage.35')}
                                     spellCheck={false}
                                     autoComplete="new-password"
                                   />
@@ -789,7 +787,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
                                   type="password"
                                   value={draft.token}
                                   onChange={(e) => setSlot(name, slot, { token: e.target.value })}
-                                  placeholder={draft.stored ? 'Token（已保存 · 留空保持）' : 'Bearer token'}
+                                  placeholder={draft.stored ? $t('components.setup.backend-setup-page.BackendSetupPage.36') : 'Bearer token'}
                                   spellCheck={false}
                                   autoComplete="new-password"
                                 />
@@ -807,17 +805,17 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
 
           {tokenRequired && (
             <div className="space-y-1">
-              <div className="text-sm font-medium">{reconfigure ? 'Setup token' : '首次启动 token'}</div>
+              <div className="text-sm font-medium">{reconfigure ? 'Setup token' : $t('components.setup.backend-setup-page.BackendSetupPage.37')}</div>
               <Input
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
-                placeholder="见服务器日志或 DASHBOARD_SETUP_TOKEN"
+                placeholder={$t('components.setup.backend-setup-page.BackendSetupPage.38')}
                 spellCheck={false}
               />
               <p className="text-xs text-muted-foreground">
                 {reconfigure
-                  ? '登录前修改配置需要 setup token（与首启同一个）：docker logs &lt;容器&gt; 搜 setup token，或 env DASHBOARD_SETUP_TOKEN。找不到 token = docker volume rm 数据卷 出厂重置（配置与 token 一并重建）。'
-                  : '首启保存需要；之后登录前修改配置（?setup=1）仍是同一个 token（可重复使用，直到数据卷出厂重置）。token 在服务器日志里（docker logs &lt;容器&gt;，搜 setup token），也可用 env DASHBOARD_SETUP_TOKEN 预先指定。'}
+                  ? $t('components.setup.backend-setup-page.BackendSetupPage.39')
+                  : $t('components.setup.backend-setup-page.BackendSetupPage.40')}
               </p>
             </div>
           )}
@@ -828,7 +826,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
             <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
               <span>{saveNotice}</span>
               <button type="button" onClick={finishSetup} className="ml-2 underline">
-                仍要进入登录页
+                {$t('components.setup.backend-setup-page.BackendSetupPage.41')}
               </button>
             </div>
           )}
@@ -836,7 +834,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
           <div className="flex justify-end gap-2">
             <Button onClick={save} disabled={saving}>
               {saving && <Loader2 className="mr-2 size-4 animate-spin" />}
-              保存并进入登录
+              {$t('components.setup.backend-setup-page.BackendSetupPage.42')}
             </Button>
           </div>
         </CardContent>

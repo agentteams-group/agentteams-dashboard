@@ -3,6 +3,7 @@
 
 import type { HumanFileEntry } from '@/lib/human-files-api';
 import { entryDisplayName, entryRelPath, isEntryDir } from '@/lib/human-files-api';
+import { $t } from '@/lib/i18n';
 
 // ── 触控 / 格式化 ──────────────────────────────────────────────────────
 export const TOUCH = {
@@ -36,12 +37,12 @@ export function fmtTs(iso: string | undefined | null): string {
 }
 
 const ERROR_TEXT: Record<number, string> = {
-  400: '路径非法',
-  403: '无权限',
-  404: '无权限或不存在',
-  409: '目标路径已存在',
-  412: '内容冲突（etag 不匹配）——刷新后重试',
-  503: '存储暂不可用，请稍后重试',
+  get 400() { return $t('lib.files-model.ERROR_TEXT.1'); },
+  get 403() { return $t('lib.files-model.ERROR_TEXT.2'); },
+  get 404() { return $t('lib.files-model.ERROR_TEXT.3'); },
+  get 409() { return $t('lib.files-model.ERROR_TEXT.4'); },
+  get 412() { return $t('lib.files-model.ERROR_TEXT.5'); },
+  get 503() { return $t('lib.files-model.ERROR_TEXT.6'); },
 };
 
 /** 文件域统一错误 → 文案（403/404/409/412/413/503 统一口径）。 */
@@ -55,16 +56,16 @@ export function filesErrorText(err: unknown): string {
       ? String((err as { code?: unknown }).code ?? '')
       : '';
   if (status === 413) {
-    if (code === 'size_exceeded') return '大小超限（单文件 ≤ 64MiB）';
-    if (code === 'quota_exceeded') return '配额已满';
-    return '上传失败（大小超限或配额已满）';
+    if (code === 'size_exceeded') return $t('lib.files-model.filesErrorText.1');
+    if (code === 'quota_exceeded') return $t('lib.files-model.filesErrorText.2');
+    return $t('lib.files-model.filesErrorText.3');
   }
   if (status === 503 || code === 'storage_unavailable') {
     return ERROR_TEXT[503];
   }
   if (status && ERROR_TEXT[status]) return ERROR_TEXT[status];
   if (err instanceof Error && err.message) return err.message.replace(/ from .*$/, '');
-  return '操作失败';
+  return $t('lib.files-model.filesErrorText.4');
 }
 
 /** 扩展名（小写，无扩展名 → ""）。 */
@@ -75,9 +76,9 @@ export function extOf(name: string): string {
 
 /** 类型列：文件夹 / 扩展名大写 / 文件。 */
 export function fileTypeLabel(e: HumanFileEntry): string {
-  if (isEntryDir(e)) return '文件夹';
+  if (isEntryDir(e)) return $t('lib.files-model.fileTypeLabel.1');
   const ext = extOf(entryDisplayName(e));
-  return ext ? ext.toUpperCase() : '文件';
+  return ext ? ext.toUpperCase() : $t('lib.files-model.fileTypeLabel.2');
 }
 
 /** 大小列：目录 → "—"。 */

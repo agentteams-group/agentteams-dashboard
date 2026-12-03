@@ -1,6 +1,7 @@
 'use client';
 
 import { Upload } from 'lucide-react';
+import { $t } from '@/lib/i18n';
 
 /**
  * Full-room overlay shown while a file drag is in progress. Purely visual —
@@ -16,7 +17,7 @@ export interface DragDropOverlayProps {
 
 export function DragDropOverlay({
   active,
-  label = '拖入文件以上传',
+  label = $t('components.dashboard.sections.chat.components.DragDropOverlay.DragDropOverlay.1'),
   description,
 }: DragDropOverlayProps) {
   if (!active) return null;

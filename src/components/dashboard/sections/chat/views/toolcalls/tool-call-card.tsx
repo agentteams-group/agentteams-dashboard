@@ -7,6 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { ChevronDown, ChevronRight, FileCode2, FileSearch, FolderTree, HelpCircle, Search, Terminal, Wrench } from 'lucide-react';
 import { EventDebugInfo } from '@/components/dashboard/event-debug-info';
 import type { ToolCallPayload } from './index';
+import { $t } from '@/lib/i18n';
 
 export interface ToolCallCardProps {
   payload: ToolCallPayload;
@@ -49,10 +50,10 @@ function displayValue(value: unknown): string {
 function statusLabel(status?: string) {
   // `succeeded` is the v1 runtime protocol spelling; the legacy spellings are
   // kept for heuristic cards.
-  if (status === 'success' || status === 'succeeded' || status === 'completed') return '已完成';
-  if (status === 'error' || status === 'failed') return '失败';
-  if (status === 'running' || status === 'in_progress') return '进行中';
-  return status || '等待中';
+  if (status === 'success' || status === 'succeeded' || status === 'completed') return $t('components.dashboard.sections.chat.views.toolcalls.tool-call-card.statusLabel.1');
+  if (status === 'error' || status === 'failed') return $t('components.dashboard.sections.chat.views.toolcalls.tool-call-card.statusLabel.2');
+  if (status === 'running' || status === 'in_progress') return $t('components.dashboard.sections.chat.views.toolcalls.tool-call-card.statusLabel.3');
+  return status || $t('components.dashboard.sections.chat.views.toolcalls.tool-call-card.statusLabel.4');
 }
 
 function isErrorStatus(status?: string) {
@@ -117,12 +118,12 @@ function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail,
           {lowConfidence && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="inline-flex" aria-label="识别置信度低">
+                <span className="inline-flex" aria-label={$t('components.dashboard.sections.chat.views.toolcalls.tool-call-card.ToolCallCard.1')}>
                   <HelpCircle className="h-3 w-3 text-muted-foreground/70" aria-hidden="true" />
                 </span>
               </TooltipTrigger>
               <TooltipContent>
-                <p className="text-xs">运行时未提供结构化协议，按通用模式识别</p>
+                <p className="text-xs">{$t('components.dashboard.sections.chat.views.toolcalls.tool-call-card.ToolCallCard.2')}</p>
               </TooltipContent>
             </Tooltip>
           )}
@@ -140,10 +141,10 @@ function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail,
       {open && (
         <div className={`space-y-2 text-xs ${embedded ? 'px-2.5 pb-2.5' : 'px-3 pb-3'}`}>
           {hasDetail && (
-            <ToolValue label={detailLabel || '详情'} value={detail} kind="detail" />
+            <ToolValue label={detailLabel || $t('components.dashboard.sections.chat.views.toolcalls.tool-call-card.ToolCallCard.3')} value={detail} kind="detail" />
           )}
-          {hasArguments && <ToolValue label="参数" value={args} kind="in" />}
-          {hasResult && <ToolValue label="结果" value={payload.result} kind={isError ? 'out-error' : 'out'} />}
+          {hasArguments && <ToolValue label={$t('components.dashboard.sections.chat.views.toolcalls.tool-call-card.ToolCallCard.4')} value={args} kind="in" />}
+          {hasResult && <ToolValue label={$t('components.dashboard.sections.chat.views.toolcalls.tool-call-card.ToolCallCard.5')} value={payload.result} kind={isError ? 'out-error' : 'out'} />}
           {typeof payload.note === 'string' && payload.note && (
             <p className="text-xs text-muted-foreground whitespace-pre-wrap">{payload.note}</p>
           )}
@@ -191,33 +192,33 @@ export interface ToolRendererProps {
 }
 
 export function ReadFileToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
-  return <ToolCallCard payload={payload} icon={FileSearch} title={`读取文件${pathFrom(payload) ? ` · ${pathFrom(payload)}` : ''}`} accent="border-l-emerald-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+  return <ToolCallCard payload={payload} icon={FileSearch} title={$t('components.dashboard.sections.chat.views.toolcalls.tool-call-card.ReadFileToolCall.1', pathFrom(payload) ? ` · ${pathFrom(payload)}` : '')} accent="border-l-emerald-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
 }
 
 export function WriteFileToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
-  return <ToolCallCard payload={payload} icon={FileCode2} title={`写入文件${pathFrom(payload) ? ` · ${pathFrom(payload)}` : ''}`} accent="border-l-amber-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+  return <ToolCallCard payload={payload} icon={FileCode2} title={$t('components.dashboard.sections.chat.views.toolcalls.tool-call-card.WriteFileToolCall.1', pathFrom(payload) ? ` · ${pathFrom(payload)}` : '')} accent="border-l-amber-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
 }
 
 export function ApplyPatchToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
   const args = parseArguments(payload);
-  return <ToolCallCard payload={payload} icon={FileCode2} title="应用补丁" accent="border-l-violet-500" detailLabel="补丁" detail={args.patch || args.patchText} runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+  return <ToolCallCard payload={payload} icon={FileCode2} title={$t('components.dashboard.sections.chat.views.toolcalls.tool-call-card.ApplyPatchToolCall.1')} accent="border-l-violet-500" detailLabel={$t('components.dashboard.sections.chat.views.toolcalls.tool-call-card.ApplyPatchToolCall.2')} detail={args.patch || args.patchText} runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
 }
 
 export function WebSearchToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
   const args = parseArguments(payload);
-  return <ToolCallCard payload={payload} icon={Search} title={`网页搜索${args.query ? ` · ${args.query}` : ''}`} accent="border-l-sky-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+  return <ToolCallCard payload={payload} icon={Search} title={$t('components.dashboard.sections.chat.views.toolcalls.tool-call-card.WebSearchToolCall.1', args.query ? ` · ${args.query}` : '')} accent="border-l-sky-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
 }
 
 export function ExecuteCommandToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
   const args = parseArguments(payload);
-  return <ToolCallCard payload={payload} icon={Terminal} title={`执行命令${args.command ? ` · ${args.command}` : ''}`} accent="border-l-orange-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+  return <ToolCallCard payload={payload} icon={Terminal} title={$t('components.dashboard.sections.chat.views.toolcalls.tool-call-card.ExecuteCommandToolCall.1', args.command ? ` · ${args.command}` : '')} accent="border-l-orange-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
 }
 
 export function ListDirectoryToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
   const args = parseArguments(payload);
-  return <ToolCallCard payload={payload} icon={FolderTree} title={`列出目录${args.path ? ` · ${args.path}` : ''}`} accent="border-l-cyan-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+  return <ToolCallCard payload={payload} icon={FolderTree} title={$t('components.dashboard.sections.chat.views.toolcalls.tool-call-card.ListDirectoryToolCall.1', args.path ? ` · ${args.path}` : '')} accent="border-l-cyan-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
 }
 
 export function FallbackToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
-  return <ToolCallCard payload={payload} icon={Wrench} title={payload.tool_name || '工具调用'} accent="border-l-blue-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+  return <ToolCallCard payload={payload} icon={Wrench} title={payload.tool_name || $t('components.dashboard.sections.chat.views.toolcalls.tool-call-card.FallbackToolCall.1')} accent="border-l-blue-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
 }

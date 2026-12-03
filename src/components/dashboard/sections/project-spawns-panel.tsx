@@ -46,20 +46,21 @@ import {
   spawnHasMoreCount,
   spawnRowName,
 } from '@/lib/spawns';
+import { $t } from '@/lib/i18n';
 
 const STATUS_META: Record<SpawnStatus, { label: string; dot: string; badge: string }> = {
   running: {
-    label: '进行中',
+    get label() { return $t('components.dashboard.sections.project-spawns-panel.STATUS_META.1'); },
     dot: 'bg-emerald-500',
     badge: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
   },
   idle: {
-    label: '待命',
+    get label() { return $t('components.dashboard.sections.project-spawns-panel.STATUS_META.2'); },
     dot: 'bg-amber-500',
     badge: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400',
   },
   done: {
-    label: '已完成',
+    get label() { return $t('components.dashboard.sections.project-spawns-panel.STATUS_META.3'); },
     dot: 'bg-muted-foreground/40',
     badge: 'border-border bg-muted/40 text-muted-foreground',
   },
@@ -134,7 +135,7 @@ function SpawnMessageRow({ message }: { message: SpawnMessage }) {
           onClick={() => setExpanded((v) => !v)}
           className="min-h-11 px-0 text-xs"
         >
-          {expanded ? '收起' : '展开'}
+          {expanded ? $t('components.dashboard.sections.project-spawns-panel.SpawnMessageRow.1') : $t('components.dashboard.sections.project-spawns-panel.SpawnMessageRow.2')}
         </Button>
       )}
     </div>
@@ -171,15 +172,15 @@ export function SpawnSessionMessages({
   if (state.kind === 'loading') {
     return (
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Loader2 className="h-3 w-3 animate-spin" /> 加载中…
+        <Loader2 className="h-3 w-3 animate-spin" />{$t('components.dashboard.sections.project-spawns-panel.SpawnSessionMessages.1')}
       </p>
     );
   }
   if (state.kind === 'empty') {
-    return <p className="text-xs text-muted-foreground">暂无消息</p>;
+    return <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.project-spawns-panel.SpawnSessionMessages.2')}</p>;
   }
   if (state.kind === 'forbidden') {
-    return <p className="text-xs text-red-600 dark:text-red-400">无权限查看</p>;
+    return <p className="text-xs text-red-600 dark:text-red-400">{$t('components.dashboard.sections.project-spawns-panel.SpawnSessionMessages.3')}</p>;
   }
   if (state.kind === 'error') {
     return (
@@ -190,7 +191,7 @@ export function SpawnSessionMessages({
           onClick={() => setTick((v) => v + 1)}
           className="min-h-11 text-xs"
         >
-          加载失败 · 重试
+          {$t('components.dashboard.sections.project-spawns-panel.SpawnSessionMessages.4')}
         </Button>
         {state.message && (
           <span className="min-w-0 break-words text-xs text-muted-foreground">
@@ -203,7 +204,7 @@ export function SpawnSessionMessages({
 
   const messages = state.data.messages;
   if (messages.length === 0) {
-    return <p className="text-xs text-muted-foreground">暂无消息</p>;
+    return <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.project-spawns-panel.SpawnSessionMessages.5')}</p>;
   }
   const moreCount = spawnHasMoreCount(state.data.has_more, messages.length);
   return (
@@ -216,7 +217,7 @@ export function SpawnSessionMessages({
         </div>
       </ScrollArea>
       {moreCount > 0 && (
-        <p className="text-xs text-muted-foreground">仅显示最近 {moreCount} 条</p>
+        <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.project-spawns-panel.SpawnSessionMessages.6', moreCount)}</p>
       )}
     </div>
   );
@@ -261,7 +262,7 @@ function SpawnNodeRow({
             type="button"
             onClick={onToggleCollapse}
             aria-expanded={!collapsed}
-            aria-label={`展开或收起 ${spawnRowName(node)}`}
+            aria-label={$t('components.dashboard.sections.project-spawns-panel.SpawnNodeRow.1', spawnRowName(node))}
             className="flex size-11 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
           >
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -271,7 +272,7 @@ function SpawnNodeRow({
         )}
         <span
           aria-hidden
-          title="子会话状态"
+          title={$t('components.dashboard.sections.project-spawns-panel.SpawnNodeRow.2')}
           className={`size-2 shrink-0 rounded-full ${meta.dot}`}
         />
         <span className="min-w-0 flex-1 truncate text-xs font-medium" title={node.session_id}>
@@ -282,13 +283,13 @@ function SpawnNodeRow({
         </Badge>
         {descendants > 0 && (
           <Badge variant="outline" className="shrink-0 text-xs text-muted-foreground">
-            {descendants} 子会话
+            {$t('components.dashboard.sections.project-spawns-panel.SpawnNodeRow.3', descendants)}
           </Badge>
         )}
         {last && (
           <span
             className="shrink-0 text-xs text-muted-foreground"
-            title={`最近活动 ${node.last_activity}`}
+            title={$t('components.dashboard.sections.project-spawns-panel.SpawnNodeRow.4', node.last_activity)}
           >
             {last}
           </span>
@@ -296,9 +297,9 @@ function SpawnNodeRow({
         {created && (
           <span
             className="shrink-0 text-xs text-muted-foreground"
-            title={`创建于 ${node.created_at}`}
+            title={$t('components.dashboard.sections.project-spawns-panel.SpawnNodeRow.5', node.created_at)}
           >
-            创建 {created}
+            {$t('components.dashboard.sections.project-spawns-panel.SpawnNodeRow.6', created)}
           </span>
         )}
         <Button
@@ -308,7 +309,7 @@ function SpawnNodeRow({
           onClick={onToggleMessages}
           className="min-h-11 shrink-0 gap-1 text-xs"
         >
-          <MessageSquare className="h-3.5 w-3.5" /> 消息
+          <MessageSquare className="h-3.5 w-3.5" />{$t('components.dashboard.sections.project-spawns-panel.SpawnNodeRow.7')}
         </Button>
       </div>
 
@@ -319,7 +320,7 @@ function SpawnNodeRow({
         >
           {tools.length > 0 && (
             <>
-              <span className="text-xs text-muted-foreground">工具白名单</span>
+              <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.project-spawns-panel.SpawnNodeRow.8')}</span>
               {tools.map((tool) => (
                 <Badge key={`tool-${tool}`} variant="outline" className="text-xs">
                   {tool}
@@ -329,7 +330,7 @@ function SpawnNodeRow({
           )}
           {skills.length > 0 && (
             <>
-              <span className="ml-2 text-xs text-muted-foreground">技能白名单</span>
+              <span className="ml-2 text-xs text-muted-foreground">{$t('components.dashboard.sections.project-spawns-panel.SpawnNodeRow.9')}</span>
               {skills.map((skill) => (
                 <Badge
                   key={`skill-${skill}`}
@@ -386,7 +387,7 @@ function SpawnWorkerGroup({
         onKeyDown={activationKeyDown(toggleOpen)}
         aria-expanded={open}
         aria-controls={bodyId}
-        aria-label={`展开或收起 ${group.worker}`}
+        aria-label={$t('components.dashboard.sections.project-spawns-panel.SpawnWorkerGroup.1', group.worker)}
         className="flex min-h-11 w-full min-w-0 flex-wrap items-center gap-1.5 text-left"
       >
         {open ? (
@@ -402,7 +403,7 @@ function SpawnWorkerGroup({
       </button>
       <div id={bodyId} hidden={!open}>
         {rows.length === 0 ? (
-          <p className="pl-1 text-xs text-muted-foreground">该 Worker 暂无子会话</p>
+          <p className="pl-1 text-xs text-muted-foreground">{$t('components.dashboard.sections.project-spawns-panel.SpawnWorkerGroup.2')}</p>
         ) : (
           rows.map(({ node, depth, hasChildren }) => (
             <SpawnNodeRow
@@ -462,18 +463,18 @@ export function ProjectSpawnsPanel({
       : null;
   const subtitle =
     state.kind === 'loading'
-      ? '加载中…'
+      ? $t('components.dashboard.sections.project-spawns-panel.ProjectSpawnsPanel.1')
       : state.kind === 'error'
-        ? '加载失败'
+        ? $t('components.dashboard.sections.project-spawns-panel.ProjectSpawnsPanel.2')
         : total
-          ? `按 Worker 分组 · 共 ${total} 个`
-          : '暂无子会话';
+          ? $t('components.dashboard.sections.project-spawns-panel.ProjectSpawnsPanel.3', total)
+          : $t('components.dashboard.sections.project-spawns-panel.ProjectSpawnsPanel.4');
 
   let body: ReactNode = null;
   if (state.kind === 'loading') {
     body = (
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Loader2 className="h-3 w-3 animate-spin" /> 加载中…
+        <Loader2 className="h-3 w-3 animate-spin" />{$t('components.dashboard.sections.project-spawns-panel.ProjectSpawnsPanel.5')}
       </p>
     );
   } else if (state.kind === 'error') {
@@ -485,7 +486,7 @@ export function ProjectSpawnsPanel({
           onClick={() => setTick((v) => v + 1)}
           className="min-h-11 text-xs"
         >
-          加载失败 · 重试
+          {$t('components.dashboard.sections.project-spawns-panel.ProjectSpawnsPanel.6')}
         </Button>
         {state.message && (
           <span className="min-w-0 break-words text-xs text-muted-foreground">
@@ -495,7 +496,7 @@ export function ProjectSpawnsPanel({
       </div>
     );
   } else if (state.workers.length === 0) {
-    body = <p className="text-xs text-muted-foreground">暂无子会话</p>;
+    body = <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.project-spawns-panel.ProjectSpawnsPanel.7')}</p>;
   } else {
     body = (
       <ScrollArea className="max-h-[420px] w-full">
@@ -518,7 +519,7 @@ export function ProjectSpawnsPanel({
             onKeyDown={activationKeyDown(toggleOpen)}
             aria-expanded={open}
             aria-controls={bodyId}
-            aria-label="展开或收起子会话"
+            aria-label={$t('components.dashboard.sections.project-spawns-panel.ProjectSpawnsPanel.8')}
             className="flex min-h-11 w-full min-w-0 flex-wrap items-center gap-1.5 text-left"
           >
             {open ? (
@@ -527,7 +528,7 @@ export function ProjectSpawnsPanel({
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             )}
             <Users className="h-4 w-4 shrink-0" aria-hidden />
-            <span>子会话</span>
+            <span>{$t('components.dashboard.sections.project-spawns-panel.ProjectSpawnsPanel.9')}</span>
             {total !== null && total > 0 && (
               <Badge variant="outline" className="text-xs">
                 {total}
@@ -540,8 +541,8 @@ export function ProjectSpawnsPanel({
           <Button
             variant="ghost"
             size="icon"
-            aria-label="刷新子会话"
-            title="刷新子会话"
+            aria-label={$t('components.dashboard.sections.project-spawns-panel.ProjectSpawnsPanel.10')}
+            title={$t('components.dashboard.sections.project-spawns-panel.ProjectSpawnsPanel.11')}
             onClick={(event) => {
               event.stopPropagation();
               setTick((v) => v + 1);

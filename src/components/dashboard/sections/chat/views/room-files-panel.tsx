@@ -26,6 +26,7 @@ import { matrixProxyFetch } from '@/lib/matrix-write';
 
 // 敏感过滤共享定义（知识库 v2 server 侧同款，见 lib/sensitive-files）
 import { SENSITIVE_PATTERNS } from '@/lib/sensitive-files';
+import { $t, getLocale } from '@/lib/i18n';
 
 function isSafe(key: string): boolean {
   return !SENSITIVE_PATTERNS.some((p) => p.test(key));
@@ -72,7 +73,7 @@ function extractFilesFromMessages(
     })
     .map((m) => ({
       eventId: m.event_id,
-      filename: (m.content?.body as string) || m.content?.url?.split('/').pop() || '文件',
+      filename: (m.content?.body as string) || m.content?.url?.split('/').pop() || $t('components.dashboard.sections.chat.views.room-files-panel.extractFilesFromMessages.1'),
       mimetype: m.content?.info?.mimetype || 'application/octet-stream',
       size: m.content?.info?.size || 0,
       timestamp: m.origin_server_ts,
@@ -100,7 +101,7 @@ async function fetchRoomFiles(homeserver: string, roomId: string): Promise<RoomF
     `/api/matrix/rooms/${encodeURIComponent(roomId)}/messages?dir=b&limit=200`,
     { method: 'GET' },
   );
-  if (!res.ok) throw new Error(`获取房间消息失败: ${res.status}`);
+  if (!res.ok) throw new Error($t('components.dashboard.sections.chat.views.room-files-panel.fetchRoomFiles.1', res.status));
   const data = await res.json() as RoomFilesQueryResult;
   const files = extractFilesFromMessages(homeserver, data.chunk);
   const totalSize = files.reduce((sum, f) => sum + f.size, 0);
@@ -134,7 +135,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
       form.append('file', file);
       const url = `/api/matrix/rooms/${encodeURIComponent(roomId)}/upload`;
       const res = await matrixProxyFetch(url, { method: 'POST', body: form });
-      if (!res.ok) throw new Error(`上传失败: ${res.status}`);
+      if (!res.ok) throw new Error($t('components.dashboard.sections.chat.views.room-files-panel.RoomFilesPanel.1', res.status));
       return res.json();
     },
     onSuccess: () => {
@@ -167,7 +168,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
         <CardContent className="flex items-center justify-center py-12">
           <div className="text-center text-muted-foreground">
             <Folder className="h-12 w-12 mx-auto mb-2 opacity-50" />
-            <p className="text-sm">请输入房间 ID</p>
+            <p className="text-sm">{$t('components.dashboard.sections.chat.views.room-files-panel.RoomFilesPanel.2')}</p>
           </div>
         </CardContent>
       </Card>
@@ -180,15 +181,15 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
       <div className="flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <Folder className="h-4 w-4 text-emerald-500 shrink-0" />
-          <span className="font-semibold text-xs truncate">房间文件</span>
+          <span className="font-semibold text-xs truncate">{$t('components.dashboard.sections.chat.views.room-files-panel.RoomFilesPanel.3')}</span>
           <Badge variant="secondary" className="text-xs shrink-0">
-            {safeFiles.length} 个文件
+            {$t('components.dashboard.sections.chat.views.room-files-panel.RoomFilesPanel.4', safeFiles.length)}
           </Badge>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           {lastSyncTime && (
             <span className="text-xs text-muted-foreground hidden sm:inline">
-              同步于 {lastSyncTime.toLocaleTimeString('zh-CN')}
+              {$t('components.dashboard.sections.chat.views.room-files-panel.RoomFilesPanel.5', lastSyncTime.toLocaleTimeString(getLocale()))}
             </span>
           )}
           <input
@@ -203,7 +204,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
             className="h-7 w-7"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploadMutation.isPending}
-            title="上传文件"
+            title={$t('components.dashboard.sections.chat.views.room-files-panel.RoomFilesPanel.6')}
           >
             <Upload className="h-3.5 w-3.5" />
           </Button>
@@ -225,7 +226,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
           <CardHeader className="py-2 px-3 shrink-0">
             <CardTitle className="text-sm flex items-center gap-2">
               <Folder className="h-4 w-4" />
-              文件列表
+              {$t('components.dashboard.sections.chat.views.room-files-panel.RoomFilesPanel.7')}
             </CardTitle>
           </CardHeader>
           <CardContent className="flex-1 min-h-0 p-0 overflow-hidden">
@@ -239,13 +240,13 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
               ) : error ? (
                 <div className="p-4 text-center text-sm text-red-500 flex items-center justify-center gap-2">
                   <AlertCircle className="h-4 w-4" />
-                  加载失败
+                  {$t('components.dashboard.sections.chat.views.room-files-panel.RoomFilesPanel.8')}
                 </div>
               ) : safeFiles.length === 0 ? (
                 <div className="p-6 text-center text-sm text-muted-foreground">
                   <Folder className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p>该房间暂无文件</p>
-                  <p className="mt-1 text-xs">点击上传按钮添加文件</p>
+                  <p>{$t('components.dashboard.sections.chat.views.room-files-panel.RoomFilesPanel.9')}</p>
+                  <p className="mt-1 text-xs">{$t('components.dashboard.sections.chat.views.room-files-panel.RoomFilesPanel.10')}</p>
                 </div>
               ) : (
                 <div className="py-1">
@@ -273,7 +274,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
                           href={file.downloadUrl}
                           download
                           className="shrink-0 opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-background text-muted-foreground hover:text-foreground transition-all"
-                          title="下载文件"
+                          title={$t('components.dashboard.sections.chat.views.room-files-panel.RoomFilesPanel.11')}
                           onClick={(e) => e.stopPropagation()}
                         >
                           <Download className="h-3.5 w-3.5" />
@@ -292,7 +293,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
           <CardHeader className="py-2 px-3 shrink-0">
             <CardTitle className="text-sm flex items-center gap-2">
               <FileText className="h-4 w-4" />
-              {selectedFile ? selectedFile.filename : '预览'}
+              {selectedFile ? selectedFile.filename : $t('components.dashboard.sections.chat.views.room-files-panel.RoomFilesPanel.12')}
             </CardTitle>
           </CardHeader>
           <CardContent className="flex-1 min-h-0 p-0 overflow-hidden">
@@ -302,7 +303,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
               <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
                 <div className="text-center">
                   <FileIcon className="h-12 w-12 mx-auto mb-2 opacity-30" />
-                  <p>选择文件查看预览</p>
+                  <p>{$t('components.dashboard.sections.chat.views.room-files-panel.RoomFilesPanel.13')}</p>
                 </div>
               </div>
             )}
@@ -332,7 +333,7 @@ function FilePreview({ file, expanded, onExpandChange }: { file: RoomFile; expan
           onClick={() => onExpandChange(!expanded)}
         >
           {expanded ? <Minimize2 className="h-3 w-3 mr-1" /> : <Maximize2 className="h-3 w-3 mr-1" />}
-          {expanded ? '缩小' : '放大'}
+          {expanded ? $t('components.dashboard.sections.chat.views.room-files-panel.FilePreview.1') : $t('components.dashboard.sections.chat.views.room-files-panel.FilePreview.2')}
         </Button>
       </div>
     );
@@ -347,7 +348,7 @@ function FilePreview({ file, expanded, onExpandChange }: { file: RoomFile; expan
           className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm hover:bg-primary/90"
         >
           <FileText className="h-4 w-4" />
-          下载文件
+          {$t('components.dashboard.sections.chat.views.room-files-panel.FilePreview.3')}
         </a>
       </div>
     );
@@ -356,7 +357,7 @@ function FilePreview({ file, expanded, onExpandChange }: { file: RoomFile; expan
   return (
     <div className="p-4 text-sm text-muted-foreground text-center">
       <FileIcon className="h-12 w-12 mx-auto mb-2 opacity-30" />
-      <p>无法预览此文件类型</p>
+      <p>{$t('components.dashboard.sections.chat.views.room-files-panel.FilePreview.4')}</p>
     </div>
   );
 }

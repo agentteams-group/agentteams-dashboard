@@ -13,11 +13,12 @@ import {
   mapHumanSyncStatus,
   type HumanSyncView,
 } from '@/lib/human-sync';
+import { $t, getLocale } from '@/lib/i18n';
 
 function formatTimestamp(value: string): string {
   if (!value) return '—';
   const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString('zh-CN');
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString(getLocale());
 }
 
 async function loadHumanSync(name: string): Promise<HumanSyncView> {
@@ -36,9 +37,9 @@ async function loadHumanSync(name: string): Promise<HumanSyncView> {
     if (err instanceof ApiError) {
       const degradation = classifyHumanSyncError(err.status);
       if (degradation !== 'error') return { kind: 'empty', reason: degradation };
-      return { kind: 'error', message: formatErrorMessage(err, '同步状态加载失败') };
+      return { kind: 'error', message: formatErrorMessage(err, $t('components.dashboard.sections.humans.human-sync-panel.loadHumanSync.1')) };
     }
-    return { kind: 'error', message: formatErrorMessage(err, '同步状态加载失败') };
+    return { kind: 'error', message: formatErrorMessage(err, $t('components.dashboard.sections.humans.human-sync-panel.loadHumanSync.2')) };
   }
 }
 
@@ -70,8 +71,8 @@ export function HumanSyncPanel({ humanName }: { humanName: string }) {
   return (
     <div className="pt-3" data-testid="human-sync-panel">
       <div className="flex items-center gap-2 mb-2">
-        <p className="text-muted-foreground">同步</p>
-        <Badge variant="outline" className="text-xs h-4 px-1">只读</Badge>
+        <p className="text-muted-foreground">{$t('components.dashboard.sections.humans.human-sync-panel.HumanSyncPanel.1')}</p>
+        <Badge variant="outline" className="text-xs h-4 px-1">{$t('components.dashboard.sections.humans.human-sync-panel.HumanSyncPanel.2')}</Badge>
         <Button
           variant="ghost"
           size="sm"
@@ -80,23 +81,23 @@ export function HumanSyncPanel({ humanName }: { humanName: string }) {
           disabled={isFetching}
         >
           <RefreshCw className={`w-3 h-3 mr-1 ${isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />
-          刷新
+          {$t('components.dashboard.sections.humans.human-sync-panel.HumanSyncPanel.3')}
         </Button>
       </div>
 
       {!data && (
-        <p className="text-xs text-muted-foreground">同步状态加载中…</p>
+        <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.humans.human-sync-panel.HumanSyncPanel.4')}</p>
       )}
 
       {data?.kind === 'ready' && (
         <div className="text-sm">
-          <SyncRow label="代次">{data.generation}</SyncRow>
-          <SyncRow label="更新时间">{formatTimestamp(data.updatedAt)}</SyncRow>
-          <SyncRow label="条目">
+          <SyncRow label={$t('components.dashboard.sections.humans.human-sync-panel.HumanSyncPanel.5')}>{data.generation}</SyncRow>
+          <SyncRow label={$t('components.dashboard.sections.humans.human-sync-panel.HumanSyncPanel.6')}>{formatTimestamp(data.updatedAt)}</SyncRow>
+          <SyncRow label={$t('components.dashboard.sections.humans.human-sync-panel.HumanSyncPanel.7')}>
             {data.entries}
-            {data.tombstones > 0 ? `（墓碑 ${data.tombstones}）` : ''}
+            {data.tombstones > 0 ? $t('components.dashboard.sections.humans.human-sync-panel.HumanSyncPanel.8', data.tombstones) : ''}
           </SyncRow>
-          {data.updatedBy && <SyncRow label="更新者">{data.updatedBy}</SyncRow>}
+          {data.updatedBy && <SyncRow label={$t('components.dashboard.sections.humans.human-sync-panel.HumanSyncPanel.9')}>{data.updatedBy}</SyncRow>}
           <div className="flex justify-between gap-3 py-1 border-b border-border/50">
             <span className="text-muted-foreground shrink-0">Manifest ETag</span>
             <div className="flex items-center gap-1 min-w-0 max-w-[65%]">
@@ -111,8 +112,8 @@ export function HumanSyncPanel({ humanName }: { humanName: string }) {
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <RefreshCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
           {data.reason === 'unsupported'
-            ? '当前 Controller 不支持同步状态接口（405），请升级后再查看'
-            : '暂无同步记录（客户端尚未写入 manifest）'}
+            ? $t('components.dashboard.sections.humans.human-sync-panel.HumanSyncPanel.10')
+            : $t('components.dashboard.sections.humans.human-sync-panel.HumanSyncPanel.11')}
         </p>
       )}
 
@@ -120,7 +121,7 @@ export function HumanSyncPanel({ humanName }: { humanName: string }) {
         <div className="flex items-center gap-2 text-xs text-destructive" role="alert">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span className="break-all">{data.message}</span>
-          <Button variant="ghost" size="sm" onClick={() => void refetch()}>重试</Button>
+          <Button variant="ghost" size="sm" onClick={() => void refetch()}>{$t('components.dashboard.sections.humans.human-sync-panel.HumanSyncPanel.12')}</Button>
         </div>
       )}
     </div>

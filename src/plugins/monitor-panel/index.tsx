@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Activity } from 'lucide-react';
 import type { DashboardPluginApi } from '@/lib/plugins/types';
 import { MonitorPage } from './monitor-page';
+import { $t } from '@/lib/i18n';
 
 /**
  * Example plugin: cluster monitoring panel.
@@ -68,9 +69,9 @@ function createHealthWidget(api: DashboardPluginApi) {
         <CardHeader className="pb-2">
           <CardTitle className="text-sm flex items-center gap-1.5">
             <Activity className="w-4 h-4 text-primary" />
-            集群健康概览
+            {$t('plugins.monitor-panel.index.createHealthWidget.1')}
             <Badge variant="outline" className="text-xs ml-auto">
-              插件
+              {$t('plugins.monitor-panel.index.createHealthWidget.2')}
             </Badge>
           </CardTitle>
         </CardHeader>
@@ -83,7 +84,7 @@ function createHealthWidget(api: DashboardPluginApi) {
               </div>
               <div>
                 <div className="text-xl font-bold">{status.totalTeams}</div>
-                <div className="text-xs text-muted-foreground">团队</div>
+                <div className="text-xs text-muted-foreground">{$t('plugins.monitor-panel.index.createHealthWidget.3')}</div>
               </div>
               <div>
                 <div className="text-xl font-bold">{status.totalHumans}</div>
@@ -91,7 +92,7 @@ function createHealthWidget(api: DashboardPluginApi) {
               </div>
             </div>
           ) : (
-            <p className="text-muted-foreground text-xs">加载中…</p>
+            <p className="text-muted-foreground text-xs">{$t('plugins.monitor-panel.index.createHealthWidget.4')}</p>
           )}
         </CardContent>
       </Card>
@@ -112,7 +113,7 @@ export function activate(api: DashboardPluginApi): void {
   unregisterFns.push(
     api.registerRoute({
       id: 'monitor',
-      title: '运行监控',
+      title: $t('plugins.monitor-panel.index.activate.1'),
       component: MonitorPage,
     })
   );
@@ -120,7 +121,7 @@ export function activate(api: DashboardPluginApi): void {
   unregisterFns.push(
     api.registerMenuItem({
       id: 'monitor',
-      label: '运行监控',
+      label: $t('plugins.monitor-panel.index.activate.2'),
       icon: 'activity',
       target: { type: 'plugin-route', routeId: 'monitor' },
     })
@@ -129,13 +130,13 @@ export function activate(api: DashboardPluginApi): void {
   unregisterFns.push(
     api.registerWidget({
       id: 'cluster-health',
-      title: '集群健康概览',
+      title: $t('plugins.monitor-panel.index.activate.3'),
       component: ClusterHealthWidget,
       size: 'md',
     })
   );
 
-  api.log.info('监控面板插件已激活');
+  api.log.info($t('plugins.monitor-panel.index.activate.4'));
 }
 
 export function deactivate(): void {

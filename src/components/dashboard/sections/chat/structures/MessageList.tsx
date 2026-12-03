@@ -16,6 +16,7 @@ import type { ChatExecutionControl } from '@/lib/group-execution';
 import { buildAnswerContent } from '../confirmation-reply';
 import type { WorkerSessionState } from '@/lib/worker-session-state';
 import { CHAT_COLUMN_CLASS } from '../layout';
+import { $t } from '@/lib/i18n';
 
 /**
  * System notice rendered inline in the message stream (rate-limit / send
@@ -92,15 +93,15 @@ function SystemNoticeItem({
           disabled={!canRetry}
           onClick={() => onRetry(notice)}
           className="shrink-0 inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-foreground/10 transition-colors"
-          title="重新发送"
+          title={$t('components.dashboard.sections.chat.structures.MessageList.SystemNoticeItem.1')}
         >
           <RotateCcw className="w-3 h-3" />
-          重试
+          {$t('components.dashboard.sections.chat.structures.MessageList.SystemNoticeItem.2')}
         </button>
         <button
           onClick={() => onDismiss(notice)}
           className="shrink-0 rounded p-0.5 hover:bg-foreground/10 transition-colors"
-          title="关闭"
+          title={$t('components.dashboard.sections.chat.structures.MessageList.SystemNoticeItem.3')}
         >
           <X className="w-3 h-3" />
         </button>
@@ -305,7 +306,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
     if (isFetchingNextPage) {
       return (
         <div className={`mx-auto flex w-full ${CHAT_COLUMN_CLASS} justify-center px-4 py-2`}>
-          <span className="text-xs text-muted-foreground animate-pulse">正在加载更早的消息...</span>
+          <span className="text-xs text-muted-foreground animate-pulse">{$t('components.dashboard.sections.chat.structures.MessageList.MessageList.1')}</span>
         </div>
       );
     }
@@ -316,7 +317,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
             onClick={onLoadMore}
             className="text-xs text-muted-foreground hover:text-foreground transition-colors"
           >
-            加载更早消息
+            {$t('components.dashboard.sections.chat.structures.MessageList.MessageList.2')}
           </button>
         </div>
       );
@@ -324,7 +325,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
     if (grouped.length > 0) {
       return (
         <div className={`mx-auto flex w-full ${CHAT_COLUMN_CLASS} justify-center px-4 py-2`}>
-          <span className="text-xs text-muted-foreground/60">已经到最早的消息了</span>
+          <span className="text-xs text-muted-foreground/60">{$t('components.dashboard.sections.chat.structures.MessageList.MessageList.3')}</span>
         </div>
       );
     }
@@ -374,8 +375,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
             <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
               <MessageSquare className="w-6 h-6 text-muted-foreground/60" />
             </div>
-            <p className="text-sm">还没有消息</p>
-            <p className="text-xs">发送第一条消息开始对话</p>
+            <p className="text-sm">{$t('components.dashboard.sections.chat.structures.MessageList.MessageList.4')}</p>
+            <p className="text-xs">{$t('components.dashboard.sections.chat.structures.MessageList.MessageList.5')}</p>
           </div>
         }
       />

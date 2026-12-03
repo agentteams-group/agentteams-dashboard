@@ -22,6 +22,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { useNacosConfig, useUpdateNacosConfig, useNacosSync } from '@/hooks/use-nacos-config';
 import type { NacosConfig } from '@/lib/skill-center-types';
+import { $t, getLocale } from '@/lib/i18n';
 
 interface NacosConfigDialogProps {
   open: boolean;
@@ -101,36 +102,36 @@ function NacosConfigDialogContent({ config, onOpenChange }: NacosConfigDialogCon
   return (
     <DialogContent className="sm:max-w-lg max-w-[95vw]">
         <DialogHeader>
-          <DialogTitle>Nacos 注册中心配置</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.1')}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <Label>注册中心 URL *</Label>
+            <Label>{$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.2')}</Label>
             <Input
               value={registryUrl}
               onChange={(e) => setRegistryUrl(e.target.value)}
               placeholder="nacos://host:port/namespace"
             />
             <p className="text-xs text-muted-foreground">
-              格式：nacos://host:port/namespace
+              {$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.3')}
             </p>
           </div>
 
           <div className="space-y-2">
-            <Label>显示别名</Label>
+            <Label>{$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.4')}</Label>
             <Input
               value={alias}
               onChange={(e) => setAlias(e.target.value)}
-              placeholder="例如：公司 Nacos"
+              placeholder={$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.5')}
             />
             <p className="text-xs text-muted-foreground">
-              列表中使用简短别名代替长 URL
+              {$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.6')}
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>协议</Label>
+              <Label>{$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.7')}</Label>
               <Select value={protocol} onValueChange={(v) => setProtocol(v as 'http' | 'https')}>
                 <SelectTrigger className="w-full min-w-0">
                   <SelectValue />
@@ -142,14 +143,14 @@ function NacosConfigDialogContent({ config, onOpenChange }: NacosConfigDialogCon
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>模式</Label>
+              <Label>{$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.8')}</Label>
               <Select value={mode} onValueChange={(v) => setMode(v as 'services' | 'skills')}>
                 <SelectTrigger className="w-full min-w-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="services">服务发现 (Nacos 2.x)</SelectItem>
-                  <SelectItem value="skills">Skill 注册中心 (Nacos 3.2+)</SelectItem>
+                  <SelectItem value="services">{$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.9')}</SelectItem>
+                  <SelectItem value="skills">{$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.10')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -157,20 +158,20 @@ function NacosConfigDialogContent({ config, onOpenChange }: NacosConfigDialogCon
 
           {mode === 'services' && (
             <div className="space-y-2">
-              <Label>API 路径前缀</Label>
+              <Label>{$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.11')}</Label>
               <Input
                 value={apiPrefix}
                 onChange={(e) => setApiPrefix(e.target.value)}
                 placeholder="/nacos"
               />
               <p className="text-xs text-muted-foreground">
-                默认 /nacos，某些部署为 /
+                {$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.12')}
               </p>
             </div>
           )}
 
           <div className="space-y-2">
-            <Label>命名空间</Label>
+            <Label>{$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.13')}</Label>
             <Input
               value={namespace}
               onChange={(e) => setNamespace(e.target.value)}
@@ -179,7 +180,7 @@ function NacosConfigDialogContent({ config, onOpenChange }: NacosConfigDialogCon
           </div>
 
           <div className="space-y-2">
-            <Label>用户名（可选）</Label>
+            <Label>{$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.14')}</Label>
             <Input
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -188,7 +189,7 @@ function NacosConfigDialogContent({ config, onOpenChange }: NacosConfigDialogCon
           </div>
 
           <div className="space-y-2">
-            <Label>密码（可选）</Label>
+            <Label>{$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.15')}</Label>
             <Input
               type="password"
               value={password}
@@ -200,11 +201,11 @@ function NacosConfigDialogContent({ config, onOpenChange }: NacosConfigDialogCon
           {config?.lastSyncStatus && (
             <div className="flex items-center gap-2 text-xs">
               <Badge variant={config.lastSyncStatus === 'success' ? 'secondary' : 'destructive'}>
-                {config.lastSyncStatus === 'success' ? '上次同步成功' : '上次同步失败'}
+                {config.lastSyncStatus === 'success' ? $t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.16') : $t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.17')}
               </Badge>
               {config.lastSyncAt && (
                 <span className="text-muted-foreground">
-                  {new Date(config.lastSyncAt).toLocaleString('zh-CN')}
+                  {new Date(config.lastSyncAt).toLocaleString(getLocale())}
                 </span>
               )}
             </div>
@@ -220,14 +221,14 @@ function NacosConfigDialogContent({ config, onOpenChange }: NacosConfigDialogCon
           {updateMutation.isError && (
             <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <p>{updateMutation.error?.message ?? '保存失败'}</p>
+              <p>{updateMutation.error?.message ?? $t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.18')}</p>
             </div>
           )}
         </div>
 
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={handleClose}>
-            取消
+            {$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.19')}
           </Button>
           <Button
             variant="outline"
@@ -239,18 +240,18 @@ function NacosConfigDialogContent({ config, onOpenChange }: NacosConfigDialogCon
             ) : (
               <RefreshCw className="h-4 w-4 mr-1" />
             )}
-            同步
+            {$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.20')}
           </Button>
           <Button onClick={handleSave} disabled={!isReady || updateMutation.isPending}>
             {updateMutation.isPending ? (
               <>
                 <Save className="mr-2 h-4 w-4 animate-pulse" />
-                保存中...
+                {$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.21')}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                保存
+                {$t('components.dashboard.sections.skills.nacos-config-dialog.NacosConfigDialogContent.22')}
               </>
             )}
           </Button>

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiUrl } from '@/lib/api-base';
+import { $t } from '@/lib/i18n';
 
 export interface LatestVersionInfo {
   version: string;
@@ -21,7 +22,7 @@ export function useLatestVersions() {
     queryKey: ['dashboard-latest-versions'],
     queryFn: async () => {
       const response = await fetch(apiUrl('/api/dashboard/latest-versions'));
-      if (!response.ok) throw new Error('无法获取最新版本信息');
+      if (!response.ok) throw new Error($t('hooks.use-latest-versions.useLatestVersions.1'));
       return response.json();
     },
     // Server-side fetch is cached for 1h; poll gently to pick up new releases.

@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import type { UpdateTeamRequest, WorkerResponse } from '@/lib/agentteams-api';
 import { workerPickerLabel } from '@/components/dashboard/sections/shared/member-picker';
+import { $t } from '@/lib/i18n';
 
 export type TeamEditForm = UpdateTeamRequest & { name?: string };
 
@@ -63,28 +64,28 @@ export function TeamEditDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-w-[95vw]">
         <DialogHeader>
-          <DialogTitle>编辑团队 - {teamName}</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.teams.team-edit-dialog.TeamEditDialog.1')}{teamName}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <Label>团队名称</Label>
+            <Label>{$t('components.dashboard.sections.teams.team-edit-dialog.TeamEditDialog.2')}</Label>
             <Input
               value={value.teamName || ''}
               onChange={(e) => onChange({ ...value, teamName: e.target.value })}
-              placeholder="显示名称"
+              placeholder={$t('components.dashboard.sections.teams.team-edit-dialog.TeamEditDialog.3')}
             />
           </div>
           <div className="space-y-2">
-            <Label>描述</Label>
+            <Label>{$t('components.dashboard.sections.teams.team-edit-dialog.TeamEditDialog.4')}</Label>
             <Textarea
               value={value.description || ''}
               onChange={(e) => onChange({ ...value, description: e.target.value })}
-              placeholder="团队描述"
+              placeholder={$t('components.dashboard.sections.teams.team-edit-dialog.TeamEditDialog.5')}
               rows={3}
             />
           </div>
           <div className="space-y-2">
-            <Label>Workers（从已有 Worker 选择）</Label>
+            <Label>{$t('components.dashboard.sections.teams.team-edit-dialog.TeamEditDialog.6')}</Label>
             {workerNames.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {workerNames.map((name) => (
@@ -99,7 +100,7 @@ export function TeamEditDialog({
                     {name}
                     <button
                       type="button"
-                      aria-label={`移除 ${name}`}
+                      aria-label={$t('components.dashboard.sections.teams.team-edit-dialog.TeamEditDialog.7', name)}
                       onClick={() =>
                         onChange({
                           ...value,
@@ -121,7 +122,7 @@ export function TeamEditDialog({
                 }
               >
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="选择 Worker 添加…" />
+                  <SelectValue placeholder={$t('components.dashboard.sections.teams.team-edit-dialog.TeamEditDialog.8')} />
                 </SelectTrigger>
                 <SelectContent>
                   {workerOptions.map((option) => (
@@ -133,25 +134,25 @@ export function TeamEditDialog({
               </Select>
             ) : (
               workerNames.length > 0 && (
-                <p className="text-xs text-muted-foreground">已无其他可添加的 Worker</p>
+                <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.team-edit-dialog.TeamEditDialog.9')}</p>
               )
             )}
             {missingWorkerNames.length > 0 && (
               <p className="text-xs text-red-600 dark:text-red-400">
-                以下 Worker 不存在：{missingWorkerNames.join('、')}——团队编辑不能引用不存在的 Worker（移除后保存）
+                {$t('components.dashboard.sections.teams.team-edit-dialog.TeamEditDialog.11', missingWorkerNames.join($t('components.dashboard.sections.teams.team-edit-dialog.TeamEditDialog.10')))}
               </p>
             )}
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            取消
+            {$t('components.dashboard.sections.teams.team-edit-dialog.TeamEditDialog.12')}
           </Button>
           <Button
             onClick={onSubmit}
             disabled={missingWorkerNames.length > 0 || isPending}
           >
-            {isPending ? '更新中...' : '更新'}
+            {isPending ? $t('components.dashboard.sections.teams.team-edit-dialog.TeamEditDialog.13') : $t('components.dashboard.sections.teams.team-edit-dialog.TeamEditDialog.14')}
           </Button>
         </DialogFooter>
       </DialogContent>

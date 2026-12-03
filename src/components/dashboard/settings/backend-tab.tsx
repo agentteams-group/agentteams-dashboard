@@ -70,11 +70,12 @@ import {
   REQUIRED_BACKENDS,
   type BackendName,
 } from '@/lib/backend-names';
+import { $t } from '@/lib/i18n';
 
 /** 脱敏占位（与服务端 REDACTED_SECRET 同值）：秘密字段留空 + 该槽位已有
  * 同类型凭据 → 发送 '***'，服务端按槽位继承旧秘密。 */
 const REDACTED_SECRET = '***';
-const STORED_HINT = '已保存 · 留空保持';
+const STORED_HINT = $t('components.dashboard.settings.backend-tab.STORED_HINT.1');
 
 type AuthType = 'none' | 'basic' | 'bearer';
 type SlotName = 'internal' | 'external';
@@ -227,15 +228,15 @@ function validateDraft(fields: Record<string, BackendForm>): string | null {
     if (!form) continue;
     for (const slot of ['internal', 'external'] as const) {
       const slotForm = form[slot];
-      const label = `${BACKEND_LABELS[name]} ${slot === 'internal' ? '内网' : '外网'}`;
+      const label = `${BACKEND_LABELS[name]} ${slot === 'internal' ? $t('components.dashboard.settings.backend-tab.validateDraft.1') : $t('components.dashboard.settings.backend-tab.validateDraft.2')}`;
       if (slotForm.authType === 'basic') {
-        if (!slotForm.username.trim()) return `${label}：Basic 认证需要填写用户名。`;
+        if (!slotForm.username.trim()) return $t('components.dashboard.settings.backend-tab.validateDraft.3', label);
         if (!slotForm.password && slotForm.storedType !== 'basic') {
-          return `${label}：请填写网关密码（或切回「服务自身认证」）。`;
+          return $t('components.dashboard.settings.backend-tab.validateDraft.4', label);
         }
       }
       if (slotForm.authType === 'bearer' && !slotForm.token && slotForm.storedType !== 'bearer') {
-        return `${label}：请填写网关 Bearer token（或切回「服务自身认证」）。`;
+        return $t('components.dashboard.settings.backend-tab.validateDraft.5', label);
       }
     }
   }
@@ -249,7 +250,7 @@ function RowIcon({ row }: { row: TestRow }) {
 }
 
 const AUTH_OPTIONS: Array<{ value: AuthType; label: string }> = [
-  { value: 'none', label: '服务自身认证' },
+  { value: 'none', get label() { return $t('components.dashboard.settings.backend-tab.AUTH_OPTIONS.1'); } },
   { value: 'basic', label: 'Basic' },
   { value: 'bearer', label: 'Bearer' },
 ];
@@ -333,7 +334,7 @@ export function BackendTab() {
   const runTest = useCallback(
     async (backends: Record<string, DraftAddrs>) => {
       if (Object.keys(backends).length === 0) {
-        setSaveError('请先在内部或外部地址栏填写地址，再点「测试」。');
+        setSaveError($t('components.dashboard.settings.backend-tab.BackendTab.1'));
         return;
       }
       setTesting(Object.fromEntries(Object.keys(backends).map((n) => [n, true])));
@@ -344,7 +345,7 @@ export function BackendTab() {
           body: JSON.stringify({ backends }),
         });
         if (!res.ok) {
-          setSaveError(`测试失败（HTTP ${res.status}）`);
+          setSaveError($t('components.dashboard.settings.backend-tab.BackendTab.2', res.status));
           return;
         }
         const data = (await res.json().catch(() => null)) as {
@@ -355,10 +356,10 @@ export function BackendTab() {
           setSaved(true);
           setSaveError(null);
         } else {
-          setSaveError('测试无结果返回');
+          setSaveError($t('components.dashboard.settings.backend-tab.BackendTab.3'));
         }
       } catch {
-        setSaveError('测试请求失败（网络错误）');
+        setSaveError($t('components.dashboard.settings.backend-tab.BackendTab.4'));
       } finally {
         setTesting((prev) => {
           const next = { ...prev };
@@ -373,7 +374,7 @@ export function BackendTab() {
   const handleTestBackend = (name: string) => {
     const form = fields[name];
     if (!form) {
-      setSaveError('该后端没有待测草稿地址——先在内部/外部地址栏填写后再点「测试」。');
+      setSaveError($t('components.dashboard.settings.backend-tab.handleTestBackend.1'));
       return;
     }
     // 草稿凭据随请求发送：门后的地址不带表单里刚填的 Basic/Bearer 永远 401。
@@ -427,10 +428,10 @@ export function BackendTab() {
         }
         setBanner({ switched: switchedNames, unchanged: unchangedNames });
       } else {
-        setSaveError(data?.error ?? `保存失败（HTTP ${res.status}）`);
+        setSaveError(data?.error ?? $t('components.dashboard.settings.backend-tab.handleSave.1', res.status));
       }
     } catch {
-      setSaveError('保存请求失败');
+      setSaveError($t('components.dashboard.settings.backend-tab.handleSave.2'));
     } finally {
       setSaving(false);
     }
@@ -440,7 +441,7 @@ export function BackendTab() {
     return (
       <div className="flex items-center justify-center py-12 text-muted-foreground">
         <Loader2 className="w-5 h-5 animate-spin mr-2" />
-        加载后端配置…
+        {$t('components.dashboard.settings.backend-tab.BackendTab.5')}
       </div>
     );
   }
@@ -450,12 +451,9 @@ export function BackendTab() {
   return (
     <div className="space-y-5">
       <p className="text-xs text-muted-foreground leading-relaxed">
-        地址保存在服务端配置文件（<code className="font-mono">DASHBOARD_CONFIG_FILE</code>，数据卷上），保存后立即生效。
-        解析优先级：本配置 &gt; 环境变量 &gt; 内置默认。
+        {$t('components.dashboard.settings.backend-tab.BackendTab.6')}<code className="font-mono">DASHBOARD_CONFIG_FILE</code>{$t('components.dashboard.settings.backend-tab.BackendTab.7')}
         <span className="block mt-1">
-          公网网关后的地址可选「Basic / Bearer」并填网关凭据（只存服务端，回显为已保存）；留空即保持已存凭据，切回「服务自身认证」会清除该槽位凭据。
-          有 ≥2 个地址的后端每 2 分钟自动重测、切到最快可达的（防抖：需快 100ms 且快 30% 以上才切）；
-          切换内/外网期间请求自动逐候选重试，不会掉。测试未保存的草稿不影响生效地址，测试失败也不会清掉当前生效地址。
+          {$t('components.dashboard.settings.backend-tab.BackendTab.8')}
         </span>
       </p>
 
@@ -464,13 +462,13 @@ export function BackendTab() {
           {banner.switched.map((label) => (
             <div key={`s-${label}`} className="flex items-center gap-2 text-status-done">
               <RefreshCw className="w-3 h-3" />
-              {label}：已切换到最快可达地址
+              {$t('components.dashboard.settings.backend-tab.BackendTab.9', label)}
             </div>
           ))}
           {banner.unchanged.map((label) => (
             <div key={`u-${label}`} className="flex items-center gap-2 text-muted-foreground">
               <CheckCircle2 className="w-3 h-3" />
-              {label}：当前生效地址已是最快，保持不变
+              {$t('components.dashboard.settings.backend-tab.BackendTab.10', label)}
             </div>
           ))}
         </div>
@@ -490,24 +488,24 @@ export function BackendTab() {
               <Label className="text-sm">{BACKEND_LABELS[name]}</Label>
               {missingRequired && (
                 <Badge variant="destructive" className="text-xs h-4 px-1.5">
-                  无可用地址（影响登录/数据面）
+                  {$t('components.dashboard.settings.backend-tab.BackendTab.11')}
                 </Badge>
               )}
               <Button
                 variant="outline"
                 size="sm"
                 className="ml-auto px-3 text-xs"
-                aria-label={`测试 ${BACKEND_LABELS[name]}`}
+                aria-label={$t('components.dashboard.settings.backend-tab.BackendTab.12', BACKEND_LABELS[name])}
                 onClick={() => handleTestBackend(name)}
                 disabled={isTesting || !hasAny}
               >
-                {isTesting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : '测试'}
+                {isTesting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : $t('components.dashboard.settings.backend-tab.BackendTab.13')}
               </Button>
             </div>
             {(['internal', 'external'] as const).map((slot) => {
               const slotForm = form?.[slot];
               if (!slotForm) return null;
-              const slotLabel = slot === 'internal' ? '内网' : '外网';
+              const slotLabel = slot === 'internal' ? $t('components.dashboard.settings.backend-tab.BackendTab.14') : $t('components.dashboard.settings.backend-tab.BackendTab.15');
               const keptSecret =
                 slotForm.authType !== 'none' && slotForm.storedType === slotForm.authType;
               const embeddedPrefill =
@@ -522,10 +520,10 @@ export function BackendTab() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="w-14 text-xs text-muted-foreground shrink-0">{slotLabel}</span>
                     <Input
-                      aria-label={`${BACKEND_LABELS[name]} ${slotLabel} 地址`}
+                      aria-label={$t('components.dashboard.settings.backend-tab.BackendTab.16', BACKEND_LABELS[name], slotLabel)}
                       value={slotForm.url}
                       onChange={(e) => updateSlot(name, slot, { url: e.target.value })}
-                      placeholder="http://host:port（可选，留空=用 env/内置）"
+                      placeholder={$t('components.dashboard.settings.backend-tab.BackendTab.17')}
                       className="min-w-[10rem] flex-1 text-xs"
                       spellCheck={false}
                     />
@@ -536,7 +534,7 @@ export function BackendTab() {
                       <SelectTrigger
                         size="sm"
                         className="w-32 text-xs shrink-0"
-                        aria-label={`${BACKEND_LABELS[name]} ${slotLabel} 认证方式`}
+                        aria-label={$t('components.dashboard.settings.backend-tab.BackendTab.18', BACKEND_LABELS[name], slotLabel)}
                       >
                         <SelectValue />
                       </SelectTrigger>
@@ -550,31 +548,31 @@ export function BackendTab() {
                     </Select>
                     {embeddedPrefill && (
                       <Badge variant="secondary" className="shrink-0 text-xs h-4 px-1.5">
-                        嵌入式探测
+                        {$t('components.dashboard.settings.backend-tab.BackendTab.19')}
                       </Badge>
                     )}
                     {keptSecret && (
                       <Badge variant="secondary" className="shrink-0 text-xs h-4 px-1.5">
-                        凭据已保存
+                        {$t('components.dashboard.settings.backend-tab.BackendTab.20')}
                       </Badge>
                     )}
                   </div>
                   {slotForm.authType === 'basic' && (
                     <div className="flex flex-wrap items-center gap-2 sm:pl-[4.5rem]">
                       <Input
-                        aria-label={`${BACKEND_LABELS[name]} ${slotLabel} 用户名`}
+                        aria-label={$t('components.dashboard.settings.backend-tab.BackendTab.21', BACKEND_LABELS[name], slotLabel)}
                         value={slotForm.username}
                         onChange={(e) => updateSlot(name, slot, { username: e.target.value })}
-                        placeholder="网关用户名"
+                        placeholder={$t('components.dashboard.settings.backend-tab.BackendTab.22')}
                         className="min-w-[8rem] flex-1 text-xs"
                         spellCheck={false}
                       />
                       <Input
                         type="password"
-                        aria-label={`${BACKEND_LABELS[name]} ${slotLabel} 密码`}
+                        aria-label={$t('components.dashboard.settings.backend-tab.BackendTab.23', BACKEND_LABELS[name], slotLabel)}
                         value={slotForm.password}
                         onChange={(e) => updateSlot(name, slot, { password: e.target.value })}
-                        placeholder={keptSecret ? STORED_HINT : '网关密码'}
+                        placeholder={keptSecret ? STORED_HINT : $t('components.dashboard.settings.backend-tab.BackendTab.24')}
                         className="min-w-[8rem] flex-1 text-xs"
                         spellCheck={false}
                       />
@@ -587,7 +585,7 @@ export function BackendTab() {
                         aria-label={`${BACKEND_LABELS[name]} ${slotLabel} Token`}
                         value={slotForm.token}
                         onChange={(e) => updateSlot(name, slot, { token: e.target.value })}
-                        placeholder={keptSecret ? STORED_HINT : '网关 Bearer token'}
+                        placeholder={keptSecret ? STORED_HINT : $t('components.dashboard.settings.backend-tab.BackendTab.25')}
                         className="min-w-[8rem] flex-1 text-xs"
                         spellCheck={false}
                       />
@@ -608,15 +606,14 @@ export function BackendTab() {
                 </span>
                 {effective[name] === row.url && (
                   <Badge variant="secondary" className="text-xs h-4 px-1 shrink-0">
-                    在生效
+                    {$t('components.dashboard.settings.backend-tab.BackendTab.26')}
                   </Badge>
                 )}
               </div>
             ))}
             {candidates.length > 0 && (
               <p className="pl-5 text-xs text-muted-foreground truncate">
-                当前候选顺序：{candidates.join(' → ')}
-                {effective[name] ? ` · 生效：${effective[name]}` : ''}
+                {$t('components.dashboard.settings.backend-tab.BackendTab.28', candidates.join(' → '), effective[name] ? $t('components.dashboard.settings.backend-tab.BackendTab.27', effective[name]) : '')}
               </p>
             )}
           </div>
@@ -630,11 +627,11 @@ export function BackendTab() {
           ) : (
             <Save className="w-4 h-4 mr-1" />
           )}
-          保存配置
+          {$t('components.dashboard.settings.backend-tab.BackendTab.29')}
         </Button>
         {saved && (
           <span className="text-xs text-status-done flex items-center gap-2">
-            <CheckCircle2 className="w-3.5 h-3.5" /> 已保存，立即生效
+            <CheckCircle2 className="w-3.5 h-3.5" />{$t('components.dashboard.settings.backend-tab.BackendTab.30')}
           </span>
         )}
         {saveError && <span className="text-xs text-destructive">{saveError}</span>}

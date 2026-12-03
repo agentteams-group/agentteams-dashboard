@@ -14,6 +14,7 @@ import { ArtifactLink } from './artifact-link';
 import { MetaEditorEntry } from './meta-editor';
 import { ReleaseControls } from './release-controls';
 import { TaskCancelAction } from '../task-cancel-action';
+import { $t } from '@/lib/i18n';
 
 /** One task's TaskMeta row: status/assignee/result + artifact download
  *  links (result_path + each deliverable, via the artifact proxy). */
@@ -62,7 +63,7 @@ export function TaskDetailRow({
           <span className="text-xs text-muted-foreground">{task.assigned_to}</span>
         )}
         {task.result_status && (
-          <span className="text-xs text-muted-foreground">验收：{task.result_status}</span>
+          <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.projects.task-detail.TaskDetailRow.1', task.result_status)}</span>
         )}
         {task.summary && (
           <span className="text-muted-foreground truncate max-w-[300px]" title={task.summary}>
@@ -77,7 +78,7 @@ export function TaskDetailRow({
             type="button"
             onClick={() => setExpanded((v) => !v)}
             className="text-muted-foreground hover:text-foreground transition-colors"
-            title={expanded ? '收起任务巡检详情' : '展开任务巡检详情（spec / 状态转换 / tracing）'}
+            title={expanded ? $t('components.dashboard.sections.projects.task-detail.TaskDetailRow.2') : $t('components.dashboard.sections.projects.task-detail.TaskDetailRow.3')}
           >
             <ChevronDown className={`h-3.5 w-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`} />
           </button>
@@ -87,7 +88,7 @@ export function TaskDetailRow({
         <div className="pt-1.5 mt-1.5 border-t space-y-1.5">
           {task.spec_path ? (
             <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground shrink-0">规格：</span>
+              <span className="text-xs text-muted-foreground shrink-0">{$t('components.dashboard.sections.projects.task-detail.TaskDetailRow.4')}</span>
               <ArtifactLink
                 href={getTaskArtifactUrl(projectId, task.task_id, task.spec_path)}
                 label={task.spec_path.split('/').pop() || task.spec_path}
@@ -97,7 +98,7 @@ export function TaskDetailRow({
           {history.length > 0 && (
             <div>
               <p className="text-xs text-muted-foreground mb-1">
-                状态转换（{history.length}，新→旧）
+                {$t('components.dashboard.sections.projects.task-detail.TaskDetailRow.5', history.length)}
               </p>
               <div className="space-y-0.5 max-h-40 overflow-y-auto">
                 {[...history].reverse().map((h, i) => (
@@ -110,7 +111,7 @@ export function TaskDetailRow({
                     </span>
                     <span className="text-muted-foreground shrink-0">{h.action}</span>
                     {h.actor ? (
-                      <span className="text-muted-foreground/70 shrink-0">（{h.actor}）</span>
+                      <span className="text-muted-foreground/70 shrink-0">{$t('components.dashboard.sections.projects.task-detail.TaskDetailRow.6', h.actor)}</span>
                     ) : null}
                     {h.note ? (
                       <span
@@ -126,13 +127,13 @@ export function TaskDetailRow({
             </div>
           )}
           <p className="text-xs font-mono text-muted-foreground/80 break-all">
-            tracing 过滤：agentteams.project.id={projectId} · agentteams.task.id={task.task_id}
+            {$t('components.dashboard.sections.projects.task-detail.TaskDetailRow.7', projectId, task.task_id)}
           </p>
         </div>
       )}
       {(task.result_path || deliverables.length > 0) && (
         <div className="flex items-center gap-2 flex-wrap pt-1">
-          <span className="text-xs text-muted-foreground shrink-0">产物：</span>
+          <span className="text-xs text-muted-foreground shrink-0">{$t('components.dashboard.sections.projects.task-detail.TaskDetailRow.8')}</span>
           {/* 工件三态 + 放行控制（F1.3/F3.3）：有放行历史以最新记录为准，
               否则由任务状态推导（15s 正源轮询即时反映） */}
           <ReleaseControls
@@ -146,7 +147,7 @@ export function TaskDetailRow({
           {task.result_path ? (
             <ArtifactLink
               href={getTaskArtifactUrl(projectId, task.task_id)}
-              label="结果文件"
+              label={$t('components.dashboard.sections.projects.task-detail.TaskDetailRow.9')}
               roomId={roomId}
               assignee={task.assigned_to}
             />

@@ -20,6 +20,7 @@ import { mainTasks, subtasksOf, subtaskProgress } from '@/lib/task-hierarchy';
 import { TASK_STATUS, awaitsLeaderReview, taskStatus } from '@/lib/task-status';
 import { TaskCollaborationActions } from '../../task-collaboration-actions';
 import { completedTaskDuration, TaskDetailSheet, taskMetaQuery } from '../../task-detail-sheet';
+import { $t } from '@/lib/i18n';
 
 const COMPLETE_STATUSES = new Set(['completed', 'success', 'done']);
 const ERROR_STATUSES = new Set(['failed', 'error', 'cancelled', 'canceled']);
@@ -47,7 +48,7 @@ function StepGlyph({ status }: { status?: string }) {
 }
 
 function stepLabel(step: WorkflowItem, index: number): string {
-  return step.title || step.name || step.id || `步骤 ${index + 1}`;
+  return step.title || step.name || step.id || $t('components.dashboard.sections.chat.components.RoomTasksPanel.stepLabel.1', index + 1);
 }
 
 /**
@@ -87,10 +88,10 @@ function RoomTaskCard({ task }: { task: TaskEntry }) {
         <StatusPill status={status} progress={{ total: steps.length, completed }} />
       </div>
 
-      <div className="space-y-1 text-xs text-muted-foreground"><div className="flex justify-between"><span>子任务 {completed}/{steps.length} 已完成</span><span>{steps.length ? Math.round(completed / steps.length * 100) : COMPLETE_STATUSES.has(status ?? '') ? 100 : 0}%</span></div><progress aria-label="子任务进度" max={steps.length || 1} value={steps.length ? completed : COMPLETE_STATUSES.has(status ?? '') ? 1 : 0} className="h-1.5 w-full accent-[var(--action-primary)]" /></div>
+      <div className="space-y-1 text-xs text-muted-foreground"><div className="flex justify-between"><span>{$t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomTaskCard.1', completed, steps.length)}</span><span>{steps.length ? Math.round(completed / steps.length * 100) : COMPLETE_STATUSES.has(status ?? '') ? 100 : 0}%</span></div><progress aria-label={$t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomTaskCard.2')} max={steps.length || 1} value={steps.length ? completed : COMPLETE_STATUSES.has(status ?? '') ? 1 : 0} className="h-1.5 w-full accent-[var(--action-primary)]" /></div>
 
       {steps.length > 0 ? (
-        <ul className="space-y-1" aria-label="任务节点">
+        <ul className="space-y-1" aria-label={$t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomTaskCard.3')}>
           {steps.map((step, index) => (
             <li key={step.id || `${task.runId}-${index}`} className="flex items-center gap-1.5 text-xs">
               <StepGlyph status={step.status} />
@@ -104,14 +105,14 @@ function RoomTaskCard({ task }: { task: TaskEntry }) {
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-muted-foreground">尚未同步到任务节点，等待 Agent 回执。</p>
+        <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomTaskCard.4')}</p>
       )}
 
       <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-1.5">
         <span className="min-w-0 truncate text-xs text-muted-foreground">
-          {steps.length > 0 ? `${completed}/${steps.length} 完成` : statusLabel(status)}
-          {data && <span className="ml-1 text-emerald-600 dark:text-emerald-400">已同步</span>}
-          {snapshotOnly && <span className="ml-1 text-amber-600 dark:text-amber-400">快照</span>}
+          {steps.length > 0 ? $t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomTaskCard.5', completed, steps.length) : statusLabel(status)}
+          {data && <span className="ml-1 text-emerald-600 dark:text-emerald-400">{$t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomTaskCard.6')}</span>}
+          {snapshotOnly && <span className="ml-1 text-amber-600 dark:text-amber-400">{$t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomTaskCard.7')}</span>}
         </span>
         <Button
           variant="ghost"
@@ -119,7 +120,7 @@ function RoomTaskCard({ task }: { task: TaskEntry }) {
           className="h-6 shrink-0 gap-1 px-2 text-xs"
           onClick={openProjectDetail}
         >
-          查看项目详情
+          {$t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomTaskCard.8')}
         </Button>
       </div>
     </div>
@@ -176,9 +177,9 @@ function RoomTaskCards({ data: { board, roots, snapshots } }: { data: RoomTaskDa
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
         <ListTodo className="h-8 w-8 text-muted-foreground/50" aria-hidden="true" />
-        <p className="text-xs font-medium">{board.isLoading ? '正在加载任务…' : board.degraded ? '任务暂时无法加载' : '本空间还没有关联任务'}</p>
+        <p className="text-xs font-medium">{board.isLoading ? $t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomTaskCards.1') : board.degraded ? $t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomTaskCards.2') : $t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomTaskCards.3')}</p>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          任务派发后，这里展示主任务、子任务及其执行进展。
+          {$t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomTaskCards.4')}
         </p>
       </div>
     );
@@ -221,20 +222,20 @@ function RoomBoardTaskCard({ root, tasks, onOpenDetails }: {
   const active = subtasksOf(root, tasks).filter(child => child.status === 'in_progress' || child.status === 'assigned');
   return <article aria-label={root.title} className="overflow-hidden rounded-xl border border-border/70 bg-card shadow-sm">
     <div className="space-y-3 p-3.5">
-    <div className="flex items-center gap-2"><span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><ListTodo className="size-4" /></span><span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{root.teamId || '当前会话'}</span><StatusPill status={root.status} progress={progress} /></div>
+    <div className="flex items-center gap-2"><span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><ListTodo className="size-4" /></span><span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{root.teamId || $t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomBoardTaskCard.1')}</span><StatusPill status={root.status} progress={progress} /></div>
     <h3 className="line-clamp-2 text-sm font-semibold leading-snug" title={root.title}>{root.title}</h3>
-    <p className="truncate text-xs text-muted-foreground" title={active.map(child => child.title).join('、')}>{active.length ? `当前阶段：${active.map(child => child.title).join('、')}` : awaitsLeaderReview(root.status, progress) ? '子任务已完成，等待 Leader 复核交付' : root.status === 'completed' ? '任务已验收，交付结果可在会话中查看' : `负责人：${root.assignedTo || '待分配'}`}</p>
-    <div className="space-y-2 text-xs text-muted-foreground"><div className="flex justify-between gap-2"><span>子任务 {progress.completed}/{progress.total} 已完成</span><span className="tabular-nums">{percent}%</span></div><Progress className={`h-1.5 bg-muted ${percent === 100 ? '[&_[data-slot=progress-indicator]]:bg-status-done' : '[&_[data-slot=progress-indicator]]:bg-status-running'}`} aria-label="子任务进度" value={percent} /></div>
+    <p className="truncate text-xs text-muted-foreground" title={active.map(child => child.title).join($t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomBoardTaskCard.2'))}>{active.length ? $t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomBoardTaskCard.4', active.map(child => child.title).join($t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomBoardTaskCard.3'))) : awaitsLeaderReview(root.status, progress) ? $t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomBoardTaskCard.5') : root.status === 'completed' ? $t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomBoardTaskCard.6') : $t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomBoardTaskCard.8', root.assignedTo || $t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomBoardTaskCard.7'))}</p>
+    <div className="space-y-2 text-xs text-muted-foreground"><div className="flex justify-between gap-2"><span>{$t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomBoardTaskCard.9', progress.completed, progress.total)}</span><span className="tabular-nums">{percent}%</span></div><Progress className={`h-1.5 bg-muted ${percent === 100 ? '[&_[data-slot=progress-indicator]]:bg-status-done' : '[&_[data-slot=progress-indicator]]:bg-status-running'}`} aria-label={$t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomBoardTaskCard.10')} value={percent} /></div>
     {root.status === 'completed' && (
       <p className="text-xs tabular-nums text-muted-foreground">
-        总耗时 {duration ?? (detail.isLoading ? '读取中…' : '暂无记录')}
+        {$t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomBoardTaskCard.13', duration ?? (detail.isLoading ? $t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomBoardTaskCard.11') : $t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomBoardTaskCard.12')))}
       </p>
     )}
     </div>
     <div className="border-t border-border/60 bg-muted/20 px-2.5 py-2">
       <TaskCollaborationActions task={root} tasks={tasks}>
         <Button variant="ghost" size="sm" className="text-xs" onClick={event => onOpenDetails(event.currentTarget)}>
-          查看详情
+          {$t('components.dashboard.sections.chat.components.RoomTasksPanel.RoomBoardTaskCard.14')}
         </Button>
       </TaskCollaborationActions>
     </div>

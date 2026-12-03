@@ -3,6 +3,7 @@
 import { create } from 'zustand';
 import type { useMatrixSendMessage } from '@/hooks/use-matrix';
 import { CONTROL_KEY, executionControl, type DirectExecution } from './direct-execution';
+import { $t } from '@/lib/i18n';
 
 export type QueuedMessageRequest = Parameters<ReturnType<typeof useMatrixSendMessage>['mutateAsync']>[0];
 export interface ChatQueueScope {
@@ -94,7 +95,7 @@ export async function sendQueuedMessage(
     useChatMessageQueue.setState(({ queues }) => ({ queues: { ...queues, [key]: {
       ...queues[key], sendingId: undefined,
       messages: queues[key].messages.map(item => item.id === id
-        ? { ...item, error: error instanceof Error ? error.message : '发送失败，请重试' } : item),
+        ? { ...item, error: error instanceof Error ? error.message : $t('lib.chat-message-queue.sendQueuedMessage.1') } : item),
     } } }));
     return false;
   }

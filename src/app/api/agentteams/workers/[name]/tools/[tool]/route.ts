@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getControllerUrl, proxyToAgentTeams } from '../../../../proxy-helper';
 import { enforceServerSideRbac } from '@/lib/server-auth';
 import { isValidNameSegment } from '@/lib/skill-package';
+import { $t } from '@/lib/i18n';
 
 // B6 PATCH 单工具（上游 #1255）：声明式、可重试——
 // - body = { enabled?: boolean, asyncExecution?: boolean }，至少一个；
@@ -23,10 +24,10 @@ export async function PATCH(
 ) {
   const { name, tool } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.tools.tool.route.PATCH.1') }, { status: 400 });
   }
   if (!tool || !TOOL_NAME_RE.test(tool)) {
-    return NextResponse.json({ error: '非法工具名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.tools.tool.route.PATCH.2') }, { status: 400 });
   }
   const denied = await enforceServerSideRbac(request, 'update', 'worker', name);
   if (denied) return denied;

@@ -6,6 +6,7 @@ import type { MatrixEvent } from '@/lib/matrix-api';
 import { parseRuntimeApproval, RUNTIME_APPROVAL_KEY } from './runtime-approval';
 import { APPROVAL_FEEDBACK_MARKER } from './approval-feedback';
 import { questionReceipts } from './runtime-hitl';
+import { $t } from '@/lib/i18n';
 
 export interface HitlConfirmation {
   id: string;
@@ -436,7 +437,7 @@ export function extractConfirmationFromEvent(
   if (!confirmation) return null;
 
   const payload = (confirmation.payload ?? {}) as Record<string, unknown>;
-  const toolName = asString(payload.toolName) ?? asString(payload.tool_name) ?? '未知工具';
+  const toolName = asString(payload.toolName) ?? asString(payload.tool_name) ?? $t('lib.hitl-inbox.extractConfirmationFromEvent.1');
   // #235：QwenPaw 通道审批（文本模板）带 requestId；v1 结构化块用
   // confirmation_id。两者都是「可精确绑定」的运行时请求标识。
   const confirmationId = asString(payload.confirmation_id) ?? asString(payload.requestId);

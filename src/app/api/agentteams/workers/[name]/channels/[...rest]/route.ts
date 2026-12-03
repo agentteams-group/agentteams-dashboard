@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getControllerUrl, proxyToAgentTeams } from '../../../../proxy-helper';
 import { enforceServerSideRbac } from '@/lib/server-auth';
 import { isValidNameSegment } from '@/lib/skill-package';
+import { $t } from '@/lib/i18n';
 
 // B4 worker 频道矩阵（#1219 消费，契约=方案与设计/AgentTeams/PR/1219-worker-channels-api/pr-body.md，
 // 9/14 定稿：9 端点；conflict-check（2.2.x-only 路由）当时移出，9/16 加回
@@ -48,17 +49,17 @@ export async function GET(
 ) {
   const { name, rest = [] } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.channels....rest.route.GET.1') }, { status: 400 });
   }
   for (const s of rest) {
     // types/schemas 与 ch 之外的段名也须通过字符合入（禁路径穿越/非法字符）
     if (!isValidNameSegment(s)) {
-      return NextResponse.json({ error: '非法路径段' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.agentteams.workers.name.channels....rest.route.GET.2') }, { status: 400 });
     }
   }
   const ep = resolveEndpoint(rest);
   if (!ep || ep.method !== 'GET') {
-    return NextResponse.json({ error: '不支持的端点' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.channels....rest.route.GET.3') }, { status: 400 });
   }
   const qs = request.nextUrl.search;
   const path = `/api/v1/workers/${seg(name)}/channels${rest.length ? '/' + rest.map(seg).join('/') : ''}${qs}`;
@@ -76,10 +77,10 @@ export async function PUT(
 ) {
   const { name, rest = [] } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.channels....rest.route.PUT.1') }, { status: 400 });
   }
   if (rest.length !== 1 || !isValidNameSegment(rest[0])) {
-    return NextResponse.json({ error: '不支持的端点' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.channels....rest.route.PUT.2') }, { status: 400 });
   }
   const denied = await enforceServerSideRbac(request, 'update', 'worker', name);
   if (denied) return denied;
@@ -98,14 +99,14 @@ export async function POST(
 ) {
   const { name, rest = [] } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.channels....rest.route.POST.1') }, { status: 400 });
   }
   if (rest.length !== 2 || !isValidNameSegment(rest[0]) || !isValidNameSegment(rest[1])) {
-    return NextResponse.json({ error: '非法路径段' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.channels....rest.route.POST.2') }, { status: 400 });
   }
   const ep = resolveEndpoint(rest);
   if (!ep || ep.method !== 'POST') {
-    return NextResponse.json({ error: '不支持的端点' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.channels....rest.route.POST.3') }, { status: 400 });
   }
   const denied = await enforceServerSideRbac(request, 'update', 'worker', name);
   if (denied) return denied;

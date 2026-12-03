@@ -15,6 +15,7 @@ import type {
   PluginRecord,
   Unregister,
 } from './types';
+import { $t } from '@/lib/i18n';
 
 /**
  * Plugin lifecycle orchestrator.
@@ -135,7 +136,7 @@ export class PluginManager {
     }
     if (existing) {
       throw new PluginManifestError(
-        `插件 id "${manifest.id}" 已被占用（来源不同）。请先卸载旧插件。`
+        $t('lib.plugins.manager.installFromUrl.1', manifest.id)
       );
     }
 
@@ -171,7 +172,7 @@ export class PluginManager {
     const entry = manifest.entry.dashboard;
     if (entry && !/^[a-z][a-z0-9+.-]*:/i.test(entry)) {
       throw new PluginManifestError(
-        `上传的插件入口必须是绝对 http(s) URL（当前 entry.dashboard = "${entry}"），否则无法加载插件代码。请改用「从 URL 安装」指向完整的插件地址。`
+        $t('lib.plugins.manager.installFromManifestJson.1', entry)
       );
     }
 
@@ -188,7 +189,7 @@ export class PluginManager {
     }
     if (existing) {
       throw new PluginManifestError(
-        `插件 id "${manifest.id}" 已被占用（来源不同）。请先卸载旧插件。`
+        $t('lib.plugins.manager.installFromManifestJson.2', manifest.id)
       );
     }
 
@@ -206,7 +207,7 @@ export class PluginManager {
   async activate(id: string): Promise<void> {
     const registry = usePluginRegistry.getState();
     const record = registry.records[id];
-    if (!record) throw new Error(`插件未安装: ${id}`);
+    if (!record) throw new Error($t('lib.plugins.manager.activate.1', id));
     if (record.status === 'active') return;
     if (registry.disabledIds.includes(id)) return;
     // f7-1: 并发 activate（挂起中 enable/disable→enable）的第二次调用在此挡住：
@@ -230,7 +231,7 @@ export class PluginManager {
       }
       const activator = mod.default ?? mod;
       if (typeof activator.activate !== 'function') {
-        throw new Error(`插件 ${id}: 入口模块缺少 activate() 导出`);
+        throw new Error($t('lib.plugins.manager.activate.2', id));
       }
 
       const api = createPluginApi({
@@ -253,7 +254,7 @@ export class PluginManager {
       const message = err instanceof Error ? err.message : String(err);
       usePluginRegistry.getState().updateStatus(id, 'error', message);
       pluginEventBus.emit(HOST_EVENTS.pluginError, { pluginId: id, error: message });
-      console.error(`[plugins] 插件 ${id} 激活失败:`, err);
+      console.error($t('lib.plugins.manager.activate.3', id), err);
       throw err;
     } finally {
       this.activating.delete(id);
@@ -262,11 +263,11 @@ export class PluginManager {
 
   private async loadModule(record: PluginRecord): Promise<PluginModule> {
     if (record.source.kind === 'bundled') {
-      if (!record.source.load) throw new Error(`插件 ${record.manifest.id}: bundled 来源缺少 load`);
+      if (!record.source.load) throw new Error($t('lib.plugins.manager.loadModule.1', record.manifest.id));
       return await record.source.load();
     }
     if (!record.source.manifestUrl) {
-      throw new Error(`插件 ${record.manifest.id}: url 来源缺少 manifestUrl`);
+      throw new Error($t('lib.plugins.manager.loadModule.2', record.manifest.id));
     }
     const token = this.reloadTokens.get(record.manifest.id);
     return await loadUrlPluginModule(
@@ -283,7 +284,7 @@ export class PluginManager {
       try {
         await deactivate();
       } catch (err) {
-        console.warn(`[plugins] 插件 ${id} deactivate() 出错:`, err);
+        console.warn($t('lib.plugins.manager.deactivate.1', id), err);
       }
       this.deactivateFns.delete(id);
     }
@@ -297,7 +298,7 @@ export class PluginManager {
       try {
         fn();
       } catch (err) {
-        console.warn(`[plugins] 插件 ${id} 注销扩展项出错:`, err);
+        console.warn($t('lib.plugins.manager.cleanupContributions.1', id), err);
       }
     }
     this.unregisters.delete(id);
@@ -334,10 +335,10 @@ export class PluginManager {
           { method: 'DELETE', credentials: 'same-origin' }
         );
         if (!res.ok) {
-          console.warn(`[plugins] 删除插件包 ${serverPlugin[1]} 失败: HTTP ${res.status}`);
+          console.warn($t('lib.plugins.manager.uninstall.1', serverPlugin[1], res.status));
         }
       } catch (err) {
-        console.warn(`[plugins] 删除插件包 ${serverPlugin[1]} 失败:`, err);
+        console.warn($t('lib.plugins.manager.uninstall.2', serverPlugin[1]), err);
       }
     } else if (manifestUrl) {
       registry.removeInstalledUrl(manifestUrl);
@@ -404,7 +405,7 @@ export class PluginManager {
           const previous = this.entryHashes.get(record.manifest.id);
           this.entryHashes.set(record.manifest.id, digest);
           if (previous && previous !== digest) {
-            console.warn(`[plugins] 检测到插件 ${record.manifest.id} 更新,自动热重载`);
+            console.warn($t('lib.plugins.manager.pollForChanges.1', record.manifest.id));
             await this.reload(record.manifest.id);
           }
         })

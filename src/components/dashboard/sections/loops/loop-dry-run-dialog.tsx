@@ -31,6 +31,7 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
+import { $t } from '@/lib/i18n';
 
 interface LoopDryRunDialogProps {
   definition: LoopDefinition | null;
@@ -77,7 +78,7 @@ export function LoopDryRunDialog({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-primary" aria-hidden />
-              <DialogTitle className="text-base font-semibold">循环预演仿真 (Dry Run)</DialogTitle>
+              <DialogTitle className="text-base font-semibold">{$t('components.dashboard.sections.loops.loop-dry-run-dialog.LoopDryRunDialog.1')}</DialogTitle>
             </div>
             <Badge
               variant="outline"
@@ -87,11 +88,11 @@ export function LoopDryRunDialog({
                   : 'border-red-500/40 text-red-600 bg-red-500/10'
               }
             >
-              {dryRun.reachable ? '拓扑可达 (Reachable)' : '终点不可达'}
+              {dryRun.reachable ? $t('components.dashboard.sections.loops.loop-dry-run-dialog.LoopDryRunDialog.2') : $t('components.dashboard.sections.loops.loop-dry-run-dialog.LoopDryRunDialog.3')}
             </Badge>
           </div>
           <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-            循环：<span className="font-medium text-foreground">{definition.name}</span> (v{definition.version}) · 推演执行步骤与条件分支
+            {$t('components.dashboard.sections.loops.loop-dry-run-dialog.LoopDryRunDialog.4')}<span className="font-medium text-foreground">{definition.name}</span>{$t('components.dashboard.sections.loops.loop-dry-run-dialog.LoopDryRunDialog.5', definition.version)}
           </DialogDescription>
         </DialogHeader>
 
@@ -100,7 +101,7 @@ export function LoopDryRunDialog({
             <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 space-y-1 text-xs text-amber-800 dark:text-amber-300">
               <div className="flex items-center gap-1.5 font-medium">
                 <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                <span>分支与拓扑提示：</span>
+                <span>{$t('components.dashboard.sections.loops.loop-dry-run-dialog.LoopDryRunDialog.6')}</span>
               </div>
               <ul className="list-disc pl-5 space-y-0.5">
                 {dryRun.warnings.map((w) => (
@@ -111,7 +112,7 @@ export function LoopDryRunDialog({
           )}
 
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-muted-foreground">推演执行序列（共 {dryRun.steps.length} 步）</p>
+            <p className="text-xs font-semibold text-muted-foreground">{$t('components.dashboard.sections.loops.loop-dry-run-dialog.LoopDryRunDialog.7', dryRun.steps.length)}</p>
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
@@ -121,7 +122,7 @@ export function LoopDryRunDialog({
                 onClick={handlePlaySimulation}
               >
                 <Play className="h-3 w-3" />
-                {isPlaying ? '仿真推演中...' : '开始步骤仿真'}
+                {isPlaying ? $t('components.dashboard.sections.loops.loop-dry-run-dialog.LoopDryRunDialog.8') : $t('components.dashboard.sections.loops.loop-dry-run-dialog.LoopDryRunDialog.9')}
               </Button>
               <Button
                 variant="ghost"
@@ -130,7 +131,7 @@ export function LoopDryRunDialog({
                 onClick={() => setActiveStepIndex(0)}
               >
                 <RotateCcw className="h-3 w-3" />
-                重置
+                {$t('components.dashboard.sections.loops.loop-dry-run-dialog.LoopDryRunDialog.10')}
               </Button>
             </div>
           </div>
@@ -166,7 +167,7 @@ export function LoopDryRunDialog({
                       </span>
                     )}
                     {isPassed && <CheckCircle2 className="h-3.5 w-3.5 text-status-done shrink-0" />}
-                    {isCurrent && <span className="text-xs text-primary animate-pulse font-medium">执行中</span>}
+                    {isCurrent && <span className="text-xs text-primary animate-pulse font-medium">{$t('components.dashboard.sections.loops.loop-dry-run-dialog.LoopDryRunDialog.11')}</span>}
                   </div>
                 </div>
               );
@@ -175,9 +176,9 @@ export function LoopDryRunDialog({
         </div>
 
         <div className="flex items-center justify-between border-t border-border/60 pt-3">
-          <span className="text-xs text-muted-foreground">仿真基于静态拓扑连线推导</span>
+          <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.loops.loop-dry-run-dialog.LoopDryRunDialog.12')}</span>
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-            完成查看
+            {$t('components.dashboard.sections.loops.loop-dry-run-dialog.LoopDryRunDialog.13')}
           </Button>
         </div>
       </DialogContent>

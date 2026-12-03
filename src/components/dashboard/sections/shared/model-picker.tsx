@@ -13,9 +13,10 @@
 import { useId } from 'react';
 import { Combobox } from '@/components/ui/combobox';
 import { Label } from '@/components/ui/label';
+import { $t } from '@/lib/i18n';
 
 /** 「无 Provider（在服 + 在用）」哨兵：UI 展示为无 provider（= 跟随默认/全量）。 */
-export const LOCAL_PROVIDER = '跟随默认连接';
+export const LOCAL_PROVIDER = $t('components.dashboard.sections.shared.model-picker.LOCAL_PROVIDER.1');
 
 export interface ModelPickerProps {
   /** 网关 provider 名（来自 buildModelCandidateCatalog(...).providers）。 */
@@ -72,12 +73,12 @@ export function ModelPicker({
   localProviderLabel = LOCAL_PROVIDER,
   requireProvider = false,
   disabled,
-  providerLabel = '模型连接',
-  modelLabel = '模型',
-  providerPlaceholder = '选择或输入连接名称',
-  modelPlaceholder = '选择或输入模型',
-  providerAriaLabel = '模型连接',
-  modelAriaLabel = '模型',
+  providerLabel = $t('components.dashboard.sections.shared.model-picker.ModelPicker.1'),
+  modelLabel = $t('components.dashboard.sections.shared.model-picker.ModelPicker.2'),
+  providerPlaceholder = $t('components.dashboard.sections.shared.model-picker.ModelPicker.3'),
+  modelPlaceholder = $t('components.dashboard.sections.shared.model-picker.ModelPicker.4'),
+  providerAriaLabel = $t('components.dashboard.sections.shared.model-picker.ModelPicker.5'),
+  modelAriaLabel = $t('components.dashboard.sections.shared.model-picker.ModelPicker.6'),
 }: ModelPickerProps) {
   const providerId = useId();
   const modelId = useId();

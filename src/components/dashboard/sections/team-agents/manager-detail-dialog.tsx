@@ -4,20 +4,21 @@ import type { ManagerResponse } from '@/lib/agentteams-api';
 import type { ModelSelectionOption } from '@/lib/model-catalog';
 import { ManagerDetailPanel } from '../managers/manager-detail-panel';
 import { DetailDialogShell } from './detail-dialog-shell';
+import { $t } from '@/lib/i18n';
 
 /**
  * 分区标题映射（弹窗标题 `<实体名> · <分区名>`）：与 ManagerDetailPanel /
  * Inspector 分区列表同名同义；未命中的 initialTab 回退「基本信息」。
  */
 const MANAGER_SECTION_TITLES: Record<string, string> = {
-  basic: '基本信息',
-  model: '模型',
-  prompts: '提示词',
-  skills: '技能',
+  get basic() { return $t('components.dashboard.sections.team-agents.manager-detail-dialog.MANAGER_SECTION_TITLES.1'); },
+  get model() { return $t('components.dashboard.sections.team-agents.manager-detail-dialog.MANAGER_SECTION_TITLES.2'); },
+  get prompts() { return $t('components.dashboard.sections.team-agents.manager-detail-dialog.MANAGER_SECTION_TITLES.3'); },
+  get skills() { return $t('components.dashboard.sections.team-agents.manager-detail-dialog.MANAGER_SECTION_TITLES.4'); },
   mcp: 'MCP',
-  env: '环境变量',
-  config: '运行参数',
-  logs: '日志',
+  get env() { return $t('components.dashboard.sections.team-agents.manager-detail-dialog.MANAGER_SECTION_TITLES.5'); },
+  get config() { return $t('components.dashboard.sections.team-agents.manager-detail-dialog.MANAGER_SECTION_TITLES.6'); },
+  get logs() { return $t('components.dashboard.sections.team-agents.manager-detail-dialog.MANAGER_SECTION_TITLES.7'); },
 };
 
 /**
@@ -60,7 +61,7 @@ export function ManagerDetailDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`${manager.name} · ${sectionTitle}`}
-      description="Manager 运行状态与配置详情"
+      description={$t('components.dashboard.sections.team-agents.manager-detail-dialog.ManagerDetailDialog.1')}
       bodyClassName="flex flex-col overflow-hidden"
     >
       <ManagerDetailPanel

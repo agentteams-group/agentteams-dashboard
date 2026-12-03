@@ -29,6 +29,7 @@ import {
   RUNTIME_BLOCK_PROTOCOL_VERSION,
 } from './protocol';
 import type { WorkflowPayload } from './workflow';
+import { $t } from '@/lib/i18n';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -424,7 +425,7 @@ export function parseToolGuardConfirmation(body: string): Record<string, unknown
 
   return {
     runtime: 'Tool Guard',
-    toolName: field('Tool\\s*\\/\\s*工具') || '未知工具',
+    toolName: field('Tool\\s*\\/\\s*工具') || $t('lib.a2ui.parser.parseToolGuardConfirmation.2'),
     triggeredBy: field('Triggered by\\s*\\/\\s*触发来源'),
     parameters,
     externalFiles,
@@ -509,7 +510,7 @@ export function parseRuntimeApprovalConfirmation(body: string): Record<string, u
 
   return {
     runtime: 'Tool Guard',
-    toolName: field('Tool') || '未知工具',
+    toolName: field('Tool') || $t('lib.a2ui.parser.parseRuntimeApprovalConfirmation.1'),
     ...(severity ? { severity } : {}),
     ...(findingsRaw ? { findings: Number(findingsRaw) } : {}),
     ...(riskDetails ? { riskDetails } : {}),
@@ -590,9 +591,9 @@ export interface RunEndingPayload {
 
 export function parseRunEnding(body: string): RunEndingPayload | null {
   const text = body.trim();
-  if (text === '已取消') return { kind: 'cancelled', title: '任务已取消' };
-  if (text === '处理异常') return { kind: 'failed', title: '任务异常' };
-  if (text === '已处理') return { kind: 'quiet', title: '已处理（无回复）' };
+  if (text === '已取消') return { kind: 'cancelled', title: $t('lib.a2ui.parser.parseRunEnding.1') };
+  if (text === '处理异常') return { kind: 'failed', title: $t('lib.a2ui.parser.parseRunEnding.2') };
+  if (text === '已处理') return { kind: 'quiet', title: $t('lib.a2ui.parser.parseRunEnding.3') };
   return null;
 }
 

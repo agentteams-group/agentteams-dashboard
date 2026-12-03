@@ -15,6 +15,7 @@ import {
 import type { WorkerResponse } from '@/lib/agentteams-api';
 import type { ModelSelectionOption } from '@/lib/model-catalog';
 import { WorkerDetailPanel } from './worker-detail-panel';
+import { $t } from '@/lib/i18n';
 
 type WorkerDrawerProps = {
   worker: WorkerResponse | null;
@@ -36,8 +37,8 @@ export function WorkerDrawer({ worker, onOpenChange, ...rest }: WorkerDrawerProp
         showCloseButton={false}
       >
         <DialogHeader className="sr-only">
-          <DialogTitle>Worker 详情</DialogTitle>
-          <DialogDescription>Worker 详情面板</DialogDescription>
+          <DialogTitle>{$t('components.dashboard.sections.workers.worker-drawer.WorkerDrawer.1')}</DialogTitle>
+          <DialogDescription>{$t('components.dashboard.sections.workers.worker-drawer.WorkerDrawer.2')}</DialogDescription>
         </DialogHeader>
         <WorkerDetailPanel
           key={worker.name}

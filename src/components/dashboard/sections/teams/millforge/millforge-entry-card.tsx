@@ -7,6 +7,7 @@
 
 import Image from 'next/image';
 import { ChevronRight } from 'lucide-react';
+import { $t } from '@/lib/i18n';
 
 export function MillforgeEntryCard({
   onClick,
@@ -22,7 +23,7 @@ export function MillforgeEntryCard({
       <button
         type="button"
         data-testid="millforge-card"
-        aria-label="千锻"
+        aria-label={$t('components.dashboard.sections.teams.millforge.millforge-entry-card.MillforgeEntryCard.1')}
         title={disabled ? disabledReason : undefined}
         aria-disabled={disabled || undefined}
         disabled={disabled}
@@ -43,9 +44,9 @@ export function MillforgeEntryCard({
           className="h-[30px] w-auto max-w-14 shrink-0"
         />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-xs font-semibold">千锻</span>
+          <span className="truncate text-xs font-semibold">{$t('components.dashboard.sections.teams.millforge.millforge-entry-card.MillforgeEntryCard.2')}</span>
           <span className="truncate text-xs text-muted-foreground">
-            注入 / 自定义 / 模块更新 / 历史
+            {$t('components.dashboard.sections.teams.millforge.millforge-entry-card.MillforgeEntryCard.3')}
           </span>
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

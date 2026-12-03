@@ -1,3 +1,4 @@
+import { $t } from '@/lib/i18n';
 // 工具执行安全（approval_level）Docker 数据面 —— workbench 插件同款
 // （agentteams_connector/router.py L3984-4360 移植，9/18 装验定案「照插件做」）。
 //
@@ -75,7 +76,7 @@ async function dockerFetch(
   } catch (err) {
     throw new ApprovalPlaneError(
       502,
-      `Docker 代理请求失败：${err instanceof Error ? err.message : String(err)}`,
+      $t('lib.approval-docker.dockerFetch.1', err instanceof Error ? err.message : String(err)),
     );
   }
   return { status: res.status, body: Buffer.from(await res.arrayBuffer()) };
@@ -115,13 +116,13 @@ export async function resolveAgentJsonPath(
     timeoutMs: 15_000,
   });
   if (stInspect.status === 404) {
-    throw new ApprovalPlaneError(404, `容器 ${container} 不存在（Worker 已删除或已停止）`);
+    throw new ApprovalPlaneError(404, $t('lib.approval-docker.resolveAgentJsonPath.1', container));
   }
   if (stInspect.status === 401 || stInspect.status === 403) {
-    throw new ApprovalPlaneError(stInspect.status, 'Docker 代理无权限（需 L1 管理员凭据）');
+    throw new ApprovalPlaneError(stInspect.status, $t('lib.approval-docker.resolveAgentJsonPath.2'));
   }
   if (stInspect.status !== 200) {
-    throw new ApprovalPlaneError(502, `容器探测失败（Docker API ${stInspect.status}）`);
+    throw new ApprovalPlaneError(502, $t('lib.approval-docker.resolveAgentJsonPath.3', stInspect.status));
   }
 
   const home = `/root/agentteams-fs/agents/${name}`;
@@ -143,7 +144,7 @@ export async function resolveAgentJsonPath(
       // 候选探测失败继续下一个（布局差异）
     }
   }
-  throw new ApprovalPlaneError(502, 'agent.json 候选路径均不可达（容器布局差异）');
+  throw new ApprovalPlaneError(502, $t('lib.approval-docker.resolveAgentJsonPath.4'));
 }
 
 // ── 读：archive 直读 agent.json → approval_level ───────────────────────
@@ -161,24 +162,24 @@ export async function readApprovalDocker(
     { timeoutMs: 30_000 },
   );
   if (st.status === 401 || st.status === 403) {
-    throw new ApprovalPlaneError(st.status, 'Docker 代理无权限（需 L1 管理员凭据）');
+    throw new ApprovalPlaneError(st.status, $t('lib.approval-docker.readApprovalDocker.1'));
   }
   if (st.status !== 200 && st.status !== 304) {
-    throw new ApprovalPlaneError(502, `agent.json 读取失败（Docker API ${st.status}）`);
+    throw new ApprovalPlaneError(502, $t('lib.approval-docker.readApprovalDocker.2', st.status));
   }
   const text = tarFirstFile(st.body);
   if (!text) {
-    throw new ApprovalPlaneError(502, 'agent.json archive 解析失败（tar 无文件成员）');
+    throw new ApprovalPlaneError(502, $t('lib.approval-docker.readApprovalDocker.3'));
   }
   let parsed: { approval_level?: unknown };
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new ApprovalPlaneError(502, 'agent.json 解析失败（JSON 损坏）');
+    throw new ApprovalPlaneError(502, $t('lib.approval-docker.readApprovalDocker.4'));
   }
   const level = String((parsed as { approval_level?: string }).approval_level || 'AUTO').toUpperCase();
   if (!(APPROVAL_LEVELS as readonly string[]).includes(level)) {
-    throw new ApprovalPlaneError(502, `agent.json approval_level 值异常：${level}`);
+    throw new ApprovalPlaneError(502, $t('lib.approval-docker.readApprovalDocker.5', level));
   }
   return level;
 }
@@ -222,21 +223,21 @@ async function execPythonInWorker(
     timeoutMs: 30_000,
   });
   if (stExec.status === 401 || stExec.status === 403) {
-    throw new ApprovalPlaneError(stExec.status, 'Docker 代理 exec 无权限（需 L1 管理员凭据）');
+    throw new ApprovalPlaneError(stExec.status, $t('lib.approval-docker.execPythonInWorker.1'));
   }
   if (stExec.status === 404) {
-    throw new ApprovalPlaneError(404, `容器 ${container} 不存在（Worker 已删除或已停止）`);
+    throw new ApprovalPlaneError(404, $t('lib.approval-docker.execPythonInWorker.2', container));
   }
   if (stExec.status !== 200 && stExec.status !== 201) {
-    throw new ApprovalPlaneError(502, `exec 创建失败（Docker API ${stExec.status}）`);
+    throw new ApprovalPlaneError(502, $t('lib.approval-docker.execPythonInWorker.3', stExec.status));
   }
   let execId = '';
   try {
     execId = String((JSON.parse(stExec.body.toString('utf8')) as { Id?: string }).Id ?? '');
   } catch {
-    throw new ApprovalPlaneError(502, 'exec 创建响应解析失败');
+    throw new ApprovalPlaneError(502, $t('lib.approval-docker.execPythonInWorker.4'));
   }
-  if (!execId) throw new ApprovalPlaneError(502, 'exec 创建未返回 Id');
+  if (!execId) throw new ApprovalPlaneError(502, $t('lib.approval-docker.execPythonInWorker.5'));
 
   const stStart = await dockerFetch(controllerUrl, token, `/exec/${execId}/start`, {
     method: 'POST',
@@ -244,7 +245,7 @@ async function execPythonInWorker(
     timeoutMs: 30_000,
   });
   if (stStart.status !== 200 && stStart.status !== 204) {
-    throw new ApprovalPlaneError(502, `exec 启动失败（Docker API ${stStart.status}）`);
+    throw new ApprovalPlaneError(502, $t('lib.approval-docker.execPythonInWorker.6', stStart.status));
   }
 
   // 轮询结果文件（exec stdout 被代理吞——插件实测；15s 上限）。
@@ -270,7 +271,7 @@ async function execPythonInWorker(
     }
   }
   if (!out.includes('rc=')) {
-    throw new ApprovalPlaneError(502, '容器内命令 15s 未完成（结果文件未出现）');
+    throw new ApprovalPlaneError(502, $t('lib.approval-docker.execPythonInWorker.7'));
   }
 
   // 清理临时文件（失败无害——/tmp 重启即清）。
@@ -309,7 +310,7 @@ export async function writeApprovalDocker(
   if (!first.startsWith('OK')) {
     throw new ApprovalPlaneError(
       502,
-      `容器内写入失败：${first.replace(/^ERR\s*/, '').slice(0, 200)}（worker app 不可达或版本不支持 running-config）`,
+      $t('lib.approval-docker.writeApprovalDocker.1', first.replace(/^ERR\s*/, '').slice(0, 200)),
     );
   }
   // 验证 agent.json 落地（best-effort——写回经 per-file path lock，偶发延迟时

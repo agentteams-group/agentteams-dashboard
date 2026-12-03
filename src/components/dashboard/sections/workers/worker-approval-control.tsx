@@ -18,6 +18,7 @@ import { AlertTriangle, Info, Loader2, RotateCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useWorkerApproval, APPROVAL_LEVELS, APPROVAL_LEVEL_LABELS } from '@/hooks/use-worker-approval';
+import { $t } from '@/lib/i18n';
 
 const APPROVAL_ICON: Record<string, { d: string; circle?: boolean }> = {
   STRICT: { circle: true, d: 'm4.9 4.9 14.2 14.2' }, // lucide Ban
@@ -26,16 +27,16 @@ const APPROVAL_ICON: Record<string, { d: string; circle?: boolean }> = {
   OFF: { circle: true, d: 'm9 12 2 2 4-4' }, // lucide CircleCheck
 };
 const APPROVAL_CARD_LABEL: Record<string, string> = {
-  OFF: '关闭模式',
-  AUTO: '自动模式',
-  SMART: '智能模式',
-  STRICT: '严格模式',
+  get OFF() { return $t('components.dashboard.sections.workers.worker-approval-control.APPROVAL_CARD_LABEL.1'); },
+  get AUTO() { return $t('components.dashboard.sections.workers.worker-approval-control.APPROVAL_CARD_LABEL.2'); },
+  get SMART() { return $t('components.dashboard.sections.workers.worker-approval-control.APPROVAL_CARD_LABEL.3'); },
+  get STRICT() { return $t('components.dashboard.sections.workers.worker-approval-control.APPROVAL_CARD_LABEL.4'); },
 };
 const APPROVAL_DESC: Record<string, string> = {
-  OFF: '关闭所有工具审批，所有工具自动执行',
-  AUTO: '仅被明确标记为需要审批的工具才会要求审批（默认）',
-  SMART: '低风险工具自动放行，中高风险工具需要审批',
-  STRICT: '所有工具调用都需要审批，最高安全级别',
+  get OFF() { return $t('components.dashboard.sections.workers.worker-approval-control.APPROVAL_DESC.1'); },
+  get AUTO() { return $t('components.dashboard.sections.workers.worker-approval-control.APPROVAL_DESC.2'); },
+  get SMART() { return $t('components.dashboard.sections.workers.worker-approval-control.APPROVAL_DESC.3'); },
+  get STRICT() { return $t('components.dashboard.sections.workers.worker-approval-control.APPROVAL_DESC.4'); },
 };
 const APPROVAL_COLOR: Record<string, string> = {
   OFF: '#52c41a',
@@ -77,22 +78,22 @@ export function WorkerApprovalControl({ workerName }: { workerName: string }) {
   return (
     <div className="rounded-lg border p-2.5 pt-2.5">
       <div className="mb-1.5 flex flex-wrap items-center gap-2">
-        <span className="flex items-center gap-1.5 text-xs font-semibold" title="QwenPaw 原生「工具执行安全」四模式（设置页同款）">
+        <span className="flex items-center gap-1.5 text-xs font-semibold" title={$t('components.dashboard.sections.workers.worker-approval-control.WorkerApprovalControl.1')}>
           <ApprovalLevelIcon lv="AUTO" size={15} color={APPROVAL_COLOR.AUTO} />
-          工具执行安全
+          {$t('components.dashboard.sections.workers.worker-approval-control.WorkerApprovalControl.2')}
         </span>
         <span className="flex flex-basis-full items-center gap-1 text-xs text-blue-500">
           <Info className="size-3.5 shrink-0" aria-hidden="true" />
-          配置工具调用的审批策略，控制 Agent 执行工具时的安全级别
+          {$t('components.dashboard.sections.workers.worker-approval-control.WorkerApprovalControl.3')}
         </span>
       </div>
       {loading ? (
         <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          加载工具执行安全...
+          {$t('components.dashboard.sections.workers.worker-approval-control.WorkerApprovalControl.4')}
         </div>
       ) : l2Hint ? (
-        <p className="py-2 text-xs text-amber-600">{l2HintText ?? '工具执行安全级别当前不可读（Controller 升级后自动开放）'}</p>
+        <p className="py-2 text-xs text-amber-600">{l2HintText ?? $t('components.dashboard.sections.workers.worker-approval-control.WorkerApprovalControl.5')}</p>
       ) : level ? (
         <>
           <div className="grid grid-cols-2 gap-1.5">
@@ -123,7 +124,7 @@ export function WorkerApprovalControl({ workerName }: { workerName: string }) {
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Badge variant="secondary" className="text-xs" style={{ color: APPROVAL_COLOR[level] }}>
-              当前模式: {APPROVAL_LEVEL_LABELS[level]}（{level}）
+              {$t('components.dashboard.sections.workers.worker-approval-control.WorkerApprovalControl.6', APPROVAL_LEVEL_LABELS[level], level)}
             </Badge>
             {changed && effective ? (
               <Button
@@ -135,10 +136,10 @@ export function WorkerApprovalControl({ workerName }: { workerName: string }) {
                 }}
               >
                 {saving ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
-                应用: {APPROVAL_CARD_LABEL[effective]}
+                {$t('components.dashboard.sections.workers.worker-approval-control.WorkerApprovalControl.7', APPROVAL_CARD_LABEL[effective])}
               </Button>
             ) : (
-              <span className="text-xs text-muted-foreground/60">无变更</span>
+              <span className="text-xs text-muted-foreground/60">{$t('components.dashboard.sections.workers.worker-approval-control.WorkerApprovalControl.8')}</span>
             )}
             <Button size="sm" variant="ghost" className="h-6 px-2" onClick={reload}>
               <RotateCcw className="h-3 w-3" />
@@ -148,7 +149,7 @@ export function WorkerApprovalControl({ workerName }: { workerName: string }) {
       ) : (
         <p className="flex items-center gap-1 py-2 text-xs text-destructive">
           <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-          {error ?? '该 Worker 未读到工具执行安全级别'}
+          {error ?? $t('components.dashboard.sections.workers.worker-approval-control.WorkerApprovalControl.9')}
         </p>
       )}
       {error && level && <p className="mt-1 text-xs text-destructive">{error}</p>}

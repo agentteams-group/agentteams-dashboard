@@ -22,6 +22,7 @@ import {
   type WorkerResponse,
 } from '@/lib/agentteams-api';
 import { ApiError } from '@/lib/api-error';
+import { $t } from '@/lib/i18n';
 
 /** 源 Segmented 三态（custom = custom_url 非空，kind 保持最后真实值）。 */
 export type MillforgeSourceSeg = 'github' | 'gitcode' | 'custom';
@@ -81,7 +82,7 @@ const EMPTY_SPEC: MillforgeTemplateSpec = {
  */
 export function millforgeErrorText(error: unknown): string {
   if (error instanceof ApiError && (error.status === 404 || error.status === 405)) {
-    return '控制器不支持该千锻端点（404/405）——需升级 Controller 后可用';
+    return $t('components.dashboard.sections.teams.millforge.use-millforge-core.millforgeErrorText.1');
   }
   return error instanceof Error ? error.message : String(error);
 }
@@ -102,7 +103,7 @@ export function formatCompileError(error: unknown): string {
       const stage = String(detail.stage || '');
       const message = String(detail.error || detail.detail || '');
       const tail = String(detail.stderr_tail || '').trim();
-      let out = `编译失败${stage ? `（${stage}）` : ''}${message ? `：${message}` : ''}`;
+      let out = $t('components.dashboard.sections.teams.millforge.use-millforge-core.formatCompileError.3', stage ? $t('components.dashboard.sections.teams.millforge.use-millforge-core.formatCompileError.1', stage) : '', message ? $t('components.dashboard.sections.teams.millforge.use-millforge-core.formatCompileError.2', message) : '');
       if (tail) out += `\n${tail.slice(-600)}`;
       return out;
     } catch {
@@ -290,7 +291,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
       const data = await agentteamsApi.importMillforgePack(ref.trim() || 'main');
       setImportMsg({
         ok: true,
-        text: `导入成功：${data.pack}（${data.files} 个文件，commit ${String(data.commit || '').slice(0, 7)}${data.has_compiler ? '' : '，未含编译器'}）`,
+        text: $t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.2', data.pack, data.files, String(data.commit || '').slice(0, 7), data.has_compiler ? '' : $t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.1')),
       });
       await loadPacks();
       setPack(data.pack);
@@ -337,7 +338,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
         );
         if (!domains.every((domain) => belonging.has(domain))) {
           domains = [];
-          warning = '整队组合的领域不属于所选行业——已清空 domains（可手动补选）';
+          warning = $t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.3');
         }
       }
       setComboWarning(warning);
@@ -362,7 +363,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
 
   const compileWithTemplate = useCallback(
     async (targetTeam: string): Promise<MillforgeCompileOutcome> => {
-      if (!pack) return { build: null, error: '尚未导入模板包——先选择源并导入' };
+      if (!pack) return { build: null, error: $t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.4') };
       setCompiling(true);
       setCompileError('');
       try {
@@ -393,7 +394,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
 
   const compileWithTeamJson = useCallback(
     async (targetTeam: string, teamJson: Record<string, unknown>): Promise<MillforgeCompileOutcome> => {
-      if (!pack) return { build: null, error: '尚未导入模板包——先选择源并导入' };
+      if (!pack) return { build: null, error: $t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.5') };
       setCompiling(true);
       setCompileError('');
       try {
@@ -494,7 +495,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
           if (trimmed) selected[roleId] = trimmed;
         }
         if (Object.keys(selected).length === 0) {
-          setInjectError('至少选择 1 个现有 Worker（mapping）');
+          setInjectError($t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.6'));
           return null;
         }
         // 预检：现有 SOUL 与 build 不同时先让用户确认（不静默覆盖）。
@@ -535,13 +536,13 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
       }
       const rows = createRows.filter((row) => (row.name || '').trim());
       if (rows.length === 0) {
-        setInjectError('请填写至少 1 个新建 Worker 名（create_workers）');
+        setInjectError($t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.7'));
         return null;
       }
       const invalid = rows.filter((row) => !/^[a-z0-9][a-z0-9-]{0,63}$/.test(row.name.trim()));
       if (invalid.length > 0) {
         setInjectError(
-          `Worker 名须小写字母/数字/-（≤64 字符）：${invalid.map((row) => row.name.trim()).join('、')}`,
+          $t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.9', invalid.map((row) => row.name.trim()).join($t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.8'))),
         );
         return null;
       }
@@ -581,7 +582,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
 
   const genPrompt = useCallback(async () => {
     if (!pack) {
-      setCustom((state) => ({ ...state, promptError: '尚未导入模板包——先选择源并导入' }));
+      setCustom((state) => ({ ...state, promptError: $t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.10') }));
       return;
     }
     setCustom((state) => ({ ...state, promptBusy: true, promptError: '' }));
@@ -603,11 +604,11 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
 
   const parseJson = useCallback(async () => {
     if (!pack) {
-      setCustom((state) => ({ ...state, parseError: '尚未导入模板包——先选择源并导入' }));
+      setCustom((state) => ({ ...state, parseError: $t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.11') }));
       return;
     }
     if (!(custom.jsonText || '').trim()) {
-      setCustom((state) => ({ ...state, parseError: '先粘贴 LLM 返回的 JSON 文本' }));
+      setCustom((state) => ({ ...state, parseError: $t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.12') }));
       return;
     }
     setCustom((state) => ({ ...state, parseBusy: true, parseError: '', parseResult: null }));

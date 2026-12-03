@@ -6,6 +6,7 @@ import { appendAuditEvent } from '@/lib/audit-log';
 import { readServerIdentity } from '@/lib/server-auth';
 import { isStatelessAuthMode } from '@/lib/static-mode';
 import { createHash } from 'node:crypto';
+import { $t } from '@/lib/i18n';
 
 const TIMEOUT_MS = 10000;
 // Request-layer failover (plugin catch-all parity): a transport error retries
@@ -411,7 +412,7 @@ export async function proxyToAgentTeams(
           return NextResponse.json(
             {
               message:
-                '上游返回了 HTML 页面而非 API 数据（常见原因：目标 Worker 不存在，请求被网关兜底到了控制台页面，或上游登录态失效）',
+                $t('app.api.agentteams.proxy-helper.proxyToAgentTeams.1'),
               upstream_status: res.status,
             },
             { status: 502 },
@@ -468,7 +469,7 @@ export async function proxyToAgentTeams(
   );
   return NextResponse.json(
     {
-      error: `后端地址全部不可达 (all ${targets.length} backend address(es) unreachable)`,
+      error: $t('app.api.agentteams.proxy-helper.proxyToAgentTeams.2', targets.length),
       details: failures,
     },
     { status: 502 },

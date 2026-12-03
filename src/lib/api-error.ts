@@ -1,3 +1,4 @@
+import { $t } from '@/lib/i18n';
 export class ApiError extends Error {
   readonly status: number;
   readonly endpoint: string;
@@ -26,7 +27,7 @@ export class ApiError extends Error {
 
 export class NetworkError extends ApiError {
   constructor(endpoint: string, cause?: unknown) {
-    super('网络请求失败，请检查连接', 0, endpoint, cause);
+    super($t('lib.api-error.module.1'), 0, endpoint, cause);
     this.name = 'NetworkError';
   }
 }
@@ -66,15 +67,15 @@ function errorBodyDetail(message: string): { text: string; upstreamStatus?: numb
   }
 }
 
-export function formatErrorMessage(err: unknown, fallback = '操作失败'): string {
+export function formatErrorMessage(err: unknown, fallback = $t('lib.api-error.formatErrorMessage.1')): string {
   if (err instanceof ApiError) {
     if (err.isNetworkError) return err.message;
     const { text, upstreamStatus } = errorBodyDetail(err.message);
     // 代理已改写上游 HTML 兜底时 status/upstream_status 相同；只有真正不同才标注。
     const upstream =
-      upstreamStatus && upstreamStatus !== err.status ? `（upstream ${upstreamStatus}）` : '';
+      upstreamStatus && upstreamStatus !== err.status ? $t('lib.api-error.formatErrorMessage.2', upstreamStatus) : '';
     if (err.isClientError) return `${text}${upstream}`;
-    if (err.isServerError) return `服务器错误 (${err.status}): ${text}${upstream}`;
+    if (err.isServerError) return $t('lib.api-error.formatErrorMessage.3', err.status, text, upstream);
     return `${text}${upstream}`;
   }
   if (err instanceof Error) return err.message;
@@ -99,8 +100,8 @@ export function shortErrorMessage(e: unknown): string {
  * use this helper so the 404 fallback wording stays identical.
  */
 export function loadErrorMessage(e: unknown, noun: string): string {
-  if (e instanceof ApiError && e.status === 404) return 'Controller 升级后自动生效';
-  return `${noun}：${shortErrorMessage(e)}`;
+  if (e instanceof ApiError && e.status === 404) return $t('lib.api-error.loadErrorMessage.1');
+  return $t('lib.api-error.loadErrorMessage.2', noun, shortErrorMessage(e));
 }
 
 /**
@@ -113,7 +114,7 @@ export function describeWorkerDeleteError(err: unknown, workerName: string): str
   if (err instanceof ApiError && err.status === 409) {
     const match = /member of team ([^;"\s]+)/.exec(err.message);
     if (match) {
-      return `Worker "${workerName}" 属于团队 "${match[1]}"，请先在团队详情中将其移出后再删除`;
+      return $t('lib.api-error.describeWorkerDeleteError.1', workerName, match[1]);
     }
   }
   return formatErrorMessage(err);

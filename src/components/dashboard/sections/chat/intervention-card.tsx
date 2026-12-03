@@ -20,6 +20,7 @@ import {
   type ConfirmationAnswerField,
 } from './confirmation-reply';
 import { formatInterventionTimeout, useInterventionTimeoutMs } from '@/lib/intervention-timeout';
+import { $t } from '@/lib/i18n';
 
 interface InterventionCardProps {
   sourceRoomId?: string;
@@ -75,10 +76,10 @@ export function composeAnswerText(
   const lines = questions.map((q, i) => {
     const picked = (answers.selections[i] ?? [])
       .map((id) => q.options?.find((o) => o.id === id)?.label ?? id)
-      .join('、');
+      .join($t('components.dashboard.sections.chat.intervention-card.composeAnswerText.1'));
     const free = (answers.freeText[i] ?? '').trim();
-    const answer = [picked, free].filter(Boolean).join('；') || '（未作答）';
-    return `A${i + 1}：${answer}`;
+    const answer = [picked, free].filter(Boolean).join($t('components.dashboard.sections.chat.intervention-card.composeAnswerText.2')) || $t('components.dashboard.sections.chat.intervention-card.composeAnswerText.3');
+    return $t('components.dashboard.sections.chat.intervention-card.composeAnswerText.4', i + 1, answer);
   });
   return `【干预答复】\n${lines.join('\n')}`;
 }
@@ -201,8 +202,8 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
     const timeoutRoomId = sourceRoomId ?? useRoomMetaStore.getState().activeRoomId;
     addNotification({
       type: 'warning',
-      title: '干预请求已超时',
-      message: `「${questions[page]?.question ?? payload.tool_name}」在 ${formatInterventionTimeout(timeoutMs)}内未获答复，仍在等待人工处理。`,
+      title: $t('components.dashboard.sections.chat.intervention-card.InterventionCard.1'),
+      message: $t('components.dashboard.sections.chat.intervention-card.InterventionCard.2', questions[page]?.question ?? payload.tool_name, formatInterventionTimeout(timeoutMs)),
       origin: 'system',
       ...(timeoutRoomId ? { roomId: timeoutRoomId } : {}),
     });
@@ -237,14 +238,14 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
         <h3 className="mb-2 text-sm font-medium">{questions[0].question}</h3>
         <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
           <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          {resolution?.answer === 'cancelled' ? '请求已取消' : payload.reply_format && resolution?.status === 'answered' ? 'Agent 已确认答案' : '已提交选择'}
+          {resolution?.answer === 'cancelled' ? $t('components.dashboard.sections.chat.intervention-card.InterventionCard.3') : payload.reply_format && resolution?.status === 'answered' ? $t('components.dashboard.sections.chat.intervention-card.InterventionCard.4') : $t('components.dashboard.sections.chat.intervention-card.InterventionCard.5')}
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
-          {resolution?.answer?.replace(/^【干预答复】\s*/, '').replace(/A\d+：/g, '').replace(/\n/g, '；')}
+          {resolution?.answer?.replace(/^【干预答复】\s*/, '').replace(/A\d+：/g, '').replace(/\n/g, $t('components.dashboard.sections.chat.intervention-card.InterventionCard.6'))}
         </p>
         {/* 降级可见（方案 v3 C-3）：答复进的是房间，而运行时至今没有确认通道，
             所以「已答复」不等于「任务已按所选继续跑」——这一条得写在卡上。 */}
-        <p className="mt-2 text-xs text-muted-foreground">答案已发送，等待 Agent 继续处理。</p>
+        <p className="mt-2 text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.intervention-card.InterventionCard.7')}</p>
       </div>
     );
   }
@@ -323,21 +324,21 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
     // 快捷键/互斥/分页/权限/超时/审计）不变。
     <div
       role="group"
-      aria-label="干预请求"
+      aria-label={$t('components.dashboard.sections.chat.intervention-card.InterventionCard.8')}
       tabIndex={0}
       onKeyDown={handleKeyDown}
       className={`my-2 w-full max-w-2xl overflow-hidden rounded-xl border bg-card shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${
         locked ? 'opacity-60' : ''
       }`}
     >
-      <p className="flex items-center gap-2 px-4 pt-4 text-xs text-muted-foreground"><MessageSquare className="size-3.5" aria-hidden="true" />需要你的选择</p>
+      <p className="flex items-center gap-2 px-4 pt-4 text-xs text-muted-foreground"><MessageSquare className="size-3.5" aria-hidden="true" />{$t('components.dashboard.sections.chat.intervention-card.InterventionCard.9')}</p>
       <div className="px-4 pt-2 pb-3 flex items-start justify-between gap-3">
         <h3 className="text-sm font-normal leading-6">{question.question}</h3>
         <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
           {expired && (
             <Badge variant="outline" className="text-xs gap-1 border-red-500/40 text-red-600 dark:text-red-400">
               <AlertTriangle className="h-2.5 w-2.5" aria-hidden="true" />
-              已超时
+              {$t('components.dashboard.sections.chat.intervention-card.InterventionCard.10')}
             </Badge>
           )}
         </div>
@@ -354,7 +355,7 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
               disabled={locked || forbidden}
               onChange={(event) => toggleOption(page, event.target.value)}
             >
-              <option value="" disabled>请选择团队管理员</option>
+              <option value="" disabled>{$t('components.dashboard.sections.chat.intervention-card.InterventionCard.11')}</option>
               {list.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
             </NativeSelect>
             {list.find((option) => option.id === selected[0])?.description && (
@@ -392,7 +393,7 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
                   <span className="block text-sm font-normal leading-6">
                     {displayTitles[index]}
                     {option.recommended && (
-                      <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">推荐</span>
+                      <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">{$t('components.dashboard.sections.chat.intervention-card.InterventionCard.12')}</span>
                     )}
                   </span>
                 </span>
@@ -414,7 +415,7 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
             open={detailOptions.some((option) => selected.includes(option.id))}
             className="rounded-lg bg-muted/40 px-3 py-2 text-sm"
           >
-            <summary className="cursor-pointer text-xs text-muted-foreground">选项说明</summary>
+            <summary className="cursor-pointer text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.intervention-card.InterventionCard.13')}</summary>
             <ol className="mt-3 space-y-3 text-sm font-normal leading-6">
               {detailOptions.map((option) => (
                 <li key={option.id}>
@@ -427,27 +428,27 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
         )}
 
         {payload.tool_name !== 'select_team_admin' && <div className="space-y-3 border-t border-border/60 pt-3">
-          <label className="block text-xs font-normal" htmlFor={`intervention-free-${payload.confirmation_id}`}>补充说明</label>
+          <label className="block text-xs font-normal" htmlFor={`intervention-free-${payload.confirmation_id}`}>{$t('components.dashboard.sections.chat.intervention-card.InterventionCard.14')}</label>
           <textarea
             id={`intervention-free-${payload.confirmation_id}`}
-            aria-label="自由输入"
+            aria-label={$t('components.dashboard.sections.chat.intervention-card.InterventionCard.15')}
             value={answers.freeText[page] ?? ''}
             disabled={locked || forbidden}
             onChange={(e) => setFreeText(page, e.target.value)}
             rows={2}
             className="block w-full rounded-lg border border-border/60 bg-background p-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60 resize-none"
-            placeholder="也可以直接输入你的想法…"
+            placeholder={$t('components.dashboard.sections.chat.intervention-card.InterventionCard.16')}
           />
         </div>}
 
         {forbidden ? (
-          <p className="text-xs text-muted-foreground">该提问指定由 {payload.requested_of} 答复（管理员可代答）。</p>
+          <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.intervention-card.InterventionCard.17')}{payload.requested_of}{$t('components.dashboard.sections.chat.intervention-card.InterventionCard.18')}</p>
         ) : null}
 
         {expired && (
           <p className="flex items-center gap-1 text-xs text-red-600 dark:text-red-400" role="alert">
             <Clock className="h-3 w-3" aria-hidden="true" />
-            超过 {formatInterventionTimeout(timeoutMs)}未答复，此请求已超时。请查看 Agent 的后续消息。
+            {$t('components.dashboard.sections.chat.intervention-card.InterventionCard.19', formatInterventionTimeout(timeoutMs))}
           </p>
         )}
 
@@ -459,7 +460,7 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
           <span className="flex-1" aria-hidden="true" />
           {questions.length > 1 && page > 0 && (
             <Button variant="ghost" size="sm" className="h-8 px-3 text-xs" onClick={() => setPage((p) => p - 1)} disabled={locked}>
-              上一题
+              {$t('components.dashboard.sections.chat.intervention-card.InterventionCard.20')}
             </Button>
           )}
           {!isLastPage ? (
@@ -469,7 +470,7 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
               onClick={() => setPage((p) => p + 1)}
               disabled={locked}
             >
-              下一题
+              {$t('components.dashboard.sections.chat.intervention-card.InterventionCard.21')}
             </Button>
           ) : (
             <Button
@@ -477,9 +478,9 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
               className="h-8 px-4 text-xs bg-zinc-900 text-zinc-50 hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
               onClick={submit}
               disabled={locked || forbidden || !canSubmitPage || submitting}
-              title={canSubmitPage ? '答案将以一条消息发回房间' : '请先选择选项或输入答复'}
+              title={canSubmitPage ? $t('components.dashboard.sections.chat.intervention-card.InterventionCard.22') : $t('components.dashboard.sections.chat.intervention-card.InterventionCard.23')}
             >
-              {submitting ? '提交中…' : '提交选择 ⏎'}
+              {submitting ? $t('components.dashboard.sections.chat.intervention-card.InterventionCard.24') : $t('components.dashboard.sections.chat.intervention-card.InterventionCard.25')}
             </Button>
           )}
         </div>
@@ -488,10 +489,10 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
         {sendFailed && (
           <p className="flex items-center gap-1 text-xs text-status-failed" role="alert">
             <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-            答复未写入房间，请重试（发送失败详见房间底部提示）
+            {$t('components.dashboard.sections.chat.intervention-card.InterventionCard.26')}
           </p>
         )}
-        <p className="text-xs text-muted-foreground/70">提交后可在对话中查看 Agent 的后续回复。</p>
+        <p className="text-xs text-muted-foreground/70">{$t('components.dashboard.sections.chat.intervention-card.InterventionCard.27')}</p>
       </div>
     </div>
   );

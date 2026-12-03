@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
 import { ListTodo, Users, FolderTree, MessagesSquare } from 'lucide-react';
 import type { RoomContextTab } from './RoomContextPanel';
+import { $t } from '@/lib/i18n';
 
 const tabs = [
-  { id: 'tasks', label: '任务', icon: ListTodo },
-  { id: 'members', label: '成员', icon: Users },
-  { id: 'files', label: '文件', icon: FolderTree },
-  { id: 'thread', label: '话题', icon: MessagesSquare },
+  { id: 'tasks', get label() { return $t('components.dashboard.sections.chat.components.RoomContextTabs.tabs.1'); }, icon: ListTodo },
+  { id: 'members', get label() { return $t('components.dashboard.sections.chat.components.RoomContextTabs.tabs.2'); }, icon: Users },
+  { id: 'files', get label() { return $t('components.dashboard.sections.chat.components.RoomContextTabs.tabs.3'); }, icon: FolderTree },
+  { id: 'thread', get label() { return $t('components.dashboard.sections.chat.components.RoomContextTabs.tabs.4'); }, icon: MessagesSquare },
 ] as const;
 
 export function RoomContextTabs({ activeTab, onTabChange, showMembers = true, showTasks = true, vertical = false, memberCount = 0, threadCount = 0, taskCount, children }: {
@@ -21,7 +22,7 @@ export function RoomContextTabs({ activeTab, onTabChange, showMembers = true, sh
   children?: ReactNode;
 }) {
   const entries = tabs.filter(tab => (showMembers || tab.id !== 'members') && (showTasks || tab.id !== 'tasks'));
-  return <nav aria-label="会话资料" className={vertical ? 'flex w-full flex-col items-center gap-2 py-2' : 'flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border px-2 py-1.5 custom-scrollbar'}>
+  return <nav aria-label={$t('components.dashboard.sections.chat.components.RoomContextTabs.RoomContextTabs.1')} className={vertical ? 'flex w-full flex-col items-center gap-2 py-2' : 'flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border px-2 py-1.5 custom-scrollbar'}>
     {entries.map(tab => {
       const Icon = tab.icon;
       const count = tab.id === 'members' ? memberCount : tab.id === 'thread' ? threadCount : 0;

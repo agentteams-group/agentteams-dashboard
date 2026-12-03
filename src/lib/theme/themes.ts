@@ -1,4 +1,5 @@
 import type { ThemeDefinition } from './types';
+import { $t } from '@/lib/i18n';
 
 /**
  * Built-in themes.
@@ -14,28 +15,28 @@ export const BUILTIN_THEMES: ThemeDefinition[] = [
   {
     id: 'light',
     name: 'Light',
-    nameZh: '冷灰白',
+    get nameZh() { return $t('lib.theme.themes.BUILTIN_THEMES.1'); },
     base: 'light',
     builtin: true,
   },
   {
     id: 'dark',
     name: 'Dark',
-    nameZh: '深石墨',
+    get nameZh() { return $t('lib.theme.themes.BUILTIN_THEMES.2'); },
     base: 'dark',
     builtin: true,
   },
   {
     id: 'high-contrast',
     name: 'High Contrast',
-    nameZh: '高对比度',
+    get nameZh() { return $t('lib.theme.themes.BUILTIN_THEMES.3'); },
     base: 'dark',
     builtin: true,
   },
   {
     id: 'warm',
     name: 'Warm White',
-    nameZh: '暖白',
+    get nameZh() { return $t('lib.theme.themes.BUILTIN_THEMES.4'); },
     base: 'light',
     builtin: true,
   },

@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { $t } from '@/lib/i18n';
 
 /**
  * Dashboard plugin system — public contracts.
@@ -22,11 +23,11 @@ export const EXTENSION_POINTS = [
 export type ExtensionPointId = (typeof EXTENSION_POINTS)[number];
 
 export const EXTENSION_POINT_LABELS: Record<ExtensionPointId, string> = {
-  'sidebar-menu': '侧边栏菜单',
-  route: '独立页面',
-  'dashboard-widget': '仪表盘组件',
-  'detail-panel': '详情面板区块',
-  toolbar: '工具栏按钮',
+  get 'sidebar-menu'() { return $t('lib.plugins.types.EXTENSION_POINT_LABELS.1'); },
+  get route() { return $t('lib.plugins.types.EXTENSION_POINT_LABELS.2'); },
+  get 'dashboard-widget'() { return $t('lib.plugins.types.EXTENSION_POINT_LABELS.3'); },
+  get 'detail-panel'() { return $t('lib.plugins.types.EXTENSION_POINT_LABELS.4'); },
+  get toolbar() { return $t('lib.plugins.types.EXTENSION_POINT_LABELS.5'); },
 };
 
 // ────────────────────────────────────────────

@@ -3,6 +3,7 @@
 import { Component, type ReactNode } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { $t } from '@/lib/i18n';
 
 /**
  * Error boundary isolating a single plugin contribution.
@@ -33,7 +34,7 @@ export class PluginErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error): void {
-    console.error(`[plugins] 插件 ${this.props.pluginId} 渲染出错:`, error);
+    console.error($t('components.plugins.plugin-error-boundary.componentDidCatch.1', this.props.pluginId), error);
   }
 
   render() {
@@ -45,7 +46,7 @@ export class PluginErrorBoundary extends Component<Props, State> {
       return (
         <span className="inline-flex items-center gap-1 text-xs text-destructive">
           <AlertTriangle className="w-3 h-3" />
-          插件「{label}」加载失败
+          {$t('components.plugins.plugin-error-boundary.render.1', label)}
         </span>
       );
     }
@@ -56,7 +57,7 @@ export class PluginErrorBoundary extends Component<Props, State> {
         data-plugin-error={this.props.pluginId}
       >
         <AlertTriangle className="w-6 h-6 text-destructive" />
-        <p className="text-sm font-medium">插件「{label}」渲染失败</p>
+        <p className="text-sm font-medium">{$t('components.plugins.plugin-error-boundary.render.2', label)}</p>
         <p className="text-xs text-muted-foreground font-mono break-all max-w-md text-center">
           {this.state.error?.message}
         </p>
@@ -66,7 +67,7 @@ export class PluginErrorBoundary extends Component<Props, State> {
           onClick={() => this.setState({ hasError: false, error: null })}
         >
           <RefreshCw className="w-3.5 h-3.5 mr-1" />
-          重试
+          {$t('components.plugins.plugin-error-boundary.render.3')}
         </Button>
       </div>
     );

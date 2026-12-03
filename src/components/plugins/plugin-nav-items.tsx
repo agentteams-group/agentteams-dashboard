@@ -8,6 +8,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { $t } from '@/lib/i18n';
 
 /**
  * Extension point host: sidebar menu items contributed by plugins.
@@ -40,7 +41,7 @@ export function PluginNavItems({ activeSection, collapsed, onNavClick, excludePl
     <div data-testid="plugin-nav-group">
       {!collapsed && (
         <div className="px-4 py-2 text-xs font-semibold text-muted-foreground/70 uppercase tracking-wider">
-          插件
+          {$t('components.plugins.plugin-nav-items.PluginNavItems.1')}
         </div>
       )}
       {items.map(({ pluginId, contribution }) => {

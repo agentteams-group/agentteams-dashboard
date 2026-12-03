@@ -4,6 +4,7 @@ import * as React from 'react';
 import { X } from 'lucide-react';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { $t } from '@/lib/i18n';
 
 /**
  * 团队/Agent 工作台详情大弹窗壳（R2）。
@@ -55,7 +56,7 @@ export function DetailDialogShell({
           <DialogTitle className="min-w-0 flex-1 truncate text-base leading-none">{title}</DialogTitle>
           <DialogDescription className="sr-only">{description ?? title}</DialogDescription>
           <DialogClose
-            aria-label="关闭"
+            aria-label={$t('components.dashboard.sections.team-agents.detail-dialog-shell.DetailDialogShell.1')}
             className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <X className="size-5" aria-hidden="true" />

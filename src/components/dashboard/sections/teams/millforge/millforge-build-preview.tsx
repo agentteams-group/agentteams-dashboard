@@ -9,15 +9,16 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { MillforgeBuildResult } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 function copyText(text: string) {
   try {
     void navigator.clipboard?.writeText(text).then(
-      () => toast.success('已复制'),
-      () => toast.info('复制失败，请手动选择'),
+      () => toast.success($t('components.dashboard.sections.teams.millforge.millforge-build-preview.copyText.1')),
+      () => toast.info($t('components.dashboard.sections.teams.millforge.millforge-build-preview.copyText.2')),
     );
   } catch {
-    toast.info('复制失败，请手动选择');
+    toast.info($t('components.dashboard.sections.teams.millforge.millforge-build-preview.copyText.3'));
   }
 }
 
@@ -31,7 +32,7 @@ export function MillforgeBuildPreview({ build }: { build: MillforgeBuildResult }
           {build.roles.map((role) => (
             <TabsTrigger key={role.role} value={role.role} className="h-8 px-2 text-xs">
               <span className="font-mono">{role.role}</span>
-              <span className="text-muted-foreground">（{role.kind}）</span>
+              <span className="text-muted-foreground">{$t('components.dashboard.sections.teams.millforge.millforge-build-preview.MillforgeBuildPreview.1', role.kind)}</span>
             </TabsTrigger>
           ))}
         </TabsList>
@@ -39,26 +40,26 @@ export function MillforgeBuildPreview({ build }: { build: MillforgeBuildResult }
           <TabsContent key={role.role} value={role.role} className="space-y-2 pt-2">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className={role.budget_ok ? 'font-bold' : 'font-bold text-destructive'}>
-                {role.lines} / {role.budget} 行
+                {$t('components.dashboard.sections.teams.millforge.millforge-build-preview.MillforgeBuildPreview.2', role.lines, role.budget)}
               </span>
               {role.budget_ok ? (
                 <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="size-3" aria-hidden="true" />
-                  预算内
+                  {$t('components.dashboard.sections.teams.millforge.millforge-build-preview.MillforgeBuildPreview.3')}
                 </span>
               ) : (
                 <span
                   className="inline-flex items-center gap-1 text-destructive"
-                  title="超支：行数超出预算（须回模板层减片段或提预算走人审，否则不可注入）"
+                  title={$t('components.dashboard.sections.teams.millforge.millforge-build-preview.MillforgeBuildPreview.4')}
                 >
                   <XCircle className="size-3" aria-hidden="true" />
-                  超支
+                  {$t('components.dashboard.sections.teams.millforge.millforge-build-preview.MillforgeBuildPreview.5')}
                 </span>
               )}
               <button
                 type="button"
                 className="inline-flex items-center gap-1 font-mono text-muted-foreground hover:text-foreground"
-                title="点击复制完整 sha256"
+                title={$t('components.dashboard.sections.teams.millforge.millforge-build-preview.MillforgeBuildPreview.6')}
                 onClick={() => copyText(role.soul_sha256)}
               >
                 <Copy className="size-3" aria-hidden="true" />
@@ -83,7 +84,7 @@ export function MillforgeBuildPreview({ build }: { build: MillforgeBuildResult }
 
       <div className="space-y-1">
         <p className="text-xs font-semibold text-muted-foreground">
-          fragments 清单（{build.fragments.length}）
+          {$t('components.dashboard.sections.teams.millforge.millforge-build-preview.MillforgeBuildPreview.7', build.fragments.length)}
         </p>
         {build.fragments.length > 0 ? (
           <div className="flex flex-wrap gap-1">
@@ -94,10 +95,10 @@ export function MillforgeBuildPreview({ build }: { build: MillforgeBuildResult }
             ))}
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">（无）</p>
+          <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.millforge.millforge-build-preview.MillforgeBuildPreview.8')}</p>
         )}
         <p className="text-xs font-semibold text-muted-foreground">
-          spawn-specs 清单（{build.spawn_specs.length}）
+          {$t('components.dashboard.sections.teams.millforge.millforge-build-preview.MillforgeBuildPreview.9', build.spawn_specs.length)}
         </p>
         {build.spawn_specs.length > 0 ? (
           <div className="flex flex-wrap gap-1">
@@ -108,7 +109,7 @@ export function MillforgeBuildPreview({ build }: { build: MillforgeBuildResult }
             ))}
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">（无）</p>
+          <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.millforge.millforge-build-preview.MillforgeBuildPreview.10')}</p>
         )}
       </div>
     </div>

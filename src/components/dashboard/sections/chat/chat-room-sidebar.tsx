@@ -3,6 +3,7 @@
 import { useSyncExternalStore, useState, useCallback, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { MessageSquare, PanelLeftClose, Search, Inbox as InboxIcon, Check, X, AlertCircle, Clock3, LayoutList, ListFilter, ChevronRight } from 'lucide-react';
+import { $t } from '@/lib/i18n';
 
 /** Element-style resizable room list: drag the right edge to change width. */
 const SIDEBAR_DEFAULT_W = 264;
@@ -80,10 +81,10 @@ const SORT_KEY = 'chat-sidebar-sort';
 type SortMode = 'workspace' | 'time' | 'type';
 type KindFilter = 'all' | 'space' | 'group' | 'dm';
 const KIND_LABELS: Record<KindFilter, string> = {
-  all: '全部',
-  space: '空间',
-  group: '群组',
-  dm: '私聊',
+  get all() { return $t('components.dashboard.sections.chat.chat-room-sidebar.KIND_LABELS.1'); },
+  get space() { return $t('components.dashboard.sections.chat.chat-room-sidebar.KIND_LABELS.2'); },
+  get group() { return $t('components.dashboard.sections.chat.chat-room-sidebar.KIND_LABELS.3'); },
+  get dm() { return $t('components.dashboard.sections.chat.chat-room-sidebar.KIND_LABELS.4'); },
 };
 function readSortStore(): SortMode {
   try {
@@ -190,10 +191,10 @@ export function InviteInbox() {
     <div className="mx-1.5 mb-1.5 rounded-md border border-sky-500/30 bg-sky-500/5 p-1.5">
       <p className="flex items-center gap-1 px-1 py-1 text-xs font-semibold tracking-wide text-sky-600 dark:text-sky-400">
         <InboxIcon className="w-3 h-3" />
-        待接受的邀请 {list.length}
+        {$t('components.dashboard.sections.chat.chat-room-sidebar.InviteInbox.1', list.length)}
       </p>
       {list.length === 0 ? (
-        <p className="px-2 py-1 text-xs text-muted-foreground">没有待处理的邀请</p>
+        <p className="px-2 py-1 text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.chat-room-sidebar.InviteInbox.2')}</p>
       ) : (
         list.map((inv) => {
           const err = errors[inv.roomId];
@@ -204,7 +205,7 @@ export function InviteInbox() {
                 {inv.roomName || inv.roomId}
               </div>
               <div className="text-xs text-muted-foreground truncate">
-                来自 {shortUserId(inv.sender) || inv.sender}
+                {$t('components.dashboard.sections.chat.chat-room-sidebar.InviteInbox.3', shortUserId(inv.sender) || inv.sender)}
               </div>
               {err && (
                 <div className="mt-1 flex items-start gap-1 text-xs text-destructive">
@@ -221,7 +222,7 @@ export function InviteInbox() {
                   onClick={() => void callJoin(inv)}
                 >
                   <Check className="w-3 h-3" />
-                  接受
+                  {$t('components.dashboard.sections.chat.chat-room-sidebar.InviteInbox.4')}
                 </Button>
                 <Button
                   size="sm"
@@ -231,7 +232,7 @@ export function InviteInbox() {
                   onClick={() => void callLeave(inv)}
                 >
                   <X className="w-3 h-3" />
-                  拒绝
+                  {$t('components.dashboard.sections.chat.chat-room-sidebar.InviteInbox.5')}
                 </Button>
               </div>
             </div>
@@ -253,7 +254,7 @@ export function ChatRoomSidebar({
   footer,
   attention,
   attentionPending,
-  title = '协作空间',
+  title = $t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.1'),
   showInvites = true,
   teamList = false,
   embedded = false,
@@ -352,7 +353,7 @@ export function ChatRoomSidebar({
       {!embedded && <div
         role="separator"
         aria-orientation="vertical"
-        aria-label="调整会话列表宽度"
+        aria-label={$t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.2')}
         aria-valuemin={SIDEBAR_MIN_W}
         aria-valuemax={SIDEBAR_MAX_W}
         aria-valuenow={Math.round(width)}
@@ -379,8 +380,8 @@ export function ChatRoomSidebar({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                aria-label="房间分类"
-                title={`房间分类：${KIND_LABELS[kindFilter]}`}
+                aria-label={$t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.3')}
+                title={$t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.4', KIND_LABELS[kindFilter])}
                 className="flex h-8 cursor-pointer items-center gap-1 rounded px-1.5 text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground"
               >
                 <ListFilter className="h-3.5 w-3.5" aria-hidden="true" />
@@ -404,15 +405,15 @@ export function ChatRoomSidebar({
           </DropdownMenu>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-8" aria-label="会话排列">
+              <Button variant="ghost" size="icon" className="size-8" aria-label={$t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.5')}>
                 {sortMode === 'time' ? <Clock3 className="size-4" /> : <LayoutList className="size-4" />}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuRadioGroup value={sortMode} onValueChange={value => changeSort(value as SortMode)}>
-                <DropdownMenuRadioItem value="workspace">按团队分组</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="time">按最近消息</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="type">按房间类型</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="workspace">{$t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.6')}</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="time">{$t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.7')}</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="type">{$t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.8')}</DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu></>}
@@ -420,7 +421,7 @@ export function ChatRoomSidebar({
             type="button"
             className="flex size-8 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
             onClick={onCollapse}
-            title="隐藏会话列表"
+            title={$t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.9')}
           >
             <PanelLeftClose className="w-3.5 h-3.5" />
           </button>
@@ -433,7 +434,7 @@ export function ChatRoomSidebar({
             aria-hidden="true"
           />
           <Input
-            placeholder={teamList ? '搜索团队…' : '搜索对话…'}
+            placeholder={teamList ? $t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.10') : $t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.11')}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             className="h-7 pl-7 text-xs bg-background/70 rounded-md"
@@ -449,37 +450,37 @@ export function ChatRoomSidebar({
         ) : filtered.length === 0 ? (
           <div className="text-center py-8">
             <MessageSquare className="w-8 h-8 text-muted-foreground mx-auto mb-2" aria-hidden="true" />
-            <p className="text-xs text-muted-foreground">{teamList ? '暂无已加入的团队' : '暂无对话'}</p>
+            <p className="text-xs text-muted-foreground">{teamList ? $t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.12') : $t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.13')}</p>
             <p className="text-xs text-muted-foreground mt-1">
-              {teamList ? '加入团队后，即可在这里进入协作群聊' : isLoggedIn
-                ? '创建 Agent 或团队后，对话会自动显示在这里'
-                : '连接对话后，即可查看 Agent、团队及项目的协作记录'}
+              {teamList ? $t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.14') : isLoggedIn
+                ? $t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.15')
+                : $t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.16')}
             </p>
           </div>
         ) : (
           teamList ? filtered.map(renderRoom) : sortMode === 'workspace' ? (
             <div className="space-y-4">
-              {sections.operations.length > 0 && <section aria-label="平台助手">{sections.operations.map(renderRoom)}</section>}
-              {sections.teams.length > 0 && <section aria-label="我的团队" className="space-y-1">
-                <p className="px-2 py-1 text-xs font-medium text-muted-foreground">我的团队</p>
+              {sections.operations.length > 0 && <section aria-label={$t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.17')}>{sections.operations.map(renderRoom)}</section>}
+              {sections.teams.length > 0 && <section aria-label={$t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.18')} className="space-y-1">
+                <p className="px-2 py-1 text-xs font-medium text-muted-foreground">{$t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.19')}</p>
                 {sections.teams.map(team => {
                   const selected = team.rooms.some(room => room.id === selectedRoomId);
                   const expanded = Boolean(filter) || !(collapsedTeams[team.id] ?? !selected);
                   const assistant = team.rooms.find(room => room.agentRole === 'leader') ?? team.rooms[0];
                   return <div key={team.id}>
-                    <button type="button" aria-expanded={expanded} aria-label={`${expanded ? '收起' : '展开'}团队：${team.name}`} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary" onClick={() => setCollapsedTeams(current => ({ ...current, [team.id]: expanded }))}>
+                    <button type="button" aria-expanded={expanded} aria-label={$t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.22', expanded ? $t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.20') : $t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.21'), team.name)} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary" onClick={() => setCollapsedTeams(current => ({ ...current, [team.id]: expanded }))}>
                       <ChevronRight className={`size-4 shrink-0 text-muted-foreground transition-transform ${expanded ? 'rotate-90' : ''}`} />
-                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{team.name}{assistant.teamRole && <span className="ml-2 text-xs font-normal text-muted-foreground">{assistant.teamRole === 'admin' ? '管理员' : '成员'}</span>}</span><TaskAttention counts={attention?.[assistant.id]} pending={attentionPending} /></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{team.name}{assistant.teamRole && <span className="ml-2 text-xs font-normal text-muted-foreground">{assistant.teamRole === 'admin' ? $t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.23') : $t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.24')}</span>}</span><TaskAttention counts={attention?.[assistant.id]} pending={attentionPending} /></span>
                     </button>
                     {expanded && <div className="ml-2 border-l border-border pl-1">{team.rooms.map(renderRoom)}</div>}
                   </div>;
                 })}
               </section>}
-              {sections.projects.length > 0 && <section aria-label="项目群" className="space-y-1">
-                <p className="px-2 py-1 text-xs font-medium text-muted-foreground">项目群</p>
+              {sections.projects.length > 0 && <section aria-label={$t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.25')} className="space-y-1">
+                <p className="px-2 py-1 text-xs font-medium text-muted-foreground">{$t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.26')}</p>
                 {sections.projects.map(renderRoom)}
               </section>}
-              {sections.other.length > 0 && <section aria-label="其他对话"><p className="px-2 py-1 text-xs font-medium text-muted-foreground">其他对话</p>{sections.other.map(renderRoom)}</section>}
+              {sections.other.length > 0 && <section aria-label={$t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.27')}><p className="px-2 py-1 text-xs font-medium text-muted-foreground">{$t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.28')}</p>{sections.other.map(renderRoom)}</section>}
             </div>
           ) : sortMode === 'time' ? timeOrdered.map(renderRoom) : groups.map(group => (
             <section key={group.type} className="mb-1.5">
@@ -495,8 +496,8 @@ export function ChatRoomSidebar({
             <div className={`w-2 h-2 shrink-0 rounded-full ${isLoggedIn ? 'animate-pulse bg-emerald-500' : 'bg-amber-500'}`} />
             <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
               {isLoggedIn
-                ? `已登录: ${shortId}`
-                : '未连接 · 暂时只能查看对话列表'}
+                ? $t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.29', shortId)
+                : $t('components.dashboard.sections.chat.chat-room-sidebar.ChatRoomSidebar.30')}
             </p>
           </div>
         )}

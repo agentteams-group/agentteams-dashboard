@@ -54,6 +54,7 @@ import {
   formatCodingRunInstant,
   parseCodingRunTime,
 } from '@/lib/coding-runs';
+import { $t } from '@/lib/i18n';
 
 export function CodingRunsSection() {
   const { data: runs, isLoading, isFetching, error, refetch } = useCodingRuns();
@@ -78,7 +79,7 @@ export function CodingRunsSection() {
       setDetail(d);
       setRawLog(text);
     } catch (err) {
-      setDetailError(err instanceof Error ? err.message : '读取失败');
+      setDetailError(err instanceof Error ? err.message : $t('components.dashboard.sections.coding-runs-section.CodingRunsSection.1'));
     } finally {
       setDetailLoading(false);
     }
@@ -89,7 +90,7 @@ export function CodingRunsSection() {
   return (
     <div className="space-y-4">
       <SectionHeader
-        title="编码执行记录"
+        title={$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.2')}
         onRefresh={() => void refetch()}
         isRefreshing={isFetching}
       />
@@ -97,35 +98,35 @@ export function CodingRunsSection() {
       {isLoading ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          加载编码执行记录…
+          {$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.3')}
         </div>
       ) : notDeployed ? (
         <div className="flex items-center gap-2 rounded-md border border-border/60 p-4 text-sm text-muted-foreground">
           <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          当前 Controller 版本未提供编码执行记录（升级后自动开放）。
+          {$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.4')}
         </div>
       ) : error ? (
         <div className="flex items-center gap-2 rounded-md border border-red-200 p-4 text-sm text-red-600 dark:border-red-900 dark:text-red-400">
           <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {error instanceof Error ? error.message : '加载失败'}
+          {error instanceof Error ? error.message : $t('components.dashboard.sections.coding-runs-section.CodingRunsSection.5')}
         </div>
       ) : !runs || runs.length === 0 ? (
-        <SectionEmptyState icon={FileText} title="暂无编码执行记录。" />
+        <SectionEmptyState icon={FileText} title={$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.6')} />
       ) : (
         <div className="overflow-x-auto rounded-md border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>时间</TableHead>
-                <TableHead>任务</TableHead>
-                <TableHead>团队</TableHead>
+                <TableHead>{$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.7')}</TableHead>
+                <TableHead>{$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.8')}</TableHead>
+                <TableHead>{$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.9')}</TableHead>
                 <TableHead>CLI</TableHead>
                 <TableHead>Worker</TableHead>
-                <TableHead>状态</TableHead>
-                <TableHead>退出码</TableHead>
-                <TableHead>大小</TableHead>
-                <TableHead>执行记录</TableHead>
-                <TableHead className="text-right">操作</TableHead>
+                <TableHead>{$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.10')}</TableHead>
+                <TableHead>{$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.11')}</TableHead>
+                <TableHead>{$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.12')}</TableHead>
+                <TableHead>{$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.13')}</TableHead>
+                <TableHead className="text-right">{$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.14')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -136,7 +137,7 @@ export function CodingRunsSection() {
                     title={
                       run.started_at
                         ? undefined
-                        : '由 run 文件名推导（容器本地时间，非 UTC）'
+                        : $t('components.dashboard.sections.coding-runs-section.CodingRunsSection.15')
                     }
                   >
                     {runTime(run)}
@@ -167,7 +168,7 @@ export function CodingRunsSection() {
                       onClick={() => void openRun(run)}
                     >
                       <FileText className="mr-1 h-3 w-3" aria-hidden="true" />
-                      查看日志
+                      {$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.16')}
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -195,7 +196,7 @@ export function CodingRunsSection() {
             {detailLoading ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                读取详情…
+                {$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.17')}
               </div>
             ) : detailError ? (
               <p className="text-sm text-red-600 dark:text-red-400">{detailError}</p>
@@ -204,7 +205,7 @@ export function CodingRunsSection() {
                 {detail && <RunMetaBlock detail={detail} />}
                 {detail?.input.prompt_available && detail.input.prompt && (
                   <section className="space-y-1">
-                    <h3 className="text-xs font-medium text-muted-foreground">输入（Prompt）</h3>
+                    <h3 className="text-xs font-medium text-muted-foreground">{$t('components.dashboard.sections.coding-runs-section.CodingRunsSection.18')}</h3>
                     <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-md border bg-muted/20 p-3 font-mono text-xs">
                       {detail.input.prompt}
                     </pre>
@@ -212,7 +213,7 @@ export function CodingRunsSection() {
                 )}
                 <section className="space-y-1">
                   <h3 className="text-xs font-medium text-muted-foreground">
-                    {detail ? '输出（原始日志）' : '原始日志'}
+                    {detail ? $t('components.dashboard.sections.coding-runs-section.CodingRunsSection.19') : $t('components.dashboard.sections.coding-runs-section.CodingRunsSection.20')}
                   </h3>
                   <pre className="whitespace-pre-wrap break-all rounded-md border bg-muted/20 p-3 font-mono text-xs">
                     {rawLog ?? ''}
@@ -248,19 +249,19 @@ function RunMetaBlock({ detail }: { detail: CodingRunDetail }) {
   if (meta.cli) rows.push({ label: 'CLI', value: meta.cli });
   if (meta.worker) rows.push({ label: 'Worker', value: meta.worker });
   if (meta.runner) rows.push({ label: 'Runner', value: meta.runner });
-  if (meta.status) rows.push({ label: '状态', value: CODING_RUN_STATUS_META[meta.status].label });
-  if (meta.exit_code !== undefined) rows.push({ label: '退出码', value: String(meta.exit_code) });
-  if (meta.timeout_secs !== undefined) rows.push({ label: '超时上限', value: `${meta.timeout_secs}s` });
-  if (meta.started_at) rows.push({ label: '开始', value: formatCodingRunInstant(meta.started_at) });
-  if (meta.ended_at) rows.push({ label: '结束', value: formatCodingRunInstant(meta.ended_at) });
-  if (meta.log_bytes !== undefined) rows.push({ label: '日志大小', value: formatBytes(meta.log_bytes) });
+  if (meta.status) rows.push({ label: $t('components.dashboard.sections.coding-runs-section.RunMetaBlock.1'), value: CODING_RUN_STATUS_META[meta.status].label });
+  if (meta.exit_code !== undefined) rows.push({ label: $t('components.dashboard.sections.coding-runs-section.RunMetaBlock.2'), value: String(meta.exit_code) });
+  if (meta.timeout_secs !== undefined) rows.push({ label: $t('components.dashboard.sections.coding-runs-section.RunMetaBlock.3'), value: `${meta.timeout_secs}s` });
+  if (meta.started_at) rows.push({ label: $t('components.dashboard.sections.coding-runs-section.RunMetaBlock.4'), value: formatCodingRunInstant(meta.started_at) });
+  if (meta.ended_at) rows.push({ label: $t('components.dashboard.sections.coding-runs-section.RunMetaBlock.5'), value: formatCodingRunInstant(meta.ended_at) });
+  if (meta.log_bytes !== undefined) rows.push({ label: $t('components.dashboard.sections.coding-runs-section.RunMetaBlock.6'), value: formatBytes(meta.log_bytes) });
   if (output.status && !meta.status) {
-    rows.push({ label: '状态', value: CODING_RUN_STATUS_META[output.status].label });
+    rows.push({ label: $t('components.dashboard.sections.coding-runs-section.RunMetaBlock.7'), value: CODING_RUN_STATUS_META[output.status].label });
   }
   if (rows.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
-        该执行记录无结构化元数据（旧 run 或上游未记录）。
+        {$t('components.dashboard.sections.coding-runs-section.RunMetaBlock.8')}
       </p>
     );
   }

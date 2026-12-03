@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Paperclip } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
+import { $t } from '@/lib/i18n';
 
 /** Worker SOUL 行数预算（设计约束 v2.39.2：Worker ≤150 行）——超了提示不阻断，与插件一致。 */
 export const WORKER_SOUL_LINE_BUDGET = 150;
@@ -15,7 +16,7 @@ export const WORKER_SOUL_LINE_BUDGET = 150;
 export function SoulField({
   value,
   onChange,
-  placeholder = 'Worker 人格描述（可选）',
+  placeholder = $t('components.dashboard.sections.shared.soul-field.SoulField.1'),
   rows = 3,
 }: {
   value: string;
@@ -30,20 +31,20 @@ export function SoulField({
 
   const handleFile = (file: File) => {
     if (!/\.(md|txt)$/i.test(file.name)) {
-      setFileError('仅支持 .md / .txt 文件');
+      setFileError($t('components.dashboard.sections.shared.soul-field.handleFile.1'));
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       const text = typeof reader.result === 'string' ? reader.result : '';
       if (!text) {
-        setFileError('文件读取为空，已忽略');
+        setFileError($t('components.dashboard.sections.shared.soul-field.handleFile.2'));
         return;
       }
       setFileError(null);
       onChange(text);
     };
-    reader.onerror = () => setFileError('文件读取失败，请手动粘贴');
+    reader.onerror = () => setFileError($t('components.dashboard.sections.shared.soul-field.handleFile.3'));
     reader.readAsText(file);
   };
 
@@ -78,11 +79,11 @@ export function SoulField({
           onClick={() => fileRef.current?.click()}
         >
           <Paperclip className="h-3 w-3 mr-1" aria-hidden="true" />
-          上传 SOUL 文件（.md/.txt）
+          {$t('components.dashboard.sections.shared.soul-field.SoulField.2')}
         </Button>
         {lineCount > WORKER_SOUL_LINE_BUDGET && (
           <span className="text-xs text-amber-600 dark:text-amber-400">
-            SOUL 建议 ≤{WORKER_SOUL_LINE_BUDGET} 行（当前 {lineCount} 行）
+            {$t('components.dashboard.sections.shared.soul-field.SoulField.3', WORKER_SOUL_LINE_BUDGET, lineCount)}
           </span>
         )}
         {fileError && <span className="text-xs text-red-600 dark:text-red-400">{fileError}</span>}

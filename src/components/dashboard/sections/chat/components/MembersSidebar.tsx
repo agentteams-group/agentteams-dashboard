@@ -5,6 +5,7 @@ import { WorkerSessionCornerDot } from '@/components/worker-session-dot';
 import { useHumanNames, useRuntimeMap } from '../runtime-map-context';
 import type { RoomMember } from '@/hooks/use-matrix';
 import type { WorkerSessionState } from '@/lib/worker-session-state';
+import { $t } from '@/lib/i18n';
 
 interface MembersPanelProps {
   roomMembers: RoomMember[];
@@ -18,7 +19,7 @@ export function MembersPanel({ roomMembers, senderStatusMap }: MembersPanelProps
   return (
     <div className="flex h-full min-h-0 flex-col">
       <p className="shrink-0 px-3 py-2 text-xs font-semibold tracking-wide text-muted-foreground">
-        成员 ({roomMembers.length})
+        {$t('components.dashboard.sections.chat.components.MembersSidebar.MembersPanel.1', roomMembers.length)}
       </p>
       <div className="flex-1 space-y-0.5 overflow-y-auto custom-scrollbar p-2 pt-0">
         {roomMembers.map((member) => {
@@ -33,7 +34,7 @@ export function MembersPanel({ roomMembers, senderStatusMap }: MembersPanelProps
               onClick={() => {
                 navigator.clipboard.writeText(member.userId);
               }}
-              title="点击复制用户ID"
+              title={$t('components.dashboard.sections.chat.components.MembersSidebar.MembersPanel.2')}
             >
               <span className="relative inline-flex shrink-0">
                 <AccountAvatar kind={workerName ? 'agent' : 'human'} name={workerName || humanNames[member.userId] || member.userId.split(':')[0].replace(/^@/, '')}

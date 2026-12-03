@@ -2,6 +2,7 @@
 
 import { FileIcon } from 'lucide-react';
 import type { FileRef } from '@/lib/file-refs';
+import { $t } from '@/lib/i18n';
 
 function formatSize(size?: number): string | null {
   if (size === undefined) return null;
@@ -26,8 +27,8 @@ export function FileRefChips({ refs, className }: { refs: FileRef[]; className?:
             <FileIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             <div className="min-w-0">
               <p className="break-all font-medium">{ref.name}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">{[ref.workspace ? `${ref.workspace.kind === 'team' ? '团队' : 'Worker'} · ${ref.workspace.ownerName}` : '工作空间引用', size].filter(Boolean).join(' · ')}</p>
-              <details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer">查看路径</summary><p className="mt-1 break-all font-mono">{ref.key}</p></details>
+              <p className="mt-0.5 text-xs text-muted-foreground">{[ref.workspace ? `${ref.workspace.kind === 'team' ? $t('components.dashboard.sections.chat.views.file-ref-chips.FileRefChips.1') : 'Worker'} · ${ref.workspace.ownerName}` : $t('components.dashboard.sections.chat.views.file-ref-chips.FileRefChips.2'), size].filter(Boolean).join(' · ')}</p>
+              <details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer">{$t('components.dashboard.sections.chat.views.file-ref-chips.FileRefChips.3')}</summary><p className="mt-1 break-all font-mono">{ref.key}</p></details>
             </div>
           </div>
         );

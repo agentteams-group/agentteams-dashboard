@@ -28,6 +28,7 @@ import {
   buildModelCandidateCatalog,
   type ModelSelectionOption,
 } from '@/lib/model-catalog';
+import { $t } from '@/lib/i18n';
 
 function resolveProviderHint(
   model: string,
@@ -101,9 +102,9 @@ export function ManagerModelDialog({
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
       <DialogContent onOpenAutoFocus={event => event.preventDefault()} className="max-w-[95vw] sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>编辑基础配置 - {managerName}</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.managers.manager-model-dialog.ManagerModelDialog.1', managerName)}</DialogTitle>
           <DialogDescription>
-            选择模型连接、模型和运行时。
+            {$t('components.dashboard.sections.managers.manager-model-dialog.ManagerModelDialog.2')}
           </DialogDescription>
         </DialogHeader>
 
@@ -115,9 +116,9 @@ export function ManagerModelDialog({
             model={draft}
             modelsByProvider={providerCatalog.modelsByProvider}
             allModels={providerCatalog.models}
-            modelPlaceholder="例如 team-chat"
+            modelPlaceholder={$t('components.dashboard.sections.managers.manager-model-dialog.ManagerModelDialog.3')}
             providerPlaceholder={
-              providerHint ? `当前连接：${providerHint}` : '选择或输入连接名称'
+              providerHint ? $t('components.dashboard.sections.managers.manager-model-dialog.ManagerModelDialog.4', providerHint) : $t('components.dashboard.sections.managers.manager-model-dialog.ManagerModelDialog.5')
             }
             onChange={(nextProvider, nextModel) => {
               const providerChanged = nextProvider.trim() !== provider.trim();
@@ -138,25 +139,25 @@ export function ManagerModelDialog({
           />
           <AgentApprovalMode value={draftApprovalMode} disabled={saving} onChange={setDraftApprovalMode} />
           <div className="space-y-2">
-            <Label>运行时</Label>
+            <Label>{$t('components.dashboard.sections.managers.manager-model-dialog.ManagerModelDialog.6')}</Label>
             <Select value={draftRuntime} onValueChange={(next) => { setDraftRuntime(next); setDraftImage(""); }}>
-              <SelectTrigger aria-label="运行时"><SelectValue placeholder="选择运行时" /></SelectTrigger>
+              <SelectTrigger aria-label={$t('components.dashboard.sections.managers.manager-model-dialog.ManagerModelDialog.7')}><SelectValue placeholder={$t('components.dashboard.sections.managers.manager-model-dialog.ManagerModelDialog.8')} /></SelectTrigger>
               <SelectContent>{CREATABLE_MANAGER_RUNTIMES.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
             </Select>
           </div>
-          <div className="space-y-2"><Label htmlFor="manager-image">镜像</Label><Input id="manager-image" value={draftImage} onChange={event => setDraftImage(event.target.value)} placeholder="容器镜像地址（可选）" /></div>
+          <div className="space-y-2"><Label htmlFor="manager-image">{$t('components.dashboard.sections.managers.manager-model-dialog.ManagerModelDialog.9')}</Label><Input id="manager-image" value={draftImage} onChange={event => setDraftImage(event.target.value)} placeholder={$t('components.dashboard.sections.managers.manager-model-dialog.ManagerModelDialog.10')} /></div>
           <p className="text-xs text-muted-foreground">
-            模型名称默认与模型 ID 相同，也可以使用连接中配置的调用别名。请选择当前助手使用的连接。
+            {$t('components.dashboard.sections.managers.manager-model-dialog.ManagerModelDialog.11')}
           </p>
 
           <p className="rounded-md border border-dashed p-2 text-xs text-muted-foreground">
-            子代理模型目前沿用运行时配置，此处仅修改主模型。
+            {$t('components.dashboard.sections.managers.manager-model-dialog.ManagerModelDialog.12')}
           </p>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={onCancel}>
-            取消
+            {$t('components.dashboard.sections.managers.manager-model-dialog.ManagerModelDialog.13')}
           </Button>
           <Button
             disabled={!changed || saving || modelInvalid || !draftRuntime}
@@ -167,10 +168,10 @@ export function ManagerModelDialog({
             {saving ? (
               <>
                 <Loader2 className="mr-1 size-3.5 animate-spin" aria-hidden="true" />
-                保存中…
+                {$t('components.dashboard.sections.managers.manager-model-dialog.ManagerModelDialog.14')}
               </>
             ) : (
-              '保存'
+              $t('components.dashboard.sections.managers.manager-model-dialog.ManagerModelDialog.15')
             )}
           </Button>
         </DialogFooter>

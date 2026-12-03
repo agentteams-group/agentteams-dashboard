@@ -11,6 +11,7 @@ import {
   readApprovalDocker,
   writeApprovalDocker,
 } from '@/lib/approval-docker';
+import { $t } from '@/lib/i18n';
 
 // Worker 工具执行安全（approval_level 四档）——双数据面，9/18 装验定案「照插件做」。
 //
@@ -45,8 +46,8 @@ import {
 //   PUT 404 {error}                         → Worker 不存在/越权/端点未上线
 //   PUT 409 {error}                         → 并发冲突，稍后重试
 
-const ENDPOINT_MISSING_HINT = '审批端点未上线（Controller 升级含 #1216 审批端点后自动开放）';
-const L2_READ_HINT = 'L2 账号无权限读取（需 L1 管理员凭据；Controller 升级含 #1216 审批端点后自动开放）';
+const ENDPOINT_MISSING_HINT = $t('app.api.agentteams.workers.name.approval.route.ENDPOINT_MISSING_HINT.1');
+const L2_READ_HINT = $t('app.api.agentteams.workers.name.approval.route.L2_READ_HINT.1');
 
 // Docker 平面开关（评审修订：默认关；=1 / =true 显式开启）。
 function dockerPlaneEnabled(): boolean {
@@ -122,14 +123,14 @@ async function restApproval(
   } catch (err) {
     return {
       status: 502,
-      json: { error: `Controller 请求失败：${err instanceof Error ? err.message : String(err)}` },
+      json: { error: $t('app.api.agentteams.workers.name.approval.route.restApproval.1', err instanceof Error ? err.message : String(err)) },
     };
   }
   let json: unknown = null;
   try {
     json = await res.json();
   } catch {
-    json = { error: `Controller 响应非 JSON（${res.status}）` };
+    json = { error: $t('app.api.agentteams.workers.name.approval.route.restApproval.2', res.status) };
   }
   return { status: res.status, json };
 }
@@ -199,7 +200,7 @@ export async function GET(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.approval.route.GET.1') }, { status: 400 });
   }
   const controllerUrl = getControllerUrl(request);
   const token = await resolveRestToken(request);
@@ -228,7 +229,7 @@ export async function GET(
     }
     if (visible === false) {
       return NextResponse.json(
-        { error: 'Worker 不存在或无权限访问' },
+        { error: $t('app.api.agentteams.workers.name.approval.route.GET.2') },
         { status: 404 },
       );
     }
@@ -236,7 +237,7 @@ export async function GET(
     if (!isL1Session(request)) {
       return NextResponse.json({ error: L2_READ_HINT, l2_hint: L2_READ_HINT }, { status: 403 });
     }
-    return NextResponse.json({ error: '审批端点不可用' }, { status: 404 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.approval.route.GET.3') }, { status: 404 });
   }
   try {
     const level = await readApprovalDocker(controllerUrl, await resolveDockerToken(request), name);
@@ -252,18 +253,18 @@ export async function PUT(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.approval.route.PUT.1') }, { status: 400 });
   }
   let body: { approval_level?: unknown };
   try {
     body = (await request.json()) as { approval_level?: unknown };
   } catch {
-    return NextResponse.json({ error: '请求体需为 JSON' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.approval.route.PUT.2') }, { status: 400 });
   }
   const raw = String(body.approval_level ?? '').trim().toUpperCase();
   if (!(APPROVAL_LEVELS as readonly string[]).includes(raw)) {
     return NextResponse.json(
-      { error: `approval_level 必须是 ${APPROVAL_LEVELS.join(' / ')} 之一` },
+      { error: $t('app.api.agentteams.workers.name.approval.route.PUT.3', APPROVAL_LEVELS.join(' / ')) },
       { status: 400 },
     );
   }
@@ -318,7 +319,7 @@ export async function PUT(
     const visible = await workerVisibleInScope(request, controllerUrl, token, name);
     if (visible === true) {
       const msg = l1 && !dockerPlaneEnabled()
-        ? `${ENDPOINT_MISSING_HINT}；如需旧版通道可启用 AGENTTEAMS_APPROVAL_DOCKER_PLANE=1`
+        ? $t('app.api.agentteams.workers.name.approval.route.PUT.4', ENDPOINT_MISSING_HINT)
         : ENDPOINT_MISSING_HINT;
       return NextResponse.json({ error: msg }, { status: 404 });
     }
@@ -326,26 +327,26 @@ export async function PUT(
       {
         error:
           visible === false
-            ? 'Worker 不存在或无权限访问'
-            : '审批端点不可用（Controller 未升级 #1216 且 L1 通道不可用）',
+            ? $t('app.api.agentteams.workers.name.approval.route.PUT.5')
+            : $t('app.api.agentteams.workers.name.approval.route.PUT.6'),
       },
       { status: 404 },
     );
   }
   if (rest.status === 403) {
     return NextResponse.json(
-      { error: detail || '无权限设置该级别（L2 不能设 OFF；team leader 只读）' },
+      { error: detail || $t('app.api.agentteams.workers.name.approval.route.PUT.7') },
       { status: 403 },
     );
   }
   if (rest.status === 409) {
     return NextResponse.json(
-      { error: `Worker 更新中（并发冲突），请稍后重试${detail ? `：${detail}` : ''}` },
+      { error: $t('app.api.agentteams.workers.name.approval.route.PUT.9', detail ? $t('app.api.agentteams.workers.name.approval.route.PUT.8', detail) : '') },
       { status: 409 },
     );
   }
   return NextResponse.json(
-    { error: detail || `设置失败（Controller ${rest.status}）` },
+    { error: detail || $t('app.api.agentteams.workers.name.approval.route.PUT.10', rest.status) },
     { status: rest.status >= 400 && rest.status < 600 ? rest.status : 502 },
   );
 }

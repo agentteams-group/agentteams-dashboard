@@ -2,6 +2,7 @@
 
 import { motion, AnimatePresence } from 'framer-motion';
 import { CHAT_COLUMN_CLASS } from './layout';
+import { $t } from '@/lib/i18n';
 
 interface TypingUser {
   userId: string;
@@ -15,14 +16,14 @@ interface TypingIndicatorProps {
 export function TypingIndicator({ users }: TypingIndicatorProps) {
   const names = users.map((u) => u.displayName);
   let nameText = '';
-  let statusText = '正在输入';
+  let statusText = $t('components.dashboard.sections.chat.typing-indicator.TypingIndicator.1');
   if (names.length === 1) {
     nameText = names[0];
   } else if (names.length === 2) {
-    nameText = `${names[0]} 和 ${names[1]}`;
+    nameText = $t('components.dashboard.sections.chat.typing-indicator.TypingIndicator.2', names[0], names[1]);
   } else if (names.length > 2) {
     nameText = names[0];
-    statusText = `等 ${names.length} 人正在输入`;
+    statusText = $t('components.dashboard.sections.chat.typing-indicator.TypingIndicator.3', names.length);
   }
   const text = `${nameText} ${statusText}`;
 

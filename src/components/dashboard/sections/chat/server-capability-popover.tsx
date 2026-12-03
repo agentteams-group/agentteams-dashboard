@@ -15,6 +15,7 @@ import {
   listMatrixCapabilities,
 } from '@/lib/matrix-capabilities';
 import { cn } from '@/lib/utils';
+import { $t } from '@/lib/i18n';
 
 /**
  * 「服务端能力」弹层（方案 v3 B-6）。
@@ -41,11 +42,10 @@ export function ServerCapabilityPopover() {
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             open && 'bg-accent text-foreground',
           )}
-          aria-label={`服务端能力（${degradedCount} 项受限）`}
+          aria-label={$t('components.dashboard.sections.chat.server-capability-popover.ServerCapabilityPopover.1', degradedCount)}
         >
           <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          能力
-          {/* 有受限项才带计数：全绿时不该占位。 */}
+          {$t('components.dashboard.sections.chat.server-capability-popover.ServerCapabilityPopover.2')}
           {degradedCount > 0 && (
             <span className={cn('rounded-full px-1 text-xs font-semibold', statusBadgeClass('waiting'))}>
               {degradedCount}
@@ -54,9 +54,9 @@ export function ServerCapabilityPopover() {
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" side="top" className="w-80 p-3">
-        <p className="text-sm font-semibold">会话能力</p>
+        <p className="text-sm font-semibold">{$t('components.dashboard.sections.chat.server-capability-popover.ServerCapabilityPopover.3')}</p>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          这一栏说的是本控制台与这个 homeserver 的组合实际能用到什么；「本控制台不支持」是这里的实现缺口，不用去翻服务端配置。
+          {$t('components.dashboard.sections.chat.server-capability-popover.ServerCapabilityPopover.4')}
         </p>
         <ul className="mt-2 space-y-2">
           {rows.map((row) => {
@@ -71,7 +71,7 @@ export function ServerCapabilityPopover() {
                 </div>
                 <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{row.detail}</p>
                 {row.probe && (
-                  <p className="mt-0.5 text-xs text-muted-foreground">最近一次实测：{row.probe.atText}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.server-capability-popover.ServerCapabilityPopover.5', row.probe.atText)}</p>
                 )}
               </li>
             );

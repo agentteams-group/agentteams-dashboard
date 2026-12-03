@@ -11,6 +11,7 @@ import { useMatrixStore } from '@/lib/matrix-store';
 import { useSectionStore } from '@/lib/section-store';
 import { openChatRoom } from '@/lib/open-chat-room';
 import styles from './workspace-home.module.css';
+import { $t } from '@/lib/i18n';
 
 function messagePower(state: MatrixRoomStateEvent[], userId: string): boolean {
   const power = state.find(event => event.type === 'm.room.power_levels' && event.state_key === '')?.content;
@@ -95,9 +96,9 @@ export function HomeAssistantComposer({ assistant }: { assistant: Assistant }) {
   return <form className={styles.composer} onSubmit={event => { event.preventDefault(); void send(); }} aria-busy={sending}>
     <div className={styles.composerRow}>
       <input className={styles.composerInput} value={draft} onChange={event => setDraft(event.target.value)} readOnly={sending}
-        placeholder="想和 AgentTeams 助手聊什么？" aria-label="向 AgentTeams助手输入指令" />
-      <button type="submit" className={styles.composerSend} disabled={sending || !draft.trim()} aria-label="发送指令"><ArrowUp className="size-4" /></button>
+        placeholder={$t('components.dashboard.sections.home-assistant-composer.HomeAssistantComposer.1')} aria-label={$t('components.dashboard.sections.home-assistant-composer.HomeAssistantComposer.2')} />
+      <button type="submit" className={styles.composerSend} disabled={sending || !draft.trim()} aria-label={$t('components.dashboard.sections.home-assistant-composer.HomeAssistantComposer.3')}><ArrowUp className="size-4" /></button>
     </div>
-    {error && <p role="alert" className="text-sm text-destructive">未确认发送成功，内容已保留。请稍后重试。</p>}
+    {error && <p role="alert" className="text-sm text-destructive">{$t('components.dashboard.sections.home-assistant-composer.HomeAssistantComposer.4')}</p>}
   </form>;
 }

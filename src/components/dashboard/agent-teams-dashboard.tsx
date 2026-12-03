@@ -56,6 +56,7 @@ import { isTeamAdmin } from '@/lib/team-access';
 import styles from './workspace.module.css';
 import { workspaceMenuFor, workspaceMenus } from './workspace-navigation';
 import { isComposing, useCompositionTracking } from '@/lib/desktop-interactions';
+import { $t } from '@/lib/i18n';
 
 // Lazy load sections for performance
 const OverviewSection = lazy(() => import('./sections/overview-section').then(m => ({ default: m.OverviewSection })));
@@ -100,27 +101,27 @@ export const sectionMap: Record<string, React.ComponentType> = {
 };
 
 export const pageDescriptions: Record<string, string> = {
-  overview: '查看工作区的任务进展、团队和资源概况。',
-  chat: '与 AgentTeams助手或你管理团队的团队助手私聊，交代目标并跟进进展。',
-  'my-teams': '在已加入的团队群聊中查看协作记录并参与讨论。',
-  tasks: '按状态跟进任务，查看子任务、依赖和协作房间。',
-  artifacts: '浏览、预览和下载项目任务的交付文件。',
-  'coding-runs': '查看编码执行记录、结果和原始日志。',
-  loops: '定义、发布和复用自动化流程，查看执行记录。',
-  models: '管理模型连接、AI 路由、访问凭证和限流策略。',
-  tools: '登记和验证 MCP 服务，管理 Agent 的使用授权。',
-  skills: '查看、上传和分发工作区技能。',
-  knowledge: '浏览可访问的 Agent 知识库、记忆文件和引用关系。',
-  files: '浏览和管理个人文件及团队文件。',
-  resources: '查看团队、成员及 Agent 的协作关系。',
-  'team-agents': '查看团队成员、协作关系与配置。',
-  workers: '管理 Agent，查看运行状态和配置。',
-  humans: '管理工作区用户、权限和协作账号。',
-  teams: '查看团队成员、协作关系与配置。',
-  'platform-assistant-settings': '配置平台助手的模型、提示词、技能与运行参数。',
-  'plugin-route:monitor-panel/monitor': '查看 Agent 的资源用量、运行指标和日志。',
-  tracing: '查看 Agent 执行链路、耗时、用量和错误。',
-  audit: '查询工作区操作记录并跟踪变更。',
+  get overview() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.1'); },
+  get chat() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.2'); },
+  get 'my-teams'() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.3'); },
+  get tasks() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.4'); },
+  get artifacts() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.5'); },
+  get 'coding-runs'() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.6'); },
+  get loops() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.7'); },
+  get models() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.8'); },
+  get tools() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.9'); },
+  get skills() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.10'); },
+  get knowledge() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.11'); },
+  get files() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.12'); },
+  get resources() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.13'); },
+  get 'team-agents'() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.14'); },
+  get workers() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.15'); },
+  get humans() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.16'); },
+  get teams() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.17'); },
+  get 'platform-assistant-settings'() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.18'); },
+  get 'plugin-route:monitor-panel/monitor'() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.19'); },
+  get tracing() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.20'); },
+  get audit() { return $t('components.dashboard.agent-teams-dashboard.pageDescriptions.21'); },
 };
 
 export function AgentTeamsDashboard() {
@@ -282,13 +283,13 @@ export function AgentTeamsDashboard() {
     );
   }, [activeSection, pluginRoutes]);
   const activeLabel = isPluginSection
-    ? activePluginRoute?.contribution.title ?? '插件页面'
-    : activeItem?.label || '总览';
+    ? activePluginRoute?.contribution.title ?? $t('components.dashboard.agent-teams-dashboard.AgentTeamsDashboard.1')
+    : activeItem?.label || $t('components.dashboard.agent-teams-dashboard.AgentTeamsDashboard.2');
   const activeMenu = workspaceMenuFor(activeSection);
   const pageDescription = taskCollaboration && activeSection === 'chat'
-    ? '跟进任务协作、执行进展与交付内容。'
+    ? $t('components.dashboard.agent-teams-dashboard.AgentTeamsDashboard.3')
     : pageDescriptions[activeSection] ?? (isPluginSection
-      ? (activePluginRoute?.contribution.description?.trim() || '此页面由已启用的工作区插件提供。')
+      ? (activePluginRoute?.contribution.description?.trim() || $t('components.dashboard.agent-teams-dashboard.AgentTeamsDashboard.4'))
       : pageDescriptions.overview);
 
   const workerCount = workers?.length ?? 0;

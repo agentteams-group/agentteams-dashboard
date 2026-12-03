@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, memo } from 'react';
 import { Loader2 } from 'lucide-react';
+import { $t } from '@/lib/i18n';
 
 interface MermaidBlockProps {
   chart: string;
@@ -50,7 +51,7 @@ const MermaidBlock = memo(function MermaidBlock({ chart }: MermaidBlockProps) {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : '渲染失败');
+          setError(err instanceof Error ? err.message : $t('components.dashboard.sections.chat.mermaid-renderer.initAndRender.1'));
           setLoading(false);
         }
       }
@@ -69,14 +70,14 @@ const MermaidBlock = memo(function MermaidBlock({ chart }: MermaidBlockProps) {
             <polyline points="2 17 12 22 22 17" />
             <polyline points="2 12 12 17 22 12" />
           </svg>
-          流程图
+          {$t('components.dashboard.sections.chat.mermaid-renderer.MermaidBlock.1')}
         </span>
       </div>
       <div ref={containerRef} className="p-3 overflow-x-auto">
         {loading ? (
           <div className="flex items-center justify-center py-8">
             <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
-            <span className="ml-2 text-xs text-muted-foreground">渲染中...</span>
+            <span className="ml-2 text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.mermaid-renderer.MermaidBlock.2')}</span>
           </div>
         ) : error ? (
           <div className="text-xs text-red-600 dark:text-red-400 py-2 font-mono break-all">{error}</div>

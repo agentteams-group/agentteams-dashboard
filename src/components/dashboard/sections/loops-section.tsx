@@ -31,6 +31,7 @@ import { useMatrixStore } from '@/lib/matrix-store';
 import { useRoomMetaStore } from '@/hooks/use-matrix';
 import { currentHashParams } from '@/lib/nav-hash';
 import { LoopDryRunDialog } from './loops/loop-dry-run-dialog';
+import { $t } from '@/lib/i18n';
 
 // 画布按需分包（§8.4）：主 bundle 零画布字节（@xyflow/react ~100KB+）。
 const LoopCanvas = lazy(() => import('./loops/loop-canvas'));
@@ -75,7 +76,7 @@ async function publishLoopToRoom(roomId: string, def: LoopDefinition): Promise<v
   });
   if (!res.ok) {
     const detail = await res.json().catch(() => null);
-    throw new Error(detail?.error ?? `发布失败（${res.status}）`);
+    throw new Error(detail?.error ?? $t('components.dashboard.sections.loops-section.publishLoopToRoom.1', res.status));
   }
 }
 
@@ -141,7 +142,7 @@ export function LoopsSection() {
     const stored: StoredLoopDraft = { id: `${def.id}-${Date.now().toString(36)}`, name: def.name, definition: def };
     persistDrafts([stored, ...drafts]);
     setSelectedId(stored.id);
-    toast.success(`已从模板创建草稿：${def.name}`);
+    toast.success($t('components.dashboard.sections.loops-section.instantiateTemplate.1', def.name));
   };
 
   const saveDraft = () => {
@@ -150,22 +151,22 @@ export function LoopsSection() {
       d.id === selected.id ? { ...d, name: editing.name, definition: { ...editing, status: 'draft' as const } } : d,
     );
     persistDrafts(next);
-    toast.success('草稿已保存');
+    toast.success($t('components.dashboard.sections.loops-section.saveDraft.1'));
   };
 
   const publish = async () => {
     if (!editing || !selected) return;
     if (userLevel < 3) {
-      toast.error('发布/回滚仅管理员可操作（PRD §7.2）');
+      toast.error($t('components.dashboard.sections.loops-section.publish.1'));
       return;
     }
     const check = canPublish(editing);
     if (!check.ok) {
-      toast.error(check.reason ?? '无法发布');
+      toast.error(check.reason ?? $t('components.dashboard.sections.loops-section.publish.2'));
       return;
     }
     if (!bindRoomId) {
-      toast.error('请先选择绑定空间（发布以房间状态事件存储）');
+      toast.error($t('components.dashboard.sections.loops-section.publish.3'));
       return;
     }
     const version: LoopDefinition = {
@@ -180,9 +181,9 @@ export function LoopsSection() {
         d.id === selected.id ? { ...d, definition: version } : d,
       );
       persistDrafts(next);
-      toast.success(`已发布 v${version.version} 到绑定空间`);
+      toast.success($t('components.dashboard.sections.loops-section.publish.4', version.version));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '发布失败');
+      toast.error(err instanceof Error ? err.message : $t('components.dashboard.sections.loops-section.publish.5'));
     }
   };
 
@@ -191,12 +192,12 @@ export function LoopsSection() {
   const rollback = async () => {
     if (!editing || !selected) return;
     if (userLevel < 3) {
-      toast.error('发布/回滚仅管理员可操作（PRD §7.2）');
+      toast.error($t('components.dashboard.sections.loops-section.rollback.1'));
       return;
     }
     const check = canRollback(editing);
     if (!check.ok) {
-      toast.error(check.reason ?? '无法回滚');
+      toast.error(check.reason ?? $t('components.dashboard.sections.loops-section.rollback.2'));
       return;
     }
     const nextVersion = editing.version + 1;
@@ -212,7 +213,7 @@ export function LoopsSection() {
     );
     persistDrafts(next);
     setEditing(rolledBackDef);
-    toast.success(`已回滚至版本 v${nextVersion}（状态已标记为已回滚）`);
+    toast.success($t('components.dashboard.sections.loops-section.rollback.3', nextVersion));
   };
 
   const exportJson = () => {
@@ -230,7 +231,7 @@ export function LoopsSection() {
     void file.text().then((text) => {
       try {
         const parsed = JSON.parse(text) as LoopDefinition;
-        if (!isValidLoopDefinition(parsed)) throw new Error('结构校验失败');
+        if (!isValidLoopDefinition(parsed)) throw new Error($t('components.dashboard.sections.loops-section.importJson.1'));
         const stored: StoredLoopDraft = {
           id: `${parsed.id}-import-${Date.now().toString(36)}`,
           name: parsed.name,
@@ -238,9 +239,9 @@ export function LoopsSection() {
         };
         persistDrafts([stored, ...drafts]);
         setSelectedId(stored.id);
-        toast.success(`已导入：${parsed.name}（导入为 v1 草稿）`);
+        toast.success($t('components.dashboard.sections.loops-section.importJson.2', parsed.name));
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : '导入失败');
+        toast.error(err instanceof Error ? err.message : $t('components.dashboard.sections.loops-section.importJson.3'));
       }
     });
   };
@@ -274,15 +275,15 @@ export function LoopsSection() {
         ...(e.conditional === true ? { conditional: true } : {}),
       }));
       if (!nodesById.has('start')) {
-        loopNodes.unshift({ id: 'start', type: 'start', label: '开始' });
+        loopNodes.unshift({ id: 'start', type: 'start', label: $t('components.dashboard.sections.loops-section.saveRunAsLoop.1') });
       }
       if (!nodesById.has('end')) {
-        loopNodes.push({ id: 'end', type: 'end', label: '结束' });
+        loopNodes.push({ id: 'end', type: 'end', label: $t('components.dashboard.sections.loops-section.saveRunAsLoop.2') });
       }
       const def: LoopDefinition = {
         id: `loop-${runId}`,
-        name: `${wf.title || runId}（来自运行）`,
-        description: '从历史项目运行另存的循环草稿（F5.5）',
+        name: $t('components.dashboard.sections.loops-section.saveRunAsLoop.3', wf.title || runId),
+        description: $t('components.dashboard.sections.loops-section.saveRunAsLoop.4'),
         version: 1,
         status: 'draft',
         nodes: loopNodes,
@@ -290,14 +291,14 @@ export function LoopsSection() {
         updatedAt: Date.now(),
         updatedBy: currentUserId ?? 'unknown',
       };
-      if (!isValidLoopDefinition(def)) throw new Error('生成的循环结构不合法');
+      if (!isValidLoopDefinition(def)) throw new Error($t('components.dashboard.sections.loops-section.saveRunAsLoop.5'));
       const stored = { id: def.id, name: def.name, definition: def };
       persistDrafts([stored, ...drafts]);
       setSelectedId(stored.id);
       setShowRuns(false);
-      toast.success(`已另存为循环草稿：${def.name}`);
+      toast.success($t('components.dashboard.sections.loops-section.saveRunAsLoop.6', def.name));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '另存失败');
+      toast.error(err instanceof Error ? err.message : $t('components.dashboard.sections.loops-section.saveRunAsLoop.7'));
     }
   };
 
@@ -309,7 +310,7 @@ export function LoopsSection() {
   return (
     <div className="space-y-4">
       <SectionHeader
-        title="循环"
+        title={$t('components.dashboard.sections.loops-section.LoopsSection.1')}
       />
 
       {/* F5.6 能力徽标（§7.4 降级可见）：loops 写接口未接通时常显 */}
@@ -327,7 +328,7 @@ export function LoopsSection() {
             <CardContent className="px-3 space-y-2">
               <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                 <Library className="h-3.5 w-3.5" aria-hidden="true" />
-                模板库
+                {$t('components.dashboard.sections.loops-section.LoopsSection.2')}
               </p>
               {LOOP_TEMPLATES.map((tpl) => (
                 <button
@@ -346,10 +347,10 @@ export function LoopsSection() {
           <Card className="py-3">
             <CardContent className="px-3 space-y-2">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-muted-foreground">我的循环（{drafts.length}）</p>
+                <p className="text-xs font-semibold text-muted-foreground">{$t('components.dashboard.sections.loops-section.LoopsSection.3', drafts.length)}</p>
                 <label className="cursor-pointer text-xs text-muted-foreground hover:text-foreground flex items-center gap-1">
                   <Upload className="h-3 w-3" aria-hidden="true" />
-                  导入
+                  {$t('components.dashboard.sections.loops-section.LoopsSection.4')}
                   <input
                     type="file"
                     accept="application/json"
@@ -374,14 +375,14 @@ export function LoopsSection() {
                   <span className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium truncate">{d.name}</span>
                     <Badge variant="outline" className="text-xs shrink-0">
-                      v{d.definition.version} · {d.definition.status === 'published' ? '已发布' : '草稿'}
+                      v{d.definition.version} · {d.definition.status === 'published' ? $t('components.dashboard.sections.loops-section.LoopsSection.5') : $t('components.dashboard.sections.loops-section.LoopsSection.6')}
                     </Badge>
                   </span>
                 </button>
               ))}
               {drafts.length === 0 && (
                 <p className="text-xs text-muted-foreground">
-                  从模板一键实例化，或导入 JSON 定义。
+                  {$t('components.dashboard.sections.loops-section.LoopsSection.7')}
                 </p>
               )}
             </CardContent>
@@ -397,14 +398,14 @@ export function LoopsSection() {
               >
                 <span className="flex items-center gap-1.5">
                   <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
-                  运行实例
+                  {$t('components.dashboard.sections.loops-section.LoopsSection.8')}
                 </span>
-                <span className="text-xs">{showRuns ? '收起' : '展开'}</span>
+                <span className="text-xs">{showRuns ? $t('components.dashboard.sections.loops-section.LoopsSection.9') : $t('components.dashboard.sections.loops-section.LoopsSection.10')}</span>
               </button>
               {showRuns && (
                 <div className="space-y-1">
                   {projectsQuery.isLoading && (
-                    <p className="text-xs text-muted-foreground">加载运行…</p>
+                    <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.loops-section.LoopsSection.11')}</p>
                   )}
                   {projectsQuery.data?.projects.slice(0, 10).map((p) => (
                     <div key={p.project_id} className="rounded-md border border-border/60 px-2 py-1.5">
@@ -421,7 +422,7 @@ export function LoopsSection() {
                           className="h-5 px-1.5 text-xs"
                           onClick={() => openRunInTaskCenter(p.project_id, p.team_id)}
                         >
-                          详情
+                          {$t('components.dashboard.sections.loops-section.LoopsSection.12')}
                         </Button>
                         <Button
                           variant="ghost"
@@ -429,13 +430,13 @@ export function LoopsSection() {
                           className="h-5 px-1.5 text-xs"
                           onClick={() => void saveRunAsLoop(p.project_id, p.team_id)}
                         >
-                          另存为循环
+                          {$t('components.dashboard.sections.loops-section.LoopsSection.13')}
                         </Button>
                       </div>
                     </div>
                   ))}
                   {projectsQuery.data?.projects.length === 0 && (
-                    <p className="text-xs text-muted-foreground">暂无运行中的项目。</p>
+                    <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.loops-section.LoopsSection.14')}</p>
                   )}
                 </div>
               )}
@@ -448,7 +449,7 @@ export function LoopsSection() {
           <CardContent className="px-3 space-y-3">
             {!editing ? (
               <div className="flex h-[480px] items-center justify-center text-sm text-muted-foreground">
-                从左侧选择一个循环，或从模板库实例化开始编排。
+                {$t('components.dashboard.sections.loops-section.LoopsSection.15')}
               </div>
             ) : (
               <>
@@ -457,15 +458,15 @@ export function LoopsSection() {
                     value={editing.name}
                     onChange={(e) => setEditing({ ...editing, name: e.target.value })}
                     className="h-8 w-56 text-sm"
-                    aria-label="循环名称"
+                    aria-label={$t('components.dashboard.sections.loops-section.LoopsSection.16')}
                   />
                   <Badge variant="outline" className="text-xs">
                     v{editing.version} ·{' '}
                     {editing.status === 'published'
-                      ? '已发布'
+                      ? $t('components.dashboard.sections.loops-section.LoopsSection.17')
                       : editing.status === 'rolled_back'
-                        ? '已回滚'
-                        : '草稿'}
+                        ? $t('components.dashboard.sections.loops-section.LoopsSection.18')
+                        : $t('components.dashboard.sections.loops-section.LoopsSection.19')}
                   </Badge>
                   <span className="ml-auto flex items-center gap-1.5 flex-wrap">
                     <Button
@@ -473,22 +474,22 @@ export function LoopsSection() {
                       size="sm"
                       className="h-7 gap-1 text-xs"
                       onClick={() => setDryRunOpen(true)}
-                      title="推演拓扑流转与步骤仿真"
+                      title={$t('components.dashboard.sections.loops-section.LoopsSection.20')}
                     >
                       <Play className="h-3 w-3" aria-hidden="true" />
-                      预演
+                      {$t('components.dashboard.sections.loops-section.LoopsSection.21')}
                     </Button>
                     <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={saveDraft}>
                       <Save className="h-3 w-3" aria-hidden="true" />
-                      存草稿
+                      {$t('components.dashboard.sections.loops-section.LoopsSection.22')}
                     </Button>
                     <NativeSelect
                       value={bindRoomId}
                       onChange={(e) => setBindRoomId(e.target.value)}
                       className="h-7 rounded-md border border-border/60 bg-background/60 px-1.5 text-xs"
-                      aria-label="绑定空间"
+                      aria-label={$t('components.dashboard.sections.loops-section.LoopsSection.23')}
                     >
-                      <option value="">绑定空间…</option>
+                      <option value="">{$t('components.dashboard.sections.loops-section.LoopsSection.24')}</option>
                       {rooms.map((r) => (
                         <option key={r.id} value={r.id}>
                           {r.name}
@@ -501,10 +502,10 @@ export function LoopsSection() {
                       className="h-7 gap-1 text-xs"
                       onClick={() => void publish()}
                       disabled={userLevel < 3}
-                      title={userLevel < 3 ? '发布/回滚仅管理员（§7.2）' : '发布为不可变版本（写入绑定空间状态事件）'}
+                      title={userLevel < 3 ? $t('components.dashboard.sections.loops-section.LoopsSection.25') : $t('components.dashboard.sections.loops-section.LoopsSection.26')}
                     >
                       <Send className="h-3 w-3" aria-hidden="true" />
-                      发布
+                      {$t('components.dashboard.sections.loops-section.LoopsSection.27')}
                     </Button>
                     {editing.status === 'published' && editing.version > 1 && (
                       <Button
@@ -513,15 +514,15 @@ export function LoopsSection() {
                         className="h-7 gap-1 text-xs border-amber-500/40 text-amber-600 dark:text-amber-400"
                         onClick={() => void rollback()}
                         disabled={userLevel < 3}
-                        title="回滚到上一个稳定版本并生成新版本记号"
+                        title={$t('components.dashboard.sections.loops-section.LoopsSection.28')}
                       >
                         <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                        回滚
+                        {$t('components.dashboard.sections.loops-section.LoopsSection.29')}
                       </Button>
                     )}
                     <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs" onClick={exportJson}>
                       <Download className="h-3 w-3" aria-hidden="true" />
-                      导出 JSON
+                      {$t('components.dashboard.sections.loops-section.LoopsSection.30')}
                     </Button>
                   </span>
                 </div>
@@ -529,7 +530,7 @@ export function LoopsSection() {
                 <Suspense
                   fallback={
                     <div className="h-[480px] flex items-center justify-center text-sm text-muted-foreground">
-                      加载画布…
+                      {$t('components.dashboard.sections.loops-section.LoopsSection.31')}
                     </div>
                   }
                 >
@@ -541,8 +542,7 @@ export function LoopsSection() {
                 </Suspense>
 
                 <p className="text-xs text-muted-foreground">
-                  节点：蓝色 A=Agent · 黄 人=人工 · 紫 审=审查 · 虚线动画连线=条件退回路由；
-                  拖动节点微调布局（自动保存在 definition.layout）。发布后版本不可变，修改请从模板重新实例化。
+                  {$t('components.dashboard.sections.loops-section.LoopsSection.32')}
                 </p>
 
                 <LoopDryRunDialog

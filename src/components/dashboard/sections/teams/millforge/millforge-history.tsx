@@ -17,11 +17,12 @@ import {
 } from '@/components/ui/table';
 import type { MillforgeInjectEntry } from '@/lib/agentteams-api';
 import type { MillforgeCore } from './use-millforge-core';
+import { $t, getLocale } from '@/lib/i18n';
 
 function formatTime(value: string): string {
   if (!value) return '—';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN');
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(getLocale());
 }
 
 function countOk(entries: MillforgeInjectEntry[] | undefined): string {
@@ -30,10 +31,10 @@ function countOk(entries: MillforgeInjectEntry[] | undefined): string {
 }
 
 const CORE_LABELS: Record<string, string> = {
-  ok: '成功',
-  skipped: '跳过',
-  partial: '部分失败',
-  error: '失败',
+  get ok() { return $t('components.dashboard.sections.teams.millforge.millforge-history.CORE_LABELS.1'); },
+  get skipped() { return $t('components.dashboard.sections.teams.millforge.millforge-history.CORE_LABELS.2'); },
+  get partial() { return $t('components.dashboard.sections.teams.millforge.millforge-history.CORE_LABELS.3'); },
+  get error() { return $t('components.dashboard.sections.teams.millforge.millforge-history.CORE_LABELS.4'); },
 };
 
 export function MillforgeHistory({ core }: { core: MillforgeCore }) {
@@ -42,7 +43,7 @@ export function MillforgeHistory({ core }: { core: MillforgeCore }) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-muted-foreground">注入历史（最近 50 条）</span>
+        <span className="text-xs font-semibold text-muted-foreground">{$t('components.dashboard.sections.teams.millforge.millforge-history.MillforgeHistory.1')}</span>
         <Button
           variant="outline"
           size="sm"
@@ -56,7 +57,7 @@ export function MillforgeHistory({ core }: { core: MillforgeCore }) {
           ) : (
             <RefreshCw className="size-3" aria-hidden="true" />
           )}
-          刷新
+          {$t('components.dashboard.sections.teams.millforge.millforge-history.MillforgeHistory.2')}
         </Button>
       </div>
 
@@ -64,9 +65,9 @@ export function MillforgeHistory({ core }: { core: MillforgeCore }) {
         <Alert variant="destructive" className="py-2">
           <AlertCircle className="size-4" aria-hidden="true" />
           <AlertDescription className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="break-all">注入历史读取失败：{injError}</span>
+            <span className="break-all">{$t('components.dashboard.sections.teams.millforge.millforge-history.MillforgeHistory.3', injError)}</span>
             <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => void loadInjections()}>
-              重试
+              {$t('components.dashboard.sections.teams.millforge.millforge-history.MillforgeHistory.4')}
             </Button>
           </AlertDescription>
         </Alert>
@@ -77,20 +78,20 @@ export function MillforgeHistory({ core }: { core: MillforgeCore }) {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="h-8 text-xs">时间</TableHead>
-                <TableHead className="h-8 text-xs">团队</TableHead>
+                <TableHead className="h-8 text-xs">{$t('components.dashboard.sections.teams.millforge.millforge-history.MillforgeHistory.5')}</TableHead>
+                <TableHead className="h-8 text-xs">{$t('components.dashboard.sections.teams.millforge.millforge-history.MillforgeHistory.6')}</TableHead>
                 <TableHead className="h-8 text-xs">build</TableHead>
-                <TableHead className="h-8 text-xs">整体</TableHead>
+                <TableHead className="h-8 text-xs">{$t('components.dashboard.sections.teams.millforge.millforge-history.MillforgeHistory.7')}</TableHead>
                 <TableHead className="h-8 text-xs">SOUL</TableHead>
-                <TableHead className="h-8 text-xs">新建</TableHead>
-                <TableHead className="h-8 text-xs">core 技能</TableHead>
+                <TableHead className="h-8 text-xs">{$t('components.dashboard.sections.teams.millforge.millforge-history.MillforgeHistory.8')}</TableHead>
+                <TableHead className="h-8 text-xs">{$t('components.dashboard.sections.teams.millforge.millforge-history.MillforgeHistory.9')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {injections.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={7} className="text-xs text-muted-foreground">
-                    {injLoading ? '读取中…' : '暂无注入记录'}
+                    {injLoading ? $t('components.dashboard.sections.teams.millforge.millforge-history.MillforgeHistory.10') : $t('components.dashboard.sections.teams.millforge.millforge-history.MillforgeHistory.11')}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -106,11 +107,11 @@ export function MillforgeHistory({ core }: { core: MillforgeCore }) {
                     <TableCell className="py-1">
                       {record.partial ? (
                         <Badge variant="outline" className="text-xs text-amber-600 dark:text-amber-400">
-                          部分失败
+                          {$t('components.dashboard.sections.teams.millforge.millforge-history.MillforgeHistory.12')}
                         </Badge>
                       ) : (
                         <Badge variant="outline" className="text-xs text-emerald-600 dark:text-emerald-400">
-                          全部成功
+                          {$t('components.dashboard.sections.teams.millforge.millforge-history.MillforgeHistory.13')}
                         </Badge>
                       )}
                     </TableCell>

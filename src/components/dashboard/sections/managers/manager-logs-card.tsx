@@ -14,6 +14,7 @@ import {
   type ManagerLogErrorKind,
 } from '@/lib/manager-logs';
 import { shortErrorMessage } from '@/lib/api-error';
+import { $t } from '@/lib/i18n';
 
 export type ManagerLogState =
   | { kind: 'idle' }
@@ -69,19 +70,19 @@ export function ManagerLogsCard({
 
   const subtitle =
     state.kind === 'loading'
-      ? '加载中…'
+      ? $t('components.dashboard.sections.managers.manager-logs-card.ManagerLogsCard.1')
       : state.kind === 'missing'
-        ? '容器日志不可用（Manager 尚未起容器或已删除）'
+        ? $t('components.dashboard.sections.managers.manager-logs-card.ManagerLogsCard.2')
         : state.kind === 'forbidden'
-          ? '无权限查看日志'
+          ? $t('components.dashboard.sections.managers.manager-logs-card.ManagerLogsCard.3')
           : state.kind === 'error'
-            ? '加载失败'
+            ? $t('components.dashboard.sections.managers.manager-logs-card.ManagerLogsCard.4')
             : state.kind === 'ok'
-              ? `最近 ${state.lines.length} 行（tail 300）`
-              : '点击加载（tail 300）';
+              ? $t('components.dashboard.sections.managers.manager-logs-card.ManagerLogsCard.5', state.lines.length)
+              : $t('components.dashboard.sections.managers.manager-logs-card.ManagerLogsCard.6');
 
   return (
-    <section className="min-w-0 rounded-lg border" aria-label="容器日志">
+    <section className="min-w-0 rounded-lg border" aria-label={$t('components.dashboard.sections.managers.manager-logs-card.ManagerLogsCard.7')}>
       <div className="flex min-w-0 items-center gap-1 pr-1.5">
         <button
           type="button"
@@ -91,7 +92,7 @@ export function ManagerLogsCard({
         >
           <Terminal className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="min-w-0 flex-1">
-            <span className="block text-xs font-semibold">容器日志</span>
+            <span className="block text-xs font-semibold">{$t('components.dashboard.sections.managers.manager-logs-card.ManagerLogsCard.8')}</span>
             <span className="block truncate text-xs text-muted-foreground">{subtitle}</span>
           </span>
           {open ? (
@@ -105,8 +106,8 @@ export function ManagerLogsCard({
           size="sm"
           variant="ghost"
           className="h-11 w-11 shrink-0 p-0"
-          aria-label="刷新日志"
-          title="刷新"
+          aria-label={$t('components.dashboard.sections.managers.manager-logs-card.ManagerLogsCard.9')}
+          title={$t('components.dashboard.sections.managers.manager-logs-card.ManagerLogsCard.10')}
           onClick={reload}
         >
           <RefreshCw className="size-3.5" aria-hidden="true" />
@@ -118,23 +119,23 @@ export function ManagerLogsCard({
           {state.kind === 'loading' || state.kind === 'idle' ? (
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
               <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-              加载中…
+              {$t('components.dashboard.sections.managers.manager-logs-card.ManagerLogsCard.11')}
             </p>
           ) : state.kind === 'missing' ? (
             <p className="text-xs text-muted-foreground">
-              该 Manager 暂无容器日志（未起容器 / 已删除 / Controller 未提供 Docker 代理）
+              {$t('components.dashboard.sections.managers.manager-logs-card.ManagerLogsCard.12')}
             </p>
           ) : state.kind === 'forbidden' ? (
-            <p className="text-xs text-destructive">无权限查看日志：需要 L1 管理员权限</p>
+            <p className="text-xs text-destructive">{$t('components.dashboard.sections.managers.manager-logs-card.ManagerLogsCard.13')}</p>
           ) : state.kind === 'error' ? (
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" variant="outline" className="h-9 text-xs" onClick={reload}>
-                加载失败 · 重试
+                {$t('components.dashboard.sections.managers.manager-logs-card.ManagerLogsCard.14')}
               </Button>
               <span className="text-xs text-muted-foreground">{state.message}</span>
             </div>
           ) : state.lines.length === 0 ? (
-            <p className="text-xs text-muted-foreground">（无日志行）</p>
+            <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.managers.manager-logs-card.ManagerLogsCard.15')}</p>
           ) : (
             <pre className="max-h-80 min-w-0 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all">
               {state.lines.join('\n')}

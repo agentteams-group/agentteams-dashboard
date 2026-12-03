@@ -36,6 +36,7 @@ import {
 } from '@/lib/runtime-surface';
 import { SUB_SECTION_LABELS, faceLabel, fieldLabel } from '@/lib/runtime-labels';
 import { SchemaField } from './schema-field';
+import { $t } from '@/lib/i18n';
 
 export interface RuntimeConfigPanelProps {
   surface: RuntimeSurface;
@@ -109,11 +110,11 @@ export function RuntimeConfigPanel(props: RuntimeConfigPanelProps) {
             size="sm"
             className="h-8 shrink-0 px-2 text-xs"
             disabled={disabled}
-            aria-label={`还原 ${fieldLabel(field.key, field.label)}`}
+            aria-label={$t('components.dashboard.sections.workers.runtime-config.runtime-config-panel.renderField.1', fieldLabel(field.key, field.label))}
             onClick={() => onChange(field.key, initialDraft[field.key])}
           >
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
-            还原
+            {$t('components.dashboard.sections.workers.runtime-config.runtime-config-panel.renderField.2')}
           </Button>
         ) : null}
       </div>
@@ -185,13 +186,13 @@ export function RuntimeConfigPanel(props: RuntimeConfigPanelProps) {
   if (faceMode && filterByBucket(runtime, surface, bucket).every((face) => face.fields.length === 0)) {
     return (
       <p className="p-3 text-xs text-muted-foreground">
-        该运行时没有这部分配置面
+        {$t('components.dashboard.sections.workers.runtime-config.runtime-config-panel.RuntimeConfigPanel.1')}
       </p>
     );
   }
 
   if (!faceMode && !allSections.some((section) => section.id === 'config' && section.fields.length > 0)) {
-    return <p className="p-3 text-xs text-muted-foreground">暂无可配置字段</p>;
+    return <p className="p-3 text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.runtime-config.runtime-config-panel.RuntimeConfigPanel.2')}</p>;
   }
 
   return (
@@ -201,25 +202,25 @@ export function RuntimeConfigPanel(props: RuntimeConfigPanelProps) {
           <Search className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input
             className="h-9 pl-7 text-sm"
-            placeholder="搜索字段…"
-            aria-label="搜索字段"
+            placeholder={$t('components.dashboard.sections.workers.runtime-config.runtime-config-panel.RuntimeConfigPanel.3')}
+            aria-label={$t('components.dashboard.sections.workers.runtime-config.runtime-config-panel.RuntimeConfigPanel.4')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
-        <span className="text-xs text-muted-foreground">{hitCount} 个命中</span>
+        <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.runtime-config.runtime-config-panel.RuntimeConfigPanel.5', hitCount)}</span>
         <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Switch
             checked={showAdvanced}
             onCheckedChange={setShowAdvanced}
-            aria-label="显示高级字段"
+            aria-label={$t('components.dashboard.sections.workers.runtime-config.runtime-config-panel.RuntimeConfigPanel.6')}
           />
-          显示高级
+          {$t('components.dashboard.sections.workers.runtime-config.runtime-config-panel.RuntimeConfigPanel.7')}
         </label>
         <div className="flex-1" />
         {changed.length > 0 ? (
           <Badge variant="outline" className="border-amber-500/50 text-xs text-amber-700 dark:text-amber-400">
-            已改 {changed.length} 项
+            {$t('components.dashboard.sections.workers.runtime-config.runtime-config-panel.RuntimeConfigPanel.8', changed.length)}
           </Badge>
         ) : null}
         <Button
@@ -232,11 +233,11 @@ export function RuntimeConfigPanel(props: RuntimeConfigPanelProps) {
             for (const key of changed) onChange(key, initialDraft[key]);
           }}
         >
-          重置
+          {$t('components.dashboard.sections.workers.runtime-config.runtime-config-panel.RuntimeConfigPanel.9')}
         </Button>
       </div>
 
-      {hitCount === 0 ? <p className="p-3 text-xs text-muted-foreground">没有匹配的字段</p> : groups.length > 0 ? (
+      {hitCount === 0 ? <p className="p-3 text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.runtime-config.runtime-config-panel.RuntimeConfigPanel.10')}</p> : groups.length > 0 ? (
         <div className="space-y-4">
           {groups.map((group) => (
             <section key={group.id} className="space-y-1">

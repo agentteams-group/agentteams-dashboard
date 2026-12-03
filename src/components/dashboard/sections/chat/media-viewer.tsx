@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { X, Download, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { $t } from '@/lib/i18n';
 
 interface MediaViewerProps {
   /** Direct HTTP URL of the full-size media. */
@@ -47,7 +48,7 @@ export function MediaViewer({ src, filename, onClose }: MediaViewerProps) {
       className="fixed inset-0 z-[100] flex flex-col bg-black/85 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label={`图片预览 ${filename}`}
+      aria-label={$t('components.dashboard.sections.chat.media-viewer.MediaViewer.1', filename)}
       onClick={onClose}
     >
       {/* Header: filename + actions. stopPropagation keeps clicks from closing. */}
@@ -62,17 +63,17 @@ export function MediaViewer({ src, filename, onClose }: MediaViewerProps) {
           rel="noopener noreferrer"
           download
           className="inline-flex items-center gap-1.5 rounded-md px-2.5 h-8 text-xs bg-white/10 hover:bg-white/20 transition-colors"
-          title="下载图片"
+          title={$t('components.dashboard.sections.chat.media-viewer.MediaViewer.2')}
         >
           <Download className="w-3.5 h-3.5" />
-          下载
+          {$t('components.dashboard.sections.chat.media-viewer.MediaViewer.3')}
         </a>
         <Button
           variant="ghost"
           size="sm"
           className="h-8 w-8 p-0 text-white/80 hover:text-white hover:bg-white/20"
           onClick={onClose}
-          title="关闭 (Esc)"
+          title={$t('components.dashboard.sections.chat.media-viewer.MediaViewer.4')}
         >
           <X className="w-4 h-4" />
         </Button>
@@ -83,7 +84,7 @@ export function MediaViewer({ src, filename, onClose }: MediaViewerProps) {
           <Loader2 className="w-8 h-8 text-white/70 animate-spin" />
         )}
         {failed && (
-          <p className="text-sm text-white/70">图片加载失败，请尝试下载查看</p>
+          <p className="text-sm text-white/70">{$t('components.dashboard.sections.chat.media-viewer.MediaViewer.5')}</p>
         )}
         <img
           src={src}

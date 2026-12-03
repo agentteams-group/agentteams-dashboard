@@ -1,3 +1,4 @@
+import { $t } from '@/lib/i18n';
 /**
  * model 字段写前校验（对齐插件 G2 纪律，9/13 装验反馈「创建 worker 参考插件」）。
  *
@@ -34,17 +35,17 @@ export function validateModelValue(raw: string, candidates: string[]): ModelVerd
 /** 判定文案（与插件 modelVerdictText 同构，适配 alias 层措辞）。 */
 export function modelVerdictText(v: ModelVerdict, value: string, candidates: string[]): string {
   if (v.level === 'error') {
-    return '模型名不能是路径/URL 或含空格（如 /models——9/2 事故值）';
+    return $t('lib.model-verdict.modelVerdictText.1');
   }
   if (v.level === 'warn' && v.reason === 'list') {
     const list = `${candidates.slice(0, 8).join(', ')}${candidates.length > 8 ? '…' : ''}`;
-    return `未命中 alias 组（可用：${list}）——将按原样写入，需网关路由支持`;
+    return $t('lib.model-verdict.modelVerdictText.2', list);
   }
   if (v.level === 'warn' && v.reason === 'nocands') {
-    return 'alias 列表不可用：未校验，创建后须人工确认路由';
+    return $t('lib.model-verdict.modelVerdictText.3');
   }
   if (!(value || '').trim()) {
-    return '留空 = 跟随集群默认';
+    return $t('lib.model-verdict.modelVerdictText.4');
   }
-  return '命中 alias 组';
+  return $t('lib.model-verdict.modelVerdictText.5');
 }

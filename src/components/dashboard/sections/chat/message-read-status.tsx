@@ -8,6 +8,7 @@ import { useMatrixStore } from '@/lib/matrix-store';
 import { useMatrixReadReceipts, type DisplayMessage } from '@/hooks/use-matrix';
 import { messageReadMembers, messageReadStatusKey, SESSION_RECEIPT_TYPE } from '@/lib/message-read-status';
 import { useHumanMatrixIds, useRuntimeMap } from './runtime-map-context';
+import { $t } from '@/lib/i18n';
 
 export const MessageReadRoomContext = createContext('');
 
@@ -53,19 +54,19 @@ export function MessageReadStatus({ message }: { message: DisplayMessage }) {
   const read = members.filter((m) => m.state === 'read');
   const unread = members.filter((m) => m.state === 'unread');
   const summary = members.length === 1
-    ? (read.length ? '已读' : '未读')
-    : `已读 ${read.length} · 未读 ${unread.length}`;
+    ? (read.length ? $t('components.dashboard.sections.chat.message-read-status.MessageReadStatus.1') : $t('components.dashboard.sections.chat.message-read-status.MessageReadStatus.2'))
+    : $t('components.dashboard.sections.chat.message-read-status.MessageReadStatus.3', read.length, unread.length);
 
   return (
     <Popover open={open} onOpenChange={(nextOpen) => { openedByClick.current = false; setOpen(nextOpen); }}>
       <PopoverTrigger asChild>
-        <button type="button" onMouseEnter={showMembers} onMouseLeave={hideMembers} onClick={(event) => { event.preventDefault(); event.stopPropagation(); openedByClick.current = true; showMembers(); }} className="mt-1 inline-flex max-w-full items-center gap-1 text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`消息阅读状态：${summary}`}>
-          {members.length === 1 ? <span className={read.length ? 'text-muted-foreground' : 'text-blue-600 dark:text-blue-400'}>{summary}</span> : <><span className="text-muted-foreground">已读 {read.length}</span><span>·</span><span className={unread.length ? 'text-blue-600 dark:text-blue-400' : 'text-muted-foreground'}>未读 {unread.length}</span></>}
+        <button type="button" onMouseEnter={showMembers} onMouseLeave={hideMembers} onClick={(event) => { event.preventDefault(); event.stopPropagation(); openedByClick.current = true; showMembers(); }} className="mt-1 inline-flex max-w-full items-center gap-1 text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={$t('components.dashboard.sections.chat.message-read-status.MessageReadStatus.4', summary)}>
+          {members.length === 1 ? <span className={read.length ? 'text-muted-foreground' : 'text-blue-600 dark:text-blue-400'}>{summary}</span> : <><span className="text-muted-foreground">{$t('components.dashboard.sections.chat.message-read-status.MessageReadStatus.5', read.length)}</span><span>·</span><span className={unread.length ? 'text-blue-600 dark:text-blue-400' : 'text-muted-foreground'}>{$t('components.dashboard.sections.chat.message-read-status.MessageReadStatus.6', unread.length)}</span></>}
         </button>
       </PopoverTrigger>
       <PopoverContent side="bottom" align={message.isMe ? 'end' : 'start'} avoidCollisions={false} onMouseEnter={showMembers} onMouseLeave={hideMembers} onClick={(event) => event.stopPropagation()} onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()} className="w-max max-w-[calc(100vw-2rem)] border border-border/50 p-1.5 shadow-none">
-        <ul aria-label="阅读成员" className="max-h-64 space-y-1.5 overflow-y-auto">
-          {members.map((member) => <li key={member.userId} className="flex min-w-0 items-center gap-2 text-xs"><span className="w-[4em] shrink-0 truncate" title={member.displayName}>{member.displayName}</span><span className={`shrink-0 ${member.state === 'read' ? 'text-muted-foreground' : 'text-blue-600 dark:text-blue-400'}`}>{member.state === 'read' ? '已读' : '未读'}</span></li>)}
+        <ul aria-label={$t('components.dashboard.sections.chat.message-read-status.MessageReadStatus.7')} className="max-h-64 space-y-1.5 overflow-y-auto">
+          {members.map((member) => <li key={member.userId} className="flex min-w-0 items-center gap-2 text-xs"><span className="w-[4em] shrink-0 truncate" title={member.displayName}>{member.displayName}</span><span className={`shrink-0 ${member.state === 'read' ? 'text-muted-foreground' : 'text-blue-600 dark:text-blue-400'}`}>{member.state === 'read' ? $t('components.dashboard.sections.chat.message-read-status.MessageReadStatus.8') : $t('components.dashboard.sections.chat.message-read-status.MessageReadStatus.9')}</span></li>)}
         </ul>
       </PopoverContent>
     </Popover>

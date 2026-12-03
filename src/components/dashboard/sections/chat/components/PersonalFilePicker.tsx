@@ -8,6 +8,7 @@ import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { useMatrixStore } from '@/lib/matrix-store';
 import { agentteamsApi } from '@/lib/agentteams-api';
 import { humanFilesApi, entryDisplayName, entryRelPath, joinHumanDir, parentHumanDir, type HumanFileEntry } from '@/lib/human-files-api';
+import { $t } from '@/lib/i18n';
 
 export function PersonalFilePicker({ onSend, onDone }: { onSend: (_file: File) => void | Promise<void>; onDone: () => void }) {
   const sessionUser = useAgentTeamsStore(state => state.sessionUser);
@@ -23,7 +24,7 @@ export function PersonalFilePicker({ onSend, onDone }: { onSend: (_file: File) =
     queryFn: async () => {
       if (userLevel < 3) return sessionUser!.startsWith('@') ? sessionUser!.slice(1).split(':')[0] : sessionUser!;
       const human = (await agentteamsApi.listHumans()).find(human => human.matrixUserID === userId);
-      if (!human) throw new Error('当前账号的个人文件区尚未就绪');
+      if (!human) throw new Error($t('components.dashboard.sections.chat.components.PersonalFilePicker.PersonalFilePicker.1'));
       return human.name;
     },
     retry: false,
@@ -45,29 +46,29 @@ export function PersonalFilePicker({ onSend, onDone }: { onSend: (_file: File) =
       await onSend(new File([blob], entryDisplayName(selected), { type: blob.type || 'application/octet-stream' }));
       onDone();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '文件发送失败，请重试');
+      setError(cause instanceof Error ? cause.message : $t('components.dashboard.sections.chat.components.PersonalFilePicker.send.1'));
     } finally {
       setSending(false);
     }
   };
   const loadError = identity.error || listing.error;
   return <div className="space-y-3">
-    <p className="text-xs text-muted-foreground">选中的文件将作为附件发送到当前会话，接收方可以下载。</p>
+    <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.components.PersonalFilePicker.PersonalFilePicker.2')}</p>
     <div className="flex items-center gap-2 text-xs text-muted-foreground">
-      {dir && <Button variant="ghost" size="sm" disabled={sending} onClick={() => changeDir(parentHumanDir(dir))}>返回上级</Button>}
-      <span className="truncate">我的文件 / {dir}</span>
+      {dir && <Button variant="ghost" size="sm" disabled={sending} onClick={() => changeDir(parentHumanDir(dir))}>{$t('components.dashboard.sections.chat.components.PersonalFilePicker.PersonalFilePicker.3')}</Button>}
+      <span className="truncate">{$t('components.dashboard.sections.chat.components.PersonalFilePicker.PersonalFilePicker.4', dir)}</span>
     </div>
-    {loadError ? <div role="alert" className="text-sm text-status-failed">{loadError.message}<Button variant="ghost" size="sm" onClick={() => { if (identity.error) void identity.refetch(); else void listing.refetch(); }}>重试</Button></div>
-      : !sessionUser || !userId ? <p role="status">请先登录后选择个人文件</p>
-      : identity.isLoading || listing.isLoading ? <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" />正在加载我的文件…</p>
+    {loadError ? <div role="alert" className="text-sm text-status-failed">{loadError.message}<Button variant="ghost" size="sm" onClick={() => { if (identity.error) void identity.refetch(); else void listing.refetch(); }}>{$t('components.dashboard.sections.chat.components.PersonalFilePicker.PersonalFilePicker.5')}</Button></div>
+      : !sessionUser || !userId ? <p role="status">{$t('components.dashboard.sections.chat.components.PersonalFilePicker.PersonalFilePicker.6')}</p>
+      : identity.isLoading || listing.isLoading ? <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" />{$t('components.dashboard.sections.chat.components.PersonalFilePicker.PersonalFilePicker.7')}</p>
       : <ul className="max-h-72 divide-y divide-border/40 overflow-y-auto rounded-md border border-border/60">
-        {listing.data?.entries.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">此目录暂无文件</li>}
+        {listing.data?.entries.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">{$t('components.dashboard.sections.chat.components.PersonalFilePicker.PersonalFilePicker.8')}</li>}
         {listing.data?.entries.map(entry => <li key={entryRelPath(entry)}>
           {entry.type === 'directory' ? <button type="button" disabled={sending} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => changeDir(entry.path ?? joinHumanDir(dir, entry.name))}><Folder className="size-4" />{entryDisplayName(entry)}</button>
             : <label className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm hover:bg-muted"><input type="radio" name="personal-file" aria-label={entryDisplayName(entry)} disabled={sending} checked={selected === entry} onChange={() => setSelected(entry)} /><FileIcon className="size-4 shrink-0" /><span className="truncate">{entryDisplayName(entry)}</span></label>}
         </li>)}
       </ul>}
     {error && <p role="alert" className="text-sm text-status-failed">{error}</p>}
-    <div className="flex justify-end"><Button disabled={!selected || sending} onClick={() => void send()}>{sending ? '正在发送…' : '发送到当前会话'}</Button></div>
+    <div className="flex justify-end"><Button disabled={!selected || sending} onClick={() => void send()}>{sending ? $t('components.dashboard.sections.chat.components.PersonalFilePicker.PersonalFilePicker.9') : $t('components.dashboard.sections.chat.components.PersonalFilePicker.PersonalFilePicker.10')}</Button></div>
   </div>;
 }

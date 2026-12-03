@@ -9,6 +9,7 @@
  */
 
 import { matrixProxyFetch } from './matrix-write';
+import { $t } from '@/lib/i18n';
 
 export const ARTIFACT_COMMENT_CONTENT_KEY = 'com.agentteams.artifact_comment';
 
@@ -135,7 +136,7 @@ export function commentAnchorLabel(
   if (comment.coordinate) {
     return `(${Math.round(comment.coordinate.x * 100)}%, ${Math.round(comment.coordinate.y * 100)}%)`;
   }
-  return '全文';
+  return $t('lib.artifact-comment.commentAnchorLabel.1');
 }
 
 /**
@@ -180,12 +181,12 @@ export async function sendArtifactComment(input: SendArtifactCommentInput): Prom
       msgtype: 'm.text',
       body:
         input.action === 'resolve'
-          ? `[工件评论] 已解决：${input.artifact}（${anchorText.trim()}）`
-          : `[工件评论] ${anchorText}${input.artifact}: ${input.body}`,
+          ? $t('lib.artifact-comment.sendArtifactComment.1', input.artifact, anchorText.trim())
+          : $t('lib.artifact-comment.sendArtifactComment.2', anchorText, input.artifact, input.body),
       'com.agentteams.artifact_comment': meta,
     }),
   });
-  if (!res.ok) throw new Error(`评论发送失败（${res.status}）`);
+  if (!res.ok) throw new Error($t('lib.artifact-comment.sendArtifactComment.3', res.status));
 }
 
 export interface CommentDispatchPayload {
@@ -214,8 +215,8 @@ export async function sendCommentDispatch(input: {
   dispatchedBy: string;
 }): Promise<void> {
   const assignee = input.assignee.trim();
-  if (!assignee) throw new Error('指派对象不能为空');
-  if (input.comments.length === 0) throw new Error('请至少选择一条评论');
+  if (!assignee) throw new Error($t('lib.artifact-comment.sendCommentDispatch.1'));
+  if (input.comments.length === 0) throw new Error($t('lib.artifact-comment.sendCommentDispatch.2'));
   const payload: CommentDispatchPayload = {
     assignee,
     artifact: input.artifact,
@@ -229,11 +230,11 @@ export async function sendCommentDispatch(input: {
     })),
   };
   const lines = input.comments.map(
-    (comment, index) => `${index + 1}. [${commentAnchorLabel(comment)}] ${comment.body}（评论人 ${comment.author}）`,
+    (comment, index) => $t('lib.artifact-comment.sendCommentDispatch.3', index + 1, commentAnchorLabel(comment), comment.body, comment.author),
   );
   const body = [
-    `【修复派单 · 工件评论】@${assignee}`,
-    `请处理工件 ${input.artifact} 的 ${input.comments.length} 条评论：`,
+    $t('lib.artifact-comment.sendCommentDispatch.4', assignee),
+    $t('lib.artifact-comment.sendCommentDispatch.5', input.artifact, input.comments.length),
     '',
     ...lines,
   ].join('\n');
@@ -245,7 +246,7 @@ export async function sendCommentDispatch(input: {
       [COMMENT_DISPATCH_CONTENT_KEY]: payload,
     }),
   });
-  if (!res.ok) throw new Error(`派发发送失败（${res.status}）`);
+  if (!res.ok) throw new Error($t('lib.artifact-comment.sendCommentDispatch.6', res.status));
 }
 
 /** 发送普通文本消息（F6.3 批量派发的降级通道）。 */
@@ -254,5 +255,5 @@ export async function sendRoomText(roomId: string, body: string): Promise<void> 
     method: 'PUT',
     body: JSON.stringify({ msgtype: 'm.text', body }),
   });
-  if (!res.ok) throw new Error(`消息发送失败（${res.status}）`);
+  if (!res.ok) throw new Error($t('lib.artifact-comment.sendRoomText.1', res.status));
 }

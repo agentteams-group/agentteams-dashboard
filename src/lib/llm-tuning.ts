@@ -1,3 +1,4 @@
+import { $t } from '@/lib/i18n';
 // LLM 调优参数（#146 缺口 3）。
 //
 // 数据面：AgentTeams Controller 的 WorkerSpec / TeamSpec llm* 字段
@@ -39,21 +40,21 @@ export interface LlmTuningField {
 }
 
 export const LLM_TUNING_GROUP_LABELS: Record<LlmTuningGroup, string> = {
-  startup: '重试与限流（启动期生效，保存后需重建容器）',
-  stream: '流式超时（热更新，保存后立即生效）',
+  get startup() { return $t('lib.llm-tuning.LLM_TUNING_GROUP_LABELS.1'); },
+  get stream() { return $t('lib.llm-tuning.LLM_TUNING_GROUP_LABELS.2'); },
 };
 
 export const LLM_TUNING_FIELDS: readonly LlmTuningField[] = [
-  { key: 'llmMaxRetries', label: '最大重试次数', group: 'startup', registryDefault: '3' },
-  { key: 'llmBackoffBase', label: '退避基数', group: 'startup', unit: '秒', registryDefault: '1' },
-  { key: 'llmBackoffCap', label: '退避上限', group: 'startup', unit: '秒', registryDefault: '10' },
-  { key: 'llmMaxConcurrent', label: '最大并发请求数', group: 'startup', registryDefault: '10' },
-  { key: 'llmMaxQpm', label: '每分钟最大请求数', group: 'startup', registryDefault: '600' },
-  { key: 'llmRateLimitPause', label: '限流暂停', group: 'startup', unit: '秒', registryDefault: '5' },
-  { key: 'llmRateLimitJitter', label: '限流抖动', group: 'startup', unit: '秒', registryDefault: '1' },
-  { key: 'llmAcquireTimeout', label: '获取许可超时', group: 'startup', unit: '秒', registryDefault: '300' },
-  { key: 'llmStreamFirstContentTimeout', label: '首段输出超时', group: 'stream', unit: '秒' },
-  { key: 'llmStreamIdleTimeout', label: '输出中断超时', group: 'stream', unit: '秒' },
+  { key: 'llmMaxRetries', get label() { return $t('lib.llm-tuning.LLM_TUNING_FIELDS.1'); }, group: 'startup', registryDefault: '3' },
+  { key: 'llmBackoffBase', get label() { return $t('lib.llm-tuning.LLM_TUNING_FIELDS.2'); }, group: 'startup', get unit() { return $t('lib.llm-tuning.LLM_TUNING_FIELDS.3'); }, registryDefault: '1' },
+  { key: 'llmBackoffCap', get label() { return $t('lib.llm-tuning.LLM_TUNING_FIELDS.4'); }, group: 'startup', get unit() { return $t('lib.llm-tuning.LLM_TUNING_FIELDS.5'); }, registryDefault: '10' },
+  { key: 'llmMaxConcurrent', get label() { return $t('lib.llm-tuning.LLM_TUNING_FIELDS.6'); }, group: 'startup', registryDefault: '10' },
+  { key: 'llmMaxQpm', get label() { return $t('lib.llm-tuning.LLM_TUNING_FIELDS.7'); }, group: 'startup', registryDefault: '600' },
+  { key: 'llmRateLimitPause', get label() { return $t('lib.llm-tuning.LLM_TUNING_FIELDS.8'); }, group: 'startup', get unit() { return $t('lib.llm-tuning.LLM_TUNING_FIELDS.9'); }, registryDefault: '5' },
+  { key: 'llmRateLimitJitter', get label() { return $t('lib.llm-tuning.LLM_TUNING_FIELDS.10'); }, group: 'startup', get unit() { return $t('lib.llm-tuning.LLM_TUNING_FIELDS.11'); }, registryDefault: '1' },
+  { key: 'llmAcquireTimeout', get label() { return $t('lib.llm-tuning.LLM_TUNING_FIELDS.12'); }, group: 'startup', get unit() { return $t('lib.llm-tuning.LLM_TUNING_FIELDS.13'); }, registryDefault: '300' },
+  { key: 'llmStreamFirstContentTimeout', get label() { return $t('lib.llm-tuning.LLM_TUNING_FIELDS.14'); }, group: 'stream', get unit() { return $t('lib.llm-tuning.LLM_TUNING_FIELDS.15'); } },
+  { key: 'llmStreamIdleTimeout', get label() { return $t('lib.llm-tuning.LLM_TUNING_FIELDS.16'); }, group: 'stream', get unit() { return $t('lib.llm-tuning.LLM_TUNING_FIELDS.17'); } },
 ] as const;
 
 export type LlmTuningValues = Partial<Record<LlmTuningKey, string>>;
@@ -65,7 +66,7 @@ const NON_NEGATIVE_NUMBER = /^\d+(\.\d+)?$/;
 export function validateLlmTuningValue(value: string): string | null {
   const v = value.trim();
   if (v === '') return null;
-  if (!NON_NEGATIVE_NUMBER.test(v)) return '须为非负数字（整数或小数）';
+  if (!NON_NEGATIVE_NUMBER.test(v)) return $t('lib.llm-tuning.validateLlmTuningValue.1');
   return null;
 }
 

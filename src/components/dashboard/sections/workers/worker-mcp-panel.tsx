@@ -14,6 +14,7 @@ import {
 import type { SelectedMcpServer } from '@/components/dashboard/sections/mcps/mcp-selector';
 import { agentteamsApi, type WorkerResponse } from '@/lib/agentteams-api';
 import { formatErrorMessage } from '@/lib/api-error';
+import { $t } from '@/lib/i18n';
 
 export function WorkerMcpPanel({
   worker,
@@ -65,9 +66,9 @@ export function WorkerMcpPanel({
 
   return (
     <div className="space-y-2 pt-2">
-      <p className="text-xs text-muted-foreground">管理分配给此 Agent 的 MCP 服务及工具审批。</p>
+      <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.1')}</p>
 
-      {canEdit && <Combobox value="" ariaLabel="添加 MCP 服务" placeholder="添加 MCP 服务" allowCustom={false}
+      {canEdit && <Combobox value="" ariaLabel={$t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.2')} placeholder={$t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.3')} allowCustom={false}
         disabled={saving}
         options={catalog.filter(server => !worker.mcpServers?.some(item => item.name === server.name)).map(server => server.name)}
         onChange={name => {
@@ -75,19 +76,19 @@ export function WorkerMcpPanel({
           if (server) void handleSave([...(worker.mcpServers || []), { name: server.name, url: server.url, transport: server.transport === 'streaminghttp' ? 'http' : server.transport }]);
         }} />}
       {saveError && !editOpen && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
-      {rows.length === 0 && <p className="text-xs text-muted-foreground">尚未分配 MCP 服务</p>}
+      {rows.length === 0 && <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.4')}</p>}
 
       {rows.length > 0 && (
-        <ul aria-label="MCP 服务" className="divide-y rounded-md border">
+        <ul aria-label={$t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.5')} className="divide-y rounded-md border">
           {rows.map((row) => (
             <li key={row.name} className="flex min-w-0 items-center gap-3 px-3 py-2">
               <span className="min-w-0 max-w-[22ch] truncate text-sm font-medium"
                 title={row.name}>{row.name}</span>
-              {canEdit && <Button variant="ghost" size="sm" disabled={saving} aria-label={`移除 ${row.name}`}
+              {canEdit && <Button variant="ghost" size="sm" disabled={saving} aria-label={$t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.6', row.name)}
                 onClick={() => void handleSave((worker.mcpServers || []).filter(item => item.name !== row.name))}><X className="size-4" /></Button>}
               {canEdit && (
                 <Button variant="ghost" size="sm" className="ml-auto shrink-0" onClick={() => openEdit(row.name)}>
-                  审批策略
+                  {$t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.7')}
                 </Button>
               )}
             </li>
@@ -104,19 +105,19 @@ export function WorkerMcpPanel({
       >
         <DialogContent className="max-h-[90vh] max-w-[95vw] overflow-y-auto sm:max-w-[640px]">
           <DialogHeader>
-            <DialogTitle>{policyName ? '审批策略' : `MCP 分配 — ${workerName}`}</DialogTitle>
+            <DialogTitle>{policyName ? $t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.8') : $t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.9', workerName)}</DialogTitle>
             <DialogDescription className="text-xs">
-              {policyName ? '设置此 MCP 服务调用工具时的审批方式。' : '选择此 Agent 可使用的 MCP 服务。'}
-              {!policyName && workerTeam ? `所属团队：${workerTeam}。` : ''}
+              {policyName ? $t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.10') : $t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.11')}
+              {!policyName && workerTeam ? $t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.12', workerTeam) : ''}
             </DialogDescription>
           </DialogHeader>
           {policyName && draft.filter(server => server.name === policyName).map(server => (
             <label key={server.name} className="flex min-w-0 items-center justify-between gap-3 text-sm">
               <span className="min-w-0">
                 <span className="block max-w-[22ch] truncate font-medium" title={server.name}>{server.name}</span>
-                <span className="text-xs text-muted-foreground">全部工具审批</span>
+                <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.13')}</span>
               </span>
-              <select aria-label={`${server.name} · 全部工具审批`} className="shrink-0 rounded-md border bg-background px-2 py-1" value={server.approvals?.mode ?? ''}
+              <select aria-label={$t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.14', server.name)} className="shrink-0 rounded-md border bg-background px-2 py-1" value={server.approvals?.mode ?? ''}
                 onChange={event => {
                   const mode = event.target.value;
                   setDraft(items => items.map(item => {
@@ -127,9 +128,9 @@ export function WorkerMcpPanel({
                     return next;
                   }));
                 }}>
-                <option value="">跟随 Agent 审批策略</option>
-                <option value="ask">请求审批</option>
-                <option value="allow">自动通过</option>
+                <option value="">{$t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.15')}</option>
+                <option value="ask">{$t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.16')}</option>
+                <option value="allow">{$t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.17')}</option>
               </select>
             </label>
           ))}
@@ -145,10 +146,10 @@ export function WorkerMcpPanel({
               disabled={saving}
               onClick={() => setEditOpen(false)}
             >
-              取消
+              {$t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.18')}
             </Button>
             <Button disabled={saving} onClick={() => void handleSave()}>
-              {saving ? '保存中…' : '保存'}
+              {saving ? $t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.19') : $t('components.dashboard.sections.workers.worker-mcp-panel.WorkerMcpPanel.20')}
             </Button>
           </DialogFooter>
         </DialogContent>

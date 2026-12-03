@@ -4,6 +4,7 @@ import { apiUrl } from '@/lib/api-base';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { compareSemver } from '@/lib/version';
+import { $t } from '@/lib/i18n';
 
 export { compareSemver };
 
@@ -123,7 +124,7 @@ export function useUpdateCheck(options?: UpdateCheckOptions) {
           buildState = { phase: 'uptodate' };
         }
       } else {
-        buildState = { phase: 'error', message: '无法获取服务器构建版本，请稍后重试' };
+        buildState = { phase: 'error', message: $t('hooks.use-update-check.useUpdateCheck.1') };
       }
 
       const upstreamVersion =
@@ -148,7 +149,7 @@ export function useUpdateCheck(options?: UpdateCheckOptions) {
       }
     } catch {
       inFlightRef.current = false;
-      setState({ phase: 'error', message: '检查更新失败，请稍后重试' });
+      setState({ phase: 'error', message: $t('hooks.use-update-check.useUpdateCheck.2') });
     }
   }, []);
 
@@ -179,14 +180,14 @@ export function useUpdateCheck(options?: UpdateCheckOptions) {
         const res = await fetch(apiUrl('/api/self-update'), { method: 'POST' });
         if (!res.ok) {
           const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
-          const message = typeof body?.error === 'string' ? body.error : `更新触发失败（${res.status}）`;
+          const message = typeof body?.error === 'string' ? body.error : $t('hooks.use-update-check.run.1', res.status);
           inFlightRef.current = false;
           setState({ phase: 'error', message });
           return;
         }
       } catch {
         inFlightRef.current = false;
-        setState({ phase: 'error', message: '更新触发失败，请稍后重试' });
+        setState({ phase: 'error', message: $t('hooks.use-update-check.run.2') });
         return;
       }
 
@@ -210,7 +211,7 @@ export function useUpdateCheck(options?: UpdateCheckOptions) {
         }
       }
       inFlightRef.current = false;
-      setState({ phase: 'error', message: '更新超时：容器仍在旧版本运行，请检查容器状态后重试' });
+      setState({ phase: 'error', message: $t('hooks.use-update-check.run.3') });
     };
 
     // Returned for testability; the UI fire-and-forgets it.

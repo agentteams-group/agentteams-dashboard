@@ -1,5 +1,6 @@
 import { apiUrl } from '@/lib/api-base';
 import { useQuery } from '@tanstack/react-query';
+import { $t } from '@/lib/i18n';
 
 export interface AuditEvent {
   id: string;
@@ -69,7 +70,7 @@ export function useAuditEvents(
         const body = (await res.json().catch(() => ({}))) as Partial<AuditEventsResponse>;
         return {
           success: false,
-          error: '需要管理员权限',
+          error: $t('hooks.use-audit-events.useAuditEvents.1'),
           observedLevel: body.observedLevel ?? null,
           requiredLevel: body.requiredLevel ?? 3,
         };

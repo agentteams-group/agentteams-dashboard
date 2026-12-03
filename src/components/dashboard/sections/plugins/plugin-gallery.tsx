@@ -10,6 +10,7 @@ import { BUNDLED_PLUGINS } from '@/plugins';
 import { useExtensionStore } from '@/lib/plugins/extension-store';
 import { pluginSectionId } from '@/lib/plugins/types';
 import { useSectionStore } from '@/lib/section-store';
+import { $t } from '@/lib/i18n';
 
 interface PluginCardData {
   id: string;
@@ -82,7 +83,7 @@ export function PluginGallery({ onNavigate }: { onNavigate?: (_section: string) 
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
-        已注册插件与外部插件曝光位。外部插件经插件系统加载后在此展示其贡献（路由 / 小部件 / 菜单项）。
+        {$t('components.dashboard.sections.plugins.plugin-gallery.PluginGallery.1')}
       </p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {cards.map((card) => (
@@ -105,26 +106,26 @@ export function PluginGallery({ onNavigate }: { onNavigate?: (_section: string) 
                   <Badge key={point} variant="secondary" className="text-xs">{point}</Badge>
                 ))}
                 {card.contributionCount > 0 && (
-                  <Badge variant="outline" className="text-xs">{card.contributionCount} 项贡献</Badge>
+                  <Badge variant="outline" className="text-xs">{$t('components.dashboard.sections.plugins.plugin-gallery.PluginGallery.2', card.contributionCount)}</Badge>
                 )}
                 {card.contributionCount === 0 && (
-                  <Badge variant="outline" className="text-xs">未激活</Badge>
+                  <Badge variant="outline" className="text-xs">{$t('components.dashboard.sections.plugins.plugin-gallery.PluginGallery.3')}</Badge>
                 )}
               </div>
               <div className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
                 {card.firstRouteId && (
                   <span className="inline-flex items-center gap-1">
-                    <Route className="h-3 w-3" /> 路由 {card.firstRouteId}
+                    <Route className="h-3 w-3" />{$t('components.dashboard.sections.plugins.plugin-gallery.PluginGallery.4', card.firstRouteId)}
                   </span>
                 )}
                 {menuItems.some((r) => r.pluginId === card.id) && (
                   <span className="inline-flex items-center gap-1">
-                    <Menu className="h-3 w-3" /> 菜单项
+                    <Menu className="h-3 w-3" />{$t('components.dashboard.sections.plugins.plugin-gallery.PluginGallery.5')}
                   </span>
                 )}
                 {widgets.some((r) => r.pluginId === card.id) && (
                   <span className="inline-flex items-center gap-1">
-                    <LayoutDashboard className="h-3 w-3" /> 小部件
+                    <LayoutDashboard className="h-3 w-3" />{$t('components.dashboard.sections.plugins.plugin-gallery.PluginGallery.6')}
                   </span>
                 )}
               </div>
@@ -136,7 +137,7 @@ export function PluginGallery({ onNavigate }: { onNavigate?: (_section: string) 
                   onClick={() => openRoute(card.id, card.firstRouteId!)}
                 >
                   <ExternalLink className="mr-1 h-3 w-3" />
-                  打开
+                  {$t('components.dashboard.sections.plugins.plugin-gallery.PluginGallery.7')}
                 </Button>
               )}
             </CardContent>
@@ -144,7 +145,7 @@ export function PluginGallery({ onNavigate }: { onNavigate?: (_section: string) 
         ))}
       </div>
       {cards.length === 0 && (
-        <SectionEmptyState icon={Puzzle} title="暂无已注册插件" className="py-8" />
+        <SectionEmptyState icon={Puzzle} title={$t('components.dashboard.sections.plugins.plugin-gallery.PluginGallery.8')} className="py-8" />
       )}
     </div>
   );

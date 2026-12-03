@@ -15,6 +15,7 @@
 // plugin id qwen-code-bridge（见 方案与设计/Millforge/模块更新-前端接口-20261108.md §0）。
 
 import type { MillforgeIndex, ModuleInstallRequest, PluginMetadataEntry } from './agentteams-api';
+import { $t } from '@/lib/i18n';
 
 /** 索引模块键（安装 body 的 module 字段）。 */
 export const BRIDGE_MODULE_KEY = 'qwenpaw-qwencode-bridge';
@@ -346,18 +347,18 @@ export function bridgeInstallBody(
 export function bridgeInstallErrorText(status: number, detail?: string): string {
   const base =
     status === 409
-      ? '版本校验失败（sha256 不匹配）——索引与制品不一致，请刷新后重试'
+      ? $t('lib.qwen-code-bridge.bridgeInstallErrorText.1')
       : status === 502
-        ? '目标离线或不可达，稍后重试'
+        ? $t('lib.qwen-code-bridge.bridgeInstallErrorText.2')
         : status === 404
-          ? '版本在索引中不存在，请刷新索引'
+          ? $t('lib.qwen-code-bridge.bridgeInstallErrorText.3')
           : status === 400
-            ? '该模块不可安装（runner 类型或非 zip 制品）'
+            ? $t('lib.qwen-code-bridge.bridgeInstallErrorText.4')
             : status === 503
-              ? '当前部署形态不支持安装该模块（需本地 docker 模式）'
+              ? $t('lib.qwen-code-bridge.bridgeInstallErrorText.5')
               : status === 403
-                ? '当前角色无权在该 Worker 安装插件'
-                : '安装失败';
+                ? $t('lib.qwen-code-bridge.bridgeInstallErrorText.6')
+                : $t('lib.qwen-code-bridge.bridgeInstallErrorText.7');
   const text = (detail ?? '').trim();
-  return text ? `${base}（${text}）` : base;
+  return text ? $t('lib.qwen-code-bridge.bridgeInstallErrorText.8', base, text) : base;
 }

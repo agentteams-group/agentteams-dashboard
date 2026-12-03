@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { useUpdateSkill } from '@/hooks/use-skill-center';
 import type { SkillEntry } from '@/lib/skill-center-types';
+import { $t } from '@/lib/i18n';
 
 interface SkillEditDialogProps {
   skill: SkillEntry | null;
@@ -49,7 +50,7 @@ export function SkillEditDialog({ skill, open, onOpenChange, onSuccess }: SkillE
       onOpenChange(false);
       onSuccess?.();
     } catch (err) {
-      const message = err instanceof Error ? err.message : '保存失败';
+      const message = err instanceof Error ? err.message : $t('components.dashboard.sections.skills.skill-edit-dialog.SkillEditDialog.1');
       setError(message);
     }
   }, [skill, description, version, updateMutation, onOpenChange, onSuccess]);
@@ -58,12 +59,12 @@ export function SkillEditDialog({ skill, open, onOpenChange, onSuccess }: SkillE
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent key={skill?.name ?? 'new'} className="w-full min-w-0 max-w-[95vw] sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>编辑技能</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.skills.skill-edit-dialog.SkillEditDialog.2')}</DialogTitle>
         </DialogHeader>
 
         <div className="min-w-0 space-y-4 overflow-x-hidden py-3">
           <div className="space-y-2">
-            <label className="text-sm font-medium">技能名称</label>
+            <label className="text-sm font-medium">{$t('components.dashboard.sections.skills.skill-edit-dialog.SkillEditDialog.3')}</label>
             <Input
               value={skill?.name || ''}
               disabled
@@ -72,18 +73,18 @@ export function SkillEditDialog({ skill, open, onOpenChange, onSuccess }: SkillE
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium">描述</label>
+            <label className="text-sm font-medium">{$t('components.dashboard.sections.skills.skill-edit-dialog.SkillEditDialog.4')}</label>
             <Input
-              placeholder="输入技能描述..."
+              placeholder={$t('components.dashboard.sections.skills.skill-edit-dialog.SkillEditDialog.5')}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium">版本</label>
+            <label className="text-sm font-medium">{$t('components.dashboard.sections.skills.skill-edit-dialog.SkillEditDialog.6')}</label>
             <Input
-              placeholder="例如: 1.0.0"
+              placeholder={$t('components.dashboard.sections.skills.skill-edit-dialog.SkillEditDialog.7')}
               value={version}
               onChange={(e) => setVersion(e.target.value)}
             />
@@ -96,13 +97,13 @@ export function SkillEditDialog({ skill, open, onOpenChange, onSuccess }: SkillE
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            取消
+            {$t('components.dashboard.sections.skills.skill-edit-dialog.SkillEditDialog.8')}
           </Button>
           <Button onClick={handleSave} disabled={updateMutation.isPending}>
             {updateMutation.isPending ? (
               <Loader2 className="h-4 w-4 mr-1 animate-spin" />
             ) : null}
-            保存
+            {$t('components.dashboard.sections.skills.skill-edit-dialog.SkillEditDialog.9')}
           </Button>
         </DialogFooter>
       </DialogContent>

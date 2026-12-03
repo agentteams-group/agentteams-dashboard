@@ -9,6 +9,7 @@ import { buildWorkflowDag } from '@/lib/project-dag';
 import { WORKFLOW_NODE_FILL } from './workflow-config';
 import { useWorkers } from '@/hooks/use-agentteams-workers';
 import { openChatRoom } from '@/lib/open-chat-room';
+import { $t } from '@/lib/i18n';
 
 // ----- Workflow DAG view (topo) -----
 
@@ -52,24 +53,24 @@ export function WorkflowDagView({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-10 text-muted-foreground text-sm gap-2">
-        <Loader2 className="h-4 w-4 animate-spin" /> 加载工作流…
+        <Loader2 className="h-4 w-4 animate-spin" />{$t('components.dashboard.sections.projects.workflow-dag-view.WorkflowDagView.1')}
       </div>
     );
   }
   if (isError || !wf) {
     return (
       <p className="text-center py-10 text-muted-foreground text-sm">
-        无法加载工作流（项目不存在或 API 不可用）
+        {$t('components.dashboard.sections.projects.workflow-dag-view.WorkflowDagView.2')}
       </p>
     );
   }
   if (dag.nodes.length === 0) {
-    return <SectionEmptyState icon={GitBranch} title="该项目暂无任务节点" />;
+    return <SectionEmptyState icon={GitBranch} title={$t('components.dashboard.sections.projects.workflow-dag-view.WorkflowDagView.3')} />;
   }
   if (dag.edges.length === 0 && dag.nodes.length <= 1) {
     return (
       <p className="text-center py-10 text-muted-foreground text-sm italic">
-        该项目任务之间暂无依赖关系
+        {$t('components.dashboard.sections.projects.workflow-dag-view.WorkflowDagView.4')}
       </p>
     );
   }
@@ -78,26 +79,26 @@ export function WorkflowDagView({
     <div>
       <p className="text-xs font-semibold text-muted-foreground mb-2 flex items-center gap-1.5">
         <GitBranch className="h-3 w-3" />
-        依赖图
+        {$t('components.dashboard.sections.projects.workflow-dag-view.WorkflowDagView.5')}
         <span className="text-xs text-muted-foreground/70 font-normal">
-          {dag.nodes.length} 任务 · {dag.edges.length} 依赖
-          {dag.externalDeps.length > 0 && ` · ${dag.externalDeps.length} 外部依赖`}
+          {$t('components.dashboard.sections.projects.workflow-dag-view.WorkflowDagView.6', dag.nodes.length, dag.edges.length)}
+          {dag.externalDeps.length > 0 && $t('components.dashboard.sections.projects.workflow-dag-view.WorkflowDagView.7', dag.externalDeps.length)}
         </span>
       </p>
       <div className="rounded-lg border bg-background/40 overflow-x-auto p-2">
         <ProjectDagSvg
           dag={dag}
           nodeColors={WORKFLOW_NODE_FILL}
-          title={`${wf.title} 任务依赖图（amber=关键路径 · 虚线=条件分支 · 红点=卡住节点）`}
+          title={$t('components.dashboard.sections.projects.workflow-dag-view.WorkflowDagView.8', wf.title)}
           onStuckNodeClick={(nodeId) => openChatRoom(stuckNodeOwnerRoom(nodeId))}
         />
         <p className="mt-1.5 text-xs text-muted-foreground/70">
           <span className="inline-block w-2 h-2 rounded-full bg-amber-500 mr-1 align-middle" aria-hidden="true" />
-          关键路径
+          {$t('components.dashboard.sections.projects.workflow-dag-view.WorkflowDagView.9')}
           <span className="inline-block w-4 border-t border-dashed border-muted-foreground ml-3 mr-1 align-middle" aria-hidden="true" />
-          条件分支
+          {$t('components.dashboard.sections.projects.workflow-dag-view.WorkflowDagView.10')}
           <span className="inline-block w-2 h-2 rounded-full bg-red-500 ml-3 mr-1 align-middle" aria-hidden="true" />
-          卡住节点（点击直达责任 Agent 会话）
+          {$t('components.dashboard.sections.projects.workflow-dag-view.WorkflowDagView.11')}
         </p>
       </div>
     </div>

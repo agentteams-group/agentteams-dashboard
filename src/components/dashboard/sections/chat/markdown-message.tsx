@@ -26,6 +26,7 @@ import { unwrapFencedTables, convertFencedTablesInHtml } from './fenced-table';
 import { AttachmentCard } from './attachment-card';
 import { parseObservabilityLink } from '@/lib/observability-links';
 import { markdownUrl } from '@/lib/markdown-url';
+import { $t } from '@/lib/i18n';
 
 interface MarkdownMessageProps {
   content: string;
@@ -59,7 +60,7 @@ function CodeBlock({ language, children }: { language?: string; children: ReactN
           size="icon"
           className="h-6 w-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity"
           onClick={handleCopy}
-          aria-label={copied ? '已复制' : '复制代码'}
+          aria-label={copied ? $t('components.dashboard.sections.chat.markdown-message.CodeBlock.1') : $t('components.dashboard.sections.chat.markdown-message.CodeBlock.2')}
         >
           {copied ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
         </Button>
@@ -251,7 +252,7 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
           type="button"
           className="block max-w-full rounded-lg cursor-zoom-in focus:outline-none focus:ring-1 focus:ring-ring"
           onClick={() => setViewerOpen(true)}
-          title="点击查看大图"
+          title={$t('components.dashboard.sections.chat.markdown-message.MarkdownMessage.1')}
         >
           <img
             src={resolvedMediaUrl}
@@ -269,13 +270,13 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
             className="inline-flex items-center gap-1 text-xs text-primary underline underline-offset-2 shrink-0"
           >
             <Download className="w-3 h-3" />
-            下载
+            {$t('components.dashboard.sections.chat.markdown-message.MarkdownMessage.2')}
           </a>
         </div>
         {viewerOpen && (
           <MediaViewer
             src={resolvedMediaUrl}
-            filename={content || '图片'}
+            filename={content || $t('components.dashboard.sections.chat.markdown-message.MarkdownMessage.3')}
             onClose={() => setViewerOpen(false)}
           />
         )}

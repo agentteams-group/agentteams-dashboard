@@ -7,6 +7,7 @@ import type { ManagerResponse } from '@/lib/agentteams-api';
 import type { ModelSelectionOption } from '@/lib/model-catalog';
 
 import { ManagerDetailPanel } from './manager-detail-panel';
+import { $t } from '@/lib/i18n';
 
 export type ManagerDrawerProps = {
   manager: ManagerResponse | null;
@@ -27,8 +28,8 @@ export function ManagerDrawer({ manager, onOpenChange, ...rest }: ManagerDrawerP
     <Sheet open onOpenChange={onOpenChange}>
       <SheetContent data-testid="manager-drawer" className="w-full gap-0 overflow-x-hidden p-0 sm:w-[560px] sm:max-w-[560px]">
         <SheetHeader className="sr-only">
-          <SheetTitle>Manager 详情</SheetTitle>
-          <SheetDescription>Manager 详情面板</SheetDescription>
+          <SheetTitle>{$t('components.dashboard.sections.managers.manager-drawer.ManagerDrawer.1')}</SheetTitle>
+          <SheetDescription>{$t('components.dashboard.sections.managers.manager-drawer.ManagerDrawer.2')}</SheetDescription>
         </SheetHeader>
         <ManagerDetailPanel key={manager.name} manager={manager} {...rest} />
       </SheetContent>

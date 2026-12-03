@@ -41,6 +41,7 @@ import { configureGraphScene } from './knowledge-graph3d/scene';
 import { attachSelfClickLayer } from './knowledge-graph3d/click-layer';
 import { Graph3DToolbar } from './knowledge-graph3d/toolbar';
 import type { G3DGraph, G3DNodeInput, Graph3DControls, Graph3DHandle, NodeVisual } from './knowledge-graph3d/types';
+import { $t } from '@/lib/i18n';
 
 export type { G3DNodeInput, G3DLinkInput } from './knowledge-graph3d/types';
 export { useGraph3DPalette } from './knowledge-graph3d/palette';
@@ -378,8 +379,8 @@ export function KnowledgeGraph3D(props: G3DGraph) {
             const full =
               node.path && node.path !== node.id ? String(node.path) : String(node.id);
             if (full !== String(node.name)) lines.push(full);
-            if (node.agent) lines.push(`Worker：${node.agent}`);
-            if (node.resolved === false) lines.push('未解析引用（文件不存在，不可点开）');
+            if (node.agent) lines.push($t('components.dashboard.knowledge-graph3d.KnowledgeGraph3D.1', node.agent));
+            if (node.resolved === false) lines.push($t('components.dashboard.knowledge-graph3d.KnowledgeGraph3D.2'));
             tip.textContent = lines.join('\n');
             tip.style.display = 'block';
             positionTip(lastPtr.x, lastPtr.y);
@@ -671,10 +672,10 @@ export function KnowledgeGraph3D(props: G3DGraph) {
   if (webglFail) {
     return (
       <div className="my-10 rounded-md border border-amber-300 bg-amber-50 p-4 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
-        <p className="font-medium">当前浏览器/设备不支持 WebGL，3D 图谱不可用</p>
-        <p className="mt-1 opacity-80">已自动保留 2D 图谱视图</p>
+        <p className="font-medium">{$t('components.dashboard.knowledge-graph3d.KnowledgeGraph3D.3')}</p>
+        <p className="mt-1 opacity-80">{$t('components.dashboard.knowledge-graph3d.KnowledgeGraph3D.4')}</p>
         <Button variant="outline" size="sm" className="mt-2 h-6 px-2 text-xs" onClick={onExit3D}>
-          回到 2D
+          {$t('components.dashboard.knowledge-graph3d.KnowledgeGraph3D.5')}
         </Button>
       </div>
     );
@@ -683,10 +684,10 @@ export function KnowledgeGraph3D(props: G3DGraph) {
   if (initError) {
     return (
       <div className="my-10 rounded-md border border-amber-300 bg-amber-50 p-4 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
-        <p className="font-medium">3D 图谱初始化失败，已回退 2D</p>
+        <p className="font-medium">{$t('components.dashboard.knowledge-graph3d.KnowledgeGraph3D.6')}</p>
         <p className="mt-1 font-mono opacity-80">{initError}</p>
         <Button variant="outline" size="sm" className="mt-2 h-6 px-2 text-xs" onClick={onExit3D}>
-          回到 2D
+          {$t('components.dashboard.knowledge-graph3d.KnowledgeGraph3D.7')}
         </Button>
       </div>
     );
@@ -720,12 +721,12 @@ export function KnowledgeGraph3D(props: G3DGraph) {
         {!ready ? (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden="true" />
-            <span className="text-xs text-muted-foreground">3D 布局计算中…</span>
+            <span className="text-xs text-muted-foreground">{$t('components.dashboard.knowledge-graph3d.KnowledgeGraph3D.8')}</span>
           </div>
         ) : null}
       </div>
       <div className="mt-1 text-xs text-muted-foreground">
-        拖拽旋转 · 滚轮缩放 · 右键平移 · 点节点选中（邻接高亮）并打开预览 · 点空白取消
+        {$t('components.dashboard.knowledge-graph3d.KnowledgeGraph3D.9')}
       </div>
     </div>
   );

@@ -28,6 +28,7 @@ import {
   resumeHeaders,
   shouldPresign,
 } from '@/lib/files-transfer';
+import { $t, getLocale } from '@/lib/i18n';
 
 /** 文件区错误：带 controller 的 code（413 区分 size_exceeded / quota_exceeded，
  * 409 区分 checksum_mismatch，412 冲突）。 */
@@ -140,7 +141,7 @@ export function parentHumanDir(dir: string): string {
 /** Breadcrumb trail for the current directory, root first. */
 export function humanBreadcrumbs(dir: string): Array<{ label: string; path: string }> {
   const parts = dir.split('/').filter((segment) => segment !== '');
-  const crumbs = [{ label: '文件', path: '' }];
+  const crumbs = [{ label: $t('lib.human-files-api.humanBreadcrumbs.1'), path: '' }];
   for (let i = 0; i < parts.length; i++) {
     crumbs.push({ label: parts[i], path: parts.slice(0, i + 1).join('/') });
   }
@@ -157,9 +158,9 @@ export function joinHumanDir(dir: string, name: string): string {
  * different wording and must not be collapsed into a generic error. */
 export function describeHumanFileError(err: unknown): HumanFileErrorState {
   const status = err instanceof ApiError ? err.status : 0;
-  if (status === 403) return { kind: 'forbidden', message: '无权限访问该文件区' };
-  if (status === 404) return { kind: 'hidden', message: '不存在或不可见' };
-  return { kind: 'error', message: shortErrorMessage(err) || '文件区加载失败' };
+  if (status === 403) return { kind: 'forbidden', message: $t('lib.human-files-api.describeHumanFileError.1') };
+  if (status === 404) return { kind: 'hidden', message: $t('lib.human-files-api.describeHumanFileError.2') };
+  return { kind: 'error', message: shortErrorMessage(err) || $t('lib.human-files-api.describeHumanFileError.3') };
 }
 
 function stripFilesPrefix(path: string): string {
@@ -212,7 +213,7 @@ export function formatHumanFileTime(iso: string | undefined): string {
   if (!iso) return '-';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString('zh-CN', { hour12: false });
+  return date.toLocaleString(getLocale(), { hour12: false });
 }
 
 function normalizeEntry(raw: unknown): HumanFileEntry | null {
@@ -309,11 +310,11 @@ function xhrSend(o: {
       if (xhr.status >= 200 && xhr.status < 300) resolve();
       else reject(new HumanFilesError(`HTTP ${xhr.status}`, xhr.status, o.url, 'storage_http'));
     };
-    xhr.onerror = () => reject(new HumanFilesError('网络错误', 0, o.url, 'storage_network'));
-    xhr.onabort = () => reject(new HumanFilesError('已取消', 0, o.url, 'aborted'));
+    xhr.onerror = () => reject(new HumanFilesError($t('lib.human-files-api.xhrSend.1'), 0, o.url, 'storage_network'));
+    xhr.onabort = () => reject(new HumanFilesError($t('lib.human-files-api.xhrSend.2'), 0, o.url, 'aborted'));
     if (o.signal) {
       if (o.signal.aborted) {
-        reject(new HumanFilesError('已取消', 0, o.url, 'aborted'));
+        reject(new HumanFilesError($t('lib.human-files-api.xhrSend.3'), 0, o.url, 'aborted'));
         return;
       }
       o.signal.addEventListener('abort', () => xhr.abort(), { once: true });
@@ -559,7 +560,7 @@ export const humanFilesApi = {
         },
       };
     } catch {
-      return { ok: false, status: 0, message: '网络错误' };
+      return { ok: false, status: 0, message: $t('lib.human-files-api.humanFilesApi.1') };
     }
   },
 
