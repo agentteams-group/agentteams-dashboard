@@ -33,6 +33,28 @@ beforeEach(() => {
   useHitlInboxStore.setState({ confirmations: {}, resolutions: {} });
 });
 
+it('localizes a fixed QwenPaw run error and preserves ordinary Chinese chat text', () => {
+  const preference = 'agentteams-dashboard-locale';
+  const notice = '⚠️ 本轮处理遇到系统错误，已中断。请重新发送你的请求；若问题持续出现，请联系管理员查看日志。';
+  const message = {
+    id: '$manager-error', sender: '@manager:test', senderShort: 'Manager', content: notice,
+    timestamp: 0, type: 'm.text', runtime: 'qwenpaw' as const, isMe: false,
+  };
+  localStorage.setItem(preference, 'en');
+  try {
+    renderWithProvider(<>
+      <MessageBubble message={message} showSender isContinuation={false} />
+      <MessageBubble message={{ ...message, id: '$reply', content: '你好！' }} showSender isContinuation={false} />
+      <MessageBubble message={{ ...message, id: '$user-quoted-error', isMe: true }} showSender isContinuation={false} />
+    </>);
+    expect(screen.getByText(/^⚠️ A system error interrupted this run/)).toBeVisible();
+    expect(screen.getByText('你好！')).toBeVisible();
+    expect(screen.getByText(notice)).toBeVisible();
+  } finally {
+    localStorage.removeItem(preference);
+  }
+});
+
 describe('workflow notification presentation', () => {
   const body = '[ProjectFlow] create_project + plan_dag: 项目「基线交付」（projectId=p-01）已创建，room=!private:server';
   const message = { id: '$flow', sender: '@lead:server', senderShort: 'lead', workerName: 'lead', runtime: 'qwenpaw' as const, content: body, timestamp: 0, type: 'm.text' as const, isMe: false };

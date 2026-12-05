@@ -322,6 +322,9 @@ function MessageCopyAction({
   );
 }
 
+// QwenPaw sends this fixed failure notice as an ordinary Matrix text message.
+const QWENPAW_RUN_ERROR_NOTICE = '⚠️ 本轮处理遇到系统错误，已中断。请重新发送你的请求；若问题持续出现，请联系管理员查看日志。';
+
 export function MessageBubble({
   message,
   showSender,
@@ -798,12 +801,16 @@ export function MessageBubble({
                       </div>
                     );
                   }
+                  const isRuntimeError = !message.isMe && !message.isStreaming
+                    && (isAgentMessage || isManagerSender(message.sender, senderLabel))
+                    && (block.text === QWENPAW_RUN_ERROR_NOTICE
+                      || (message.content === QWENPAW_RUN_ERROR_NOTICE && block.text === message.formattedContent));
                   return (
                     <div key={idx} data-chat-bubble className={bubbleClasses}>
                       <MarkdownMessage
-                        content={block.text}
+                        content={isRuntimeError ? translate(QWENPAW_RUN_ERROR_NOTICE) : block.text}
                         mentionedUserIds={idx === firstTextIndex ? mentionedUserIds : undefined}
-                        formattedContent={message.formattedContent ? block.text : undefined}
+                        formattedContent={message.formattedContent && !isRuntimeError ? block.text : undefined}
                         msgType={message.type}
                         mediaUrl={message.mediaUrl}
                         mediaInfo={message.mediaInfo}

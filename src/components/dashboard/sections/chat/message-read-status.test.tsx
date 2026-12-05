@@ -74,6 +74,19 @@ describe('message read interaction', () => {
     expect(screen.getByText('Alice')).toBeInTheDocument();
   });
 
+  it('translates both individual and grouped read receipts in English', () => {
+    const preference = 'agentteams-dashboard-locale';
+    localStorage.setItem(preference, 'en');
+    try {
+      show();
+      expect(screen.getByRole('button', { name: 'Read status: Read 1 · Unread 1' })).toBeVisible();
+      show({ ...message, rawContent: { ...message.rawContent, 'm.mentions': { user_ids: ['@a:hs'] } } });
+      expect(screen.getByRole('button', { name: 'Read status: Read' })).toHaveTextContent('Read');
+    } finally {
+      localStorage.removeItem(preference);
+    }
+  });
+
   it('renders no status entry when no Agent supports confirmation', () => {
     const { container } = show(message, []);
     expect(container).toBeEmptyDOMElement();
