@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { getGroupExecutions, groupSteerTargets, groupStopTarget } from './group-execution';
+import { getGroupExecutions, groupSteerTargets, groupMessageTarget } from './group-execution';
 import type { MatrixEvent } from './matrix-api';
 import { formatMatrixEvent, type DisplayMessage } from '@/hooks/use-matrix';
 
@@ -19,9 +19,9 @@ it('binds a multi-mention to both currently authorized turns or leaves it as ord
   ]);
   expect(groupSteerTargets(active, [first, '@legacy:test'])).toBeUndefined();
   expect(groupSteerTargets(getGroupExecutions([...events, notice(first, 'r1', 'stopped', 2)], '@human:test', [first, second]), [first, second])).toBeUndefined();
-  expect(groupStopTarget(active, { sender: first, runId: 'r1-source', content: '' } as DisplayMessage))
+  expect(groupMessageTarget(active, { sender: first, runId: 'r1-source', content: '' } as DisplayMessage, 'stop'))
     .toEqual({ agent_id: first, run_id: 'r1' });
-  expect(groupStopTarget(active, { sender: second, runId: 'r1-source', content: '' } as DisplayMessage))
+  expect(groupMessageTarget(active, { sender: second, runId: 'r1-source', content: '' } as DisplayMessage, 'stop'))
     .toBeUndefined();
 });
 

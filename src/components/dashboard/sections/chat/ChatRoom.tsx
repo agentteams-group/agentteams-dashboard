@@ -46,7 +46,7 @@ import { isDesktopHover } from '@/lib/desktop-interactions';
 import { Button } from '@/components/ui/button';
 import { ChatComposer, type MentionEntry } from './chat-composer';
 import { getDirectExecution, executionControl, EXECUTION_KEY, markStoppedMessages } from '@/lib/direct-execution';
-import { getGroupExecutions, groupControl, groupSteerTargets, groupStopTarget, GROUP_CONTROL_EVENT } from '@/lib/group-execution';
+import { getGroupExecutions, groupControl, groupSteerTargets, groupMessageTarget, GROUP_CONTROL_EVENT } from '@/lib/group-execution';
 import { withFileReferences, type FileRef } from '@/lib/file-refs';
 import { parseOutboundCommand } from './composer-commands';
 import { useCopyToClipboard } from '@/lib/use-copy-to-clipboard';
@@ -409,9 +409,9 @@ export function ChatRoom({
   ), [allEvents, userId, roomMembers, workerMatrixUserIds]);
   const canRedirect = directExecution?.status === 'running' || directExecution?.status === 'stopping';
   const groupExecutions = useMemo(() => getGroupExecutions(
-    taskRoom || canRedirect ? [] : allEvents, userId ?? '',
+    canRedirect ? [] : allEvents, userId ?? '',
     (workerMatrixUserIds ?? []).filter(id => roomMembers.some(member => member.userId === id)),
-  ), [allEvents, canRedirect, roomMembers, taskRoom, userId, workerMatrixUserIds]);
+  ), [allEvents, canRedirect, roomMembers, userId, workerMatrixUserIds]);
   const replyEnterAction = useAgentTeamsStore(state => state.replyEnterAction);
   const peerRuntime = roomRuntime ?? (directExecution ? runtimeMap[directExecution.agentId]?.runtime : undefined);
 
@@ -549,10 +549,14 @@ export function ChatRoom({
       return;
     } else {
       if (!roomId || !isLoggedIn) return;
-      const targets = !parsed && !fileRefs?.length && !trimmed.startsWith('/')
-        ? groupSteerTargets(groupExecutions,
-          (addressed.mentions ?? []).filter(mention => addressed.content.includes(mention.placeholder)).map(mention => mention.userId))
-        : undefined;
+      const mentionedAgents = (addressed.mentions ?? [])
+        .filter(mention => addressed.content.includes(mention.placeholder))
+        .map(mention => mention.userId);
+      const replyTarget = replyTo && groupMessageTarget(groupExecutions, replyTo, 'steer');
+      const requestedTargets = mentionedAgents.length
+        ? groupSteerTargets(groupExecutions, mentionedAgents)
+        : replyTarget ? [replyTarget] : undefined;
+      const targets = !parsed && !fileRefs?.length && !trimmed.startsWith('/') ? requestedTargets : undefined;
       sendOutbound({ content: addressed.content, options: _options, mentions: addressed.mentions, replyTo, msgtype, fileRefs,
         control: canRedirect && directExecution && !trimmed.startsWith('/') ? executionControl(directExecution, 'steer')
           : targets ? groupControl('steer', targets) : undefined });
@@ -572,7 +576,7 @@ export function ChatRoom({
 
   const groupStopAction = useCallback((message: DisplayMessage) => {
     if (!canSend || !isLoggedIn || membershipDenied || onSendMessage) return undefined;
-    const target = groupStopTarget(groupExecutions, message);
+    const target = groupMessageTarget(groupExecutions, message, 'stop');
     if (!target) return undefined;
     return () => sendMutation.mutate({ roomId, body: '终止本轮执行',
       extra: { [GROUP_CONTROL_EVENT]: groupControl('stop', [target]) } }, {
