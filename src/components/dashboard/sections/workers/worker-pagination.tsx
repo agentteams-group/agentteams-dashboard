@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -26,13 +27,14 @@ export function WorkerPagination({
   totalItems: number;
   onChange: (_page: number) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   if (totalPages <= 1) return null;
   const pages = buildPageList(currentPage, totalPages);
 
   return (
     <div className="flex items-center justify-between gap-3 pt-2">
       <p className="text-xs text-muted-foreground">
-        共 {totalItems} 个 Worker，第 {currentPage}/{totalPages} 页
+        {translate('共')} {totalItems} {translate('个 Worker，第')} {currentPage}/{totalPages} {translate('页')}
       </p>
       <div className="flex items-center gap-2">
         <Button
@@ -43,7 +45,7 @@ export function WorkerPagination({
           onClick={() => onChange(Math.max(1, currentPage - 1))}
         >
           <ChevronLeft className="w-4 h-4 mr-1" aria-hidden="true" />
-          上一页
+          {translate('上一页')}
         </Button>
         <div className="flex items-center gap-1">
           {pages.map((p, idx) =>
@@ -72,7 +74,7 @@ export function WorkerPagination({
           disabled={currentPage >= totalPages}
           onClick={() => onChange(Math.min(totalPages, currentPage + 1))}
         >
-          下一页
+          {translate('下一页')}
           <ChevronRight className="w-4 h-4 ml-1" aria-hidden="true" />
         </Button>
       </div>

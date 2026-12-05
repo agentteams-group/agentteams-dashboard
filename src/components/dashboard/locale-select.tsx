@@ -15,17 +15,17 @@ export function DashboardDocumentLanguage() {
 }
 
 export function LocaleSelect() {
-  const { locale, setLocale } = useDashboardLocale();
+  const { t: translate, locale, setLocale } = useDashboardLocale();
 
   return (
     <label className="flex items-center gap-2 text-sm">
-      <span>{locale === 'en' ? 'Language' : '语言'}</span>
+      <span>{locale === 'en' ? 'Language' : translate('语言')}</span>
       <NativeSelect
         value={locale}
         onChange={event => setLocale(event.target.value === 'en' ? 'en' : 'zh-CN')}
         className="min-w-28 rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground"
       >
-        <option value="zh-CN" lang="zh-CN">简体中文</option>
+        <option value="zh-CN" lang="zh-CN">{translate('简体中文')}</option>
         <option value="en" lang="en">English</option>
       </NativeSelect>
     </label>

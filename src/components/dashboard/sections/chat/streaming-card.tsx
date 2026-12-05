@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ interface StreamingCardProps {
 }
 
 function ToolCallCard({ payload }: { payload: Record<string, unknown> }) {
+  const { t: translate } = useDashboardLocale();
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
   const toolName = typeof payload.tool_name === 'string' ? payload.tool_name : '未知工具';
   const args = payload.arguments ?? payload.args;
@@ -74,7 +76,7 @@ function ToolCallCard({ payload }: { payload: Record<string, unknown> }) {
             <div>
               <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground mb-1">
                 <span className="rounded px-1.5 text-xs font-semibold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">IN</span>
-                参数
+                {translate('参数')}
               </p>
               <pre className="text-xs whitespace-pre-wrap font-mono bg-muted/50 rounded p-2 overflow-x-auto">
                 {formatJson(args)}
@@ -85,7 +87,7 @@ function ToolCallCard({ payload }: { payload: Record<string, unknown> }) {
             <div>
               <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground mb-1">
                 <span className={`rounded px-1.5 text-xs font-semibold border ${isError ? 'bg-red-500/10 text-red-600 border-red-500/20' : 'bg-sky-500/10 text-sky-600 border-sky-500/20'}`}>OUT</span>
-                结果
+                {translate('结果')}
               </p>
               <pre className={`text-xs whitespace-pre-wrap font-mono bg-muted/50 rounded p-2 overflow-x-auto ${isError ? 'text-red-600' : ''}`}>
                 {formatJson(result)}

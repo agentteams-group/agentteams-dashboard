@@ -16,6 +16,7 @@
 // (Controller predates #1433) renders the "active after upgrade"
 // placeholder, not an error.
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Radio } from 'lucide-react';
 import {
@@ -77,6 +78,7 @@ function PayloadSummary({ payload }: { payload?: Record<string, unknown> }) {
 }
 
 function EventRow({ event }: { event: ProjectSignalEvent }) {
+  const { t: translate } = useDashboardLocale();
   const loopText =
     typeof event.iteration_index === 'number' ? `#${event.iteration_index}` : event.loop_id ?? '';
   return (
@@ -87,7 +89,7 @@ function EventRow({ event }: { event: ProjectSignalEvent }) {
       <span className="font-medium text-foreground">{event.event_type}</span>
       {event.is_signal ? (
         <span className="rounded bg-violet-500/15 px-1 text-xs text-violet-700 dark:text-violet-300">
-          信号
+          {translate('信号')}
         </span>
       ) : null}
       {event.task_id ? (
@@ -109,6 +111,7 @@ export function ProjectSignalEventsPanel({
   projectId: string;
   teamId?: string;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<LoadState>({ kind: 'idle' });
   const busyRef = useRef(false);
@@ -192,19 +195,19 @@ export function ProjectSignalEventsPanel({
   const shown = state.kind === 'ok' ? [...state.events].reverse() : [];
   const hasMore = state.kind === 'ok' && Boolean(state.nextCursor);
 
-  let listBody: ReactNode = <span className="text-muted-foreground">加载中…</span>;
+  let listBody: ReactNode = <span className="text-muted-foreground">{translate('加载中…')}</span>;
   if (state.kind === 'error') {
     listBody = <span className="text-muted-foreground">{state.message}</span>;
   } else if (state.kind === 'not-deployed') {
     listBody = (
       <span className="text-muted-foreground">
-        信号端点未部署——Controller 升级到含 signal-event 读端（上游 #1433）的版本后这里会聚合
+        {translate('信号端点未部署——Controller 升级到含 signal-event 读端（上游 #1433）的版本后这里会聚合')}
       </span>
     );
   } else if (state.kind === 'ok' && shown.length === 0) {
     listBody = (
       <span className="text-muted-foreground">
-        暂无信号——出现暂停/恢复/升级/超时等协议事件后这里会聚合
+        {translate('暂无信号——出现暂停/恢复/升级/超时等协议事件后这里会聚合')}
       </span>
     );
   } else if (state.kind === 'ok') {
@@ -219,7 +222,7 @@ export function ProjectSignalEventsPanel({
             onClick={loadMore}
             className="mt-1 text-xs text-sky-600 hover:underline dark:text-sky-400"
           >
-            加载更早的信号
+            {translate('加载更早的信号')}
           </button>
         ) : null}
       </>
@@ -239,7 +242,7 @@ export function ProjectSignalEventsPanel({
           <ChevronRight className="h-3.5 w-3.5" />
         )}
         <Radio className="h-3.5 w-3.5" />
-        <span>信号</span>
+        <span>{translate('信号')}</span>
         {state.kind === 'ok' && shown.length > 0 ? (
           <span className="rounded-full bg-muted px-1.5 text-xs">{shown.length}</span>
         ) : null}

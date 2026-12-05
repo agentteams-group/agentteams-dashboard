@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { X } from 'lucide-react';
 import {
   Select,
@@ -53,6 +54,7 @@ export function MemberPicker({
   triggerId?: string;
   triggerLabel?: string;
 }) {
+  const { t: translate } = useDashboardLocale();
   // 展示层去重：上游数据偶发重复时不会渲染两个同名 chip。
   const selectedValues = [...new Set(selected)];
   const invalid = new Set(invalidValues ?? []);
@@ -71,7 +73,7 @@ export function MemberPicker({
             <span
               key={name}
               data-invalid={invalid.has(name) || undefined}
-              title={invalid.has(name) ? '该团队不存在或不可用' : undefined}
+              title={invalid.has(name) ? translate('该团队不存在或不可用') : undefined}
               className={`inline-flex min-h-11 max-w-full items-center gap-1 rounded-md border bg-muted/50 px-2 py-0.5 text-xs sm:min-h-6 ${
                 invalid.has(name) ? 'border-destructive/50 text-destructive' : 'border-border'
               }`}
@@ -79,7 +81,7 @@ export function MemberPicker({
               <span className="min-w-0 truncate">{name}</span>
               <button
                 type="button"
-                aria-label={`移除 ${name}`}
+                aria-label={translate('移除 {1}', { 1: String(name) })}
                 onClick={() => onRemove(name)}
                 disabled={disabled}
                 className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 sm:size-4"
@@ -92,7 +94,7 @@ export function MemberPicker({
       )}
       {loading ? (
         <p role="status" className="text-xs text-muted-foreground">
-          加载中…
+          {translate('加载中…')}
         </p>
       ) : remaining.length > 0 ? (
         <Select key={selectedValues.length} onValueChange={onAdd} disabled={disabled}>
@@ -110,8 +112,8 @@ export function MemberPicker({
       ) : (
         <p className="text-xs text-muted-foreground">
           {selectedValues.length > 0
-            ? (allSelectedHint ?? '已无其他可选成员')
-            : (emptyHint ?? '暂无可选成员（先到 Worker 列表创建）')}
+            ? (allSelectedHint ?? translate('已无其他可选成员'))
+            : (emptyHint ?? translate('暂无可选成员（先到 Worker 列表创建）'))}
         </p>
       )}
     </div>

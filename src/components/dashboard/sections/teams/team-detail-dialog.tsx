@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Bot, Users } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { StatusDot } from '@/components/dashboard/status-dot';
@@ -30,17 +31,18 @@ function TeamWorkersList({
   teamName: string;
   workers: WorkerResponse[];
 }) {
+  const { t: translate } = useDashboardLocale();
   const teamWorkers = getWorkersForTeam(workers, teamName);
   if (teamWorkers.length === 0) {
     return (
       <div className="pt-3 border-t border-border">
-        <p className="text-muted-foreground text-xs">该团队暂无 Worker</p>
+        <p className="text-muted-foreground text-xs">{translate('该团队暂无 Worker')}</p>
       </div>
     );
   }
   return (
     <div className="pt-3 border-t border-border">
-      <p className="text-muted-foreground mb-2">团队中的 Workers</p>
+      <p className="text-muted-foreground mb-2">{translate('团队中的 Workers')}</p>
       <div className="space-y-2">
         {teamWorkers.map((w) => (
           <div key={w.name} className="flex items-center gap-2 p-2 rounded-lg bg-background/50">
@@ -64,11 +66,12 @@ export function TeamDetailDialog({
   workers: WorkerResponse[];
   onOpenChange: (_open: boolean) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <Dialog open={!!team} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-w-[95vw] max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>团队详情 - {team?.name}</DialogTitle>
+          <DialogTitle>{translate('团队详情 -')} {team?.name}</DialogTitle>
         </DialogHeader>
         {team && (
           <div className="space-y-3 py-4 text-sm">
@@ -91,9 +94,9 @@ export function TeamDetailDialog({
             ))}
             {team.leaderHeartbeat && (
               <div className="pt-2">
-                <p className="text-muted-foreground mb-1">Leader 心跳</p>
+                <p className="text-muted-foreground mb-1">{translate('Leader 心跳')}</p>
                 <p className="text-xs font-mono">
-                  启用: {team.leaderHeartbeat.enabled ? '是' : '否'} / 间隔: {team.leaderHeartbeat.every}
+                  {translate('启用:')} {team.leaderHeartbeat.enabled ? translate('是') : translate('否')} {translate('/ 间隔:')} {team.leaderHeartbeat.every}
                 </p>
               </div>
             )}

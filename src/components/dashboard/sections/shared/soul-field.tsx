@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useRef, useState } from 'react';
 import { Paperclip } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
@@ -23,6 +24,7 @@ export function SoulField({
   placeholder?: string;
   rows?: number;
 }) {
+  const { t: translate } = useDashboardLocale();
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
 
@@ -78,11 +80,11 @@ export function SoulField({
           onClick={() => fileRef.current?.click()}
         >
           <Paperclip className="h-3 w-3 mr-1" aria-hidden="true" />
-          上传 SOUL 文件（.md/.txt）
+          {translate('上传 SOUL 文件（.md/.txt）')}
         </Button>
         {lineCount > WORKER_SOUL_LINE_BUDGET && (
           <span className="text-xs text-amber-600 dark:text-amber-400">
-            SOUL 建议 ≤{WORKER_SOUL_LINE_BUDGET} 行（当前 {lineCount} 行）
+            {translate('SOUL 建议 ≤')}{WORKER_SOUL_LINE_BUDGET} {translate('行（当前')} {lineCount} {translate('行）')}
           </span>
         )}
         {fileError && <span className="text-xs text-red-600 dark:text-red-400">{fileError}</span>}

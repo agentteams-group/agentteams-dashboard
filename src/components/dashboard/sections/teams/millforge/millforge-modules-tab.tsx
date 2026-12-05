@@ -11,6 +11,7 @@
 // 它只服务 QwenPaw × QwenCode，安装/更新入口固定在 CodingCLI → QwenCode 卡，
 // 索引里有也要过滤掉，避免同一模块两处入口版本打架。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Download, Loader2, RefreshCw } from 'lucide-react';
@@ -144,6 +145,7 @@ function ModuleRow({
     installedLabel: string;
   }) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const versions = installed?.versions ?? [];
   const currentVersion = versions.length === 1 ? versions[0] : null;
   const state: ModuleUpdateState | 'inconsistent' =
@@ -180,7 +182,7 @@ function ModuleRow({
         ) : null}
         {entry.kind ? (
           <Badge variant="secondary" className="text-xs">
-            {isRunner ? 'runner（不可安装）' : entry.kind}
+            {isRunner ? translate('runner（不可安装）') : entry.kind}
           </Badge>
         ) : null}
         <Badge variant="outline" className={`text-xs ${STATE_CLASSES[state]}`}>
@@ -188,20 +190,20 @@ function ModuleRow({
         </Badge>
         {installed?.consistent === false ? (
           <Badge variant="outline" className={`text-xs ${STATE_CLASSES.inconsistent}`}>
-            团队内版本不一致
+            {translate('团队内版本不一致')}
           </Badge>
         ) : null}
         {installed?.loaded === false ? (
           <Badge variant="outline" className="text-xs text-muted-foreground">
-            未加载
+            {translate('未加载')}
           </Badge>
         ) : null}
         <span className="ml-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span>
-            当前 <span className="font-mono">{installedVersionsLabel(versions)}</span>
+            {translate('当前')} <span className="font-mono">{installedVersionsLabel(versions)}</span>
           </span>
           <span>
-            最新 <span className="font-mono">{entry.latest ?? '—'}</span>
+            {translate('最新')} <span className="font-mono">{entry.latest ?? '—'}</span>
           </span>
         </span>
       </div>
@@ -227,8 +229,8 @@ function ModuleRow({
         {!isRunner && pickable && options.length > 0 ? (
           <>
             <Select value={picked ?? undefined} onValueChange={setPicked}>
-              <SelectTrigger className="h-9 min-w-40 text-xs" aria-label={`${entry.module} 版本`}>
-                <SelectValue placeholder="选择版本" />
+              <SelectTrigger className="h-9 min-w-40 text-xs" aria-label={translate('{1} 版本', { 1: String(entry.module) })}>
+                <SelectValue placeholder={translate('选择版本')} />
               </SelectTrigger>
               <SelectContent>
                 {options.map((option) => (
@@ -240,9 +242,9 @@ function ModuleRow({
                   >
                     {option.value}
                     {option.reason === 'current'
-                      ? '（当前）'
+                      ? translate('（当前）')
                       : option.reason === 'unavailable'
-                        ? '（不可用）'
+                        ? translate('（不可用）')
                         : ''}
                   </SelectItem>
                 ))}
@@ -268,21 +270,21 @@ function ModuleRow({
           </>
         ) : null}
         {!canInstall && pickable ? (
-          <span className="text-xs text-muted-foreground">更新需要管理员（L1）权限。</span>
+          <span className="text-xs text-muted-foreground">{translate('更新需要管理员（L1）权限。')}</span>
         ) : null}
         {isRunner ? (
-          <span className="text-xs text-muted-foreground">runner 模块不通过插件安装。</span>
+          <span className="text-xs text-muted-foreground">{translate('runner 模块不通过插件安装。')}</span>
         ) : null}
         {!isRunner && pickable && options.length === 0 ? (
           <span className="text-xs text-muted-foreground">
-            索引中无版本条目（制品/校验字段缺失），暂不可安装。
+            {translate('索引中无版本条目（制品/校验字段缺失），暂不可安装。')}
           </span>
         ) : null}
         {state === 'uptodate' ? (
-          <span className="text-xs text-muted-foreground">已是最新，无需操作。</span>
+          <span className="text-xs text-muted-foreground">{translate('已是最新，无需操作。')}</span>
         ) : null}
         {state === 'unknown' && !isRunner ? (
-          <span className="text-xs text-muted-foreground">索引未给出可更新版本。</span>
+          <span className="text-xs text-muted-foreground">{translate('索引未给出可更新版本。')}</span>
         ) : null}
       </div>
     </div>
@@ -297,6 +299,7 @@ export function MillforgeModulesTab({
   defaultTeam: string;
   canInstall: boolean;
 }) {
+  const { t: translate } = useDashboardLocale();
   const queryClient = useQueryClient();
   const [channel, setChannel] = useState<ReleaseChannel>('beta');
   const [targetKind, setTargetKind] = useState<TargetKind>('team');
@@ -389,12 +392,12 @@ export function MillforgeModulesTab({
           : await agentteamsApi.installManagerPlugin(target, body);
       const memberCount = result.updated?.length ?? 0;
       toast.success(
-        `模块「${pending.entry.module}」已更新${memberCount > 0 ? `（${memberCount} 个成员）` : ''}`,
+        translate('模块「{1}」已更新{2}', { 1: String(pending.entry.module), 2: String(memberCount > 0 ? `（${memberCount} 个成员）` : '') }),
       );
       setPending(null);
       await queryClient.invalidateQueries({ queryKey: ['module-installed'] });
     } catch (error) {
-      toast.error(`模块更新失败：${formatErrorMessage(error)}`);
+      toast.error(translate('模块更新失败：{1}', { 1: String(formatErrorMessage(error)) }));
     } finally {
       setInstalling(false);
     }
@@ -407,9 +410,9 @@ export function MillforgeModulesTab({
     <div className="space-y-3" data-testid="millforge-modules-tab">
       <div className="flex flex-wrap items-end gap-2">
         <div className="space-y-1">
-          <Label className="text-xs">发布通道</Label>
+          <Label className="text-xs">{translate('发布通道')}</Label>
           <Select value={channel} onValueChange={(value) => setChannel(value as ReleaseChannel)}>
-            <SelectTrigger className="h-8 w-24 text-xs" aria-label="发布通道">
+            <SelectTrigger className="h-8 w-24 text-xs" aria-label={translate('发布通道')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -422,12 +425,12 @@ export function MillforgeModulesTab({
           </Select>
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">目标类型</Label>
+          <Label className="text-xs">{translate('目标类型')}</Label>
           <Select
             value={targetKind}
             onValueChange={(value) => setTargetKind(value as TargetKind)}
           >
-            <SelectTrigger className="h-8 w-28 text-xs" aria-label="目标类型">
+            <SelectTrigger className="h-8 w-28 text-xs" aria-label={translate('目标类型')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -451,7 +454,7 @@ export function MillforgeModulesTab({
             disabled={targetOptions.length === 0}
           >
             <SelectTrigger className="h-8 w-44 text-xs" aria-label={TARGET_LABELS[targetKind]}>
-              <SelectValue placeholder={targetOptions.length === 0 ? '暂无可选目标' : '选择目标'} />
+              <SelectValue placeholder={targetOptions.length === 0 ? translate('暂无可选目标') : translate('选择目标')} />
             </SelectTrigger>
             <SelectContent>
               {targetOptions.map((name) => (
@@ -476,29 +479,29 @@ export function MillforgeModulesTab({
             className={`size-3.5 ${indexQuery.isFetching || installedQuery.isFetching ? 'animate-spin' : ''}`}
             aria-hidden="true"
           />
-          刷新
+          {translate('刷新')}
         </Button>
       </div>
 
       {indexQuery.isLoading ? (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Loader2 className="size-3 animate-spin" aria-hidden="true" />
-          正在读取发布索引…
+          {translate('正在读取发布索引…')}
         </p>
       ) : null}
 
       {indexQuery.isError ? (
         <Alert variant={indexUnsupported ? 'default' : 'destructive'} className="py-2">
           <AlertCircle className="size-4" aria-hidden="true" />
-          <AlertTitle>{indexUnsupported ? '控制器不支持' : '发布索引读取失败'}</AlertTitle>
+          <AlertTitle>{indexUnsupported ? translate('控制器不支持') : translate('发布索引读取失败')}</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-2 text-xs">
             <span>
               {indexUnsupported
-                ? '当前 Controller 未提供 /millforge/index（404/405）——升级 Controller 后可用。'
+                ? translate('当前 Controller 未提供 /millforge/index（404/405）——升级 Controller 后可用。')
                 : formatErrorMessage(indexQuery.error)}
             </span>
             <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => void indexQuery.refetch()}>
-              重试
+              {translate('重试')}
             </Button>
           </AlertDescription>
         </Alert>
@@ -507,11 +510,11 @@ export function MillforgeModulesTab({
       {installedQuery.isError ? (
         <Alert variant={installedUnsupported ? 'default' : 'destructive'} className="py-2">
           <AlertCircle className="size-4" aria-hidden="true" />
-          <AlertTitle>{installedUnsupported ? '控制器不支持' : '已安装模块读取失败'}</AlertTitle>
+          <AlertTitle>{installedUnsupported ? translate('控制器不支持') : translate('已安装模块读取失败')}</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-2 text-xs">
             <span>
               {installedUnsupported
-                ? `当前 Controller 未提供 ${TARGET_LABELS[targetKind]} 模块读端点（404/405）——升级 Controller 后可用。`
+                ? translate('当前 Controller 未提供 {1} 模块读端点（404/405）——升级 Controller 后可用。', { 1: String(TARGET_LABELS[targetKind]) })
                 : formatErrorMessage(installedQuery.error)}
             </span>
             <Button
@@ -520,17 +523,17 @@ export function MillforgeModulesTab({
               className="h-7 text-xs"
               onClick={() => void installedQuery.refetch()}
             >
-              重试
+              {translate('重试')}
             </Button>
           </AlertDescription>
         </Alert>
       ) : null}
 
-      {!target ? <p className="text-xs text-muted-foreground">请选择一个目标以查看已安装版本。</p> : null}
+      {!target ? <p className="text-xs text-muted-foreground">{translate('请选择一个目标以查看已安装版本。')}</p> : null}
 
       {!indexQuery.isLoading && !indexQuery.isError ? (
         <div className="space-y-2">
-          {rows.length === 0 ? <p className="text-xs text-muted-foreground">索引中暂无模块</p> : null}
+          {rows.length === 0 ? <p className="text-xs text-muted-foreground">{translate('索引中暂无模块')}</p> : null}
           {rows.map(({ entry, rawEntry, installed: current }) => (
             <ModuleRow
               key={entry.module}
@@ -543,7 +546,7 @@ export function MillforgeModulesTab({
           ))}
           {unmatched.length > 0 ? (
             <div className="space-y-1 pt-1">
-              <p className="text-xs text-muted-foreground">索引外的已安装模块（只读）</p>
+              <p className="text-xs text-muted-foreground">{translate('索引外的已安装模块（只读）')}</p>
               <div className="flex flex-wrap gap-1">
                 {unmatched.map((row) => (
                   <Badge key={row.module} variant="outline" className="font-mono text-xs">
@@ -568,18 +571,17 @@ export function MillforgeModulesTab({
             <AlertDialogTitle>
               {pending
                 ? `${moduleInstallDirection(pending.version, pending.currentVersion) === 'install' ? '安装' : '更新'} ${pending.entry.module}`
-                : '确认更新模块'}
+                : translate('确认更新模块')}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              将把{TARGET_LABELS[targetKind]}「{target}」的模块
+              {translate('将把')}{TARGET_LABELS[targetKind]}「{target}{translate('」的模块')}
               <span className="font-mono"> {pending?.entry.module} </span>
-              从 {pending?.installedLabel ?? '未安装'} 更新到
-              <span className="font-mono"> {pending?.version} </span>（{channel} 通道）。更新会下载并校验发布包，
-              然后推送到目标运行时。
+              {translate('从')} {pending?.installedLabel ?? translate('未安装')} {translate('更新到')}
+              <span className="font-mono"> {pending?.version} </span>（{channel} {translate('通道）。更新会下载并校验发布包， 然后推送到目标运行时。')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={installing}>取消</AlertDialogCancel>
+            <AlertDialogCancel disabled={installing}>{translate('取消')}</AlertDialogCancel>
             <AlertDialogAction
               disabled={installing}
               onClick={(event) => {
@@ -590,7 +592,7 @@ export function MillforgeModulesTab({
               {installing ? (
                 <Loader2 className="mr-1 size-4 animate-spin" aria-hidden="true" />
               ) : null}
-              确认更新
+              {translate('确认更新')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

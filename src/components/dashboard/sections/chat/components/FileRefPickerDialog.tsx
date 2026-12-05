@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useMemo, useState } from 'react';
 import { File as FileIcon, Folder, Loader2, ArrowUp } from 'lucide-react';
 import {
@@ -59,6 +60,7 @@ export function FileRefPickerDialog({
   onConfirm,
   onSendPersonalFile,
 }: FileRefPickerDialogProps) {
+  const { t: translate } = useDashboardLocale();
   const [source, setSource] = useState<'personal' | 'workspace'>(onSendPersonalFile ? 'personal' : 'workspace');
   const [prefix, setPrefix] = useState('');
   // Both hooks run unconditionally (Rules of Hooks); the inactive kind is
@@ -114,22 +116,22 @@ export function FileRefPickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg" data-testid="file-ref-picker">
         <DialogHeader>
-          <DialogTitle>选择文件</DialogTitle>
+          <DialogTitle>{translate('选择文件')}</DialogTitle>
         </DialogHeader>
 
-        {onSendPersonalFile && <div className="flex gap-2" aria-label="文件来源">
-          <Button variant={source === 'personal' ? 'secondary' : 'ghost'} aria-pressed={source === 'personal'} onClick={() => setSource('personal')}>我的文件</Button>
-          {ownerName && <Button variant={source === 'workspace' ? 'secondary' : 'ghost'} aria-pressed={source === 'workspace'} onClick={() => setSource('workspace')}>{kind === 'team' ? '团队共享文件' : '工作空间'}</Button>}
+        {onSendPersonalFile && <div className="flex gap-2" aria-label={translate('文件来源')}>
+          <Button variant={source === 'personal' ? 'secondary' : 'ghost'} aria-pressed={source === 'personal'} onClick={() => setSource('personal')}>{translate('我的文件')}</Button>
+          {ownerName && <Button variant={source === 'workspace' ? 'secondary' : 'ghost'} aria-pressed={source === 'workspace'} onClick={() => setSource('workspace')}>{kind === 'team' ? translate('团队共享文件') : translate('工作空间')}</Button>}
         </div>}
         {source === 'personal' && onSendPersonalFile ? <PersonalFilePicker onSend={onSendPersonalFile} onDone={() => onOpenChange(false)} /> : <>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           {prefix ? (
             <Button variant="ghost" size="sm" className="h-6 px-2" onClick={navigateUp}>
               <ArrowUp className="h-3.5 w-3.5 mr-1" />
-              返回上级
+              {translate('返回上级')}
             </Button>
           ) : (
-            <span>{kind === 'worker' ? 'Worker' : 'Team'} 空间根目录</span>
+            <span>{kind === 'worker' ? 'Worker' : 'Team'} {translate('空间根目录')}</span>
           )}
           <span className="truncate">{prefix || ''}</span>
         </div>
@@ -141,7 +143,7 @@ export function FileRefPickerDialog({
             </div>
           ) : safeObjects.length === 0 ? (
             <div className="py-8 text-center text-sm text-muted-foreground">
-              {ownerName ? '此目录暂无文件' : '请先选择 Worker 或 Team'}
+              {ownerName ? translate('此目录暂无文件') : translate('请先选择 Worker 或 Team')}
             </div>
           ) : (
             <ul className="divide-y divide-border/40">
@@ -189,13 +191,13 @@ export function FileRefPickerDialog({
 
         <DialogFooter className="items-center">
           <span className="mr-auto text-xs text-muted-foreground" data-testid="picker-selected-count">
-            已选 {selected.size} 个文件
+            {translate('已选')} {selected.size} {translate('个文件')}
           </span>
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-            取消
+            {translate('取消')}
           </Button>
           <Button size="sm" disabled={selected.size === 0} onClick={handleConfirm}>
-            插入引用
+            {translate('插入引用')}
           </Button>
         </DialogFooter>
         </>}

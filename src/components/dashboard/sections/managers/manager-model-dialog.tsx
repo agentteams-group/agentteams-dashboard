@@ -7,6 +7,7 @@
 // subagentModel 字段（只有 Worker 侧有），下发会被静默忽略——这里不下发，
 // 用一行说明把限制讲清楚，而不是留一个「看起来能存」的输入框。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { AgentApprovalMode } from '../shared/agent-approval-mode';
 import { CREATABLE_MANAGER_RUNTIMES } from '@/lib/runtime-options';
@@ -63,6 +64,7 @@ export function ManagerModelDialog({
   onCancel: () => void;
   onSubmit: (_model: string, _provider: string, _runtime: string, _image: string, _approvalMode?: 'ask' | 'allow') => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [draftApprovalMode, setDraftApprovalMode] = useState(approvalMode);
   const [draftRuntime, setDraftRuntime] = useState(runtime);
   const [draftImage, setDraftImage] = useState(image);
@@ -101,9 +103,9 @@ export function ManagerModelDialog({
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
       <DialogContent onOpenAutoFocus={event => event.preventDefault()} className="max-w-[95vw] sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>编辑基础配置 - {managerName}</DialogTitle>
+          <DialogTitle>{translate('编辑基础配置 -')} {managerName}</DialogTitle>
           <DialogDescription>
-            选择模型连接、模型和运行时。
+            {translate('选择模型连接、模型和运行时。')}
           </DialogDescription>
         </DialogHeader>
 
@@ -138,25 +140,25 @@ export function ManagerModelDialog({
           />
           <AgentApprovalMode value={draftApprovalMode} disabled={saving} onChange={setDraftApprovalMode} />
           <div className="space-y-2">
-            <Label>运行时</Label>
+            <Label>{translate('运行时')}</Label>
             <Select value={draftRuntime} onValueChange={(next) => { setDraftRuntime(next); setDraftImage(""); }}>
-              <SelectTrigger aria-label="运行时"><SelectValue placeholder="选择运行时" /></SelectTrigger>
+              <SelectTrigger aria-label={translate('运行时')}><SelectValue placeholder={translate('选择运行时')} /></SelectTrigger>
               <SelectContent>{CREATABLE_MANAGER_RUNTIMES.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
             </Select>
           </div>
-          <div className="space-y-2"><Label htmlFor="manager-image">镜像</Label><Input id="manager-image" value={draftImage} onChange={event => setDraftImage(event.target.value)} placeholder="容器镜像地址（可选）" /></div>
+          <div className="space-y-2"><Label htmlFor="manager-image">{translate('镜像')}</Label><Input id="manager-image" value={draftImage} onChange={event => setDraftImage(event.target.value)} placeholder={translate('容器镜像地址（可选）')} /></div>
           <p className="text-xs text-muted-foreground">
-            模型名称默认与模型 ID 相同，也可以使用连接中配置的调用别名。请选择当前助手使用的连接。
+            {translate('模型名称默认与模型 ID 相同，也可以使用连接中配置的调用别名。请选择当前助手使用的连接。')}
           </p>
 
           <p className="rounded-md border border-dashed p-2 text-xs text-muted-foreground">
-            子代理模型目前沿用运行时配置，此处仅修改主模型。
+            {translate('子代理模型目前沿用运行时配置，此处仅修改主模型。')}
           </p>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={onCancel}>
-            取消
+            {translate('取消')}
           </Button>
           <Button
             disabled={!changed || saving || modelInvalid || !draftRuntime}
@@ -167,10 +169,10 @@ export function ManagerModelDialog({
             {saving ? (
               <>
                 <Loader2 className="mr-1 size-3.5 animate-spin" aria-hidden="true" />
-                保存中…
+                {translate('保存中…')}
               </>
             ) : (
-              '保存'
+              translate('保存')
             )}
           </Button>
         </DialogFooter>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 
@@ -38,6 +39,7 @@ function tabFromHash(): ResourceTab {
  * 旧深链 #console/resources/<tab> 直达对应 tab。
  */
 export function ResourcesSection() {
+  const { t: translate } = useDashboardLocale();
   const userLevel = useAgentTeamsStore((s) => s.userLevel);
   const [tab, setTab] = useState<ResourceTab>(() => tabFromHash());
 
@@ -59,7 +61,7 @@ export function ResourcesSection() {
     <div className="space-y-4">
       <Suspense
         fallback={
-          <div className="py-16 text-center text-sm text-muted-foreground">加载资源视图…</div>
+          <div className="py-16 text-center text-sm text-muted-foreground">{translate('加载资源视图…')}</div>
         }
       >
         {activeTab === 'workers' && <WorkersSection />}

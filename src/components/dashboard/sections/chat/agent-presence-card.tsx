@@ -28,6 +28,7 @@
  * 原有的「打开该 Worker 的只读会话」这一点没动。
  */
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -422,6 +423,7 @@ function PresenceCard({
   onDepart,
   onClose,
 }: PresenceCardContentProps) {
+  const { t: translate } = useDashboardLocale();
   // 共享 60s 时钟（与状态点同一口径）：时长/「X 分钟前」随它一起走，
   // 卡片不自己开定时器。
   const now = useSessionTick();
@@ -517,7 +519,7 @@ function PresenceCard({
 
       {rows.length === 0 ? (
         <p className="mt-2 text-xs text-muted-foreground" role="status">
-          这个服务端没有回报该 Agent 的运行状态
+          {translate('这个服务端没有回报该 Agent 的运行状态')}
         </p>
       ) : (
         <>
@@ -559,7 +561,7 @@ function PresenceCard({
               className="mt-2.5 inline-flex items-center gap-1.5 self-start rounded-md border border-border/60 px-2 py-1 text-xs text-muted-foreground transition-colors hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             >
               <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>在任务看板打开</span>
+              <span>{translate('在任务看板打开')}</span>
             </a>
           )}
         </>

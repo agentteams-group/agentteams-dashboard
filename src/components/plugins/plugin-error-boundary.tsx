@@ -1,5 +1,6 @@
 'use client';
 
+import { LocalizedCopy } from '@/components/dashboard/localized-copy';
 import { Component, type ReactNode } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -45,7 +46,7 @@ export class PluginErrorBoundary extends Component<Props, State> {
       return (
         <span className="inline-flex items-center gap-1 text-xs text-destructive">
           <AlertTriangle className="w-3 h-3" />
-          插件「{label}」加载失败
+          <LocalizedCopy message="插件「{name}」加载失败" values={{ name: label }} />
         </span>
       );
     }
@@ -56,7 +57,7 @@ export class PluginErrorBoundary extends Component<Props, State> {
         data-plugin-error={this.props.pluginId}
       >
         <AlertTriangle className="w-6 h-6 text-destructive" />
-        <p className="text-sm font-medium">插件「{label}」渲染失败</p>
+        <p className="text-sm font-medium"><LocalizedCopy message="插件「{name}」渲染失败" values={{ name: label }} /></p>
         <p className="text-xs text-muted-foreground font-mono break-all max-w-md text-center">
           {this.state.error?.message}
         </p>
@@ -66,7 +67,7 @@ export class PluginErrorBoundary extends Component<Props, State> {
           onClick={() => this.setState({ hasError: false, error: null })}
         >
           <RefreshCw className="w-3.5 h-3.5 mr-1" />
-          重试
+          <LocalizedCopy message="重试" />
         </Button>
       </div>
     );

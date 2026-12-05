@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo } from 'react';
 import { Puzzle, Route, LayoutDashboard, Menu, ExternalLink } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -29,6 +30,7 @@ interface PluginCardData {
  * extension-store contributions even without a bundled manifest.
  */
 export function PluginGallery({ onNavigate }: { onNavigate?: (_section: string) => void }) {
+  const { t: translate } = useDashboardLocale();
   const menuItems = useExtensionStore((s) => s.menuItems);
   const routes = useExtensionStore((s) => s.routes);
   const widgets = useExtensionStore((s) => s.widgets);
@@ -82,7 +84,7 @@ export function PluginGallery({ onNavigate }: { onNavigate?: (_section: string) 
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
-        已注册插件与外部插件曝光位。外部插件经插件系统加载后在此展示其贡献（路由 / 小部件 / 菜单项）。
+        {translate('已注册插件与外部插件曝光位。外部插件经插件系统加载后在此展示其贡献（路由 / 小部件 / 菜单项）。')}
       </p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {cards.map((card) => (
@@ -105,26 +107,26 @@ export function PluginGallery({ onNavigate }: { onNavigate?: (_section: string) 
                   <Badge key={point} variant="secondary" className="text-xs">{point}</Badge>
                 ))}
                 {card.contributionCount > 0 && (
-                  <Badge variant="outline" className="text-xs">{card.contributionCount} 项贡献</Badge>
+                  <Badge variant="outline" className="text-xs">{card.contributionCount} {translate('项贡献')}</Badge>
                 )}
                 {card.contributionCount === 0 && (
-                  <Badge variant="outline" className="text-xs">未激活</Badge>
+                  <Badge variant="outline" className="text-xs">{translate('未激活')}</Badge>
                 )}
               </div>
               <div className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
                 {card.firstRouteId && (
                   <span className="inline-flex items-center gap-1">
-                    <Route className="h-3 w-3" /> 路由 {card.firstRouteId}
+                    <Route className="h-3 w-3" /> {translate('路由')} {card.firstRouteId}
                   </span>
                 )}
                 {menuItems.some((r) => r.pluginId === card.id) && (
                   <span className="inline-flex items-center gap-1">
-                    <Menu className="h-3 w-3" /> 菜单项
+                    <Menu className="h-3 w-3" /> {translate('菜单项')}
                   </span>
                 )}
                 {widgets.some((r) => r.pluginId === card.id) && (
                   <span className="inline-flex items-center gap-1">
-                    <LayoutDashboard className="h-3 w-3" /> 小部件
+                    <LayoutDashboard className="h-3 w-3" /> {translate('小部件')}
                   </span>
                 )}
               </div>
@@ -136,7 +138,7 @@ export function PluginGallery({ onNavigate }: { onNavigate?: (_section: string) 
                   onClick={() => openRoute(card.id, card.firstRouteId!)}
                 >
                   <ExternalLink className="mr-1 h-3 w-3" />
-                  打开
+                  {translate('打开')}
                 </Button>
               )}
             </CardContent>
@@ -144,7 +146,7 @@ export function PluginGallery({ onNavigate }: { onNavigate?: (_section: string) 
         ))}
       </div>
       {cards.length === 0 && (
-        <SectionEmptyState icon={Puzzle} title="暂无已注册插件" className="py-8" />
+        <SectionEmptyState icon={Puzzle} title={translate('暂无已注册插件')} className="py-8" />
       )}
     </div>
   );

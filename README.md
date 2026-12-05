@@ -101,7 +101,7 @@ Worker polling supports slim list projections and private ETag revalidation, wit
 
 ## Dashboard language
 
-Choose **English** from the language selector on the sign-in or setup screen, or open **Settings → Management → Language**. The Dashboard saves your selection in the current browser. English is available for sign-in, setup, navigation, workspace search, the home page, and parts of the task and chat views. Other Dashboard views may still display Chinese.
+Choose **English** from the language selector on the sign-in or setup screen, or open **Settings → Management → Language**. The Dashboard saves your selection in the current browser. The language preference applies to Dashboard interface text. Messages, user-defined names, and third-party plugin content are shown as supplied.
 
 ## 📦 Quick Start
 

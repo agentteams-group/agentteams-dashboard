@@ -4,6 +4,7 @@
 // URL 输入）+ 派生 resolved_url + 「导入 / 更新」（POST /millforge/import，
 // ref 默认 main）；切换即 PUT /millforge/source 持久化；无 pack → 就地引导导入。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -26,6 +27,7 @@ const SEGMENTS: { value: MillforgeSourceSeg; label: string }[] = [
 ];
 
 export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
+  const { t: translate } = useDashboardLocale();
   const {
     source,
     sourceError,
@@ -61,7 +63,7 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex overflow-hidden rounded-md border" role="group" aria-label="千锻源">
+        <div className="inline-flex overflow-hidden rounded-md border" role="group" aria-label={translate('千锻源')}>
           {SEGMENTS.map((segment) => (
             <button
               key={segment.value}
@@ -80,9 +82,9 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
         </div>
         {seg === 'custom' ? (
           <Input
-            aria-label="自定义仓库 URL"
+            aria-label={translate('自定义仓库 URL')}
             className="h-9 min-w-0 flex-[2_1_240px] text-xs"
-            placeholder="自定义仓库 URL（https）"
+            placeholder={translate('自定义仓库 URL（https）')}
             value={urlDraft}
             onChange={(event) => setUrlDraft(event.target.value)}
             onBlur={() => {
@@ -91,7 +93,7 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
           />
         ) : (
           <Input
-            aria-label="仓库（org/repo）"
+            aria-label={translate('仓库（org/repo）')}
             className="h-9 min-w-0 flex-[2_1_240px] text-xs"
             placeholder="repo（org/repo）"
             value={repoDraft}
@@ -102,7 +104,7 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
           />
         )}
         <Input
-          aria-label="分支 / Tag（ref）"
+          aria-label={translate('分支 / Tag（ref）')}
           className="h-9 w-28 text-xs"
           placeholder="ref"
           value={ref}
@@ -120,20 +122,20 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
           ) : (
             <RefreshCw className="size-3.5" aria-hidden="true" />
           )}
-          {hasPack ? '更新' : '导入'}
+          {hasPack ? translate('更新') : translate('导入')}
         </Button>
       </div>
 
       {source?.resolved_url ? (
         <p className="truncate font-mono text-xs text-muted-foreground">
-          派生 URL：{source.resolved_url}
+          {translate('派生 URL：')}{source.resolved_url}
         </p>
       ) : null}
 
       {sourceError ? (
         <Alert variant="destructive">
           <AlertCircle className="size-4" aria-hidden="true" />
-          <AlertTitle>源配置失败</AlertTitle>
+          <AlertTitle>{translate('源配置失败')}</AlertTitle>
           <AlertDescription className="break-all font-mono text-xs">{sourceError}</AlertDescription>
         </Alert>
       ) : null}
@@ -152,7 +154,7 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
       {packsError ? (
         <Alert variant="destructive">
           <AlertCircle className="size-4" aria-hidden="true" />
-          <AlertTitle>模板包列表加载失败</AlertTitle>
+          <AlertTitle>{translate('模板包列表加载失败')}</AlertTitle>
           <AlertDescription className="break-all font-mono text-xs">{packsError}</AlertDescription>
         </Alert>
       ) : null}
@@ -160,18 +162,18 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
       {hasPack ? (
         <div className="space-y-1">
           <Label htmlFor="millforge-pack" className="text-xs font-semibold text-muted-foreground">
-            模板包（pack）
+            {translate('模板包（pack）')}
           </Label>
           <Select value={pack || undefined} onValueChange={setPack}>
             <SelectTrigger id="millforge-pack" className="h-9 w-full text-xs">
-              <SelectValue placeholder="选择已导入的模板包" />
+              <SelectValue placeholder={translate('选择已导入的模板包')} />
             </SelectTrigger>
             <SelectContent>
               {packs.map((candidate) => (
                 <SelectItem key={candidate.pack} value={candidate.pack} className="text-xs">
                   {candidate.pack}
                   {candidate.meta?.commit ? ` · ${String(candidate.meta.commit).slice(0, 7)}` : ''}
-                  {candidate.parse_error ? '（INDEX 解析失败）' : ''}
+                  {candidate.parse_error ? translate('（INDEX 解析失败）') : ''}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -181,8 +183,8 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
               {activePack.meta?.url
                 ? `${activePack.meta.url}${activePack.meta.ref ? ` · ref ${activePack.meta.ref}` : ''}`
                 : ''}
-              {activePack.meta?.imported_at ? ` · 导入时间 ${activePack.meta.imported_at}` : ''}
-              {activePack.parse_error ? ` · INDEX 解析失败：${activePack.parse_error}` : ''}
+              {activePack.meta?.imported_at ? translate(' · 导入时间 {1}', { 1: String(activePack.meta.imported_at) }) : ''}
+              {activePack.parse_error ? translate(' · INDEX 解析失败：{1}', { 1: String(activePack.parse_error) }) : ''}
             </p>
           ) : null}
         </div>
@@ -190,8 +192,8 @@ export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {
         <Alert>
           <AlertCircle className="size-4" aria-hidden="true" />
           <AlertDescription className="text-xs">
-            尚未导入模板包——选择源（GitHub / GitCode / 自定义）后点「导入」。
-            {packsError ? '' : '若提示控制器不支持，请升级 Controller。'}
+            {translate('尚未导入模板包——选择源（GitHub / GitCode / 自定义）后点「导入」。')}
+            {packsError ? '' : translate('若提示控制器不支持，请升级 Controller。')}
           </AlertDescription>
         </Alert>
       ) : null}

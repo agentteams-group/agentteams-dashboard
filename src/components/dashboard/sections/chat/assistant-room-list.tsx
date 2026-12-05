@@ -4,7 +4,7 @@ import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Bot, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { canOpenConversation, LEADER_ACCESS_LABELS } from './agent-conversations';
-import type { RoomInfo } from './room-info';
+import { displayRoomName, type RoomInfo } from './room-info';
 
 export function AssistantRoomList({ rooms, selectedRoomId, onSelectRoom }: {
   rooms: RoomInfo[]; selectedRoomId: string | null; onSelectRoom: (_roomId: string) => void;
@@ -24,8 +24,8 @@ export function AssistantRoomList({ rooms, selectedRoomId, onSelectRoom }: {
           aria-pressed={room.id === selectedRoomId} disabled={!canOpenConversation(room)}
           className="h-auto min-h-11 w-full justify-start whitespace-normal px-2 py-2 text-left" onClick={() => onSelectRoom(room.id)}>
           <Icon className="size-4 shrink-0" aria-hidden="true" />
-          <span className="min-w-0"><span className="block truncate text-sm">{room.name}</span>
-            {!canOpenConversation(room) && room.access && room.access !== 'joined' && <span className="block text-xs text-muted-foreground">{LEADER_ACCESS_LABELS[room.access]}</span>}
+          <span className="min-w-0"><span className="block truncate text-sm">{displayRoomName(room, t)}</span>
+            {!canOpenConversation(room) && room.access && room.access !== 'joined' && <span className="block text-xs text-muted-foreground">{t(LEADER_ACCESS_LABELS[room.access])}</span>}
           </span>
         </Button>) : <p className="px-2 py-2 text-xs leading-5 text-muted-foreground">{group.empty}</p>}
       </section>;

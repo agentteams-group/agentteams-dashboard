@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -11,6 +12,7 @@ import { Button } from '@/components/ui/button';
 // ────────────────────────────────────────────
 
 function ReportCodeBlock({ language, children }: { language?: string; children: string }) {
+  const { t: translate } = useDashboardLocale();
   const [copied, setCopied] = useState(false);
   const handleCopy = () => {
     navigator.clipboard.writeText(children).then(() => {
@@ -27,7 +29,7 @@ function ReportCodeBlock({ language, children }: { language?: string; children: 
           size="icon"
           className="h-6 w-6 opacity-60 group-hover:opacity-100 transition-opacity"
           onClick={handleCopy}
-          title="复制代码"
+          title={translate('复制代码')}
         >
           {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
         </Button>

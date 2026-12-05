@@ -3,6 +3,7 @@
 // LLM 调优字段的共享展示组件（#146 缺口 3）。Worker 面板与团队默认共用，
 // 保证两处入口的字段顺序、单位、默认值提示与校验一致。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Input } from '@/components/ui/input';
 import {
   LLM_TUNING_FIELDS,
@@ -26,6 +27,7 @@ export function LlmTuningFields({
   disabled?: boolean;
   idPrefix: string;
 }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <div className="space-y-3">
       {GROUP_ORDER.map((group) => (
@@ -51,7 +53,7 @@ export function LlmTuningFields({
                     disabled={disabled}
                     aria-invalid={invalid}
                     className="h-8 text-xs font-mono"
-                    placeholder={field.registryDefault ? `默认 ${field.registryDefault}` : '默认'}
+                    placeholder={field.registryDefault ? translate('默认 {1}', { 1: String(field.registryDefault) }) : translate('默认')}
                     value={value}
                     onChange={(e) => onChange(field.key, e.target.value)}
                   />

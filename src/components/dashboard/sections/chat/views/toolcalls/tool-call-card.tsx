@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -77,6 +78,7 @@ function errorSummaryOf(payload: ToolCallPayload): string | null {
 }
 
 function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail, eventId, revisionCount, embedded }: ToolCallCardProps) {
+  const { t: translate } = useDashboardLocale();
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
   const open = userOpen ?? (isRunningStatus(payload.status) || payload.isStreaming);
   const args = parseArguments(payload);
@@ -117,12 +119,12 @@ function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail,
           {lowConfidence && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="inline-flex" aria-label="识别置信度低">
+                <span className="inline-flex" aria-label={translate('识别置信度低')}>
                   <HelpCircle className="h-3 w-3 text-muted-foreground/70" aria-hidden="true" />
                 </span>
               </TooltipTrigger>
               <TooltipContent>
-                <p className="text-xs">运行时未提供结构化协议，按通用模式识别</p>
+                <p className="text-xs">{translate('运行时未提供结构化协议，按通用模式识别')}</p>
               </TooltipContent>
             </Tooltip>
           )}
@@ -140,10 +142,10 @@ function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail,
       {open && (
         <div className={`space-y-2 text-xs ${embedded ? 'px-2.5 pb-2.5' : 'px-3 pb-3'}`}>
           {hasDetail && (
-            <ToolValue label={detailLabel || '详情'} value={detail} kind="detail" />
+            <ToolValue label={detailLabel || translate('详情')} value={detail} kind="detail" />
           )}
-          {hasArguments && <ToolValue label="参数" value={args} kind="in" />}
-          {hasResult && <ToolValue label="结果" value={payload.result} kind={isError ? 'out-error' : 'out'} />}
+          {hasArguments && <ToolValue label={translate('参数')} value={args} kind="in" />}
+          {hasResult && <ToolValue label={translate('结果')} value={payload.result} kind={isError ? 'out-error' : 'out'} />}
           {typeof payload.note === 'string' && payload.note && (
             <p className="text-xs text-muted-foreground whitespace-pre-wrap">{payload.note}</p>
           )}
@@ -191,33 +193,40 @@ export interface ToolRendererProps {
 }
 
 export function ReadFileToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
-  return <ToolCallCard payload={payload} icon={FileSearch} title={`读取文件${pathFrom(payload) ? ` · ${pathFrom(payload)}` : ''}`} accent="border-l-emerald-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+  const { t: translate } = useDashboardLocale();
+  return <ToolCallCard payload={payload} icon={FileSearch} title={translate('读取文件{1}', { 1: String(pathFrom(payload) ? ` · ${pathFrom(payload)}` : '') })} accent="border-l-emerald-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
 }
 
 export function WriteFileToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
-  return <ToolCallCard payload={payload} icon={FileCode2} title={`写入文件${pathFrom(payload) ? ` · ${pathFrom(payload)}` : ''}`} accent="border-l-amber-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+  const { t: translate } = useDashboardLocale();
+  return <ToolCallCard payload={payload} icon={FileCode2} title={translate('写入文件{1}', { 1: String(pathFrom(payload) ? ` · ${pathFrom(payload)}` : '') })} accent="border-l-amber-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
 }
 
 export function ApplyPatchToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
+  const { t: translate } = useDashboardLocale();
   const args = parseArguments(payload);
-  return <ToolCallCard payload={payload} icon={FileCode2} title="应用补丁" accent="border-l-violet-500" detailLabel="补丁" detail={args.patch || args.patchText} runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+  return <ToolCallCard payload={payload} icon={FileCode2} title={translate('应用补丁')} accent="border-l-violet-500" detailLabel="补丁" detail={args.patch || args.patchText} runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
 }
 
 export function WebSearchToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
+  const { t: translate } = useDashboardLocale();
   const args = parseArguments(payload);
-  return <ToolCallCard payload={payload} icon={Search} title={`网页搜索${args.query ? ` · ${args.query}` : ''}`} accent="border-l-sky-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+  return <ToolCallCard payload={payload} icon={Search} title={translate('网页搜索{1}', { 1: String(args.query ? ` · ${args.query}` : '') })} accent="border-l-sky-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
 }
 
 export function ExecuteCommandToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
+  const { t: translate } = useDashboardLocale();
   const args = parseArguments(payload);
-  return <ToolCallCard payload={payload} icon={Terminal} title={`执行命令${args.command ? ` · ${args.command}` : ''}`} accent="border-l-orange-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+  return <ToolCallCard payload={payload} icon={Terminal} title={translate('执行命令{1}', { 1: String(args.command ? ` · ${args.command}` : '') })} accent="border-l-orange-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
 }
 
 export function ListDirectoryToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
+  const { t: translate } = useDashboardLocale();
   const args = parseArguments(payload);
-  return <ToolCallCard payload={payload} icon={FolderTree} title={`列出目录${args.path ? ` · ${args.path}` : ''}`} accent="border-l-cyan-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+  return <ToolCallCard payload={payload} icon={FolderTree} title={translate('列出目录{1}', { 1: String(args.path ? ` · ${args.path}` : '') })} accent="border-l-cyan-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
 }
 
 export function FallbackToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
-  return <ToolCallCard payload={payload} icon={Wrench} title={payload.tool_name || '工具调用'} accent="border-l-blue-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+  const { t: translate } = useDashboardLocale();
+  return <ToolCallCard payload={payload} icon={Wrench} title={payload.tool_name || translate('工具调用')} accent="border-l-blue-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
 }

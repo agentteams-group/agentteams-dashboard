@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useId, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -61,6 +62,7 @@ export function WorkerCreateDialog({
   modelsLoading?: boolean;
   agentSpecs?: AgentSpecTemplateOption[];
 }) {
+  const { t: translate } = useDashboardLocale();
   const nameError = workerNameError(value.name);
   const infrastructure = useInfrastructure({ enabled: open });
   const gatewayMode = infrastructure.data?.higress?.mode;
@@ -152,7 +154,7 @@ export function WorkerCreateDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-w-[95vw] max-h-[90vh] overflow-hidden flex flex-col p-0 gap-0">
         <DialogHeader className="px-6 pt-6 pb-2 shrink-0">
-          <DialogTitle>创建 Worker</DialogTitle>
+          <DialogTitle>{translate('创建 Worker')}</DialogTitle>
         </DialogHeader>
 
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-2 space-y-4">
@@ -160,15 +162,15 @@ export function WorkerCreateDialog({
             <div className="rounded-lg border p-3 bg-muted/20 min-w-0">
               <div className="flex items-center gap-2 mb-2">
                 <Wand2 className="h-4 w-4 shrink-0 text-violet-500" />
-                <Label className="text-sm font-medium">从模板创建</Label>
+                <Label className="text-sm font-medium">{translate('从模板创建')}</Label>
                 {templateLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
               </div>
               <Select value={selectedTemplate || undefined} onValueChange={handleTemplateSelect} disabled={templateLoading}>
                 <SelectTrigger className="w-full min-w-0">
-                  <SelectValue placeholder="选择 AgentSpec 模板..." />
+                  <SelectValue placeholder={translate('选择 AgentSpec 模板...')} />
                 </SelectTrigger>
                 <SelectContent className="max-w-[min(100vw-2rem,28rem)]">
-                  <SelectItem value="__none__">手动创建</SelectItem>
+                  <SelectItem value="__none__">{translate('手动创建')}</SelectItem>
                   {agentSpecs.map((spec) => (
                     <SelectItem key={spec.name} value={spec.name} className="min-w-0">
                       <span className="block truncate">
@@ -191,14 +193,14 @@ export function WorkerCreateDialog({
               )}
               {selectedTemplate && selectedTemplate !== '__none__' && !templateLoading && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  已按模板预填名称、镜像、运行时与 Soul，可在下方修改后再创建。
+                  {translate('已按模板预填名称、镜像、运行时与 Soul，可在下方修改后再创建。')}
                 </p>
               )}
             </div>
           )}
 
           <div className="space-y-2 min-w-0">
-            <Label>名称 *</Label>
+            <Label>{translate('名称 *')}</Label>
             <Input
               className="w-full min-w-0"
               value={value.name}
@@ -210,9 +212,9 @@ export function WorkerCreateDialog({
 
           <div className="space-y-2 min-w-0">
             <div className="flex items-center gap-1">
-              <Label>运行时 *</Label>
-              <InfoTip label="运行时选择说明">
-                推荐 QwenPaw。CoPaw 已停止新建；存量实例请在 Worker 卡片上升级。
+              <Label>{translate('运行时 *')}</Label>
+              <InfoTip label={translate('运行时选择说明')}>
+                {translate('推荐 QwenPaw。CoPaw 已停止新建；存量实例请在 Worker 卡片上升级。')}
               </InfoTip>
             </div>
             <Select
@@ -233,7 +235,7 @@ export function WorkerCreateDialog({
           </div>
 
           <div className="space-y-2 min-w-0">
-            <Label htmlFor={connectionId}>模型连接 *</Label>
+            <Label htmlFor={connectionId}>{translate('模型连接 *')}</Label>
             <Select
               name="worker-model-connection"
               value={modelProviders.includes(connection) ? connection : ''}
@@ -247,8 +249,8 @@ export function WorkerCreateDialog({
                 });
               }}
             >
-              <SelectTrigger id={connectionId} aria-label="模型连接" className="w-full min-w-0">
-                <SelectValue placeholder="请选择模型连接" />
+              <SelectTrigger id={connectionId} aria-label={translate('模型连接')} className="w-full min-w-0">
+                <SelectValue placeholder={translate('请选择模型连接')} />
               </SelectTrigger>
               <SelectContent>
                 {modelProviders.map((provider) => (
@@ -257,19 +259,19 @@ export function WorkerCreateDialog({
               </SelectContent>
             </Select>
             {gatewayMode === 'external' && connection.includes(' / ') && (
-              <p className="text-xs text-muted-foreground">此连接组由外部网关按模型路由分配，无法单独指定其中一个连接。</p>
+              <p className="text-xs text-muted-foreground">{translate('此连接组由外部网关按模型路由分配，无法单独指定其中一个连接。')}</p>
             )}
           </div>
 
           <div className="space-y-2 min-w-0">
             <div className="flex items-center gap-1">
-              <Label htmlFor={modelId}>模型 *</Label>
-              <InfoTip label="模型访问与验证说明">
+              <Label htmlFor={modelId}>{translate('模型 *')}</Label>
+              <InfoTip label={translate('模型访问与验证说明')}>
                 <span className="block">
-                  Worker 通过 AI 网关访问模型，使用 Consumer 凭证认证，无需提供真实 API Key。
+                  {translate('Worker 通过 AI 网关访问模型，使用 Consumer 凭证认证，无需提供真实 API Key。')}
                 </span>
                 <span className="mt-1 block">
-                  创建后请在编辑页运行「已保存配置的网关验证」，以该 Worker 的 Consumer 身份确认授权与调用。
+                  {translate('创建后请在编辑页运行「已保存配置的网关验证」，以该 Worker 的 Consumer 身份确认授权与调用。')}
                 </span>
               </InfoTip>
             </div>
@@ -290,8 +292,8 @@ export function WorkerCreateDialog({
                   });
                 }}
               >
-                <SelectTrigger id={modelId} aria-label="模型" className="w-full min-w-0">
-                  <SelectValue placeholder={connection ? '请选择模型' : '请先选择模型连接'}>
+                <SelectTrigger id={modelId} aria-label={translate('模型')} className="w-full min-w-0">
+                  <SelectValue placeholder={connection ? translate('请选择模型') : translate('请先选择模型连接')}>
                     {value.model || undefined}
                   </SelectValue>
                 </SelectTrigger>
@@ -310,23 +312,23 @@ export function WorkerCreateDialog({
               </p>
             ) : selections.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                暂无已配置的模型，请先添加模型连接及模型路由。
-                <a href="#console/resources/models" className="ml-1 underline" onClick={() => onOpenChange(false)}>前往模型管理</a>
+                {translate('暂无已配置的模型，请先添加模型连接及模型路由。')}
+                <a href="#console/resources/models" className="ml-1 underline" onClick={() => onOpenChange(false)}>{translate('前往模型管理')}</a>
               </p>
             ) : value.model && !selected ? (
-              <p role="alert" className="text-xs text-amber-600 dark:text-amber-400">请先选择模型连接，再选择该连接下的模型。</p>
+              <p role="alert" className="text-xs text-amber-600 dark:text-amber-400">{translate('请先选择模型连接，再选择该连接下的模型。')}</p>
             ) : (
-              <p className="text-xs text-muted-foreground">仅显示所选连接下已配置的模型。</p>
+              <p className="text-xs text-muted-foreground">{translate('仅显示所选连接下已配置的模型。')}</p>
             )}
           </div>
 
           <div className="space-y-2 min-w-0">
-            <Label>镜像</Label>
+            <Label>{translate('镜像')}</Label>
             <Input
               className="w-full min-w-0"
               value={value.image || ''}
               onChange={(e) => onChange({ ...value, image: e.target.value })}
-              placeholder="容器镜像地址（可选）"
+              placeholder={translate('容器镜像地址（可选）')}
             />
           </div>
 
@@ -335,13 +337,13 @@ export function WorkerCreateDialog({
             <SoulField
               value={value.soul || ''}
               onChange={(soul) => onChange({ ...value, soul })}
-              placeholder="Worker 人格描述（可选）"
+              placeholder={translate('Worker 人格描述（可选）')}
               rows={3}
             />
           </div>
 
           <div className="space-y-2 min-w-0">
-            <Label>技能</Label>
+            <Label>{translate('技能')}</Label>
             <div className="min-w-0 w-full overflow-hidden">
               <SkillSelector
                 value={value.skills || []}
@@ -351,7 +353,7 @@ export function WorkerCreateDialog({
           </div>
 
           <div className="space-y-2 min-w-0">
-            <Label>关联 Agents（逗号分隔）</Label>
+            <Label>{translate('关联 Agents（逗号分隔）')}</Label>
             <Input
               className="w-full min-w-0"
               value={value.agents || ''}
@@ -377,13 +379,13 @@ export function WorkerCreateDialog({
         <DialogFooter className="px-6 py-4 shrink-0 border-t flex-col items-stretch gap-3 sm:flex-col">
           <div className="flex items-center justify-end gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
-              取消
+              {translate('取消')}
             </Button>
             <Button
               onClick={onSubmit}
               disabled={!value.name || !!nameError || isPending || !!modelIssue || !selected}
             >
-              {isPending ? '创建中...' : '创建'}
+              {isPending ? translate('创建中...') : translate('创建')}
             </Button>
           </div>
         </DialogFooter>

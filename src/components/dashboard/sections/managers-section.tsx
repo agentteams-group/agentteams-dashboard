@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, useMemo, useCallback } from 'react';
 import { Crown, Download, ArrowUpDown, LayoutGrid, List, MoreHorizontal } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -80,12 +81,13 @@ function ManagersSkeleton({ viewMode }: { viewMode: 'card' | 'table' | 'compact'
 }
 
 function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () => void }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <Card className="glass-card">
       <CardContent className="p-0">
         <SectionEmptyState
           icon={Crown}
-          title={hasQuery ? '没有匹配的 Manager' : '暂无 Manager'}
+          title={hasQuery ? translate('没有匹配的 Manager') : translate('暂无 Manager')}
           // 搜不到不等于一个都没有：筛选出来的空页不推「创建第一个」。
           action={hasQuery ? undefined : { label: '创建第一个 Manager', onClick: onCreate }}
         />
@@ -95,6 +97,7 @@ function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () =>
 }
 
 export function ManagersSection({ compact = false, selectedManager }: { compact?: boolean; selectedManager?: ManagerResponse } = {}) {
+  const { t: translate } = useDashboardLocale();
   const { data: managers, isLoading, isError, refetch, isRefetching } = useManagers();
   const { searchQuery } = useSearch();
   const { isConnected } = useAgentTeamsStore();
@@ -134,8 +137,8 @@ export function ManagersSection({ compact = false, selectedManager }: { compact?
     a.download = `agentteams-managers-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success('Managers 数据已导出');
-  }, [managers]);
+    toast.success(translate('Managers 数据已导出'));
+  }, [managers, translate]);
 
   const handleCreate = useCallback(() => {
     const blocked = rejectCopawCreate(newManager.runtime);
@@ -147,7 +150,7 @@ export function ManagersSection({ compact = false, selectedManager }: { compact?
       [newManager.model],
       buildModelBindings([newManager.model], aiRoutes, providers),
     )) {
-      toast.warning(`请求模型别名 "${newManager.model}" 在当前 AI 路由中无可解析绑定。`);
+      toast.warning(translate('请求模型别名 "{1}" 在当前 AI 路由中无可解析绑定。', { 1: String(newManager.model) }));
     }
     createManager.mutate(newManager, {
       onSuccess: () => {
@@ -155,7 +158,7 @@ export function ManagersSection({ compact = false, selectedManager }: { compact?
         setNewManager({ name: '' });
       },
     });
-  }, [createManager, newManager, aiRoutes, providers, sessionIssue]);
+  }, [createManager, newManager, aiRoutes, providers, sessionIssue, translate]);
 
   const handleDelete = useCallback(() => {
     if (deleteTarget) {
@@ -187,25 +190,25 @@ export function ManagersSection({ compact = false, selectedManager }: { compact?
       {
         onSuccess: () => {
           setUpgradeTarget(null);
-          toast.success(`已将 Manager "${upgradeTarget.name}" 的运行时改为 QwenPaw，Controller 将协调升级。`);
+          toast.success(translate('已将 Manager "{1}" 的运行时改为 QwenPaw，Controller 将协调升级。', { 1: String(upgradeTarget.name) }));
         },
       },
     );
-  }, [upgradeTarget, updateManager]);
+  }, [upgradeTarget, updateManager, translate]);
 
   const handleUpdate = useCallback(() => {
     if (!editManager) return;
     const { name: _ignored, ...data } = editForm;
     void _ignored;
     if (isLegacyCopaw(data.runtime) && data.runtime !== editManager.runtime) {
-      toast.error('CoPaw 已停止新建。请将运行时改为 QwenPaw 后再保存。');
+      toast.error(translate('CoPaw 已停止新建。请将运行时改为 QwenPaw 后再保存。'));
       return;
     }
     if (editForm.model && !sessionIssue && aiRoutes && providers && hasUnavailableModelAliases(
       [editForm.model],
       buildModelBindings([editForm.model], aiRoutes, providers),
     )) {
-      toast.warning(`请求模型别名 "${editForm.model}" 在当前 AI 路由中无可解析绑定。`);
+      toast.warning(translate('请求模型别名 "{1}" 在当前 AI 路由中无可解析绑定。', { 1: String(editForm.model) }));
     }
     updateManager.mutate(
       { name: editManager.name, data: data as UpdateManagerRequest },
@@ -216,12 +219,12 @@ export function ManagersSection({ compact = false, selectedManager }: { compact?
           useRoomMetaStore.getState().clearUnread(editManager.roomID ?? '');
           closeEdit();
           if (editForm.model?.trim() && editForm.model !== editManager.model) {
-            toast.info('模型配置已保存。Controller 将在下一次 Manager 运行时调谐时加载新模型。');
+            toast.info(translate('模型配置已保存。Controller 将在下一次 Manager 运行时调谐时加载新模型。'));
           }
         },
       },
     );
-  }, [editForm, editManager, updateManager, closeEdit, aiRoutes, providers, sessionIssue]);
+  }, [editForm, editManager, updateManager, closeEdit, aiRoutes, providers, sessionIssue, translate]);
 
   if (isError && !isConnected) {
     return <ApiErrorState />;
@@ -230,18 +233,18 @@ export function ManagersSection({ compact = false, selectedManager }: { compact?
   return (
     <div className={compact ? '' : 'space-y-6'}>
       {compact ? <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button size="sm" variant="outline"><MoreHorizontal className="size-4" />实例管理</Button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><Button size="sm" variant="outline"><MoreHorizontal className="size-4" />{translate('实例管理')}</Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setCreateOpen(true)}>新建助手</DropdownMenuItem>
-          <DropdownMenuItem disabled={!selectedManager} onSelect={() => selectedManager && openEdit(selectedManager)}>编辑实例配置</DropdownMenuItem>
-          {selectedManager && isLegacyCopaw(selectedManager.runtime) && <DropdownMenuItem onSelect={() => setUpgradeTarget(selectedManager)}>升级到 QwenPaw</DropdownMenuItem>}
+          <DropdownMenuItem onSelect={() => setCreateOpen(true)}>{translate('新建助手')}</DropdownMenuItem>
+          <DropdownMenuItem disabled={!selectedManager} onSelect={() => selectedManager && openEdit(selectedManager)}>{translate('编辑实例配置')}</DropdownMenuItem>
+          {selectedManager && isLegacyCopaw(selectedManager.runtime) && <DropdownMenuItem onSelect={() => setUpgradeTarget(selectedManager)}>{translate('升级到 QwenPaw')}</DropdownMenuItem>}
           <DropdownMenuSeparator />
-          <DropdownMenuItem disabled={!selectedManager} className="text-destructive" onSelect={() => selectedManager && setDeleteTarget(selectedManager.name)}>删除助手</DropdownMenuItem>
+          <DropdownMenuItem disabled={!selectedManager} className="text-destructive" onSelect={() => selectedManager && setDeleteTarget(selectedManager.name)}>{translate('删除助手')}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu> : <>
       <SectionHeader
         title="Managers"
-        description="管理团队领导和协调者"
+        description={translate('管理团队领导和协调者')}
         isLive={isConnected}
         onRefresh={() => refetch()}
         isRefreshing={isRefetching}
@@ -253,7 +256,7 @@ export function ManagersSection({ compact = false, selectedManager }: { compact?
             disabled={!managers || managers.length === 0}
           >
             <Download className="w-4 h-4 mr-1" aria-hidden="true" />
-            导出 JSON
+            {translate('导出 JSON')}
           </Button>
         }
       />
@@ -280,11 +283,11 @@ export function ManagersSection({ compact = false, selectedManager }: { compact?
               <TabsList className="h-8">
                 <TabsTrigger value="card" className="px-2 py-1 text-xs gap-1">
                   <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
-                  卡片
+                  {translate('卡片')}
                 </TabsTrigger>
                 <TabsTrigger value="table" className="px-2 py-1 text-xs gap-1">
                   <List className="w-3.5 h-3.5" aria-hidden="true" />
-                  表格
+                  {translate('表格')}
                 </TabsTrigger>
               </TabsList>
             </Tabs>
@@ -369,15 +372,15 @@ export function ManagersSection({ compact = false, selectedManager }: { compact?
       <AlertDialog open={!!upgradeTarget} onOpenChange={(open) => !open && setUpgradeTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>升级到 QwenPaw</AlertDialogTitle>
+            <AlertDialogTitle>{translate('升级到 QwenPaw')}</AlertDialogTitle>
             <AlertDialogDescription>
-              将 Manager &quot;{upgradeTarget?.name}&quot; 的运行时从 CoPaw 改为 QwenPaw。升级前请备份持久化数据，并避免在任务执行中切换。
+              {translate('将 Manager &quot;')}{upgradeTarget?.name}{translate('&quot; 的运行时从 CoPaw 改为 QwenPaw。升级前请备份持久化数据，并避免在任务执行中切换。')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={updateManager.isPending}>取消</AlertDialogCancel>
+            <AlertDialogCancel disabled={updateManager.isPending}>{translate('取消')}</AlertDialogCancel>
             <AlertDialogAction onClick={handleUpgradeToQwenPaw} disabled={updateManager.isPending}>
-              {updateManager.isPending ? '升级中...' : '确认升级'}
+              {updateManager.isPending ? translate('升级中...') : translate('确认升级')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

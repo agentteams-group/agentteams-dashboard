@@ -14,6 +14,7 @@
 // row carries `overdue`, resolved by the controller's clock, so no local
 // deadline comparison is needed here.
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Inbox, AlertTriangle } from 'lucide-react';
 import {
@@ -58,35 +59,36 @@ function openProject(projectId: string, teamId: string) {
 }
 
 function AttentionRow({ item }: { item: TeamAttentionItem }) {
+  const { t: translate } = useDashboardLocale();
   const pending = !item.resolved;
   const body = (
     <>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="truncate font-medium">
-          {item.kind || '提问'}
-          {item.options?.length ? ` · ${item.options.length} 个选项` : ''}
-          {item.freeform ? ' · 自由回答' : ''}
+          {item.kind || translate('提问')}
+          {item.options?.length ? translate(' · {1} 个选项', { 1: String(item.options.length) }) : ''}
+          {item.freeform ? translate(' · 自由回答') : ''}
         </span>
         <span className="whitespace-nowrap text-xs text-muted-foreground">
           {formatRelativeTime(Date.parse(item.requestedAt))}
         </span>
       </div>
       <div className="mt-0.5 truncate text-xs text-muted-foreground">
-        {item.question || '（无问题文本）'}
+        {item.question || translate('（无问题文本）')}
       </div>
       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
         <span className="truncate font-mono">{item.projectId || '-'}</span>
         <span className="truncate font-mono">· {item.taskId}</span>
         {item.overdue && pending && (
-          <span className="text-red-600 dark:text-red-400">· 已超时</span>
+          <span className="text-red-600 dark:text-red-400">{translate('· 已超时')}</span>
         )}
-        {item.resolved && <span className="text-emerald-600 dark:text-emerald-400">· 已处理</span>}
+        {item.resolved && <span className="text-emerald-600 dark:text-emerald-400">{translate('· 已处理')}</span>}
         {item.notified === null && pending && (
-          <span className="text-amber-600 dark:text-amber-400">· 未通知</span>
+          <span className="text-amber-600 dark:text-amber-400">{translate('· 未通知')}</span>
         )}
         {item.notified && item.notified.gaps.length > 0 && (
           <span className="text-amber-600 dark:text-amber-400">
-            · 通知缺口 {item.notified.gaps.length}
+            {translate('· 通知缺口')} {item.notified.gaps.length}
           </span>
         )}
       </div>
@@ -130,6 +132,7 @@ export function TeamAttentionPanel({
   teamName: string;
   defaultOpen?: boolean;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [open, setOpen] = useState(defaultOpen);
   const [state, setState] = useState<LoadState>({ kind: 'idle' });
 
@@ -177,19 +180,19 @@ export function TeamAttentionPanel({
   const count = unresolved.length;
   const truncated = state.kind === 'ok' && state.data.truncated;
 
-  let listBody: ReactNode = <span className="text-muted-foreground">加载中…</span>;
+  let listBody: ReactNode = <span className="text-muted-foreground">{translate('加载中…')}</span>;
   if (state.kind === 'error') {
     listBody = <span className="text-muted-foreground">{state.message}</span>;
   } else if (state.kind === 'not-deployed') {
     listBody = (
       <span className="text-muted-foreground">
-        团队待决策端点未部署——Controller 升级到含团队 attention 收件箱（上游 #1503）的版本后这里会聚合
+        {translate('团队待决策端点未部署——Controller 升级到含团队 attention 收件箱（上游 #1503）的版本后这里会聚合')}
       </span>
     );
   } else if (state.kind === 'ok' && items.length === 0) {
     listBody = (
       <span className="text-muted-foreground">
-        暂无待决策——团队成员发起审批/决策/升级请求后这里会聚合
+        {translate('暂无待决策——团队成员发起审批/决策/升级请求后这里会聚合')}
       </span>
     );
   } else if (state.kind === 'ok') {
@@ -203,7 +206,7 @@ export function TeamAttentionPanel({
         ))}
         {truncated && (
           <span className="block pt-1 text-xs text-muted-foreground">
-            还有更多匹配项——收件箱按上限截断，缩小范围请到项目视图查看
+            {translate('还有更多匹配项——收件箱按上限截断，缩小范围请到项目视图查看')}
           </span>
         )}
       </>
@@ -223,7 +226,7 @@ export function TeamAttentionPanel({
           <ChevronRight className="h-3.5 w-3.5" />
         )}
         <Inbox className="h-3.5 w-3.5" />
-        <span>团队待决策</span>
+        <span>{translate('团队待决策')}</span>
         {count > 0 ? (
           <span className="rounded-full bg-sky-500/15 px-1.5 text-xs text-sky-700 dark:text-sky-300">
             {count}
@@ -232,7 +235,7 @@ export function TeamAttentionPanel({
         {overdue.length > 0 ? (
           <span className="flex items-center gap-0.5 rounded-full bg-red-500/15 px-1.5 text-xs text-red-700 dark:text-red-300">
             <AlertTriangle className="h-3 w-3" />
-            超时 {overdue.length}
+            {translate('超时')} {overdue.length}
           </span>
         ) : null}
       </button>

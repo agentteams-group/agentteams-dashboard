@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo } from 'react';
 import type { MatrixEvent } from '@/lib/matrix-api';
 import { assembleReplayTimeline } from '@/lib/replay/assemble-replay';
@@ -19,6 +20,7 @@ export function ReplayTimeline({
   auditEvents = [],
   highlightEventId,
 }: ReplayTimelineProps) {
+  const { t: translate } = useDashboardLocale();
   const messages = useMemo(() => assembleReplayTimeline(events), [events]);
 
   // 构建各维度到审计事件的快速索引（D-2）
@@ -36,7 +38,7 @@ export function ReplayTimeline({
   if (messages.length === 0) {
     return (
       <div className="rounded-lg border border-border/60 bg-card/40 p-8 text-center text-sm text-muted-foreground">
-        该回放包中未包含可展示的时间线消息。
+        {translate('该回放包中未包含可展示的时间线消息。')}
       </div>
     );
   }
@@ -86,7 +88,7 @@ export function ReplayTimeline({
               <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/40 border border-border/50 rounded-md px-2 py-0.5 w-fit">
                 <ShieldCheck className="h-3 w-3 text-status-done shrink-0" aria-hidden />
                 <span>
-                  审计追溯：<strong className="font-medium text-foreground">{relatedAudit.actor ?? '系统'}</strong> ({relatedAudit.action}) · {new Date(relatedAudit.timestamp).toLocaleTimeString('zh-CN')}
+                  {translate('审计追溯：')}<strong className="font-medium text-foreground">{relatedAudit.actor ?? translate('系统')}</strong> ({relatedAudit.action}) · {new Date(relatedAudit.timestamp).toLocaleTimeString('zh-CN')}
                 </span>
               </div>
             )}

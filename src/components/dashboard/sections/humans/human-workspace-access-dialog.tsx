@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { DoorOpen, FolderOpen, Plus, Trash2, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -103,6 +104,7 @@ function PathChips({
   humanName: string;
   onChange: (_next: string[]) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [input, setInput] = useState('');
   const [hint, setHint] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -139,7 +141,7 @@ function PathChips({
             <button
               type="button"
               className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 sm:size-4"
-              aria-label={`移除路径 ${path}`}
+              aria-label={translate('移除路径 {1}', { 1: String(path) })}
               disabled={disabled}
               onClick={() => onChange(paths.filter((_, i) => i !== index))}
             >
@@ -147,13 +149,13 @@ function PathChips({
             </button>
           </span>
         ))}
-        {paths.length === 0 && <span className="text-xs text-muted-foreground">未配置路径</span>}
+        {paths.length === 0 && <span className="text-xs text-muted-foreground">{translate('未配置路径')}</span>}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         <Input
           value={input}
-          placeholder="添加路径（支持 * 和 **）"
-          aria-label="添加路径"
+          placeholder={translate('添加路径（支持 * 和 **）')}
+          aria-label={translate('添加路径')}
           className="min-w-[160px] flex-1"
           disabled={disabled || atLimit}
           onChange={(event) => {
@@ -170,13 +172,13 @@ function PathChips({
         <Button
           variant="outline"
           className="min-h-11"
-          aria-label="浏览目录"
-          title="浏览目录"
+          aria-label={translate('浏览目录')}
+          title={translate('浏览目录')}
           disabled={disabled || atLimit}
           onClick={() => setPickerOpen(true)}
         >
           <FolderOpen className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-          浏览…
+          {translate('浏览…')}
         </Button>
         <Button
           variant="outline"
@@ -184,7 +186,7 @@ function PathChips({
           disabled={disabled || atLimit || input.trim() === ''}
           onClick={add}
         >
-          添加
+          {translate('添加')}
         </Button>
       </div>
       {hint && (
@@ -194,7 +196,7 @@ function PathChips({
       )}
       {atLimit && (
         <p className="text-xs text-status-waiting">
-          每规则至多 {MAX_PATHS_PER_RULE} 条路径，已达上限。
+          {translate('每规则至多')} {MAX_PATHS_PER_RULE} {translate('条路径，已达上限。')}
         </p>
       )}
       {pickerOpen && (
@@ -231,6 +233,7 @@ function RuleRow({
   onChange: (_next: WorkspaceAccessRule) => void;
   onRemove: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const modes = list === 'grants' ? GRANT_MODES : RESTRICTION_MODES;
   const teams = rule.team && !teamNames.includes(rule.team) ? [...teamNames, rule.team] : teamNames;
   return (
@@ -242,8 +245,8 @@ function RuleRow({
             onValueChange={(value) => onChange({ ...rule, team: value })}
             disabled={disabled}
           >
-            <SelectTrigger className="w-[170px]" aria-label="团队">
-              <SelectValue placeholder="团队" />
+            <SelectTrigger className="w-[170px]" aria-label={translate('团队')}>
+              <SelectValue placeholder={translate('团队')} />
             </SelectTrigger>
             <SelectContent>
               {teams.map((name) => (
@@ -256,8 +259,8 @@ function RuleRow({
         ) : (
           <Input
             value={rule.team}
-            aria-label="团队（自由输入）"
-            placeholder="团队名（自由输入）"
+            aria-label={translate('团队（自由输入）')}
+            placeholder={translate('团队名（自由输入）')}
             className="w-[170px]"
             disabled={disabled}
             onChange={(event) => onChange({ ...rule, team: event.target.value })}
@@ -268,7 +271,7 @@ function RuleRow({
           onValueChange={(value) => onChange({ ...rule, mode: value as AccessMode })}
           disabled={disabled}
         >
-          <SelectTrigger className="w-[110px]" aria-label="模式">
+          <SelectTrigger className="w-[110px]" aria-label={translate('模式')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -283,7 +286,7 @@ function RuleRow({
           variant="ghost"
           size="icon"
           className="ml-auto min-h-11 min-w-11 text-destructive hover:text-destructive"
-          aria-label="删除规则"
+          aria-label={translate('删除规则')}
           disabled={disabled}
           onClick={onRemove}
         >
@@ -336,6 +339,7 @@ export function HumanWorkspaceAccessDialog({
   onOpenChange: (_open: boolean) => void;
   onSaved: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [draft, setDraft] = useState<WorkspaceAccess>(
     () => extractWorkspaceAccess(record) ?? { grants: [], restrictions: [] },
   );
@@ -367,7 +371,7 @@ export function HumanWorkspaceAccessDialog({
       const result = await agentteamsApi.saveHumanWorkspaceAccess(humanName, draft);
       const submitted = buildWorkspaceAccessPayload(draft);
       if (result.verified || Object.keys(submitted).length === 0) {
-        toast.success('工作区访问已保存');
+        toast.success(translate('工作区访问已保存'));
         onSaved();
         onOpenChange(false);
       } else {
@@ -387,16 +391,16 @@ export function HumanWorkspaceAccessDialog({
     return (
       <div className="space-y-2 rounded-lg border p-3">
         <div className="flex flex-wrap items-baseline gap-2">
-          <span className="text-xs font-semibold">{list === 'grants' ? '授予规则' : '限制规则'}</span>
+          <span className="text-xs font-semibold">{list === 'grants' ? translate('授予规则') : translate('限制规则')}</span>
           <span className="text-xs text-muted-foreground">
             {list === 'grants'
-              ? '为非成员团队加授 files/** 访问'
-              : '收窄默认范围（none = 撤销 / read = 降级）'}
+              ? translate('为非成员团队加授 files/** 访问')
+              : translate('收窄默认范围（none = 撤销 / read = 降级）')}
           </span>
         </div>
         {rules.length === 0 && (
           <p className="rounded-md border border-dashed p-2 text-xs text-muted-foreground">
-            未配置（{list === 'grants' ? '继承默认' : '不收窄'}）
+            {translate('未配置（')}{list === 'grants' ? translate('继承默认') : translate('不收窄')}）
           </p>
         )}
         {rules.map((rule, index) => (
@@ -429,7 +433,7 @@ export function HumanWorkspaceAccessDialog({
           }
         >
           <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-          {list === 'grants' ? '添加授予规则' : '添加限制规则'}
+          {list === 'grants' ? translate('添加授予规则') : translate('添加限制规则')}
         </Button>
       </div>
     );
@@ -441,17 +445,17 @@ export function HumanWorkspaceAccessDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <DoorOpen className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            工作区访问 · {humanName}
+            {translate('工作区访问 ·')} {humanName}
           </DialogTitle>
           <DialogDescription>
-            只修改 spec.workspaceAccess；路径必须在 files/ 下，支持 *（单段）与 **（多段），每规则至多 {MAX_PATHS_PER_RULE} 条。可手输或用「浏览…」选目录。保存后 re-GET 验证。
+            {translate('只修改 spec.workspaceAccess；路径必须在 files/ 下，支持 *（单段）与 **（多段），每规则至多')} {MAX_PATHS_PER_RULE} {translate('条。可手输或用「浏览…」选目录。保存后 re-GET 验证。')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="max-h-[62vh] space-y-3 overflow-y-auto py-1">
           {!canManage && (
             <p role="status" className="rounded-md border border-status-waiting/30 bg-status-waiting/5 p-2 text-xs text-status-waiting">
-              只读（403）：需要 L1 管理员权限才能修改工作区访问。
+              {translate('只读（403）：需要 L1 管理员权限才能修改工作区访问。')}
             </p>
           )}
           {error && (
@@ -479,8 +483,8 @@ export function HumanWorkspaceAccessDialog({
 
           <div className="space-y-1.5 rounded-lg border p-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold">默认访问</span>
-              <Badge variant="outline" className="text-xs">读写 files/**</Badge>
+              <span className="text-xs font-semibold">{translate('默认访问')}</span>
+              <Badge variant="outline" className="text-xs">{translate('读写 files/**')}</Badge>
             </div>
             <div className="flex flex-wrap gap-1">
               {defaultTeams.length > 0 ? (
@@ -491,12 +495,12 @@ export function HumanWorkspaceAccessDialog({
                 ))
               ) : (
                 <span className="text-xs text-muted-foreground">
-                  无默认团队（无成员关系且未配置 accessibleTeams）
+                  {translate('无默认团队（无成员关系且未配置 accessibleTeams）')}
                 </span>
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              默认访问由成员关系派生，不写字段；限制规则优先于授予规则。
+              {translate('默认访问由成员关系派生，不写字段；限制规则优先于授予规则。')}
             </p>
           </div>
 
@@ -511,14 +515,14 @@ export function HumanWorkspaceAccessDialog({
             onClick={() => onOpenChange(false)}
             disabled={busy}
           >
-            取消
+            {translate('取消')}
           </Button>
           <Button
             className="min-h-11"
             onClick={() => void save()}
             disabled={!canManage || busy || issues.length > 0 || !dirty}
           >
-            {busy ? '保存中…' : '保存'}
+            {busy ? translate('保存中…') : translate('保存')}
           </Button>
         </DialogFooter>
       </DialogContent>

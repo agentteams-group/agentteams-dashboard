@@ -9,6 +9,7 @@
 //   ④ 缩放/平移/聚焦/悬停高亮/Esc 交互与 v3 一致（wheel 锚点缩放 0.25×–8×）。
 // （自 knowledge-section.tsx 拆分，A5 纯重构。）
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { nd_virtual } from './shared';
 import type { GEdge, GNode } from './types';
@@ -49,6 +50,7 @@ export function KnowledgeGraph({
   /** 簇 hub id 列表（聚焦目标 + 虚线框顺序）。 */
   hubs?: string[];
 }) {
+  const { t: translate } = useDashboardLocale();
   const [hover, setHover] = useState<number | null>(null);
   // v3：当前视野（初始=自适应 view）、聚焦目标、拖拽态。
   const [vb, setVb] = useState<RadialView>(view);
@@ -272,7 +274,7 @@ export function KnowledgeGraph({
   }, [edges, nodes, sectorOf]);
   // v4：网格布局标签永不重叠 → 全节点恒挂标签（不再薄化/白名单）。
   if (nodes.length === 0) {
-    return <p className="p-4 text-xs text-muted-foreground">该 Worker 暂无知识库文件（MEMORY.md/memory/digest）。</p>;
+    return <p className="p-4 text-xs text-muted-foreground">{translate('该 Worker 暂无知识库文件（MEMORY.md/memory/digest）。')}</p>;
   }
   const colorOf = (i: number): string => {
     const node = nodes[i];
@@ -301,7 +303,7 @@ export function KnowledgeGraph({
         className="h-full w-full"
         style={{ cursor: panning ? 'grabbing' : 'grab', touchAction: 'none' }}
         role="img"
-        aria-label="知识库 wikilink 图谱（滚轮缩放、拖拽平移）"
+        aria-label={translate('知识库 wikilink 图谱（滚轮缩放、拖拽平移）')}
         onMouseDown={onSvgMouseDown}
         onMouseMove={onSvgMouseMove}
         onMouseUp={onSvgMouseUp}
@@ -445,20 +447,20 @@ export function KnowledgeGraph({
           onClick={() => applyFocus(null)}
           className="absolute left-2 top-2 rounded-md border border-violet-500/40 bg-violet-500/10 px-2 py-0.5 text-xs text-violet-700 hover:bg-violet-500/20 dark:text-violet-300"
         >
-          🎯 {focusLabel ?? '簇'} · 退出
+          🎯 {focusLabel ?? translate('簇')} {translate('· 退出')}
         </button>
       )}
       {/* ① 缩放控制。 */}
       <div className="absolute right-2 top-2 flex flex-col gap-1">
-        <button type="button" onClick={() => zoomBy(1 / 1.5)} title="放大" aria-label="放大"
+        <button type="button" onClick={() => zoomBy(1 / 1.5)} title={translate('放大')} aria-label={translate('放大')}
           className="h-6 w-6 rounded-md border border-border bg-background/85 text-sm leading-none hover:bg-accent">＋</button>
-        <button type="button" onClick={() => zoomBy(1.5)} title="缩小" aria-label="缩小"
+        <button type="button" onClick={() => zoomBy(1.5)} title={translate('缩小')} aria-label={translate('缩小')}
           className="h-6 w-6 rounded-md border border-border bg-background/85 text-sm leading-none hover:bg-accent">－</button>
-        <button type="button" onClick={() => { setFocus(null); animateTo(view, 320); }} title="复位视野" aria-label="复位视野"
+        <button type="button" onClick={() => { setFocus(null); animateTo(view, 320); }} title={translate('复位视野')} aria-label={translate('复位视野')}
           className="h-6 w-6 rounded-md border border-border bg-background/85 text-sm leading-none hover:bg-accent">⟳</button>
       </div>
       <div className="pointer-events-none absolute bottom-1 left-2 text-xs text-muted-foreground">
-        滚轮缩放 · 拖拽平移 · 点簇根聚焦 · 双击节点邻域 · Esc 退出
+        {translate('滚轮缩放 · 拖拽平移 · 点簇根聚焦 · 双击节点邻域 · Esc 退出')}
       </div>
     </div>
   );

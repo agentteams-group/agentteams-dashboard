@@ -4,6 +4,7 @@
 // 默认收起、点击才拨号（不轮询），手动刷新；加载 / 空 / 失败 / 无端点 / 无权
 // 各自可读，失败不白屏。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, Loader2, RefreshCw, Terminal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -44,6 +45,7 @@ export function ManagerLogsCard({
   /** 日志端点需管理员权限（'manage'）；false = 整卡不显。 */
   enabled?: boolean;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [open, setOpen] = useState(false);
   const [tick, setTick] = useState(0);
   const [state, setState] = useState<ManagerLogState>({ kind: 'idle' });
@@ -81,7 +83,7 @@ export function ManagerLogsCard({
               : '点击加载（tail 300）';
 
   return (
-    <section className="min-w-0 rounded-lg border" aria-label="容器日志">
+    <section className="min-w-0 rounded-lg border" aria-label={translate('容器日志')}>
       <div className="flex min-w-0 items-center gap-1 pr-1.5">
         <button
           type="button"
@@ -91,7 +93,7 @@ export function ManagerLogsCard({
         >
           <Terminal className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="min-w-0 flex-1">
-            <span className="block text-xs font-semibold">容器日志</span>
+            <span className="block text-xs font-semibold">{translate('容器日志')}</span>
             <span className="block truncate text-xs text-muted-foreground">{subtitle}</span>
           </span>
           {open ? (
@@ -105,8 +107,8 @@ export function ManagerLogsCard({
           size="sm"
           variant="ghost"
           className="h-11 w-11 shrink-0 p-0"
-          aria-label="刷新日志"
-          title="刷新"
+          aria-label={translate('刷新日志')}
+          title={translate('刷新')}
           onClick={reload}
         >
           <RefreshCw className="size-3.5" aria-hidden="true" />
@@ -118,23 +120,23 @@ export function ManagerLogsCard({
           {state.kind === 'loading' || state.kind === 'idle' ? (
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
               <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-              加载中…
+              {translate('加载中…')}
             </p>
           ) : state.kind === 'missing' ? (
             <p className="text-xs text-muted-foreground">
-              该 Manager 暂无容器日志（未起容器 / 已删除 / Controller 未提供 Docker 代理）
+              {translate('该 Manager 暂无容器日志（未起容器 / 已删除 / Controller 未提供 Docker 代理）')}
             </p>
           ) : state.kind === 'forbidden' ? (
-            <p className="text-xs text-destructive">无权限查看日志：需要 L1 管理员权限</p>
+            <p className="text-xs text-destructive">{translate('无权限查看日志：需要 L1 管理员权限')}</p>
           ) : state.kind === 'error' ? (
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" variant="outline" className="h-9 text-xs" onClick={reload}>
-                加载失败 · 重试
+                {translate('加载失败 · 重试')}
               </Button>
               <span className="text-xs text-muted-foreground">{state.message}</span>
             </div>
           ) : state.lines.length === 0 ? (
-            <p className="text-xs text-muted-foreground">（无日志行）</p>
+            <p className="text-xs text-muted-foreground">{translate('（无日志行）')}</p>
           ) : (
             <pre className="max-h-80 min-w-0 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all">
               {state.lines.join('\n')}

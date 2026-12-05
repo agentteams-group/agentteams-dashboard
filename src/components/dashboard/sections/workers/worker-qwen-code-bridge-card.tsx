@@ -11,6 +11,7 @@
 // GET /workers/{name}/plugins（已装，plugin id qwen-code-bridge）+
 // POST /workers/{name}/plugins/install（安装）。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Check, Loader2, RefreshCw } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -79,6 +80,7 @@ export function WorkerQwenCodeBridgeCard(props: Props) {
 }
 
 function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
+  const { t: translate } = useDashboardLocale();
   const [channel, setChannel] = useState<BridgeChannel>(BRIDGE_DEFAULT_CHANNEL);
   const [module, setModule] = useState<BridgeModule | null>(null);
   const [indexLoading, setIndexLoading] = useState(true);
@@ -173,10 +175,10 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
       setInstalled(target.version);
       toast.success(
         currentDirection === 'update'
-          ? `QwenPaw × QwenCode 桥已更新到 ${target.version}`
+          ? translate('QwenPaw × QwenCode 桥已更新到 {1}', { 1: String(target.version) })
           : currentDirection === 'downgrade'
-            ? `QwenPaw × QwenCode 桥已降级到 ${target.version}`
-            : `QwenPaw × QwenCode 桥已安装 ${target.version}`,
+            ? translate('QwenPaw × QwenCode 桥已降级到 {1}', { 1: String(target.version) })
+            : translate('QwenPaw × QwenCode 桥已安装 {1}', { 1: String(target.version) }),
       );
       onChanged?.();
       // 写成功后重拉已装列表；刷新失败保留本次安装版本，下次展开重拉。
@@ -200,10 +202,10 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
   };
 
   return (
-    <Card className="gap-0 py-0" aria-label="QwenPaw × QwenCode 桥">
+    <Card className="gap-0 py-0" aria-label={translate('QwenPaw × QwenCode 桥')}>
       <CardContent className="space-y-2 p-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold">QwenPaw × QwenCode 桥</span>
+          <span className="text-xs font-semibold">{translate('QwenPaw × QwenCode 桥')}</span>
           <span className="truncate font-mono text-xs text-muted-foreground">
             {BRIDGE_MODULE_KEY}
           </span>
@@ -211,12 +213,12 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
             {indexLoading ? (
               <span className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                索引加载中
+                {translate('索引加载中')}
               </span>
             ) : (
-              <Badge className={`text-xs ${STATUS_CLASS[state]}`} aria-label="桥安装状态">
+              <Badge className={`text-xs ${STATUS_CLASS[state]}`} aria-label={translate('桥安装状态')}>
                 {state === 'ahead' && installed
-                  ? `已装 ${installed}`
+                  ? translate('已装 {1}', { 1: String(installed) })
                   : STATUS_LABEL[state]}
               </Badge>
             )}
@@ -224,13 +226,13 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">频道</span>
+          <span className="text-xs text-muted-foreground">{translate('频道')}</span>
           <Select
             value={channel}
             onValueChange={(value) => setChannel(value as BridgeChannel)}
             disabled={busy}
           >
-            <SelectTrigger size="sm" className="min-w-28 text-xs" aria-label="发布频道">
+            <SelectTrigger size="sm" className="min-w-28 text-xs" aria-label={translate('发布频道')}>
               {/* 直接给 children：未展开过下拉时 Radix 不会回填选中项文本 */}
               <SelectValue>{channel}</SelectValue>
             </SelectTrigger>
@@ -250,19 +252,19 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
             onClick={() => void loadIndex(channel)}
           >
             <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-            刷新
+            {translate('刷新')}
           </Button>
         </div>
 
         {!indexLoading && state === 'ahead' && (
           <p className="text-xs text-muted-foreground">
-            该频道无更新（已装 {installed} 高于索引最新 {module?.latest ?? '—'}）。
+            {translate('该频道无更新（已装')} {installed} {translate('高于索引最新')} {module?.latest ?? '—'}）。
           </p>
         )}
 
         {!indexLoading && state === 'no-versions' && (
           <p className="text-xs text-muted-foreground">
-            {installed ? `该频道暂无可用版本（已装 ${installed}）。` : '该频道暂无可用版本。'}
+            {installed ? translate('该频道暂无可用版本（已装 {1}）。', { 1: String(installed) }) : translate('该频道暂无可用版本。')}
           </p>
         )}
 
@@ -270,7 +272,7 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
           <Alert variant="destructive" className="p-2">
             <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
             <AlertTitle className="flex flex-wrap items-center gap-2 text-xs">
-              索引获取失败 · 重试
+              {translate('索引获取失败 · 重试')}
               <Button
                 variant="outline"
                 size="sm"
@@ -278,7 +280,7 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
                 disabled={busy || indexLoading}
                 onClick={() => void loadIndex(channel)}
               >
-                重试
+                {translate('重试')}
               </Button>
             </AlertTitle>
             <AlertDescription className="text-xs">{indexError}</AlertDescription>
@@ -294,8 +296,8 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
               onValueChange={setSelectedVersion}
               disabled={busy}
             >
-              <SelectTrigger size="sm" className="w-full text-xs sm:flex-1" aria-label="目标版本">
-                <SelectValue placeholder="选择版本">
+              <SelectTrigger size="sm" className="w-full text-xs sm:flex-1" aria-label={translate('目标版本')}>
+                <SelectValue placeholder={translate('选择版本')}>
                   {activeVersion || undefined}
                 </SelectValue>
               </SelectTrigger>
@@ -308,9 +310,9 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
                     className="text-xs"
                   >
                     {option.current
-                      ? `${option.version} · 当前`
+                      ? translate('{1} · 当前', { 1: String(option.version) })
                       : option.disabled
-                        ? `${option.version} · 不可用`
+                        ? translate('{1} · 不可用', { 1: String(option.version) })
                         : option.version}
                   </SelectItem>
                 ))}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useRef } from 'react';
 import { toast } from 'sonner';
 import {
@@ -181,6 +182,7 @@ function themeIcon(id: string, base: ThemeBase) {
 }
 
 export function ThemeTab() {
+  const { locale, t: translate } = useDashboardLocale();
   const { theme, setTheme, themes, resolvedTheme, locked } = useTheme();
   const addCustomTheme = useThemeStore((s) => s.addCustomTheme);
   const updateCustomTheme = useThemeStore((s) => s.updateCustomTheme);
@@ -205,12 +207,12 @@ export function ThemeTab() {
     };
     addCustomTheme(themeDef);
     setTheme(id);
-    toast.success('已创建自定义主题，现在可以调整各项参数');
+    toast.success(translate('已创建自定义主题，现在可以调整各项参数'));
   };
 
   const handleDelete = (id: string) => {
     removeCustomTheme(id);
-    toast.success('已删除自定义主题');
+    toast.success(translate('已删除自定义主题'));
   };
 
   const handleExport = () => {
@@ -231,7 +233,7 @@ export function ThemeTab() {
       const imported = parseExportedTheme(text);
       addCustomTheme(imported);
       setTheme(imported.id);
-      toast.success(`主题「${imported.name}」导入成功`);
+      toast.success(translate('主题「{1}」导入成功', { 1: String(imported.name) }));
     } catch (err) {
       const message = err instanceof ThemeConfigError ? err.message : '导入失败';
       toast.error(message);
@@ -244,12 +246,12 @@ export function ThemeTab() {
       <div className="space-y-2">
         <Label className="flex items-center gap-2">
           <Palette className="w-3.5 h-3.5" />
-          主题
+          {translate('主题')}
         </Label>
         {locked && (
           <p className="text-xs text-muted-foreground flex items-center gap-1">
             <Lock className="w-3 h-3" />
-            企业配置已锁定主题切换
+            {translate('企业配置已锁定主题切换')}
           </p>
         )}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -258,7 +260,7 @@ export function ThemeTab() {
             disabled={locked}
             onClick={() => setTheme(SYSTEM_THEME_ID)}
             icon={<Monitor className="w-4 h-4" />}
-            label="跟随系统"
+            label={translate('跟随系统')}
           />
           {themes.map((t) => (
             <ThemeCard
@@ -267,11 +269,11 @@ export function ThemeTab() {
               disabled={locked}
               onClick={() => setTheme(t.id)}
               icon={themeIcon(t.id, t.base)}
-              label={t.nameZh || t.name}
+              label={t.builtin && locale === 'en' ? t.name : t.nameZh || t.name}
               badges={[
-                ...(t.builtin ? ['内置'] : []),
-                ...(t.enterprise ? ['企业'] : []),
-                ...(!t.builtin && !t.enterprise ? ['自定义'] : []),
+                ...(t.builtin ? [translate('内置')] : []),
+                ...(t.enterprise ? [translate('企业')] : []),
+                ...(!t.builtin && !t.enterprise ? [translate('自定义')] : []),
               ]}
             />
           ))}
@@ -281,11 +283,11 @@ export function ThemeTab() {
       {/* ── Custom theme management ──────────────────── */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <Label>自定义主题</Label>
+          <Label>{translate('自定义主题')}</Label>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={handleCreateCustom} disabled={locked}>
               <Plus className="w-3.5 h-3.5 mr-1" />
-              新建
+              {translate('新建')}
             </Button>
             <Button
               variant="outline"
@@ -294,13 +296,13 @@ export function ThemeTab() {
               disabled={locked}
             >
               <Upload className="w-3.5 h-3.5 mr-1" />
-              导入 JSON
+              {translate('导入 JSON')}
             </Button>
             <input
               ref={fileInputRef}
               type="file"
               accept="application/json,.json"
-              aria-label="导入主题配置文件"
+              aria-label={translate('导入主题配置文件')}
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -313,7 +315,7 @@ export function ThemeTab() {
 
         {customThemes.length === 0 && (
           <p className="text-xs text-muted-foreground">
-            暂无自定义主题。点击「新建」创建，或导入 JSON 主题配置。
+            {translate('暂无自定义主题。点击「新建」创建，或导入 JSON 主题配置。')}
           </p>
         )}
 
@@ -325,12 +327,12 @@ export function ThemeTab() {
             {themeIcon(t.id, t.base)}
             <span className="flex-1 truncate">{t.nameZh || t.name}</span>
             <Badge variant="outline" className="text-xs">
-              {t.base === 'dark' ? '暗色底' : '亮色底'}
+              {t.base === 'dark' ? translate('暗色底') : translate('亮色底')}
             </Badge>
             {theme === t.id && (
               <Button variant="outline" size="sm" onClick={handleExport}>
                 <Download className="w-3.5 h-3.5 mr-1" />
-                导出
+                {translate('导出')}
               </Button>
             )}
             <Button
@@ -339,7 +341,7 @@ export function ThemeTab() {
               className="h-8 w-8 text-destructive"
               onClick={() => handleDelete(t.id)}
               disabled={locked}
-              aria-label={`删除主题 ${t.name}`}
+              aria-label={translate('删除主题 {1}', { 1: String(t.name) })}
             >
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
             </Button>
@@ -408,6 +410,7 @@ function ThemeEditor({
   theme: ThemeDefinition;
   onChange: (_next: ThemeDefinition) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const variables = theme.variables ?? {};
 
   const setColor = (key: string, value: string) => {
@@ -419,7 +422,7 @@ function ThemeEditor({
       ...theme,
       variables: { ...variables, ...presetVars },
     });
-    toast.success('已应用配色方案');
+    toast.success(translate('已应用配色方案'));
   };
 
   const updateNumber = (key: keyof ThemeDefinition, value: number) => {
@@ -430,20 +433,20 @@ function ThemeEditor({
     <div className="space-y-4 rounded-lg border p-4" data-testid="theme-editor">
       <Label className="flex items-center gap-2">
         <Palette className="w-3.5 h-3.5" />
-        编辑「{theme.nameZh || theme.name}」（改动实时预览并自动保存）
+        {translate('编辑「')}{theme.nameZh || theme.name}{translate('」（改动实时预览并自动保存）')}
       </Label>
 
       {/* Name and base */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-1">
-          <Label className="text-xs text-muted-foreground">主题名称</Label>
+          <Label className="text-xs text-muted-foreground">{translate('主题名称')}</Label>
           <Input
             value={theme.nameZh || theme.name}
             onChange={(e) => onChange({ ...theme, nameZh: e.target.value })}
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-xs text-muted-foreground">基础模式</Label>
+          <Label className="text-xs text-muted-foreground">{translate('基础模式')}</Label>
           <Select
             value={theme.base}
             onValueChange={(value) => onChange({ ...theme, base: value as ThemeBase })}
@@ -452,8 +455,8 @@ function ThemeEditor({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="light">亮色底</SelectItem>
-              <SelectItem value="dark">暗色底</SelectItem>
+              <SelectItem value="light">{translate('亮色底')}</SelectItem>
+              <SelectItem value="dark">{translate('暗色底')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -461,7 +464,7 @@ function ThemeEditor({
 
       {/* Quick color scheme presets */}
       <div className="space-y-2">
-        <Label className="text-xs text-muted-foreground">快速配色方案</Label>
+        <Label className="text-xs text-muted-foreground">{translate('快速配色方案')}</Label>
         <div className="flex flex-wrap gap-2">
           {Object.entries(COLOR_SCHEMES).map(([id, preset]) => (
             <Button
@@ -516,12 +519,12 @@ function ThemeEditor({
       <div className="border-t pt-4 space-y-4">
         <Label className="flex items-center gap-2">
           <Sparkles className="w-3.5 h-3.5" />
-          视觉效果
+          {translate('视觉效果')}
         </Label>
 
         {/* Animation Speed */}
         <div className="space-y-1">
-          <Label className="text-xs text-muted-foreground">动画速度</Label>
+          <Label className="text-xs text-muted-foreground">{translate('动画速度')}</Label>
           <Select
             value={theme.animationSpeed ?? 'normal'}
             onValueChange={(value) => onChange({ ...theme, animationSpeed: value as ThemeAnimationSpeed })}
@@ -530,17 +533,17 @@ function ThemeEditor({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="none">无动画</SelectItem>
-              <SelectItem value="slow">缓慢</SelectItem>
-              <SelectItem value="normal">正常</SelectItem>
-              <SelectItem value="fast">快速</SelectItem>
+              <SelectItem value="none">{translate('无动画')}</SelectItem>
+              <SelectItem value="slow">{translate('缓慢')}</SelectItem>
+              <SelectItem value="normal">{translate('正常')}</SelectItem>
+              <SelectItem value="fast">{translate('快速')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
 
         {/* Background Type */}
         <div className="space-y-1">
-          <Label className="text-xs text-muted-foreground">背景效果</Label>
+          <Label className="text-xs text-muted-foreground">{translate('背景效果')}</Label>
           <div className="grid grid-cols-5 gap-2">
             {([
               { value: 'solid', label: '纯色', icon: <Zap className="w-3.5 h-3.5" /> },
@@ -568,7 +571,7 @@ function ThemeEditor({
         {/* Gradient Controls (shown when gradient/mesh selected) */}
         {(theme.backgroundType === 'gradient' || theme.backgroundType === 'mesh') && (
           <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground">渐变方向</Label>
+            <Label className="text-xs text-muted-foreground">{translate('渐变方向')}</Label>
             <Select
               value={theme.gradientDirection ?? 'to-br'}
               onValueChange={(value) => onChange({ ...theme, gradientDirection: value as ThemeGradientDirection })}
@@ -577,26 +580,26 @@ function ThemeEditor({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="to-t">至上</SelectItem>
-                <SelectItem value="to-tr">至右上</SelectItem>
-                <SelectItem value="to-r">至右</SelectItem>
-                <SelectItem value="to-br">至右下</SelectItem>
-                <SelectItem value="to-b">至下</SelectItem>
-                <SelectItem value="to-bl">至左下</SelectItem>
-                <SelectItem value="to-l">至左</SelectItem>
-                <SelectItem value="to-tl">至左上</SelectItem>
-                <SelectItem value="radial">径向</SelectItem>
-                <SelectItem value="conic">锥形</SelectItem>
+                <SelectItem value="to-t">{translate('至上')}</SelectItem>
+                <SelectItem value="to-tr">{translate('至右上')}</SelectItem>
+                <SelectItem value="to-r">{translate('至右')}</SelectItem>
+                <SelectItem value="to-br">{translate('至右下')}</SelectItem>
+                <SelectItem value="to-b">{translate('至下')}</SelectItem>
+                <SelectItem value="to-bl">{translate('至左下')}</SelectItem>
+                <SelectItem value="to-l">{translate('至左')}</SelectItem>
+                <SelectItem value="to-tl">{translate('至左上')}</SelectItem>
+                <SelectItem value="radial">{translate('径向')}</SelectItem>
+                <SelectItem value="conic">{translate('锥形')}</SelectItem>
               </SelectContent>
             </Select>
 
-            <Label className="text-xs text-muted-foreground">渐变颜色（至少 2 个）</Label>
+            <Label className="text-xs text-muted-foreground">{translate('渐变颜色（至少 2 个）')}</Label>
             <div className="flex flex-wrap gap-2">
               {[0, 1, 2].map((i) => (
                 <div key={i} className="flex items-center gap-1.5">
                   <input
                     type="color"
-                    aria-label={`渐变颜色 ${i + 1}`}
+                    aria-label={translate('渐变颜色 {1}', { 1: String(i + 1) })}
                     value={theme.gradientColors?.[i] ?? (i === 0 ? '#10b981' : i === 1 ? '#3b82f6' : '#8b5cf6')}
                     onChange={(e) => {
                       const colors = [...(theme.gradientColors ?? [''])];
@@ -612,7 +615,7 @@ function ThemeEditor({
                       colors[i] = e.target.value;
                       onChange({ ...theme, gradientColors: colors });
                     }}
-                    placeholder={`颜色 ${i + 1}`}
+                    placeholder={translate('颜色 {1}', { 1: String(i + 1) })}
                     className="h-8 text-xs font-mono w-28"
                   />
                 </div>
@@ -625,11 +628,11 @@ function ThemeEditor({
         {theme.backgroundType === 'noise' && (
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">
-              噪点透明度（{theme.noiseOpacity ?? 0.03}）
+              {translate('噪点透明度（')}{theme.noiseOpacity ?? 0.03}）
             </Label>
             <input
               type="range"
-              aria-label="噪点透明度"
+              aria-label={translate('噪点透明度')}
               min={0}
               max={0.15}
               step={0.005}
@@ -644,11 +647,11 @@ function ThemeEditor({
         {theme.backgroundType === 'particles' && (
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">
-              粒子密度（{theme.particleDensity ?? 30}）
+              {translate('粒子密度（')}{theme.particleDensity ?? 30}）
             </Label>
             <input
               type="range"
-              aria-label="粒子密度"
+              aria-label={translate('粒子密度')}
               min={0}
               max={100}
               step={5}
@@ -664,17 +667,17 @@ function ThemeEditor({
       <div className="border-t pt-4 space-y-4">
         <Label className="flex items-center gap-2">
           <Droplets className="w-3.5 h-3.5" />
-          表面透明度与毛玻璃
+          {translate('表面透明度与毛玻璃')}
         </Label>
 
         {/* Surface transparency */}
         <div className="space-y-1">
           <Label className="text-xs text-muted-foreground">
-            表面透明度（{typeof theme.surfaceTransparency === 'number' ? theme.surfaceTransparency.toFixed(2) : '1.00'}，1=不透明)
+            {translate('表面透明度（')}{typeof theme.surfaceTransparency === 'number' ? theme.surfaceTransparency.toFixed(2) : '1.00'}{translate('，1=不透明)')}
           </Label>
           <input
             type="range"
-            aria-label="表面透明度"
+            aria-label={translate('表面透明度')}
             min={0}
             max={1}
             step={0.01}
@@ -687,11 +690,11 @@ function ThemeEditor({
         {/* Backdrop blur */}
         <div className="space-y-1">
           <Label className="text-xs text-muted-foreground">
-            毛玻璃模糊（{typeof theme.backdropBlur === 'number' ? theme.backdropBlur : 0}px）
+            {translate('毛玻璃模糊（')}{typeof theme.backdropBlur === 'number' ? theme.backdropBlur : 0}px）
           </Label>
           <input
             type="range"
-            aria-label="毛玻璃模糊"
+            aria-label={translate('毛玻璃模糊')}
             min={0}
             max={40}
             step={1}
@@ -706,17 +709,17 @@ function ThemeEditor({
       <div className="border-t pt-4 space-y-4">
         <Label className="flex items-center gap-2">
           <Feather className="w-3.5 h-3.5" />
-          排版设置
+          {translate('排版设置')}
         </Label>
 
         <div className="space-y-1">
-          <Label className="text-xs text-muted-foreground">字体风格</Label>
+          <Label className="text-xs text-muted-foreground">{translate('字体风格')}</Label>
           <Select
             value={theme.fontFamily}
             onValueChange={(value) => onChange({ ...theme, fontFamily: value as ThemeFontFamily })}
           >
             <SelectTrigger>
-              <SelectValue placeholder="选择字体风格" />
+              <SelectValue placeholder={translate('选择字体风格')} />
             </SelectTrigger>
             <SelectContent>
               {Object.entries(FONT_FAMILY_LABELS).map(([value, label]) => (
@@ -733,17 +736,17 @@ function ThemeEditor({
       <div className="border-t pt-4 space-y-4">
         <Label className="flex items-center gap-2">
           <Layers className="w-3.5 h-3.5" />
-          布局参数
+          {translate('布局参数')}
         </Label>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">
-              圆角大小（{theme.radius ?? 0.625} rem）
+              {translate('圆角大小（')}{theme.radius ?? 0.625} rem）
             </Label>
             <input
               type="range"
-              aria-label="圆角大小"
+              aria-label={translate('圆角大小')}
               min={RADIUS_BOUNDS.min}
               max={RADIUS_BOUNDS.max}
               step={RADIUS_BOUNDS.step}
@@ -754,11 +757,11 @@ function ThemeEditor({
           </div>
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">
-              字号（{theme.fontSize ?? 16} px，缩放整体界面）
+              {translate('字号（')}{theme.fontSize ?? 16} {translate('px，缩放整体界面）')}
             </Label>
             <input
               type="range"
-              aria-label="字号"
+              aria-label={translate('字号')}
               min={FONT_SIZE_BOUNDS.min}
               max={FONT_SIZE_BOUNDS.max}
               step={FONT_SIZE_BOUNDS.step}
@@ -769,11 +772,11 @@ function ThemeEditor({
           </div>
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">
-              间距基准（{theme.spacing ?? 0.25} rem）
+              {translate('间距基准（')}{theme.spacing ?? 0.25} rem）
             </Label>
             <input
               type="range"
-              aria-label="间距基准"
+              aria-label={translate('间距基准')}
               min={SPACING_BOUNDS.min}
               max={SPACING_BOUNDS.max}
               step={SPACING_BOUNDS.step}
@@ -789,13 +792,13 @@ function ThemeEditor({
       <div className="border-t pt-4 space-y-4">
         <Label className="flex items-center gap-2">
           <Zap className="w-3.5 h-3.5" />
-          高级选项
+          {translate('高级选项')}
         </Label>
 
         <div className="space-y-1">
-          <Label className="text-xs text-muted-foreground">自定义 Body 类名</Label>
+          <Label className="text-xs text-muted-foreground">{translate('自定义 Body 类名')}</Label>
           <Input
-            placeholder="可选，用于添加额外 CSS 类"
+            placeholder={translate('可选，用于添加额外 CSS 类')}
             value={theme.bodyClass ?? ''}
             onChange={(e) => onChange({ ...theme, bodyClass: e.target.value || undefined })}
           />

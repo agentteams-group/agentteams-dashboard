@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2, MessageSquare } from 'lucide-react';
@@ -16,6 +17,7 @@ export function TaskCollaborationActions({ task, tasks, compact = false, childre
   compact?: boolean;
   children?: ReactNode;
 }) {
+  const { t: translate } = useDashboardLocale();
   const queryClient = useQueryClient();
   const access = useChatRoomAccess();
   const children = subtasksOf(task, tasks);
@@ -47,10 +49,10 @@ export function TaskCollaborationActions({ task, tasks, compact = false, childre
   return <div className="space-y-2">
     <div className="flex flex-wrap items-center gap-2">
       <span className="inline-flex" title={awaitingDispatch ? unavailableReason : undefined} onClick={event => event.stopPropagation()}>
-      <Button variant={compact ? 'ghost' : 'outline'} size={compact ? 'icon' : 'sm'} className={compact ? 'size-8 text-muted-foreground' : 'text-xs'} aria-label="进入协作房间" disabled={awaitingDispatch || opening || access.state !== 'joined'}
-        title={awaitingDispatch ? unavailableReason : access.state !== 'joined' ? '请先登录对话并等待房间权限同步' : '进入该任务的执行协作房间'}
+      <Button variant={compact ? 'ghost' : 'outline'} size={compact ? 'icon' : 'sm'} className={compact ? 'size-8 text-muted-foreground' : 'text-xs'} aria-label={translate('进入协作房间')} disabled={awaitingDispatch || opening || access.state !== 'joined'}
+        title={awaitingDispatch ? unavailableReason : access.state !== 'joined' ? translate('请先登录对话并等待房间权限同步') : translate('进入该任务的执行协作房间')}
         onKeyDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); void enterCollaboration(); }}>
-        {opening ? <Loader2 className="size-3.5 animate-spin" /> : <MessageSquare className="size-3.5" />}{!compact && '进入协作房间'}
+        {opening ? <Loader2 className="size-3.5 animate-spin" /> : <MessageSquare className="size-3.5" />}{!compact && translate('进入协作房间')}
       </Button>
       </span>
       {actions}

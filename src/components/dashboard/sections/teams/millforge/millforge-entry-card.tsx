@@ -5,6 +5,7 @@
 // disabled + disabledReason：与插件 MillforgeEntryCard 同语义
 // （权限/数据不就绪时整卡禁用并在 title 里给原因）。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import Image from 'next/image';
 import { ChevronRight } from 'lucide-react';
 
@@ -17,12 +18,13 @@ export function MillforgeEntryCard({
   disabled?: boolean;
   disabledReason?: string;
 }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <section className="min-w-0 rounded-lg border">
       <button
         type="button"
         data-testid="millforge-card"
-        aria-label="千锻"
+        aria-label={translate('千锻')}
         title={disabled ? disabledReason : undefined}
         aria-disabled={disabled || undefined}
         disabled={disabled}
@@ -43,9 +45,9 @@ export function MillforgeEntryCard({
           className="h-[30px] w-auto max-w-14 shrink-0"
         />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-xs font-semibold">千锻</span>
+          <span className="truncate text-xs font-semibold">{translate('千锻')}</span>
           <span className="truncate text-xs text-muted-foreground">
-            注入 / 自定义 / 模块更新 / 历史
+            {translate('注入 / 自定义 / 模块更新 / 历史')}
           </span>
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

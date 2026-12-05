@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, useMemo, useCallback } from 'react';
 import { Plus, Users, ArrowUpDown, LayoutGrid, List, X } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -71,12 +72,13 @@ function TeamsSkeleton({ viewMode }: { viewMode: 'card' | 'table' | 'compact' })
 }
 
 function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () => void }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <Card className="glass-card">
       <CardContent className="p-0">
         <SectionEmptyState
           icon={Users}
-          title={hasQuery ? '没有匹配的团队' : '暂无团队'}
+          title={hasQuery ? translate('没有匹配的团队') : translate('暂无团队')}
           // 搜不到不等于一个都没有：筛选出来的空页不推「创建第一个」。
           action={hasQuery ? undefined : { label: '创建第一个团队', onClick: onCreate }}
         />
@@ -86,6 +88,7 @@ function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () =>
 }
 
 export function TeamsSection() {
+  const { t: translate } = useDashboardLocale();
   const { data: teams, isLoading, isError, refetch, isRefetching } = useTeams();
   const { data: workers } = useWorkers();
   const queryClient = useQueryClient();
@@ -134,7 +137,7 @@ export function TeamsSection() {
       currentPage={safePage}
       totalPages={totalPages}
       totalItems={sortedTeams.length}
-      label="团队"
+      label={translate('团队')}
       onChange={setCurrentPage}
     />
   );
@@ -155,8 +158,8 @@ export function TeamsSection() {
     a.download = `agentteams-teams-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success('团队数据已导出');
-  }, [teams]);
+    toast.success(translate('团队数据已导出'));
+  }, [teams, translate]);
 
   const handleCreate = useCallback(() => {
     createTeam.mutate(newTeam, {
@@ -195,7 +198,7 @@ export function TeamsSection() {
                 message: '接口返回成功但团队仍存在，可能未完全删除',
                 kind: 'warning',
               });
-              toast.warning(`团队 "${teamName}" 可能未完全删除，请检查后端状态`);
+              toast.warning(translate('团队 "{1}" 可能未完全删除，请检查后端状态', { 1: String(teamName) }));
             }
           });
         }, 2000);
@@ -209,7 +212,7 @@ export function TeamsSection() {
         });
       },
     });
-  }, [deleteTarget, deleteTeam, refetch]);
+  }, [deleteTarget, deleteTeam, refetch, translate]);
 
   const openEdit = useCallback((team: TeamResponse) => {
     setEditTeam(team);
@@ -248,13 +251,13 @@ export function TeamsSection() {
         { name: teamName, data: { workerNames: next, leader: team.leaderName ? { name: team.leaderName } : null } },
         {
           onSuccess: () => {
-            toast.success(`已将 Worker "${workerName}" 添加到团队 "${teamName}"`);
+            toast.success(translate('已将 Worker "{1}" 添加到团队 "{2}"', { 1: String(workerName), 2: String(teamName) }));
             setAddWorkerPopoverOpen(null);
           },
         },
       );
     },
-    [teams, updateTeam],
+    [teams, updateTeam, translate],
   );
 
   const workersList: WorkerResponse[] = workers || [];
@@ -270,14 +273,14 @@ export function TeamsSection() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title={`团队${teams ? ` · ${teams.length}` : ''}`}
-        description="管理团队和协作配置"
+        title={translate('团队{1}', { 1: String(teams ? ` · ${teams.length}` : '') })}
+        description={translate('管理团队和协作配置')}
         isLive={isConnected}
         onRefresh={() => refetch()}
         isRefreshing={isRefetching}
         actions={
           <div className="flex gap-2">
-            <ResourceListMenu label="列表更多操作" items={[
+            <ResourceListMenu label={translate('列表更多操作')} items={[
               { label: '导出 JSON', onSelect: handleExport, disabled: !teams || teams.length === 0 },
             ]} />
             <Button
@@ -285,7 +288,7 @@ export function TeamsSection() {
               onClick={() => setCreateOpen(true)}
             >
               <Plus className="w-4 h-4 mr-1" aria-hidden="true" />
-              创建团队
+              {translate('创建团队')}
             </Button>
           </div>
         }
@@ -302,7 +305,7 @@ export function TeamsSection() {
         >
           <p className="leading-relaxed break-all">
             <span className="font-medium">
-              团队 &quot;{deleteError.team}&quot; 删除{deleteError.kind === 'error' ? '失败' : '可能未完成'}：
+              {translate('团队 &quot;')}{deleteError.team}{translate('&quot; 删除')}{deleteError.kind === 'error' ? translate('失败') : translate('可能未完成')}：
             </span>
             {deleteError.message}
           </p>
@@ -311,7 +314,7 @@ export function TeamsSection() {
             size="sm"
             className="h-6 w-6 shrink-0 p-0"
             onClick={() => setDeleteError(null)}
-            aria-label="关闭错误提示"
+            aria-label={translate('关闭错误提示')}
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
@@ -340,11 +343,11 @@ export function TeamsSection() {
               <TabsList className="h-8">
                 <TabsTrigger value="card" className="px-2 py-1 text-xs gap-1">
                   <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
-                  卡片
+                  {translate('卡片')}
                 </TabsTrigger>
                 <TabsTrigger value="table" className="px-2 py-1 text-xs gap-1">
                   <List className="w-3.5 h-3.5" aria-hidden="true" />
-                  表格
+                  {translate('表格')}
                 </TabsTrigger>
               </TabsList>
             </Tabs>

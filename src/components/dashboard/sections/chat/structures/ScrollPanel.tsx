@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 import { CHAT_COLUMN_CLASS } from '../layout';
@@ -75,6 +76,7 @@ export const ScrollPanel = React.forwardRef<ScrollPanelHandle, ScrollPanelProps>
   },
   ref
 ) {
+  const { t: translate } = useDashboardLocale();
   const virtuosoRef = useRef<VirtuosoHandle>(null);
   const railRef = useRef<TimelineRailHandle>(null);
   const atBottomRef = useRef(true);
@@ -229,8 +231,8 @@ export const ScrollPanel = React.forwardRef<ScrollPanelHandle, ScrollPanelProps>
       <div className="flex-1 overflow-y-auto flex items-center justify-center">
         {emptyContent || (
           <div className="text-center text-muted-foreground">
-            <p>暂无消息</p>
-            <p className="text-xs mt-1">发送第一条消息开始对话</p>
+            <p>{translate('暂无消息')}</p>
+            <p className="text-xs mt-1">{translate('发送第一条消息开始对话')}</p>
           </div>
         )}
       </div>
@@ -240,7 +242,7 @@ export const ScrollPanel = React.forwardRef<ScrollPanelHandle, ScrollPanelProps>
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <span className="sr-only" aria-live="polite">
-        {highlightedIndex === null ? '' : `已定位到第 ${highlightedIndex + 1} 条消息`}
+        {highlightedIndex === null ? '' : translate('已定位到第 {1} 条消息', { 1: String(highlightedIndex + 1) })}
       </span>
       <Virtuoso
         ref={virtuosoRef}

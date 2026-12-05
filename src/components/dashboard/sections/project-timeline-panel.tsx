@@ -4,6 +4,7 @@
 // Lists the pre-intervention meta snapshots newest-first; clicking one
 // fetches the raw snapshot and shows the key audit fields.
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, ScrollText } from 'lucide-react';
 import {
@@ -27,6 +28,7 @@ export function ProjectTimelinePanel({
   projectId: string;
   teamId?: string;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [detail, setDetail] = useState<ProjectHistorySnapshotDetail | null>(null);
@@ -81,12 +83,12 @@ export function ProjectTimelinePanel({
 
   // Narrow once: everything below only deals with the resolved list.
   let listBody: ReactNode = (
-    <span className="text-muted-foreground">加载中…</span>
+    <span className="text-muted-foreground">{translate('加载中…')}</span>
   );
   if (state.kind === 'error') {
     listBody = <span className="text-muted-foreground">{state.message}</span>;
   } else if (state.kind === 'ok' && state.snapshots.length === 0) {
-    listBody = <span className="text-muted-foreground">暂无干预记录</span>;
+    listBody = <span className="text-muted-foreground">{translate('暂无干预记录')}</span>;
   } else if (state.kind === 'ok') {
     listBody = state.snapshots.map((s) => (
       <button
@@ -114,7 +116,7 @@ export function ProjectTimelinePanel({
           <ChevronRight className="h-3.5 w-3.5" />
         )}
         <ScrollText className="h-3.5 w-3.5" />
-        <span>时间线</span>
+        <span>{translate('时间线')}</span>
         {state.kind === 'ok' && state.snapshots.length > 0 ? (
           <span className="rounded-full bg-muted px-1.5 text-xs">
             {state.snapshots.length}
@@ -134,7 +136,7 @@ export function ProjectTimelinePanel({
           )}
           {Array.isArray(detail.tasks) ? (
             <div>
-              <span className="text-muted-foreground">任务数：</span>
+              <span className="text-muted-foreground">{translate('任务数：')}</span>
               <span>{detail.tasks.length}</span>
             </div>
           ) : null}
@@ -143,7 +145,7 @@ export function ProjectTimelinePanel({
             onClick={() => setDetail(null)}
             className="text-muted-foreground underline"
           >
-            收起
+            {translate('收起')}
           </button>
         </div>
       ) : null}

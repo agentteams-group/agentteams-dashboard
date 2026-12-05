@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Cpu, Pencil, Sparkles } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -33,10 +34,10 @@ interface ModelSelectorProps {
 }
 
 function SessionIssueNote({ message }: { message: string }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <p className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-600 break-words">
-      模型别名组暂不可用：{message}。内置模型与自定义输入仍可使用；以管理员
-      凭据重新登录（Higress Console 轨）后重试即可恢复别名组。
+      {translate('模型别名组暂不可用：')}{message}{translate('。内置模型与自定义输入仍可使用；以管理员 凭据重新登录（Higress Console 轨）后重试即可恢复别名组。')}
     </p>
   );
 }
@@ -49,6 +50,7 @@ export function ModelSelector({
   options,
   sessionIssue,
 }: ModelSelectorProps) {
+  const { t: translate } = useDashboardLocale();
   const uniqueOptions = [
     ...new Map((options ?? []).map((option) => [option.alias, option])).values(),
   ];
@@ -85,10 +87,10 @@ export function ModelSelector({
             onChange={(event) => onChange(event.target.value)}
             placeholder={placeholder}
             disabled={disabled}
-            aria-label="请求模型别名"
+            aria-label={translate('请求模型别名')}
           />
-          <InfoTip label="自定义请求模型别名说明">
-            自定义请求模型别名，将由通配符路由或服务端绑定校验处理。
+          <InfoTip label={translate('自定义请求模型别名说明')}>
+            {translate('自定义请求模型别名，将由通配符路由或服务端绑定校验处理。')}
           </InfoTip>
           {uniqueOptions.length > 0 && (
             <Button
@@ -102,7 +104,7 @@ export function ModelSelector({
                 onChange('');
               }}
             >
-              从列表选择
+              {translate('从列表选择')}
             </Button>
           )}
         </div>
@@ -125,24 +127,24 @@ export function ModelSelector({
         }}
         disabled={disabled}
       >
-        <SelectTrigger className="w-full min-w-0 overflow-hidden" aria-label="请求模型别名">
+        <SelectTrigger className="w-full min-w-0 overflow-hidden" aria-label={translate('请求模型别名')}>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent className="max-h-[min(60vh,320px,var(--radix-select-content-available-height))] max-w-[min(100vw-2rem,28rem)]">
           {unknownValue && value && (
             <SelectGroup>
-              <SelectLabel>当前值（不在候选列表）</SelectLabel>
+              <SelectLabel>{translate('当前值（不在候选列表）')}</SelectLabel>
               <SelectItem value={value} className="min-w-0">
                 <span className="block min-w-0 truncate font-mono">{value}</span>
                 <span className="block min-w-0 truncate text-xs text-muted-foreground">
-                  仍会按该别名提交；可从下方改选已有模型
+                  {translate('仍会按该别名提交；可从下方改选已有模型')}
                 </span>
               </SelectItem>
             </SelectGroup>
           )}
           {configuredOptions.length > 0 && (
             <SelectGroup>
-              <SelectLabel>Higress alias（路由可解析）</SelectLabel>
+              <SelectLabel>{translate('Higress alias（路由可解析）')}</SelectLabel>
               {configuredOptions.map((option) => (
                 <SelectItem key={option.alias} value={option.alias} className="min-w-0">
                   <span className="flex items-center gap-1.5 min-w-0">
@@ -154,7 +156,7 @@ export function ModelSelector({
                     </span>
                   ) : (
                     <span className="block min-w-0 truncate text-xs text-muted-foreground">
-                      网关路由可解析
+                      {translate('网关路由可解析')}
                     </span>
                   )}
                   {option.kind === 'configured' && option.routeAuth ? (
@@ -168,18 +170,18 @@ export function ModelSelector({
           )}
           {builtinOptions.length > 0 && (
             <SelectGroup>
-              <SelectLabel>Higress 内置 alias（需配路由映射）</SelectLabel>
+              <SelectLabel>{translate('Higress 内置 alias（需配路由映射）')}</SelectLabel>
               {builtinOptions.map((option) => (
                 <SelectItem key={option.alias} value={option.alias} className="min-w-0">
                   <span className="flex items-center gap-1.5 min-w-0">
                     <span className="font-mono truncate">{option.alias}</span>
                     <Badge variant="secondary" className="text-xs shrink-0">
                       <Sparkles className="mr-0.5 size-2.5" />
-                      内置
+                      {translate('内置')}
                     </Badge>
                   </span>
                   <span className="block min-w-0 truncate text-xs text-muted-foreground">
-                    内置模型，需在「模型管理」配置路由映射
+                    {translate('内置模型，需在「模型管理」配置路由映射')}
                   </span>
                 </SelectItem>
               ))}
@@ -187,7 +189,7 @@ export function ModelSelector({
           )}
           {sglangOptions.length > 0 && (
             <SelectGroup>
-              <SelectLabel>SGLang 在线模型</SelectLabel>
+              <SelectLabel>{translate('SGLang 在线模型')}</SelectLabel>
               {sglangOptions.map((option) => (
                 <SelectItem key={option.alias} value={option.alias} className="min-w-0">
                   <span className="flex items-center gap-1.5 min-w-0">
@@ -198,7 +200,7 @@ export function ModelSelector({
                     </Badge>
                   </span>
                   <span className="block min-w-0 truncate text-xs text-muted-foreground">
-                    SGLang 推理服务在线模型，经 AI 网关路由转发
+                    {translate('SGLang 推理服务在线模型，经 AI 网关路由转发')}
                   </span>
                 </SelectItem>
               ))}
@@ -207,42 +209,41 @@ export function ModelSelector({
 
           {uniqueOptions.length === 0 && (
             <p className="px-2 py-1.5 text-xs text-muted-foreground">
-              暂无可选模型别名；可选择「自定义别名」手动输入。
+              {translate('暂无可选模型别名；可选择「自定义别名」手动输入。')}
             </p>
           )}
           {uniqueOptions.length > 0 && <SelectSeparator />}
           <SelectItem value={CUSTOM_ALIAS}>
             <span className="flex items-center gap-1.5 text-muted-foreground">
               <Pencil className="size-3.5" />
-              自定义别名
+              {translate('自定义别名')}
             </span>
           </SelectItem>
         </SelectContent>
       </Select>
       {selectedOption?.kind === 'configured' && selectedOption.binding ? (
         <p className="text-xs text-muted-foreground break-words">
-          通过路由 {selectedOption.binding.routeName} 转发至{' '}
+          {translate('通过路由')} {selectedOption.binding.routeName} {translate('转发至')}{' '}
           {selectedOption.binding.providerName} / {selectedOption.binding.targetModel}
           {selectedRouteAuth ? `；${selectedRouteAuth}` : ''}
         </p>
       ) : selectedOption?.kind === 'sglang' ? (
         <p className="text-xs text-muted-foreground break-words">
-          SGLang 推理服务在线模型；请求按模型名经 AI 网关路由至本地推理服务。
+          {translate('SGLang 推理服务在线模型；请求按模型名经 AI 网关路由至本地推理服务。')}
         </p>
       ) : selectedOption?.kind === 'builtin' ? (
         <p className="text-xs text-amber-600/80 break-words">
-          内置模型别名，请求经 AI 网关 Consumer 凭证转发；需先在「模型管理」为其配置路由映射。
+          {translate('内置模型别名，请求经 AI 网关 Consumer 凭证转发；需先在「模型管理」为其配置路由映射。')}
         </p>
       ) : unknownValue ? (
         <p className="text-xs text-muted-foreground break-words">
-          当前值「{value}」不在候选列表中，仍会按该别名提交；可从下方列表改选已有模型，
-          或选择「自定义别名」手动编辑。
+          {translate('当前值「')}{value}{translate('」不在候选列表中，仍会按该别名提交；可从下方列表改选已有模型， 或选择「自定义别名」手动编辑。')}
         </p>
       ) : (
         <p className="text-xs text-muted-foreground break-words">
           {uniqueOptions.length === 0
-            ? '在「模型管理」创建提供商并配置模型映射，保存后此处即可选择。或手动输入模型别名。'
-            : '在「模型管理」配置模型别名后，此处会提供可选项。'}
+            ? translate('在「模型管理」创建提供商并配置模型映射，保存后此处即可选择。或手动输入模型别名。')
+            : translate('在「模型管理」配置模型别名后，此处会提供可选项。')}
         </p>
       )}
       {sessionIssue ? <SessionIssueNote message={sessionIssue} /> : null}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { AlertCircle, ArrowUpDown, Bot, CheckCircle, CheckSquare, LayoutGrid, List, Loader2, Plus, Rows3, Square, X, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -90,12 +91,13 @@ function WorkersSkeleton({ viewMode }: { viewMode: 'card' | 'table' | 'compact' 
 }
 
 function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () => void }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <Card className="glass-card">
       <CardContent className="p-0">
         <SectionEmptyState
           icon={Bot}
-          title={hasQuery ? '没有匹配的 Worker' : '暂无 Worker'}
+          title={hasQuery ? translate('没有匹配的 Worker') : translate('暂无 Worker')}
           // 搜不到不等于一个都没有：筛选出来的空页不推「创建第一个」。
           action={hasQuery ? undefined : { label: '创建第一个 Worker', onClick: onCreate }}
         />
@@ -139,6 +141,7 @@ function skillChipClass(done: boolean, failed: boolean, specFailed: boolean): st
 }
 
 export function WorkersSection() {
+  const { t: translate } = useDashboardLocale();
   const { data: workers, isLoading, isError, refetch, isRefetching } = useWorkers();
   const { data: teams } = useTeams();
   const { isConnected, userLevel } = useAgentTeamsStore();
@@ -256,10 +259,10 @@ export function WorkersSection() {
     if (names.length === 0) return;
     if (bulkAction === 'sleep') {
       names.forEach((name) => sleepWorker.mutate(name));
-      toast.success(`已发送 ${names.length} 个休眠指令`);
+      toast.success(translate('已发送 {1} 个休眠指令', { 1: String(names.length) }));
     } else if (bulkAction === 'wake') {
       names.forEach((name) => wakeWorker.mutate(name));
-      toast.success(`已发送 ${names.length} 个唤醒指令`);
+      toast.success(translate('已发送 {1} 个唤醒指令', { 1: String(names.length) }));
     } else if (bulkAction === 'delete') {
       markWorkersDeleting(names);
       let settled = 0;
@@ -280,17 +283,17 @@ export function WorkersSection() {
             settled += 1;
             if (settled === names.length) {
               if (accepted.length === 0) {
-                toast.error(`删除失败 ${failed} 个 Worker`);
+                toast.error(translate('删除失败 {1} 个 Worker', { 1: String(failed) }));
                 return;
               }
               void waitForWorkersToDisappear(accepted).then((remaining) => {
                 const removed = accepted.length - remaining.length;
                 if (remaining.length === 0) {
-                  toast.success(`已删除 ${removed} 个 Worker`);
+                  toast.success(translate('已删除 {1} 个 Worker', { 1: String(removed) }));
                 } else {
-                  toast.warning(`${removed} 个 Worker 已移除，${remaining.length} 个仍在等待 Controller 完成删除`);
+                  toast.warning(translate('{1} 个 Worker 已移除，{2} 个仍在等待 Controller 完成删除', { 1: String(removed), 2: String(remaining.length) }));
                 }
-                if (failed > 0) toast.error(`删除失败 ${failed} 个 Worker`);
+                if (failed > 0) toast.error(translate('删除失败 {1} 个 Worker', { 1: String(failed) }));
               });
             }
           },
@@ -308,7 +311,7 @@ export function WorkersSection() {
     deleteWorker,
     markWorkersDeleting,
     clearWorkerDeleting,
-    waitForWorkersToDisappear,
+    waitForWorkersToDisappear, translate,
   ]);
 
   const handleExport = useCallback(async () => {
@@ -322,11 +325,11 @@ export function WorkersSection() {
       a.download = `agentteams-workers-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      toast.success('Workers 数据已导出');
+      toast.success(translate('Workers 数据已导出'));
     } catch {
-      toast.error('Workers 数据导出失败，请重试');
+      toast.error(translate('Workers 数据导出失败，请重试'));
     }
-  }, []);
+  }, [translate]);
 
   // Soft model alias validation (embedded mode): warn but allow submit.
   // If the requested alias cannot be resolved through any configured AiRoute,
@@ -337,9 +340,9 @@ export function WorkersSection() {
     if (!model || sessionIssue || !aiRoutes || !providers) return;
     const bindings = buildModelBindings([model], aiRoutes, providers);
     if (hasUnavailableModelAliases([model], bindings)) {
-      toast.warning(`请求模型别名 "${model}" 在当前 AI 路由中无可解析绑定，Worker 调用 LLM 可能失败。请在「AI 网关」中配置对应路由。`);
+      toast.warning(translate('请求模型别名 "{1}" 在当前 AI 路由中无可解析绑定，Worker 调用 LLM 可能失败。请在「AI 网关」中配置对应路由。', { 1: String(model) }));
     }
-  }, [aiRoutes, providers, sessionIssue]);
+  }, [aiRoutes, providers, sessionIssue, translate]);
 
   const syncWorkerSkills = useCallback(async (workerName: string, skillNames: string[]) => {
     if (!skillNames.length) return;
@@ -379,7 +382,7 @@ export function WorkersSection() {
         uploadedSkillNames.push(res.skillName);
       } catch {
         setSyncingSkills((prev) => prev && { ...prev, failed: [...prev.failed, skillName] });
-        toast.warning(`技能 "${skillName}" 安装失败，已跳过`);
+        toast.warning(translate('技能 "{1}" 安装失败，已跳过', { 1: String(skillName) }));
       }
     }
 
@@ -413,7 +416,7 @@ export function WorkersSection() {
           : prev,
       );
       toast.warning(
-        `技能文件已写入，但 spec.skills 更新失败: ${specError ?? 'unknown'}`,
+        translate('技能文件已写入，但 spec.skills 更新失败: {1}', { 1: String(specError ?? 'unknown') }),
       );
       return;
     }
@@ -426,9 +429,9 @@ export function WorkersSection() {
     }
 
     setSyncingSkills((prev) => prev && { ...prev, restarted: true });
-    toast.success(`已为 Worker "${workerName}" 安装 ${uploadedSkillNames.length} 个技能`);
+    toast.success(translate('已为 Worker "{1}" 安装 {2} 个技能', { 1: String(workerName), 2: String(uploadedSkillNames.length) }));
     setTimeout(() => setSyncingSkills(null), 3000);
-  }, [workers]);
+  }, [workers, translate]);
 
   const handleCreate = useCallback(() => {
     const blocked = rejectCopawCreate(newWorker.runtime);
@@ -472,9 +475,9 @@ export function WorkersSection() {
         setDeleteError(null);
         void waitForWorkersToDisappear([workerName]).then((remaining) => {
           if (remaining.length === 0) {
-            toast.success(`Worker "${workerName}" 已删除`);
+            toast.success(translate('Worker "{1}" 已删除', { 1: String(workerName) }));
           } else {
-            toast.warning(`Worker "${workerName}" 仍在等待 Controller 完成删除`);
+            toast.warning(translate('Worker "{1}" 仍在等待 Controller 完成删除', { 1: String(workerName) }));
           }
         });
       },
@@ -483,7 +486,7 @@ export function WorkersSection() {
         setDeleteError({ worker: workerName, message: describeWorkerDeleteError(err, workerName) });
       },
     });
-  }, [deleteTarget, deleteWorker, markWorkersDeleting, clearWorkerDeleting, waitForWorkersToDisappear]);
+  }, [deleteTarget, deleteWorker, markWorkersDeleting, clearWorkerDeleting, waitForWorkersToDisappear, translate]);
 
   const handleUpload = useCallback(
     async (file: File | null) => {
@@ -535,11 +538,11 @@ export function WorkersSection() {
         });
       }
     } catch {
-      if (request === detailRequest.current) toast.error(`读取 Worker "${row.name}" 详情失败，请重试`);
+      if (request === detailRequest.current) toast.error(translate('读取 Worker "{1}" 详情失败，请重试', { 1: String(row.name) }));
     } finally {
       if (request === detailRequest.current) setLoadingWorker(null);
     }
-  }, []);
+  }, [translate]);
   const openEdit = useCallback((worker: WorkerResponse) => { void loadWorker(worker, 'edit'); }, [loadWorker]);
   const openDetail = useCallback((worker: WorkerResponse) => { void loadWorker(worker, 'view'); }, [loadWorker]);
 
@@ -548,14 +551,14 @@ export function WorkersSection() {
     setRestartingWorker(workerName);
     try {
       await agentteamsApi.restartWorker(workerName);
-      toast.success(`Worker "${workerName}" 重启中`);
+      toast.success(translate('Worker "{1}" 重启中', { 1: String(workerName) }));
       await refetch();
     } catch (err) {
       toast.error(formatErrorMessage(err));
     } finally {
       setRestartingWorker(null);
     }
-  }, [refetch, restartingWorker]);
+  }, [refetch, restartingWorker, translate]);
 
   const closeEdit = useCallback(() => {
     setEditWorker(null);
@@ -599,7 +602,7 @@ export function WorkersSection() {
       {
         onSuccess: () => {
           closeEdit();
-          if (envChanged) toast.info("环境变量已保存；托管容器将重建，非托管 Worker 需手动更新进程环境。");
+          if (envChanged) toast.info(translate('环境变量已保存；托管容器将重建，非托管 Worker 需手动更新进程环境。'));
           if (editForm.model?.trim() && editForm.model !== editWorker.model) {
             toast.info(runtimeModelUpdateMessage(editForm.runtime ?? editWorker.runtime));
           }
@@ -610,7 +613,7 @@ export function WorkersSection() {
         },
       }
     );
-  }, [editForm, editWorker, updateWorker, closeEdit, warnIfModelAliasUnbound, syncWorkerSkills]);
+  }, [editForm, editWorker, updateWorker, closeEdit, warnIfModelAliasUnbound, syncWorkerSkills, translate]);
 
   const handleConfigApply = useCallback(() => {
     setConfigError(null);
@@ -649,8 +652,8 @@ export function WorkersSection() {
     <div className="space-y-6">
       {loadingWorker && (
         <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" />正在读取 {loadingWorker} 的详情…
-          <Button variant="ghost" size="sm" onClick={() => { detailRequest.current++; setLoadingWorker(null); }}>取消</Button>
+          <Loader2 className="h-4 w-4 animate-spin" />{translate('正在读取')} {loadingWorker} {translate('的详情…')}
+          <Button variant="ghost" size="sm" onClick={() => { detailRequest.current++; setLoadingWorker(null); }}>{translate('取消')}</Button>
         </div>
       )}
       {syncingSkills && (
@@ -673,7 +676,7 @@ export function WorkersSection() {
                 <span>{title}</span>
               </div>
               {isPartial && (
-                <p className="mt-1 text-xs opacity-80">{syncingSkills.specError ?? '请稍后重试'}</p>
+                <p className="mt-1 text-xs opacity-80">{syncingSkills.specError ?? translate('请稍后重试')}</p>
               )}
               <div className="mt-2 flex flex-wrap gap-2 text-xs">
                 {syncingSkills.skills.map((s) => {
@@ -695,13 +698,13 @@ export function WorkersSection() {
 
       <SectionHeader
         title={`Agent${workers ? ` · ${workers.length}` : ''}`}
-        description="管理 Agent 与运行状态"
+        description={translate('管理 Agent 与运行状态')}
         isLive={isConnected}
         onRefresh={() => refetch()}
         isRefreshing={isRefetching}
         actions={
           <div className="flex gap-2 flex-wrap">
-            <ResourceListMenu label="列表更多操作" items={[
+            <ResourceListMenu label={translate('列表更多操作')} items={[
               { label: '导出 JSON', onSelect: handleExport, disabled: !workers || workers.length === 0 },
               { label: '上传包', onSelect: () => setUploadOpen(true) },
               { label: 'JSON 应用', onSelect: () => setConfigOpen(true) },
@@ -711,7 +714,7 @@ export function WorkersSection() {
               onClick={() => setCreateOpen(true)}
             >
               <Plus className="w-4 h-4 mr-1" aria-hidden="true" />
-              创建 Agent
+              {translate('创建 Agent')}
             </Button>
           </div>
         }
@@ -734,18 +737,18 @@ export function WorkersSection() {
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={selectAll}>
               <CheckSquare className="w-3 h-3 mr-1" aria-hidden="true" />
-              全选
+              {translate('全选')}
             </Button>
             <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={deselectAll}>
               <Square className="w-3 h-3 mr-1" aria-hidden="true" />
-              取消全选
+              {translate('取消全选')}
             </Button>
           </div>
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2">
               <ArrowUpDown className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
               <Select value={sortKey} onValueChange={(v) => setSortKey(v as SortKey)}>
-                <SelectTrigger aria-label="排序方式" className="w-[140px] h-8 text-xs">
+                <SelectTrigger aria-label={translate('排序方式')} className="w-[140px] h-8 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -763,7 +766,7 @@ export function WorkersSection() {
             <div
               className="bg-muted text-muted-foreground inline-flex h-8 w-fit items-center justify-center rounded-lg p-[3px] gap-0.5"
               role="group"
-              aria-label="视图模式"
+              aria-label={translate('视图模式')}
             >
               {(
                 [
@@ -798,7 +801,7 @@ export function WorkersSection() {
           className="flex items-start justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           <p className="leading-relaxed break-all">
-            <span className="font-medium">Worker &quot;{deleteError.worker}&quot; 删除失败：</span>
+            <span className="font-medium">Worker &quot;{deleteError.worker}{translate('&quot; 删除失败：')}</span>
             {deleteError.message}
           </p>
           <Button
@@ -806,7 +809,7 @@ export function WorkersSection() {
             size="sm"
             className="h-6 w-6 shrink-0 p-0"
             onClick={() => setDeleteError(null)}
-            aria-label="关闭错误提示"
+            aria-label={translate('关闭错误提示')}
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
@@ -822,11 +825,11 @@ export function WorkersSection() {
           {viewMode === 'card' ? (
             <div className="space-y-6">
               {cardGroups.map((group) => (
-                <section key={group.team || '__ungrouped'} aria-label={group.team || '未分组'}>
+                <section key={group.team || '__ungrouped'} aria-label={group.team || translate('未分组')}>
                   <div className="mb-2 flex items-center gap-2">
-                    <h3 className="text-sm font-semibold">{group.team || '未分组'}</h3>
+                    <h3 className="text-sm font-semibold">{group.team || translate('未分组')}</h3>
                     <Badge variant="secondary" className="text-xs">
-                      {group.workers.length} 个 Worker
+                      {group.workers.length} {translate('个 Worker')}
                     </Badge>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

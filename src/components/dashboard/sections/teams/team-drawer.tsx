@@ -5,6 +5,7 @@
 // 「团队与Agent」页内联详情复用同一面板，F7 单一数据源）。
 // 入口：团队表格行点击、卡片「详情」或团队名。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { PhaseBadge } from '@/components/dashboard/phase-badge';
 import { StatusDot } from '@/components/dashboard/status-dot';
@@ -28,6 +29,7 @@ export type TeamDrawerProps = {
 
 /** 关闭时整棵子树不挂载：面板内查询/弹窗不会在列表页空跑。 */
 export function TeamDrawer(props: TeamDrawerProps) {
+  const { t: translate } = useDashboardLocale();
   const { team, allTeams, workers, modelOptions, sessionIssue, userLevel, onOpenChange, onChanged, onDeleted } = props;
   if (!team) return null;
   return (
@@ -44,10 +46,10 @@ export function TeamDrawer(props: TeamDrawerProps) {
           </SheetTitle>
           <SheetDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
             <StatusDot phase={team.phase} />
-            <span className="truncate">{team.teamName || '未设置显示名'}</span>
+            <span className="truncate">{team.teamName || translate('未设置显示名')}</span>
             <span aria-hidden="true">·</span>
             <span>
-              {team.readyWorkers}/{team.totalWorkers} Workers 就绪
+              {team.readyWorkers}/{team.totalWorkers} {translate('Workers 就绪')}
             </span>
             {team.leaderName && (
               <>

@@ -5,6 +5,7 @@
 // `files/<rel>` 填进当前路径输入行。根目录输出 `files/**`（裸 `files` 不是
 // 合法规则路径）。403/404/端点失败 → 提示「目录列表不可用」，手动输入不受影响。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronRight, Folder, FolderOpen, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -65,6 +66,7 @@ export function DirectoryPickerDialog({
   onOpenChange: (_open: boolean) => void;
   onPick: (_path: string) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [dirs, setDirs] = useState<DirMap>({});
   const [expanded, setExpanded] = useState<string[]>([ROOT]);
   const [unavailable, setUnavailable] = useState(false);
@@ -167,9 +169,9 @@ export function DirectoryPickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[95vw] sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>选择目录</DialogTitle>
+          <DialogTitle>{translate('选择目录')}</DialogTitle>
           <DialogDescription>
-            工作区 files/ 下的目录树；点目录即填入当前路径行（根目录 = files/**，可在输入框继续手改）。
+            {translate('工作区 files/ 下的目录树；点目录即填入当前路径行（根目录 = files/**，可在输入框继续手改）。')}
           </DialogDescription>
         </DialogHeader>
 
@@ -179,16 +181,16 @@ export function DirectoryPickerDialog({
               role="alert"
               className="rounded-md border border-status-waiting/30 bg-status-waiting/5 p-2 text-xs text-status-waiting"
             >
-              目录列表不可用
+              {translate('目录列表不可用')}
             </p>
             <p className="text-xs text-muted-foreground">
-              请手动输入路径（例如 files/docs/**）；浏览不可用不影响保存。
+              {translate('请手动输入路径（例如 files/docs/**）；浏览不可用不影响保存。')}
             </p>
           </div>
         ) : (
           <div
             role="tree"
-            aria-label="工作区目录"
+            aria-label={translate('工作区目录')}
             className="max-h-[52vh] space-y-0.5 overflow-y-auto py-1"
           >
             {rows.map((row, i) => {
@@ -242,10 +244,10 @@ export function DirectoryPickerDialog({
                     <span className="shrink-0 font-mono text-xs text-muted-foreground">files/</span>
                   )}
                   {state?.status === 'error' && (
-                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">不可访问</span>
+                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">{translate('不可访问')}</span>
                   )}
                   {loaded && state.dirs.length === 0 && (
-                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">无子目录</span>
+                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">{translate('无子目录')}</span>
                   )}
                 </div>
               );
@@ -255,7 +257,7 @@ export function DirectoryPickerDialog({
 
         <DialogFooter>
           <Button variant="outline" className="min-h-11" onClick={() => onOpenChange(false)}>
-            {unavailable ? '关闭' : '取消'}
+            {unavailable ? translate('关闭') : translate('取消')}
           </Button>
         </DialogFooter>
       </DialogContent>

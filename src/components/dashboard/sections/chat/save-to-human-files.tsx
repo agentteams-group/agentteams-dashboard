@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { createContext, useContext, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { FolderPlus, Check, Loader2, Users } from 'lucide-react';
@@ -33,6 +34,7 @@ const ICON_ACTION = 'size-8 justify-center rounded-md text-muted-foreground hove
 const ICON_ERROR = 'absolute right-0 top-full z-10 mt-1 w-48 rounded-md border bg-popover p-2 shadow';
 
 export function SaveToHumanFiles({ filename, mediaUrl, homeserver, iconsOnly }: { filename: string; mediaUrl: string; homeserver: string; iconsOnly?: boolean }) {
+  const { t: translate } = useDashboardLocale();
   const queryClient = useQueryClient();
   const sessionUser = useAgentTeamsStore(state => state.sessionUser);
   const userLevel = useAgentTeamsStore(state => state.userLevel);
@@ -71,7 +73,7 @@ export function SaveToHumanFiles({ filename, mediaUrl, homeserver, iconsOnly }: 
   return <div className={cn('relative text-xs', iconsOnly && 'transition-opacity motion-reduce:transition-none [@media(hover:hover)]:opacity-0 group-hover/attachment:opacity-100 group-focus-within/attachment:opacity-100')}>
     <div className={cn('flex items-center', iconsOnly ? 'gap-0.5' : 'flex-wrap gap-x-3 gap-y-1')}>
     <button type="button" onClick={event => { event.stopPropagation(); void save(); }} disabled={saving || !!savedPath || !sessionUser || !userId}
-      aria-label={label} title={savedPath || '添加到个人文件区'}
+      aria-label={label} title={savedPath || translate('添加到个人文件区')}
       className={cn('inline-flex items-center gap-1.5 disabled:cursor-default', iconsOnly ? ICON_ACTION : 'text-primary hover:underline disabled:no-underline')}>
       {saving ? <Loader2 className="size-4 animate-spin" /> : savedPath ? <Check className="size-4 text-emerald-600" /> : <FolderPlus className="size-4" />}
       {!iconsOnly && label}
@@ -84,6 +86,7 @@ export function SaveToHumanFiles({ filename, mediaUrl, homeserver, iconsOnly }: 
 }
 
 function SaveToTeamFiles({ filename, mediaUrl, homeserver, iconsOnly }: { filename: string; mediaUrl: string; homeserver: string; iconsOnly?: boolean }) {
+  const { t: translate } = useDashboardLocale();
   const { teams, preferredTeam } = useContext(AttachmentTeamsContext);
   const { userId, accessToken } = useMatrixStore();
   const upload = useUploadCollaborationFile();
@@ -112,7 +115,7 @@ function SaveToTeamFiles({ filename, mediaUrl, homeserver, iconsOnly }: { filena
   }
 
   const label = saving ? '正在保存到团队…' : savedTeam ? `已保存到 ${savedTeam}` : '保存到团队文件区';
-  const button = <button type="button" disabled={saving || !!savedTeam} aria-label={label} title={savedTeam ? label : '添加到团队文件区'}
+  const button = <button type="button" disabled={saving || !!savedTeam} aria-label={label} title={savedTeam ? label : translate('添加到团队文件区')}
     onClick={event => { event.stopPropagation(); if (target) void save(target); }}
     className={cn('inline-flex items-center gap-1.5 disabled:cursor-default', iconsOnly ? ICON_ACTION : 'text-primary hover:underline disabled:no-underline')}>
     {saving ? <Loader2 className="size-4 animate-spin" /> : savedTeam ? <Check className="size-4 text-emerald-600" /> : <Users className="size-4" />}
@@ -121,7 +124,7 @@ function SaveToTeamFiles({ filename, mediaUrl, homeserver, iconsOnly }: { filena
   return <div className="relative">
     {target ? button : <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{button}</PopoverTrigger>
-      <PopoverContent align="end" aria-label="选择保存团队" className="w-56 space-y-1 p-2">
+      <PopoverContent align="end" aria-label={translate('选择保存团队')} className="w-56 space-y-1 p-2">
         {teams.map(team => <button key={team.name} type="button"
           className="block w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
           onClick={event => { event.stopPropagation(); void save(team); }}>

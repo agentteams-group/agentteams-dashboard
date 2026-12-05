@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { AccountAvatar } from '@/components/dashboard/account-avatar';
 import { WorkerSessionCornerDot } from '@/components/worker-session-dot';
 import { useHumanNames, useRuntimeMap } from '../runtime-map-context';
@@ -13,12 +14,13 @@ interface MembersPanelProps {
 
 /** 房间成员 body（无面板外框）：数据 = Matrix room members + Worker 心跳。 */
 export function MembersPanel({ roomMembers, senderStatusMap }: MembersPanelProps) {
+  const { t: translate } = useDashboardLocale();
   const runtimeMap = useRuntimeMap();
   const humanNames = useHumanNames();
   return (
     <div className="flex h-full min-h-0 flex-col">
       <p className="shrink-0 px-3 py-2 text-xs font-semibold tracking-wide text-muted-foreground">
-        成员 ({roomMembers.length})
+        {translate('成员 (')}{roomMembers.length})
       </p>
       <div className="flex-1 space-y-0.5 overflow-y-auto custom-scrollbar p-2 pt-0">
         {roomMembers.map((member) => {
@@ -33,7 +35,7 @@ export function MembersPanel({ roomMembers, senderStatusMap }: MembersPanelProps
               onClick={() => {
                 navigator.clipboard.writeText(member.userId);
               }}
-              title="点击复制用户ID"
+              title={translate('点击复制用户ID')}
             >
               <span className="relative inline-flex shrink-0">
                 <AccountAvatar kind={workerName ? 'agent' : 'human'} name={workerName || humanNames[member.userId] || member.userId.split(':')[0].replace(/^@/, '')}

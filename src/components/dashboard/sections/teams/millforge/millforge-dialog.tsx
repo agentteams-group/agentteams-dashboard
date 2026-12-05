@@ -5,6 +5,7 @@
 // mapping 默认按该团队现有成员（leaderName + workerNames）预填；注入成功
 // 静默刷新抽屉数据。无新页面/路由。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -43,6 +44,7 @@ function MillforgeDialogBody({
   modelAliases?: readonly string[];
   onInjected?: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const core = useMillforgeCore({ team, workers, onInjected });
   const [activeTab, setActiveTab] = useState('inject');
 
@@ -54,16 +56,16 @@ function MillforgeDialogBody({
     >
       <TabsList className="mx-4 mt-2 h-auto w-fit shrink-0 flex-wrap justify-start gap-1">
         <TabsTrigger value="inject" className="h-9 px-3 text-xs">
-          注入
+          {translate('注入')}
         </TabsTrigger>
         <TabsTrigger value="custom" className="h-9 px-3 text-xs">
-          自定义团队
+          {translate('自定义团队')}
         </TabsTrigger>
         <TabsTrigger value="modules" className="h-9 px-3 text-xs">
-          模块更新
+          {translate('模块更新')}
         </TabsTrigger>
         <TabsTrigger value="history" className="h-9 px-3 text-xs">
-          注入历史
+          {translate('注入历史')}
         </TabsTrigger>
       </TabsList>
 
@@ -81,17 +83,17 @@ function MillforgeDialogBody({
             {core.compiling ? (
               <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
             ) : null}
-            编译预览
+            {translate('编译预览')}
           </Button>
           <span className="text-xs text-muted-foreground">
-            编译仅预览 SOUL——注入才写入 Worker CR
+            {translate('编译仅预览 SOUL——注入才写入 Worker CR')}
           </span>
         </div>
 
         {core.compileError ? (
           <Alert variant="destructive">
             <AlertCircle className="size-4" aria-hidden="true" />
-            <AlertTitle>编译失败</AlertTitle>
+            <AlertTitle>{translate('编译失败')}</AlertTitle>
             <AlertDescription className="max-h-40 overflow-auto font-mono text-xs break-all whitespace-pre-wrap">
               {core.compileError}
             </AlertDescription>
@@ -101,8 +103,8 @@ function MillforgeDialogBody({
         {core.build ? (
           <div className="space-y-2">
             <p className="text-xs font-semibold text-muted-foreground">
-              编译预览（build {core.build.build_id} ·{' '}
-              {core.build.source === 'custom' ? '自定义（team_json）' : '模板'}）
+              {translate('编译预览（build')} {core.build.build_id} ·{' '}
+              {core.build.source === 'custom' ? translate('自定义（team_json）') : translate('模板')}）
             </p>
             <MillforgeBuildPreview build={core.build} />
             <MillforgeInjectPanel
@@ -148,6 +150,7 @@ export function MillforgeDialog({
   onOpenChange: (_open: boolean) => void;
   onInjected?: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -159,9 +162,9 @@ export function MillforgeDialog({
         )}
       >
         <DialogHeader className="shrink-0 border-b px-4 py-3 text-left">
-          <DialogTitle className="truncate text-base">千锻 — {team.name}</DialogTitle>
+          <DialogTitle className="truncate text-base">{translate('千锻 —')} {team.name}</DialogTitle>
           <DialogDescription className="text-xs">
-            注入 / 自定义团队 / 模块更新 / 注入历史
+            {translate('注入 / 自定义团队 / 模块更新 / 注入历史')}
           </DialogDescription>
         </DialogHeader>
         {open ? (

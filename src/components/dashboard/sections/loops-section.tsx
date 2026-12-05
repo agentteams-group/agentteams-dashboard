@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -80,6 +81,7 @@ async function publishLoopToRoom(roomId: string, def: LoopDefinition): Promise<v
 }
 
 export function LoopsSection() {
+  const { t: translate } = useDashboardLocale();
   const userLevel = useAgentTeamsStore((s) => s.userLevel);
   const currentUserId = useMatrixStore((s) => s.userId);
   const roomMeta = useRoomMetaStore((s) => s.meta);
@@ -141,7 +143,7 @@ export function LoopsSection() {
     const stored: StoredLoopDraft = { id: `${def.id}-${Date.now().toString(36)}`, name: def.name, definition: def };
     persistDrafts([stored, ...drafts]);
     setSelectedId(stored.id);
-    toast.success(`已从模板创建草稿：${def.name}`);
+    toast.success(translate('已从模板创建草稿：{1}', { 1: String(def.name) }));
   };
 
   const saveDraft = () => {
@@ -150,22 +152,22 @@ export function LoopsSection() {
       d.id === selected.id ? { ...d, name: editing.name, definition: { ...editing, status: 'draft' as const } } : d,
     );
     persistDrafts(next);
-    toast.success('草稿已保存');
+    toast.success(translate('草稿已保存'));
   };
 
   const publish = async () => {
     if (!editing || !selected) return;
     if (userLevel < 3) {
-      toast.error('发布/回滚仅管理员可操作（PRD §7.2）');
+      toast.error(translate('发布/回滚仅管理员可操作（PRD §7.2）'));
       return;
     }
     const check = canPublish(editing);
     if (!check.ok) {
-      toast.error(check.reason ?? '无法发布');
+      toast.error(check.reason ?? translate('无法发布'));
       return;
     }
     if (!bindRoomId) {
-      toast.error('请先选择绑定空间（发布以房间状态事件存储）');
+      toast.error(translate('请先选择绑定空间（发布以房间状态事件存储）'));
       return;
     }
     const version: LoopDefinition = {
@@ -180,9 +182,9 @@ export function LoopsSection() {
         d.id === selected.id ? { ...d, definition: version } : d,
       );
       persistDrafts(next);
-      toast.success(`已发布 v${version.version} 到绑定空间`);
+      toast.success(translate('已发布 v{1} 到绑定空间', { 1: String(version.version) }));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '发布失败');
+      toast.error(err instanceof Error ? err.message : translate('发布失败'));
     }
   };
 
@@ -191,12 +193,12 @@ export function LoopsSection() {
   const rollback = async () => {
     if (!editing || !selected) return;
     if (userLevel < 3) {
-      toast.error('发布/回滚仅管理员可操作（PRD §7.2）');
+      toast.error(translate('发布/回滚仅管理员可操作（PRD §7.2）'));
       return;
     }
     const check = canRollback(editing);
     if (!check.ok) {
-      toast.error(check.reason ?? '无法回滚');
+      toast.error(check.reason ?? translate('无法回滚'));
       return;
     }
     const nextVersion = editing.version + 1;
@@ -212,7 +214,7 @@ export function LoopsSection() {
     );
     persistDrafts(next);
     setEditing(rolledBackDef);
-    toast.success(`已回滚至版本 v${nextVersion}（状态已标记为已回滚）`);
+    toast.success(translate('已回滚至版本 v{1}（状态已标记为已回滚）', { 1: String(nextVersion) }));
   };
 
   const exportJson = () => {
@@ -238,9 +240,9 @@ export function LoopsSection() {
         };
         persistDrafts([stored, ...drafts]);
         setSelectedId(stored.id);
-        toast.success(`已导入：${parsed.name}（导入为 v1 草稿）`);
+        toast.success(translate('已导入：{1}（导入为 v1 草稿）', { 1: String(parsed.name) }));
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : '导入失败');
+        toast.error(err instanceof Error ? err.message : translate('导入失败'));
       }
     });
   };
@@ -295,9 +297,9 @@ export function LoopsSection() {
       persistDrafts([stored, ...drafts]);
       setSelectedId(stored.id);
       setShowRuns(false);
-      toast.success(`已另存为循环草稿：${def.name}`);
+      toast.success(translate('已另存为循环草稿：{1}', { 1: String(def.name) }));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '另存失败');
+      toast.error(err instanceof Error ? err.message : translate('另存失败'));
     }
   };
 
@@ -309,14 +311,14 @@ export function LoopsSection() {
   return (
     <div className="space-y-4">
       <SectionHeader
-        title="循环"
+        title={translate('循环')}
       />
 
       {/* F5.6 能力徽标（§7.4 降级可见）：loops 写接口未接通时常显 */}
       {!loopsWrite && (
         <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
           <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>{capabilityNote('loopsWrite')}</span>
+          <span>{translate(capabilityNote('loopsWrite'))}</span>
         </div>
       )}
 
@@ -327,7 +329,7 @@ export function LoopsSection() {
             <CardContent className="px-3 space-y-2">
               <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                 <Library className="h-3.5 w-3.5" aria-hidden="true" />
-                模板库
+                {translate('模板库')}
               </p>
               {LOOP_TEMPLATES.map((tpl) => (
                 <button
@@ -336,8 +338,8 @@ export function LoopsSection() {
                   onClick={() => instantiateTemplate(tpl)}
                   className="w-full text-left rounded-md border border-border/60 hover:border-sky-500/40 hover:bg-accent/50 px-2.5 py-1.5 transition-colors"
                 >
-                  <span className="block text-xs font-medium">{tpl.name}</span>
-                  <span className="block text-xs text-muted-foreground truncate">{tpl.description}</span>
+                  <span className="block text-xs font-medium">{translate(tpl.name)}</span>
+                  <span className="block text-xs text-muted-foreground truncate">{tpl.description && translate(tpl.description)}</span>
                 </button>
               ))}
             </CardContent>
@@ -346,10 +348,10 @@ export function LoopsSection() {
           <Card className="py-3">
             <CardContent className="px-3 space-y-2">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-muted-foreground">我的循环（{drafts.length}）</p>
+                <p className="text-xs font-semibold text-muted-foreground">{translate('我的循环（')}{drafts.length}）</p>
                 <label className="cursor-pointer text-xs text-muted-foreground hover:text-foreground flex items-center gap-1">
                   <Upload className="h-3 w-3" aria-hidden="true" />
-                  导入
+                  {translate('导入')}
                   <input
                     type="file"
                     accept="application/json"
@@ -374,14 +376,14 @@ export function LoopsSection() {
                   <span className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium truncate">{d.name}</span>
                     <Badge variant="outline" className="text-xs shrink-0">
-                      v{d.definition.version} · {d.definition.status === 'published' ? '已发布' : '草稿'}
+                      v{d.definition.version} · {d.definition.status === 'published' ? translate('已发布') : translate('草稿')}
                     </Badge>
                   </span>
                 </button>
               ))}
               {drafts.length === 0 && (
                 <p className="text-xs text-muted-foreground">
-                  从模板一键实例化，或导入 JSON 定义。
+                  {translate('从模板一键实例化，或导入 JSON 定义。')}
                 </p>
               )}
             </CardContent>
@@ -397,14 +399,14 @@ export function LoopsSection() {
               >
                 <span className="flex items-center gap-1.5">
                   <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
-                  运行实例
+                  {translate('运行实例')}
                 </span>
-                <span className="text-xs">{showRuns ? '收起' : '展开'}</span>
+                <span className="text-xs">{showRuns ? translate('收起') : translate('展开')}</span>
               </button>
               {showRuns && (
                 <div className="space-y-1">
                   {projectsQuery.isLoading && (
-                    <p className="text-xs text-muted-foreground">加载运行…</p>
+                    <p className="text-xs text-muted-foreground">{translate('加载运行…')}</p>
                   )}
                   {projectsQuery.data?.projects.slice(0, 10).map((p) => (
                     <div key={p.project_id} className="rounded-md border border-border/60 px-2 py-1.5">
@@ -421,7 +423,7 @@ export function LoopsSection() {
                           className="h-5 px-1.5 text-xs"
                           onClick={() => openRunInTaskCenter(p.project_id, p.team_id)}
                         >
-                          详情
+                          {translate('详情')}
                         </Button>
                         <Button
                           variant="ghost"
@@ -429,13 +431,13 @@ export function LoopsSection() {
                           className="h-5 px-1.5 text-xs"
                           onClick={() => void saveRunAsLoop(p.project_id, p.team_id)}
                         >
-                          另存为循环
+                          {translate('另存为循环')}
                         </Button>
                       </div>
                     </div>
                   ))}
                   {projectsQuery.data?.projects.length === 0 && (
-                    <p className="text-xs text-muted-foreground">暂无运行中的项目。</p>
+                    <p className="text-xs text-muted-foreground">{translate('暂无运行中的项目。')}</p>
                   )}
                 </div>
               )}
@@ -448,7 +450,7 @@ export function LoopsSection() {
           <CardContent className="px-3 space-y-3">
             {!editing ? (
               <div className="flex h-[480px] items-center justify-center text-sm text-muted-foreground">
-                从左侧选择一个循环，或从模板库实例化开始编排。
+                {translate('从左侧选择一个循环，或从模板库实例化开始编排。')}
               </div>
             ) : (
               <>
@@ -457,15 +459,15 @@ export function LoopsSection() {
                     value={editing.name}
                     onChange={(e) => setEditing({ ...editing, name: e.target.value })}
                     className="h-8 w-56 text-sm"
-                    aria-label="循环名称"
+                    aria-label={translate('循环名称')}
                   />
                   <Badge variant="outline" className="text-xs">
                     v{editing.version} ·{' '}
                     {editing.status === 'published'
-                      ? '已发布'
+                      ? translate('已发布')
                       : editing.status === 'rolled_back'
-                        ? '已回滚'
-                        : '草稿'}
+                        ? translate('已回滚')
+                        : translate('草稿')}
                   </Badge>
                   <span className="ml-auto flex items-center gap-1.5 flex-wrap">
                     <Button
@@ -473,22 +475,22 @@ export function LoopsSection() {
                       size="sm"
                       className="h-7 gap-1 text-xs"
                       onClick={() => setDryRunOpen(true)}
-                      title="推演拓扑流转与步骤仿真"
+                      title={translate('推演拓扑流转与步骤仿真')}
                     >
                       <Play className="h-3 w-3" aria-hidden="true" />
-                      预演
+                      {translate('预演')}
                     </Button>
                     <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={saveDraft}>
                       <Save className="h-3 w-3" aria-hidden="true" />
-                      存草稿
+                      {translate('存草稿')}
                     </Button>
                     <NativeSelect
                       value={bindRoomId}
                       onChange={(e) => setBindRoomId(e.target.value)}
                       className="h-7 rounded-md border border-border/60 bg-background/60 px-1.5 text-xs"
-                      aria-label="绑定空间"
+                      aria-label={translate('绑定空间')}
                     >
-                      <option value="">绑定空间…</option>
+                      <option value="">{translate('绑定空间…')}</option>
                       {rooms.map((r) => (
                         <option key={r.id} value={r.id}>
                           {r.name}
@@ -501,10 +503,10 @@ export function LoopsSection() {
                       className="h-7 gap-1 text-xs"
                       onClick={() => void publish()}
                       disabled={userLevel < 3}
-                      title={userLevel < 3 ? '发布/回滚仅管理员（§7.2）' : '发布为不可变版本（写入绑定空间状态事件）'}
+                      title={userLevel < 3 ? translate('发布/回滚仅管理员（§7.2）') : translate('发布为不可变版本（写入绑定空间状态事件）')}
                     >
                       <Send className="h-3 w-3" aria-hidden="true" />
-                      发布
+                      {translate('发布')}
                     </Button>
                     {editing.status === 'published' && editing.version > 1 && (
                       <Button
@@ -513,15 +515,15 @@ export function LoopsSection() {
                         className="h-7 gap-1 text-xs border-amber-500/40 text-amber-600 dark:text-amber-400"
                         onClick={() => void rollback()}
                         disabled={userLevel < 3}
-                        title="回滚到上一个稳定版本并生成新版本记号"
+                        title={translate('回滚到上一个稳定版本并生成新版本记号')}
                       >
                         <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                        回滚
+                        {translate('回滚')}
                       </Button>
                     )}
                     <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs" onClick={exportJson}>
                       <Download className="h-3 w-3" aria-hidden="true" />
-                      导出 JSON
+                      {translate('导出 JSON')}
                     </Button>
                   </span>
                 </div>
@@ -529,7 +531,7 @@ export function LoopsSection() {
                 <Suspense
                   fallback={
                     <div className="h-[480px] flex items-center justify-center text-sm text-muted-foreground">
-                      加载画布…
+                      {translate('加载画布…')}
                     </div>
                   }
                 >
@@ -541,8 +543,7 @@ export function LoopsSection() {
                 </Suspense>
 
                 <p className="text-xs text-muted-foreground">
-                  节点：蓝色 A=Agent · 黄 人=人工 · 紫 审=审查 · 虚线动画连线=条件退回路由；
-                  拖动节点微调布局（自动保存在 definition.layout）。发布后版本不可变，修改请从模板重新实例化。
+                  {translate('节点：蓝色 A=Agent · 黄 人=人工 · 紫 审=审查 · 虚线动画连线=条件退回路由； 拖动节点微调布局（自动保存在 definition.layout）。发布后版本不可变，修改请从模板重新实例化。')}
                 </p>
 
                 <LoopDryRunDialog

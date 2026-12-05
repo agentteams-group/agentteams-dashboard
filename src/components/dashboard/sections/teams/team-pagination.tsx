@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Button } from '@/components/ui/button';
 
 export function PaginationFooter({
@@ -17,6 +18,7 @@ export function PaginationFooter({
   label: string;
   onChange: (_page: number) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   if (totalPages <= 1) return null;
   return (
     <div
@@ -24,7 +26,7 @@ export function PaginationFooter({
       className="flex items-center justify-between text-xs text-muted-foreground pt-2"
     >
       <span>
-        第 {currentPage} / {totalPages} 页 · 共 {totalItems} 个{label}
+        {translate('第')} {currentPage} / {totalPages} {translate('页 · 共')} {totalItems} {translate('个')}{label}
       </span>
       <div className="flex gap-2">
         <Button
@@ -34,7 +36,7 @@ export function PaginationFooter({
           disabled={currentPage <= 1}
           onClick={() => onChange(currentPage - 1)}
         >
-          上一页
+          {translate('上一页')}
         </Button>
         <Button
           variant="outline"
@@ -43,7 +45,7 @@ export function PaginationFooter({
           disabled={currentPage >= totalPages}
           onClick={() => onChange(currentPage + 1)}
         >
-          下一页
+          {translate('下一页')}
         </Button>
       </div>
     </div>

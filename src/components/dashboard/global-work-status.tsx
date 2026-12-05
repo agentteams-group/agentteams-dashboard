@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { useAssistantTaskFeed } from '@/hooks/use-assistant-task-feed';
 import { workflowTaskNotes } from '@/lib/assistant-task-notes';
@@ -15,13 +16,14 @@ const groups = [
 ];
 
 export function GlobalWorkStatus({ onNavClick }: { onNavClick: (_section: string) => void }) {
+  const { t: translate } = useDashboardLocale();
   // Controller projects are filtered by the authenticated account; share the
   // same workflow queries used by the conversation intervention entry.
   const { workflows, loading, degraded, partialError } = useAssistantTaskFeed();
   const tasks = workflowTaskNotes(workflows);
   const [open, setOpen] = useState<string | null>(null);
   const unavailable = degraded || partialError;
-  return <div role="group" aria-label="工作状态" className="hidden shrink-0 items-center gap-1 xl:flex">
+  return <div role="group" aria-label={translate('工作状态')} className="hidden shrink-0 items-center gap-1 xl:flex">
     {groups.map(group => {
       const items = tasks.filter(task => group.statuses.includes(task.group));
       const count = loading ? '…' : unavailable ? '—' : items.length;
@@ -33,10 +35,10 @@ export function GlobalWorkStatus({ onNavClick }: { onNavClick: (_section: string
         </PopoverTrigger>
         <PopoverContent align="end" className="w-80 max-w-[90vw]">
           <h3 className="text-sm font-semibold">{group.label}</h3>
-          <p className="mt-1 text-xs text-muted-foreground">当前账号可见的任务</p>
-          {loading && <p className="mt-3 text-sm" role="status">正在同步任务…</p>}
-          {unavailable && <p className="mt-3 text-sm" role="status">任务状态暂时无法完整更新，请稍后重试。</p>}
-          {!loading && !unavailable && items.length === 0 && <p className="mt-3 text-sm text-muted-foreground">暂无{group.label}任务</p>}
+          <p className="mt-1 text-xs text-muted-foreground">{translate('当前账号可见的任务')}</p>
+          {loading && <p className="mt-3 text-sm" role="status">{translate('正在同步任务…')}</p>}
+          {unavailable && <p className="mt-3 text-sm" role="status">{translate('任务状态暂时无法完整更新，请稍后重试。')}</p>}
+          {!loading && !unavailable && items.length === 0 && <p className="mt-3 text-sm text-muted-foreground">{translate('暂无')}{group.label}{translate('任务')}</p>}
           <div className="mt-3 max-h-[50vh] space-y-2 overflow-y-auto custom-scrollbar">
             {items.map(task => <button key={task.id} className="block w-full rounded-md border border-border p-3 text-left text-sm hover:bg-muted" onClick={() => {
               if (!task.projectId) return;

@@ -9,6 +9,7 @@
 //     PUT /workers {mcpServers}；
 //   · 两者都独立于抽屉「保存」按钮（与插件 CrdCfgModal 的团队技能节一致）。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState } from 'react';
 import {
   Check,
@@ -79,6 +80,7 @@ export function TeamSkillsPanel({
   workers: WorkerResponse[];
   onChanged?: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const { data: catalog = { skills: [], total: 0 }, isFetching, refetch } = useSkills(
     undefined,
     null,
@@ -199,7 +201,7 @@ export function TeamSkillsPanel({
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               className="min-h-11 pl-8 text-xs sm:min-h-9"
-              placeholder="搜索技能…"
+              placeholder={translate('搜索技能…')}
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);
@@ -214,14 +216,14 @@ export function TeamSkillsPanel({
               setPage(1);
             }}
           >
-            <SelectTrigger className="min-h-11 w-28 text-xs sm:min-h-9" aria-label="技能来源">
+            <SelectTrigger className="min-h-11 w-28 text-xs sm:min-h-9" aria-label={translate('技能来源')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">全部</SelectItem>
-              <SelectItem value="custom">自定义</SelectItem>
+              <SelectItem value="all">{translate('全部')}</SelectItem>
+              <SelectItem value="custom">{translate('自定义')}</SelectItem>
               <SelectItem value="nacos">Nacos</SelectItem>
-              <SelectItem value="builtin">内置</SelectItem>
+              <SelectItem value="builtin">{translate('内置')}</SelectItem>
             </SelectContent>
           </Select>
           <Button
@@ -230,7 +232,7 @@ export function TeamSkillsPanel({
             className="min-h-11 text-xs sm:min-h-9"
             onClick={() => void refetch()}
             disabled={isFetching}
-            aria-label="刷新技能目录"
+            aria-label={translate('刷新技能目录')}
           >
             <RefreshCw className={`size-3.5 ${isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />
           </Button>
@@ -240,14 +242,14 @@ export function TeamSkillsPanel({
             onClick={() => setUploadOpen(true)}
           >
             <Plus className="size-3.5" aria-hidden="true" />
-            上传技能
+            {translate('上传技能')}
           </Button>
         </div>
 
         <div className="divide-y rounded-md border">
           {pageSkills.length === 0 ? (
             <p className="p-3 text-xs text-muted-foreground">
-              {catalog.skills.length === 0 ? '技能目录为空——可上传技能包。' : '没有匹配的技能。'}
+              {catalog.skills.length === 0 ? translate('技能目录为空——可上传技能包。') : translate('没有匹配的技能。')}
             </p>
           ) : (
             pageSkills.map((skill) => (
@@ -256,13 +258,13 @@ export function TeamSkillsPanel({
                   {skill.name}
                 </span>
                 <Badge variant="secondary" className="shrink-0 text-xs">
-                  {skill.source === 'custom' ? '自定义' : skill.source === 'nacos' ? 'Nacos' : '内置'}
+                  {skill.source === 'custom' ? translate('自定义') : skill.source === 'nacos' ? 'Nacos' : translate('内置')}
                 </Badge>
                 <Button
                   variant="ghost"
                   size="icon"
                   className="size-11 shrink-0 sm:size-9"
-                  aria-label={`下载 ${skill.name}`}
+                  aria-label={translate('下载 {1}', { 1: String(skill.name) })}
                   onClick={() => void handleDownload(skill)}
                 >
                   <Download className="size-3.5" aria-hidden="true" />
@@ -272,7 +274,7 @@ export function TeamSkillsPanel({
                     variant="ghost"
                     size="icon"
                     className="size-11 shrink-0 sm:size-9"
-                    aria-label={`编辑 ${skill.name}`}
+                    aria-label={translate('编辑 {1}', { 1: String(skill.name) })}
                     onClick={() => setEditSkill(skill)}
                   >
                     <Pencil className="size-3.5" aria-hidden="true" />
@@ -282,7 +284,7 @@ export function TeamSkillsPanel({
                   variant="ghost"
                   size="icon"
                   className="size-11 shrink-0 sm:size-9"
-                  aria-label={`查看 ${skill.name}`}
+                  aria-label={translate('查看 {1}', { 1: String(skill.name) })}
                   onClick={() => setDetailSkill(skill)}
                 >
                   <Info className="size-3.5" aria-hidden="true" />
@@ -294,7 +296,7 @@ export function TeamSkillsPanel({
         {filtered.length > PAGE_SIZE && (
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>
-              共 {filtered.length} 条，第 {safePage}/{totalPages} 页
+              {translate('共')} {filtered.length} {translate('条，第')} {safePage}/{totalPages} {translate('页')}
             </span>
             <div className="flex gap-1">
               <Button
@@ -304,7 +306,7 @@ export function TeamSkillsPanel({
                 disabled={safePage <= 1}
                 onClick={() => setPage(safePage - 1)}
               >
-                上一页
+                {translate('上一页')}
               </Button>
               <Button
                 variant="outline"
@@ -313,7 +315,7 @@ export function TeamSkillsPanel({
                 disabled={safePage >= totalPages}
                 onClick={() => setPage(safePage + 1)}
               >
-                下一页
+                {translate('下一页')}
               </Button>
             </div>
           </div>
@@ -323,19 +325,19 @@ export function TeamSkillsPanel({
       {/* 分配矩阵 */}
       <div className="space-y-2">
         <p className="text-xs font-semibold text-muted-foreground">
-          成员分配矩阵（勾选 = 分配给该成员；保存独立于团队保存）
+          {translate('成员分配矩阵（勾选 = 分配给该成员；保存独立于团队保存）')}
         </p>
         {members.length === 0 ? (
-          <p className="text-xs text-muted-foreground">团队暂无可用成员。</p>
+          <p className="text-xs text-muted-foreground">{translate('团队暂无可用成员。')}</p>
         ) : columns.length === 0 ? (
-          <p className="text-xs text-muted-foreground">技能目录为空，先上传技能。</p>
+          <p className="text-xs text-muted-foreground">{translate('技能目录为空，先上传技能。')}</p>
         ) : (
           <div className="min-w-0 overflow-hidden rounded-md border" data-testid="skill-matrix">
             <div className="max-h-64 overflow-auto">
               <table className="w-full text-xs">
                 <thead>
                   <tr className="bg-muted/50">
-                    <th className="sticky left-0 z-10 bg-muted/50 p-2 text-left font-medium">成员</th>
+                    <th className="sticky left-0 z-10 bg-muted/50 p-2 text-left font-medium">{translate('成员')}</th>
                     {columns.map((skill) => (
                       <th key={skill} className="p-2 text-center font-medium" title={skill}>
                         <span className="block max-w-[72px] truncate font-mono">{skill}</span>
@@ -387,10 +389,10 @@ export function TeamSkillsPanel({
             ) : (
               <Check className="size-3.5" aria-hidden="true" />
             )}
-            保存分配
+            {translate('保存分配')}
           </Button>
           <span className="text-xs text-muted-foreground">
-            {changed.length > 0 ? `${changed.length} 个成员待保存` : '保存 = 按勾选全集覆盖 spec.skills'}
+            {changed.length > 0 ? translate('{1} 个成员待保存', { 1: String(changed.length) }) : translate('保存 = 按勾选全集覆盖 spec.skills')}
           </span>
         </div>
       </div>
@@ -399,7 +401,7 @@ export function TeamSkillsPanel({
       <div className="space-y-2">
         <p className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
           <Wrench className="size-3.5" aria-hidden="true" />
-          成员 MCP（保存独立于团队保存）
+          {translate('成员 MCP（保存独立于团队保存）')}
         </p>
         <div className="space-y-1.5">
           {members.map((worker) => (
@@ -409,7 +411,7 @@ export function TeamSkillsPanel({
             >
               <span className="min-w-0 flex-1 truncate font-mono text-xs">{worker.name}</span>
               {(worker.mcpServers ?? []).length === 0 ? (
-                <span className="text-xs text-muted-foreground">未分配 MCP</span>
+                <span className="text-xs text-muted-foreground">{translate('未分配 MCP')}</span>
               ) : (
                 (worker.mcpServers ?? []).map((server) => (
                   <Badge key={server.name} variant="secondary" className="shrink-0 gap-1 text-xs">
@@ -422,10 +424,10 @@ export function TeamSkillsPanel({
                 variant="outline"
                 size="sm"
                 className="min-h-11 shrink-0 text-xs sm:min-h-9"
-                aria-label={`编辑 ${worker.name} MCP`}
+                aria-label={translate('编辑 {1} MCP', { 1: String(worker.name) })}
                 onClick={() => openMcp(worker)}
               >
-                编辑 MCP
+                {translate('编辑 MCP')}
               </Button>
             </div>
           ))}
@@ -455,15 +457,15 @@ export function TeamSkillsPanel({
       <Dialog open={!!mcpTarget} onOpenChange={(open) => !open && setMcpTarget(null)}>
         <DialogContent className="max-w-[95vw] sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>编辑 MCP - {mcpTarget?.name}</DialogTitle>
+            <DialogTitle>{translate('编辑 MCP -')} {mcpTarget?.name}</DialogTitle>
             <DialogDescription>
-              仅分配已登记的 MCP 地址；保存写 Worker 的 spec.mcpServers（全量替换）。
+              {translate('仅分配已登记的 MCP 地址；保存写 Worker 的 spec.mcpServers（全量替换）。')}
             </DialogDescription>
           </DialogHeader>
           <McpSelector value={mcpDraft} onChange={setMcpDraft} />
           <DialogFooter>
             <Button variant="outline" className="min-h-11 sm:min-h-9" onClick={() => setMcpTarget(null)}>
-              取消
+              {translate('取消')}
             </Button>
             <Button
               className="min-h-11 sm:min-h-9"
@@ -471,7 +473,7 @@ export function TeamSkillsPanel({
               disabled={savingMcp}
               onClick={() => void handleSaveMcp()}
             >
-              {savingMcp ? '保存中…' : '保存 MCP'}
+              {savingMcp ? translate('保存中…') : translate('保存 MCP')}
             </Button>
           </DialogFooter>
         </DialogContent>

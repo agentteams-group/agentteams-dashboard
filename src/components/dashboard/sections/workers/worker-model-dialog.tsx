@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import {
   Dialog,
@@ -61,6 +62,7 @@ export function WorkerModelDialog({
   /** 保存成功后回传本次写入的 model/provider（团队抽屉用它同步行内基线）。 */
   onSaved?: (_result: { model: string; provider: string }) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const initialProvider = (modelProvider ?? '').trim();
   const [draft, setDraft] = useState(model);
   const [provider, setProvider] = useState(initialProvider);
@@ -92,13 +94,13 @@ export function WorkerModelDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-full min-w-0 max-w-[95vw] items-start overflow-x-hidden overflow-y-auto sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{title ?? `编辑模型 - ${workerName}`}</DialogTitle>
+          <DialogTitle>{title ?? translate('编辑模型 - {1}', { 1: String(workerName) })}</DialogTitle>
         </DialogHeader>
         <div className="min-w-0 space-y-2 py-2">
           <div className="flex items-center gap-1">
-            <Label>模型访问与验证说明</Label>
-            <InfoTip label="模型访问与验证说明">
-              Worker 通过 AI 网关访问模型。已配置别名仅表示存在模型映射，请运行「已保存配置的网关验证」确认授权与调用。
+            <Label>{translate('模型访问与验证说明')}</Label>
+            <InfoTip label={translate('模型访问与验证说明')}>
+              {translate('Worker 通过 AI 网关访问模型。已配置别名仅表示存在模型映射，请运行「已保存配置的网关验证」确认授权与调用。')}
             </InfoTip>
           </div>
           <ModelPicker
@@ -129,17 +131,17 @@ export function WorkerModelDialog({
           />
           {providerHint && !provider.trim() ? (
             <p className="text-xs text-muted-foreground break-words">
-              当前解析：{providerHint}
+              {translate('当前解析：')}{providerHint}
             </p>
           ) : null}
           <p className="text-xs text-muted-foreground break-words">
             {onSave
-              ? '所选连接和模型应用到本批成员的草稿，保存成员时生效。留空保持原设置。'
-              : '先选择模型连接，再选择模型；未指定连接时沿用当前设置。模型名称也可以使用连接中配置的调用别名。'}
+              ? translate('所选连接和模型应用到本批成员的草稿，保存成员时生效。留空保持原设置。')
+              : translate('先选择模型连接，再选择模型；未指定连接时沿用当前设置。模型名称也可以使用连接中配置的调用别名。')}
           </p>
           {sessionIssue ? (
             <p className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-600 break-words">
-              模型别名组暂不可用：{sessionIssue}。内置模型与自定义输入仍可使用。
+              {translate('模型别名组暂不可用：')}{sessionIssue}{translate('。内置模型与自定义输入仍可使用。')}
             </p>
           ) : null}
           {saveError ? (
@@ -150,7 +152,7 @@ export function WorkerModelDialog({
               <p className="break-words">{saveError}</p>
               {lastRequestBody ? (
                 <p className="break-words font-mono text-xs text-muted-foreground">
-                  请求：PUT /api/agentteams/workers/{encodeURIComponent(workerName)} · body{' '}
+                  {translate('请求：PUT /api/agentteams/workers/')}{encodeURIComponent(workerName)} · body{' '}
                   {lastRequestBody}
                 </p>
               ) : null}
@@ -159,7 +161,7 @@ export function WorkerModelDialog({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            取消
+            {translate('取消')}
           </Button>
           <Button
             disabled={!changed || pending}

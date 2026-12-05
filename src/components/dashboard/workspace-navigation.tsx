@@ -1,5 +1,6 @@
 'use client';
 
+import { translateBundledPluginCopy } from '@/lib/plugins/bundled-copy';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useId, useState } from 'react';
 import { Activity, Bot, ChevronDown, Hammer, Home, Library, Settings, Users } from 'lucide-react';
@@ -61,7 +62,7 @@ export function WorkspaceNavigation({ activeSection, countMap, sectionsWithNotif
           // disappear when their plugin is disabled, so no dead link is added.
           if (userLevel < 3) return [];
           const plugin = pluginMenus.find(({ pluginId, contribution }) => contribution.target.type === 'plugin-route' && pluginSectionId(pluginId, contribution.target.routeId) === section);
-          return plugin ? [{ id: section, label: plugin.contribution.label }] : [];
+          return plugin ? [{ id: section, label: translateBundledPluginCopy(plugin.pluginId, plugin.contribution.label, t) }] : [];
         });
         const grouped = menu.id !== 'chat' && menu.id !== 'my-teams' && menu.id !== 'overview';
         const expanded = !collapsed && (expandedMenus[menu.id] ?? active);
@@ -82,15 +83,15 @@ export function WorkspaceNavigation({ activeSection, countMap, sectionsWithNotif
                 }
                 onNavClick(menu.id);
               }}
-              className={`relative flex h-9 min-h-9 w-full items-center gap-2.5 rounded-lg text-sm font-medium transition-colors focus-visible:outline-1 focus-visible:outline-ring ${collapsed ? 'justify-center px-0' : 'px-3'} ${active && (!grouped || collapsed) ? 'bg-[#F1F2F2] text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}>
+              className={`relative flex min-h-9 w-full items-center gap-2.5 py-1.5 rounded-lg text-sm font-medium transition-colors focus-visible:outline-1 focus-visible:outline-ring ${collapsed ? 'justify-center px-0' : 'px-3'} ${active && (!grouped || collapsed) ? 'bg-[#F1F2F2] text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}>
               <Icon className="size-4 shrink-0" aria-hidden="true" />
-              {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{label}</span>}
+              {!collapsed && <span className="min-w-0 flex-1 text-left leading-tight">{label}</span>}
               {count > 0 && <span className={`rounded-full bg-primary/10 px-1.5 text-xs text-primary ${collapsed ? 'absolute right-0 top-0' : 'ml-auto'}`}>{count > 99 ? '99+' : count}</span>}
               {notification && !active && count === 0 && <span aria-label={t('有新动态')} className="ml-auto size-2 rounded-full bg-primary" />}
               {grouped && !collapsed && <ChevronDown aria-hidden="true" className={`ml-auto size-4 shrink-0 transition-transform ${expanded ? '' : '-rotate-90'}`} />}
             </button>
             {grouped && !collapsed && (
-              <div id={`${id}-${menu.id}`} role="group" aria-label={locale === 'en' ? `${label} pages` : `${label}分类`} hidden={!expanded} className="ml-5 mt-0.5 space-y-0.5 pl-3">
+              <div id={`${id}-${menu.id}`} role="group" aria-label={locale === 'en' ? `${label} pages` : t('{1}分类', { 1: String(label) })} hidden={!expanded} className="ml-5 mt-0.5 space-y-0.5 pl-3">
                 {items.map(item => (
                   <button key={item.id} type="button" aria-label={item.label} data-nav-section={item.id} aria-current={activeSection === item.id ? 'page' : undefined}
                     title={item.label}

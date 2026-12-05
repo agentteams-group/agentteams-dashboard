@@ -23,7 +23,7 @@
 // explanatory note instead of the auth selector.
 import { LocaleSelect } from '@/components/dashboard/locale-select';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, XCircle } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -252,6 +252,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
   const [form, setForm] = useState<Record<BackendName, BackendForm>>(() => emptyForm());
   const [embeddedHealthy, setEmbeddedHealthy] = useState(false);
   const [token, setToken] = useState('');
+  const rejectedSetupToken = useRef<string | null>(null);
   const [tokenRequired, setTokenRequired] = useState(true);
   const [addressMode, setAddressMode] = useState<'auto' | 'lan' | 'wan'>('auto');
   const [effective, setEffective] = useState<Partial<Record<BackendName, string>>>({});
@@ -324,7 +325,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
       })
         .then((res) => res.json().catch(() => null))
         .then((data: SetupStatusResponse | null) => {
-          if (cancelled || !data) return;
+          if (cancelled || !data || rejectedSetupToken.current === trimmed) return;
           if (!data.backends && !data.entries) {
             // 服务端不返回拓扑 = token 不认（PR-91：匿名只回门形状）——丢掉
             // 过期 token，下次重开不再白跑一次。
@@ -571,7 +572,11 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
       };
       const error = data.error ?? '';
       // token 不认 → 丢掉存下的那份，别让下次重开继续用坏 token。
-      if (error === 'invalid-token' || error === 'token-required') forgetSetupToken();
+      if (error === 'invalid-token' || error === 'token-required') {
+        // A prefill request can finish after the save response rejected its token.
+        rejectedSetupToken.current = token.trim();
+        forgetSetupToken();
+      }
       setSaveError(messages[error] || error || `${t('保存失败')} (HTTP ${res.status})`);
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : t('保存失败'));

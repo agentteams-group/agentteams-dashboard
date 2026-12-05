@@ -12,6 +12,7 @@
 // (upstream #1473). There is deliberately no auto-restart and no polling that
 // restarts: the click is the consent.
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, RotateCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -61,6 +62,7 @@ const UNAVAILABLE_COPY: Record<'missing' | 'runtime' | 'mode', string> = {
 };
 
 export function WorkerRestartEffectivePanel({ workerName }: { workerName: string }) {
+  const { t: translate } = useDashboardLocale();
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [restarting, setRestarting] = useState(false);
@@ -94,7 +96,7 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
     setMessage(null);
     try {
       const result = await restartWorkerForConfig(workerName);
-      toast.success('已触发重启，运行时配置将重新加载');
+      toast.success(translate('已触发重启，运行时配置将重新加载'));
       const next = await readConfig(workerName);
       setState(next);
       if (next.kind === 'ready' && restartRequired(next.config)) {
@@ -114,13 +116,13 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
     } finally {
       setRestarting(false);
     }
-  }, [restarting, workerName]);
+  }, [restarting, workerName, translate]);
 
   if (state.kind === 'loading') {
     return (
       <div className="flex items-center gap-2 rounded-lg border p-2.5 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        运行时配置生效状态加载中…
+        {translate('运行时配置生效状态加载中…')}
       </div>
     );
   }
@@ -137,7 +139,7 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
     return (
       <div className="flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
         <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="flex-1">配置生效状态加载失败：{state.message}</span>
+        <span className="flex-1">{translate('配置生效状态加载失败：')}{state.message}</span>
         <Button
           variant="ghost"
           size="sm"
@@ -146,7 +148,7 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
           disabled={refreshing}
         >
           <RefreshCw className={`mr-1 h-3 w-3 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
-          重试
+          {translate('重试')}
         </Button>
       </div>
     );
@@ -166,7 +168,7 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
           ) : (
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
           )}
-          运行时配置生效状态
+          {translate('运行时配置生效状态')}
         </span>
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
           <span className="font-mono">{config.runtime}</span>
@@ -184,7 +186,7 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
             className="h-6 px-1.5"
             onClick={() => void refresh()}
             disabled={refreshing || restarting}
-            aria-label="刷新配置生效状态"
+            aria-label={translate('刷新配置生效状态')}
           >
             <RefreshCw className={`h-3 w-3 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
           </Button>
@@ -193,7 +195,7 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
 
       {needsRestart ? (
         <div className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
-          <p className="font-medium">已保存，待重启生效</p>
+          <p className="font-medium">{translate('已保存，待重启生效')}</p>
           {keys.length > 0 && (
             <p className="mt-1 flex flex-wrap gap-1">
               {keys.map((key) => (
@@ -203,14 +205,14 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
               ))}
             </p>
           )}
-          <p className="mt-1 opacity-80">重启是显式操作，不会自动执行。</p>
+          <p className="mt-1 opacity-80">{translate('重启是显式操作，不会自动执行。')}</p>
         </div>
       ) : inactive.length > 0 ? (
         <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
-          配置已写入，但以下通道未激活：<span className="font-mono">{inactive.join(', ')}</span>
+          {translate('配置已写入，但以下通道未激活：')}<span className="font-mono">{inactive.join(', ')}</span>
         </p>
       ) : (
-        <p className="text-xs text-muted-foreground">运行时配置已生效，无需重启。</p>
+        <p className="text-xs text-muted-foreground">{translate('运行时配置已生效，无需重启。')}</p>
       )}
 
       {needsRestart && (
@@ -226,9 +228,9 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
             ) : (
               <RotateCw className="mr-1 h-4 w-4" aria-hidden="true" />
             )}
-            {restarting ? '重启中…' : '重启生效'}
+            {restarting ? translate('重启中…') : translate('重启生效')}
           </Button>
-          <span className="text-xs text-muted-foreground">重启后 Worker 会重新读取已保存的配置</span>
+          <span className="text-xs text-muted-foreground">{translate('重启后 Worker 会重新读取已保存的配置')}</span>
         </div>
       )}
 

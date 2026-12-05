@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, Loader2, Mic, Square, X } from 'lucide-react';
@@ -19,6 +20,7 @@ interface VoiceInputProps {
 }
 
 export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputProps) {
+  const { t: translate } = useDashboardLocale();
   const [phase, setPhase] = useState<Phase>('idle');
   const [seconds, setSeconds] = useState(0);
   const [progress, setProgress] = useState('');
@@ -200,45 +202,45 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
         <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
           <PopoverTrigger asChild>
             <Button variant="ghost" size="sm" className="h-8 w-7 shrink-0 p-0 text-muted-foreground"
-              aria-label="聊天输入设置" title="聊天输入设置">
+              aria-label={translate('聊天输入设置')} title={translate('聊天输入设置')}>
               <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </PopoverTrigger>
-          <PopoverContent side="top" align="end" sideOffset={8} collisionPadding={16} aria-label="聊天输入设置面板"
+          <PopoverContent side="top" align="end" sideOffset={8} collisionPadding={16} aria-label={translate('聊天输入设置面板')}
             onInteractOutside={event => { if (event.target instanceof Node && voiceTrigger.current?.contains(event.target)) event.preventDefault(); }}
             className="max-h-[min(32rem,75dvh)] w-[min(22rem,calc(100vw-2rem))] space-y-3 overflow-y-auto rounded-xl p-4 text-xs">
-            <p className="text-sm font-medium">聊天输入</p>
+            <p className="text-sm font-medium">{translate('聊天输入')}</p>
             <ChatInputSettings className="space-y-3" />
-            <p className="border-t border-border/60 pt-3 text-sm font-medium">语音输入</p>
+            <p className="border-t border-border/60 pt-3 text-sm font-medium">{translate('语音输入')}</p>
             <label className="flex items-center justify-between gap-3">
-              <span>语音识别方式</span>
-              <NativeSelect aria-label="语音识别方式" value={provider} onChange={event => setProvider(event.target.value as 'local' | 'dashscope')}
+              <span>{translate('语音识别方式')}</span>
+              <NativeSelect aria-label={translate('语音识别方式')} value={provider} onChange={event => setProvider(event.target.value as 'local' | 'dashscope')}
                 className="min-w-0 w-52 rounded-md border bg-background p-2 text-sm">
-                <option value="local">本地免费（音频不上传）</option>
-                <option value="dashscope" disabled={!dashscopeAvailable}>百炼（按量付费）</option>
+                <option value="local">{translate('本地免费（音频不上传）')}</option>
+                <option value="dashscope" disabled={!dashscopeAvailable}>{translate('百炼（按量付费）')}</option>
               </NativeSelect>
             </label>
             <label className="flex items-center justify-between gap-3">
-              <span>识别语言</span>
-              <NativeSelect aria-label="识别语言" value={language} onChange={event => setLanguage(event.target.value as 'zh' | 'en' | 'auto')}
+              <span>{translate('识别语言')}</span>
+              <NativeSelect aria-label={translate('识别语言')} value={language} onChange={event => setLanguage(event.target.value as 'zh' | 'en' | 'auto')}
                 className="min-w-0 w-52 rounded-md border bg-background p-2 text-sm">
-                <option value="zh">中文（简体）</option>
+                <option value="zh">{translate('中文（简体）')}</option>
                 <option value="en">English</option>
-                <option value="auto">自动识别</option>
+                <option value="auto">{translate('自动识别')}</option>
               </NativeSelect>
             </label>
-            <p className="text-muted-foreground">本地模型首次使用需要加载，之后会缓存。每次最多录制 60 秒，转写后可编辑再发送。</p>
-            {!dashscopeAvailable && <p className="text-muted-foreground">请管理员在「设置 → 后端 → 语音识别」配置百炼 API Key 后启用。</p>}
-            {provider === 'dashscope' && <p className="text-muted-foreground">录音将发送至百炼，按管理员配置的服务计费。</p>}
+            <p className="text-muted-foreground">{translate('本地模型首次使用需要加载，之后会缓存。每次最多录制 60 秒，转写后可编辑再发送。')}</p>
+            {!dashscopeAvailable && <p className="text-muted-foreground">{translate('请管理员在「设置 → 后端 → 语音识别」配置百炼 API Key 后启用。')}</p>}
+            {provider === 'dashscope' && <p className="text-muted-foreground">{translate('录音将发送至百炼，按管理员配置的服务计费。')}</p>}
           </PopoverContent>
         </Popover>
       ) : (
         <>
           <span role="status" className="min-w-0 max-w-36 truncate text-xs text-muted-foreground" title={phase === 'transcribing' ? progress : undefined}>
-            {recording ? <>录音中<span aria-hidden="true"> · {seconds}s</span> · {provider === 'local' ? '本地免费' : '百炼付费'}</>
-              : phase === 'requesting' ? '等待麦克风权限…' : progress}
+            {recording ? <>{translate('录音中')}<span aria-hidden="true"> · {seconds}s</span> · {provider === 'local' ? translate('本地免费') : translate('百炼付费')}</>
+              : phase === 'requesting' ? translate('等待麦克风权限…') : progress}
           </span>
-          <Button variant="ghost" size="sm" className="h-7 w-7 shrink-0 p-0" onClick={cancel} aria-label="取消语音输入" title="取消语音输入">
+          <Button variant="ghost" size="sm" className="h-7 w-7 shrink-0 p-0" onClick={cancel} aria-label={translate('取消语音输入')} title={translate('取消语音输入')}>
             <X className="h-4 w-4" />
           </Button>
         </>
@@ -247,7 +249,7 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
       <Button ref={voiceTrigger} type="button" variant="ghost" size="sm"
         className={`h-8 w-8 shrink-0 p-0 ${recording ? 'rounded-full bg-neutral-200 text-black hover:bg-neutral-300 hover:text-black dark:hover:bg-neutral-300' : 'text-muted-foreground'}`}
         disabled={phase === 'idle' && disabled} aria-disabled={processing || undefined} aria-busy={processing || undefined}
-        aria-label={actionLabel} title={phase === 'idle' ? `开始录音（${provider === 'local' ? '本地免费' : '百炼付费'}）` : actionLabel}
+        aria-label={actionLabel} title={phase === 'idle' ? translate('开始录音（{1}）', { 1: String(provider === 'local' ? '本地免费' : '百炼付费') }) : actionLabel}
         onClick={recording ? finishRecording : start}>
         {recording ? <Square className="size-3 fill-current" aria-hidden="true" />
           : processing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

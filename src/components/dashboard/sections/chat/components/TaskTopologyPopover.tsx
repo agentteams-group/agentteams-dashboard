@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useRef, useState } from 'react';
 import { GitBranch } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -13,6 +14,7 @@ import { subtasksOf, subtaskProgress } from '@/lib/task-hierarchy';
 import { isComposing, isDesktopHover } from '@/lib/desktop-interactions';
 
 export function TaskTopologyPopover({ roomId, taskId, roomTaskData }: { roomId: string; taskId?: string; roomTaskData?: RoomTaskData }) {
+  const { t: translate } = useDashboardLocale();
   const [open, setOpen] = useState(false);
   const pinned = useRef(false);
   const openedByHover = useRef(false);
@@ -24,12 +26,12 @@ export function TaskTopologyPopover({ roomId, taskId, roomTaskData }: { roomId: 
 
   return <Popover open={open} onOpenChange={value => { clear(); pinned.current = false; setOpen(value); }}>
     <PopoverAnchor asChild>
-      <Button variant={open ? 'secondary' : 'ghost'} size="sm" className="h-8 gap-1.5 px-2 text-sm" aria-label="任务拓扑" aria-haspopup="dialog" aria-expanded={open}
+      <Button variant={open ? 'secondary' : 'ghost'} size="sm" className="h-8 gap-1.5 px-2 text-sm" aria-label={translate('任务拓扑')} aria-haspopup="dialog" aria-expanded={open}
         onPointerEnter={event => { if (isDesktopHover(event)) enter(); }} onPointerLeave={leave} onClick={() => { clear(); openedByHover.current = false; const next = !pinned.current; pinned.current = next; setOpen(next); }}>
-        <GitBranch className="size-4" />任务拓扑
+        <GitBranch className="size-4" />{translate('任务拓扑')}
       </Button>
     </PopoverAnchor>
-    <PopoverContent role="dialog" aria-label="任务拓扑" align="end" side="bottom" sideOffset={8} className="w-[min(90vw,52rem)] max-h-[min(80vh,48rem)] overflow-auto rounded-xl border-border/70 p-0 shadow-lg" onPointerEnter={clear} onPointerLeave={leave} onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => { if (openedByHover.current) event.preventDefault(); }}>
+    <PopoverContent role="dialog" aria-label={translate('任务拓扑')} align="end" side="bottom" sideOffset={8} className="w-[min(90vw,52rem)] max-h-[min(80vh,48rem)] overflow-auto rounded-xl border-border/70 p-0 shadow-lg" onPointerEnter={clear} onPointerLeave={leave} onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => { if (openedByHover.current) event.preventDefault(); }}>
       {roomTaskData
         ? <RoomTopology roomId={roomId} taskId={taskId} data={roomTaskData} />
         : <StandaloneRoomTopology roomId={roomId} taskId={taskId} />}
@@ -65,6 +67,7 @@ function RoomTopology({ roomId, taskId, data }: { roomId: string; taskId?: strin
 }
 
 function TaskTopology({ task, tasks }: { task: BoardTask; tasks: BoardTask[] }) {
+  const { t: translate } = useDashboardLocale();
   const detail = useQuery({
     ...taskMetaQuery(task.runId, task.teamId),
     enabled: task.kind !== 'project-summary',
@@ -79,19 +82,19 @@ function TaskTopology({ task, tasks }: { task: BoardTask; tasks: BoardTask[] }) 
   const progress = subtaskProgress(task, tasks);
 
   return <div className="bg-muted/20">
-    <section aria-label="任务概要" className="sticky top-0 z-10 space-y-2 border-b border-border/70 bg-card px-4 py-4 sm:px-5">
-      <div className="flex items-center justify-between gap-3"><h3 className="text-xs font-medium text-muted-foreground">任务概要</h3><StatusBadge status={task.status} progress={progress} /></div>
+    <section aria-label={translate('任务概要')} className="sticky top-0 z-10 space-y-2 border-b border-border/70 bg-card px-4 py-4 sm:px-5">
+      <div className="flex items-center justify-between gap-3"><h3 className="text-xs font-medium text-muted-foreground">{translate('任务概要')}</h3><StatusBadge status={task.status} progress={progress} /></div>
       <h4 className="line-clamp-2 break-words text-base font-semibold leading-snug" title={task.title}>{task.title}</h4>
       {summary && <p className="line-clamp-1 whitespace-pre-wrap break-words text-sm text-muted-foreground" title={summary}>{summary}</p>}
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground" title={task.runId}>
-        {task.assignedTo && <span title={task.assignedTo}>负责人 {task.assignedTo.replace(/^@([^:]+):.+$/, '$1')}</span>}
-        {elapsed && <span className="ml-auto tabular-nums">总耗时 {elapsed}</span>}
+        {task.assignedTo && <span title={task.assignedTo}>{translate('负责人')} {task.assignedTo.replace(/^@([^:]+):.+$/, '$1')}</span>}
+        {elapsed && <span className="ml-auto tabular-nums">{translate('总耗时')} {elapsed}</span>}
       </div>
     </section>
     <div className="space-y-4 p-4 sm:p-5">
-    <section aria-label="当前进度" className="space-y-2 rounded-xl border border-border/70 bg-card p-3">
+    <section aria-label={translate('当前进度')} className="space-y-2 rounded-xl border border-border/70 bg-card p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="mr-auto text-xs font-medium">当前进度</h3>
+        <h3 className="mr-auto text-xs font-medium">{translate('当前进度')}</h3>
       </div>
       <SubtaskProgress task={task} tasks={tasks} />
       {progressNote && <p className="line-clamp-3 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted-foreground" title={progressNote}>{progressNote}</p>}

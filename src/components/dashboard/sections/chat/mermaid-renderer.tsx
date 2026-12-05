@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useRef, useState, memo } from 'react';
 import { Loader2 } from 'lucide-react';
 
@@ -8,6 +9,7 @@ interface MermaidBlockProps {
 }
 
 const MermaidBlock = memo(function MermaidBlock({ chart }: MermaidBlockProps) {
+  const { t: translate } = useDashboardLocale();
   const containerRef = useRef<HTMLDivElement>(null);
   const [svg, setSvg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -69,14 +71,14 @@ const MermaidBlock = memo(function MermaidBlock({ chart }: MermaidBlockProps) {
             <polyline points="2 17 12 22 22 17" />
             <polyline points="2 12 12 17 22 12" />
           </svg>
-          流程图
+          {translate('流程图')}
         </span>
       </div>
       <div ref={containerRef} className="p-3 overflow-x-auto">
         {loading ? (
           <div className="flex items-center justify-center py-8">
             <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
-            <span className="ml-2 text-xs text-muted-foreground">渲染中...</span>
+            <span className="ml-2 text-xs text-muted-foreground">{translate('渲染中...')}</span>
           </div>
         ) : error ? (
           <div className="text-xs text-red-600 dark:text-red-400 py-2 font-mono break-all">{error}</div>

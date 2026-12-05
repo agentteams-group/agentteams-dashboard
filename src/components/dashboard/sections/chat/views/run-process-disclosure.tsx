@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Lightbulb, ChevronDown, ChevronRight, Loader2, TriangleAlert } from 'lucide-react';
 import type { AttachmentPayload, ParsedA2uiBlock } from '@/lib/a2ui/parser';
@@ -78,6 +79,7 @@ export function RunProcessDisclosure({
   eventId,
   revisionCount,
 }: RunProcessDisclosureProps) {
+  const { t: translate } = useDashboardLocale();
   const [userOpen, setUserOpen] = useState<{ live: boolean; open: boolean } | null>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -110,10 +112,10 @@ export function RunProcessDisclosure({
   }, [blocks, live, open]);
 
   const parts: string[] = [];
-  if (thinkingCount > 0) parts.push(`思考 ${thinkingCount}`);
-  if (toolCount > 0) parts.push(`工具 ${toolCount}`);
-  if (failedCount > 0) parts.push(`失败 ${failedCount}`);
-  const detail = live ? '正在处理' : parts.join(' · ');
+  if (thinkingCount > 0) parts.push(translate('思考 {1}', { 1: thinkingCount }));
+  if (toolCount > 0) parts.push(translate('工具 {1}', { 1: toolCount }));
+  if (failedCount > 0) parts.push(translate('失败 {1}', { 1: failedCount }));
+  const detail = live ? translate('正在处理') : parts.join(' · ');
 
   return (
     <section
@@ -137,7 +139,7 @@ export function RunProcessDisclosure({
         ) : (
           <Lightbulb className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         )}
-        <span className="shrink-0 font-medium text-foreground/80">过程</span>
+        <span className="shrink-0 font-medium text-foreground/80">{translate('过程')}</span>
         <span className="min-w-0 truncate">{detail}</span>
         {failedCount > 0 && (
           <TriangleAlert className="h-3 w-3 shrink-0 text-red-500" aria-hidden="true" />

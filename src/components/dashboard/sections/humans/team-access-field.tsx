@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MemberPicker } from '@/components/dashboard/sections/shared/member-picker';
@@ -32,6 +33,7 @@ export function TeamSourceNotice({
   source: TeamCandidateSource;
   retryLabel?: string;
 }) {
+  const { t: translate } = useDashboardLocale();
   if (source.isError) {
     return (
       <div
@@ -39,9 +41,9 @@ export function TeamSourceNotice({
         className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive"
       >
         <span className="min-w-0 flex-1 break-words">
-          团队列表加载失败
+          {translate('团队列表加载失败')}
           {source.errorMessage ? `：${source.errorMessage}` : ''}
-          ；已有团队保留不动，暂不能新增或校验团队。
+          {translate('；已有团队保留不动，暂不能新增或校验团队。')}
         </span>
         {source.onRetry && (
           <Button
@@ -61,7 +63,7 @@ export function TeamSourceNotice({
   if (source.isLoading) {
     return (
       <p role="status" className="text-xs text-muted-foreground">
-        团队列表加载中…
+        {translate('团队列表加载中…')}
       </p>
     );
   }
@@ -87,6 +89,7 @@ export function TeamAccessField({
   triggerId?: string;
   triggerLabel?: string;
 }) {
+  const { t: translate } = useDashboardLocale();
   const selectedNames = uniqueTeamNames(selected);
   const candidateNames = uniqueTeamNames(source.names);
   // 加载中/失败时不判悬空：列表不完整不代表团队不存在。
@@ -117,7 +120,7 @@ export function TeamAccessField({
         invalidValues={unavailable}
         onAdd={add}
         onRemove={(name) => onChange(selectedNames.filter((item) => item !== name))}
-        placeholder="选择团队添加…"
+        placeholder={translate('选择团队添加…')}
         emptyHint={emptyHint}
         allSelectedHint="已选全部可访问团队"
         loading={source.isLoading && candidateNames.length === 0}
@@ -131,8 +134,8 @@ export function TeamAccessField({
           className="space-y-1.5 rounded-md border border-destructive/30 bg-destructive/5 p-2"
         >
           <p className="text-xs text-destructive">
-            以下团队不存在或不可用：{unavailable.join('、')}
-            （保留不会自动清除；保存会被服务端拒绝，请先移除）
+            {translate('以下团队不存在或不可用：')}{unavailable.join('、')}
+            {translate('（保留不会自动清除；保存会被服务端拒绝，请先移除）')}
           </p>
           <Button
             type="button"
@@ -142,7 +145,7 @@ export function TeamAccessField({
             disabled={disabled}
             onClick={() => onChange(selectedNames.filter((name) => !unavailable.includes(name)))}
           >
-            移除不可用团队
+            {translate('移除不可用团队')}
           </Button>
         </div>
       )}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo } from 'react';
 import { Bot, Crown, Users, Hash } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -17,6 +18,7 @@ export function RoomTopology({
   selectedRoomId?: string | null;
   members?: RoomMember[];
 }) {
+  const { t: translate } = useDashboardLocale();
   const topology = useMemo(() => {
     if (selectedRoomId) {
       const selectedRoom = rooms.find(r => r.id === selectedRoomId);
@@ -51,7 +53,7 @@ export function RoomTopology({
       <div className="space-y-3">
         <h3 className="text-sm font-semibold flex items-center gap-2">
           <Hash className="w-4 h-4 text-emerald-500" />
-          当前房间
+          {translate('当前房间')}
         </h3>
         <Card className="glass-card">
           <CardContent className="p-3">
@@ -68,12 +70,12 @@ export function RoomTopology({
             {topology.currentRoom.parentTeam && (
               <div className="flex items-center gap-1 mt-1 text-xs">
                 <Users className="w-3 h-3 text-muted-foreground" />
-                <span>团队: {topology.currentRoom.parentTeam}</span>
+                <span>{translate('团队:')} {topology.currentRoom.parentTeam}</span>
               </div>
             )}
             {topology.teamMembers.length > 0 && (
               <div className="mt-2 pt-2 border-t">
-                <p className="text-xs text-muted-foreground mb-1">当前成员 ({topology.teamMembers.length})</p>
+                <p className="text-xs text-muted-foreground mb-1">{translate('当前成员 (')}{topology.teamMembers.length})</p>
                 <div className="space-y-1">
                   {topology.teamMembers.map((m) => (
                     <div key={m.userId} className="flex items-center gap-1.5">
@@ -90,7 +92,7 @@ export function RoomTopology({
             )}
             {topology.relatedRooms.length > 0 && (
               <div className="mt-2 pt-2 border-t">
-                <p className="text-xs text-muted-foreground mb-1">同团队房间</p>
+                <p className="text-xs text-muted-foreground mb-1">{translate('同团队房间')}</p>
                 <div className="space-y-1">
                   {topology.relatedRooms.slice(0, 3).map(r => (
                     <div key={r.id} className="flex items-center gap-1 text-xs">
@@ -114,7 +116,7 @@ export function RoomTopology({
     <div className="space-y-3">
       <h3 className="text-sm font-semibold flex items-center gap-2">
         <Users className="w-4 h-4 text-emerald-500" />
-        房间拓扑
+        {translate('房间拓扑')}
       </h3>
       {topology.overview.map(({ team, workers: teamWorkers, managers: teamManagers }) => (
         <Card key={team.id} className="glass-card">
@@ -132,7 +134,7 @@ export function RoomTopology({
                   <Crown className="w-3 h-3 text-violet-500" />
                   <span className="font-medium">{mgr.name}</span>
                   <span className="text-muted-foreground">↔</span>
-                  <span className="text-muted-foreground">团队</span>
+                  <span className="text-muted-foreground">{translate('团队')}</span>
                 </div>
               ))}
               {teamWorkers.map((wr) => (
@@ -140,11 +142,11 @@ export function RoomTopology({
                   <Bot className="w-3 h-3 text-emerald-500" />
                   <span className="font-medium">{wr.name}</span>
                   <span className="text-muted-foreground">↔</span>
-                  <span className="text-muted-foreground">团队</span>
+                  <span className="text-muted-foreground">{translate('团队')}</span>
                 </div>
               ))}
               {teamWorkers.length === 0 && teamManagers.length === 0 && (
-                <p className="text-xs text-muted-foreground">暂无成员</p>
+                <p className="text-xs text-muted-foreground">{translate('暂无成员')}</p>
               )}
             </div>
           </CardContent>

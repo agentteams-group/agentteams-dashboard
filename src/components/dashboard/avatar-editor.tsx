@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Shuffle, Upload } from 'lucide-react';
@@ -23,6 +24,7 @@ export function AvatarEditor({ kind, name, onClose }: {
   name: string;
   onClose: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [series, setSeries] = useState<string>(defaultAvatarSeries(kind));
   const [preset, setPreset] = useState<string | null>(null);
   const [upload, setUpload] = useState<{ file: File; preview: string } | null>(null);
@@ -58,7 +60,7 @@ export function AvatarEditor({ kind, name, onClose }: {
       });
       if (!response.ok) throw new Error(await extractErrorDetail(response, '头像保存失败'));
       refreshAccountAvatar(kind, name);
-      toast.success('头像已更新');
+      toast.success(translate('头像已更新'));
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : '头像保存失败');
@@ -71,19 +73,19 @@ export function AvatarEditor({ kind, name, onClose }: {
     <Dialog open onOpenChange={open => { if (!open && !pending) onClose(); }}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>更换头像</DialogTitle>
+          <DialogTitle>{translate('更换头像')}</DialogTitle>
           <DialogDescription>{name}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-wrap items-center gap-3">
-          {preview ? <Avatar className="size-16 rounded-xl"><AvatarImage src={preview} alt="头像预览" className="object-cover" /></Avatar>
+          {preview ? <Avatar className="size-16 rounded-xl"><AvatarImage src={preview} alt={translate('头像预览')} className="object-cover" /></Avatar>
             : <AccountAvatar kind={kind} name={name} className="size-16 rounded-xl" />}
           <Button type="button" size="sm" variant="outline" disabled={pending || choices.every(item => item.id === preset)} onClick={() => {
             const available = choices.filter(item => item.id !== preset);
             choosePreset(available[Math.floor(Math.random() * available.length)].id);
-          }}><Shuffle aria-hidden="true" />随机换一个</Button>
+          }}><Shuffle aria-hidden="true" />{translate('随机换一个')}</Button>
           <label className="inline-flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-xs hover:bg-muted focus-within:ring-2 focus-within:ring-ring">
-            <Upload className="size-4" aria-hidden="true" />上传图片
-            <input type="file" aria-label="上传图片" className="sr-only" accept={AVATAR_IMAGE_TYPES.join(',')} disabled={pending}
+            <Upload className="size-4" aria-hidden="true" />{translate('上传图片')}
+            <input type="file" aria-label={translate('上传图片')} className="sr-only" accept={AVATAR_IMAGE_TYPES.join(',')} disabled={pending}
               onChange={event => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = '';
@@ -98,7 +100,7 @@ export function AvatarEditor({ kind, name, onClose }: {
               }} />
           </label>
         </div>
-        <div role="group" aria-label="头像系列" className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
+        <div role="group" aria-label={translate('头像系列')} className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
           {catalog.series.map(item => {
             const symbol = animeSeriesIcons[item.id];
             return <Button key={item.id} size="sm" className={symbol ? 'w-8 px-0' : undefined} variant={series === item.id ? 'outline' : 'ghost'}
@@ -107,7 +109,7 @@ export function AvatarEditor({ kind, name, onClose }: {
             </Button>;
           })}
         </div>
-        <div role="group" aria-label="预设头像" className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        <div role="group" aria-label={translate('预设头像')} className="grid grid-cols-3 gap-2 sm:grid-cols-6">
           {choices.map(item => (
             <button key={item.id} type="button" aria-label={item.label} aria-pressed={preset === item.id} title={item.label} disabled={pending}
               className={`rounded-lg border p-1 transition-colors hover:bg-muted ${preset === item.id ? 'border-emerald-600 bg-emerald-500/10 ring-1 ring-emerald-600' : 'border-border'}`}
@@ -118,8 +120,8 @@ export function AvatarEditor({ kind, name, onClose }: {
         </div>
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         <DialogFooter>
-          <Button type="button" variant="outline" disabled={pending} onClick={onClose}>取消</Button>
-          <Button type="button" disabled={pending || (!upload && !preset)} onClick={() => void save()}>{pending ? '保存中…' : '保存头像'}</Button>
+          <Button type="button" variant="outline" disabled={pending} onClick={onClose}>{translate('取消')}</Button>
+          <Button type="button" disabled={pending || (!upload && !preset)} onClick={() => void save()}>{pending ? translate('保存中…') : translate('保存头像')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

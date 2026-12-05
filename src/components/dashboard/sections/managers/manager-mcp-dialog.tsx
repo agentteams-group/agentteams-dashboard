@@ -3,6 +3,7 @@
 // Manager MCP Servers 弹窗：name / url / transport 行编辑（插件
 // ManagerDetailPane 同款）。保存为整表替换（空表 = 清空全部）。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -33,6 +34,7 @@ export function ManagerMcpDialog({
   onCancel: () => void;
   onSubmit: (_servers: ManagerMcpServer[]) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [rows, setRows] = useState<ManagerMcpServer[]>(value.map((row) => ({ ...row })));
   const [error, setError] = useState<string | null>(null);
   const [initMarker, setInitMarker] = useState(managerName);
@@ -68,15 +70,15 @@ export function ManagerMcpDialog({
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
       <DialogContent className="max-w-[95vw] sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>MCP Servers 配置 - {managerName}</DialogTitle>
+          <DialogTitle>{translate('MCP Servers 配置 -')} {managerName}</DialogTitle>
           <DialogDescription>
-            每行一个 MCP server；保存为整表替换（清空全部 = 保存空表）。
+            {translate('每行一个 MCP server；保存为整表替换（清空全部 = 保存空表）。')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2 py-2">
           {rows.length === 0 ? (
-            <p className="text-xs text-muted-foreground">暂无 MCP server。</p>
+            <p className="text-xs text-muted-foreground">{translate('暂无 MCP server。')}</p>
           ) : null}
 
           {rows.map((row, index) => (
@@ -98,7 +100,7 @@ export function ManagerMcpDialog({
               <Input
                 aria-label={`MCP transport ${index + 1}`}
                 className="w-32 shrink-0 font-mono text-xs"
-                placeholder="transport（可选）"
+                placeholder={translate('transport（可选）')}
                 value={row.transport ?? ''}
                 onChange={(event) => setRow(index, { transport: event.target.value })}
               />
@@ -107,7 +109,7 @@ export function ManagerMcpDialog({
                 variant="ghost"
                 size="sm"
                 className="h-9 w-9 shrink-0 p-0 text-destructive hover:text-destructive"
-                aria-label={`删除 MCP ${index + 1}`}
+                aria-label={translate('删除 MCP {1}', { 1: String(index + 1) })}
                 onClick={() => setRows((current) => current.filter((_, i) => i !== index))}
               >
                 <X className="size-3.5" aria-hidden="true" />
@@ -128,16 +130,16 @@ export function ManagerMcpDialog({
             onClick={() => setRows((current) => [...current, { name: '', url: '' }])}
           >
             <Plus className="mr-1 size-3.5" aria-hidden="true" />
-            添加
+            {translate('添加')}
           </Button>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={onCancel}>
-            取消
+            {translate('取消')}
           </Button>
           <Button disabled={saving} onClick={submit}>
-            {saving ? '保存中…' : '保存'}
+            {saving ? translate('保存中…') : translate('保存')}
           </Button>
         </DialogFooter>
       </DialogContent>

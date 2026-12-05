@@ -15,6 +15,7 @@
 // 保存成功后显式 restartWorker：controller 的 spec hash 不含 skills，
 // reconcile 不会重建容器，reconcileMemberSkills 只补文件不重启——与
 // useUploadWorkerSkill 同款：restart 失败 = 软失败（spec 已持久化）。
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, Loader2 } from 'lucide-react';
@@ -32,6 +33,7 @@ export function WorkerSkillAssign({
   worker: WorkerResponse;
   onSaved?: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   // 目录必须全量：stray 判定依赖完整集合。useSkills 默认 pageSize=200，
   // 超过 200 条的技能会全部落进 strays 被标「不在目录」，全量覆盖语义下
   // 可能被用户误判清掉——skills route 无硬上限（内存 slice），传大值一次取全。
@@ -141,12 +143,12 @@ export function WorkerSkillAssign({
   if (allNames.length === 0 && baseSkills.size === 0) {
     return (
       <div className="pt-2">
-        <p className="text-muted-foreground mb-1">技能分配</p>
+        <p className="text-muted-foreground mb-1">{translate('技能分配')}</p>
         <p className="text-xs text-muted-foreground">
-          技能目录为空——先在「资源中心 → 技能」上传技能包，或直接在上方上传。
+          {translate('技能目录为空——先在「资源中心 → 技能」上传技能包，或直接在上方上传。')}
         </p>
         <p className="text-xs text-muted-foreground">
-          此处改动不影响上方「已分发技能（磁盘文件）」列表。
+          {translate('此处改动不影响上方「已分发技能（磁盘文件）」列表。')}
         </p>
       </div>
     );
@@ -155,7 +157,7 @@ export function WorkerSkillAssign({
   return (
     <div className="pt-2">
       <div className="flex items-center justify-between mb-1">
-        <p className="text-muted-foreground">技能分配（保存 = 以本页为准全量覆盖）</p>
+        <p className="text-muted-foreground">{translate('技能分配（保存 = 以本页为准全量覆盖）')}</p>
         <div className="flex gap-1">
           <Button
             variant="ghost"
@@ -163,7 +165,7 @@ export function WorkerSkillAssign({
             className="h-6 px-2 text-xs"
             onClick={() => { setChecked(new Set(allNames)); clearSavedBadge(); }}
           >
-            全选
+            {translate('全选')}
           </Button>
           <Button
             variant="ghost"
@@ -171,17 +173,15 @@ export function WorkerSkillAssign({
             className="h-6 px-2 text-xs"
             onClick={() => { setChecked(new Set()); clearSavedBadge(); }}
           >
-            清空
+            {translate('清空')}
           </Button>
         </div>
       </div>
       <p className="text-xs text-muted-foreground mb-2">
-        勾选要分配给该 Worker 的技能；取消勾选即移除。保存将按勾选全集覆盖
-        spec.skills 并重启 Worker——期间由其他入口（上传/分发）写入的技能会被覆盖。
-        此处改动不影响上方「已分发技能（磁盘文件）」列表。
+        {translate('勾选要分配给该 Worker 的技能；取消勾选即移除。保存将按勾选全集覆盖 spec.skills 并重启 Worker——期间由其他入口（上传/分发）写入的技能会被覆盖。 此处改动不影响上方「已分发技能（磁盘文件）」列表。')}
         {strays.length > 0 && (
           <span className="text-amber-600 dark:text-amber-400">
-            有 {strays.length} 个已分配技能不在目录中，保存前请确认是否保留。
+            {translate('有')} {strays.length} {translate('个已分配技能不在目录中，保存前请确认是否保留。')}
           </span>
         )}
       </p>
@@ -223,7 +223,7 @@ export function WorkerSkillAssign({
             />
             <span className="font-mono">{s}</span>
             <Badge variant="outline" className="text-xs px-1 h-4 text-amber-600 dark:text-amber-400">
-              不在目录
+              {translate('不在目录')}
             </Badge>
           </label>
         ))}
@@ -239,16 +239,16 @@ export function WorkerSkillAssign({
           ) : (
             <Check className="w-3 h-3 mr-1" />
           )}
-          保存分配
+          {translate('保存分配')}
         </Button>
         {savedCount !== null && (
           <span className="text-xs text-green-600 dark:text-green-400">
-            已保存（{savedCount} 个技能）
+            {translate('已保存（')}{savedCount} {translate('个技能）')}
           </span>
         )}
         {savedCount !== null && restartNote && (
           <span className="text-xs text-amber-600 dark:text-amber-400">
-            {restartNote}（技能分配已保存，重启后生效）
+            {restartNote}{translate('（技能分配已保存，重启后生效）')}
           </span>
         )}
       </div>

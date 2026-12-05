@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCheck, MessageSquareText, Send } from 'lucide-react';
@@ -51,6 +52,7 @@ export function ArtifactCommentPanel({
   anchorCoordinate,
   defaultAssignee,
 }: ArtifactCommentPanelProps) {
+  const { t: translate } = useDashboardLocale();
   const queryClient = useQueryClient();
   const currentUserId = useMatrixStore((s) => s.userId) ?? 'unknown';
   const [text, setText] = useState('');
@@ -73,7 +75,7 @@ export function ArtifactCommentPanel({
 
   const post = async (action: 'comment' | 'resolve', resolvesTs?: number) => {
     if (!roomId) {
-      toast.error('当前任务未绑定空间，暂无法评论');
+      toast.error(translate('当前任务未绑定空间，暂无法评论'));
       return;
     }
     try {
@@ -90,7 +92,7 @@ export function ArtifactCommentPanel({
       if (action === 'comment') setText('');
       await queryClient.invalidateQueries({ queryKey: ['artifact-comments', roomId] });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '评论失败');
+      toast.error(err instanceof Error ? err.message : translate('评论失败'));
     }
   };
 
@@ -98,7 +100,7 @@ export function ArtifactCommentPanel({
     if (!roomId) return;
     const picked = mine.filter((t) => checked.has(t.ts));
     if (picked.length === 0 || !assignee.trim()) {
-      toast.error('请勾选评论并填写指派对象');
+      toast.error(translate('请勾选评论并填写指派对象'));
       return;
     }
     try {
@@ -110,9 +112,9 @@ export function ArtifactCommentPanel({
         dispatchedBy: currentUserId,
       });
       setChecked(new Set());
-      toast.success(`已派发 ${picked.length} 条评论给 @${assignee.trim()}`);
+      toast.success(translate('已派发 {1} 条评论给 @{2}', { 1: String(picked.length), 2: String(assignee.trim()) }));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '派发失败');
+      toast.error(err instanceof Error ? err.message : translate('派发失败'));
     }
   };
 
@@ -120,8 +122,8 @@ export function ArtifactCommentPanel({
     <div className="rounded-md border bg-muted/20 p-2.5 space-y-2" data-testid="artifact-comments">
       <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <MessageSquareText className="h-3.5 w-3.5" aria-hidden="true" />
-        评论（{mine.length}）
-        {!roomId && <span className="text-xs">· 未绑定空间，只读</span>}
+        {translate('评论（')}{mine.length}）
+        {!roomId && <span className="text-xs">{translate('· 未绑定空间，只读')}</span>}
       </p>
 
       <div className="space-y-1 max-h-40 overflow-y-auto custom-scrollbar">
@@ -139,7 +141,7 @@ export function ArtifactCommentPanel({
                   return next;
                 })
               }
-              aria-label={`勾选评论 ${t.body.slice(0, 12)}`}
+              aria-label={translate('勾选评论 {1}', { 1: String(t.body.slice(0, 12)) })}
             />
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1.5 flex-wrap">
@@ -154,7 +156,7 @@ export function ArtifactCommentPanel({
                 {t.author} · {new Date(t.ts).toLocaleTimeString('zh-CN', { hour12: false })}
                 {t.resolvedBy && (
                   <Badge variant="outline" className="ml-1 text-xs border-emerald-500/40 text-emerald-600 dark:text-emerald-400">
-                    已解决（{t.resolvedBy}）
+                    {translate('已解决（')}{t.resolvedBy}）
                   </Badge>
                 )}
               </span>
@@ -165,16 +167,16 @@ export function ArtifactCommentPanel({
                 size="sm"
                 className="h-4 px-1 text-xs text-muted-foreground"
                 onClick={() => void post('resolve', t.ts)}
-                title="标记解决（追加事件，可回溯）"
+                title={translate('标记解决（追加事件，可回溯）')}
               >
                 <CheckCheck className="h-2.5 w-2.5" aria-hidden="true" />
-                解决
+                {translate('解决')}
               </Button>
             )}
           </label>
         ))}
         {mine.length === 0 && (
-          <p className="text-xs text-muted-foreground">暂无评论。文本工件可点击行号定位锚点。</p>
+          <p className="text-xs text-muted-foreground">{translate('暂无评论。文本工件可点击行号定位锚点。')}</p>
         )}
       </div>
 
@@ -185,13 +187,13 @@ export function ArtifactCommentPanel({
             onChange={(e) => setText(e.target.value)}
             placeholder={
               anchorCoordinate
-                ? `评论 (${Math.round(anchorCoordinate.x * 100)}%, ${Math.round(anchorCoordinate.y * 100)}%)…`
+                ? translate('评论 ({1}%, {2}%)…', { 1: String(Math.round(anchorCoordinate.x * 100)), 2: String(Math.round(anchorCoordinate.y * 100)) })
                 : anchorLine !== null
-                  ? `评论 L${anchorLine}…`
-                  : '评论整份工件…'
+                  ? translate('评论 L{1}…', { 1: String(anchorLine) })
+                  : translate('评论整份工件…')
             }
             className="h-7 flex-1 text-xs"
-            aria-label="评论内容"
+            aria-label={translate('评论内容')}
           />
           <Button
             size="sm"
@@ -209,9 +211,9 @@ export function ArtifactCommentPanel({
           <Input
             value={assignee}
             onChange={(e) => setAssignee(e.target.value)}
-            placeholder="指派给 Agent（名字）"
+            placeholder={translate('指派给 Agent（名字）')}
             className="h-7 w-40 text-xs"
-            aria-label="指派对象"
+            aria-label={translate('指派对象')}
           />
           <Button
             variant="outline"
@@ -219,9 +221,9 @@ export function ArtifactCommentPanel({
             className="h-7 text-xs"
             onClick={() => void dispatchSelected()}
             disabled={checked.size === 0 || !assignee.trim()}
-            title="勾选评论批量派发（结构化指令消息，由 Manager 消费）"
+            title={translate('勾选评论批量派发（结构化指令消息，由 Manager 消费）')}
           >
-            批量派发（{checked.size}）
+            {translate('批量派发（')}{checked.size}）
           </Button>
         </div>
       )}

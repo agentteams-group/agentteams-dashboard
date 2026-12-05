@@ -350,7 +350,7 @@ export function DashboardHeader({
               )}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{locale === 'en' ? `Switch theme (current: ${themeLabel})` : `切换主题（当前：${themeLabel}）`}</TooltipContent>
+          <TooltipContent>{locale === 'en' ? `Switch theme (current: ${themeLabel})` : t('切换主题（当前：{1}）', { 1: String(themeLabel) })}</TooltipContent>
         </Tooltip>
 
         <Button variant="ghost" size="icon" onClick={onOpenSettings} className="h-9 w-9" aria-label={t('打开设置')}>

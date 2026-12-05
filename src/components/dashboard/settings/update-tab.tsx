@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import {
   AlertCircle,
   ArrowUpCircle,
@@ -22,6 +23,7 @@ import { useAgentTeamsStore } from '@/lib/agentteams-store';
  * new build is live.
  */
 export function UpdateTab() {
+  const { t: translate } = useDashboardLocale();
   const { state, check, applyUpdate, updateContainer, pageBuildId, pageBuiltAt, pageVersion } =
     useUpdateCheck();
   const userLevel = useAgentTeamsStore((s) => s.userLevel);
@@ -30,7 +32,7 @@ export function UpdateTab() {
   return (
     <div className="space-y-5 py-4">
       <div className="space-y-1.5">
-        <p className="text-sm font-medium">当前版本</p>
+        <p className="text-sm font-medium">{translate('当前版本')}</p>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <Badge variant="outline" className="font-mono text-xs">
             v{pageVersion}
@@ -39,7 +41,7 @@ export function UpdateTab() {
             {pageBuildId.slice(0, 16)}
           </Badge>
           {pageBuiltAt && (
-            <span>构建于 {new Date(pageBuiltAt).toLocaleString('zh-CN')}</span>
+            <span>{translate('构建于')} {new Date(pageBuiltAt).toLocaleString('zh-CN')}</span>
           )}
         </div>
       </div>
@@ -51,13 +53,13 @@ export function UpdateTab() {
           ) : (
             <RefreshCw className="w-4 h-4 mr-1.5" />
           )}
-          检查更新
+          {translate('检查更新')}
         </Button>
 
         {state.phase === 'uptodate' && (
           <p className="flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="w-4 h-4" />
-            已是最新版本
+            {translate('已是最新版本')}
           </p>
         )}
 
@@ -65,15 +67,15 @@ export function UpdateTab() {
           <div className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
             <p className="flex items-center gap-1.5 text-sm font-medium">
               <ArrowUpCircle className="w-4 h-4 text-amber-500" />
-              发现新版本{state.serverVersion ? ` v${state.serverVersion}` : ''}，页面需要刷新追平
+              {translate('发现新版本')}{state.serverVersion ? ` v${state.serverVersion}` : ''}{translate('，页面需要刷新追平')}
             </p>
             <p className="text-xs break-all text-muted-foreground font-mono">
-              服务器构建号：{state.serverBuildId.slice(0, 16)}
+              {translate('服务器构建号：')}{state.serverBuildId.slice(0, 16)}
               {state.builtAt ? ` · ${new Date(state.builtAt).toLocaleString('zh-CN')}` : ''}
             </p>
             <Button size="sm" onClick={applyUpdate}>
               <Download className="w-4 h-4 mr-1.5" />
-              立即更新
+              {translate('立即更新')}
             </Button>
           </div>
         )}
@@ -82,17 +84,17 @@ export function UpdateTab() {
           <div className="space-y-2 rounded-md border border-blue-500/40 bg-blue-500/5 p-3">
             <p className="flex items-center gap-1.5 text-sm font-medium">
               <ArrowUpCircle className="w-4 h-4 text-blue-500" />
-              上游有新版本 {state.latestVersion}
+              {translate('上游有新版本')} {state.latestVersion}
             </p>
             <p className="text-xs text-muted-foreground">
               {isAdmin
-                ? '可一键热更新：应用内下载最新构建并自动重启（约 1-3 分钟，期间页面会自动等待并刷新）。'
-                : '当前页面与服务器构建一致；请联系管理员（L1）触发热更新。'}
+                ? translate('可一键热更新：应用内下载最新构建并自动重启（约 1-3 分钟，期间页面会自动等待并刷新）。')
+                : translate('当前页面与服务器构建一致；请联系管理员（L1）触发热更新。')}
             </p>
             {isAdmin && (
               <Button size="sm" onClick={updateContainer}>
                 <ArrowUpCircle className="w-4 h-4 mr-1.5" />
-                热更新
+                {translate('热更新')}
               </Button>
             )}
           </div>
@@ -102,10 +104,10 @@ export function UpdateTab() {
           <div className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
             <p className="flex items-center gap-2 text-sm font-medium">
               <Loader2 className="w-4 h-4 animate-spin text-amber-500" />
-              正在应用热更新，请勿关闭页面
+              {translate('正在应用热更新，请勿关闭页面')}
             </p>
             <p className="text-xs text-muted-foreground">
-              下载补丁包并热替换应用文件，随后服务自动重启（最长约 5 分钟）；完成后页面将自动刷新进入新版本。
+              {translate('下载补丁包并热替换应用文件，随后服务自动重启（最长约 5 分钟）；完成后页面将自动刷新进入新版本。')}
             </p>
           </div>
         )}

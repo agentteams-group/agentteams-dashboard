@@ -17,6 +17,7 @@
 // editable through a JSON control. Saving sends only changed leaves, never the
 // whole document and never a masked sensitive value.
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, AlertTriangle, Check, Loader2, RefreshCw, RotateCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -61,6 +62,7 @@ export function WorkerRuntimeConfigSurface({
   bucket = 'config',
   onChanged,
 }: WorkerRuntimeConfigSurfaceProps) {
+  const { t: translate } = useDashboardLocale();
   const [loading, setLoading] = useState(true);
   const [unsupported, setUnsupported] = useState(false);
   const [supportedList, setSupportedList] = useState('');
@@ -306,7 +308,7 @@ export function WorkerRuntimeConfigSurface({
     return (
       <p className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        运行时配置加载中…
+        {translate('运行时配置加载中…')}
       </p>
     );
   }
@@ -318,14 +320,14 @@ export function WorkerRuntimeConfigSurface({
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div className="min-w-0 flex-1 space-y-1">
             <p className="font-medium text-foreground">
-              {runtimeLabel(runtime)} 暂不支持在此编辑这项配置
+              {runtimeLabel(runtime)} {translate('暂不支持在此编辑这项配置')}
             </p>
             <p>
-              你可以在左侧查看已支持的配置项。
+              {translate('你可以在左侧查看已支持的配置项。')}
             </p>
             <Button variant="outline" size="sm" className="h-9 text-xs" onClick={() => void load()}>
               <RefreshCw className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-              重试
+              {translate('重试')}
             </Button>
           </div>
         </div>
@@ -338,10 +340,10 @@ export function WorkerRuntimeConfigSurface({
       <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div className="min-w-0 flex-1 space-y-1">
-          <p>当前控制器版本不支持该运行时配置面（控制器支持：{supportedList || '无'}）</p>
+          <p>{translate('当前控制器版本不支持该运行时配置面（控制器支持：')}{supportedList || translate('无')}）</p>
           <Button variant="outline" size="sm" className="h-9 text-xs" onClick={() => void load()}>
             <RefreshCw className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-            重试
+            {translate('重试')}
           </Button>
         </div>
       </div>
@@ -353,10 +355,10 @@ export function WorkerRuntimeConfigSurface({
       <div className="flex items-start gap-2 rounded-md border border-red-300 bg-red-50 p-3 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div className="min-w-0 flex-1 space-y-1">
-          <p>读取配置失败：{loadErr}</p>
+          <p>{translate('读取配置失败：')}{loadErr}</p>
           <Button variant="outline" size="sm" className="h-9 text-xs" onClick={() => void load()}>
             <RefreshCw className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-            重试
+            {translate('重试')}
           </Button>
         </div>
       </div>
@@ -372,7 +374,7 @@ export function WorkerRuntimeConfigSurface({
     <div className="space-y-3">
       {noWrite ? (
         <p className="rounded-md border border-blue-200 bg-blue-50 p-2 text-xs text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
-          只读：团队 Leader 或策略限制
+          {translate('只读：团队 Leader 或策略限制')}
         </p>
       ) : null}
 
@@ -400,7 +402,7 @@ export function WorkerRuntimeConfigSurface({
       {pendingKeys.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
           <span className="min-w-0 flex-1">
-            已写入，重启后生效：<span className="font-mono">{pendingKeys.join('、')}</span>
+            {translate('已写入，重启后生效：')}<span className="font-mono">{pendingKeys.join('、')}</span>
           </span>
           <Button
             size="sm"
@@ -413,7 +415,7 @@ export function WorkerRuntimeConfigSurface({
             ) : (
               <RotateCw className="mr-1 h-4 w-4" aria-hidden="true" />
             )}
-            立即重启
+            {translate('立即重启')}
           </Button>
         </div>
       ) : null}
@@ -441,7 +443,7 @@ export function WorkerRuntimeConfigSurface({
           ) : (
             <Check className="mr-1 h-4 w-4" aria-hidden="true" />
           )}
-          保存改动
+          {translate('保存改动')}
         </Button>
         <Button
           variant="outline"
@@ -454,7 +456,7 @@ export function WorkerRuntimeConfigSurface({
           ) : (
             <RotateCcwIcon />
           )}
-          回滚到上次写入
+          {translate('回滚到上次写入')}
         </Button>
         <Button
           variant="ghost"
@@ -463,11 +465,11 @@ export function WorkerRuntimeConfigSurface({
           onClick={() => void load()}
         >
           <RefreshCw className="mr-1 h-4 w-4" aria-hidden="true" />
-          刷新
+          {translate('刷新')}
         </Button>
         {config ? (
           <span className="ml-auto text-xs text-muted-foreground">
-            rev {config.rev.slice(0, 8)} · {config.applied === 'applied' ? '已生效' : '待生效'}
+            rev {config.rev.slice(0, 8)} · {config.applied === 'applied' ? translate('已生效') : translate('待生效')}
           </span>
         ) : null}
       </div>

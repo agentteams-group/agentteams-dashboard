@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { v4 as uuid } from 'uuid';
 import { Button } from '@/components/ui/button';
@@ -52,6 +53,7 @@ export function WorkerRuntimeHandoff({ name, runtime, ref }: {
   runtime: string;
   ref?: Ref<WorkerRuntimeHandoffHandle>;
 }) {
+  const { t: translate } = useDashboardLocale();
   const url = apiUrl(`/api/agentteams/workers/${encodeURIComponent(name)}/runtime-handoff`);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [selected, setSelected] = useState('');
@@ -120,25 +122,25 @@ export function WorkerRuntimeHandoff({ name, runtime, ref }: {
 
   return (
     <div className="space-y-2">
-      <Label htmlFor={`handoff-${name}`}>运行时</Label>
-      <p className="text-xs text-muted-foreground">当前运行时为 {current ? runtimeLabel(current) : '未指定'}</p>
+      <Label htmlFor={`handoff-${name}`}>{translate('运行时')}</Label>
+      <p className="text-xs text-muted-foreground">{translate('当前运行时为')} {current ? runtimeLabel(current) : translate('未指定')}</p>
       <Select value={target} disabled={disabled} onValueChange={(value) => { if (!disabled) setSelected(value); }}>
-        <SelectTrigger id={`handoff-${name}`} className="w-full"><SelectValue placeholder="选择目标运行时" /></SelectTrigger>
+        <SelectTrigger id={`handoff-${name}`} className="w-full"><SelectValue placeholder={translate('选择目标运行时')} /></SelectTrigger>
         <SelectContent>
-          {unknown && <SelectItem value={current} disabled>{runtimeLabel(current)}（存量）</SelectItem>}
+          {unknown && <SelectItem value={current} disabled>{runtimeLabel(current)}{translate('（存量）')}</SelectItem>}
           {CREATABLE_WORKER_RUNTIMES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
         </SelectContent>
       </Select>
       {op && <p role="status" className="text-xs text-muted-foreground">
         {runtimeLabel(op.source.runtime)} → {runtimeLabel(op.target_runtime)} · {phases[op.phase] || op.phase}
-        <span className="block break-all">请求 {op.id}</span>
+        <span className="block break-all">{translate('请求')} {op.id}</span>
       </p>}
-      {snapshot?.target_failure && <p role="alert" className="text-xs text-destructive">目标实例启动异常。{snapshot.target_failure}</p>}
+      {snapshot?.target_failure && <p role="alert" className="text-xs text-destructive">{translate('目标实例启动异常。')}{snapshot.target_failure}</p>}
       {readError && <p role="alert" className="text-xs text-destructive">{readError}</p>}
       {writeError && <p role="alert" className="text-xs text-destructive">{writeError}</p>}
-      {readError && <Button type="button" size="sm" variant="outline" onClick={() => setRefresh((n) => n + 1)}>重新读取交接状态</Button>}
+      {readError && <Button type="button" size="sm" variant="outline" onClick={() => setRefresh((n) => n + 1)}>{translate('重新读取交接状态')}</Button>}
       {!busy && target && target !== current && <p className="text-xs text-muted-foreground">
-        保存后将停止当前实例，并切换为 {runtimeLabel(target)}。
+        {translate('保存后将停止当前实例，并切换为')} {runtimeLabel(target)}。
       </p>}
     </div>
   );

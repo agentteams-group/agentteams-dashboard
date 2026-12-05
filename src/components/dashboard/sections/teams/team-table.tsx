@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Bot, Eye, UserPlus } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -49,16 +50,17 @@ export function TeamTable({
   onShowTopology: (_team: TeamResponse) => void;
   deletingTeamNames: Set<string>;
 }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <Card className="glass-card overflow-hidden">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>名称</TableHead>
-            <TableHead>阶段</TableHead>
+            <TableHead>{translate('名称')}</TableHead>
+            <TableHead>{translate('阶段')}</TableHead>
             <TableHead>Leader</TableHead>
-            <TableHead>成员就绪</TableHead>
-            <TableHead className="text-right">操作</TableHead>
+            <TableHead>{translate('成员就绪')}</TableHead>
+            <TableHead className="text-right">{translate('操作')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -90,7 +92,7 @@ export function TeamTable({
               </TableCell>
               <TableCell>
                 <PhaseBadge kind="team" phase={team.phase} />
-                {isDeleting && <span role="status" className="ml-2 text-xs text-amber-600">删除中</span>}
+                {isDeleting && <span role="status" className="ml-2 text-xs text-amber-600">{translate('删除中')}</span>}
               </TableCell>
               <TableCell>
                 <Tooltip>
@@ -100,8 +102,8 @@ export function TeamTable({
                     </span>
                   </TooltipTrigger>
                   <TooltipContent>
-                    <p>Leader: {team.leaderName || '未指定'}</p>
-                    <p>就绪: {team.leaderReady ? '是' : '否'}</p>
+                    <p>Leader: {team.leaderName || translate('未指定')}</p>
+                    <p>{translate('就绪:')} {team.leaderReady ? translate('是') : translate('否')}</p>
                   </TooltipContent>
                 </Tooltip>
               </TableCell>
@@ -120,8 +122,8 @@ export function TeamTable({
                     size="sm"
                     className="h-7 w-7 p-0"
                     onClick={() => onView(team)}
-                    title="查看详情"
-                    aria-label={`查看 ${team.name} 详情`}
+                    title={translate('查看详情')}
+                    aria-label={translate('查看 {1} 详情', { 1: String(team.name) })}
                   >
                     <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                   </Button>
@@ -136,8 +138,8 @@ export function TeamTable({
                         variant="ghost"
                         size="sm"
                         className="h-7 w-7 p-0"
-                        title="添加 Worker"
-                        aria-label={`为 ${team.name} 添加 Worker`}
+                        title={translate('添加 Worker')}
+                        aria-label={translate('为 {1} 添加 Worker', { 1: String(team.name) })}
                         disabled={isDeleting}
                       >
                         <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -146,11 +148,11 @@ export function TeamTable({
                     <PopoverContent className="w-56 p-2" align="end">
                       <div className="space-y-1">
                         <p className="text-xs font-medium px-2 py-1 text-muted-foreground">
-                          可添加的 Workers
+                          {translate('可添加的 Workers')}
                         </p>
                         {getAvailableFor(team.name, team.workerNames || []).length === 0 ? (
                           <p className="text-xs text-muted-foreground px-2 py-2">
-                            没有可添加的 Worker
+                            {translate('没有可添加的 Worker')}
                           </p>
                         ) : (
                           <div className="max-h-40 overflow-y-auto">
@@ -171,7 +173,7 @@ export function TeamTable({
                       </div>
                     </PopoverContent>
                   </Popover>
-                  <ResourceListMenu label={`${team.name} 更多操作`} disabled={isDeleting} items={[
+                  <ResourceListMenu label={translate('{1} 更多操作', { 1: String(team.name) })} disabled={isDeleting} items={[
                     { label: '查看拓扑', onSelect: () => onShowTopology(team) },
                     { label: '编辑', onSelect: () => onEdit(team) },
                     { label: '删除', onSelect: () => onDelete(team.name), destructive: true },

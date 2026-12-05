@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -55,6 +56,7 @@ export function ManagerEditDialog({
   sessionIssue?: string | null;
 
 }) {
+  const { t: translate } = useDashboardLocale();
   const initialProvider = (modelProvider ?? '').trim();
   const [provider, setProvider] = useState(initialProvider);
   const [wasOpen, setWasOpen] = useState(open);
@@ -76,14 +78,14 @@ export function ManagerEditDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-w-[95vw]">
         <DialogHeader>
-          <DialogTitle>编辑 Manager - {managerName}</DialogTitle>
+          <DialogTitle>{translate('编辑 Manager -')} {managerName}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
             <div className="flex items-center gap-1">
-              <Label>请求模型别名</Label>
-              <InfoTip label="模型访问与验证说明">
-                Manager 通过 AI 网关访问模型。已配置别名仅表示存在模型映射，请运行「已保存配置的网关验证」。
+              <Label>{translate('请求模型别名')}</Label>
+              <InfoTip label={translate('模型访问与验证说明')}>
+                {translate('Manager 通过 AI 网关访问模型。已配置别名仅表示存在模型映射，请运行「已保存配置的网关验证」。')}
               </InfoTip>
             </div>
             <ModelPicker
@@ -98,23 +100,23 @@ export function ManagerEditDialog({
             />
             {sessionIssue ? (
               <p className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-600 break-words">
-                模型别名组暂不可用：{sessionIssue}。内置模型与自定义输入仍可使用。
+                {translate('模型别名组暂不可用：')}{sessionIssue}{translate('。内置模型与自定义输入仍可使用。')}
               </p>
             ) : null}
           </div>
           <div className="space-y-2">
-            <Label>运行时</Label>
+            <Label>{translate('运行时')}</Label>
             <Select
               value={value.runtime || ''}
               disabled
             >
               <SelectTrigger className="w-full min-w-0">
-                <SelectValue placeholder="选择运行时" />
+                <SelectValue placeholder={translate('选择运行时')} />
               </SelectTrigger>
               <SelectContent>
                 {isLegacyCopaw(value.runtime) && (
                   <SelectItem value="copaw" disabled>
-                    CoPaw（存量，请升级到 QwenPaw）
+                    {translate('CoPaw（存量，请升级到 QwenPaw）')}
                   </SelectItem>
                 )}
                 {CREATABLE_MANAGER_RUNTIMES.map((option) => (
@@ -125,32 +127,32 @@ export function ManagerEditDialog({
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">
-              运行时切换暂不可用（上游运行时适配尚未就绪）
+              {translate('运行时切换暂不可用（上游运行时适配尚未就绪）')}
             </p>
             {isLegacyCopaw(value.runtime) && (
               <p className="text-xs text-amber-600 dark:text-amber-400">
-                CoPaw 已停止新建。将运行时改为 QwenPaw 后保存即可升级；升级前请备份持久化数据。
+                {translate('CoPaw 已停止新建。将运行时改为 QwenPaw 后保存即可升级；升级前请备份持久化数据。')}
               </p>
             )}
           </div>
           <div className="space-y-2">
-            <Label>镜像</Label>
+            <Label>{translate('镜像')}</Label>
             <Input
               value={value.image || ''}
               onChange={(e) => onChange({ ...value, image: e.target.value })}
-              placeholder="容器镜像地址"
+              placeholder={translate('容器镜像地址')}
             />
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            取消
+            {translate('取消')}
           </Button>
           <Button
             onClick={onSubmit}
             disabled={isPending}
           >
-            {isPending ? '更新中...' : '更新'}
+            {isPending ? translate('更新中...') : translate('更新')}
           </Button>
         </DialogFooter>
       </DialogContent>

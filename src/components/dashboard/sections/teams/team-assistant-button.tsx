@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
@@ -10,6 +11,7 @@ import { openChatRoom } from '@/lib/open-chat-room';
 import type { TeamResponse } from '@/lib/agentteams-api';
 
 export function TeamAssistantButton({ team }: { team: TeamResponse }) {
+  const { t: translate } = useDashboardLocale();
   const { sessionUser } = useAgentTeamsStore();
   const { userId } = useMatrixStore();
   const access = useChatRoomAccess();
@@ -20,8 +22,8 @@ export function TeamAssistantButton({ team }: { team: TeamResponse }) {
     : access.state === 'error' ? '私聊权限暂时无法核验'
     : !access.joinedRooms?.includes(team.leaderDMRoomID) ? '尚未加入团队助手私聊'
     : undefined;
-  return <Button variant="outline" size="sm" disabled={Boolean(reason)} title={reason ?? '与团队助手对话'}
+  return <Button variant="outline" size="sm" disabled={Boolean(reason)} title={reason ?? translate('与团队助手对话')}
     onClick={() => openChatRoom(team.leaderDMRoomID)}>
-    <MessageCircle className="size-3.5" aria-hidden="true" />团队助手
+    <MessageCircle className="size-3.5" aria-hidden="true" />{translate('团队助手')}
   </Button>;
 }

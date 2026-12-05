@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useRef, useState, useCallback, useMemo, useEffect } from 'react';
 import { RefreshCw, Send, Paperclip, FolderOpen, HelpCircle, Trash2, Users, Hash, Pencil, X, Drama, PersonStanding, ListPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -119,6 +120,7 @@ export function ChatComposer({
   onCancelEdit,
   onRequestEditLast,
 }: ChatComposerProps) {
+  const { t: translate } = useDashboardLocale();
   const working = execution?.status === 'running' || execution?.status === 'stopping';
   const enterQueues = working && Boolean(onQueue) && replyEnterAction === 'queue';
   const [voiceBusy, setVoiceBusy] = useState(false);
@@ -426,14 +428,14 @@ export function ChatComposer({
       {editSession && (
         <div className="flex items-center gap-2 px-3 py-1.5 mb-1.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-400">
           <Pencil className="w-3 h-3 shrink-0" />
-          <span className="shrink-0 font-medium">编辑消息:</span>
+          <span className="shrink-0 font-medium">{translate('编辑消息:')}</span>
           <span className="truncate flex-1">{editSession.initialText.slice(0, 60)}</span>
           <Button
             variant="ghost"
             size="sm"
             className="h-5 w-5 p-0 shrink-0 text-amber-600 hover:text-amber-700"
             onClick={onCancelEdit}
-            title="取消编辑 (Esc)"
+            title={translate('取消编辑 (Esc)')}
           >
             <X className="w-3 h-3" />
           </Button>
@@ -509,7 +511,7 @@ export function ChatComposer({
                 <span className="text-muted-foreground shrink-0">{cmd.icon}</span>
                 <div className="min-w-0">
                   <p className="text-xs font-medium">{cmd.label}</p>
-                  <p className="text-xs text-muted-foreground">{cmd.description}</p>
+                  <p className="text-xs text-muted-foreground">{translate(cmd.description)}</p>
                 </div>
               </button>
             ))}
@@ -527,7 +529,7 @@ export function ChatComposer({
               {ref.name}
               <button
                 type="button"
-                aria-label={`移除 ${ref.name}`}
+                aria-label={translate('移除 {1}', { 1: String(ref.name) })}
                 className="hover:text-foreground"
                 onClick={() => setFileRefs(prev => prev.filter(r => r.key !== ref.key))}
               >
@@ -542,12 +544,12 @@ export function ChatComposer({
         <div className="mb-2 flex min-w-0 items-center justify-between gap-2 px-1">
         {execution && <p role="status" className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
           <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${working ? 'bg-amber-500' : 'bg-muted-foreground/50'}`} />
-          <span className="truncate">{working && interruptsOnSend ? '发送会打断当前会话'
-            : execution.status === 'running' ? '排队将在当前回复结束后自动发送。'
-            : execution.status === 'stopping' ? '正在停止执行，等待当前工具清理完成…'
-              : execution.status === 'stopped' ? '已停止。对话和已完成的结果会保留，可以继续补充。'
-                : execution.status === 'unavailable' ? '目标执行已结束或不可用，可以继续对话。'
-                  : execution.status === 'failed' ? '本轮执行已结束，请查看对话中的处理结果。' : '本轮已完成，可以继续对话。'}</span>
+          <span className="truncate">{working && interruptsOnSend ? translate('发送会打断当前会话')
+            : execution.status === 'running' ? translate('排队将在当前回复结束后自动发送。')
+            : execution.status === 'stopping' ? translate('正在停止执行，等待当前工具清理完成…')
+              : execution.status === 'stopped' ? translate('已停止。对话和已完成的结果会保留，可以继续补充。')
+                : execution.status === 'unavailable' ? translate('目标执行已结束或不可用，可以继续对话。')
+                  : execution.status === 'failed' ? translate('本轮执行已结束，请查看对话中的处理结果。') : translate('本轮已完成，可以继续对话。')}</span>
         </p>}
         {queue && onSendQueued && onRemoveQueued && <MessageQueuePanel messages={queue.messages} sendingId={queue.sendingId}
           disabled={disabled || isSending || !execution} onSend={onSendQueued} onRemove={onRemoveQueued} />}
@@ -581,8 +583,8 @@ export function ChatComposer({
           onCompositionStart={ime.onCompositionStart}
           onCompositionEnd={ime.onCompositionEnd}
           onPaste={handlePaste}
-          placeholder={editSession ? '编辑消息... (Enter 保存, Esc 取消)' : placeholder}
-          aria-label="消息"
+          placeholder={editSession ? translate('编辑消息... (Enter 保存, Esc 取消)') : placeholder}
+          aria-label={translate('消息')}
           disabled={disabled || voiceBusy}
           className="block w-full min-w-0 resize-none bg-transparent px-3.5 pt-2.5 pb-1 text-sm focus:outline-none min-h-[40px] max-h-[160px] placeholder:text-muted-foreground"
           rows={1}
@@ -595,7 +597,7 @@ export function ChatComposer({
             className="h-8 w-8 p-0 shrink-0 text-muted-foreground hover:text-foreground"
             onClick={handleFileClick}
             disabled={disabled || isUploading}
-            title="上传文件（也可直接粘贴或拖拽）"
+            title={translate('上传文件（也可直接粘贴或拖拽）')}
           >
             {isUploading ? (
               <RefreshCw className="w-4 h-4 animate-spin" />
@@ -611,14 +613,14 @@ export function ChatComposer({
               className="h-8 w-8 p-0 shrink-0 text-muted-foreground hover:text-foreground"
               onClick={() => setPickerOpen(true)}
               disabled={disabled || isUploading || isSending}
-              title="选择文件（我的文件或工作空间）"
+              title={translate('选择文件（我的文件或工作空间）')}
             >
               <FolderOpen className="w-4 h-4" />
             </Button>
           )}
 
-          <p className="ml-2 hidden min-w-0 truncate text-xs text-muted-foreground sm:block" title="↑ 编辑上一条 · @ 提及 · : 表情 · / 命令">
-            Enter {editSession ? '保存' : enterQueues ? '排队' : '发送'} · Shift+Enter 换行
+          <p className="ml-2 hidden min-w-0 truncate text-xs text-muted-foreground sm:block" title={translate('↑ 编辑上一条 · @ 提及 · : 表情 · / 命令')}>
+            Enter {editSession ? translate('保存') : enterQueues ? translate('排队') : translate('发送')} {translate('· Shift+Enter 换行')}
           </p>
 
           <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-3">
@@ -638,7 +640,7 @@ export function ChatComposer({
 
             {working && onStop && !editSession && (
               <Button variant="ghost" size="sm" className="h-8 w-8 shrink-0 rounded-full p-0"
-                aria-label="停止执行" title={execution?.status === 'stopping' ? '正在停止执行' : '停止执行'} onClick={onStop}
+                aria-label={translate('停止执行')} title={execution?.status === 'stopping' ? translate('正在停止执行') : translate('停止执行')} onClick={onStop}
                 disabled={disabled || isSending || execution?.status === 'stopping'}>
                 <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
                   <circle cx="12" cy="12" r="9" />
@@ -652,29 +654,29 @@ export function ChatComposer({
                 className="h-7 shrink-0 gap-1.5 px-2.5 text-xs"
                 onClick={() => value.trim() && onSubmitEdit?.(value)}
                 disabled={!value.trim() || isSending}
-                title="保存编辑 (Enter)"
+                title={translate('保存编辑 (Enter)')}
               >
                 <Pencil className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">保存</span>
+                <span className="hidden sm:inline">{translate('保存')}</span>
               </Button>
             ) : (
               <div className="flex items-center gap-1.5">
               {working && onQueue && <Button variant="ghost" size="sm" className="h-7 shrink-0 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground"
-                aria-label="加入消息队列" title="排队，当前回复结束后发送" onClick={() => handleSend(true)}
+                aria-label={translate('加入消息队列')} title={translate('排队，当前回复结束后发送')} onClick={() => handleSend(true)}
                 disabled={disabled || (!value.trim() && fileRefs.length === 0) || isSending || voiceBusy}>
-                <ListPlus className="h-3.5 w-3.5" aria-hidden="true" />排队
+                <ListPlus className="h-3.5 w-3.5" aria-hidden="true" />{translate('排队')}
               </Button>}
               <Button
                 size="sm"
                 data-chat-send
-                aria-label="发送消息"
+                aria-label={translate('发送消息')}
                 className="h-7 shrink-0 gap-1.5 px-2.5 text-xs"
                 onClick={() => handleSend()}
                 disabled={(!value.trim() && fileRefs.length === 0) || isSending || voiceBusy}
-                title={working && interruptsOnSend ? '发送会打断当前会话' : enterQueues ? '立即发送' : '发送 (Enter)'}
+                title={working && interruptsOnSend ? translate('发送会打断当前会话') : enterQueues ? translate('立即发送') : translate('发送 (Enter)')}
               >
                 {isSending ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                <span>发送</span>
+                <span>{translate('发送')}</span>
               </Button>
               </div>
             )}
@@ -682,7 +684,7 @@ export function ChatComposer({
         </div>
       </div>
       {sendError && (
-        <p className="mt-1 px-1 text-xs text-red-500 truncate">发送失败: {sendError}</p>
+        <p className="mt-1 px-1 text-xs text-red-500 truncate">{translate('发送失败:')} {sendError}</p>
       )}
       </div>
 

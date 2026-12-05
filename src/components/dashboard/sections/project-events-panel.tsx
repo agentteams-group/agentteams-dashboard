@@ -15,6 +15,7 @@
 // the beginning. 404 (Controller predates #1233) renders the
 // "active after upgrade" placeholder, not an error.
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Activity, ChevronDown, ChevronRight } from 'lucide-react';
 import {
@@ -114,6 +115,7 @@ export function ProjectEventsPanel({
   projectId: string;
   teamId?: string;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<LoadState>({ kind: 'idle' });
   const busyRef = useRef(false);
@@ -167,19 +169,19 @@ export function ProjectEventsPanel({
   const shown =
     state.kind === 'ok' ? [...state.events].reverse() : [];
 
-  let listBody: ReactNode = <span className="text-muted-foreground">加载中…</span>;
+  let listBody: ReactNode = <span className="text-muted-foreground">{translate('加载中…')}</span>;
   if (state.kind === 'error') {
     listBody = <span className="text-muted-foreground">{state.message}</span>;
   } else if (state.kind === 'not-deployed') {
     listBody = (
       <span className="text-muted-foreground">
-        事件流端点未部署——Controller 升级到含任务状态转换引擎（上游 #1233）的版本后这里会聚合
+        {translate('事件流端点未部署——Controller 升级到含任务状态转换引擎（上游 #1233）的版本后这里会聚合')}
       </span>
     );
   } else if (state.kind === 'ok' && shown.length === 0) {
     listBody = (
       <span className="text-muted-foreground">
-        暂无转换事件——Agent 执行任务（delegate/ack/submit/report_progress）后这里会聚合
+        {translate('暂无转换事件——Agent 执行任务（delegate/ack/submit/report_progress）后这里会聚合')}
       </span>
     );
   } else if (state.kind === 'ok') {
@@ -187,7 +189,7 @@ export function ProjectEventsPanel({
       <>
         {state.truncated ? (
           <div className="text-amber-600 dark:text-amber-400">
-            更早事件超出 2000 条窗口，仅显示最近部分
+            {translate('更早事件超出 2000 条窗口，仅显示最近部分')}
           </div>
         ) : null}
         {shown.map((ev, i) => (
@@ -233,7 +235,7 @@ export function ProjectEventsPanel({
           <ChevronRight className="h-3.5 w-3.5" />
         )}
         <Activity className="h-3.5 w-3.5" />
-        <span>事件流</span>
+        <span>{translate('事件流')}</span>
         {state.kind === 'ok' && shown.length > 0 ? (
           <span className="rounded-full bg-muted px-1.5 text-xs">{shown.length}</span>
         ) : null}

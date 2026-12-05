@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useMemo, useState } from 'react';
 import { ShieldAlert, PauseCircle, MessageSquare, GitBranch, ChevronDown, ChevronRight, TimerReset } from 'lucide-react';
@@ -44,6 +45,7 @@ function openProject(key: PendingProjectKey) {
 }
 
 export function HitlInboxCard() {
+  const { t: translate } = useDashboardLocale();
   const confirmationsMap = useHitlInboxStore((s) => s.confirmations);
   const confirmations = useMemo(
     () => selectConfirmationList(confirmationsMap),
@@ -99,13 +101,13 @@ export function HitlInboxCard() {
         <div className="flex flex-wrap items-center justify-between gap-2">
         <CardTitle className="text-sm font-semibold flex items-center gap-2">
           <ShieldAlert className="w-4 h-4 text-amber-500" />
-          待决策
+          {translate('待决策')}
           <Badge variant="outline" className="text-xs h-4 px-1.5 border-amber-500/30 text-amber-600 dark:text-amber-400">
             {confirmations.length + pausedProjects.length}
           </Badge>
           {pendingInvites.length > 0 && (
             <Badge variant="outline" className="text-xs h-4 px-1.5 border-sky-500/30 text-sky-600 dark:text-sky-400">
-              待接受的 Matrix 邀请 {pendingInvites.length}
+              {translate('待接受的 Matrix 邀请')} {pendingInvites.length}
             </Badge>
           )}
         </CardTitle>
@@ -126,10 +128,10 @@ export function HitlInboxCard() {
             className="w-full text-left rounded-lg border border-sky-500/20 bg-sky-500/5 hover:bg-sky-500/10 px-3 py-2 transition-colors"
           >
             <div className="text-sm font-medium">
-              {pendingInvites.length} 个房间邀请未处理
+              {pendingInvites.length} {translate('个房间邀请未处理')}
             </div>
             <div className="mt-0.5 text-xs text-muted-foreground">
-              打开聊天面板查看
+              {translate('打开聊天面板查看')}
             </div>
           </button>
         )}
@@ -153,7 +155,7 @@ export function HitlInboxCard() {
               ) : (
                 <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
               )}
-              另有 {aged.length} 条更早待处理（超过 {formatInterventionTimeout(timeoutMs)}）
+              {translate('另有')} {aged.length} {translate('条更早待处理（超过')} {formatInterventionTimeout(timeoutMs)}）
             </button>
             {showAged &&
               aged.map((item) => (
@@ -179,10 +181,11 @@ export function HitlInboxCard() {
  * 存到 localStorage 后全应用同步（见 `@/lib/intervention-timeout`）。
  */
 function TimeoutPicker({ timeoutMs }: { timeoutMs: number }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <label className="flex items-center gap-1 text-xs text-muted-foreground">
       <TimerReset className="h-3 w-3 shrink-0" aria-hidden="true" />
-      <span>干预等待窗口</span>
+      <span>{translate('干预等待窗口')}</span>
       <NativeSelect
         value={timeoutMs}
         onChange={(e) => setInterventionTimeoutMs(Number(e.target.value))}
@@ -199,6 +202,7 @@ function TimeoutPicker({ timeoutMs }: { timeoutMs: number }) {
 }
 
 function ConfirmationRow({ item, roomLabel }: { item: HitlConfirmation; roomLabel: string }) {
+  const { t: translate } = useDashboardLocale();
   // F2.1/F2.3：干预条目（带结构化提问）与工具审批二态分形态渲染；
   // 点击都直达房间处理，收件箱与会话内卡片状态互通。
   const isIntervention = Boolean(item.question);
@@ -214,7 +218,7 @@ function ConfirmationRow({ item, roomLabel }: { item: HitlConfirmation; roomLabe
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-medium truncate flex items-center gap-1.5">
-          {isIntervention ? '执行中提问 · ' : '工具审批 · '}
+          {isIntervention ? translate('执行中提问 · ') : translate('工具审批 · ')}
           {isIntervention ? item.question : item.toolName}
           {!isIntervention && <ApprovalSeverityBadge severity={item.severity} />}
         </span>
@@ -230,6 +234,7 @@ function ConfirmationRow({ item, roomLabel }: { item: HitlConfirmation; roomLabe
 }
 
 function PausedProjectRow({ project }: { project: ProjectSummary }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <button
       type="button"
@@ -242,7 +247,7 @@ function PausedProjectRow({ project }: { project: ProjectSummary }) {
           {project.title}
         </span>
         <Badge variant="outline" className="text-xs h-4 px-1.5 border-violet-500/30 text-violet-600 dark:text-violet-400">
-          已暂停
+          {translate('已暂停')}
         </Badge>
       </div>
       <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">

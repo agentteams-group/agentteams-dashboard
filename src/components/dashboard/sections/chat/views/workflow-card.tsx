@@ -1,3 +1,4 @@
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -72,6 +73,7 @@ function StepGlyph({ status }: { status?: string }) {
 
 /** 责任 Agent 徽标（F1.5）：已知该 Agent 的房间时一步直达其会话。 */
 function AssigneeChip({ name }: { name: string }) {
+  const { t: translate } = useDashboardLocale();
   const { data: workers } = useWorkers();
   const roomId = workers?.find((w) => w.name === name)?.roomID;
   if (!roomId) {
@@ -81,7 +83,7 @@ function AssigneeChip({ name }: { name: string }) {
     <button
       type="button"
       onClick={() => openChatRoom(roomId)}
-      title={`打开 ${name} 的会话`}
+      title={translate('打开 {1} 的会话', { 1: String(name) })}
       className="shrink-0 text-muted-foreground hover:text-violet-600 dark:hover:text-violet-400 transition-colors"
     >
       @{name}
@@ -107,6 +109,7 @@ function RelayStepRow({
   expanded: boolean;
   onToggle: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const expandable = Boolean(step.summary || step.deliverableCount);
   return (
     <div>
@@ -126,7 +129,7 @@ function RelayStepRow({
           {step.dependsOn && step.dependsOn.length > 0 && (
             <p className="flex items-center gap-1 text-xs text-muted-foreground">
               <CornerDownRight className="h-3 w-3 shrink-0" aria-hidden="true" />
-              依赖：{step.dependsOn.join('、')}
+              {translate('依赖：')}{step.dependsOn.join('、')}
             </p>
           )}
           {expandable && expanded && (
@@ -136,7 +139,7 @@ function RelayStepRow({
               )}
               {(step.deliverableCount || step.resultPath) && (
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-xs text-muted-foreground shrink-0">工件：</span>
+                  <span className="text-xs text-muted-foreground shrink-0">{translate('工件：')}</span>
                   {projectId && step.id && sourceRoomId ? (
                     <ReleaseControls
                       roomId={sourceRoomId}
@@ -160,7 +163,7 @@ function RelayStepRow({
                   )}
                   {!projectId && step.deliverableCount ? (
                     <span className="text-xs text-muted-foreground">
-                      {step.deliverableCount} 个交付物
+                      {step.deliverableCount} {translate('个交付物')}
                     </span>
                   ) : null}
                 </div>
@@ -174,6 +177,7 @@ function RelayStepRow({
 }
 
 export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
+  const { t: translate } = useDashboardLocale();
   const runId = payload.runId || payload.run_id;
   const [expandedStepId, setExpandedStepId] = useState<string | null>(null);
   // live 刷新（第 11 轮）：项目工作流卡是一次性发布的快照，任务推进在
@@ -224,7 +228,7 @@ export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
             {liveReady && (
               <span
                 className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400"
-                title={`controller 正源 15s 轮询 · 最近更新 ${liveStamp}`}
+                title={translate('controller 正源 15s 轮询 · 最近更新 {1}', { 1: String(liveStamp) })}
               >
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden="true" />
                 live {liveStamp}
@@ -240,7 +244,7 @@ export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
                 onClick={openProjectDetail}
               >
                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                项目详情
+                {translate('项目详情')}
               </Button>
             )}
             <StatusBadge status={status} />
@@ -251,8 +255,8 @@ export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
       {(subagents.length > 0 || steps.length > 0) && (
         <CardContent className="space-y-4 px-4 pt-4">
           {subagents.length > 0 && (
-            <section aria-label="参与 Worker">
-              <p className="mb-2 text-xs font-medium text-muted-foreground">参与 Worker</p>
+            <section aria-label={translate('参与 Worker')}>
+              <p className="mb-2 text-xs font-medium text-muted-foreground">{translate('参与 Worker')}</p>
               <div className="space-y-1.5">
                 {subagents.map((agent, index) => (
                   <div key={agent.id || agent.name || String(index)} className="flex items-center justify-between gap-3 text-xs">
@@ -264,12 +268,12 @@ export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
             </section>
           )}
           {steps.length > 0 && (
-            <section aria-label="执行步骤">
+            <section aria-label={translate('执行步骤')}>
               <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
-                <span>执行步骤</span>
+                <span>{translate('执行步骤')}</span>
                 <span>{completedSteps}/{steps.length}</span>
               </div>
-              <Progress value={progress} aria-label={`执行进度 ${completedSteps}/${steps.length}`} />
+              <Progress value={progress} aria-label={translate('执行进度 {1}/{2}', { 1: String(completedSteps), 2: String(steps.length) })} />
               <div className="mt-2 space-y-1.5">
                 {steps.map((step, index) => (
                   <RelayStepRow

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import type { WorkerResponse } from '@/lib/agentteams-api';
 import type { ModelSelectionOption } from '@/lib/model-catalog';
 import { WorkerDetailPanel } from '../workers/worker-detail-panel';
@@ -59,6 +60,7 @@ export function WorkerDetailDialog({
   initialTab?: string;
   chrome?: 'full' | 'section';
 }) {
+  const { t: translate } = useDashboardLocale();
   if (!worker) return null;
   const sectionTitle = WORKER_SECTION_TITLES[initialTab ?? 'basic'] ?? WORKER_SECTION_TITLES.basic;
   return (
@@ -66,7 +68,7 @@ export function WorkerDetailDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`${worker.name} · ${sectionTitle}`}
-      description="智能体运行状态与配置详情"
+      description={translate('智能体运行状态与配置详情')}
       bodyClassName="flex flex-col overflow-hidden"
     >
       <WorkerDetailPanel

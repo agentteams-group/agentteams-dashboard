@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useShallow } from 'zustand/react/shallow';
@@ -56,6 +57,7 @@ function stepLabel(step: WorkflowItem, index: number): string {
  * runId 不是项目时停探并保留消息快照 —— 不伪造项目状态。
  */
 function RoomTaskCard({ task }: { task: TaskEntry }) {
+  const { t: translate } = useDashboardLocale();
   const { data, isError, error } = useQuery({
     queryKey: ['chat-workflow-live', String(task.runId)],
     queryFn: () => getProjectWorkflow(task.runId, { includeTasks: true }),
@@ -87,10 +89,10 @@ function RoomTaskCard({ task }: { task: TaskEntry }) {
         <StatusPill status={status} progress={{ total: steps.length, completed }} />
       </div>
 
-      <div className="space-y-1 text-xs text-muted-foreground"><div className="flex justify-between"><span>子任务 {completed}/{steps.length} 已完成</span><span>{steps.length ? Math.round(completed / steps.length * 100) : COMPLETE_STATUSES.has(status ?? '') ? 100 : 0}%</span></div><progress aria-label="子任务进度" max={steps.length || 1} value={steps.length ? completed : COMPLETE_STATUSES.has(status ?? '') ? 1 : 0} className="h-1.5 w-full accent-[var(--action-primary)]" /></div>
+      <div className="space-y-1 text-xs text-muted-foreground"><div className="flex justify-between"><span>{translate('子任务')} {completed}/{steps.length} {translate('已完成')}</span><span>{steps.length ? Math.round(completed / steps.length * 100) : COMPLETE_STATUSES.has(status ?? '') ? 100 : 0}%</span></div><progress aria-label={translate('子任务进度')} max={steps.length || 1} value={steps.length ? completed : COMPLETE_STATUSES.has(status ?? '') ? 1 : 0} className="h-1.5 w-full accent-[var(--action-primary)]" /></div>
 
       {steps.length > 0 ? (
-        <ul className="space-y-1" aria-label="任务节点">
+        <ul className="space-y-1" aria-label={translate('任务节点')}>
           {steps.map((step, index) => (
             <li key={step.id || `${task.runId}-${index}`} className="flex items-center gap-1.5 text-xs">
               <StepGlyph status={step.status} />
@@ -104,14 +106,14 @@ function RoomTaskCard({ task }: { task: TaskEntry }) {
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-muted-foreground">尚未同步到任务节点，等待 Agent 回执。</p>
+        <p className="text-xs text-muted-foreground">{translate('尚未同步到任务节点，等待 Agent 回执。')}</p>
       )}
 
       <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-1.5">
         <span className="min-w-0 truncate text-xs text-muted-foreground">
-          {steps.length > 0 ? `${completed}/${steps.length} 完成` : statusLabel(status)}
-          {data && <span className="ml-1 text-emerald-600 dark:text-emerald-400">已同步</span>}
-          {snapshotOnly && <span className="ml-1 text-amber-600 dark:text-amber-400">快照</span>}
+          {steps.length > 0 ? translate('{1}/{2} 完成', { 1: String(completed), 2: String(steps.length) }) : statusLabel(status)}
+          {data && <span className="ml-1 text-emerald-600 dark:text-emerald-400">{translate('已同步')}</span>}
+          {snapshotOnly && <span className="ml-1 text-amber-600 dark:text-amber-400">{translate('快照')}</span>}
         </span>
         <Button
           variant="ghost"
@@ -119,7 +121,7 @@ function RoomTaskCard({ task }: { task: TaskEntry }) {
           className="h-6 shrink-0 gap-1 px-2 text-xs"
           onClick={openProjectDetail}
         >
-          查看项目详情
+          {translate('查看项目详情')}
         </Button>
       </div>
     </div>
@@ -166,6 +168,7 @@ function StandaloneRoomTasks({ roomId }: { roomId: string }) {
 }
 
 function RoomTaskCards({ data: { board, roots, snapshots } }: { data: RoomTaskData }) {
+  const { t: translate } = useDashboardLocale();
   const boardTasks = board.tasks;
   const [selection, setSelection] = useState<{ id: string; team?: string } | null>(null);
   const detailTrigger = useRef<HTMLButtonElement>(null);
@@ -176,9 +179,9 @@ function RoomTaskCards({ data: { board, roots, snapshots } }: { data: RoomTaskDa
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
         <ListTodo className="h-8 w-8 text-muted-foreground/50" aria-hidden="true" />
-        <p className="text-xs font-medium">{board.isLoading ? '正在加载任务…' : board.degraded ? '任务暂时无法加载' : '本空间还没有关联任务'}</p>
+        <p className="text-xs font-medium">{board.isLoading ? translate('正在加载任务…') : board.degraded ? translate('任务暂时无法加载') : translate('本空间还没有关联任务')}</p>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          任务派发后，这里展示主任务、子任务及其执行进展。
+          {translate('任务派发后，这里展示主任务、子任务及其执行进展。')}
         </p>
       </div>
     );
@@ -210,6 +213,7 @@ function RoomBoardTaskCard({ root, tasks, onOpenDetails }: {
   tasks: BoardTask[];
   onOpenDetails: (_button: HTMLButtonElement) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const knownDuration = completedTaskDuration(root);
   const detail = useQuery({
     ...taskMetaQuery(root.runId, root.teamId),
@@ -221,20 +225,20 @@ function RoomBoardTaskCard({ root, tasks, onOpenDetails }: {
   const active = subtasksOf(root, tasks).filter(child => child.status === 'in_progress' || child.status === 'assigned');
   return <article aria-label={root.title} className="overflow-hidden rounded-xl border border-border/70 bg-card shadow-sm">
     <div className="space-y-3 p-3.5">
-    <div className="flex items-center gap-2"><span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><ListTodo className="size-4" /></span><span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{root.teamId || '当前会话'}</span><StatusPill status={root.status} progress={progress} /></div>
+    <div className="flex items-center gap-2"><span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><ListTodo className="size-4" /></span><span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{root.teamId || translate('当前会话')}</span><StatusPill status={root.status} progress={progress} /></div>
     <h3 className="line-clamp-2 text-sm font-semibold leading-snug" title={root.title}>{root.title}</h3>
-    <p className="truncate text-xs text-muted-foreground" title={active.map(child => child.title).join('、')}>{active.length ? `当前阶段：${active.map(child => child.title).join('、')}` : awaitsLeaderReview(root.status, progress) ? '子任务已完成，等待 Leader 复核交付' : root.status === 'completed' ? '任务已验收，交付结果可在会话中查看' : `负责人：${root.assignedTo || '待分配'}`}</p>
-    <div className="space-y-2 text-xs text-muted-foreground"><div className="flex justify-between gap-2"><span>子任务 {progress.completed}/{progress.total} 已完成</span><span className="tabular-nums">{percent}%</span></div><Progress className={`h-1.5 bg-muted ${percent === 100 ? '[&_[data-slot=progress-indicator]]:bg-status-done' : '[&_[data-slot=progress-indicator]]:bg-status-running'}`} aria-label="子任务进度" value={percent} /></div>
+    <p className="truncate text-xs text-muted-foreground" title={active.map(child => child.title).join('、')}>{active.length ? translate('当前阶段：{1}', { 1: String(active.map(child => child.title).join('、')) }) : awaitsLeaderReview(root.status, progress) ? translate('子任务已完成，等待 Leader 复核交付') : root.status === 'completed' ? translate('任务已验收，交付结果可在会话中查看') : translate('负责人：{1}', { 1: String(root.assignedTo || '待分配') })}</p>
+    <div className="space-y-2 text-xs text-muted-foreground"><div className="flex justify-between gap-2"><span>{translate('子任务')} {progress.completed}/{progress.total} {translate('已完成')}</span><span className="tabular-nums">{percent}%</span></div><Progress className={`h-1.5 bg-muted ${percent === 100 ? '[&_[data-slot=progress-indicator]]:bg-status-done' : '[&_[data-slot=progress-indicator]]:bg-status-running'}`} aria-label={translate('子任务进度')} value={percent} /></div>
     {root.status === 'completed' && (
       <p className="text-xs tabular-nums text-muted-foreground">
-        总耗时 {duration ?? (detail.isLoading ? '读取中…' : '暂无记录')}
+        {translate('总耗时')} {duration ?? (detail.isLoading ? translate('读取中…') : translate('暂无记录'))}
       </p>
     )}
     </div>
     <div className="border-t border-border/60 bg-muted/20 px-2.5 py-2">
       <TaskCollaborationActions task={root} tasks={tasks}>
         <Button variant="ghost" size="sm" className="text-xs" onClick={event => onOpenDetails(event.currentTarget)}>
-          查看详情
+          {translate('查看详情')}
         </Button>
       </TaskCollaborationActions>
     </div>

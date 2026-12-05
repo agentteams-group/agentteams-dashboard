@@ -1,3 +1,4 @@
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import type { ReactNode } from 'react';
 import { ListTodo, Users, FolderTree, MessagesSquare } from 'lucide-react';
 import type { RoomContextTab } from './RoomContextPanel';
@@ -20,8 +21,9 @@ export function RoomContextTabs({ activeTab, onTabChange, showMembers = true, sh
   taskCount?: number;
   children?: ReactNode;
 }) {
+  const { t: translate } = useDashboardLocale();
   const entries = tabs.filter(tab => (showMembers || tab.id !== 'members') && (showTasks || tab.id !== 'tasks'));
-  return <nav aria-label="会话资料" className={vertical ? 'flex w-full flex-col items-center gap-2 py-2' : 'flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border px-2 py-1.5 custom-scrollbar'}>
+  return <nav aria-label={translate('会话资料')} className={vertical ? 'flex w-full flex-col items-center gap-2 py-2' : 'flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border px-2 py-1.5 custom-scrollbar'}>
     {entries.map(tab => {
       const Icon = tab.icon;
       const count = tab.id === 'members' ? memberCount : tab.id === 'thread' ? threadCount : 0;

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, RefreshCw, RefreshCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -60,6 +61,7 @@ function SyncRow({ label, children }: { label: string; children: React.ReactNode
  * empty state, not an error.
  */
 export function HumanSyncPanel({ humanName }: { humanName: string }) {
+  const { t: translate } = useDashboardLocale();
   const { data, isFetching, refetch } = useQuery<HumanSyncView>({
     queryKey: ['agentteams-human-sync', humanName],
     queryFn: () => loadHumanSync(humanName),
@@ -70,8 +72,8 @@ export function HumanSyncPanel({ humanName }: { humanName: string }) {
   return (
     <div className="pt-3" data-testid="human-sync-panel">
       <div className="flex items-center gap-2 mb-2">
-        <p className="text-muted-foreground">同步</p>
-        <Badge variant="outline" className="text-xs h-4 px-1">只读</Badge>
+        <p className="text-muted-foreground">{translate('同步')}</p>
+        <Badge variant="outline" className="text-xs h-4 px-1">{translate('只读')}</Badge>
         <Button
           variant="ghost"
           size="sm"
@@ -80,23 +82,23 @@ export function HumanSyncPanel({ humanName }: { humanName: string }) {
           disabled={isFetching}
         >
           <RefreshCw className={`w-3 h-3 mr-1 ${isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />
-          刷新
+          {translate('刷新')}
         </Button>
       </div>
 
       {!data && (
-        <p className="text-xs text-muted-foreground">同步状态加载中…</p>
+        <p className="text-xs text-muted-foreground">{translate('同步状态加载中…')}</p>
       )}
 
       {data?.kind === 'ready' && (
         <div className="text-sm">
-          <SyncRow label="代次">{data.generation}</SyncRow>
-          <SyncRow label="更新时间">{formatTimestamp(data.updatedAt)}</SyncRow>
-          <SyncRow label="条目">
+          <SyncRow label={translate('代次')}>{data.generation}</SyncRow>
+          <SyncRow label={translate('更新时间')}>{formatTimestamp(data.updatedAt)}</SyncRow>
+          <SyncRow label={translate('条目')}>
             {data.entries}
-            {data.tombstones > 0 ? `（墓碑 ${data.tombstones}）` : ''}
+            {data.tombstones > 0 ? translate('（墓碑 {1}）', { 1: String(data.tombstones) }) : ''}
           </SyncRow>
-          {data.updatedBy && <SyncRow label="更新者">{data.updatedBy}</SyncRow>}
+          {data.updatedBy && <SyncRow label={translate('更新者')}>{data.updatedBy}</SyncRow>}
           <div className="flex justify-between gap-3 py-1 border-b border-border/50">
             <span className="text-muted-foreground shrink-0">Manifest ETag</span>
             <div className="flex items-center gap-1 min-w-0 max-w-[65%]">
@@ -111,8 +113,8 @@ export function HumanSyncPanel({ humanName }: { humanName: string }) {
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <RefreshCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
           {data.reason === 'unsupported'
-            ? '当前 Controller 不支持同步状态接口（405），请升级后再查看'
-            : '暂无同步记录（客户端尚未写入 manifest）'}
+            ? translate('当前 Controller 不支持同步状态接口（405），请升级后再查看')
+            : translate('暂无同步记录（客户端尚未写入 manifest）')}
         </p>
       )}
 
@@ -120,7 +122,7 @@ export function HumanSyncPanel({ humanName }: { humanName: string }) {
         <div className="flex items-center gap-2 text-xs text-destructive" role="alert">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span className="break-all">{data.message}</span>
-          <Button variant="ghost" size="sm" onClick={() => void refetch()}>重试</Button>
+          <Button variant="ghost" size="sm" onClick={() => void refetch()}>{translate('重试')}</Button>
         </div>
       )}
     </div>

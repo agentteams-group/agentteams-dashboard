@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -14,6 +15,7 @@ export function HumanPasswordResetDialog({ human, onClose }: {
   human: HumanResponse;
   onClose: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [pending, setPending] = useState(false);
@@ -40,7 +42,7 @@ export function HumanPasswordResetDialog({ human, onClose }: {
       await agentteamsApi.resetHumanPassword(human.name, password);
       void queryClient.invalidateQueries({ queryKey: ['agentteams-human-detail', human.name] });
       void queryClient.invalidateQueries({ queryKey: ['agentteams-human-config', human.name] });
-      toast.success('密码已重置');
+      toast.success(translate('密码已重置'));
       onClose();
     } catch (err) {
       setError(formatErrorMessage(err, '密码重置失败'));
@@ -53,21 +55,21 @@ export function HumanPasswordResetDialog({ human, onClose }: {
     <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>重置密码</DialogTitle>
-          <DialogDescription>为 {human.name} 设置新密码。重置后，该用户需要重新登录对话。</DialogDescription>
+          <DialogTitle>{translate('重置密码')}</DialogTitle>
+          <DialogDescription>{translate('为')} {human.name} {translate('设置新密码。重置后，该用户需要重新登录对话。')}</DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void reset(); }}>
           <div className="space-y-2">
-            <Label htmlFor="reset-human-password">新密码</Label>
+            <Label htmlFor="reset-human-password">{translate('新密码')}</Label>
             <Input id="reset-human-password" type="password" autoComplete="new-password" value={password}
               onChange={(event) => setPassword(event.target.value)} disabled={pending}
               aria-invalid={Boolean(passwordIssue)} aria-describedby="reset-human-password-help" />
             <p id="reset-human-password-help" aria-live="polite" className={`text-xs ${passwordIssue ? 'text-destructive' : 'text-muted-foreground'}`}>
-              {passwordIssue || '8–128 个字符'}
+              {passwordIssue || translate('8–128 个字符')}
             </p>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="confirm-human-password">确认新密码</Label>
+            <Label htmlFor="confirm-human-password">{translate('确认新密码')}</Label>
             <Input id="confirm-human-password" type="password" autoComplete="new-password" value={confirmation}
               onChange={(event) => setConfirmation(event.target.value)} disabled={pending}
               aria-invalid={Boolean(confirmationIssue)} aria-describedby={confirmationIssue ? 'confirm-human-password-help' : undefined} />
@@ -75,8 +77,8 @@ export function HumanPasswordResetDialog({ human, onClose }: {
           </div>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={pending} onClick={onClose}>取消</Button>
-            <Button type="submit" disabled={pending}>{pending ? '重置中…' : '重置密码'}</Button>
+            <Button type="button" variant="outline" disabled={pending} onClick={onClose}>{translate('取消')}</Button>
+            <Button type="submit" disabled={pending}>{pending ? translate('重置中…') : translate('重置密码')}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

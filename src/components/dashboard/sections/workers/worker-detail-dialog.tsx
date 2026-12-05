@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { StatusDot } from '@/components/dashboard/status-dot';
 import { PhaseBadge, RuntimeBadge } from '@/components/dashboard/phase-badge';
@@ -39,6 +40,7 @@ export function WorkerDetailDialog({
   worker: WorkerResponse | null;
   onOpenChange: (_open: boolean) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const now = useNowTick(30_000);
   const activityFields = worker ? [
     ['持续时长', worker.stateStartedAt ? formatDurationZh(worker.stateStartedAt, now) || '-' : '-'],
@@ -49,7 +51,7 @@ export function WorkerDetailDialog({
     <Dialog open={!!worker} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[min(100%-2rem,40rem)] sm:max-w-[min(100%-2rem,40rem)] max-h-[85vh] overflow-y-auto overflow-x-hidden">
         <DialogHeader>
-          <DialogTitle>Worker 详情 - {worker?.name}</DialogTitle>
+          <DialogTitle>{translate('Worker 详情 -')} {worker?.name}</DialogTitle>
         </DialogHeader>
         {worker && (
           <div className="min-w-0 space-y-3 py-2 text-sm">

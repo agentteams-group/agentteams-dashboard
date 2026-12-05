@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState, useEffect, useRef, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -41,6 +42,7 @@ interface MarkdownMessageProps {
 }
 
 function CodeBlock({ language, children }: { language?: string; children: ReactNode }) {
+  const { t: translate } = useDashboardLocale();
   const [copied, setCopied] = useState(false);
   const codeRef = useRef<HTMLElement>(null);
 
@@ -59,7 +61,7 @@ function CodeBlock({ language, children }: { language?: string; children: ReactN
           size="icon"
           className="h-6 w-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity"
           onClick={handleCopy}
-          aria-label={copied ? '已复制' : '复制代码'}
+          aria-label={copied ? translate('已复制') : translate('复制代码')}
         >
           {copied ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
         </Button>
@@ -193,6 +195,7 @@ function hasEvidenceLink(node: unknown): boolean {
 }
 
 export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, mediaInfo, homeserver, memberMap, mentionedUserIds, isStreaming }: MarkdownMessageProps) {
+  const { t: translate } = useDashboardLocale();
   // Prop takes precedence; fall back to the logged-in homeserver from the
   // store so media URLs resolve even when the caller omits the prop.
   const { homeserver: storeHomeserver } = useMatrixStore();
@@ -251,7 +254,7 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
           type="button"
           className="block max-w-full rounded-lg cursor-zoom-in focus:outline-none focus:ring-1 focus:ring-ring"
           onClick={() => setViewerOpen(true)}
-          title="点击查看大图"
+          title={translate('点击查看大图')}
         >
           <img
             src={resolvedMediaUrl}
@@ -269,7 +272,7 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
             className="inline-flex items-center gap-1 text-xs text-primary underline underline-offset-2 shrink-0"
           >
             <Download className="w-3 h-3" />
-            下载
+            {translate('下载')}
           </a>
         </div>
         {viewerOpen && (

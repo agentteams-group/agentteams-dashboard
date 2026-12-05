@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiUrl } from '@/lib/api-base';
@@ -7,6 +8,7 @@ import { hashForSection } from '@/lib/nav-hash';
 import { Button } from '@/components/ui/button';
 
 export function ManagerModelGate({ name, children }: { name: string; children: (_configured: boolean) => ReactNode }) {
+  const { t: translate } = useDashboardLocale();
   const status = useQuery({
     queryKey: ['manager-model-status', name],
     queryFn: async () => {
@@ -26,11 +28,11 @@ export function ManagerModelGate({ name, children }: { name: string; children: (
   };
   return <div className="flex h-full min-h-0 flex-col">
     {missing && <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/40 px-4 py-3">
-      <p className="text-sm">配置模型后，就可以开始和 Manager 对话。</p>
-      <Button size="sm" onClick={configure}>配置模型</Button>
+      <p className="text-sm">{translate('配置模型后，就可以开始和 Manager 对话。')}</p>
+      <Button size="sm" onClick={configure}>{translate('配置模型')}</Button>
     </div>}
     {status.isError && <div role="status" className="flex items-center gap-3 border-b px-4 py-2 text-sm text-muted-foreground">
-      {status.error.message}<Button variant="ghost" size="sm" onClick={() => void status.refetch()}>重试</Button>
+      {translate(status.error.message)}<Button variant="ghost" size="sm" onClick={() => void status.refetch()}>{translate('重试')}</Button>
     </div>}
     <div className="min-h-0 flex-1">{children(!missing && !status.isPending)}</div>
   </div>;

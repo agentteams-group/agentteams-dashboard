@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Crown, Eye, Pencil, Trash2, CheckCircle2, XCircle } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -37,18 +38,19 @@ export function ManagerTable({
   onUpgradeToQwenPaw?: (_manager: ManagerResponse) => void;
   onDelete: (_name: string) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <Card className="glass-card overflow-hidden">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>名称</TableHead>
-            <TableHead>阶段</TableHead>
-            <TableHead>模型</TableHead>
-            <TableHead>运行时</TableHead>
-            <TableHead>欢迎消息</TableHead>
+            <TableHead>{translate('名称')}</TableHead>
+            <TableHead>{translate('阶段')}</TableHead>
+            <TableHead>{translate('模型')}</TableHead>
+            <TableHead>{translate('运行时')}</TableHead>
+            <TableHead>{translate('欢迎消息')}</TableHead>
             <TableHead>Matrix ID</TableHead>
-            <TableHead className="text-right">操作</TableHead>
+            <TableHead className="text-right">{translate('操作')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -86,7 +88,7 @@ export function ManagerTable({
                       {manager.model || '-'}
                     </span>
                   </TooltipTrigger>
-                  <TooltipContent>完整模型名: {manager.model || '未设置'}</TooltipContent>
+                  <TooltipContent>{translate('完整模型名:')} {manager.model || translate('未设置')}</TooltipContent>
                 </Tooltip>
               </TableCell>
               <TableCell>
@@ -98,18 +100,18 @@ export function ManagerTable({
                 {manager.welcomeSent ? (
                   <div className="flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5 text-green-500" aria-hidden="true" />
-                    <span className="text-xs text-green-600 dark:text-green-400">已发送</span>
+                    <span className="text-xs text-green-600 dark:text-green-400">{translate('已发送')}</span>
                   </div>
                 ) : (
                   <div className="flex items-center gap-1">
                     <XCircle className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
-                    <span className="text-xs text-muted-foreground">未发送</span>
+                    <span className="text-xs text-muted-foreground">{translate('未发送')}</span>
                   </div>
                 )}
               </TableCell>
               <TableCell>
                 {manager.matrixUserID ? (
-                  <TruncatedId value={manager.matrixUserID} label="Matrix 用户 ID" />
+                  <TruncatedId value={manager.matrixUserID} label={translate('Matrix 用户 ID')} />
                 ) : (
                   <span className="text-xs text-muted-foreground">-</span>
                 )}
@@ -124,8 +126,8 @@ export function ManagerTable({
                     size="sm"
                     className="h-7 w-7 p-0"
                     onClick={() => onView(manager)}
-                    title="查看详情"
-                    aria-label={`查看 ${manager.name} 详情`}
+                    title={translate('查看详情')}
+                    aria-label={translate('查看 {1} 详情', { 1: String(manager.name) })}
                   >
                     <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                   </Button>
@@ -135,10 +137,10 @@ export function ManagerTable({
                       size="sm"
                       className="h-7 px-2 text-xs"
                       onClick={() => onUpgradeToQwenPaw(manager)}
-                      title="升级到 QwenPaw"
-                      aria-label={`升级 ${manager.name} 到 QwenPaw`}
+                      title={translate('升级到 QwenPaw')}
+                      aria-label={translate('升级 {1} 到 QwenPaw', { 1: String(manager.name) })}
                     >
-                      升级
+                      {translate('升级')}
                     </Button>
                   )}
                   <Button
@@ -146,8 +148,8 @@ export function ManagerTable({
                     size="sm"
                     className="h-7 w-7 p-0"
                     onClick={() => onEdit(manager)}
-                    title="编辑"
-                    aria-label={`编辑 ${manager.name}`}
+                    title={translate('编辑')}
+                    aria-label={translate('编辑 {1}', { 1: String(manager.name) })}
                   >
                     <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                   </Button>
@@ -156,8 +158,8 @@ export function ManagerTable({
                     size="sm"
                     className="h-7 w-7 p-0 text-destructive hover:text-destructive"
                     onClick={() => onDelete(manager.name)}
-                    title="删除"
-                    aria-label={`删除 ${manager.name}`}
+                    title={translate('删除')}
+                    aria-label={translate('删除 {1}', { 1: String(manager.name) })}
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   </Button>

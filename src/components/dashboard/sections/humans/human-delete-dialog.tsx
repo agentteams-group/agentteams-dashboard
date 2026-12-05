@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,7 @@ export function HumanDeleteDialog({
   onOpenChange: (_open: boolean) => void;
   onConfirm: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [typed, setTyped] = useState('');
   const matched = typed.trim() === humanName;
 
@@ -36,16 +38,16 @@ export function HumanDeleteDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-destructive">
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-            删除人员 {humanName}
+            {translate('删除人员')} {humanName}
           </DialogTitle>
           <DialogDescription className="break-words">
-            删除 Human CR：Matrix 账号停用并离开全部房间；文件区对象保留。此操作不可撤销。
+            {translate('删除 Human CR：Matrix 账号停用并离开全部房间；文件区对象保留。此操作不可撤销。')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2 py-1">
           <Label htmlFor="human-delete-confirm">
-            输入 {humanName} 以确认删除
+            {translate('输入')} {humanName} {translate('以确认删除')}
           </Label>
           <Input
             id="human-delete-confirm"
@@ -64,7 +66,7 @@ export function HumanDeleteDialog({
             onClick={() => onOpenChange(false)}
             disabled={isPending}
           >
-            取消
+            {translate('取消')}
           </Button>
           <Button
             variant="destructive"
@@ -72,7 +74,7 @@ export function HumanDeleteDialog({
             onClick={onConfirm}
             disabled={!matched || isPending}
           >
-            {isPending ? '删除中…' : '删除'}
+            {isPending ? translate('删除中…') : translate('删除')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -157,11 +157,12 @@ export function OutcomeBadge({ outcome }: { outcome: BoardTask['outcome'] }) {
 }
 
 export function TaskTraceLink({ task, teamId = task.teamId }: { task: BoardTask; teamId?: string }) {
+  const { t: translate } = useDashboardLocale();
   if (task.kind === 'project-summary') return null;
   const query = new URLSearchParams({ task: task.parentTaskId || task.runId });
   if (teamId) query.set('team', teamId);
   return <Button asChild variant="ghost" size="icon" className="size-8 text-muted-foreground">
-    <a href={`#console/governance/tracing?${query}`} aria-label="查看任务 Trace" title="查看任务 Trace"
+    <a href={`#console/governance/tracing?${query}`} aria-label={translate('查看任务 Trace')} title={translate('查看任务 Trace')}
       onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
       <Activity className="size-3.5" aria-hidden="true" />
     </a>
@@ -204,6 +205,7 @@ export function TaskRoomActions({ task, tasks = [], compact = false }: { task: B
 }
 
 export function TaskDependencies({ task, tasks, project, showSingleTask = false }: { task: BoardTask; tasks: BoardTask[]; project?: BoardProject; showSingleTask?: boolean }) {
+  const { t: translate } = useDashboardLocale();
   const children = subtasksOf(task, tasks);
   const [selectedId, setSelectedId] = useState(task.runId);
   const dag = useMemo(() => {
@@ -218,15 +220,15 @@ export function TaskDependencies({ task, tasks, project, showSingleTask = false 
   const selected = tasks.find(item => item.runId === selectedId) ?? task;
   const graphTitle = showSingleTask ? '任务依赖图' : '项目任务分工与依赖';
   return (
-    <section className="space-y-2"><h4 className="text-xs font-medium">{showSingleTask || !children.length ? graphTitle : '子任务分工与依赖'}</h4>
+    <section className="space-y-2"><h4 className="text-xs font-medium">{showSingleTask || !children.length ? graphTitle : translate('子任务分工与依赖')}</h4>
       {dag && dag.nodes.length > 0 ? <>
-        {!children.length && project && <section aria-label="项目整体进度" className="rounded-lg bg-muted/40 px-3 py-2 text-center text-xs"><p className="truncate font-medium" title={project.name}>{project.name}</p><p className="mt-1 text-muted-foreground">项目{PROJECT_STATUS_LABEL[project.status] ?? '状态待同步'} · 已完成 {dag.nodes.filter(node => node.status === 'completed').length}/{dag.nodes.length}</p></section>}
-        {dag.nodes.length > 1 && <p className="text-xs text-muted-foreground">{children.length ? '顶部为主任务；下方展示子任务及其前置依赖。' : '连线表示前置依赖，不是父子任务；前置任务完成后，下游任务才能开始。'}</p>}
+        {!children.length && project && <section aria-label={translate('项目整体进度')} className="rounded-lg bg-muted/40 px-3 py-2 text-center text-xs"><p className="truncate font-medium" title={project.name}>{project.name}</p><p className="mt-1 text-muted-foreground">{translate('项目')}{PROJECT_STATUS_LABEL[project.status] ?? translate('状态待同步')} {translate('· 已完成')} {dag.nodes.filter(node => node.status === 'completed').length}/{dag.nodes.length}</p></section>}
+        {dag.nodes.length > 1 && <p className="text-xs text-muted-foreground">{children.length ? translate('顶部为主任务；下方展示子任务及其前置依赖。') : translate('连线表示前置依赖，不是父子任务；前置任务完成后，下游任务才能开始。')}</p>}
         <div className="max-h-[32rem] overflow-auto rounded-xl border border-border/70 bg-muted/35 p-3 [&>svg]:mx-auto">
           <ProjectDagSvg dag={dag} nodeColors={DAG_NODE_FILL} neutral colorByStatus nodeWidth={172} nodeHeight={48} gapY={88} title={graphTitle} currentNodeId={task.runId} selectedNodeId={selectedId} onNodeClick={setSelectedId} />
         </div>
-        <div className="space-y-1.5 rounded-lg border border-border/70 bg-card px-3 py-2.5 text-xs"><p className="font-medium">所选任务：{selected.title}</p><div className="flex flex-wrap items-center gap-2 text-muted-foreground"><span>{selected.assignedTo || (subtasksOf(selected, tasks).length ? '团队 Leader 协调' : '未分配')}</span><StatusBadge status={selected.status} progress={subtaskProgress(selected, tasks)} /></div></div>
-      </> : <p className="text-xs text-muted-foreground">该任务暂无项目分工信息</p>}
+        <div className="space-y-1.5 rounded-lg border border-border/70 bg-card px-3 py-2.5 text-xs"><p className="font-medium">{translate('所选任务：')}{selected.title}</p><div className="flex flex-wrap items-center gap-2 text-muted-foreground"><span>{selected.assignedTo || (subtasksOf(selected, tasks).length ? translate('团队 Leader 协调') : translate('未分配'))}</span><StatusBadge status={selected.status} progress={subtaskProgress(selected, tasks)} /></div></div>
+      </> : <p className="text-xs text-muted-foreground">{translate('该任务暂无项目分工信息')}</p>}
     </section>
   );
 }
@@ -286,6 +288,7 @@ export function TaskDetailSheet({ task, tasks, onSelectTask, teamId, onClose, on
   onOpenProject?: () => void;
   restoreFocus?: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const children = task ? subtasksOf(task, tasks) : [];
   const parent = task?.parentTaskId ? tasks.find(item => item.runId === task.parentTaskId && item.projectId === task.projectId && item.teamId === task.teamId) : undefined;
   const detail = useQuery({
@@ -302,32 +305,32 @@ export function TaskDetailSheet({ task, tasks, onSelectTask, teamId, onClose, on
       restoreFocus();
     } : undefined}>
       <SheetHeader className="shrink-0 gap-2 border-b border-border bg-muted/30 pr-12">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="mr-auto">任务详情</span>{task && <>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="mr-auto">{translate('任务详情')}</span>{task && <>
           <StatusBadge status={detail.data?.status === 'submitted' ? 'submitted' : task.status} progress={progress} />
           <TaskTraceLink task={task} teamId={task.teamId ?? teamId} />
         </>}</div>
-        <SheetTitle className="line-clamp-2 text-base leading-snug">{task?.title ?? '任务详情'}</SheetTitle>
-        <SheetDescription className="line-clamp-1">{taskSummaryText(detail.data?.summary || detail.data?.description || task?.spec) || '查看任务状态、执行说明与交付结果'}</SheetDescription>
-        {task && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="min-w-0 truncate" title={task.assignedTo}>负责人 {assignee || '待分配'}</span>{!!progress?.total && <span className="ml-auto tabular-nums">子任务 {progress.completed}/{progress.total} 已完成</span>}{duration && <span>耗时 {duration}</span>}</div>}
+        <SheetTitle className="line-clamp-2 text-base leading-snug">{task?.title ?? translate('任务详情')}</SheetTitle>
+        <SheetDescription className="line-clamp-1">{taskSummaryText(detail.data?.summary || detail.data?.description || task?.spec) || translate('查看任务状态、执行说明与交付结果')}</SheetDescription>
+        {task && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="min-w-0 truncate" title={task.assignedTo}>{translate('负责人')} {assignee || translate('待分配')}</span>{!!progress?.total && <span className="ml-auto tabular-nums">{translate('子任务')} {progress.completed}/{progress.total} {translate('已完成')}</span>}{duration && <span>{translate('耗时')} {duration}</span>}</div>}
       </SheetHeader>
       {task && <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5 custom-scrollbar">
-        {parent && <Button variant="ghost" size="sm" onClick={() => onSelectTask(parent)}>返回主任务：{parent.title}</Button>}
-        {children.length > 0 && <section aria-label="子任务列表" className="space-y-2"><h3 className="text-sm font-medium">子任务（{children.length}）</h3>{children.map(child => <button key={child.runId} className="flex w-full items-start justify-between gap-3 rounded-lg border border-border p-3 text-left hover:bg-muted/40" onClick={() => onSelectTask(child)}><span className="min-w-0 text-sm"><span className="block">{child.title}</span><span className="mt-1 block text-xs text-muted-foreground">{child.assignedTo || '未分配'}</span></span><StatusBadge status={child.status} /></button>)}</section>}
+        {parent && <Button variant="ghost" size="sm" onClick={() => onSelectTask(parent)}>{translate('返回主任务：')}{parent.title}</Button>}
+        {children.length > 0 && <section aria-label={translate('子任务列表')} className="space-y-2"><h3 className="text-sm font-medium">{translate('子任务（')}{children.length}）</h3>{children.map(child => <button key={child.runId} className="flex w-full items-start justify-between gap-3 rounded-lg border border-border p-3 text-left hover:bg-muted/40" onClick={() => onSelectTask(child)}><span className="min-w-0 text-sm"><span className="block">{child.title}</span><span className="mt-1 block text-xs text-muted-foreground">{child.assignedTo || translate('未分配')}</span></span><StatusBadge status={child.status} /></button>)}</section>}
         {task.outcome && <OutcomeBadge outcome={task.outcome} />}
         <TaskRoomActions task={{ ...task, teamId: task.teamId ?? teamId }} tasks={tasks} />
         <dl className="grid grid-cols-[5rem_1fr] gap-x-4 gap-y-3 text-sm">
-          {duration && <><dt className="text-muted-foreground">总耗时</dt><dd>{duration}</dd></>}
-          <dt className="text-muted-foreground">负责人</dt><dd>{task.assignedTo || (children.length ? '团队 Leader 协调' : '未分配')}</dd>
-          <dt className="text-muted-foreground">任务编号</dt><dd className="break-all font-mono text-xs">{task.runId}</dd>
-          {task.projectId && onOpenProject && <><dt className="text-muted-foreground">所属项目</dt><dd><button className="text-primary hover:underline" onClick={onOpenProject}>查看项目详情</button></dd></>}
-          {task.dependsOn.length > 0 && <><dt className="text-muted-foreground">前置依赖</dt><dd className="break-all">{task.dependsOn.join('、')}</dd></>}
+          {duration && <><dt className="text-muted-foreground">{translate('总耗时')}</dt><dd>{duration}</dd></>}
+          <dt className="text-muted-foreground">{translate('负责人')}</dt><dd>{task.assignedTo || (children.length ? translate('团队 Leader 协调') : translate('未分配'))}</dd>
+          <dt className="text-muted-foreground">{translate('任务编号')}</dt><dd className="break-all font-mono text-xs">{task.runId}</dd>
+          {task.projectId && onOpenProject && <><dt className="text-muted-foreground">{translate('所属项目')}</dt><dd><button className="text-primary hover:underline" onClick={onOpenProject}>{translate('查看项目详情')}</button></dd></>}
+          {task.dependsOn.length > 0 && <><dt className="text-muted-foreground">{translate('前置依赖')}</dt><dd className="break-all">{task.dependsOn.join('、')}</dd></>}
         </dl>
-        {detail.isLoading && <p role="status" className="text-sm text-muted-foreground">正在加载详情…</p>}
-        {detail.isError && <div role="alert" className="text-sm text-status-failed">详情暂时无法加载<Button variant="ghost" size="sm" onClick={() => void detail.refetch()}>重试</Button></div>}
+        {detail.isLoading && <p role="status" className="text-sm text-muted-foreground">{translate('正在加载详情…')}</p>}
+        {detail.isError && <div role="alert" className="text-sm text-status-failed">{translate('详情暂时无法加载')}<Button variant="ghost" size="sm" onClick={() => void detail.refetch()}>{translate('重试')}</Button></div>}
         <TaskDependencies key={task.runId} task={task} tasks={tasks} />
-        <section className="space-y-2"><h3 className="text-sm font-medium">任务说明</h3><p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{detail.data?.description || detail.data?.spec || detail.data?.summary || task.spec || '暂无补充说明'}</p></section>
-        {(detail.data?.result_summary || detail.data?.result_path) && <section className="space-y-2"><h3 className="text-sm font-medium">执行结果</h3><p className="whitespace-pre-wrap break-all text-sm leading-6 text-muted-foreground">{detail.data.result_summary || detail.data.result_path}</p></section>}
-        {!!detail.data?.deliverables?.length && <section className="space-y-2"><h3 className="text-sm font-medium">交付文件</h3><ul className="space-y-2">{detail.data.deliverables.map((file, i) => <li key={i} className="break-all rounded-md border border-border px-3 py-2 text-sm">{typeof file === 'string' ? file : file.name || file.path || file.description || '交付文件'}</li>)}</ul></section>}
+        <section className="space-y-2"><h3 className="text-sm font-medium">{translate('任务说明')}</h3><p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{detail.data?.description || detail.data?.spec || detail.data?.summary || task.spec || translate('暂无补充说明')}</p></section>
+        {(detail.data?.result_summary || detail.data?.result_path) && <section className="space-y-2"><h3 className="text-sm font-medium">{translate('执行结果')}</h3><p className="whitespace-pre-wrap break-all text-sm leading-6 text-muted-foreground">{detail.data.result_summary || detail.data.result_path}</p></section>}
+        {!!detail.data?.deliverables?.length && <section className="space-y-2"><h3 className="text-sm font-medium">{translate('交付文件')}</h3><ul className="space-y-2">{detail.data.deliverables.map((file, i) => <li key={i} className="break-all rounded-md border border-border px-3 py-2 text-sm">{typeof file === 'string' ? file : file.name || file.path || file.description || translate('交付文件')}</li>)}</ul></section>}
       </div>}
     </SheetContent>
   </Sheet>;

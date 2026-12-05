@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -15,17 +16,19 @@ import { buildAnswerContent, buildConfirmationReply, type ConfirmationAnswerFiel
 
 /** Load the original request so choices, permissions and expiry match the room. */
 export function PendingRequest({ item, children }: { item: HitlConfirmation; children: ReactNode; onNavigate?: () => void }) {
+  const { t: translate } = useDashboardLocale();
   const [expanded, setExpanded] = useState(false);
   return <div className="space-y-2">
     {children}
     <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
-      {expanded ? '收起' : item.question ? '答复' : '处理审批'}
+      {expanded ? translate('收起') : item.question ? translate('答复') : translate('处理审批')}
     </Button>
     {expanded && <PendingRequestCard item={item} />}
   </div>;
 }
 
 function PendingRequestCard({ item }: { item: HitlConfirmation }) {
+  const { t: translate } = useDashboardLocale();
   const { homeserver, accessToken, userId } = useMatrixStore();
   const send = useMatrixSendMessage();
   const request = useQuery({
@@ -55,8 +58,8 @@ function PendingRequestCard({ item }: { item: HitlConfirmation }) {
     }
   };
 
-  return request.isPending ? <p role="status" className="text-xs text-muted-foreground">加载请求…</p>
-      : request.isError || !block ? <div role="alert" className="text-xs">请求暂时无法加载，请重试或打开原消息。<Button variant="ghost" size="sm" onClick={() => request.refetch()}>重试</Button></div>
+  return request.isPending ? <p role="status" className="text-xs text-muted-foreground">{translate('加载请求…')}</p>
+      : request.isError || !block ? <div role="alert" className="text-xs">{translate('请求暂时无法加载，请重试或打开原消息。')}<Button variant="ghost" size="sm" onClick={() => request.refetch()}>{translate('重试')}</Button></div>
       : isInterventionConfirmation(block)
         ? <InterventionCard sourceRoomId={item.roomId} payload={(block as RuntimeConfirmationBlock).payload} onAnswer={reply} />
         : <ConfirmationCard payload={{ ...toConfirmationCardPayload(block.payload ?? {}), resolutionKey: item.id }} onApprove={reply} onReject={reply} onCancel={reply} />;

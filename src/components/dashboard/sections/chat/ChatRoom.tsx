@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { useChatStore } from './ChatStore';
 import { MessageList, type MessageListHandle } from './structures/MessageList';
@@ -177,6 +178,7 @@ export function ChatRoom({
   onContextPanelChange,
   className = '',
 }: ChatRoomProps) {
+  const { t: translate } = useDashboardLocale();
   const { setAutoScroll } = useChatStore();
   const [autoScroll, setAutoScrollLocal] = useState(true);
   const pendingReminder = useSectionStore(state => state.reminderTarget?.roomId === roomId ? state.reminderTarget : null);
@@ -818,13 +820,13 @@ export function ChatRoom({
       return;
     }
     if (!message.isMe) return;
-    if (!window.confirm('确定删除这条消息吗？此操作不可撤销。')) return;
+    if (!window.confirm(translate('确定删除这条消息吗？此操作不可撤销。'))) return;
     setActionError(null);
     redactMutation.mutate(
       { roomId, eventId: message.eventId || message.id },
       { onError: (err) => setActionError(err.message) }
     );
-  }, [roomId, redactMutation, removeLocal]);
+  }, [roomId, redactMutation, removeLocal, translate]);
 
   const handleResendLocal = useCallback((message: DisplayMessage) => {
     const local = localMessages.find(m => m.clientId === message.id);
@@ -906,8 +908,8 @@ export function ChatRoom({
       {/* Drag-and-drop upload overlay */}
       <DragDropOverlay
         active={canSend && !membershipDenied && dragActive}
-        label="松开以上传文件"
-        description={`支持多文件，发送到 ${roomName}`}
+        label={translate('松开以上传文件')}
+        description={translate('支持多文件，发送到 {1}', { 1: String(roomName) })}
       />
       {/* Main chat area */}
       <div data-chat-main className={`flex-1 flex flex-col min-w-0 min-h-0 ${integratedSidebar ? 'pr-10' : ''}`}>
@@ -944,7 +946,7 @@ export function ChatRoom({
                   void messagesQuery.refetch();
                 }}
               >
-                重试
+                {translate('重试')}
               </Button>
               <Button
                 variant="ghost"
@@ -1031,9 +1033,9 @@ export function ChatRoom({
           >
             <DialogContent className="w-full max-w-[min(100%-2rem,72rem)]">
               <DialogHeader>
-                <DialogTitle>Worker 会话 — {chatsWorkerName}</DialogTitle>
+                <DialogTitle>{translate('Worker 会话 —')} {chatsWorkerName}</DialogTitle>
                 <DialogDescription>
-                  只读：该 Worker 的 QwenPaw 会话（Agent 上下文，可能含压缩历史与未发送的工具输出）。
+                  {translate('只读：该 Worker 的 QwenPaw 会话（Agent 上下文，可能含压缩历史与未发送的工具输出）。')}
                 </DialogDescription>
               </DialogHeader>
               {chatsWorkerName && <WorkerChatsPanel workerName={chatsWorkerName} />}
@@ -1047,13 +1049,13 @@ export function ChatRoom({
                 className="absolute bottom-2 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-3 py-1.5 text-xs shadow-lg hover:bg-primary/90 transition-colors"
               >
                 <ArrowDown className="w-3 h-3" />
-                {newMessagesCount} 条新消息
+                {newMessagesCount} {translate('条新消息')}
               </button>
             </div>
           )}
           <AgentActivityTrack roomId={roomId} />
           <TypingIndicator users={typingUsers} />
-          {membershipDenied && <p role="status" className="px-5 py-2 text-sm text-muted-foreground">你尚未加入此房间。请让团队管理员将你添加为团队成员后再聊天。</p>}
+          {membershipDenied && <p role="status" className="px-5 py-2 text-sm text-muted-foreground">{translate('你尚未加入此房间。请让团队管理员将你添加为团队成员后再聊天。')}</p>}
           <ChatComposer
             execution={directExecution}
             replyEnterAction={replyEnterAction}
@@ -1073,7 +1075,7 @@ export function ChatRoom({
             onRemoveQueued={id => useChatMessageQueue.getState().remove(queueKey, id)}
             isSending={sendMutation.isPending}
             sendError={sendMutation.error?.message ?? null}
-            placeholder={replyTo ? '写下你的回复…' : agentRole === 'operations' ? '描述你的运维目标，或询问平台运行情况…' : agentRole === 'leader' ? '告诉团队助手，你想推进什么…' : `发送消息给 ${roomName}…`}
+            placeholder={replyTo ? translate('写下你的回复…') : agentRole === 'operations' ? translate('描述你的运维目标，或询问平台运行情况…') : agentRole === 'leader' ? translate('告诉团队助手，你想推进什么…') : translate('发送消息给 {1}…', { 1: String(roomName) })}
             disabled={!canSend || !isLoggedIn || membershipDenied}
             members={roomMembers.map(m => ({ userId: m.userId, displayName: m.displayName }))}
             fileRefTarget={fileRefTarget}
@@ -1094,7 +1096,7 @@ export function ChatRoom({
       {contextPanel !== null && (
         <button
           type="button"
-          aria-label="关闭上下文遮罩"
+          aria-label={translate('关闭上下文遮罩')}
           className="fixed inset-0 z-30 bg-background/70 lg:hidden"
           onClick={() => setContextPanel(null)}
         />
@@ -1112,8 +1114,8 @@ export function ChatRoom({
           variant="ghost" size="sm"
           className="pointer-events-auto absolute right-2 top-1.5 z-50 h-6 w-6 p-0"
           data-context-toggle
-          aria-label={contextPanel ? '收起上下文面板' : '展开上下文面板'}
-          title={contextPanel ? '收起面板' : '展开面板'}
+          aria-label={contextPanel ? translate('收起上下文面板') : translate('展开上下文面板')}
+          title={contextPanel ? translate('收起面板') : translate('展开面板')}
           aria-expanded={contextPanel !== null}
           onClick={event => {
             if (event.detail === 0 || !hoverOpenedFromToggle.current) toggleContextPanel();

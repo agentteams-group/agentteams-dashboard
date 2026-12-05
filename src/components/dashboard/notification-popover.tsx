@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Bell, Bot, Check, Trash2, CheckCircle2, XCircle, AlertTriangle, Info, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -30,6 +31,7 @@ const typeColors: Record<string, string> = {
 };
 
 export function NotificationPopover() {
+  const { t: translate } = useDashboardLocale();
   const { notifications: allNotifications, markAsRead, markAllRead, clearAll } =
     useNotificationStore();
   const userId = useMatrixStore(state => state.userId);
@@ -43,7 +45,7 @@ export function NotificationPopover() {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-9 w-9 relative" aria-label={`通知（${count} 条未读）${pending ? `，${pending} 条待处理` : ''}`}>
+        <Button variant="ghost" size="icon" className="h-9 w-9 relative" aria-label={translate('通知（{1} 条未读）{2}', { 1: String(count), 2: pending ? translate('，{count} 条待处理', { count: pending }) : '' })}>
           <Bell className="w-4 h-4" aria-hidden="true" />
           {(count > 0 || pending > 0) && (
             <span className="absolute -right-1 -top-1 rounded-full bg-primary px-1 text-xs text-primary-foreground" aria-hidden="true">{pending > 0 ? pending > 99 ? '99+' : pending : '•'}</span>
@@ -52,21 +54,21 @@ export function NotificationPopover() {
       </SheetTrigger>
       <SheetContent className="w-full sm:max-w-xl gap-0">
         <SheetHeader className="border-b">
-          <SheetTitle>通知{pending > 0 && <span className="ml-2 text-sm font-normal text-muted-foreground">{pending} 条待处理</span>}</SheetTitle>
-          <SheetDescription className="sr-only">处理审批、答复和 @提醒，查看系统通知。</SheetDescription>
+          <SheetTitle>{translate('通知')}{pending > 0 && <span className="ml-2 text-sm font-normal text-muted-foreground">{pending} {translate('条待处理')}</span>}</SheetTitle>
+          <SheetDescription className="sr-only">{translate('处理审批、答复和 @提醒，查看系统通知。')}</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
         <div className="p-4"><MyWorkbenchSection onNavigate={() => setOpen(false)} /></div>
         <div className="flex items-center justify-between p-3 border-b">
-          <span className="text-sm">系统与助手通知{count > 0 && <span className="ml-2 text-xs text-muted-foreground">{count} 条未读</span>}</span>
+          <span className="text-sm">{translate('系统与助手通知')}{count > 0 && <span className="ml-2 text-xs text-muted-foreground">{count} {translate('条未读')}</span>}</span>
           <div className="flex gap-1">
             <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => markAllRead(userId)}>
               <Check className="w-3 h-3 mr-1" />
-              全部已读
+              {translate('全部已读')}
             </Button>
             <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => clearAll(userId)}>
               <Trash2 className="w-3 h-3 mr-1" />
-              清空
+              {translate('清空')}
             </Button>
           </div>
         </div>
@@ -75,7 +77,7 @@ export function NotificationPopover() {
         <div>
           {notifications.length === 0 ? (
             <div className="p-6 text-center text-sm text-muted-foreground">
-              暂无通知
+              {translate('暂无通知')}
             </div>
           ) : (
             <div className="divide-y">
@@ -111,9 +113,9 @@ export function NotificationPopover() {
                             }
                             className="text-xs shrink-0"
                           >
-                            {n.kind === 'assistant' ? '助手提醒' : n.type === 'success' ? '成功' :
-                             n.type === 'error' ? '错误' :
-                             n.type === 'warning' ? '警告' : '信息'}
+                            {n.kind === 'assistant' ? translate('助手提醒') : n.type === 'success' ? translate('成功') :
+                             n.type === 'error' ? translate('错误') :
+                             n.type === 'warning' ? translate('警告') : translate('信息')}
                           </Badge>
                         </div>
                         <p className="text-xs text-muted-foreground truncate mt-0.5">
@@ -127,7 +129,7 @@ export function NotificationPopover() {
                       </p>
                       {hasTarget && (
                         <span className="inline-flex items-center gap-0.5 text-xs text-primary">
-                          {n.kind === 'assistant' ? '查看助手会话' : '查看上下文'}
+                          {n.kind === 'assistant' ? translate('查看助手会话') : translate('查看上下文')}
                           <ArrowRight className="h-3 w-3" aria-hidden="true" />
                         </span>
                       )}

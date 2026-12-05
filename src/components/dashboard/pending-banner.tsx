@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { BellRing } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useSectionStore } from '@/lib/section-store';
@@ -11,6 +12,7 @@ import { usePendingTally } from '@/hooks/use-pending-tally';
  * 数据源 = 现有 Matrix /sync 驱动的 store（不承诺统一 SSE，§8.2 G5）。
  */
 export function PendingBanner() {
+  const { t: translate } = useDashboardLocale();
   const activeSection = useSectionStore((s) => s.activeSection);
   const setNotificationsOpen = useSectionStore((s) => s.setNotificationsOpen);
   // C-1：分项与总数取自同一个 selector，横幅里的数字与导航徽标、
@@ -32,7 +34,7 @@ export function PendingBanner() {
     >
       <BellRing className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span className="flex-1 truncate">
-        {total} 条待你处理（{parts.join(' · ')}）
+        {total} {translate('条待你处理（')}{parts.join(' · ')}）
       </span>
       <Button
         variant="ghost"
@@ -40,7 +42,7 @@ export function PendingBanner() {
         className="h-5 px-2 text-xs text-inherit hover:bg-sky-500/20"
         onClick={() => setNotificationsOpen(true)}
       >
-        去处理
+        {translate('去处理')}
       </Button>
     </div>
   );

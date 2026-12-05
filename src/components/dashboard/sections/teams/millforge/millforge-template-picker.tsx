@@ -4,6 +4,7 @@
 // 选中自动填 members 比例/domains）+ members 成员数 + lang；附紧凑浏览：
 // 四组 INDEX 条目点选 → 单文件只读预览（GET /millforge/packs/{pack}/file）。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { AlertCircle, ChevronDown, Loader2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -27,6 +28,7 @@ const BROWSE_SECTIONS: { key: 'skeletons' | 'industry' | 'domain' | 'fragments';
 ];
 
 export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
+  const { t: translate } = useDashboardLocale();
   const { spec, setSpec, pickCombo, comboWarning, setComboWarning, lang, setLang, index, pack } = core;
 
   const [browseOpen, setBrowseOpen] = useState(false);
@@ -129,11 +131,11 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
       {index && index.teams.length > 0 ? (
         <div className="space-y-1">
           <Label htmlFor="millforge-combo" className="text-xs font-semibold text-muted-foreground">
-            整队组合（可选，选中自动填成员比例/领域）
+            {translate('整队组合（可选，选中自动填成员比例/领域）')}
           </Label>
           <Select value={spec.team_combo || undefined} onValueChange={(value) => pickCombo(value)}>
             <SelectTrigger id="millforge-combo" className="h-9 w-full text-xs">
-              <SelectValue placeholder="不选 = 按下方 industry/domains/members 组装" />
+              <SelectValue placeholder={translate('不选 = 按下方 industry/domains/members 组装')} />
             </SelectTrigger>
             <SelectContent>
               {index.teams.map((combo) => (
@@ -157,15 +159,15 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor="millforge-industry" className="text-xs font-semibold text-muted-foreground">
-            行业（industry，单选）
+            {translate('行业（industry，单选）')}
           </Label>
           <Select value={spec.industry || '__none__'} onValueChange={onIndustryChange}>
             <SelectTrigger id="millforge-industry" className="h-9 w-full text-xs">
-              <SelectValue placeholder="不选 = 通用" />
+              <SelectValue placeholder={translate('不选 = 通用')} />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="__none__" className="text-xs">
-                不选 = 通用
+                {translate('不选 = 通用')}
               </SelectItem>
               {(index?.industry || [])
                 .filter((entry) => entry.id)
@@ -179,16 +181,16 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
         </div>
         <div className="space-y-1">
           <span className="text-xs font-semibold text-muted-foreground">
-            领域（domains，多选）
+            {translate('领域（domains，多选）')}
           </span>
           <div
             className="max-h-24 overflow-y-auto rounded-md border p-1.5"
             role="group"
-            aria-label="领域（domains，多选）"
+            aria-label={translate('领域（domains，多选）')}
           >
             {cascadedDomains.length === 0 ? (
               <p className="px-1 py-0.5 text-xs text-muted-foreground">
-                {index ? '该行业下暂无领域条目' : '选择模板包后可选领域'}
+                {index ? translate('该行业下暂无领域条目') : translate('选择模板包后可选领域')}
               </p>
             ) : (
               cascadedDomains.map((entry) => (
@@ -212,7 +214,7 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold text-muted-foreground">
-          成员（leader/workers/critic）
+          {translate('成员（leader/workers/critic）')}
         </span>
         {(
           [
@@ -239,9 +241,9 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
         <span
           className={`text-xs ${total >= 2 && total <= 8 ? 'text-muted-foreground' : 'text-destructive'}`}
         >
-          {total >= 2 && total <= 8 ? `合计 ${total} 个角色` : '角色总数须 2-8'}
+          {total >= 2 && total <= 8 ? translate('合计 {1} 个角色', { 1: String(total) }) : translate('角色总数须 2-8')}
         </span>
-        <div className="ml-auto inline-flex overflow-hidden rounded-md border" role="group" aria-label="SOUL 语言">
+        <div className="ml-auto inline-flex overflow-hidden rounded-md border" role="group" aria-label={translate('SOUL 语言')}>
           {(
             [
               ['zh', '中文'],
@@ -270,7 +272,7 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
           onClick={() => setBrowseOpen((open) => !open)}
           className="flex min-h-9 w-full items-center gap-2 px-2 text-left text-xs font-medium hover:bg-muted/50"
         >
-          浏览模板条目（只读预览）
+          {translate('浏览模板条目（只读预览）')}
           <ChevronDown
             className={`ml-auto size-3.5 transition-transform ${browseOpen ? 'rotate-180' : ''}`}
             aria-hidden="true"
@@ -286,7 +288,7 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
                   setBrowseFile('');
                 }}
               >
-                <SelectTrigger className="h-8 w-44 text-xs" aria-label="模板条目分组">
+                <SelectTrigger className="h-8 w-44 text-xs" aria-label={translate('模板条目分组')}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -301,12 +303,12 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
                 value={browseFile || '__none__'}
                 onValueChange={(value) => setBrowseFile(value === '__none__' ? '' : value)}
               >
-                <SelectTrigger className="h-8 min-w-0 flex-1 text-xs" aria-label="模板条目">
-                  <SelectValue placeholder="选择条目查看文件预览" />
+                <SelectTrigger className="h-8 min-w-0 flex-1 text-xs" aria-label={translate('模板条目')}>
+                  <SelectValue placeholder={translate('选择条目查看文件预览')} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__none__" className="text-xs">
-                    选择条目查看文件预览
+                    {translate('选择条目查看文件预览')}
                   </SelectItem>
                   {sectionEntries
                     .filter((entry) => entry.file)
@@ -322,20 +324,20 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
               <Alert variant="destructive" className="py-2">
                 <AlertCircle className="size-4" aria-hidden="true" />
                 <AlertDescription className="break-all font-mono text-xs">
-                  读取模板文件失败：{previewError}
+                  {translate('读取模板文件失败：')}{previewError}
                 </AlertDescription>
               </Alert>
             ) : previewLoading ? (
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Loader2 className="size-3 animate-spin" aria-hidden="true" />
-                读取中…
+                {translate('读取中…')}
               </p>
             ) : preview ? (
               <pre className="max-h-80 overflow-auto rounded-md bg-muted/40 p-2 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
                 {preview.content}
               </pre>
             ) : (
-              <p className="text-xs text-muted-foreground">选择上方条目查看文件预览（只读）。</p>
+              <p className="text-xs text-muted-foreground">{translate('选择上方条目查看文件预览（只读）。')}</p>
             )}
           </div>
         ) : null}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import type { TeamResponse, WorkerResponse } from '@/lib/agentteams-api';
 import type { ModelSelectionOption } from '@/lib/model-catalog';
 import { TeamSettingsPanel } from '../teams/team-settings-panel';
@@ -57,6 +58,7 @@ export function TeamSectionDialog({
   initialTab?: string;
   chrome?: 'full' | 'section';
 }) {
+  const { t: translate } = useDashboardLocale();
   if (!team) return null;
   const panel = TEAM_PANELS[initialTab ?? 'basic'] ?? TEAM_PANELS.basic;
   return (
@@ -64,7 +66,7 @@ export function TeamSectionDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`${team.name} · ${panel.title}`}
-      description="团队基本信息、LLM 调参与成员管理"
+      description={translate('团队基本信息、LLM 调参与成员管理')}
       bodyClassName="flex flex-col overflow-hidden"
     >
       {/* 按 team.name key 重挂载：切队重建草稿、同队草稿不丢（面板契约）。 */}

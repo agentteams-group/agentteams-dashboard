@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -71,6 +72,7 @@ export function computeNextPrefix(currentPrefix: string, prefixKey: string): str
 }
 
 export function FilesBrowserPanel({ scope, readOnly = false }: { scope: CollaborationFileScope | { worker: string }; readOnly?: boolean }) {
+  const { t: translate } = useDashboardLocale();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
   const [currentPrefix, setCurrentPrefix] = useState<string>('');
@@ -132,7 +134,7 @@ export function FilesBrowserPanel({ scope, readOnly = false }: { scope: Collabor
         <div className="flex items-center gap-2 min-w-0">
           {currentPrefix ? (
             <>
-              <Button variant="ghost" size="sm" className="h-7 px-2 shrink-0" onClick={navigateUp} title="返回上级">
+              <Button variant="ghost" size="sm" className="h-7 px-2 shrink-0" onClick={navigateUp} title={translate('返回上级')}>
                 <ArrowLeft className="h-3.5 w-3.5" />
               </Button>
               <FolderOpen className="h-4 w-4 text-emerald-500 shrink-0" />
@@ -149,7 +151,7 @@ export function FilesBrowserPanel({ scope, readOnly = false }: { scope: Collabor
         <div className="flex items-center gap-1 shrink-0">
           {lastSyncTime && (
             <span className="text-xs text-muted-foreground hidden sm:inline">
-              同步于 {lastSyncTime.toLocaleTimeString('zh-CN')}
+              {translate('同步于')} {lastSyncTime.toLocaleTimeString('zh-CN')}
             </span>
           )}
           {!readOnly && (team || worker) && userLevel >= 3 && <>
@@ -165,7 +167,7 @@ export function FilesBrowserPanel({ scope, readOnly = false }: { scope: Collabor
             className="h-7 w-7"
             onClick={() => fileInputRef.current?.click()}
             disabled={teamUpload.isPending || workerUpload.isPending}
-            title="上传文件"
+            title={translate('上传文件')}
           >
             <Upload className="h-3.5 w-3.5" />
           </Button>
@@ -176,7 +178,7 @@ export function FilesBrowserPanel({ scope, readOnly = false }: { scope: Collabor
             className="h-7 w-7"
             onClick={handleRefresh}
             disabled={isLoading}
-            aria-label="刷新文件列表"
+            aria-label={translate('刷新文件列表')}
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
           </Button>
@@ -189,7 +191,7 @@ export function FilesBrowserPanel({ scope, readOnly = false }: { scope: Collabor
           <CardHeader className="py-2 px-3 shrink-0">
             <CardTitle className="text-sm flex items-center gap-2">
               <Folder className="h-4 w-4" />
-              文件列表
+              {translate('文件列表')}
             </CardTitle>
           </CardHeader>
           <CardContent className="flex-1 min-h-0 p-0 overflow-hidden">
@@ -203,12 +205,12 @@ export function FilesBrowserPanel({ scope, readOnly = false }: { scope: Collabor
               ) : error ? (
                 <div className="p-4 text-center text-sm text-red-500 flex items-center justify-center gap-2">
                   <AlertCircle className="h-4 w-4" />
-                  {error instanceof Error ? error.message : '加载失败'}
+                  {error instanceof Error ? error.message : translate('加载失败')}
                 </div>
               ) : dirs.length === 0 && files.length === 0 ? (
                 <div className="p-6 text-center text-sm text-muted-foreground">
                   <Folder className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p>该目录为空</p>
+                  <p>{translate('该目录为空')}</p>
                 </div>
               ) : (
                 <div className="py-1">
@@ -254,8 +256,8 @@ export function FilesBrowserPanel({ scope, readOnly = false }: { scope: Collabor
                         <a
                           href={downloadUrl(obj.key)}
                           download
-                          title="下载文件"
-                          aria-label={`下载文件 ${obj.key.split('/').pop() || obj.key}`}
+                          title={translate('下载文件')}
+                          aria-label={translate('下载文件 {1}', { 1: String(obj.key.split('/').pop() || obj.key) })}
                           onClick={(e) => e.stopPropagation()}
                         >
                           <Download className="h-3.5 w-3.5" />
@@ -275,17 +277,17 @@ export function FilesBrowserPanel({ scope, readOnly = false }: { scope: Collabor
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="text-sm flex items-center gap-2 min-w-0">
                 <FileText className="h-4 w-4 shrink-0" />
-                <span className="truncate">{selectedKey ? selectedKey.split('/').pop() : '预览'}</span>
+                <span className="truncate">{selectedKey ? selectedKey.split('/').pop() : translate('预览')}</span>
               </CardTitle>
               {selectedKey && (
                 <Button variant="ghost" size="sm" className="h-6 shrink-0 px-2 text-xs" asChild>
                   <a
                     href={downloadUrl(selectedKey)}
                     download
-                    title={`下载 ${selectedKey.split('/').pop() || selectedKey}`}
+                    title={translate('下载 {1}', { 1: String(selectedKey.split('/').pop() || selectedKey) })}
                   >
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    下载
+                    {translate('下载')}
                   </a>
                 </Button>
               )}
@@ -298,7 +300,7 @@ export function FilesBrowserPanel({ scope, readOnly = false }: { scope: Collabor
               <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
                 <div className="text-center">
                   <FileIcon className="h-12 w-12 mx-auto mb-2 opacity-30" />
-                  <p>选择文件查看预览</p>
+                  <p>{translate('选择文件查看预览')}</p>
                 </div>
               </div>
             )}
@@ -310,6 +312,7 @@ export function FilesBrowserPanel({ scope, readOnly = false }: { scope: Collabor
 }
 
 function FilePreview({ url, objectKey }: { url: string; objectKey: string }) {
+  const { t: translate } = useDashboardLocale();
   const [expanded, setExpanded] = useState(false);
   const ext = objectKey.split('.').pop()?.toLowerCase();
   const isTextFile = ['md', 'markdown', 'txt', 'json', 'yaml', 'yml', 'toml', 'xml', 'html', 'htm', 'js', 'ts', 'jsx', 'tsx', 'py', 'sh', 'bash', 'log', 'csv', 'mermaid', 'mmd', 'mm'].includes(ext || '');
@@ -334,7 +337,7 @@ function FilePreview({ url, objectKey }: { url: string; objectKey: string }) {
           onClick={() => setExpanded(!expanded)}
         >
           {expanded ? <Minimize2 className="h-3 w-3 mr-1" /> : <Maximize2 className="h-3 w-3 mr-1" />}
-          {expanded ? '缩小' : '放大'}
+          {expanded ? translate('缩小') : translate('放大')}
         </Button>
       </div>
     );
@@ -361,7 +364,7 @@ function FilePreview({ url, objectKey }: { url: string; objectKey: string }) {
           className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm hover:bg-primary/90"
         >
           <FileIcon className="h-4 w-4" />
-          下载文件
+          {translate('下载文件')}
         </a>
       </div>
     );
@@ -371,6 +374,7 @@ function FilePreview({ url, objectKey }: { url: string; objectKey: string }) {
 }
 
 function TextViewer({ url, objectKey, ext }: { url: string; objectKey: string; ext?: string }) {
+  const { t: translate } = useDashboardLocale();
   const [content, setContent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -403,13 +407,13 @@ function TextViewer({ url, objectKey, ext }: { url: string; objectKey: string; e
     return (
       <div className="p-4 text-sm text-red-500 flex items-center gap-2">
         <AlertCircle className="h-4 w-4" />
-        加载失败: {error}
+        {translate('加载失败:')} {error}
       </div>
     );
   }
 
   if (!content) {
-    return <div className="p-4 text-sm text-muted-foreground">加载中...</div>;
+    return <div className="p-4 text-sm text-muted-foreground">{translate('加载中...')}</div>;
   }
 
   if (ext === 'html' || ext === 'htm') {

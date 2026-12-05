@@ -4,6 +4,7 @@
 // 确认。Controller 只在内容非空时写（UpdateManager: `if req.Soul != ""`），
 // 空草稿清不掉既有内容——本地拦下并说明，不制造「已保存但没变」。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
@@ -48,6 +49,7 @@ export function ManagerDocDialog({
   onCancel: () => void;
   onSubmit: (_draft: string) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const meta = MANAGER_DOC_META[kind];
   const [draft, setDraft] = useState(initial);
   const [initMarker, setInitMarker] = useState(initial);
@@ -84,20 +86,20 @@ export function ManagerDocDialog({
       <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
         <DialogContent className="flex h-[86vh] max-w-none flex-col gap-0 overflow-hidden p-0 w-[min(96vw,960px)] max-sm:h-[100dvh] max-sm:w-full max-sm:rounded-none">
           <DialogHeader className="shrink-0 border-b px-5 py-3 text-left">
-            <DialogTitle>编辑 {meta.file}</DialogTitle>
+            <DialogTitle>{translate('编辑')} {meta.file}</DialogTitle>
             <DialogDescription>{meta.hint}</DialogDescription>
           </DialogHeader>
 
           <div className="min-h-0 flex-1 p-4">
             <textarea
-              aria-label={`${meta.file} 内容`}
+              aria-label={translate('{1} 内容', { 1: String(meta.file) })}
               className="h-full min-h-[300px] w-full resize-none rounded-md border bg-background p-3 font-mono text-xs leading-relaxed"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               placeholder={
                 kind === 'soul'
-                  ? 'SOUL.md 内容（人格 / 身份定义）'
-                  : 'AGENTS.md 内容（操作规则 / 纪律）'
+                  ? translate('SOUL.md 内容（人格 / 身份定义）')
+                  : translate('AGENTS.md 内容（操作规则 / 纪律）')
               }
             />
           </div>
@@ -109,20 +111,20 @@ export function ManagerDocDialog({
               </p>
             ) : (
               <p className="mr-auto text-xs text-muted-foreground">
-                {draft.length} 字符{changed ? ' · 有未保存修改' : ''}
+                {draft.length} {translate('字符')}{changed ? translate(' · 有未保存修改') : ''}
               </p>
             )}
             <Button variant="outline" onClick={onCancel}>
-              取消
+              {translate('取消')}
             </Button>
             <Button disabled={!changed || saving} onClick={requestSave}>
               {saving ? (
                 <>
                   <Loader2 className="mr-1 size-3.5 animate-spin" aria-hidden="true" />
-                  保存中…
+                  {translate('保存中…')}
                 </>
               ) : (
-                '保存'
+                translate('保存')
               )}
             </Button>
           </DialogFooter>
@@ -132,13 +134,13 @@ export function ManagerDocDialog({
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>确认覆盖 {meta.file}？</AlertDialogTitle>
+            <AlertDialogTitle>{translate('确认覆盖')} {meta.file}？</AlertDialogTitle>
             <AlertDialogDescription>
-              保存会整篇覆盖该 Manager 的 {meta.file}，AgentTeams Controller 将在下次调谐时下发到容器。
+              {translate('保存会整篇覆盖该 Manager 的')} {meta.file}{translate('，AgentTeams Controller 将在下次调谐时下发到容器。')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={saving}>取消</AlertDialogCancel>
+            <AlertDialogCancel disabled={saving}>{translate('取消')}</AlertDialogCancel>
             <AlertDialogAction
               disabled={saving}
               onClick={() => {
@@ -146,7 +148,7 @@ export function ManagerDocDialog({
                 onSubmit(draft);
               }}
             >
-              确认保存
+              {translate('确认保存')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -3,6 +3,7 @@
 // 千锻注入历史——GET /millforge/injections（留 50，最新在前）：时间/团队/
 // build/整体成败/SOUL·新建逐项计数/core 技能状态；空态与失败重试。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -37,12 +38,13 @@ const CORE_LABELS: Record<string, string> = {
 };
 
 export function MillforgeHistory({ core }: { core: MillforgeCore }) {
+  const { t: translate } = useDashboardLocale();
   const { injections, injLoading, injError, loadInjections } = core;
 
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-muted-foreground">注入历史（最近 50 条）</span>
+        <span className="text-xs font-semibold text-muted-foreground">{translate('注入历史（最近 50 条）')}</span>
         <Button
           variant="outline"
           size="sm"
@@ -56,7 +58,7 @@ export function MillforgeHistory({ core }: { core: MillforgeCore }) {
           ) : (
             <RefreshCw className="size-3" aria-hidden="true" />
           )}
-          刷新
+          {translate('刷新')}
         </Button>
       </div>
 
@@ -64,9 +66,9 @@ export function MillforgeHistory({ core }: { core: MillforgeCore }) {
         <Alert variant="destructive" className="py-2">
           <AlertCircle className="size-4" aria-hidden="true" />
           <AlertDescription className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="break-all">注入历史读取失败：{injError}</span>
+            <span className="break-all">{translate('注入历史读取失败：')}{injError}</span>
             <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => void loadInjections()}>
-              重试
+              {translate('重试')}
             </Button>
           </AlertDescription>
         </Alert>
@@ -77,20 +79,20 @@ export function MillforgeHistory({ core }: { core: MillforgeCore }) {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="h-8 text-xs">时间</TableHead>
-                <TableHead className="h-8 text-xs">团队</TableHead>
+                <TableHead className="h-8 text-xs">{translate('时间')}</TableHead>
+                <TableHead className="h-8 text-xs">{translate('团队')}</TableHead>
                 <TableHead className="h-8 text-xs">build</TableHead>
-                <TableHead className="h-8 text-xs">整体</TableHead>
+                <TableHead className="h-8 text-xs">{translate('整体')}</TableHead>
                 <TableHead className="h-8 text-xs">SOUL</TableHead>
-                <TableHead className="h-8 text-xs">新建</TableHead>
-                <TableHead className="h-8 text-xs">core 技能</TableHead>
+                <TableHead className="h-8 text-xs">{translate('新建')}</TableHead>
+                <TableHead className="h-8 text-xs">{translate('core 技能')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {injections.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={7} className="text-xs text-muted-foreground">
-                    {injLoading ? '读取中…' : '暂无注入记录'}
+                    {injLoading ? translate('读取中…') : translate('暂无注入记录')}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -106,11 +108,11 @@ export function MillforgeHistory({ core }: { core: MillforgeCore }) {
                     <TableCell className="py-1">
                       {record.partial ? (
                         <Badge variant="outline" className="text-xs text-amber-600 dark:text-amber-400">
-                          部分失败
+                          {translate('部分失败')}
                         </Badge>
                       ) : (
                         <Badge variant="outline" className="text-xs text-emerald-600 dark:text-emerald-400">
-                          全部成功
+                          {translate('全部成功')}
                         </Badge>
                       )}
                     </TableCell>

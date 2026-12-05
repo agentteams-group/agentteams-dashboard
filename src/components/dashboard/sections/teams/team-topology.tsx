@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Bot, Crown, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { StatusDot } from '@/components/dashboard/status-dot';
@@ -21,6 +22,7 @@ export function TeamTopologyDiagram({
   team: TeamResponse;
   workers: WorkerResponse[];
 }) {
+  const { t: translate } = useDashboardLocale();
   const teamWorkers = getWorkersForTeam(workers, team.name);
   const leader = workers.find((worker) => worker.name === team.leaderName) ?? null;
 
@@ -29,7 +31,7 @@ export function TeamTopologyDiagram({
       <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 border-purple-500/40 bg-purple-500/10 shadow-sm">
         <StatusDot phase={leader?.phase ?? team.phase} />
         <Crown className="w-4 h-4 text-purple-500" aria-hidden="true" />
-        <span className="text-sm font-medium">{team.leaderName || '未指定'}</span>
+        <span className="text-sm font-medium">{team.leaderName || translate('未指定')}</span>
         <Badge variant="outline" className="text-xs border-purple-500/30 text-purple-600 dark:text-purple-400">
           Leader
         </Badge>
@@ -67,7 +69,7 @@ export function TeamTopologyDiagram({
         </>
       )}
       {teamWorkers.length === 0 && (
-        <p className="text-xs text-muted-foreground mt-2">暂无 Worker</p>
+        <p className="text-xs text-muted-foreground mt-2">{translate('暂无 Worker')}</p>
       )}
     </div>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, useCallback } from 'react';
 import { Save, RefreshCw, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -63,6 +64,7 @@ interface NacosConfigDialogContentProps {
 }
 
 function NacosConfigDialogContent({ config, onOpenChange }: NacosConfigDialogContentProps) {
+  const { t: translate } = useDashboardLocale();
   const updateMutation = useUpdateNacosConfig();
   const syncMutation = useNacosSync();
 
@@ -101,36 +103,36 @@ function NacosConfigDialogContent({ config, onOpenChange }: NacosConfigDialogCon
   return (
     <DialogContent className="sm:max-w-lg max-w-[95vw]">
         <DialogHeader>
-          <DialogTitle>Nacos 注册中心配置</DialogTitle>
+          <DialogTitle>{translate('Nacos 注册中心配置')}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <Label>注册中心 URL *</Label>
+            <Label>{translate('注册中心 URL *')}</Label>
             <Input
               value={registryUrl}
               onChange={(e) => setRegistryUrl(e.target.value)}
               placeholder="nacos://host:port/namespace"
             />
             <p className="text-xs text-muted-foreground">
-              格式：nacos://host:port/namespace
+              {translate('格式：nacos://host:port/namespace')}
             </p>
           </div>
 
           <div className="space-y-2">
-            <Label>显示别名</Label>
+            <Label>{translate('显示别名')}</Label>
             <Input
               value={alias}
               onChange={(e) => setAlias(e.target.value)}
-              placeholder="例如：公司 Nacos"
+              placeholder={translate('例如：公司 Nacos')}
             />
             <p className="text-xs text-muted-foreground">
-              列表中使用简短别名代替长 URL
+              {translate('列表中使用简短别名代替长 URL')}
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>协议</Label>
+              <Label>{translate('协议')}</Label>
               <Select value={protocol} onValueChange={(v) => setProtocol(v as 'http' | 'https')}>
                 <SelectTrigger className="w-full min-w-0">
                   <SelectValue />
@@ -142,14 +144,14 @@ function NacosConfigDialogContent({ config, onOpenChange }: NacosConfigDialogCon
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>模式</Label>
+              <Label>{translate('模式')}</Label>
               <Select value={mode} onValueChange={(v) => setMode(v as 'services' | 'skills')}>
                 <SelectTrigger className="w-full min-w-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="services">服务发现 (Nacos 2.x)</SelectItem>
-                  <SelectItem value="skills">Skill 注册中心 (Nacos 3.2+)</SelectItem>
+                  <SelectItem value="services">{translate('服务发现 (Nacos 2.x)')}</SelectItem>
+                  <SelectItem value="skills">{translate('Skill 注册中心 (Nacos 3.2+)')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -157,20 +159,20 @@ function NacosConfigDialogContent({ config, onOpenChange }: NacosConfigDialogCon
 
           {mode === 'services' && (
             <div className="space-y-2">
-              <Label>API 路径前缀</Label>
+              <Label>{translate('API 路径前缀')}</Label>
               <Input
                 value={apiPrefix}
                 onChange={(e) => setApiPrefix(e.target.value)}
                 placeholder="/nacos"
               />
               <p className="text-xs text-muted-foreground">
-                默认 /nacos，某些部署为 /
+                {translate('默认 /nacos，某些部署为 /')}
               </p>
             </div>
           )}
 
           <div className="space-y-2">
-            <Label>命名空间</Label>
+            <Label>{translate('命名空间')}</Label>
             <Input
               value={namespace}
               onChange={(e) => setNamespace(e.target.value)}
@@ -179,7 +181,7 @@ function NacosConfigDialogContent({ config, onOpenChange }: NacosConfigDialogCon
           </div>
 
           <div className="space-y-2">
-            <Label>用户名（可选）</Label>
+            <Label>{translate('用户名（可选）')}</Label>
             <Input
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -188,7 +190,7 @@ function NacosConfigDialogContent({ config, onOpenChange }: NacosConfigDialogCon
           </div>
 
           <div className="space-y-2">
-            <Label>密码（可选）</Label>
+            <Label>{translate('密码（可选）')}</Label>
             <Input
               type="password"
               value={password}
@@ -200,7 +202,7 @@ function NacosConfigDialogContent({ config, onOpenChange }: NacosConfigDialogCon
           {config?.lastSyncStatus && (
             <div className="flex items-center gap-2 text-xs">
               <Badge variant={config.lastSyncStatus === 'success' ? 'secondary' : 'destructive'}>
-                {config.lastSyncStatus === 'success' ? '上次同步成功' : '上次同步失败'}
+                {config.lastSyncStatus === 'success' ? translate('上次同步成功') : translate('上次同步失败')}
               </Badge>
               {config.lastSyncAt && (
                 <span className="text-muted-foreground">
@@ -220,14 +222,14 @@ function NacosConfigDialogContent({ config, onOpenChange }: NacosConfigDialogCon
           {updateMutation.isError && (
             <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <p>{updateMutation.error?.message ?? '保存失败'}</p>
+              <p>{updateMutation.error?.message ?? translate('保存失败')}</p>
             </div>
           )}
         </div>
 
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={handleClose}>
-            取消
+            {translate('取消')}
           </Button>
           <Button
             variant="outline"
@@ -239,18 +241,18 @@ function NacosConfigDialogContent({ config, onOpenChange }: NacosConfigDialogCon
             ) : (
               <RefreshCw className="h-4 w-4 mr-1" />
             )}
-            同步
+            {translate('同步')}
           </Button>
           <Button onClick={handleSave} disabled={!isReady || updateMutation.isPending}>
             {updateMutation.isPending ? (
               <>
                 <Save className="mr-2 h-4 w-4 animate-pulse" />
-                保存中...
+                {translate('保存中...')}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                保存
+                {translate('保存')}
               </>
             )}
           </Button>

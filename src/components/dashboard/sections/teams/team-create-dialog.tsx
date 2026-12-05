@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
@@ -84,6 +85,7 @@ export function TeamCreateDialog({
   /** 内联新建 Worker 成功后回调（上层刷新 workers 查询，新名字进选择列表）。 */
   onWorkerCreated?: (_name: string) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const workerNames = value.workerNames ?? [];
   // 内联新建 Worker 走 POST /workers（CreateWorkerRequest 支持 modelProvider），
   // 因此与 Worker 创建页共用 provider-first 的 ModelPicker。
@@ -174,11 +176,11 @@ export function TeamCreateDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-w-[95vw] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>创建团队</DialogTitle>
+          <DialogTitle>{translate('创建团队')}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <Label>名称 *</Label>
+            <Label>{translate('名称 *')}</Label>
             <Input
               value={value.name}
               onChange={(e) => onChange({ ...value, name: e.target.value })}
@@ -193,7 +195,7 @@ export function TeamCreateDialog({
                 onValueChange={(name) => onChange({ ...value, leader: { name } })}
               >
                 <SelectTrigger className="w-full min-w-0">
-                  <SelectValue placeholder="选择 Leader（已有或新建 Worker）" />
+                  <SelectValue placeholder={translate('选择 Leader（已有或新建 Worker）')} />
                 </SelectTrigger>
                 <SelectContent>
                   {allWorkers.map((worker) => (
@@ -205,24 +207,24 @@ export function TeamCreateDialog({
               </Select>
             ) : (
               <p className="text-xs text-muted-foreground">
-                暂无 Worker，先在下方「新建 Worker」创建（可创建后直接设为 Leader），或到 Worker 列表创建后再建团队
+                {translate('暂无 Worker，先在下方「新建 Worker」创建（可创建后直接设为 Leader），或到 Worker 列表创建后再建团队')}
               </p>
             )}
           </div>
           <div className="space-y-2">
-            <Label>团队名称</Label>
+            <Label>{translate('团队名称')}</Label>
             <Input
               value={value.teamName || ''}
               onChange={(e) => onChange({ ...value, teamName: e.target.value })}
-              placeholder="显示名称（可选）"
+              placeholder={translate('显示名称（可选）')}
             />
           </div>
           <div className="space-y-2">
-            <Label>描述</Label>
+            <Label>{translate('描述')}</Label>
             <Textarea
               value={value.description || ''}
               onChange={(e) => onChange({ ...value, description: e.target.value })}
-              placeholder="团队描述（可选）"
+              placeholder={translate('团队描述（可选）')}
               rows={3}
             />
           </div>
@@ -235,12 +237,12 @@ export function TeamCreateDialog({
               size="sm"
               onClick={() => setNwOpen((v) => !v)}
             >
-              {nwOpen ? '收起' : '＋ 新建 Worker（Worker CRD）'}
+              {nwOpen ? translate('收起') : translate('＋ 新建 Worker（Worker CRD）')}
             </Button>
             {nwOpen && (
               <div className="mt-3 space-y-3">
                 <div className="space-y-1">
-                  <Label className="text-xs">Worker 名（唯一，小写字母/数字/-）</Label>
+                  <Label className="text-xs">{translate('Worker 名（唯一，小写字母/数字/-）')}</Label>
                   <Input
                     value={nw.name}
                     onChange={(e) => {
@@ -254,7 +256,7 @@ export function TeamCreateDialog({
                 {/* 对齐插件 CrdManage 成员行 { name, role }：新建 Worker 后
                     选择 Leader（team_leader）还是普通 Worker。 */}
                 <div className="space-y-1">
-                  <Label className="text-xs">创建后</Label>
+                  <Label className="text-xs">{translate('创建后')}</Label>
                   <Select
                     value={nw.role}
                     onValueChange={(v) => setNw((p) => ({ ...p, role: v as 'leader' | 'worker' }))}
@@ -263,18 +265,18 @@ export function TeamCreateDialog({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="worker">普通 Worker（加入 Workers 列表）</SelectItem>
-                      <SelectItem value="leader">团队 Leader（设为本团队 Leader）</SelectItem>
+                      <SelectItem value="worker">{translate('普通 Worker（加入 Workers 列表）')}</SelectItem>
+                      <SelectItem value="leader">{translate('团队 Leader（设为本团队 Leader）')}</SelectItem>
                     </SelectContent>
                   </Select>
                   {nw.role === 'leader' && (
                     <p className="text-xs text-emerald-600 dark:text-emerald-400">
-                      创建后该 Worker 将设为本团队 Leader（上方 Leader 选择自动填入）。
+                      {translate('创建后该 Worker 将设为本团队 Leader（上方 Leader 选择自动填入）。')}
                     </p>
                   )}
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">运行时</Label>
+                  <Label className="text-xs">{translate('运行时')}</Label>
                   <Select
                     value={nw.runtime}
                     onValueChange={(v) => setNw((p) => ({ ...p, runtime: v as WorkerRuntime }))}
@@ -293,9 +295,9 @@ export function TeamCreateDialog({
                 </div>
                 <div className="space-y-1">
                   <div className="flex items-center gap-1">
-                    <Label className="text-xs">请求模型</Label>
-                    <InfoTip label="模型访问与验证说明">
-                      已配置别名仅表示存在模型映射，尚未验证该 Worker 的授权和调用结果。
+                    <Label className="text-xs">{translate('请求模型')}</Label>
+                    <InfoTip label={translate('模型访问与验证说明')}>
+                      {translate('已配置别名仅表示存在模型映射，尚未验证该 Worker 的授权和调用结果。')}
                     </InfoTip>
                   </div>
                   {/* 内联新建 Worker 实际走 POST /workers，CreateWorkerRequest 支持
@@ -314,7 +316,7 @@ export function TeamCreateDialog({
                   />
                   {sessionIssue ? (
                     <p className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-600 break-words">
-                      模型别名组暂不可用：{sessionIssue}。内置模型与自定义输入仍可使用。
+                      {translate('模型别名组暂不可用：')}{sessionIssue}{translate('。内置模型与自定义输入仍可使用。')}
                     </p>
                   ) : null}
                 </div>
@@ -323,7 +325,7 @@ export function TeamCreateDialog({
                   <SoulField
                     value={nw.soul}
                     onChange={(soul) => setNw((p) => ({ ...p, soul }))}
-                    placeholder="SOUL（可选，多行，worker ≤150 行）"
+                    placeholder={translate('SOUL（可选，多行，worker ≤150 行）')}
                     rows={2}
                   />
                 </div>
@@ -335,17 +337,17 @@ export function TeamCreateDialog({
                   onClick={() => void submitNewWorker()}
                 >
                   {nwBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-                  {nwBusy ? '创建中...' : nw.role === 'leader' ? '创建并设为 Leader' : '创建并加入团队'}
+                  {nwBusy ? translate('创建中...') : nw.role === 'leader' ? translate('创建并设为 Leader') : translate('创建并加入团队')}
                 </Button>
                 <p className="text-xs text-muted-foreground">
-                  创建后由 Controller 调和器拉镜像起容器（数分钟就绪）；可先保存团队，Worker 就绪后自动生效。
+                  {translate('创建后由 Controller 调和器拉镜像起容器（数分钟就绪）；可先保存团队，Worker 就绪后自动生效。')}
                 </p>
               </div>
             )}
           </div>
 
           <div className="space-y-2">
-            <Label>Workers（从已有 Worker 选择）</Label>
+            <Label>{translate('Workers（从已有 Worker 选择）')}</Label>
             <MemberPicker
               options={workerOptions}
               selected={workerNames}
@@ -358,31 +360,31 @@ export function TeamCreateDialog({
                   workerNames: workerNames.filter((w) => w !== name),
                 })
               }
-              placeholder="选择 Worker 添加…"
+              placeholder={translate('选择 Worker 添加…')}
             />
           </div>
           <div className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground space-y-1">
-            <p>团队模型由 Leader 运行时与成员 Worker 的“请求模型别名”分别管理。</p>
+            <p>{translate('团队模型由 Leader 运行时与成员 Worker 的“请求模型别名”分别管理。')}</p>
             {workersWithoutModel.length > 0 ? (
               <p className="text-amber-600 dark:text-amber-400">
-                以下已选 Worker 仍需配置模型：{workersWithoutModel.map((worker) => worker.name).join('、')}
+                {translate('以下已选 Worker 仍需配置模型：')}{workersWithoutModel.map((worker) => worker.name).join('、')}
               </p>
             ) : selectedWorkers.length > 0 ? (
-              <p className="text-emerald-600 dark:text-emerald-400">已选 Worker 均已填写请求模型别名。</p>
+              <p className="text-emerald-600 dark:text-emerald-400">{translate('已选 Worker 均已填写请求模型别名。')}</p>
             ) : (
-              <p>添加成员后可在此检查成员模型配置。</p>
+              <p>{translate('添加成员后可在此检查成员模型配置。')}</p>
             )}
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            取消
+            {translate('取消')}
           </Button>
           <Button
             onClick={onSubmit}
             disabled={!value.name || !value.leader?.name || isPending}
           >
-            {isPending ? '创建中...' : '创建'}
+            {isPending ? translate('创建中...') : translate('创建')}
           </Button>
         </DialogFooter>
       </DialogContent>

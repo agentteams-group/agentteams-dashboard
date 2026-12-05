@@ -4,6 +4,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { english } from './dashboard-messages';
 
 export type DashboardLocale = 'zh-CN' | 'en';
+export type DashboardTranslator = (_message: string, _values?: Record<string, string | number>) => string;
 
 export const DEFAULT_LOCALE: DashboardLocale = 'zh-CN';
 const STORAGE_KEY = 'agentteams-dashboard-locale';
@@ -47,7 +48,7 @@ function setLocale(locale: DashboardLocale) {
 
 export function useDashboardLocale() {
   const locale = useSyncExternalStore(subscribe, getLocale, () => DEFAULT_LOCALE);
-  const t = useCallback((message: string, values?: Record<string, string | number>) => {
+  const t = useCallback<DashboardTranslator>((message, values) => {
     const text = locale === 'en' && Object.hasOwn(english, message) ? english[message] : message;
     if (!values) return text;
     return text.replace(/\{(\w+)\}/g, (placeholder, key: string) =>

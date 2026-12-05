@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { Stethoscope } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -37,6 +38,7 @@ export { DiagnosisReport } from './diagnosis-report';
 
 function createHealthWidget(api: DashboardPluginApi) {
   return function WenTianHealthWidget() {
+  const { t: translate } = useDashboardLocale();
     const [cluster, setCluster] = useState<ClusterStatusSnapshot | null>(null);
     const [loading, setLoading] = useState(false);
 
@@ -72,13 +74,13 @@ function createHealthWidget(api: DashboardPluginApi) {
         <CardHeader className="pb-2">
           <CardTitle className="text-sm flex items-center gap-1.5">
             <Stethoscope className="w-4 h-4 text-primary" />
-            环境健康概览
-            <Badge variant="outline" className="text-xs ml-auto">问天</Badge>
+            {translate('环境健康概览')}
+            <Badge variant="outline" className="text-xs ml-auto">{translate('问天')}</Badge>
           </CardTitle>
         </CardHeader>
         <CardContent className="text-sm space-y-2">
           {loading && !cluster ? (
-            <p className="text-muted-foreground text-xs">加载中…</p>
+            <p className="text-muted-foreground text-xs">{translate('加载中…')}</p>
           ) : (
             <>
               <div className="grid grid-cols-3 gap-2 text-center">
@@ -88,7 +90,7 @@ function createHealthWidget(api: DashboardPluginApi) {
                 </div>
                 <div>
                   <div className="text-xl font-bold">{cluster?.totalTeams ?? 0}</div>
-                  <div className="text-xs text-muted-foreground">团队</div>
+                  <div className="text-xs text-muted-foreground">{translate('团队')}</div>
                 </div>
                 <div>
                   <div className="text-xl font-bold">{cluster?.totalHumans ?? 0}</div>
@@ -102,7 +104,7 @@ function createHealthWidget(api: DashboardPluginApi) {
                 onClick={() => api.dashboard.navigate(pluginSectionId('wen-tian', 'diagnose'))}
               >
                 <Stethoscope className="w-3.5 h-3.5 mr-1" />
-                打开问天诊断
+                {translate('打开问天诊断')}
               </Button>
             </>
           )}

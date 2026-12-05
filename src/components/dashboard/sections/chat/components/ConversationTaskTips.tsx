@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useId, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ListTodo, Loader2, Hand, CircleX, CirclePause, CircleDashed, CircleAlert, ChevronDown, ChevronRight, Clock3, ClipboardCheck, CircleHelp, CircleMinus, Undo2, CircleCheck } from 'lucide-react';
@@ -37,6 +38,7 @@ export function ConversationTaskTips({ room, taskFeed }: {
   room: RoomInfo;
   taskFeed?: AssistantTaskFeed;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [expanded, setExpanded] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const reduceMotion = useReducedMotion();
@@ -73,20 +75,20 @@ export function ConversationTaskTips({ room, taskFeed }: {
   if (items.length === 0) return null;
   return <Popover open={expanded} onOpenChange={setExpanded}>
     <PopoverTrigger asChild>
-      <Button variant="outline" size="sm" aria-label={`当前对话的任务，共 ${items.length} 项`}
+      <Button variant="outline" size="sm" aria-label={translate('当前对话的任务，共 {1} 项', { 1: String(items.length) })}
         className="gap-1.5 border-emerald-600/25 bg-emerald-600/5 text-emerald-800 hover:bg-emerald-600/10 hover:text-emerald-900 data-[state=open]:bg-emerald-600/10 max-sm:px-2 dark:text-emerald-300 dark:hover:text-emerald-200">
         <ListTodo className="size-4" aria-hidden="true" />
-        <span className="max-sm:sr-only">任务</span>
+        <span className="max-sm:sr-only">{translate('任务')}</span>
         <span className="rounded-full bg-emerald-600/10 px-1.5 font-mono text-xs">{items.length}</span>
         {attention > 0 && <span aria-label={attention + ' 项需要关注'} className="flex items-center text-amber-700 dark:text-amber-400"><CircleAlert className="size-3" aria-hidden="true" /></span>}
         <ChevronDown className={cn('size-3 transition-transform motion-reduce:transition-none max-sm:hidden', expanded && 'rotate-180')} aria-hidden="true" />
       </Button>
     </PopoverTrigger>
-    <PopoverContent aria-label="当前对话的任务" align="end" sideOffset={10} collisionPadding={12}
+    <PopoverContent aria-label={translate('当前对话的任务')} align="end" sideOffset={10} collisionPadding={12}
       className="flex max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-xl border-emerald-600/25 p-0 shadow-lg shadow-emerald-950/10 motion-reduce:animate-none">
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-emerald-600/15 bg-emerald-600/5 px-3 py-2.5">
-        <span className="flex items-center gap-1.5 text-sm font-semibold text-emerald-800 dark:text-emerald-300"><ListTodo className="size-4" aria-hidden="true" />当前对话的任务</span>
-        {attention > 0 && <span className="text-xs text-amber-700 dark:text-amber-400">{attention} 项需要关注</span>}
+        <span className="flex items-center gap-1.5 text-sm font-semibold text-emerald-800 dark:text-emerald-300"><ListTodo className="size-4" aria-hidden="true" />{translate('当前对话的任务')}</span>
+        {attention > 0 && <span className="text-xs text-amber-700 dark:text-amber-400">{attention} {translate('项需要关注')}</span>}
       </div>
       <div className="relative min-h-0 max-h-72 overflow-y-auto custom-scrollbar">
       <AnimatePresence initial={false} mode="popLayout">
@@ -115,15 +117,15 @@ export function ConversationTaskTips({ room, taskFeed }: {
               <span className={color}>{label}</span>
               <span className="tabular-nums text-muted-foreground">{duration === '未开始' || duration === '耗时待同步' ? duration : '耗时 ' + duration}</span>
               <span className="basis-full tabular-nums text-muted-foreground">{Number.isFinite(created)
-                ? <>创建于 <time dateTime={item.createdAt}>{createdTime.format(created)}</time></>
-                : '创建时间未知'}</span>
+                ? <>{translate('创建于')} <time dateTime={item.createdAt}>{createdTime.format(created)}</time></>
+                : translate('创建时间未知')}</span>
             </span>
           </span>
           {target && <ChevronRight className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
         </motion.button>;
       })}
       </AnimatePresence>
-      {(loading || degraded || partialError || taskIndex.isLoading || taskIndexError) && <p role="status" className="border-t border-border/40 px-3 py-2 text-xs text-muted-foreground">{degraded || partialError || taskIndexError ? '状态待更新' : '同步中…'}</p>}
+      {(loading || degraded || partialError || taskIndex.isLoading || taskIndexError) && <p role="status" className="border-t border-border/40 px-3 py-2 text-xs text-muted-foreground">{degraded || partialError || taskIndexError ? translate('状态待更新') : translate('同步中…')}</p>}
       </div>
     </PopoverContent>
   </Popover>;

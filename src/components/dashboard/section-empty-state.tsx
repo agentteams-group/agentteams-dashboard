@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import type { LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -39,6 +40,7 @@ export function SectionEmptyState({
   action,
   className,
 }: SectionEmptyStateProps) {
+  const { t } = useDashboardLocale();
   return (
     <div
       // role="status"（polite live region）：筛选把列表清空、或第一条数据进来时，
@@ -63,7 +65,7 @@ export function SectionEmptyState({
 
       {action ? (
         <Button size="sm" className="mt-4" onClick={action.onClick}>
-          {action.label}
+          {t(action.label)}
         </Button>
       ) : null}
     </div>

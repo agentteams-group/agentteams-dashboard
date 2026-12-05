@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api-error';
 import { buildRooms, sortRoomsByRecency, type RoomMetaByRoomId } from './room-builders';
 import type { RoomInfo } from './room-info';
+import { displayRoomName } from './room-info';
 import { MatrixLoginForm } from './matrix-login-form';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ChatRoomSidebar, InviteInbox } from './chat-room-sidebar';
@@ -335,7 +336,7 @@ export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 't
       <PopoverTrigger asChild>
         <Button variant="outline" size="sm" {...roomPicker.triggerProps} aria-label={pickerLabel} className="max-w-full gap-2 rounded-lg">
           {view === 'assistants' ? <Bot className="size-4 shrink-0" /> : <Users className="size-4 shrink-0" />}
-          <span className="min-w-0 truncate">{selectedRoom?.type === 'team' ? selectedRoom.team?.teamName || selectedRoom.parentTeam || selectedRoom.name : selectedRoom?.name || (view === 'assistants' ? t('选择助手') : view === 'teams' ? t('选择团队') : t('选择团队及任务房间'))}</span>
+          <span className="min-w-0 truncate">{selectedRoom?.type === 'team' ? selectedRoom.team?.teamName || selectedRoom.parentTeam || selectedRoom.name : (selectedRoom && displayRoomName(selectedRoom, t)) || (view === 'assistants' ? t('选择助手') : view === 'teams' ? t('选择团队') : t('选择团队及任务房间'))}</span>
           {view !== 'assistants' && selectedRoom?.teamRole && <span className="text-xs text-muted-foreground">{selectedRoom.teamRole === 'admin' ? t('管理员') : t('成员')}</span>}
           <ChevronDown className="size-3.5 shrink-0" />
         </Button>
@@ -387,7 +388,7 @@ export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 't
         ))}
 
         {roomAccess.state === 'error' && <div role="status" className="mx-4 flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground"><span className="flex-1">{t('对话成员身份暂时无法核验，请重试。')}</span><Button variant="ghost" size="sm" onClick={() => { void roomAccess.refetch(); }}>{t('重新核验')}</Button></div>}
-        {pendingChatRoomId && rooms.some(room => room.id === pendingChatRoomId && !canOpenConversation(room)) && <p role="status" className="mx-4 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">{LEADER_ACCESS_LABELS[rooms.find(room => room.id === pendingChatRoomId)!.access as keyof typeof LEADER_ACCESS_LABELS]}</p>}
+        {pendingChatRoomId && rooms.some(room => room.id === pendingChatRoomId && !canOpenConversation(room)) && <p role="status" className="mx-4 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">{t(LEADER_ACCESS_LABELS[rooms.find(room => room.id === pendingChatRoomId)!.access as keyof typeof LEADER_ACCESS_LABELS])}</p>}
         {roomNotice && <p role="status" className="mx-4 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">{t(roomNotice)}</p>}
         {/* Login banner */}
         {!isLoggedIn && (

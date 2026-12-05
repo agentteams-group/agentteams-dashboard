@@ -1,5 +1,6 @@
 'use client';
 
+import { translateBundledPluginCopy } from '@/lib/plugins/bundled-copy';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, useEffect, useRef, useCallback, useMemo, Suspense, lazy } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -284,13 +285,15 @@ export function AgentTeamsDashboard() {
     );
   }, [activeSection, pluginRoutes]);
   const activeLabel = isPluginSection
-    ? activePluginRoute?.contribution.title ?? t('插件页面')
+    ? activePluginRoute ? translateBundledPluginCopy(activePluginRoute.pluginId, activePluginRoute.contribution.title, t) : t('插件页面')
     : t(activeItem?.label || '总览');
   const activeMenu = workspaceMenuFor(activeSection);
   const pageDescription = taskCollaboration && activeSection === 'chat'
     ? t('跟进任务协作、执行进展与交付内容。')
     : (pageDescriptions[activeSection] && t(pageDescriptions[activeSection])) ?? (isPluginSection
-      ? (activePluginRoute?.contribution.description?.trim() || t('此页面由已启用的工作区插件提供。'))
+      ? (activePluginRoute?.contribution.description?.trim()
+        ? translateBundledPluginCopy(activePluginRoute.pluginId, activePluginRoute.contribution.description.trim(), t)
+        : t('此页面由已启用的工作区插件提供。'))
       : t(pageDescriptions.overview));
 
   const workerCount = workers?.length ?? 0;

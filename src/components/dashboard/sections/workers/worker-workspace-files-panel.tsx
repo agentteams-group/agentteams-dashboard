@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Download, FileText, Folder, Loader2, RefreshCw, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -41,6 +42,7 @@ function formatSize(size: number | null | undefined): string {
  * 写：Controller PUT workspace-files/file-content（QwenPaw ≥ 2.1；404/403 → 只读降级）。
  */
 export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }) {
+  const { t: translate } = useDashboardLocale();
   const [dir, setDir] = useState('');
   const [state, setState] = useState<ListState>('loading');
   const [entries, setEntries] = useState<WorkspaceTreeEntry[]>([]);
@@ -147,7 +149,7 @@ export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }
   if (state === 'unsupported') {
     return (
       <p className="rounded-lg border border-dashed p-2.5 text-xs text-muted-foreground">
-        该 Worker 暂不支持工作区文件（Controller 未开放端点或无权限）。
+        {translate('该 Worker 暂不支持工作区文件（Controller 未开放端点或无权限）。')}
       </p>
     );
   }
@@ -156,7 +158,7 @@ export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }
     return (
       <div className="flex items-center gap-2 p-2.5 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        工作区文件加载中…
+        {translate('工作区文件加载中…')}
       </div>
     );
   }
@@ -165,10 +167,10 @@ export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }
     return (
       <div className="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
         <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="flex-1">工作区文件加载失败：{listError}</span>
+        <span className="flex-1">{translate('工作区文件加载失败：')}{listError}</span>
         <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void loadDir(dir)}>
           <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-          重试
+          {translate('重试')}
         </Button>
       </div>
     );
@@ -180,13 +182,13 @@ export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }
     <div className="space-y-2 text-xs">
       <div className="flex items-center gap-1 text-muted-foreground">
         <button type="button" className="hover:underline" onClick={() => { setDir(''); setSelected(null); void loadDir(''); }}>
-          工作区
+          {translate('工作区')}
         </button>
         {dir && <span>/ {dir}</span>}
       </div>
 
       {entries.length === 0 ? (
-        <p className="text-muted-foreground">工作区为空。</p>
+        <p className="text-muted-foreground">{translate('工作区为空。')}</p>
       ) : (
         <ul className="space-y-0.5">
           {entries.map((entry) => {
@@ -208,7 +210,7 @@ export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }
                     void openFile(entry);
                   }}
                   disabled={entry.kind === 'directory' && !expandable}
-                  title={entry.kind === 'directory' && !expandable ? '仅 memory/ 与 digest/ 支持展开' : undefined}
+                  title={entry.kind === 'directory' && !expandable ? translate('仅 memory/ 与 digest/ 支持展开') : undefined}
                 >
                   {entry.kind === 'directory' ? (
                     <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -233,23 +235,23 @@ export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }
               href={`${base}/file-content?path=${encodeURIComponent(selected.path)}&raw=1`}
             >
               <Download className="h-3 w-3" aria-hidden="true" />
-              下载
+              {translate('下载')}
             </a>
           </div>
           {fileState === 'loading' && (
             <div className="flex items-center gap-2 text-muted-foreground">
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              读取中…
+              {translate('读取中…')}
             </div>
           )}
           {fileState === 'error' && (
-            <p className="text-destructive">读取失败：{fileError}</p>
+            <p className="text-destructive">{translate('读取失败：')}{fileError}</p>
           )}
           {file && (
             textFile ? (
               <>
                 <Textarea
-                  aria-label={`编辑 ${selected.path}`}
+                  aria-label={translate('编辑 {1}', { 1: String(selected.path) })}
                   value={draft}
                   onChange={(event) => { setDraft(event.target.value); setSaveMessage(null); }}
                   className="min-h-40 font-mono text-xs"
@@ -258,10 +260,10 @@ export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }
                 <div className="flex flex-wrap items-center gap-2">
                   <Button size="sm" className="h-7 text-xs" onClick={() => void save()} disabled={saving || !editable || draft === file.content}>
                     {saving ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Save className="mr-1 h-3 w-3" />}
-                    保存
+                    {translate('保存')}
                   </Button>
                   <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setDraft(file.content)} disabled={saving || draft === file.content}>
-                    还原
+                    {translate('还原')}
                   </Button>
                   {saveMessage && (
                     <span
@@ -274,7 +276,7 @@ export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }
                 </div>
               </>
             ) : (
-              <p className="text-muted-foreground">二进制/不可预览文件仅支持下载。</p>
+              <p className="text-muted-foreground">{translate('二进制/不可预览文件仅支持下载。')}</p>
             )
           )}
         </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ChevronUp, ChevronDown, Download, Loader2 } from 'lucide-react';
@@ -24,6 +25,7 @@ export function DocumentPreview({ url, filename, accessToken, mimetype }: Docume
 }
 
 function DocumentPreviewContent({ url, filename, accessToken, mimetype }: DocumentPreviewProps) {
+  const { t: translate } = useDashboardLocale();
   const [data, setData] = useState<ArrayBuffer | null>(null);
   const [page, setPage] = useState(0);
   const [count, setCount] = useState(0);
@@ -83,9 +85,9 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype }: Docume
   if (error) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm">
-        <p role="alert" className="text-muted-foreground">预览失败：{error}</p>
+        <p role="alert" className="text-muted-foreground">{translate('预览失败：')}{error}</p>
         <Button variant="outline" size="sm" asChild>
-          <a href={url} download><Download className="h-3.5 w-3.5" />下载原文件</a>
+          <a href={url} download><Download className="h-3.5 w-3.5" />{translate('下载原文件')}</a>
         </Button>
       </div>
     );
@@ -93,28 +95,28 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype }: Docume
 
   const Slides = /\.pdf$/i.test(filename) || mimetype?.toLowerCase().split(';')[0] === 'application/pdf' ? PdfSlides : PowerPointSlides;
   return (
-    <section aria-label={`${filename} 分页预览`} className="flex h-full min-h-0 min-w-0 bg-muted/30">
-      <div ref={stageRef} aria-label="幻灯片画布" className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+    <section aria-label={translate('{1} 分页预览', { 1: String(filename) })} className="flex h-full min-h-0 min-w-0 bg-muted/30">
+      <div ref={stageRef} aria-label={translate('幻灯片画布')} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
         {count === 0 && (
           <div role="status" className="absolute inset-0 flex items-center justify-center gap-2 text-xs text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />正在加载预览…
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{translate('正在加载预览…')}
           </div>
         )}
         {data && <Slides data={data} page={page} onLoad={onLoad} onError={onError} />}
       </div>
       {count > 0 && (
         <div className="flex w-11 shrink-0 flex-col items-center gap-1 border-l bg-background py-2">
-          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="上一页" disabled={page === 0} onClick={() => setPage(page - 1)}>
+          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={translate('上一页')} disabled={page === 0} onClick={() => setPage(page - 1)}>
             <ChevronUp className="h-4 w-4" />
           </Button>
-          <nav aria-label="选择页面" className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto custom-scrollbar">
+          <nav aria-label={translate('选择页面')} className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto custom-scrollbar">
             {Array.from({ length: count }, (_, index) => (
               <button
                 key={index}
                 ref={page === index ? activeDotRef : undefined}
                 type="button"
-                aria-label={`第 ${index + 1} 页`}
-                title={`第 ${index + 1} 页`}
+                aria-label={translate('第 {1} 页', { 1: String(index + 1) })}
+                title={translate('第 {1} 页', { 1: String(index + 1) })}
                 aria-current={page === index ? 'page' : undefined}
                 onClick={() => setPage(index)}
                 onMouseEnter={() => setPage(index)}
@@ -125,7 +127,7 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype }: Docume
             ))}
           </nav>
           <span aria-live="polite" className="shrink-0 text-xs tabular-nums text-muted-foreground">{page + 1}/{count}</span>
-          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="下一页" disabled={page === count - 1} onClick={() => setPage(page + 1)}>
+          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={translate('下一页')} disabled={page === count - 1} onClick={() => setPage(page + 1)}>
             <ChevronDown className="h-4 w-4" />
           </Button>
         </div>

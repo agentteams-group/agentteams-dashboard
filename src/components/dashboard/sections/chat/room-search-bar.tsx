@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Loader2, Search, X } from 'lucide-react';
 
@@ -47,6 +48,7 @@ function HitRow({
   active: boolean;
   onSelect: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const body = searchableBody(hit.event);
   const snippet = highlightSnippet(body, term);
   const sender = memberMap?.[hit.event.sender] || shortUserId(hit.event.sender);
@@ -76,7 +78,7 @@ function HitRow({
               {snippet.after}
             </>
           ) : (
-            body || '（该消息没有可搜索的正文）'
+            body || translate('（该消息没有可搜索的正文）')
           )}
         </span>
       </button>
@@ -101,6 +103,7 @@ export function RoomSearchBar({
   initialTerm,
   onClose,
 }: RoomSearchBarProps) {
+  const { t: translate } = useDashboardLocale();
   // 预填词直接进初始 state（含 debounced）：走 effect 去追打会让 300ms 去抖
   // 在挂载时再跑一遍，深链进房的那一下检索会被推迟，还可能盖掉用户已经改掉的输入。
   const [term, setTerm] = useState(initialTerm ?? '');
@@ -210,7 +213,7 @@ export function RoomSearchBar({
   return (
     <div
       role="search"
-      aria-label="在房间中搜索"
+      aria-label={translate('在房间中搜索')}
       className="shrink-0 border-b border-border bg-card px-3 py-2 space-y-1.5"
     >
       <div className="flex items-center gap-2">
@@ -221,8 +224,8 @@ export function RoomSearchBar({
             value={term}
             onChange={(e) => setTerm(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="搜索房间消息内容，Enter 跳下一条"
-            aria-label="搜索房间消息内容"
+            placeholder={translate('搜索房间消息内容，Enter 跳下一条')}
+            aria-label={translate('搜索房间消息内容')}
             className="h-8 pl-8 pr-2 text-sm"
           />
         </div>
@@ -234,7 +237,7 @@ export function RoomSearchBar({
           className="h-8 w-8 p-0 shrink-0"
           onClick={() => step(-1)}
           disabled={hits.length === 0}
-          aria-label="上一条命中"
+          aria-label={translate('上一条命中')}
         >
           <ArrowUp className="w-3.5 h-3.5" />
         </Button>
@@ -244,25 +247,25 @@ export function RoomSearchBar({
           className="h-8 w-8 p-0 shrink-0"
           onClick={() => step(1)}
           disabled={hits.length === 0}
-          aria-label="下一条命中"
+          aria-label={translate('下一条命中')}
         >
           <ArrowDown className="w-3.5 h-3.5" />
         </Button>
-        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 shrink-0" onClick={onClose} aria-label="关闭搜索">
+        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 shrink-0" onClick={onClose} aria-label={translate('关闭搜索')}>
           <X className="w-3.5 h-3.5" />
         </Button>
       </div>
 
       {unsupported && (
         <p className="text-xs text-status-waiting">
-          该服务端不支持内容检索{result?.reason ? `（${result.reason}）` : ''}，已退回只搜索已加载的消息。
+          {translate('该服务端不支持内容检索')}{result?.reason ? `（${result.reason}）` : ''}{translate('，已退回只搜索已加载的消息。')}
         </p>
       )}
       {searchingEarlier && (
-        <p className="text-xs text-muted-foreground">命中不在当前窗口，正在加载更早的消息…</p>
+        <p className="text-xs text-muted-foreground">{translate('命中不在当前窗口，正在加载更早的消息…')}</p>
       )}
       {hits.length > 0 && (
-        <ul className="max-h-56 overflow-y-auto space-y-0.5" aria-label="命中列表">
+        <ul className="max-h-56 overflow-y-auto space-y-0.5" aria-label={translate('命中列表')}>
           {hits.slice(0, 50).map((hit) => (
             <HitRow
               key={hit.event.event_id}
@@ -281,7 +284,7 @@ export function RoomSearchBar({
       )}
       {hits.length === 0 && debounced.trim().length >= 2 && !search.isFetching && (
         <p className="text-xs text-muted-foreground">
-          {unsupported ? '已加载的消息里没有这句话' : '这个房间里没有搜到这句话'}
+          {unsupported ? translate('已加载的消息里没有这句话') : translate('这个房间里没有搜到这句话')}
         </p>
       )}
     </div>

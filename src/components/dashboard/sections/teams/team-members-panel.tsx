@@ -5,6 +5,7 @@
 // 逐条 PUT /workers 写模型——行内「改模型」走统一 WorkerModelDialog（直写）。
 // 缺失/悬空引用红标并禁止提交（Controller 侧会 400，界面先拦）。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -68,6 +69,7 @@ export function TeamMembersPanel({
   sessionIssue?: string | null;
   onChanged?: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [rows, setRows] = useState<TeamMemberRow[]>(() => buildMemberRows(team, workers));
   const [leaderBatch, setLeaderBatch] = useState({ provider: '', model: '' });
   const [workerBatch, setWorkerBatch] = useState({ provider: '', model: '' });
@@ -199,18 +201,18 @@ export function TeamMembersPanel({
       <div className="space-y-1.5">
         <Label>Leader Agent</Label>
         <Select value={currentLeader} onValueChange={selectLeader} disabled={saving}>
-          <SelectTrigger className="w-full sm:max-w-md" aria-label="Leader Agent"><SelectValue placeholder="选择已有 Agent 作为 Leader…" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:max-w-md" aria-label="Leader Agent"><SelectValue placeholder={translate('选择已有 Agent 作为 Leader…')} /></SelectTrigger>
           <SelectContent>
-            {currentLeader && !leaderOptions.some((worker) => worker.name === currentLeader) && <SelectItem value={currentLeader} disabled>{currentLeader}（不存在）</SelectItem>}
+            {currentLeader && !leaderOptions.some((worker) => worker.name === currentLeader) && <SelectItem value={currentLeader} disabled>{currentLeader}{translate('（不存在）')}</SelectItem>}
             {leaderOptions.map((worker) => <SelectItem key={worker.name} value={worker.name}>{worker.name}</SelectItem>)}
           </SelectContent>
         </Select>
-        <p className="text-xs text-muted-foreground">更换 Leader 后，原 Leader 保留为 Worker。</p>
+        <p className="text-xs text-muted-foreground">{translate('更换 Leader 后，原 Leader 保留为 Worker。')}</p>
       </div>
       <div className="overflow-hidden rounded-lg border">
         <table className="w-full table-fixed text-left text-xs">
           <thead className="bg-muted/40 text-muted-foreground">
-            <tr><th className="p-3 font-medium">Agent</th><th className="w-20 p-3 font-medium">角色</th><th className="hidden p-3 font-medium sm:table-cell">模型</th><th className="w-32 p-3 font-medium">操作</th></tr>
+            <tr><th className="p-3 font-medium">Agent</th><th className="w-20 p-3 font-medium">{translate('角色')}</th><th className="hidden p-3 font-medium sm:table-cell">{translate('模型')}</th><th className="w-32 p-3 font-medium">{translate('操作')}</th></tr>
           </thead>
           <tbody>{rows.map((row) => {
             const changed = row.model.trim() && row.model.trim() !== row.baseModel.trim();
@@ -220,14 +222,14 @@ export function TeamMembersPanel({
                   {row.role === 'team_leader' ? <Crown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /> : <Bot className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
                   <span className="truncate font-medium" title={row.name}>{row.name}</span>
                 </div>
-                <p className="mt-1 truncate text-muted-foreground sm:hidden" title={row.model}>{row.model || '未设置模型'}</p>
-                {row.missing && <Badge variant="destructive" className="mt-1 text-xs">不存在</Badge>}
+                <p className="mt-1 truncate text-muted-foreground sm:hidden" title={row.model}>{row.model || translate('未设置模型')}</p>
+                {row.missing && <Badge variant="destructive" className="mt-1 text-xs">{translate('不存在')}</Badge>}
               </td>
               <td className="p-3"><Badge variant="outline" className="text-xs">{ROLE_LABEL[row.role]}</Badge></td>
-              <td className="hidden min-w-0 p-3 sm:table-cell"><p className="truncate font-mono text-muted-foreground" title={row.model}>{row.model || '未设置模型'}</p>{changed && <span className="text-amber-600">待保存</span>}</td>
+              <td className="hidden min-w-0 p-3 sm:table-cell"><p className="truncate font-mono text-muted-foreground" title={row.model}>{row.model || translate('未设置模型')}</p>{changed && <span className="text-amber-600">{translate('待保存')}</span>}</td>
               <td className="p-2"><div className="flex flex-wrap gap-1">
-                <Button variant="ghost" size="sm" className="px-2 text-xs" disabled={row.missing} onClick={() => setModelTarget(row)}>改模型</Button>
-                {row.role === 'worker' && <Button variant="ghost" size="sm" className="px-2 text-xs text-muted-foreground" onClick={() => removeMember(row.name)} aria-label={`移除 ${row.name}`}><X className="size-3" aria-hidden="true" />移除</Button>}
+                <Button variant="ghost" size="sm" className="px-2 text-xs" disabled={row.missing} onClick={() => setModelTarget(row)}>{translate('改模型')}</Button>
+                {row.role === 'worker' && <Button variant="ghost" size="sm" className="px-2 text-xs text-muted-foreground" onClick={() => removeMember(row.name)} aria-label={translate('移除 {1}', { 1: String(row.name) })}><X className="size-3" aria-hidden="true" />{translate('移除')}</Button>}
               </div></td>
             </tr>;
           })}</tbody>
@@ -236,12 +238,12 @@ export function TeamMembersPanel({
 
       {/* 添加成员：只从已有 Worker 选 */}
       <div className="space-y-1">
-        <Label className="text-xs">添加 Agent</Label>
+        <Label className="text-xs">{translate('添加 Agent')}</Label>
         {addOptions.length > 0 ? (
           // key 按成员数重挂载：选完立刻回到占位符（与 MemberPicker 同款手法）。
           <Select key={rows.length} onValueChange={addMember}>
-            <SelectTrigger className="min-h-11 w-full sm:min-h-9" aria-label="添加 Agent">
-              <SelectValue placeholder="选择已有 Agent…" />
+            <SelectTrigger className="min-h-11 w-full sm:min-h-9" aria-label={translate('添加 Agent')}>
+              <SelectValue placeholder={translate('选择已有 Agent…')} />
             </SelectTrigger>
             <SelectContent>
               {addOptions.map((worker) => (
@@ -254,7 +256,7 @@ export function TeamMembersPanel({
         ) : (
           <p className="flex items-center gap-1 text-xs text-muted-foreground">
             <Plus className="size-3.5" aria-hidden="true" />
-            没有可添加的未归属 Worker
+            {translate('没有可添加的未归属 Worker')}
           </p>
         )}
       </div>
@@ -263,13 +265,13 @@ export function TeamMembersPanel({
         <p className="flex items-start gap-1.5 text-xs text-red-600 dark:text-red-400">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span>
-            以下 Worker 不存在：{missing.join('、')}——请先移除，团队配置不能引用不存在的 Worker。
+            {translate('以下 Worker 不存在：')}{missing.join('、')}{translate('——请先移除，团队配置不能引用不存在的 Worker。')}
           </span>
         </p>
       )}
       {!hasLeader && (
         <p className="text-xs text-red-600 dark:text-red-400">
-          团队缺少 Leader（workerMembers 必须恰好包含一个 team_leader），无法保存。
+          {translate('团队缺少 Leader（workerMembers 必须恰好包含一个 team_leader），无法保存。')}
         </p>
       )}
       {error && (
@@ -279,10 +281,10 @@ export function TeamMembersPanel({
       )}
 
       <details className="rounded-lg border p-3">
-        <summary className="cursor-pointer text-sm">批量设置模型</summary>
+        <summary className="cursor-pointer text-sm">{translate('批量设置模型')}</summary>
       <div className="mt-3 space-y-2">
         <p className="text-xs font-semibold text-muted-foreground">
-          为 Leader 或 Worker 批量选择模型
+          {translate('为 Leader 或 Worker 批量选择模型')}
         </p>
         <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="min-w-0 space-y-1" data-testid="batch-leader">
@@ -301,7 +303,7 @@ export function TeamMembersPanel({
                 onClick={() => setBatchDialog('team_leader')}
               >
                 <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-                设置模型
+                {translate('设置模型')}
               </Button>
             </div>
           </div>
@@ -321,17 +323,17 @@ export function TeamMembersPanel({
                 onClick={() => setBatchDialog('worker')}
               >
                 <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-                设置模型
+                {translate('设置模型')}
               </Button>
             </div>
           </div>
         </div>
         <p className="mt-2 text-xs text-muted-foreground break-words">
-          选择后应用到对应 Agent，也可逐个调整。点击「保存 Agent」后生效。
+          {translate('选择后应用到对应 Agent，也可逐个调整。点击「保存 Agent」后生效。')}
         </p>
         {sessionIssue ? (
           <p className="mt-2 text-xs text-amber-600 break-words">
-            模型别名组暂不可用：{sessionIssue}。内置模型与自定义输入仍可使用。
+            {translate('模型别名组暂不可用：')}{sessionIssue}{translate('。内置模型与自定义输入仍可使用。')}
           </p>
         ) : null}
       </div>
@@ -351,12 +353,12 @@ export function TeamMembersPanel({
           ) : (
             <Check className="size-3.5" aria-hidden="true" />
           )}
-          保存 Agent
+          {translate('保存 Agent')}
         </Button>
         <span className="text-xs text-muted-foreground">
           {modelChanges.length > 0
-            ? `将更新 ${modelChanges.length} 个 Agent 的模型`
-            : '保存后应用 Agent 变更'}
+            ? translate('将更新 {1} 个 Agent 的模型', { 1: String(modelChanges.length) })
+            : translate('保存后应用 Agent 变更')}
         </span>
       </div>
 
@@ -394,7 +396,7 @@ export function TeamMembersPanel({
       {/* 批量画笔复用同一个模型弹窗（唯一一套 ModelPicker），保存只刷本地 rows。 */}
       <WorkerModelDialog
         open={batchDialog === 'team_leader'}
-        title="批量设置模型 - Leader 批"
+        title={translate('批量设置模型 - Leader 批')}
         workerName="Leader 批"
         model={leaderBatch.model}
         modelProvider={leaderBatch.provider}
@@ -405,7 +407,7 @@ export function TeamMembersPanel({
       />
       <WorkerModelDialog
         open={batchDialog === 'worker'}
-        title="批量设置模型 - Workers 批"
+        title={translate('批量设置模型 - Workers 批')}
         workerName="Workers 批"
         model={workerBatch.model}
         modelProvider={workerBatch.provider}

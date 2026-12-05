@@ -1,5 +1,7 @@
 'use client';
 
+import { translateBundledPluginCopy } from '@/lib/plugins/bundled-copy';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { usePluginMenuItems } from '@/lib/plugins/extension-store';
 import { pluginSectionId, type MenuItemContribution } from '@/lib/plugins/types';
 import { resolvePluginIcon } from './plugin-icons';
@@ -32,6 +34,7 @@ function targetSectionId(pluginId: string, item: MenuItemContribution): string |
 }
 
 export function PluginNavItems({ activeSection, collapsed, onNavClick, excludePluginIds }: PluginNavItemsProps) {
+  const { t: translate } = useDashboardLocale();
   const items = usePluginMenuItems().filter(({ pluginId }) => !excludePluginIds?.includes(pluginId));
 
   if (items.length === 0) return null;
@@ -40,12 +43,13 @@ export function PluginNavItems({ activeSection, collapsed, onNavClick, excludePl
     <div data-testid="plugin-nav-group">
       {!collapsed && (
         <div className="px-4 py-2 text-xs font-semibold text-muted-foreground/70 uppercase tracking-wider">
-          插件
+          {translate('插件')}
         </div>
       )}
       {items.map(({ pluginId, contribution }) => {
         const Icon = resolvePluginIcon(contribution.icon);
         const sectionTarget = targetSectionId(pluginId, contribution);
+        const label = translateBundledPluginCopy(pluginId, contribution.label, translate);
         const isActive = sectionTarget !== null && activeSection === sectionTarget;
 
         const button = (
@@ -64,10 +68,10 @@ export function PluginNavItems({ activeSection, collapsed, onNavClick, excludePl
                 ? 'bg-primary/10 text-primary font-medium border-r-2 border-primary'
                 : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
             }`}
-            title={collapsed ? contribution.label : undefined}
+            title={collapsed ? label : undefined}
           >
             <Icon className="w-5 h-5 flex-shrink-0" />
-            {!collapsed && <span className="truncate">{contribution.label}</span>}
+            {!collapsed && <span className="truncate">{label}</span>}
           </button>
         );
 
@@ -75,7 +79,7 @@ export function PluginNavItems({ activeSection, collapsed, onNavClick, excludePl
           return (
             <Tooltip key={`${pluginId}:${contribution.id}`}>
               <TooltipTrigger asChild>{button}</TooltipTrigger>
-              <TooltipContent side="right">{contribution.label}</TooltipContent>
+              <TooltipContent side="right">{label}</TooltipContent>
             </Tooltip>
           );
         }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Layers } from 'lucide-react';
 
@@ -25,6 +26,7 @@ import { cn } from '@/lib/utils';
  * 任何请求；这也让折叠时的「几项受限」计数有东西可算。
  */
 export function ServerCapabilityPopover() {
+  const { t: translate } = useDashboardLocale();
   const [open, setOpen] = useState(false);
   const rows = listMatrixCapabilities();
   const degradedCount = rows.filter((row) => row.state !== 'supported').length;
@@ -41,10 +43,10 @@ export function ServerCapabilityPopover() {
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             open && 'bg-accent text-foreground',
           )}
-          aria-label={`服务端能力（${degradedCount} 项受限）`}
+          aria-label={translate('服务端能力（{1} 项受限）', { 1: String(degradedCount) })}
         >
           <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          能力
+          {translate('能力')}
           {/* 有受限项才带计数：全绿时不该占位。 */}
           {degradedCount > 0 && (
             <span className={cn('rounded-full px-1 text-xs font-semibold', statusBadgeClass('waiting'))}>
@@ -54,9 +56,9 @@ export function ServerCapabilityPopover() {
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" side="top" className="w-80 p-3">
-        <p className="text-sm font-semibold">会话能力</p>
+        <p className="text-sm font-semibold">{translate('会话能力')}</p>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          这一栏说的是本控制台与这个 homeserver 的组合实际能用到什么；「本控制台不支持」是这里的实现缺口，不用去翻服务端配置。
+          {translate('这一栏说的是本控制台与这个 homeserver 的组合实际能用到什么；「本控制台不支持」是这里的实现缺口，不用去翻服务端配置。')}
         </p>
         <ul className="mt-2 space-y-2">
           {rows.map((row) => {
@@ -71,7 +73,7 @@ export function ServerCapabilityPopover() {
                 </div>
                 <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{row.detail}</p>
                 {row.probe && (
-                  <p className="mt-0.5 text-xs text-muted-foreground">最近一次实测：{row.probe.atText}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{translate('最近一次实测：')}{row.probe.atText}</p>
                 )}
               </li>
             );

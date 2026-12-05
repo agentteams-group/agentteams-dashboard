@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import type { ManagerResponse } from '@/lib/agentteams-api';
 import type { ModelSelectionOption } from '@/lib/model-catalog';
 import { ManagerDetailPanel } from '../managers/manager-detail-panel';
@@ -53,6 +54,7 @@ export function ManagerDetailDialog({
   initialTab?: string;
   chrome?: 'full' | 'section';
 }) {
+  const { t: translate } = useDashboardLocale();
   if (!manager) return null;
   const sectionTitle = MANAGER_SECTION_TITLES[initialTab ?? 'basic'] ?? MANAGER_SECTION_TITLES.basic;
   return (
@@ -60,7 +62,7 @@ export function ManagerDetailDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`${manager.name} · ${sectionTitle}`}
-      description="Manager 运行状态与配置详情"
+      description={translate('Manager 运行状态与配置详情')}
       bodyClassName="flex flex-col overflow-hidden"
     >
       <ManagerDetailPanel

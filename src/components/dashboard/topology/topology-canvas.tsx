@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState, useRef, useEffect } from 'react';
 import type { WorkerResponse, TeamResponse, ManagerResponse } from '@/lib/agentteams-api';
 
@@ -109,6 +110,7 @@ export function TopologyCanvas({
   teams: TeamResponse[];
   managers: ManagerResponse[];
 }) {
+  const { t: translate } = useDashboardLocale();
   const containerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 800, height: 400 });
   const [hoveredNode, setHoveredNode] = useState<string | null>(null);
@@ -135,7 +137,7 @@ export function TopologyCanvas({
 
   return (
     <div ref={containerRef} className="w-full h-[400px] border border-border rounded-lg bg-card/30 overflow-hidden">
-      <svg width={size.width} height={size.height} role="img" aria-label="集群拓扑图：Manager → Team → Worker 三层节点与连线">
+      <svg width={size.width} height={size.height} role="img" aria-label={translate('集群拓扑图：Manager → Team → Worker 三层节点与连线')}>
         {/* Layer labels */}
         <text x={12} y={30} className="fill-muted-foreground text-xs font-medium">Managers</text>
         <text x={12} y={size.height * 0.4 - 10} className="fill-muted-foreground text-xs font-medium">Teams</text>

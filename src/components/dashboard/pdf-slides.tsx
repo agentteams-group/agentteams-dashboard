@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useRef, useState } from 'react';
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist';
 import type { DocumentSlidesProps } from './document-preview';
@@ -7,6 +8,7 @@ import type { DocumentSlidesProps } from './document-preview';
 GlobalWorkerOptions.workerSrc = `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/document-preview/pdf.worker.min.mjs`;
 
 export default function PdfSlides({ data, page, onLoad, onError }: DocumentSlidesProps) {
+  const { t: translate } = useDashboardLocale();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
@@ -66,5 +68,5 @@ export default function PdfSlides({ data, page, onLoad, onError }: DocumentSlide
     return () => { cancelled = true; renderTask?.cancel(); };
   }, [document, page, size, onError]);
 
-  return <div ref={hostRef} className="flex h-full w-full items-center justify-center p-3"><canvas ref={canvasRef} aria-label={`第 ${page + 1} 页`} className="bg-white shadow-sm" /></div>;
+  return <div ref={hostRef} className="flex h-full w-full items-center justify-center p-3"><canvas ref={canvasRef} aria-label={translate('第 {1} 页', { 1: String(page + 1) })} className="bg-white shadow-sm" /></div>;
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import {
   forwardRef,
   useCallback,
@@ -98,6 +99,7 @@ export const TimelineRail = forwardRef<TimelineRailHandle, TimelineRailProps>(fu
   { items, onJump },
   ref
 ) {
+  const { t: translate } = useDashboardLocale();
   const [range, setRange] = useState<{ start: number; end: number } | null>(null);
   const [railHeight, setRailHeight] = useState(0);
   const railRef = useRef<HTMLElement>(null);
@@ -141,7 +143,7 @@ export const TimelineRail = forwardRef<TimelineRailHandle, TimelineRailProps>(fu
   return (
     <><nav
       ref={railRef}
-      aria-label="会话导航"
+      aria-label={translate('会话导航')}
       data-testid="timeline-rail"
       style={{ gap: `${TICK_GAP}px` }}
       className="pointer-events-none absolute inset-y-3 right-1.5 z-10 flex w-3.5 flex-col items-center overflow-hidden"
@@ -181,7 +183,7 @@ export const TimelineRail = forwardRef<TimelineRailHandle, TimelineRailProps>(fu
             {previewTick.message && <time dateTime={new Date(previewTick.message.timestamp).toISOString()}>{new Date(previewTick.message.timestamp).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}</time>}
           </div>
           <p className="line-clamp-4 whitespace-pre-wrap break-words text-sm">{previewTick.message ? interactionActivity(previewTick.message.content, previewTick.message.rawContent, previewTick.message.isMe) ?? previewTick.message.content : previewTick.label}</p>
-          <p className="mt-2 text-xs text-muted-foreground">点击定位{previewTick.count > 1 ? ` · 此处包含 ${previewTick.count} 条` : ''}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{translate('点击定位')}{previewTick.count > 1 ? translate(' · 此处包含 {1} 条', { 1: String(previewTick.count) }) : ''}</p>
         </div>, document.body,
       )}
     </>

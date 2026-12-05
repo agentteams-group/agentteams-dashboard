@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -39,11 +40,12 @@ export interface PhaseBadgeProps {
 }
 
 export function PhaseBadge({ kind, phase, className }: PhaseBadgeProps) {
+  const { t } = useDashboardLocale();
   const labelMap = PHASE_LABEL_MAPS[kind] as Record<string, string>;
   const classMap = PHASE_CLASS_MAPS[kind] as Record<string, string>;
   return (
     <Badge className={`${classMap[phase] || ''} ${className || ''}`.trim()} variant="secondary">
-      {labelMap[phase] || phase}
+      {labelMap[phase] ? t(labelMap[phase]) : phase}
     </Badge>
   );
 }
@@ -58,6 +60,7 @@ export interface RuntimeBadgeProps {
 }
 
 export function RuntimeBadge({ runtime, className, size = 'default', withTooltip = false }: RuntimeBadgeProps) {
+  const { t } = useDashboardLocale();
   const meta = getRuntimeMeta(runtime);
   const label = RUNTIME_LABELS[runtime] || runtime;
   const sizeClass = size === 'sm' ? 'text-xs px-1.5 py-0 gap-0.5' : 'text-xs';
@@ -74,7 +77,7 @@ export function RuntimeBadge({ runtime, className, size = 'default', withTooltip
     <Tooltip>
       <TooltipTrigger asChild>{badge}</TooltipTrigger>
       <TooltipContent>
-        <p className="text-xs">{meta.description}</p>
+        <p className="text-xs">{t(meta.description)}</p>
       </TooltipContent>
     </Tooltip>
   );

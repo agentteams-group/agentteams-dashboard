@@ -2,6 +2,7 @@
 
 // Manager 详情右侧抽屉——薄 chrome 包装：Sheet 壳（560px / 窄屏全宽，自带关闭键）
 // + ManagerDetailPanel（唯一实现，「团队与Agent」页内联详情复用同一面板，F7 单一数据源）。
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import type { ManagerResponse } from '@/lib/agentteams-api';
 import type { ModelSelectionOption } from '@/lib/model-catalog';
@@ -22,13 +23,14 @@ export type ManagerDrawerProps = {
 
 /** 关闭时整棵子树不挂载（详情查询不在列表页空跑）。 */
 export function ManagerDrawer({ manager, onOpenChange, ...rest }: ManagerDrawerProps) {
+  const { t: translate } = useDashboardLocale();
   if (!manager) return null;
   return (
     <Sheet open onOpenChange={onOpenChange}>
       <SheetContent data-testid="manager-drawer" className="w-full gap-0 overflow-x-hidden p-0 sm:w-[560px] sm:max-w-[560px]">
         <SheetHeader className="sr-only">
-          <SheetTitle>Manager 详情</SheetTitle>
-          <SheetDescription>Manager 详情面板</SheetDescription>
+          <SheetTitle>{translate('Manager 详情')}</SheetTitle>
+          <SheetDescription>{translate('Manager 详情面板')}</SheetDescription>
         </SheetHeader>
         <ManagerDetailPanel key={manager.name} manager={manager} {...rest} />
       </SheetContent>

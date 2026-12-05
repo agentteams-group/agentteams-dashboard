@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useMemo, useRef, useState, forwardRef, useImperativeHandle } from 'react';
 import { TimelinePanel, buildTimelineItems } from './TimelinePanel';
 import type { ScrollPanelHandle } from './ScrollPanel';
@@ -44,6 +45,7 @@ function SystemNoticeItem({
   onRetry: (_notice: ChatSystemNotice) => void;
   onDismiss: (_notice: ChatSystemNotice) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [leftMs, setLeftMs] = useState(() =>
     notice.autoRetry && notice.retryAfterMs ? notice.retryAfterMs : 0
   );
@@ -92,15 +94,15 @@ function SystemNoticeItem({
           disabled={!canRetry}
           onClick={() => onRetry(notice)}
           className="shrink-0 inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-foreground/10 transition-colors"
-          title="重新发送"
+          title={translate('重新发送')}
         >
           <RotateCcw className="w-3 h-3" />
-          重试
+          {translate('重试')}
         </button>
         <button
           onClick={() => onDismiss(notice)}
           className="shrink-0 rounded p-0.5 hover:bg-foreground/10 transition-colors"
-          title="关闭"
+          title={translate('关闭')}
         >
           <X className="w-3 h-3" />
         </button>
@@ -243,6 +245,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
   },
   ref
 ) {
+  const { t: translate } = useDashboardLocale();
   // Workers stream one turn as many Matrix events (placeholder, per-step
   // notices, tool calls, final answer). Coalesce them first so the timeline
   // shows one avatar + one process disclosure per turn instead of a strip of
@@ -305,7 +308,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
     if (isFetchingNextPage) {
       return (
         <div className={`mx-auto flex w-full ${CHAT_COLUMN_CLASS} justify-center px-4 py-2`}>
-          <span className="text-xs text-muted-foreground animate-pulse">正在加载更早的消息...</span>
+          <span className="text-xs text-muted-foreground animate-pulse">{translate('正在加载更早的消息...')}</span>
         </div>
       );
     }
@@ -316,7 +319,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
             onClick={onLoadMore}
             className="text-xs text-muted-foreground hover:text-foreground transition-colors"
           >
-            加载更早消息
+            {translate('加载更早消息')}
           </button>
         </div>
       );
@@ -324,12 +327,12 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
     if (grouped.length > 0) {
       return (
         <div className={`mx-auto flex w-full ${CHAT_COLUMN_CLASS} justify-center px-4 py-2`}>
-          <span className="text-xs text-muted-foreground/60">已经到最早的消息了</span>
+          <span className="text-xs text-muted-foreground/60">{translate('已经到最早的消息了')}</span>
         </div>
       );
     }
     return <div />;
-  }, [isFetchingNextPage, hasNextPage, grouped.length, onLoadMore]);
+  }, [isFetchingNextPage, hasNextPage, grouped.length, onLoadMore, translate]);
 
   // f5-1: self-held inner ref + useImperativeHandle — forwards every
   // ScrollPanelHandle method and adds scrollToEvent over the timeline items.
@@ -374,8 +377,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
             <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
               <MessageSquare className="w-6 h-6 text-muted-foreground/60" />
             </div>
-            <p className="text-sm">还没有消息</p>
-            <p className="text-xs">发送第一条消息开始对话</p>
+            <p className="text-sm">{translate('还没有消息')}</p>
+            <p className="text-xs">{translate('发送第一条消息开始对话')}</p>
           </div>
         }
       />

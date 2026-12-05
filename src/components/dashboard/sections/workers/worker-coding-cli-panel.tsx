@@ -6,6 +6,7 @@
 //   · 502 容器不可达 / 503 非 embedded → 错误横幅
 //   · 403 写拒绝 → 整面板只读
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Check, Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -208,6 +209,7 @@ export function WorkerCodingCliPanel({
   /** 桥模块安装/更新成功后通知父级（抽屉刷新详情）。 */
   onChanged?: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [state, setState] = useState<LoadState>('loading');
   const [items, setItems] = useState<CodingCliProbeItem[]>([]);
   const [loadError, setLoadError] = useState('');
@@ -556,7 +558,7 @@ export function WorkerCodingCliPanel({
     return (
       <div className="flex items-center gap-2 pt-2 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        编码 CLI 加载中…
+        {translate('编码 CLI 加载中…')}
       </div>
     );
   }
@@ -565,7 +567,7 @@ export function WorkerCodingCliPanel({
     return (
       <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
         <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span>该 Worker 的编码 CLI 管理暂不可用，升级 AgentTeams 后自动生效。</span>
+        <span>{translate('该 Worker 的编码 CLI 管理暂不可用，升级 AgentTeams 后自动生效。')}</span>
       </div>
     );
   }
@@ -574,10 +576,10 @@ export function WorkerCodingCliPanel({
     return (
       <div className="flex items-center gap-2 rounded-md border border-red-300 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
         <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="flex-1">加载失败：{loadError}</span>
+        <span className="flex-1">{translate('加载失败：')}{loadError}</span>
         <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void load()}>
           <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-          重试
+          {translate('重试')}
         </Button>
       </div>
     );
@@ -589,15 +591,15 @@ export function WorkerCodingCliPanel({
   return (
     <div className="space-y-2 pt-2">
       <div className="flex items-center justify-between">
-        <p className="text-muted-foreground">编码 CLI（探测 / 安装 / 配置）</p>
+        <p className="text-muted-foreground">{translate('编码 CLI（探测 / 安装 / 配置）')}</p>
         <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void load()}>
           <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-          刷新
+          {translate('刷新')}
         </Button>
       </div>
 
       {readOnly && (
-        <p className="text-xs text-amber-700 dark:text-amber-300">当前角色仅可查看，不能修改编码 CLI。</p>
+        <p className="text-xs text-amber-700 dark:text-amber-300">{translate('当前角色仅可查看，不能修改编码 CLI。')}</p>
       )}
 
       <div className="space-y-1.5">
@@ -612,7 +614,7 @@ export function WorkerCodingCliPanel({
               <button
                 type="button"
                 className="font-mono text-xs"
-                aria-label={`选择 ${CLI_LABEL[cli.id]}`}
+                aria-label={translate('选择 {1}', { 1: String(CLI_LABEL[cli.id]) })}
                 aria-pressed={selected === cli.id}
                 onClick={() => {
                   settingsReqRef.current += 1;
@@ -625,16 +627,16 @@ export function WorkerCodingCliPanel({
                 {CLI_LABEL[cli.id]}
               </button>
               <Badge variant="secondary" className="h-4 px-1 text-xs">
-                {cli.installed ? cli.version || '已安装' : '未安装'}
+                {cli.installed ? cli.version || translate('已安装') : translate('未安装')}
               </Badge>
               {cli.auth_configured && (
                 <Badge variant="secondary" className="h-4 px-1 text-xs">
-                  鉴权已配置
+                  {translate('鉴权已配置')}
                 </Badge>
               )}
               {cli.auth_configured && !cli.installed && (
                 <span className="text-xs text-amber-700 dark:text-amber-300">
-                  容器重建后需重新安装；已保存的鉴权可保留
+                  {translate('容器重建后需重新安装；已保存的鉴权可保留')}
                 </span>
               )}
               <span className="ml-auto flex items-center gap-1">
@@ -645,20 +647,20 @@ export function WorkerCodingCliPanel({
                       size="sm"
                       className="h-6 px-2 text-xs"
                       disabled={busy || readOnly}
-                      aria-label={`编辑 ${CLI_LABEL[cli.id]} 配置`}
+                      aria-label={translate('编辑 {1} 配置', { 1: String(CLI_LABEL[cli.id]) })}
                       onClick={() => void loadSettings(cli.id)}
                     >
-                      编辑配置
+                      {translate('编辑配置')}
                     </Button>
                     <Button
                       variant="ghost"
                       size="sm"
                       className="h-6 px-2 text-xs"
                       disabled={busy || readOnly}
-                      aria-label={`卸载 ${CLI_LABEL[cli.id]}`}
+                      aria-label={translate('卸载 {1}', { 1: String(CLI_LABEL[cli.id]) })}
                       onClick={() => setUninstallTarget(cli.id)}
                     >
-                      卸载
+                      {translate('卸载')}
                     </Button>
                   </>
                 ) : (
@@ -667,10 +669,10 @@ export function WorkerCodingCliPanel({
                     size="sm"
                     className="h-6 px-2 text-xs"
                     disabled={busy || readOnly}
-                    aria-label={`安装 ${CLI_LABEL[cli.id]}`}
+                    aria-label={translate('安装 {1}', { 1: String(CLI_LABEL[cli.id]) })}
                     onClick={() => void runInstall(cli.id, 'install')}
                   >
-                    安装
+                    {translate('安装')}
                   </Button>
                 )}
               </span>
@@ -680,12 +682,12 @@ export function WorkerCodingCliPanel({
       </div>
 
       <div className="flex items-center gap-2">
-        <span className="text-xs text-muted-foreground">安装版本（可选）</span>
+        <span className="text-xs text-muted-foreground">{translate('安装版本（可选）')}</span>
         <Input
           value={versionTag}
           onChange={(e) => setVersionTag(e.target.value)}
           className="h-7 max-w-[10rem] text-xs"
-          placeholder="默认 latest"
+          placeholder={translate('默认 latest')}
           disabled={readOnly}
         />
       </div>
@@ -700,20 +702,20 @@ export function WorkerCodingCliPanel({
       )}
 
       {settingsOpen && !settings && (
-        <p className="text-xs text-muted-foreground">加载 settings…</p>
+        <p className="text-xs text-muted-foreground">{translate('加载 settings…')}</p>
       )}
 
       {settingsOpen && settings && (
         <div className="space-y-1.5 rounded-md border border-border/60 p-2">
           <p className="text-xs text-muted-foreground">{CLI_LABEL[selected]} settings</p>
           <label className="block text-xs text-muted-foreground">
-            模型名
+            {translate('模型名')}
             <Combobox
               value={modelName}
               options={modelAliases}
               onChange={setModelName}
-              placeholder="选择或输入模型别名"
-              ariaLabel="模型名"
+              placeholder={translate('选择或输入模型别名')}
+              ariaLabel={translate('模型名')}
               className="mt-0.5"
               disabled={readOnly}
             />
@@ -723,18 +725,18 @@ export function WorkerCodingCliPanel({
            * min-w-0 + w-full 不横溢，深浅色走主题 token。 */}
           {selected === 'qwen-code' && (
             <div className="min-w-0 space-y-1 rounded-md border border-border/60 bg-muted/20 p-2">
-              <p className="text-xs font-medium">语音（Voice）</p>
+              <p className="text-xs font-medium">{translate('语音（Voice）')}</p>
               <p className="text-xs text-muted-foreground">
-                QwenCode 语音/转写模型（写入顶层 voiceModel）；留空=使用 CLI 默认，从未设置过则不写盘。
+                {translate('QwenCode 语音/转写模型（写入顶层 voiceModel）；留空=使用 CLI 默认，从未设置过则不写盘。')}
               </p>
               <label className="block min-w-0 text-xs text-muted-foreground">
-                语音模型 / Voice model
+                {translate('语音模型 / Voice model')}
                 <Input
                   value={voiceModel}
                   onChange={(e) => setVoiceModel(e.target.value)}
                   className="mt-0.5 h-11 w-full min-w-0 text-sm"
-                  placeholder="留空使用 CLI 默认"
-                  aria-label="语音模型"
+                  placeholder={translate('留空使用 CLI 默认')}
+                  aria-label={translate('语音模型')}
                   disabled={readOnly}
                 />
               </label>
@@ -745,27 +747,27 @@ export function WorkerCodingCliPanel({
             return (
               <label key={key} className="block text-xs text-muted-foreground">
                 {key}
-                {field.has_value ? '（已保存，留空保留）' : ''}
+                {field.has_value ? translate('（已保存，留空保留）') : ''}
                 <Input
                   type="password"
                   value={secrets[key] ?? ''}
                   onChange={(e) => setSecrets((prev) => ({ ...prev, [key]: e.target.value }))}
                   className="mt-0.5 h-7 text-xs"
-                  placeholder={field.has_value ? '已保存' : ''}
+                  placeholder={field.has_value ? translate('已保存') : ''}
                   disabled={readOnly}
                 />
               </label>
             );
           })}
-          <p className="text-xs text-muted-foreground">当前配置（只读）</p>
+          <p className="text-xs text-muted-foreground">{translate('当前配置（只读）')}</p>
           <pre
             className="max-h-40 overflow-auto rounded bg-muted/40 p-2 font-mono text-xs"
-            aria-label="当前配置只读预览"
+            aria-label={translate('当前配置只读预览')}
           >
             {previewJson(settings)}
           </pre>
           <label className="block text-xs text-muted-foreground">
-            可选 JSON 补丁（同键以补丁为准）
+            {translate('可选 JSON 补丁（同键以补丁为准）')}
             <Textarea
               value={jsonPatch}
               onChange={(e) => setJsonPatch(e.target.value)}
@@ -780,17 +782,17 @@ export function WorkerCodingCliPanel({
             disabled={busy || readOnly}
             onClick={() => void saveSettings()}
           >
-            保存配置
+            {translate('保存配置')}
           </Button>
         </div>
       )}
 
       <div className="space-y-1">
         <p className="text-xs text-muted-foreground">
-          场景模板（只写模型名，工具链/MCP 需确认）· 当前 CLI：{CLI_LABEL[selected]}
+          {translate('场景模板（只写模型名，工具链/MCP 需确认）· 当前 CLI：')}{CLI_LABEL[selected]}
         </p>
         {!selectedInstalled && (
-          <p className="text-xs text-muted-foreground">先安装当前 CLI，再套用场景模板</p>
+          <p className="text-xs text-muted-foreground">{translate('先安装当前 CLI，再套用场景模板')}</p>
         )}
         <div className="flex flex-wrap gap-1">
           {CODING_CLI_PRESETS.map((preset) => (
@@ -810,25 +812,25 @@ export function WorkerCodingCliPanel({
 
       {suggestion && (
         <div className="space-y-1 rounded-md border border-border/60 p-2 text-xs">
-          <p className="text-muted-foreground">建议清单（需人工确认，未写入 Worker CR）</p>
+          <p className="text-muted-foreground">{translate('建议清单（需人工确认，未写入 Worker CR）')}</p>
           {suggestion.toolchain.shared_volume && (
-            <p>共享卷：{suggestion.toolchain.shared_volume}</p>
+            <p>{translate('共享卷：')}{suggestion.toolchain.shared_volume}</p>
           )}
           {suggestion.toolchain.install && (
-            <p>工具链：{localizedText(suggestion.toolchain.install)}</p>
+            <p>{translate('工具链：')}{localizedText(suggestion.toolchain.install)}</p>
           )}
           {suggestion.toolchain.env && Object.keys(suggestion.toolchain.env).length > 0 && (
-            <p>环境变量：{Object.keys(suggestion.toolchain.env).join(', ')}</p>
+            <p>{translate('环境变量：')}{Object.keys(suggestion.toolchain.env).join(', ')}</p>
           )}
           {suggestion.toolchain.note && (
-            <p>工具链说明：{localizedText(suggestion.toolchain.note)}</p>
+            <p>{translate('工具链说明：')}{localizedText(suggestion.toolchain.note)}</p>
           )}
           {suggestion.mcp.suggested.length > 0 && (
             <p>MCP：{suggestion.mcp.suggested.join('；')}</p>
           )}
-          {suggestion.artifacts?.note && <p>产物：{suggestion.artifacts.note}</p>}
+          {suggestion.artifacts?.note && <p>{translate('产物：')}{suggestion.artifacts.note}</p>}
           {suggestion.arch_note && (
-            <p>架构注意：{localizedText(suggestion.arch_note)}</p>
+            <p>{translate('架构注意：')}{localizedText(suggestion.arch_note)}</p>
           )}
         </div>
       )}
@@ -858,13 +860,13 @@ export function WorkerCodingCliPanel({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>确认卸载</AlertDialogTitle>
+            <AlertDialogTitle>{translate('确认卸载')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {`将从该 Worker 容器卸载 ${uninstallTarget ? CLI_LABEL[uninstallTarget] : ''}。安装状态会丢失，已保存的鉴权可保留。`}
+              {translate('将从该 Worker 容器卸载 {1}。安装状态会丢失，已保存的鉴权可保留。', { 1: String(uninstallTarget ? CLI_LABEL[uninstallTarget] : '') })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>取消</AlertDialogCancel>
+            <AlertDialogCancel disabled={busy}>{translate('取消')}</AlertDialogCancel>
             <AlertDialogAction
               disabled={busy}
               onClick={() => {
@@ -874,7 +876,7 @@ export function WorkerCodingCliPanel({
                 void runInstall(cli, 'uninstall');
               }}
             >
-              确认卸载
+              {translate('确认卸载')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
