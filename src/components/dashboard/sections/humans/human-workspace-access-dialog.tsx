@@ -1,6 +1,6 @@
 'use client';
 
-import { useDashboardLocale } from '@/lib/dashboard-locale';
+import { useDashboardLocale, type DashboardTranslator } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { DoorOpen, FolderOpen, Plus, Trash2, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -48,24 +48,24 @@ function modeLabel(mode: AccessMode): string {
   return '无权限';
 }
 
-function issueText(issue: AccessIssue): string {
+function issueText(issue: AccessIssue, translate: DashboardTranslator): string {
   switch (issue.kind) {
     case 'bad_path':
-      return `路径非法：${issue.detail ?? ''}`;
+      return translate('路径非法：{1}', { 1: issue.detail ?? '' });
     case 'bad_mode':
-      return `模式越界：${issue.detail ?? ''}（此列表允许 ${issue.list === 'grants' ? 'read / readwrite' : 'none / read'}）`;
+      return translate('模式越界：{1}（此列表允许 {2}）', { 1: issue.detail ?? '', 2: issue.list === 'grants' ? 'read / readwrite' : 'none / read' });
     case 'dup_team':
-      return '同一团队在列表中重复';
+      return translate('同一团队在列表中重复');
     case 'unknown_team':
-      return `团队不存在：${issue.detail ?? ''}`;
+      return translate('团队不存在：{1}', { 1: issue.detail ?? '' });
     case 'empty_team':
-      return '团队不可为空';
+      return translate('团队不可为空');
     case 'no_paths':
-      return '至少需要一条路径';
+      return translate('至少需要一条路径');
     case 'too_many_rules':
-      return `每列表至多 ${MAX_RULES_PER_LIST} 条规则（当前 ${issue.detail ?? ''}）`;
+      return translate('每列表至多 {1} 条规则（当前 {2}）', { 1: MAX_RULES_PER_LIST, 2: issue.detail ?? '' });
     case 'too_many_paths':
-      return `每规则至多 ${MAX_PATHS_PER_RULE} 条路径（当前 ${issue.detail ?? ''}）`;
+      return translate('每规则至多 {1} 条路径（当前 {2}）', { 1: MAX_PATHS_PER_RULE, 2: issue.detail ?? '' });
   }
 }
 
@@ -191,7 +191,7 @@ function PathChips({
       </div>
       {hint && (
         <p role="alert" className="text-xs text-destructive">
-          {hint}
+          {translate(hint)}
         </p>
       )}
       {atLimit && (
@@ -277,7 +277,7 @@ function RuleRow({
           <SelectContent>
             {modes.map((mode) => (
               <SelectItem key={mode} value={mode}>
-                {modeLabel(mode)}
+                {translate(modeLabel(mode))}
               </SelectItem>
             ))}
           </SelectContent>
@@ -303,7 +303,7 @@ function RuleRow({
         <div className="space-y-0.5">
           {issues.map((issue, index) => (
             <p key={index} className="text-xs text-destructive">
-              {issueText(issue)}
+              {issueText(issue, translate)}
             </p>
           ))}
         </div>
@@ -379,7 +379,7 @@ export function HumanWorkspaceAccessDialog({
         setWarning('已提交保存，但控制器未回读 workspaceAccess（旧版本不支持或新版本不回显），请核对控制器版本。');
       }
     } catch (err) {
-      const prefix = err instanceof ApiError && err.status === 403 ? '403 无权限：' : '保存失败：';
+      const prefix = err instanceof ApiError && err.status === 403 ? translate('403 无权限：') : translate('保存失败：');
       setError(`${prefix}${formatErrorMessage(err)}`);
     } finally {
       setBusy(false);
@@ -418,7 +418,7 @@ export function HumanWorkspaceAccessDialog({
         ))}
         {listIssues(list).map((issue, index) => (
           <p key={index} className="text-xs text-destructive">
-            {issueText(issue)}
+            {issueText(issue, translate)}
           </p>
         ))}
         <Button
@@ -460,12 +460,12 @@ export function HumanWorkspaceAccessDialog({
           )}
           {error && (
             <p role="alert" className="break-words rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
-              {error}
+              {translate(error)}
             </p>
           )}
           {warning && (
             <p role="status" className="break-words rounded-md border border-status-waiting/30 bg-status-waiting/5 p-2 text-xs text-status-waiting">
-              {warning}
+              {translate(warning)}
             </p>
           )}
 

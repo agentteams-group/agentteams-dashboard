@@ -406,7 +406,7 @@ export function WorkersSection() {
       }
       specUpdated = true;
     } catch (err) {
-      specError = err instanceof Error ? err.message : 'spec.skills 更新失败';
+      specError = err instanceof Error ? err.message : translate('spec.skills 更新失败');
     }
 
     if (!specUpdated) {
@@ -604,7 +604,7 @@ export function WorkersSection() {
           closeEdit();
           if (envChanged) toast.info(translate('环境变量已保存；托管容器将重建，非托管 Worker 需手动更新进程环境。'));
           if (editForm.model?.trim() && editForm.model !== editWorker.model) {
-            toast.info(runtimeModelUpdateMessage(editForm.runtime ?? editWorker.runtime));
+            toast.info(translate(runtimeModelUpdateMessage(editForm.runtime ?? editWorker.runtime)));
           }
           const skills = editForm.skills;
           if (skills?.length) {
@@ -640,9 +640,9 @@ export function WorkersSection() {
         },
       });
     } catch {
-      setConfigError('JSON 格式无效，请检查输入');
+      setConfigError(translate('JSON 格式无效，请检查输入'));
     }
-  }, [configText, createWorker]);
+  }, [configText, createWorker, translate]);
 
   if (isError && !isConnected) {
     return <ApiErrorState />;
@@ -665,10 +665,10 @@ export function WorkersSection() {
               ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200'
               : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200';
           const title = syncingSkills.restarted
-            ? `Worker "${syncingSkills.workerName}" 技能安装完成`
+            ? translate('Worker "{1}" 技能安装完成', { 1: syncingSkills.workerName })
             : isPartial
-              ? `Worker "${syncingSkills.workerName}" 技能文件已上传，但 spec.skills 更新失败`
-              : `正在为 Worker "${syncingSkills.workerName}" 安装技能...`;
+              ? translate('Worker "{1}" 技能文件已上传，但 spec.skills 更新失败', { 1: syncingSkills.workerName })
+              : translate('正在为 Worker "{1}" 安装技能...', { 1: syncingSkills.workerName });
           return (
             <div className={`rounded-md border p-3 text-sm ${tone}`}>
               <div className="flex items-center gap-2">
@@ -754,7 +754,7 @@ export function WorkersSection() {
                 <SelectContent>
                   {SORT_OPTIONS.map((opt) => (
                     <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
+                      {translate(opt.label)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -787,7 +787,7 @@ export function WorkersSection() {
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                  {label}
+                  {translate(label)}
                 </button>
               ))}
             </div>

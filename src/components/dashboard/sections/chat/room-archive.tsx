@@ -74,7 +74,7 @@ function RoomActionConfirm({ trigger, title, description, action, destructive, o
         <Button type="button" variant={destructive ? 'destructive' : 'default'} size="sm" onClick={() => {
           setOpen(false);
           onConfirm();
-        }}>{action}</Button>
+        }}>{translate(action)}</Button>
       </div>
     </PopoverContent>
   </Popover>;
@@ -106,7 +106,7 @@ export function TaskArchiveAction({ title, active = false, resolveRooms }: { tit
       action="确认归档"
       onConfirm={() => void archive()}
     />
-    {error && <span role="alert" className="text-xs text-destructive">{error}</span>}
+    {error && <span role="alert" className="text-xs text-destructive">{translate(error)}</span>}
   </span>;
 }
 

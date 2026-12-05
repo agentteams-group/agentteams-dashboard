@@ -116,8 +116,8 @@ export function WorkerApprovalControl({ workerName }: { workerName: string }) {
                     <ApprovalLevelIcon lv={lv} size={17} color={APPROVAL_COLOR[lv]} />
                   </div>
                   <div className="min-w-0 text-xs leading-snug">
-                    <div className="text-xs font-bold">{APPROVAL_CARD_LABEL[lv]}</div>
-                    <div className="text-muted-foreground">{APPROVAL_DESC[lv]}</div>
+                    <div className="text-xs font-bold">{translate(APPROVAL_CARD_LABEL[lv])}</div>
+                    <div className="text-muted-foreground">{translate(APPROVAL_DESC[lv])}</div>
                   </div>
                 </div>
               );
@@ -137,7 +137,7 @@ export function WorkerApprovalControl({ workerName }: { workerName: string }) {
                 }}
               >
                 {saving ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
-                {translate('应用:')} {APPROVAL_CARD_LABEL[effective]}
+                {translate('应用:')} {translate(APPROVAL_CARD_LABEL[effective])}
               </Button>
             ) : (
               <span className="text-xs text-muted-foreground/60">{translate('无变更')}</span>

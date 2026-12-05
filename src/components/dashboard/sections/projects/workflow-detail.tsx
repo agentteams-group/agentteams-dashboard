@@ -79,7 +79,7 @@ export function WorkflowDetail({
         onSuccess: () => {
           setPauseOpen(false);
           setPauseReason('');
-          toast.success(translate('项目已暂停'), { description: '团队已收到暂停通知' });
+          toast.success(translate('项目已暂停'), { description: translate('团队已收到暂停通知') });
         },
         onError: (err) => toastMutationError('暂停', err),
       },
@@ -90,7 +90,7 @@ export function WorkflowDetail({
     resumeMutation.mutate(
       { projectId, teamId: mutationTeamId },
       {
-        onSuccess: () => toast.success(translate('项目已恢复'), { description: '任务继续执行' }),
+        onSuccess: () => toast.success(translate('项目已恢复'), { description: translate('任务继续执行') }),
         onError: (err) => toastMutationError('恢复', err),
       },
     );
@@ -101,7 +101,7 @@ export function WorkflowDetail({
     try {
       const parsed = JSON.parse(replanText.trim());
       if (!Array.isArray(parsed)) {
-        throw new Error('必须是 tasks 数组（JSON）');
+        throw new Error(translate('必须是 tasks 数组（JSON）'));
       }
       tasks = parsed;
     } catch (parseErr) {
@@ -116,7 +116,7 @@ export function WorkflowDetail({
         onSuccess: () => {
           setReplanOpen(false);
           setReplanText('');
-          toast.success(translate('项目已重规划'), { description: '新 DAG 已生效' });
+          toast.success(translate('项目已重规划'), { description: translate('新 DAG 已生效') });
         },
         onError: (err) => toastMutationError('重规划', err),
       },
@@ -367,7 +367,7 @@ export function WorkflowDetail({
             <p className="text-amber-700 dark:text-amber-400">
               {translate('暂停来源：')}
               {wf.loop.pause_sources
-                .map((source) => (source === 'user' ? '人工' : source === 'project' ? '项目' : source))
+                .map((source) => (source === 'user' ? translate('人工') : source === 'project' ? translate('项目') : source))
                 .join('、')}
             </p>
           )}

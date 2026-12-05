@@ -138,11 +138,11 @@ function MessageTime({ timestamp }: { timestamp: number }) {
 function WorkflowNoticeRow({ notice, sender, timestamp }: { notice: WorkflowNotice; sender: string; timestamp: number }) {
   const { t: translate } = useDashboardLocale();
   const Icon = notice.attention ? AlertTriangle : notice.kind === 'artifact' ? Paperclip : notice.kind === 'submitted' ? Check : ListChecks;
-  return <div role="note" aria-label={notice.title} data-workflow-notice={notice.kind} className="mx-9 my-2 max-w-xl rounded-lg border border-border/50 bg-muted/20 px-3 py-2.5">
+  return <div role="note" aria-label={translate(notice.title)} data-workflow-notice={notice.kind} className="mx-9 my-2 max-w-xl rounded-lg border border-border/50 bg-muted/20 px-3 py-2.5">
     <div className="flex items-start gap-2">
       <Icon aria-hidden="true" className={notice.attention ? 'mt-0.5 size-3.5 shrink-0 text-status-waiting' : 'mt-0.5 size-3.5 shrink-0 text-muted-foreground'} />
       <div className="min-w-0 flex-1 space-y-1">
-        <p className="text-xs font-medium text-foreground">{notice.title}</p>
+        <p className="text-xs font-medium text-foreground">{translate(notice.title)}</p>
         {notice.subject && <p className="text-sm leading-5 text-foreground/85">{notice.subject}</p>}
         {notice.description && <p className="text-xs leading-5 text-muted-foreground">{notice.description}</p>}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground/70">
@@ -612,7 +612,7 @@ export function MessageBubble({
                 className="w-full min-w-[280px] resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
               />
               {editError && (
-                <span className="text-xs text-red-500">{editError}</span>
+                <span className="text-xs text-red-500">{translate(editError)}</span>
               )}
               <div className="flex items-center gap-1.5">
                 <Button size="sm" className="h-6 px-2 text-xs" onClick={submitEdit}>

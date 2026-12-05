@@ -11,6 +11,7 @@
 // 两个框都复用项目已有的 Combobox（可搜索 + 可自由输入），不另造选择器。
 
 import { useId } from 'react';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Combobox } from '@/components/ui/combobox';
 import { Label } from '@/components/ui/label';
 
@@ -79,6 +80,7 @@ export function ModelPicker({
   providerAriaLabel = '模型连接',
   modelAriaLabel = '模型',
 }: ModelPickerProps) {
+  const { t: translate } = useDashboardLocale();
   const providerId = useId();
   const modelId = useId();
 
@@ -114,7 +116,7 @@ export function ModelPicker({
   return (
     <div className="min-w-0 space-y-2">
       <div className="min-w-0 space-y-1">
-        <Label htmlFor={providerId}>{providerLabel}</Label>
+        <Label htmlFor={providerId}>{translate(providerLabel)}</Label>
         <Combobox
           allowCustom={!requireProvider}
           id={providerId}
@@ -122,22 +124,22 @@ export function ModelPicker({
           value={providerDisplay}
           options={providerOptions}
           onChange={handleProviderChange}
-          placeholder={providerPlaceholder}
+          placeholder={translate(providerPlaceholder)}
           disabled={disabled}
-          ariaLabel={providerAriaLabel}
+          ariaLabel={translate(providerAriaLabel)}
         />
       </div>
       <div className="min-w-0 space-y-1">
-        <Label htmlFor={modelId}>{modelLabel}</Label>
+        <Label htmlFor={modelId}>{translate(modelLabel)}</Label>
         <Combobox
           id={modelId}
           className="w-full min-w-0"
           value={model}
           options={modelOptions}
           onChange={(next) => onChange(currentProvider, next)}
-          placeholder={modelPlaceholder}
+          placeholder={translate(modelPlaceholder)}
           disabled={disabled}
-          ariaLabel={modelAriaLabel}
+          ariaLabel={translate(modelAriaLabel)}
         />
       </div>
     </div>

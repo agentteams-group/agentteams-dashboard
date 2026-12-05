@@ -156,7 +156,7 @@ export function McpServerDialog({
             <div className="space-y-2">
               <Label htmlFor="name">{translate('服务器名称')}</Label>
               <Input id="name" {...register('name', { required: '请输入服务器名称' })} disabled />
-              {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
+              {errors.name && <p className="text-sm text-destructive">{translate(String(errors.name.message))}</p>}
             </div>
           ) : (
             <div className="space-y-2">
@@ -172,7 +172,7 @@ export function McpServerDialog({
                 })}
                 placeholder="my-mcp-server"
               />
-              {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
+              {errors.name && <p className="text-sm text-destructive">{translate(String(errors.name.message))}</p>}
             </div>
           )}
 
@@ -191,7 +191,7 @@ export function McpServerDialog({
                 <SelectContent>
                   {TYPE_OPTIONS.map((opt) => (
                     <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
+                      {translate(opt.label)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -240,11 +240,11 @@ export function McpServerDialog({
                 {translate('测试')}
               </Button>
             </div>
-            {errors.url && <p className="text-sm text-destructive">{errors.url.message}</p>}
+            {errors.url && <p className="text-sm text-destructive">{translate(String(errors.url.message))}</p>}
             {testResult && (
               <div className={`flex items-center gap-2 text-xs p-2 rounded ${testResult.success ? 'bg-emerald-500/10 text-emerald-600' : 'bg-destructive/10 text-destructive'}`}>
                 {testResult.success ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <XCircle className="w-3.5 h-3.5 shrink-0" />}
-                <span>{testResult.message}</span>
+                <span>{translate(testResult.message)}</span>
                 {testResult.latencyMs != null && <span className="text-muted-foreground">({testResult.latencyMs}ms)</span>}
               </div>
             )}
@@ -267,7 +267,7 @@ export function McpServerDialog({
               <SelectContent>
                 {TRANSPORT_OPTIONS.map((opt) => (
                   <SelectItem key={opt.value} value={opt.value}>
-                    {opt.label}
+                    {translate(opt.label)}
                   </SelectItem>
                 ))}
               </SelectContent>

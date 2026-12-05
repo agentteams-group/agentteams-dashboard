@@ -71,10 +71,11 @@ export function DialogShell({
 }
 
 function ErrorLine({ text }: { text: string }) {
+  const { t: translate } = useDashboardLocale();
   if (!text) return null;
   return (
     <p role="alert" className="text-xs text-destructive">
-      {text}
+      {translate(text)}
     </p>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ListTodo } from 'lucide-react';
 import type { BoardTask, TaskStatus } from '@/hooks/use-task-board';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { mainTasks, subtasksOf } from '@/lib/task-hierarchy';
 import type { RoomTaskData } from './RoomTasksPanel';
@@ -44,6 +45,7 @@ export function RoomTaskActivity({ roomId, managedTeam, managedTeamLabel, platfo
   panelOpen: boolean;
   onFlightCountChange: (_count: number) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const confirmations = useHitlInboxStore(state => state.confirmations);
   const [enteredAt] = useState(Date.now);
   const [notices, setNotices] = useState<TaskNotice[]>([]);
@@ -157,7 +159,7 @@ export function RoomTaskActivity({ roomId, managedTeam, managedTeamLabel, platfo
       {notices.map(notice => <div key={notice.key} className="flex w-max max-w-full items-start gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs shadow-md">
         <ListTodo className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <div className="min-w-0">
-          <p className="font-medium">{notice.label}</p>
+          <p className="font-medium">{translate(notice.label)}</p>
           <p className="truncate text-muted-foreground" title={notice.title}>{notice.title}</p>
         </div>
       </div>)}

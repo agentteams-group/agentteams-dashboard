@@ -287,7 +287,7 @@ export function TeamCreateDialog({
                     <SelectContent>
                       {RUNTIME_OPTIONS.map((option) => (
                         <SelectItem key={option.value} value={option.value}>
-                          {option.label}
+                          {translate(option.label)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -329,7 +329,7 @@ export function TeamCreateDialog({
                     rows={2}
                   />
                 </div>
-                {nwError && <p className="text-xs text-red-600 dark:text-red-400">{nwError}</p>}
+                {nwError && <p className="text-xs text-red-600 dark:text-red-400">{translate(nwError)}</p>}
                 <Button
                   type="button"
                   size="sm"

@@ -104,7 +104,7 @@ export function AvatarEditor({ kind, name, onClose }: {
           {catalog.series.map(item => {
             const symbol = animeSeriesIcons[item.id];
             return <Button key={item.id} size="sm" className={symbol ? 'w-8 px-0' : undefined} variant={series === item.id ? 'outline' : 'ghost'}
-              aria-label={symbol?.label} title={symbol?.label} aria-pressed={series === item.id} disabled={pending} onClick={() => setSeries(item.id)}>
+              aria-label={symbol ? translate(symbol.label) : undefined} title={symbol ? translate(symbol.label) : undefined} aria-pressed={series === item.id} disabled={pending} onClick={() => setSeries(item.id)}>
               {symbol ? <span aria-hidden="true">{symbol.icon}</span> : item.label}
             </Button>;
           })}
@@ -118,7 +118,7 @@ export function AvatarEditor({ kind, name, onClose }: {
             </button>
           ))}
         </div>
-        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+        {error && <p role="alert" className="text-xs text-destructive">{translate(error)}</p>}
         <DialogFooter>
           <Button type="button" variant="outline" disabled={pending} onClick={onClose}>{translate('取消')}</Button>
           <Button type="button" disabled={pending || (!upload && !preset)} onClick={() => void save()}>{pending ? translate('保存中…') : translate('保存头像')}</Button>

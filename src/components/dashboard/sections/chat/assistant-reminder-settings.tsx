@@ -80,7 +80,7 @@ export function AssistantReminderSettings({ team, manager, roomId }: { team?: st
     <PopoverTrigger asChild><Button size="sm" variant="ghost" aria-label={translate('提醒设置')} title={translate('提醒设置')}><BellRing className="size-4" /><span className="hidden lg:inline">{translate('提醒')}</span></Button></PopoverTrigger>
     <PopoverContent align="end" className="w-80 space-y-4">
       <div><h3 className="font-medium">{translate('助手提醒')}</h3><p className="mt-1 text-sm text-muted-foreground">{team ? translate('Leader 会结合团队职责、近期任务和对话，在有值得跟进的变化时主动提醒你。') : translate('定时检查你关注的内容，有新信息才在这个会话提醒你。')}</p></div>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{translate(error)}</p>}
       {view ? <>
         <div className="flex items-center justify-between"><label htmlFor={`${id}-enabled`} className="text-sm">{translate('定时提醒')}</label><Switch id={`${id}-enabled`} checked={enabled} onCheckedChange={setEnabled} disabled={saving} /></div>
         <div className="space-y-2"><label htmlFor={`${id}-minutes`} className="text-sm">{translate('提醒间隔（分钟）')}</label><Input id={`${id}-minutes`} type="number" min={0.5} max={525600} step="any" value={minutes} onChange={event => setMinutes(event.target.value)} disabled={saving || !enabled} /></div>

@@ -199,7 +199,7 @@ export function ThemeTab() {
     const id = slugifyThemeId(`my-theme`, taken);
     const themeDef: ThemeDefinition = {
       id,
-      name: '我的主题',
+      name: translate('我的主题'),
       base,
       variables: { ...(base === 'dark' ? DARK_PRESET : LIGHT_PRESET) },
       radius: 0.625,
@@ -474,7 +474,7 @@ function ThemeEditor({
               className="text-xs"
               onClick={() => applyPreset(preset.variables)}
             >
-              {preset.label}
+              {translate(preset.label)}
             </Button>
           ))}
         </div>
@@ -562,7 +562,7 @@ function ThemeEditor({
                 }`}
               >
                 {icon}
-                <span>{label}</span>
+                <span>{translate(label)}</span>
               </button>
             ))}
           </div>

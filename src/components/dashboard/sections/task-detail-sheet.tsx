@@ -220,12 +220,12 @@ export function TaskDependencies({ task, tasks, project, showSingleTask = false 
   const selected = tasks.find(item => item.runId === selectedId) ?? task;
   const graphTitle = showSingleTask ? '任务依赖图' : '项目任务分工与依赖';
   return (
-    <section className="space-y-2"><h4 className="text-xs font-medium">{showSingleTask || !children.length ? graphTitle : translate('子任务分工与依赖')}</h4>
+    <section className="space-y-2"><h4 className="text-xs font-medium">{showSingleTask || !children.length ? translate(graphTitle) : translate('子任务分工与依赖')}</h4>
       {dag && dag.nodes.length > 0 ? <>
-        {!children.length && project && <section aria-label={translate('项目整体进度')} className="rounded-lg bg-muted/40 px-3 py-2 text-center text-xs"><p className="truncate font-medium" title={project.name}>{project.name}</p><p className="mt-1 text-muted-foreground">{translate('项目')}{PROJECT_STATUS_LABEL[project.status] ?? translate('状态待同步')} {translate('· 已完成')} {dag.nodes.filter(node => node.status === 'completed').length}/{dag.nodes.length}</p></section>}
+        {!children.length && project && <section aria-label={translate('项目整体进度')} className="rounded-lg bg-muted/40 px-3 py-2 text-center text-xs"><p className="truncate font-medium" title={project.name}>{project.name}</p><p className="mt-1 text-muted-foreground">{translate('项目')}{translate(PROJECT_STATUS_LABEL[project.status] ?? '状态待同步')} {translate('· 已完成')} {dag.nodes.filter(node => node.status === 'completed').length}/{dag.nodes.length}</p></section>}
         {dag.nodes.length > 1 && <p className="text-xs text-muted-foreground">{children.length ? translate('顶部为主任务；下方展示子任务及其前置依赖。') : translate('连线表示前置依赖，不是父子任务；前置任务完成后，下游任务才能开始。')}</p>}
         <div className="max-h-[32rem] overflow-auto rounded-xl border border-border/70 bg-muted/35 p-3 [&>svg]:mx-auto">
-          <ProjectDagSvg dag={dag} nodeColors={DAG_NODE_FILL} neutral colorByStatus nodeWidth={172} nodeHeight={48} gapY={88} title={graphTitle} currentNodeId={task.runId} selectedNodeId={selectedId} onNodeClick={setSelectedId} />
+          <ProjectDagSvg dag={dag} nodeColors={DAG_NODE_FILL} neutral colorByStatus nodeWidth={172} nodeHeight={48} gapY={88} title={translate(graphTitle)} currentNodeId={task.runId} selectedNodeId={selectedId} onNodeClick={setSelectedId} />
         </div>
         <div className="space-y-1.5 rounded-lg border border-border/70 bg-card px-3 py-2.5 text-xs"><p className="font-medium">{translate('所选任务：')}{selected.title}</p><div className="flex flex-wrap items-center gap-2 text-muted-foreground"><span>{selected.assignedTo || (subtasksOf(selected, tasks).length ? translate('团队 Leader 协调') : translate('未分配'))}</span><StatusBadge status={selected.status} progress={subtaskProgress(selected, tasks)} /></div></div>
       </> : <p className="text-xs text-muted-foreground">{translate('该任务暂无项目分工信息')}</p>}

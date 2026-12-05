@@ -157,7 +157,7 @@ export function WelcomeSteps({ visible }: { visible: boolean }) {
                 <div className="flex items-start justify-between gap-1">
                   <p className="text-xs font-medium flex items-center gap-1.5">
                     <Icon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-                    <span className={isDone ? 'line-through text-muted-foreground' : ''}>{step.title}</span>
+                    <span className={isDone ? 'line-through text-muted-foreground' : ''}>{translate(step.title)}</span>
                   </p>
                   <button
                     onClick={() => toggleStep(idx)}
@@ -173,7 +173,7 @@ export function WelcomeSteps({ visible }: { visible: boolean }) {
                   </button>
                 </div>
 
-                <p className="text-xs text-muted-foreground">{step.hint}</p>
+                <p className="text-xs text-muted-foreground">{translate(step.hint)}</p>
 
                 <div className="flex items-center gap-2 pt-1">
                   <Button
@@ -185,7 +185,7 @@ export function WelcomeSteps({ visible }: { visible: boolean }) {
                       setActive(step.go);
                     }}
                   >
-                    {isDone ? translate('再次前往') : step.goLabel}
+                    {isDone ? translate('再次前往') : translate(step.goLabel)}
                   </Button>
                   {isDone && (
                     <span className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">

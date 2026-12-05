@@ -24,7 +24,7 @@ export function ResourceListMenu({ label, disabled, items }: {
         {items.map((item) => (
           <DropdownMenuItem key={item.label} onSelect={item.onSelect} disabled={item.disabled}
             variant={item.destructive ? 'destructive' : 'default'}>
-            {item.label}
+            {translate(item.label)}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

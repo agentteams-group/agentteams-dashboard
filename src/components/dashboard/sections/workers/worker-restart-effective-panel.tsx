@@ -106,7 +106,7 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
       } else {
         setMessage({
           kind: 'ok',
-          text: `重启完成（phase=${result.phase || 'unknown'}），运行时配置已生效`,
+          text: translate('重启完成（phase={1}），运行时配置已生效', { 1: result.phase || 'unknown' }),
         });
       }
     } catch (err) {
@@ -178,7 +178,7 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
               needsRestart ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'
             }
           >
-            {APPLIED_LABEL[config.applied] ?? config.applied}
+            {translate(APPLIED_LABEL[config.applied] ?? config.applied)}
           </span>
           <Button
             variant="ghost"
@@ -244,7 +244,7 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
                 : 'text-red-600 dark:text-red-400'
           }`}
         >
-          {message.text}
+          {translate(message.text)}
         </p>
       )}
     </div>

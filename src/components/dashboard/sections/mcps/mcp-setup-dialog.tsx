@@ -32,9 +32,9 @@ export function McpSetupDialog({ open, onOpenChange, server, onSaved }: { open: 
   useEffect(() => {
     if (!open) return;
     let active = true;
-    mcpManagementApi.capabilities().then((result) => { if (active) setGateway(result.gateway); }).catch((e) => { if (active) setError(e instanceof Error ? e.message : '网关管理暂不可用。'); });
+    mcpManagementApi.capabilities().then((result) => { if (active) setGateway(result.gateway); }).catch((e) => { if (active) setError(e instanceof Error ? e.message : translate('网关管理暂不可用。')); });
     return () => { active = false; };
-  }, [open]);
+  }, [open, translate]);
 
   async function saveAndVerify() {
     const input = { name, description, connection };
@@ -47,19 +47,19 @@ export function McpSetupDialog({ open, onOpenChange, server, onSaved }: { open: 
       let result = await mcpManagementApi.verify(record.name);
       for (const delay of [2000, 4000, 8000, 12000]) {
         if (result.success || !/HTTP (401|403|404|405|503)/.test(result.message)) break;
-        setVerification({ ...result, message: '网关配置正在生效，稍候自动重试…' });
+        setVerification({ ...result, message: translate('网关配置正在生效，稍候自动重试…') });
         await new Promise((resolve) => setTimeout(resolve, delay));
         result = await mcpManagementApi.verify(record.name);
       }
       setVerification(result);
-    } catch (e) { setError(e instanceof Error ? e.message : '服务接入失败。'); }
+    } catch (e) { setError(e instanceof Error ? e.message : translate('服务接入失败。')); }
     finally { setBusy(false); }
   }
   async function retry() {
     if (!saved) { setStep(1); return; }
     setBusy(true); setError('');
     try { setVerification(await mcpManagementApi.verify(saved.name)); }
-    catch (e) { setError(e instanceof Error ? e.message : '验证失败。'); }
+    catch (e) { setError(e instanceof Error ? e.message : translate('验证失败。')); }
     finally { setBusy(false); }
   }
   function choose(kind: McpKind) {
@@ -69,7 +69,7 @@ export function McpSetupDialog({ open, onOpenChange, server, onSaved }: { open: 
   return <Dialog open={open} onOpenChange={(value) => { if (!busy) onOpenChange(value); }}><DialogContent className="gap-0 p-0 sm:max-w-3xl">
     <DialogHeader className="px-6 pb-5 pt-6"><DialogTitle>{server ? translate('编辑 {1}', { 1: String(server.name) }) : translate('接入 MCP')}</DialogTitle><DialogDescription>{translate('让 Agent 通过网关使用外部工具，凭证由网关统一管理。')}</DialogDescription></DialogHeader>
     <ol aria-label={translate('接入步骤')} className="grid grid-cols-3 border-y bg-muted/25 px-6 py-3">
-      {['选择类型', '配置服务', '验证并启用'].map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined} className={`flex items-center gap-2 text-xs ${step === index ? 'font-medium text-foreground' : 'text-muted-foreground'}`}><span className={`flex size-6 shrink-0 items-center justify-center rounded-full ${step >= index ? 'bg-foreground text-background' : 'border bg-background'}`}>{step > index ? <Check className="size-3.5" /> : index + 1}</span>{label}</li>)}
+      {['选择类型', '配置服务', '验证并启用'].map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined} className={`flex items-center gap-2 text-xs ${step === index ? 'font-medium text-foreground' : 'text-muted-foreground'}`}><span className={`flex size-6 shrink-0 items-center justify-center rounded-full ${step >= index ? 'bg-foreground text-background' : 'border bg-background'}`}>{step > index ? <Check className="size-3.5" /> : index + 1}</span>{translate(label)}</li>)}
     </ol>
     <div className="max-h-[60dvh] overflow-y-auto px-6 py-6">
       {step === 0 && <div className="space-y-3"><p className="pb-1 text-sm text-muted-foreground">{translate('你想接入哪种服务？')}</p>{choices.map(({ kind, icon: Icon, description: text }) => <button key={kind} type="button" aria-pressed={connection.kind === kind} onClick={() => choose(kind)} className={`flex w-full items-center gap-4 rounded-xl border p-4 text-left transition-colors ${connection.kind === kind ? 'border-foreground bg-muted/40 ring-1 ring-foreground' : 'hover:border-muted-foreground/50 hover:bg-muted/20'}`}><span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted"><Icon className="size-5 text-muted-foreground" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">{MCP_KIND_LABELS[kind]}</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{text}</span></span><span className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${connection.kind === kind ? 'border-foreground bg-foreground' : ''}`}>{connection.kind === kind && <Check className="size-3 text-background" />}</span></button>)}<p className="pt-2 text-xs text-muted-foreground">{translate('已有网关地址可从列表右上角的更多菜单登记。')}</p></div>}

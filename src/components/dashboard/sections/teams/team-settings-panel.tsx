@@ -236,7 +236,7 @@ export function TeamSettingsPanel({
       toast.warning(translate('团队 {1} 已删除（房间历史与容器状态不随之恢复）', { 1: String(team.name) }), {
         duration: 6000,
         action: {
-          label: '撤销（按快照重建）',
+          label: translate('撤销（按快照重建）'),
           onClick: () => {
             createTeam.mutate(snapshot, {
               onSuccess: () => {
@@ -356,14 +356,14 @@ export function TeamSettingsPanel({
               <div role="status" className="space-y-1 rounded-md border border-status-waiting/30 bg-status-waiting/10 p-2">
                 {notices.map((notice) => (
                   <p key={notice} className="text-xs text-status-waiting">
-                    {notice}
+                    {translate(notice)}
                   </p>
                 ))}
               </div>
             )}
             {error && (
               <p role="alert" className="text-xs text-destructive">
-                {error}
+                {translate(error)}
               </p>
             )}
             </div>
