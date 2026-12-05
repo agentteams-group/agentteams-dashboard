@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import { NextRequest } from 'next/server';
 import { getAuthToken, getControllerUrl, proxyToAgentTeams } from '@/app/api/agentteams/proxy-helper';
 
@@ -35,14 +36,14 @@ async function postWorkerAction(
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) {
-      return { ok: false, status: res.status, error: `${action} 失败 HTTP ${res.status}` };
+      return { ok: false, status: res.status, error: tr('{1} 失败 HTTP {2}', { 1: String(action), 2: String(res.status) }) };
     }
     const body = (await res.json().catch(() => ({}))) as { phase?: string };
     return { ok: true, status: res.status, phase: body.phase };
   } catch (err) {
     return {
       ok: false,
-      error: `${action} 异常: ${err instanceof Error ? err.message : 'unknown'}`,
+      error: tr('{1} 异常: {2}', { 1: String(action), 2: String(err instanceof Error ? err.message : 'unknown') }),
     };
   }
 }
@@ -127,7 +128,7 @@ export async function restartWorkerForSkillReload(
     if (!finalWake.ok) {
       return {
         ok: false,
-        error: `重启后未能唤醒 Worker: ${lastWakeError}; ensure-ready: ${ensure.error}; final-wake: ${finalWake.error}`,
+        error: tr('重启后未能唤醒 Worker: {1}; ensure-ready: {2}; final-wake: {3}', { 1: String(lastWakeError), 2: String(ensure.error), 3: String(finalWake.error) }),
       };
     }
   }
@@ -154,6 +155,6 @@ export async function restartWorkerForSkillReload(
   return {
     ok: false,
     phase,
-    error: `Worker 重启后仍未就绪 (phase=${phase ?? 'unknown'})`,
+    error: tr('Worker 重启后仍未就绪 (phase={1})', { 1: String(phase ?? 'unknown') }),
   };
 }

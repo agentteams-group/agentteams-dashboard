@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { CheckSquare, Eye, MessageSquare, Square } from 'lucide-react';
 import { AccountAvatar } from '@/components/dashboard/account-avatar';
@@ -136,12 +137,12 @@ export function WorkerTable({
                     <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
                   </Button>
                   <ResourceListMenu label={translate('{1} 更多操作', { 1: String(worker.name) })} disabled={isDeleting} items={[
-                    { label: '编辑', onSelect: () => onEdit(worker) },
-                    ...(worker.state === 'Sleeping' ? [{ label: '唤醒', onSelect: () => onWake(worker.name), disabled: isActionPending }] : []),
-                    ...(worker.state === 'Running' ? [{ label: '休眠', onSelect: () => onSleep(worker.name), disabled: isActionPending }] : []),
+                    { label: tr('编辑'), onSelect: () => onEdit(worker) },
+                    ...(worker.state === 'Sleeping' ? [{ label: tr('唤醒'), onSelect: () => onWake(worker.name), disabled: isActionPending }] : []),
+                    ...(worker.state === 'Running' ? [{ label: tr('休眠'), onSelect: () => onSleep(worker.name), disabled: isActionPending }] : []),
                     ...(['Pending', 'Stopped'].includes(worker.phase) ? [{ label: 'Ensure Ready', onSelect: () => onEnsureReady(worker.name), disabled: isActionPending }] : []),
-                    ...(isLegacyCopaw(worker.runtime) && onUpgradeToQwenPaw ? [{ label: '升级到 QwenPaw', onSelect: () => onUpgradeToQwenPaw(worker), disabled: isActionPending }] : []),
-                    { label: '删除', onSelect: () => onDelete(worker.name), disabled: isActionPending, destructive: true },
+                    ...(isLegacyCopaw(worker.runtime) && onUpgradeToQwenPaw ? [{ label: tr('升级到 QwenPaw'), onSelect: () => onUpgradeToQwenPaw(worker), disabled: isActionPending }] : []),
+                    { label: tr('删除'), onSelect: () => onDelete(worker.name), disabled: isActionPending, destructive: true },
                   ]} />
                 </div>
               </TableCell>

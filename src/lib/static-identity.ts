@@ -29,6 +29,7 @@
  * identity resolution must not hard-fail on a missing display name.
  */
 
+import { tr } from '@/lib/tr';
 import { createHash } from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import { getControllerUrl } from '../app/api/agentteams/proxy-helper';
@@ -230,7 +231,7 @@ export async function resolveStaticIdentity(
         remember(key, identity);
         return { ok: true, identity };
       }
-      return { ok: 'invalid', detail: 'Controller 返回了无效的 Human 身份' };
+      return { ok: 'invalid', detail: tr('Controller 返回了无效的 Human 身份') };
     }
     // 1) admin-grade probe (list humans: L2/L3 tokens are 403 by the
     //    authorizer — the same discriminator login uses).
@@ -286,17 +287,17 @@ export async function resolveStaticIdentity(
     // definitive (expired / unknown / non-Human matrix account).
     return {
       ok: 'invalid',
-      detail: '该凭据在当前 Controller 上无可用权限（token 可能已过期或账号未创建 Human CR）',
+      detail: tr('该凭据在当前 Controller 上无可用权限（token 可能已过期或账号未创建 Human CR）'),
     };
   }
 
   if (allNetworkErrors) {
     return {
       ok: 'unreachable',
-      detail: `Controller 全部 ${bases.length} 个地址不可达，无法解析身份`,
+      detail: tr('Controller 全部 {1} 个地址不可达，无法解析身份', { 1: String(bases.length) }),
     };
   }
-  return { ok: 'invalid', detail: '该凭据在当前 Controller 上无可用权限' };
+  return { ok: 'invalid', detail: tr('该凭据在当前 Controller 上无可用权限') };
 }
 
 function remember(key: string, identity: StaticIdentity): void {

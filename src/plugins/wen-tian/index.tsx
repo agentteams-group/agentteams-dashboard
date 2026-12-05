@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { Stethoscope } from 'lucide-react';
@@ -127,7 +128,7 @@ export function activate(api: DashboardPluginApi): void {
   unregisterFns.push(
     api.registerRoute({
       id: 'diagnose',
-      title: '问天诊断',
+      title: tr('问天诊断'),
       component: DiagnosticsPage,
     })
   );
@@ -135,7 +136,7 @@ export function activate(api: DashboardPluginApi): void {
   unregisterFns.push(
     api.registerMenuItem({
       id: 'wen-tian-diagnose',
-      label: '问天诊断',
+      label: tr('问天诊断'),
       icon: 'stethoscope',
       target: { type: 'plugin-route', routeId: 'diagnose' },
     })
@@ -144,13 +145,13 @@ export function activate(api: DashboardPluginApi): void {
   unregisterFns.push(
     api.registerWidget({
       id: 'wen-tian-health',
-      title: '环境健康概览',
+      title: tr('环境健康概览'),
       component: HealthWidget,
       size: 'md',
     })
   );
 
-  api.log.info('问天诊断插件已激活');
+  api.log.info(tr('问天诊断插件已激活'));
 }
 
 export function deactivate(): void {

@@ -10,6 +10,7 @@
 //   · PATCH 403（团队 Leader 只读 / L2 越权写）→ 整面板转只读
 //     （authorizer 是权威，前端锁定只是 UX）
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Check, Loader2, RefreshCw } from 'lucide-react';
@@ -73,7 +74,7 @@ export function WorkerToolsPanel({
       setState('ready');
     } catch (err) {
       setState('error');
-      setLoadError(err instanceof Error ? err.message : '网络错误');
+      setLoadError(err instanceof Error ? err.message : tr('网络错误'));
     }
   }, [listUrl]);
 
@@ -103,7 +104,7 @@ export function WorkerToolsPanel({
             prev.map((t) => (t.name === tool ? { ...t, [field]: !value } : t)),
           );
           setReadOnly(true);
-          setPatchMsg({ kind: 'err', text: '当前角色仅可查看，不能修改工具设置' });
+          setPatchMsg({ kind: 'err', text: tr('当前角色仅可查看，不能修改工具设置') });
           return;
         }
         if (!res.ok) {
@@ -118,7 +119,7 @@ export function WorkerToolsPanel({
           setTools((prev) =>
             prev.map((t) => (t.name === tool ? { ...t, [field]: !value } : t)),
           );
-          setPatchMsg({ kind: 'err', text: `修改失败：${detail}` });
+          setPatchMsg({ kind: 'err', text: tr('修改失败：{1}', { 1: String(detail) }) });
           return;
         }
         // 200（含空操作）：回传更新条目时防御性同步，非 JSON 也不视为失败
@@ -137,14 +138,14 @@ export function WorkerToolsPanel({
           kind: 'ok',
           text:
             field === 'enabled'
-              ? `${tool} 已${value ? '启用' : '停用'}`
-              : `${tool} 已设为${value ? '异步执行' : '同步执行'}`,
+              ? tr('{1} 已{2}', { 1: String(tool), 2: String(value ? tr('启用') : tr('停用')) })
+              : tr('{1} 已设为{2}', { 1: String(tool), 2: String(value ? tr('异步执行') : tr('同步执行')) }),
         });
       } catch (err) {
         setTools((prev) =>
           prev.map((t) => (t.name === tool ? { ...t, [field]: !value } : t)),
         );
-        setPatchMsg({ kind: 'err', text: err instanceof Error ? err.message : '修改失败' });
+        setPatchMsg({ kind: 'err', text: err instanceof Error ? err.message : tr('修改失败') });
       } finally {
         setBusy(null);
       }

@@ -36,6 +36,7 @@
 //                             → tasks_detail[]（deliverables[] + result_path）
 //   getTaskArtifactUrl(id, taskId, path?)  → 下载/预览 URL（白名单在 controller）
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { previewMaxBytes, previewMaxBytesLabel } from '@/lib/preview-limit';
@@ -113,11 +114,11 @@ function kindOf(name: string): ArtifactKind {
 }
 
 const KIND_META: Record<ArtifactKind, { label: string; icon: LucideIcon; className: string }> = {
-  image: { label: '图片', icon: FileImage, className: 'text-amber-500' },
-  document: { label: '文档', icon: FileText, className: 'text-blue-500' },
-  data: { label: '数据', icon: Database, className: 'text-emerald-500' },
-  code: { label: '代码', icon: FileCode2, className: 'text-violet-500' },
-  other: { label: '其他', icon: File, className: 'text-muted-foreground' },
+  image: { get label() { return tr('图片'); }, icon: FileImage, className: 'text-amber-500' },
+  document: { get label() { return tr('文档'); }, icon: FileText, className: 'text-blue-500' },
+  data: { get label() { return tr('数据'); }, icon: Database, className: 'text-emerald-500' },
+  code: { get label() { return tr('代码'); }, icon: FileCode2, className: 'text-violet-500' },
+  other: { get label() { return tr('其他'); }, icon: File, className: 'text-muted-foreground' },
 };
 
 /** 统一文件条目（插件 FileEntry 的 dashboard 版：无 mxc 直链 fallback）。 */
@@ -167,7 +168,7 @@ function formatTime(ts: number): string {
     d.getMonth() === now.getMonth() &&
     d.getDate() === now.getDate();
   if (sameDay) return `${hh}:${mm}`;
-  return `${d.getMonth() + 1}月${d.getDate()}日 ${hh}:${mm}`;
+  return tr('{1}月{2}日 {3}:{4}', { 1: String(d.getMonth() + 1), 2: String(d.getDate()), 3: String(hh), 4: String(mm) });
 }
 
 export function ArtifactsSection() {
@@ -198,7 +199,7 @@ export function ArtifactsSection() {
       // 手动刷新 = 全量重拉（分类计数跟着刷新，不残留旧项目的 tasks_detail）。
       loadedRef.current.clear();
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : '项目列表加载失败');
+      setLoadError(err instanceof Error ? err.message : tr('项目列表加载失败'));
     } finally {
       setLoading(false);
     }
@@ -251,7 +252,7 @@ export function ArtifactsSection() {
     } catch (err) {
       setTasksError((prev) => ({
         ...prev,
-        [project.project_id]: err instanceof Error ? err.message : '任务加载失败',
+        [project.project_id]: err instanceof Error ? err.message : tr('任务加载失败'),
       }));
     } finally {
       setTasksLoading((prev) => ({ ...prev, [project.project_id]: false }));
@@ -304,7 +305,7 @@ export function ArtifactsSection() {
         if (task.result_path) {
           out.push({
             key: `${project.project_id}/${task.task_id}/result`,
-            name: task.result_path.split('/').pop() || '结果文件',
+            name: task.result_path.split('/').pop() || tr('结果文件'),
             kind: kindOf(task.result_path.split('/').pop() || 'result'),
             source: title,
             taskLabel,
@@ -397,7 +398,7 @@ export function ArtifactsSection() {
         }
         setPreview({ entry, status: 'ready', text });
       } catch (err) {
-        setPreview({ entry, status: 'error', error: err instanceof Error ? err.message : '预览失败' });
+        setPreview({ entry, status: 'error', error: err instanceof Error ? err.message : tr('预览失败') });
       }
     })();
   }, []);

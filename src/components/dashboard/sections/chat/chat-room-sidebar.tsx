@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useSyncExternalStore, useState, useCallback, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
@@ -81,10 +82,10 @@ const SORT_KEY = 'chat-sidebar-sort';
 type SortMode = 'workspace' | 'time' | 'type';
 type KindFilter = 'all' | 'space' | 'group' | 'dm';
 const KIND_LABELS: Record<KindFilter, string> = {
-  all: '全部',
-  space: '空间',
-  group: '群组',
-  dm: '私聊',
+  get all() { return tr('全部'); },
+  get space() { return tr('空间'); },
+  get group() { return tr('群组'); },
+  get dm() { return tr('私聊'); },
 };
 function readSortStore(): SortMode {
   try {
@@ -255,7 +256,7 @@ export function ChatRoomSidebar({
   footer,
   attention,
   attentionPending,
-  title = '协作空间',
+  title = tr('协作空间'),
   showInvites = true,
   teamList = false,
   embedded = false,

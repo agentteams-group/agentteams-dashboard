@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
@@ -85,11 +86,11 @@ export async function sha256File(filePath: string): Promise<string> {
 export async function downloadTo(url: string, destPath: string, maxBytes = HOTFIX_MAX_BYTES): Promise<void> {
   const res = await fetch(url);
   if (!res.ok || !res.body) {
-    throw new Error(`下载失败（HTTP ${res.status}）: ${url}`);
+    throw new Error(tr('下载失败（HTTP {1}）: {2}', { 1: String(res.status), 2: String(url) }));
   }
   const declared = Number(res.headers.get('content-length') || 0);
   if (declared > maxBytes) {
-    throw new Error(`热更新包超出大小上限（${declared} > ${maxBytes}）`);
+    throw new Error(tr('热更新包超出大小上限（{1} > {2}）', { 1: String(declared), 2: String(maxBytes) }));
   }
   const { Readable, Transform } = await import('node:stream');
   let written = 0;
@@ -97,7 +98,7 @@ export async function downloadTo(url: string, destPath: string, maxBytes = HOTFI
     transform(chunk, _enc, cb) {
       written += chunk.length;
       if (written > maxBytes) {
-        cb(new Error(`热更新包超出大小上限（>${maxBytes}）`));
+        cb(new Error(tr('热更新包超出大小上限（>{1}）', { 1: String(maxBytes) })));
         return;
       }
       cb(null, chunk);
@@ -174,7 +175,7 @@ export async function applyHotfix(options: ApplyHotfixOptions): Promise<ApplyHot
   try {
     const res = await fetchImpl(release.tarUrl);
     if (!res.ok || !res.body) {
-      throw new Error(`热更新包下载失败（HTTP ${res.status}）`);
+      throw new Error(tr('热更新包下载失败（HTTP {1}）', { 1: String(res.status) }));
     }
     const { Readable } = await import('node:stream');
     const bodyIter = res.body as unknown as AsyncIterable<Uint8Array>;
@@ -185,7 +186,7 @@ export async function applyHotfix(options: ApplyHotfixOptions): Promise<ApplyHot
       if (expected) {
         const actual = await sha256File(tarPath);
         if (actual !== expected.toLowerCase()) {
-          throw new Error('热更新包校验失败（sha256 不匹配），已中止');
+          throw new Error(tr('热更新包校验失败（sha256 不匹配），已中止'));
         }
       }
     }
@@ -201,9 +202,9 @@ export async function applyHotfix(options: ApplyHotfixOptions): Promise<ApplyHot
     }
     const detail = error instanceof Error ? error.message : String(error);
     if (/ENOENT|EACCES|EROFS|EPERM/i.test(detail)) {
-      throw new Error(`应用目录不可写，无法应用热更新（${detail}）。k8s 部署需放开 readOnlyRootFilesystem。`);
+      throw new Error(tr('应用目录不可写，无法应用热更新（{1}）。k8s 部署需放开 readOnlyRootFilesystem。', { 1: String(detail) }));
     }
-    throw new Error(`热更新失败：${detail}`);
+    throw new Error(tr('热更新失败：{1}', { 1: String(detail) }));
   } finally {
     await rm(tarPath, { force: true }).catch(() => {});
     if (!options.workRoot) {

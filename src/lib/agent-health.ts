@@ -1,6 +1,7 @@
 // Agent Health Scoring System
 // Computes a composite 0-100 health score from WorkerResponse fields
 
+import { tr } from '@/lib/tr';
 import type { WorkerResponse, WorkerPhase } from '@/lib/agentteams-api';
 
 export interface AgentHealthScore {
@@ -62,9 +63,9 @@ function computeTrend(overall: number): AgentHealthScore['trend'] {
 
 function trendLabel(trend: AgentHealthScore['trend']): string {
   switch (trend) {
-    case 'healthy': return '健康';
-    case 'degraded': return '降级';
-    case 'critical': return '异常';
+    case 'healthy': return tr('健康');
+    case 'degraded': return tr('降级');
+    case 'critical': return tr('异常');
   }
 }
 

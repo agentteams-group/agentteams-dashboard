@@ -10,6 +10,7 @@
 //
 // 两个框都复用项目已有的 Combobox（可搜索 + 可自由输入），不另造选择器。
 
+import { tr } from '@/lib/tr';
 import { useId } from 'react';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Combobox } from '@/components/ui/combobox';
@@ -73,12 +74,12 @@ export function ModelPicker({
   localProviderLabel = LOCAL_PROVIDER,
   requireProvider = false,
   disabled,
-  providerLabel = '模型连接',
-  modelLabel = '模型',
-  providerPlaceholder = '选择或输入连接名称',
-  modelPlaceholder = '选择或输入模型',
-  providerAriaLabel = '模型连接',
-  modelAriaLabel = '模型',
+  providerLabel = tr('模型连接'),
+  modelLabel = tr('模型'),
+  providerPlaceholder = tr('选择或输入连接名称'),
+  modelPlaceholder = tr('选择或输入模型'),
+  providerAriaLabel = tr('模型连接'),
+  modelAriaLabel = tr('模型'),
 }: ModelPickerProps) {
   const { t: translate } = useDashboardLocale();
   const providerId = useId();

@@ -4,6 +4,7 @@
 // 全文）+ fragments/spawn-specs 清单 + provenance（SOUL 头注释解析）。
 // 数据 = POST /millforge/compile 响应（SOUL 全文仅在编译响应内）。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { CheckCircle2, Copy, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -14,11 +15,11 @@ import type { MillforgeBuildResult } from '@/lib/agentteams-api';
 function copyText(text: string) {
   try {
     void navigator.clipboard?.writeText(text).then(
-      () => toast.success('已复制'),
-      () => toast.info('复制失败，请手动选择'),
+      () => toast.success(tr('已复制')),
+      () => toast.info(tr('复制失败，请手动选择')),
     );
   } catch {
-    toast.info('复制失败，请手动选择');
+    toast.info(tr('复制失败，请手动选择'));
   }
 }
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Loader2, Search, X } from 'lucide-react';
@@ -206,9 +207,9 @@ export function RoomSearchBar({
   const countLabel =
     hits.length === 0
       ? debounced.trim().length >= 2
-        ? '无命中'
+        ? tr('无命中')
         : ''
-      : `${activeIndex + 1}/${hits.length}${total && total > hits.length ? `·约${total}` : ''}`;
+      : `${activeIndex + 1}/${hits.length}${total && total > hits.length ? tr('·约{1}', { 1: String(total) }) : ''}`;
 
   return (
     <div

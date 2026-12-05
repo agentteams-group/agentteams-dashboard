@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import { escapeHtml, sanitizeHtml } from '@/lib/utils';
 
 const AVATAR_COLORS = [
@@ -28,7 +29,7 @@ export function formatMessageTime(ts: number): string {
   const time = formatTime(ts);
   if (!isDifferentDay(ts, now.getTime())) return time;
   now.setDate(now.getDate() - 1);
-  if (!isDifferentDay(ts, now.getTime())) return `昨天 ${time}`;
+  if (!isDifferentDay(ts, now.getTime())) return tr('昨天 {1}', { 1: String(time) });
   const date = new Date(ts);
   return `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${time}`;
 }
@@ -39,8 +40,8 @@ export function formatDate(ts: number): string {
   const yesterday = new Date(today);
   yesterday.setDate(yesterday.getDate() - 1);
 
-  if (d.toDateString() === today.toDateString()) return '今天';
-  if (d.toDateString() === yesterday.toDateString()) return '昨天';
+  if (d.toDateString() === today.toDateString()) return tr('今天');
+  if (d.toDateString() === yesterday.toDateString()) return tr('昨天');
   return d.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' });
 }
 

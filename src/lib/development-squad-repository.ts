@@ -1,6 +1,7 @@
+import { tr } from '@/lib/tr';
 export function developmentSquadNameError(name: string): string | null {
   return /^[a-z](?:[a-z0-9-]{0,8}[a-z0-9])?$/.test(name)
-    ? null : '使用 1–10 位小写字母、数字或连字符，以字母开头，以字母或数字结尾。';
+    ? null : tr('使用 1–10 位小写字母、数字或连字符，以字母开头，以字母或数字结尾。');
 }
 
 export function developmentSquadRepositorySlug(input: string): string | null {

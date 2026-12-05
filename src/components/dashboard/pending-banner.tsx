@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { BellRing } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -23,9 +24,9 @@ export function PendingBanner() {
 
   const approvalCount = approvals + invites;
   const parts: string[] = [];
-  if (interventions > 0) parts.push(`${interventions} 条待干预`);
-  if (approvalCount > 0) parts.push(`${approvalCount} 条待审批`);
-  if (mentionRooms > 0) parts.push(`${mentionRooms} 个房间 @你`);
+  if (interventions > 0) parts.push(tr('{1} 条待干预', { 1: String(interventions) }));
+  if (approvalCount > 0) parts.push(tr('{1} 条待审批', { 1: String(approvalCount) }));
+  if (mentionRooms > 0) parts.push(tr('{1} 个房间 @你', { 1: String(mentionRooms) }));
 
   return (
     <div

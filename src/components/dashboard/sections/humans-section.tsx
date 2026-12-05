@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { UserCheck } from 'lucide-react';
@@ -63,7 +64,7 @@ function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () =>
           icon={UserCheck}
           title={hasQuery ? translate('没有匹配的用户') : translate('暂无用户')}
           // 搜不到不等于一个都没有：筛选出来的空页不推「创建第一个」。
-          action={hasQuery ? undefined : { label: '创建第一个用户', onClick: onCreate }}
+          action={hasQuery ? undefined : { label: tr('创建第一个用户'), onClick: onCreate }}
         />
       </CardContent>
     </Card>
@@ -82,7 +83,7 @@ export function HumansSection() {
     refetch: refetchTeams,
   } = useTeams();
   const teamsErrorMessage = teamsError
-    ? formatErrorMessage(teamsErrorObject, '团队列表加载失败')
+    ? formatErrorMessage(teamsErrorObject, tr('团队列表加载失败'))
     : undefined;
   const { data: workers } = useWorkers();
   const { searchQuery } = useSearch();
@@ -204,7 +205,7 @@ export function HumansSection() {
               </div>
             )}
             <ResourceListMenu label={translate('列表更多操作')} items={[
-              { label: '导出 JSON', onSelect: handleExport, disabled: !humans || humans.length === 0 },
+              { label: tr('导出 JSON'), onSelect: handleExport, disabled: !humans || humans.length === 0 },
             ]} />
             <Button
               size="sm"

@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -37,12 +38,12 @@ interface McpServerFormValues {
 
 const TRANSPORT_OPTIONS: { value: 'sse' | 'streaminghttp'; label: string }[] = [
   { value: 'sse', label: 'SSE' },
-  { value: 'streaminghttp', label: 'Streamable HTTP (推荐)' },
+  { value: 'streaminghttp', get label() { return tr('Streamable HTTP (推荐)'); } },
 ];
 
 const TYPE_OPTIONS = [
-  { value: 'streamable-http-proxy', label: 'Streamable HTTP 代理' },
-  { value: 'sse-proxy', label: 'SSE 代理' },
+  { value: 'streamable-http-proxy', get label() { return tr('Streamable HTTP 代理'); } },
+  { value: 'sse-proxy', get label() { return tr('SSE 代理'); } },
   { value: 'rest-to-mcp', label: 'REST to MCP' },
 ];
 
@@ -102,7 +103,7 @@ export function McpServerDialog({
     const url = (document.getElementById('url') as HTMLInputElement)?.value || '';
     const transport = getValues('transport');
     if (!url.startsWith('http')) {
-      setTestResult({ success: false, message: '请输入有效的 HTTP(S) URL 后再测试' });
+      setTestResult({ success: false, message: tr('请输入有效的 HTTP(S) URL 后再测试') });
       return;
     }
     // The test must carry the form's own auth headers and timeout, otherwise a
@@ -121,7 +122,7 @@ export function McpServerDialog({
       });
       setTestResult(result);
     } catch (err: unknown) {
-      setTestResult({ success: false, message: err instanceof Error ? err.message : '测试请求失败' });
+      setTestResult({ success: false, message: err instanceof Error ? err.message : tr('测试请求失败') });
     }
   };
 
@@ -155,7 +156,7 @@ export function McpServerDialog({
           {isEdit ? (
             <div className="space-y-2">
               <Label htmlFor="name">{translate('服务器名称')}</Label>
-              <Input id="name" {...register('name', { required: '请输入服务器名称' })} disabled />
+              <Input id="name" {...register('name', { required: tr('请输入服务器名称') })} disabled />
               {errors.name && <p className="text-sm text-destructive">{translate(String(errors.name.message))}</p>}
             </div>
           ) : (
@@ -164,10 +165,10 @@ export function McpServerDialog({
               <Input
                 id="name"
                 {...register('name', {
-                  required: '请输入服务器名称',
+                  required: tr('请输入服务器名称'),
                   pattern: {
                     value: /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
-                    message: '仅允许字母、数字、点、下划线、连字符',
+                    message: tr('仅允许字母、数字、点、下划线、连字符'),
                   },
                 })}
                 placeholder="my-mcp-server"
@@ -216,10 +217,10 @@ export function McpServerDialog({
               <Input
                 id="url"
                 {...register('url', {
-                  required: '请输入服务端点 URL',
+                  required: tr('请输入服务端点 URL'),
                   pattern: {
                     value: /^https?:\/\/.+/,
-                    message: '须为有效的 HTTP(S) 地址',
+                    message: tr('须为有效的 HTTP(S) 地址'),
                   },
                 })}
                 placeholder="https://example.com/mcp"

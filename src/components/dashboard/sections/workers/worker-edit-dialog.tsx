@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useRef, useState } from 'react';
 import { AgentApprovalMode } from '../shared/agent-approval-mode';
@@ -125,8 +126,8 @@ export function WorkerEditDialog({
               model={value.model ?? ''}
               modelsByProvider={modelCatalog.modelsByProvider}
               allModels={modelCatalog.models}
-              modelPlaceholder="例如 team-chat"
-              providerPlaceholder="选择或输入 Provider"
+              modelPlaceholder={tr('例如 team-chat')}
+              providerPlaceholder={tr('选择或输入 Provider')}
               onChange={handleModelChange}
             />
             {sessionIssue ? (

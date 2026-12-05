@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -23,7 +24,7 @@ export function TaskCollaborationActions({ task, tasks, compact = false, childre
   const children = subtasksOf(task, tasks);
   const executionTask = children.find(child => child.executionRoomId) ?? children.find(child => child.status !== 'pending') ?? task;
   const awaitingDispatch = executionTask.status === 'pending' && !executionTask.executionRoomId;
-  const unavailableReason = '任务尚未派发，协作房间未创建';
+  const unavailableReason = tr('任务尚未派发，协作房间未创建');
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function enterCollaboration() {
@@ -37,11 +38,11 @@ export function TaskCollaborationActions({ task, tasks, compact = false, childre
         staleTime: 15000,
       });
       const roomId = (executionTask.executionRoomId || meta?.room_id)?.replace(/^room:/, '');
-      if (!roomId) setError('协作房间尚未创建');
-      else if (access.state !== 'joined' || !access.joinedRooms?.includes(roomId)) setError('尚未加入协作房间，请联系团队管理员');
+      if (!roomId) setError(tr('协作房间尚未创建'));
+      else if (access.state !== 'joined' || !access.joinedRooms?.includes(roomId)) setError(tr('尚未加入协作房间，请联系团队管理员'));
       else openChatRoom(roomId, task.runId);
     } catch {
-      setError('协作房间暂时无法读取，请稍后重试');
+      setError(tr('协作房间暂时无法读取，请稍后重试'));
     } finally {
       setOpening(false);
     }

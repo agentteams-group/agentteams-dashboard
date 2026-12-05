@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { LocalizedCopy } from '@/components/dashboard/localized-copy';
 import { z } from 'zod';
 import {
@@ -50,7 +51,7 @@ const ThinkingBlock = createComponentImplementation(
   ThinkingBlockApi,
   ({ props }: { props: Record<string, unknown> }) => {
     const content = typeof props.content === 'string' ? props.content : '';
-    const title = typeof props.title === 'string' && props.title ? props.title : <LocalizedCopy message="思考过程" />;
+    const title = typeof props.title === 'string' && props.title ? props.title : <LocalizedCopy message={tr('思考过程')} />;
     const isStreaming = props.isStreaming === true;
     const [userOpen, setUserOpen] = useState<boolean | null>(null);
     const open = userOpen ?? isStreaming;
@@ -71,7 +72,7 @@ const ThinkingBlock = createComponentImplementation(
           </span>
           {isStreaming && (
             <span className="text-xs text-amber-500 animate-pulse mr-2">
-              <LocalizedCopy message="思考中..." />
+              <LocalizedCopy message={tr('思考中...')} />
             </span>
           )}
           {open ? (
@@ -123,7 +124,7 @@ function formatJson(value: unknown): string {
 const ToolCallBlock = createComponentImplementation(
   ToolCallBlockApi,
   ({ props }: { props: Record<string, unknown> }) => {
-    const toolName = typeof props.toolName === 'string' ? props.toolName : <LocalizedCopy message="工具调用" />;
+    const toolName = typeof props.toolName === 'string' ? props.toolName : <LocalizedCopy message={tr('工具调用')} />;
     const status = (props.status as string) ?? 'success';
     const isStreaming = props.isStreaming === true;
     const [userOpen, setUserOpen] = useState<boolean | null>(null);
@@ -142,17 +143,17 @@ const ToolCallBlock = createComponentImplementation(
     const statusBadge: Record<string, React.ReactNode> = {
       success: (
         <span className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
-          <CheckCircle2 className="w-3 h-3" /> <LocalizedCopy message="成功" />
+          <CheckCircle2 className="w-3 h-3" /> <LocalizedCopy message={tr('成功')} />
         </span>
       ),
       error: (
         <span className="flex items-center gap-1 text-xs text-red-600 dark:text-red-400">
-          <XCircle className="w-3 h-3" /> <LocalizedCopy message="失败" />
+          <XCircle className="w-3 h-3" /> <LocalizedCopy message={tr('失败')} />
         </span>
       ),
       running: (
         <span className="flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400">
-          <Loader2 className="w-3 h-3 animate-spin" /> <LocalizedCopy message="执行中" />
+          <Loader2 className="w-3 h-3 animate-spin" /> <LocalizedCopy message={tr('执行中')} />
         </span>
       ),
     };
@@ -183,7 +184,7 @@ const ToolCallBlock = createComponentImplementation(
             {argsStr && (
               <div>
                 <p className="text-xs font-medium text-muted-foreground mt-2 mb-1 flex items-center gap-1">
-                  <Zap className="w-3 h-3" /> <LocalizedCopy message="参数" />
+                  <Zap className="w-3 h-3" /> <LocalizedCopy message={tr('参数')} />
                 </p>
                 <pre className="text-xs bg-muted/50 rounded p-2 overflow-x-auto whitespace-pre-wrap break-all">
                   {argsStr}
@@ -194,14 +195,14 @@ const ToolCallBlock = createComponentImplementation(
               <div>
                 <div className="flex items-center justify-between mt-2 mb-1">
                   <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" /> <LocalizedCopy message="结果" />
+                    <CheckCircle2 className="w-3 h-3" /> <LocalizedCopy message={tr('结果')} />
                   </p>
                   <button
                     onClick={copyResult}
                     className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
                   >
                     {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                    <LocalizedCopy message={copied ? '已复制' : '复制'} />
+                    <LocalizedCopy message={copied ? tr('已复制') : tr('复制')} />
                   </button>
                 </div>
                 <pre className="text-xs bg-muted/50 rounded p-2 overflow-x-auto whitespace-pre-wrap break-all max-h-48 overflow-y-auto">
@@ -212,7 +213,7 @@ const ToolCallBlock = createComponentImplementation(
             {isStreaming && !resultStr && (
               <div className="flex items-center gap-2 text-xs text-muted-foreground py-2">
                 <Loader2 className="w-3 h-3 animate-spin" />
-                <LocalizedCopy message="等待结果..." />
+                <LocalizedCopy message={tr('等待结果...')} />
               </div>
             )}
           </div>

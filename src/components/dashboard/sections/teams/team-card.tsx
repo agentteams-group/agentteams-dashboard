@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Bot, Eye, UserPlus } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -158,9 +159,9 @@ export function TeamCard({
               </PopoverContent>
             </Popover>
             <ResourceListMenu label={translate('{1} 更多操作', { 1: String(team.name) })} disabled={isDeleting} items={[
-              { label: '查看拓扑', onSelect: () => onShowTopology(team) },
-              { label: '编辑', onSelect: () => onEdit(team) },
-              { label: '删除', onSelect: () => onDelete(team.name), destructive: true },
+              { label: tr('查看拓扑'), onSelect: () => onShowTopology(team) },
+              { label: tr('编辑'), onSelect: () => onEdit(team) },
+              { label: tr('删除'), onSelect: () => onDelete(team.name), destructive: true },
             ]} />
           </div>
         </CardContent>

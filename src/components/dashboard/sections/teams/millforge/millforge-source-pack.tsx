@@ -4,6 +4,7 @@
 // URL 输入）+ 派生 resolved_url + 「导入 / 更新」（POST /millforge/import，
 // ref 默认 main）；切换即 PUT /millforge/source 持久化；无 pack → 就地引导导入。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
@@ -23,7 +24,7 @@ import type { MillforgeCore, MillforgeSourceSeg } from './use-millforge-core';
 const SEGMENTS: { value: MillforgeSourceSeg; label: string }[] = [
   { value: 'github', label: 'GitHub' },
   { value: 'gitcode', label: 'GitCode' },
-  { value: 'custom', label: '自定义' },
+  { value: 'custom', get label() { return tr('自定义'); } },
 ];
 
 export function MillforgeSourcePack({ core }: { core: MillforgeCore }) {

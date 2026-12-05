@@ -11,6 +11,7 @@
 // Grouping fallback chain: field.group|tab|section → key prefix bucket →
 // top-level alias (mcp/tools/skills/…) → config section.
 
+import { tr } from '@/lib/tr';
 import type { RuntimeSurface, SurfaceField } from './runtime-surface';
 
 export interface PanelField extends SurfaceField {
@@ -46,13 +47,13 @@ export const SECTION_ORDER: readonly SectionId[] = [
 ];
 
 const SECTION_LABELS: Record<SectionId, string> = {
-  config: '运行配置',
+  get config() { return tr('运行配置'); },
   mcp: 'MCP',
-  tools: '工具',
-  skills: '技能',
+  get tools() { return tr('工具'); },
+  get skills() { return tr('技能'); },
   acp: 'ACP',
-  checkpoints: '检查点',
-  other: '其他',
+  get checkpoints() { return tr('检查点'); },
+  get other() { return tr('其他'); },
 };
 
 const TOP_GROUP_ALIASES: Record<string, SectionId> = {

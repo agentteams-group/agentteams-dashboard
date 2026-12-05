@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CHAT_COLUMN_CLASS } from './layout';
 
@@ -15,14 +16,14 @@ interface TypingIndicatorProps {
 export function TypingIndicator({ users }: TypingIndicatorProps) {
   const names = users.map((u) => u.displayName);
   let nameText = '';
-  let statusText = '正在输入';
+  let statusText = tr('正在输入');
   if (names.length === 1) {
     nameText = names[0];
   } else if (names.length === 2) {
-    nameText = `${names[0]} 和 ${names[1]}`;
+    nameText = tr('{1} 和 {2}', { 1: String(names[0]), 2: String(names[1]) });
   } else if (names.length > 2) {
     nameText = names[0];
-    statusText = `等 ${names.length} 人正在输入`;
+    statusText = tr('等 {1} 人正在输入', { 1: String(names.length) });
   }
   const text = `${nameText} ${statusText}`;
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useCallback, useEffect, useState } from 'react';
 
 // Worker 工具执行安全（approval_level 四档）——双数据面 BFF 的前端状态。
@@ -23,10 +24,10 @@ export const APPROVAL_LEVELS = ['STRICT', 'SMART', 'AUTO', 'OFF'] as const;
 export type ApprovalLevel = (typeof APPROVAL_LEVELS)[number];
 
 export const APPROVAL_LEVEL_LABELS: Record<ApprovalLevel, string> = {
-  STRICT: '严格',
-  SMART: '智能',
-  AUTO: '自动',
-  OFF: '关闭',
+  get STRICT() { return tr('严格'); },
+  get SMART() { return tr('智能'); },
+  get AUTO() { return tr('自动'); },
+  get OFF() { return tr('关闭'); },
 };
 
 interface ApprovalGetResp {
@@ -105,7 +106,7 @@ export function useWorkerApproval(workerName: string | null): WorkerApprovalStat
         setL2Hint(false);
         setL2HintText(null);
         setLevelState(null);
-        setError(`加载失败（${res.status}）`);
+        setError(tr('加载失败（{1}）', { 1: String(res.status) }));
         return;
       }
       const data = (await res.json()) as ApprovalGetResp;
@@ -119,7 +120,7 @@ export function useWorkerApproval(workerName: string | null): WorkerApprovalStat
       setL2Hint(false);
       setL2HintText(null);
       setLevelState(null);
-      setError('加载工具执行安全级别失败');
+      setError(tr('加载工具执行安全级别失败'));
     } finally {
       setLoading(false);
     }
@@ -157,7 +158,7 @@ export function useWorkerApproval(workerName: string | null): WorkerApprovalStat
           },
         );
         if (!res.ok) {
-          let detail = `设置失败（${res.status}）`;
+          let detail = tr('设置失败（{1}）', { 1: String(res.status) });
           try {
             const d = (await res.clone().json()) as { error?: string; detail?: string };
             if (d.error) detail = d.error;
@@ -180,7 +181,7 @@ export function useWorkerApproval(workerName: string | null): WorkerApprovalStat
         }
         return true;
       } catch {
-        setError('设置工具执行安全级别失败');
+        setError(tr('设置工具执行安全级别失败'));
         return false;
       } finally {
         setSaving(false);

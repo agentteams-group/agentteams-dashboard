@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { AnimatePresence, motion } from 'framer-motion';
 import { MoonStar, SunMedium, Trash2, XSquare } from 'lucide-react';
@@ -18,9 +19,9 @@ import {
 export type BulkAction = 'sleep' | 'wake' | 'delete';
 
 const ACTION_LABEL: Record<BulkAction, string> = {
-  sleep: '休眠',
-  wake: '唤醒',
-  delete: '删除',
+  get sleep() { return tr('休眠'); },
+  get wake() { return tr('唤醒'); },
+  get delete() { return tr('删除'); },
 };
 
 export function WorkerBulkBar({

@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { translateBundledPluginCopy } from '@/lib/plugins/bundled-copy';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useRef, useState } from 'react';
@@ -34,11 +35,11 @@ import {
  */
 
 const STATUS_LABELS: Record<PluginRecord['status'], string> = {
-  installed: '已安装',
-  enabled: '加载中',
-  active: '运行中',
-  disabled: '已停用',
-  error: '错误',
+  get installed() { return tr('已安装'); },
+  get enabled() { return tr('加载中'); },
+  get active() { return tr('运行中'); },
+  get disabled() { return tr('已停用'); },
+  get error() { return tr('错误'); },
 };
 
 export function PluginsTab() {
@@ -79,10 +80,10 @@ export function PluginsTab() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        throw new Error(data?.error || `上传失败: HTTP ${res.status}`);
+        throw new Error(data?.error || tr('上传失败: HTTP {1}', { 1: String(res.status) }));
       }
       if (!data?.manifestUrl) {
-        throw new Error('服务端未返回 manifestUrl');
+        throw new Error(tr('服务端未返回 manifestUrl'));
       }
       const record = await pluginManager.installFromUrl(data.manifestUrl, { persist: false });
       toast.success(translate('插件「{1}」上传并安装成功', { 1: String(record.manifest.name) }));

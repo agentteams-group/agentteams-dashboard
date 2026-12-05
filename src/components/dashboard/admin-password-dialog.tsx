@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { apiUrl, extractErrorDetail } from '@/lib/api-base';
@@ -42,17 +43,17 @@ export function AdminPasswordDialog({ resume, managerRestartRequired, onClose, o
         body: JSON.stringify({ currentPassword: current, newPassword: next }),
       });
       if (!response.ok) {
-        setError(await extractErrorDetail(response, '改密未完成，请用相同的旧密码和新密码重试。'));
+        setError(await extractErrorDetail(response, tr('改密未完成，请用相同的旧密码和新密码重试。')));
         return;
       }
       const result = await response.json() as { changed?: boolean };
       if (result.changed !== true) {
-        setError('Controller 未确认改密结果，请用相同的旧密码和新密码重试。');
+        setError(tr('Controller 未确认改密结果，请用相同的旧密码和新密码重试。'));
         return;
       }
       onChanged();
     } catch {
-      setError('改密结果暂未确认，请用相同的旧密码和新密码重试。');
+      setError(tr('改密结果暂未确认，请用相同的旧密码和新密码重试。'));
     } finally {
       setBusy(false);
     }

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 /**
  * Theme system types.
  *
@@ -39,10 +40,10 @@ export const FONT_FAMILY_STACKS: Record<ThemeFontFamily, string> = {
 };
 
 export const FONT_FAMILY_LABELS: Record<ThemeFontFamily, string> = {
-  geist: 'Geist（默认）',
-  system: '系统字',
-  serif: '衬线体',
-  mono: '等宽体',
+  get geist() { return tr('Geist（默认）'); },
+  get system() { return tr('系统字'); },
+  get serif() { return tr('衬线体'); },
+  get mono() { return tr('等宽体'); },
 };
 
 /** Special theme id that follows the OS prefers-color-scheme setting. */
@@ -145,48 +146,48 @@ export interface ColorGroup {
 }
 
 export const EDITABLE_COLOR_GROUPS: ColorGroup[] = [
-  { label: '核心颜色', keys: ['primary', 'primary-foreground', 'background', 'foreground'] },
-  { label: '表面颜色', keys: ['card', 'card-foreground', 'popover', 'popover-foreground'] },
-  { label: '辅助颜色', keys: ['secondary', 'secondary-foreground', 'muted', 'muted-foreground', 'accent', 'accent-foreground'] },
-  { label: '表单与边框', keys: ['border', 'input', 'ring', 'destructive', 'destructive-foreground'] },
-  { label: '侧边栏', keys: ['sidebar', 'sidebar-foreground', 'sidebar-primary', 'sidebar-primary-foreground', 'sidebar-accent', 'sidebar-accent-foreground', 'sidebar-border', 'sidebar-ring'] },
-  { label: '图表颜色', keys: ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'] },
+  { get label() { return tr('核心颜色'); }, keys: ['primary', 'primary-foreground', 'background', 'foreground'] },
+  { get label() { return tr('表面颜色'); }, keys: ['card', 'card-foreground', 'popover', 'popover-foreground'] },
+  { get label() { return tr('辅助颜色'); }, keys: ['secondary', 'secondary-foreground', 'muted', 'muted-foreground', 'accent', 'accent-foreground'] },
+  { get label() { return tr('表单与边框'); }, keys: ['border', 'input', 'ring', 'destructive', 'destructive-foreground'] },
+  { get label() { return tr('侧边栏'); }, keys: ['sidebar', 'sidebar-foreground', 'sidebar-primary', 'sidebar-primary-foreground', 'sidebar-accent', 'sidebar-accent-foreground', 'sidebar-border', 'sidebar-ring'] },
+  { get label() { return tr('图表颜色'); }, keys: ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'] },
 ];
 
 /** Human-readable labels (zh) for editor controls. */
 export const EDITABLE_COLOR_LABELS: Record<EditableColorKey, string> = {
-  primary: '主色',
-  'primary-foreground': '主色前景',
-  background: '背景色',
-  foreground: '文字色',
-  card: '卡片背景',
-  'card-foreground': '卡片文字',
-  popover: '弹出层背景',
-  'popover-foreground': '弹出层文字',
-  secondary: '次要色',
-  'secondary-foreground': '次要前景',
-  muted: '弱化背景',
-  'muted-foreground': '次要文字',
-  accent: '强调色',
-  'accent-foreground': '强调前景',
-  destructive: '危险色',
-  'destructive-foreground': '危险前景',
-  border: '边框色',
-  input: '输入框色',
-  ring: '焦点环',
-  'chart-1': '图表 1',
-  'chart-2': '图表 2',
-  'chart-3': '图表 3',
-  'chart-4': '图表 4',
-  'chart-5': '图表 5',
-  sidebar: '侧边栏背景',
-  'sidebar-foreground': '侧边栏文字',
-  'sidebar-primary': '侧边栏主色',
-  'sidebar-primary-foreground': '侧边栏主前景',
-  'sidebar-accent': '侧边栏强调',
-  'sidebar-accent-foreground': '侧边栏强调前景',
-  'sidebar-border': '侧边栏边框',
-  'sidebar-ring': '侧边栏焦点环',
+  get primary() { return tr('主色'); },
+  get 'primary-foreground'() { return tr('主色前景'); },
+  get background() { return tr('背景色'); },
+  get foreground() { return tr('文字色'); },
+  get card() { return tr('卡片背景'); },
+  get 'card-foreground'() { return tr('卡片文字'); },
+  get popover() { return tr('弹出层背景'); },
+  get 'popover-foreground'() { return tr('弹出层文字'); },
+  get secondary() { return tr('次要色'); },
+  get 'secondary-foreground'() { return tr('次要前景'); },
+  get muted() { return tr('弱化背景'); },
+  get 'muted-foreground'() { return tr('次要文字'); },
+  get accent() { return tr('强调色'); },
+  get 'accent-foreground'() { return tr('强调前景'); },
+  get destructive() { return tr('危险色'); },
+  get 'destructive-foreground'() { return tr('危险前景'); },
+  get border() { return tr('边框色'); },
+  get input() { return tr('输入框色'); },
+  get ring() { return tr('焦点环'); },
+  get 'chart-1'() { return tr('图表 1'); },
+  get 'chart-2'() { return tr('图表 2'); },
+  get 'chart-3'() { return tr('图表 3'); },
+  get 'chart-4'() { return tr('图表 4'); },
+  get 'chart-5'() { return tr('图表 5'); },
+  get sidebar() { return tr('侧边栏背景'); },
+  get 'sidebar-foreground'() { return tr('侧边栏文字'); },
+  get 'sidebar-primary'() { return tr('侧边栏主色'); },
+  get 'sidebar-primary-foreground'() { return tr('侧边栏主前景'); },
+  get 'sidebar-accent'() { return tr('侧边栏强调'); },
+  get 'sidebar-accent-foreground'() { return tr('侧边栏强调前景'); },
+  get 'sidebar-border'() { return tr('侧边栏边框'); },
+  get 'sidebar-ring'() { return tr('侧边栏焦点环'); },
 };
 
 export interface RadiusBound {

@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -126,7 +127,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
         setHumans(Array.isArray(rawHumans) ? (rawHumans as HumanResponse[]) : []);
         setInfra(isObject(rawInfra) ? (rawInfra as InfrastructureInfo) : null);
       } catch (err) {
-        setFetchError(err instanceof Error ? err.message : '加载失败');
+        setFetchError(err instanceof Error ? err.message : tr('加载失败'));
       } finally {
         setLoading(false);
       }
@@ -144,24 +145,24 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
       // 1. Deployment mode
       result.push({
         id: 'deployment-mode',
-        label: '部署模式',
+        label: tr('部署模式'),
         severity: cluster ? 'ok' : 'warn',
         detail: cluster
           ? `${cluster.kubeMode ? 'Kubernetes (incluster)' : 'Embedded (standalone)'}`
-          : '尚未获取到集群状态',
+          : tr('尚未获取到集群状态'),
       });
 
       // 2. Controller / Dashboard version
-      const ctrlVer = version?.controller ?? '未知';
-      const dashVer = version?.dashboard ?? '未知';
+      const ctrlVer = version?.controller ?? tr('未知');
+      const dashVer = version?.dashboard ?? tr('未知');
       const verOk = version?.controller && version?.dashboard;
       result.push({
         id: 'version-consistency',
-        label: '版本信息',
+        label: tr('版本信息'),
         severity: verOk ? 'ok' : 'warn',
         detail: verOk
           ? `Controller ${ctrlVer} · Dashboard ${dashVer}`
-          : `Controller ${ctrlVer} · Dashboard ${dashVer}（无法读取完整版本）`,
+          : tr('Controller {1} · Dashboard {2}（无法读取完整版本）', { 1: String(ctrlVer), 2: String(dashVer) }),
       });
 
       // 3. Workers — rich analysis
@@ -176,7 +177,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
         id: 'workers',
         label: 'Workers',
         severity: failedW > 0 ? 'error' : pendingW > 0 && totalW > 0 ? 'warn' : 'ok',
-        detail: `${runningW}/${totalW} 运行中${failedW > 0 ? ` · ${failedW} Failed` : ''}${pendingW > 0 ? ` · ${pendingW} Pending` : ''}${updatingW > 0 ? ` · ${updatingW} Updating` : ''}${sleepingW > 0 ? ` · ${sleepingW} Sleeping` : ''}${workerMsgs ? ' · ' + workerMsgs : ''}`,
+        detail: tr('{1}/{2} 运行中{3}{4}{5}{6}{7}', { 1: String(runningW), 2: String(totalW), 3: String(failedW > 0 ? ` · ${failedW} Failed` : ''), 4: String(pendingW > 0 ? ` · ${pendingW} Pending` : ''), 5: String(updatingW > 0 ? ` · ${updatingW} Updating` : ''), 6: String(sleepingW > 0 ? ` · ${sleepingW} Sleeping` : ''), 7: String(workerMsgs ? ' · ' + workerMsgs : '') }),
       });
 
       // 4. Teams — rich analysis
@@ -187,9 +188,9 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
       const workerMismatch = teams.filter((t) => t.totalWorkers > 0 && t.readyWorkers < t.totalWorkers).length;
       result.push({
         id: 'teams',
-        label: '团队',
+        label: tr('团队'),
         severity: failedT > 0 ? 'error' : degradedT > 0 || workerMismatch > 0 ? 'warn' : 'ok',
-        detail: `${activeT}/${totalT} 活跃${degradedT > 0 ? ` · ${degradedT} Degraded` : ''}${failedT > 0 ? ` · ${failedT} Failed` : ''}${workerMismatch > 0 ? ` · ${workerMismatch}  Workers不足` : ''}`,
+        detail: tr('{1}/{2} 活跃{3}{4}{5}', { 1: String(activeT), 2: String(totalT), 3: String(degradedT > 0 ? ` · ${degradedT} Degraded` : ''), 4: String(failedT > 0 ? ` · ${failedT} Failed` : ''), 5: String(workerMismatch > 0 ? tr(' · {1}  Workers不足', { 1: String(workerMismatch) }) : '') }),
       });
 
       // 5. Humans
@@ -200,7 +201,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
         id: 'humans',
         label: 'Humans',
         severity: failedH > 0 ? 'error' : totalH > 0 && activeH === 0 ? 'warn' : 'ok',
-        detail: `${activeH}/${totalH} 活跃${failedH > 0 ? ` · ${failedH} Failed` : ''}`,
+        detail: tr('{1}/{2} 活跃{3}', { 1: String(activeH), 2: String(totalH), 3: String(failedH > 0 ? ` · ${failedH} Failed` : '') }),
       });
 
       // 6. Infrastructure — richer
@@ -218,7 +219,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
             : 'error';
       result.push({
         id: 'infra',
-        label: '基础设施',
+        label: tr('基础设施'),
         severity: infraSev,
         detail: [
           `MinIO ${minioOk ? '✓' : '✗'}`,
@@ -234,14 +235,14 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
       const warnCount = result.filter((c) => c.severity === 'warn').length;
       result.push({
         id: 'severity-rollup',
-        label: '健康汇总',
+        label: tr('健康汇总'),
         severity: errorCount > 0 ? 'error' : warnCount > 0 ? 'warn' : 'ok',
         detail:
           errorCount > 0
-            ? `${errorCount} 项异常、${warnCount} 项警告，建议立即处理`
+            ? tr('{1} 项异常、{2} 项警告，建议立即处理', { 1: String(errorCount), 2: String(warnCount) })
             : warnCount > 0
-              ? `${warnCount} 项警告，建议排查`
-              : '全部正常，系统健康',
+              ? tr('{1} 项警告，建议排查', { 1: String(warnCount) })
+              : tr('全部正常，系统健康'),
       });
 
       return result;
@@ -250,15 +251,15 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
     const handleCopyReport = () => {
       navigator.clipboard.writeText(
         [
-          '# 问天诊断报告',
-          `生成时间：${new Date().toISOString()}`,
+          tr('# 问天诊断报告'),
+          tr('生成时间：{1}', { 1: String(new Date().toISOString()) }),
           '',
-          `Workers: ${workers.length} (运行中 ${workers.filter((w) => w.phase === 'Running' || w.phase === 'Ready').length})`,
-          `团队: ${teams.length} (活跃 ${teams.filter((t) => t.phase === 'Active').length})`,
-          `Humans: ${humans.length} (活跃 ${humans.filter((h) => h.phase === 'Active').length})`,
-          `部署模式: ${cluster?.kubeMode ? 'K8s' : 'Embedded'}`,
-          `Controller: ${version?.controller ?? '未知'}`,
-          `Dashboard: ${version?.dashboard ?? '未知'}`,
+          tr('Workers: {1} (运行中 {2})', { 1: String(workers.length), 2: String(workers.filter((w) => w.phase === 'Running' || w.phase === 'Ready').length) }),
+          tr('团队: {1} (活跃 {2})', { 1: String(teams.length), 2: String(teams.filter((t) => t.phase === 'Active').length) }),
+          tr('Humans: {1} (活跃 {2})', { 1: String(humans.length), 2: String(humans.filter((h) => h.phase === 'Active').length) }),
+          tr('部署模式: {1}', { 1: String(cluster?.kubeMode ? 'K8s' : 'Embedded') }),
+          `Controller: ${version?.controller ?? tr('未知')}`,
+          `Dashboard: ${version?.dashboard ?? tr('未知')}`,
         ].join('\n')
       ).then(
         () => {
@@ -283,7 +284,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
       setDiagError(null);
       setDiagAnswer('');
       setDiagMeta(null);
-      setDiagProgress({ phase: 'init', pct: 0, message: '准备中…' });
+      setDiagProgress({ phase: 'init', pct: 0, message: tr('准备中…') });
       try {
         const headers: Record<string, string> = {};
         if (matrixReady) headers['Authorization'] = `Bearer ${accessToken}`;
@@ -298,7 +299,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
           model: model.trim() || undefined,
           snapshot,
         };
-        const modelLabel = model.trim() || '默认模型';
+        const modelLabel = model.trim() || tr('默认模型');
         for await (const { event, data } of collectSSE(apiUrl('/api/agentteams/wen-tian/logs'), body, headers, controller.signal)) {
           if (event === 'progress' && isObject(data)) {
             const d = data as Record<string, unknown>;
@@ -330,7 +331,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
         // FUNC-05: an abort is an intentional stop (unmount / re-run), not a
         // diagnostic failure — leave the partial answer in place quietly.
         if (controller.signal.aborted) return;
-        setDiagError(err instanceof Error ? err.message : 'AI 日志分析诊断失败');
+        setDiagError(err instanceof Error ? err.message : tr('AI 日志分析诊断失败'));
         toast.error(translate('AI 日志分析诊断失败'));
       } finally {
         if (!controller.signal.aborted) {

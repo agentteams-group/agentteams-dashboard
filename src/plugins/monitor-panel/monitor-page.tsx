@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -20,9 +21,9 @@ import type { PluginDashboardServices } from '@/lib/plugins/types';
 import { useObservabilityTarget } from '@/hooks/use-observability-target';
 import type { MonitoringTarget } from '@/lib/observability-links';
 
-const kinds = { worker: 'Worker', manager: 'Manager', component: '基础组件' };
-const states: Record<string, string> = { running: '运行中', exited: '已停止', stopped: '已停止', created: '待启动', restarting: '重启中', paused: '已暂停', dead: '异常' };
-const activities: Record<string, string> = { idle: '空闲', running: '执行中', busy: '忙碌', waiting: '等待中' };
+const kinds = { worker: 'Worker', manager: 'Manager', get component() { return tr('基础组件'); } };
+const states: Record<string, string> = { get running() { return tr('运行中'); }, get exited() { return tr('已停止'); }, get stopped() { return tr('已停止'); }, get created() { return tr('待启动'); }, get restarting() { return tr('重启中'); }, get paused() { return tr('已暂停'); }, get dead() { return tr('异常'); } };
+const activities: Record<string, string> = { get idle() { return tr('空闲'); }, get running() { return tr('执行中'); }, get busy() { return tr('忙碌'); }, get waiting() { return tr('等待中'); } };
 const dateTime = (value?: string | null) => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—';
 
 export function MonitorPage({ dashboard }: { dashboard: PluginDashboardServices }) {
@@ -68,7 +69,7 @@ function RuntimeCard({ target, now, onLogs, highlighted }: { target: RuntimeTarg
   const m = target.metrics;
   const message = runtimeSourceMessage(target);
   const state = m?.state;
-  const stateLabel = state ? states[state] || state : ({ unsupported: '未接入', missing: '无容器', error: '暂不可用', available: '未知' }[target.availability]);
+  const stateLabel = state ? states[state] || state : ({ unsupported: tr('未接入'), missing: tr('无容器'), error: tr('暂不可用'), available: tr('未知') }[target.availability]);
   const title = target.kind === 'component' ? target.name === 'controller' ? 'Controller' : 'Dashboard' : target.name;
   return <Card data-linked-resource={highlighted || undefined} className={`min-w-0 gap-0 rounded-xl p-4 shadow-none ${highlighted ? 'border-primary ring-1 ring-primary/20' : ''}`}>
     <div className="flex min-w-0 items-center gap-3">

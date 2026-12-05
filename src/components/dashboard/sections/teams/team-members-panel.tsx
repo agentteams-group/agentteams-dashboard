@@ -5,6 +5,7 @@
 // 逐条 PUT /workers 写模型——行内「改模型」走统一 WorkerModelDialog（直写）。
 // 缺失/悬空引用红标并禁止提交（Controller 侧会 400，界面先拦）。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState } from 'react';
 import {
@@ -52,7 +53,7 @@ const BATCH_EMPTY = '未设置（留空 = 不刷）';
 
 /** 批量画笔摘要：provider + model；未选择时提示留空语义。 */
 function batchSummary(batch: { provider: string; model: string }): string {
-  if (!batch.model) return BATCH_EMPTY;
+  if (!batch.model) return tr(BATCH_EMPTY);
   return batch.provider ? `${batch.provider} · ${batch.model}` : batch.model;
 }
 
@@ -397,7 +398,7 @@ export function TeamMembersPanel({
       <WorkerModelDialog
         open={batchDialog === 'team_leader'}
         title={translate('批量设置模型 - Leader 批')}
-        workerName="Leader 批"
+        workerName={tr('Leader 批')}
         model={leaderBatch.model}
         modelProvider={leaderBatch.provider}
         modelOptions={modelOptions}
@@ -408,7 +409,7 @@ export function TeamMembersPanel({
       <WorkerModelDialog
         open={batchDialog === 'worker'}
         title={translate('批量设置模型 - Workers 批')}
-        workerName="Workers 批"
+        workerName={tr('Workers 批')}
         model={workerBatch.model}
         modelProvider={workerBatch.provider}
         modelOptions={modelOptions}

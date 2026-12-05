@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useRef, useEffect, useState, useMemo } from 'react';
 import Image from 'next/image';
@@ -76,7 +77,7 @@ interface DashboardHeaderProps {
 }
 
 export function DashboardHeader({
-  pageLabel = '首页',
+  pageLabel = tr('首页'),
   groupLabel,
   isConnected,
   versionString,

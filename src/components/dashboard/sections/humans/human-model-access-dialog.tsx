@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -431,7 +432,7 @@ export function HumanModelAccessDialog({
       onSaved();
       onOpenChange(false);
     } catch (err) {
-      const prefix = err instanceof ApiError && err.status === 403 ? '403 无权限：' : '';
+      const prefix = err instanceof ApiError && err.status === 403 ? tr('403 无权限：') : '';
       setError(`${prefix}${formatErrorMessage(err)}`);
     } finally {
       setBusy(false);

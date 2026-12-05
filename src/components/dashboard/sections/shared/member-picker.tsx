@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { X } from 'lucide-react';
 import {
@@ -28,7 +29,7 @@ export function MemberPicker({
   selected,
   onAdd,
   onRemove,
-  placeholder = '选择成员添加…',
+  placeholder = tr('选择成员添加…'),
   disabled = false,
   loading = false,
   emptyHint,

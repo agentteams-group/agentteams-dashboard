@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, RefreshCw, Hand } from 'lucide-react';
@@ -71,9 +72,9 @@ export function AssistantTaskNote({ room, rooms, taskFeed }: {
             if (groupItems.length === 0) return null;
             return <section key={group.id} className="space-y-2">
               <h4 className={`flex items-center justify-between text-sm font-medium ${group.id === 'failed' ? 'text-red-600 dark:text-red-400' : group.attention ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}`}>{group.label}<span>{groupItems.length}</span></h4>
-              {groupItems.map(item => <button key={item.id} type="button" aria-label={`${item.confirmationId ? '去确认' : '查看任务'}：${item.title}`} onClick={() => { setOpen(false); openItem(item); }} className={`w-full rounded-lg border bg-background px-3 py-3 text-left transition-colors hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-primary ${group.id === 'failed' ? 'border-red-500/25' : group.attention ? 'border-amber-500/20' : 'border-border/60'}`}>
+              {groupItems.map(item => <button key={item.id} type="button" aria-label={`${item.confirmationId ? tr('去确认') : tr('查看任务')}：${item.title}`} onClick={() => { setOpen(false); openItem(item); }} className={`w-full rounded-lg border bg-background px-3 py-3 text-left transition-colors hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-primary ${group.id === 'failed' ? 'border-red-500/25' : group.attention ? 'border-amber-500/20' : 'border-border/60'}`}>
                 <span className="block text-sm font-medium leading-6">{item.title}</span>
-                {(item.projectTitle || item.assignee) && <span className="mt-1 block text-sm leading-6 text-muted-foreground">{[item.projectTitle, item.assignee && `负责人 ${item.assignee}`].filter(Boolean).join(' · ')}</span>}
+                {(item.projectTitle || item.assignee) && <span className="mt-1 block text-sm leading-6 text-muted-foreground">{[item.projectTitle, item.assignee && tr('负责人 {1}', { 1: String(item.assignee) })].filter(Boolean).join(' · ')}</span>}
                 <span className="mt-2 block text-sm text-primary">{item.confirmationId ? translate('去确认') : translate('查看任务')} →</span>
               </button>)}
             </section>;

@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
@@ -76,7 +77,7 @@ async function publishLoopToRoom(roomId: string, def: LoopDefinition): Promise<v
   });
   if (!res.ok) {
     const detail = await res.json().catch(() => null);
-    throw new Error(detail?.error ?? `发布失败（${res.status}）`);
+    throw new Error(detail?.error ?? tr('发布失败（{1}）', { 1: String(res.status) }));
   }
 }
 
@@ -232,7 +233,7 @@ export function LoopsSection() {
     void file.text().then((text) => {
       try {
         const parsed = JSON.parse(text) as LoopDefinition;
-        if (!isValidLoopDefinition(parsed)) throw new Error('结构校验失败');
+        if (!isValidLoopDefinition(parsed)) throw new Error(tr('结构校验失败'));
         const stored: StoredLoopDraft = {
           id: `${parsed.id}-import-${Date.now().toString(36)}`,
           name: parsed.name,
@@ -276,15 +277,15 @@ export function LoopsSection() {
         ...(e.conditional === true ? { conditional: true } : {}),
       }));
       if (!nodesById.has('start')) {
-        loopNodes.unshift({ id: 'start', type: 'start', label: '开始' });
+        loopNodes.unshift({ id: 'start', type: 'start', label: tr('开始') });
       }
       if (!nodesById.has('end')) {
-        loopNodes.push({ id: 'end', type: 'end', label: '结束' });
+        loopNodes.push({ id: 'end', type: 'end', label: tr('结束') });
       }
       const def: LoopDefinition = {
         id: `loop-${runId}`,
-        name: `${wf.title || runId}（来自运行）`,
-        description: '从历史项目运行另存的循环草稿（F5.5）',
+        name: tr('{1}（来自运行）', { 1: String(wf.title || runId) }),
+        description: tr('从历史项目运行另存的循环草稿（F5.5）'),
         version: 1,
         status: 'draft',
         nodes: loopNodes,
@@ -292,7 +293,7 @@ export function LoopsSection() {
         updatedAt: Date.now(),
         updatedBy: currentUserId ?? 'unknown',
       };
-      if (!isValidLoopDefinition(def)) throw new Error('生成的循环结构不合法');
+      if (!isValidLoopDefinition(def)) throw new Error(tr('生成的循环结构不合法'));
       const stored = { id: def.id, name: def.name, definition: def };
       persistDrafts([stored, ...drafts]);
       setSelectedId(stored.id);

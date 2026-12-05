@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { useChatStore } from './ChatStore';
@@ -278,11 +279,11 @@ export function ChatRoom({
       | { status?: number; errcode?: string; message?: string }
       | null;
     if (!e) return null;
-    if (e.status === 401 || e.errcode === 'M_UNKNOWN_TOKEN') return '登录已过期，请重新登录后再试';
-    if (e.status === 403) return '当前登录账号不在该房间，或无权读取消息';
-    if (e.status === 404) return '房间不存在或已被删除';
-    if (e.status === 429) return '刷新过于频繁，请稍后重试';
-    return `消息加载失败：${e.message || '未知错误'}`;
+    if (e.status === 401 || e.errcode === 'M_UNKNOWN_TOKEN') return tr('登录已过期，请重新登录后再试');
+    if (e.status === 403) return tr('当前登录账号不在该房间，或无权读取消息');
+    if (e.status === 404) return tr('房间不存在或已被删除');
+    if (e.status === 429) return tr('刷新过于频繁，请稍后重试');
+    return tr('消息加载失败：{1}', { 1: String(e.message || tr('未知错误')) });
   }, [messagesQuery.error]);
   // Dismissal tracks the *error instance*, not a boolean: a fresh failure
   // (new Error object from a retry/focus refetch) is a different instance
@@ -530,7 +531,7 @@ export function ChatRoom({
     // A message may carry only file references (#87); it then falls back to a
     // short body so the send route's non-empty body contract still holds.
     if (!typed && !fileRefs?.length) return;
-    let trimmed = withFileReferences(typed || `引用 ${fileRefs?.length ?? 0} 个工作空间文件`, fileRefs);
+    let trimmed = withFileReferences(typed || tr('引用 {1} 个工作空间文件', { 1: String(fileRefs?.length ?? 0) }), fileRefs);
     // element-style outbound commands: /me (m.emote) and /shrug
     const parsed = parseOutboundCommand(trimmed);
     if (parsed) trimmed = parsed.body;
@@ -573,7 +574,7 @@ export function ChatRoom({
 
   const handleStopExecution = useCallback(() => {
     if (!directExecution || !canRedirect || !canSend || membershipDenied) return;
-    void sendOutbound({ content: '停止当前执行', control: executionControl(directExecution, 'stop') });
+    void sendOutbound({ content: tr('停止当前执行'), control: executionControl(directExecution, 'stop') });
   }, [directExecution, canRedirect, canSend, membershipDenied, sendOutbound]);
 
   const groupStopAction = useCallback((message: DisplayMessage) => {
@@ -584,7 +585,7 @@ export function ChatRoom({
       extra: { [GROUP_CONTROL_EVENT]: groupControl('stop', [target]) } }, {
       onError: error => {
         const now = Date.now();
-        pushSystemNotice({ id: now, kind: 'error', message: `终止请求发送失败：${error.message}`, createdAt: now, autoRetry: false });
+        pushSystemNotice({ id: now, kind: 'error', message: tr('终止请求发送失败：{1}', { 1: String(error.message) }), createdAt: now, autoRetry: false });
       },
     });
   }, [canSend, groupExecutions, isLoggedIn, membershipDenied, onSendMessage, roomId, sendMutation, pushSystemNotice]);
@@ -634,7 +635,7 @@ export function ChatRoom({
       clearDraft();
     } catch (err) {
       // Keep the edit session open so the user can retry.
-      setActionError(err instanceof Error ? err.message : '编辑消息失败');
+      setActionError(err instanceof Error ? err.message : tr('编辑消息失败'));
     }
   }, [editSession, editMutation, roomId, clearDraft]);
 
@@ -713,7 +714,7 @@ export function ChatRoom({
             finish();
           } catch {
             if (cancelled) return;
-            setActionError('读取 @消息所在的话题失败，请稍后重试。');
+            setActionError(tr('读取 @消息所在的话题失败，请稍后重试。'));
             finish();
           }
         })();
@@ -729,11 +730,11 @@ export function ChatRoom({
     }
     if (hasOlderMessages) {
       if (!fetchingOlderMessages) void fetchOlderMessages().catch(() => {
-        setActionError(pendingReminder ? '读取提醒失败，请稍后重试。' : '读取更早的 @消息失败，请稍后重试。');
+        setActionError(pendingReminder ? tr('读取提醒失败，请稍后重试。') : tr('读取更早的 @消息失败，请稍后重试。'));
         finish();
       });
     } else {
-      setActionError(pendingReminder ? '这条提醒已不可用。' : '未找到 @当前账号的消息，请刷新待办列表。');
+      setActionError(pendingReminder ? tr('这条提醒已不可用。') : tr('未找到 @当前账号的消息，请刷新待办列表。'));
       finish();
     }
   }, [pendingFocus, pendingReminder, messagesReady, hasOlderMessages, fetchingOlderMessages, fetchOlderMessages, allEvents, userId, roomId, homeserver, accessToken, handleAutoScrollChange, setContextPanel]);

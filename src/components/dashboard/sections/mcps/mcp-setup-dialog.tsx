@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { ArrowRight, Check, Database, Globe, Workflow } from 'lucide-react';
@@ -13,9 +14,9 @@ import { mcpManagementApi } from '@/lib/mcp-management-api';
 import { McpConnectionFields, McpRestToolsEditor } from './mcp-connection-fields';
 
 const choices = [
-  { kind: 'proxy' as const, icon: Globe, description: '接入已有 MCP 服务，配置后端地址和认证即可。' },
-  { kind: 'rest' as const, icon: Workflow, description: '把 HTTP API 变成工具，支持可视化配置或导入 OpenAPI。' },
-  { kind: 'database' as const, icon: Database, description: '连接 MySQL、PostgreSQL 或 ClickHouse，由网关生成工具。' },
+  { kind: 'proxy' as const, icon: Globe, get description() { return tr('接入已有 MCP 服务，配置后端地址和认证即可。'); } },
+  { kind: 'rest' as const, icon: Workflow, get description() { return tr('把 HTTP API 变成工具，支持可视化配置或导入 OpenAPI。'); } },
+  { kind: 'database' as const, icon: Database, get description() { return tr('连接 MySQL、PostgreSQL 或 ClickHouse，由网关生成工具。'); } },
 ];
 
 export function McpSetupDialog({ open, onOpenChange, server, onSaved }: { open: boolean; onOpenChange: (_open: boolean) => void; server?: McpServerConfig; onSaved: (_server: McpServerConfig) => void }) {
@@ -69,7 +70,7 @@ export function McpSetupDialog({ open, onOpenChange, server, onSaved }: { open: 
   return <Dialog open={open} onOpenChange={(value) => { if (!busy) onOpenChange(value); }}><DialogContent className="gap-0 p-0 sm:max-w-3xl">
     <DialogHeader className="px-6 pb-5 pt-6"><DialogTitle>{server ? translate('编辑 {1}', { 1: String(server.name) }) : translate('接入 MCP')}</DialogTitle><DialogDescription>{translate('让 Agent 通过网关使用外部工具，凭证由网关统一管理。')}</DialogDescription></DialogHeader>
     <ol aria-label={translate('接入步骤')} className="grid grid-cols-3 border-y bg-muted/25 px-6 py-3">
-      {['选择类型', '配置服务', '验证并启用'].map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined} className={`flex items-center gap-2 text-xs ${step === index ? 'font-medium text-foreground' : 'text-muted-foreground'}`}><span className={`flex size-6 shrink-0 items-center justify-center rounded-full ${step >= index ? 'bg-foreground text-background' : 'border bg-background'}`}>{step > index ? <Check className="size-3.5" /> : index + 1}</span>{translate(label)}</li>)}
+      {[tr('选择类型'), tr('配置服务'), tr('验证并启用')].map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined} className={`flex items-center gap-2 text-xs ${step === index ? 'font-medium text-foreground' : 'text-muted-foreground'}`}><span className={`flex size-6 shrink-0 items-center justify-center rounded-full ${step >= index ? 'bg-foreground text-background' : 'border bg-background'}`}>{step > index ? <Check className="size-3.5" /> : index + 1}</span>{translate(label)}</li>)}
     </ol>
     <div className="max-h-[60dvh] overflow-y-auto px-6 py-6">
       {step === 0 && <div className="space-y-3"><p className="pb-1 text-sm text-muted-foreground">{translate('你想接入哪种服务？')}</p>{choices.map(({ kind, icon: Icon, description: text }) => <button key={kind} type="button" aria-pressed={connection.kind === kind} onClick={() => choose(kind)} className={`flex w-full items-center gap-4 rounded-xl border p-4 text-left transition-colors ${connection.kind === kind ? 'border-foreground bg-muted/40 ring-1 ring-foreground' : 'hover:border-muted-foreground/50 hover:bg-muted/20'}`}><span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted"><Icon className="size-5 text-muted-foreground" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">{MCP_KIND_LABELS[kind]}</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{text}</span></span><span className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${connection.kind === kind ? 'border-foreground bg-foreground' : ''}`}>{connection.kind === kind && <Check className="size-3 text-background" />}</span></button>)}<p className="pt-2 text-xs text-muted-foreground">{translate('已有网关地址可从列表右上角的更多菜单登记。')}</p></div>}

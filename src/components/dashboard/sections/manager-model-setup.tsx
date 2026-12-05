@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useState, useSyncExternalStore } from 'react';
@@ -13,9 +14,9 @@ import { configureManagerModel } from '@/lib/configure-manager-model';
 import { hashForSection, resolveHash } from '@/lib/nav-hash';
 
 const PRESETS = {
-  tokenplan: { label: '通义 Token 套餐', url: 'https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1', model: 'qwen3.6-plus' },
-  bailian: { label: '阿里云百炼', url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen3.6-plus' },
-  custom: { label: '其他 OpenAI 兼容服务', url: '', model: '' },
+  tokenplan: { get label() { return tr('通义 Token 套餐'); }, url: 'https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1', model: 'qwen3.6-plus' },
+  bailian: { get label() { return tr('阿里云百炼'); }, url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen3.6-plus' },
+  custom: { get label() { return tr('其他 OpenAI 兼容服务'); }, url: '', model: '' },
 };
 
 function subscribeHash(callback: () => void) {
@@ -57,7 +58,7 @@ function SetupForm({ manager, returnTo }: { manager: string; returnTo: string })
       ]);
       finish();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : '配置失败，请重试。');
+      setError(failure instanceof Error ? failure.message : tr('配置失败，请重试。'));
     } finally {
       setPending(false);
     }

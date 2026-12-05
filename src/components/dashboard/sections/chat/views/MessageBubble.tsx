@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useImeGuard } from '../use-ime-guard';
@@ -172,8 +173,8 @@ function LifecycleNoticeRow({
   const Icon = notice.kind === 'paused' ? PauseCircle : PlayCircle;
   const label =
     notice.kind === 'paused'
-      ? '已自动暂停，指派任务后将自动恢复'
-      : '已自动恢复';
+      ? tr('已自动暂停，指派任务后将自动恢复')
+      : tr('已自动恢复');
   return (
     <div className="flex justify-center py-1" data-lifecycle-notice={notice.kind}>
       <div
@@ -296,7 +297,7 @@ function MessageCopyAction({
   }, []);
 
   const label =
-    state === 'copied' ? '已复制到剪贴板' : state === 'failed' ? '复制失败，请手动选中文字复制' : '复制';
+    state === 'copied' ? tr('已复制到剪贴板') : state === 'failed' ? tr('复制失败，请手动选中文字复制') : tr('复制');
 
   return (
     <ActionButton
@@ -474,7 +475,7 @@ export function MessageBubble({
       setIsEditing(false);
       setEditError(null);
     } catch (err) {
-      setEditError(err instanceof Error ? err.message : '编辑失败');
+      setEditError(err instanceof Error ? err.message : tr('编辑失败'));
     }
   }, [editValue, message, onEdit]);
 

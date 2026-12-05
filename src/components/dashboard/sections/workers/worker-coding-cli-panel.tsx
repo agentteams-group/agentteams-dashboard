@@ -6,6 +6,7 @@
 //   · 502 容器不可达 / 503 非 embedded → 错误横幅
 //   · 403 写拒绝 → 整面板只读
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Check, Loader2, RefreshCw } from 'lucide-react';
@@ -52,8 +53,8 @@ const POLL_MS = 1500;
 const POLL_MAX_MS = 5 * 60 * 1000;
 
 function httpDetail(status: number, body: { error?: string; message?: string } | null): string {
-  if (status === 503) return '当前部署模式不支持容器内安装与配置（embedded 才可执行）';
-  if (status === 502) return '无法在该 Worker 容器内执行管理命令';
+  if (status === 503) return tr('当前部署模式不支持容器内安装与配置（embedded 才可执行）');
+  if (status === 502) return tr('无法在该 Worker 容器内执行管理命令');
   if (typeof body?.message === 'string' && body.message) return body.message;
   if (typeof body?.error === 'string' && body.error) return body.error;
   return `HTTP ${status}`;
@@ -267,7 +268,7 @@ export function WorkerCodingCliPanel({
     } catch (err) {
       if (cancelledRef.current) return;
       setState('error');
-      setLoadError(err instanceof Error ? err.message : '网络错误');
+      setLoadError(err instanceof Error ? err.message : tr('网络错误'));
     }
   }, [base]);
 
@@ -296,7 +297,7 @@ export function WorkerCodingCliPanel({
         if (res.status === 403) {
           setReadOnly(true);
           setSettingsOpen(false);
-          setMsg({ kind: 'err', text: '当前角色仅可查看，不能修改编码 CLI' });
+          setMsg({ kind: 'err', text: tr('当前角色仅可查看，不能修改编码 CLI') });
           return;
         }
         if (!res.ok) {
@@ -320,7 +321,7 @@ export function WorkerCodingCliPanel({
       } catch (err) {
         if (cancelledRef.current || reqId !== settingsReqRef.current) return;
         setSettingsOpen(false);
-        setMsg({ kind: 'err', text: err instanceof Error ? err.message : '加载 settings 失败' });
+        setMsg({ kind: 'err', text: err instanceof Error ? err.message : tr('加载 settings 失败') });
       }
     },
     [base],
@@ -355,15 +356,15 @@ export function WorkerCodingCliPanel({
       try {
         parsed = JSON.parse(patchText) as unknown;
       } catch {
-        setMsg({ kind: 'err', text: '补丁不是合法 JSON' });
+        setMsg({ kind: 'err', text: tr('补丁不是合法 JSON') });
         return;
       }
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        setMsg({ kind: 'err', text: '补丁须为 JSON 对象' });
+        setMsg({ kind: 'err', text: tr('补丁须为 JSON 对象') });
         return;
       }
       if (hasRedactedPlaceholder(parsed as SettingsObject)) {
-        setMsg({ kind: 'err', text: '补丁不能包含脱敏占位，请填写真实密钥或留空由密钥栏保留' });
+        setMsg({ kind: 'err', text: tr('补丁不能包含脱敏占位，请填写真实密钥或留空由密钥栏保留') });
         return;
       }
       mergePatch(diff, parsed as SettingsObject);
@@ -379,17 +380,17 @@ export function WorkerCodingCliPanel({
       });
       if (res.status === 403) {
         setReadOnly(true);
-        setMsg({ kind: 'err', text: '当前角色仅可查看，不能修改编码 CLI' });
+        setMsg({ kind: 'err', text: tr('当前角色仅可查看，不能修改编码 CLI') });
         return;
       }
       if (!res.ok) {
         setMsg({ kind: 'err', text: await readError(res) });
         return;
       }
-      setMsg({ kind: 'ok', text: '已保存' });
+      setMsg({ kind: 'ok', text: tr('已保存') });
       await loadSettings(selected);
     } catch (err) {
-      setMsg({ kind: 'err', text: err instanceof Error ? err.message : '保存失败' });
+      setMsg({ kind: 'err', text: err instanceof Error ? err.message : tr('保存失败') });
     } finally {
       setBusy(false);
     }
@@ -413,7 +414,7 @@ export function WorkerCodingCliPanel({
           if (cancelledRef.current) return 'stop';
           const state = task.state ?? task.status;
           if (state === 'done') {
-            setMsg({ kind: 'ok', text: `${CLI_LABEL[cli]} 任务完成` });
+            setMsg({ kind: 'ok', text: tr('{1} 任务完成', { 1: String(CLI_LABEL[cli]) }) });
             await load();
             return 'stop';
           }
@@ -423,15 +424,15 @@ export function WorkerCodingCliPanel({
               typeof stderr === 'string' && stderr
                 ? stderr
                 : typeof task.exit_code === 'number'
-                  ? `退出码 ${task.exit_code}`
-                  : '安装失败';
+                  ? tr('退出码 {1}', { 1: String(task.exit_code) })
+                  : tr('安装失败');
             setMsg({ kind: 'err', text: extra });
             return 'stop';
           }
           return 'continue';
         } catch (err) {
           if (cancelledRef.current) return 'stop';
-          setMsg({ kind: 'err', text: err instanceof Error ? err.message : '查询任务失败' });
+          setMsg({ kind: 'err', text: err instanceof Error ? err.message : tr('查询任务失败') });
           return 'stop';
         }
       };
@@ -451,7 +452,7 @@ export function WorkerCodingCliPanel({
             if (Date.now() - started > POLL_MAX_MS) {
               stopPoll();
               setBusy(false);
-              setMsg({ kind: 'err', text: '安装仍在进行，请稍后刷新' });
+              setMsg({ kind: 'err', text: tr('安装仍在进行，请稍后刷新') });
               return;
             }
             const result = await tick();
@@ -486,12 +487,12 @@ export function WorkerCodingCliPanel({
         if (res.status === 403) {
           setReadOnly(true);
           setBusy(false);
-          setMsg({ kind: 'err', text: '当前角色仅可查看，不能修改编码 CLI' });
+          setMsg({ kind: 'err', text: tr('当前角色仅可查看，不能修改编码 CLI') });
           return;
         }
         if (res.status === 409) {
           setBusy(false);
-          setMsg({ kind: 'err', text: '该 CLI 已有安装任务进行中' });
+          setMsg({ kind: 'err', text: tr('该 CLI 已有安装任务进行中') });
           return;
         }
         if (res.status !== 202) {
@@ -502,13 +503,13 @@ export function WorkerCodingCliPanel({
         const accepted = (await res.json()) as { task_id?: string };
         if (!accepted.task_id) {
           setBusy(false);
-          setMsg({ kind: 'err', text: '安装请求未返回任务 ID' });
+          setMsg({ kind: 'err', text: tr('安装请求未返回任务 ID') });
           return;
         }
         await pollTask(cli, accepted.task_id);
       } catch (err) {
         setBusy(false);
-        setMsg({ kind: 'err', text: err instanceof Error ? err.message : '安装请求失败' });
+        setMsg({ kind: 'err', text: err instanceof Error ? err.message : tr('安装请求失败') });
       }
     },
     [base, busy, pollTask, readOnly, versionTag],
@@ -521,7 +522,7 @@ export function WorkerCodingCliPanel({
       if (Object.keys(patch).length === 0) {
         setAppliedPreset(preset.id);
         setSuggestion(preset);
-        setMsg({ kind: 'ok', text: `已套用 ${localizedText(preset.name)}` });
+        setMsg({ kind: 'ok', text: tr('已套用 {1}', { 1: String(localizedText(preset.name)) }) });
         return;
       }
       setBusy(true);
@@ -534,7 +535,7 @@ export function WorkerCodingCliPanel({
         });
         if (res.status === 403) {
           setReadOnly(true);
-          setMsg({ kind: 'err', text: '当前角色仅可查看，不能修改编码 CLI' });
+          setMsg({ kind: 'err', text: tr('当前角色仅可查看，不能修改编码 CLI') });
           return;
         }
         if (!res.ok) {
@@ -543,10 +544,10 @@ export function WorkerCodingCliPanel({
         }
         setAppliedPreset(preset.id);
         setSuggestion(preset);
-        setMsg({ kind: 'ok', text: `已套用 ${localizedText(preset.name)}` });
+        setMsg({ kind: 'ok', text: tr('已套用 {1}', { 1: String(localizedText(preset.name)) }) });
         if (settingsOpen) await loadSettings(selected);
       } catch (err) {
-        setMsg({ kind: 'err', text: err instanceof Error ? err.message : '套用模板失败' });
+        setMsg({ kind: 'err', text: err instanceof Error ? err.message : tr('套用模板失败') });
       } finally {
         setBusy(false);
       }

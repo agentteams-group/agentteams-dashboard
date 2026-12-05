@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { motion, useReducedMotion } from 'framer-motion';
 import { CheckSquare, Eye, Square } from 'lucide-react';
@@ -152,8 +153,8 @@ export function WorkerCard({
               {translate('详情')}
             </Button>
             <ResourceListMenu label={translate('{1} 更多操作', { 1: String(worker.name) })} disabled={isDeleting} items={[
-              { label: '重启', onSelect: onRestart, disabled: isActionPending || isRestarting },
-              { label: sleeping ? '唤醒' : '休眠', onSelect: sleeping ? onWake : onSleep,
+              { label: tr('重启'), onSelect: onRestart, disabled: isActionPending || isRestarting },
+              { label: sleeping ? tr('唤醒') : tr('休眠'), onSelect: sleeping ? onWake : onSleep,
                 disabled: isActionPending || (!sleeping && !canSleep(worker)) },
             ]} />
           </div>

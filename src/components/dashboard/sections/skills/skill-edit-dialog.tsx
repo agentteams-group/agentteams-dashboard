@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, useCallback } from 'react';
 import { Loader2 } from 'lucide-react';
@@ -51,7 +52,7 @@ export function SkillEditDialog({ skill, open, onOpenChange, onSuccess }: SkillE
       onOpenChange(false);
       onSuccess?.();
     } catch (err) {
-      const message = err instanceof Error ? err.message : '保存失败';
+      const message = err instanceof Error ? err.message : tr('保存失败');
       setError(message);
     }
   }, [skill, description, version, updateMutation, onOpenChange, onSuccess]);

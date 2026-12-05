@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { agentteamsApi } from '@/lib/agentteams-api';
@@ -101,7 +102,7 @@ export function useUploadWorkerSkill() {
         }
         specUpdated = true;
       } catch (err) {
-        specError = err instanceof Error ? err.message : 'spec.skills 更新失败';
+        specError = err instanceof Error ? err.message : tr('spec.skills 更新失败');
       }
 
       // 3) Only when both the files and spec.skills are in place do we ask
@@ -115,10 +116,10 @@ export function useUploadWorkerSkill() {
         try {
           const reload = await agentteamsApi.restartWorker(workerName);
           reloadOk = reload?.success !== false;
-          if (!reloadOk) reloadError = reload?.note ?? 'Worker 重启未确认';
+          if (!reloadOk) reloadError = reload?.note ?? tr('Worker 重启未确认');
         } catch (err) {
           reloadOk = false;
-          reloadError = err instanceof Error ? err.message : 'Worker 重启失败';
+          reloadError = err instanceof Error ? err.message : tr('Worker 重启失败');
         }
       }
 

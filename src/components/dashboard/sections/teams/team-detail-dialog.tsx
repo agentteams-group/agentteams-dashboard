@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Bot, Users } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -15,7 +16,7 @@ const DETAIL_FIELDS: Array<[string, (_t: TeamResponse) => string]> = [
   ['团队名称', (t) => t.teamName || '-'],
   ['描述', (t) => t.description || '-'],
   ['Leader', (t) => t.leaderName || '-'],
-  ['Leader 就绪', (t) => (t.leaderReady ? '是' : '否')],
+  ['Leader 就绪', (t) => (t.leaderReady ? tr('是') : tr('否'))],
   ['Workers', (t) => `${t.readyWorkers}/${t.totalWorkers}`],
   ['人类成员', (t) => (t.humanMembers || []).map((member) => typeof member === 'string' ? member : member.name).join(', ') || '-'],
   ['Worker 列表', (t) => (t.workerNames || []).join(', ') || '-'],
@@ -86,7 +87,7 @@ export function TeamDetailDialog({
                 key={label}
                 className="flex justify-between py-1 border-b border-border/50"
               >
-                <span className="text-muted-foreground">{label}</span>
+                <span className="text-muted-foreground">{tr(String(label))}</span>
                 <span className="font-mono text-xs max-w-[60%] text-right break-all">
                   {read(team)}
                 </span>

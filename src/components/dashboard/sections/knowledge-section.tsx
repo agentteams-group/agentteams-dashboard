@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { LocalizedCopy } from '@/components/dashboard/localized-copy';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { isDesktopHover } from '@/lib/desktop-interactions';
@@ -82,7 +83,7 @@ const KnowledgeGraph3D = dynamic(
     ssr: false,
     loading: () => (
       <div className="flex h-[480px] items-center justify-center text-xs text-muted-foreground">
-        <LocalizedCopy message="3D 图谱引擎加载中…" />
+        <LocalizedCopy message={tr('3D 图谱引擎加载中…')} />
       </div>
     ),
   },
@@ -200,7 +201,7 @@ export function KnowledgeSection() {
       const { pos, size, blocks, view, sectorOf, hubs } = clusterGridLayout(ag.nodes as GNode[], pairs);
       setGraph({ nodes: ag.nodes as GNode[], edges: ag.edges, pos, size, blocks, view, sectorOf, hubs });
     } catch (err) {
-      if (gen === genRef.current) setLoadError(err instanceof Error ? err.message : '加载失败');
+      if (gen === genRef.current) setLoadError(err instanceof Error ? err.message : tr('加载失败'));
     } finally {
       if (gen === genRef.current) setGraphLoading(false);
     }
@@ -278,7 +279,7 @@ export function KnowledgeSection() {
     try {
       setTopEntries(await fetchTree(w, ''));
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : '文件树加载失败');
+      setLoadError(err instanceof Error ? err.message : tr('文件树加载失败'));
     } finally {
       setLoading(false);
     }
@@ -303,7 +304,7 @@ export function KnowledgeSection() {
       const entries = await fetchTree(effectiveWorker, dir);
       setExpanded((m) => ({ ...m, [dir]: entries }));
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : '目录加载失败');
+      setLoadError(err instanceof Error ? err.message : tr('目录加载失败'));
     } finally {
       setTreeDirsLoading((m) => ({ ...m, [dir]: false }));
     }
@@ -316,7 +317,7 @@ export function KnowledgeSection() {
       const res = await fetch(`${base(worker)}/file-content?${qs.toString()}`, { cache: 'no-store' });
       if (!res.ok) {
         const j = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(j?.error || `下载失败（${res.status}）`);
+        throw new Error(j?.error || tr('下载失败（{1}）', { 1: String(res.status) }));
       }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -328,7 +329,7 @@ export function KnowledgeSection() {
       a.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setPreviewError(err instanceof Error ? err.message : '下载失败');
+      setPreviewError(err instanceof Error ? err.message : tr('下载失败'));
     }
   }, []);
 
@@ -344,7 +345,7 @@ export function KnowledgeSection() {
     try {
       setPreviewText(await fetchFullContent(w, path));
     } catch (err) {
-      setPreviewError(err instanceof Error ? err.message : '读取失败');
+      setPreviewError(err instanceof Error ? err.message : tr('读取失败'));
     } finally {
       setPreviewLoading(false);
     }

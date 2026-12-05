@@ -12,6 +12,7 @@
 // (upstream #1473). There is deliberately no auto-restart and no polling that
 // restarts: the click is the consent.
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, RotateCw } from 'lucide-react';
@@ -36,10 +37,10 @@ type LoadState =
 type ActionMessage = { kind: 'ok' | 'warn' | 'err'; text: string };
 
 const APPLIED_LABEL: Record<string, string> = {
-  applied: '已生效',
-  pending: '待重启生效',
-  unapplied: '未生效',
-  'applied-but-inactive': '已写入但未激活',
+  get applied() { return tr('已生效'); },
+  get pending() { return tr('待重启生效'); },
+  get unapplied() { return tr('未生效'); },
+  get 'applied-but-inactive'() { return tr('已写入但未激活'); },
 };
 
 async function readConfig(workerName: string): Promise<LoadState> {
@@ -56,9 +57,9 @@ async function readConfig(workerName: string): Promise<LoadState> {
 }
 
 const UNAVAILABLE_COPY: Record<'missing' | 'runtime' | 'mode', string> = {
-  missing: '该运行时未提供配置生效状态——Controller 升级后自动生效',
-  runtime: '该运行时暂不支持配置生效检测（支持 openclaw / hermes）',
-  mode: '当前部署模式不支持运行时配置管理（需嵌入式模式）',
+  get missing() { return tr('该运行时未提供配置生效状态——Controller 升级后自动生效'); },
+  get runtime() { return tr('该运行时暂不支持配置生效检测（支持 openclaw / hermes）'); },
+  get mode() { return tr('当前部署模式不支持运行时配置管理（需嵌入式模式）'); },
 };
 
 export function WorkerRestartEffectivePanel({ workerName }: { workerName: string }) {
@@ -100,9 +101,9 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
       const next = await readConfig(workerName);
       setState(next);
       if (next.kind === 'ready' && restartRequired(next.config)) {
-        setMessage({ kind: 'warn', text: '重启已触发，但仍有未生效配置——请检查 Worker 日志或稍后刷新' });
+        setMessage({ kind: 'warn', text: tr('重启已触发，但仍有未生效配置——请检查 Worker 日志或稍后刷新') });
       } else if (next.kind === 'error' || next.kind === 'unavailable') {
-        setMessage({ kind: 'warn', text: '重启已触发，但状态刷新失败，请稍后手动刷新' });
+        setMessage({ kind: 'warn', text: tr('重启已触发，但状态刷新失败，请稍后手动刷新') });
       } else {
         setMessage({
           kind: 'ok',

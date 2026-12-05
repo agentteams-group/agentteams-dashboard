@@ -21,6 +21,7 @@
 // MinIO is the exception: S3 requests sign with Access Key / Secret Key
 // (AGENTTEAMS_FS_ACCESS_KEY / _SECRET_KEY), so its slots show an
 // explanatory note instead of the auth selector.
+import { tr } from '@/lib/tr';
 import { LocaleSelect } from '@/components/dashboard/locale-select';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -270,7 +271,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
         if (cancelled || !data) {
           if (!cancelled) {
             setLoading(false);
-            setLoadError('读取后端配置状态失败，请刷新重试');
+            setLoadError(tr('读取后端配置状态失败，请刷新重试'));
           }
           return;
         }
@@ -289,7 +290,7 @@ export function BackendSetupPage({ onDone, reconfigure = false }: { onDone: () =
       .catch(() => {
         if (!cancelled) {
           setLoading(false);
-          setLoadError('读取后端配置状态失败，请刷新重试');
+          setLoadError(tr('读取后端配置状态失败，请刷新重试'));
         }
       });
     return () => {

@@ -23,6 +23,7 @@
 // 自绘节点在 node-visual.ts，场景定格（相机/灯/雾/物理力）在 scene.ts，
 // 自持点击层在 click-layer.ts，工具条在 toolbar.tsx，类型在 types.ts。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import * as React from 'react';
 import * as THREE from 'three';
@@ -381,7 +382,7 @@ export function KnowledgeGraph3D(props: G3DGraph) {
               node.path && node.path !== node.id ? String(node.path) : String(node.id);
             if (full !== String(node.name)) lines.push(full);
             if (node.agent) lines.push(`Worker：${node.agent}`);
-            if (node.resolved === false) lines.push('未解析引用（文件不存在，不可点开）');
+            if (node.resolved === false) lines.push(tr('未解析引用（文件不存在，不可点开）'));
             tip.textContent = lines.join('\n');
             tip.style.display = 'block';
             positionTip(lastPtr.x, lastPtr.y);

@@ -15,6 +15,7 @@
 // workerMembers / heartbeatEvery / peerMentions / subagentModel），
 // 删除成功后 toast.warning + 「撤销（按快照重建）」= createTeam。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState } from 'react';
 import {
@@ -158,8 +159,8 @@ export function TeamSettingsPanel({
 
   const analytics = useMemo(() => computeTeamAnalytics(team, workers), [team, workers]);
   const failureSummary = /matrix/i.test(team.message) && /connection refused|ECONNREFUSED/i.test(team.message)
-    ? '暂时无法连接对话服务，请检查服务状态。'
-    : '展开技术详情，查看具体失败原因。';
+    ? tr('暂时无法连接对话服务，请检查服务状态。')
+    : tr('展开技术详情，查看具体失败原因。');
   const showPeerMentions = typeof team.peerMentions === 'boolean';
   const teamLeader = workers.find(worker => worker.name === team.leaderName);
   const supportsHeartbeat = getRuntimeMeta(teamLeader?.runtime)?.supportsAutonomousHeartbeat === true &&
@@ -188,21 +189,21 @@ export function TeamSettingsPanel({
       // 上游 PUT 的静默忽略（空描述 / 未接收 workerIdleTimeout）如实提示。
       const nextNotices: string[] = [];
       if (data.description !== undefined && (updated?.description ?? '') !== data.description) {
-        nextNotices.push('描述未生效：上游 PUT 忽略空描述（清空需另行处理）');
+        nextNotices.push(tr('描述未生效：上游 PUT 忽略空描述（清空需另行处理）'));
       }
       if (
         data.workerIdleTimeout !== undefined &&
         (updated?.workerIdleTimeout ?? '').trim() !== (data.workerIdleTimeout ?? '').trim()
       ) {
         nextNotices.push(
-          '空闲超时未确认：后端未回显该字段（controller v1.2.x 的团队 PUT 尚未接收 workerIdleTimeout）',
+          tr('空闲超时未确认：后端未回显该字段（controller v1.2.x 的团队 PUT 尚未接收 workerIdleTimeout）'),
         );
       }
       if (data.leaderResponsibilities !== undefined && (updated?.leaderResponsibilities ?? '') !== data.leaderResponsibilities) {
-        nextNotices.push('Leader 职责与关注事项未保存，请检查控制器版本。');
+        nextNotices.push(tr('Leader 职责与关注事项未保存，请检查控制器版本。'));
       }
       if (data.teamName && (updated?.teamName ?? '') !== data.teamName) {
-        nextNotices.push('团队名称未生效：请检查后端返回');
+        nextNotices.push(tr('团队名称未生效：请检查后端返回'));
       }
       setNotices(nextNotices);
       onChanged?.();

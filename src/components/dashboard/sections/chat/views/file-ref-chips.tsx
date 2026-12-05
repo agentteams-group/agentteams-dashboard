@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { FileIcon } from 'lucide-react';
 import type { FileRef } from '@/lib/file-refs';
@@ -28,7 +29,7 @@ export function FileRefChips({ refs, className }: { refs: FileRef[]; className?:
             <FileIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             <div className="min-w-0">
               <p className="break-all font-medium">{ref.name}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">{[ref.workspace ? `${ref.workspace.kind === 'team' ? '团队' : 'Worker'} · ${ref.workspace.ownerName}` : '工作空间引用', size].filter(Boolean).join(' · ')}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{[ref.workspace ? `${ref.workspace.kind === 'team' ? tr('团队') : 'Worker'} · ${ref.workspace.ownerName}` : tr('工作空间引用'), size].filter(Boolean).join(' · ')}</p>
               <details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer">{translate('查看路径')}</summary><p className="mt-1 break-all font-mono">{ref.key}</p></details>
             </div>
           </div>

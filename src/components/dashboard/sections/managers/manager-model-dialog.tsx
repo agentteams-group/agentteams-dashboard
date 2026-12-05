@@ -7,6 +7,7 @@
 // subagentModel 字段（只有 Worker 侧有），下发会被静默忽略——这里不下发，
 // 用一行说明把限制讲清楚，而不是留一个「看起来能存」的输入框。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { AgentApprovalMode } from '../shared/agent-approval-mode';
@@ -117,9 +118,9 @@ export function ManagerModelDialog({
             model={draft}
             modelsByProvider={providerCatalog.modelsByProvider}
             allModels={providerCatalog.models}
-            modelPlaceholder="例如 team-chat"
+            modelPlaceholder={tr('例如 team-chat')}
             providerPlaceholder={
-              providerHint ? `当前连接：${providerHint}` : '选择或输入连接名称'
+              providerHint ? tr('当前连接：{1}', { 1: String(providerHint) }) : tr('选择或输入连接名称')
             }
             onChange={(nextProvider, nextModel) => {
               const providerChanged = nextProvider.trim() !== provider.trim();

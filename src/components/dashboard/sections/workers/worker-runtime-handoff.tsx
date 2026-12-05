@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { v4 as uuid } from 'uuid';
@@ -25,20 +26,20 @@ interface Snapshot {
 }
 
 const phases: Record<string, string> = {
-  preflight: '预检中', draining: '停止领取新工作', checkpointed: '已保存检查点',
-  stopping: '正在停止旧实例', stopped: '已确认旧实例停止', creating: '正在创建目标实例',
-  recovering: '等待新实例就绪', completed: '运行时已切换',
+  get preflight() { return tr('预检中'); }, get draining() { return tr('停止领取新工作'); }, get checkpointed() { return tr('已保存检查点'); },
+  get stopping() { return tr('正在停止旧实例'); }, get stopped() { return tr('已确认旧实例停止'); }, get creating() { return tr('正在创建目标实例'); },
+  get recovering() { return tr('等待新实例就绪'); }, get completed() { return tr('运行时已切换'); },
 };
 
 async function readSnapshot(response: Response): Promise<Snapshot> {
   if (!response.ok) {
-    if (response.status === 404 || response.status === 405) throw new Error('当前 Controller 未提供此 Worker 的运行时交接。');
-    if (response.status === 403) throw new Error('当前账号无权操作此 Worker 的运行时交接。');
-    throw new Error(await extractErrorDetail(response, `交接请求失败（HTTP ${response.status}）`));
+    if (response.status === 404 || response.status === 405) throw new Error(tr('当前 Controller 未提供此 Worker 的运行时交接。'));
+    if (response.status === 403) throw new Error(tr('当前账号无权操作此 Worker 的运行时交接。'));
+    throw new Error(await extractErrorDetail(response, tr('交接请求失败（HTTP {1}）', { 1: String(response.status) })));
   }
   const state = await response.json();
   if (state?.kind !== 'WorkerRuntimeState' || state.schema_version !== 1) {
-    throw new Error('Controller 未返回支持的运行时交接状态。');
+    throw new Error(tr('Controller 未返回支持的运行时交接状态。'));
   }
   return { active_start: state.active_start, handoff: state.handoff,
     target_failure: state.target_failure, etag: response.headers.get('ETag') };
@@ -76,7 +77,7 @@ export function WorkerRuntimeHandoff({ name, runtime, ref }: {
         if (state.handoff?.id === request.current?.id) setWriteError('');
         if (state.handoff && state.handoff.phase !== 'completed') timer = setTimeout(read, 2000);
       } catch (error) {
-        if (!abort.signal.aborted) setReadError(error instanceof Error ? error.message : '读取交接状态失败');
+        if (!abort.signal.aborted) setReadError(error instanceof Error ? error.message : tr('读取交接状态失败'));
       }
     }
     void read();
@@ -108,7 +109,7 @@ export function WorkerRuntimeHandoff({ name, runtime, ref }: {
       setSnapshot(state);
       return true;
     } catch (error) {
-      setWriteError(error instanceof Error ? error.message : '提交交接失败');
+      setWriteError(error instanceof Error ? error.message : tr('提交交接失败'));
       return false;
     } finally {
       setPosting(false);

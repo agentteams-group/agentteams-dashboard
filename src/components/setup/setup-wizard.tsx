@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { LocaleSelect } from '@/components/dashboard/locale-select';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
@@ -23,8 +24,8 @@ interface SetupWizardProps {
 }
 
 const providers = [
-  { value: 'qwen', label: '通义千问 (Qwen)', showBaseUrl: false },
-  { value: 'openai', label: 'OpenAI / 兼容接口', showBaseUrl: true },
+  { value: 'qwen', get label() { return tr('通义千问 (Qwen)'); }, showBaseUrl: false },
+  { value: 'openai', get label() { return tr('OpenAI / 兼容接口'); }, showBaseUrl: true },
 ];
 
 export function SetupWizard({ onComplete }: SetupWizardProps) {

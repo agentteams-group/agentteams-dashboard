@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { apiUrl } from '@/lib/api-base';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -62,12 +63,12 @@ function AuditReplayLink({ auditRef }: { auditRef: ParsedAuditRef }) {
           }
         }
         // 未找到已导出的静态回放包时引导至空间对应房间
-        setNotice('已指引至协作空间');
+        setNotice(tr('已指引至协作空间'));
         setTimeout(() => {
           window.location.hash = `#workbench/space/${encodeURIComponent(auditRef.roomId!)}`;
         }, 600);
       } catch {
-        setNotice('查询回放失败');
+        setNotice(tr('查询回放失败'));
       } finally {
         setOpening(false);
       }
@@ -93,27 +94,27 @@ function AuditReplayLink({ auditRef }: { auditRef: ParsedAuditRef }) {
 type EntityFilter = AuditEvent['entity_type'] | 'all';
 
 const ENTITY_OPTIONS: { id: EntityFilter; label: string }[] = [
-  { id: 'all', label: '全部' },
+  { id: 'all', get label() { return tr('全部'); } },
   { id: 'worker', label: 'Agent' },
   { id: 'team', label: '团队' },
   { id: 'manager', label: 'Manager' },
-  { id: 'human', label: '用户' },
-  { id: 'system', label: '系统' },
+  { id: 'human', get label() { return tr('用户'); } },
+  { id: 'system', get label() { return tr('系统'); } },
 ];
 
 const SEVERITY_META: Record<AuditEvent['severity'], { label: string; icon: LucideIcon; className: string }> = {
   info: {
-    label: '信息',
+    get label() { return tr('信息'); },
     icon: ShieldCheck,
     className: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
   },
   warning: {
-    label: '警告',
+    get label() { return tr('警告'); },
     icon: AlertTriangle,
     className: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
   },
   error: {
-    label: '错误',
+    get label() { return tr('错误'); },
     icon: ShieldAlert,
     className: 'bg-red-500/10 text-red-700 dark:text-red-300',
   },
@@ -125,17 +126,17 @@ function formatTimestamp(ts: number): string {
 }
 
 function actionLabel(action: string): string {
-  const labels: Record<string, string> = { create: '创建', update: '编辑', delete: '删除', human_created: '创建用户', human_deleted: '删除用户', human_file_write: '写入用户文件', capability_grant: '授予权限', capability_revoke: '撤销权限', channel_update: '更新渠道配置' };
+  const labels: Record<string, string> = { create: tr('创建'), update: tr('编辑'), delete: tr('删除'), human_created: tr('创建用户'), human_deleted: tr('删除用户'), human_file_write: tr('写入用户文件'), capability_grant: tr('授予权限'), capability_revoke: tr('撤销权限'), channel_update: tr('更新渠道配置') };
   if (labels[action]) return labels[action];
-  if (action.startsWith('rbac.deny.')) return `拒绝：${action.slice('rbac.deny.'.length)}`;
-  if (action.endsWith('-failed')) return `${action.replace(/-failed$/, '')} 失败`;
+  if (action.startsWith('rbac.deny.')) return tr('拒绝：{1}', { 1: String(action.slice('rbac.deny.'.length)) });
+  if (action.endsWith('-failed')) return tr('{1} 失败', { 1: String(action.replace(/-failed$/, '')) });
   return action;
 }
 
 function eventSummary(event: AuditEvent): string {
-  if (!event.details || event.details === '—') return '无附加内容';
-  if (/^\s*[{[]/.test(event.details)) return '已记录操作上下文，详情中可查看';
-  return event.details.replaceAll('permission_level', '权限等级').replaceAll('accessible_teams', '可访问团队').replaceAll('∅', '无');
+  if (!event.details || event.details === '—') return tr('无附加内容');
+  if (/^\s*[{[]/.test(event.details)) return tr('已记录操作上下文，详情中可查看');
+  return event.details.replaceAll('permission_level', tr('权限等级')).replaceAll('accessible_teams', tr('可访问团队')).replaceAll('∅', tr('无'));
 }
 
 export function AuditSection() {
@@ -185,7 +186,7 @@ export function AuditSection() {
           </TableRow></TableHeader><TableBody>{pagination.items.map(event => <TableRow key={event.id}>
             <TableCell className="py-3 text-xs text-muted-foreground">{formatTimestamp(event.timestamp)}</TableCell>
             <TableCell><OverflowText text={event.actor || translate('系统')} className="font-medium" />{event.actor_level !== undefined && <span className="text-xs text-muted-foreground">L{event.actor_level}</span>}</TableCell>
-            <TableCell><OverflowText text={event.entity_name} className="font-medium" /><OverflowText text={`${entityLabel(event.entity_type)}${event.team ? ` · 团队：${event.team}` : ''}`} className="mt-1 text-xs text-muted-foreground" /></TableCell>
+            <TableCell><OverflowText text={event.entity_name} className="font-medium" /><OverflowText text={`${entityLabel(event.entity_type)}${event.team ? tr(' · 团队：{1}', { 1: String(event.team) }) : ''}`} className="mt-1 text-xs text-muted-foreground" /></TableCell>
             <TableCell><OverflowText text={actionLabel(event.action)} /></TableCell>
             <TableCell><Badge variant="outline" className={SEVERITY_META[event.severity].className}>{SEVERITY_META[event.severity].label}</Badge></TableCell>
             <TableCell><OverflowText text={eventSummary(event)} className="text-xs text-muted-foreground" /></TableCell>

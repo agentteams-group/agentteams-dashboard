@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState } from 'react';
 import { Activity, ChevronRight, Clock3, Coins, Layers3, Sparkles, Users, Wrench } from 'lucide-react';
@@ -47,9 +48,9 @@ export function TaskTracePanel({ bundle }: { bundle: TaskTraceBundle }) {
           <div className="mt-3 text-4xl font-semibold tabular-nums tracking-tight sm:text-5xl">{summary.reportedCalls ? count(summary.tokens) : translate('未上报')}</div>
           <p className="mt-2 text-xs text-muted-foreground">{summary.usageComplete ? translate('全部模型调用已上报用量') : translate('已上报 {1} / {2} 次调用 · 总量尚不完整', { 1: String(summary.reportedCalls), 2: String(summary.calls.length) })}</p>
           <dl className="mt-7 grid grid-cols-3 gap-4 border-t pt-5">{[
-            { label: '参与 Agent', value: summary.agents.filter((a) => a.name !== '未识别 Agent').length, icon: Users },
-            { label: '模型调用', value: summary.calls.length, icon: Activity },
-            { label: '工具执行', value: summary.toolCount, icon: Wrench },
+            { label: tr('参与 Agent'), value: summary.agents.filter((a) => a.name !== '未识别 Agent').length, icon: Users },
+            { label: tr('模型调用'), value: summary.calls.length, icon: Activity },
+            { label: tr('工具执行'), value: summary.toolCount, icon: Wrench },
           ].map(({ label, value, icon: Icon }) => <div key={label}><dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><Icon className="size-3.5" />{label}</dt><dd className="mt-2 text-2xl font-semibold tabular-nums">{count(value)}</dd></div>)}</dl>
           <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground"><Clock3 className="size-3.5" /><span>{translate('总时间跨度')}</span><strong className="font-medium tabular-nums text-foreground">{traceDuration(summary.durationMs)}</strong>{summary.start != null ? <span className="font-mono">{clock(summary.start)} — {clock(summary.end!)}</span> : null}</div>
         </div>
@@ -80,10 +81,10 @@ export function TaskTracePanel({ bundle }: { bundle: TaskTraceBundle }) {
     <section aria-label={translate('完整 Trace 流')} className="overflow-hidden rounded-2xl border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4 sm:px-6"><div><h3 className="text-sm font-semibold">{translate('完整 Trace 流')}</h3><p className="mt-1 text-xs text-muted-foreground">{selectedAgent?.name ?? translate('暂无 Agent')} {translate('· 按时间展开 · 点击步骤查看输入、输出与元数据')}</p></div><span className="rounded-md bg-muted px-2 py-1 text-xs tabular-nums text-muted-foreground">{visibleRuns.length} {translate('轮执行')}</span></div>
       <div aria-label={translate('所选 Agent 执行统计')} className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b bg-muted/20 px-5 py-3 text-xs sm:px-6">{[
-        ['Token', selectedAgent?.reported ? count(selectedAgent.tokens) : '未上报'],
-        ['模型调用', count(selectedAgent?.calls ?? 0)],
-        ['工具调用', count(selectedAgent?.tools ?? 0)],
-        ['工具失败', count(selectedAgent?.failedTools ?? 0)],
+        ['Token', selectedAgent?.reported ? count(selectedAgent.tokens) : tr('未上报')],
+        [tr('模型调用'), count(selectedAgent?.calls ?? 0)],
+        [tr('工具调用'), count(selectedAgent?.tools ?? 0)],
+        [tr('工具失败'), count(selectedAgent?.failedTools ?? 0)],
       ].map(([label, value]) => <span key={label} className="inline-flex items-baseline gap-2"><span className="text-muted-foreground">{label}</span><strong className={`font-semibold tabular-nums ${label === '工具失败' && selectedAgent?.failedTools ? 'text-amber-700 dark:text-amber-400' : ''}`}>{value}</strong></span>)}</div>
       <div className="px-4 py-3 sm:px-6">{visibleRuns.map((run) => {
         const task = bundle.tasks.find((t) => t.task_id === run.taskId);

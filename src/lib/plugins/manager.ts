@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { apiUrl } from '@/lib/api-base';
 import { BUNDLED_PLUGINS } from '@/plugins';
 import { createPluginApi, DASHBOARD_VERSION } from './api';
@@ -135,7 +136,7 @@ export class PluginManager {
     }
     if (existing) {
       throw new PluginManifestError(
-        `插件 id "${manifest.id}" 已被占用（来源不同）。请先卸载旧插件。`
+        tr('插件 id "{1}" 已被占用（来源不同）。请先卸载旧插件。', { 1: String(manifest.id) })
       );
     }
 
@@ -171,7 +172,7 @@ export class PluginManager {
     const entry = manifest.entry.dashboard;
     if (entry && !/^[a-z][a-z0-9+.-]*:/i.test(entry)) {
       throw new PluginManifestError(
-        `上传的插件入口必须是绝对 http(s) URL（当前 entry.dashboard = "${entry}"），否则无法加载插件代码。请改用「从 URL 安装」指向完整的插件地址。`
+        tr('上传的插件入口必须是绝对 http(s) URL（当前 entry.dashboard = "{1}"），否则无法加载插件代码。请改用「从 URL 安装」指向完整的插件地址。', { 1: String(entry) })
       );
     }
 
@@ -188,7 +189,7 @@ export class PluginManager {
     }
     if (existing) {
       throw new PluginManifestError(
-        `插件 id "${manifest.id}" 已被占用（来源不同）。请先卸载旧插件。`
+        tr('插件 id "{1}" 已被占用（来源不同）。请先卸载旧插件。', { 1: String(manifest.id) })
       );
     }
 
@@ -206,7 +207,7 @@ export class PluginManager {
   async activate(id: string): Promise<void> {
     const registry = usePluginRegistry.getState();
     const record = registry.records[id];
-    if (!record) throw new Error(`插件未安装: ${id}`);
+    if (!record) throw new Error(tr('插件未安装: {1}', { 1: String(id) }));
     if (record.status === 'active') return;
     if (registry.disabledIds.includes(id)) return;
     // f7-1: 并发 activate（挂起中 enable/disable→enable）的第二次调用在此挡住：
@@ -230,7 +231,7 @@ export class PluginManager {
       }
       const activator = mod.default ?? mod;
       if (typeof activator.activate !== 'function') {
-        throw new Error(`插件 ${id}: 入口模块缺少 activate() 导出`);
+        throw new Error(tr('插件 {1}: 入口模块缺少 activate() 导出', { 1: String(id) }));
       }
 
       const api = createPluginApi({
@@ -262,11 +263,11 @@ export class PluginManager {
 
   private async loadModule(record: PluginRecord): Promise<PluginModule> {
     if (record.source.kind === 'bundled') {
-      if (!record.source.load) throw new Error(`插件 ${record.manifest.id}: bundled 来源缺少 load`);
+      if (!record.source.load) throw new Error(tr('插件 {1}: bundled 来源缺少 load', { 1: String(record.manifest.id) }));
       return await record.source.load();
     }
     if (!record.source.manifestUrl) {
-      throw new Error(`插件 ${record.manifest.id}: url 来源缺少 manifestUrl`);
+      throw new Error(tr('插件 {1}: url 来源缺少 manifestUrl', { 1: String(record.manifest.id) }));
     }
     const token = this.reloadTokens.get(record.manifest.id);
     return await loadUrlPluginModule(

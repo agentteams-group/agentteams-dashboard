@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
@@ -39,7 +40,7 @@ export function parseWorkerNames(value: string): string[] {
 }
 
 const RUNTIME_OPTIONS: { value: WorkerRuntime; label: string }[] = CREATABLE_WORKER_RUNTIMES.map((option) =>
-  option.value === 'codex' ? { ...option, label: 'Codex（默认）' } : option,
+  option.value === 'codex' ? { ...option, label: tr('Codex（默认）') } : option,
 );
 
 /** 建队内联新建 Worker 的空白表单（对齐插件 nw 初始态）。
@@ -129,11 +130,11 @@ export function TeamCreateDialog({
     const name = nw.name.trim();
     if (!name || nwNameError) return;
     if (nwInTeam) {
-      setNwError('该 Worker 已在团队 Workers 中');
+      setNwError(tr('该 Worker 已在团队 Workers 中'));
       return;
     }
     if (nwDuplicate) {
-      setNwError('该 Worker 已存在，请从下方 Workers 列表选择');
+      setNwError(tr('该 Worker 已存在，请从下方 Workers 列表选择'));
       return;
     }
     const blocked = rejectCopawCreate(nw.runtime);
@@ -166,7 +167,7 @@ export function TeamCreateDialog({
       setNw(EMPTY_NEW_WORKER);
       setNwOpen(false);
     } catch (err) {
-      setNwError(err instanceof Error ? err.message : 'Worker 创建失败');
+      setNwError(err instanceof Error ? err.message : tr('Worker 创建失败'));
     } finally {
       setNwBusy(false);
     }
@@ -308,8 +309,8 @@ export function TeamCreateDialog({
                     model={nw.model}
                     modelsByProvider={modelCatalog.modelsByProvider}
                     allModels={modelCatalog.models}
-                    providerPlaceholder="选择或输入 Provider（留空 = 跟随默认）"
-                    modelPlaceholder="留空 = 跟随集群默认"
+                    providerPlaceholder={tr('选择或输入 Provider（留空 = 跟随默认）')}
+                    modelPlaceholder={tr('留空 = 跟随集群默认')}
                     onChange={(provider, model) =>
                       setNw((p) => ({ ...p, modelProvider: provider.trim(), model }))
                     }

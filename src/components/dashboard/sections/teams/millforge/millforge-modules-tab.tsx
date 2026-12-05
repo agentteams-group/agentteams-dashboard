@@ -11,6 +11,7 @@
 // 它只服务 QwenPaw × QwenCode，安装/更新入口固定在 CodingCLI → QwenCode 卡，
 // 索引里有也要过滤掉，避免同一模块两处入口版本打架。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -76,11 +77,11 @@ interface InstalledRow {
 }
 
 const STATE_LABELS: Record<ModuleUpdateState | 'inconsistent', string> = {
-  'update-available': '可更新',
-  uptodate: '已是最新',
-  'not-installed': '未安装',
-  unknown: '未知',
-  inconsistent: '版本不一致',
+  get 'update-available'() { return tr('可更新'); },
+  get uptodate() { return tr('已是最新'); },
+  get 'not-installed'() { return tr('未安装'); },
+  get unknown() { return tr('未知'); },
+  get inconsistent() { return tr('版本不一致'); },
 };
 
 const STATE_CLASSES: Record<ModuleUpdateState | 'inconsistent', string> = {
@@ -165,12 +166,12 @@ function ModuleRow({
   const pickedDisabled = !!options.find((option) => option.value === picked)?.disabled;
   const direction = picked ? moduleInstallDirection(picked, currentVersion) : 'install';
   const actionLabel = state === 'inconsistent'
-    ? '统一到此版本'
+    ? tr('统一到此版本')
     : direction === 'install'
-      ? '安装'
+      ? tr('安装')
       : direction === 'downgrade'
-        ? '降级'
-        : '更新';
+        ? tr('降级')
+        : tr('更新');
   const isRunner = entry.kind === 'runner';
 
   return (
@@ -570,7 +571,7 @@ export function MillforgeModulesTab({
           <AlertDialogHeader>
             <AlertDialogTitle>
               {pending
-                ? `${moduleInstallDirection(pending.version, pending.currentVersion) === 'install' ? '安装' : '更新'} ${pending.entry.module}`
+                ? `${moduleInstallDirection(pending.version, pending.currentVersion) === 'install' ? tr('安装') : tr('更新')} ${pending.entry.module}`
                 : translate('确认更新模块')}
             </AlertDialogTitle>
             <AlertDialogDescription>

@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -194,14 +195,14 @@ function HumanDrawerContent({
 
   const quota = quotaQuery.data;
   const quotaSubtitle = quotaQuery.isError
-    ? '配额读取失败（点开重试）'
+    ? tr('配额读取失败（点开重试）')
     : quotaQuery.isLoading
-      ? '读取中…'
+      ? tr('读取中…')
       : quota
         ? quota.quotaBytes !== null
-          ? `已用 ${formatQuotaValue(quota.usedBytes)} / 上限 ${formatQuotaValue(quota.quotaBytes)}`
-          : `无限制 · 已用 ${formatQuotaValue(quota.usedBytes)}`
-        : '未读取';
+          ? tr('已用 {1} / 上限 {2}', { 1: String(formatQuotaValue(quota.usedBytes)), 2: String(formatQuotaValue(quota.quotaBytes)) })
+          : tr('无限制 · 已用 {1}', { 1: String(formatQuotaValue(quota.usedBytes)) })
+        : tr('未读取');
 
   const refreshConfig = () => {
     void queryClient.invalidateQueries({ queryKey: ['agentteams-human-config', human.name] });

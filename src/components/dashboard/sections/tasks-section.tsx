@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale, type DashboardLocale } from '@/lib/dashboard-locale';
 import { isDesktopHover } from '@/lib/desktop-interactions';
 import { awaitsLeaderReview, taskStatus } from '@/lib/task-status';
@@ -92,11 +93,11 @@ import { PROJECT_STATUS_COLOR } from '@/lib/status-colors';
 import { INTERACTIVE_CARD_CLASS, handleActivate } from '@/lib/interaction-states';
 
 const MARKER_LABEL: Record<string, string> = {
-  ' ': '待办',
-  '~': '进行中',
-  x: '完成',
-  '!': '阻塞',
-  '→': '需修订',
+  get ' '() { return tr('待办'); },
+  get '~'() { return tr('进行中'); },
+  get x() { return tr('完成'); },
+  get '!'() { return tr('阻塞'); },
+  get '→'() { return tr('需修订'); },
 };
 
 // ----- Helpers -----

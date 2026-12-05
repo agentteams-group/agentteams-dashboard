@@ -14,6 +14,7 @@
 // row carries `overdue`, resolved by the controller's clock, so no local
 // deadline comparison is needed here.
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Inbox, AlertTriangle } from 'lucide-react';
@@ -40,10 +41,10 @@ const POLL_MS = 15_000;
 function formatRelativeTime(timestamp: number): string {
   if (!Number.isFinite(timestamp)) return '';
   const diff = Date.now() - timestamp;
-  if (diff < 60000) return `${Math.max(1, Math.floor(diff / 1000))}秒前`;
-  if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`;
-  if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`;
-  return `${Math.floor(diff / 86400000)}天前`;
+  if (diff < 60000) return tr('{1}秒前', { 1: String(Math.max(1, Math.floor(diff / 1000))) });
+  if (diff < 3600000) return tr('{1}分钟前', { 1: String(Math.floor(diff / 60000)) });
+  if (diff < 86400000) return tr('{1}小时前', { 1: String(Math.floor(diff / 3600000)) });
+  return tr('{1}天前', { 1: String(Math.floor(diff / 86400000)) });
 }
 
 /**
@@ -159,7 +160,7 @@ export function TeamAttentionPanel({
           if (isUnsupportedEndpointError(e)) {
             setState({ kind: 'not-deployed' });
           } else {
-            setState({ kind: 'error', message: loadErrorMessage(e, '团队待决策加载失败') });
+            setState({ kind: 'error', message: loadErrorMessage(e, tr('团队待决策加载失败')) });
           }
         })
         .finally(() => {

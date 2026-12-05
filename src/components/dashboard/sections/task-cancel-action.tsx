@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Ban, Loader2 } from 'lucide-react';
@@ -19,7 +20,7 @@ export function TaskCancelAction({ title, target, compact = false, projectSummar
   const change = useCancelTask(target);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
-  const action = projectSummary ? '取消项目任务' : '取消任务';
+  const action = projectSummary ? tr('取消项目任务') : tr('取消任务');
 
   return <span className="inline-flex" onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
     <Dialog open={open} onOpenChange={next => { if (!change.isPending) setOpen(next); }}>

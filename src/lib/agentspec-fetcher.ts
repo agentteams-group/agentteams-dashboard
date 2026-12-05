@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import { getNacosConfig } from '@/lib/skill-center-config';
 import { getNacosAccessToken } from '@/lib/nacos-fetcher';
 import type { NacosConfig } from '@/lib/skill-center-types';
@@ -103,11 +104,11 @@ async function resolveNacosApi(): Promise<
   { apiBase: string; namespace: string; tokenParam: string; config: NacosConfig } | { error: string }
 > {
   const config = await getNacosConfig();
-  if (!config) return { error: 'Nacos 未配置' };
+  if (!config) return { error: tr('Nacos 未配置') };
 
   const protocol = config.protocol || 'https';
   const urlMatch = config.registryUrl.match(/^nacos:\/\/([^/]+)\/(.+)$/);
-  if (!urlMatch) return { error: 'Nacos URL 格式无效' };
+  if (!urlMatch) return { error: tr('Nacos URL 格式无效') };
   const [, hostPort, namespace] = urlMatch;
 
   const accessToken = await getNacosAccessToken(config);
@@ -144,22 +145,22 @@ export async function fetchAgentSpec(name: string, version: string): Promise<Age
     });
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      return { ok: false, error: `AgentSpec API 返回 HTTP ${res.status}: ${text.substring(0, 200)}` };
+      return { ok: false, error: tr('AgentSpec API 返回 HTTP {1}: {2}', { 1: String(res.status), 2: String(text.substring(0, 200)) }) };
     }
     data = (await res.json()) as typeof data;
   } catch (err) {
-    return { ok: false, error: `AgentSpec API 不可用: ${err instanceof Error ? err.message : 'unknown'}` };
+    return { ok: false, error: tr('AgentSpec API 不可用: {1}', { 1: String(err instanceof Error ? err.message : 'unknown') }) };
   }
 
   if (data.code !== 0 || !data.data?.content) {
-    return { ok: false, error: data.message || 'AgentSpec 内容为空' };
+    return { ok: false, error: data.message || tr('AgentSpec 内容为空') };
   }
 
   let content: AgentSpecContent;
   try {
     content = JSON.parse(data.data.content) as AgentSpecContent;
   } catch {
-    return { ok: false, error: 'AgentSpec content 不是合法 JSON' };
+    return { ok: false, error: tr('AgentSpec content 不是合法 JSON') };
   }
 
   return {

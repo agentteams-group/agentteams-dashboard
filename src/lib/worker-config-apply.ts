@@ -11,6 +11,7 @@
 // The controller never restarts a worker on its own — the restart is always an
 // explicit user action, which is why this seam does not poll-and-restart.
 
+import { tr } from '@/lib/tr';
 import { ApiError, NetworkError, shortErrorMessage } from '@/lib/api-error';
 import { apiUrl, extractErrorDetail } from '@/lib/api-base';
 
@@ -93,10 +94,10 @@ export async function restartWorkerForConfig(workerName: string): Promise<Restar
  */
 export function describeRestartError(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.status === 404) return 'Worker 不存在或已被删除，请刷新列表后重试';
-    if (err.status === 409) return 'Worker 正在被其他操作更新，请稍后重试';
-    if (err.status === 503) return '当前部署模式不支持重启 Worker（需嵌入式模式）';
+    if (err.status === 404) return tr('Worker 不存在或已被删除，请刷新列表后重试');
+    if (err.status === 409) return tr('Worker 正在被其他操作更新，请稍后重试');
+    if (err.status === 503) return tr('当前部署模式不支持重启 Worker（需嵌入式模式）');
     return shortErrorMessage(err);
   }
-  return err instanceof Error ? err.message : '重启失败';
+  return err instanceof Error ? err.message : tr('重启失败');
 }

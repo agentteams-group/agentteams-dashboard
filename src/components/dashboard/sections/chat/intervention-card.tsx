@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -203,8 +204,8 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
     const timeoutRoomId = sourceRoomId ?? useRoomMetaStore.getState().activeRoomId;
     addNotification({
       type: 'warning',
-      title: '干预请求已超时',
-      message: `「${questions[page]?.question ?? payload.tool_name}」在 ${formatInterventionTimeout(timeoutMs)}内未获答复，仍在等待人工处理。`,
+      title: tr('干预请求已超时'),
+      message: tr('「{1}」在 {2}内未获答复，仍在等待人工处理。', { 1: String(questions[page]?.question ?? payload.tool_name), 2: String(formatInterventionTimeout(timeoutMs)) }),
       origin: 'system',
       ...(timeoutRoomId ? { roomId: timeoutRoomId } : {}),
     });

@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -114,7 +115,7 @@ export function activate(api: DashboardPluginApi): void {
   unregisterFns.push(
     api.registerRoute({
       id: 'monitor',
-      title: '运行监控',
+      title: tr('运行监控'),
       component: MonitorPage,
     })
   );
@@ -122,7 +123,7 @@ export function activate(api: DashboardPluginApi): void {
   unregisterFns.push(
     api.registerMenuItem({
       id: 'monitor',
-      label: '运行监控',
+      label: tr('运行监控'),
       icon: 'activity',
       target: { type: 'plugin-route', routeId: 'monitor' },
     })
@@ -131,13 +132,13 @@ export function activate(api: DashboardPluginApi): void {
   unregisterFns.push(
     api.registerWidget({
       id: 'cluster-health',
-      title: '集群健康概览',
+      title: tr('集群健康概览'),
       component: ClusterHealthWidget,
       size: 'md',
     })
   );
 
-  api.log.info('监控面板插件已激活');
+  api.log.info(tr('监控面板插件已激活'));
 }
 
 export function deactivate(): void {

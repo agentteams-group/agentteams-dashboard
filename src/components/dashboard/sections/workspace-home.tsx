@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, ArrowRight } from 'lucide-react';
@@ -110,7 +111,7 @@ export function WorkspaceHome({ teams, managers, workerCount, tasks, loading, de
   const metrics = [
     { label: t('协作团队'), count: teams?.length, section: 'teams' },
     { label: locale === 'en' ? 'Agents' : 'Agent', count: workerCount === undefined || managers === undefined ? undefined : workerCount + managers.length, section: 'workers' },
-    { label: locale === 'en' ? 'Tasks' : '任务', count: loading || degraded ? undefined : roots.length, section: 'tasks' },
+    { label: locale === 'en' ? 'Tasks' : tr('任务'), count: loading || degraded ? undefined : roots.length, section: 'tasks' },
     { label: t('模型、技能和工具'), count: assetCount, section: 'skills' },
   ];
   return <div className={styles.home}>

@@ -4,6 +4,7 @@
 // 选中自动填 members 比例/domains）+ members 成员数 + lang；附紧凑浏览：
 // 四组 INDEX 条目点选 → 单文件只读预览（GET /millforge/packs/{pack}/file）。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { AlertCircle, ChevronDown, Loader2 } from 'lucide-react';
@@ -21,10 +22,10 @@ import { agentteamsApi, type MillforgePackEntry } from '@/lib/agentteams-api';
 import type { MillforgeCore } from './use-millforge-core';
 
 const BROWSE_SECTIONS: { key: 'skeletons' | 'industry' | 'domain' | 'fragments'; label: string }[] = [
-  { key: 'skeletons', label: 'skeletons（骨架）' },
-  { key: 'industry', label: 'industry（行业）' },
-  { key: 'domain', label: 'domain（领域）' },
-  { key: 'fragments', label: 'fragments（片段）' },
+  { key: 'skeletons', get label() { return tr('skeletons（骨架）'); } },
+  { key: 'industry', get label() { return tr('industry（行业）'); } },
+  { key: 'domain', get label() { return tr('domain（领域）'); } },
+  { key: 'fragments', get label() { return tr('fragments（片段）'); } },
 ];
 
 export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
@@ -141,7 +142,7 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
               {index.teams.map((combo) => (
                 <SelectItem key={combo.id} value={combo.id} className="text-xs">
                   {`${combo.name || combo.id}（${combo.industry || '—'} · L${combo.members.leader || '?'}/W${combo.members.workers || '?'}/C${combo.members.critic || '?'}${
-                    combo.experimental === 'true' || combo.source === 'llm' ? ' · 实验' : ''
+                    combo.experimental === 'true' || combo.source === 'llm' ? tr(' · 实验') : ''
                   }）`}
                 </SelectItem>
               ))}
@@ -246,7 +247,7 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
         <div className="ml-auto inline-flex overflow-hidden rounded-md border" role="group" aria-label={translate('SOUL 语言')}>
           {(
             [
-              ['zh', '中文'],
+              ['zh', tr('中文')],
               ['en', 'EN'],
             ] as const
           ).map(([value, label]) => (

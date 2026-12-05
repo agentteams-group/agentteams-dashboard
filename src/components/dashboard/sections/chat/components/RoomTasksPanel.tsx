@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -48,7 +49,7 @@ function StepGlyph({ status }: { status?: string }) {
 }
 
 function stepLabel(step: WorkflowItem, index: number): string {
-  return step.title || step.name || step.id || `步骤 ${index + 1}`;
+  return step.title || step.name || step.id || tr('步骤 {1}', { 1: String(index + 1) });
 }
 
 /**

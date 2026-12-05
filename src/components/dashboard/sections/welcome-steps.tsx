@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Check, CheckCircle2, MessageSquare, PlayCircle, RefreshCcw, Send, Sparkles } from 'lucide-react';
@@ -86,24 +87,24 @@ export function WelcomeSteps({ visible }: { visible: boolean }) {
   }> = [
     {
       icon: MessageSquare,
-      title: '① 打开协作空间',
-      hint: '空间 = 和 Agent 一起干活的房间',
+      title: tr('① 打开协作空间'),
+      hint: tr('空间 = 和 Agent 一起干活的房间'),
       go: 'chat',
-      goLabel: '进入空间',
+      goLabel: tr('进入空间'),
     },
     {
       icon: RefreshCcw,
-      title: '② 挑一个模板循环',
-      hint: '流程画一次，复用无数次（可选）',
+      title: tr('② 挑一个模板循环'),
+      hint: tr('流程画一次，复用无数次（可选）'),
       go: 'loops',
-      goLabel: '浏览模板',
+      goLabel: tr('浏览模板'),
     },
     {
       icon: Send,
-      title: '③ 发第一条任务消息',
-      hint: '@Agent 说清做什么，接力开始',
+      title: tr('③ 发第一条任务消息'),
+      hint: tr('@Agent 说清做什么，接力开始'),
       go: 'chat',
-      goLabel: '去发消息',
+      goLabel: tr('去发消息'),
     },
   ];
 

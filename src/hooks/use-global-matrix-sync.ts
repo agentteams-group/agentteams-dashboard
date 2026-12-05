@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMatrixStore } from '@/lib/matrix-store';
@@ -167,7 +168,7 @@ export function useGlobalMatrixSync(): void {
         useTaskStore.getState().upsertTask(
           {
             runId: workflow.runId || workflow.run_id || event.event_id,
-            title: workflow.title || workflow.name || '未命名任务',
+            title: workflow.title || workflow.name || tr('未命名任务'),
             status: workflow.status || 'unknown',
             roomId: rid,
             senderMatrixUserId: event.sender || '',

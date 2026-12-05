@@ -17,6 +17,7 @@
 //     restarts, so the panel shows 「已写入，重启后生效」 with an explicit
 //     restart action (POST .../runtime-config/restart — never automatic).
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -202,7 +203,7 @@ export function QwenpawRuntimeConfigPanel({
     } catch (err) {
       setLoops(null);
       setCustoms(null);
-      setLoopsError(err instanceof Error ? err.message : '加载失败');
+      setLoopsError(err instanceof Error ? err.message : tr('加载失败'));
     } finally {
       setLoopsLoading(false);
     }
@@ -288,7 +289,7 @@ export function QwenpawRuntimeConfigPanel({
       return;
     }
     if (Object.keys(result.diff).length === 0) {
-      setBanner({ kind: 'info', text: '无改动' });
+      setBanner({ kind: 'info', text: tr('无改动') });
       return;
     }
     setSaving(true);
@@ -312,8 +313,8 @@ export function QwenpawRuntimeConfigPanel({
       setBanner({
         kind: 'ok',
         text: result.diff.loop && memberKind === 'workers'
-          ? '已保存——loop 配置变更将通知团队 Leader；重启后生效'
-          : '已保存——重启后生效',
+          ? tr('已保存——loop 配置变更将通知团队 Leader；重启后生效')
+          : tr('已保存——重启后生效'),
       });
       onChanged?.();
     } catch (err) {
@@ -335,7 +336,7 @@ export function QwenpawRuntimeConfigPanel({
       if (memberKind === 'managers') await agentteamsApi.restartManager(workerName);
       else await restartWorkerForConfig(workerName);
       setNeedsRestart(false);
-      setBanner({ kind: 'ok', text: '已发送重启，配置将重新加载' });
+      setBanner({ kind: 'ok', text: tr('已发送重启，配置将重新加载') });
       onChanged?.();
     } catch (err) {
       setBanner({ kind: 'err', text: describeRestartError(err) });
@@ -349,11 +350,11 @@ export function QwenpawRuntimeConfigPanel({
     const name = templateName.trim();
     const command = (templateCommand.trim() || name).replace(/^\/+/, '');
     if (!name) {
-      setLoopMessage({ kind: 'err', text: '模式名不可为空' });
+      setLoopMessage({ kind: 'err', text: tr('模式名不可为空') });
       return;
     }
     if ((customs ?? []).some((mode) => mode.slash_command === command)) {
-      setLoopMessage({ kind: 'err', text: 'slash 命令已被占用' });
+      setLoopMessage({ kind: 'err', text: tr('slash 命令已被占用') });
       return;
     }
     setCreating(true);
@@ -364,7 +365,7 @@ export function QwenpawRuntimeConfigPanel({
         buildCustomLoopFromTemplate({
           name,
           slashCommand: command,
-          description: templateDescription.trim() || '自定义 gate 管道（模板创建）',
+          description: templateDescription.trim() || tr('自定义 gate 管道（模板创建）'),
           template,
           enabledGates: templateGates,
         }),
@@ -374,10 +375,10 @@ export function QwenpawRuntimeConfigPanel({
       setTemplateName('');
       setTemplateCommand('');
       setTemplateDescription('');
-      setLoopMessage({ kind: 'ok', text: '已按模板创建自定义模式' });
+      setLoopMessage({ kind: 'ok', text: tr('已按模板创建自定义模式') });
       void loadLoops();
     } catch (err) {
-      setLoopMessage({ kind: 'err', text: err instanceof Error ? err.message : '保存失败' });
+      setLoopMessage({ kind: 'err', text: err instanceof Error ? err.message : tr('保存失败') });
     } finally {
       setCreating(false);
     }
@@ -400,7 +401,7 @@ export function QwenpawRuntimeConfigPanel({
       if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('not an object');
       parsed = body as WorkerLoopCustomMode;
     } catch {
-      setLoopMessage({ kind: 'err', text: 'loop 不是合法 JSON' });
+      setLoopMessage({ kind: 'err', text: tr('loop 不是合法 JSON') });
       return;
     }
     setCreating(true);
@@ -409,10 +410,10 @@ export function QwenpawRuntimeConfigPanel({
       await createWorkerLoopCustom(workerName, parsed, memberKind);
       setRawCreateOpen(false);
       setNewJson('');
-      setLoopMessage({ kind: 'ok', text: '已创建' });
+      setLoopMessage({ kind: 'ok', text: tr('已创建') });
       void loadLoops();
     } catch (err) {
-      setLoopMessage({ kind: 'err', text: err instanceof Error ? err.message : '保存失败' });
+      setLoopMessage({ kind: 'err', text: err instanceof Error ? err.message : tr('保存失败') });
     } finally {
       setCreating(false);
     }
@@ -425,10 +426,10 @@ export function QwenpawRuntimeConfigPanel({
       try {
         // PUT replaces the whole object; we hold the full GET payload.
         await updateWorkerLoopCustom(workerName, { ...mode, enabled }, memberKind);
-        setLoopMessage({ kind: 'ok', text: '已更新' });
+        setLoopMessage({ kind: 'ok', text: tr('已更新') });
         void loadLoops();
       } catch (err) {
-        setLoopMessage({ kind: 'err', text: err instanceof Error ? err.message : '保存失败' });
+        setLoopMessage({ kind: 'err', text: err instanceof Error ? err.message : tr('保存失败') });
       } finally {
         setBusyId('');
       }
@@ -442,10 +443,10 @@ export function QwenpawRuntimeConfigPanel({
       setLoopMessage(null);
       try {
         await deleteWorkerLoopCustom(workerName, mode.id, memberKind);
-        setLoopMessage({ kind: 'ok', text: '已删除' });
+        setLoopMessage({ kind: 'ok', text: tr('已删除') });
         void loadLoops();
       } catch (err) {
-        setLoopMessage({ kind: 'err', text: err instanceof Error ? err.message : '保存失败' });
+        setLoopMessage({ kind: 'err', text: err instanceof Error ? err.message : tr('保存失败') });
       } finally {
         setBusyId('');
       }
@@ -524,7 +525,7 @@ export function QwenpawRuntimeConfigPanel({
       ) : null}
 
       {banner ? renderBanner(banner) : null}
-      {loadError && config ? renderBanner({ kind: 'err', text: `刷新失败：${loadError}` }) : null}
+      {loadError && config ? renderBanner({ kind: 'err', text: tr('刷新失败：{1}', { 1: String(loadError) }) }) : null}
 
       {needsRestart ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
@@ -1056,7 +1057,7 @@ export function QwenpawRuntimeConfigPanel({
               </div>
               {loopMessage ? renderBanner(loopMessage) : null}
               {loopsError ? (
-                renderBanner({ kind: 'info', text: `loop 模式不可用：${loopsError}` })
+                renderBanner({ kind: 'info', text: tr('loop 模式不可用：{1}', { 1: String(loopsError) }) })
               ) : (
                 <>
                   {loops ? (

@@ -1,5 +1,6 @@
 "use client";
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import { apiUrl } from '@/lib/api-base';
@@ -26,7 +27,7 @@ export function ModelProbePolicySettings({ active = true }: { active?: boolean }
       const next = await parseModelProbePolicy(await fetch(apiUrl(MODEL_PROBE_POLICY_PATH), { cache: 'no-store', signal }));
       if (!signal?.aborted) setForm(current => preserveDraft && current?.dirty ? { ...current, needsReload: current.policy.revision !== next.revision } : policyForm(next));
     } catch (cause) {
-      if (!signal?.aborted) setError(cause instanceof Error ? cause.message : '无法读取内网白名单。');
+      if (!signal?.aborted) setError(cause instanceof Error ? cause.message : tr('无法读取内网白名单。'));
     } finally { if (!signal?.aborted) setLoading(false); }
   }, []);
   useEffect(() => {
@@ -46,7 +47,7 @@ export function ModelProbePolicySettings({ active = true }: { active?: boolean }
       if (response.status === 409) setForm(current => current ? { ...current, needsReload: true } : current);
       setForm(policyForm(await parseModelProbePolicy(response)));
       setSaved(true);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : '无法保存内网白名单。'); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : tr('无法保存内网白名单。')); }
     finally { setSaving(false); }
   };
   const policy = form?.policy;

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { normalizeToBlocks } from '@/lib/a2ui/normalize';
@@ -436,7 +437,7 @@ export function extractConfirmationFromEvent(
   if (!confirmation) return null;
 
   const payload = (confirmation.payload ?? {}) as Record<string, unknown>;
-  const toolName = asString(payload.toolName) ?? asString(payload.tool_name) ?? '未知工具';
+  const toolName = asString(payload.toolName) ?? asString(payload.tool_name) ?? tr('未知工具');
   // #235：QwenPaw 通道审批（文本模板）带 requestId；v1 结构化块用
   // confirmation_id。两者都是「可精确绑定」的运行时请求标识。
   const confirmationId = asString(payload.confirmation_id) ?? asString(payload.requestId);

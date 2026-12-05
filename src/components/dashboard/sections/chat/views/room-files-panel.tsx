@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -73,7 +74,7 @@ function extractFilesFromMessages(
     })
     .map((m) => ({
       eventId: m.event_id,
-      filename: (m.content?.body as string) || m.content?.url?.split('/').pop() || '文件',
+      filename: (m.content?.body as string) || m.content?.url?.split('/').pop() || tr('文件'),
       mimetype: m.content?.info?.mimetype || 'application/octet-stream',
       size: m.content?.info?.size || 0,
       timestamp: m.origin_server_ts,
@@ -101,7 +102,7 @@ async function fetchRoomFiles(homeserver: string, roomId: string): Promise<RoomF
     `/api/matrix/rooms/${encodeURIComponent(roomId)}/messages?dir=b&limit=200`,
     { method: 'GET' },
   );
-  if (!res.ok) throw new Error(`获取房间消息失败: ${res.status}`);
+  if (!res.ok) throw new Error(tr('获取房间消息失败: {1}', { 1: String(res.status) }));
   const data = await res.json() as RoomFilesQueryResult;
   const files = extractFilesFromMessages(homeserver, data.chunk);
   const totalSize = files.reduce((sum, f) => sum + f.size, 0);
@@ -136,7 +137,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
       form.append('file', file);
       const url = `/api/matrix/rooms/${encodeURIComponent(roomId)}/upload`;
       const res = await matrixProxyFetch(url, { method: 'POST', body: form });
-      if (!res.ok) throw new Error(`上传失败: ${res.status}`);
+      if (!res.ok) throw new Error(tr('上传失败: {1}', { 1: String(res.status) }));
       return res.json();
     },
     onSuccess: () => {

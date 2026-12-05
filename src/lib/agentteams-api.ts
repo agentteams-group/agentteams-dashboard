@@ -1,6 +1,7 @@
 // AgentTeams API Client - Complete TypeScript API layer
 // All requests go through Next.js API proxy routes
 
+import { tr } from '@/lib/tr';
 import { ApiError, NetworkError } from '@/lib/api-error';
 import { apiUrl, extractErrorDetail } from '@/lib/api-base';
 import { conditionalFetch, currentReadScope } from '@/lib/conditional-fetch';
@@ -1071,7 +1072,7 @@ async function proxyRequest<T>(
 
   try {
     const data = await res.json();
-    if (currentReadScope() !== requestScope) throw new ApiError('账号或连接已切换，请重新读取', 409, path);
+    if (currentReadScope() !== requestScope) throw new ApiError(tr('账号或连接已切换，请重新读取'), 409, path);
     return data;
   } catch (err) {
     if (err instanceof ApiError) throw err;
@@ -1237,7 +1238,7 @@ async function writeHumanConfig(
 ): Promise<SaveHumanConfigResult> {
   const path = `/humans/${encodeURIComponent(name)}`;
   const record = asRecord(await proxyRequest<unknown>(path));
-  if (!record) throw new Error('人 CR 读取结果非法（期望对象）');
+  if (!record) throw new Error(tr('人 CR 读取结果非法（期望对象）'));
   try {
     await proxyRequest<unknown>(path, {
       method: 'PUT',
@@ -1828,7 +1829,7 @@ export const agentteamsApi = {
     );
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      throw new ApiError(`文件上传失败: ${res.status} ${text}`, res.status, `/teams/${teamName}/files/upload`);
+      throw new ApiError(tr('文件上传失败: {1} {2}', { 1: String(res.status), 2: String(text) }), res.status, `/teams/${teamName}/files/upload`);
     }
     return res.json();
   },
@@ -1843,7 +1844,7 @@ export const agentteamsApi = {
     );
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      throw new ApiError(`文件上传失败: ${res.status} ${text}`, res.status, `/workers/${workerName}/files/upload`);
+      throw new ApiError(tr('文件上传失败: {1} {2}', { 1: String(res.status), 2: String(text) }), res.status, `/workers/${workerName}/files/upload`);
     }
     return res.json();
   },
@@ -1938,7 +1939,7 @@ export const agentteamsApi = {
     }).then(async (res) => {
       if (!res.ok) {
         const text = await res.text().catch(() => '');
-        throw new ApiError(`上传技能包失败: ${res.status} ${text}`, res.status, `/workers/${workerName}/skills`);
+        throw new ApiError(tr('上传技能包失败: {1} {2}', { 1: String(res.status), 2: String(text) }), res.status, `/workers/${workerName}/skills`);
       }
       return res.json() as Promise<WorkerSkillUploadResponse>;
     });
@@ -1950,7 +1951,7 @@ export const agentteamsApi = {
     }).then(async (res) => {
       if (!res.ok) {
         const text = await res.text().catch(() => '');
-        throw new ApiError(`Worker 重启失败: ${res.status} ${text}`, res.status, `/workers/${workerName}/restart`);
+        throw new ApiError(tr('Worker 重启失败: {1} {2}', { 1: String(res.status), 2: String(text) }), res.status, `/workers/${workerName}/restart`);
       }
       return res.json();
     });
@@ -1993,7 +1994,7 @@ export const agentteamsApi = {
     return res.then(async (r) => {
       if (!r.ok) {
         const text = await r.text().catch(() => '');
-        throw new ApiError(`创建 MCP 服务器失败: ${r.status} ${text}`, r.status, '/mcps');
+        throw new ApiError(tr('创建 MCP 服务器失败: {1} {2}', { 1: String(r.status), 2: String(text) }), r.status, '/mcps');
       }
       return r.json() as Promise<McpServerConfig & { success: boolean }>;
     });
@@ -2008,7 +2009,7 @@ export const agentteamsApi = {
     return res.then(async (r) => {
       if (!r.ok) {
         const text = await r.text().catch(() => '');
-        throw new ApiError(`更新 MCP 服务器失败: ${r.status} ${text}`, r.status, `/mcps/${name}`);
+        throw new ApiError(tr('更新 MCP 服务器失败: {1} {2}', { 1: String(r.status), 2: String(text) }), r.status, `/mcps/${name}`);
       }
       return r.json() as Promise<McpServerConfig & { success: boolean }>;
     });
@@ -2021,7 +2022,7 @@ export const agentteamsApi = {
     return res.then(async (r) => {
       if (!r.ok) {
         const text = await r.text().catch(() => '');
-        throw new ApiError(`删除 MCP 服务器失败: ${r.status} ${text}`, r.status, `/mcps/${name}`);
+        throw new ApiError(tr('删除 MCP 服务器失败: {1} {2}', { 1: String(r.status), 2: String(text) }), r.status, `/mcps/${name}`);
       }
       await r.json();
       return undefined;
@@ -2036,7 +2037,7 @@ export const agentteamsApi = {
     });
     return res.then(async (r) => {
       const json = await r.json() as McpTestResult;
-      if (!r.ok) throw new ApiError(json.message || '连通性测试失败', r.status, '/mcps/test');
+      if (!r.ok) throw new ApiError(json.message || tr('连通性测试失败'), r.status, '/mcps/test');
       return json;
     });
   },
@@ -2055,7 +2056,7 @@ export const agentteamsApi = {
     return fetch(url).then(async (res) => {
       if (!res.ok) {
         const text = await res.text().catch(() => '');
-        throw new ApiError(`下载技能失败: ${res.status} ${text}`, res.status, `/skills/${name}/download`);
+        throw new ApiError(tr('下载技能失败: {1} {2}', { 1: String(res.status), 2: String(text) }), res.status, `/skills/${name}/download`);
       }
       const blob = await res.blob();
       return new File([blob], `${name}.zip`, { type: 'application/zip' });
@@ -2067,7 +2068,7 @@ export const agentteamsApi = {
     return fetch(url).then(async (res) => {
       if (!res.ok) {
         const text = await res.text().catch(() => '');
-        throw new ApiError(`下载 Nacos 技能失败: ${res.status} ${text}`, res.status, `/skills/nacos/${name}/download`);
+        throw new ApiError(tr('下载 Nacos 技能失败: {1} {2}', { 1: String(res.status), 2: String(text) }), res.status, `/skills/nacos/${name}/download`);
       }
       const blob = await res.blob();
       return new File([blob], `${name}.zip`, { type: 'application/zip' });
@@ -2102,7 +2103,7 @@ export const agentteamsApi = {
           } as SkillEntry & { success: boolean; conflict: boolean };
         }
         const text = await r.text().catch(() => '');
-        throw new ApiError(`上传技能失败: ${r.status} ${text}`, r.status, '/skills');
+        throw new ApiError(tr('上传技能失败: {1} {2}', { 1: String(r.status), 2: String(text) }), r.status, '/skills');
       }
       return json as unknown as SkillEntry & { success: boolean };
     });
@@ -2117,7 +2118,7 @@ export const agentteamsApi = {
     return res.then(async (r) => {
       if (!r.ok) {
         const text = await r.text().catch(() => '');
-        throw new ApiError(`更新技能失败: ${r.status} ${text}`, r.status, `/skills/${name}`);
+        throw new ApiError(tr('更新技能失败: {1} {2}', { 1: String(r.status), 2: String(text) }), r.status, `/skills/${name}`);
       }
       return r.json() as Promise<SkillEntry>;
     });
@@ -2130,7 +2131,7 @@ export const agentteamsApi = {
     return res.then(async (r) => {
       if (!r.ok) {
         const text = await r.text().catch(() => '');
-        throw new ApiError(`删除技能失败: ${r.status} ${text}`, r.status, `/skills/${name}`);
+        throw new ApiError(tr('删除技能失败: {1} {2}', { 1: String(r.status), 2: String(text) }), r.status, `/skills/${name}`);
       }
       await r.json();
       return undefined;
@@ -2150,7 +2151,7 @@ export const agentteamsApi = {
     return res.then(async (r) => {
       if (!r.ok) {
         const text = await r.text().catch(() => '');
-        throw new ApiError(`更新 Nacos 配置失败: ${r.status} ${text}`, r.status, '/skills/nacos/config');
+        throw new ApiError(tr('更新 Nacos 配置失败: {1} {2}', { 1: String(r.status), 2: String(text) }), r.status, '/skills/nacos/config');
       }
       return r.json() as Promise<NacosConfig>;
     });
@@ -2163,7 +2164,7 @@ export const agentteamsApi = {
     return res.then(async (r) => {
       if (!r.ok) {
         const text = await r.text().catch(() => '');
-        throw new ApiError(`Nacos 同步失败: ${r.status} ${text}`, r.status, '/skills/nacos/sync');
+        throw new ApiError(tr('Nacos 同步失败: {1} {2}', { 1: String(r.status), 2: String(text) }), r.status, '/skills/nacos/sync');
       }
       return r.json() as Promise<{ synced: number }>;
     });
@@ -2176,7 +2177,7 @@ export const agentteamsApi = {
     return res.then(async (r) => {
       if (!r.ok) {
         const text = await r.text().catch(() => '');
-        throw new ApiError(`Nacos 全量同步失败: ${r.status} ${text}`, r.status, '/skills/nacos/full-sync');
+        throw new ApiError(tr('Nacos 全量同步失败: {1} {2}', { 1: String(r.status), 2: String(text) }), r.status, '/skills/nacos/full-sync');
       }
       return r.json();
     });
@@ -2261,7 +2262,7 @@ export async function fetchWorkerMcp(name: string): Promise<WorkerMcpResult> {
   try {
     payload = await res.json();
   } catch {
-    throw new ApiError('worker 自注册 MCP 响应不是合法 JSON', res.status, path);
+    throw new ApiError(tr('worker 自注册 MCP 响应不是合法 JSON'), res.status, path);
   }
 
   // 防御性：代理若已按插件契约返回 available=false 信封，直接透传降级原因。

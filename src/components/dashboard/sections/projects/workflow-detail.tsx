@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { GitBranch, CircleAlert, Loader2, RefreshCw, Pause, Play, Map as MapIcon } from 'lucide-react';
@@ -81,7 +82,7 @@ export function WorkflowDetail({
           setPauseReason('');
           toast.success(translate('项目已暂停'), { description: translate('团队已收到暂停通知') });
         },
-        onError: (err) => toastMutationError('暂停', err),
+        onError: (err) => toastMutationError(tr('暂停'), err),
       },
     );
   };
@@ -91,7 +92,7 @@ export function WorkflowDetail({
       { projectId, teamId: mutationTeamId },
       {
         onSuccess: () => toast.success(translate('项目已恢复'), { description: translate('任务继续执行') }),
-        onError: (err) => toastMutationError('恢复', err),
+        onError: (err) => toastMutationError(tr('恢复'), err),
       },
     );
   };
@@ -118,7 +119,7 @@ export function WorkflowDetail({
           setReplanText('');
           toast.success(translate('项目已重规划'), { description: translate('新 DAG 已生效') });
         },
-        onError: (err) => toastMutationError('重规划', err),
+        onError: (err) => toastMutationError(tr('重规划'), err),
       },
     );
   };

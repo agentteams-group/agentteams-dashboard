@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import {
@@ -37,7 +38,7 @@ export function WorkerModelDialog({
   modelOptions,
   sessionIssue,
   title,
-  saveLabel = '保存',
+  saveLabel = tr('保存'),
   onSave,
   onOpenChange,
   onSaved,
@@ -88,7 +89,7 @@ export function WorkerModelDialog({
   const changed =
     draft.trim() !== model.trim() || provider.trim() !== initialProvider;
   const pending = onSave ? saving : updateWorker.isPending;
-  const primaryLabel = pending ? '保存中...' : saveLabel;
+  const primaryLabel = pending ? tr('保存中...') : saveLabel;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -110,9 +111,9 @@ export function WorkerModelDialog({
             modelsByProvider={catalog.modelsByProvider}
             allModels={catalog.models}
             providerPlaceholder={
-              providerHint ? `当前解析：${providerHint}` : '选择或输入连接名称'
+              providerHint ? tr('当前解析：{1}', { 1: String(providerHint) }) : tr('选择或输入连接名称')
             }
-            modelPlaceholder="例如 team-chat"
+            modelPlaceholder={tr('例如 team-chat')}
             onChange={(nextProvider, nextModel) => {
               const providerChanged = nextProvider.trim() !== provider.trim();
               setDraft(nextModel);

@@ -14,6 +14,7 @@
 // - message stream: 404 = 暂无消息, 403 = 无权限查看, rest = retryable,
 //   `has_more` = 仅显示最近 N 条.
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import {
   useEffect,
@@ -50,17 +51,17 @@ import {
 
 const STATUS_META: Record<SpawnStatus, { label: string; dot: string; badge: string }> = {
   running: {
-    label: '进行中',
+    get label() { return tr('进行中'); },
     dot: 'bg-emerald-500',
     badge: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
   },
   idle: {
-    label: '待命',
+    get label() { return tr('待命'); },
     dot: 'bg-amber-500',
     badge: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400',
   },
   done: {
-    label: '已完成',
+    get label() { return tr('已完成'); },
     dot: 'bg-muted-foreground/40',
     badge: 'border-border bg-muted/40 text-muted-foreground',
   },
@@ -468,12 +469,12 @@ export function ProjectSpawnsPanel({
       : null;
   const subtitle =
     state.kind === 'loading'
-      ? '加载中…'
+      ? tr('加载中…')
       : state.kind === 'error'
-        ? '加载失败'
+        ? tr('加载失败')
         : total
-          ? `按 Worker 分组 · 共 ${total} 个`
-          : '暂无子会话';
+          ? tr('按 Worker 分组 · 共 {1} 个', { 1: String(total) })
+          : tr('暂无子会话');
 
   let body: ReactNode = null;
   if (state.kind === 'loading') {

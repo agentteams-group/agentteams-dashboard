@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -82,7 +83,7 @@ export function HumanSummaryCard({ name, human, onView }: {
   const { t: translate } = useDashboardLocale();
   return <Card className="gap-0 overflow-hidden rounded-2xl border-border/80 py-0 shadow-sm">
     <CardContent className="space-y-5 p-5">
-      <ResourceIdentity name={human?.displayName || name} role="人类成员" kind="human" phase={human?.phase} />
+      <ResourceIdentity name={human?.displayName || name} role={tr('人类成员')} kind="human" phase={human?.phase} />
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
         <dt className="text-muted-foreground">{translate('账号')}</dt><dd className="min-w-0"><OverflowText text={name} className="text-right" /></dd>
         <dt className="text-muted-foreground">{translate('角色')}</dt><dd className="text-right">{human?.permissionLevel ? PERMISSION_LABELS[human.permissionLevel] : translate('未加载')}</dd>

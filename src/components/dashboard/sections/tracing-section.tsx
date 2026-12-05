@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -22,7 +23,7 @@ import type { TracingTarget } from '@/lib/observability-links';
 async function read<T>(path: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(apiUrl(`/api/agentteams/traces${path}`), { signal });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? '读取 Tracing 失败');
+  if (!response.ok) throw new Error(data.error ?? tr('读取 Tracing 失败'));
   return data as T;
 }
 
@@ -90,7 +91,7 @@ function TracingView({ initial }: { initial: TracingTarget | null }) {
     enabled: !lazy && !taskMode && Boolean(selected) && Boolean(resources.data) && !resources.error && tracingReady,
     retry: false,
   });
-  const listCount = list.data?.meta.totalExact === false ? `至少 ${list.data.meta.totalItems}` : list.data?.meta.totalItems ?? 0;
+  const listCount = list.data?.meta.totalExact === false ? tr('至少 {1}', { 1: String(list.data.meta.totalItems) }) : list.data?.meta.totalItems ?? 0;
   const rows = traceRows(detail.data?.observations ?? []);
   const observation: TraceObservation | undefined = detail.data?.observations.find((o) => o.id === observationId);
   const summary = summarizeTrace(detail.data?.observations ?? []);
@@ -135,7 +136,7 @@ function TracingView({ initial }: { initial: TracingTarget | null }) {
       }, null, 2)], { type: 'application/json' }));
       const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'worker-session-traces.json'; anchor.click();
       URL.revokeObjectURL(url);
-    } catch (error) { setExportError(error instanceof Error ? error.message : '导出失败'); }
+    } catch (error) { setExportError(error instanceof Error ? error.message : tr('导出失败')); }
     finally { setExporting(false); }
   }
 
@@ -163,7 +164,7 @@ function TracingView({ initial }: { initial: TracingTarget | null }) {
       const custom = !taskMode && hours === 'custom';
       const start = custom ? Date.parse(since) : NaN, end = custom ? Date.parse(until) : NaN;
       if (custom && (!Number.isFinite(start) || !Number.isFinite(end) || start >= end)) {
-        setTimeError('请输入有效的起止时间，结束时间必须晚于开始时间。');
+        setTimeError(tr('请输入有效的起止时间，结束时间必须晚于开始时间。'));
         return;
       }
       setFilters({ worker, runtime: effectiveRuntime, task, hours, session, team, room,
@@ -276,9 +277,9 @@ function TracingView({ initial }: { initial: TracingTarget | null }) {
           {typeof upstream === 'string' && /^[a-f0-9]{32}$/i.test(upstream) ? <Button size="sm" variant="outline" onClick={() => { setSelected(upstream); setObservationId(''); }}>{translate('查看上游 Worker Trace')}</Button> : null}
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span className={diagnosis.errors ? 'text-destructive' : ''}>{translate('错误')} {diagnosis.errors}</span><span>{translate('工具调用')} {diagnosis.tools}</span><span>{translate('HTTP 失败')} {diagnosis.failedRequests}</span>{diagnosis.repeatedTools ? <span title={translate('重复调用仅为排查线索，需结合输入输出判断')}>{translate('重复工具参数')} {diagnosis.repeatedTools}</span> : null}{diagnosis.slowest ? <span>{translate('最慢步骤：')}{diagnosis.slowest}</span> : null}</p>
           <div aria-label={translate('Trace 概览')} className="grid grid-cols-2 gap-3 rounded-lg bg-muted/40 p-3 sm:grid-cols-4">{[
-            ['总 Token', summary.reportedCalls ? `${summary.tokens.toLocaleString()}${usageComplete ? '' : '（部分）'}` : '未上报'],
-            ['总耗时', summary.durationMs == null ? '未上报' : `${summary.durationMs >= 1000 ? `${(summary.durationMs / 1000).toFixed(2)} s` : `${summary.durationMs.toFixed(0)} ms`}${summary.durationComplete ? '' : '（部分）'}`],
-            ['调用节点', rows.length], ['费用', costComplete && detail.data.totalCost != null ? `$${detail.data.totalCost.toFixed(6)}` : '未计价'],
+            [tr('总 Token'), summary.reportedCalls ? `${summary.tokens.toLocaleString()}${usageComplete ? '' : tr('（部分）')}` : tr('未上报')],
+            [tr('总耗时'), summary.durationMs == null ? tr('未上报') : `${summary.durationMs >= 1000 ? `${(summary.durationMs / 1000).toFixed(2)} s` : `${summary.durationMs.toFixed(0)} ms`}${summary.durationComplete ? '' : tr('（部分）')}`],
+            [tr('调用节点'), rows.length], [tr('费用'), costComplete && detail.data.totalCost != null ? `$${detail.data.totalCost.toFixed(6)}` : tr('未计价')],
           ].map(([label, value]) => <div key={label}><div className="text-xs text-muted-foreground">{label}</div><div className="mt-1 break-words font-mono text-base">{value}</div></div>)}</div>
           {summary.calls.length ? <details className="rounded-lg border p-3 text-xs">
             <summary className="cursor-pointer font-medium">{translate('Token 消耗分布')}</summary><div className="mt-3 space-y-3">

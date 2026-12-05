@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Eye, Shield, UserCheck } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -93,8 +94,8 @@ export function HumanCard({
               {translate('详情')}
             </Button>
             <ResourceListMenu label={translate('{1} 更多操作', { 1: String(human.name) })} items={[
-              { label: '编辑', onSelect: () => onEdit(human) },
-              { label: '删除', onSelect: () => onDelete(human.name), destructive: true },
+              { label: tr('编辑'), onSelect: () => onEdit(human) },
+              { label: tr('删除'), onSelect: () => onDelete(human.name), destructive: true },
             ]} />
           </div>
         </CardContent>

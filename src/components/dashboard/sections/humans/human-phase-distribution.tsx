@@ -1,12 +1,13 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { UserCheck } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 
 const PHASE_TILES = [
-  { key: 'Active', label: '活跃', color: 'text-green-500' },
-  { key: 'Pending', label: '等待中', color: 'text-yellow-500' },
-  { key: 'Failed', label: '失败', color: 'text-red-500' },
+  { key: 'Active', get label() { return tr('活跃'); }, color: 'text-green-500' },
+  { key: 'Pending', get label() { return tr('等待中'); }, color: 'text-yellow-500' },
+  { key: 'Failed', get label() { return tr('失败'); }, color: 'text-red-500' },
 ] as const;
 
 export function PhaseDistribution({ stats }: { stats: Record<string, number> }) {

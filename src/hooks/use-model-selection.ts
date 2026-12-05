@@ -12,6 +12,7 @@
 // selector with no explanation (the user-visible "only the 16 built-in
 // aliases" symptom). Consumers must surface the reason + the way out instead
 // of silently degrading.
+import { tr } from '@/lib/tr';
 import { useMemo } from 'react';
 import { useModels, useAiRoutes, useSglangModels } from '@/hooks/use-agentteams-models';
 import {
@@ -32,7 +33,7 @@ const SESSION_ERROR_PATTERN =
 function describeSelectionIssue(error: Error): string {
   const message = error.message?.trim() ?? '';
   if (SESSION_ERROR_PATTERN.test(message)) return CONSOLE_SESSION_ISSUE;
-  return message || '加载 Higress 模型数据失败';
+  return message || tr('加载 Higress 模型数据失败');
 }
 
 export interface ModelSelection {

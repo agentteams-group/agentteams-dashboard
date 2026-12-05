@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useId } from 'react';
 
@@ -14,7 +15,7 @@ export function AgentApprovalMode({ value, disabled, onChange }: {
     <fieldset className="space-y-2" disabled={disabled}>
       <legend className="text-sm font-medium">{translate('工具审批')}</legend>
       <div className="flex gap-4 text-sm">
-        {([['ask', '请求审批'], ['allow', '自动通过']] as const).map(([mode, label]) => (
+        {([['ask', tr('请求审批')], ['allow', tr('自动通过')]] as const).map(([mode, label]) => (
           <label key={mode} className="flex items-center gap-2">
             <input type="radio" name={name} value={mode} checked={value === mode} onChange={() => onChange(mode)} />
             {label}

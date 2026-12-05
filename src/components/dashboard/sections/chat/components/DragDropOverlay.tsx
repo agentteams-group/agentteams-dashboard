@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { Upload } from 'lucide-react';
 
 /**
@@ -16,7 +17,7 @@ export interface DragDropOverlayProps {
 
 export function DragDropOverlay({
   active,
-  label = '拖入文件以上传',
+  label = tr('拖入文件以上传'),
   description,
 }: DragDropOverlayProps) {
   if (!active) return null;

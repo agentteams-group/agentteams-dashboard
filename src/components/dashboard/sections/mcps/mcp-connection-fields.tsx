@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useState } from 'react';
@@ -69,7 +70,7 @@ export function McpRestToolsEditor({ value: c, onChange }: { value: McpConnectio
   async function importFile(file: File) {
     setImporting(true); setError('');
     try { const result = await mcpManagementApi.importOpenApi(await file.text()); onChange({ ...c, rawConfig: result.rawConfig }); setMode('yaml'); }
-    catch (e) { setError(e instanceof Error ? e.message : '导入失败。'); }
+    catch (e) { setError(e instanceof Error ? e.message : tr('导入失败。')); }
     finally { setImporting(false); }
   }
   return <div className="space-y-4 border-t pt-5">

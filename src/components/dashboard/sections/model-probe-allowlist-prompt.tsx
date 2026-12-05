@@ -1,4 +1,5 @@
 'use client';
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { apiUrl } from '@/lib/api-base';
@@ -22,7 +23,7 @@ export function ModelProbeAllowlistPrompt({ host, onRetry }: { host: string; onR
       }
       setOpen(false);
       await onRetry();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : '无法加入内网白名单，请重试。'); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : tr('无法加入内网白名单，请重试。')); }
     finally { setSaving(false); }
   };
   return <AlertDialog open={open} onOpenChange={next => { if (!saving) setOpen(next); }}>

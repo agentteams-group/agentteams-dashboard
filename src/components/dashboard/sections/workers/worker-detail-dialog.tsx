@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { StatusDot } from '@/components/dashboard/status-dot';
@@ -23,7 +24,7 @@ const DETAIL_FIELDS: Array<[string, (_w: WorkerResponse) => string]> = [
   ['关联 Agents', (w) => w.agents || '-'],
   ['Matrix 用户', (w) => w.matrixUserID || '-'],
   ['房间 ID', (w) => w.roomID || '-'],
-  ['容器管理', (w) => (w.containerManaged ? '是' : '否')],
+  ['容器管理', (w) => (w.containerManaged ? tr('是') : tr('否'))],
   ['容器状态', (w) => w.containerState || '-'],
   ['消息', (w) => w.message || '-'],
   ['最近任务', (w) => w.lastTaskSummary || '-'],
@@ -43,9 +44,9 @@ export function WorkerDetailDialog({
   const { t: translate } = useDashboardLocale();
   const now = useNowTick(30_000);
   const activityFields = worker ? [
-    ['持续时长', worker.stateStartedAt ? formatDurationZh(worker.stateStartedAt, now) || '-' : '-'],
-    ['最近活动', worker.lastActivityAt ? formatAgoZh(worker.lastActivityAt, now) || '-' : '-'],
-    ['工具调用（24 小时）', `${countToolCalls24h(worker.name, now)} 次`],
+    [tr('持续时长'), worker.stateStartedAt ? formatDurationZh(worker.stateStartedAt, now) || '-' : '-'],
+    [tr('最近活动'), worker.lastActivityAt ? formatAgoZh(worker.lastActivityAt, now) || '-' : '-'],
+    [tr('工具调用（24 小时）'), tr('{1} 次', { 1: String(countToolCalls24h(worker.name, now)) })],
   ] : [];
   return (
     <Dialog open={!!worker} onOpenChange={onOpenChange}>
@@ -65,7 +66,7 @@ export function WorkerDetailDialog({
                 key={label}
                 className="flex justify-between py-1 border-b border-border/50"
               >
-                <span className="text-muted-foreground">{label}</span>
+                <span className="text-muted-foreground">{tr(String(label))}</span>
                 <span className="font-mono text-xs max-w-[75%] text-right break-all">
                   {value}
                 </span>

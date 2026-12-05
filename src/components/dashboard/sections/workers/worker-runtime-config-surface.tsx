@@ -17,6 +17,7 @@
 // editable through a JSON control. Saving sends only changed leaves, never the
 // whole document and never a masked sensitive value.
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, AlertTriangle, Check, Loader2, RefreshCw, RotateCw } from 'lucide-react';
@@ -113,7 +114,7 @@ export function WorkerRuntimeConfigSurface({
         }
         if (classified.kind === 'forbidden') {
           setReadOnly(true);
-          setLoadErr('当前账号无权限读取运行时配置面');
+          setLoadErr(tr('当前账号无权限读取运行时配置面'));
           return;
         }
         setLoadErr(classified.detail);
@@ -133,7 +134,7 @@ export function WorkerRuntimeConfigSurface({
         }
         if (classified.kind === 'forbidden') {
           setReadOnly(true);
-          setLoadErr('当前账号无权限读取该 Worker 配置');
+          setLoadErr(tr('当前账号无权限读取该 Worker 配置'));
           setDraft(buildDraft(nextSurface, {}));
           return;
         }
@@ -185,13 +186,13 @@ export function WorkerRuntimeConfigSurface({
       const pending = fresh ? fresh.pendingRestart ?? [] : result.pendingRestart ?? [];
       setPendingKeys(pending);
       const notes: string[] = [];
-      if (pending.length > 0) notes.push(`已写入，重启后生效：${pending.join('、')}`);
-      else if ((fresh ? fresh.applied : result.applied) === 'pending') notes.push('已写入，尚未生效');
-      else notes.push('已保存');
+      if (pending.length > 0) notes.push(tr('已写入，重启后生效：{1}', { 1: String(pending.join('、')) }));
+      else if ((fresh ? fresh.applied : result.applied) === 'pending') notes.push(tr('已写入，尚未生效'));
+      else notes.push(tr('已保存'));
       const unsupportedKeys = result.unsupported ?? [];
       if (unsupportedKeys.length > 0) {
         notes.push(
-          `运行时不接受：${unsupportedKeys.map((item) => `${item.key}（${item.reason}）`).join('、')}`,
+          tr('运行时不接受：{1}', { 1: String(unsupportedKeys.map((item) => `${item.key}（${item.reason}）`).join('、')) }),
         );
       }
       setBanner({ kind: unsupportedKeys.length > 0 ? 'warn' : 'ok', text: notes.join('　') });
@@ -208,27 +209,27 @@ export function WorkerRuntimeConfigSurface({
           void fetchMemberConfig(workerName)
             .then((next) => setConfig(next))
             .catch(() => undefined);
-          setBanner({ kind: 'warn', text: '配置已被他人修改，已重新读取' });
+          setBanner({ kind: 'warn', text: tr('配置已被他人修改，已重新读取') });
           return;
         case 'unknown_field':
           setBanner({
             kind: 'err',
-            text: `存在未知字段：${result.fields.join('、')}（请刷新后重试）`,
+            text: tr('存在未知字段：{1}（请刷新后重试）', { 1: String(result.fields.join('、')) }),
           });
           return;
         case 'no_writable_keys':
           setBanner({
             kind: 'err',
-            text: `运行时不接受：${result.unsupported
+            text: tr('运行时不接受：{1}', { 1: String(result.unsupported
               .map((item) => `${item.key}（${item.reason}）`)
-              .join('、')}`,
+              .join('、')) }),
           });
           return;
         case 'invalid_value':
           if (result.key) {
             setFieldErrors((prev) => ({ ...prev, [result.key]: result.detail || result.key }));
           }
-          setBanner({ kind: 'err', text: result.detail || '保存失败' });
+          setBanner({ kind: 'err', text: result.detail || tr('保存失败') });
           return;
         case 'runtime_unknown':
           setSupportedList(result.supported);
@@ -236,16 +237,16 @@ export function WorkerRuntimeConfigSurface({
           return;
         case 'forbidden':
           setReadOnly(true);
-          setBanner({ kind: 'info', text: '只读：团队 Leader 或策略限制' });
+          setBanner({ kind: 'info', text: tr('只读：团队 Leader 或策略限制') });
           return;
         case 'gone':
           setUnsupported(true);
           return;
         case 'retryable':
-          setBanner({ kind: 'err', text: `保存失败（${result.detail}）` });
+          setBanner({ kind: 'err', text: tr('保存失败（{1}）', { 1: String(result.detail) }) });
           return;
         default:
-          setBanner({ kind: 'err', text: result.detail || '保存失败' });
+          setBanner({ kind: 'err', text: result.detail || tr('保存失败') });
       }
     },
     [workerName],
@@ -256,13 +257,13 @@ export function WorkerRuntimeConfigSurface({
     const values = config.values ?? {};
     const patch = diffNested(draft, values);
     if (Object.keys(patch).length === 0) {
-      setBanner({ kind: 'info', text: '无改动' });
+      setBanner({ kind: 'info', text: tr('无改动') });
       return;
     }
     const parsed = applySensitiveObjectText(fields, draft, patch);
     if (Object.keys(parsed.errors).length > 0) {
       setFieldErrors((prev) => ({ ...prev, ...parsed.errors }));
-      setBanner({ kind: 'err', text: 'JSON 格式不对' });
+      setBanner({ kind: 'err', text: tr('JSON 格式不对') });
       return;
     }
     setSaving(true);
@@ -295,7 +296,7 @@ export function WorkerRuntimeConfigSurface({
     setBanner(null);
     try {
       await restartWorkerForConfig(workerName);
-      setBanner({ kind: 'ok', text: '已发送重启，配置将重新加载' });
+      setBanner({ kind: 'ok', text: tr('已发送重启，配置将重新加载') });
       await load();
     } catch (err) {
       setBanner({ kind: 'err', text: describeRestartError(err) });

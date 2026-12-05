@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import { useQuery } from '@tanstack/react-query';
 import { apiUrl } from '@/lib/api-base';
 
@@ -13,7 +14,7 @@ export function useDashboardRuntime() {
     queryKey: ['dashboard-runtime'],
     queryFn: async () => {
       const response = await fetch(apiUrl('/api/dashboard/runtime'));
-      if (!response.ok) throw new Error('无法获取 Dashboard 运行信息');
+      if (!response.ok) throw new Error(tr('无法获取 Dashboard 运行信息'));
       return response.json();
     },
     refetchInterval: 60_000,

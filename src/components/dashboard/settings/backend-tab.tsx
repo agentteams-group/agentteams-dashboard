@@ -40,6 +40,7 @@
 // fastest reachable one (debounce: must be > 100ms AND > 30% faster); the
 // request layer additionally walks the candidates with a same-address retry,
 // so switching between internal/external networks is automatic.
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -228,15 +229,15 @@ function validateDraft(fields: Record<string, BackendForm>): string | null {
     if (!form) continue;
     for (const slot of ['internal', 'external'] as const) {
       const slotForm = form[slot];
-      const label = `${BACKEND_LABELS[name]} ${slot === 'internal' ? '内网' : '外网'}`;
+      const label = `${BACKEND_LABELS[name]} ${slot === 'internal' ? tr('内网') : tr('外网')}`;
       if (slotForm.authType === 'basic') {
-        if (!slotForm.username.trim()) return `${label}：Basic 认证需要填写用户名。`;
+        if (!slotForm.username.trim()) return tr('{1}：Basic 认证需要填写用户名。', { 1: String(label) });
         if (!slotForm.password && slotForm.storedType !== 'basic') {
-          return `${label}：请填写网关密码（或切回「服务自身认证」）。`;
+          return tr('{1}：请填写网关密码（或切回「服务自身认证」）。', { 1: String(label) });
         }
       }
       if (slotForm.authType === 'bearer' && !slotForm.token && slotForm.storedType !== 'bearer') {
-        return `${label}：请填写网关 Bearer token（或切回「服务自身认证」）。`;
+        return tr('{1}：请填写网关 Bearer token（或切回「服务自身认证」）。', { 1: String(label) });
       }
     }
   }
@@ -250,7 +251,7 @@ function RowIcon({ row }: { row: TestRow }) {
 }
 
 const AUTH_OPTIONS: Array<{ value: AuthType; label: string }> = [
-  { value: 'none', label: '服务自身认证' },
+  { value: 'none', get label() { return tr('服务自身认证'); } },
   { value: 'basic', label: 'Basic' },
   { value: 'bearer', label: 'Bearer' },
 ];
@@ -335,7 +336,7 @@ export function BackendTab() {
   const runTest = useCallback(
     async (backends: Record<string, DraftAddrs>) => {
       if (Object.keys(backends).length === 0) {
-        setSaveError('请先在内部或外部地址栏填写地址，再点「测试」。');
+        setSaveError(tr('请先在内部或外部地址栏填写地址，再点「测试」。'));
         return;
       }
       setTesting(Object.fromEntries(Object.keys(backends).map((n) => [n, true])));
@@ -346,7 +347,7 @@ export function BackendTab() {
           body: JSON.stringify({ backends }),
         });
         if (!res.ok) {
-          setSaveError(`测试失败（HTTP ${res.status}）`);
+          setSaveError(tr('测试失败（HTTP {1}）', { 1: String(res.status) }));
           return;
         }
         const data = (await res.json().catch(() => null)) as {
@@ -357,10 +358,10 @@ export function BackendTab() {
           setSaved(true);
           setSaveError(null);
         } else {
-          setSaveError('测试无结果返回');
+          setSaveError(tr('测试无结果返回'));
         }
       } catch {
-        setSaveError('测试请求失败（网络错误）');
+        setSaveError(tr('测试请求失败（网络错误）'));
       } finally {
         setTesting((prev) => {
           const next = { ...prev };
@@ -375,7 +376,7 @@ export function BackendTab() {
   const handleTestBackend = (name: string) => {
     const form = fields[name];
     if (!form) {
-      setSaveError('该后端没有待测草稿地址——先在内部/外部地址栏填写后再点「测试」。');
+      setSaveError(tr('该后端没有待测草稿地址——先在内部/外部地址栏填写后再点「测试」。'));
       return;
     }
     // 草稿凭据随请求发送：门后的地址不带表单里刚填的 Basic/Bearer 永远 401。
@@ -429,10 +430,10 @@ export function BackendTab() {
         }
         setBanner({ switched: switchedNames, unchanged: unchangedNames });
       } else {
-        setSaveError(data?.error ?? `保存失败（HTTP ${res.status}）`);
+        setSaveError(data?.error ?? tr('保存失败（HTTP {1}）', { 1: String(res.status) }));
       }
     } catch {
-      setSaveError('保存请求失败');
+      setSaveError(tr('保存请求失败'));
     } finally {
       setSaving(false);
     }
@@ -573,7 +574,7 @@ export function BackendTab() {
                         aria-label={translate('{1} {2} 密码', { 1: translate(BACKEND_LABELS[name]), 2: String(slotLabel) })}
                         value={slotForm.password}
                         onChange={(e) => updateSlot(name, slot, { password: e.target.value })}
-                        placeholder={keptSecret ? STORED_HINT : translate('网关密码')}
+                        placeholder={keptSecret ? tr(STORED_HINT) : translate('网关密码')}
                         className="min-w-[8rem] flex-1 text-xs"
                         spellCheck={false}
                       />
@@ -586,7 +587,7 @@ export function BackendTab() {
                         aria-label={`${translate(BACKEND_LABELS[name])} ${slotLabel} Token`}
                         value={slotForm.token}
                         onChange={(e) => updateSlot(name, slot, { token: e.target.value })}
-                        placeholder={keptSecret ? STORED_HINT : translate('网关 Bearer token')}
+                        placeholder={keptSecret ? tr(STORED_HINT) : translate('网关 Bearer token')}
                         className="min-w-[8rem] flex-1 text-xs"
                         spellCheck={false}
                       />

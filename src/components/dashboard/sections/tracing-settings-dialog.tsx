@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,11 +18,11 @@ async function configuration<T>(method = 'GET', body?: unknown): Promise<T> {
   const response = await fetch(apiUrl('/api/agentteams/observability'), { method,
     headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? '可观测操作失败');
+  if (!response.ok) throw new Error(data.error ?? tr('可观测操作失败'));
   return data as T;
 }
 
-export function TracingSettingsDialog({ scope, triggerLabel = '可观测配置' }: { scope: TraceScope; triggerLabel?: string }) {
+export function TracingSettingsDialog({ scope, triggerLabel = tr('可观测配置') }: { scope: TraceScope; triggerLabel?: string }) {
   const { t: translate } = useDashboardLocale();
   const [open, setOpen] = useState(false);
   const client = useQueryClient();
@@ -66,7 +67,7 @@ function ConfigurationForm({ value, scope, onSave }: { value: ObservabilityView;
         const result = await configuration<{ results: typeof results }>('POST', { action, workers: selected, revision: value.revision });
         setResults(result.results);
       }
-    } catch (error) { setError(error instanceof Error ? error.message : '可观测操作失败'); }
+    } catch (error) { setError(error instanceof Error ? error.message : tr('可观测操作失败')); }
     finally { setBusy(false); }
   }
   return <div className="space-y-5">
@@ -79,7 +80,7 @@ function ConfigurationForm({ value, scope, onSave }: { value: ObservabilityView;
       <label className="space-y-1 text-xs">Secret Key<Input aria-label="Secret Key" type="password" autoComplete="new-password" placeholder={value.secretKeyConfigured ? translate('已配置，留空保留') : 'sk-lf-…'} value={draft.secretKey} onChange={(e) => update({ secretKey: e.target.value })} /></label>
       <label className="space-y-1 text-xs">Project ID<Input aria-label="Project ID" placeholder={translate('可通过测试连接自动获取')} value={draft.projectId} onChange={(e) => update({ projectId: e.target.value })} /></label>
     </div> : <div className="grid gap-3 sm:grid-cols-2">
-      {([['region', '地域', 'cn-hangzhou'], ['workspace', 'CMS Workspace', '目标 AgentSpace 关联的 CMS Workspace'], ['project', 'Trace SLS Project', '从 CMS Workspace 定位的 Trace Project'], ['logstore', 'Trace Logstore', '原始 Span 存储，不是 agent-trajectory']] as const).map(([key, label, placeholder]) => <label key={key} className="space-y-1 text-xs">{label}<Input aria-label={label} placeholder={placeholder} value={draft.agentloop[key]} onChange={(e) => update({ agentloop: { ...draft.agentloop, [key]: e.target.value } })} /></label>)}
+      {([['region', tr('地域'), 'cn-hangzhou'], ['workspace', 'CMS Workspace', tr('目标 AgentSpace 关联的 CMS Workspace')], ['project', 'Trace SLS Project', tr('从 CMS Workspace 定位的 Trace Project')], ['logstore', 'Trace Logstore', tr('原始 Span 存储，不是 agent-trajectory')]] as const).map(([key, label, placeholder]) => <label key={key} className="space-y-1 text-xs">{label}<Input aria-label={label} placeholder={placeholder} value={draft.agentloop[key]} onChange={(e) => update({ agentloop: { ...draft.agentloop, [key]: e.target.value } })} /></label>)}
       <p className="text-xs text-muted-foreground sm:col-span-2">{translate('查询使用 Dashboard 服务端的阿里云身份，仅需目标 Trace 数据源的只读权限。请确认此数据源属于所选 Workspace，并为不同组织隔离数据源。')}</p>
     </div>}
     <div className="space-y-3">

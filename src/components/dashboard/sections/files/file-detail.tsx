@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import {
@@ -100,7 +101,7 @@ export function PreviewDialog({
           objectUrl = URL.createObjectURL(blob);
           setState({ kind: 'image', url: objectUrl });
         } catch (err) {
-          if (!cancelled) setState({ kind: 'error', message: err instanceof Error ? err.message : '预览失败' });
+          if (!cancelled) setState({ kind: 'error', message: err instanceof Error ? err.message : tr('预览失败') });
         }
         return;
       }
@@ -111,7 +112,7 @@ export function PreviewDialog({
           const r = await humanFilesApi.readText(humanName, path);
           if (!cancelled) setState({ kind: 'text', text: r.text });
         } catch (err) {
-          if (!cancelled) setState({ kind: 'error', message: err instanceof Error ? err.message : '预览失败' });
+          if (!cancelled) setState({ kind: 'error', message: err instanceof Error ? err.message : tr('预览失败') });
         }
         return;
       }

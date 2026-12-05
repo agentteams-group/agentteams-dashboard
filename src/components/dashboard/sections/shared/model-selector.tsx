@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Cpu, Pencil, Sparkles } from 'lucide-react';
@@ -45,7 +46,7 @@ function SessionIssueNote({ message }: { message: string }) {
 export function ModelSelector({
   value,
   onChange,
-  placeholder = '选择模型',
+  placeholder = tr('选择模型'),
   disabled,
   options,
   sessionIssue,

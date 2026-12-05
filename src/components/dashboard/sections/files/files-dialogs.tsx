@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useEffect, useState } from 'react';
@@ -108,7 +109,7 @@ export function NewFolderDialog({
   const submit = async () => {
     const valid = validateFileName(name);
     if (!valid.ok) {
-      setError(valid.issue === 'reserved' ? '该名称为系统保留名' : '名称不能包含 / 或 \\');
+      setError(valid.issue === 'reserved' ? tr('该名称为系统保留名') : tr('名称不能包含 / 或 \\'));
       return;
     }
     setBusy(true);
@@ -192,10 +193,10 @@ export function RenameDialog({
     if (!plan.ok) {
       const text =
         plan.issue === 'same_name'
-          ? '名称未变化'
+          ? tr('名称未变化')
           : plan.issue === 'invalid_name'
-            ? '名称非法（不能包含 / 或 \\，不能是保留名）'
-            : '路径非法';
+            ? tr('名称非法（不能包含 / 或 \\，不能是保留名）')
+            : tr('路径非法');
       setError(text);
       return;
     }
@@ -283,10 +284,10 @@ export function MoveDialog({
     if (!plan.ok) {
       const text =
         plan.issue === 'into_self'
-          ? '不能移动到自身或自身的子目录'
+          ? tr('不能移动到自身或自身的子目录')
           : plan.issue === 'same_dir'
-            ? '目标与当前位置相同'
-            : '路径非法（禁止 ../ 与绝对路径）';
+            ? tr('目标与当前位置相同')
+            : tr('路径非法（禁止 ../ 与绝对路径）');
       setError(text);
       return;
     }
@@ -465,12 +466,12 @@ export function QuotaDialog({
 
   const submit = async () => {
     if (invalid) {
-      setError('请输入 ≥0 的数值，留空表示不限');
+      setError(tr('请输入 ≥0 的数值，留空表示不限'));
       return;
     }
     const form = { value: parsed, unit, files: null };
     if (!quotaFormValid(form)) {
-      setError('配额值非法');
+      setError(tr('配额值非法'));
       return;
     }
     setBusy(true);
@@ -678,8 +679,8 @@ export function TextEditorDialog({
 
 /** 打开编辑前的大小/类型门（≤1MiB 且扩展名可编辑）。 */
 export function editableReason(target: FileOpTarget | null, maxBytes: number): string | null {
-  if (!target || target.isDir) return '目录不可编辑';
-  if ((target.size ?? 0) > maxBytes) return '文件超过 1 MiB，无法在线编辑';
+  if (!target || target.isDir) return tr('目录不可编辑');
+  if ((target.size ?? 0) > maxBytes) return tr('文件超过 1 MiB，无法在线编辑');
   return null;
 }
 

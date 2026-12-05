@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale, type DashboardTranslator } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { DoorOpen, FolderOpen, Plus, Trash2, X } from 'lucide-react';
@@ -43,9 +44,9 @@ const GRANT_MODES: AccessMode[] = ['read', 'readwrite'];
 const RESTRICTION_MODES: AccessMode[] = ['none', 'read'];
 
 function modeLabel(mode: AccessMode): string {
-  if (mode === 'read') return '只读';
-  if (mode === 'readwrite') return '读写';
-  return '无权限';
+  if (mode === 'read') return tr('只读');
+  if (mode === 'readwrite') return tr('读写');
+  return tr('无权限');
 }
 
 function issueText(issue: AccessIssue, translate: DashboardTranslator): string {
@@ -73,23 +74,23 @@ function issueText(issue: AccessIssue, translate: DashboardTranslator): string {
 function pathProblemText(reason: string): string {
   switch (reason) {
     case 'not_files':
-      return '路径必须在 files/ 下（例如 files/docs/**）';
+      return tr('路径必须在 files/ 下（例如 files/docs/**）');
     case 'absolute':
-      return '不能用绝对路径';
+      return tr('不能用绝对路径');
     case 'backslash':
-      return '不能包含反斜杠';
+      return tr('不能包含反斜杠');
     case 'control':
-      return '不能包含控制字符';
+      return tr('不能包含控制字符');
     case 'trailing_slash':
-      return '结尾不能带 /';
+      return tr('结尾不能带 /');
     case 'empty_segment':
-      return '路径中不能有空段';
+      return tr('路径中不能有空段');
     case 'dot_segment':
-      return '路径中不能出现 . 或 ..';
+      return tr('路径中不能出现 . 或 ..');
     case 'reserved':
-      return '顶层保留目录（.trash/.sync/.control）不可授权';
+      return tr('顶层保留目录（.trash/.sync/.control）不可授权');
     default:
-      return '路径非法';
+      return tr('路径非法');
   }
 }
 
@@ -115,7 +116,7 @@ function PathChips({
     const path = input.trim();
     if (!path) return;
     if (paths.includes(path)) {
-      setHint('该路径已在列表中');
+      setHint(tr('该路径已在列表中'));
       return;
     }
     const problem = validateAccessPath(path);
@@ -376,7 +377,7 @@ export function HumanWorkspaceAccessDialog({
         onOpenChange(false);
       } else {
         onSaved();
-        setWarning('已提交保存，但控制器未回读 workspaceAccess（旧版本不支持或新版本不回显），请核对控制器版本。');
+        setWarning(tr('已提交保存，但控制器未回读 workspaceAccess（旧版本不支持或新版本不回显），请核对控制器版本。'));
       }
     } catch (err) {
       const prefix = err instanceof ApiError && err.status === 403 ? translate('403 无权限：') : translate('保存失败：');

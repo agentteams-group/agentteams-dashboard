@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Lightbulb, ChevronDown, ChevronRight, Loader2, TriangleAlert } from 'lucide-react';
@@ -170,7 +171,7 @@ export function RunProcessDisclosure({
                   ...tool,
                   isStreaming: false,
                   status: !tool.status || ['pending', 'running', 'in_progress', 'queued'].includes(tool.status)
-                    ? '结果未确认'
+                    ? tr('结果未确认')
                     : tool.status,
                 }
               : block.payload;

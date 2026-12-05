@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -24,13 +25,13 @@ export function HumanPasswordResetDialog({ human, onClose }: {
   const queryClient = useQueryClient();
   const length = [...password].length;
   const passwordIssue = !password
-    ? submitted ? '请输入新密码' : ''
+    ? submitted ? tr('请输入新密码') : ''
     : length < 8 || length > 128
-      ? `已输入 ${length} 个字符，需要 8–128 个字符`
-      : !password.trim() ? '密码不能全是空白字符' : '';
+      ? tr('已输入 {1} 个字符，需要 8–128 个字符', { 1: String(length) })
+      : !password.trim() ? tr('密码不能全是空白字符') : '';
   const confirmationIssue = !confirmation
-    ? submitted ? '请再次输入新密码' : ''
-    : password !== confirmation ? '两次输入的密码不一致' : '';
+    ? submitted ? tr('请再次输入新密码') : ''
+    : password !== confirmation ? tr('两次输入的密码不一致') : '';
 
   async function reset() {
     if (pending) return;
@@ -45,7 +46,7 @@ export function HumanPasswordResetDialog({ human, onClose }: {
       toast.success(translate('密码已重置'));
       onClose();
     } catch (err) {
-      setError(formatErrorMessage(err, '密码重置失败'));
+      setError(formatErrorMessage(err, tr('密码重置失败')));
     } finally {
       setPending(false);
     }

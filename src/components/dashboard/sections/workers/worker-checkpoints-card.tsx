@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
@@ -81,7 +82,7 @@ export function WorkerCheckpointsCard({ workerName }: { workerName: string }) {
         },
       });
     } catch (err) {
-      setState({ kind: 'error', message: err instanceof Error ? err.message : '网络错误' });
+      setState({ kind: 'error', message: err instanceof Error ? err.message : tr('网络错误') });
     }
   }, [workerName]);
 

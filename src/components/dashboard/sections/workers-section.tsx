@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { AlertCircle, ArrowUpDown, Bot, CheckCircle, CheckSquare, LayoutGrid, List, Loader2, Plus, Rows3, Square, X, XCircle } from 'lucide-react';
@@ -99,7 +100,7 @@ function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () =>
           icon={Bot}
           title={hasQuery ? translate('没有匹配的 Worker') : translate('暂无 Worker')}
           // 搜不到不等于一个都没有：筛选出来的空页不推「创建第一个」。
-          action={hasQuery ? undefined : { label: '创建第一个 Worker', onClick: onCreate }}
+          action={hasQuery ? undefined : { label: tr('创建第一个 Worker'), onClick: onCreate }}
         />
       </CardContent>
     </Card>
@@ -107,9 +108,9 @@ function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () =>
 }
 
 function runtimeModelUpdateMessage(runtime: CreateWorkerRequest['runtime'] | undefined): string {
-  if (runtime === 'openclaw') return '模型配置已保存。OpenClaw 会在 Worker 重启后加载新模型。';
-  if (runtime === 'qwenpaw') return '模型配置已保存。QwenPaw 会在约 5 秒的轮询周期内加载新模型。';
-  return '模型配置已保存。Controller 将在下一次运行时调谐时加载新模型。';
+  if (runtime === 'openclaw') return tr('模型配置已保存。OpenClaw 会在 Worker 重启后加载新模型。');
+  if (runtime === 'qwenpaw') return tr('模型配置已保存。QwenPaw 会在约 5 秒的轮询周期内加载新模型。');
+  return tr('模型配置已保存。Controller 将在下一次运行时调谐时加载新模型。');
 }
 
 function arraysEqual(a: string[], b: string[]): boolean {
@@ -705,9 +706,9 @@ export function WorkersSection() {
         actions={
           <div className="flex gap-2 flex-wrap">
             <ResourceListMenu label={translate('列表更多操作')} items={[
-              { label: '导出 JSON', onSelect: handleExport, disabled: !workers || workers.length === 0 },
-              { label: '上传包', onSelect: () => setUploadOpen(true) },
-              { label: 'JSON 应用', onSelect: () => setConfigOpen(true) },
+              { label: tr('导出 JSON'), onSelect: handleExport, disabled: !workers || workers.length === 0 },
+              { label: tr('上传包'), onSelect: () => setUploadOpen(true) },
+              { label: tr('JSON 应用'), onSelect: () => setConfigOpen(true) },
             ]} />
             <Button
               size="sm"
@@ -770,9 +771,9 @@ export function WorkersSection() {
             >
               {(
                 [
-                  { value: 'card', label: '卡片', Icon: LayoutGrid },
-                  { value: 'table', label: '表格', Icon: List },
-                  { value: 'compact', label: '紧凑', Icon: Rows3 },
+                  { value: 'card', label: tr('卡片'), Icon: LayoutGrid },
+                  { value: 'table', label: tr('表格'), Icon: List },
+                  { value: 'compact', label: tr('紧凑'), Icon: Rows3 },
                 ] as const
               ).map(({ value, label, Icon }) => (
                 <button

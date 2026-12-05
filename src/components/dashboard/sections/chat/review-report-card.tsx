@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -25,14 +26,14 @@ import { useMatrixStore } from '@/lib/matrix-store';
 import { useRoomMetaStore } from '@/hooks/use-matrix';
 
 const VERDICT_META: Record<ReviewVerdict, { label: string; className: string }> = {
-  pass: { label: '审查通过', className: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' },
-  revision_needed: { label: '需修订', className: 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-400' },
-  blocked: { label: '阻塞', className: 'border-red-500/40 bg-red-500/15 text-red-700 dark:text-red-400' },
+  pass: { get label() { return tr('审查通过'); }, className: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' },
+  revision_needed: { get label() { return tr('需修订'); }, className: 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-400' },
+  blocked: { get label() { return tr('阻塞'); }, className: 'border-red-500/40 bg-red-500/15 text-red-700 dark:text-red-400' },
 };
 
 const SEVERITY_LABELS: Record<RuntimeReviewIssue['severity'], string> = {
-  blocker: '阻断',
-  suggestion: '建议',
+  get blocker() { return tr('阻断'); },
+  get suggestion() { return tr('建议'); },
 };
 
 const SEVERITY_STYLES: Record<RuntimeReviewIssue['severity'], string> = {

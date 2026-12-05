@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
@@ -17,9 +18,9 @@ export function ConnectionStatus({ isConnected, versionString, mode }: { isConne
   const { data, isError, isFetching } = useInfrastructure({ enabled: open });
   const rows: [string, boolean | undefined][] = [
     ['Controller', isConnected],
-    ['Matrix 服务', data?.matrix?.healthy],
-    ['模型网关', data?.higress?.healthy],
-    ['文件存储', data?.minio?.healthy],
+    [tr('Matrix 服务'), data?.matrix?.healthy],
+    [tr('模型网关'), data?.higress?.healthy],
+    [tr('文件存储'), data?.minio?.healthy],
     ...(mode === 'k8s' && data?.kubernetes ? [['Kubernetes', data.kubernetes.healthy] as [string, boolean]] : []),
   ];
 

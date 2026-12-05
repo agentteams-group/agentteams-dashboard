@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -28,7 +29,7 @@ export function uniqueTeamNames(values: readonly string[]): string[] {
 
 export function TeamSourceNotice({
   source,
-  retryLabel = '重试加载团队',
+  retryLabel = tr('重试加载团队'),
 }: {
   source: TeamCandidateSource;
   retryLabel?: string;
@@ -80,7 +81,7 @@ export function TeamAccessField({
   onChange,
   disabled = false,
   triggerId,
-  triggerLabel = '可访问团队',
+  triggerLabel = tr('可访问团队'),
 }: {
   selected: string[];
   source: TeamCandidateSource;
@@ -104,10 +105,10 @@ export function TeamAccessField({
   };
 
   const emptyHint = source.isError
-    ? '团队列表不可用，暂不能新增团队'
+    ? tr('团队列表不可用，暂不能新增团队')
     : source.isLoading
-      ? '团队列表加载中…'
-      : '暂无可选团队（先在团队页创建）';
+      ? tr('团队列表加载中…')
+      : tr('暂无可选团队（先在团队页创建）');
 
   return (
     <div className="space-y-2">
@@ -122,7 +123,7 @@ export function TeamAccessField({
         onRemove={(name) => onChange(selectedNames.filter((item) => item !== name))}
         placeholder={translate('选择团队添加…')}
         emptyHint={emptyHint}
-        allSelectedHint="已选全部可访问团队"
+        allSelectedHint={tr('已选全部可访问团队')}
         loading={source.isLoading && candidateNames.length === 0}
         disabled={disabled}
         triggerId={triggerId}

@@ -1,6 +1,7 @@
 'use client';
 
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -937,7 +938,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     async (item: UploadItem) => {
       const file = uploadFiles.current.get(item.id);
       if (!file) {
-        setUploadItems((prev) => markUploadStatus(prev, item.id, 'failed', '文件已失效，请重新选择'));
+        setUploadItems((prev) => markUploadStatus(prev, item.id, 'failed', tr('文件已失效，请重新选择')));
         return;
       }
       const ctrl = new AbortController();
@@ -1009,7 +1010,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
       const item = prev.find((it) => it.id === id);
       if (!item) return prev;
       if (item.status === 'waiting') return prev.filter((it) => it.id !== id);
-      return markUploadStatus(prev, id, 'failed', '已取消');
+      return markUploadStatus(prev, id, 'failed', tr('已取消'));
     });
   };
 
@@ -1032,7 +1033,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     const name = target.split('/').pop() ?? target;
     const res = await humanFilesApi.listDirectory(humanName, parent);
     if (res.entries.some((e) => e.name === name)) {
-      const err = new ApiError('目标路径已存在', 409, target);
+      const err = new ApiError(tr('目标路径已存在'), 409, target);
       throw err;
     }
   };
@@ -1136,7 +1137,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
         description: target.name,
         duration: 8000,
         action: {
-          label: '撤销',
+          label: tr('撤销'),
           onClick: () => {
             void humanFilesApi
               .restoreTrash(humanName, trashId, false)
@@ -1176,7 +1177,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     if (skippedDirs > 0) {
       toast.warning(translate('目录不支持批量删除，已跳过 {1} 个', { 1: String(skippedDirs) }));
     }
-    toast[failed > 0 ? 'error' : 'success'](`删除完成：成功 ${deleted.length} 项${failed ? `，失败 ${failed} 项（${firstError}）` : ''}`);
+    toast[failed > 0 ? 'error' : 'success'](tr('删除完成：成功 {1} 项{2}', { 1: String(deleted.length), 2: String(failed ? tr('，失败 {1} 项（{2}）', { 1: String(failed), 2: String(firstError) }) : '') }));
   };
 
   const batchDownload = async () => {
@@ -1490,9 +1491,9 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
             <>
               <div className="inline-flex items-center gap-1 rounded-lg bg-muted p-[3px]" role="group" aria-label={translate('文件视图')}>
                 {([
-                  ['list', List, '列表'],
-                  ['tree', FolderOpen, '树'],
-                  ['grid', Grid2X2, '网格'],
+                  ['list', List, tr('列表')],
+                  ['tree', FolderOpen, tr('树')],
+                  ['grid', Grid2X2, tr('网格')],
                 ] as const).map(([id, Icon, label]) => (
                   <button
                     key={id}

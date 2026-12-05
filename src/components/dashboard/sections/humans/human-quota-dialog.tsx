@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { HardDrive } from 'lucide-react';
@@ -76,7 +77,7 @@ export function HumanQuotaDialog({
       onSaved();
       onOpenChange(false);
     } catch (err) {
-      const prefix = err instanceof ApiError && err.status === 403 ? '403 无权限：' : '保存失败：';
+      const prefix = err instanceof ApiError && err.status === 403 ? tr('403 无权限：') : tr('保存失败：');
       setError(`${prefix}${formatErrorMessage(err)}`);
     } finally {
       setBusy(false);
@@ -85,7 +86,7 @@ export function HumanQuotaDialog({
 
   const save = () => {
     if (!quotaFormValid(form)) {
-      setError('请输入有效配额（容量与文件数须 ≥ 0，文件数为整数）');
+      setError(tr('请输入有效配额（容量与文件数须 ≥ 0，文件数为整数）'));
       return;
     }
     void submit(quotaFormToPayload(form));

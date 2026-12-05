@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, useMemo, useCallback } from 'react';
 import { Plus, Users, ArrowUpDown, LayoutGrid, List, X } from 'lucide-react';
@@ -80,7 +81,7 @@ function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () =>
           icon={Users}
           title={hasQuery ? translate('没有匹配的团队') : translate('暂无团队')}
           // 搜不到不等于一个都没有：筛选出来的空页不推「创建第一个」。
-          action={hasQuery ? undefined : { label: '创建第一个团队', onClick: onCreate }}
+          action={hasQuery ? undefined : { label: tr('创建第一个团队'), onClick: onCreate }}
         />
       </CardContent>
     </Card>
@@ -195,7 +196,7 @@ export function TeamsSection() {
             if (stillExists) {
               setDeleteError({
                 team: teamName,
-                message: '接口返回成功但团队仍存在，可能未完全删除',
+                message: tr('接口返回成功但团队仍存在，可能未完全删除'),
                 kind: 'warning',
               });
               toast.warning(translate('团队 "{1}" 可能未完全删除，请检查后端状态', { 1: String(teamName) }));
@@ -281,7 +282,7 @@ export function TeamsSection() {
         actions={
           <div className="flex gap-2">
             <ResourceListMenu label={translate('列表更多操作')} items={[
-              { label: '导出 JSON', onSelect: handleExport, disabled: !teams || teams.length === 0 },
+              { label: tr('导出 JSON'), onSelect: handleExport, disabled: !teams || teams.length === 0 },
             ]} />
             <Button
               size="sm"
@@ -455,7 +456,7 @@ export function TeamsSection() {
       <ConfirmDeleteDialog
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
-        resourceType="团队"
+        resourceType={tr('团队')}
         itemName={deleteTarget ?? ''}
         onConfirm={handleDelete}
         isLoading={deleteTeam.isPending}

@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { Shield, Check, X, Ban, AlertTriangle, Clock, Terminal, Loader2, Send } from 'lucide-react';
@@ -60,7 +61,7 @@ export function toConfirmationCardPayload(payload: Record<string, unknown>): Con
     typeof value === 'string' && value.trim() ? value : undefined;
   const confirmationId = str(payload.confirmation_id) ?? str(payload.requestId);
   return {
-    toolName: str(payload.toolName) ?? str(payload.tool_name) ?? '未知工具',
+    toolName: str(payload.toolName) ?? str(payload.tool_name) ?? tr('未知工具'),
     triggeredBy: str(payload.triggeredBy),
     parameters: str(payload.parameters),
     // v1 结构化路径没有文本命令约定，沿用收件箱抽取的同一套缺省。
@@ -84,9 +85,9 @@ export function toConfirmationCardPayload(payload: Record<string, unknown>): Con
 type Decision = 'approve' | 'reject' | 'cancel';
 
 const DECISION_LABEL: Record<Decision, string> = {
-  approve: '已批准',
-  reject: '已拒绝',
-  cancel: '已取消',
+  get approve() { return tr('已批准'); },
+  get reject() { return tr('已拒绝'); },
+  get cancel() { return tr('已取消'); },
 };
 
 export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: ConfirmationCardProps) {
@@ -173,18 +174,18 @@ export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: Con
     }
   };
 
-  const settledLabel = expired ? '已超时'
-    : feedbackOnly ? '审批意见已发送'
+  const settledLabel = expired ? tr('已超时')
+    : feedbackOnly ? tr('审批意见已发送')
     : resolution?.status === 'answered' && awaitsReceipt
-      ? ({ approved: '已批准', rejected: '已拒绝', cancelled: '已取消' }[resolution.answer ?? ''] ?? '已处理')
+      ? ({ approved: tr('已批准'), rejected: tr('已拒绝'), cancelled: tr('已取消') }[resolution.answer ?? ''] ?? tr('已处理'))
     : awaitsReceipt && (decision || resolution?.status === 'submitted')
-      ? '已提交，等待运行时确认'
+      ? tr('已提交，等待运行时确认')
     : decision ? DECISION_LABEL[decision]
     : resolution?.status === 'expired'
-      ? '已超时'
+      ? tr('已超时')
       : resolution?.actor
-        ? `已处理 - ${resolution.actor}`
-        : '已处理';
+        ? tr('已处理 - {1}', { 1: String(resolution.actor) })
+        : tr('已处理');
 
   let command = payload.parameters;
   let directory: string | undefined;

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 export const SPEECH_SAMPLE_RATE = 16000;
 export const MAX_SPEECH_SECONDS = 60;
 export const MAX_SPEECH_BYTES = 44 + SPEECH_SAMPLE_RATE * 2 * MAX_SPEECH_SECONDS;
@@ -29,7 +30,7 @@ export function encodeSpeechWav(audio: Float32Array): ArrayBuffer {
 }
 
 export function validateSpeechWav(buffer: ArrayBuffer): number {
-  if (buffer.byteLength <= 44 || buffer.byteLength > MAX_SPEECH_BYTES) throw new Error('录音为空或超过 60 秒');
+  if (buffer.byteLength <= 44 || buffer.byteLength > MAX_SPEECH_BYTES) throw new Error(tr('录音为空或超过 60 秒'));
   const view = new DataView(buffer);
   const text = (offset: number, length: number) => String.fromCharCode(...new Uint8Array(buffer, offset, length));
   if (text(0, 4) !== 'RIFF' || text(8, 8) !== 'WAVEfmt ' || text(36, 4) !== 'data'
@@ -38,7 +39,7 @@ export function validateSpeechWav(buffer: ArrayBuffer): number {
     || view.getUint32(24, true) !== SPEECH_SAMPLE_RATE || view.getUint32(28, true) !== SPEECH_SAMPLE_RATE * 2
     || view.getUint16(32, true) !== 2 || view.getUint16(34, true) !== 16
     || view.getUint32(40, true) !== buffer.byteLength - 44 || (buffer.byteLength - 44) % 2 !== 0) {
-    throw new Error('录音格式必须为 16 kHz 单声道 PCM WAV');
+    throw new Error(tr('录音格式必须为 16 kHz 单声道 PCM WAV'));
   }
   return (buffer.byteLength - 44) / (SPEECH_SAMPLE_RATE * 2);
 }
@@ -52,6 +53,6 @@ export async function decodeSpeechRecording(blob: Blob): Promise<Float32Array> {
     const samples = decoded.getChannelData(channel);
     for (let i = 0; i < length; i++) audio[i] += samples[i] / decoded.numberOfChannels;
   }
-  if (!audio.some(sample => Math.abs(sample) > 0.001)) throw new Error('未检测到语音，请靠近麦克风后重试');
+  if (!audio.some(sample => Math.abs(sample) > 0.001)) throw new Error(tr('未检测到语音，请靠近麦克风后重试'));
   return audio;
 }

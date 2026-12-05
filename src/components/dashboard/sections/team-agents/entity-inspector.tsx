@@ -17,6 +17,7 @@
 //
 // 只发 mutation / 导航，不承载可编辑面板本体——编辑仍是大弹窗里的单一实现。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -76,12 +77,12 @@ interface SectionEntry {
 
 /** Agent 分区 = WorkerDetailPanel 的 tab（同 id，弹窗可直达）。 */
 const WORKER_SECTIONS: SectionEntry[] = [
-  { id: 'basic', title: '基础配置' },
+  { id: 'basic', get title() { return tr('基础配置'); } },
   { id: 'mcp', title: 'MCP' },
-  { id: 'skills', title: '技能' },
-  { id: 'runtime', title: '高级配置' },
-  { id: 'workspace-files', title: '工作区文件' },
-  { id: 'chats', title: '会话' },
+  { id: 'skills', get title() { return tr('技能'); } },
+  { id: 'runtime', get title() { return tr('高级配置'); } },
+  { id: 'workspace-files', get title() { return tr('工作区文件'); } },
+  { id: 'chats', get title() { return tr('会话'); } },
 ];
 
 /**
@@ -90,24 +91,24 @@ const WORKER_SECTIONS: SectionEntry[] = [
  * （team-skills → agents；llm / danger → basic；users → users）。
  */
 const TEAM_SECTIONS: SectionEntry[] = [
-  { id: 'basic', title: '基本信息' },
-  { id: 'users', title: '团队成员' },
-  { id: 'team-skills', title: '团队技能' },
-  { id: 'llm', title: 'LLM 调优' },
-  { id: 'agents', title: '智能体管理' },
-  { id: 'danger', title: '危险区' },
+  { id: 'basic', get title() { return tr('基本信息'); } },
+  { id: 'users', get title() { return tr('团队成员'); } },
+  { id: 'team-skills', get title() { return tr('团队技能'); } },
+  { id: 'llm', get title() { return tr('LLM 调优'); } },
+  { id: 'agents', get title() { return tr('智能体管理'); } },
+  { id: 'danger', get title() { return tr('危险区'); } },
 ];
 
 /** Manager 分区 = ManagerDetailPanel 现有的八个 tab。 */
 const MANAGER_SECTIONS: SectionEntry[] = [
-  { id: 'basic', title: '基本信息' },
-  { id: 'model', title: '模型' },
-  { id: 'prompts', title: '提示词' },
-  { id: 'skills', title: '技能' },
+  { id: 'basic', get title() { return tr('基本信息'); } },
+  { id: 'model', get title() { return tr('模型'); } },
+  { id: 'prompts', get title() { return tr('提示词'); } },
+  { id: 'skills', get title() { return tr('技能'); } },
   { id: 'mcp', title: 'MCP' },
-  { id: 'env', title: '环境变量' },
-  { id: 'config', title: '运行参数' },
-  { id: 'logs', title: '日志' },
+  { id: 'env', get title() { return tr('环境变量'); } },
+  { id: 'config', get title() { return tr('运行参数'); } },
+  { id: 'logs', get title() { return tr('日志'); } },
 ];
 
 export type EntityInspectorEntity =

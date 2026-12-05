@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useState } from 'react';
@@ -44,15 +45,15 @@ function ToolRunner({ server, tools }: { server: McpServerConfig; tools: McpTool
     try {
       for (const [name, schema] of Object.entries(tool.inputSchema.properties ?? {})) {
         const value = values[name] ?? (schema.default !== undefined ? String(schema.default) : '');
-        if (!value.trim()) { if (tool.inputSchema.required?.includes(name)) throw new Error(`请填写 ${name}。`); continue; }
-        if (schema.type === 'number' || schema.type === 'integer') { const number = Number(value); if (!Number.isFinite(number) || (schema.type === 'integer' && !Number.isInteger(number))) throw new Error(`${name} 须为有效数字。`); args[name] = number; }
+        if (!value.trim()) { if (tool.inputSchema.required?.includes(name)) throw new Error(tr('请填写 {1}。', { 1: String(name) })); continue; }
+        if (schema.type === 'number' || schema.type === 'integer') { const number = Number(value); if (!Number.isFinite(number) || (schema.type === 'integer' && !Number.isInteger(number))) throw new Error(tr('{1} 须为有效数字。', { 1: String(name) })); args[name] = number; }
         else if (schema.type === 'boolean') args[name] = value === 'true';
-        else if (schema.type === 'object' || schema.type === 'array') { args[name] = JSON.parse(value); if ((schema.type === 'array') !== Array.isArray(args[name]) || (schema.type === 'object' && (args[name] === null || typeof args[name] !== 'object'))) throw new Error(`${name} 的 JSON 类型不正确。`); }
+        else if (schema.type === 'object' || schema.type === 'array') { args[name] = JSON.parse(value); if ((schema.type === 'array') !== Array.isArray(args[name]) || (schema.type === 'object' && (args[name] === null || typeof args[name] !== 'object'))) throw new Error(tr('{1} 的 JSON 类型不正确。', { 1: String(name) })); }
         else args[name] = value;
       }
       setPending(true);
       setResult(await mcpManagementApi.call(server.name, tool.name, args));
-    } catch (e) { setError(e instanceof Error ? e.message : '工具调用失败。'); }
+    } catch (e) { setError(e instanceof Error ? e.message : tr('工具调用失败。')); }
     finally { setPending(false); }
   }
   return <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -82,7 +83,7 @@ function AgentAccess({ server, onChanged }: { server: McpServerConfig; onChanged
   async function save() {
     setPending(true); setError('');
     try { const result = await mcpManagementApi.authorize(server.name, selected); setSaved(result.authorizedWorkers); setSelected(result.authorizedWorkers); setPendingRemovalWorkers(result.pendingRemovalWorkers ?? []); setResults(Object.fromEntries(result.results.map((r) => [r.name, r]))); onChanged(); }
-    catch (e) { setError(e instanceof Error ? e.message : '保存授权失败。'); }
+    catch (e) { setError(e instanceof Error ? e.message : tr('保存授权失败。')); }
     finally { setPending(false); }
   }
   async function probe(name: string) {
@@ -95,12 +96,12 @@ function AgentAccess({ server, onChanged }: { server: McpServerConfig; onChanged
       let { response: res, body } = await send();
       for (const delay of [2000, 4000, 6000]) {
         if (body.success || !/HTTP (401|403|404|503)/.test(body.message ?? '')) break;
-        setResults((r) => ({ ...r, [name]: { success: false, message: '网关授权正在生效，稍候自动重试…' } }));
+        setResults((r) => ({ ...r, [name]: { success: false, message: tr('网关授权正在生效，稍候自动重试…') } }));
         await new Promise((resolve) => setTimeout(resolve, delay));
         ({ response: res, body } = await send());
       }
-      setResults((r) => ({ ...r, [name]: { success: res.ok && body.success === true, message: res.ok && body.success === true ? '验证通过：该 Agent 可通过网关访问此 MCP。' : res.status === 404 || res.status === 405 ? '当前 Controller 不支持 Agent 身份验证，请升级后重试。' : body.message || body.error || `HTTP ${res.status}` } }));
-    } catch { setResults((r) => ({ ...r, [name]: { success: false, message: 'Agent 验证失败，请检查连接。' } })); }
+      setResults((r) => ({ ...r, [name]: { success: res.ok && body.success === true, message: res.ok && body.success === true ? tr('验证通过：该 Agent 可通过网关访问此 MCP。') : res.status === 404 || res.status === 405 ? tr('当前 Controller 不支持 Agent 身份验证，请升级后重试。') : body.message || body.error || `HTTP ${res.status}` } }));
+    } catch { setResults((r) => ({ ...r, [name]: { success: false, message: tr('Agent 验证失败，请检查连接。') } })); }
     finally { setProbing(undefined); }
   }
   const filtered = workers.filter((w) => `${w.name} ${w.team ?? ''}`.toLowerCase().includes(search.toLowerCase()));
@@ -122,7 +123,7 @@ export function McpDetailDialog({ server, onClose, onEdit, onChanged }: { server
   async function verify() {
     setPending(true); setError('');
     try { setVerification(await mcpManagementApi.verify(server.name)); onChanged(); }
-    catch (e) { setError(e instanceof Error ? e.message : '验证失败。'); }
+    catch (e) { setError(e instanceof Error ? e.message : tr('验证失败。')); }
     finally { setPending(false); }
   }
   const c = server.connection!;

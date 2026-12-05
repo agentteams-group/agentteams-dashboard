@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState, useEffect, useRef, type RefObject } from 'react';
 import { ArrowRight, AlertTriangle } from 'lucide-react';
@@ -54,20 +55,20 @@ export interface SearchResult {
 }
 
 const ENTITY_LABELS = {
-  task: '任务',
-  project: '项目',
-  loop: '自动化',
-  skill: '技能',
-  tool: '工具',
+  get task() { return tr('任务'); },
+  get project() { return tr('项目'); },
+  get loop() { return tr('自动化'); },
+  get skill() { return tr('技能'); },
+  get tool() { return tr('工具'); },
   worker: 'Agent',
   team: '团队',
   manager: 'Agent',
-  human: '用户',
-  room: '房间',
-  message: '消息',
-  'message-notice': '消息检索',
-  'audit-event': '审计事件',
-  section: '页面',
+  get human() { return tr('用户'); },
+  get room() { return tr('房间'); },
+  get message() { return tr('消息'); },
+  get 'message-notice'() { return tr('消息检索'); },
+  get 'audit-event'() { return tr('审计事件'); },
+  get section() { return tr('页面'); },
 } as const;
 
 /** 同等匹配度时，优先展示页面，再展示资源。 */

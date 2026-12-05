@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { apiUrl } from '@/lib/api-base';
 import { workerDisplayName } from '@/lib/worker-display-name';
@@ -78,16 +79,16 @@ import { dmTargetFor } from '../managers/manager-drawer-logic';
 import { toast } from 'sonner';
 
 const ROLE_LABEL: Record<string, string> = {
-  team_leader: '团队负责人',
-  leader: '团队负责人',
-  worker: '成员',
-  member: '成员',
+  get team_leader() { return tr('团队负责人'); },
+  get leader() { return tr('团队负责人'); },
+  get worker() { return tr('成员'); },
+  get member() { return tr('成员'); },
   critic: '评审',
 };
 
 function roleLabel(role: string | undefined): string {
-  if (!role) return '成员';
-  return ROLE_LABEL[role] ?? role;
+  if (!role) return tr('成员');
+  return tr(ROLE_LABEL[role] ?? role);
 }
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -296,8 +297,8 @@ export function WorkerDetailPanel({
   }> = [
     {
       id: 'runtime',
-      title: '高级配置',
-      desc: 'Agent 整体工具审批策略',
+      title: tr('高级配置'),
+      desc: tr('Agent 整体工具审批策略'),
       render: () => (
         <div className="space-y-3">
           <p className="text-sm">{translate('当前策略：')}{view.approvalMode === 'allow' ? translate('自动通过') : view.approvalMode === 'ask' ? translate('请求审批') : translate('尚未设置')}</p>
@@ -308,7 +309,7 @@ export function WorkerDetailPanel({
     {
       id: 'mcp',
       title: 'MCP',
-      desc: `${view.mcpServers?.length ?? 0} 个 MCP 服务`,
+      desc: tr('{1} 个 MCP 服务', { 1: String(view.mcpServers?.length ?? 0) }),
       render: () => (
           <WorkerMcpPanel
             key={`mcp-${view.name}`}
@@ -326,8 +327,8 @@ export function WorkerDetailPanel({
     },
     {
       id: 'skills',
-      title: '技能',
-      desc: `${view.skills?.length ?? 0} 项 · 目录 / 分配矩阵`,
+      title: tr('技能'),
+      desc: tr('{1} 项 · 目录 / 分配矩阵', { 1: String(view.skills?.length ?? 0) }),
       render: () => (
           <div className="space-y-2">
             {Boolean(worker.skillWarnings?.length) && <div role="alert" className="space-y-1 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-sm text-amber-700 dark:text-amber-400">
@@ -353,7 +354,7 @@ export function WorkerDetailPanel({
     {
       id: 'coding-cli',
       title: 'Coding CLI',
-      desc: '安装 / 升级 / 配置（含 QwenCode 桥）',
+      desc: tr('安装 / 升级 / 配置（含 QwenCode 桥）'),
       render: () => (
         <WorkerCodingCliPanel
           key={`coding-cli-${view.name}`}
@@ -366,8 +367,8 @@ export function WorkerDetailPanel({
     },
     {
       id: 'workspace-files',
-      title: '工作区文件',
-      desc: 'Agent 工作区和存储文件',
+      title: tr('工作区文件'),
+      desc: tr('Agent 工作区和存储文件'),
       render: () => (
         <div className="space-y-4">
           <WorkerWorkspaceFilesPanel key={`ws-${view.name}`} workerName={view.name} />
@@ -377,14 +378,14 @@ export function WorkerDetailPanel({
     },
     {
       id: 'plugins',
-      title: 'Worker 插件',
-      desc: 'id / 名称 / 版本 / 启用（只读）',
+      title: tr('Worker 插件'),
+      desc: tr('id / 名称 / 版本 / 启用（只读）'),
       render: () => <WorkerPluginsCard key={`plugins-${view.name}`} workerName={view.name} />,
     },
     {
       id: 'chats',
-      title: '会话',
-      desc: '会话列表 / 子代理会话（只读）',
+      title: tr('会话'),
+      desc: tr('会话列表 / 子代理会话（只读）'),
       render: () => nonQwenpaw ? (
         <p className="text-sm text-muted-foreground">
           {runtimeName} {translate('暂不支持在这里查看会话记录。')}{dm && translate('可点击上方「私聊」打开对话。')}
@@ -398,7 +399,7 @@ export function WorkerDetailPanel({
   if (isLegacyCopaw(view.runtime)) {
     resourceCards.push({
       id: 'upgrade',
-      title: '运行时升级',
+      title: tr('运行时升级'),
       desc: 'CoPaw → QwenPaw',
       render: () => (
         <div className="space-y-3 text-sm">
@@ -421,12 +422,12 @@ export function WorkerDetailPanel({
 
   resourceCards.push({
     id: 'checkpoints',
-    title: '检查点',
-    desc: '回迁 / 恢复',
+    title: tr('检查点'),
+    desc: tr('回迁 / 恢复'),
     render: () => <WorkerCheckpointsCard key={`checkpoints-${view.name}`} workerName={view.name} />,
   });
   resourceCards.push({
-    id: 'environment', title: '环境变量与参数', desc: '环境变量与网关',
+    id: 'environment', title: tr('环境变量与参数'), desc: tr('环境变量与网关'),
     render: () => <WorkerEnvCard key={view.name} worker={view} onSaved={() => {
       invalidateWorkerDetail(view.name); void refreshDetail(true); onChanged?.();
     }} />,
@@ -530,12 +531,12 @@ export function WorkerDetailPanel({
       </div>}
 
       <ResourceDetailTabs key={workerName} label={translate('Agent 配置')} initialTab={initialTab} chrome={chrome} items={[
-        { id: 'basic', title: '基础配置', render: () => <div className="space-y-4">
+        { id: 'basic', title: tr('基础配置'), render: () => <div className="space-y-4">
         <section className="space-y-2 rounded-lg border p-3" aria-label={translate('基础配置')}>
           <Row label={translate('运行时')} value={runtimeName} />
-          <Row label={translate('模型 ID')} value={view.model || '未设置'} />
-          <Row label={translate('模型连接')} value={view.modelProvider || providerName || '默认连接'} />
-          <Row label={translate('镜像')} value={view.image || '默认镜像'} />
+          <Row label={translate('模型 ID')} value={view.model || tr('未设置')} />
+          <Row label={translate('模型连接')} value={view.modelProvider || providerName || tr('默认连接')} />
+          <Row label={translate('镜像')} value={view.image || tr('默认镜像')} />
           <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>{translate('编辑基础配置')}</Button>
         </section>
         {/* 状态区 */}
@@ -543,11 +544,11 @@ export function WorkerDetailPanel({
           <p className="text-xs text-foreground/80" title={buildStatusNarrative(view, now)}>
             {buildStatusNarrative(view, now)}
           </p>
-          <Row label={translate('心跳')} value={view.agentStatus || '未上报'} />
-          <Row label={translate('最近活动')} value={view.lastActivityAt ? formatAgoZh(view.lastActivityAt, now) ?? '-' : '暂无'} />
-          <Row label={translate('在跑任务')} value={view.runningTaskCount != null ? `${view.runningTaskCount} 个` : '暂无'} />
-          <Row label={translate('上次运行')} value={view.lastRunAt ? formatAgoZh(view.lastRunAt, now) ?? '-' : '暂无'} />
-          <Row label={translate('上次完成')} value={view.lastFinishAt ? formatAgoZh(view.lastFinishAt, now) ?? '-' : '暂无'} />
+          <Row label={translate('心跳')} value={view.agentStatus || tr('未上报')} />
+          <Row label={translate('最近活动')} value={view.lastActivityAt ? formatAgoZh(view.lastActivityAt, now) ?? '-' : tr('暂无')} />
+          <Row label={translate('在跑任务')} value={view.runningTaskCount != null ? tr('{1} 个', { 1: String(view.runningTaskCount) }) : tr('暂无')} />
+          <Row label={translate('上次运行')} value={view.lastRunAt ? formatAgoZh(view.lastRunAt, now) ?? '-' : tr('暂无')} />
+          <Row label={translate('上次完成')} value={view.lastFinishAt ? formatAgoZh(view.lastFinishAt, now) ?? '-' : tr('暂无')} />
           {loopStatus && (
             <Row label={translate('loop 预算')} value={`${loopStatus.state}${loopStatus.modeName ? ` · ${loopStatus.modeName}` : ''}`} />
           )}

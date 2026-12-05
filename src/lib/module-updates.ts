@@ -8,6 +8,7 @@
 // `/managers/{name}/plugins`), keyed by the plugin registry id — which for a
 // bundle module is the index `pluginId`, not the index module key.
 
+import { tr } from '@/lib/tr';
 import { compareSemver } from './version';
 
 export interface MillforgeArtifact {
@@ -130,7 +131,7 @@ export function moduleUpdateState(
 /** Current-version label for a row; empty when the module is absent. */
 export function installedVersionsLabel(versions: string[] | null | undefined): string {
   const unique = Array.from(new Set((versions ?? []).filter((version) => version.trim().length > 0)));
-  return unique.length > 0 ? unique.join(' / ') : '未安装';
+  return unique.length > 0 ? unique.join(' / ') : tr('未安装');
 }
 
 /** One selectable index version (version dropdown). */

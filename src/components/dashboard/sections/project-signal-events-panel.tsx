@@ -16,6 +16,7 @@
 // (Controller predates #1433) renders the "active after upgrade"
 // placeholder, not an error.
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Radio } from 'lucide-react';
@@ -148,7 +149,7 @@ export function ProjectSignalEventsPanel({
           if (isUnsupportedEndpointError(e)) {
             setState({ kind: 'not-deployed' });
           } else {
-            setState({ kind: 'error', message: loadErrorMessage(e, '信号加载失败') });
+            setState({ kind: 'error', message: loadErrorMessage(e, tr('信号加载失败')) });
           }
         })
         .finally(() => {
@@ -184,7 +185,7 @@ export function ProjectSignalEventsPanel({
         setState((prev) =>
           prev.kind === 'ok'
             ? prev
-            : { kind: 'error', message: loadErrorMessage(e, '信号加载失败') },
+            : { kind: 'error', message: loadErrorMessage(e, tr('信号加载失败')) },
         );
       })
       .finally(() => {

@@ -4,6 +4,7 @@
 // 读回显：GET /api/v1/workers/{name}；保存：PUT /api/v1/workers/{name}（字段级 diff）。
 // 归属层级：Worker 覆盖 → 团队默认 → QwenPaw registry 默认（见 src/lib/llm-tuning.ts）。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Check, Loader2, RotateCcw } from 'lucide-react';
@@ -37,7 +38,7 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
       setDraft(picked);
       setState('ready');
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : '加载失败');
+      setLoadError(err instanceof Error ? err.message : tr('加载失败'));
       setState('error');
     }
   }, [workerName]);
@@ -67,9 +68,9 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
       // 本地落值（= 服务端合并结果）：不依赖 PUT 回显形状。
       setCurrent((prev) => (prev ? { ...prev, ...diff } : prev));
       setDraft((prev) => (prev ? { ...prev, ...diff } : prev));
-      setSaveMsg({ kind: 'ok', text: '已保存（启动期参数需重建容器生效）' });
+      setSaveMsg({ kind: 'ok', text: tr('已保存（启动期参数需重建容器生效）') });
     } catch (err) {
-      setSaveMsg({ kind: 'err', text: err instanceof Error ? err.message : '保存失败' });
+      setSaveMsg({ kind: 'err', text: err instanceof Error ? err.message : tr('保存失败') });
     } finally {
       setSaving(false);
     }

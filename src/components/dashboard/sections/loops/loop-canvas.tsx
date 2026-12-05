@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useCallback, useMemo } from 'react';
 import {
   Background,
@@ -22,21 +23,21 @@ import {
 } from '@/lib/loop-definition';
 
 const NODE_TYPE_STYLES: Record<LoopNodeType, { bg: string; border: string; badge: string }> = {
-  start: { bg: '#f0fdf4', border: '#22c55e', badge: '起' },
+  start: { bg: '#f0fdf4', border: '#22c55e', get badge() { return tr('起'); } },
   agent: { bg: '#eff6ff', border: '#3b82f6', badge: 'A' },
-  human: { bg: '#fefce8', border: '#eab308', badge: '人' },
-  review: { bg: '#faf5ff', border: '#a855f7', badge: '审' },
-  condition: { bg: '#fff7ed', border: '#f97316', badge: '条' },
-  end: { bg: '#fef2f2', border: '#ef4444', badge: '终' },
+  human: { bg: '#fefce8', border: '#eab308', get badge() { return tr('人'); } },
+  review: { bg: '#faf5ff', border: '#a855f7', get badge() { return tr('审'); } },
+  condition: { bg: '#fff7ed', border: '#f97316', get badge() { return tr('条'); } },
+  end: { bg: '#fef2f2', border: '#ef4444', get badge() { return tr('终'); } },
 };
 
 const NODE_TYPE_LABELS: Record<LoopNodeType, string> = {
-  start: '起点',
+  get start() { return tr('起点'); },
   agent: 'Agent',
-  human: '人工',
-  review: '审查',
-  condition: '条件',
-  end: '终点',
+  get human() { return tr('人工'); },
+  get review() { return tr('审查'); },
+  get condition() { return tr('条件'); },
+  get end() { return tr('终点'); },
 };
 
 function definitionToFlow(def: LoopDefinition): { nodes: Node[]; edges: Edge[] } {

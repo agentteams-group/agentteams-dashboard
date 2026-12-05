@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useId, useMemo } from 'react';
 import { criticalPathOf, layoutProjectDag, type ProjectDag } from '@/lib/project-dag';
@@ -141,7 +142,7 @@ export function ProjectDagSvg({
             onClick={clickable ? handleClick : undefined}
             role={clickable ? 'button' : undefined}
             tabIndex={clickable ? 0 : undefined}
-            aria-label={clickable ? `${n.title} · ${n.assignee || '未分配'}` : undefined}
+            aria-label={clickable ? `${n.title} · ${n.assignee || tr('未分配')}` : undefined}
             aria-pressed={clickable ? n.id === selectedNodeId : undefined}
             data-current={n.id === currentNodeId || undefined}
             onKeyDown={clickable ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleClick(); } } : undefined}

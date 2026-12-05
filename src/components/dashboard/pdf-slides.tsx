@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useRef, useState } from 'react';
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist';
@@ -62,7 +63,7 @@ export default function PdfSlides({ data, page, onLoad, onError }: DocumentSlide
         await renderTask.promise;
         if (!cancelled) canvas.style.visibility = 'visible';
       } catch (err) {
-        if (!cancelled) onError(err instanceof Error ? err.message : '无法渲染页面');
+        if (!cancelled) onError(err instanceof Error ? err.message : tr('无法渲染页面'));
       }
     })();
     return () => { cancelled = true; renderTask?.cancel(); };

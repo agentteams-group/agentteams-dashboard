@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState, useEffect, useRef, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
@@ -278,7 +279,7 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
         {viewerOpen && (
           <MediaViewer
             src={resolvedMediaUrl}
-            filename={content || '图片'}
+            filename={content || tr('图片')}
             onClose={() => setViewerOpen(false)}
           />
         )}

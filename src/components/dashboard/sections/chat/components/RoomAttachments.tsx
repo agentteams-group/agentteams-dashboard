@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Button } from '@/components/ui/button';
 import type { MatrixEvent } from '@/lib/matrix-api';
@@ -34,7 +35,7 @@ export function RoomAttachments({ events, homeserver, isLoading, hasError, hasOl
       id: event.event_id,
       payload: {
         url: content.url,
-        filename: typeof filename === 'string' && filename.trim() ? filename : '附件',
+        filename: typeof filename === 'string' && filename.trim() ? filename : tr('附件'),
         mimetype: content.info?.mimetype ?? 'application/octet-stream',
         size: content.info?.size,
       },

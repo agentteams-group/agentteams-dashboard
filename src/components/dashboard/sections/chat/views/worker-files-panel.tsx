@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -85,7 +86,7 @@ export function FilesBrowserPanel({ scope, readOnly = false }: { scope: Collabor
   const teamUpload = useUploadCollaborationFile();
   const workerUpload = useUploadWorkerFile();
   const team = 'team' in scope ? scope.team : undefined;
-  const title = worker ? 'Agent 存储' : team ? '团队共享文件' : '任务文件';
+  const title = worker ? tr('Agent 存储') : team ? tr('团队共享文件') : tr('任务文件');
   const root = worker ?? collaboration.data?.root;
   const objects = worker ? workerQuery.data : collaboration.data?.objects;
   const safeObjects = objects?.filter((obj) => isSafe(obj.key)) ?? [];

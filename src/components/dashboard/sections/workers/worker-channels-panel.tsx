@@ -19,6 +19,7 @@
 // builtin 频道表单 = lib/channel-field-templates.ts（单一数据表+通用渲染器，字段集=pydantic 正源）。
 // 降级：Controller 无端点 / qwenpaw 无 channel router → 404 → 占位横幅（版本门双源）。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -161,7 +162,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
       void loadHealth(map);
     } catch (err) {
       setState('error');
-      setLoadError(err instanceof Error ? err.message : '加载失败');
+      setLoadError(err instanceof Error ? err.message : tr('加载失败'));
     }
   }, [workerName, loadHealth]);
 
@@ -223,7 +224,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
           } catch {
             // non-JSON
           }
-          setSaveMsg({ kind: 'err', text: `保存失败：${detail}` });
+          setSaveMsg({ kind: 'err', text: tr('保存失败：{1}', { 1: String(detail) }) });
           return;
         }
         const persisted = res.headers.get('x-agentteams-minio-persisted') ?? 'skipped';
@@ -237,19 +238,19 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
             const mismatch = Object.keys(payload).filter(
               (f) => String(payload[f] ?? '') !== String(got[f] ?? ''),
             );
-            readbackNote = mismatch.length > 0 ? `读回不一致（${mismatch.join(', ')}），请手动核对` : '读回验证通过';
+            readbackNote = mismatch.length > 0 ? tr('读回不一致（{1}），请手动核对', { 1: String(mismatch.join(', ')) }) : tr('读回验证通过');
           }
         } catch {
-          readbackNote = '读回验证不可用';
+          readbackNote = tr('读回验证不可用');
         }
         const persistNote =
-          persisted === 'true' ? 'MinIO 基线已收敛' : persisted === 'false' ? 'MinIO 基线未收敛（参考值，非写失败）' : 'MinIO 读回跳过';
-        setSaveMsg({ kind: 'ok', text: `已保存 · ${readbackNote} · ${persistNote}` });
+          persisted === 'true' ? tr('MinIO 基线已收敛') : persisted === 'false' ? tr('MinIO 基线未收敛（参考值，非写失败）') : tr('MinIO 读回跳过');
+        setSaveMsg({ kind: 'ok', text: tr('已保存 · {1} · {2}', { 1: String(readbackNote), 2: String(persistNote) }) });
         setChannels((prev) => ({ ...prev, [editing]: { ...prev[editing], ...payload } }));
         setEditing(null);
         void loadHealth({ ...channelsRef.current, [editing]: { ...channelsRef.current[editing], ...payload } });
       } catch (err) {
-        setSaveMsg({ kind: 'err', text: err instanceof Error ? err.message : '保存失败' });
+        setSaveMsg({ kind: 'err', text: err instanceof Error ? err.message : tr('保存失败') });
       } finally {
         setSaving(false);
       }
@@ -304,14 +305,14 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
       try {
         const res = await fetch(`${base(workerName)}/${encodeURIComponent(ch)}/restart`, { method: 'POST' });
         if (!res.ok) {
-          setRestartMsg({ kind: 'err', text: `restart 失败：HTTP ${res.status}` });
+          setRestartMsg({ kind: 'err', text: tr('restart 失败：HTTP {1}', { 1: String(res.status) }) });
           return;
         }
         const body = (await res.json().catch(() => null)) as { status?: string; detail?: string } | null;
-        setRestartMsg({ kind: 'ok', text: `已重启频道（${body?.status ?? 'restarted'}）` });
+        setRestartMsg({ kind: 'ok', text: tr('已重启频道（{1}）', { 1: String(body?.status ?? 'restarted') }) });
         void loadHealth(channelsRef.current);
       } catch (err) {
-        setRestartMsg({ kind: 'err', text: err instanceof Error ? err.message : 'restart 失败' });
+        setRestartMsg({ kind: 'err', text: err instanceof Error ? err.message : tr('restart 失败') });
       }
     },
     [loadHealth, workerName],
@@ -325,11 +326,11 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     try {
       const res = await fetch(`${base(workerName)}/${encodeURIComponent(ch)}/qrcode`, { cache: 'no-store' });
       if (res.status === 404) {
-        setQrError('该频道不支持二维码登录（或 qwenpaw 版本无此路由）');
+        setQrError(tr('该频道不支持二维码登录（或 qwenpaw 版本无此路由）'));
         return;
       }
       if (!res.ok) {
-        setQrError(`二维码获取失败：HTTP ${res.status}`);
+        setQrError(tr('二维码获取失败：HTTP {1}', { 1: String(res.status) }));
         return;
       }
       const body = (await res.json()) as { qrcode_img: string; poll_token: string };
@@ -349,7 +350,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
         }
       }, 2000);
     } catch (err) {
-      setQrError(err instanceof Error ? err.message : '二维码获取失败');
+      setQrError(err instanceof Error ? err.message : tr('二维码获取失败'));
     }
   }, [stopPoll, workerName]);
 
@@ -365,14 +366,14 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
         body: JSON.stringify(merged),
       });
       if (!res.ok) {
-        setQrError(`凭证回写失败：HTTP ${res.status}`);
+        setQrError(tr('凭证回写失败：HTTP {1}', { 1: String(res.status) }));
         return;
       }
       setChannels((prev) => ({ ...prev, [qr.channel]: merged }));
       setQr(null);
-      setSaveMsg({ kind: 'ok', text: '扫码凭证已回写并热加载' });
+      setSaveMsg({ kind: 'ok', text: tr('扫码凭证已回写并热加载') });
     } catch (err) {
-      setQrError(err instanceof Error ? err.message : '凭证回写失败');
+      setQrError(err instanceof Error ? err.message : tr('凭证回写失败'));
     }
   }, [qr, workerName]);
 

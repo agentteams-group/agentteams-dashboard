@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, useMemo, useCallback } from 'react';
 import { Crown, Download, ArrowUpDown, LayoutGrid, List, MoreHorizontal } from 'lucide-react';
@@ -89,7 +90,7 @@ function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () =>
           icon={Crown}
           title={hasQuery ? translate('没有匹配的 Manager') : translate('暂无 Manager')}
           // 搜不到不等于一个都没有：筛选出来的空页不推「创建第一个」。
-          action={hasQuery ? undefined : { label: '创建第一个 Manager', onClick: onCreate }}
+          action={hasQuery ? undefined : { label: tr('创建第一个 Manager'), onClick: onCreate }}
         />
       </CardContent>
     </Card>

@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { FolderKanban, CircleAlert, Code2, Download, Eye, Loader2 } from 'lucide-react';
@@ -137,7 +138,7 @@ export function ArtifactLink({
           ctype.includes('text/html') || ['html', 'htm'].includes(artifactExt(label));
         setPreview({ status: 'ready', text, isHtml });
       } catch (err) {
-        setPreview({ status: 'error', error: err instanceof Error ? err.message : '预览失败' });
+        setPreview({ status: 'error', error: err instanceof Error ? err.message : tr('预览失败') });
       }
     })();
   };

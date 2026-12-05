@@ -10,6 +10,7 @@
 //   · status 端点仅 QwenPaw ≥2.2.1：旧 runtime 404 → 隐藏状态灯（版本无关门）
 //   · 只读：无发送/编辑面（上游端点只读，本层不造写路径）
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, ChevronDown, ChevronRight, Loader2, MessageSquare, RefreshCw } from 'lucide-react';
@@ -71,7 +72,7 @@ function renderContentBlock(block: unknown): string {
       const s = JSON.stringify(b);
       return s.length > 200 ? `${s.slice(0, 200)}…` : s;
     } catch {
-      return '[不可序列化的内容块]';
+      return tr('[不可序列化的内容块]');
     }
   }
   return String(block ?? '');
@@ -255,7 +256,7 @@ export function WorkerChatsPanel({
       setState('ready');
     } catch (err) {
       setState('error');
-      setLoadError(err instanceof Error ? err.message : '网络错误');
+      setLoadError(err instanceof Error ? err.message : tr('网络错误'));
     }
   }, [base]);
 
@@ -322,7 +323,7 @@ export function WorkerChatsPanel({
         setDetailState('ready');
       } catch (err) {
         setDetailState('error');
-        setDetailError(err instanceof Error ? err.message : '网络错误');
+        setDetailError(err instanceof Error ? err.message : tr('网络错误'));
       }
     },
     [base, loadStatus],

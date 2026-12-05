@@ -1,13 +1,14 @@
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import type { ReactNode } from 'react';
 import { ListTodo, Users, FolderTree, MessagesSquare } from 'lucide-react';
 import type { RoomContextTab } from './RoomContextPanel';
 
 const tabs = [
-  { id: 'tasks', label: '任务', icon: ListTodo },
-  { id: 'members', label: '成员', icon: Users },
-  { id: 'files', label: '文件', icon: FolderTree },
-  { id: 'thread', label: '话题', icon: MessagesSquare },
+  { id: 'tasks', get label() { return tr('任务'); }, icon: ListTodo },
+  { id: 'members', get label() { return tr('成员'); }, icon: Users },
+  { id: 'files', get label() { return tr('文件'); }, icon: FolderTree },
+  { id: 'thread', get label() { return tr('话题'); }, icon: MessagesSquare },
 ] as const;
 
 export function RoomContextTabs({ activeTab, onTabChange, showMembers = true, showTasks = true, vertical = false, memberCount = 0, threadCount = 0, taskCount, children }: {

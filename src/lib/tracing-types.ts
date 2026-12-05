@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 export interface TraceSummary {
   id: string;
   name: string | null;
@@ -68,7 +69,7 @@ export function summarizeTrace(observations: TraceObservation[]) {
     });
   const models = new Map<string, { model: string; calls: number; tokens: number; complete: boolean }>();
   for (const call of calls) {
-    const model = call.observation.model ?? '未知模型';
+    const model = call.observation.model ?? tr('未知模型');
     const group = models.get(model) ?? { model, calls: 0, tokens: 0, complete: true };
     group.calls++; group.tokens += call.tokens; group.complete &&= call.complete;
     models.set(model, group);

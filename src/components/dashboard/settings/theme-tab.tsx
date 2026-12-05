@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useRef } from 'react';
 import { toast } from 'sonner';
@@ -109,7 +110,7 @@ const DARK_PRESET: Record<string, string> = {
 /** Quick color scheme presets for one-click application. */
 const COLOR_SCHEMES: Record<string, { label: string; variables: Record<string, string> }> = {
   emerald: {
-    label: '翠绿',
+    get label() { return tr('翠绿'); },
     variables: {
       '--primary': '#10b981',
       // Dark foreground: white on #10b981 is only ~2.5:1 (UI-05).
@@ -123,7 +124,7 @@ const COLOR_SCHEMES: Record<string, { label: string; variables: Record<string, s
     },
   },
   ocean: {
-    label: '深海',
+    get label() { return tr('深海'); },
     variables: {
       '--primary': '#3b82f6',
       '--primary-foreground': '#ffffff',
@@ -136,7 +137,7 @@ const COLOR_SCHEMES: Record<string, { label: string; variables: Record<string, s
     },
   },
   amber: {
-    label: '琥珀',
+    get label() { return tr('琥珀'); },
     variables: {
       '--primary': '#f59e0b',
       '--primary-foreground': '#ffffff',
@@ -149,7 +150,7 @@ const COLOR_SCHEMES: Record<string, { label: string; variables: Record<string, s
     },
   },
   violet: {
-    label: '紫罗兰',
+    get label() { return tr('紫罗兰'); },
     variables: {
       '--primary': '#8b5cf6',
       '--primary-foreground': '#ffffff',
@@ -162,7 +163,7 @@ const COLOR_SCHEMES: Record<string, { label: string; variables: Record<string, s
     },
   },
   slate: {
-    label: '石板',
+    get label() { return tr('石板'); },
     variables: {
       '--primary': '#64748b',
       '--primary-foreground': '#ffffff',
@@ -235,7 +236,7 @@ export function ThemeTab() {
       setTheme(imported.id);
       toast.success(translate('主题「{1}」导入成功', { 1: String(imported.name) }));
     } catch (err) {
-      const message = err instanceof ThemeConfigError ? err.message : '导入失败';
+      const message = err instanceof ThemeConfigError ? err.message : tr('导入失败');
       toast.error(message);
     }
   };
@@ -546,11 +547,11 @@ function ThemeEditor({
           <Label className="text-xs text-muted-foreground">{translate('背景效果')}</Label>
           <div className="grid grid-cols-5 gap-2">
             {([
-              { value: 'solid', label: '纯色', icon: <Zap className="w-3.5 h-3.5" /> },
-              { value: 'gradient', label: '渐变', icon: <Blend className="w-3.5 h-3.5" /> },
-              { value: 'mesh', label: '网格', icon: <Layers className="w-3.5 h-3.5" /> },
-              { value: 'noise', label: '噪点', icon: <Feather className="w-3.5 h-3.5" /> },
-              { value: 'particles', label: '粒子', icon: <Sparkles className="w-3.5 h-3.5" /> },
+              { value: 'solid', label: tr('纯色'), icon: <Zap className="w-3.5 h-3.5" /> },
+              { value: 'gradient', label: tr('渐变'), icon: <Blend className="w-3.5 h-3.5" /> },
+              { value: 'mesh', label: tr('网格'), icon: <Layers className="w-3.5 h-3.5" /> },
+              { value: 'noise', label: tr('噪点'), icon: <Feather className="w-3.5 h-3.5" /> },
+              { value: 'particles', label: tr('粒子'), icon: <Sparkles className="w-3.5 h-3.5" /> },
             ] as const).map(({ value, label, icon }) => (
               <button
                 key={value}

@@ -15,6 +15,7 @@
 // the beginning. 404 (Controller predates #1233) renders the
 // "active after upgrade" placeholder, not an error.
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Activity, ChevronDown, ChevronRight } from 'lucide-react';
@@ -90,7 +91,7 @@ async function fetchAllProjectEvents(
       if (isUnsupportedEndpointError(e)) {
         return { kind: 'not-deployed' };
       }
-      return { kind: 'error', message: loadErrorMessage(e, '事件流加载失败') };
+      return { kind: 'error', message: loadErrorMessage(e, tr('事件流加载失败')) };
     }
   }
   return { kind: 'ok', events: all, truncated: true };
@@ -151,7 +152,7 @@ export function ProjectEventsPanel({
         })
         .catch((e: unknown) => {
           if (signal.stopped) return;
-          setState({ kind: 'error', message: loadErrorMessage(e, '事件流加载失败') });
+          setState({ kind: 'error', message: loadErrorMessage(e, tr('事件流加载失败')) });
         })
         .finally(() => {
           busyRef.current = false;

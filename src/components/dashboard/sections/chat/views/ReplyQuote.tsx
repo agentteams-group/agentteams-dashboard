@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useQuery } from '@tanstack/react-query';
 import { CornerUpLeft, X } from 'lucide-react';
@@ -11,7 +12,7 @@ import { useMatrixStore } from '@/lib/matrix-store';
 import { getReplyRecipient } from '../room-replies';
 
 function originalText(message: DisplayMessage) {
-  return message.content.trim() || (message.mediaUrl ? '附件' : '消息');
+  return message.content.trim() || (message.mediaUrl ? tr('附件') : tr('消息'));
 }
 
 function QuoteLine({ sender, text, onClick }: {
@@ -72,7 +73,7 @@ export function ReplyQuote({ roomId, eventId, target, memberMap, onJump }: {
   });
   const original = target ?? (query.data ? formatMatrixEvent(query.data, userId) : null);
   const sender = original ? memberMap?.[original.sender] || original.senderShort : '';
-  const text = original ? originalText(original) : query.isFetching ? '正在载入原消息…' : '原消息不可用';
+  const text = original ? originalText(original) : query.isFetching ? tr('正在载入原消息…') : tr('原消息不可用');
   return <QuoteLine sender={sender} text={text}
     onClick={onJump && target ? (event) => { event.stopPropagation(); onJump(); } : undefined} />;
 }

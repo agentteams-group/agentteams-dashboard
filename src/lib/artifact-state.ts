@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 /**
  * Artifact three-state model (PRD F1.3 / §7.2).
  *
@@ -51,9 +52,9 @@ export function artifactStateFromTask(
     const latest = scoped[scoped.length - 1];
     if (latest) {
       if (latest.action === 'release') {
-        return { state: 'released', note: `人工放行（${latest.actor}）` };
+        return { state: 'released', note: tr('人工放行（{1}）', { 1: String(latest.actor) }) };
       }
-      return { state: 'draft', note: `人工放行已撤销（${latest.actor}），回退草稿` };
+      return { state: 'draft', note: tr('人工放行已撤销（{1}），回退草稿', { 1: String(latest.actor) }) };
     }
   }
 
@@ -63,17 +64,17 @@ export function artifactStateFromTask(
   if (COMPLETE_TASK_STATUSES.has(status) && !REWORK_OUTCOMES.has(outcome)) {
     return {
       state: 'released',
-      note: '依据任务完成态判定；人工放行记录待审查闭环（M2）写入后以此为准',
+      note: tr('依据任务完成态判定；人工放行记录待审查闭环（M2）写入后以此为准'),
     };
   }
   if (REWORK_OUTCOMES.has(outcome)) {
-    return { state: 'draft', note: `验收结论 ${outcome}：需修订后重新提交` };
+    return { state: 'draft', note: tr('验收结论 {1}：需修订后重新提交', { 1: String(outcome) }) };
   }
   return { state: 'draft' };
 }
 
 export const ARTIFACT_STATE_LABELS: Record<ArtifactState, string> = {
-  draft: '草稿',
-  pending_review: '待审',
-  released: '已放行',
+  get draft() { return tr('草稿'); },
+  get pending_review() { return tr('待审'); },
+  get released() { return tr('已放行'); },
 };

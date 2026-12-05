@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { OverflowText } from '@/components/dashboard/overflow-text';
 import { useState, useMemo, useCallback, useEffect } from 'react';
@@ -89,7 +90,7 @@ export function McpServersSection() {
       if (servers.find((s) => s.name === deleteTarget)?.managed) { await mcpManagementApi.remove(deleteTarget); refetch(); }
       else await deleteMutation.mutateAsync(deleteTarget);
       setDeleteTarget(null);
-    } catch (e) { setActionError(e instanceof Error ? e.message : '删除失败。'); setDeleteTarget(null); }
+    } catch (e) { setActionError(e instanceof Error ? e.message : tr('删除失败。')); setDeleteTarget(null); }
   }, [deleteTarget, deleteMutation, servers, refetch]);
 
   const handleTest = useCallback(async (server: McpServerConfig) => {
@@ -110,7 +111,7 @@ export function McpServersSection() {
     } catch (error) {
       setTestResults((prev) => ({
         ...prev,
-        [server.name]: { success: false, message: error instanceof Error ? (error.message || '测试失败') : '测试失败' },
+        [server.name]: { success: false, message: error instanceof Error ? (error.message || tr('测试失败')) : tr('测试失败') },
       }));
     } finally {
       setTestingServer(null);
@@ -121,7 +122,7 @@ export function McpServersSection() {
     <div className="space-y-4">
       <SectionHeader title={translate('MCP 工具 · {1}', { 1: String(servers.length) })} onRefresh={handleRefresh} isRefreshing={isRefetching}
         meta={<Input aria-label={translate('搜索 MCP')} placeholder={translate('搜索 MCP 服务器...')} value={search} onChange={(event) => setSearch(event.target.value)} className="h-9 w-72" />}
-        actions={<><Button size="sm" onClick={() => { setManagedEdit(undefined); setSetupOpen(true); }}>{translate('接入 MCP')}</Button><ResourceListMenu label={translate('MCP 更多操作')} items={[{ label: '登记已有网关地址', onSelect: () => { setEditingServer(undefined); setDialogOpen(true); } }]} /></>} />
+        actions={<><Button size="sm" onClick={() => { setManagedEdit(undefined); setSetupOpen(true); }}>{translate('接入 MCP')}</Button><ResourceListMenu label={translate('MCP 更多操作')} items={[{ label: tr('登记已有网关地址'), onSelect: () => { setEditingServer(undefined); setDialogOpen(true); } }]} /></>} />
       <McpOnboardingPanel />
       {actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}
 
@@ -137,7 +138,7 @@ export function McpServersSection() {
               action={
                 servers.length === 0
                   ? {
-                      label: '接入 MCP',
+                      label: tr('接入 MCP'),
                       onClick: () => {
                         setManagedEdit(undefined);
                         setSetupOpen(true);
@@ -162,7 +163,7 @@ export function McpServersSection() {
               <td className="px-4 py-4"><div className="flex items-center justify-end gap-1 whitespace-nowrap">
                 {server.gatewayOnly || (server.managed && !server.connection) ? <span className="text-xs text-muted-foreground">{server.gatewayOnly ? translate('在 Higress 中管理') : translate('管理员可管理')}</span> : <><Button variant="ghost" size="sm" disabled={testingServer === server.name} onClick={() => handleTest(server)}>{testingServer === server.name ? translate('测试中…') : translate('测试')}</Button>
                   <Button variant="ghost" size="sm" onClick={() => { if (server.managed) setDetail(server); else { setEditingServer(server); setDialogOpen(true); } }}>{server.managed ? translate('详情') : translate('编辑')}</Button>
-                  <ResourceListMenu label={translate('更多操作 {1}', { 1: String(server.name) })} items={[{ label: server.managed ? '删除服务' : '删除登记', onSelect: () => setDeleteTarget(server.name) }]} /></>}
+                  <ResourceListMenu label={translate('更多操作 {1}', { 1: String(server.name) })} items={[{ label: server.managed ? tr('删除服务') : tr('删除登记'), onSelect: () => setDeleteTarget(server.name) }]} /></>}
               </div></td>
             </tr>)}</tbody>
           </table>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,10 +26,10 @@ function itemLabel(item: WorkflowItem, fallback: string) {
 }
 
 function statusLabel(status?: string) {
-  if (!status) return '等待中';
-  if (COMPLETE_STATUSES.has(status)) return '已完成';
-  if (ERROR_STATUSES.has(status || '')) return '失败';
-  if (status === 'in_progress' || status === 'running') return '进行中';
+  if (!status) return tr('等待中');
+  if (COMPLETE_STATUSES.has(status)) return tr('已完成');
+  if (ERROR_STATUSES.has(status || '')) return tr('失败');
+  if (status === 'in_progress' || status === 'running') return tr('进行中');
   return status;
 }
 
@@ -120,7 +121,7 @@ function RelayStepRow({
         className={`flex w-full items-center gap-2 text-left text-xs ${expandable ? 'cursor-pointer rounded hover:bg-accent/50' : 'cursor-default'}`}
       >
         <StepGlyph status={step.status} />
-        <span className="min-w-0 flex-1 truncate">{itemLabel(step, `步骤 ${index + 1}`)}</span>
+        <span className="min-w-0 flex-1 truncate">{itemLabel(step, tr('步骤 {1}', { 1: String(index + 1) }))}</span>
         {step.assignedTo && <AssigneeChip name={step.assignedTo} />}
         <span className="text-muted-foreground">{statusLabel(step.status)}</span>
       </button>
@@ -197,7 +198,7 @@ export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
   const live = liveQuery.data ? workflowLiveFromProject(liveQuery.data) : null;
   const liveReady = liveQuery.isSuccess && live != null; // 查询成功=正源接通
 
-  const title = live?.title || payload.title || payload.name || '工作流';
+  const title = live?.title || payload.title || payload.name || tr('工作流');
   const status = live?.status ?? payload.status;
   const subagents =
     live && live.subagents.length > 0 ? live.subagents : Array.isArray(payload.subagents) ? payload.subagents : [];

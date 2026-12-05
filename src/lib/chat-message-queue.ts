@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { create } from 'zustand';
 import type { useMatrixSendMessage } from '@/hooks/use-matrix';
 import { CONTROL_KEY, executionControl, type DirectExecution } from './direct-execution';
@@ -94,7 +95,7 @@ export async function sendQueuedMessage(
     useChatMessageQueue.setState(({ queues }) => ({ queues: { ...queues, [key]: {
       ...queues[key], sendingId: undefined,
       messages: queues[key].messages.map(item => item.id === id
-        ? { ...item, error: error instanceof Error ? error.message : '发送失败，请重试' } : item),
+        ? { ...item, error: error instanceof Error ? error.message : tr('发送失败，请重试') } : item),
     } } }));
     return false;
   }

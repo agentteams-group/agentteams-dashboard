@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useId, useState, type ReactElement } from 'react';
@@ -15,8 +16,8 @@ import type { RoomInfo } from './room-info';
 
 export function archiveError(error: unknown): string {
   return error instanceof MatrixRequestError && error.status === 404
-    ? '当前服务尚未支持任务房间归档，请升级 Controller 和 Matrix 服务。'
-    : error instanceof Error ? error.message : '操作失败，请重试';
+    ? tr('当前服务尚未支持任务房间归档，请升级 Controller 和 Matrix 服务。')
+    : error instanceof Error ? error.message : tr('操作失败，请重试');
 }
 
 export function ArchivedRoomsDialog({ onSelectRoom }: { onSelectRoom: (_id: string) => void }) {
@@ -90,7 +91,7 @@ export function TaskArchiveAction({ title, active = false, resolveRooms }: { tit
     setError(null);
     try {
       const rooms = [...new Set(await resolveRooms())];
-      if (!rooms.length) throw new Error('协作房间尚未创建，无法归档');
+      if (!rooms.length) throw new Error(tr('协作房间尚未创建，无法归档'));
       for (const roomId of rooms) await change.mutateAsync({ roomId, archived: true });
     } catch (error) {
       setError(archiveError(error));
@@ -103,7 +104,7 @@ export function TaskArchiveAction({ title, active = false, resolveRooms }: { tit
       trigger={<Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" aria-label={translate('归档任务 {1}', { 1: String(title) })} title={translate('归档任务，保留历史消息和产物')} disabled={busy}><Archive className="size-3.5" />{busy ? translate('归档中…') : translate('归档')}</Button>}
       title={translate('归档任务？')}
       description={translate('{1}历史消息和产物会保留，所有成员将停止同步该任务的协作房间。', { 1: String(active ? '任务仍在进行。' : '') })}
-      action="确认归档"
+      action={tr('确认归档')}
       onConfirm={() => void archive()}
     />
     {error && <span role="alert" className="text-xs text-destructive">{translate(error)}</span>}
@@ -126,14 +127,14 @@ export function RoomArchiveAction({ room }: { room: RoomInfo }) {
         trigger={<Button variant="ghost" size="sm" aria-label={translate('归档')} title={translate('归档')} disabled={busy}><Archive className="size-4" />{translate('归档')}</Button>}
         title={translate('归档任务房间？')}
         description={translate('归档后，所有成员将停止同步此房间。请确认任务已完成，且产物已同步到工作区。')}
-        action="确认归档"
+        action={tr('确认归档')}
         onConfirm={() => change.mutate({ roomId: room.id, archived: true })}
       />)}
     {archived && canDelete && <RoomActionConfirm
       trigger={<Button variant="ghost" size="sm" aria-label={translate('删除房间')} title={translate('删除房间')} disabled={busy}><Trash2 className="size-4" /><span className="hidden xl:inline">{translate('删除房间')}</span></Button>}
       title={translate('永久删除房间？')}
       description={translate('房间消息将无法恢复。工作区产物会保留。')}
-      action="永久删除"
+      action={tr('永久删除')}
       destructive
       onConfirm={() => remove.mutate(room.id)}
     />}

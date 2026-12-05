@@ -20,6 +20,7 @@
 // 与聊天区的 QwenPaw 会话上下文（WorkerChatsPanel）不是同一数据面：这里是编码
 // 执行（编码 CLI）的记录，不是 Agent 上下文。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useState } from 'react';
 import { AlertCircle, FileText, Loader2 } from 'lucide-react';
@@ -80,7 +81,7 @@ export function CodingRunsSection() {
       setDetail(d);
       setRawLog(text);
     } catch (err) {
-      setDetailError(err instanceof Error ? err.message : '读取失败');
+      setDetailError(err instanceof Error ? err.message : tr('读取失败'));
     } finally {
       setDetailLoading(false);
     }
@@ -251,14 +252,14 @@ function RunMetaBlock({ detail }: { detail: CodingRunDetail }) {
   if (meta.cli) rows.push({ label: 'CLI', value: meta.cli });
   if (meta.worker) rows.push({ label: 'Worker', value: meta.worker });
   if (meta.runner) rows.push({ label: 'Runner', value: meta.runner });
-  if (meta.status) rows.push({ label: '状态', value: CODING_RUN_STATUS_META[meta.status].label });
-  if (meta.exit_code !== undefined) rows.push({ label: '退出码', value: String(meta.exit_code) });
-  if (meta.timeout_secs !== undefined) rows.push({ label: '超时上限', value: `${meta.timeout_secs}s` });
-  if (meta.started_at) rows.push({ label: '开始', value: formatCodingRunInstant(meta.started_at) });
-  if (meta.ended_at) rows.push({ label: '结束', value: formatCodingRunInstant(meta.ended_at) });
-  if (meta.log_bytes !== undefined) rows.push({ label: '日志大小', value: formatBytes(meta.log_bytes) });
+  if (meta.status) rows.push({ label: tr('状态'), value: CODING_RUN_STATUS_META[meta.status].label });
+  if (meta.exit_code !== undefined) rows.push({ label: tr('退出码'), value: String(meta.exit_code) });
+  if (meta.timeout_secs !== undefined) rows.push({ label: tr('超时上限'), value: `${meta.timeout_secs}s` });
+  if (meta.started_at) rows.push({ label: tr('开始'), value: formatCodingRunInstant(meta.started_at) });
+  if (meta.ended_at) rows.push({ label: tr('结束'), value: formatCodingRunInstant(meta.ended_at) });
+  if (meta.log_bytes !== undefined) rows.push({ label: tr('日志大小'), value: formatBytes(meta.log_bytes) });
   if (output.status && !meta.status) {
-    rows.push({ label: '状态', value: CODING_RUN_STATUS_META[output.status].label });
+    rows.push({ label: tr('状态'), value: CODING_RUN_STATUS_META[output.status].label });
   }
   if (rows.length === 0) {
     return (

@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -13,10 +14,10 @@ import { avatarAssetUrl, avatarEndpoint, AVATAR_IMAGE_TYPES, builtInAvatarCatalo
 import { AccountAvatar, refreshAccountAvatar } from './account-avatar';
 
 const animeSeriesIcons: Record<string, { icon: string; label: string }> = {
-  'local-dragon-ball': { icon: '🌟', label: '星球系列' },
-  'local-slam-dunk': { icon: '🏀', label: '篮球系列' },
-  'local-naruto': { icon: '🍥', label: '忍者系列' },
-  'local-lets-and-go': { icon: '🏎️', label: '赛车系列' },
+  'local-dragon-ball': { icon: '🌟', get label() { return tr('星球系列'); } },
+  'local-slam-dunk': { icon: '🏀', get label() { return tr('篮球系列'); } },
+  'local-naruto': { icon: '🍥', get label() { return tr('忍者系列'); } },
+  'local-lets-and-go': { icon: '🏎️', get label() { return tr('赛车系列'); } },
 };
 
 export function AvatarEditor({ kind, name, onClose }: {
@@ -58,12 +59,12 @@ export function AvatarEditor({ kind, name, onClose }: {
         headers: { 'Content-Type': upload?.file.type ?? 'application/json' },
         body: upload?.file ?? JSON.stringify({ preset }),
       });
-      if (!response.ok) throw new Error(await extractErrorDetail(response, '头像保存失败'));
+      if (!response.ok) throw new Error(await extractErrorDetail(response, tr('头像保存失败')));
       refreshAccountAvatar(kind, name);
       toast.success(translate('头像已更新'));
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '头像保存失败');
+      setError(err instanceof Error ? err.message : tr('头像保存失败'));
     } finally {
       setPending(false);
     }
@@ -91,7 +92,7 @@ export function AvatarEditor({ kind, name, onClose }: {
                 event.currentTarget.value = '';
                 if (!file) return;
                 if (file.size > MAX_AVATAR_BYTES || !AVATAR_IMAGE_TYPES.includes(file.type)) {
-                  setError('请选择 2 MB 以内的 PNG、JPEG、WebP 或 GIF 图片');
+                  setError(tr('请选择 2 MB 以内的 PNG、JPEG、WebP 或 GIF 图片'));
                   return;
                 }
                 setUpload({ file, preview: URL.createObjectURL(file) });

@@ -2,6 +2,7 @@
 // Shared by the Worker card (feature strip), the RuntimeBadge and the Chat
 // corner badges so the same runtime looks identical everywhere.
 
+import { tr } from '@/lib/tr';
 import type { WorkerRuntime } from '@/lib/agentteams-api';
 
 export interface RuntimeMeta {
@@ -17,40 +18,40 @@ export const RUNTIME_META: Record<WorkerRuntime, RuntimeMeta> = {
   claudecode: {
     supportsAutonomousHeartbeat: true,
     logo: '/runtime-logos/claudecode.svg',
-    description: 'Claude Code Harness，支持原生工具、会话与审批',
+    get description() { return tr('Claude Code Harness，支持原生工具、会话与审批'); },
   },
   codex: {
     supportsAutonomousHeartbeat: true,
     logo: '/runtime-logos/codex.svg',
-    description: 'Codex Harness，支持 Matrix 任务消息与运行时审批回执',
+    get description() { return tr('Codex Harness，支持 Matrix 任务消息与运行时审批回执'); },
   },
   openclaw: {
     supportsAutonomousHeartbeat: true,
     logo: '/runtime-logos/openclaw.svg',
-    description: '兼容运行时，资源占用较大，不推荐新建',
+    get description() { return tr('兼容运行时，资源占用较大，不推荐新建'); },
   },
   copaw: {
     logo: '/runtime-logos/copaw.png',
-    description: '已停止新建，请升级到 QwenPaw',
+    get description() { return tr('已停止新建，请升级到 QwenPaw'); },
   },
   hermes: {
     supportsAutonomousHeartbeat: true,
     logo: '/runtime-logos/hermes.svg',
-    description: '原生 chat 适配，依赖上游 streaming',
+    get description() { return tr('原生 chat 适配，依赖上游 streaming'); },
   },
   openhuman: {
     logo: '/runtime-logos/openhuman.svg',
-    description: '基础兜底渲染，通用 Matrix 协议',
+    get description() { return tr('基础兜底渲染，通用 Matrix 协议'); },
   },
   qwenpaw: {
     supportsAutonomousHeartbeat: true,
     logo: '/runtime-logos/qwenpaw.svg',
-    description: '完整流式协议，思考以 Thinking: 前缀识别',
+    get description() { return tr('完整流式协议，思考以 Thinking: 前缀识别'); },
   },
   'deepseek-harness': {
     supportsAutonomousHeartbeat: true,
     logo: '/runtime-logos/deepseek-harness.svg',
-    description: 'DeepSeek 工具调用 Harness，思考与工具以结构化流呈现',
+    get description() { return tr('DeepSeek 工具调用 Harness，思考与工具以结构化流呈现'); },
   },
 };
 

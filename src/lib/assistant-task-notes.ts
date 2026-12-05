@@ -1,19 +1,20 @@
+import { tr } from '@/lib/tr';
 import type { IndexedTask } from '@/hooks/use-projects';
 import type { WorkflowResponse } from './agentteams-projects-api';
 import type { HitlConfirmation } from './hitl-inbox';
 import type { RoomInfo } from '@/components/dashboard/sections/chat/room-info';
 
 export const TASK_NOTE_GROUPS = [
-  { id: 'confirmation', label: '待人工确认', attention: true },
-  { id: 'review', label: '待验收', attention: true },
-  { id: 'failed', label: '失败', attention: true },
-  { id: 'blocked', label: '阻塞', attention: true },
-  { id: 'revision', label: '需修订', attention: true },
-  { id: 'running', label: '已分配 / 进行中', attention: false },
-  { id: 'pending', label: '待分配', attention: false },
-  { id: 'completed', label: '已完成', attention: false },
-  { id: 'cancelled', label: '已取消', attention: false },
-  { id: 'unknown', label: '状态待同步', attention: false },
+  { id: 'confirmation', get label() { return tr('待人工确认'); }, attention: true },
+  { id: 'review', get label() { return tr('待验收'); }, attention: true },
+  { id: 'failed', get label() { return tr('失败'); }, attention: true },
+  { id: 'blocked', get label() { return tr('阻塞'); }, attention: true },
+  { id: 'revision', get label() { return tr('需修订'); }, attention: true },
+  { id: 'running', get label() { return tr('已分配 / 进行中'); }, attention: false },
+  { id: 'pending', get label() { return tr('待分配'); }, attention: false },
+  { id: 'completed', get label() { return tr('已完成'); }, attention: false },
+  { id: 'cancelled', get label() { return tr('已取消'); }, attention: false },
+  { id: 'unknown', get label() { return tr('状态待同步'); }, attention: false },
 ] as const;
 
 export interface AssistantTaskNoteItem {
@@ -71,7 +72,7 @@ export function assistantTaskNotes(
   const items = workflowTaskNotes(scoped);
   for (const item of Object.values(confirmations).sort((a, b) => b.timestamp - a.timestamp)) {
     if (!roomIds.has(item.roomId)) continue;
-    items.push({ id: `confirmation:${item.id}`, confirmationId: item.id, group: 'confirmation', title: item.question || `工具确认 · ${item.toolName}`, roomId: item.roomId });
+    items.push({ id: `confirmation:${item.id}`, confirmationId: item.id, group: 'confirmation', title: item.question || tr('工具确认 · {1}', { 1: String(item.toolName) }), roomId: item.roomId });
   }
   return items;
 }
@@ -109,7 +110,7 @@ export function workflowTaskNotes(workflows: WorkflowResponse[]): AssistantTaskN
       });
     }
     for (const interrupt of workflow.interrupts ?? []) {
-      items.push({ ...base, id: JSON.stringify([workflow.team_id, workflow.project_id, 'interrupt', interrupt.id]), group: 'confirmation', title: interrupt.description || interrupt.value || '项目等待确认' });
+      items.push({ ...base, id: JSON.stringify([workflow.team_id, workflow.project_id, 'interrupt', interrupt.id]), group: 'confirmation', title: interrupt.description || interrupt.value || tr('项目等待确认') });
     }
   }
   return items;
@@ -118,12 +119,12 @@ export function workflowTaskNotes(workflows: WorkflowResponse[]): AssistantTaskN
 /** Execution time stops on submission; acceptance waiting is not execution. */
 export function taskDuration(item: AssistantTaskNoteItem, now: number): string {
   const since = item.startedAt ?? (item.group === 'running' ? item.createdAt : undefined);
-  if (!since) return item.group === 'pending' ? '未开始' : '耗时待同步';
+  if (!since) return item.group === 'pending' ? tr('未开始') : tr('耗时待同步');
   const finished = ['review', 'completed', 'failed', 'cancelled'].includes(item.group);
-  if (finished && !item.finishedAt) return '耗时待同步';
+  if (finished && !item.finishedAt) return tr('耗时待同步');
   const end = item.finishedAt ? Date.parse(item.finishedAt) : now;
   const start = Date.parse(since);
-  if (!Number.isFinite(start) || !Number.isFinite(end)) return '耗时待同步';
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return tr('耗时待同步');
   return formatElapsedDuration(Math.max(0, end - start));
 }
 
@@ -133,10 +134,10 @@ export function formatElapsedDuration(milliseconds: number): string {
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
   return [
-    days > 0 && `${days} 天`,
-    hours > 0 && `${hours % 24} 小时`,
-    minutes > 0 && `${minutes % 60} 分`,
-    `${String(seconds % 60).padStart(minutes > 0 ? 2 : 1, '0')} 秒`,
+    days > 0 && tr('{1} 天', { 1: String(days) }),
+    hours > 0 && tr('{1} 小时', { 1: String(hours % 24) }),
+    minutes > 0 && tr('{1} 分', { 1: String(minutes % 60) }),
+    tr('{1} 秒', { 1: String(String(seconds % 60).padStart(minutes > 0 ? 2 : 1, '0')) }),
   ].filter(Boolean).join(' ');
 }
 

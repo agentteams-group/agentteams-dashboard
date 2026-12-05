@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, useCallback } from 'react';
 import { Upload, Check, AlertCircle, Loader2, AlertTriangle } from 'lucide-react';
@@ -74,7 +75,7 @@ export function SkillUploadDialog({ open, onOpenChange, onSuccess, onConflict }:
       const parsed = parseSkillPackage(bytes);
       setPreview({ name: parsed.skillName, description: parsed.description });
     } catch (err) {
-      const message = err instanceof Error ? err.message : '技能包格式无效';
+      const message = err instanceof Error ? err.message : tr('技能包格式无效');
       setParseError(message);
       setPreview(null);
     } finally {

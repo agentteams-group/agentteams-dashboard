@@ -13,6 +13,7 @@
 //   404（Worker 不存在/无可用平面）→ 整节隐藏；读 403 → 琥珀提示不报错（文案
 //   由 BFF l2_hint 给出，区分「端点未上线」与「账号无权限」）。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { AlertTriangle, Info, Loader2, RotateCcw } from 'lucide-react';
@@ -27,16 +28,16 @@ const APPROVAL_ICON: Record<string, { d: string; circle?: boolean }> = {
   OFF: { circle: true, d: 'm9 12 2 2 4-4' }, // lucide CircleCheck
 };
 const APPROVAL_CARD_LABEL: Record<string, string> = {
-  OFF: '关闭模式',
-  AUTO: '自动模式',
-  SMART: '智能模式',
-  STRICT: '严格模式',
+  get OFF() { return tr('关闭模式'); },
+  get AUTO() { return tr('自动模式'); },
+  get SMART() { return tr('智能模式'); },
+  get STRICT() { return tr('严格模式'); },
 };
 const APPROVAL_DESC: Record<string, string> = {
-  OFF: '关闭所有工具审批，所有工具自动执行',
-  AUTO: '仅被明确标记为需要审批的工具才会要求审批（默认）',
-  SMART: '低风险工具自动放行，中高风险工具需要审批',
-  STRICT: '所有工具调用都需要审批，最高安全级别',
+  get OFF() { return tr('关闭所有工具审批，所有工具自动执行'); },
+  get AUTO() { return tr('仅被明确标记为需要审批的工具才会要求审批（默认）'); },
+  get SMART() { return tr('低风险工具自动放行，中高风险工具需要审批'); },
+  get STRICT() { return tr('所有工具调用都需要审批，最高安全级别'); },
 };
 const APPROVAL_COLOR: Record<string, string> = {
   OFF: '#52c41a',

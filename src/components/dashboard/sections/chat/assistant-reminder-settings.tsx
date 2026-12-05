@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useId, useState } from 'react';
 import { BellRing } from 'lucide-react';
@@ -42,16 +43,16 @@ export function AssistantReminderSettings({ team, manager, roomId }: { team?: st
           cache: 'no-store', signal: controller.signal,
           headers: chatToken ? { Authorization: `Bearer ${chatToken}` } : undefined,
         });
-        if (!response.ok) throw new Error(response.status === 403 ? '只有该会话的管理员可以调整提醒。' : '暂时无法读取提醒设置，请稍后重试。');
+        if (!response.ok) throw new Error(response.status === 403 ? tr('只有该会话的管理员可以调整提醒。') : tr('暂时无法读取提醒设置，请稍后重试。'));
         const current = await response.json() as ReminderView;
-        if (current.roomId !== roomId) throw new Error('会话已更新，请刷新后重新打开。');
+        if (current.roomId !== roomId) throw new Error(tr('会话已更新，请刷新后重新打开。'));
         if (!controller.signal.aborted) {
           setView(current);
           setEnabled(current.context.enabled);
           setMinutes(String(current.context.everySeconds / 60));
         }
       } catch (error) {
-        if (!controller.signal.aborted) setError(error instanceof Error ? error.message : '读取提醒设置失败。');
+        if (!controller.signal.aborted) setError(error instanceof Error ? error.message : tr('读取提醒设置失败。'));
       }
     })();
     return () => controller.abort();
@@ -69,10 +70,10 @@ export function AssistantReminderSettings({ team, manager, roomId }: { team?: st
         },
         body: JSON.stringify({ owner: view.owner, revision: view.revision, enabled, everySeconds }),
       });
-      if (!response.ok) throw new Error(response.status === 409 ? '配置或助手已更新，请关闭后重新打开再修改。' : '提醒设置保存失败，请稍后重试。');
+      if (!response.ok) throw new Error(response.status === 409 ? tr('配置或助手已更新，请关闭后重新打开再修改。') : tr('提醒设置保存失败，请稍后重试。'));
       setOpen(false);
     } catch (error) {
-      setError(error instanceof Error ? error.message : '提醒设置保存失败。');
+      setError(error instanceof Error ? error.message : tr('提醒设置保存失败。'));
     } finally { setSaving(false); }
   }
 

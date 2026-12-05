@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useRef, useState, memo } from 'react';
 import { Loader2 } from 'lucide-react';
@@ -52,7 +53,7 @@ const MermaidBlock = memo(function MermaidBlock({ chart }: MermaidBlockProps) {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : '渲染失败');
+          setError(err instanceof Error ? err.message : tr('渲染失败'));
           setLoading(false);
         }
       }

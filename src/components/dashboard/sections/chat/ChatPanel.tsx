@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import type { ReactNode } from 'react';
 import { Settings } from 'lucide-react';
@@ -54,7 +55,7 @@ export function ChatPanel({
   const workerId = room.type === 'worker' ? room.workerName : undefined;
   const topic = [
     workerId && `ID ${workerId}`,
-    room.parentTeam && `团队: ${room.parentTeam}`,
+    room.parentTeam && tr('团队: {1}', { 1: String(room.parentTeam) }),
   ].filter(Boolean).join(' · ');
   const renderPanel = (configured = true) => (
     <div className={`${styles.conversation} relative flex h-full min-w-0 ${className}`}>

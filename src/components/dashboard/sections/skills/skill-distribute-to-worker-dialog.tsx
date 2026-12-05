@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, useCallback } from 'react';
 import { Send, Check, AlertCircle, Loader2, X } from 'lucide-react';
@@ -90,7 +91,7 @@ export function SkillDistributeToWorkerDialog({
         file = await agentteamsApi.downloadNacosSkill(skillName);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : '下载技能失败');
+      setError(err instanceof Error ? err.message : tr('下载技能失败'));
       setStep('idle');
       return;
     }
@@ -135,12 +136,12 @@ export function SkillDistributeToWorkerDialog({
           { restart: false },
         );
         resolvedName = res.skillName;
-        fileNote = res.note ?? '上传成功';
+        fileNote = res.note ?? tr('上传成功');
         perWorker[workerName].uploaded = true;
         perWorker[workerName].uploadedSkillName = resolvedName;
         perWorker[workerName].fileNote = fileNote;
       } catch (err) {
-        uploadError = err instanceof Error ? err.message : '上传失败';
+        uploadError = err instanceof Error ? err.message : tr('上传失败');
       }
 
       // Files are on disk; now extend `spec.skills` idempotently. We must
@@ -174,14 +175,14 @@ export function SkillDistributeToWorkerDialog({
           }
         } catch (specErr) {
           perWorker[workerName].specError =
-            specErr instanceof Error ? specErr.message : 'spec.skills 更新失败';
+            specErr instanceof Error ? specErr.message : tr('spec.skills 更新失败');
           setWorkerStates((prev) =>
             prev.map((s) =>
               s.name === workerName
                 ? {
                     ...s,
                     status: 'spec-failed' as WorkerStatus,
-                    note: `文件已上传，但 spec.skills 更新失败: ${perWorker[workerName].specError}`,
+                    note: tr('文件已上传，但 spec.skills 更新失败: {1}', { 1: String(perWorker[workerName].specError) }),
                   }
                 : s,
             ),
@@ -194,7 +195,7 @@ export function SkillDistributeToWorkerDialog({
         setWorkerStates((prev) =>
           prev.map((s) =>
             s.name === workerName
-              ? { ...s, status: 'failed' as WorkerStatus, note: uploadError ?? '上传失败' }
+              ? { ...s, status: 'failed' as WorkerStatus, note: uploadError ?? tr('上传失败') }
               : s,
           ),
         );
@@ -216,7 +217,7 @@ export function SkillDistributeToWorkerDialog({
       setWorkerStates((prev) =>
         prev.map((s) =>
           s.name === workerName
-            ? { ...s, status: 'restarting' as WorkerStatus, note: '重启中...' }
+            ? { ...s, status: 'restarting' as WorkerStatus, note: tr('重启中...') }
             : s,
         ),
       );
@@ -228,7 +229,7 @@ export function SkillDistributeToWorkerDialog({
               ? {
                   ...s,
                   status: 'done' as WorkerStatus,
-                  note: restartRes.note || '已重启',
+                  note: restartRes.note || tr('已重启'),
                 }
               : s,
           ),
@@ -240,7 +241,7 @@ export function SkillDistributeToWorkerDialog({
               ? {
                   ...s,
                   status: 'failed' as WorkerStatus,
-                  note: `文件与 spec.skills 已就绪，但重启失败: ${err instanceof Error ? err.message : 'unknown'}`,
+                  note: tr('文件与 spec.skills 已就绪，但重启失败: {1}', { 1: String(err instanceof Error ? err.message : 'unknown') }),
                 }
               : s,
           ),
@@ -410,20 +411,20 @@ type DistributeStep = 'idle' | 'downloading' | 'uploading' | 'restarting' | 'don
 function workerStateLabel(status: WorkerStatus): string {
   switch (status) {
     case 'uploading':
-      return '上传中';
+      return tr('上传中');
     case 'uploading-done':
-      return '已上传';
+      return tr('已上传');
     case 'restarting':
-      return '重启中';
+      return tr('重启中');
     case 'done':
-      return '完成';
+      return tr('完成');
     case 'spec-failed':
-      return '部分失败';
+      return tr('部分失败');
     case 'failed':
-      return '失败';
+      return tr('失败');
     case 'pending':
     default:
-      return '等待';
+      return tr('等待');
   }
 }
 

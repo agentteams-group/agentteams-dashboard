@@ -4,6 +4,7 @@
 // 保留文件是为后续把「协调团队 / Workers / 任务」只读面板接回抽屉时复用其中
 // 的选择器与任务聚合逻辑——请勿再把它当详情入口。
 
+import { tr } from '@/lib/tr';
 import { LocalizedCopy } from '@/components/dashboard/localized-copy';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo } from 'react';
@@ -27,7 +28,7 @@ const DETAIL_FIELDS: Array<[string, (_m: ManagerResponse) => string]> = [
   ['运行时', (m) => RUNTIME_LABELS[m.runtime] || m.runtime || '-'],
   ['镜像', (m) => m.image || '-'],
   ['版本', (m) => m.version || '-'],
-  ['欢迎消息', (m) => (m.welcomeSent ? '已发送' : '未发送')],
+  ['欢迎消息', (m) => (m.welcomeSent ? tr('已发送') : tr('未发送'))],
   ['消息', (m) => m.message || '-'],
 ];
 
@@ -75,7 +76,7 @@ function renderTaskRow(
       <span className="text-muted-foreground text-xs">
         {new Date(task.updatedAt).toLocaleTimeString()}
       </span>
-      {running && <Badge variant="outline" className="text-xs px-1 py-0"><LocalizedCopy message="进行中" /></Badge>}
+      {running && <Badge variant="outline" className="text-xs px-1 py-0"><LocalizedCopy message={tr('进行中')} /></Badge>}
     </div>
   );
 }

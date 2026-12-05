@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, RefreshCw, RefreshCcw } from 'lucide-react';
@@ -37,9 +38,9 @@ async function loadHumanSync(name: string): Promise<HumanSyncView> {
     if (err instanceof ApiError) {
       const degradation = classifyHumanSyncError(err.status);
       if (degradation !== 'error') return { kind: 'empty', reason: degradation };
-      return { kind: 'error', message: formatErrorMessage(err, '同步状态加载失败') };
+      return { kind: 'error', message: formatErrorMessage(err, tr('同步状态加载失败')) };
     }
-    return { kind: 'error', message: formatErrorMessage(err, '同步状态加载失败') };
+    return { kind: 'error', message: formatErrorMessage(err, tr('同步状态加载失败')) };
   }
 }
 

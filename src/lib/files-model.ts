@@ -1,6 +1,7 @@
 // 文件管理域纯模型：格式化 / 排序 / 视图 / 列分档 / 选择 / 上传队列 /
 // 配额 / 路径校验。全部无 React、无 window 依赖，可直接单测。
 
+import { tr } from '@/lib/tr';
 import type { HumanFileEntry } from '@/lib/human-files-api';
 import { entryDisplayName, entryRelPath, isEntryDir } from '@/lib/human-files-api';
 
@@ -36,12 +37,12 @@ export function fmtTs(iso: string | undefined | null): string {
 }
 
 const ERROR_TEXT: Record<number, string> = {
-  400: '路径非法',
-  403: '无权限',
-  404: '无权限或不存在',
-  409: '目标路径已存在',
-  412: '内容冲突（etag 不匹配）——刷新后重试',
-  503: '存储暂不可用，请稍后重试',
+  get 400() { return tr('路径非法'); },
+  get 403() { return tr('无权限'); },
+  get 404() { return tr('无权限或不存在'); },
+  get 409() { return tr('目标路径已存在'); },
+  get 412() { return tr('内容冲突（etag 不匹配）——刷新后重试'); },
+  get 503() { return tr('存储暂不可用，请稍后重试'); },
 };
 
 /** 文件域统一错误 → 文案（403/404/409/412/413/503 统一口径）。 */
@@ -55,16 +56,16 @@ export function filesErrorText(err: unknown): string {
       ? String((err as { code?: unknown }).code ?? '')
       : '';
   if (status === 413) {
-    if (code === 'size_exceeded') return '大小超限（单文件 ≤ 64MiB）';
-    if (code === 'quota_exceeded') return '配额已满';
-    return '上传失败（大小超限或配额已满）';
+    if (code === 'size_exceeded') return tr('大小超限（单文件 ≤ 64MiB）');
+    if (code === 'quota_exceeded') return tr('配额已满');
+    return tr('上传失败（大小超限或配额已满）');
   }
   if (status === 503 || code === 'storage_unavailable') {
     return ERROR_TEXT[503];
   }
   if (status && ERROR_TEXT[status]) return ERROR_TEXT[status];
   if (err instanceof Error && err.message) return err.message.replace(/ from .*$/, '');
-  return '操作失败';
+  return tr('操作失败');
 }
 
 /** 扩展名（小写，无扩展名 → ""）。 */
@@ -75,9 +76,9 @@ export function extOf(name: string): string {
 
 /** 类型列：文件夹 / 扩展名大写 / 文件。 */
 export function fileTypeLabel(e: HumanFileEntry): string {
-  if (isEntryDir(e)) return '文件夹';
+  if (isEntryDir(e)) return tr('文件夹');
   const ext = extOf(entryDisplayName(e));
-  return ext ? ext.toUpperCase() : '文件';
+  return ext ? ext.toUpperCase() : tr('文件');
 }
 
 /** 大小列：目录 → "—"。 */

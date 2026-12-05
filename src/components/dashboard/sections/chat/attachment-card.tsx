@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useContext, useState } from 'react';
 import { Download, FileText } from 'lucide-react';
@@ -19,10 +20,10 @@ interface AttachmentCardProps {
 function attachmentType(mimetype: string, kind: ReturnType<typeof attachmentPreviewKind>) {
   if (kind === 'html') return 'HTML';
   if (kind === 'markdown') return 'Markdown';
-  if (kind === 'text') return '文本';
+  if (kind === 'text') return tr('文本');
   if (mimetype.startsWith('application/pdf')) return 'PDF';
-  if (mimetype.startsWith('application/zip')) return '压缩包';
-  return '文件';
+  if (mimetype.startsWith('application/zip')) return tr('压缩包');
+  return tr('文件');
 }
 
 export function AttachmentCard({ payload, homeserver, compact }: AttachmentCardProps) {

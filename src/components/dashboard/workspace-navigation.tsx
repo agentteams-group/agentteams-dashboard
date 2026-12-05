@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { translateBundledPluginCopy } from '@/lib/plugins/bundled-copy';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useId, useState } from 'react';
@@ -14,16 +15,16 @@ export const OBSERVABILITY_PLUGIN_IDS: readonly string[] = ['monitor-panel'];
 
 export const workspaceMenus = [
   { id: 'overview', label: '首页', icon: Home, sections: ['overview'] },
-  { id: 'chat', label: '助手', icon: Bot, sections: ['chat', 'platform-assistant-settings'] },
-  { id: 'my-teams', label: '我的团队', icon: Users, sections: ['my-teams'] },
-  { id: 'workbench', label: '工作台', icon: Hammer, sections: ['tasks', 'artifacts', 'coding-runs'] },
-  { id: 'models', label: '资产中心', icon: Library, sections: ['models', 'tools', 'skills', 'knowledge', 'files'] },
-  { id: 'resources', label: '成员与团队', icon: Users, sections: ['resources', 'workers', 'humans', 'teams'] },
-  { id: 'tracing', label: '观测与治理', icon: Activity, sections: ['plugin-route:monitor-panel/monitor', 'tracing', 'audit'] },
+  { id: 'chat', get label() { return tr('助手'); }, icon: Bot, sections: ['chat', 'platform-assistant-settings'] },
+  { id: 'my-teams', get label() { return tr('我的团队'); }, icon: Users, sections: ['my-teams'] },
+  { id: 'workbench', get label() { return tr('工作台'); }, icon: Hammer, sections: ['tasks', 'artifacts', 'coding-runs'] },
+  { id: 'models', get label() { return tr('资产中心'); }, icon: Library, sections: ['models', 'tools', 'skills', 'knowledge', 'files'] },
+  { id: 'resources', get label() { return tr('成员与团队'); }, icon: Users, sections: ['resources', 'workers', 'humans', 'teams'] },
+  { id: 'tracing', get label() { return tr('观测与治理'); }, icon: Activity, sections: ['plugin-route:monitor-panel/monitor', 'tracing', 'audit'] },
 ];
 
 export function workspaceMenuFor(section: string) {
-  if (section === 'loops') return { id: 'settings', label: '设置', icon: Settings, sections: ['loops'] };
+  if (section === 'loops') return { id: 'settings', label: tr('设置'), icon: Settings, sections: ['loops'] };
   return workspaceMenus.find(menu => menu.sections.includes(section));
 }
 

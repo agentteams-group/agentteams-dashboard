@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useState } from 'react';
@@ -39,7 +40,7 @@ export function TeamUsersPanel({ team, onChanged }: { team: TeamResponse; onChan
       });
       const saved = teamHumanMembers(next);
       if ((next.admin?.name ?? '') !== admin || (membersChanged && (saved.length !== rows.length || rows.some((row) => !saved.some((member) => member.name === row.name && (member.role || 'coordinator') === (row.role || 'coordinator')))))) {
-        throw new Error('服务端未应用用户角色变更，请升级 Controller 后重试。');
+        throw new Error(tr('服务端未应用用户角色变更，请升级 Controller 后重试。'));
       }
       // accessibleTeams also grants membership; remove that source when a user is removed here.
       for (const human of humans) {
@@ -50,7 +51,7 @@ export function TeamUsersPanel({ team, onChanged }: { team: TeamResponse; onChan
       }
       setMembers(rows);
       setSaved(snapshot);
-      setMessage('用户角色已保存');
+      setMessage(tr('用户角色已保存'));
     } catch (err) {
       setMessage(formatErrorMessage(err));
     } finally {

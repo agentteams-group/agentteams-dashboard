@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useRef, useState } from 'react';
 import { Paperclip } from 'lucide-react';
@@ -16,7 +17,7 @@ export const WORKER_SOUL_LINE_BUDGET = 150;
 export function SoulField({
   value,
   onChange,
-  placeholder = 'Worker 人格描述（可选）',
+  placeholder = tr('Worker 人格描述（可选）'),
   rows = 3,
 }: {
   value: string;
@@ -32,20 +33,20 @@ export function SoulField({
 
   const handleFile = (file: File) => {
     if (!/\.(md|txt)$/i.test(file.name)) {
-      setFileError('仅支持 .md / .txt 文件');
+      setFileError(tr('仅支持 .md / .txt 文件'));
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       const text = typeof reader.result === 'string' ? reader.result : '';
       if (!text) {
-        setFileError('文件读取为空，已忽略');
+        setFileError(tr('文件读取为空，已忽略'));
         return;
       }
       setFileError(null);
       onChange(text);
     };
-    reader.onerror = () => setFileError('文件读取失败，请手动粘贴');
+    reader.onerror = () => setFileError(tr('文件读取失败，请手动粘贴'));
     reader.readAsText(file);
   };
 

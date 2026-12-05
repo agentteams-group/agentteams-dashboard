@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useId, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -80,7 +81,7 @@ export function ConversationTaskTips({ room, taskFeed }: {
         <ListTodo className="size-4" aria-hidden="true" />
         <span className="max-sm:sr-only">{translate('任务')}</span>
         <span className="rounded-full bg-emerald-600/10 px-1.5 font-mono text-xs">{items.length}</span>
-        {attention > 0 && <span aria-label={attention + ' 项需要关注'} className="flex items-center text-amber-700 dark:text-amber-400"><CircleAlert className="size-3" aria-hidden="true" /></span>}
+        {attention > 0 && <span aria-label={attention + tr(' 项需要关注')} className="flex items-center text-amber-700 dark:text-amber-400"><CircleAlert className="size-3" aria-hidden="true" /></span>}
         <ChevronDown className={cn('size-3 transition-transform motion-reduce:transition-none max-sm:hidden', expanded && 'rotate-180')} aria-hidden="true" />
       </Button>
     </PopoverTrigger>
@@ -97,25 +98,25 @@ export function ConversationTaskTips({ room, taskFeed }: {
         const group = TASK_NOTE_GROUPS.find(group => group.id === state)!;
         const assigned = ['assigned', 'delegated'].includes(item.status ?? '');
         const running = state === 'running' && !assigned;
-        const label = item.waitingFor === 'approval' ? '待审批' : item.waitingFor === 'confirmation' ? '待确认' : state === 'running' ? assigned ? '已分配' : '执行中' : group.label;
+        const label = item.waitingFor === 'approval' ? tr('待审批') : item.waitingFor === 'confirmation' ? tr('待确认') : state === 'running' ? assigned ? tr('已分配') : tr('执行中') : group.label;
         const Icon = state === 'running' ? assigned ? Clock3 : Loader2 : item.waitingFor === 'confirmation' ? CircleHelp : statusIcons[state];
         const color = state === 'failed' ? 'text-red-600 dark:text-red-400' : group.attention ? 'text-amber-700 dark:text-amber-400' : running ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground';
         const target = item.roomId && joinedIds.has(item.roomId) ? item.roomId : undefined;
         const duration = taskDuration(item, now);
         const created = item.createdAt ? Date.parse(item.createdAt) : NaN;
         const detailsId = `${listId}-${encodeURIComponent(item.id)}`;
-        const iconLabel = item.waitingFor === 'approval' ? '任务需要审批' : `任务${label}`;
+        const iconLabel = item.waitingFor === 'approval' ? tr('任务需要审批') : tr('任务{1}', { 1: String(label) });
         return <motion.button key={`${item.id}:${item.status}:${label}`} type="button"
           layout={reduceMotion ? false : 'position'}
           initial={{ opacity: 0, y: reduceMotion ? 0 : 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reduceMotion ? 0 : -4 }}
           transition={{ duration: reduceMotion ? 0 : 0.16 }}
-          onClick={() => { if (target) { setExpanded(false); openChatRoom(target, item.mainTaskId); } }} aria-disabled={!target} aria-describedby={detailsId} aria-label={item.title + '，' + label + '，' + (target ? '进入协作空间' : '协作空间暂不可用')} className="flex w-full items-start gap-2 border-b border-border/40 px-3 py-2.5 text-left transition-colors last:border-0 hover:bg-emerald-600/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600 aria-disabled:cursor-default">
+          onClick={() => { if (target) { setExpanded(false); openChatRoom(target, item.mainTaskId); } }} aria-disabled={!target} aria-describedby={detailsId} aria-label={item.title + '，' + label + '，' + (target ? tr('进入协作空间') : tr('协作空间暂不可用'))} className="flex w-full items-start gap-2 border-b border-border/40 px-3 py-2.5 text-left transition-colors last:border-0 hover:bg-emerald-600/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600 aria-disabled:cursor-default">
           <Icon aria-label={iconLabel} className={cn('mt-0.5 size-3.5 shrink-0', color, running && 'animate-spin motion-reduce:animate-none')} />
           <span className="min-w-0 flex-1">
             <span className="line-clamp-2 text-xs leading-5 text-foreground">{item.title}</span>
             <span id={detailsId} className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs leading-4">
               <span className={color}>{label}</span>
-              <span className="tabular-nums text-muted-foreground">{duration === '未开始' || duration === '耗时待同步' ? duration : '耗时 ' + duration}</span>
+              <span className="tabular-nums text-muted-foreground">{duration === '未开始' || duration === '耗时待同步' ? duration : tr('耗时 ') + duration}</span>
               <span className="basis-full tabular-nums text-muted-foreground">{Number.isFinite(created)
                 ? <>{translate('创建于')} <time dateTime={item.createdAt}>{createdTime.format(created)}</time></>
                 : translate('创建时间未知')}</span>

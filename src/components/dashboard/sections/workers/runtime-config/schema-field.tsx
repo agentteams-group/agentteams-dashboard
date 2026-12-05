@@ -13,6 +13,7 @@
 //  - unknown/unclassified types keep editing possible via a free-form JSON
 //    textarea instead of silently dropping the field.
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -303,7 +304,7 @@ function JsonEditor({
       <Textarea
         className="min-h-[64px] font-mono text-xs"
         disabled={disabled}
-        placeholder={masked ? MASK : prettyJson(value)}
+        placeholder={masked ? tr(MASK) : prettyJson(value)}
         aria-label={translate('JSON 值')}
         value={text}
         onChange={(event) => handle(event.target.value)}
@@ -332,7 +333,7 @@ export function SchemaField({
   const { t: translate } = useDashboardLocale();
   const label = field.label || field.key;
   const masked = isMasked(field, value);
-  const placeholder = masked ? MASK : undefined;
+  const placeholder = masked ? tr(MASK) : undefined;
 
   if (readOnly || isReadOnlyField(field)) {
     const text = Array.isArray(value)

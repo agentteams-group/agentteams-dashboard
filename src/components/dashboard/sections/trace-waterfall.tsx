@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -30,9 +31,9 @@ function Pager({ page, total, onChange }: { page: number; total: number; onChang
 }
 
 const stepStyles = {
-  model: { label: '模型', Icon: Cpu, tone: 'text-sky-800 dark:text-sky-300', bar: 'bg-sky-700 dark:bg-sky-500' },
-  tool: { label: '工具', Icon: Wrench, tone: 'text-teal-800 dark:text-teal-300', bar: 'bg-teal-700 dark:bg-teal-500' },
-  other: { label: '其他', Icon: Minus, tone: 'text-muted-foreground', bar: 'bg-neutral-400 dark:bg-neutral-500' },
+  model: { get label() { return tr('模型'); }, Icon: Cpu, tone: 'text-sky-800 dark:text-sky-300', bar: 'bg-sky-700 dark:bg-sky-500' },
+  tool: { get label() { return tr('工具'); }, Icon: Wrench, tone: 'text-teal-800 dark:text-teal-300', bar: 'bg-teal-700 dark:bg-teal-500' },
+  other: { get label() { return tr('其他'); }, Icon: Minus, tone: 'text-muted-foreground', bar: 'bg-neutral-400 dark:bg-neutral-500' },
 };
 
 interface TracePage { trace: TraceSummary; page: { page: number; total_pages: number; steps: Pick<TraceObservation, 'id' | 'name' | 'type' | 'startTime' | 'endTime' | 'parentObservationId' | 'level' | 'model'>[] }; as_of: string }
@@ -40,7 +41,7 @@ interface TracePage { trace: TraceSummary; page: { page: number; total_pages: nu
 async function fetchTrace<T>(trace: string, params: Record<string, string>, signal: AbortSignal): Promise<T> {
   const response = await fetch(apiUrl(`/api/agentteams/traces/${encodeURIComponent(trace)}?${new URLSearchParams(params)}`), { signal });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? '读取 Trace 失败');
+  if (!response.ok) throw new Error(data.error ?? tr('读取 Trace 失败'));
   return data as T;
 }
 

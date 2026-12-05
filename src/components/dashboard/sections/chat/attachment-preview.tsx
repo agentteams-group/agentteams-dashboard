@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { createContext } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -45,7 +46,7 @@ function PreviewContent({ file }: { file: PreviewAttachment }) {
         signal,
         headers: file.url.startsWith('mxc://') && accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
       });
-      if (!response.ok) throw new Error('预览加载失败');
+      if (!response.ok) throw new Error(tr('预览加载失败'));
       // Read only the preview window, even when the response omits Content-Length.
       const reader = response.body?.getReader();
       if (!reader) return { text: '', truncated: false };

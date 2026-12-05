@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -16,7 +17,7 @@ import { formatMessageTime } from './format';
 interface TaskDetail { summary?: string; result_summary?: string; spec?: string; history?: Array<{ action: string; note?: string }> }
 const stages = ['已派发', '已接单', '执行中', '待验收'];
 const stageOf: Record<string, number> = { assigned: 0, in_progress: 2, submitted: 3, completed: 3 };
-const statusLabels: Record<string, string> = { pending: '待办', assigned: '已派发', in_progress: '执行中', submitted: '待验收', completed: '已完成', blocked: '阻塞', revision: '需修订', failed: '失败', unknown: '待同步' };
+const statusLabels: Record<string, string> = { get pending() { return tr('待办'); }, get assigned() { return tr('已派发'); }, get in_progress() { return tr('执行中'); }, get submitted() { return tr('待验收'); }, get completed() { return tr('已完成'); }, get blocked() { return tr('阻塞'); }, get revision() { return tr('需修订'); }, get failed() { return tr('失败'); }, get unknown() { return tr('待同步'); } };
 
 export function TaskAssignmentCard({ notice, sender, timestamp, onOpenFiles }: { notice: WorkflowNotice; sender: string; timestamp: number; onOpenFiles?: () => void }) {
   const { t: translate } = useDashboardLocale();
@@ -39,14 +40,14 @@ export function TaskAssignmentCard({ notice, sender, timestamp, onOpenFiles }: {
       : ['assigned', 'pending', 'unknown'].includes(status) ? 'bg-muted text-muted-foreground'
         : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
   const progress = detail.data?.history?.findLast(item => item.action === 'report_progress' && item.note)?.note;
-  const executor = task?.assignedTo?.replace(/^@([^:]+):.*$/, '$1') || notice.description?.replace(/^执行者：\s*/, '') || '待同步';
+  const executor = task?.assignedTo?.replace(/^@([^:]+):.*$/, '$1') || notice.description?.replace(/^执行者：\s*/, '') || tr('待同步');
   return <div role="note" aria-label={translate('任务已分配')} data-workflow-notice="assigned" className="mx-4 my-3 max-w-2xl sm:mx-9">
     <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground"><Avatar className="size-8"><AvatarFallback className="bg-muted text-xs font-semibold">{sender.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar><span className="font-medium text-foreground">{sender}</span><span>{formatMessageTime(timestamp)}</span></div>
     <div className="space-y-5 rounded-xl border border-emerald-200/70 bg-background p-5 dark:border-emerald-900/70">
       <div className="flex items-start gap-2.5"><GitBranch className="mt-1 size-4 shrink-0 text-emerald-700 dark:text-emerald-400" /><div className="min-w-0 flex-1"><h3 className="text-base font-semibold leading-6 text-emerald-800 dark:text-emerald-300">{task?.title || notice.subject || notice.taskId || translate('任务已分配')}</h3>{notice.taskId && notice.taskId !== (task?.title || notice.subject) && <p className="mt-1 text-sm text-muted-foreground">{notice.taskId}</p>}</div><span className={`shrink-0 rounded-md px-2 py-1 text-xs font-medium ${badgeClass}`}>{statusLabels[status] ?? status}</span></div>
       <ol aria-label={translate('任务执行阶段')} className="flex items-center gap-2 text-xs sm:text-sm">
         {stages.map((label, index) => <li key={label} aria-current={stage === index ? 'step' : undefined} className={`flex min-w-0 flex-1 items-center gap-1.5 last:flex-none ${index <= stage ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'}`}>
-          {index < stage || status === 'completed' ? <CheckCircle2 className="size-4 shrink-0 fill-emerald-600 text-white dark:text-background" /> : index === stage ? <CircleDot className="size-4 shrink-0" /> : <Circle className="size-4 shrink-0" />}<span className={`whitespace-nowrap ${index === stage ? 'rounded-md bg-emerald-100 px-1.5 py-0.5 dark:bg-emerald-950' : ''}`}>{index === 3 && status === 'completed' ? translate('已完成') : label}</span>{index < stages.length - 1 && <span aria-hidden className={`ml-1 h-px min-w-1 flex-1 ${index < stage ? 'bg-emerald-600' : 'bg-border'}`} />}
+          {index < stage || status === 'completed' ? <CheckCircle2 className="size-4 shrink-0 fill-emerald-600 text-white dark:text-background" /> : index === stage ? <CircleDot className="size-4 shrink-0" /> : <Circle className="size-4 shrink-0" />}<span className={`whitespace-nowrap ${index === stage ? 'rounded-md bg-emerald-100 px-1.5 py-0.5 dark:bg-emerald-950' : ''}`}>{index === 3 && status === 'completed' ? translate('已完成') : translate(label)}</span>{index < stages.length - 1 && <span aria-hidden className={`ml-1 h-px min-w-1 flex-1 ${index < stage ? 'bg-emerald-600' : 'bg-border'}`} />}
         </li>)}
       </ol>
       <p className="flex items-center gap-2 text-sm text-muted-foreground"><User className="size-4" />{translate('执行者：')}{executor}</p>

@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -50,10 +51,10 @@ function displayValue(value: unknown): string {
 function statusLabel(status?: string) {
   // `succeeded` is the v1 runtime protocol spelling; the legacy spellings are
   // kept for heuristic cards.
-  if (status === 'success' || status === 'succeeded' || status === 'completed') return '已完成';
-  if (status === 'error' || status === 'failed') return '失败';
-  if (status === 'running' || status === 'in_progress') return '进行中';
-  return status || '等待中';
+  if (status === 'success' || status === 'succeeded' || status === 'completed') return tr('已完成');
+  if (status === 'error' || status === 'failed') return tr('失败');
+  if (status === 'running' || status === 'in_progress') return tr('进行中');
+  return status || tr('等待中');
 }
 
 function isErrorStatus(status?: string) {
@@ -205,7 +206,7 @@ export function WriteFileToolCall({ payload, runtime, eventId, revisionCount, em
 export function ApplyPatchToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
   const { t: translate } = useDashboardLocale();
   const args = parseArguments(payload);
-  return <ToolCallCard payload={payload} icon={FileCode2} title={translate('应用补丁')} accent="border-l-violet-500" detailLabel="补丁" detail={args.patch || args.patchText} runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+  return <ToolCallCard payload={payload} icon={FileCode2} title={translate('应用补丁')} accent="border-l-violet-500" detailLabel={tr('补丁')} detail={args.patch || args.patchText} runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
 }
 
 export function WebSearchToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {

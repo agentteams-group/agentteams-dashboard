@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useCallback, useRef, useState } from 'react';
 import {
   useMatrixSendMessage,
@@ -205,7 +206,7 @@ function buildSystemNoticeFromError(
     return {
       id,
       kind: 'rate-limited',
-      message: `消息发送失败：服务商限流中，${Math.ceil(retryAfterMs / 1000)} 秒后自动重试`,
+      message: tr('消息发送失败：服务商限流中，{1} 秒后自动重试', { 1: String(Math.ceil(retryAfterMs / 1000)) }),
       createdAt: Date.now(),
       retryAfterMs,
       autoRetry: true,
@@ -215,7 +216,7 @@ function buildSystemNoticeFromError(
   return {
     id,
     kind: 'error',
-    message: `消息发送失败：${err instanceof Error ? err.message : '未知错误'}`,
+    message: tr('消息发送失败：{1}', { 1: String(err instanceof Error ? err.message : tr('未知错误')) }),
     createdAt: Date.now(),
     autoRetry: false,
     retryPayload: payload,

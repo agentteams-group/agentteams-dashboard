@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import type { ManagerResponse } from '@/lib/agentteams-api';
 import type { ModelSelectionOption } from '@/lib/model-catalog';
@@ -11,14 +12,14 @@ import { DetailDialogShell } from './detail-dialog-shell';
  * Inspector 分区列表同名同义；未命中的 initialTab 回退「基本信息」。
  */
 const MANAGER_SECTION_TITLES: Record<string, string> = {
-  basic: '基本信息',
-  model: '模型',
+  get basic() { return tr('基本信息'); },
+  get model() { return tr('模型'); },
   prompts: '提示词',
-  skills: '技能',
+  get skills() { return tr('技能'); },
   mcp: 'MCP',
-  env: '环境变量',
-  config: '运行参数',
-  logs: '日志',
+  get env() { return tr('环境变量'); },
+  get config() { return tr('运行参数'); },
+  get logs() { return tr('日志'); },
 };
 
 /**

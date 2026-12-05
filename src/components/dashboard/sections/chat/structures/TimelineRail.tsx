@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import {
   forwardRef,
@@ -81,10 +82,10 @@ function buildTicks(items: GroupedMessage[], tickLimit: number): RailTick[] {
     const first = slice.map(messageOf).find((message) => message !== null);
     const span = end - start;
     const label = unread
-      ? '未读消息'
+      ? tr('未读消息')
       : first
-        ? `${first.senderShort} · ${formatMessageTime(first.timestamp)}${span > 1 ? `（${span} 条）` : ''}`
-        : `第 ${start + 1} 条`;
+        ? `${first.senderShort} · ${formatMessageTime(first.timestamp)}${span > 1 ? tr('（{1} 条）', { 1: String(span) }) : ''}`
+        : tr('第 {1} 条', { 1: String(start + 1) });
     ticks.push({ index: start, count: span, label, unread, message: first ?? null });
   }
 

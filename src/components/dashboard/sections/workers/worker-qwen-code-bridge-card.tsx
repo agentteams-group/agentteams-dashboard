@@ -11,6 +11,7 @@
 // GET /workers/{name}/plugins（已装，plugin id qwen-code-bridge）+
 // POST /workers/{name}/plugins/install（安装）。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Check, Loader2, RefreshCw } from 'lucide-react';
@@ -58,11 +59,11 @@ type Props = {
 };
 
 const STATUS_LABEL: Record<BridgeState, string> = {
-  'not-installed': '未装',
-  'update-available': '可更新',
-  'up-to-date': '已是最新',
-  ahead: '该频道无更新',
-  'no-versions': '该频道暂无版本',
+  get 'not-installed'() { return tr('未装'); },
+  get 'update-available'() { return tr('可更新'); },
+  get 'up-to-date'() { return tr('已是最新'); },
+  get ahead() { return tr('该频道无更新'); },
+  get 'no-versions'() { return tr('该频道暂无版本'); },
 };
 
 const STATUS_CLASS: Record<BridgeState, string> = {
@@ -111,8 +112,8 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
       setInstalled(null);
       setPluginsNote(
         err instanceof ApiError && (err.status === 404 || err.status === 403)
-          ? '该 Worker 未提供插件列表（无法检测已装版本）'
-          : `已装版本读取失败：${formatErrorMessage(err)}`,
+          ? tr('该 Worker 未提供插件列表（无法检测已装版本）')
+          : tr('已装版本读取失败：{1}', { 1: String(formatErrorMessage(err)) }),
       );
     }
   }, [workerName]);
@@ -134,7 +135,7 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
     } catch (err) {
       if (!aliveRef.current || reqId !== indexReqRef.current) return;
       setModule(null);
-      setIndexError(formatErrorMessage(err, '索引获取失败'));
+      setIndexError(formatErrorMessage(err, tr('索引获取失败')));
     } finally {
       if (aliveRef.current && reqId === indexReqRef.current) setIndexLoading(false);
     }
@@ -161,7 +162,7 @@ function QwenCodeBridgeBody({ workerName, onChanged }: Omit<Props, 'runtime'>) {
   const target = versions.find((version) => version.version === activeVersion) ?? null;
   const direction = bridgeDirection(activeVersion, installed);
   const actionLabel =
-    direction === 'update' ? '更新' : direction === 'downgrade' ? '降级' : '安装';
+    direction === 'update' ? tr('更新') : direction === 'downgrade' ? tr('降级') : tr('安装');
   const selectable = options.some((option) => !option.disabled);
 
   const doInstall = async () => {

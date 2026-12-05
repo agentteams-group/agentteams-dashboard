@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -36,11 +37,11 @@ export function SpeechSettings({ canManage }: { canManage: boolean }) {
     setError(null);
     try {
       const response = await fetch(apiUrl('/api/agentteams/speech/config'), { cache: 'no-store', signal });
-      if (!response.ok) throw new Error(await extractErrorDetail(response, '无法读取语音配置'));
+      if (!response.ok) throw new Error(await extractErrorDetail(response, tr('无法读取语音配置')));
       const value = await response.json();
       if (!signal?.aborted) applyConfig(value);
     } catch (cause) {
-      if (!signal?.aborted) setError(cause instanceof Error ? cause.message : '无法读取语音配置');
+      if (!signal?.aborted) setError(cause instanceof Error ? cause.message : tr('无法读取语音配置'));
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
@@ -65,11 +66,11 @@ export function SpeechSettings({ canManage }: { canManage: boolean }) {
       const response = await fetch(apiUrl('/api/agentteams/speech/config'), {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       });
-      if (!response.ok) throw new Error(await extractErrorDetail(response, '语音配置保存失败'));
+      if (!response.ok) throw new Error(await extractErrorDetail(response, tr('语音配置保存失败')));
       applyConfig(await response.json());
       setSaved(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '语音配置保存失败');
+      setError(cause instanceof Error ? cause.message : tr('语音配置保存失败'));
     } finally {
       setSaving(false);
     }

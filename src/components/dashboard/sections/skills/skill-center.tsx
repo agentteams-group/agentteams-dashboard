@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useState, useMemo, useCallback, useEffect } from 'react';
@@ -130,7 +131,7 @@ export function SkillCenter({ onRefresh, mcpServers = [] }: SkillCenterProps) {
               }
               action={
                 skills.length === 0 && mcpServers.length === 0
-                  ? { label: '上传技能', onClick: () => setUploadOpen(true) }
+                  ? { label: tr('上传技能'), onClick: () => setUploadOpen(true) }
                   : undefined
               }
             />
@@ -176,7 +177,7 @@ export function SkillCenter({ onRefresh, mcpServers = [] }: SkillCenterProps) {
                       <Button variant="ghost" size="sm" onClick={() => setDetailSkill(skill)}>{translate('详情')}</Button>
                       {skill.source === 'custom' && <Button variant="ghost" size="sm" onClick={() => setEditingSkill(skill)}>{translate('编辑')}</Button>}
                       <Button variant="ghost" size="sm" onClick={() => setDistributeSkill(skill)}>{translate('分发')}</Button>
-                      {skill.source === 'custom' && <ResourceListMenu label={translate('更多操作 {1}', { 1: String(skill.name) })} items={[{ label: '删除技能', onSelect: () => setDeleteTarget(skill) }]} />}
+                      {skill.source === 'custom' && <ResourceListMenu label={translate('更多操作 {1}', { 1: String(skill.name) })} items={[{ label: tr('删除技能'), onSelect: () => setDeleteTarget(skill) }]} />}
 
                     </div>
                   </td>

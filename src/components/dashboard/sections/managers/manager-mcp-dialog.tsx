@@ -3,6 +3,7 @@
 // Manager MCP Servers 弹窗：name / url / transport 行编辑（插件
 // ManagerDetailPane 同款）。保存为整表替换（空表 = 清空全部）。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
@@ -59,7 +60,7 @@ export function ManagerMcpDialog({
   const submit = () => {
     const normalized = normalizeMcpDraft(rows);
     if (normalized.error || !normalized.servers) {
-      setError(normalized.error ?? '配置不完整');
+      setError(normalized.error ?? tr('配置不完整'));
       return;
     }
     setError(null);

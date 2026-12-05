@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -227,13 +228,13 @@ const PERM_ICONS: Record<string, React.ReactNode> = {
 };
 
 const PERM_LABELS: Record<string, string> = {
-  view: '查看',
-  create: '创建',
-  update: '编辑',
-  delete: '删除',
-  wake: '唤醒',
-  sleep: '休眠',
-  'ensure-ready': '就绪',
+  get view() { return tr('查看'); },
+  get create() { return tr('创建'); },
+  get update() { return tr('编辑'); },
+  get delete() { return tr('删除'); },
+  get wake() { return tr('唤醒'); },
+  get sleep() { return tr('休眠'); },
+  get 'ensure-ready'() { return tr('就绪'); },
 };
 
 function RBACSummary({ human }: { human: HumanResponse }) {

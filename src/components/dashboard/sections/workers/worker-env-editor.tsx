@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Input } from '@/components/ui/input';
@@ -9,9 +10,9 @@ import { InfoTip } from '@/components/dashboard/info-tip';
 export function validateEnvRows(rows: [string, string][]): string | null {
   const names = new Set<string>();
   for (const [name, value] of rows) {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return '变量名须以字母或下划线开头，只能包含字母、数字、下划线。';
-    if (names.has(name)) return '变量名不能重复。';
-    if (value.includes('\0')) return '变量值不能包含 NUL 字符。';
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return tr('变量名须以字母或下划线开头，只能包含字母、数字、下划线。');
+    if (names.has(name)) return tr('变量名不能重复。');
+    if (value.includes('\0')) return tr('变量值不能包含 NUL 字符。');
     names.add(name);
   }
   return null;

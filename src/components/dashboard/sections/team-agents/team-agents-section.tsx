@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -123,7 +124,7 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
   const query = `${searchQuery} ${search}`.trim().toLowerCase();
   const teamRows = filterTeamRows(teams, workers, query);
   const allAgents = [
-    ...workers.map((worker) => ({ ...worker, kind: 'agent' as const, label: teams.some((team) => team.leaderName === worker.name) ? '团队负责人 · Leader' : '执行成员 · Worker' })),
+    ...workers.map((worker) => ({ ...worker, kind: 'agent' as const, label: teams.some((team) => team.leaderName === worker.name) ? tr('团队负责人 · Leader') : tr('执行成员 · Worker') })),
   ].sort((a, b) => a.name.localeCompare(b.name));
   const agents = allAgents.filter((agent) => [workerDisplayName(agent), agent.name, agent.model, agent.runtime, agent.team].some((value) => value?.toLowerCase().includes(query)));
   const teamPage = useListPagination(teamRows, 12, `${location.tab}:${query}`);
@@ -185,7 +186,7 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
 
     {isTopology ? <TeamAgentsWorkbench toolbar={controls} extraActions={deploySquadAction} search={search} /> : isDetail ? <div className="flex h-[calc(100dvh-15rem)] min-h-[420px] flex-col rounded-xl border bg-card">
       {!selectedWorker && <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
-        <h2 className="min-w-0 font-medium"><OverflowText text={`${location.edit ? '编辑' : '主页'} · ${selectedTeam?.teamName || location.team || location.agent}`} /></h2>
+        <h2 className="min-w-0 font-medium"><OverflowText text={`${location.edit ? tr('编辑') : tr('主页')} · ${selectedTeam?.teamName || location.team || location.agent}`} /></h2>
         {selectedTeam && <Button size="sm" variant="outline" onClick={() => setMillforgeTeam(selectedTeam.name)}>{translate('千锻 · 团队配置')}</Button>}
       </div>}
       {selectedTeam ? <TeamSettingsPanel key={selectedTeam.name} team={selectedTeam} allTeams={teams} workers={workers} modelOptions={modelOptions} sessionIssue={sessionIssue} userLevel={userLevel} onChanged={refresh} onDeleted={() => navigate('teams')} /> :
@@ -200,11 +201,11 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
             const humanNames = [...(team.admin?.name ? [team.admin.name] : []), ...members];
             const agentNames = [...(team.leaderName ? [team.leaderName] : []), ...teamWorkers.map(worker => worker.name)];
             return <Card key={team.name} className="min-w-0 w-full max-w-[360px] gap-0 overflow-hidden rounded-2xl border-border/80 py-0 shadow-sm transition-shadow hover:shadow-md"><CardContent className="space-y-3 p-4">
-              <ResourceIdentity name={team.teamName || team.name} role={`团队 · ${members.length + (team.admin?.name ? 1 : 0)} 人 · ${teamWorkers.length + (team.leaderName ? 1 : 0)} Agent`} kind="team" phase={team.phase} onView={() => navigate('teams', 'team', team.name)} />
+              <ResourceIdentity name={team.teamName || team.name} role={tr('团队 · {1} 人 · {2} Agent', { 1: String(members.length + (team.admin?.name ? 1 : 0)), 2: String(teamWorkers.length + (team.leaderName ? 1 : 0)) })} kind="team" phase={team.phase} onView={() => navigate('teams', 'team', team.name)} />
               {team.description && <OverflowText text={team.description} multiline className="text-xs leading-5 text-muted-foreground" />}
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 text-sm">
-                <dt className="pt-1 text-muted-foreground">{translate('成员 ·')} {humanNames.length}</dt><dd className="h-7 min-w-0">{humanNames.length ? memberList(humanNames, humanChip, `${team.teamName || team.name}的成员`, '成员') : translate('暂无成员')}</dd>
-                <dt className="pt-1 text-muted-foreground">Agent · {agentNames.length}</dt><dd className="h-7 min-w-0">{agentNames.length ? memberList(agentNames, agentChip, `${team.teamName || team.name}的 Agent`, 'Agent') : translate('暂无 Agent')}</dd>
+                <dt className="pt-1 text-muted-foreground">{translate('成员 ·')} {humanNames.length}</dt><dd className="h-7 min-w-0">{humanNames.length ? memberList(humanNames, humanChip, tr('{1}的成员', { 1: String(team.teamName || team.name) }), tr('成员')) : translate('暂无成员')}</dd>
+                <dt className="pt-1 text-muted-foreground">Agent · {agentNames.length}</dt><dd className="h-7 min-w-0">{agentNames.length ? memberList(agentNames, agentChip, tr('{1}的 Agent', { 1: String(team.teamName || team.name) }), 'Agent') : translate('暂无 Agent')}</dd>
                 <dt className="pt-1 text-muted-foreground">Team Admin</dt><dd className="h-7 min-w-0">{team.admin?.name ? humanChip(team.admin.name) : translate('未设置')}</dd>
                 <dt className="pt-1 text-muted-foreground">Leader</dt><dd className="h-7 min-w-0">{team.leaderName ? agentChip(team.leaderName) : translate('未设置')}</dd>
               </dl>

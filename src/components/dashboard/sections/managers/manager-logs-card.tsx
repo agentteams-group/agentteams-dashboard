@@ -4,6 +4,7 @@
 // 默认收起、点击才拨号（不轮询），手动刷新；加载 / 空 / 失败 / 无端点 / 无权
 // 各自可读，失败不白屏。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, Loader2, RefreshCw, Terminal } from 'lucide-react';
@@ -71,16 +72,16 @@ export function ManagerLogsCard({
 
   const subtitle =
     state.kind === 'loading'
-      ? '加载中…'
+      ? tr('加载中…')
       : state.kind === 'missing'
-        ? '容器日志不可用（Manager 尚未起容器或已删除）'
+        ? tr('容器日志不可用（Manager 尚未起容器或已删除）')
         : state.kind === 'forbidden'
-          ? '无权限查看日志'
+          ? tr('无权限查看日志')
           : state.kind === 'error'
-            ? '加载失败'
+            ? tr('加载失败')
             : state.kind === 'ok'
-              ? `最近 ${state.lines.length} 行（tail 300）`
-              : '点击加载（tail 300）';
+              ? tr('最近 {1} 行（tail 300）', { 1: String(state.lines.length) })
+              : tr('点击加载（tail 300）');
 
   return (
     <section className="min-w-0 rounded-lg border" aria-label={translate('容器日志')}>

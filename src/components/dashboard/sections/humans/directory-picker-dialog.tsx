@@ -5,6 +5,7 @@
 // `files/<rel>` 填进当前路径输入行。根目录输出 `files/**`（裸 `files` 不是
 // 合法规则路径）。403/404/端点失败 → 提示「目录列表不可用」，手动输入不受影响。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronRight, Folder, FolderOpen, Loader2 } from 'lucide-react';
@@ -163,7 +164,7 @@ export function DirectoryPickerDialog({
     }
   };
 
-  const label = (rel: string) => (rel ? rel.split('/').pop() || rel : '根目录');
+  const label = (rel: string) => (rel ? rel.split('/').pop() || rel : tr('根目录'));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -219,7 +220,7 @@ export function DirectoryPickerDialog({
                   <button
                     type="button"
                     className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    aria-label={`${row.expanded ? '收起' : '展开'} ${label(row.path)}`}
+                    aria-label={`${row.expanded ? tr('收起') : tr('展开')} ${label(row.path)}`}
                     onClick={(event) => {
                       event.stopPropagation();
                       toggle(row.path);

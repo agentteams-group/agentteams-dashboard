@@ -5,6 +5,7 @@
 // one whole value, and sensitive objects arrive from the UI as text that has to
 // be parsed at save time (never re-writing a masked "***").
 
+import { tr } from '@/lib/tr';
 import { isSensitiveUnchanged, type SurfaceField } from './runtime-surface';
 
 export function getPath(obj: Record<string, unknown>, key: string): unknown {
@@ -52,7 +53,7 @@ export function applySensitiveObjectText(
     try {
       setPath(patch, field.key, JSON.parse(raw));
     } catch {
-      errors[field.key] = 'JSON 格式不对';
+      errors[field.key] = tr('JSON 格式不对');
       break;
     }
   }

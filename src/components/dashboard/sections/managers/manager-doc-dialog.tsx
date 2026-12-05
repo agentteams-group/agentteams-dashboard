@@ -4,6 +4,7 @@
 // 确认。Controller 只在内容非空时写（UpdateManager: `if req.Soul != ""`），
 // 空草稿清不掉既有内容——本地拦下并说明，不制造「已保存但没变」。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
@@ -31,7 +32,7 @@ export type ManagerDocKind = 'soul' | 'agents';
 
 export const MANAGER_DOC_META: Record<ManagerDocKind, { file: string; hint: string }> = {
   soul: { file: 'SOUL.md', hint: '人格 / 身份定义（Manager 的自我描述）' },
-  agents: { file: 'AGENTS.md', hint: '操作规则 / 纪律（Manager 的工作约束）' },
+  agents: { file: 'AGENTS.md', get hint() { return tr('操作规则 / 纪律（Manager 的工作约束）'); } },
 };
 
 export function ManagerDocDialog({
@@ -74,7 +75,7 @@ export function ManagerDocDialog({
 
   const requestSave = () => {
     if (draft.trim() === '' && initial.trim() !== '') {
-      setLocalError('空内容无法清除既有值（Controller 仅应用非空值），已保留原值');
+      setLocalError(tr('空内容无法清除既有值（Controller 仅应用非空值），已保留原值'));
       return;
     }
     setLocalError(null);

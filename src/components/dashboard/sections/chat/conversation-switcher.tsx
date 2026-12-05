@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -52,18 +53,18 @@ export function ConversationSwitcher({ rooms, relatedRooms = rooms, selectedRoom
     ...sections.operations.map(room => ({ id: room.id, name: room.name, title: room.name, target: room, room })),
     ...sections.teams.map(team => {
       const room = team.rooms.find(room => room.agentRole === 'leader') ?? team.rooms[0];
-      return { id: team.id, name: `${team.name}${room.teamRole ? ` · ${room.teamRole === 'admin' ? '管理员' : '成员'}` : ''}`, title: team.name, room, target: team.rooms.find(canOpenConversation) };
+      return { id: team.id, name: `${team.name}${room.teamRole ? ` · ${room.teamRole === 'admin' ? tr('管理员') : tr('成员')}` : ''}`, title: team.name, room, target: team.rooms.find(canOpenConversation) };
     }),
   ];
   const selected = relatedRooms.find(room => room.id === selectedRoomId);
   const collaboration = selected?.type === 'team';
   const team = collaboration ? selected.team : undefined;
   const current = choices.find(choice => choice.id === selected?.parentTeam || choice.id === selected?.id);
-  const label = selected?.type === 'project' || selected?.type === 'worker' ? selected.name : current ? `${current.name}${selected?.type === 'team' ? ' · 团队协作' : ''}` : (selected ? selected.name : '选择团队');
-  const title = selected?.type === 'project' || selected?.type === 'worker' ? selected.name : current?.title ?? selected?.name ?? '选择团队';
+  const label = selected?.type === 'project' || selected?.type === 'worker' ? selected.name : current ? `${current.name}${selected?.type === 'team' ? tr(' · 团队协作') : ''}` : (selected ? selected.name : tr('选择团队'));
+  const title = selected?.type === 'project' || selected?.type === 'worker' ? selected.name : current?.title ?? selected?.name ?? tr('选择团队');
   const role = selected?.teamRole ?? current?.room.teamRole;
-  const roleLabel = role === 'admin' ? '管理员' : role === 'member' ? '成员' : '';
-  const description = collaboration ? '' : [selected?.agentRole === 'operations' ? '平台管理助手' : selected?.agentRole === 'leader' ? '团队助手' : '', roleLabel].filter(Boolean).join(' · ');
+  const roleLabel = role === 'admin' ? tr('管理员') : role === 'member' ? tr('成员') : '';
+  const description = collaboration ? '' : [selected?.agentRole === 'operations' ? tr('平台管理助手') : selected?.agentRole === 'leader' ? tr('团队助手') : '', roleLabel].filter(Boolean).join(' · ');
   const canSwitch = choices.length > 1;
   const otherAttention = pending ? 0 : sections.teams.filter(team => team.id !== current?.id).reduce((total, team) => {
     const room = team.rooms.find(room => room.agentRole === 'leader') ?? team.rooms[0];

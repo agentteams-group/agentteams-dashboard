@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useRef, useState } from 'react';
 import { ExternalLink, Loader2, Rocket } from 'lucide-react';
@@ -67,7 +68,7 @@ export function DevelopmentSquadDialog({ open, onOpenChange, onRequested }: {
       setGithubStep(false);
       onRequested(receipt);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '部署请求未确认');
+      setError(cause instanceof Error ? cause.message : tr('部署请求未确认'));
     } finally {
       busy.current = false; setPending(false);
     }

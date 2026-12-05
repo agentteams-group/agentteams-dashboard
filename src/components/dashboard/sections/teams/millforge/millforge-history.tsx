@@ -3,6 +3,7 @@
 // 千锻注入历史——GET /millforge/injections（留 50，最新在前）：时间/团队/
 // build/整体成败/SOUL·新建逐项计数/core 技能状态；空态与失败重试。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -31,10 +32,10 @@ function countOk(entries: MillforgeInjectEntry[] | undefined): string {
 }
 
 const CORE_LABELS: Record<string, string> = {
-  ok: '成功',
-  skipped: '跳过',
-  partial: '部分失败',
-  error: '失败',
+  get ok() { return tr('成功'); },
+  get skipped() { return tr('跳过'); },
+  get partial() { return tr('部分失败'); },
+  get error() { return tr('失败'); },
 };
 
 export function MillforgeHistory({ core }: { core: MillforgeCore }) {

@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -33,7 +34,7 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype }: Docume
   const stageRef = useRef<HTMLDivElement>(null);
   const activeDotRef = useRef<HTMLButtonElement>(null);
   const onLoad = useCallback((pages: number) => {
-    if (pages < 1) setError('文件中没有可预览的页面');
+    if (pages < 1) setError(tr('文件中没有可预览的页面'));
     else setCount(pages);
   }, []);
   const onError = useCallback((message: string) => setError(message), []);
@@ -48,13 +49,13 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype }: Docume
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         if (Number(response.headers.get('content-length')) > DOCUMENT_PREVIEW_MAX_BYTES) {
-          throw new Error('文件超过 50 MB，请下载后查看');
+          throw new Error(tr('文件超过 50 MB，请下载后查看'));
         }
         const buffer = await response.arrayBuffer();
-        if (buffer.byteLength > DOCUMENT_PREVIEW_MAX_BYTES) throw new Error('文件超过 50 MB，请下载后查看');
+        if (buffer.byteLength > DOCUMENT_PREVIEW_MAX_BYTES) throw new Error(tr('文件超过 50 MB，请下载后查看'));
         if (!controller.signal.aborted) setData(buffer);
       } catch (err) {
-        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : '无法读取文件');
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : tr('无法读取文件'));
       }
     })();
     return () => controller.abort();

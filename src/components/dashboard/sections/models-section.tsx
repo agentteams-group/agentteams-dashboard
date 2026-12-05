@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { OverflowText } from '@/components/dashboard/overflow-text';
@@ -201,9 +202,9 @@ async function probeModelConnection(input: ModelProbeInput): Promise<ModelProbeR
     const response = await fetch(apiUrl('/api/agentteams/models/probe'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
     const result = await response.json().catch(() => null);
     return result && typeof result.success === 'boolean' && typeof result.message === 'string'
-      ? result : { success: false, message: typeof result?.error === 'string' ? result.error : `连接测试失败（HTTP ${response.status}）` };
+      ? result : { success: false, message: typeof result?.error === 'string' ? result.error : tr('连接测试失败（HTTP {1}）', { 1: String(response.status) }) };
   } catch {
-    return { success: false, message: '无法完成连接测试，请检查网络后重试' };
+    return { success: false, message: tr('无法完成连接测试，请检查网络后重试') };
   }
 }
 
@@ -360,7 +361,7 @@ function ProviderDialog({ open, provider, onOpenChange }: { open: boolean; provi
           <div className="flex flex-wrap gap-2">
             <Input id="connection-api-key" type="password" autoComplete="off" value={tokenInput} onChange={(event) => { setTokenInput(event.target.value); setTestResult(null); }} className="min-w-0 flex-1" placeholder={translate('输入 API Key')} />
           </div>
-          <p className="text-xs leading-5 text-muted-foreground">{editing ? '当前已保存 ' + (provider?.tokenCount ?? 0) + ' 个密钥。' : ''}{translate('多个密钥用英文逗号分隔，测试使用第一个密钥。')}</p>
+          <p className="text-xs leading-5 text-muted-foreground">{editing ? tr('当前已保存 ') + (provider?.tokenCount ?? 0) + tr(' 个密钥。') : ''}{translate('多个密钥用英文逗号分隔，测试使用第一个密钥。')}</p>
         </div>
         <MappingEditor simple value={form.modelMappings} modelOptions={modelOptions} onTest={handleTest} canTest={canTest} onChange={(modelMappings) => { setForm({ ...form, modelMappings }); setTestResult(null); }} />
         {editing && !tokenInput.trim() && !savedEndpointUnchanged ? <p className="text-xs text-muted-foreground">{translate('地址或厂商已修改，请先保存连接或输入新 API Key 后测试。')}</p> : <p className="text-xs leading-5 text-muted-foreground">{translate('选择模型后可点「测试」直连调用，输出预算最多 256 Token，可能产生少量费用。Agent 授权和工具调用需另外验证。')}</p>}

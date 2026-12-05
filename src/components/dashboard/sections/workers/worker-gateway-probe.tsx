@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -20,24 +21,24 @@ export function WorkerGatewayProbe({ workerName }: { workerName: string }) {
       // as verified, and a renamed worker may have a different consumer name.
       const saved = await agentteamsApi.getWorker(workerName);
       if (kind === 'model') {
-        const label = saved.model || '模型';
+        const label = saved.model || tr('模型');
         const result = await probeHarnessModel('workers', workerName, (message) => setResults([`${label}：${message}`]));
-        setResults([`${label}：${result.success ? '验证通过' : '未通过'} · ${result.message}`]);
+        setResults([`${label}：${result.success ? tr('验证通过') : tr('未通过')} · ${result.message}`]);
         return;
       }
       const targets = (saved.mcpServers || []).map((server) => server.name);
-      if (!targets.length) { setResults(['尚未保存 MCP 配置。']); return; }
+      if (!targets.length) { setResults([tr('尚未保存 MCP 配置。')]); return; }
       for (const server of targets) {
         const response = await fetch(apiUrl(`/api/agentteams/workers/${encodeURIComponent(workerName)}/gateway-probe`), {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, server }),
         });
         const body = await response.json().catch(() => null);
         const message = response.status === 404 || response.status === 405
-          ? 'Controller 暂不支持此验证，请升级后重试。'
+          ? tr('Controller 暂不支持此验证，请升级后重试。')
           : body?.message || body?.error || `HTTP ${response.status}`;
-        setResults((previous) => [...previous, `${server || saved.model || '模型'}：${response.ok && body?.success ? '验证通过' : '未通过'} · ${message}`]);
+        setResults((previous) => [...previous, `${server || saved.model || tr('模型')}：${response.ok && body?.success ? tr('验证通过') : tr('未通过')} · ${message}`]);
       }
-    } catch { setResults(['验证请求失败，请检查连接与权限。']); }
+    } catch { setResults([tr('验证请求失败，请检查连接与权限。')]); }
     finally { setPending(false); }
   }
   return <div className="space-y-2 rounded border p-3 text-xs">

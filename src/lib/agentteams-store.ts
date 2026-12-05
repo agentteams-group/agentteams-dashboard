@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { apiUrl } from '@/lib/api-base';
@@ -137,14 +138,14 @@ export const useAgentTeamsStore = create<AgentTeamsState>()(
             url,
             success: false,
             latency,
-            error: '连接失败',
+            error: tr('连接失败'),
           };
           const history = [attempt, ...get().connectionHistory].slice(0, MAX_HISTORY);
-          set({ isConnected: false, connectionError: '连接失败', isChecking: false, connectionHistory: history });
+          set({ isConnected: false, connectionError: tr('连接失败'), isChecking: false, connectionHistory: history });
           return false;
         } catch (err) {
           const latency = Math.round(performance.now() - start);
-          const message = err instanceof Error ? err.message : '连接失败';
+          const message = err instanceof Error ? err.message : tr('连接失败');
           const attempt: ConnectionAttempt = {
             timestamp: Date.now(),
             url,

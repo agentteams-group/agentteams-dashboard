@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useMemo, useState } from 'react';
@@ -31,10 +32,10 @@ import type { ProjectSummary } from '@/lib/agentteams-projects-api';
 
 function formatRelativeTime(timestamp: number): string {
   const diff = Date.now() - timestamp;
-  if (diff < 60000) return `${Math.max(1, Math.floor(diff / 1000))}秒前`;
-  if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`;
-  if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`;
-  return `${Math.floor(diff / 86400000)}天前`;
+  if (diff < 60000) return tr('{1}秒前', { 1: String(Math.max(1, Math.floor(diff / 1000))) });
+  if (diff < 3600000) return tr('{1}分钟前', { 1: String(Math.floor(diff / 60000)) });
+  if (diff < 86400000) return tr('{1}小时前', { 1: String(Math.floor(diff / 3600000)) });
+  return tr('{1}天前', { 1: String(Math.floor(diff / 86400000)) });
 }
 
 function openProject(key: PendingProjectKey) {

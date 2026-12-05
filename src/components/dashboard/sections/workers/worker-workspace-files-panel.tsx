@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Download, FileText, Folder, Loader2, RefreshCw, Save } from 'lucide-react';
@@ -78,7 +79,7 @@ export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }
       setState('ready');
     } catch (err) {
       setState('error');
-      setListError(err instanceof Error ? err.message : '网络错误');
+      setListError(err instanceof Error ? err.message : tr('网络错误'));
     }
   }, [base]);
 
@@ -108,7 +109,7 @@ export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }
       setFileState('idle');
     } catch (err) {
       setFileState('error');
-      setFileError(err instanceof Error ? err.message : '读取失败');
+      setFileError(err instanceof Error ? err.message : tr('读取失败'));
     }
   }, [base]);
 
@@ -124,23 +125,23 @@ export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }
       });
       if (res.status === 404 || res.status === 403) {
         setEditable(false);
-        setSaveMessage({ kind: 'warn', text: '该 Controller 暂不支持在线编辑工作区文件，可下载后离线修改。' });
+        setSaveMessage({ kind: 'warn', text: tr('该 Controller 暂不支持在线编辑工作区文件，可下载后离线修改。') });
         return;
       }
       if (res.status === 409) {
-        setSaveMessage({ kind: 'err', text: '文件在编辑期间被修改（ETag 冲突），请重新载入后再保存。' });
+        setSaveMessage({ kind: 'err', text: tr('文件在编辑期间被修改（ETag 冲突），请重新载入后再保存。') });
         return;
       }
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-        setSaveMessage({ kind: 'err', text: body.error ?? body.message ?? `保存失败（HTTP ${res.status}）` });
+        setSaveMessage({ kind: 'err', text: body.error ?? body.message ?? tr('保存失败（HTTP {1}）', { 1: String(res.status) }) });
         return;
       }
       const data = (await res.json().catch(() => null)) as { etag?: string } | null;
       setFile((prev) => ({ content: draft, etag: data?.etag ?? prev?.etag, preview_kind: prev?.preview_kind }));
-      setSaveMessage({ kind: 'ok', text: '已保存' });
+      setSaveMessage({ kind: 'ok', text: tr('已保存') });
     } catch (err) {
-      setSaveMessage({ kind: 'err', text: err instanceof Error ? err.message : '保存失败' });
+      setSaveMessage({ kind: 'err', text: err instanceof Error ? err.message : tr('保存失败') });
     } finally {
       setSaving(false);
     }

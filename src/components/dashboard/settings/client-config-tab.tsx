@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { useMatrixStore } from '@/lib/matrix-store';
@@ -55,11 +56,11 @@ export function ClientConfigTab() {
     const sUrls = sglangEnabled ? SPLIT(sglangUrls) : [];
     for (const url of mUrls) {
       const err = validateClientAddress(url, 'matrix');
-      if (err) { setError(`Matrix 地址 ${url}：${err}`); return; }
+      if (err) { setError(tr('Matrix 地址 {1}：{2}', { 1: String(url), 2: String(err) })); return; }
     }
     for (const url of [...cUrls, ...sUrls]) {
       const err = validateClientAddress(url, 'controller');
-      if (err) { setError(`地址 ${url}：${err}`); return; }
+      if (err) { setError(tr('地址 {1}：{2}', { 1: String(url), 2: String(err) })); return; }
     }
     updateClientConfig({
       matrix_homeservers: mUrls,
@@ -72,7 +73,7 @@ export function ClientConfigTab() {
 
   const handleRevokeDevice = async () => {
     if (!matrix.deviceId) {
-      setRevokeError('当前登录会话没有 device_id（旧会话），请重新登录后再撤销');
+      setRevokeError(tr('当前登录会话没有 device_id（旧会话），请重新登录后再撤销'));
       return;
     }
     if (!window.confirm(translate('确定撤销此设备？撤销后本浏览器的登录立即失效，需要重新登录。'))) return;
@@ -89,7 +90,7 @@ export function ClientConfigTab() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.error || `撤销失败 (HTTP ${res.status})`);
+        throw new Error(data.error || tr('撤销失败 (HTTP {1})', { 1: String(res.status) }));
       }
       // Token is dead server-side now — wipe the browser credential (the
       // canonical clear also invalidates in-flight /sync loops) and go back
@@ -97,7 +98,7 @@ export function ClientConfigTab() {
       matrix.logout();
       window.location.replace(`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/`);
     } catch (err: unknown) {
-      setRevokeError(err instanceof Error ? err.message : '撤销失败');
+      setRevokeError(err instanceof Error ? err.message : tr('撤销失败'));
     } finally {
       setRevoking(false);
     }

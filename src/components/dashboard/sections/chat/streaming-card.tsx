@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,7 +14,7 @@ interface StreamingCardProps {
 function ToolCallCard({ payload }: { payload: Record<string, unknown> }) {
   const { t: translate } = useDashboardLocale();
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
-  const toolName = typeof payload.tool_name === 'string' ? payload.tool_name : '未知工具';
+  const toolName = typeof payload.tool_name === 'string' ? payload.tool_name : tr('未知工具');
   const args = payload.arguments ?? payload.args;
   const result = payload.result;
   const status = typeof payload.status === 'string' ? payload.status : undefined;
@@ -106,7 +107,7 @@ export function StreamingCard({ payload }: StreamingCardProps) {
     return <ToolCallCard payload={payload} />;
   }
 
-  const title = typeof payload.title === 'string' ? payload.title : '卡片';
+  const title = typeof payload.title === 'string' ? payload.title : tr('卡片');
   const content = typeof payload.content === 'string' ? payload.content : JSON.stringify(payload, null, 2);
   const actions = Array.isArray(payload.actions) ? payload.actions as { label: string; url?: string }[] : [];
 

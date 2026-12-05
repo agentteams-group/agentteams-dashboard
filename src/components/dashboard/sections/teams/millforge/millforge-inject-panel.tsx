@@ -5,6 +5,7 @@
 // + 注入按钮；结果表逐 worker 状态（souls/created 逐项 + partial），覆盖前
 // 的 SOUL 冲突须显式确认。写入 Worker CR（Controller PUT/POST /workers）。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { AlertTriangle, CheckCircle2, Loader2, MinusCircle, XCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -42,8 +43,8 @@ import type { MillforgeInjectMode } from './use-millforge-core';
 import type { MillforgeCore } from './use-millforge-core';
 
 const MODES: { value: MillforgeInjectMode; label: string }[] = [
-  { value: 'mapping', label: '更新已选 Worker' },
-  { value: 'create', label: '新建 Worker 并注入' },
+  { value: 'mapping', get label() { return tr('更新已选 Worker'); } },
+  { value: 'create', get label() { return tr('新建 Worker 并注入'); } },
 ];
 
 function StatusCell({ entry }: { entry: MillforgeInjectEntry }) {
@@ -73,10 +74,10 @@ function StatusCell({ entry }: { entry: MillforgeInjectEntry }) {
 }
 
 const MODE_LABELS: Record<string, string> = {
-  overwrite: '覆盖',
-  unchanged: '跳过',
-  rollback: '回滚',
-  apply: '写入',
+  get overwrite() { return tr('覆盖'); },
+  get unchanged() { return tr('跳过'); },
+  get rollback() { return tr('回滚'); },
+  get apply() { return tr('写入'); },
 };
 
 export function MillforgeInjectPanel({
@@ -121,8 +122,8 @@ export function MillforgeInjectPanel({
 
   const resultRows = injectResult
     ? [
-        ...injectResult.souls.map((entry) => ({ kind: '更新 SOUL', target: entry.worker || '—', entry })),
-        ...injectResult.created.map((entry) => ({ kind: '新建 Worker', target: entry.name || '—', entry })),
+        ...injectResult.souls.map((entry) => ({ kind: tr('更新 SOUL'), target: entry.worker || '—', entry })),
+        ...injectResult.created.map((entry) => ({ kind: tr('新建 Worker'), target: entry.name || '—', entry })),
       ]
     : [];
 

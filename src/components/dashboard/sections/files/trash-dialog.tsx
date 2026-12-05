@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useMemo, useState } from 'react';
@@ -78,7 +79,7 @@ export function TrashDialog({
           ? Number((err as { status?: unknown }).status)
           : 0;
       if (statusOf === 409) {
-        setConflict({ entry, message: '目标路径已存在' });
+        setConflict({ entry, message: tr('目标路径已存在') });
       } else {
         setNotice(filesErrorText(err));
       }
@@ -101,7 +102,7 @@ export function TrashDialog({
       }
     }
     setBusyId(null);
-    setNotice(`恢复完成：成功 ${ok} 项${failed > 0 ? `，失败 ${failed} 项` : ''}`);
+    setNotice(tr('恢复完成：成功 {1} 项{2}', { 1: String(ok), 2: String(failed > 0 ? tr('，失败 {1} 项', { 1: String(failed) }) : '') }));
   };
 
   const purgeOne = async (entry: HumanTrashEntry) => {

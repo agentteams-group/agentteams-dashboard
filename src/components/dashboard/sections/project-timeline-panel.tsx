@@ -4,6 +4,7 @@
 // Lists the pre-intervention meta snapshots newest-first; clicking one
 // fetches the raw snapshot and shows the key audit fields.
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, ScrollText } from 'lucide-react';
@@ -57,7 +58,7 @@ export function ProjectTimelinePanel({
         setState({
           kind: 'error',
           // 404 = Controller 尚无该端点（未升级）→ 与检查点面板同款占位文案
-          message: loadErrorMessage(e, '时间线加载失败'),
+          message: loadErrorMessage(e, tr('时间线加载失败')),
         });
       });
     return () => {
@@ -73,11 +74,11 @@ export function ProjectTimelinePanel({
 
   const rows: [string, unknown][] = detail
     ? [
-        ['状态', detail.status],
-        ['标题', detail.title],
-        ['操作人', detail.updated_by],
-        ['操作时间', detail.updated_at],
-        ['暂停原因', detail.pause_reason],
+        [tr('状态'), detail.status],
+        [tr('标题'), detail.title],
+        [tr('操作人'), detail.updated_by],
+        [tr('操作时间'), detail.updated_at],
+        [tr('暂停原因'), detail.pause_reason],
       ]
     : [];
 

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import { unzipSync } from 'fflate';
 
 /**
@@ -75,11 +76,11 @@ function normalizeEntryPath(rawPath: string): string | null {
 export function parseSkillFrontmatter(skillMd: string): { name: string; description: string } {
   const text = skillMd.replace(/^﻿/, '');
   if (!text.startsWith('---')) {
-    throw new SkillPackageError('SKILL.md 缺少 frontmatter（文件须以 "---" 开头）。');
+    throw new SkillPackageError(tr('SKILL.md 缺少 frontmatter（文件须以 "---" 开头）。'));
   }
   const end = text.indexOf('\n---', 3);
   if (end === -1) {
-    throw new SkillPackageError('SKILL.md frontmatter 未闭合（缺少结尾的 "---"）。');
+    throw new SkillPackageError(tr('SKILL.md frontmatter 未闭合（缺少结尾的 "---"）。'));
   }
   const block = text.slice(3, end);
 
@@ -106,13 +107,13 @@ export function parseSkillFrontmatter(skillMd: string): { name: string; descript
   const description = readField('description');
 
   if (!name) {
-    throw new SkillPackageError('SKILL.md frontmatter 缺少必填字段 name。');
+    throw new SkillPackageError(tr('SKILL.md frontmatter 缺少必填字段 name。'));
   }
   if (!description) {
-    throw new SkillPackageError('SKILL.md frontmatter 缺少必填字段 description。');
+    throw new SkillPackageError(tr('SKILL.md frontmatter 缺少必填字段 description。'));
   }
   if (!isValidNameSegment(name)) {
-    throw new SkillPackageError(`SKILL.md 中的技能名 "${name}" 不合法（仅允许字母、数字、点、下划线、连字符）。`);
+    throw new SkillPackageError(tr('SKILL.md 中的技能名 "{1}" 不合法（仅允许字母、数字、点、下划线、连字符）。', { 1: String(name) }));
   }
   return { name, description };
 }
@@ -127,10 +128,10 @@ export function parseSkillFrontmatter(skillMd: string): { name: string; descript
  */
 export function parseSkillPackage(zipData: Uint8Array): ParsedSkillPackage {
   if (zipData.byteLength === 0) {
-    throw new SkillPackageError('上传的技能包为空。');
+    throw new SkillPackageError(tr('上传的技能包为空。'));
   }
   if (zipData.byteLength > SKILL_PACKAGE_MAX_BYTES) {
-    throw new SkillPackageError('技能包超过 64 MB 大小限制。');
+    throw new SkillPackageError(tr('技能包超过 64 MB 大小限制。'));
   }
 
   let entries: Record<string, Uint8Array>;
@@ -138,7 +139,7 @@ export function parseSkillPackage(zipData: Uint8Array): ParsedSkillPackage {
     entries = unzipSync(zipData);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'unknown';
-    throw new SkillPackageError(`技能包不是合法的 ZIP 文件：${message}`);
+    throw new SkillPackageError(tr('技能包不是合法的 ZIP 文件：{1}', { 1: String(message) }));
   }
 
   // Normalize entry paths and drop directory entries; reject unsafe paths.
@@ -148,20 +149,20 @@ export function parseSkillPackage(zipData: Uint8Array): ParsedSkillPackage {
     const normalized = normalizeEntryPath(rawPath);
     if (normalized === null) {
       if (isDirectory) continue; // unsafe directory entries carry no files
-      throw new SkillPackageError(`技能包包含非法路径 "${rawPath}"（疑似路径穿越）。`);
+      throw new SkillPackageError(tr('技能包包含非法路径 "{1}"（疑似路径穿越）。', { 1: String(rawPath) }));
     }
     if (isDirectory) continue;
     files.push({ path: normalized, data });
   }
 
   if (files.length === 0) {
-    throw new SkillPackageError('技能包为空（ZIP 内没有文件）。');
+    throw new SkillPackageError(tr('技能包为空（ZIP 内没有文件）。'));
   }
 
   // Locate the SKILL.md and determine the skill root directory.
   const skillMdEntry = files.find((f) => f.path === 'SKILL.md' || f.path.endsWith('/SKILL.md'));
   if (!skillMdEntry) {
-    throw new SkillPackageError('技能包缺少 SKILL.md 文件。');
+    throw new SkillPackageError(tr('技能包缺少 SKILL.md 文件。'));
   }
   const skillRoot = skillMdEntry.path === 'SKILL.md'
     ? ''
@@ -182,7 +183,7 @@ export function parseSkillPackage(zipData: Uint8Array): ParsedSkillPackage {
   }
 
   if (rootFiles.length === 0) {
-    throw new SkillPackageError('技能包缺少可分发文件。');
+    throw new SkillPackageError(tr('技能包缺少可分发文件。'));
   }
 
   return { skillName: name, description, files: rootFiles };
@@ -218,11 +219,11 @@ export function skillObjectKey(
   _runtime?: string | null,
 ): string {
   if (!isValidNameSegment(workerName) || !isValidNameSegment(skillName)) {
-    throw new SkillPackageError('Worker 名或技能名不合法。');
+    throw new SkillPackageError(tr('Worker 名或技能名不合法。'));
   }
   const cleanRelative = normalizeEntryPath(relativePath);
   if (cleanRelative === null) {
-    throw new SkillPackageError(`技能文件路径不合法：${relativePath}`);
+    throw new SkillPackageError(tr('技能文件路径不合法：{1}', { 1: String(relativePath) }));
   }
   return `agents/${workerName}/skills/${skillName}/${cleanRelative}`;
 }
@@ -231,7 +232,7 @@ export function skillObjectKey(
  * the path (see {@link runtimeSkillsSubpath}). */
 export function workerSkillsPrefix(workerName: string, _runtime?: string | null): string {
   if (!isValidNameSegment(workerName)) {
-    throw new SkillPackageError('Worker 名不合法。');
+    throw new SkillPackageError(tr('Worker 名不合法。'));
   }
   return `agents/${workerName}/skills/`;
 }

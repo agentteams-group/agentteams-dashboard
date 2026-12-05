@@ -18,6 +18,7 @@
 // 旧版只映射标量列，详情响应可能不带 soul/agents/skills/mcpServers/config——
 // 摘要显示「未配置」，保存后回读不一致时明示「未确认/未生效」，不假装成功。
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -289,7 +290,7 @@ export function ManagerDetailPanel({
         finishSave();
         const next = await refresh();
         if (next && next[docKind] === undefined) {
-          setNotice(`${MANAGER_DOC_META[docKind].file} 已提交，但 Controller 未回显该字段，无法确认已生效`);
+          setNotice(tr('{1} 已提交，但 Controller 未回显该字段，无法确认已生效', { 1: String(MANAGER_DOC_META[docKind].file) }));
         }
       } catch (err) {
         setActionError(managerActionErrorText(err));
@@ -349,11 +350,11 @@ export function ManagerDetailPanel({
         finishSave();
         const next = await refresh();
         if (!next || !managerEnvApplied(env, next.env)) {
-          setActionError('环境变量未能回读确认，请刷新后重试。');
+          setActionError(tr('环境变量未能回读确认，请刷新后重试。'));
           return;
         }
         setEnvOpen(false);
-        setNotice('环境变量已保存，Controller 将重建助手容器以应用配置。');
+        setNotice(tr('环境变量已保存，Controller 将重建助手容器以应用配置。'));
       } catch (err) {
         setActionError(managerActionErrorText(err));
       } finally {
@@ -373,7 +374,7 @@ export function ManagerDetailPanel({
       finishSave();
       const next = await refresh();
       if (next && !managerConfigApplied(payload, next.config)) {
-        setNotice('配置未回读确认：Controller 详情响应未回显 config');
+        setNotice(tr('配置未回读确认：Controller 详情响应未回显 config'));
       } else {
         setNotice(null);
       }
@@ -397,8 +398,8 @@ export function ManagerDetailPanel({
   const mcpServers = detail?.mcpServers ?? [];
   const env = detail?.env ?? {};
   const envKeys = Object.keys(env);
-  const loadingText = '加载中…';
-  const emptyText = specReadable ? '未配置' : 'Controller 未回显';
+  const loadingText = tr('加载中…');
+  const emptyText = specReadable ? tr('未配置') : tr('Controller 未回显');
   const cfgDirty = managerConfigDirty(cfg, detail?.config);
 
   return (
@@ -501,7 +502,7 @@ export function ManagerDetailPanel({
 
       </>}
       <ResourceDetailTabs key={managerName} label={translate('平台助手配置')} initialTab={initialTab} chrome={chrome} items={[
-        { id: 'basic', title: '基础配置', render: () => <section className="space-y-4" aria-label={translate('连接信息')}>
+        { id: 'basic', title: tr('基础配置'), render: () => <section className="space-y-4" aria-label={translate('连接信息')}>
           <Row label={translate('运行时')}><RuntimeBadge runtime={view.runtime || ''} /></Row>
           <Row label={translate('模型 ID')}>{view.model || translate('未设置')}</Row>
           <Row label={translate('模型连接')}>{view.modelProvider || translate('未设置')}</Row>
@@ -530,13 +531,13 @@ export function ManagerDetailPanel({
           <p className="text-xs leading-5 text-muted-foreground">{translate('该会话由安装时的管理员与助手创建，不代表当前登录账号的专属私聊。')}<InfoTip label={translate('管理员会话说明')}>{translate('其他 L1 不会自动拥有独立的助手会话；只有已加入该会话的账号可以访问。')}</InfoTip></p>
           {view.message && view.phase !== 'Running' && <p className="text-sm text-muted-foreground">{view.message}</p>}
         </section> },
-        { id: 'prompts', title: '提示词', render: () => <div className="space-y-3">
+        { id: 'prompts', title: tr('提示词'), render: () => <div className="space-y-3">
         <ConfigCard
           icon={Brain}
           title="SOUL.md"
           summary={
             detail?.soul !== undefined
-              ? `${detail.soul.length} 字符`
+              ? tr('{1} 字符', { 1: String(detail.soul.length) })
               : detail
                 ? emptyText
                 : loadingText
@@ -549,7 +550,7 @@ export function ManagerDetailPanel({
           title="AGENTS.md"
           summary={
             detail?.agents !== undefined
-              ? `${detail.agents.length} 字符`
+              ? tr('{1} 字符', { 1: String(detail.agents.length) })
               : detail
                 ? emptyText
                 : loadingText
@@ -558,7 +559,7 @@ export function ManagerDetailPanel({
           onClick={() => setDocKind('agents')}
         />
         </div> },
-        { id: 'skills', title: '技能', render: () =>
+        { id: 'skills', title: tr('技能'), render: () =>
         <ConfigCard
           icon={Tags}
           title="Skills"
@@ -588,23 +589,23 @@ export function ManagerDetailPanel({
           onClick={() => setMcpOpen(true)}
         />
         },
-        { id: 'env', title: '环境变量与参数', render: () => <div className="space-y-3">
+        { id: 'env', title: tr('环境变量与参数'), render: () => <div className="space-y-3">
           {!detail?.envEditable && <p role="status" className="rounded-lg border bg-muted/20 p-3 text-sm text-muted-foreground">{translate('当前 Controller 不支持编辑助手环境变量，请升级 Controller 后再配置。')}</p>}
           <ConfigCard
           icon={Package}
           title={translate('环境变量')}
           summary={
             envKeys.length > 0
-              ? `${envKeys.length} 项`
+              ? tr('{1} 项', { 1: String(envKeys.length) })
               : detail
-                ? detail.envEditable ? '未配置' : emptyText
+                ? detail.envEditable ? tr('未配置') : emptyText
                 : loadingText
           }
           disabled={!canWrite || !detail?.envEditable}
           onClick={() => setEnvOpen(true)}
         />
         </div> },
-        { id: 'config', title: '运行参数', render: () =>
+        { id: 'config', title: tr('运行参数'), render: () =>
         <section className="space-y-2.5 rounded-lg border p-2.5" aria-label={translate('Manager 配置')}>
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -672,12 +673,12 @@ export function ManagerDetailPanel({
           ) : null}
         </section>
         },
-        { id: 'advanced', title: '高级配置', render: () => <div className="space-y-3">
+        { id: 'advanced', title: tr('高级配置'), render: () => <div className="space-y-3">
           <p className="text-sm">{translate('当前策略：')}{view.approvalMode === 'allow' ? translate('自动通过') : view.approvalMode === 'ask' ? translate('请求审批') : translate('尚未设置')}</p>
           <Button size="sm" variant="outline" disabled={!canWrite} onClick={() => setModelOpen(true)}>{translate('编辑工具审批')}</Button>
 
         </div> },
-        { id: 'logs', title: '日志', render: () => <ManagerLogsCard managerName={managerName} enabled={canWrite} /> },
+        { id: 'logs', title: tr('日志'), render: () => <ManagerLogsCard managerName={managerName} enabled={canWrite} /> },
       ]} />
 
       {/* 重启确认 */}

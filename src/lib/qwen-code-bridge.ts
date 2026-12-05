@@ -14,6 +14,7 @@
 // 模块键 ≠ pluginId：安装 body 用模块键 qwenpaw-qwencode-bridge，已装对账用
 // plugin id qwen-code-bridge（见 方案与设计/Millforge/模块更新-前端接口-20261108.md §0）。
 
+import { tr } from '@/lib/tr';
 import type { MillforgeIndex, ModuleInstallRequest, PluginMetadataEntry } from './agentteams-api';
 
 /** 索引模块键（安装 body 的 module 字段）。 */
@@ -346,18 +347,18 @@ export function bridgeInstallBody(
 export function bridgeInstallErrorText(status: number, detail?: string): string {
   const base =
     status === 409
-      ? '版本校验失败（sha256 不匹配）——索引与制品不一致，请刷新后重试'
+      ? tr('版本校验失败（sha256 不匹配）——索引与制品不一致，请刷新后重试')
       : status === 502
-        ? '目标离线或不可达，稍后重试'
+        ? tr('目标离线或不可达，稍后重试')
         : status === 404
-          ? '版本在索引中不存在，请刷新索引'
+          ? tr('版本在索引中不存在，请刷新索引')
           : status === 400
-            ? '该模块不可安装（runner 类型或非 zip 制品）'
+            ? tr('该模块不可安装（runner 类型或非 zip 制品）')
             : status === 503
-              ? '当前部署形态不支持安装该模块（需本地 docker 模式）'
+              ? tr('当前部署形态不支持安装该模块（需本地 docker 模式）')
               : status === 403
-                ? '当前角色无权在该 Worker 安装插件'
-                : '安装失败';
+                ? tr('当前角色无权在该 Worker 安装插件')
+                : tr('安装失败');
   const text = (detail ?? '').trim();
   return text ? `${base}（${text}）` : base;
 }

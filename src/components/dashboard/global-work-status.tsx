@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { useAssistantTaskFeed } from '@/hooks/use-assistant-task-feed';
@@ -10,9 +11,9 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 const groups = [
-  { label: '进行中', statuses: ['running'] },
-  { label: '待验收', statuses: ['review'] },
-  { label: '异常', statuses: ['failed', 'blocked', 'revision'] },
+  { get label() { return tr('进行中'); }, statuses: ['running'] },
+  { get label() { return tr('待验收'); }, statuses: ['review'] },
+  { get label() { return tr('异常'); }, statuses: ['failed', 'blocked', 'revision'] },
 ];
 
 export function GlobalWorkStatus({ onNavClick }: { onNavClick: (_section: string) => void }) {

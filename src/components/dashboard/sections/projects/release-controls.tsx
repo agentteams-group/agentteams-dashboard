@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -81,7 +82,7 @@ export function ReleaseControls({
     } catch (err) {
       // Surface the failure: a silent write failure leaves the operator
       // believing the artifact was released while the room state never moved.
-      setActionError(err instanceof Error ? err.message : '放行写入失败');
+      setActionError(err instanceof Error ? err.message : tr('放行写入失败'));
     }
   };
 

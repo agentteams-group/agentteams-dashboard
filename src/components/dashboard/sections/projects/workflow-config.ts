@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import { toast } from 'sonner';
 import { ApiError } from '@/lib/api-error';
 import type { ProjectStatus, WorkflowNodeStatus } from '@/lib/agentteams-projects-api';
@@ -9,11 +10,11 @@ import type { DagNodeColor } from '@/components/dashboard/project-dag-svg';
 
 // Same Chinese labels as tasks-section's PROJECT_STATUS_LABEL.
 export const PROJECT_STATUS_LABEL: Record<ProjectStatus, string> = {
-  planning: '规划中',
-  active: '进行中',
-  paused: '已暂停',
-  completed: '已完成',
-  unknown: '未知',
+  get planning() { return tr('规划中'); },
+  get active() { return tr('进行中'); },
+  get paused() { return tr('已暂停'); },
+  get completed() { return tr('已完成'); },
+  get unknown() { return tr('未知'); },
 };
 
 export const NODE_STATUS_COLOR: Record<WorkflowNodeStatus, string> = {
@@ -27,12 +28,12 @@ export const NODE_STATUS_COLOR: Record<WorkflowNodeStatus, string> = {
 
 // Mirrors tasks-section column labels (待办/已派发/执行中/已完成/阻塞).
 export const NODE_STATUS_LABEL: Record<WorkflowNodeStatus, string> = {
-  pending: '待办',
-  delegated: '已派发',
-  'in-progress': '执行中',
-  completed: '已完成',
-  revision: '需修订',
-  blocked: '阻塞',
+  get pending() { return tr('待办'); },
+  get delegated() { return tr('已派发'); },
+  get 'in-progress'() { return tr('执行中'); },
+  get completed() { return tr('已完成'); },
+  get revision() { return tr('需修订'); },
+  get blocked() { return tr('阻塞'); },
 };
 
 /** Normalize a raw TaskMeta status to the frontend enum, mirroring the
@@ -86,9 +87,9 @@ export const UNCANCELLABLE_STATUSES = new Set(['completed', 'revision', 'blocked
  * is already paused"). */
 export function toastMutationError(action: string, error: unknown) {
   if (error instanceof ApiError) {
-    toast.error(`项目${action}失败（HTTP ${error.status}）`, { description: error.message });
+    toast.error(tr('项目{1}失败（HTTP {2}）', { 1: String(action), 2: String(error.status) }), { description: error.message });
   } else {
-    toast.error(`项目${action}失败`, {
+    toast.error(tr('项目{1}失败', { 1: String(action) }), {
       description: error instanceof Error ? error.message : String(error),
     });
   }

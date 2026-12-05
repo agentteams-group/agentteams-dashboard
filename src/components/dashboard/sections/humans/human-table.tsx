@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -100,11 +101,11 @@ export function HumanTable({
                       {translate('详情')}
                     </Button>
                     <ResourceListMenu label={translate('{1} 更多操作', { 1: String(human.name) })} items={[
-                      { label: '编辑', onSelect: () => onEdit(human) },
+                      { label: tr('编辑'), onSelect: () => onEdit(human) },
                       ...(onResetPassword && human.passwordResetAvailable
-                        ? [{ label: '重置密码', onSelect: () => onResetPassword(human) }]
+                        ? [{ label: tr('重置密码'), onSelect: () => onResetPassword(human) }]
                         : []),
-                      { label: '删除', onSelect: () => onDelete(human.name), destructive: true },
+                      { label: tr('删除'), onSelect: () => onDelete(human.name), destructive: true },
                     ]} />
                   </div>
                 </TableCell>

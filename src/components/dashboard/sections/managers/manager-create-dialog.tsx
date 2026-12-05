@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -79,8 +80,8 @@ export function ManagerCreateDialog({
               model={value.model ?? ''}
               modelsByProvider={modelCatalog.modelsByProvider}
               allModels={modelCatalog.models}
-              modelPlaceholder="例如 team-chat"
-              providerPlaceholder="选择或输入 Provider（留空 = 跟随默认）"
+              modelPlaceholder={tr('例如 team-chat')}
+              providerPlaceholder={tr('选择或输入 Provider（留空 = 跟随默认）')}
               onChange={(provider, model) =>
                 onChange({ ...value, model, modelProvider: provider.trim() || undefined })
               }

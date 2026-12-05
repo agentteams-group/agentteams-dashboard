@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import type { ReactNode } from 'react';
 import { Avatar } from '@/components/ui/avatar';
@@ -67,8 +68,8 @@ function ContextChip({
       size="sm"
       className="h-8 gap-1.5 px-2 text-sm max-sm:gap-1 max-sm:px-1.5"
       onClick={onClick}
-      title={`${active ? '隐藏' : '显示'}${label}`}
-      aria-label={`${active ? '隐藏' : '显示'}${label}`}
+      title={`${active ? tr('隐藏') : tr('显示')}${label}`}
+      aria-label={`${active ? tr('隐藏') : tr('显示')}${label}`}
       aria-pressed={active}
     >
       <Icon className="h-4 w-4" />

@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -25,7 +26,7 @@ export function PersonalFilePicker({ onSend, onDone }: { onSend: (_file: File) =
     queryFn: async () => {
       if (userLevel < 3) return sessionUser!.startsWith('@') ? sessionUser!.slice(1).split(':')[0] : sessionUser!;
       const human = (await agentteamsApi.listHumans()).find(human => human.matrixUserID === userId);
-      if (!human) throw new Error('当前账号的个人文件区尚未就绪');
+      if (!human) throw new Error(tr('当前账号的个人文件区尚未就绪'));
       return human.name;
     },
     retry: false,
@@ -47,7 +48,7 @@ export function PersonalFilePicker({ onSend, onDone }: { onSend: (_file: File) =
       await onSend(new File([blob], entryDisplayName(selected), { type: blob.type || 'application/octet-stream' }));
       onDone();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '文件发送失败，请重试');
+      setError(cause instanceof Error ? cause.message : tr('文件发送失败，请重试'));
     } finally {
       setSending(false);
     }

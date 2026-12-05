@@ -15,6 +15,7 @@
 // 保存成功后显式 restartWorker：controller 的 spec hash 不含 skills，
 // reconcile 不会重建容器，reconcileMemberSkills 只补文件不重启——与
 // useUploadWorkerSkill 同款：restart 失败 = 软失败（spec 已持久化）。
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -104,9 +105,9 @@ export function WorkerSkillAssign({
     let note: string | null = null;
     try {
       const reload = await agentteamsApi.restartWorker(worker.name);
-      if (reload?.success === false) note = reload?.note || 'Worker 重启未确认';
+      if (reload?.success === false) note = reload?.note || tr('Worker 重启未确认');
     } catch (err) {
-      note = err instanceof Error ? err.message : 'Worker 重启失败';
+      note = err instanceof Error ? err.message : tr('Worker 重启失败');
     } finally {
       setRestarting(false);
     }

@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useId, useState } from 'react';
 import { Input } from '@/components/ui/input';
@@ -67,9 +68,9 @@ export function WorkerCreateDialog({
   const infrastructure = useInfrastructure({ enabled: open });
   const gatewayMode = infrastructure.data?.higress?.mode;
   const modelIssue = sessionIssue ?? (modelsLoading
-    ? '正在加载模型列表，请稍候。'
+    ? tr('正在加载模型列表，请稍候。')
     : !gatewayMode
-      ? infrastructure.isLoading ? '正在读取模型连接设置，请稍候。' : '无法读取模型连接设置，请稍后重试。'
+      ? infrastructure.isLoading ? tr('正在读取模型连接设置，请稍候。') : tr('无法读取模型连接设置，请稍后重试。')
       : null);
   const modelId = useId();
   const connectionId = useId();
@@ -123,7 +124,7 @@ export function WorkerCreateDialog({
     if (!spec?.version) {
       const baseName = templateName.replace(/[^a-z0-9-]/g, '-').substring(0, 63);
       onChange({ ...value, name: baseName });
-      setTemplateNote('该模板缺少版本信息，仅预填名称');
+      setTemplateNote(tr('该模板缺少版本信息，仅预填名称'));
       return;
     }
 
@@ -139,10 +140,10 @@ export function WorkerCreateDialog({
       });
       const parts: string[] = [];
       if (mapping.description) parts.push(mapping.description);
-      if (mapping.from) parts.push(`来源 ${mapping.from}`);
+      if (mapping.from) parts.push(tr('来源 {1}', { 1: String(mapping.from) }));
       setTemplateNote(parts.join(' · ') || null);
     } catch (err) {
-      setTemplateError(err instanceof Error ? err.message : '模板解析失败，可手动填写');
+      setTemplateError(err instanceof Error ? err.message : tr('模板解析失败，可手动填写'));
       const baseName = templateName.replace(/[^a-z0-9-]/g, '-').substring(0, 63);
       onChange({ ...value, name: baseName });
     } finally {
