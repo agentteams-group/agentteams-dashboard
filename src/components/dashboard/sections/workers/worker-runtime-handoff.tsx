@@ -128,7 +128,7 @@ export function WorkerRuntimeHandoff({ name, runtime, ref }: {
         <SelectTrigger id={`handoff-${name}`} className="w-full"><SelectValue placeholder={translate('选择目标运行时')} /></SelectTrigger>
         <SelectContent>
           {unknown && <SelectItem value={current} disabled>{runtimeLabel(current)}{translate('（存量）')}</SelectItem>}
-          {CREATABLE_WORKER_RUNTIMES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+          {CREATABLE_WORKER_RUNTIMES.map((r) => <SelectItem key={r.value} value={r.value}>{translate(r.label)}</SelectItem>)}
         </SelectContent>
       </Select>
       {op && <p role="status" className="text-xs text-muted-foreground">

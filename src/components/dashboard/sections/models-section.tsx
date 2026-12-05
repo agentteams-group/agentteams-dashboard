@@ -316,6 +316,7 @@ function ProviderDialog({ open, provider, onOpenChange }: { open: boolean; provi
 
   const failover = form.tokenFailoverConfig ?? { enabled: false, failureThreshold: 1, successThreshold: 1, healthCheckInterval: 30, healthCheckModel: '' };
   const modelOptions = providerModelPresets(form.type);
+  const providerOptions = PROVIDER_TYPES.map(({ value, label }) => ({ value, label: translate(label) }));
   const modelIds = form.modelMappings.map((mapping) => mapping.targetModel.trim()).filter(Boolean);
   const parameters = form.requestParameters ?? readModelRequestParameters(form.originalRawConfigs?.customSettings, modelIds);
   const efforts = commonReasoningEfforts(modelIds);
@@ -328,7 +329,7 @@ function ProviderDialog({ open, provider, onOpenChange }: { open: boolean; provi
       } : undefined}
     >
       <DialogHeader>
-        <DialogTitle ref={titleRef} tabIndex={-1}>{editing ? '编辑模型连接 - ' + provider?.name : translate('新增模型连接')}</DialogTitle>
+        <DialogTitle ref={titleRef} tabIndex={-1}>{provider ? translate('编辑模型连接 - {name}', { name: provider.name }) : translate('新增模型连接')}</DialogTitle>
         <DialogDescription>{translate('保存 API 地址和密钥，再添加要使用的模型 ID。')}</DialogDescription>
       </DialogHeader>
       <fieldset disabled={pending || testing} className="min-w-0 space-y-4 py-2">
@@ -339,8 +340,8 @@ function ProviderDialog({ open, provider, onOpenChange }: { open: boolean; provi
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="provider-type">{translate('厂商／平台 *')}</Label>
-            <Combobox id="provider-type" portal allowCustom={false} ariaLabel={translate('厂商／平台')} value={PROVIDER_TYPES.find((type) => type.value === form.type)?.label ?? form.type} options={PROVIDER_TYPES.map((type) => type.label)} placeholder={translate('搜索或选择厂商／平台')} onChange={(label) => {
-              const type = PROVIDER_TYPES.find((item) => item.label === label);
+            <Combobox id="provider-type" portal allowCustom={false} ariaLabel={translate('厂商／平台')} value={providerOptions.find((type) => type.value === form.type)?.label ?? form.type} options={providerOptions.map((type) => type.label)} placeholder={translate('搜索或选择厂商／平台')} onChange={(label) => {
+              const type = providerOptions.find((item) => item.label === label);
               if (type && type.value !== form.type) {
                 setForm({ ...form, type: type.value, baseUrl: PROVIDER_BASE_URLS[type.value] ?? '', protocol: 'openai/v1' });
                 setTestResult(null);
@@ -514,7 +515,7 @@ function RouteProviderSwitchDialog({ open, route, providers, onOpenChange }: { o
 
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-w-[95vw] sm:max-w-md"><DialogHeader><DialogTitle>{translate('切换模型连接 -')} {route?.name}</DialogTitle></DialogHeader><div className="space-y-4 py-2">
     <div className="rounded-md border border-border/50 bg-muted/30 p-3 text-xs text-muted-foreground"><p>{translate('当前上游模型连接：')}{currentProviders.length > 0 ? currentProviders.join('、') : '-'}</p><InfoTip label={translate('切换模型连接说明')}>{translate('切换将调整权重使目标模型连接接管 100% 流量，其余上游权重置 0；现有上游的模型映射与故障转移配置均保留。若目标模型连接尚未在路由中，将追加为新上游，其模型映射为空，需在编辑路由中补充别名映射后才能正常解析。')}</InfoTip></div>
-    <div><Label>{translate('目标模型连接 *')}</Label><NativeSelect aria-label={translate('目标模型连接')} disabled={pending} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" value={selected} onChange={(event) => setSelected(event.target.value)}><option value="">{translate('选择模型连接...')}</option>{candidates.map((provider) => <option key={provider.name} value={provider.name}>{provider.name}（{PROVIDER_TYPES.find((type) => type.value === provider.type)?.label || provider.type}，{provider.tokenCount} {translate('个 API Key）')}</option>)}</NativeSelect>{candidates.length === 0 && <p className="mt-2 text-xs text-amber-600">{translate('没有可切换的模型连接（当前路由已使用全部可用模型连接）。请先添加新的模型连接。')}</p>}</div>
+    <div><Label>{translate('目标模型连接 *')}</Label><NativeSelect aria-label={translate('目标模型连接')} disabled={pending} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" value={selected} onChange={(event) => setSelected(event.target.value)}><option value="">{translate('选择模型连接...')}</option>{candidates.map((provider) => <option key={provider.name} value={provider.name}>{translate('{name}（{provider}，{count} 个 API Key）', { name: provider.name, provider: translate(PROVIDER_TYPES.find(type => type.value === provider.type)?.label ?? provider.type), count: provider.tokenCount })}</option>)}</NativeSelect>{candidates.length === 0 && <p className="mt-2 text-xs text-amber-600">{translate('没有可切换的模型连接（当前路由已使用全部可用模型连接）。请先添加新的模型连接。')}</p>}</div>
     <FormErrors errors={errors} />
   </div><DialogFooter><Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>{translate('取消')}</Button><Button disabled={pending || !selected} onClick={submit}>{pending && <Loader2 className="mr-1 size-4 animate-spin" />}{translate('切换并保存')}</Button></DialogFooter></DialogContent></Dialog>;
 }

@@ -147,7 +147,7 @@ export function AuditSection() {
   const { data, isLoading, isFetching, refetch } = useAuditEvents(query);
   const filtered = (data?.events ?? []).filter(event => [event.actor, event.entity_name, event.action, event.details].some(value => value?.toLowerCase().includes(search.toLowerCase())));
   const pagination = useListPagination(filtered, 20, `${entityType}:${search}`);
-  const entityLabel = (type: string) => ENTITY_OPTIONS.find(option => option.id === type)?.label || type;
+  const entityLabel = (type: string) => translate(ENTITY_OPTIONS.find(option => option.id === type)?.label ?? type);
 
   useEffect(() => {
     const applyEntityParam = () => {
@@ -161,15 +161,15 @@ export function AuditSection() {
   }, []);
 
   const scopeNote = data?.scope === 'team'
-    ? `你的视图限定在团队「${data.team ?? '?'}」，展示已记录的操作。`
-    : data?.scope === 'self' ? '视图限定为你本人执行的操作。' : '查看已接入的操作记录，当前最多读取最近 200 条。';
+    ? translate('你的视图限定在团队「{team}」，展示已记录的操作。', { team: data.team ?? '?' })
+    : data?.scope === 'self' ? translate('视图限定为你本人执行的操作。') : translate('查看已接入的操作记录，当前最多读取最近 200 条。');
   return <div className="space-y-4">
     <SectionHeader title={translate('操作审计')} onRefresh={() => void refetch()} isRefreshing={isFetching}
       actions={data?.source && <Badge variant="outline">{translate('数据源：')}{data.source === 'controller' ? 'Controller' : translate('本地日志')}</Badge>}
       meta={<div className="flex min-w-0 flex-wrap items-center gap-3">
       <Input aria-label={translate('搜索审计记录')} placeholder={translate('搜索操作者、资源或操作…')} value={search} onChange={event => setSearch(event.target.value)} className="h-9 w-72 max-w-full" />
       <NativeSelect aria-label={translate('资源类型')} value={entityType} onChange={event => setEntityType(event.target.value as EntityFilter)} className="h-9 rounded-md border border-input bg-background px-3 text-sm">
-        {ENTITY_OPTIONS.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+        {ENTITY_OPTIONS.map(option => <option key={option.id} value={option.id}>{translate(option.label)}</option>)}
       </NativeSelect>
       </div>} />
     {data?.scope && data.scope !== 'all' && <p className="text-xs text-muted-foreground">{scopeNote}</p>}

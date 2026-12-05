@@ -74,7 +74,7 @@ function SetupForm({ manager, returnTo }: { manager: string; returnTo: string })
             if (next === 'existing') setModel(selection.options.find((option) => option.binding?.available)?.alias ?? '');
             else { const selected = PRESETS[next as keyof typeof PRESETS]; setBaseUrl(selected.url); setModel(selected.model); }
           }}>
-            {Object.entries(PRESETS).map(([value, item]) => <option key={value} value={value}>{item.label}</option>)}
+            {Object.entries(PRESETS).map(([value, item]) => <option key={value} value={value}>{translate(item.label)}</option>)}
             {selection.options.some((option) => option.binding?.available) && <option value="existing">{translate('使用已配置的模型')}</option>}
           </NativeSelect>
         </div>
@@ -88,8 +88,8 @@ function SetupForm({ manager, returnTo }: { manager: string; returnTo: string })
           {preset === 'custom' && <div className="space-y-2"><Label htmlFor="setup-base-url">{translate('服务地址（Base URL）')}</Label><Input id="setup-base-url" placeholder="https://example.com/v1" value={baseUrl} disabled={pending} onChange={(event) => setBaseUrl(event.target.value)} /></div>}
         </>}
       </div>
-      {pending && <p role="status" className="text-sm text-muted-foreground">{progress}</p>}
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {pending && <p role="status" className="text-sm text-muted-foreground">{translate(progress)}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{translate(error)}</p>}
       <div className="flex gap-2"><Button disabled={pending || !model.trim() || (!existing && (!baseUrl.trim() || !apiKey.trim()))} onClick={submit}>{pending ? translate('配置中…') : translate('保存并开始对话')}</Button><Button variant="outline" disabled={pending} onClick={finish}>{translate('返回对话')}</Button></div>
     </CardContent>
   </Card>;
