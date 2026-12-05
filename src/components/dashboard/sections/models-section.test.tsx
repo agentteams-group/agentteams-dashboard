@@ -444,9 +444,11 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
   });
 
   it.each(['draft', 'saved'])('approves a blocked host and retries the %s test in place with the same model and credential selection', async mode => {
+    const isProbe = (url: string) => /\/models\/probe\/?$/.test(String(url));
     let probeCount = 0;
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (String(url).includes('probe-policy')) return Response.json({ allowedHosts: init?.method === 'PUT' ? ['existing.local', '172.16.50.89'] : ['existing.local'], allowPrivateNetwork: false, revision: init?.method === 'PUT' ? '2' : '1', source: 'persistent' });
+      if (!isProbe(url)) return Response.json({});
       probeCount++;
       return Response.json(probeCount === 1 ? { success: false, code: 'model_probe_host_not_allowed', blockedHost: '172.16.50.89', message: 'blocked' } : { success: true, message: 'approved model replied' });
     });
@@ -463,10 +465,12 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
       fireEvent.click(screen.getByRole('button', { name: '开始测试' }));
     }
     await screen.findByText('加入内网白名单？');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const beforeApproval = fetchMock.mock.calls;
+    expect(beforeApproval.filter(([url]) => isProbe(url))).toHaveLength(1);
+    expect(beforeApproval.some(([, init]) => init?.method === 'PUT')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: '加入并重试' }));
     await screen.findByText('连接测试成功，可以正常使用');
-    const probes = fetchMock.mock.calls.filter(([url]) => !String(url).includes('probe-policy'));
+    const probes = fetchMock.mock.calls.filter(([url]) => isProbe(url));
     expect(probes).toHaveLength(2); expect(probes[0][1]?.body).toBe(probes[1][1]?.body);
     if (mode === 'draft') {
       expect((screen.getByLabelText('连接名称 *') as HTMLInputElement).value).toBe('unsaved-connection');
