@@ -1,11 +1,13 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, useEffect, useCallback } from 'react';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { WifiOff, Settings, RefreshCw, Clock, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 export function ConnectionBanner() {
+  const { t } = useDashboardLocale();
   const {
     isConnected,
     isChecking,
@@ -45,16 +47,16 @@ export function ConnectionBanner() {
   if (isConnected) return null;
 
   return (
-    <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-2 flex items-center justify-between gap-2">
-      <div className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400 min-w-0">
-        <WifiOff className="w-4 h-4 shrink-0" />
-        <span className="font-medium shrink-0">未连接到 AgentTeams Controller</span>
-        <span className="text-amber-500/70 truncate text-xs">({controllerUrl})</span>
-        {connectionError && (
-          <span className="text-amber-500/70 text-xs shrink-0">- {connectionError}</span>
-        )}
+    <div className="flex flex-col gap-2 border-b border-amber-500/20 bg-amber-500/10 px-4 py-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-start gap-2 text-sm text-amber-600 dark:text-amber-400">
+        <WifiOff className="mt-0.5 size-4 shrink-0" />
+        <div className="min-w-0">
+          <span className="font-medium">{t('未连接到 AgentTeams Controller')}</span>
+          {controllerUrl && <span className="ml-1 break-all text-xs">({controllerUrl})</span>}
+          {connectionError && <p className="break-words text-xs">{t(connectionError)}</p>}
+        </div>
       </div>
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
         {/* Auto-reconnect indicator */}
         {autoReconnect && !isChecking && countdown > 0 && (
           <div className="flex items-center gap-1.5 text-xs text-amber-500/80">
@@ -65,7 +67,7 @@ export function ConnectionBanner() {
         {isChecking && (
           <div className="flex items-center gap-1.5 text-xs text-amber-500/80">
             <Loader2 className="w-3 h-3 animate-spin" />
-            <span>连接中...</span>
+            <span>{t('连接中...')}</span>
           </div>
         )}
         <Button
@@ -76,11 +78,11 @@ export function ConnectionBanner() {
           className="h-7 text-xs border-amber-500/30 text-amber-600 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300"
         >
           <RefreshCw className={`w-3 h-3 mr-1 ${isChecking ? 'animate-spin' : ''}`} />
-          重试
+          {t('重试')}
         </Button>
         <Button variant="outline" size="sm" onClick={openSettings} className="h-7 text-xs">
           <Settings className="w-3 h-3 mr-1" />
-          设置
+          {t('设置')}
         </Button>
       </div>
     </div>

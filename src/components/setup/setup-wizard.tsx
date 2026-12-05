@@ -1,5 +1,7 @@
 'use client';
 
+import { LocaleSelect } from '@/components/dashboard/locale-select';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Check, ChevronRight, KeyRound, Loader2, Sparkles } from 'lucide-react';
 import { apiUrl } from '@/lib/api-base';
@@ -26,6 +28,7 @@ const providers = [
 ];
 
 export function SetupWizard({ onComplete }: SetupWizardProps) {
+  const { t } = useDashboardLocale();
   const [step, setStep] = useState(1);
   const [provider, setProvider] = useState('qwen');
   const [apiKey, setApiKey] = useState('');
@@ -57,13 +60,13 @@ export function SetupWizard({ onComplete }: SetupWizardProps) {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        throw new Error(data.error || `保存失败 (HTTP ${res.status})`);
+        throw new Error(data.error || `${t('保存失败')} (HTTP ${res.status})`);
       }
 
       setStep(3);
       onComplete?.();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : '保存失败');
+      setError(err instanceof Error ? err.message : t('保存失败'));
     } finally {
       setIsSaving(false);
     }
@@ -78,16 +81,17 @@ export function SetupWizard({ onComplete }: SetupWizardProps) {
               <Sparkles className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <CardTitle className="text-lg">首次启动配置</CardTitle>
-              <CardDescription>配置大模型 API 以启用 AI 能力</CardDescription>
+              <CardTitle className="text-lg">{t('首次启动配置')}</CardTitle>
+              <CardDescription>{t('配置大模型 API 以启用 AI 能力')}</CardDescription>
             </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
+          <LocaleSelect />
           {step === 1 && (
             <>
               <div className="space-y-2">
-                <Label>模型提供商</Label>
+                <Label>{t('模型提供商')}</Label>
                 <Select value={provider} onValueChange={setProvider}>
                   <SelectTrigger>
                     <SelectValue />
@@ -95,7 +99,7 @@ export function SetupWizard({ onComplete }: SetupWizardProps) {
                   <SelectContent>
                     {providers.map((p) => (
                       <SelectItem key={p.value} value={p.value}>
-                        {p.label}
+                        {t(p.label)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -116,7 +120,7 @@ export function SetupWizard({ onComplete }: SetupWizardProps) {
               </div>
               {selectedProvider.showBaseUrl && (
                 <div className="space-y-2">
-                  <Label htmlFor="setup-base-url">Base URL（可选）</Label>
+                  <Label htmlFor="setup-base-url">{t('Base URL（可选）')}</Label>
                   <Input
                     id="setup-base-url"
                     placeholder="https://api.openai.com/v1"
@@ -138,11 +142,11 @@ export function SetupWizard({ onComplete }: SetupWizardProps) {
                 {isSaving ? (
                   <>
                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    保存中...
+                    {t('保存中...')}
                   </>
                 ) : (
                   <>
-                    下一步
+                    {t('下一步')}
                     <ChevronRight className="w-4 h-4 ml-2" />
                   </>
                 )}
@@ -156,11 +160,11 @@ export function SetupWizard({ onComplete }: SetupWizardProps) {
                 <Check className="w-6 h-6 text-green-500" />
               </div>
               <div>
-                <p className="font-medium">配置完成</p>
-                <p className="text-sm text-muted-foreground">刷新页面后进入 Dashboard</p>
+                <p className="font-medium">{t('配置完成')}</p>
+                <p className="text-sm text-muted-foreground">{t('刷新页面后进入 Dashboard')}</p>
               </div>
               <Button onClick={() => window.location.reload()} className="w-full">
-                进入 Dashboard
+                {t('进入 Dashboard')}
               </Button>
             </div>
           )}

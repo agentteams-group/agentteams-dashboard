@@ -1,5 +1,7 @@
 'use client';
 
+import { LocaleSelect } from './locale-select';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { apiUrl } from '@/lib/api-base';
@@ -51,6 +53,7 @@ const DEFAULT_URL =
   '';
 
 export function SettingsDialog() {
+  const { locale, t } = useDashboardLocale();
   const {
     controllerUrl,
     setControllerUrl,
@@ -130,14 +133,14 @@ export function SettingsDialog() {
         if (text.trim() === 'ok') {
           setTestResult({ success: true, latency, error: null, timestamp: Date.now() });
         } else {
-          setTestResult({ success: false, latency, error: '响应异常', timestamp: Date.now() });
+          setTestResult({ success: false, latency, error: t('响应异常'), timestamp: Date.now() });
         }
       } else {
         setTestResult({ success: false, latency, error: `HTTP ${res.status}`, timestamp: Date.now() });
       }
     } catch (err) {
       const latency = Math.round(performance.now() - start);
-      const message = err instanceof Error ? err.message : '连接失败';
+      const message = err instanceof Error ? err.message : t('连接失败');
       setTestResult({ success: false, latency, error: message, timestamp: Date.now() });
     } finally {
       setIsTesting(false);
@@ -153,7 +156,7 @@ export function SettingsDialog() {
     <Dialog open={settingsOpen} onOpenChange={handleOpen}>
       <DialogContent className="flex h-[85dvh] flex-col overflow-hidden sm:max-w-2xl">
         <DialogHeader className="shrink-0">
-          <DialogTitle>设置</DialogTitle>
+          <DialogTitle>{t('设置')}</DialogTitle>
         </DialogHeader>
 
         <Tabs
@@ -161,34 +164,35 @@ export function SettingsDialog() {
           className="min-h-0 w-full flex-1 overflow-hidden [&>[data-slot=tabs-content]]:min-h-0 [&>[data-slot=tabs-content]]:overflow-y-auto [&>[data-slot=tabs-content]]:overscroll-contain [&>[data-slot=tabs-content]]:[scrollbar-gutter:stable]"
         >
           <TabsList className="h-auto w-full shrink-0 flex-wrap justify-start gap-1 sm:h-auto [&_[data-slot=tabs-trigger]]:h-9">
-            <TabsTrigger value="management">管理</TabsTrigger>
-            <TabsTrigger value="connection">连接</TabsTrigger>
-            <TabsTrigger value="chat">聊天</TabsTrigger>
+            <TabsTrigger value="management">{t('管理')}</TabsTrigger>
+            <TabsTrigger value="connection">{t('连接')}</TabsTrigger>
+            <TabsTrigger value="chat">{t('聊天')}</TabsTrigger>
             {isStateless && (
               <TabsTrigger value="client">
                 <Cpu className="w-3.5 h-3.5 mr-1" />
-                客户端
+                {t('客户端')}
               </TabsTrigger>
             )}
             <TabsTrigger value="backends">
               <Server className="w-3.5 h-3.5 mr-1" />
-              后端
+              {t('后端')}
             </TabsTrigger>
             <TabsTrigger value="theme">
               <Palette className="w-3.5 h-3.5 mr-1" />
-              外观
+              {t('外观')}
             </TabsTrigger>
             <TabsTrigger value="plugins">
               <Puzzle className="w-3.5 h-3.5 mr-1" />
-              插件
+              {t('插件')}
             </TabsTrigger>
             <TabsTrigger value="updates">
               <History className="w-3.5 h-3.5 mr-1" />
-              更新
+              {t('更新')}
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="management" className="py-4">
+            <div className="mb-5"><LocaleSelect /></div>
             <ManagementTab />
           </TabsContent>
 
@@ -213,38 +217,38 @@ export function SettingsDialog() {
                 field is hidden for them instead of silently mis-tested. */}
             {isL1 ? (
               <div className="space-y-2">
-                <Label htmlFor="controller-url">Controller 地址</Label>
+                <Label htmlFor="controller-url">{t('Controller 地址')}</Label>
                 <div className="flex gap-2">
                   <Input
                     id="controller-url"
                     value={tempUrl}
                     onChange={(e) => { setTempUrl(e.target.value); setTestResult(null); }}
-                    placeholder="留空以使用服务端配置 (AGENTTEAMS_CONTROLLER_URL)"
+                    placeholder={t('留空以使用服务端配置 (AGENTTEAMS_CONTROLLER_URL)')}
                     className="flex-1"
                   />
-                  <Button variant="outline" size="icon" onClick={handleReset} title="重置为默认">
+                  <Button variant="outline" size="icon" onClick={handleReset} title={t('重置为默认')}>
                     <RotateCcw className="w-4 h-4" />
                   </Button>
                 </div>
               </div>
             ) : (
               <p className="text-xs text-muted-foreground">
-                后端地址由管理员（L1）在「后端」页统一配置；当前身份不支持按请求覆盖 Controller 地址。
+                {t('后端地址由管理员（L1）在「后端」页统一配置；当前身份不支持按请求覆盖 Controller 地址。')}
               </p>
             )}
 
             {/* Connection Status */}
             <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">连接状态：</span>
+              <span className="text-sm text-muted-foreground">{t('连接状态：')}</span>
               {isConnected ? (
                 <Badge variant="default" className="gap-1">
                   <Wifi className="w-3 h-3" />
-                  已连接
+                  {t('已连接')}
                 </Badge>
               ) : (
                 <Badge variant="destructive" className="gap-1">
                   <WifiOff className="w-3 h-3" />
-                  未连接
+                  {t('未连接')}
                 </Badge>
               )}
               {isChecking && (
@@ -259,7 +263,7 @@ export function SettingsDialog() {
             {/* Connection Latency */}
             {isConnected && connectionLatency !== null && (
               <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">连接延迟：</span>
+                <span className="text-sm text-muted-foreground">{t('连接延迟：')}</span>
                 <Badge variant="outline" className="text-xs">
                   {connectionLatency}ms
                 </Badge>
@@ -271,7 +275,7 @@ export function SettingsDialog() {
               <div className="flex items-center gap-2">
                 <Clock className="w-3.5 h-3.5 text-muted-foreground" />
                 <span className="text-xs text-muted-foreground">
-                  上次连接: {new Date(lastConnectedAt).toLocaleTimeString('zh-CN')}
+                  {t('上次连接:')}{' '}{new Date(lastConnectedAt).toLocaleTimeString(locale)}
                 </span>
               </div>
             )}
@@ -290,7 +294,7 @@ export function SettingsDialog() {
                 />
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  {isConnected ? '未从基础设施 API 获取到 Homeserver 地址' : '连接 Controller 后自动获取'}
+                  {isConnected ? t('未从基础设施 API 获取到 Homeserver 地址') : t('连接 Controller 后自动获取')}
                 </p>
               )}
             </div>
@@ -298,8 +302,8 @@ export function SettingsDialog() {
             {/* Auto Reconnect */}
             <div className="flex items-center justify-between">
               <div>
-                <Label>自动重连</Label>
-                <p className="text-xs text-muted-foreground">断开连接时自动尝试重连（全局生效）</p>
+                <Label>{t('自动重连')}</Label>
+                <p className="text-xs text-muted-foreground">{t('断开连接时自动尝试重连（全局生效）')}</p>
               </div>
               <Switch
                 checked={autoReconnect}
@@ -310,7 +314,7 @@ export function SettingsDialog() {
             {/* Reconnect Interval */}
             {autoReconnect && (
               <div className="space-y-2 pl-1">
-                <Label className="text-xs text-muted-foreground">重连间隔 (秒)</Label>
+                <Label className="text-xs text-muted-foreground">{t('重连间隔 (秒)')}</Label>
                 <Input
                   type="number"
                   min={5}
@@ -333,7 +337,7 @@ export function SettingsDialog() {
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
                   <History className="w-3.5 h-3.5 text-muted-foreground" />
-                  <Label className="text-sm">连接历史</Label>
+                  <Label className="text-sm">{t('连接历史')}</Label>
                 </div>
                 <div className="space-y-1.5 max-h-48 overflow-y-auto">
                   {connectionHistory.map((attempt, i) => (
@@ -347,7 +351,7 @@ export function SettingsDialog() {
                         }`}
                       />
                       <span className="text-muted-foreground shrink-0">
-                        {new Date(attempt.timestamp).toLocaleTimeString('zh-CN')}
+                        {new Date(attempt.timestamp).toLocaleTimeString(locale)}
                       </span>
                       <span className="truncate flex-1">{attempt.url}</span>
                       {attempt.latency !== null && (
@@ -388,12 +392,12 @@ export function SettingsDialog() {
             {testResult.success ? (
               <Badge variant="default" className="gap-1">
                 <Wifi className="w-3 h-3" />
-                测试成功
+                {t('测试成功')}
               </Badge>
             ) : (
               <Badge variant="destructive" className="gap-1">
                 <WifiOff className="w-3 h-3" />
-                测试失败
+                {t('测试失败')}
               </Badge>
             )}
             {testResult.latency !== null && (
@@ -404,7 +408,7 @@ export function SettingsDialog() {
             <p className="text-xs text-destructive">{testResult.error}</p>
           )}
           <p className="text-xs text-muted-foreground">
-            测试地址: {tempUrl} · {new Date(testResult.timestamp).toLocaleTimeString('zh-CN')}
+            {t('测试地址:')}{' '}{tempUrl} · {new Date(testResult.timestamp).toLocaleTimeString(locale)}
           </p>
         </div>
       )}
@@ -416,9 +420,9 @@ export function SettingsDialog() {
             ) : (
               <Wifi className="w-4 h-4 mr-1" />
             )}
-            测试连接
+            {t('测试连接')}
           </Button>
-          <Button onClick={handleSave}>保存</Button>
+          <Button onClick={handleSave}>{t('保存')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

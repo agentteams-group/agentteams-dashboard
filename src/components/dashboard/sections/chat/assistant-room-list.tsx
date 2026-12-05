@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Bot, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { canOpenConversation, LEADER_ACCESS_LABELS } from './agent-conversations';
@@ -8,9 +9,10 @@ import type { RoomInfo } from './room-info';
 export function AssistantRoomList({ rooms, selectedRoomId, onSelectRoom }: {
   rooms: RoomInfo[]; selectedRoomId: string | null; onSelectRoom: (_roomId: string) => void;
 }) {
+  const { t } = useDashboardLocale();
   const groups = [
-    { label: 'AgentTeams助手', role: 'operations', empty: '当前账号没有可用的 AgentTeams助手私聊。' },
-    { label: '团队助手', role: 'leader', empty: '团队助手仅对你担任 Team Admin 的团队开放。' },
+    { label: t('AgentTeams助手'), role: 'operations', empty: t('当前账号没有可用的 AgentTeams助手私聊。') },
+    { label: t('团队助手'), role: 'leader', empty: t('团队助手仅对你担任 Team Admin 的团队开放。') },
   ];
   return <div className="max-h-[min(480px,65dvh)] space-y-3 overflow-y-auto p-2">
     {groups.map(group => {

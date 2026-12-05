@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo } from 'react';
 import {
   navItems,
@@ -39,10 +40,11 @@ export function useNavSections(
   userLevel: number,
   classicNavigation: boolean
 ): NavAreaSection[] {
+  const { t } = useDashboardLocale();
   return useMemo(() => {
     const visible = navItems.filter((item) =>
       isNavItemVisible(item, mode, taskBoardVisible, userLevel)
-    );
+    ).map(item => ({ ...item, label: t(item.label) }));
 
     if (classicNavigation) {
       return [
@@ -52,7 +54,7 @@ export function useNavSections(
           groups: legacyNavGroups
             .map((group) => ({
               key: `legacy-${group.id}`,
-              label: group.label,
+              label: t(group.label),
               items: visible.filter((item) => item.legacyGroup === group.id),
             }))
             .filter((group) => group.items.length > 0),
@@ -65,17 +67,17 @@ export function useNavSections(
 
     return navAreas.map((area) => ({
       key: area.id,
-      label: area.label,
+      label: t(area.label),
       groups: navGroups
         .filter((group) => group.area === area.id)
         .map((group) => ({
           key: `${area.id}-${group.id}`,
-          label: group.label,
+          label: t(group.label),
           items: workbenchVisible.filter(
             (item) => item.area === (area.id as NavArea) && item.group === group.id
           ),
         }))
         .filter((group) => group.items.length > 0),
     }));
-  }, [mode, taskBoardVisible, userLevel, classicNavigation]);
+  }, [mode, taskBoardVisible, userLevel, classicNavigation, t]);
 }

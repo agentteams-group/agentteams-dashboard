@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Activity, AlertTriangle, ChevronUp, CircleCheck, CircleX, Clock, Eye, Loader2, MessageSquareReply, RotateCcw } from 'lucide-react';
@@ -129,9 +130,10 @@ export const DAG_NODE_FILL: Record<string, DagNodeColor> = {
 };
 
 export function StatusBadge({ status, progress }: { status: TaskStatus; progress?: { total: number; completed: number } }) {
+  const { t } = useDashboardLocale();
   const cfg = TASK_STATUS_COLUMNS.find((c) => c.key === status);
   if (!cfg) {
-    return <Badge variant="outline" className="text-xs">未知</Badge>;
+    return <Badge variant="outline" className="text-xs">{t('未知')}</Badge>;
   }
   const reviewing = awaitsLeaderReview(status, progress);
   const Icon = reviewing ? Eye : cfg.icon;
@@ -139,16 +141,17 @@ export function StatusBadge({ status, progress }: { status: TaskStatus; progress
   return (
     <Badge variant="outline" className="text-xs gap-1.5" style={{ color: presentation.color, borderColor: `color-mix(in srgb, ${presentation.color} 25%, transparent)`, backgroundColor: `color-mix(in srgb, ${presentation.color} 9%, transparent)` }}>
       <Icon className={`h-3 w-3 ${status === 'in_progress' && !reviewing ? 'motion-safe:animate-spin' : ''}`} />
-      {presentation.label}
+      {t(presentation.label)}
     </Badge>
   );
 }
 
 export function OutcomeBadge({ outcome }: { outcome: BoardTask['outcome'] }) {
+  const { t } = useDashboardLocale();
   if (!outcome) return null;
   return (
     <Badge className={`text-xs border ${OUTCOME_COLOR[outcome]}`}>
-      {OUTCOME_LABEL[outcome]}
+      {t(OUTCOME_LABEL[outcome])}
     </Badge>
   );
 }
@@ -166,6 +169,7 @@ export function TaskTraceLink({ task, teamId = task.teamId }: { task: BoardTask;
 }
 
 export function TaskRoomActions({ task, tasks = [], compact = false }: { task: BoardTask; tasks?: BoardTask[]; compact?: boolean }) {
+  const { t } = useDashboardLocale();
   const queryClient = useQueryClient();
   const children = subtasksOf(task, tasks);
   const projectSummary = task.kind === 'project-summary';
@@ -180,7 +184,7 @@ export function TaskRoomActions({ task, tasks = [], compact = false }: { task: B
   ].filter(item => item.executionRoomId || item.status !== 'pending');
 
   return <TaskCollaborationActions task={task} tasks={tasks} compact={compact}>
-      {task.roomId && <Button variant="ghost" size={compact ? 'icon' : 'sm'} className={compact ? 'size-8 text-muted-foreground' : 'text-xs text-muted-foreground'} aria-label="查看来源会话" title="查看来源会话" onKeyDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); openChatRoom(task.roomId); }}><MessageSquareReply className="size-3.5" />{!compact && '查看来源会话'}</Button>}
+      {task.roomId && <Button variant="ghost" size={compact ? 'icon' : 'sm'} className={compact ? 'size-8 text-muted-foreground' : 'text-xs text-muted-foreground'} aria-label={t('查看来源会话')} title={t('查看来源会话')} onKeyDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); openChatRoom(task.roomId); }}><MessageSquareReply className="size-3.5" />{!compact && t('查看来源会话')}</Button>}
       {compact && <TaskTraceLink task={task} />}
       {cancelTarget && <TaskCancelAction key={task.runId} title={task.title} target={cancelTarget} compact={compact} projectSummary={projectSummary} />}
       {executionTasks.length > 0 && <TaskArchiveAction title={task.title} active={task.status === 'in_progress' || children.some(child => child.status === 'in_progress')} resolveRooms={async () => {
@@ -268,8 +272,9 @@ export function taskSummaryText(value?: string) {
 }
 
 export function SubtaskProgress({ task, tasks }: { task: BoardTask; tasks: BoardTask[] }) {
+  const { t } = useDashboardLocale();
   const progress = subtaskProgress(task, tasks);
-  return progress.total > 0 ? <div aria-label="子任务进度" className="space-y-1.5 text-xs text-muted-foreground"><p>子任务 {progress.completed}/{progress.total} 已完成 <span className="float-right tabular-nums">{progress.percent}%</span></p><Progress value={progress.percent} aria-label="子任务完成百分比" aria-valuenow={progress.percent} className={`h-1.5 bg-muted ${progress.completed === progress.total ? '[&_[data-slot=progress-indicator]]:bg-status-done' : '[&_[data-slot=progress-indicator]]:bg-status-running'}`} /></div> : null;
+  return progress.total > 0 ? <div aria-label={t('子任务进度')} className="space-y-1.5 text-xs text-muted-foreground"><p>{t('子任务 {completed}/{total} 已完成', progress)}{' '} <span className="float-right tabular-nums">{progress.percent}%</span></p><Progress value={progress.percent} aria-label={t('子任务完成百分比')} aria-valuenow={progress.percent} className={`h-1.5 bg-muted ${progress.completed === progress.total ? '[&_[data-slot=progress-indicator]]:bg-status-done' : '[&_[data-slot=progress-indicator]]:bg-status-running'}`} /></div> : null;
 }
 
 export function TaskDetailSheet({ task, tasks, onSelectTask, teamId, onClose, onOpenProject, restoreFocus }: {

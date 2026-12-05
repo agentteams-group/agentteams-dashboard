@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUp } from 'lucide-react';
@@ -52,6 +53,7 @@ export function useHomeAssistant(managers: ManagerResponse[] | undefined, teams:
 type Assistant = NonNullable<ReturnType<typeof useHomeAssistant>>;
 
 export function HomeAssistantComposer({ assistant }: { assistant: Assistant }) {
+  const { t } = useDashboardLocale();
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(false);
@@ -95,9 +97,9 @@ export function HomeAssistantComposer({ assistant }: { assistant: Assistant }) {
   return <form className={styles.composer} onSubmit={event => { event.preventDefault(); void send(); }} aria-busy={sending}>
     <div className={styles.composerRow}>
       <input className={styles.composerInput} value={draft} onChange={event => setDraft(event.target.value)} readOnly={sending}
-        placeholder="想和 AgentTeams 助手聊什么？" aria-label="向 AgentTeams助手输入指令" />
-      <button type="submit" className={styles.composerSend} disabled={sending || !draft.trim()} aria-label="发送指令"><ArrowUp className="size-4" /></button>
+        placeholder={t('想和 AgentTeams 助手聊什么？')} aria-label={t('向 AgentTeams助手输入指令')} />
+      <button type="submit" className={styles.composerSend} disabled={sending || !draft.trim()} aria-label={t('发送指令')}><ArrowUp className="size-4" /></button>
     </div>
-    {error && <p role="alert" className="text-sm text-destructive">未确认发送成功，内容已保留。请稍后重试。</p>}
+    {error && <p role="alert" className="text-sm text-destructive">{t('未确认发送成功，内容已保留。请稍后重试。')}</p>}
   </form>;
 }

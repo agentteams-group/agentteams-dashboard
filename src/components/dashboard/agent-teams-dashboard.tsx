@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, useEffect, useRef, useCallback, useMemo, Suspense, lazy } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -124,6 +125,7 @@ export const pageDescriptions: Record<string, string> = {
 };
 
 export function AgentTeamsDashboard() {
+  const { t } = useDashboardLocale();
   useCompositionTracking();
   const queryClient = useQueryClient();
   const { activeSection, setActiveSection } = useActiveSection();
@@ -282,14 +284,14 @@ export function AgentTeamsDashboard() {
     );
   }, [activeSection, pluginRoutes]);
   const activeLabel = isPluginSection
-    ? activePluginRoute?.contribution.title ?? '插件页面'
-    : activeItem?.label || '总览';
+    ? activePluginRoute?.contribution.title ?? t('插件页面')
+    : t(activeItem?.label || '总览');
   const activeMenu = workspaceMenuFor(activeSection);
   const pageDescription = taskCollaboration && activeSection === 'chat'
-    ? '跟进任务协作、执行进展与交付内容。'
-    : pageDescriptions[activeSection] ?? (isPluginSection
-      ? (activePluginRoute?.contribution.description?.trim() || '此页面由已启用的工作区插件提供。')
-      : pageDescriptions.overview);
+    ? t('跟进任务协作、执行进展与交付内容。')
+    : (pageDescriptions[activeSection] && t(pageDescriptions[activeSection])) ?? (isPluginSection
+      ? (activePluginRoute?.contribution.description?.trim() || t('此页面由已启用的工作区插件提供。'))
+      : t(pageDescriptions.overview));
 
   const workerCount = workers?.length ?? 0;
   const humanCount = useMemo(() => humans?.filter(isManagedHuman).length ?? 0, [humans]);
@@ -392,7 +394,7 @@ export function AgentTeamsDashboard() {
           <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-background pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
             <DashboardHeader
               pageLabel={activeLabel}
-              groupLabel={activeMenu?.label}
+              groupLabel={activeMenu && t(activeMenu.label)}
               isConnected={isConnected}
               workerCount={workerCount}
               teamCount={teamCount}

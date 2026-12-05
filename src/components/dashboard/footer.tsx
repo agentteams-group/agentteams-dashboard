@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Wifi, WifiOff, Activity, Globe, Clock, RefreshCw, MessageSquare } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 
@@ -26,6 +27,7 @@ export function DashboardFooter({
   matrixLoggedIn,
   matrixSyncing,
 }: DashboardFooterProps) {
+  const { t } = useDashboardLocale();
   return (
     <footer className="flex h-8 shrink-0 items-center gap-3 whitespace-nowrap border-t border-border bg-card px-4 text-xs text-muted-foreground">
       <div className="flex shrink-0 items-center gap-1.5">
@@ -34,7 +36,7 @@ export function DashboardFooter({
         ) : (
           <WifiOff className="w-3 h-3 text-amber-500" />
         )}
-        <span>{isConnected ? '已连接' : '未连接'}</span>
+        <span>{isConnected ? t('已连接') : t('未连接')}</span>
         {isConnected && connectionLatency != null && (
           <>
             <Separator orientation="vertical" className="h-3" />
@@ -54,12 +56,12 @@ export function DashboardFooter({
         </div>
       </>}
       <Separator orientation="vertical" className="hidden h-3 md:block" />
-      <div className="hidden items-center gap-1 md:flex" title="上次刷新">
+      <div className="hidden items-center gap-1 md:flex" title={t('上次刷新')}>
         <Clock className="size-3" />
         <span>{lastRefreshText}</span>
       </div>
       <Separator orientation="vertical" className="hidden h-3 md:block" />
-      <div className="hidden items-center gap-1 md:flex" title="重连间隔">
+      <div className="hidden items-center gap-1 md:flex" title={t('重连间隔')}>
         <RefreshCw className="size-3" />
         <span>{reconnectInterval / 1000}s</span>
       </div>
@@ -71,9 +73,9 @@ export function DashboardFooter({
         <span>
           {matrixLoggedIn
             ? matrixSyncing
-              ? '消息同步中'
-              : '对话已连接'
-            : '对话未连接'}
+              ? t('消息同步中')
+              : t('对话已连接')
+            : t('对话未连接')}
         </span>
         {matrixLoggedIn && (
           <span className={`w-1.5 h-1.5 rounded-full ${matrixSyncing ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`} />

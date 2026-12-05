@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useRef, useEffect, useState, useMemo } from 'react';
 import Image from 'next/image';
 import type { RefObject } from 'react';
@@ -94,6 +95,7 @@ export function DashboardHeader({
   managers,
   humans,
 }: DashboardHeaderProps) {
+  const { locale, t } = useDashboardLocale();
   const { resolvedTheme, setTheme, locked: themeLocked } = useTheme();
   const internalRef = useRef<HTMLInputElement>(null);
   const searchInputRef = externalRef ?? internalRef;
@@ -127,7 +129,7 @@ export function DashboardHeader({
     });
   };
 
-  const levelLabel = userLevel === 3 ? '管理员' : userLevel === 2 ? '团队成员' : '观察者';
+  const levelLabel = userLevel === 3 ? t('管理员') : userLevel === 2 ? t('团队成员') : t('观察者');
 
   const visibleActions = useMemo(
     () => actions.filter((action) => isCreateActionVisible(action, mode, undefined, userLevel)),
@@ -140,7 +142,7 @@ export function DashboardHeader({
     const index = order.indexOf(resolvedTheme.id);
     setTheme(order[(index + 1) % order.length]);
   };
-  const themeLabel = resolvedTheme.nameZh || resolvedTheme.name;
+  const themeLabel = locale === 'en' ? resolvedTheme.name : resolvedTheme.nameZh || resolvedTheme.name;
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -177,15 +179,15 @@ export function DashboardHeader({
         size="icon"
         className="md:hidden"
         onClick={onOpenMobileMenu}
-        aria-label="打开导航菜单"
+        aria-label={t('打开导航菜单')}
       >
         <Menu className="w-5 h-5" aria-hidden="true" />
       </Button>
 
-      <nav aria-label="面包屑" className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+      <nav aria-label={t('面包屑')} className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
         <span className="hidden sm:inline">AgentTeams</span><Image src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/agentteams-logo.svg`} alt="AgentTeams" width={20} height={20} className="shrink-0 sm:hidden" /><ChevronRight className="size-3 shrink-0" aria-hidden />
         {groupLabel && groupLabel !== pageLabel && <><span className="hidden sm:inline">{groupLabel}</span><ChevronRight className="hidden size-3 shrink-0 sm:block" aria-hidden /></>}
-        <span aria-current="page" title={pageLabel} className="truncate font-semibold text-foreground">{pageLabel}</span>
+        <span aria-current="page" title={pageLabel === '首页' ? t('首页') : pageLabel} className="truncate font-semibold text-foreground">{pageLabel === '首页' ? t('首页') : pageLabel}</span>
       </nav>
       <div className="workspace-search relative min-w-0" data-open={paletteOpen}
         onPointerEnter={event => { if (isDesktopHover(event)) { setPaletteOpen(true); searchInputRef.current?.focus({ preventScroll: true }); } }}
@@ -198,15 +200,15 @@ export function DashboardHeader({
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input
           ref={searchInputRef}
-          placeholder={paletteOpen ? "搜索页面、任务、技能或工具…" : "搜索工作区"}
-          aria-label="搜索工作区"
+          placeholder={paletteOpen ? t("搜索页面、任务、技能或工具…") : t("搜索工作区")}
+          aria-label={t('搜索工作区')}
           value={query}
           onChange={event => { setQuery(event.target.value); setPaletteOpen(true); }}
           onFocus={() => setPaletteOpen(true)}
           onClick={() => setPaletteOpen(true)}
           className="h-9 rounded-full border-border bg-background pl-9 pr-8 shadow-none"
         />
-        {query && <button type="button" aria-label="清除搜索" title="清除搜索"
+        {query && <button type="button" aria-label={t('清除搜索')} title={t('清除搜索')}
           className="absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
           onMouseDown={event => event.preventDefault()}
           onClick={() => {
@@ -240,13 +242,13 @@ export function DashboardHeader({
       <div className="ml-auto flex items-center gap-1 sm:gap-2">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="h-9 gap-1.5 text-sm" aria-label="创建">
+          <Button variant="outline" size="sm" className="h-9 gap-1.5 text-sm" aria-label={t('创建')}>
             <Zap className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">创建</span>
+            <span className="hidden sm:inline">{t('创建')}</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
-          <DropdownMenuLabel>快速操作</DropdownMenuLabel>
+          <DropdownMenuLabel>{t('快速操作')}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {visibleActions.map((action) => {
             const ActionIcon = action.icon;
@@ -261,7 +263,7 @@ export function DashboardHeader({
                 className="cursor-pointer"
               >
                 <ActionIcon className="w-4 h-4" />
-                {action.label}
+                {t(action.label)}
               </DropdownMenuItem>
             );
           })}
@@ -276,12 +278,12 @@ export function DashboardHeader({
               className="h-9 w-9"
               onClick={onRefreshAll}
               disabled={isRefreshingAll}
-              aria-label="刷新所有数据"
+              aria-label={t('刷新所有数据')}
             >
               <RefreshCw className={`h-4 w-4 ${isRefreshingAll ? 'animate-spin' : ''}`} />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>刷新所有数据</TooltipContent>
+          <TooltipContent>{t('刷新所有数据')}</TooltipContent>
         </Tooltip>
 
         {/* Plugin-contributed toolbar buttons (extension point: toolbar) */}
@@ -300,23 +302,23 @@ export function DashboardHeader({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuLabel>当前账号</DropdownMenuLabel>
+              <DropdownMenuLabel>{t('当前账号')}</DropdownMenuLabel>
               <div className="px-2 py-1.5 text-xs text-muted-foreground">
                 {sessionUser} · {levelLabel}
               </div>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setAvatarOpen(true)}>
                 <ImageIcon className="mr-2 h-4 w-4" />
-                更换我的头像
+                {t('更换我的头像')}
               </DropdownMenuItem>
               {userLevel === 3 && adminPassword.data?.available && adminPassword.data.username === sessionUser &&
                 <DropdownMenuItem onSelect={() => setPasswordOpen(true)}>
                   <KeyRound className="mr-2 h-4 w-4" aria-hidden="true" />
-                  修改管理员密码
+                  {t('修改管理员密码')}
                 </DropdownMenuItem>}
               <DropdownMenuItem onClick={handleLogout} className="text-red-600 dark:text-red-400 focus:text-red-600 dark:focus:text-red-400">
                 <LogOut className="mr-2 h-4 w-4" />
-                退出登录
+                {t('退出登录')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -337,7 +339,7 @@ export function DashboardHeader({
               onClick={cycleTheme}
               disabled={themeLocked}
               className="h-9 w-9"
-              aria-label="切换主题"
+              aria-label={t('切换主题')}
             >
               {resolvedTheme.id === 'high-contrast' ? (
                 <Contrast className="h-4 w-4" />
@@ -348,10 +350,10 @@ export function DashboardHeader({
               )}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>切换主题（当前：{themeLabel}）</TooltipContent>
+          <TooltipContent>{locale === 'en' ? `Switch theme (current: ${themeLabel})` : `切换主题（当前：${themeLabel}）`}</TooltipContent>
         </Tooltip>
 
-        <Button variant="ghost" size="icon" onClick={onOpenSettings} className="h-9 w-9" aria-label="打开设置">
+        <Button variant="ghost" size="icon" onClick={onOpenSettings} className="h-9 w-9" aria-label={t('打开设置')}>
           <Settings className="w-4 h-4" aria-hidden="true" />
         </Button>
       </div>

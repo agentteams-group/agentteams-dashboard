@@ -1,5 +1,7 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
+import { LocaleSelect } from '@/components/dashboard/locale-select';
 import { useEffect, useState } from 'react';
 import { AgentTeamsDashboard } from '@/components/dashboard/agent-teams-dashboard';
 import { LoginPage } from '@/components/auth/login-page';
@@ -34,6 +36,7 @@ type SetupState =
 type PreSetupState = { status: 'loading' } | { status: 'required' } | { status: 'complete' };
 
 export default function Home() {
+  const { t } = useDashboardLocale();
   const [auth, setAuth] = useState<AuthState>({ status: 'loading' });
   const [setup, setSetup] = useState<SetupState>({ status: 'loading' });
   const [preSetup, setPreSetup] = useState<PreSetupState>({ status: 'loading' });
@@ -193,14 +196,17 @@ export default function Home() {
         <div className="min-h-screen flex items-center justify-center bg-background p-4">
           <div className="w-full max-w-md rounded-lg border p-6 text-center space-y-3">
             <AlertCircle className="w-8 h-8 mx-auto text-amber-500" />
-            <h2 className="text-lg font-semibold">后端不可达</h2>
+            <h2 className="text-lg font-semibold">{t('后端不可达')}</h2>
             <p className="text-sm text-muted-foreground">
-              无法连接 Controller 以校验当前凭据。若你的登录凭据仍然有效，恢复后端连接后重试即可，无需重新登录。
+              {t('无法连接 Controller 以校验当前凭据。若你的登录凭据仍然有效，恢复后端连接后重试即可，无需重新登录。')}
             </p>
-            <Button onClick={() => window.location.reload()}>
-              <RefreshCw className="w-4 h-4 mr-2" />
-              重试
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <Button onClick={() => window.location.reload()}>
+                <RefreshCw className="w-4 h-4 mr-2" />
+                {t('重试')}
+              </Button>
+              <LocaleSelect />
+            </div>
           </div>
         </div>
         <Toaster position="top-right" richColors />
