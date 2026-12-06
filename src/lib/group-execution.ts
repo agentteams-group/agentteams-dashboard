@@ -62,9 +62,9 @@ export function groupSteerTargets(active: Map<string, GroupExecution>, mentions:
   return targets.length ? targets : undefined;
 }
 
-export function groupStopTarget(active: Map<string, GroupExecution>, message: DisplayMessage): GroupTarget | undefined {
+export function groupMessageTarget(active: Map<string, GroupExecution>, message: DisplayMessage, action: GroupControl['action']): GroupTarget | undefined {
   const run = active.get(message.sender);
-  if (!run?.stop || ![message.id, message.runId, message.eventId, message.turnId, ...(message.sourceEventIds ?? [])].includes(run.messageRunId)) {
+  if (!run?.[action] || ![message.id, message.runId, message.eventId, message.turnId, ...(message.sourceEventIds ?? [])].includes(run.messageRunId)) {
     return undefined;
   }
   return { agent_id: run.agent_id, run_id: run.run_id };

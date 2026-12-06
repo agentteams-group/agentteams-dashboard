@@ -334,6 +334,31 @@ describe('ChatRoom read-position dual-write', () => {
     fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
     expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.control']).toEqual({ action: 'steer', run_id: '$run', agent_id: '@peer:test' });
   });
+  it('acts on an advertised Task room execution', () => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    mocks.roomMembersChunk.push(...['@me:test', '@peer:test', '@other:test'].map(id => ({
+      type: 'm.room.member', state_key: id, content: { membership: 'join' },
+    })));
+    mocks.roomMessagesChunk.push({
+      event_id: '$task-status', sender: '@peer:test', type: 'm.room.message', origin_server_ts: 3000,
+      content: { msgtype: 'm.notice', body: 'Task is running', 'org.agentteams.progress_only': true,
+        'com.agentteams.execution': { run_id: 'task-control', message_run_id: '$old', status: 'running',
+          capabilities: ['group_stop', 'group_steer'], controllers: ['@me:test'] } },
+    });
+    renderChatRoom({ taskRoom: true, taskId: 'task-1', workerMatrixUserIds: ['@peer:test'] });
+    const turn = screen.getByText('第一条').closest<HTMLElement>('[data-chat-message]')!;
+    fireEvent.mouseEnter(turn.querySelector('[data-chat-message-body]')!);
+    fireEvent.click(within(turn).getByRole('button', { name: '终止本轮执行' }));
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.group_control']).toMatchObject({
+      action: 'stop', targets: [{ agent_id: '@peer:test', run_id: 'task-control' }],
+    });
+    fireEvent.click(within(turn).getByRole('button', { name: '回复' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '继续核对' } });
+    fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.group_control']).toMatchObject({
+      action: 'steer', targets: [{ agent_id: '@peer:test', run_id: 'task-control' }],
+    });
+  });
   it('uses the saved Enter preference to queue input in the actual room composer', () => {
     useAgentTeamsStore.setState({ replyEnterAction: 'queue' });
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
