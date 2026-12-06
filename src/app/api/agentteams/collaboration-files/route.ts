@@ -7,7 +7,7 @@ import { readServerIdentity } from '@/lib/server-auth';
 import { isSensitiveObjectKey } from '@/lib/sensitive-files';
 import type { StorageObject, TeamResponse } from '@/lib/agentteams-api';
 import type { WorkflowResponse } from '@/lib/agentteams-projects-api';
-import { belongsToTeam, CHAT_ATTACHMENT_DIRECTORY } from '@/lib/collaboration-files';
+import { belongsToTeam, CHAT_ATTACHMENT_DIRECTORY, TASK_SAVED_FILES_DIRECTORY } from '@/lib/collaboration-files';
 import type { IndexedTask } from '@/hooks/use-projects';
 import { getControllerUrl, proxyToAgentTeams } from '../proxy-helper';
 
@@ -133,15 +133,15 @@ export async function POST(request: NextRequest) {
   if (!actor) return error('请先登录', 401);
   const team = await resolveTeam(request, teamName);
   if (team instanceof NextResponse) return team;
-  const attachment = prefix === CHAT_ATTACHMENT_DIRECTORY;
-  if (attachment ? !belongsToTeam(team, actor.name) : actor.level < 3) return error('无权保存到此团队目录', 403);
+  const copyDestination = prefix === CHAT_ATTACHMENT_DIRECTORY || prefix === TASK_SAVED_FILES_DIRECTORY;
+  if (copyDestination ? !belongsToTeam(team, actor.name) : actor.level < 3) return error('无权保存到此团队目录', 403);
   const bucket = getMinioBucket();
   if (!bucket) return error('文件存储未配置', 503);
   try {
     const file = (await request.formData()).get('file');
     if (!(file instanceof File) || !safeSegment(file.name)) return error('文件名无效', 400);
     const dir = prefix ? prefix.replace(/\/$/, '') + '/' : '';
-    const key = `${dir}${attachment ? `${randomUUID()}-` : ''}${file.name}`;
+    const key = `${dir}${copyDestination ? `${randomUUID()}-` : ''}${file.name}`;
     const object = `teams/${team.teamName || team.name}/shared/${key}`;
     if (isSensitiveObjectKey(object)) return error('不支持保存到此路径', 400);
     await createMinioClient().putObject(bucket, object, Buffer.from(await file.arrayBuffer()), file.size, {

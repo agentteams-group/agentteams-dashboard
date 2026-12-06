@@ -1,6 +1,5 @@
 'use client';
 
-import { NativeSelect } from '@/components/ui/native-select';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, Loader2, Mic, Square, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,6 +8,8 @@ import { apiUrl } from '@/lib/api-base';
 import { decodeSpeechRecording, encodeSpeechWav, MAX_SPEECH_SECONDS } from '@/lib/speech-audio';
 import { normalizeSpeechTranscript } from '@/lib/speech-transcript';
 import { ChatInputSettings } from '@/components/dashboard/settings/chat-input-settings';
+import { SpeechInputPreferences } from '@/components/dashboard/settings/speech-input-preferences';
+import { useAgentTeamsStore } from '@/lib/agentteams-store';
 
 type Phase = 'idle' | 'requesting' | 'recording' | 'transcribing';
 
@@ -24,9 +25,8 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
   const [progress, setProgress] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [provider, setProvider] = useState<'local' | 'dashscope'>('local');
-  const [language, setLanguage] = useState<'zh' | 'en' | 'auto'>('zh');
-  const [dashscopeAvailable, setDashscopeAvailable] = useState(false);
+  const provider = useAgentTeamsStore(state => state.speechRecognitionProvider);
+  const language = useAgentTeamsStore(state => state.speechRecognitionLanguage);
   const voiceTrigger = useRef<HTMLButtonElement>(null);
   const generation = useRef(0);
   const stream = useRef<MediaStream | null>(null);
@@ -60,16 +60,6 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
     dispose();
     onBusyChange(false);
   }, [dispose, onBusyChange]);
-
-  useEffect(() => {
-    if (!settingsOpen) return;
-    const controller = new AbortController();
-    fetch(apiUrl('/api/agentteams/speech'), { signal: controller.signal, cache: 'no-store' })
-      .then(async response => response.ok ? response.json() : null)
-      .then(config => { if (!controller.signal.aborted) setDashscopeAvailable(config?.dashscopeAvailable === true); })
-      .catch(() => { if (!controller.signal.aborted) setDashscopeAvailable(false); });
-    return () => controller.abort();
-  }, [settingsOpen]);
 
   const cancel = () => {
     dispose();
@@ -209,27 +199,7 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
             className="max-h-[min(32rem,75dvh)] w-[min(22rem,calc(100vw-2rem))] space-y-3 overflow-y-auto rounded-xl p-4 text-xs">
             <p className="text-sm font-medium">聊天输入</p>
             <ChatInputSettings className="space-y-3" />
-            <p className="border-t border-border/60 pt-3 text-sm font-medium">语音输入</p>
-            <label className="flex items-center justify-between gap-3">
-              <span>语音识别方式</span>
-              <NativeSelect aria-label="语音识别方式" value={provider} onChange={event => setProvider(event.target.value as 'local' | 'dashscope')}
-                className="min-w-0 w-52 rounded-md border bg-background p-2 text-sm">
-                <option value="local">本地免费（音频不上传）</option>
-                <option value="dashscope" disabled={!dashscopeAvailable}>百炼（按量付费）</option>
-              </NativeSelect>
-            </label>
-            <label className="flex items-center justify-between gap-3">
-              <span>识别语言</span>
-              <NativeSelect aria-label="识别语言" value={language} onChange={event => setLanguage(event.target.value as 'zh' | 'en' | 'auto')}
-                className="min-w-0 w-52 rounded-md border bg-background p-2 text-sm">
-                <option value="zh">中文（简体）</option>
-                <option value="en">English</option>
-                <option value="auto">自动识别</option>
-              </NativeSelect>
-            </label>
-            <p className="text-muted-foreground">本地模型首次使用需要加载，之后会缓存。每次最多录制 60 秒，转写后可编辑再发送。</p>
-            {!dashscopeAvailable && <p className="text-muted-foreground">请管理员在「设置 → 后端 → 语音识别」配置百炼 API Key 后启用。</p>}
-            {provider === 'dashscope' && <p className="text-muted-foreground">录音将发送至百炼，按管理员配置的服务计费。</p>}
+            <SpeechInputPreferences className="space-y-3 border-t border-border/60 pt-3" />
           </PopoverContent>
         </Popover>
       ) : (

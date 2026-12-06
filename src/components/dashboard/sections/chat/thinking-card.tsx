@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ChevronDown, ChevronRight, Lightbulb, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { EventDebugInfo } from '@/components/dashboard/event-debug-info';
+import { useProgressiveChatText } from './use-progressive-chat-text';
 
 interface ThinkingCardProps {
   title?: string;
@@ -15,8 +16,9 @@ interface ThinkingCardProps {
   eventId?: string;
   /** Number of m.replace revisions merged into the message. */
   revisionCount?: number;
-  /** Rendered as a step inside the run-process disclosure (no inner fold). */
+  /** Rendered as a compact step inside the run-process disclosure. */
   embedded?: boolean;
+  animate?: boolean;
 }
 
 export function ThinkingCard({
@@ -26,29 +28,27 @@ export function ThinkingCard({
   eventId,
   revisionCount,
   embedded,
+  animate = false,
 }: ThinkingCardProps) {
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
   const open = userOpen ?? Boolean(isStreaming);
   const resolvedTitle = title ?? '思考过程';
+  const visibleContent = useProgressiveChatText(content, animate);
 
   if (embedded) {
+    const expanded = userOpen ?? (animate || isStreaming === true);
     return (
       <div className="px-1 py-0.5">
-        <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground">
-          {isStreaming ? (
-            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-emerald-500" aria-hidden="true" />
-          ) : (
-            <Lightbulb className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          )}
+        <button type="button" onClick={() => setUserOpen(!expanded)} aria-expanded={expanded}
+          className="flex w-full items-center justify-between gap-2 rounded px-0.5 text-left text-xs font-medium text-foreground hover:bg-muted/50">
           <span className="truncate">{resolvedTitle}</span>
-          {isStreaming && (
-            <span className="text-xs text-emerald-500 animate-pulse">思考中...</span>
-          )}
-        </div>
-        <pre className={`mt-1 whitespace-pre-wrap font-mono text-xs text-muted-foreground ${isStreaming ? 'animate-pulse' : ''}`}>
-          {content || (isStreaming ? '正在思考...' : '')}
-        </pre>
-        {eventId && (
+          {expanded ? <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />}
+        </button>
+        <p className={`mt-0.5 whitespace-pre-wrap break-words text-xs leading-5 text-muted-foreground ${expanded ? '' : 'line-clamp-2'}`}
+          data-chat-revealing={visibleContent !== content || undefined}>
+          {visibleContent || (isStreaming && !content ? '正在思考...' : '')}
+        </p>
+        {expanded && eventId && (
           <div className="mt-2">
             <EventDebugInfo eventId={eventId} revisionCount={revisionCount} />
           </div>

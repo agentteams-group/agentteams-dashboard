@@ -78,6 +78,41 @@ describe('TimelineRail', () => {
     expect(onJump).toHaveBeenCalledWith(5);
   });
 
+  it('indexes final replies at their real positions and skips process-only messages', () => {
+    const onJump = vi.fn();
+    const ref = createRef<TimelineRailHandle>();
+    const conversation = items(6);
+    conversation[0].message.isMe = true;
+    conversation[1].message.rawContent = { 'org.agentteams.progress_only': true };
+    conversation[1].message.precomputedBlocks = [
+      { type: 'thinking', content: '内部思考' },
+      { type: 'text', text: '最终回复', isStreaming: false },
+    ];
+    conversation[1].message.turnId = conversation[1].message.id;
+    conversation[1].message.turnState = 'finalized';
+    const thinking = item('中间过程', 6);
+    thinking.message.precomputedBlocks = [{ type: 'text', text: '中间过程', inProcess: true }];
+    const tool = item('工具调用', 7);
+    tool.message.precomputedBlocks = [{ type: 'tool_call', payload: { tool_name: 'teamharness.task' } }];
+    const live = item('回复仍在生成', 8);
+    live.message.isStreaming = true;
+    const legacy = item('Thinking:\n\n分析依赖关系', 9);
+    conversation.splice(1, 0, thinking, tool, live, legacy);
+    render(<TimelineRail ref={ref} items={conversation} onJump={onJump} />);
+
+    expect(screen.getAllByTestId(/^rail-tick-/)).toHaveLength(6);
+    const finalTick = screen.getByTestId('rail-tick-1');
+    fireEvent.mouseEnter(finalTick);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('最终回复');
+    expect(screen.getByRole('tooltip')).not.toHaveTextContent('内部思考');
+    fireEvent.click(finalTick);
+    expect(onJump).toHaveBeenCalledWith(5);
+    act(() => ref.current?.setRange(1, 4));
+    expect(finalTick).toHaveClass('w-2');
+    act(() => ref.current?.setRange(5, 5));
+    expect(finalTick).toHaveClass('w-3.5');
+  });
+
   it('buckets long rooms so the dash count stays bounded', () => {
     const onJump = vi.fn();
     render(<TimelineRail items={items(500)} onJump={onJump} />);

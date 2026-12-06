@@ -41,6 +41,7 @@ import { SpeechSettings } from './settings/speech-settings';
 import { ClientConfigTab } from './settings/client-config-tab';
 import { ChatConnectionSettings } from './settings/chat-connection-settings';
 import { ChatInputSettings } from './settings/chat-input-settings';
+import { SpeechInputPreferences } from './settings/speech-input-preferences';
 import { UpdateTab } from './settings/update-tab';
 import { ManagementTab } from './settings/management-tab';
 
@@ -192,8 +193,9 @@ export function SettingsDialog() {
             <ManagementTab />
           </TabsContent>
 
-          <TabsContent value="chat" className="py-4">
+          <TabsContent value="chat" className="space-y-4 py-4">
             <ChatInputSettings />
+            <SpeechInputPreferences />
           </TabsContent>
 
           <TabsContent value="updates" className="py-4">

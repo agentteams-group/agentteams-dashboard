@@ -27,6 +27,7 @@ import {
   Download,
 } from 'lucide-react';
 import { MarkdownMessage } from '../markdown-message';
+import { SaveTaskFile } from '../save-to-human-files';
 import { MermaidRenderer } from '../mermaid-renderer';
 import { HtmlPreview } from '@/components/dashboard/html-preview';
 import { DocumentPreview } from '@/components/dashboard/document-preview';
@@ -70,7 +71,7 @@ export function computeNextPrefix(currentPrefix: string, prefixKey: string): str
   return basePrefix ? `${basePrefix}${cleanRel}/` : `${cleanRel}/`;
 }
 
-export function FilesBrowserPanel({ scope, readOnly = false }: { scope: CollaborationFileScope | { worker: string }; readOnly?: boolean }) {
+export function FilesBrowserPanel({ scope, readOnly = false, compact = false }: { scope: CollaborationFileScope | { worker: string }; readOnly?: boolean; compact?: boolean }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
   const [currentPrefix, setCurrentPrefix] = useState<string>('');
@@ -126,7 +127,7 @@ export function FilesBrowserPanel({ scope, readOnly = false }: { scope: Collabor
     : collaborationFilesUrl(scope, { key }), [scope]);
 
   return (
-    <div className="flex h-full flex-col gap-3">
+    <div className={`flex h-full flex-col ${compact ? 'gap-1 px-2 pt-1' : 'gap-3'}`}>
       {/* Toolbar */}
       <div className="flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2 min-w-0">
@@ -138,7 +139,7 @@ export function FilesBrowserPanel({ scope, readOnly = false }: { scope: Collabor
               <FolderOpen className="h-4 w-4 text-emerald-500 shrink-0" />
               <span className="text-xs font-mono truncate" title={`/${currentPrefix}`}>/ {currentPrefix}</span>
             </>
-          ) : (
+          ) : !compact && (
             <>
               <Folder className="h-5 w-5 text-emerald-500 shrink-0" />
               <Badge variant="secondary" className="text-xs shrink-0">{title}</Badge>
@@ -185,13 +186,13 @@ export function FilesBrowserPanel({ scope, readOnly = false }: { scope: Collabor
 
       <div className="flex-1 min-h-0 flex flex-col gap-3">
         {/* File list */}
-        <Card className="flex flex-col min-h-0" style={{ flex: `0 0 ${selectedKey && isSlideDocument(selectedKey) ? '25%' : '45%'}` }}>
-          <CardHeader className="py-2 px-3 shrink-0">
+        <Card className={`flex min-h-0 flex-col ${compact ? 'gap-0 rounded-none border-0 py-0 shadow-none' : ''}`} style={{ flex: compact && !selectedKey ? '1 1 0' : `0 0 ${selectedKey && isSlideDocument(selectedKey) ? '25%' : '45%'}` }}>
+          {!compact && <CardHeader className="py-2 px-3 shrink-0">
             <CardTitle className="text-sm flex items-center gap-2">
               <Folder className="h-4 w-4" />
               文件列表
             </CardTitle>
-          </CardHeader>
+          </CardHeader>}
           <CardContent className="flex-1 min-h-0 p-0 overflow-hidden">
             <ScrollArea className="h-full">
               {isLoading ? (
@@ -270,7 +271,7 @@ export function FilesBrowserPanel({ scope, readOnly = false }: { scope: Collabor
         </Card>
 
         {/* File preview */}
-        <Card className="flex flex-col flex-1 min-h-0">
+        {(!compact || selectedKey) && <Card className="flex flex-col flex-1 min-h-0">
           <CardHeader className="py-2 px-3 shrink-0">
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="text-sm flex items-center gap-2 min-w-0">
@@ -290,6 +291,9 @@ export function FilesBrowserPanel({ scope, readOnly = false }: { scope: Collabor
                 </Button>
               )}
             </div>
+            {selectedKey && !worker && (!team || selectedKey.startsWith('tasks/')) && (
+              <SaveTaskFile filename={selectedKey.split('/').pop() || selectedKey} url={downloadUrl(selectedKey)} team={team} />
+            )}
           </CardHeader>
           <CardContent className="flex-1 min-h-0 p-0 overflow-hidden">
             {selectedKey ? (
@@ -303,7 +307,7 @@ export function FilesBrowserPanel({ scope, readOnly = false }: { scope: Collabor
               </div>
             )}
           </CardContent>
-        </Card>
+        </Card>}
       </div>
     </div>
   );

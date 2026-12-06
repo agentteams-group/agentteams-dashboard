@@ -1,13 +1,16 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
-import { Lightbulb, ChevronDown, ChevronRight, Loader2, TriangleAlert } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight, Circle, CircleAlert, CircleCheck, ListTree, Loader2, TriangleAlert } from 'lucide-react';
 import type { AttachmentPayload, ParsedA2uiBlock } from '@/lib/a2ui/parser';
+import { formatElapsedDuration } from '@/lib/assistant-task-notes';
 import { AttachmentCard } from '../attachment-card';
 import { ThinkingCard } from '../thinking-card';
 import { StreamingCard } from '../streaming-card';
-import { MarkdownMessage } from '../markdown-message';
+import { ProgressiveMarkdownMessage } from '../progressive-markdown-message';
 import { ToolCallView, type ToolCallPayload } from './toolcalls';
+import { isSuccessfulToolStatus } from './toolcalls/tool-call-card';
+import { taskToolFailed } from './toolcalls/task-tool';
 
 interface RunProcessDisclosureProps {
   /** Contiguous thinking / tool-call blocks of one run segment. */
@@ -16,6 +19,7 @@ interface RunProcessDisclosureProps {
   isStreaming?: boolean;
   /** Turn is still open (pending/running): keep progress visible. */
   active?: boolean;
+  startedAt?: number;
   runtime?: string | null;
   eventId?: string;
   revisionCount?: number;
@@ -57,6 +61,7 @@ function isBlockRunning(block: ParsedA2uiBlock, messageStreaming: boolean): bool
   // live signal, so it must not keep the finished fold open.
   if (payload.confidence === 'low') return false;
   const status = typeof payload.status === 'string' ? payload.status : '';
+  if (isSuccessfulToolStatus(status) || isBlockFailed(block)) return false;
   if (block.isStreaming === true || payload.isStreaming === true) return true;
   if (status === 'running' || status === 'in_progress') return true;
   // Some parsers emit tool steps without status; while the message is still
@@ -67,24 +72,52 @@ function isBlockRunning(block: ParsedA2uiBlock, messageStreaming: boolean): bool
 function isBlockFailed(block: ParsedA2uiBlock): boolean {
   const payload = toolPayloadOf(block);
   const status = typeof payload?.status === 'string' ? payload.status : '';
-  return status === 'error' || status === 'failed';
+  return status === 'error' || status === 'failed' || (payload !== null && taskToolFailed(payload));
+}
+
+function stepElapsedLabel(tool: ToolCallPayload | null, running: boolean, now: number): string | null {
+  const start = tool?.started_at;
+  if (typeof start !== 'number' || !Number.isFinite(start)) return null;
+  const end = tool?.finished_at ?? (running ? now : undefined);
+  if (typeof end !== 'number' || !Number.isFinite(end) || end < start) return null;
+  const elapsed = end - start;
+  const label = elapsed < 1_000 ? `${Math.round(elapsed)} 毫秒` : formatElapsedDuration(elapsed);
+  return `${tool?.finished_at === undefined ? '已用时' : '耗时'} ${label}`;
+}
+
+function groupSteps(blocks: ParsedA2uiBlock[]) {
+  const steps: { block: ParsedA2uiBlock; index: number; reasoning?: string }[] = [];
+  blocks.forEach((block, index) => {
+    let reasoning: string | undefined;
+    if (toolPayloadOf(block)) {
+      let first = steps.length;
+      while (first > 0 && steps[first - 1].block.type === 'thinking') first--;
+      if (first < steps.length) {
+        reasoning = steps.splice(first).map(({ block }) => block.content?.trim()).filter(Boolean).join('\n\n');
+      }
+    }
+    steps.push({ block, index, reasoning });
+  });
+  return steps;
 }
 
 export function RunProcessDisclosure({
   blocks,
   isStreaming,
   active,
+  startedAt,
   runtime,
   eventId,
   revisionCount,
 }: RunProcessDisclosureProps) {
   const [userOpen, setUserOpen] = useState<{ live: boolean; open: boolean } | null>(null);
+  const [now, setNow] = useState(Date.now);
   const previewRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLOListElement>(null);
   const followLatest = useRef(true);
   const panelId = useId();
 
-  const thinkingCount = blocks.filter((block) => block.type === 'thinking').length;
+  const steps = useMemo(() => groupSteps(blocks), [blocks]);
   const toolCount = blocks.filter((block) => toolPayloadOf(block) !== null).length;
   const failedCount = blocks.filter(isBlockFailed).length;
   const running = blocks.some((block) => isBlockRunning(block, isStreaming === true));
@@ -95,6 +128,18 @@ export function RunProcessDisclosure({
   // carries `running`. Manual expansion belongs only to its current phase.
   const live = active ?? (running || isStreaming === true);
   const open = userOpen?.live === live ? userOpen.open : live;
+  const trackElapsed = open && live && blocks.some((block) => {
+    const tool = toolPayloadOf(block);
+    return typeof tool?.started_at === 'number' && tool.finished_at === undefined && isBlockRunning(block, isStreaming === true);
+  });
+
+  useEffect(() => {
+    if (!trackElapsed) return;
+    const tick = () => setNow(Date.now());
+    tick();
+    const timer = window.setInterval(tick, 1_000);
+    return () => window.clearInterval(timer);
+  }, [trackElapsed]);
 
   useEffect(() => {
     if (!open || !live) return;
@@ -109,22 +154,21 @@ export function RunProcessDisclosure({
     return () => observer.disconnect();
   }, [blocks, live, open]);
 
-  const parts: string[] = [];
-  if (thinkingCount > 0) parts.push(`思考 ${thinkingCount}`);
-  if (toolCount > 0) parts.push(`工具 ${toolCount}`);
-  if (failedCount > 0) parts.push(`失败 ${failedCount}`);
+  const parts = [`${steps.length} 步`];
+  if (toolCount > 0) parts.push(`${toolCount} 次工具调用`);
+  if (failedCount > 0) parts.push(`${failedCount} 次失败`);
   const detail = live ? '正在处理' : parts.join(' · ');
 
   return (
     <section
-      className="my-1.5 w-full overflow-hidden rounded-lg border border-border/50 bg-muted/20"
+      className="my-1.5 w-full min-w-0"
       data-testid="run-process"
       data-state={open ? 'open' : 'closed'}
-      data-steps={blocks.length}
+      data-steps={steps.length}
     >
       <button
         type="button"
-        className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/40"
+        className="flex w-full items-center gap-2 rounded-md bg-muted/55 px-3 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => {
@@ -133,19 +177,16 @@ export function RunProcessDisclosure({
         }}
       >
         {live ? (
-          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-emerald-500" aria-hidden="true" />
+          <Loader2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 motion-safe:animate-spin" aria-hidden="true" />
         ) : (
-          <Lightbulb className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <ListTree className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         )}
-        <span className="shrink-0 font-medium text-foreground/80">过程</span>
+        <span className="shrink-0 font-medium text-foreground/80">执行过程</span>
         <span className="min-w-0 truncate">{detail}</span>
+        {open ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+          : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}
         {failedCount > 0 && (
           <TriangleAlert className="h-3 w-3 shrink-0 text-red-500" aria-hidden="true" />
-        )}
-        {open ? (
-          <ChevronDown className="ml-auto h-4 w-4 shrink-0" aria-hidden="true" />
-        ) : (
-          <ChevronRight className="ml-auto h-4 w-4 shrink-0" aria-hidden="true" />
         )}
       </button>
 
@@ -154,15 +195,29 @@ export function RunProcessDisclosure({
           id={panelId}
           ref={previewRef}
           data-testid="run-process-preview"
-          className="custom-scrollbar max-h-60 overflow-y-auto overscroll-contain border-t border-border/40 px-2 py-2"
+          className="custom-scrollbar max-h-60 overflow-y-auto overscroll-contain px-2 py-2"
           onScroll={(event) => {
             const panel = event.currentTarget;
             followLatest.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 32;
           }}
         >
-          <div ref={contentRef} className="space-y-1.5">
-          {blocks.map((block, idx) => {
+          <ol ref={contentRef} aria-label="执行步骤" className="relative space-y-1.5 before:absolute before:inset-y-3 before:left-[7px] before:w-px before:bg-border">
+          {steps.map(({ block, index, reasoning }, idx) => {
             const tool = toolPayloadOf(block);
+            const currentStep = live && idx === steps.length - 1;
+            const animateStep = currentStep && !isStreaming && !block.isStreaming;
+            const stepRunning = live && (tool ? isBlockRunning(block, isStreaming === true)
+              : currentStep && (block.type === 'thinking' || block.type === 'text') && block.isStreaming !== false);
+            const state = isBlockFailed(block) ? 'failed' : stepRunning ? 'running'
+              : tool && !isSuccessfulToolStatus(tool.status) ? 'unknown' : 'completed';
+            const stateLabel = { failed: '失败', running: '进行中', unknown: '结果未确认', completed: '已完成' }[state];
+            const StatusIcon = { failed: CircleAlert, running: Loader2, unknown: Circle, completed: CircleCheck }[state];
+            const statusColor = { failed: 'text-destructive', running: 'text-emerald-600 motion-safe:animate-spin', unknown: 'text-muted-foreground', completed: 'text-emerald-600 dark:text-emerald-400' }[state];
+            const elapsed = stepElapsedLabel(tool, stepRunning, now);
+            const offset = startedAt !== undefined && block.processTimestamp !== undefined
+              ? block.processTimestamp - startedAt : null;
+            const eventTime = offset !== null && Number.isFinite(offset) && offset >= 0
+              ? `+${formatElapsedDuration(offset)}` : null;
             const payload = active === false && tool
               ? {
                   ...tool,
@@ -172,58 +227,65 @@ export function RunProcessDisclosure({
                     : tool.status,
                 }
               : block.payload;
+            let body = null;
             if (block.type === 'thinking') {
-              return (
+              body = (
                 <ThinkingCard
-                  key={`thinking-${idx}`}
                   content={block.content || ''}
-                  isStreaming={active === false ? false : block.isStreaming ?? isStreaming}
+                  isStreaming={stepRunning}
+                  animate={animateStep}
                   runtime={block.runtimeHint ?? runtime}
                   eventId={eventId}
                   revisionCount={revisionCount}
                   embedded
                 />
               );
-            }
-            if (block.type === 'tool_call') {
-              return (
+            } else if (tool) {
+              body = (
                 <ToolCallView
-                  key={`tool-${idx}`}
                   payload={(payload ?? {}) as ToolCallPayload}
                   runtime={block.runtimeHint ?? runtime}
                   eventId={eventId}
                   revisionCount={revisionCount}
+                  reasoning={reasoning}
                   embedded
                 />
               );
-            }
-            if (block.type === 'card') {
-              return (
-                <div key={`card-${idx}`} className="w-full [&>div]:my-0">
+            } else if (block.type === 'card') {
+              body = (
+                <div className="w-full [&>div]:my-0">
                   <StreamingCard payload={payload as Record<string, unknown>} />
                 </div>
               );
-            }
-            if (block.type === 'text') {
-              return (
-                <div
-                  key={`text-${idx}`}
-                  className="w-full px-1 py-0.5 text-sm leading-relaxed"
-                >
-                  <MarkdownMessage content={block.text ?? ''} isStreaming={active === false ? false : block.isStreaming ?? isStreaming} />
+            } else if (block.type === 'text') {
+              body = (
+                <div className="w-full px-1 py-0.5 text-xs leading-5">
+                  <ProgressiveMarkdownMessage content={block.text ?? ''} isStreaming={stepRunning} animate={animateStep} />
                 </div>
               );
-            }
-            if (block.type === 'attachment' && block.payload) {
-              return (
-                <div key={`attachment-${idx}`} className="w-full">
+            } else if (block.type === 'attachment' && block.payload) {
+              body = (
+                <div className="w-full">
                   <AttachmentCard payload={block.payload as unknown as AttachmentPayload} compact />
                 </div>
               );
             }
-            return null;
+            if (!body) return null;
+            return (
+              <li key={`${block.type}-${index}`} data-step-state={state} className="relative flex min-w-0 items-start gap-2 rounded-sm py-0.5">
+                <span className="mt-1 inline-flex shrink-0 rounded-full bg-background" role="img" aria-label={stateLabel}>
+                  <StatusIcon className={`size-[15px] ${statusColor}`} aria-hidden="true" />
+                </span>
+                {(elapsed || eventTime) && (
+                  <span className="mt-1 shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums" title={elapsed ? undefined : '事件发生时间（相对本轮开始）'}>
+                    {elapsed ?? eventTime}
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">{body}</div>
+              </li>
+            );
           })}
-          </div>
+          </ol>
         </div>
       )}
     </section>

@@ -77,7 +77,10 @@ describe('ChatIR turn assembly', () => {
       }),
     ];
     const result = assemble(events, 'qwenpaw');
-    expect(result.messages.at(-1)?.content).toBe('Manager 工具验收 OK');
+    expect(result.messages.at(-1)).toMatchObject({
+      content: 'Manager 工具验收 OK',
+      turnTiming: { startedAt: BASE_TS, endedAt: BASE_TS + 20 },
+    });
   });
 
   it('retains a previous runtime answer when the same account is now QwenPaw', () => {
@@ -152,6 +155,7 @@ describe('ChatIR turn assembly', () => {
         const { messages } = assemble(ordered, runtime, '@w:server', BASE_TS + NO_ANSWER_STALE_MS + 10_000);
         expect(messages).toHaveLength(1);
         expect(messages[0].turnState).toBe('finalized');
+        expect(messages[0].turnTiming).toEqual({ startedAt: BASE_TS });
         const tools = messages[0].precomputedBlocks?.filter(block => block.type === 'tool_call');
         expect(tools).toHaveLength(2);
         expect(tools?.map(block => block.payload)).toEqual(expect.arrayContaining([

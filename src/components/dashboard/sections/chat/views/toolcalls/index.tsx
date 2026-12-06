@@ -5,10 +5,12 @@ import {
   FallbackToolCall,
   ListDirectoryToolCall,
   ReadFileToolCall,
+  TaskToolCall,
   WebSearchToolCall,
   WriteFileToolCall,
   type ToolRendererProps,
 } from './tool-call-card';
+import { isTaskTool } from './task-tool';
 
 export interface ToolCallPayload {
   tool_name?: string;
@@ -37,6 +39,8 @@ const RENDERERS: Record<string, ToolCallRenderer> = {
   websearch: WebSearchToolCall,
   execute_command: ExecuteCommandToolCall,
   executecommand: ExecuteCommandToolCall,
+  execute_shell_command: ExecuteCommandToolCall,
+  bash: ExecuteCommandToolCall,
   list_directory: ListDirectoryToolCall,
   listdirectory: ListDirectoryToolCall,
 };
@@ -46,33 +50,18 @@ function normalizeToolName(toolName?: string) {
 }
 
 export function resolveToolCallRenderer(payload: ToolCallPayload): ToolCallRenderer {
+  if (isTaskTool(normalizeToolName(payload.tool_name))) return TaskToolCall;
   return RENDERERS[normalizeToolName(payload.tool_name) || ''] || FallbackToolCall;
 }
 
-export function ToolCallView({
-  payload,
-  runtime,
-  eventId,
-  revisionCount,
-  embedded,
-}: {
-  payload: ToolCallPayload;
-  /** Runtime that produced this tool call (drives the corner badge). */
-  runtime?: string | null;
-  /** Root Matrix event id, shown when the card is expanded. */
-  eventId?: string;
-  /** Number of m.replace revisions merged into the message. */
-  revisionCount?: number;
-  /** Rendered as a step inside the run-process disclosure. */
-  embedded?: boolean;
-}) {
-  const renderer = resolveToolCallRenderer(payload);
-  const props: ToolRendererProps = { payload, runtime, eventId, revisionCount, embedded };
+export function ToolCallView(props: ToolRendererProps) {
+  const renderer = resolveToolCallRenderer(props.payload);
   if (renderer === ReadFileToolCall) return <ReadFileToolCall {...props} />;
   if (renderer === WriteFileToolCall) return <WriteFileToolCall {...props} />;
   if (renderer === ApplyPatchToolCall) return <ApplyPatchToolCall {...props} />;
   if (renderer === WebSearchToolCall) return <WebSearchToolCall {...props} />;
   if (renderer === ExecuteCommandToolCall) return <ExecuteCommandToolCall {...props} />;
   if (renderer === ListDirectoryToolCall) return <ListDirectoryToolCall {...props} />;
+  if (renderer === TaskToolCall) return <TaskToolCall {...props} />;
   return <FallbackToolCall {...props} />;
 }

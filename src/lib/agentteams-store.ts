@@ -11,6 +11,8 @@ export interface ConnectionAttempt {
 }
 
 export type ReplyEnterAction = 'send' | 'queue';
+export type SpeechRecognitionProvider = 'local' | 'dashscope';
+export type SpeechRecognitionLanguage = 'zh' | 'en' | 'auto';
 
 interface AgentTeamsState {
   controllerUrl: string;
@@ -25,6 +27,10 @@ interface AgentTeamsState {
   connectionHistory: ConnectionAttempt[];
   replyEnterAction: ReplyEnterAction;
   setReplyEnterAction: (_action: ReplyEnterAction) => void;
+  speechRecognitionProvider: SpeechRecognitionProvider;
+  setSpeechRecognitionProvider: (_provider: SpeechRecognitionProvider) => void;
+  speechRecognitionLanguage: SpeechRecognitionLanguage;
+  setSpeechRecognitionLanguage: (_language: SpeechRecognitionLanguage) => void;
 
   /**
    * Whether the 任务看板 nav item is visible (beta feature). Defaults to
@@ -91,6 +97,10 @@ export const useAgentTeamsStore = create<AgentTeamsState>()(
       connectionHistory: [],
       replyEnterAction: 'send',
       setReplyEnterAction: (replyEnterAction) => set({ replyEnterAction }),
+      speechRecognitionProvider: 'local',
+      setSpeechRecognitionProvider: (speechRecognitionProvider) => set({ speechRecognitionProvider }),
+      speechRecognitionLanguage: 'zh',
+      setSpeechRecognitionLanguage: (speechRecognitionLanguage) => set({ speechRecognitionLanguage }),
       taskBoardVisible: true,
       classicNavigation: false,
       userLevel: 3,
@@ -201,6 +211,8 @@ export const useAgentTeamsStore = create<AgentTeamsState>()(
         taskBoardVisible: state.taskBoardVisible,
         classicNavigation: state.classicNavigation,
         replyEnterAction: state.replyEnterAction,
+        speechRecognitionProvider: state.speechRecognitionProvider,
+        speechRecognitionLanguage: state.speechRecognitionLanguage,
       }),
       migrate: (persistedState) => {
         // Clear the legacy hard-coded default so the dashboard falls back to

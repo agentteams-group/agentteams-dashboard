@@ -1,6 +1,5 @@
 'use client';
 
-import { isDesktopHover } from '@/lib/desktop-interactions';
 import { awaitsLeaderReview, taskStatus } from '@/lib/task-status';
 
 import { useState, useMemo, useCallback, useEffect, useRef, useId } from 'react';
@@ -22,7 +21,6 @@ import {
   RefreshCw,
   Database,
 } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent } from '@/components/ui/card';
 import { OverflowText } from '@/components/dashboard/overflow-text';
 import { SectionEmptyState } from '@/components/dashboard/section-empty-state';
@@ -30,7 +28,6 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
-import { useRoomMetaStore } from '@/hooks/use-matrix';
 import { Progress } from '@/components/ui/progress';
 import {
   Select,
@@ -42,7 +39,7 @@ import {
 import { SectionHeader } from '@/components/dashboard/section-header';
 import { ArchivedRoomsDialog } from './chat/room-archive';
 import { useArchivedRooms } from '@/hooks/use-room-archive';
-import { currentHashParams, tasksHash } from '@/lib/nav-hash';
+import { currentHashParams, taskCollaborationHash, taskDetailHash, tasksHash } from '@/lib/nav-hash';
 import { useMatrixStore } from '@/lib/matrix-store';
 import { useActiveSection } from '@/components/dashboard/use-active-section';
 import { useManagers } from '@/hooks/use-agentteams-managers';
@@ -78,12 +75,10 @@ import {
   OutcomeBadge,
   StatusBadge,
   SubtaskProgress,
-  TaskDependencies,
-  TaskDetailSheet,
   TaskRoomActions,
-  TaskTraceLink,
-  taskMetaQuery,
+  taskSummaryText,
 } from './task-detail-sheet';
+import { TaskDetailPage } from './task-detail-page';
 
 // ----- Status config -----
 
@@ -146,38 +141,15 @@ function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
   );
 }
 
-function TaskPreview({ task, tasks, project, team, onOpenDetails }: { task: BoardTask; tasks: BoardTask[]; project?: BoardProject; team?: string; onOpenDetails?: () => void }) {
-  const children = subtasksOf(task, tasks);
-  const detail = useQuery({
-    ...taskMetaQuery(task.runId, task.teamId),
-    enabled: children.length === 0 && (task.status !== 'pending' || !!task.executionRoomId),
-    retry: false,
-  });
-  const sourceName = useRoomMetaStore(state => state.meta[task.roomId]?.roomName);
-  const latestProgress = detail.data?.history?.findLast(event => event.action === 'report_progress' && event.note)?.note;
-  const created = task.createdAt || (detail.data?.created_at ? new Date(detail.data.created_at).getTime() : 0);
+function TaskPreview({ task, tasks, team, onOpenDetails }: { task: BoardTask; tasks: BoardTask[]; team?: string; onOpenDetails: () => void }) {
+  const progress = subtaskProgress(task, tasks);
+  const summary = taskSummaryText(task.spec);
   return <div className="space-y-2">
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <StatusBadge status={task.status} progress={subtaskProgress(task, tasks)} />
-        <TaskTraceLink task={task} teamId={task.teamId ?? project?.teamId} />
-      </div>
-      <h3 className="text-sm font-semibold leading-6">{task.title}</h3>
-    </div>
+    <div className="flex items-start justify-between gap-2"><h3 className="line-clamp-2 text-sm font-semibold">{task.title}</h3><StatusBadge status={task.status} progress={progress} /></div>
+    {(team || task.assignedTo) && <p className="truncate text-xs text-muted-foreground">{team || task.assignedTo.replace(/^@([^:]+):.+$/, '$1')}</p>}
+    {summary && <p className="line-clamp-2 break-words text-xs leading-5 text-muted-foreground">{summary}</p>}
     <SubtaskProgress task={task} tasks={tasks} />
-    <dl className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
-      <dt className="text-muted-foreground">创建时间</dt><dd>{created > 0 ? new Date(created).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '暂未提供'}</dd>
-      <dt className="text-muted-foreground">负责团队</dt><dd className="break-words">{team || task.teamId || '未指定'}</dd>
-      <dt className="text-muted-foreground">{children.length ? '负责人' : 'Worker 成员'}</dt><dd>{task.assignedTo || (children.length ? '团队 Leader 协调' : '未分配')}</dd>
-      <dt className="text-muted-foreground">来源会话</dt><dd className="truncate" title={task.roomId}>{sourceName || task.roomId || '暂无来源会话'}</dd>
-    </dl>
-    {children.length === 0 && <section className="space-y-2 rounded-lg bg-muted/40 p-3"><h4 className="text-xs font-medium">当前进展</h4>
-      <p className="line-clamp-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{latestProgress || detail.data?.result_summary || detail.data?.summary || '暂无进展说明'}</p>
-      {detail.isLoading && <p role="status" className="text-xs text-muted-foreground">正在加载详情…</p>}
-      {detail.isError && <p role="status" className="text-xs text-muted-foreground">详情暂时无法读取<Button variant="ghost" size="sm" onClick={() => void detail.refetch()}>重试</Button></p>}
-    </section>}
-    <TaskDependencies task={task} tasks={tasks} project={project} />
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><TaskRoomActions task={task} tasks={tasks} />{onOpenDetails && <Button variant="ghost" size="sm" className="text-xs" onClick={onOpenDetails}>查看完整详情</Button>}</div>
+    <Button variant="ghost" size="sm" className="h-7 px-1 text-xs" onClick={onOpenDetails}>查看完整详情</Button>
   </div>;
 }
 
@@ -223,7 +195,6 @@ function TaskCard({
   showStatus = true,
   onClick,
   tasks = [],
-  project,
 }: {
   task: BoardTask;
   managerName?: string;
@@ -233,7 +204,6 @@ function TaskCard({
   showStatus?: boolean;
   onClick?: () => void;
   tasks?: BoardTask[];
-  project?: BoardProject;
 }) {
   const expanded = selected ?? (highlightProjectId === task.projectId);
   const progress = subtaskProgress(task, tasks);
@@ -304,11 +274,11 @@ function TaskCard({
       </CardContent>
     </Card>
     </PopoverAnchor>
-    <PopoverContent side="right" align="start" sideOffset={10} collisionPadding={16} className="w-[600px] max-w-[calc(100vw-32px)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-xl p-4 shadow-lg" aria-labelledby={previewTitle}
+    <PopoverContent side="right" align="start" sideOffset={10} collisionPadding={16} className="w-72 max-w-[calc(100vw-32px)] rounded-lg p-3 shadow-md" aria-labelledby={previewTitle}
       onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
       onPointerEnter={clearTimer} onPointerLeave={() => schedulePreview(false)} onFocus={clearTimer} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) schedulePreview(false); }}>
       <span id={previewTitle} className="sr-only">任务预览：{task.title}</span>
-      {previewOpen && <TaskPreview task={task} tasks={tasks} project={project} team={workerTeam} onOpenDetails={openDetails} />}
+      {previewOpen && <TaskPreview task={task} tasks={tasks} team={workerTeam} onOpenDetails={openDetails} />}
     </PopoverContent>
     </Popover>
   );
@@ -584,13 +554,18 @@ export function TasksSection() {
   const boardSelection = board.tasks.find(matchesSelectedTask);
   // A conversation can still link to a task hidden from the board by archiving.
   const selectedTask = boardSelection ?? primary.tasks.find(matchesSelectedTask) ?? null;
-  const selectTask = (task: BoardTask) => setSelectedTaskKey({ id: task.runId, team: task.teamId });
+  const selectTask = (task: BoardTask) => {
+    window.history.pushState(window.history.state, '', taskDetailHash(task.runId, task.teamId, currentHashParams() ?? undefined));
+    setSelectedTaskKey({ id: task.runId, team: task.teamId });
+  };
   const closeTask = () => {
     setSelectedTaskKey(null);
     const params = currentHashParams();
     if (window.location.hash.split('?')[0] !== tasksHash() || !params?.has('task')) return;
     params.delete('task');
     params.delete('team');
+    params.delete('fromRoom');
+    params.delete('fromTask');
     window.history.replaceState(window.history.state, '', params.size ? `${tasksHash()}?${params}` : tasksHash());
   };
   const [selectedProjectId, setSelectedProjectId] = usePersistentState<
@@ -661,6 +636,8 @@ export function TasksSection() {
       if (taskId) {
         const team = params?.get('team') || undefined;
         setSelectedTaskKey(current => current?.id === taskId && current.team === team ? current : { id: taskId, team });
+      } else {
+        setSelectedTaskKey(null);
       }
       const projectId = params?.get('project');
       if (!projectId) return;
@@ -727,6 +704,18 @@ export function TasksSection() {
   }, [filteredTasks]);
 
   const selectedProject = board.projects.find((p) => p.runId === effectiveProjectId);
+  if (selectedTask) {
+    const project = board.projects.find(entry => entry.runId === selectedTask.projectId && (!selectedTask.teamId || entry.teamId === selectedTask.teamId));
+    const teamId = selectedTask.teamId ?? project?.teamId;
+    const teamName = findWorkerByName(workers ?? [], selectedTask.assignedTo)?.team;
+    const params = currentHashParams();
+    const fromRoom = params?.get('fromRoom');
+    const fromTask = params?.get('fromTask');
+    return <TaskDetailPage key={`${teamId ?? ''}/${selectedTask.runId}`} task={selectedTask} teamId={teamId}
+      tasks={boardSelection ? board.tasks : primary.tasks} teamName={teamName} onClose={closeTask} onOpenTask={selectTask}
+      collaborationHref={fromRoom && fromTask ? taskCollaborationHash(fromTask, fromRoom) : undefined}
+      onOpenProject={project ? () => { setSelectedProjectId(project.runId); setView('projects'); closeTask(); } : undefined} />;
+  }
 
   return (
     <div className="space-y-4">
@@ -754,7 +743,6 @@ export function TasksSection() {
                   variant={view === v ? 'secondary' : 'ghost'}
                   size="sm"
                   onClick={() => setView(v)}
-                  onPointerEnter={event => { if (isDesktopHover(event)) setView(v); }}
                 >
                   {v === 'kanban' ? (
                     <>
@@ -868,7 +856,6 @@ export function TasksSection() {
                             <TaskCard
                               task={t}
                               tasks={board.tasks}
-                              project={board.projects.find(project => project.runId === t.projectId)}
                               managerName={mgr}
                               workerTeam={wk?.team}
                               highlightProjectId={effectiveProjectId ?? undefined}
@@ -890,10 +877,6 @@ export function TasksSection() {
           ))}
         </div>
       )}
-
-      <TaskDetailSheet task={selectedTask} tasks={boardSelection ? board.tasks : primary.tasks} onSelectTask={selectTask} teamId={selectedTask?.teamId ?? board.projects.find(project => project.runId === selectedTask?.projectId)?.teamId} onClose={closeTask} onOpenProject={() => {
-        if (selectedTask?.projectId) { setSelectedProjectId(selectedTask.projectId); setView('projects'); closeTask(); }
-      }} />
 
       {/* View: Projects (cards + selected project plan)
           9/17 装验反馈 G4：row 容器固定撑满剩余屏高（round-4 同 220px
@@ -995,7 +978,7 @@ export function TasksSection() {
                     tasks={tasksForProject(selectedProject.runId)}
                   />
                   {selectedProject.source === 'api' ? (
-                    <div className="space-y-4"><section aria-label="项目主任务" className="space-y-2"><h4 className="text-sm font-medium">项目任务（{tasksForProject(selectedProject.runId).length}）</h4><div className="grid grid-cols-1 gap-2 md:grid-cols-2">{tasksForProject(selectedProject.runId).map(task => <TaskCard key={task.runId} task={task} tasks={board.tasks} project={selectedProject} onClick={() => selectTask(task)} />)}</div></section><details className="rounded-lg border border-border p-3"><summary className="cursor-pointer text-sm text-muted-foreground">项目管理与完整执行记录</summary><div className="mt-4"><WorkflowDetail
+                    <div className="space-y-4"><section aria-label="项目主任务" className="space-y-2"><h4 className="text-sm font-medium">项目任务（{tasksForProject(selectedProject.runId).length}）</h4><div className="grid grid-cols-1 gap-2 md:grid-cols-2">{tasksForProject(selectedProject.runId).map(task => <TaskCard key={task.runId} task={task} tasks={board.tasks} onClick={() => selectTask(task)} />)}</div></section><details className="rounded-lg border border-border p-3"><summary className="cursor-pointer text-sm text-muted-foreground">项目管理与完整执行记录</summary><div className="mt-4"><WorkflowDetail
                       projectId={selectedProject.runId}
                       teamId={selectedProject.teamId}
                     /></div></details></div>
@@ -1006,7 +989,7 @@ export function TasksSection() {
                       </p>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                         {tasksForProject(selectedProject.runId).map((t) => (
-                          <TaskCard key={t.runId} task={t} tasks={board.tasks} project={selectedProject} onClick={() => selectTask(t)} />
+                          <TaskCard key={t.runId} task={t} tasks={board.tasks} onClick={() => selectTask(t)} />
                         ))}
                       </div>
                     </div>

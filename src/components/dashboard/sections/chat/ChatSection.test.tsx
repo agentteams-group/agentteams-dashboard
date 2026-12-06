@@ -1,3 +1,4 @@
+import { useState } from 'react';
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -124,13 +125,25 @@ function loading() {
   hooksMock.useHumans.mockReturnValue({ data: undefined, isLoading: false, isError: false, error: null, refetch: vi.fn() });
 }
 
-function renderWithQueryClient(view: 'all' | 'assistants' | 'teams' = 'all') {
+function ChatWithNavigation({ view, onMobileConversationSelect }: {
+  view: 'all' | 'assistants' | 'teams';
+  onMobileConversationSelect?: () => void;
+}) {
+  const [assistantList, setAssistantList] = useState<HTMLDivElement | null>(null);
+  return <>
+    {view !== 'all' && <nav aria-label="左侧导航"><div ref={setAssistantList} /></nav>}
+    <ChatSection view={view} desktopConversationList={onMobileConversationSelect ? undefined : assistantList}
+      mobileConversationList={onMobileConversationSelect ? assistantList : undefined} onMobileConversationSelect={onMobileConversationSelect} />
+  </>;
+}
+
+function renderWithQueryClient(view: 'all' | 'assistants' | 'teams' = 'all', onMobileConversationSelect?: () => void) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <ChatSection view={view} />
+      <ChatWithNavigation view={view} onMobileConversationSelect={onMobileConversationSelect} />
     </QueryClientProvider>,
   );
 }
@@ -397,6 +410,7 @@ describe('separate assistants and my teams with mixed roles', () => {
     hooksMock.useTeams.mockReturnValue({ data: ['a', 'b', 'c', 'd'].map((name, index) => ({
       name: `team-${name}`, teamName: `Team ${name.toUpperCase()}`, admin: { name: index < 2 ? 'alice' : 'bob' },
       teamRoomID: `!group-${name}:test`, leaderDMRoomID: `!dm-${name}:test`,
+      ...(name === 'a' ? { leaderName: 'lead-a', workerNames: ['lead-a', 'reviewer-a', 'builder-a', 'tester-a'] } : {}),
     })), isLoading: false });
     hooksMock.useRoomAccess.mockReturnValue({ joinedRooms: ['!dm-a:test', '!dm-b:test', '!group-a:test', '!group-b:test', '!group-c:test', '!group-d:test'], state: 'joined', refetch: vi.fn() });
   });
@@ -404,13 +418,25 @@ describe('separate assistants and my teams with mixed roles', () => {
 
   it('switches between owned team assistants and never lists team group chats as assistants', async () => {
     renderWithQueryClient('assistants');
-    fireEvent.click(screen.getByRole('button', { name: '切换助手' }));
-    const choices = within(screen.getByRole('region', { name: '团队助手' }));
+    expect(screen.queryByRole('button', { name: '切换助手' })).toBeNull();
+    const navigation = within(screen.getByRole('navigation', { name: '左侧导航' }));
+    const choices = within(navigation.getByRole('region', { name: '团队助手' }));
     expect(choices.getByRole('button', { name: 'Team A助手' })).toBeInTheDocument();
     expect(choices.getByRole('button', { name: 'Team B助手' })).toBeInTheDocument();
     expect(choices.queryByRole('button', { name: /Team C|Team D/ })).not.toBeInTheDocument();
     expect(screen.queryByTestId('sidebar-stub')).not.toBeInTheDocument();
     fireEvent.click(choices.getByRole('button', { name: 'Team B助手' }));
+    await waitFor(() => expect(screen.getByTestId('chat-panel-stub')).toHaveTextContent('!dm-b:test'));
+    expect(choices.getByRole('button', { name: 'Team B助手' })).toHaveAttribute('aria-pressed', 'true');
+    expect(localStorage.getItem(`${conversationStorageKey('https://test', sessionMock.userId)}:assistants`)).toBe('!dm-b:test');
+  });
+
+  it('selects the assistant from mobile navigation and closes it', async () => {
+    const closeMenu = vi.fn();
+    renderWithQueryClient('assistants', closeMenu);
+    const navigation = within(screen.getByRole('navigation', { name: '左侧导航' }));
+    fireEvent.click(navigation.getByRole('button', { name: 'Team B助手' }));
+    expect(closeMenu).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.getByTestId('chat-panel-stub')).toHaveTextContent('!dm-b:test'));
   });
 
@@ -423,7 +449,7 @@ describe('separate assistants and my teams with mixed roles', () => {
     renderWithQueryClient('assistants');
     expect(screen.getByText(/团队助手私聊仅对该团队的 Team Admin 开放/)).toBeInTheDocument();
     expect(screen.getByTestId('chat-panel-stub')).toHaveTextContent('!ops:test');
-    fireEvent.click(screen.getByRole('button', { name: '切换助手' }));
+    expect(screen.queryByRole('button', { name: '切换助手' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Team A助手' })).not.toBeInTheDocument();
     expect(screen.getByText('团队助手仅对你担任 Team Admin 的团队开放。')).toBeInTheDocument();
   });
@@ -432,7 +458,7 @@ describe('separate assistants and my teams with mixed roles', () => {
     sessionMock.sessionUser = 'member';
     renderWithQueryClient('assistants');
     expect(screen.queryByTestId('chat-panel-stub')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '切换助手' }));
+    expect(screen.queryByRole('button', { name: '切换助手' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Team [A-D]助手/ })).not.toBeInTheDocument();
     expect(screen.getByText('团队助手仅对你担任 Team Admin 的团队开放。')).toBeInTheDocument();
   });
@@ -449,13 +475,16 @@ describe('separate assistants and my teams with mixed roles', () => {
 
   it('shows every joined team, identifies each role, and opens ordinary member groups', async () => {
     renderWithQueryClient('teams');
-    fireEvent.click(screen.getByRole('button', { name: '切换团队' }));
-    const sidebar = within(screen.getByRole('list', { name: '我的团队' }));
+    const sidebar = within(screen.getByRole('navigation', { name: '左侧导航' }));
     expect(sidebar.getAllByRole('button', { name: /Team [A-D]/ })).toHaveLength(4);
-    expect(screen.getByRole('button', { name: '切换团队' })).toHaveTextContent('Team A管理员');
+    const selected = sidebar.getByRole('button', { name: /Team A/ });
+    expect(selected).toHaveAttribute('aria-pressed', 'true');
+    expect(within(selected).getByTitle('lead-a')).toHaveClass('size-4');
+    for (const name of ['reviewer-a', 'builder-a', 'tester-a']) expect(within(selected).queryByTitle(name)).toBeNull();
     fireEvent.click(sidebar.getByRole('button', { name: /Team C/ }));
     await waitFor(() => expect(screen.getByTestId('chat-panel-stub')).toHaveTextContent('!group-c:test'));
-    expect(screen.getByRole('button', { name: '切换团队' })).toHaveTextContent('Team C成员');
+    expect(sidebar.getByRole('button', { name: /Team C/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: '切换团队' })).toBeNull();
     expect(screen.queryByRole('button', { name: '团队助手' })).toBeNull();
   });
 
@@ -475,8 +504,7 @@ describe('project rooms in the teams view', () => {
     ];
     taskFeedMock.workflows = [];
     renderWithQueryClient('teams');
-    fireEvent.click(screen.getByRole('button', { name: '切换团队' }));
-    const sidebar = within(screen.getByRole('list', { name: '我的团队' }));
+    const sidebar = within(screen.getByRole('navigation', { name: '左侧导航' }));
     expect(sidebar.queryByRole('button', { name: /真实任务房间/ })).toBeNull();
     expect(sidebar.queryByRole('button', { name: '未加入的任务' })).toBeNull();
   });
@@ -504,8 +532,7 @@ describe('project rooms in the teams view', () => {
 
   it('selects teams directly and keeps project rooms out of the picker', () => {
     renderWithQueryClient('teams');
-    fireEvent.click(screen.getByRole('button', { name: '切换团队' }));
-    const sidebar = within(screen.getByRole('list', { name: '我的团队' }));
+    const sidebar = within(screen.getByRole('navigation', { name: '左侧导航' }));
     expect(sidebar.queryByRole('button', { name: /网站改版/ })).toBeNull();
     const team = sidebar.getByRole('button', { name: /设计团队/ });
     expect(team).toBeInTheDocument();

@@ -10,14 +10,15 @@ import { agentteamsApi } from '@/lib/agentteams-api';
 import { humanFilesApi } from '@/lib/human-files-api';
 import { mxcToDownloadUrl } from '@/lib/matrix-media';
 import type { TeamResponse } from '@/lib/agentteams-api';
-import { CHAT_ATTACHMENT_DIRECTORY } from '@/lib/collaboration-files';
+import { belongsToTeam, CHAT_ATTACHMENT_DIRECTORY, TASK_SAVED_FILES_DIRECTORY } from '@/lib/collaboration-files';
+import { useTeams } from '@/hooks/use-agentteams-teams';
 import { useUploadCollaborationFile } from '@/hooks/use-collaboration-files';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 export const AttachmentTeamsContext = createContext<{ teams: TeamResponse[]; preferredTeam?: string }>({ teams: [] });
 
 async function readAttachment(mediaUrl: string, homeserver: string, accessToken: string) {
-  const url = mxcToDownloadUrl(mediaUrl, homeserver);
+  const url = mediaUrl.startsWith('/') && !mediaUrl.startsWith('//') ? mediaUrl : mxcToDownloadUrl(mediaUrl, homeserver);
   if (!url) throw new Error('附件地址无效');
   const response = await fetch(url, { headers: mediaUrl.startsWith('mxc://') ? { Authorization: `Bearer ${accessToken}` } : {} });
   if (!response.ok) throw new Error(`附件读取失败（${response.status}）`);
@@ -32,7 +33,19 @@ function attachmentName(filename: string) {
 const ICON_ACTION = 'size-8 justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring';
 const ICON_ERROR = 'absolute right-0 top-full z-10 mt-1 w-48 rounded-md border bg-popover p-2 shadow';
 
-export function SaveToHumanFiles({ filename, mediaUrl, homeserver, iconsOnly }: { filename: string; mediaUrl: string; homeserver: string; iconsOnly?: boolean }) {
+type SaveFileProps = { filename: string; mediaUrl: string; homeserver: string; iconsOnly?: boolean; destination?: string };
+
+export function SaveTaskFile({ filename, url, team }: { filename: string; url: string; team?: string }) {
+  const sessionUser = useAgentTeamsStore(state => state.sessionUser);
+  const { data } = useTeams();
+  const teams = (data ?? []).filter(item => belongsToTeam(item, sessionUser));
+  const preferredTeam = teams.find(item => item.name === team || item.teamName === team)?.name;
+  return <AttachmentTeamsContext.Provider value={{ teams, preferredTeam }}>
+    <SaveToHumanFiles key={url} filename={filename} mediaUrl={url} homeserver="" destination={TASK_SAVED_FILES_DIRECTORY} />
+  </AttachmentTeamsContext.Provider>;
+}
+
+export function SaveToHumanFiles({ filename, mediaUrl, homeserver, iconsOnly, destination = CHAT_ATTACHMENT_DIRECTORY }: SaveFileProps) {
   const queryClient = useQueryClient();
   const sessionUser = useAgentTeamsStore(state => state.sessionUser);
   const userLevel = useAgentTeamsStore(state => state.userLevel);
@@ -56,7 +69,7 @@ export function SaveToHumanFiles({ filename, mediaUrl, homeserver, iconsOnly }: 
       }
       const blob = await readAttachment(mediaUrl, homeserver, accessToken);
       const safeName = attachmentName(filename);
-      const path = `聊天附件/${Date.now()}-${safeName}`;
+      const path = `${destination}${Date.now()}-${safeName}`;
       await humanFilesApi.uploadFile(name, path, blob, { fileName: safeName });
       setSavedPath(path);
       await queryClient.invalidateQueries({ predicate: query => (String(query.queryKey[0]).startsWith('human-files') || query.queryKey[0] === 'human-quota') && query.queryKey[1] === name });
@@ -76,14 +89,14 @@ export function SaveToHumanFiles({ filename, mediaUrl, homeserver, iconsOnly }: 
       {saving ? <Loader2 className="size-4 animate-spin" /> : savedPath ? <Check className="size-4 text-emerald-600" /> : <FolderPlus className="size-4" />}
       {!iconsOnly && label}
     </button>
-      <SaveToTeamFiles filename={filename} mediaUrl={mediaUrl} homeserver={homeserver} iconsOnly={iconsOnly} />
+      <SaveToTeamFiles filename={filename} mediaUrl={mediaUrl} homeserver={homeserver} iconsOnly={iconsOnly} destination={destination} />
     </div>
     {savedPath && <p role="status" className={iconsOnly ? 'sr-only' : 'mt-1 break-all text-muted-foreground'}>{savedPath}</p>}
     {error && <p role="alert" className={cn('mt-1 text-status-failed', iconsOnly && ICON_ERROR)}>{error}</p>}
   </div>;
 }
 
-function SaveToTeamFiles({ filename, mediaUrl, homeserver, iconsOnly }: { filename: string; mediaUrl: string; homeserver: string; iconsOnly?: boolean }) {
+function SaveToTeamFiles({ filename, mediaUrl, homeserver, iconsOnly, destination = CHAT_ATTACHMENT_DIRECTORY }: SaveFileProps) {
   const { teams, preferredTeam } = useContext(AttachmentTeamsContext);
   const { userId, accessToken } = useMatrixStore();
   const upload = useUploadCollaborationFile();
@@ -102,7 +115,7 @@ function SaveToTeamFiles({ filename, mediaUrl, homeserver, iconsOnly }: { filena
     try {
       const blob = await readAttachment(mediaUrl, homeserver, accessToken);
       const file = new File([blob], attachmentName(filename), { type: blob.type });
-      await upload.mutateAsync({ team: team.name, file, prefix: CHAT_ATTACHMENT_DIRECTORY });
+      await upload.mutateAsync({ team: team.name, file, prefix: destination });
       setSavedTeam(team.teamName || team.name);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '保存失败，请重试');

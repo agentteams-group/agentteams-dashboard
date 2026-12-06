@@ -7,9 +7,9 @@ import { useMatrixStore } from '@/lib/matrix-store';
 import { agentteamsApi } from '@/lib/agentteams-api';
 import { humanFilesApi } from '@/lib/human-files-api';
 import type { TeamResponse } from '@/lib/agentteams-api';
-import { AttachmentTeamsContext, SaveToHumanFiles } from './save-to-human-files';
+import { AttachmentTeamsContext, SaveTaskFile, SaveToHumanFiles } from './save-to-human-files';
 
-vi.mock('@/lib/agentteams-api', () => ({ agentteamsApi: { getHuman: vi.fn(), listHumans: vi.fn() } }));
+vi.mock('@/lib/agentteams-api', () => ({ agentteamsApi: { getHuman: vi.fn(), listHumans: vi.fn(), listTeams: vi.fn() } }));
 vi.mock('@/lib/human-files-api', () => ({ humanFilesApi: { uploadFile: vi.fn() } }));
 
 beforeEach(() => {
@@ -109,4 +109,26 @@ describe('SaveToHumanFiles', () => {
     await screen.findByRole('button', { name: '已保存到我的文件' });
     expect(humanFilesApi.uploadFile).toHaveBeenCalledWith('owner', expect.any(String), expect.any(Blob), { fileName: 'report.md' });
   });
+});
+
+
+it('saves a selected task file to personal or team storage outside its task directory', async () => {
+  const url = '/dashboard/api/agentteams/tasks/exec-1/files/?name=report.md';
+  vi.mocked(agentteamsApi.listTeams).mockResolvedValue([
+    { name: 'alpha', teamName: '甲组', admin: { name: 'alice' } } as TeamResponse,
+  ]);
+  vi.mocked(fetch).mockResolvedValueOnce({ ok: true, blob: async () => new Blob(['abc']) } as Response)
+    .mockResolvedValueOnce({ ok: true, blob: async () => new Blob(['abc']) } as Response)
+    .mockResolvedValueOnce(Response.json({ key: '任务文件/saved.md' }));
+  render(<QueryClientProvider client={new QueryClient()}><SaveTaskFile filename="reports/report.md" url={url} team="甲组" /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole('button', { name: '保存到我的文件' }));
+  await screen.findByRole('button', { name: '已保存到我的文件' });
+  expect(humanFilesApi.uploadFile).toHaveBeenCalledWith('alice', expect.stringMatching(/^任务文件\/\d+-report\.md$/), expect.any(Blob), { fileName: 'report.md' });
+  fireEvent.click(await screen.findByRole('button', { name: '保存到团队文件区' }));
+  await screen.findByRole('button', { name: '已保存到 甲组' });
+  expect(fetch).toHaveBeenNthCalledWith(1, url, { headers: {} });
+  expect(fetch).toHaveBeenNthCalledWith(2, url, { headers: {} });
+  const target = new URL(String(vi.mocked(fetch).mock.calls[2][0]), 'http://localhost');
+  expect(target.searchParams.get('team')).toBe('alpha');
+  expect(target.searchParams.get('prefix')).toBe('任务文件/');
 });
