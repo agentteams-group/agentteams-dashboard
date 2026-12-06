@@ -1,5 +1,6 @@
 'use client';
 
+import { CircleCheck, Clock, RotateCcw } from 'lucide-react';
 import { useId, useMemo } from 'react';
 import { criticalPathOf, layoutProjectDag, type ProjectDag } from '@/lib/project-dag';
 
@@ -46,6 +47,8 @@ export function ProjectDagSvg({
   neutral = false,
   colorByStatus = false,
   statusLabels,
+  horizontalLabels,
+  scale = 1,
 }: {
   dag: ProjectDag;
   nodeColors: Record<string, DagNodeColor>;
@@ -63,29 +66,32 @@ export function ProjectDagSvg({
   neutral?: boolean;
   colorByStatus?: boolean;
   statusLabels?: Record<string, string>;
+  horizontalLabels?: ReadonlyMap<string, string>;
+  scale?: number;
 }) {
   const W = nodeWidth;
   const H = nodeHeight;
   const GY = gapY;
+  const horizontal = !!horizontalLabels;
 
   // Per-instance marker id — the task board and the projects topo view can
   // render on the same page; a shared document id would make url(#...) always
   // resolve to the first instance.
   const markerId = useId();
   const layout = useMemo(
-    () => layoutProjectDag(dag, { nodeWidth: W, nodeHeight: H, gapY: GY, centerLayers: neutral }),
-    [dag, W, H, GY, neutral],
+    () => layoutProjectDag(dag, { nodeWidth: W, nodeHeight: H, gapY: GY, centerLayers: neutral, direction: horizontal ? 'horizontal' : undefined, gapX: horizontal ? 96 : undefined, padding: horizontal ? 20 : undefined }),
+    [dag, W, H, GY, neutral, horizontal],
   );
   const critical = useMemo(() => criticalPathOf(dag), [dag]);
   const { width, height, positions } = layout;
-  const renderedHeight = currentNodeId && dag.nodes.length ? Math.max(...dag.nodes.map(node => (positions.get(node.id)?.y ?? 0) + H + (node.assignee ? 12 : 0))) + 12 : height;
+  const renderedHeight = !horizontal && currentNodeId && dag.nodes.length ? Math.max(...dag.nodes.map(node => (positions.get(node.id)?.y ?? 0) + H + (node.assignee ? 12 : 0))) + 12 : height;
 
   if (dag.nodes.length === 0) return null;
 
   return (
     <svg
-      width={width}
-      height={renderedHeight}
+      width={width * scale}
+      height={renderedHeight * scale}
       viewBox={`0 0 ${width} ${renderedHeight}`}
       role={onNodeClick || onStuckNodeClick ? 'group' : 'img'}
       aria-label={title ?? '项目任务依赖图'}
@@ -99,11 +105,20 @@ export function ProjectDagSvg({
         const x2 = b.x + W / 2;
         const y2 = b.y;
         const my = (y1 + y2) / 2;
+        const sourceY = a.y + H / 2;
+        const targetY = b.y + H / 2;
+        const midX = (a.x + W + b.x) / 2;
+        const curve = Math.sign(targetY - sourceY) * Math.min(10, Math.abs(targetY - sourceY) / 2);
+        const horizontalPath = curve
+          ? `M ${a.x + W} ${sourceY} H ${midX - 10} Q ${midX} ${sourceY} ${midX} ${sourceY + curve} V ${targetY - curve} Q ${midX} ${targetY} ${midX + 10} ${targetY} H ${b.x}`
+          : `M ${a.x + W} ${sourceY} H ${b.x}`;
+        const edgePath = horizontal ? horizontalPath
+          : neutral ? `M ${x1} ${y1} V ${my} H ${x2} V ${y2}` : `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}`;
         const onCritical = !neutral && critical.has(e.source) && critical.has(e.target);
         return (
           <path
             key={`edge-${i}`}
-            d={neutral ? `M ${x1} ${y1} V ${my} H ${x2} V ${y2}` : `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}`}
+            d={edgePath}
             fill="none"
             stroke={neutral ? 'var(--muted-foreground)' : onCritical ? CRITICAL_STROKE : 'rgba(148,163,184,0.55)'}
             strokeWidth={onCritical ? 2 : 1.2}
@@ -129,6 +144,10 @@ export function ProjectDagSvg({
         const maxLabel = statusLabels ? Math.floor((W - 92) / 12) : neutral && n.status === 'completed' ? Math.floor((W - 52) / 12) : W === 190 ? 14 : Math.floor((W - 32) / 12);
         const label = n.title.length > maxLabel ? `${n.title.slice(0, maxLabel)}…` : n.title;
         const assignee = n.assignee && n.assignee.length > 18 ? `${n.assignee.slice(0, 18)}…` : n.assignee;
+        const presentation = horizontalLabels?.get(n.id);
+        const selected = n.id === selectedNodeId;
+        const HorizontalIcon = n.status === 'completed' ? CircleCheck : presentation === '待返工' || n.status === 'revision' ? RotateCcw : Clock;
+        const ink = presentation === '待返工' ? 'var(--status-waiting)' : colors.stroke;
         const handleClick = () => {
           if (stuck && onStuckNodeClick) onStuckNodeClick(n.id);
           else onNodeClick?.(n.id);
@@ -139,12 +158,25 @@ export function ProjectDagSvg({
             onClick={clickable ? handleClick : undefined}
             role={clickable ? 'button' : undefined}
             tabIndex={clickable ? 0 : undefined}
-            aria-label={clickable ? `${n.title} · ${n.assignee || '未分配'}` : undefined}
+            aria-label={clickable ? `${n.title} · ${horizontal ? presentation || '待办' : n.assignee || '未分配'}` : undefined}
             aria-pressed={clickable ? n.id === selectedNodeId : undefined}
             data-current={n.id === currentNodeId || undefined}
             onKeyDown={clickable ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleClick(); } } : undefined}
-            className={clickable ? 'cursor-pointer' : undefined}
+            className={clickable ? 'cursor-pointer focus-visible:outline-ring' : undefined}
           >
+            {horizontal ? <>
+              <title>{n.title}</title>
+              <rect x={p.x} y={p.y} width={W} height={H} rx={10}
+                fill={`color-mix(in srgb, ${selected ? '#c9df54' : ink} 12%, var(--card))`}
+                stroke={selected ? '#9cb62c' : ink} strokeWidth={selected ? 1.8 : 1.1} />
+              <foreignObject x={p.x + 14} y={p.y} width={W - 28} height={H}>
+                <div className="flex h-full items-center gap-2 text-foreground">
+                  <HorizontalIcon className="size-4 shrink-0" style={{ color: ink }} aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{n.title}</span>
+                  {n.status !== 'completed' && presentation && <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] ${presentation === '待返工' ? 'bg-status-waiting/10 text-status-waiting' : 'bg-muted text-muted-foreground'}`}>{presentation}</span>}
+                </div>
+              </foreignObject>
+            </> : <>
             <title>{stuck ? `${n.title}（卡住 — 点击定位责任 Agent）` : n.title}</title>
             {!neutral && n.id === currentNodeId && <rect x={p.x - 4} y={p.y - 4} width={W + 8} height={H + (assignee ? 12 : 0) + 8} rx={10} fill="none" stroke="currentColor" strokeDasharray="4 3" opacity={0.6} />}
             <rect
@@ -188,6 +220,7 @@ export function ProjectDagSvg({
                 {assignee ? `@${assignee}` : '未分配'}
               </text>
             )}
+            </>}
           </g>
         );
       })}

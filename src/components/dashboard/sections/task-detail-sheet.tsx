@@ -227,7 +227,8 @@ export function TaskDependencies({ task, tasks, project, showSingleTask = false 
   );
 }
 
-interface TaskMetaDetail {
+export interface TaskMetaDetail {
+  tasks?: Array<{ task_id: string; title?: string; status: string; assigned_to?: string; depends_on?: string[]; rework_of?: string }>;
   created_at?: string | number;
   completed_at?: string | number;
   history?: Array<{ action: string; note?: string; to?: string; ts?: string }>;

@@ -57,6 +57,7 @@ export interface DagLayoutOptions {
   gapY?: number;
   padding?: number;
   centerLayers?: boolean;
+  direction?: 'horizontal';
 }
 
 export interface DagLayout {
@@ -90,6 +91,17 @@ export function layoutProjectDag(
     byLayer.set(n.layer, arr);
   }
   const layers = Array.from(byLayer.keys()).sort((a, b) => a - b);
+
+  if (options.direction === 'horizontal') {
+    const height = Math.max(1, ...Array.from(byLayer.values(), nodes => nodes.length)) * (H + GY) - GY + PAD * 2;
+    const positions = new Map<string, { x: number; y: number }>();
+    for (const [column, layer] of layers.entries()) {
+      const nodes = byLayer.get(layer)!;
+      const top = (height - (nodes.length * (H + GY) - GY)) / 2;
+      nodes.forEach((node, row) => positions.set(node.id, { x: PAD + column * (W + GX), y: top + row * (H + GY) }));
+    }
+    return { width: Math.max(1, layers.length) * (W + GX) - GX + PAD * 2, height, positions };
+  }
 
   const positions = new Map<string, { x: number; y: number }>();
   let width = 0;
