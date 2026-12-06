@@ -9,6 +9,8 @@ import { getControllerUrl, proxyToAgentTeams } from '@/app/api/agentteams/proxy-
 import { mergeMcpSecrets, publicMcpConnection, validateMcpInput, type McpConnection, type McpManagedInput, type McpVerification } from '@/lib/mcp-management';
 import { listMcpTools, withMcpClient } from './mcp-client';
 
+import { tr } from '@/lib/tr';
+
 export interface ManagedMcpRecord extends McpManagedInput {
   managed: true;
   url: string;
@@ -55,10 +57,10 @@ async function consoleApi(request: NextRequest, path: string, method = 'GET', bo
     // server-only credentials; a Controller token is never sent to Console.
     const username = process.env.AGENTTEAMS_ADMIN_USER;
     const password = process.env.AGENTTEAMS_ADMIN_PASSWORD;
-    if (!username || !password) throw new McpManagementError('网关管理会话未连接，请使用 Higress 管理员账号登录 Dashboard。', 401);
+    if (!username || !password) throw new McpManagementError(tr('网关管理会话未连接，请使用 Higress 管理员账号登录 Dashboard。'), 401);
     const login = await callHigressConsole('/session/login', { method: 'POST', body: { username, password } });
     cookie = login.response.ok ? collectSetCookieHeader(login.response.headers) ?? null : null;
-    if (!cookie) throw new McpManagementError('无法连接网关管理会话，请检查部署中的管理员凭证。', 503);
+    if (!cookie) throw new McpManagementError(tr('无法连接网关管理会话，请检查部署中的管理员凭证。'), 503);
     adminSession = { url, cookie };
     result = await callHigressConsole(path, { method, body, cookie });
   }
@@ -70,19 +72,19 @@ async function consoleApi(request: NextRequest, path: string, method = 'GET', bo
     && result.body.message === `com.alibaba.higress.sdk.exception.NotFoundException: can't found the bound route by name: mcp-server-${missingMcp[1]}.internal`) return null;
   if (method === 'DELETE' && result.response.status === 404 && /^\/v1\/(consumers|mcpServer)\/[^/]+$/.test(path)) return null;
   if (!result.response.ok || (isRecord(result.body) && result.body.success === false)) {
-    throw new McpManagementError(`网关操作失败（HTTP ${result.response.status}）。请检查服务来源、插件与网关配置后重试。`, result.response.status === 409 ? 409 : 502);
+    throw new McpManagementError(tr('网关操作失败（HTTP {1}）。请检查服务来源、插件与网关配置后重试。', { 1: result.response.status }), result.response.status === 409 ? 409 : 502);
   }
   return unwrapData(result.body);
 }
 
 function bucket() {
   const value = getMinioBucket();
-  if (!value) throw new McpManagementError('MinIO 未配置。', 503);
+  if (!value) throw new McpManagementError(tr('MinIO 未配置。'), 503);
   return value;
 }
 
 export async function readMcpRecord(name: string): Promise<ManagedMcpRecord | null> {
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)) throw new McpManagementError('MCP 名称不合法。');
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)) throw new McpManagementError(tr('MCP 名称不合法。'));
   try {
     const stream = await createMinioClient().getObject(bucket(), `mcp-servers/${name}.json`);
     const chunks: Buffer[] = [];
@@ -110,7 +112,7 @@ export function publicMcpRecord(record: ManagedMcpRecord, includeConnection = tr
 function gatewayBase(): URL {
   const raw = pickBackendUrl('higress-gateway') || process.env.AGENTTEAMS_AI_GATEWAY_URL || 'http://aigw-local.agentteams.io:8080';
   const url = new URL(raw);
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new McpManagementError('网关数据面地址配置不正确。', 503);
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new McpManagementError(tr('网关数据面地址配置不正确。'), 503);
   return url;
 }
 
@@ -132,7 +134,7 @@ export function compileRestConfig(input: McpManagedInput) {
   let config: Record<string, unknown>;
   if (c.rawConfig?.trim()) {
     const parsed: unknown = parse(c.rawConfig, { maxAliasCount: 0 });
-    if (!isRecord(parsed) || !Array.isArray(parsed.tools) || !parsed.tools.length) throw new McpManagementError('YAML 必须包含非空的 tools 列表。');
+    if (!isRecord(parsed) || !Array.isArray(parsed.tools) || !parsed.tools.length) throw new McpManagementError(tr('YAML 必须包含非空的 tools 列表。'));
     config = parsed;
   } else {
     config = { tools: c.tools.map((tool) => {
@@ -148,11 +150,11 @@ export function compileRestConfig(input: McpManagedInput) {
   const tools = config.tools as Record<string, unknown>[];
   const names = new Set<string>();
   for (const tool of tools) {
-    if (!isRecord(tool) || typeof tool.name !== 'string' || names.has(tool.name) || !isRecord(tool.requestTemplate) || typeof tool.requestTemplate.url !== 'string') throw new McpManagementError('工具定义不完整，名称须唯一并包含 requestTemplate.url。');
+    if (!isRecord(tool) || typeof tool.name !== 'string' || names.has(tool.name) || !isRecord(tool.requestTemplate) || typeof tool.requestTemplate.url !== 'string') throw new McpManagementError(tr('工具定义不完整，名称须唯一并包含 requestTemplate.url。'));
     names.add(tool.name);
     // Route services have one origin. Silently accepting unrelated origins
     // would send tools to the wrong backend.
-    if (!tool.requestTemplate.url.startsWith(base.origin + '/')) throw new McpManagementError(`工具 ${tool.name} 的 URL 必须属于已配置的后端 ${base.origin}。`);
+    if (!tool.requestTemplate.url.startsWith(base.origin + '/')) throw new McpManagementError(tr('工具 {1} 的 URL 必须属于已配置的后端 {2}。', { 1: tool.name, 2: base.origin }));
     if (c.rawConfig?.trim()) {
       const existing = Array.isArray(tool.requestTemplate.headers) ? tool.requestTemplate.headers.filter((h) => {
         if (!isRecord(h) || typeof h.key !== 'string') return false;
@@ -171,11 +173,11 @@ export function compileRestConfig(input: McpManagedInput) {
 async function ensureParameterPlugin(request: NextRequest) {
   const existing = await consoleApi(request, `/v1/wasm-plugins/${PARAMETER_PLUGIN}`);
   if (isRecord(existing) && existing.name === PARAMETER_PLUGIN) {
-    if (existing.phase !== 'AUTHZ' || existing.priority !== 10) throw new McpManagementError('MCP 参数插件名称已被其他配置占用。', 409);
+    if (existing.phase !== 'AUTHZ' || existing.priority !== 10) throw new McpManagementError(tr('MCP 参数插件名称已被其他配置占用。'), 409);
     return;
   }
   const template = await consoleApi(request, '/v1/wasm-plugins/transformer');
-  if (!isRecord(template) || typeof template.imageRepository !== 'string') throw new McpManagementError('网关缺少请求转换插件。', 503);
+  if (!isRecord(template) || typeof template.imageRepository !== 'string') throw new McpManagementError(tr('网关缺少请求转换插件。'), 503);
   await consoleApi(request, '/v1/wasm-plugins', 'POST', { ...template, version: undefined, name: PARAMETER_PLUGIN, builtIn: false,
     title: 'AgentTeams MCP upstream parameters', description: 'Scoped MCP backend headers after Consumer authentication', phase: 'AUTHZ', priority: 10 });
 }
@@ -228,13 +230,13 @@ export async function saveManagedMcp(request: NextRequest, input: McpManagedInpu
 }
 
 async function saveManagedMcpLocked(request: NextRequest, input: McpManagedInput) {
-  if (!isRecord(input) || typeof input.name !== 'string' || !isRecord(input.connection)) throw new McpManagementError('服务配置格式不正确。');
+  if (!isRecord(input) || typeof input.name !== 'string' || !isRecord(input.connection)) throw new McpManagementError(tr('服务配置格式不正确。'));
   const validation = validateMcpInput(input);
   if (validation) throw new McpManagementError(validation);
   const existing = await readMcpRecord(input.name);
-  if (existing && !existing.managed) throw new McpManagementError('名称已被地址登记占用，请使用其他名称。', 409);
-  if (existing && existing.connection.kind !== input.connection.kind) throw new McpManagementError('已启用服务不能切换接入方式，请创建新服务。', 409);
-  if (existing?.authorizedWorkers.length && input.connection.kind === 'proxy' && existing.connection.transport !== input.connection.transport) throw new McpManagementError('请先移除 Agent 授权，再修改后端传输协议。', 409);
+  if (existing && !existing.managed) throw new McpManagementError(tr('名称已被地址登记占用，请使用其他名称。'), 409);
+  if (existing && existing.connection.kind !== input.connection.kind) throw new McpManagementError(tr('已启用服务不能切换接入方式，请创建新服务。'), 409);
+  if (existing?.authorizedWorkers.length && input.connection.kind === 'proxy' && existing.connection.transport !== input.connection.transport) throw new McpManagementError(tr('请先移除 Agent 授权，再修改后端传输协议。'), 409);
   const now = new Date().toISOString();
   const connection = mergeMcpSecrets(input.connection, existing?.connection);
   const mergedValidation = validateMcpInput({ ...input, connection });
@@ -251,7 +253,7 @@ async function saveManagedMcpLocked(request: NextRequest, input: McpManagedInput
   if (!existing) {
     const gatewayRecord = await consoleApi(request, `/v1/mcpServer/${input.name}`);
     const source = await consoleApi(request, `/v1/service-sources/at-mcp-${input.name}`);
-    if (gatewayRecord || source) throw new McpManagementError('网关已有同名服务或服务来源，请选择其他名称，原配置不会被覆盖。', 409);
+    if (gatewayRecord || source) throw new McpManagementError(tr('网关已有同名服务或服务来源，请选择其他名称，原配置不会被覆盖。'), 409);
   }
   // Persist retry data before touching remote resources; failures remain
   // editable and are never displayed as ready.
@@ -263,7 +265,7 @@ async function saveManagedMcpLocked(request: NextRequest, input: McpManagedInput
 
 export async function requireManagedMcp(name: string) {
   const record = await readMcpRecord(name);
-  if (!record?.managed) throw new McpManagementError('找不到由 Dashboard 接入的 MCP 服务。', 404);
+  if (!record?.managed) throw new McpManagementError(tr('找不到由 Dashboard 接入的 MCP 服务。'), 404);
   return record;
 }
 
@@ -283,22 +285,22 @@ function redact(record: ManagedMcpRecord, value: unknown): unknown {
 
 export async function verifyManagedMcp(name: string, tool?: string, args?: Record<string, unknown>) {
   const record = await requireManagedMcp(name);
-  if (record.gatewayState !== 'ready') throw new McpManagementError('请先重新保存并启用网关配置。', 409);
+  if (record.gatewayState !== 'ready') throw new McpManagementError(tr('请先重新保存并启用网关配置。'), 409);
   const started = Date.now();
   try {
     const result = await withMcpClient(record.url, record.transport, { Authorization: `Bearer ${record.probe.key}` }, record.connection.timeout, async (rpc) => {
       const tools = await listMcpTools(rpc);
-      if (tool && !tools.some((item) => item.name === tool)) throw new McpManagementError('工具不存在，请刷新工具列表。');
+      if (tool && !tools.some((item) => item.name === tool)) throw new McpManagementError(tr('工具不存在，请刷新工具列表。'));
       return { tools, ...(tool ? { result: await rpc('tools/call', { name: tool, arguments: args ?? {} }) } : {}) };
     });
     const toolFailed = 'result' in result && isRecord(result.result) && result.result.isError === true;
-    const verification = redact(record, { success: !toolFailed, message: `${tool ? toolFailed ? '工具返回业务错误' : '工具调用完成' : `网关验证通过，发现 ${result.tools.length} 个工具`} · ${Date.now() - started} ms`, ...result, checkedAt: new Date().toISOString() }) as McpVerification;
+    const verification = redact(record, { success: !toolFailed, message: `${tool ? toolFailed ? tr('工具返回业务错误') : tr('工具调用完成') : tr('网关验证通过，发现 {1} 个工具', { 1: result.tools.length })} · ${Date.now() - started} ms`, ...result, checkedAt: new Date().toISOString() }) as McpVerification;
     return tool ? verification : persistVerification(record, verification);
   } catch (error) {
     if (tool) throw error;
     const message = record.connection.kind === 'database'
-      ? '数据库 MCP 验证未通过，请检查网关是否已开启数据库 MCP 能力，以及数据库连接、TLS 和账号权限。'
-      : error instanceof Error ? error.message : 'MCP 验证失败。';
+      ? tr('数据库 MCP 验证未通过，请检查网关是否已开启数据库 MCP 能力，以及数据库连接、TLS 和账号权限。')
+      : error instanceof Error ? error.message : tr('MCP 验证失败。');
     const verification: McpVerification = { success: false, message, checkedAt: new Date().toISOString() };
     return persistVerification(record, verification);
   }
@@ -307,7 +309,7 @@ export async function verifyManagedMcp(name: string, tool?: string, args?: Recor
 async function persistVerification(record: ManagedMcpRecord, verification: McpVerification): Promise<McpVerification> {
   return withMcpRecordLock(record.name, async () => {
     const latest = await readMcpRecord(record.name);
-    if (!latest?.managed || latest.updatedAt !== record.updatedAt) return { success: false, message: '验证期间服务配置已更新，请使用最新配置重新验证。' };
+    if (!latest?.managed || latest.updatedAt !== record.updatedAt) return { success: false, message: tr('验证期间服务配置已更新，请使用最新配置重新验证。') };
     await writeRecord({ ...latest, verification });
     return verification;
   });
@@ -317,7 +319,7 @@ async function controllerApi(request: NextRequest, path: string, method = 'GET',
   const headers = new Headers(request.headers); headers.set('content-type', 'application/json');
   const forwarded = new NextRequest(request.url, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) });
   const res = await proxyToAgentTeams(forwarded, getControllerUrl(request), `/api/v1${path}`, { method, forwardBody: Boolean(body) });
-  if (!res.ok) throw new McpManagementError(`Agent 配置更新失败（HTTP ${res.status}），请重试。`, res.status === 404 ? 404 : 502);
+  if (!res.ok) throw new McpManagementError(tr('Agent 配置更新失败（HTTP {1}），请重试。', { 1: res.status }), res.status === 404 ? 404 : 502);
   return res.json();
 }
 
@@ -326,9 +328,9 @@ export async function authorizeManagedMcp(request: NextRequest, name: string, wo
 }
 
 async function authorizeManagedMcpLocked(request: NextRequest, name: string, workers: string[]) {
-  if (!Array.isArray(workers) || workers.length > 100 || workers.some((w) => typeof w !== 'string' || !/^[a-zA-Z0-9][\w.-]*$/.test(w))) throw new McpManagementError('Agent 选择不合法。');
+  if (!Array.isArray(workers) || workers.length > 100 || workers.some((w) => typeof w !== 'string' || !/^[a-zA-Z0-9][\w.-]*$/.test(w))) throw new McpManagementError(tr('Agent 选择不合法。'));
   const record = await requireManagedMcp(name);
-  if (record.gatewayState !== 'ready') throw new McpManagementError('请先启用网关配置。', 409);
+  if (record.gatewayState !== 'ready') throw new McpManagementError(tr('请先启用网关配置。'), 409);
   const desired = [...new Set(workers)];
   const previous = record.authorizedWorkers;
   const results: { name: string; success: boolean; message: string }[] = [];
@@ -364,15 +366,15 @@ async function authorizeManagedMcpLocked(request: NextRequest, name: string, wor
         try { await consoleApi(request, '/v1/mcpServer/consumers', 'PUT', { mcpServerName: name, consumers: [consumerName] }); }
         catch {
           await controllerApi(request, `/workers/${encodeURIComponent(workerName)}`, 'PUT', { mcpServers: worker.mcpServers ?? [] });
-          throw new McpManagementError('网关授权失败，已恢复原 Agent 配置，请重试。', 502);
+          throw new McpManagementError(tr('网关授权失败，已恢复原 Agent 配置，请重试。'), 502);
         }
       }
       record.authorizedWorkers = enable ? [...new Set([...record.authorizedWorkers, workerName])] : record.authorizedWorkers.filter((n) => n !== workerName);
       record.pendingRemovalWorkers = (record.pendingRemovalWorkers ?? []).filter((n) => n !== workerName);
       record.workerConsumers = { ...record.workerConsumers, [workerName]: consumerName };
       await writeRecord(record);
-      results.push({ name: workerName, success: true, message: enable ? '已保存配置并提交授权；网关生效后可验证实际调用权限。' : '已移除配置并提交撤销授权。' });
-    } catch (error) { results.push({ name: workerName, success: false, message: revoked ? '网关权限已撤销，Agent 配置尚未移除，请重试同步。' : error instanceof Error ? error.message : '更新失败。' }); }
+      results.push({ name: workerName, success: true, message: enable ? tr('已保存配置并提交授权；网关生效后可验证实际调用权限。') : tr('已移除配置并提交撤销授权。') });
+    } catch (error) { results.push({ name: workerName, success: false, message: revoked ? tr('网关权限已撤销，Agent 配置尚未移除，请重试同步。') : error instanceof Error ? error.message : tr('更新失败。') }); }
   }
   return { success: results.every((r) => r.success), results, authorizedWorkers: record.authorizedWorkers.filter((name) => !record.pendingRemovalWorkers?.includes(name)), pendingRemovalWorkers: record.pendingRemovalWorkers ?? [] };
 }
@@ -383,16 +385,16 @@ export async function deleteManagedMcp(request: NextRequest, name: string) {
 
 async function deleteManagedMcpLocked(request: NextRequest, name: string) {
   const record = await requireManagedMcp(name);
-  if (record.authorizedWorkers.length || record.pendingRemovalWorkers?.length) throw new McpManagementError('请先在 Agent 授权中移除所有 Agent 并完成配置同步，再删除服务。', 409);
+  if (record.authorizedWorkers.length || record.pendingRemovalWorkers?.length) throw new McpManagementError(tr('请先在 Agent 授权中移除所有 Agent 并完成配置同步，再删除服务。'), 409);
   const workers = await controllerApi(request, '/workers');
   const workerList = Array.isArray(workers) ? workers : workers.workers;
-  if (!Array.isArray(workerList)) throw new McpManagementError('无法确认 Agent 的 MCP 使用情况，请稍后重试。', 502);
+  if (!Array.isArray(workerList)) throw new McpManagementError(tr('无法确认 Agent 的 MCP 使用情况，请稍后重试。'), 502);
   let managers;
   try { managers = await controllerApi(request, '/managers'); }
   catch (error) { if (error instanceof McpManagementError && error.status === 404) managers = []; else throw error; }
   const managerList = Array.isArray(managers) ? managers : managers.managers;
-  if (!Array.isArray(managerList)) throw new McpManagementError('无法确认 Manager 的 MCP 使用情况，请稍后重试。', 502);
-  if ([...workerList, ...managerList].some((agent) => Array.isArray(agent.mcpServers) && agent.mcpServers.some((server: { name: string }) => server.name === name))) throw new McpManagementError('仍有 Agent 配置引用此服务，请先移除对应 MCP 配置。', 409);
+  if (!Array.isArray(managerList)) throw new McpManagementError(tr('无法确认 Manager 的 MCP 使用情况，请稍后重试。'), 502);
+  if ([...workerList, ...managerList].some((agent) => Array.isArray(agent.mcpServers) && agent.mcpServers.some((server: { name: string }) => server.name === name))) throw new McpManagementError(tr('仍有 Agent 配置引用此服务，请先移除对应 MCP 配置。'), 409);
   await consoleApi(request, `/v1/mcpServer/${name}`, 'DELETE');
   await consoleApi(request, `/v1/consumers/${record.probe.name}`, 'DELETE');
   // DNS sources are left in place: other gateway routes may reference them.
@@ -401,11 +403,11 @@ async function deleteManagedMcpLocked(request: NextRequest, name: string) {
 }
 
 export async function importMcpOpenApi(request: NextRequest, content: string) {
-  if (typeof content !== 'string' || !content.trim() || content.length > 512000) throw new McpManagementError('OpenAPI 文档不能为空，大小不能超过 500 KB。');
+  if (typeof content !== 'string' || !content.trim() || content.length > 512000) throw new McpManagementError(tr('OpenAPI 文档不能为空，大小不能超过 500 KB。'));
   const result = await consoleApi(request, '/v1/mcpServer/swaggerToMcpConfig', 'POST', { content });
-  if (typeof result !== 'string') throw new McpManagementError('网关未返回有效的工具定义。', 502);
+  if (typeof result !== 'string') throw new McpManagementError(tr('网关未返回有效的工具定义。'), 502);
   const parsed: unknown = parse(result, { maxAliasCount: 0 });
-  if (!isRecord(parsed) || !Array.isArray(parsed.tools)) throw new McpManagementError('未在 OpenAPI 文档中发现可转换的工具。');
+  if (!isRecord(parsed) || !Array.isArray(parsed.tools)) throw new McpManagementError(tr('未在 OpenAPI 文档中发现可转换的工具。'));
   return { rawConfig: stringify({ tools: parsed.tools }), toolCount: parsed.tools.length };
 }
 

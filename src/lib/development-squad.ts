@@ -5,6 +5,8 @@ import { developmentSquadNameError, developmentSquadRepositorySlug } from './dev
 import { DEVELOPMENT_ROLES } from './development-squad-template';
 export { DEVELOPMENT_ROLES } from './development-squad-template';
 
+import { tr } from '@/lib/tr';
+
 export interface SquadDeploymentRequest { name: string; repository: string; model?: string; githubMcp?: string; requestId: string }
 export interface SquadDeploymentResult { teamName: string; managerName: string; roomId: string; eventId: string }
 
@@ -40,15 +42,15 @@ export async function deployDevelopmentSquad(request: SquadDeploymentRequest): P
   const invalidName = developmentSquadNameError(request.name);
   if (invalidName) throw new Error(invalidName);
   const repository = developmentSquadRepositorySlug(request.repository);
-  if (!repository) throw new Error('填写 owner/repository，或粘贴 GitHub 仓库链接。');
-  if (request.githubMcp && !/^[a-z][a-z0-9-]{0,39}$/.test(request.githubMcp)) throw new Error('GitHub MCP 名称无效。');
-  if (request.model?.trim() && !/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/.test(request.model.trim())) throw new Error('请填写有效的模型名称。');
+  if (!repository) throw new Error(tr('填写 owner/repository，或粘贴 GitHub 仓库链接。'));
+  if (request.githubMcp && !/^[a-z][a-z0-9-]{0,39}$/.test(request.githubMcp)) throw new Error(tr('GitHub MCP 名称无效。'));
+  if (request.model?.trim() && !/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/.test(request.model.trim())) throw new Error(tr('请填写有效的模型名称。'));
   const { homeserver, accessToken, isLoggedIn } = useMatrixStore.getState();
-  if (!isLoggedIn || !homeserver || !accessToken) throw new Error('请先连接对话，再交给 Manager 部署。');
+  if (!isLoggedIn || !homeserver || !accessToken) throw new Error(tr('请先连接对话，再交给 Manager 部署。'));
   const manager = (await agentteamsApi.listManagers()).find(item => item.name === 'default');
-  if (!manager?.roomID || !manager.matrixUserID || manager.phase !== 'Running') throw new Error('默认 Manager 尚未就绪，请在助手页面检查状态。');
+  if (!manager?.roomID || !manager.matrixUserID || manager.phase !== 'Running') throw new Error(tr('默认 Manager 尚未就绪，请在助手页面检查状态。'));
   const joined = await matrixApi.getJoinedRooms(homeserver, accessToken);
-  if (!joined.joined_rooms.includes(manager.roomID)) throw new Error('当前账号尚未加入 Manager 会话，请先在助手页面连接。');
+  if (!joined.joined_rooms.includes(manager.roomID)) throw new Error(tr('当前账号尚未加入 Manager 会话，请先在助手页面连接。'));
   const receipt = await matrixApi.sendMessage(homeserver, accessToken, manager.roomID, developmentSquadPrompt({ ...request, repository }), {
     mentions: { user_ids: [manager.matrixUserID] },
   });

@@ -10,6 +10,8 @@
 // No field is invented here: every key exists in qwenpaw AgentsRunningConfig
 // (verified against SC/QwenPaw/src/qwenpaw/config/config.py).
 
+import { tr } from '@/lib/tr';
+
 export type Rc = Record<string, unknown>;
 
 export type EditValue = string | boolean;
@@ -127,7 +129,7 @@ export function buildLoopPatch(
   }
   if (edits.iteration_max !== undefined) {
     const n = checkInt(String(edits.iteration_max), 1, 500);
-    if (n === null) return { loop: merged, changed, invalid: '迭代上限须为 1..500 的整数' };
+    if (n === null) return { loop: merged, changed, invalid: tr('迭代上限须为 1..500 的整数') };
     if (n !== num(it.max_iterations)) {
       it.max_iterations = n;
       changed = true;
@@ -141,7 +143,7 @@ export function buildLoopPatch(
   }
   if (edits.doom_window !== undefined) {
     const n = checkInt(String(edits.doom_window), 2, 100);
-    if (n === null) return { loop: merged, changed, invalid: '重复检测窗口须为 ≥2 的整数' };
+    if (n === null) return { loop: merged, changed, invalid: tr('重复检测窗口须为 ≥2 的整数') };
     if (n !== num(dl.window_size)) {
       dl.window_size = n;
       changed = true;
@@ -151,7 +153,7 @@ export function buildLoopPatch(
     const s = String(edits.doom_threshold).trim();
     const n = Number(s);
     if (s === '' || !Number.isFinite(n) || n < 0 || n > 1) {
-      return { loop: merged, changed, invalid: '相似度阈值须为 0..1 的数' };
+      return { loop: merged, changed, invalid: tr('相似度阈值须为 0..1 的数') };
     }
     if (n !== num(dl.similarity_threshold)) {
       dl.similarity_threshold = n;
@@ -162,7 +164,7 @@ export function buildLoopPatch(
     const arr: Array<{ after: number; action: string; prompt: string }> = [];
     for (const st of stages) {
       const n = checkInt(st.after, 1, Number.MAX_SAFE_INTEGER);
-      if (n === null) return { loop: merged, changed, invalid: '重复规则：重复次数须为 ≥1 的整数' };
+      if (n === null) return { loop: merged, changed, invalid: tr('重复规则：重复次数须为 ≥1 的整数') };
       arr.push({ after: n, action: st.action, prompt: st.prompt });
     }
     if (JSON.stringify(arr) !== JSON.stringify(dl.stages ?? [])) {
@@ -178,7 +180,7 @@ export function buildLoopPatch(
   }
   if (edits.rubric_prompt !== undefined) {
     const v = String(edits.rubric_prompt);
-    if (v.length > 4000) return { loop: merged, changed, invalid: 'Rubric 提示词过长（上限 4000 字）' };
+    if (v.length > 4000) return { loop: merged, changed, invalid: tr('Rubric 提示词过长（上限 4000 字）') };
     if (v !== String(rb.prompt ?? '')) {
       rb.prompt = v;
       changed = true;
@@ -186,7 +188,7 @@ export function buildLoopPatch(
   }
   if (edits.rubric_interventions !== undefined) {
     const n = checkInt(String(edits.rubric_interventions), 1, 10);
-    if (n === null) return { loop: merged, changed, invalid: 'Rubric 最大干预次数须为 1..10 的整数' };
+    if (n === null) return { loop: merged, changed, invalid: tr('Rubric 最大干预次数须为 1..10 的整数') };
     if (n !== num(rb.max_interventions)) {
       rb.max_interventions = n;
       changed = true;
@@ -196,7 +198,7 @@ export function buildLoopPatch(
   const gl = sub('goal');
   if (edits.goal_max_iterations !== undefined) {
     const n = checkInt(String(edits.goal_max_iterations), 1, 500);
-    if (n === null) return { loop: merged, changed, invalid: 'Goal 最大迭代须为 1..500 的整数' };
+    if (n === null) return { loop: merged, changed, invalid: tr('Goal 最大迭代须为 1..500 的整数') };
     if (n !== num(gl.max_iterations)) {
       gl.max_iterations = n;
       changed = true;
@@ -204,7 +206,7 @@ export function buildLoopPatch(
   }
   if (edits.goal_max_tokens !== undefined) {
     const n = checkInt(String(edits.goal_max_tokens), 1, 10000000);
-    if (n === null) return { loop: merged, changed, invalid: 'Goal 词元预算须为正整数' };
+    if (n === null) return { loop: merged, changed, invalid: tr('Goal 词元预算须为正整数') };
     if (n !== num(gl.max_tokens)) {
       gl.max_tokens = n;
       changed = true;
@@ -214,7 +216,7 @@ export function buildLoopPatch(
   const ms = sub('mission');
   if (edits.mission_max_iterations !== undefined) {
     const n = checkInt(String(edits.mission_max_iterations), 1, 100);
-    if (n === null) return { loop: merged, changed, invalid: 'Mission 最大迭代须为 1..100 的整数' };
+    if (n === null) return { loop: merged, changed, invalid: tr('Mission 最大迭代须为 1..100 的整数') };
     if (n !== num(ms.max_iterations)) {
       ms.max_iterations = n;
       changed = true;
@@ -223,7 +225,7 @@ export function buildLoopPatch(
   if (edits.mission_max_retries_per_story !== undefined) {
     const n = checkInt(String(edits.mission_max_retries_per_story), 0, 10);
     if (n === null) {
-      return { loop: merged, changed, invalid: 'Mission 每个 Story 最大重试次数须为 0..10 的整数' };
+      return { loop: merged, changed, invalid: tr('Mission 每个 Story 最大重试次数须为 0..10 的整数') };
     }
     if (n !== num(ms.max_retries_per_story)) {
       ms.max_retries_per_story = n;
@@ -233,7 +235,7 @@ export function buildLoopPatch(
   if (edits.mission_verify_instructions !== undefined) {
     const v = String(edits.mission_verify_instructions);
     if (v.length > 4000) {
-      return { loop: merged, changed, invalid: 'Mission 验证说明过长（上限 4000 字）' };
+      return { loop: merged, changed, invalid: tr('Mission 验证说明过长（上限 4000 字）') };
     }
     if (v !== String(ms.default_verification_instructions ?? '')) {
       ms.default_verification_instructions = v;
@@ -243,7 +245,7 @@ export function buildLoopPatch(
   if (edits.mission_verify_command !== undefined) {
     const v = String(edits.mission_verify_command);
     if (v.length > 2000) {
-      return { loop: merged, changed, invalid: 'Mission 验证命令过长（上限 2000 字）' };
+      return { loop: merged, changed, invalid: tr('Mission 验证命令过长（上限 2000 字）') };
     }
     if (v !== String(ms.default_verify_command ?? '')) {
       ms.default_verify_command = v;
@@ -279,21 +281,21 @@ export function buildRuntimeConfigDiff(
   if (has('max_input_length')) {
     const n = Number(String(edits.max_input_length).trim());
     if (!/^\d+$/.test(String(edits.max_input_length).trim()) || !Number.isFinite(n) || n < 1000) {
-      return { diff, invalid: '最大输入长度须为 ≥1000 的整数' };
+      return { diff, invalid: tr('最大输入长度须为 ≥1000 的整数') };
     }
     if (n !== num(config.max_input_length)) diff.max_input_length = n;
   }
   if (has('shell_command_timeout')) {
     const t = String(edits.shell_command_timeout).trim();
     if (!/^\d+$/.test(t) || Number(t) < 1 || Number(t) > 86400) {
-      return { diff, invalid: 'Shell 命令超时须为 1..86400 的整数（秒）' };
+      return { diff, invalid: tr('Shell 命令超时须为 1..86400 的整数（秒）') };
     }
     const n = Number(t);
     if (n !== num(config.shell_command_timeout)) diff.shell_command_timeout = n;
   }
   if (has('shell_command_executable')) {
     const v = String(edits.shell_command_executable).trim();
-    if (!v) return { diff, invalid: 'Shell 可执行文件不可为空' };
+    if (!v) return { diff, invalid: tr('Shell 可执行文件不可为空') };
     if (v !== String(config.shell_command_executable ?? '')) diff.shell_command_executable = v;
   }
   if (has('auto_title')) {
@@ -304,7 +306,7 @@ export function buildRuntimeConfigDiff(
   }
   if (has('memory_manager_backend')) {
     const v = String(edits.memory_manager_backend).trim();
-    if (!v) return { diff, invalid: '记忆后端不可为空' };
+    if (!v) return { diff, invalid: tr('记忆后端不可为空') };
     if (v !== String(config.memory_manager_backend ?? '')) diff.memory_manager_backend = v;
   }
 
@@ -314,7 +316,7 @@ export function buildRuntimeConfigDiff(
   }
   if (has('llm_max_retries')) {
     if (!isPosInt(String(edits.llm_max_retries))) {
-      return { diff, invalid: '最大重试次数须为正整数' };
+      return { diff, invalid: tr('最大重试次数须为正整数') };
     }
     const n = Number(edits.llm_max_retries);
     if (n !== num(config.llm_max_retries)) diff.llm_max_retries = n;
@@ -325,14 +327,14 @@ export function buildRuntimeConfigDiff(
   let capChanged = false;
   if (has('llm_backoff_base')) {
     if (!isPosNum(String(edits.llm_backoff_base))) {
-      return { diff, invalid: '退避基数须为正数（秒）' };
+      return { diff, invalid: tr('退避基数须为正数（秒）') };
     }
     baseNum = Number(edits.llm_backoff_base);
     baseChanged = baseNum !== num(config.llm_backoff_base);
   }
   if (has('llm_backoff_cap')) {
     if (!isPosNum(String(edits.llm_backoff_cap))) {
-      return { diff, invalid: '退避上限须为正数（秒）' };
+      return { diff, invalid: tr('退避上限须为正数（秒）') };
     }
     capNum = Number(edits.llm_backoff_cap);
     capChanged = capNum !== num(config.llm_backoff_cap);
@@ -340,7 +342,7 @@ export function buildRuntimeConfigDiff(
   const effectiveBase = baseNum ?? num(config.llm_backoff_base);
   const effectiveCap = capNum ?? num(config.llm_backoff_cap);
   if (effectiveBase !== null && effectiveCap !== null && effectiveCap < effectiveBase) {
-    return { diff, invalid: '退避上限须 ≥ 退避基数' };
+    return { diff, invalid: tr('退避上限须 ≥ 退避基数') };
   }
   if (baseChanged && baseNum !== null) diff.llm_backoff_base = baseNum;
   if (capChanged && capNum !== null) diff.llm_backoff_cap = capNum;
@@ -353,7 +355,7 @@ export function buildRuntimeConfigDiff(
     try {
       parsed = JSON.parse(loopJson);
     } catch {
-      return { diff, invalid: 'loop 不是合法 JSON' };
+      return { diff, invalid: tr('loop 不是合法 JSON') };
     }
     if (JSON.stringify(parsed) !== JSON.stringify(config.loop ?? null)) {
       diff.loop = parsed;
@@ -389,7 +391,7 @@ export function buildRuntimeConfigDiff(
     if (!has(key)) continue;
     const s = String(edits[key]).trim();
     if (!/^\d+$/.test(s) || Number(s) < lo || Number(s) > hi) {
-      return { diff, invalid: `${key} 须为 ${lo}..${hi} 的整数` };
+      return { diff, invalid: tr('{1} 须为 {2}..{3} 的整数', { 1: key, 2: lo, 3: hi }) };
     }
     const n = Number(s);
     if (n !== num(config[key])) diff[key] = n;
@@ -408,14 +410,14 @@ export function buildRuntimeConfigDiff(
   };
   if (has('context_manager_backend')) {
     const v = String(edits.context_manager_backend).trim();
-    if (!v) return { diff, invalid: '上下文后端不可为空' };
+    if (!v) return { diff, invalid: tr('上下文后端不可为空') };
     if (v !== String(config.context_manager_backend ?? '')) diff.context_manager_backend = v;
   }
   if (has('token_count_estimate_divisor')) {
     const s = String(edits.token_count_estimate_divisor).trim();
     const n = Number(s);
     if (s === '' || !Number.isFinite(n) || n <= 0 || n > 10000) {
-      return { diff, invalid: '上下文管理：词元估算除数须为正数' };
+      return { diff, invalid: tr('上下文管理：词元估算除数须为正数') };
     }
     putLc(curLc, 'token_count_estimate_divisor', n);
   }
@@ -430,7 +432,7 @@ export function buildRuntimeConfigDiff(
     const s = String(edits[key]).trim();
     const n = Number(s);
     if (s === '' || !Number.isFinite(n) || n <= 0 || n >= 1) {
-      return { diff, invalid: '上下文管理：比例须为 (0,1) 的数' };
+      return { diff, invalid: tr('上下文管理：比例须为 (0,1) 的数') };
     }
     putLc(compact, key, n);
   }
@@ -447,7 +449,7 @@ export function buildRuntimeConfigDiff(
     if (!has(key)) continue;
     const s = String(edits[key]).trim();
     if (!/^\d+$/.test(s) || Number(s) < lo || Number(s) > hi) {
-      return { diff, invalid: `上下文管理：须为 ${lo}..${hi} 的整数` };
+      return { diff, invalid: tr('上下文管理：须为 {1}..{2} 的整数', { 1: lo, 2: hi }) };
     }
     putLc(pruning, key, Number(s));
   }
@@ -481,13 +483,13 @@ export function buildRuntimeConfigDiff(
   if (has('reme_auto_memory_interval')) {
     const s = String(edits.reme_auto_memory_interval).trim();
     if (!/^\d+$/.test(s) || Number(s) < 1 || Number(s) > 1440) {
-      return { diff, invalid: '长期记忆：自动记忆间隔须为 1..1440 的整数' };
+      return { diff, invalid: tr('长期记忆：自动记忆间隔须为 1..1440 的整数') };
     }
     putReme('auto_memory_interval', Number(s));
   }
   if (has('reme_dream_cron')) {
     const v = String(edits.reme_dream_cron).trim();
-    if (v.length > 200) return { diff, invalid: '长期记忆：cron 表达式过长（上限 200 字）' };
+    if (v.length > 200) return { diff, invalid: tr('长期记忆：cron 表达式过长（上限 200 字）') };
     putReme('dream_cron', v);
   }
   if (remeChanged) diff.reme_light_memory_config = curReme;
