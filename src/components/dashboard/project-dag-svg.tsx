@@ -193,11 +193,11 @@ export function ProjectDagSvg({
                     <HorizontalIcon className={`size-3.5 shrink-0 dark:brightness-150${running ? ' motion-safe:animate-spin' : ''}`}
                       style={{ color: ink }} aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate text-sm leading-4 font-semibold">{n.title}</span>
-                    {n.status !== 'completed' && presentation && <span className="max-w-24 shrink-0 truncate rounded-full px-1.5 text-[10px] leading-4 dark:brightness-150"
+                    {n.status !== 'completed' && presentation && <span className="max-w-24 shrink-0 truncate rounded-full px-1.5 text-xs leading-4 dark:brightness-150"
                       style={{ color: ink, backgroundColor: `color-mix(in srgb, ${accent} 14%, var(--card))` }}>{presentation}</span>}
                   </div>
                   {details?.summary && <p className="truncate pl-5 text-xs leading-3.5 text-muted-foreground">{details.summary}</p>}
-                  <p className="flex min-w-0 items-center gap-2 text-[11px] leading-3.5 text-muted-foreground">
+                  <p className="flex min-w-0 items-center gap-2 text-xs leading-3.5 text-muted-foreground">
                     <Bot className="size-3 shrink-0" aria-hidden="true" />
                     <span className="truncate">{n.assignee || '待分配'}</span>
                   </p>

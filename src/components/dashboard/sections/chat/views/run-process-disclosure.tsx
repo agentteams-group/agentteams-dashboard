@@ -277,7 +277,7 @@ export function RunProcessDisclosure({
                   <StatusIcon className={`size-[15px] ${statusColor}`} aria-hidden="true" />
                 </span>
                 {(elapsed || eventTime) && (
-                  <span className="mt-1 shrink-0 whitespace-nowrap text-[11px] text-muted-foreground tabular-nums" title={elapsed ? undefined : '事件发生时间（相对本轮开始）'}>
+                  <span className="mt-1 shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums" title={elapsed ? undefined : '事件发生时间（相对本轮开始）'}>
                     {elapsed ?? eventTime}
                   </span>
                 )}

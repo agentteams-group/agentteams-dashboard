@@ -30,7 +30,7 @@ export function TeamRoomList({ rooms, selectedRoomId, onSelectRoom, isLoading, a
             onClick={() => { if (room.unreadCount) useRoomMetaStore.getState().clearUnread(room.id); onSelectRoom(room.id); }}>
             <span className="flex min-w-0 items-center gap-1.5">
               {leader
-                ? <span aria-hidden="true" className="shrink-0"><AccountAvatar kind="agent" name={leader} className="size-4" fallbackClassName="text-[8px]" /></span>
+                ? <span aria-hidden="true" className="shrink-0"><AccountAvatar kind="agent" name={leader} className="size-4" fallbackClassName="text-xs" /></span>
                 : <Users className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
               <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
               <span className="shrink-0 text-xs font-normal text-muted-foreground">{room.teamRole === 'admin' ? '管理员' : room.teamRole === 'member' ? '成员' : ''}</span>

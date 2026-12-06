@@ -23,7 +23,7 @@ export function AssistantRoomList({ rooms, selectedRoomId, onSelectRoom }: {
           aria-pressed={room.id === selectedRoomId} disabled={!canOpenConversation(room)}
           className="h-auto min-h-11 w-full justify-start whitespace-normal px-2 py-1.5 text-left md:min-h-9" title={room.name} onClick={() => onSelectRoom(room.id)}>
           {room.workerName
-            ? <span aria-hidden="true" className="shrink-0"><AccountAvatar kind="agent" name={room.workerName} label={room.name} className="size-4" fallbackClassName="text-[8px]" /></span>
+            ? <span aria-hidden="true" className="shrink-0"><AccountAvatar kind="agent" name={room.workerName} label={room.name} className="size-4" fallbackClassName="text-xs" /></span>
             : <Icon className="size-4 shrink-0" aria-hidden="true" />}
           <span className="min-w-0"><span className="block truncate text-sm">{room.name}</span>
             {!canOpenConversation(room) && room.access && room.access !== 'joined' && <span className="block text-xs text-muted-foreground">{LEADER_ACCESS_LABELS[room.access]}</span>}
