@@ -1,8 +1,8 @@
 import { agentteamsApi, type WorkerResponse } from '@/lib/agentteams-api';
 
-// 详情抽屉的写前读：列表投影不含 skills/env 等配置字段，抽屉打开时必须重新读
-// 单个 Worker。15s TTL 与插件 fetchWorkerDetail 同档——抽屉反复开合不重复请求，
-// 又不会把「刚刚改过的配置」展示成陈旧快照。
+// Read-before-write for the detail drawer: list projections lack config fields like skills/env, so the drawer must re-read
+// the single Worker on open. 15s TTL matches plugin fetchWorkerDetail: reopening the drawer does not repeat requests,
+// nor show "just-changed config" as a stale snapshot.
 
 const TTL_MS = 15_000;
 const cache = new Map<string, { at: number; value: WorkerResponse }>();
@@ -32,7 +32,7 @@ export function invalidateWorkerDetail(name: string): void {
   cache.delete(name);
 }
 
-/** 测试钩子：清缓存（TTL 会跨用例残留）。 */
+/** Test hook: clear cache (TTL would persist across cases). */
 export function __resetWorkerDetailCacheForTests(): void {
   cache.clear();
   inflight.clear();

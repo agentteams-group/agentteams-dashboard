@@ -5,6 +5,7 @@ import { createMinioClient, getMinioBucket } from '@/lib/minio-client';
 import { isValidNameSegment } from '@/lib/skill-package';
 import { enforceServerSideRbac } from '@/lib/server-auth';
 import { isSensitiveFileName } from '@/lib/sensitive-files';
+import { $t } from '@/lib/i18n';
 
 async function tryStatAndGet(
   client: Client,
@@ -29,31 +30,31 @@ export async function GET(
   const key = rawKey.startsWith('agents/') ? rawKey.slice('agents/'.length) : rawKey;
 
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.files.download.route.GET.1') }, { status: 400 });
   }
 
-  // B1（维护者 1.2.4 联调验收报告）：文件下载是独立漏口——原先只查 key 前缀，
-  // 受限用户（L2 团队范围 / L3 只读指定 Worker）可绕过 Worker 可见性取任意
-  // 本 Worker 文件（含 credentials.yaml）。双门：
-  // ① 服务端 RBAC（与 workers 主路由同引擎）：可见性由会话身份判定；
-  // ② 敏感文件过滤（对齐插件 _kb_is_sensitive 共享定义）：统一 404，
-  //    不暴露存在性。
+  // B1 (maintainer 1.2.4 integration acceptance report): file download was a separate hole: it only checked the key prefix,
+  // so restricted users (L2 team scope / L3 read-only designated Workers) could bypass Worker visibility and fetch any
+  // file of this Worker (including credentials.yaml). Two gates:
+  // (1) server-side RBAC (same engine as the main workers route): visibility decided by session identity;
+  // (2) sensitive file filter (aligned with the plugin's shared _kb_is_sensitive definition): uniform 404,
+  //    existence not revealed.
   const denied = await enforceServerSideRbac(request, 'view', 'worker', name);
   if (denied) return denied;
 
   const relKey = key.startsWith(`${name}/`) ? key.slice(name.length + 1) : '';
   const base = relKey.split('/').pop() || '';
   if (isSensitiveFileName(base, relKey)) {
-    return NextResponse.json({ error: '文件不存在' }, { status: 404 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.files.download.route.GET.2') }, { status: 404 });
   }
 
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.files.download.route.GET.3') }, { status: 503 });
   }
 
   if (!key.startsWith(`${name}/`)) {
-    return NextResponse.json({ error: '非法 Worker 文件路径' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.files.download.route.GET.4') }, { status: 400 });
   }
 
   try {
@@ -63,7 +64,7 @@ export async function GET(
       result = await tryStatAndGet(client, bucket, `agents/${key}`);
     }
     if (!result) {
-      return NextResponse.json({ error: '文件不存在' }, { status: 404 });
+      return NextResponse.json({ error: $t('app.api.agentteams.workers.name.files.download.route.GET.5') }, { status: 404 });
     }
 
     const { stat, stream: nodeStream } = result;
@@ -75,6 +76,6 @@ export async function GET(
 
     return new NextResponse(webStream, { headers });
   } catch {
-    return NextResponse.json({ error: '无法读取 Worker 文件' }, { status: 502 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.files.download.route.GET.6') }, { status: 502 });
   }
 }

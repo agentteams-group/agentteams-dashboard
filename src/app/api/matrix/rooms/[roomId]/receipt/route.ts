@@ -1,6 +1,7 @@
 // POST /api/matrix/rooms/[roomId]/receipt - Send an m.read receipt for a message
 import { NextRequest, NextResponse } from 'next/server';
 import { getMatrixHomeserver, getAccessToken, proxyToMatrix } from '../../../proxy-helper';
+import { $t } from '@/lib/i18n';
 
 export async function POST(
   request: NextRequest,
@@ -14,7 +15,7 @@ export async function POST(
     const body = await request.json();
     const eventId = typeof body?.eventId === 'string' ? body.eventId : null;
     if (!eventId) {
-      return NextResponse.json({ error: 'Missing eventId' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.matrix.rooms.roomId.receipt.route.POST.1') }, { status: 400 });
     }
 
     const encodedRoomId = encodeURIComponent(roomId);
@@ -25,7 +26,7 @@ export async function POST(
       forwardBody: false,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.matrix.rooms.roomId.receipt.route.POST.2');
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

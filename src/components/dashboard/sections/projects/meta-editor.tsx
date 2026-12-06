@@ -1,15 +1,15 @@
 'use client';
 
-// 项目/任务 meta（meta.json）编辑弹窗 —— 项目卡片 / 工作流详情 / 任务行三处共用
-// 同一套（对齐工作台插件 16.113 MetaEditorModal）。
+// Project/task meta (meta.json) edit dialog — shared by project cards / workflow details / task rows,
+// one implementation (aligned with workbench plugin 16.113 MetaEditorModal).
 //
-// 行为：
-//   - 打开即 GET 原文 + ETag（pretty 展示；空 meta 显示 {}），
-//   - 保存 = PUT + If-Match；成功 → toast + onSaved（调用方刷新）→ 关闭；
-//   - 409 conflict → 保留编辑内容，自动重读一次换新 ETag，提示「已被他人修改，
-//     重读/覆盖」（重读 = 放弃改动，覆盖 = 以新 ETag 再保存一次）；
-//   - 400/403 等原样展示服务端错误；
-//   - 405/404（老 Controller 路由未部署 / 目标消失）→ 静默关窗 + 隐藏入口。
+// Behavior:
+//   - On open, GET the raw text + ETag (pretty display; empty meta shows {}),
+//   - Save = PUT + If-Match; success → toast + onSaved (caller refreshes) → close;
+//   - 409 conflict → keep edited content, auto re-read once for a new ETag, prompt "modified by someone else,
+//     reload/overwrite" (reload = discard changes, overwrite = save again with the new ETag);
+//   - 400/403 etc. show the server error as is;
+//   - 405/404 (route not deployed on an old Controller / target gone) → close silently + hide the entry point.
 
 import {
   useCallback,
@@ -41,14 +41,15 @@ import {
   type MetaValidationError,
 } from '@/lib/meta-api';
 import { cn } from '@/lib/utils';
+import { $t } from '@/lib/i18n';
 
 export type MetaKind = 'project' | 'task';
 
 const VALIDATION_TEXT: Record<MetaValidationError, string> = {
-  empty: 'meta 不能为空（清空请用空对象 {}）',
-  invalid_json: '不是合法 JSON，无法保存',
-  not_object: 'meta 必须是 JSON 对象（不接受数组/标量）',
-  oversize: `内容超过 ${META_MAX_BYTES / 1024} KiB，已拒绝保存（请精简）`,
+  get empty() { return $t('components.dashboard.sections.projects.meta-editor.VALIDATION_TEXT.1'); },
+  get invalid_json() { return $t('components.dashboard.sections.projects.meta-editor.VALIDATION_TEXT.2'); },
+  get not_object() { return $t('components.dashboard.sections.projects.meta-editor.VALIDATION_TEXT.3'); },
+  get oversize() { return $t('components.dashboard.sections.projects.meta-editor.VALIDATION_TEXT.4', META_MAX_BYTES / 1024); },
 };
 
 interface Notice {
@@ -67,16 +68,16 @@ type Phase = 'loading' | 'ready' | 'error';
 export interface MetaEditorModalProps {
   open: boolean;
   kind: MetaKind;
-  /** 项目 id 或任务 id。 */
+  /** Project id or task id. */
   id: string;
-  /** 弹窗标题里的显示名（缺省用 id）。 */
+  /** Display name in the dialog title (defaults to id). */
   title?: string;
-  /** 任务 meta 的团队消歧键（?team=）。 */
+  /** Team disambiguation key for task meta (?team=). */
   teamId?: string;
   onOpenChange: (_next: boolean) => void;
-  /** 端点不可用（405/404）→ 父级隐藏入口（静默）。 */
+  /** Endpoint unavailable (405/404) → parent hides the entry point (silently). */
   onUnsupported?: () => void;
-  /** 保存成功 → 调用方刷新项目/任务数据。 */
+  /** Save succeeded → caller refreshes project/task data. */
   onSaved?: () => void;
 }
 
@@ -97,9 +98,9 @@ export function MetaEditorModal({
   const [conflict, setConflict] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
 
-  const kindLabel = kind === 'task' ? '任务 meta' : '项目 meta';
+  const kindLabel = kind === 'task' ? $t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.1') : $t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.2');
 
-  // keepText = 冲突自动重读（只换新 ETag，不覆盖用户编辑文本）。
+  // keepText = automatic re-read on conflict (only gets a new ETag, doesn't overwrite the user's edited text).
   const read = useCallback(
     async (opts?: { keepText?: boolean; keepNotice?: boolean }) => {
       setPhase('loading');
@@ -125,7 +126,7 @@ export function MetaEditorModal({
           setPhase('error');
           setNotice({
             tone: 'error',
-            text: '同一任务存在于多个团队（409 ambiguous_task），请从带团队归属的入口重试',
+            text: $t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.3'),
           });
           return;
         }
@@ -134,17 +135,17 @@ export function MetaEditorModal({
           tone: 'error',
           text:
             classifyMetaError(e) === 'forbidden'
-              ? '无权限读取 meta'
+              ? $t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.4')
               : e instanceof Error
                 ? e.message
-                : '加载 meta 失败',
+                : $t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.5'),
         });
       }
     },
     [kind, id, teamId, onUnsupported, onOpenChange],
   );
 
-  // 打开 / 切换目标 → 重置并重新 GET（ETag 可能已变，必须是新鲜读）。
+  // Open / switch target → reset and GET again (ETag may have changed; must be a fresh read).
   useEffect(() => {
     if (!open) return;
     setText('');
@@ -168,7 +169,7 @@ export function MetaEditorModal({
           ? await agentteamsApi.saveProjectMeta(id, text, etag)
           : await agentteamsApi.saveTaskMeta(id, text, etag, teamId);
       setEtag(res.etag || etag);
-      toast.success('meta 已保存');
+      toast.success($t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.6'));
       onSaved?.();
       onOpenChange(false);
     } catch (e) {
@@ -182,23 +183,23 @@ export function MetaEditorModal({
         setConflict(true);
         setNotice({
           tone: 'warn',
-          text: '已被他人修改（409），编辑内容已保留：点「重读」放弃自己的修改，或点「覆盖」以最新版本为基线保存。',
+          text: $t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.7'),
         });
-        // 自动重读一次：只刷新 ETag，用户文本原样保留。
+        // Auto re-read once: refresh only the ETag, keep the user's text as is.
         void read({ keepText: true, keepNotice: true });
         return;
       }
       if (why === 'ambiguous') {
         setNotice({
           tone: 'error',
-          text: '同一任务存在于多个团队（409 ambiguous_task），请从带团队归属的入口重试',
+          text: $t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.8'),
         });
         return;
       }
-      // 400 / 403 / 428 / 5xx：原样展示服务端错误。
+      // 400 / 403 / 428 / 5xx: show the server error as is.
       setNotice({
         tone: 'error',
-        text: e instanceof Error ? e.message : '保存 meta 失败',
+        text: e instanceof Error ? e.message : $t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.9'),
       });
     } finally {
       setSaving(false);
@@ -228,23 +229,22 @@ export function MetaEditorModal({
             {kindLabel} — {title || id}
           </DialogTitle>
           <DialogDescription>
-            meta.json 原文（pretty）。保存走 ETag / If-Match 并发保护：版本已被修改会返回
-            409，此时可重读或覆盖。
+            {$t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.10')}
           </DialogDescription>
         </DialogHeader>
 
         {phase === 'loading' && (
           <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
-            加载 meta…
+            {$t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.11')}
           </div>
         )}
 
         {phase === 'error' && (
           <div className="space-y-2">
-            <p className={cn('text-xs', NOTICE_TONE.error)}>{notice?.text ?? '加载 meta 失败'}</p>
+            <p className={cn('text-xs', NOTICE_TONE.error)}>{notice?.text ?? $t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.12')}</p>
             <Button variant="outline" size="sm" className="h-11 sm:h-8" onClick={() => void read()}>
-              重试
+              {$t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.13')}
             </Button>
           </div>
         )}
@@ -271,10 +271,10 @@ export function MetaEditorModal({
                 onClick={() => void read()}
                 disabled={saving}
               >
-                重读
+                {$t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.14')}
               </Button>
               <span className="text-xs text-muted-foreground font-mono break-all">
-                ETag: {etag || '（无）'}
+                ETag: {etag || $t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.15')}
               </span>
             </div>
           </div>
@@ -288,7 +288,7 @@ export function MetaEditorModal({
             onClick={() => onOpenChange(false)}
             disabled={saving}
           >
-            关闭
+            {$t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.16')}
           </Button>
           <Button
             size="sm"
@@ -297,7 +297,7 @@ export function MetaEditorModal({
             disabled={!canSave}
           >
             {saving && <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />}
-            {conflict ? '覆盖' : '保存'}
+            {conflict ? $t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.17') : $t('components.dashboard.sections.projects.meta-editor.MetaEditorModal.18')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -305,7 +305,7 @@ export function MetaEditorModal({
   );
 }
 
-// 405/404 → 该目标本会话内不再渲染入口（组件重挂载也保持隐藏）。
+// 405/404 → no longer render the entry for this target in this session (stays hidden across remounts).
 const unsupportedMetaTargets = new Set<string>();
 const targetKey = (kind: MetaKind, id: string) => `${kind}:${id}`;
 
@@ -317,17 +317,17 @@ export interface MetaEditorEntryProps {
   label?: string;
   className?: string;
   onSaved?: () => void;
-  /** 卡片/行自身可点击时阻止事件冒泡（避免同时触发选中/展开）。 */
+  /** Stop event bubbling when the card/row itself is clickable (avoids also triggering select/expand). */
   stopPropagation?: boolean;
 }
 
-/** 「编辑 meta」入口：默认渲染，GET/PUT 返回 405/404 后静默隐藏（仅支持时可见）。 */
+/** "Edit meta" entry: rendered by default, silently hidden after GET/PUT returns 405/404 (visible only when supported). */
 export function MetaEditorEntry({
   kind,
   id,
   title,
   teamId,
-  label = '编辑 meta',
+  label = $t('components.dashboard.sections.projects.meta-editor.MetaEditorEntry.1'),
   className,
   onSaved,
   stopPropagation = true,
@@ -356,7 +356,7 @@ export function MetaEditorEntry({
         className={cn('h-11 gap-1 text-xs', className)}
         onClick={handleOpen}
         onKeyDown={handleKeyDown}
-        title={`编辑${kind === 'task' ? '任务' : '项目'} meta（JSON，ETag 并发保护）`}
+        title={$t('components.dashboard.sections.projects.meta-editor.MetaEditorEntry.4', kind === 'task' ? $t('components.dashboard.sections.projects.meta-editor.MetaEditorEntry.2') : $t('components.dashboard.sections.projects.meta-editor.MetaEditorEntry.3'))}
       >
         <Pencil className="h-3 w-3" />
         {label}

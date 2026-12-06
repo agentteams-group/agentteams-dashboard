@@ -12,6 +12,7 @@
 // top-level alias (mcp/tools/skills/…) → config section.
 
 import type { RuntimeSurface, SurfaceField } from './runtime-surface';
+import { $t } from '@/lib/i18n';
 
 export interface PanelField extends SurfaceField {
   tab?: string;
@@ -46,13 +47,13 @@ export const SECTION_ORDER: readonly SectionId[] = [
 ];
 
 const SECTION_LABELS: Record<SectionId, string> = {
-  config: '运行配置',
+  get config() { return $t('lib.runtime-section-model.SECTION_LABELS.1'); },
   mcp: 'MCP',
-  tools: '工具',
-  skills: '技能',
+  get tools() { return $t('lib.runtime-section-model.SECTION_LABELS.2'); },
+  get skills() { return $t('lib.runtime-section-model.SECTION_LABELS.3'); },
   acp: 'ACP',
-  checkpoints: '检查点',
-  other: '其他',
+  get checkpoints() { return $t('lib.runtime-section-model.SECTION_LABELS.4'); },
+  get other() { return $t('lib.runtime-section-model.SECTION_LABELS.5'); },
 };
 
 const TOP_GROUP_ALIASES: Record<string, SectionId> = {

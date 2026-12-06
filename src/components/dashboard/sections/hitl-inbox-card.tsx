@@ -27,13 +27,14 @@ import {
   useInterventionTimeoutMs,
 } from '@/lib/intervention-timeout';
 import type { ProjectSummary } from '@/lib/agentteams-projects-api';
+import { $t } from '@/lib/i18n';
 
 function formatRelativeTime(timestamp: number): string {
   const diff = Date.now() - timestamp;
-  if (diff < 60000) return `${Math.max(1, Math.floor(diff / 1000))}秒前`;
-  if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`;
-  if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`;
-  return `${Math.floor(diff / 86400000)}天前`;
+  if (diff < 60000) return $t('components.dashboard.sections.hitl-inbox-card.formatRelativeTime.1', Math.max(1, Math.floor(diff / 1000)));
+  if (diff < 3600000) return $t('components.dashboard.sections.hitl-inbox-card.formatRelativeTime.2', Math.floor(diff / 60000));
+  if (diff < 86400000) return $t('components.dashboard.sections.hitl-inbox-card.formatRelativeTime.3', Math.floor(diff / 3600000));
+  return $t('components.dashboard.sections.hitl-inbox-card.formatRelativeTime.4', Math.floor(diff / 86400000));
 }
 
 function openProject(key: PendingProjectKey) {
@@ -49,8 +50,8 @@ export function HitlInboxCard() {
     () => selectConfirmationList(confirmationsMap),
     [confirmationsMap],
   );
-  // C-4：待办不再静默截断后，列表可以长起来。超过等待窗口的项收到「更早待处理」
-  // 分组里，默认折叠 —— 不删、不丢，展开就能看到，计数仍包含它们。
+  // C-4: with items no longer silently truncated, the list can grow long. Items past the waiting window go into the "earlier pending"
+  // group, collapsed by default — not deleted or lost, visible on expand, and still counted.
   const timeoutMs = useInterventionTimeoutMs();
   const [showAged, setShowAged] = useState(false);
   const { fresh, aged } = useMemo(
@@ -67,7 +68,7 @@ export function HitlInboxCard() {
     [projectList],
   );
 
-  // F-5 / 需求 3.6: the inbox card stays mounted even when confirmations
+  // F-5 / requirement 3.6: the inbox card stays mounted even when confirmations
   // and paused projects are empty, as long as there are pending Matrix
   // invites — the operator still needs to act on them.
   // Subscribe to the raw invites map (stable reference) and Object.values
@@ -99,13 +100,13 @@ export function HitlInboxCard() {
         <div className="flex flex-wrap items-center justify-between gap-2">
         <CardTitle className="text-sm font-semibold flex items-center gap-2">
           <ShieldAlert className="w-4 h-4 text-amber-500" />
-          待决策
+          {$t('components.dashboard.sections.hitl-inbox-card.HitlInboxCard.1')}
           <Badge variant="outline" className="text-xs h-4 px-1.5 border-amber-500/30 text-amber-600 dark:text-amber-400">
             {confirmations.length + pausedProjects.length}
           </Badge>
           {pendingInvites.length > 0 && (
             <Badge variant="outline" className="text-xs h-4 px-1.5 border-sky-500/30 text-sky-600 dark:text-sky-400">
-              待接受的 Matrix 邀请 {pendingInvites.length}
+              {$t('components.dashboard.sections.hitl-inbox-card.HitlInboxCard.2', pendingInvites.length)}
             </Badge>
           )}
         </CardTitle>
@@ -116,7 +117,7 @@ export function HitlInboxCard() {
         {pendingInvites.length > 0 && (
           <button
             type="button"
-            // F-5 / 需求 3.6: jump to the chat section with the invite inbox
+            // F-5 / requirement 3.6: jump to the chat section with the invite inbox
             // pre-opened. The chat-room sidebar pulls takePendingInbox() during
             // render (atomic store consumer) so the click does not need an
             // effect setState.
@@ -126,10 +127,10 @@ export function HitlInboxCard() {
             className="w-full text-left rounded-lg border border-sky-500/20 bg-sky-500/5 hover:bg-sky-500/10 px-3 py-2 transition-colors"
           >
             <div className="text-sm font-medium">
-              {pendingInvites.length} 个房间邀请未处理
+              {$t('components.dashboard.sections.hitl-inbox-card.HitlInboxCard.3', pendingInvites.length)}
             </div>
             <div className="mt-0.5 text-xs text-muted-foreground">
-              打开聊天面板查看
+              {$t('components.dashboard.sections.hitl-inbox-card.HitlInboxCard.4')}
             </div>
           </button>
         )}
@@ -153,7 +154,7 @@ export function HitlInboxCard() {
               ) : (
                 <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
               )}
-              另有 {aged.length} 条更早待处理（超过 {formatInterventionTimeout(timeoutMs)}）
+              {$t('components.dashboard.sections.hitl-inbox-card.HitlInboxCard.5', aged.length, formatInterventionTimeout(timeoutMs))}
             </button>
             {showAged &&
               aged.map((item) => (
@@ -174,15 +175,15 @@ export function HitlInboxCard() {
 }
 
 /**
- * 等待窗口档位选择（F2.2 / C-4）：只给预置档位不给自由输入，因为它同时
- * 是干预卡倒计时的阈值和列表折叠的阈值，一个说不清的数会让两边对不上。
- * 存到 localStorage 后全应用同步（见 `@/lib/intervention-timeout`）。
+ * Waiting window tier picker (F2.2 / C-4): preset tiers only, no free input, because it is both
+ * the intervention card countdown threshold and the list collapse threshold; a murky number would desync the two.
+ * Stored in localStorage, synced app-wide (see `@/lib/intervention-timeout`).
  */
 function TimeoutPicker({ timeoutMs }: { timeoutMs: number }) {
   return (
     <label className="flex items-center gap-1 text-xs text-muted-foreground">
       <TimerReset className="h-3 w-3 shrink-0" aria-hidden="true" />
-      <span>干预等待窗口</span>
+      <span>{$t('components.dashboard.sections.hitl-inbox-card.TimeoutPicker.1')}</span>
       <NativeSelect
         value={timeoutMs}
         onChange={(e) => setInterventionTimeoutMs(Number(e.target.value))}
@@ -199,8 +200,8 @@ function TimeoutPicker({ timeoutMs }: { timeoutMs: number }) {
 }
 
 function ConfirmationRow({ item, roomLabel }: { item: HitlConfirmation; roomLabel: string }) {
-  // F2.1/F2.3：干预条目（带结构化提问）与工具审批二态分形态渲染；
-  // 点击都直达房间处理，收件箱与会话内卡片状态互通。
+  // F2.1/F2.3: intervention items (with structured questions) and the two tool-approval states render in distinct forms;
+  // clicking either goes straight to the room to handle it; inbox and in-chat card states stay in sync.
   const isIntervention = Boolean(item.question);
   return (
     <button
@@ -214,7 +215,7 @@ function ConfirmationRow({ item, roomLabel }: { item: HitlConfirmation; roomLabe
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-medium truncate flex items-center gap-1.5">
-          {isIntervention ? '执行中提问 · ' : '工具审批 · '}
+          {isIntervention ? $t('components.dashboard.sections.hitl-inbox-card.ConfirmationRow.1') : $t('components.dashboard.sections.hitl-inbox-card.ConfirmationRow.2')}
           {isIntervention ? item.question : item.toolName}
           {!isIntervention && <ApprovalSeverityBadge severity={item.severity} />}
         </span>
@@ -242,7 +243,7 @@ function PausedProjectRow({ project }: { project: ProjectSummary }) {
           {project.title}
         </span>
         <Badge variant="outline" className="text-xs h-4 px-1.5 border-violet-500/30 text-violet-600 dark:text-violet-400">
-          已暂停
+          {$t('components.dashboard.sections.hitl-inbox-card.PausedProjectRow.1')}
         </Badge>
       </div>
       <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">

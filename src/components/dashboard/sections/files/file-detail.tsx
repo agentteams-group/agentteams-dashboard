@@ -32,6 +32,7 @@ import { humanFilesApi, humanFileDownloadUrl, type HumanFileEntry } from '@/lib/
 import { DocumentPreview } from '@/components/dashboard/document-preview';
 import { isSlideDocument } from '@/lib/document-preview';
 import { isImageName } from './file-views';
+import { $t } from '@/lib/i18n';
 
 const TEXT_PREVIEW_EXT = new Set([
   'md',
@@ -98,7 +99,7 @@ export function PreviewDialog({
           objectUrl = URL.createObjectURL(blob);
           setState({ kind: 'image', url: objectUrl });
         } catch (err) {
-          if (!cancelled) setState({ kind: 'error', message: err instanceof Error ? err.message : '预览失败' });
+          if (!cancelled) setState({ kind: 'error', message: err instanceof Error ? err.message : $t('components.dashboard.sections.files.file-detail.run.1') });
         }
         return;
       }
@@ -109,7 +110,7 @@ export function PreviewDialog({
           const r = await humanFilesApi.readText(humanName, path);
           if (!cancelled) setState({ kind: 'text', text: r.text });
         } catch (err) {
-          if (!cancelled) setState({ kind: 'error', message: err instanceof Error ? err.message : '预览失败' });
+          if (!cancelled) setState({ kind: 'error', message: err instanceof Error ? err.message : $t('components.dashboard.sections.files.file-detail.run.2') });
         }
         return;
       }
@@ -138,7 +139,7 @@ export function PreviewDialog({
         <div className="min-h-0 flex-1 overflow-auto rounded-lg border bg-muted/20 p-2">
           {state.kind === 'loading' && (
             <p className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> 加载中…
+              <Loader2 className="size-4 animate-spin" />{$t('components.dashboard.sections.files.file-detail.PreviewDialog.1')}
             </p>
           )}
           {state.kind === 'image' && (
@@ -149,7 +150,7 @@ export function PreviewDialog({
           )}
           {state.kind === 'unsupported' && (
             <p className="py-8 text-center text-xs text-muted-foreground" role="status">
-              该类型不支持内联预览，请下载查看。
+              {$t('components.dashboard.sections.files.file-detail.PreviewDialog.2')}
             </p>
           )}
           {state.kind === 'error' && (
@@ -180,7 +181,7 @@ export interface FileDetailProps {
   onOpenDir: (_entry: HumanFileEntry) => void;
 }
 
-/** 文件/目录详情卡（外框圆角 10px、不透明、独立滚动）。 */
+/** File/directory detail card (10px outer radius, opaque, scrolls independently). */
 export function FileDetailCard({
   humanName,
   entry,
@@ -215,23 +216,23 @@ export function FileDetailCard({
             {entry.name}
           </p>
           <p className="truncate text-xs text-muted-foreground" title={path || dirPath}>
-            {path || dirPath || '根目录'}
+            {path || dirPath || $t('components.dashboard.sections.files.file-detail.FileDetailCard.1')}
           </p>
         </div>
-        <Button variant="ghost" size="icon" className="size-11 shrink-0 sm:size-8" aria-label="关闭详情" onClick={onClose}>
+        <Button variant="ghost" size="icon" className="size-11 shrink-0 sm:size-8" aria-label={$t('components.dashboard.sections.files.file-detail.FileDetailCard.2')} onClick={onClose}>
           <X className="size-4" />
         </Button>
       </div>
 
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto text-xs">
         <dl className="grid grid-cols-[72px_minmax(0,1fr)] gap-y-1.5">
-          <dt className="text-muted-foreground">类型</dt>
+          <dt className="text-muted-foreground">{$t('components.dashboard.sections.files.file-detail.FileDetailCard.3')}</dt>
           <dd>{fileTypeLabel(entry)}</dd>
-          <dt className="text-muted-foreground">大小</dt>
-          <dd>{isDir ? `${childCount ?? 0} 项（已加载）` : fmtBytes(entry.size)}</dd>
-          <dt className="text-muted-foreground">修改</dt>
+          <dt className="text-muted-foreground">{$t('components.dashboard.sections.files.file-detail.FileDetailCard.4')}</dt>
+          <dd>{isDir ? $t('components.dashboard.sections.files.file-detail.FileDetailCard.5', childCount ?? 0) : fmtBytes(entry.size)}</dd>
+          <dt className="text-muted-foreground">{$t('components.dashboard.sections.files.file-detail.FileDetailCard.6')}</dt>
           <dd>{fmtTs(entry.updatedAt) || '—'}</dd>
-          <dt className="text-muted-foreground">路径</dt>
+          <dt className="text-muted-foreground">{$t('components.dashboard.sections.files.file-detail.FileDetailCard.7')}</dt>
           <dd className="break-all font-mono">{path || '/'}</dd>
           {!isDir && (
             <>
@@ -242,8 +243,8 @@ export function FileDetailCard({
         </dl>
         {!canAdmin && (
           <p className="text-xs text-muted-foreground">
-            <Badge variant="outline" className="mr-1 text-xs">只读提示</Badge>
-            无权限的写操作会由服务端拒绝。
+            <Badge variant="outline" className="mr-1 text-xs">{$t('components.dashboard.sections.files.file-detail.FileDetailCard.8')}</Badge>
+            {$t('components.dashboard.sections.files.file-detail.FileDetailCard.9')}
           </p>
         )}
       </div>
@@ -251,12 +252,12 @@ export function FileDetailCard({
       <div className="grid grid-cols-2 gap-2">
         {isDir ? (
           <Button className="col-span-2 h-11" variant="outline" onClick={() => onOpenDir(entry)}>
-            <FolderOpen className="size-4" /> 打开文件夹
+            <FolderOpen className="size-4" />{$t('components.dashboard.sections.files.file-detail.FileDetailCard.10')}
           </Button>
         ) : (
           <>
             <Button className="h-11" variant="outline" onClick={() => onDownload(entry)}>
-              <Download className="size-4" /> 下载
+              <Download className="size-4" />{$t('components.dashboard.sections.files.file-detail.FileDetailCard.11')}
             </Button>
             <Button
               className="h-11"
@@ -264,19 +265,19 @@ export function FileDetailCard({
               disabled={!previewable}
               onClick={() => setPreviewOpen(true)}
             >
-              <Eye className="size-4" /> 预览
+              <Eye className="size-4" />{$t('components.dashboard.sections.files.file-detail.FileDetailCard.12')}
             </Button>
           </>
         )}
         <Button className="h-11" variant="outline" onClick={() => onRename(entry)}>
-          <Pencil className="size-4" /> 重命名
+          <Pencil className="size-4" />{$t('components.dashboard.sections.files.file-detail.FileDetailCard.13')}
         </Button>
         <Button className="h-11" variant="outline" onClick={() => onMove(entry)}>
-          <FolderOpen className="size-4" /> 移动
+          <FolderOpen className="size-4" />{$t('components.dashboard.sections.files.file-detail.FileDetailCard.14')}
         </Button>
         {!isDir && editable && (
           <Button className="col-span-2 h-11" variant="outline" onClick={() => onEdit(entry)}>
-            <Pencil className="size-4" /> 在线编辑
+            <Pencil className="size-4" />{$t('components.dashboard.sections.files.file-detail.FileDetailCard.15')}
           </Button>
         )}
         <Button
@@ -285,7 +286,7 @@ export function FileDetailCard({
           disabled={isDir}
           onClick={() => onDelete(entry)}
         >
-          <Trash2 className="size-4" /> {isDir ? '暂不支持删除文件夹' : '删除'}
+          <Trash2 className="size-4" /> {isDir ? $t('components.dashboard.sections.files.file-detail.FileDetailCard.16') : $t('components.dashboard.sections.files.file-detail.FileDetailCard.17')}
         </Button>
       </div>
 
@@ -300,7 +301,7 @@ export function FileDetailCard({
   );
 }
 
-/** 未选中时的详情栏空态（右栏不得空白）。 */
+/** Empty state of the detail pane when nothing is selected (the right pane must not be blank). */
 export function DetailPlaceholder({
   mode,
   loading,
@@ -313,18 +314,18 @@ export function DetailPlaceholder({
   if (loading) {
     return (
       <div className="flex h-full items-center justify-center rounded-xl border bg-card p-3 text-xs text-muted-foreground">
-        <Loader2 className="mr-2 size-4 animate-spin" /> 加载中…
+        <Loader2 className="mr-2 size-4 animate-spin" />{$t('components.dashboard.sections.files.file-detail.DetailPlaceholder.1')}
       </div>
     );
   }
   return (
     <div className="flex h-full flex-col items-center justify-center gap-2 rounded-xl border bg-card p-4 text-center">
       <FolderOpen className="size-8 text-muted-foreground" aria-hidden="true" />
-      <p className="text-sm font-medium">{empty ? '此目录为空' : '选择一个文件查看详情'}</p>
+      <p className="text-sm font-medium">{empty ? $t('components.dashboard.sections.files.file-detail.DetailPlaceholder.2') : $t('components.dashboard.sections.files.file-detail.DetailPlaceholder.3')}</p>
       <p className="text-xs text-muted-foreground">
         {mode === 'empty-dir'
-          ? '使用上方工具条上传文件或新建文件夹'
-          : '单击行设为焦点，Ctrl/Shift 或「多选」进入批量选择'}
+          ? $t('components.dashboard.sections.files.file-detail.DetailPlaceholder.4')
+          : $t('components.dashboard.sections.files.file-detail.DetailPlaceholder.5')}
       </p>
     </div>
   );

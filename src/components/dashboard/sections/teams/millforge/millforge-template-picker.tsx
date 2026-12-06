@@ -1,8 +1,8 @@
 'use client';
 
-// 千锻模板选择——industry 单选 + domains 多选 + 可选整队组合（INDEX teams，
-// 选中自动填 members 比例/domains）+ members 成员数 + lang；附紧凑浏览：
-// 四组 INDEX 条目点选 → 单文件只读预览（GET /millforge/packs/{pack}/file）。
+// Millforge template selection — single-select industry + multi-select domains + optional whole-team combo (INDEX teams,
+// selecting auto-fills members ratio/domains) + members count + lang; with compact browsing:
+// click an entry in the four INDEX groups → read-only preview of a single file (GET /millforge/packs/{pack}/file).
 
 import { useEffect, useState } from 'react';
 import { AlertCircle, ChevronDown, Loader2 } from 'lucide-react';
@@ -18,12 +18,13 @@ import {
 } from '@/components/ui/select';
 import { agentteamsApi, type MillforgePackEntry } from '@/lib/agentteams-api';
 import type { MillforgeCore } from './use-millforge-core';
+import { $t } from '@/lib/i18n';
 
 const BROWSE_SECTIONS: { key: 'skeletons' | 'industry' | 'domain' | 'fragments'; label: string }[] = [
-  { key: 'skeletons', label: 'skeletons（骨架）' },
-  { key: 'industry', label: 'industry（行业）' },
-  { key: 'domain', label: 'domain（领域）' },
-  { key: 'fragments', label: 'fragments（片段）' },
+  { key: 'skeletons', get label() { return $t('components.dashboard.sections.teams.millforge.millforge-template-picker.BROWSE_SECTIONS.1'); } },
+  { key: 'industry', get label() { return $t('components.dashboard.sections.teams.millforge.millforge-template-picker.BROWSE_SECTIONS.2'); } },
+  { key: 'domain', get label() { return $t('components.dashboard.sections.teams.millforge.millforge-template-picker.BROWSE_SECTIONS.3'); } },
+  { key: 'fragments', get label() { return $t('components.dashboard.sections.teams.millforge.millforge-template-picker.BROWSE_SECTIONS.4'); } },
 ];
 
 export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
@@ -36,7 +37,7 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState('');
 
-  // pack/INDEX 变化 → 复位浏览选择。
+  // pack/INDEX change → reset the browse selection.
   useEffect(() => {
     setBrowseFile('');
     setPreview(null);
@@ -89,8 +90,8 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
     }));
   };
 
-  // 行业 → 领域级联：已选 industry 时 domains 只显示该行业下的域；
-  // 未选 industry 或 INDEX 无 industry 字段（旧包）→ 全显（诚实降级）。
+  // Industry → domain cascade: with an industry selected, domains only shows those under it;
+  // no industry selected or INDEX lacks the industry field (old pack) → show all (honest degradation).
   const domainEntries = (index?.domain || []).filter((entry) => entry.id);
   const hasIndustryInfo = domainEntries.some((entry) => entry.industry);
   const cascadedDomains = spec.industry && hasIndustryInfo
@@ -100,7 +101,7 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
   const onIndustryChange = (value: string) => {
     const next = value === '__none__' ? '' : value;
     setSpec((previous) => {
-      // 级联：切换行业清掉不属于新行业的已选 domains。
+      // Cascade: switching industry clears selected domains that do not belong to the new one.
       let domains = previous.domains || [];
       if (next && hasIndustryInfo) {
         const belonging = new Set(
@@ -129,18 +130,16 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
       {index && index.teams.length > 0 ? (
         <div className="space-y-1">
           <Label htmlFor="millforge-combo" className="text-xs font-semibold text-muted-foreground">
-            整队组合（可选，选中自动填成员比例/领域）
+            {$t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.1')}
           </Label>
           <Select value={spec.team_combo || undefined} onValueChange={(value) => pickCombo(value)}>
             <SelectTrigger id="millforge-combo" className="h-9 w-full text-xs">
-              <SelectValue placeholder="不选 = 按下方 industry/domains/members 组装" />
+              <SelectValue placeholder={$t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.2')} />
             </SelectTrigger>
             <SelectContent>
               {index.teams.map((combo) => (
                 <SelectItem key={combo.id} value={combo.id} className="text-xs">
-                  {`${combo.name || combo.id}（${combo.industry || '—'} · L${combo.members.leader || '?'}/W${combo.members.workers || '?'}/C${combo.members.critic || '?'}${
-                    combo.experimental === 'true' || combo.source === 'llm' ? ' · 实验' : ''
-                  }）`}
+                  {$t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.4', combo.name || combo.id, combo.industry || '—', combo.members.leader || '?', combo.members.workers || '?', combo.members.critic || '?', combo.experimental === 'true' || combo.source === 'llm' ? $t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.3') : '')}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -157,15 +156,15 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor="millforge-industry" className="text-xs font-semibold text-muted-foreground">
-            行业（industry，单选）
+            {$t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.5')}
           </Label>
           <Select value={spec.industry || '__none__'} onValueChange={onIndustryChange}>
             <SelectTrigger id="millforge-industry" className="h-9 w-full text-xs">
-              <SelectValue placeholder="不选 = 通用" />
+              <SelectValue placeholder={$t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.6')} />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="__none__" className="text-xs">
-                不选 = 通用
+                {$t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.7')}
               </SelectItem>
               {(index?.industry || [])
                 .filter((entry) => entry.id)
@@ -179,16 +178,16 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
         </div>
         <div className="space-y-1">
           <span className="text-xs font-semibold text-muted-foreground">
-            领域（domains，多选）
+            {$t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.8')}
           </span>
           <div
             className="max-h-24 overflow-y-auto rounded-md border p-1.5"
             role="group"
-            aria-label="领域（domains，多选）"
+            aria-label={$t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.9')}
           >
             {cascadedDomains.length === 0 ? (
               <p className="px-1 py-0.5 text-xs text-muted-foreground">
-                {index ? '该行业下暂无领域条目' : '选择模板包后可选领域'}
+                {index ? $t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.10') : $t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.11')}
               </p>
             ) : (
               cascadedDomains.map((entry) => (
@@ -212,7 +211,7 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold text-muted-foreground">
-          成员（leader/workers/critic）
+          {$t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.12')}
         </span>
         {(
           [
@@ -239,12 +238,12 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
         <span
           className={`text-xs ${total >= 2 && total <= 8 ? 'text-muted-foreground' : 'text-destructive'}`}
         >
-          {total >= 2 && total <= 8 ? `合计 ${total} 个角色` : '角色总数须 2-8'}
+          {total >= 2 && total <= 8 ? $t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.13', total) : $t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.14')}
         </span>
-        <div className="ml-auto inline-flex overflow-hidden rounded-md border" role="group" aria-label="SOUL 语言">
+        <div className="ml-auto inline-flex overflow-hidden rounded-md border" role="group" aria-label={$t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.15')}>
           {(
             [
-              ['zh', '中文'],
+              ['zh', $t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.16')],
               ['en', 'EN'],
             ] as const
           ).map(([value, label]) => (
@@ -270,7 +269,7 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
           onClick={() => setBrowseOpen((open) => !open)}
           className="flex min-h-9 w-full items-center gap-2 px-2 text-left text-xs font-medium hover:bg-muted/50"
         >
-          浏览模板条目（只读预览）
+          {$t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.17')}
           <ChevronDown
             className={`ml-auto size-3.5 transition-transform ${browseOpen ? 'rotate-180' : ''}`}
             aria-hidden="true"
@@ -286,7 +285,7 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
                   setBrowseFile('');
                 }}
               >
-                <SelectTrigger className="h-8 w-44 text-xs" aria-label="模板条目分组">
+                <SelectTrigger className="h-8 w-44 text-xs" aria-label={$t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.18')}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -301,12 +300,12 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
                 value={browseFile || '__none__'}
                 onValueChange={(value) => setBrowseFile(value === '__none__' ? '' : value)}
               >
-                <SelectTrigger className="h-8 min-w-0 flex-1 text-xs" aria-label="模板条目">
-                  <SelectValue placeholder="选择条目查看文件预览" />
+                <SelectTrigger className="h-8 min-w-0 flex-1 text-xs" aria-label={$t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.19')}>
+                  <SelectValue placeholder={$t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.20')} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__none__" className="text-xs">
-                    选择条目查看文件预览
+                    {$t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.21')}
                   </SelectItem>
                   {sectionEntries
                     .filter((entry) => entry.file)
@@ -322,20 +321,20 @@ export function MillforgeTemplatePicker({ core }: { core: MillforgeCore }) {
               <Alert variant="destructive" className="py-2">
                 <AlertCircle className="size-4" aria-hidden="true" />
                 <AlertDescription className="break-all font-mono text-xs">
-                  读取模板文件失败：{previewError}
+                  {$t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.22', previewError)}
                 </AlertDescription>
               </Alert>
             ) : previewLoading ? (
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Loader2 className="size-3 animate-spin" aria-hidden="true" />
-                读取中…
+                {$t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.23')}
               </p>
             ) : preview ? (
               <pre className="max-h-80 overflow-auto rounded-md bg-muted/40 p-2 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
                 {preview.content}
               </pre>
             ) : (
-              <p className="text-xs text-muted-foreground">选择上方条目查看文件预览（只读）。</p>
+              <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.millforge.millforge-template-picker.MillforgeTemplatePicker.24')}</p>
             )}
           </div>
         ) : null}

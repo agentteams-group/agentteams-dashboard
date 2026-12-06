@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { useSyncDiagnostics, syncStatusOf } from '@/lib/matrix-sync-buffer';
+import { $t } from '@/lib/i18n';
 
 function agoLabel(ts: number, now: number): string {
   if (!ts) return '—';
   const s = Math.max(0, Math.round((now - ts) / 1000));
-  if (s < 60) return `${s}s 前`;
-  if (s < 3600) return `${Math.floor(s / 60)}min 前`;
-  return `${Math.floor(s / 3600)}h 前`;
+  if (s < 60) return $t('components.dashboard.sections.chat.sync-status-chip.agoLabel.1', s);
+  if (s < 3600) return $t('components.dashboard.sections.chat.sync-status-chip.agoLabel.2', Math.floor(s / 60));
+  return $t('components.dashboard.sections.chat.sync-status-chip.agoLabel.3', Math.floor(s / 3600));
 }
 
 /**
@@ -44,12 +45,12 @@ export function SyncStatusChip() {
           ? 'bg-red-500'
           : 'bg-muted-foreground/40';
   const label =
-    status === 'live' ? '实时' : status === 'stale' ? '延迟' : status === 'error' ? '断开' : '连接中';
+    status === 'live' ? $t('components.dashboard.sections.chat.sync-status-chip.SyncStatusChip.1') : status === 'stale' ? $t('components.dashboard.sections.chat.sync-status-chip.SyncStatusChip.2') : status === 'error' ? $t('components.dashboard.sections.chat.sync-status-chip.SyncStatusChip.3') : $t('components.dashboard.sections.chat.sync-status-chip.SyncStatusChip.4');
 
   const title = [
-    `最后同步：${agoLabel(d.lastSyncAt, now)}`,
-    `最后事件：${agoLabel(d.lastEventTs, now)}`,
-    d.error ? `错误：${d.error}（连续 ${d.failCount} 次）` : '错误：无',
+    $t('components.dashboard.sections.chat.sync-status-chip.SyncStatusChip.5', agoLabel(d.lastSyncAt, now)),
+    $t('components.dashboard.sections.chat.sync-status-chip.SyncStatusChip.6', agoLabel(d.lastEventTs, now)),
+    d.error ? $t('components.dashboard.sections.chat.sync-status-chip.SyncStatusChip.7', d.error, d.failCount) : $t('components.dashboard.sections.chat.sync-status-chip.SyncStatusChip.8'),
   ].join('\n');
 
   return (

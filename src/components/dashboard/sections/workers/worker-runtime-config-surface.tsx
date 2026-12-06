@@ -40,6 +40,7 @@ import { applySensitiveObjectText } from '@/lib/runtime-surface-patch';
 import { runtimeLabel } from '@/lib/runtime-labels';
 import { restartWorkerForConfig, describeRestartError } from '@/lib/worker-config-apply';
 import { RuntimeConfigPanel } from './runtime-config/runtime-config-panel';
+import { $t } from '@/lib/i18n';
 
 type Banner = { kind: 'ok' | 'warn' | 'err' | 'info'; text: string };
 
@@ -111,7 +112,7 @@ export function WorkerRuntimeConfigSurface({
         }
         if (classified.kind === 'forbidden') {
           setReadOnly(true);
-          setLoadErr('当前账号无权限读取运行时配置面');
+          setLoadErr($t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.1'));
           return;
         }
         setLoadErr(classified.detail);
@@ -131,7 +132,7 @@ export function WorkerRuntimeConfigSurface({
         }
         if (classified.kind === 'forbidden') {
           setReadOnly(true);
-          setLoadErr('当前账号无权限读取该 Worker 配置');
+          setLoadErr($t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.2'));
           setDraft(buildDraft(nextSurface, {}));
           return;
         }
@@ -183,13 +184,13 @@ export function WorkerRuntimeConfigSurface({
       const pending = fresh ? fresh.pendingRestart ?? [] : result.pendingRestart ?? [];
       setPendingKeys(pending);
       const notes: string[] = [];
-      if (pending.length > 0) notes.push(`已写入，重启后生效：${pending.join('、')}`);
-      else if ((fresh ? fresh.applied : result.applied) === 'pending') notes.push('已写入，尚未生效');
-      else notes.push('已保存');
+      if (pending.length > 0) notes.push($t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.4', pending.join($t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.3'))));
+      else if ((fresh ? fresh.applied : result.applied) === 'pending') notes.push($t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.5'));
+      else notes.push($t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.6'));
       const unsupportedKeys = result.unsupported ?? [];
       if (unsupportedKeys.length > 0) {
         notes.push(
-          `运行时不接受：${unsupportedKeys.map((item) => `${item.key}（${item.reason}）`).join('、')}`,
+          $t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.9', unsupportedKeys.map((item) => $t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.7', item.key, item.reason)).join($t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.8'))),
         );
       }
       setBanner({ kind: unsupportedKeys.length > 0 ? 'warn' : 'ok', text: notes.join('　') });
@@ -206,27 +207,27 @@ export function WorkerRuntimeConfigSurface({
           void fetchMemberConfig(workerName)
             .then((next) => setConfig(next))
             .catch(() => undefined);
-          setBanner({ kind: 'warn', text: '配置已被他人修改，已重新读取' });
+          setBanner({ kind: 'warn', text: $t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.10') });
           return;
         case 'unknown_field':
           setBanner({
             kind: 'err',
-            text: `存在未知字段：${result.fields.join('、')}（请刷新后重试）`,
+            text: $t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.12', result.fields.join($t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.11'))),
           });
           return;
         case 'no_writable_keys':
           setBanner({
             kind: 'err',
-            text: `运行时不接受：${result.unsupported
-              .map((item) => `${item.key}（${item.reason}）`)
-              .join('、')}`,
+            text: $t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.15', result.unsupported
+              .map((item) => $t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.13', item.key, item.reason))
+              .join($t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.14'))),
           });
           return;
         case 'invalid_value':
           if (result.key) {
             setFieldErrors((prev) => ({ ...prev, [result.key]: result.detail || result.key }));
           }
-          setBanner({ kind: 'err', text: result.detail || '保存失败' });
+          setBanner({ kind: 'err', text: result.detail || $t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.16') });
           return;
         case 'runtime_unknown':
           setSupportedList(result.supported);
@@ -234,16 +235,16 @@ export function WorkerRuntimeConfigSurface({
           return;
         case 'forbidden':
           setReadOnly(true);
-          setBanner({ kind: 'info', text: '只读：团队 Leader 或策略限制' });
+          setBanner({ kind: 'info', text: $t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.17') });
           return;
         case 'gone':
           setUnsupported(true);
           return;
         case 'retryable':
-          setBanner({ kind: 'err', text: `保存失败（${result.detail}）` });
+          setBanner({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.18', result.detail) });
           return;
         default:
-          setBanner({ kind: 'err', text: result.detail || '保存失败' });
+          setBanner({ kind: 'err', text: result.detail || $t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.19') });
       }
     },
     [workerName],
@@ -254,13 +255,13 @@ export function WorkerRuntimeConfigSurface({
     const values = config.values ?? {};
     const patch = diffNested(draft, values);
     if (Object.keys(patch).length === 0) {
-      setBanner({ kind: 'info', text: '无改动' });
+      setBanner({ kind: 'info', text: $t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.20') });
       return;
     }
     const parsed = applySensitiveObjectText(fields, draft, patch);
     if (Object.keys(parsed.errors).length > 0) {
       setFieldErrors((prev) => ({ ...prev, ...parsed.errors }));
-      setBanner({ kind: 'err', text: 'JSON 格式不对' });
+      setBanner({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.21') });
       return;
     }
     setSaving(true);
@@ -293,7 +294,7 @@ export function WorkerRuntimeConfigSurface({
     setBanner(null);
     try {
       await restartWorkerForConfig(workerName);
-      setBanner({ kind: 'ok', text: '已发送重启，配置将重新加载' });
+      setBanner({ kind: 'ok', text: $t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.22') });
       await load();
     } catch (err) {
       setBanner({ kind: 'err', text: describeRestartError(err) });
@@ -306,7 +307,7 @@ export function WorkerRuntimeConfigSurface({
     return (
       <p className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        运行时配置加载中…
+        {$t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.23')}
       </p>
     );
   }
@@ -318,14 +319,14 @@ export function WorkerRuntimeConfigSurface({
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div className="min-w-0 flex-1 space-y-1">
             <p className="font-medium text-foreground">
-              {runtimeLabel(runtime)} 暂不支持在此编辑这项配置
+              {$t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.24', runtimeLabel(runtime))}
             </p>
             <p>
-              你可以在左侧查看已支持的配置项。
+              {$t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.25')}
             </p>
             <Button variant="outline" size="sm" className="h-9 text-xs" onClick={() => void load()}>
               <RefreshCw className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-              重试
+              {$t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.26')}
             </Button>
           </div>
         </div>
@@ -338,10 +339,10 @@ export function WorkerRuntimeConfigSurface({
       <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div className="min-w-0 flex-1 space-y-1">
-          <p>当前控制器版本不支持该运行时配置面（控制器支持：{supportedList || '无'}）</p>
+          <p>{$t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.28', supportedList || $t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.27'))}</p>
           <Button variant="outline" size="sm" className="h-9 text-xs" onClick={() => void load()}>
             <RefreshCw className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-            重试
+            {$t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.29')}
           </Button>
         </div>
       </div>
@@ -353,10 +354,10 @@ export function WorkerRuntimeConfigSurface({
       <div className="flex items-start gap-2 rounded-md border border-red-300 bg-red-50 p-3 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div className="min-w-0 flex-1 space-y-1">
-          <p>读取配置失败：{loadErr}</p>
+          <p>{$t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.30', loadErr)}</p>
           <Button variant="outline" size="sm" className="h-9 text-xs" onClick={() => void load()}>
             <RefreshCw className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-            重试
+            {$t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.31')}
           </Button>
         </div>
       </div>
@@ -372,7 +373,7 @@ export function WorkerRuntimeConfigSurface({
     <div className="space-y-3">
       {noWrite ? (
         <p className="rounded-md border border-blue-200 bg-blue-50 p-2 text-xs text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
-          只读：团队 Leader 或策略限制
+          {$t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.32')}
         </p>
       ) : null}
 
@@ -400,7 +401,7 @@ export function WorkerRuntimeConfigSurface({
       {pendingKeys.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
           <span className="min-w-0 flex-1">
-            已写入，重启后生效：<span className="font-mono">{pendingKeys.join('、')}</span>
+            {$t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.33')}<span className="font-mono">{pendingKeys.join($t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.34'))}</span>
           </span>
           <Button
             size="sm"
@@ -413,7 +414,7 @@ export function WorkerRuntimeConfigSurface({
             ) : (
               <RotateCw className="mr-1 h-4 w-4" aria-hidden="true" />
             )}
-            立即重启
+            {$t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.35')}
           </Button>
         </div>
       ) : null}
@@ -441,7 +442,7 @@ export function WorkerRuntimeConfigSurface({
           ) : (
             <Check className="mr-1 h-4 w-4" aria-hidden="true" />
           )}
-          保存改动
+          {$t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.36')}
         </Button>
         <Button
           variant="outline"
@@ -454,7 +455,7 @@ export function WorkerRuntimeConfigSurface({
           ) : (
             <RotateCcwIcon />
           )}
-          回滚到上次写入
+          {$t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.37')}
         </Button>
         <Button
           variant="ghost"
@@ -463,11 +464,11 @@ export function WorkerRuntimeConfigSurface({
           onClick={() => void load()}
         >
           <RefreshCw className="mr-1 h-4 w-4" aria-hidden="true" />
-          刷新
+          {$t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.38')}
         </Button>
         {config ? (
           <span className="ml-auto text-xs text-muted-foreground">
-            rev {config.rev.slice(0, 8)} · {config.applied === 'applied' ? '已生效' : '待生效'}
+            rev {config.rev.slice(0, 8)} · {config.applied === 'applied' ? $t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.39') : $t('components.dashboard.sections.workers.worker-runtime-config-surface.WorkerRuntimeConfigSurface.40')}
           </span>
         ) : null}
       </div>

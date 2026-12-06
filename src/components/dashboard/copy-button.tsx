@@ -3,6 +3,7 @@
 import { Copy, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCopyToClipboard } from '@/lib/use-copy-to-clipboard';
+import { $t } from '@/lib/i18n';
 
 interface CopyButtonProps {
   text: string;
@@ -12,7 +13,7 @@ interface CopyButtonProps {
   disabled?: boolean;
 }
 
-export function CopyButton({ text, className, label = '复制', successLabel = '已复制', disabled = false }: CopyButtonProps) {
+export function CopyButton({ text, className, label = $t('components.dashboard.copy-button.CopyButton.1'), successLabel = $t('components.dashboard.copy-button.CopyButton.2'), disabled = false }: CopyButtonProps) {
   const { copied, copy } = useCopyToClipboard();
 
   return (

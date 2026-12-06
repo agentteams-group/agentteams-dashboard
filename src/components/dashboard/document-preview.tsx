@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { ChevronUp, ChevronDown, Download, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DOCUMENT_PREVIEW_MAX_BYTES } from '@/lib/document-preview';
+import { $t } from '@/lib/i18n';
 
 export interface DocumentSlidesProps {
   data: ArrayBuffer;
@@ -31,7 +32,7 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype }: Docume
   const stageRef = useRef<HTMLDivElement>(null);
   const activeDotRef = useRef<HTMLButtonElement>(null);
   const onLoad = useCallback((pages: number) => {
-    if (pages < 1) setError('文件中没有可预览的页面');
+    if (pages < 1) setError($t('components.dashboard.document-preview.DocumentPreviewContent.1'));
     else setCount(pages);
   }, []);
   const onError = useCallback((message: string) => setError(message), []);
@@ -46,13 +47,13 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype }: Docume
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         if (Number(response.headers.get('content-length')) > DOCUMENT_PREVIEW_MAX_BYTES) {
-          throw new Error('文件超过 50 MB，请下载后查看');
+          throw new Error($t('components.dashboard.document-preview.DocumentPreviewContent.2'));
         }
         const buffer = await response.arrayBuffer();
-        if (buffer.byteLength > DOCUMENT_PREVIEW_MAX_BYTES) throw new Error('文件超过 50 MB，请下载后查看');
+        if (buffer.byteLength > DOCUMENT_PREVIEW_MAX_BYTES) throw new Error($t('components.dashboard.document-preview.DocumentPreviewContent.3'));
         if (!controller.signal.aborted) setData(buffer);
       } catch (err) {
-        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : '无法读取文件');
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : $t('components.dashboard.document-preview.DocumentPreviewContent.4'));
       }
     })();
     return () => controller.abort();
@@ -83,9 +84,9 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype }: Docume
   if (error) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm">
-        <p role="alert" className="text-muted-foreground">预览失败：{error}</p>
+        <p role="alert" className="text-muted-foreground">{$t('components.dashboard.document-preview.DocumentPreviewContent.5', error)}</p>
         <Button variant="outline" size="sm" asChild>
-          <a href={url} download><Download className="h-3.5 w-3.5" />下载原文件</a>
+          <a href={url} download><Download className="h-3.5 w-3.5" />{$t('components.dashboard.document-preview.DocumentPreviewContent.6')}</a>
         </Button>
       </div>
     );
@@ -93,28 +94,28 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype }: Docume
 
   const Slides = /\.pdf$/i.test(filename) || mimetype?.toLowerCase().split(';')[0] === 'application/pdf' ? PdfSlides : PowerPointSlides;
   return (
-    <section aria-label={`${filename} 分页预览`} className="flex h-full min-h-0 min-w-0 bg-muted/30">
-      <div ref={stageRef} aria-label="幻灯片画布" className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+    <section aria-label={$t('components.dashboard.document-preview.DocumentPreviewContent.7', filename)} className="flex h-full min-h-0 min-w-0 bg-muted/30">
+      <div ref={stageRef} aria-label={$t('components.dashboard.document-preview.DocumentPreviewContent.8')} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
         {count === 0 && (
           <div role="status" className="absolute inset-0 flex items-center justify-center gap-2 text-xs text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />正在加载预览…
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{$t('components.dashboard.document-preview.DocumentPreviewContent.9')}
           </div>
         )}
         {data && <Slides data={data} page={page} onLoad={onLoad} onError={onError} />}
       </div>
       {count > 0 && (
         <div className="flex w-11 shrink-0 flex-col items-center gap-1 border-l bg-background py-2">
-          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="上一页" disabled={page === 0} onClick={() => setPage(page - 1)}>
+          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={$t('components.dashboard.document-preview.DocumentPreviewContent.10')} disabled={page === 0} onClick={() => setPage(page - 1)}>
             <ChevronUp className="h-4 w-4" />
           </Button>
-          <nav aria-label="选择页面" className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto custom-scrollbar">
+          <nav aria-label={$t('components.dashboard.document-preview.DocumentPreviewContent.11')} className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto custom-scrollbar">
             {Array.from({ length: count }, (_, index) => (
               <button
                 key={index}
                 ref={page === index ? activeDotRef : undefined}
                 type="button"
-                aria-label={`第 ${index + 1} 页`}
-                title={`第 ${index + 1} 页`}
+                aria-label={$t('components.dashboard.document-preview.DocumentPreviewContent.12', index + 1)}
+                title={$t('components.dashboard.document-preview.DocumentPreviewContent.13', index + 1)}
                 aria-current={page === index ? 'page' : undefined}
                 onClick={() => setPage(index)}
                 onMouseEnter={() => setPage(index)}
@@ -125,7 +126,7 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype }: Docume
             ))}
           </nav>
           <span aria-live="polite" className="shrink-0 text-xs tabular-nums text-muted-foreground">{page + 1}/{count}</span>
-          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="下一页" disabled={page === count - 1} onClick={() => setPage(page + 1)}>
+          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={$t('components.dashboard.document-preview.DocumentPreviewContent.14')} disabled={page === count - 1} onClick={() => setPage(page + 1)}>
             <ChevronDown className="h-4 w-4" />
           </Button>
         </div>

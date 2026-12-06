@@ -1,3 +1,4 @@
+import { $t } from '@/lib/i18n';
 // Pure data shared between the server-side backend-config module and
 // client components (the setup page). Kept dependency-free on purpose:
 // this file is importable from the browser bundle, while backend-config.ts
@@ -37,9 +38,9 @@ export const EMBEDDED_DEFAULTS: Record<BackendName, string | undefined> = {
 
 export const BACKEND_LABELS: Record<BackendName, string> = {
   controller: 'AgentTeams Controller',
-  matrix: 'Matrix 服务器',
-  minio: 'MinIO 文件存储',
-  'higress-gateway': 'Higress AI 网关',
+  get matrix() { return $t('lib.backend-names.BACKEND_LABELS.1'); },
+  get minio() { return $t('lib.backend-names.BACKEND_LABELS.2'); },
+  get 'higress-gateway'() { return $t('lib.backend-names.BACKEND_LABELS.3'); },
   'higress-console': 'Higress Console',
-  sglang: 'SGLang 推理服务（可选）',
+  get sglang() { return $t('lib.backend-names.BACKEND_LABELS.4'); },
 };

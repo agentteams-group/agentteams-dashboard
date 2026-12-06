@@ -16,11 +16,12 @@ import {
   SKILLS_BUCKET,
 } from '@/lib/skill-center-types';
 import { enforceLevelOnlyRbac } from '@/lib/server-auth';
+import { $t } from '@/lib/i18n';
 
 export async function GET(request: NextRequest) {
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.skills.route.GET.1') }, { status: 503 });
   }
 
   const { searchParams } = new URL(request.url);
@@ -69,7 +70,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ skills: paged, total });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.skills.route.GET.2');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }
@@ -77,7 +78,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.skills.route.POST.1') }, { status: 503 });
   }
 
   const denied = await enforceLevelOnlyRbac(request, 'create', 'skill', 'upload');
@@ -85,20 +86,20 @@ export async function POST(request: NextRequest) {
 
   const contentType = request.headers.get('content-type') || '';
   if (!contentType.includes('multipart/form-data')) {
-    return NextResponse.json({ error: '需要 multipart/form-data 请求' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.skills.route.POST.2') }, { status: 400 });
   }
 
   try {
     const form = await request.formData();
     const file = form.get('file') as File | null;
     if (!file || !file.name) {
-      return NextResponse.json({ error: '缺少技能包文件' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.agentteams.skills.route.POST.3') }, { status: 400 });
     }
     if (!file.name.toLowerCase().endsWith('.zip')) {
-      return NextResponse.json({ error: '技能包须为 .zip 文件' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.agentteams.skills.route.POST.4') }, { status: 400 });
     }
     if (file.size > SKILL_PACKAGE_MAX_BYTES) {
-      return NextResponse.json({ error: '技能包超过 64 MB 大小限制' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.agentteams.skills.route.POST.5') }, { status: 400 });
     }
 
     const overwrite = form.get('overwrite') === 'true';
@@ -108,7 +109,7 @@ export async function POST(request: NextRequest) {
     try {
       parsed = parseSkillPackage(bytes);
     } catch (err) {
-      const message = err instanceof Error ? err.message : '技能包校验失败';
+      const message = err instanceof Error ? err.message : $t('app.api.agentteams.skills.route.POST.6');
       return NextResponse.json({ error: message }, { status: 400 });
     }
 
@@ -121,7 +122,7 @@ export async function POST(request: NextRequest) {
       if (!overwrite) {
         return NextResponse.json(
           {
-            error: `技能 "${parsed.skillName}" 已存在`,
+            error: $t('app.api.agentteams.skills.route.POST.7', parsed.skillName),
             conflict: true,
             existing: existing,
           },
@@ -131,7 +132,7 @@ export async function POST(request: NextRequest) {
 
       if (existing.source === 'nacos') {
         return NextResponse.json(
-          { error: 'Nacos 来源的技能不可覆盖' },
+          { error: $t('app.api.agentteams.skills.route.POST.8') },
           { status: 403 }
         );
       }
@@ -172,7 +173,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, ...metadata }, { status: 201 });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown storage error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.skills.route.POST.9');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

@@ -1,69 +1,69 @@
-// Worker MCP 合并视图的共享纯函数（服务端路由与客户端面板共用）。
+// Shared pure functions for the Worker MCP merged view (used by both the server route and the client panel).
 //
-// 数据两路：
-// - declared = worker detail `spec.mcpServers`（Controller /workers 透传）。
-// - self-registered = Controller `GET /api/v1/workers/{name}/mcp` 只读代理
-//   （worker 侧 QwenPaw mcp.clients 注册表，内置插件 teamharness/workerflow
-//   等自注册条目）。
+// Two data sources:
+// - declared = worker detail `spec.mcpServers` (passed through by Controller /workers).
+// - self-registered = read-only proxy of Controller `GET /api/v1/workers/{name}/mcp`
+//   (the worker-side QwenPaw mcp.clients registry, with entries self-registered by built-in plugins
+//   such as teamharness/workerflow).
 //
-// 归一化规则与工作台插件（WorkerMcpPanel.tsx / worker_mcp_api.py）对齐：
-// - 身份 name 取 key（QwenPaw MCPClientInfo 的唯一标识，与 CRD 声明同源），
-//   name/id/server 兜底；显示名另存 displayName（与 key 不同时不拆行）。
-// - transport 取 transport，type 兜底；enabled 取 enabled，disabled 取反兜底。
-// - env/headers 只留键名（值恒 ***）——运行时注入的凭据永不下发浏览器。
-// - command/args 的 /home/<user>、/root 用户名段换 ~。
-// - url 剥 scheme://user:pass@ 内嵌凭据。
-// 上游形态未定案，归一化防御性接受：条目数组 / 包装对象（items/mcpServers/
-// servers/mcp/clients/mcp_servers）/ name→config 映射；非对象与无名条目跳过
-// （不伪造）。
+// Normalization rules aligned with the workbench plugin (WorkerMcpPanel.tsx / worker_mcp_api.py):
+// - identity name comes from key (the unique identifier of QwenPaw MCPClientInfo, same source as the CRD declaration),
+//   falling back to name/id/server; the display name is stored separately as displayName (no row split when it differs from key).
+// - transport comes from transport, falling back to type; enabled from enabled, falling back to negated disabled.
+// - env/headers keep key names only (values always ***) — runtime-injected credentials are never sent to the browser.
+// - the username segment of /home/<user> and /root in command/args is replaced with ~.
+// - url has embedded scheme://user:pass@ credentials stripped.
+// The upstream shape is not finalized, so normalization defensively accepts: entry arrays / wrapper objects (items/mcpServers/
+// servers/mcp/clients/mcp_servers) / name→config maps; non-objects and nameless entries are skipped
+// (nothing is fabricated).
 
-/** 自注册 MCP 条目（归一化 + 脱敏后）。 */
+/** Self-registered MCP entry (after normalization + redaction). */
 export interface WorkerMcpItem {
-  /** 稳定标识（QwenPaw MCPClientInfo.key；与 CRD 声明按此合并）。 */
+  /** Stable identifier (QwenPaw MCPClientInfo.key; merged with CRD declarations on this). */
   name: string;
-  /** 显示名（MCPClientInfo.name，可与 key 不同）。 */
+  /** Display name (MCPClientInfo.name, may differ from key). */
   displayName?: string;
   enabled?: boolean;
   transport?: string;
   command?: string;
   args?: string[];
   url?: string;
-  /** 只含键名——值由归一化丢弃，永不携带。 */
+  /** Key names only — values are dropped by normalization and never carried. */
   envKeys?: string[];
-  /** 只含键名——值由归一化丢弃，永不携带。 */
+  /** Key names only — values are dropped by normalization and never carried. */
   headerKeys?: string[];
-  /** 上游可能携带的来源标记（原样透传，未知形态省略）。 */
+  /** Source marker possibly carried by upstream (passed through as is, unknown shapes omitted). */
   source?: string;
 }
 
 export interface WorkerMcpResult {
   available: boolean;
-  /** available=false 时的原因：controller_too_old / no_token / forbidden / unsupported。 */
+  /** Reason when available=false: controller_too_old / no_token / forbidden / unsupported. */
   reason?: string;
   items: WorkerMcpItem[];
 }
 
-/** CRD 声明条目（worker detail `spec.mcpServers` 的最小形状）。 */
+/** CRD declaration entry (minimal shape of worker detail `spec.mcpServers`). */
 export interface DeclaredMcpServer {
   name: string;
   url: string;
   transport: string;
 }
 
-/** 合并行：两路按 name 对齐，各自条目原样保留（字段冲突展示时自注册优先）。 */
+/** Merged row: the two sources aligned by name, each entry kept as is (self-registered wins when displaying conflicting fields). */
 export interface MergedWorkerMcpRow {
   name: string;
   declared?: DeclaredMcpServer;
   self?: WorkerMcpItem;
 }
 
-// 包装对象里装列表/映射的候选键（按序取第一个命中的）。
+// Candidate keys holding a list/map inside a wrapper object (first hit in order wins).
 const WRAPPER_KEYS = ['items', 'mcpServers', 'servers', 'mcp', 'clients', 'mcp_servers'] as const;
 
-// 用户名段：/home/<user> 或 /root（整段或作为绝对路径前缀）。
+// Username segment: /home/<user> or /root (whole value or as an absolute path prefix).
 const HOME_RE = /^\/(?:home\/[^/]+|root)(?=\/|$)/;
 
-// URL userinfo：scheme://user:pass@host → 剥 user:pass@。
+// URL userinfo: scheme://user:pass@host → strip user:pass@.
 const URL_USERINFO_RE = /^([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)([^/@\s]+@)(.*)$/;
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -76,12 +76,12 @@ function trimmedString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-/** 绝对路径用户名段 → ~（/home/lsw/x → ~/x；/root → ~）。 */
+/** Username segment of absolute paths → ~ (/home/lsw/x → ~/x; /root → ~). */
 export function tildeMcpPath(value: string): string {
   return value.replace(HOME_RE, '~');
 }
 
-/** 剥 URL 内嵌凭据 user:pass@（scheme://user:pass@host → scheme://host）。 */
+/** Strip embedded URL credentials user:pass@ (scheme://user:pass@host → scheme://host). */
 export function redactMcpUrl(value: string): string {
   const match = URL_USERINFO_RE.exec(value);
   return match ? match[1] + match[3] : value;
@@ -130,7 +130,7 @@ function normalizeEntry(nameCandidate: unknown, config: unknown): WorkerMcpItem 
   return item;
 }
 
-/** 上游条目身份：key（唯一标识）优先，name/id/server 兜底。 */
+/** Upstream entry identity: key (unique identifier) first, falling back to name/id/server. */
 function entryIdentity(entry: Record<string, unknown>): string {
   for (const key of ['key', 'name', 'id', 'server']) {
     const value = trimmedString(entry[key]);
@@ -140,10 +140,10 @@ function entryIdentity(entry: Record<string, unknown>): string {
 }
 
 /**
- * Controller 原始响应 → 脱敏后的自注册条目列表。
+ * Raw Controller response → redacted list of self-registered entries.
  *
- * 服务端路由用它在边界处做白名单归一化（env/headers 值不进入浏览器）：
- * 200 也按此形状下发，客户端拿到的是已脱敏数据。
+ * The server route uses it to do allowlist normalization at the boundary (env/headers values never reach the browser):
+ * 200 responses are also sent in this shape, so the client receives already-redacted data.
  */
 export function normalizeWorkerMcpItems(raw: unknown): WorkerMcpItem[] {
   let data = raw;
@@ -169,7 +169,7 @@ export function normalizeWorkerMcpItems(raw: unknown): WorkerMcpItem[] {
     return items;
   }
 
-  // QwenPaw mcp.clients 形态：name → config 映射。
+  // QwenPaw mcp.clients shape: name → config map.
   const mapping = asRecord(data);
   if (mapping) {
     const items: WorkerMcpItem[] = [];
@@ -184,8 +184,8 @@ export function normalizeWorkerMcpItems(raw: unknown): WorkerMcpItem[] {
 }
 
 /**
- * 两路按 name 合并：同一 name 一行，Declared + 自注册双来源；
- * 排序按 name，保证列表稳定。
+ * The two sources merged by name: one row per name, with both Declared and self-registered origins;
+ * sorted by name to keep the list stable.
  */
 export function mergeWorkerMcpRows(
   declared?: readonly DeclaredMcpServer[] | null,
@@ -205,14 +205,14 @@ export function mergeWorkerMcpRows(
   return [...rows.values()].sort((left, right) => left.name.localeCompare(right.name));
 }
 
-/** 端点展示：url 优先（自注册 > 声明）；stdio 走 command + args。 */
+/** Endpoint display: url first (self-registered > declared); stdio uses command + args. */
 export function workerMcpEndpoint(row: MergedWorkerMcpRow): string {
   const url = row.self?.url || row.declared?.url || '';
   if (url) return url;
   return [row.self?.command ?? '', ...(row.self?.args ?? [])].join(' ').trim();
 }
 
-/** transport：自注册优先，声明兜底。 */
+/** transport: self-registered first, declared as fallback. */
 export function workerMcpTransport(row: MergedWorkerMcpRow): string {
   return row.self?.transport || row.declared?.transport || '';
 }

@@ -20,6 +20,7 @@ import { coalesceWorkerTurns } from '../grouper/AgentTurnGrouper';
 import { useRuntimeMap } from '../runtime-map-context';
 import { isManagerSender } from '@/lib/chat-lifecycle-notice';
 import { buildOutboundRequest } from '../hooks/useOutboundMessages';
+import { $t } from '@/lib/i18n';
 
 interface ThreadPanelProps {
   canSend?: boolean;
@@ -32,7 +33,7 @@ interface ThreadPanelProps {
   workerMatrixUserIds?: string[];
 }
 
-/** 话题 body（无面板外框）：根消息 + Matrix m.thread 回复 + 回复框。 */
+/** Thread body (no panel frame): root message + Matrix m.thread replies + reply box. */
 export function ThreadPanel({
   canSend = true,
   roomId,
@@ -69,7 +70,7 @@ export function ThreadPanel({
 
   const handleDelete = useCallback((message: DisplayMessage) => {
     if (!message.isMe) return;
-    if (!window.confirm('确定删除这条消息吗？此操作不可撤销。')) return;
+    if (!window.confirm($t('components.dashboard.sections.chat.structures.ThreadPanel.ThreadPanel.1'))) return;
     setActionError(null);
     redactMutation.mutate(
       { roomId, eventId: message.eventId || message.id },
@@ -169,9 +170,9 @@ export function ThreadPanel({
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <div className="shrink-0 border-b border-border px-2 py-1">
         <Button type="button" size="sm" variant="ghost" className="h-7 gap-1 px-1.5 text-xs"
-          aria-label="返回话题列表" onClick={onBack}>
+          aria-label={$t('components.dashboard.sections.chat.structures.ThreadPanel.ThreadPanel.2')} onClick={onBack}>
           <ChevronLeft className="size-4" aria-hidden="true" />
-          返回话题列表
+          {$t('components.dashboard.sections.chat.structures.ThreadPanel.ThreadPanel.3')}
         </Button>
       </div>
 
@@ -191,18 +192,18 @@ export function ThreadPanel({
           memberMap={memberMap}
         />
         {threadQuery.isLoading && (
-          <div className="px-3 py-2 text-xs text-muted-foreground">加载话题回复...</div>
+          <div className="px-3 py-2 text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.structures.ThreadPanel.ThreadPanel.4')}</div>
         )}
         {threadQuery.isError && (
           <div className="px-3 py-2 flex flex-col items-start gap-1.5">
-            <span className="text-xs text-red-500">话题加载失败</span>
+            <span className="text-xs text-red-500">{$t('components.dashboard.sections.chat.structures.ThreadPanel.ThreadPanel.5')}</span>
             <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => threadQuery.refetch()}>
-              重试
+              {$t('components.dashboard.sections.chat.structures.ThreadPanel.ThreadPanel.6')}
             </Button>
           </div>
         )}
         {replies.length === 0 && !threadQuery.isLoading && !threadQuery.isError && (
-          <div className="px-3 py-2 text-xs text-muted-foreground">暂无回复，成为第一个回复的人</div>
+          <div className="px-3 py-2 text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.structures.ThreadPanel.ThreadPanel.7')}</div>
         )}
         {replies.map((reply, idx) => {
           const prev = replies[idx - 1];
@@ -226,7 +227,7 @@ export function ThreadPanel({
           );
         })}
         {sendMutation.isError && (
-          <div className="px-3 py-1.5 text-xs text-red-500">发送失败: {sendMutation.error?.message}</div>
+          <div className="px-3 py-1.5 text-xs text-red-500">{$t('components.dashboard.sections.chat.structures.ThreadPanel.ThreadPanel.8', sendMutation.error?.message)}</div>
         )}
       </div>
 
@@ -240,13 +241,13 @@ export function ThreadPanel({
           onKeyDown={handleKeyDown}
           onCompositionStart={onCompositionStart}
           onCompositionEnd={onCompositionEnd}
-          placeholder={isLoggedIn ? '回复此话题... (Enter 发送, Shift+Enter 换行)' : '请先登录后再回复'}
+          placeholder={isLoggedIn ? $t('components.dashboard.sections.chat.structures.ThreadPanel.ThreadPanel.9') : $t('components.dashboard.sections.chat.structures.ThreadPanel.ThreadPanel.10')}
           disabled={!canSend || !isLoggedIn}
           rows={1}
           className="w-full resize-none rounded-lg border border-border bg-background/50 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring min-h-[36px] max-h-[120px] placeholder:text-muted-foreground/50 disabled:opacity-50"
         />
         <div className="flex items-center justify-between mt-1.5">
-          <span className="text-xs text-muted-foreground">{replies.length} 条回复</span>
+          <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.structures.ThreadPanel.ThreadPanel.11', replies.length)}</span>
           <Button
             size="sm"
             className="h-7 px-2.5"
@@ -254,11 +255,11 @@ export function ThreadPanel({
             disabled={!canSend || !inputValue.trim() || !isLoggedIn || sendMutation.isPending}
           >
             {sendMutation.isPending ? (
-              <span className="animate-pulse">发送中</span>
+              <span className="animate-pulse">{$t('components.dashboard.sections.chat.structures.ThreadPanel.ThreadPanel.12')}</span>
             ) : (
               <>
                 <Send className="w-3 h-3 mr-1" />
-                发送
+                {$t('components.dashboard.sections.chat.structures.ThreadPanel.ThreadPanel.13')}
               </>
             )}
           </Button>

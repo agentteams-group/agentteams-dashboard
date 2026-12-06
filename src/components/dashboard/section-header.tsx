@@ -3,6 +3,7 @@
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { $t } from '@/lib/i18n';
 
 interface SectionHeaderProps {
   title: string;
@@ -22,7 +23,7 @@ export function SectionHeader({ title, description, isLive, onRefresh, isRefresh
         {isLive && (
           <Badge variant="outline" className="text-xs border-emerald-500/30 text-emerald-600 dark:text-emerald-400 gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            实时
+            {$t('components.dashboard.section-header.SectionHeader.1')}
           </Badge>
         )}
       {meta}
@@ -36,7 +37,7 @@ export function SectionHeader({ title, description, isLive, onRefresh, isRefresh
             disabled={isRefreshing}
           >
             <RefreshCw className={`w-3.5 h-3.5 mr-1 ${isRefreshing ? 'animate-spin' : ''}`} />
-            刷新
+            {$t('components.dashboard.section-header.SectionHeader.2')}
           </Button>
         )}
         {actions}

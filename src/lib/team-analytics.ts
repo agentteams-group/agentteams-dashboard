@@ -3,6 +3,7 @@
 
 import type { TeamResponse, WorkerResponse } from '@/lib/agentteams-api';
 import { computeAgentHealth } from '@/lib/agent-health';
+import { $t } from '@/lib/i18n';
 
 export interface TeamAnalytics {
   readinessPct: number;       // 0-100: readyWorkers/totalWorkers
@@ -49,7 +50,7 @@ export function computeTeamAnalytics(
   const combinedScore = Math.round(readinessPct * 0.6 + avgHealth * 0.4);
 
   const trend = team.phase === 'Failed' ? 'critical' : combinedScore >= 70 ? 'healthy' : combinedScore >= 40 ? 'degraded' : 'critical';
-  const label = trend === 'healthy' ? '健康' : trend === 'degraded' ? '降级' : '异常';
+  const label = trend === 'healthy' ? $t('lib.team-analytics.computeTeamAnalytics.1') : trend === 'degraded' ? $t('lib.team-analytics.computeTeamAnalytics.2') : $t('lib.team-analytics.computeTeamAnalytics.3');
 
   return {
     readinessPct,

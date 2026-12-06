@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { $t } from '@/lib/i18n';
 import { getControllerUrl, proxyToAgentTeams } from '../proxy-helper';
 
 // POST /api/agentteams/setup - Persist first-boot setup (LLM API key etc.) and apply it.
@@ -11,7 +12,7 @@ export async function POST(request: NextRequest) {
   });
 
   if (!res.ok) {
-    const text = await res.text().catch(() => 'Failed to save setup');
+    const text = await res.text().catch(() => $t('app.api.agentteams.setup.route.POST.1'));
     return NextResponse.json({ error: text }, { status: res.status });
   }
 

@@ -1,9 +1,9 @@
 'use client';
 
-// 团队成员分区（团队设置抽屉 B3）：Leader + Worker 行、批量模型画笔、
-// 添加/移除成员。保存 = 团队 PUT（workerMembers 全量替换）+ 只对改动的行
-// 逐条 PUT /workers 写模型——行内「改模型」走统一 WorkerModelDialog（直写）。
-// 缺失/悬空引用红标并禁止提交（Controller 侧会 400，界面先拦）。
+// Team members section (team settings drawer B3): Leader + Worker rows, batch model brush,
+// add/remove members. Save = team PUT (full workerMembers replacement) + for changed rows only,
+// one PUT /workers each to write the model — inline "change model" uses the unified WorkerModelDialog (direct write).
+// Missing/dangling references are flagged red and block submit (the Controller would 400; the UI blocks first).
 
 import { useMemo, useState } from 'react';
 import {
@@ -41,15 +41,16 @@ import {
   missingMemberNames,
   type TeamMemberRow,
 } from './team-drawer-logic';
+import { $t } from '@/lib/i18n';
 
 const ROLE_LABEL: Record<TeamMemberRow['role'], string> = {
   team_leader: 'Leader',
   worker: 'Worker',
 };
 
-const BATCH_EMPTY = '未设置（留空 = 不刷）';
+const BATCH_EMPTY = $t('components.dashboard.sections.teams.team-members-panel.BATCH_EMPTY.1');
 
-/** 批量画笔摘要：provider + model；未选择时提示留空语义。 */
+/** Batch brush summary: provider + model; when unselected, hint at the empty semantics. */
 function batchSummary(batch: { provider: string; model: string }): string {
   if (!batch.model) return BATCH_EMPTY;
   return batch.provider ? `${batch.provider} · ${batch.model}` : batch.model;
@@ -147,12 +148,12 @@ export function TeamMembersPanel({
     setError(null);
     try {
       const { leader, workerNames } = buildMemberUpdate(rows);
-      // 成员集合没变时不要重复 PUT 团队（例如只批量改了模型）。
+      // Don't PUT the team again when the member set is unchanged (e.g. only batch model changes).
       if (memberChanged) {
         await updateTeam.mutateAsync({ name: team.name, data: { workerNames, leader } });
       }
-      // 成员变更成功后再逐行写模型：只发改动行，失败行单独报错。
-      // modelProvider 只在行 provider 真变化且非空时携带（未改 = 保持现值）。
+      // After member changes succeed, write models row by row: send only changed rows, report failed rows individually.
+      // modelProvider is carried only when the row's provider really changed and is non-empty (unchanged = keep current value).
       for (const change of modelChanges) {
         await updateWorker.mutateAsync({
           name: change.name,
@@ -177,7 +178,7 @@ export function TeamMembersPanel({
     }
   };
 
-  // 批量弹窗保存：只刷本地草稿（团队保存时才逐行 PUT）；model 留空 = 清空该批选择。
+  // Batch dialog save: only update local drafts (rows are PUT one by one on team save); empty model = clear that batch selection.
   const applyBatchSelection = async (
     role: 'team_leader' | 'worker',
     selection: { provider: string; model: string },
@@ -197,20 +198,20 @@ export function TeamMembersPanel({
   return (
     <div className="space-y-3">
       <div className="space-y-1.5">
-        <Label>Leader Agent</Label>
+        <Label>{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.36')}</Label>
         <Select value={currentLeader} onValueChange={selectLeader} disabled={saving}>
-          <SelectTrigger className="w-full sm:max-w-md" aria-label="Leader Agent"><SelectValue placeholder="选择已有 Agent 作为 Leader…" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:max-w-md" aria-label={$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.37')}><SelectValue placeholder={$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.1')} /></SelectTrigger>
           <SelectContent>
-            {currentLeader && !leaderOptions.some((worker) => worker.name === currentLeader) && <SelectItem value={currentLeader} disabled>{currentLeader}（不存在）</SelectItem>}
+            {currentLeader && !leaderOptions.some((worker) => worker.name === currentLeader) && <SelectItem value={currentLeader} disabled>{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.2', currentLeader)}</SelectItem>}
             {leaderOptions.map((worker) => <SelectItem key={worker.name} value={worker.name}>{worker.name}</SelectItem>)}
           </SelectContent>
         </Select>
-        <p className="text-xs text-muted-foreground">更换 Leader 后，原 Leader 保留为 Worker。</p>
+        <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.3')}</p>
       </div>
       <div className="overflow-hidden rounded-lg border">
         <table className="w-full table-fixed text-left text-xs">
           <thead className="bg-muted/40 text-muted-foreground">
-            <tr><th className="p-3 font-medium">Agent</th><th className="w-20 p-3 font-medium">角色</th><th className="hidden p-3 font-medium sm:table-cell">模型</th><th className="w-32 p-3 font-medium">操作</th></tr>
+            <tr><th className="p-3 font-medium">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.38')}</th><th className="w-20 p-3 font-medium">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.4')}</th><th className="hidden p-3 font-medium sm:table-cell">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.5')}</th><th className="w-32 p-3 font-medium">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.6')}</th></tr>
           </thead>
           <tbody>{rows.map((row) => {
             const changed = row.model.trim() && row.model.trim() !== row.baseModel.trim();
@@ -220,28 +221,28 @@ export function TeamMembersPanel({
                   {row.role === 'team_leader' ? <Crown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /> : <Bot className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
                   <span className="truncate font-medium" title={row.name}>{row.name}</span>
                 </div>
-                <p className="mt-1 truncate text-muted-foreground sm:hidden" title={row.model}>{row.model || '未设置模型'}</p>
-                {row.missing && <Badge variant="destructive" className="mt-1 text-xs">不存在</Badge>}
+                <p className="mt-1 truncate text-muted-foreground sm:hidden" title={row.model}>{row.model || $t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.7')}</p>
+                {row.missing && <Badge variant="destructive" className="mt-1 text-xs">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.8')}</Badge>}
               </td>
               <td className="p-3"><Badge variant="outline" className="text-xs">{ROLE_LABEL[row.role]}</Badge></td>
-              <td className="hidden min-w-0 p-3 sm:table-cell"><p className="truncate font-mono text-muted-foreground" title={row.model}>{row.model || '未设置模型'}</p>{changed && <span className="text-amber-600">待保存</span>}</td>
+              <td className="hidden min-w-0 p-3 sm:table-cell"><p className="truncate font-mono text-muted-foreground" title={row.model}>{row.model || $t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.9')}</p>{changed && <span className="text-amber-600">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.10')}</span>}</td>
               <td className="p-2"><div className="flex flex-wrap gap-1">
-                <Button variant="ghost" size="sm" className="px-2 text-xs" disabled={row.missing} onClick={() => setModelTarget(row)}>改模型</Button>
-                {row.role === 'worker' && <Button variant="ghost" size="sm" className="px-2 text-xs text-muted-foreground" onClick={() => removeMember(row.name)} aria-label={`移除 ${row.name}`}><X className="size-3" aria-hidden="true" />移除</Button>}
+                <Button variant="ghost" size="sm" className="px-2 text-xs" disabled={row.missing} onClick={() => setModelTarget(row)}>{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.11')}</Button>
+                {row.role === 'worker' && <Button variant="ghost" size="sm" className="px-2 text-xs text-muted-foreground" onClick={() => removeMember(row.name)} aria-label={$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.12', row.name)}><X className="size-3" aria-hidden="true" />{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.13')}</Button>}
               </div></td>
             </tr>;
           })}</tbody>
         </table>
       </div>
 
-      {/* 添加成员：只从已有 Worker 选 */}
+      {/* Add member: pick only from existing Workers */}
       <div className="space-y-1">
-        <Label className="text-xs">添加 Agent</Label>
+        <Label className="text-xs">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.14')}</Label>
         {addOptions.length > 0 ? (
-          // key 按成员数重挂载：选完立刻回到占位符（与 MemberPicker 同款手法）。
+          // key remounts by member count: returns to the placeholder immediately after selection (same technique as MemberPicker).
           <Select key={rows.length} onValueChange={addMember}>
-            <SelectTrigger className="min-h-11 w-full sm:min-h-9" aria-label="添加 Agent">
-              <SelectValue placeholder="选择已有 Agent…" />
+            <SelectTrigger className="min-h-11 w-full sm:min-h-9" aria-label={$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.15')}>
+              <SelectValue placeholder={$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.16')} />
             </SelectTrigger>
             <SelectContent>
               {addOptions.map((worker) => (
@@ -254,7 +255,7 @@ export function TeamMembersPanel({
         ) : (
           <p className="flex items-center gap-1 text-xs text-muted-foreground">
             <Plus className="size-3.5" aria-hidden="true" />
-            没有可添加的未归属 Worker
+            {$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.17')}
           </p>
         )}
       </div>
@@ -263,13 +264,13 @@ export function TeamMembersPanel({
         <p className="flex items-start gap-1.5 text-xs text-red-600 dark:text-red-400">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span>
-            以下 Worker 不存在：{missing.join('、')}——请先移除，团队配置不能引用不存在的 Worker。
+            {$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.19', missing.join($t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.18')))}
           </span>
         </p>
       )}
       {!hasLeader && (
         <p className="text-xs text-red-600 dark:text-red-400">
-          团队缺少 Leader（workerMembers 必须恰好包含一个 team_leader），无法保存。
+          {$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.20')}
         </p>
       )}
       {error && (
@@ -279,14 +280,14 @@ export function TeamMembersPanel({
       )}
 
       <details className="rounded-lg border p-3">
-        <summary className="cursor-pointer text-sm">批量设置模型</summary>
+        <summary className="cursor-pointer text-sm">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.21')}</summary>
       <div className="mt-3 space-y-2">
         <p className="text-xs font-semibold text-muted-foreground">
-          为 Leader 或 Worker 批量选择模型
+          {$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.22')}
         </p>
         <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="min-w-0 space-y-1" data-testid="batch-leader">
-            <Label className="text-xs">Leader（{leaderCount}）</Label>
+            <Label className="text-xs">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.23', leaderCount)}</Label>
             <div className="flex min-w-0 items-center gap-2">
               <div
                 className="min-w-0 flex-1 truncate rounded-md border bg-background px-2 py-1.5 font-mono text-xs text-muted-foreground"
@@ -301,12 +302,12 @@ export function TeamMembersPanel({
                 onClick={() => setBatchDialog('team_leader')}
               >
                 <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-                设置模型
+                {$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.24')}
               </Button>
             </div>
           </div>
           <div className="min-w-0 space-y-1" data-testid="batch-workers">
-            <Label className="text-xs">Worker（{workerCount}）</Label>
+            <Label className="text-xs">{$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.25', workerCount)}</Label>
             <div className="flex min-w-0 items-center gap-2">
               <div
                 className="min-w-0 flex-1 truncate rounded-md border bg-background px-2 py-1.5 font-mono text-xs text-muted-foreground"
@@ -321,17 +322,17 @@ export function TeamMembersPanel({
                 onClick={() => setBatchDialog('worker')}
               >
                 <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-                设置模型
+                {$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.26')}
               </Button>
             </div>
           </div>
         </div>
         <p className="mt-2 text-xs text-muted-foreground break-words">
-          选择后应用到对应 Agent，也可逐个调整。点击「保存 Agent」后生效。
+          {$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.27')}
         </p>
         {sessionIssue ? (
           <p className="mt-2 text-xs text-amber-600 break-words">
-            模型别名组暂不可用：{sessionIssue}。内置模型与自定义输入仍可使用。
+            {$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.28', sessionIssue)}
           </p>
         ) : null}
       </div>
@@ -351,12 +352,12 @@ export function TeamMembersPanel({
           ) : (
             <Check className="size-3.5" aria-hidden="true" />
           )}
-          保存 Agent
+          {$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.29')}
         </Button>
         <span className="text-xs text-muted-foreground">
           {modelChanges.length > 0
-            ? `将更新 ${modelChanges.length} 个 Agent 的模型`
-            : '保存后应用 Agent 变更'}
+            ? $t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.30', modelChanges.length)
+            : $t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.31')}
         </span>
       </div>
 
@@ -391,11 +392,11 @@ export function TeamMembersPanel({
         }}
       />
 
-      {/* 批量画笔复用同一个模型弹窗（唯一一套 ModelPicker），保存只刷本地 rows。 */}
+      {/* The batch brush reuses the same model dialog (the one and only ModelPicker); save only updates local rows. */}
       <WorkerModelDialog
         open={batchDialog === 'team_leader'}
-        title="批量设置模型 - Leader 批"
-        workerName="Leader 批"
+        title={$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.32')}
+        workerName={$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.33')}
         model={leaderBatch.model}
         modelProvider={leaderBatch.provider}
         modelOptions={modelOptions}
@@ -405,8 +406,8 @@ export function TeamMembersPanel({
       />
       <WorkerModelDialog
         open={batchDialog === 'worker'}
-        title="批量设置模型 - Workers 批"
-        workerName="Workers 批"
+        title={$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.34')}
+        workerName={$t('components.dashboard.sections.teams.team-members-panel.TeamMembersPanel.35')}
         model={workerBatch.model}
         modelProvider={workerBatch.provider}
         modelOptions={modelOptions}

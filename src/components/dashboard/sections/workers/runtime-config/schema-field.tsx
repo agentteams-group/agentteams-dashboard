@@ -31,8 +31,9 @@ import {
   isReadOnlyField,
   type SurfaceField,
 } from '@/lib/runtime-surface';
+import { $t } from '@/lib/i18n';
 
-const MASK = '已设置，未修改时保持原值';
+const MASK = $t('components.dashboard.sections.workers.runtime-config.schema-field.MASK.1');
 
 function isMasked(field: SurfaceField, value: unknown): boolean {
   return field.sensitive === true && (value === '***' || value === undefined);
@@ -60,14 +61,14 @@ function AppliesBadge({ applies }: { applies: SurfaceField['applies'] }) {
   if (applies === 'next-turn') {
     return (
       <Badge variant="secondary" className="text-xs">
-        下一轮生效
+        {$t('components.dashboard.sections.workers.runtime-config.schema-field.AppliesBadge.1')}
       </Badge>
     );
   }
   if (applies === 'restart') {
     return (
       <Badge variant="outline" className="border-red-500/40 text-xs text-red-600 dark:text-red-400">
-        需重启
+        {$t('components.dashboard.sections.workers.runtime-config.schema-field.AppliesBadge.2')}
       </Badge>
     );
   }
@@ -108,7 +109,7 @@ function ArrayEditor({
               type="number"
               className="h-8 text-xs"
               disabled={disabled}
-              aria-label={`${field.label || field.key} 第 ${index + 1} 行`}
+              aria-label={$t('components.dashboard.sections.workers.runtime-config.schema-field.ArrayEditor.1', field.label || field.key, index + 1)}
               value={typeof row === 'number' ? String(row) : ''}
               onChange={(event) =>
                 setRow(index, event.target.value === '' ? null : Number(event.target.value))
@@ -117,7 +118,7 @@ function ArrayEditor({
           ) : elemType === 'boolean' ? (
             <Switch
               disabled={disabled}
-              aria-label={`${field.label || field.key} 第 ${index + 1} 行`}
+              aria-label={$t('components.dashboard.sections.workers.runtime-config.schema-field.ArrayEditor.2', field.label || field.key, index + 1)}
               checked={row === true}
               onCheckedChange={(checked) => setRow(index, checked)}
             />
@@ -125,7 +126,7 @@ function ArrayEditor({
             <Input
               className="h-8 text-xs"
               disabled={disabled}
-              aria-label={`${field.label || field.key} 第 ${index + 1} 行`}
+              aria-label={$t('components.dashboard.sections.workers.runtime-config.schema-field.ArrayEditor.3', field.label || field.key, index + 1)}
               value={row === undefined || row === null ? '' : String(row)}
               onChange={(event) => setRow(index, event.target.value)}
             />
@@ -136,7 +137,7 @@ function ArrayEditor({
             size="sm"
             className="h-8 px-2"
             disabled={disabled}
-            aria-label={`删除 ${field.label || field.key} 第 ${index + 1} 行`}
+            aria-label={$t('components.dashboard.sections.workers.runtime-config.schema-field.ArrayEditor.4', field.label || field.key, index + 1)}
             onClick={() => onChange(rows.filter((_, i) => i !== index))}
           >
             ×
@@ -153,7 +154,7 @@ function ArrayEditor({
           onChange([...rows, elemType === 'number' ? null : elemType === 'boolean' ? false : ''])
         }
       >
-        添加一行
+        {$t('components.dashboard.sections.workers.runtime-config.schema-field.ArrayEditor.5')}
       </Button>
     </div>
   );
@@ -216,8 +217,8 @@ function RecordEditor({
           <Input
             className="h-8 flex-[0_1_45%] text-xs"
             disabled={disabled}
-            placeholder="键"
-            aria-label={`${label} 键 ${index + 1}`}
+            placeholder={$t('components.dashboard.sections.workers.runtime-config.schema-field.RecordEditor.1')}
+            aria-label={$t('components.dashboard.sections.workers.runtime-config.schema-field.RecordEditor.2', label, index + 1)}
             value={row.key}
             onChange={(event) =>
               commit(rows.map((x, i) => (i === index ? { ...x, key: event.target.value } : x)))
@@ -226,8 +227,8 @@ function RecordEditor({
           <Input
             className="h-8 flex-1 text-xs"
             disabled={disabled}
-            placeholder="值"
-            aria-label={`${label} 值 ${index + 1}`}
+            placeholder={$t('components.dashboard.sections.workers.runtime-config.schema-field.RecordEditor.3')}
+            aria-label={$t('components.dashboard.sections.workers.runtime-config.schema-field.RecordEditor.4', label, index + 1)}
             value={row.text}
             onChange={(event) =>
               commit(rows.map((x, i) => (i === index ? { ...x, text: event.target.value } : x)))
@@ -239,7 +240,7 @@ function RecordEditor({
             size="sm"
             className="h-8 px-2"
             disabled={disabled}
-            aria-label={`删除 ${label} 第 ${index + 1} 行`}
+            aria-label={$t('components.dashboard.sections.workers.runtime-config.schema-field.RecordEditor.5', label, index + 1)}
             onClick={() => commit(rows.filter((_, i) => i !== index))}
           >
             ×
@@ -254,7 +255,7 @@ function RecordEditor({
         disabled={disabled}
         onClick={() => commit([...rows, { key: '', text: '' }])}
       >
-        添加一行
+        {$t('components.dashboard.sections.workers.runtime-config.schema-field.RecordEditor.6')}
       </Button>
     </div>
   );
@@ -299,11 +300,11 @@ function JsonEditor({
         className="min-h-[64px] font-mono text-xs"
         disabled={disabled}
         placeholder={masked ? MASK : prettyJson(value)}
-        aria-label="JSON 值"
+        aria-label={$t('components.dashboard.sections.workers.runtime-config.schema-field.JsonEditor.1')}
         value={text}
         onChange={(event) => handle(event.target.value)}
       />
-      {invalid ? <p className="text-xs text-red-600 dark:text-red-400">JSON 格式不对</p> : null}
+      {invalid ? <p className="text-xs text-red-600 dark:text-red-400">{$t('components.dashboard.sections.workers.runtime-config.schema-field.JsonEditor.2')}</p> : null}
       {error ? <p className="text-xs text-red-600 dark:text-red-400">{error}</p> : null}
     </div>
   );
@@ -337,11 +338,11 @@ export function SchemaField({
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
           <span>
             {label}
-            {field.unit ? `（${field.unit}）` : ''}
+            {field.unit ? $t('components.dashboard.sections.workers.runtime-config.schema-field.SchemaField.1', field.unit) : ''}
           </span>
           <AppliesBadge applies={field.applies} />
           <Badge variant="secondary" className="text-xs">
-            复合结构，暂不支持编辑
+            {$t('components.dashboard.sections.workers.runtime-config.schema-field.SchemaField.2')}
           </Badge>
         </div>
         <pre className="max-h-40 overflow-auto rounded-md border bg-muted/20 p-2 text-xs whitespace-pre-wrap break-all">
@@ -362,7 +363,7 @@ export function SchemaField({
               onValueChange={(next) => onChange(next)}
             >
               <SelectTrigger className="w-full" aria-label={label}>
-                <SelectValue placeholder={placeholder ?? '选择…'} />
+                <SelectValue placeholder={placeholder ?? $t('components.dashboard.sections.workers.runtime-config.schema-field.SchemaField.3')} />
               </SelectTrigger>
               <SelectContent>
                 {field.enum.map((option) => (
@@ -485,7 +486,7 @@ export function SchemaField({
             onValueChange={(next) => onChange(next)}
           >
             <SelectTrigger className="w-full" aria-label={label}>
-              <SelectValue placeholder={placeholder ?? '选择…'} />
+              <SelectValue placeholder={placeholder ?? $t('components.dashboard.sections.workers.runtime-config.schema-field.SchemaField.4')} />
             </SelectTrigger>
             <SelectContent>
               {(field.enum ?? []).map((option) => (
@@ -502,7 +503,7 @@ export function SchemaField({
             className="h-9 text-sm"
             disabled={disabled}
             aria-label={label}
-            placeholder={placeholder ?? '逗号分隔'}
+            placeholder={placeholder ?? $t('components.dashboard.sections.workers.runtime-config.schema-field.SchemaField.5')}
             value={Array.isArray(value) ? value.map((v) => String(v)).join(', ') : ''}
             onChange={(event) =>
               onChange(
@@ -533,7 +534,7 @@ export function SchemaField({
       <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
         <span>
           {label}
-          {field.unit ? `（${field.unit}）` : ''}
+          {field.unit ? $t('components.dashboard.sections.workers.runtime-config.schema-field.SchemaField.6', field.unit) : ''}
         </span>
         <AppliesBadge applies={field.applies} />
         {field.description ? <span className="truncate opacity-70">{field.description}</span> : null}

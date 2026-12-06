@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { isValidNameSegment } from '@/lib/skill-package';
 import { restartWorkerForSkillReload } from '@/lib/worker-restart';
 import { enforceServerSideRbac } from '@/lib/server-auth';
+import { $t } from '@/lib/i18n';
 
 export async function POST(
   request: NextRequest,
@@ -9,7 +10,7 @@ export async function POST(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.restart.route.POST.1') }, { status: 400 });
   }
 
   const denied = await enforceServerSideRbac(request, 'wake', 'worker', name);
@@ -19,7 +20,7 @@ export async function POST(
   if (!restart.ok) {
     return NextResponse.json(
       {
-        error: restart.error ?? 'Worker 重启失败',
+        error: restart.error ?? $t('app.api.agentteams.workers.name.restart.route.POST.2'),
         phase: restart.phase ?? null,
       },
       { status: 502 },
@@ -28,7 +29,7 @@ export async function POST(
 
   return NextResponse.json({
     success: true,
-    note: 'Worker 已重启并确认就绪',
+    note: $t('app.api.agentteams.workers.name.restart.route.POST.3'),
     phase: restart.phase ?? null,
   });
 }

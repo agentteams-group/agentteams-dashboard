@@ -53,6 +53,7 @@ import {
 } from './lib/diagnostics';
 import { DiagnosisModelSelect } from './diagnosis-model-select';
 import { DiagnosisReport } from './diagnosis-report';
+import { $t, getLocale } from '@/lib/i18n';
 
 // ────────────────────────────────────────────
 // Standalone page (extension point: route)
@@ -124,7 +125,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
         setHumans(Array.isArray(rawHumans) ? (rawHumans as HumanResponse[]) : []);
         setInfra(isObject(rawInfra) ? (rawInfra as InfrastructureInfo) : null);
       } catch (err) {
-        setFetchError(err instanceof Error ? err.message : '加载失败');
+        setFetchError(err instanceof Error ? err.message : $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.1'));
       } finally {
         setLoading(false);
       }
@@ -142,24 +143,24 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
       // 1. Deployment mode
       result.push({
         id: 'deployment-mode',
-        label: '部署模式',
+        label: $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.2'),
         severity: cluster ? 'ok' : 'warn',
         detail: cluster
-          ? `${cluster.kubeMode ? 'Kubernetes (incluster)' : 'Embedded (standalone)'}`
-          : '尚未获取到集群状态',
+          ? `${cluster.kubeMode ? $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.52') : $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.53')}`
+          : $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.3'),
       });
 
       // 2. Controller / Dashboard version
-      const ctrlVer = version?.controller ?? '未知';
-      const dashVer = version?.dashboard ?? '未知';
+      const ctrlVer = version?.controller ?? $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.4');
+      const dashVer = version?.dashboard ?? $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.5');
       const verOk = version?.controller && version?.dashboard;
       result.push({
         id: 'version-consistency',
-        label: '版本信息',
+        label: $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.6'),
         severity: verOk ? 'ok' : 'warn',
         detail: verOk
           ? `Controller ${ctrlVer} · Dashboard ${dashVer}`
-          : `Controller ${ctrlVer} · Dashboard ${dashVer}（无法读取完整版本）`,
+          : $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.7', ctrlVer, dashVer),
       });
 
       // 3. Workers — rich analysis
@@ -169,12 +170,12 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
       const pendingW = workers.filter((w) => w.phase === 'Pending').length;
       const updatingW = workers.filter((w) => w.phase === 'Updating').length;
       const sleepingW = workers.filter((w) => w.phase === 'Sleeping').length;
-      const workerMsgs = workers.filter((w) => w.message).slice(0, 3).map((w) => `${w.name}: ${w.message}`).join('；');
+      const workerMsgs = workers.filter((w) => w.message).slice(0, 3).map((w) => `${w.name}: ${w.message}`).join($t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.8'));
       result.push({
         id: 'workers',
         label: 'Workers',
         severity: failedW > 0 ? 'error' : pendingW > 0 && totalW > 0 ? 'warn' : 'ok',
-        detail: `${runningW}/${totalW} 运行中${failedW > 0 ? ` · ${failedW} Failed` : ''}${pendingW > 0 ? ` · ${pendingW} Pending` : ''}${updatingW > 0 ? ` · ${updatingW} Updating` : ''}${sleepingW > 0 ? ` · ${sleepingW} Sleeping` : ''}${workerMsgs ? ' · ' + workerMsgs : ''}`,
+        detail: $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.9', runningW, totalW, failedW > 0 ? ` · ${failedW} Failed` : '', pendingW > 0 ? ` · ${pendingW} Pending` : '', updatingW > 0 ? ` · ${updatingW} Updating` : '', sleepingW > 0 ? ` · ${sleepingW} Sleeping` : '', workerMsgs ? ' · ' + workerMsgs : ''),
       });
 
       // 4. Teams — rich analysis
@@ -185,9 +186,9 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
       const workerMismatch = teams.filter((t) => t.totalWorkers > 0 && t.readyWorkers < t.totalWorkers).length;
       result.push({
         id: 'teams',
-        label: '团队',
+        label: $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.10'),
         severity: failedT > 0 ? 'error' : degradedT > 0 || workerMismatch > 0 ? 'warn' : 'ok',
-        detail: `${activeT}/${totalT} 活跃${degradedT > 0 ? ` · ${degradedT} Degraded` : ''}${failedT > 0 ? ` · ${failedT} Failed` : ''}${workerMismatch > 0 ? ` · ${workerMismatch}  Workers不足` : ''}`,
+        detail: $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.12', activeT, totalT, degradedT > 0 ? ` · ${degradedT} Degraded` : '', failedT > 0 ? ` · ${failedT} Failed` : '', workerMismatch > 0 ? $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.11', workerMismatch) : ''),
       });
 
       // 5. Humans
@@ -198,7 +199,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
         id: 'humans',
         label: 'Humans',
         severity: failedH > 0 ? 'error' : totalH > 0 && activeH === 0 ? 'warn' : 'ok',
-        detail: `${activeH}/${totalH} 活跃${failedH > 0 ? ` · ${failedH} Failed` : ''}`,
+        detail: $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.13', activeH, totalH, failedH > 0 ? ` · ${failedH} Failed` : ''),
       });
 
       // 6. Infrastructure — richer
@@ -216,7 +217,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
             : 'error';
       result.push({
         id: 'infra',
-        label: '基础设施',
+        label: $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.14'),
         severity: infraSev,
         detail: [
           `MinIO ${minioOk ? '✓' : '✗'}`,
@@ -232,14 +233,14 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
       const warnCount = result.filter((c) => c.severity === 'warn').length;
       result.push({
         id: 'severity-rollup',
-        label: '健康汇总',
+        label: $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.15'),
         severity: errorCount > 0 ? 'error' : warnCount > 0 ? 'warn' : 'ok',
         detail:
           errorCount > 0
-            ? `${errorCount} 项异常、${warnCount} 项警告，建议立即处理`
+            ? $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.16', errorCount, warnCount)
             : warnCount > 0
-              ? `${warnCount} 项警告，建议排查`
-              : '全部正常，系统健康',
+              ? $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.17', warnCount)
+              : $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.18'),
       });
 
       return result;
@@ -248,29 +249,29 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
     const handleCopyReport = () => {
       navigator.clipboard.writeText(
         [
-          '# 问天诊断报告',
-          `生成时间：${new Date().toISOString()}`,
+          $t('plugins.wen-tian.diagnostics-page.handleCopyReport.1'),
+          $t('plugins.wen-tian.diagnostics-page.handleCopyReport.2', new Date().toISOString()),
           '',
-          `Workers: ${workers.length} (运行中 ${workers.filter((w) => w.phase === 'Running' || w.phase === 'Ready').length})`,
-          `团队: ${teams.length} (活跃 ${teams.filter((t) => t.phase === 'Active').length})`,
-          `Humans: ${humans.length} (活跃 ${humans.filter((h) => h.phase === 'Active').length})`,
-          `部署模式: ${cluster?.kubeMode ? 'K8s' : 'Embedded'}`,
-          `Controller: ${version?.controller ?? '未知'}`,
-          `Dashboard: ${version?.dashboard ?? '未知'}`,
+          $t('plugins.wen-tian.diagnostics-page.handleCopyReport.3', workers.length, workers.filter((w) => w.phase === 'Running' || w.phase === 'Ready').length),
+          $t('plugins.wen-tian.diagnostics-page.handleCopyReport.4', teams.length, teams.filter((t) => t.phase === 'Active').length),
+          $t('plugins.wen-tian.diagnostics-page.handleCopyReport.5', humans.length, humans.filter((h) => h.phase === 'Active').length),
+          $t('plugins.wen-tian.diagnostics-page.handleCopyReport.6', cluster?.kubeMode ? 'K8s' : 'Embedded'),
+          `Controller: ${version?.controller ?? $t('plugins.wen-tian.diagnostics-page.handleCopyReport.7')}`,
+          `Dashboard: ${version?.dashboard ?? $t('plugins.wen-tian.diagnostics-page.handleCopyReport.8')}`,
         ].join('\n')
       ).then(
         () => {
           setCopied(true);
-          toast.success('诊断报告已复制到剪贴板');
+          toast.success($t('plugins.wen-tian.diagnostics-page.handleCopyReport.9'));
           setTimeout(() => setCopied(false), 2000);
         },
-        () => toast.error('复制失败，请手动复制')
+        () => toast.error($t('plugins.wen-tian.diagnostics-page.handleCopyReport.10'))
       );
     };
 
     const handleDiagnose = async () => {
       if (!symptom.trim()) {
-        toast.warning('请填写症状描述');
+        toast.warning($t('plugins.wen-tian.diagnostics-page.handleDiagnose.1'));
         return;
       }
       // FUNC-05: abort any in-flight stream before starting a new one.
@@ -281,7 +282,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
       setDiagError(null);
       setDiagAnswer('');
       setDiagMeta(null);
-      setDiagProgress({ phase: 'init', pct: 0, message: '准备中…' });
+      setDiagProgress({ phase: 'init', pct: 0, message: $t('plugins.wen-tian.diagnostics-page.handleDiagnose.2') });
       try {
         const headers: Record<string, string> = {};
         if (matrixReady) headers['Authorization'] = `Bearer ${accessToken}`;
@@ -296,7 +297,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
           model: model.trim() || undefined,
           snapshot,
         };
-        const modelLabel = model.trim() || '默认模型';
+        const modelLabel = model.trim() || $t('plugins.wen-tian.diagnostics-page.handleDiagnose.3');
         for await (const { event, data } of collectSSE(apiUrl('/api/agentteams/wen-tian/logs'), body, headers, controller.signal)) {
           if (event === 'progress' && isObject(data)) {
             const d = data as Record<string, unknown>;
@@ -315,7 +316,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
             if (typeof d['answer'] === 'string') {
               setDiagAnswer(d['answer'] as string);
               setDiagMeta({ model: modelLabel, finishedAt: Date.now() });
-              toast.success('AI 日志分析诊断完成');
+              toast.success($t('plugins.wen-tian.diagnostics-page.handleDiagnose.4'));
             }
           } else if (event === 'error' && isObject(data)) {
             const d = data as Record<string, unknown>;
@@ -328,8 +329,8 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
         // FUNC-05: an abort is an intentional stop (unmount / re-run), not a
         // diagnostic failure — leave the partial answer in place quietly.
         if (controller.signal.aborted) return;
-        setDiagError(err instanceof Error ? err.message : 'AI 日志分析诊断失败');
-        toast.error('AI 日志分析诊断失败');
+        setDiagError(err instanceof Error ? err.message : $t('plugins.wen-tian.diagnostics-page.handleDiagnose.5'));
+        toast.error($t('plugins.wen-tian.diagnostics-page.handleDiagnose.6'));
       } finally {
         if (!controller.signal.aborted) {
           setDiagRunning(false);
@@ -379,9 +380,9 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
-        toast.success(`日志包已下载：${filename}`);
+        toast.success($t('plugins.wen-tian.diagnostics-page.handleDownloadZip.1', filename));
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : '收集日志失败');
+        toast.error(err instanceof Error ? err.message : $t('plugins.wen-tian.diagnostics-page.handleDownloadZip.2'));
       } finally {
         setZipping(false);
       }
@@ -390,8 +391,8 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
     const handleCopyDiagAnswer = () => {
       if (!diagAnswer) return;
       navigator.clipboard.writeText(diagAnswer).then(
-        () => toast.success('诊断报告已复制到剪贴板'),
-        () => toast.error('复制失败，请手动复制')
+        () => toast.success($t('plugins.wen-tian.diagnostics-page.handleCopyDiagAnswer.1')),
+        () => toast.error($t('plugins.wen-tian.diagnostics-page.handleCopyDiagAnswer.2'))
       );
     };
 
@@ -400,35 +401,35 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <Stethoscope className="w-5 h-5 text-primary" />
-            <h2 className="text-lg font-semibold">问天诊断</h2>
-            <Badge variant="outline" className="text-xs">内置插件</Badge>
+            <h2 className="text-lg font-semibold">{$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.19')}</h2>
+            <Badge variant="outline" className="text-xs">{$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.20')}</Badge>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => void refresh()} disabled={loading}>
               <RefreshCw className={`w-3.5 h-3.5 mr-1 ${loading ? 'animate-spin' : ''}`} />
-              刷新
+              {$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.21')}
             </Button>
             <Button size="sm" onClick={handleCopyReport} disabled={loading}>
               {copied ? <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> : <Copy className="w-3.5 h-3.5 mr-1" />}
-              复制报告
+              {$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.22')}
             </Button>
           </div>
         </div>
 
         {fetchError && (
           <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-            数据加载失败：{fetchError}
+            {$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.23', fetchError)}
           </div>
         )}
 
         {/* Cluster overview stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <SummaryStat icon={<Bot className="w-4 h-4" />} label="Workers" value={workers.length} sub={`${workers.filter((w) => w.phase === 'Running' || w.phase === 'Ready').length} 运行中`} />
-          <SummaryStat icon={<Users className="w-4 h-4" />} label="团队" value={teams.length} sub={`${teams.filter((t) => t.phase === 'Active').length} 活跃`} />
-          <SummaryStat icon={<UserCheck className="w-4 h-4" />} label="Humans" value={humans.length} sub={`${humans.filter((h) => h.phase === 'Active').length} 活跃`} />
+          <SummaryStat icon={<Bot className="w-4 h-4" />} label={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.54')} value={workers.length} sub={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.24', workers.filter((w) => w.phase === 'Running' || w.phase === 'Ready').length)} />
+          <SummaryStat icon={<Users className="w-4 h-4" />} label={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.25')} value={teams.length} sub={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.26', teams.filter((t) => t.phase === 'Active').length)} />
+          <SummaryStat icon={<UserCheck className="w-4 h-4" />} label={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.55')} value={humans.length} sub={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.27', humans.filter((h) => h.phase === 'Active').length)} />
           <SummaryStat
             icon={<Container className="w-4 h-4" />}
-            label="部署模式"
+            label={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.28')}
             value={cluster ? (cluster.kubeMode ? 'K8s' : 'Embedded') : '--'}
             textMode
           />
@@ -439,7 +440,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
           <CardHeader className="pb-3">
             <CardTitle className="text-sm flex items-center gap-1.5">
               <Sparkles className="w-4 h-4 text-primary" />
-              AI 日志分析诊断
+              {$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.29')}
               {diagRunning && (
                 <Badge variant="outline" className="text-xs ml-auto animate-pulse">{diagProgress.pct}%</Badge>
               )}
@@ -449,12 +450,12 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
             {/* 1. Symptom */}
             <div className="space-y-1.5">
               <Label className="text-xs text-muted-foreground">
-                症状描述 <span className="text-destructive">*</span>
+                {$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.30')}<span className="text-destructive">*</span>
               </Label>
               <Textarea
                 value={symptom}
                 onChange={(e) => setSymptom(e.target.value)}
-                placeholder="例如：Worker 一直 Pending · 团队创建失败 · Matrix 房间没生成 · 模型调用报 429…"
+                placeholder={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.31')}
                 rows={3}
                 disabled={diagRunning}
               />
@@ -464,13 +465,13 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
             <div className="rounded-lg border border-border/70 bg-muted/20 p-3 space-y-3">
               <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <FolderSearch className="w-3.5 h-3.5" />
-                日志收集配置
+                {$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.32')}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs">时间范围</Label>
+                  <Label className="text-xs">{$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.33')}</Label>
                   <Select value={range} onValueChange={setRange} disabled={diagRunning}>
-                    <SelectTrigger className="w-full" aria-label="日志时间范围">
+                    <SelectTrigger className="w-full" aria-label={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.34')}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -481,20 +482,20 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">容器过滤（可选）</Label>
+                  <Label className="text-xs">{$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.35')}</Label>
                   <Input
                     value={container}
                     onChange={(e) => setContainer(e.target.value)}
-                    placeholder="例如 agentteams-worker"
+                    placeholder={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.36')}
                     disabled={diagRunning}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">房间过滤（可选）</Label>
+                  <Label className="text-xs">{$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.37')}</Label>
                   <Input
                     value={room}
                     onChange={(e) => setRoom(e.target.value)}
-                    placeholder="例如 Worker"
+                    placeholder={$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.38')}
                     disabled={diagRunning}
                   />
                 </div>
@@ -503,10 +504,10 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
                 <div>
                   <Label className="flex items-center gap-1.5 text-xs">
                     <ShieldCheck className="w-3.5 h-3.5" />
-                    PII 脱敏
+                    {$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.39')}
                   </Label>
                   <p className="text-xs text-muted-foreground">
-                    自动屏蔽手机号、邮箱、API Key、Token 等敏感信息（建议保持开启）
+                    {$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.40')}
                   </p>
                 </div>
                 <Switch checked={redact} onCheckedChange={setRedact} disabled={diagRunning} />
@@ -514,10 +515,10 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
               <div className="flex items-center gap-2 text-xs rounded-md border bg-muted/50 px-2 py-1.5">
                 <MessageSquareText className="w-3.5 h-3.5 shrink-0" />
                 {matrixReady ? (
-                  <span>已登录 Matrix，诊断与日志包将包含房间消息。</span>
+                  <span>{$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.41')}</span>
                 ) : (
                   <span className="text-muted-foreground">
-                    未登录 Matrix，将跳过房间消息（仅收集容器日志与 Agent 会话）。
+                    {$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.42')}
                   </span>
                 )}
               </div>
@@ -529,14 +530,14 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
                   disabled={zipping || diagRunning}
                 >
                   {zipping ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <FileDown className="w-3.5 h-3.5 mr-1" />}
-                  {zipping ? '正在收集，请稍候…' : '仅收集日志 ZIP'}
+                  {zipping ? $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.43') : $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.44')}
                 </Button>
               </div>
             </div>
 
             {/* 3. Model */}
             <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">诊断模型</Label>
+              <Label className="text-xs text-muted-foreground">{$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.45')}</Label>
               <DiagnosisModelSelect value={model} onChange={setModel} disabled={diagRunning} />
             </div>
 
@@ -546,10 +547,10 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
                 {diagRunning
                   ? <Loader2 className="w-4 h-4 mr-1 animate-spin" />
                   : <Sparkles className="w-4 h-4 mr-1" />}
-                {diagRunning ? '诊断中…' : 'AI 日志分析诊断'}
+                {diagRunning ? $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.46') : $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.47')}
               </Button>
               <span className="text-xs text-muted-foreground">
-                按上方配置实时采集容器日志 / Agent 会话 / Matrix 消息，结合症状与环境快照生成结构化诊断报告
+                {$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.48')}
               </span>
             </div>
 
@@ -557,7 +558,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
             {diagRunning && (
               <div className="space-y-1.5">
                 <Progress value={diagProgress.pct} />
-                <p className="text-xs text-muted-foreground">{diagProgress.message || '正在收集日志并分析…'}</p>
+                <p className="text-xs text-muted-foreground">{diagProgress.message || $t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.49')}</p>
               </div>
             )}
 
@@ -570,16 +571,16 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
                 <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/40">
                   <div className="flex items-center gap-2 text-xs min-w-0">
                     <Heart className="w-3.5 h-3.5 text-primary shrink-0" />
-                    <span className="font-medium shrink-0">AI 诊断报告</span>
+                    <span className="font-medium shrink-0">{$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.50')}</span>
                     {diagMeta && (
                       <span className="text-muted-foreground truncate">
-                        · {diagMeta.model} · {new Date(diagMeta.finishedAt).toLocaleString('zh-CN')}
+                        · {diagMeta.model} · {new Date(diagMeta.finishedAt).toLocaleString(getLocale())}
                       </span>
                     )}
                   </div>
                   <Button variant="ghost" size="sm" className="h-7 shrink-0" onClick={handleCopyDiagAnswer} disabled={!diagAnswer}>
                     <Copy className="w-3 h-3 mr-1" />
-                    复制报告
+                    {$t('plugins.wen-tian.diagnostics-page.createDiagnosticsPage.51')}
                   </Button>
                 </div>
                 <div className="p-4 max-h-[32rem] overflow-auto bg-background">

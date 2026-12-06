@@ -1,0 +1,20 @@
+{
+  "head": "fb4ffc0b3e0adbc40c6dc0ac4f42dd0219c99350",
+  "stack": [
+    "package.json: name agentteams-dashboard, version 1.4.4"
+  ],
+  "verify_commands": [],
+  "fingerprint": {
+    "pyproject.toml": "absent",
+    "setup.cfg": "absent",
+    "setup.py": "absent",
+    "package.json": [
+      1796302856776788970,
+      3619,
+      "58a714683023c411e994bdf4c3208fb9f5fac439ff186110ff186108c8a61e91"
+    ],
+    "go.mod": "absent",
+    "Cargo.toml": "absent",
+    ".ouroboros/mechanical.toml": "absent"
+  }
+}

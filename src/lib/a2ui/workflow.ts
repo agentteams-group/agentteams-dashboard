@@ -3,15 +3,15 @@ export interface WorkflowItem {
   name?: string;
   title?: string;
   status?: string;
-  /** 责任 Agent（接力卡 F1.2：node.assignee / task.assigned_to）。 */
+  /** Responsible agent (relay card F1.2: node.assignee / task.assigned_to). */
   assignedTo?: string;
-  /** 上游依赖的显示名列表（接力卡 F1.2：edges 反推，串行链可视化）。 */
+  /** Display names of upstream dependencies (relay card F1.2: derived back from edges, serial chain visualization). */
   dependsOn?: string[];
-  /** 任务摘要（接力卡 F1.2：tasks_detail.summary，子项展开显示）。 */
+  /** Task summary (relay card F1.2: tasks_detail.summary, shown when the sub-item is expanded). */
   summary?: string;
-  /** 交付物数量（接力卡 F1.3：tasks_detail.deliverables 对齐，展开区显示工件态）。 */
+  /** Deliverable count (relay card F1.3: aligned with tasks_detail.deliverables, artifact state shown in the expanded area). */
   deliverableCount?: number;
-  /** 结果文件路径（F1.3：展开区直达产物链接）。 */
+  /** Result file path (F1.3: direct link to the output in the expanded area). */
   resultPath?: string;
   [key: string]: unknown;
 }

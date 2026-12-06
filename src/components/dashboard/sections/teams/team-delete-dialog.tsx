@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { $t } from '@/lib/i18n';
 
 export function TeamDeleteDialog({ teamName, deleting, onCancel, onConfirm }: {
   teamName: string;
@@ -27,13 +28,13 @@ export function TeamDeleteDialog({ teamName, deleting, onCancel, onConfirm }: {
     <Dialog open onOpenChange={(open) => { if (!open && !deleting) onCancel(); }}>
       <DialogContent className="max-w-[95vw] sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>删除团队 {teamName}</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.teams.team-delete-dialog.TeamDeleteDialog.1', teamName)}</DialogTitle>
           <DialogDescription>
-            团队配置将删除，系统会尝试归档团队房间。成员 Agent 会保留，并解除与此团队的关联。
+            {$t('components.dashboard.sections.teams.team-delete-dialog.TeamDeleteDialog.2')}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5 py-2">
-          <Label htmlFor={confirmId} className="text-xs">输入团队名以确认</Label>
+          <Label htmlFor={confirmId} className="text-xs">{$t('components.dashboard.sections.teams.team-delete-dialog.TeamDeleteDialog.3')}</Label>
           <Input
             id={confirmId}
             className="min-h-11 text-xs sm:min-h-9"
@@ -44,7 +45,7 @@ export function TeamDeleteDialog({ teamName, deleting, onCancel, onConfirm }: {
           />
         </div>
         <DialogFooter>
-          <Button variant="outline" className="min-h-11 sm:min-h-9" disabled={deleting} onClick={onCancel}>取消</Button>
+          <Button variant="outline" className="min-h-11 sm:min-h-9" disabled={deleting} onClick={onCancel}>{$t('components.dashboard.sections.teams.team-delete-dialog.TeamDeleteDialog.4')}</Button>
           <Button
             variant="destructive"
             className="min-h-11 sm:min-h-9"
@@ -52,7 +53,7 @@ export function TeamDeleteDialog({ teamName, deleting, onCancel, onConfirm }: {
             disabled={!canDelete}
             onClick={onConfirm}
           >
-            {deleting ? '删除中…' : '确认删除'}
+            {deleting ? $t('components.dashboard.sections.teams.team-delete-dialog.TeamDeleteDialog.5') : $t('components.dashboard.sections.teams.team-delete-dialog.TeamDeleteDialog.6')}
           </Button>
         </DialogFooter>
       </DialogContent>

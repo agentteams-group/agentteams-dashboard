@@ -1,3 +1,4 @@
+import { $t } from '@/lib/i18n';
 /**
  * Worker resource name validation.
  *
@@ -14,10 +15,10 @@ export function workerNameError(name: string): string | null {
   const trimmed = name.trim();
   if (!trimmed) return null;
   if (trimmed.length < WORKER_NAME_MIN_LENGTH) {
-    return `名称至少 ${WORKER_NAME_MIN_LENGTH} 个字符（Worker 名用作 MinIO 访问密钥，长度要求 ${WORKER_NAME_MIN_LENGTH}-${WORKER_NAME_MAX_LENGTH}）。`;
+    return $t('lib.resource-name.workerNameError.1', WORKER_NAME_MIN_LENGTH, WORKER_NAME_MIN_LENGTH, WORKER_NAME_MAX_LENGTH);
   }
   if (trimmed.length > WORKER_NAME_MAX_LENGTH) {
-    return `名称最多 ${WORKER_NAME_MAX_LENGTH} 个字符（Worker 名用作 MinIO 访问密钥，长度要求 ${WORKER_NAME_MIN_LENGTH}-${WORKER_NAME_MAX_LENGTH}）。`;
+    return $t('lib.resource-name.workerNameError.2', WORKER_NAME_MAX_LENGTH, WORKER_NAME_MIN_LENGTH, WORKER_NAME_MAX_LENGTH);
   }
   return null;
 }

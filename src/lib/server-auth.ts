@@ -13,6 +13,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkPermission, checkPermissionByLevel, type Permission } from '@/lib/rbac-engine';
 import type { HumanResponse } from '@/lib/agentteams-api';
 import { appendAuditEvent } from '@/lib/audit-log';
+import { $t } from '@/lib/i18n';
 
 export const SERVER_USER_HEADER = 'x-agentteams-user';
 export const SERVER_USER_LEVEL_HEADER = 'x-agentteams-user-level';
@@ -40,8 +41,8 @@ export function readServerIdentity(request: NextRequest): ServerIdentity | null 
   const name = request.headers.get(SERVER_USER_HEADER);
   if (!name) return null;
   const levelRaw = request.headers.get(SERVER_USER_LEVEL_HEADER);
-  // 会话级别（dashboard 自己的标尺，3=最高）；缺头/非法值 → 1（最低权限）。
-  // 与 CR 的 permissionLevel 标尺相反（那里 1=管理员）——映射在 login route。
+  // Session level (the dashboard's own scale, 3 = highest); missing header/invalid value → 1 (lowest privilege).
+  // Opposite to the CR's permissionLevel scale (there 1 = admin): the mapping is in the login route.
   const level = levelRaw ? Number(levelRaw) : 1;
   return {
     name,
@@ -113,11 +114,11 @@ export async function enforceServerSideRbac(
   resourceType: 'worker' | 'team',
   resourceName: string,
 ): Promise<NextResponse | null> {
-  // 纵深防御：dashboard 等级门与 Controller 原生 per-token RBAC 并行生效。
-  // stateless 模式下 middleware 仍按 token 解析身份并注入可信头
-  // （resolveStaticIdentity 给出 level 3/2/1），等级检查照常可执行；
-  // 直连 MinIO 的路由（storage/*、packages、skills）没有 Controller 兜底，
-  // 这里必须先行拦截越权写。
+  // Defense in depth: the dashboard level gate runs in parallel with the Controller's native per-token RBAC.
+  // In stateless mode middleware still resolves identity by token and injects trusted headers
+  // (resolveStaticIdentity yields level 3/2/1), so level checks work as usual;
+  // routes that talk to MinIO directly (storage/*, packages, skills) have no Controller fallback,
+  // so unauthorized writes must be intercepted here first.
   const identity = readServerIdentity(request);
   if (!identity) return null;
   const result = evaluateServerSideRbac({ identity, action, resourceType, resourceName });
@@ -141,9 +142,9 @@ export async function enforceLevelOnlyRbac(
   resourceType: string,
   resourceName: string,
 ): Promise<NextResponse | null> {
-  // 纵深防御：与 enforceServerSideRbac 相同——dashboard 等级门与
-  // Controller 原生 per-token RBAC 并行生效；直连 MinIO 的路由没有
-  // Controller 兜底，stateless 模式下也照常执行等级检查。
+  // Defense in depth: same as enforceServerSideRbac: the dashboard level gate runs in parallel with the
+  // Controller's native per-token RBAC; routes that talk to MinIO directly have no
+  // Controller fallback, and level checks run in stateless mode too.
   const identity = readServerIdentity(request);
   if (!identity) return null;
   if (checkPermissionByLevel(identity.level, action)) return null;
@@ -153,14 +154,14 @@ export async function enforceLevelOnlyRbac(
     entity_type: 'system',
     entity_name: resourceName,
     action: `rbac.deny.${action}`,
-    details: `权限等级 ${identity.level} 不允许 "${action}" ${resourceType} 操作`,
+    details: $t('lib.server-auth.enforceLevelOnlyRbac.1', identity.level, action, resourceType),
     severity: 'warning',
     source_ip: identity.sourceIp,
   });
   return NextResponse.json(
     {
       success: false,
-      error: `权限等级 ${identity.level} 不允许 "${action}" ${resourceType} 操作`,
+      error: $t('lib.server-auth.enforceLevelOnlyRbac.2', identity.level, action, resourceType),
       action,
       resourceType,
       resourceName,

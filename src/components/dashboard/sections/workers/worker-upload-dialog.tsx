@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Check } from 'lucide-react';
+import { $t } from '@/lib/i18n';
 
 export interface WorkerUploadResult {
   skillName: string;
@@ -36,11 +37,11 @@ export function WorkerUploadDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md max-w-[95vw]">
         <DialogHeader>
-          <DialogTitle>上传技能包</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.workers.worker-upload-dialog.WorkerUploadDialog.1')}</DialogTitle>
         </DialogHeader>
         <div className="py-4 space-y-4">
           <div>
-            <Label className="block mb-2">选择文件</Label>
+            <Label className="block mb-2">{$t('components.dashboard.sections.workers.worker-upload-dialog.WorkerUploadDialog.2')}</Label>
             <Input
               type="file"
               accept=".zip"
@@ -48,12 +49,12 @@ export function WorkerUploadDialog({
               disabled={isUploading}
             />
             <p className="text-xs text-muted-foreground mt-1">
-              须包含 SKILL.md（含 name / description 字段）
+              {$t('components.dashboard.sections.workers.worker-upload-dialog.WorkerUploadDialog.3')}
             </p>
           </div>
 
           {isUploading && (
-            <p className="text-sm text-muted-foreground">上传中...</p>
+            <p className="text-sm text-muted-foreground">{$t('components.dashboard.sections.workers.worker-upload-dialog.WorkerUploadDialog.4')}</p>
           )}
 
           {result && (
@@ -62,7 +63,7 @@ export function WorkerUploadDialog({
               <div>
                 <p className="font-medium">{result.skillName}</p>
                 <p className="text-xs opacity-80">{result.description}</p>
-                <p className="text-xs opacity-75 mt-1">{result.filesCount} 个文件已上传</p>
+                <p className="text-xs opacity-75 mt-1">{$t('components.dashboard.sections.workers.worker-upload-dialog.WorkerUploadDialog.5', result.filesCount)}</p>
                 {result.note && <p className="text-xs opacity-75 mt-1">{result.note}</p>}
               </div>
             </div>
@@ -71,14 +72,14 @@ export function WorkerUploadDialog({
           {!isUploading && !result && (
             <div className="rounded-md border border-dashed border-border p-4 text-center">
               <p className="text-xs text-muted-foreground">
-                技能包将直接写入 MinIO 存储，可在「技能」页面查看
+                {$t('components.dashboard.sections.workers.worker-upload-dialog.WorkerUploadDialog.6')}
               </p>
             </div>
           )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            关闭
+            {$t('components.dashboard.sections.workers.worker-upload-dialog.WorkerUploadDialog.7')}
           </Button>
         </DialogFooter>
       </DialogContent>

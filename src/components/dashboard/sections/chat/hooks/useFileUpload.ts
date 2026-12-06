@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import type { ChatSystemNotice, LocalOutboundMessage } from '../structures/MessageList';
+import { $t } from '@/lib/i18n';
 
 /**
  * File upload to the Matrix homeserver, then send it as an `m.image` /
@@ -103,7 +104,7 @@ export function useFileUpload(input: UseFileUploadInput): UseFileUploadResult {
       } catch (err) {
         input.patchLocal(cid, {
           status: 'error',
-          error: err instanceof Error ? err.message : '上传失败',
+          error: err instanceof Error ? err.message : $t('components.dashboard.sections.chat.hooks.useFileUpload.useFileUpload.1'),
         });
         const next = noticeCounter + 1;
         setNoticeCounter(next);

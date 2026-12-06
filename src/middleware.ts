@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import { getSessionFromRequest } from './lib/dashboard-session';
 import { isStatelessAuthMode, statelessDegradedResponse } from './lib/static-mode';
 import { resolveStaticIdentity } from './lib/static-identity';
+import { $t } from '@/lib/i18n';
 
 // Force Node.js runtime because api-auth.ts imports higress/proxy-helper which
 // uses AbortController/timeout patterns that are safer under Node runtime.
@@ -123,13 +124,13 @@ export async function middleware(request: NextRequest) {
       }
       if (result.ok === 'unreachable') {
         return NextResponse.json(
-          { error: '无法解析身份（后端不可达）', detail: result.detail },
+          { error: $t('middleware.middleware.1'), detail: result.detail },
           { status: 503 },
         );
       }
       if (result.ok === 'invalid') {
         return NextResponse.json(
-          { error: '凭据无效或已失效，请重新登录', detail: result.detail },
+          { error: $t('middleware.middleware.2'), detail: result.detail },
           { status: 401 },
         );
       }

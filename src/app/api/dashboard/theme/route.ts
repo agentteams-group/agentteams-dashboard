@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { normalizeThemeDefinition, ThemeConfigError } from '@/lib/theme/config';
 import type { ThemeDefinition } from '@/lib/theme/types';
+import { $t } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,7 +62,7 @@ export async function GET() {
 
   if (!raw) {
     if (!envDefault && !envLocked) {
-      return NextResponse.json({ error: 'no theme configuration' }, { status: 404 });
+      return NextResponse.json({ error: $t('app.api.dashboard.theme.route.GET.1') }, { status: 404 });
     }
     return NextResponse.json({ themes: [], defaultTheme: envDefault || null, locked: envLocked });
   }
@@ -71,7 +72,7 @@ export async function GET() {
     parsed = JSON.parse(raw);
   } catch {
     return NextResponse.json(
-      { error: 'theme.config.json is not valid JSON' },
+      { error: $t('app.api.dashboard.theme.route.GET.2') },
       { status: 500 }
     );
   }

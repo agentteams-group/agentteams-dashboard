@@ -130,8 +130,8 @@ function selectBlocks(input: NormalizeInput): ParsedA2uiBlock[] {
   if (confirmation) return [{ type: 'confirmation', payload: confirmation }];
 
   // 4.5 QwenPaw tool-guard channel approval (🛡️ Approval Required) →
-  // confirmation block (#235)。与 Tool Guard 提示互斥格式，同样只认其他
-  // 成员的消息：用户引用/转贴的审批示例保持普通聊天展示，不变可执行卡片。
+  // confirmation block (#235). Format mutually exclusive with the Tool Guard prompt; likewise only messages from other
+  // members are recognized: approval examples quoted/reposted by the user stay plain chat display, not executable cards.
   if (!isMine) {
     const runtimeApproval = parseRuntimeApprovalConfirmation(body);
     if (runtimeApproval) return [{ type: 'confirmation', payload: runtimeApproval }];

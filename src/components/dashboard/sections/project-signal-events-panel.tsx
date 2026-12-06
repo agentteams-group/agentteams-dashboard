@@ -23,6 +23,7 @@ import {
   type ProjectSignalEvent,
 } from '@/lib/agentteams-projects-api';
 import { isUnsupportedEndpointError, loadErrorMessage } from '@/lib/api-error';
+import { $t } from '@/lib/i18n';
 
 type LoadState =
   | { kind: 'idle' }
@@ -87,7 +88,7 @@ function EventRow({ event }: { event: ProjectSignalEvent }) {
       <span className="font-medium text-foreground">{event.event_type}</span>
       {event.is_signal ? (
         <span className="rounded bg-violet-500/15 px-1 text-xs text-violet-700 dark:text-violet-300">
-          信号
+          {$t('components.dashboard.sections.project-signal-events-panel.EventRow.1')}
         </span>
       ) : null}
       {event.task_id ? (
@@ -145,7 +146,7 @@ export function ProjectSignalEventsPanel({
           if (isUnsupportedEndpointError(e)) {
             setState({ kind: 'not-deployed' });
           } else {
-            setState({ kind: 'error', message: loadErrorMessage(e, '信号加载失败') });
+            setState({ kind: 'error', message: loadErrorMessage(e, $t('components.dashboard.sections.project-signal-events-panel.run.1')) });
           }
         })
         .finally(() => {
@@ -181,7 +182,7 @@ export function ProjectSignalEventsPanel({
         setState((prev) =>
           prev.kind === 'ok'
             ? prev
-            : { kind: 'error', message: loadErrorMessage(e, '信号加载失败') },
+            : { kind: 'error', message: loadErrorMessage(e, $t('components.dashboard.sections.project-signal-events-panel.loadMore.1')) },
         );
       })
       .finally(() => {
@@ -192,19 +193,19 @@ export function ProjectSignalEventsPanel({
   const shown = state.kind === 'ok' ? [...state.events].reverse() : [];
   const hasMore = state.kind === 'ok' && Boolean(state.nextCursor);
 
-  let listBody: ReactNode = <span className="text-muted-foreground">加载中…</span>;
+  let listBody: ReactNode = <span className="text-muted-foreground">{$t('components.dashboard.sections.project-signal-events-panel.ProjectSignalEventsPanel.1')}</span>;
   if (state.kind === 'error') {
     listBody = <span className="text-muted-foreground">{state.message}</span>;
   } else if (state.kind === 'not-deployed') {
     listBody = (
       <span className="text-muted-foreground">
-        信号端点未部署——Controller 升级到含 signal-event 读端（上游 #1433）的版本后这里会聚合
+        {$t('components.dashboard.sections.project-signal-events-panel.ProjectSignalEventsPanel.2')}
       </span>
     );
   } else if (state.kind === 'ok' && shown.length === 0) {
     listBody = (
       <span className="text-muted-foreground">
-        暂无信号——出现暂停/恢复/升级/超时等协议事件后这里会聚合
+        {$t('components.dashboard.sections.project-signal-events-panel.ProjectSignalEventsPanel.3')}
       </span>
     );
   } else if (state.kind === 'ok') {
@@ -219,7 +220,7 @@ export function ProjectSignalEventsPanel({
             onClick={loadMore}
             className="mt-1 text-xs text-sky-600 hover:underline dark:text-sky-400"
           >
-            加载更早的信号
+            {$t('components.dashboard.sections.project-signal-events-panel.ProjectSignalEventsPanel.4')}
           </button>
         ) : null}
       </>
@@ -239,7 +240,7 @@ export function ProjectSignalEventsPanel({
           <ChevronRight className="h-3.5 w-3.5" />
         )}
         <Radio className="h-3.5 w-3.5" />
-        <span>信号</span>
+        <span>{$t('components.dashboard.sections.project-signal-events-panel.ProjectSignalEventsPanel.5')}</span>
         {state.kind === 'ok' && shown.length > 0 ? (
           <span className="rounded-full bg-muted px-1.5 text-xs">{shown.length}</span>
         ) : null}

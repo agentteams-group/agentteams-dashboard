@@ -1,9 +1,9 @@
 'use client';
 
-// 千锻（Millforge）弹窗共享状态——四 tab（注入 / 自定义团队 / 模块更新 /
-// 注入历史）各持同一实例：源配置 → 导入 pack → 模板 spec → 编译预览 →
-// 注入 → LLM 二次生成 → 注入历史。契约对齐工作台插件 useMillforgeCore
-// （agentteams_connector/millforge_api.py），仪表盘侧只做 UI 适配。
+// Shared state for the Millforge dialog: the four tabs (inject / custom team / module updates /
+// injection history) each hold the same instance: source config → import pack → template spec → compile preview →
+// inject → LLM second-pass generation → injection history. Contract aligned with the workbench plugin's useMillforgeCore
+// (agentteams_connector/millforge_api.py); the dashboard side only does UI adaptation.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -22,14 +22,15 @@ import {
   type WorkerResponse,
 } from '@/lib/agentteams-api';
 import { ApiError } from '@/lib/api-error';
+import { $t } from '@/lib/i18n';
 
-/** 源 Segmented 三态（custom = custom_url 非空，kind 保持最后真实值）。 */
+/** Source Segmented three states (custom = custom_url non-empty; kind keeps the last real value). */
 export type MillforgeSourceSeg = 'github' | 'gitcode' | 'custom';
 
-/** 注入模式：mapping = 更新已选 Worker / create = 新建 Worker 并注入。 */
+/** Injection mode: mapping = update selected Workers / create = create new Workers and inject. */
 export type MillforgeInjectMode = 'mapping' | 'create';
 
-/** create 模式行（role_id 随 build 角色固定；name/role/model 可编辑）。 */
+/** create mode row (role_id fixed by the build role; name/role/model editable). */
 export interface MillforgeCreateRow {
   key: string;
   role_id: string;
@@ -38,7 +39,7 @@ export interface MillforgeCreateRow {
   model: string;
 }
 
-/** 自定义团队（描述需求）表单 + 提示词 + LLM JSON 校验状态。 */
+/** Custom team (describe requirements) form + prompt + LLM JSON validation state. */
 export interface MillforgeCustomState {
   members: string;
   task_types: string;
@@ -76,12 +77,12 @@ const EMPTY_SPEC: MillforgeTemplateSpec = {
 };
 
 /**
- * 千锻端点错误文案：旧 Controller 没有这些路由（404/405）时诚实降级为
- * 「控制器不支持」，其余原样保留上游错误体（不吞细节）。
+ * Millforge endpoint error text: when an old Controller lacks these routes (404/405), honestly degrade to
+ * "not supported by the controller"; otherwise keep the upstream error body as-is (no detail swallowed).
  */
 export function millforgeErrorText(error: unknown): string {
   if (error instanceof ApiError && (error.status === 404 || error.status === 405)) {
-    return '控制器不支持该千锻端点（404/405）——需升级 Controller 后可用';
+    return $t('components.dashboard.sections.teams.millforge.use-millforge-core.millforgeErrorText.1');
   }
   return error instanceof Error ? error.message : String(error);
 }
@@ -89,8 +90,8 @@ export function millforgeErrorText(error: unknown): string {
 const errText = millforgeErrorText;
 
 /**
- * 编译错误美化：ApiError 消息形如 `API Error 422: {…json…}`（proxyRequest
- * 拼装），422 detail 是编译器失败对象（stage/error/stderr_tail）→ 分段可读。
+ * Compile error prettifying: ApiError messages look like `API Error 422: {…json…}` (assembled by
+ * proxyRequest); the 422 detail is the compiler failure object (stage/error/stderr_tail) → readable in sections.
  */
 export function formatCompileError(error: unknown): string {
   const raw = errText(error);
@@ -102,11 +103,11 @@ export function formatCompileError(error: unknown): string {
       const stage = String(detail.stage || '');
       const message = String(detail.error || detail.detail || '');
       const tail = String(detail.stderr_tail || '').trim();
-      let out = `编译失败${stage ? `（${stage}）` : ''}${message ? `：${message}` : ''}`;
+      let out = $t('components.dashboard.sections.teams.millforge.use-millforge-core.formatCompileError.3', stage ? $t('components.dashboard.sections.teams.millforge.use-millforge-core.formatCompileError.1', stage) : '', message ? $t('components.dashboard.sections.teams.millforge.use-millforge-core.formatCompileError.2', message) : '');
       if (tail) out += `\n${tail.slice(-600)}`;
       return out;
     } catch {
-      /* 非 JSON——原样返回 */
+      /* Not JSON: return as-is */
     }
   }
   return raw;
@@ -117,7 +118,7 @@ export type MillforgeCompileOutcome = {
   error: string;
 };
 
-/** doInject 的函数签名（ref 用于覆盖确认后二次调用）。 */
+/** Function signature of doInject (the ref is used for the second call after overwrite confirmation). */
 type MillforgeDoInject = (
   _targetTeam: string,
   _overwrite?: boolean,
@@ -128,7 +129,7 @@ interface TeamMember {
   role: string;
 }
 
-/** 团队成员（团队 CR 的 leaderName + workerNames；角色取 Worker 投影）。 */
+/** Team members (the team CR's leaderName + workerNames; roles taken from the Worker projection). */
 function teamMembers(team: TeamResponse, workers: WorkerResponse[]): TeamMember[] {
   const byName = new Map(workers.map((worker) => [worker.name, worker] as const));
   const names = (team.workerNames ?? []).filter((name) => !team.leaderName || name !== team.leaderName);
@@ -145,7 +146,7 @@ function teamMembers(team: TeamResponse, workers: WorkerResponse[]): TeamMember[
   return members;
 }
 
-/** 按角色预填 mapping：leader 角色 → team_leader 成员，其余 → worker 成员（按序）。 */
+/** Prefill mapping by role: leader role → team_leader member, others → worker members (in order). */
 export function buildMapping(
   roles: { role: string; kind: string }[],
   members: TeamMember[],
@@ -172,14 +173,14 @@ export function buildMapping(
 interface UseMillforgeCoreOptions {
   team: TeamResponse;
   workers: WorkerResponse[];
-  /** 注入完成（含部分失败——读回状态已落）后刷新团队抽屉数据。 */
+  /** After injection completes (including partial failure; the read-back state is persisted), refresh the team drawer data. */
   onInjected?: () => void;
 }
 
 export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCoreOptions) {
   const teamName = team.name;
 
-  // ── 源配置（Segmented 切换即 PUT 持久化；文本输入失焦持久化）──
+  // ── Source config (Segmented switch persists via PUT immediately; text inputs persist on blur) ──
   const [source, setSource] = useState<MillforgeSource | null>(null);
   const [sourceError, setSourceError] = useState('');
   const [ref, setRef] = useState('main');
@@ -198,8 +199,8 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
     void loadSource();
   }, [loadSource]);
 
-  // Segmented 的「用户意图」：custom 只在本地状态生效（custom_url 为空也能停住），
-  // 持久化成功后回到派生值。
+  // Segmented "user intent": custom takes effect only in local state (can stay even with empty custom_url),
+  // and returns to the derived value after a successful persist.
   const [segIntent, setSegIntent] = useState<MillforgeSourceSeg | null>(null);
 
   const persistSource = useCallback(
@@ -222,7 +223,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
     (next: MillforgeSourceSeg) => {
       if (!source) return;
       if (next === 'custom') {
-        // 只切本地意图：custom_url 为空也能停在「自定义」并显示 URL 输入。
+        // Only switch local intent: with empty custom_url it can still stay on "custom" and show the URL input.
         setSegIntent('custom');
         return;
       }
@@ -242,13 +243,13 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
   const persistCustomUrl = useCallback(
     (url: string) => {
       if (!source) return;
-      // 空串 = 清空自定义（回到 kind+repo 派生）——带 kind 防 400（repo 现值兜底）。
+      // Empty string = clear custom (back to kind+repo derivation): send kind to avoid 400 (current repo value as fallback).
       void persistSource({ kind: source.kind, repo: source.repo, custom_url: url });
     },
     [source, persistSource],
   );
 
-  // ── 导入 / pack 列表 ──
+  // ── Import / pack list ──
   const [packs, setPacks] = useState<MillforgePack[]>([]);
   const [packsLoading, setPacksLoading] = useState(true);
   const [packsError, setPacksError] = useState('');
@@ -270,7 +271,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
     void loadPacks();
   }, [loadPacks]);
 
-  // 无选中（或选中已删）→ 自动选首个（优先 INDEX 可解析的）。
+  // Nothing selected (or the selection was deleted) → auto-select the first (preferring one with a parseable INDEX).
   useEffect(() => {
     setPack((current) => {
       if (packs.length === 0) return '';
@@ -290,7 +291,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
       const data = await agentteamsApi.importMillforgePack(ref.trim() || 'main');
       setImportMsg({
         ok: true,
-        text: `导入成功：${data.pack}（${data.files} 个文件，commit ${String(data.commit || '').slice(0, 7)}${data.has_compiler ? '' : '，未含编译器'}）`,
+        text: $t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.2', data.pack, data.files, String(data.commit || '').slice(0, 7), data.has_compiler ? '' : $t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.1')),
       });
       await loadPacks();
       setPack(data.pack);
@@ -305,7 +306,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
     }
   }, [ref, loadPacks]);
 
-  // ── 模板 spec（industry 单选 + domains 多选 + 整队组合 + members + lang）──
+  // ── Template spec (industry single-select + domains multi-select + whole-team combos + members + lang) ──
   const [spec, setSpec] = useState<MillforgeTemplateSpec>(EMPTY_SPEC);
   const [lang, setLang] = useState<'zh' | 'en'>('zh');
   const [comboWarning, setComboWarning] = useState('');
@@ -322,8 +323,8 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
         const parsed = Number.parseInt(String(value).replace(/\D/g, ''), 10);
         return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
       };
-      // 级联：组合的 domains 须属于（组合自带/当前所选）industry；
-      // INDEX 无 industry 字段（旧包）时跳过校验——诚实降级。
+      // Cascade: a combo's domains must belong to the (combo-provided/currently selected) industry;
+      // skip validation when INDEX has no industry field (old packs): honest degradation.
       const nextIndustry = combo.industry || spec.industry || '';
       let domains = combo.domains
         ? combo.domains.split(',').map((entry) => entry.trim()).filter(Boolean)
@@ -337,7 +338,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
         );
         if (!domains.every((domain) => belonging.has(domain))) {
           domains = [];
-          warning = '整队组合的领域不属于所选行业——已清空 domains（可手动补选）';
+          warning = $t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.3');
         }
       }
       setComboWarning(warning);
@@ -355,14 +356,14 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
     [index, spec],
   );
 
-  // ── 编译预览 ──
+  // ── Compile preview ──
   const [build, setBuild] = useState<MillforgeBuildResult | null>(null);
   const [compiling, setCompiling] = useState(false);
   const [compileError, setCompileError] = useState('');
 
   const compileWithTemplate = useCallback(
     async (targetTeam: string): Promise<MillforgeCompileOutcome> => {
-      if (!pack) return { build: null, error: '尚未导入模板包——先选择源并导入' };
+      if (!pack) return { build: null, error: $t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.4') };
       setCompiling(true);
       setCompileError('');
       try {
@@ -393,7 +394,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
 
   const compileWithTeamJson = useCallback(
     async (targetTeam: string, teamJson: Record<string, unknown>): Promise<MillforgeCompileOutcome> => {
-      if (!pack) return { build: null, error: '尚未导入模板包——先选择源并导入' };
+      if (!pack) return { build: null, error: $t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.5') };
       setCompiling(true);
       setCompileError('');
       try {
@@ -417,7 +418,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
     [pack, lang],
   );
 
-  // ── 注入（mapping / create；逐项结果 + partial）──
+  // ── Inject (mapping / create; per-item results + partial) ──
   const [injectMode, setInjectMode] = useState<MillforgeInjectMode>('mapping');
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [createRows, setCreateRows] = useState<MillforgeCreateRow[]>([]);
@@ -431,7 +432,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
   const membersRef = useRef<TeamMember[]>([]);
   membersRef.current = teamMembers(team, workers);
 
-  // 新 build 产出 → 按角色初始化 mapping（按团队现有成员预填）/ createRows（名留空）。
+  // New build output → initialize mapping by role (prefilled from current team members) / createRows (names left blank).
   useEffect(() => {
     if (!build) {
       setMapping({});
@@ -486,7 +487,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
   const doInject = useCallback(
     async (targetTeam: string, overwrite = false): Promise<MillforgeInjectResult | null> => {
       if (!build) return null;
-      const coreSkill = false; // AgentTeams 1.2.6 起 core 已集成在 TeamHarness，只注入 SOUL
+      const coreSkill = false; // Since AgentTeams 1.2.6 core is integrated into TeamHarness; only SOUL is injected
       if (injectMode === 'mapping') {
         const selected: Record<string, string> = {};
         for (const [roleId, worker] of Object.entries(mapping)) {
@@ -494,10 +495,10 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
           if (trimmed) selected[roleId] = trimmed;
         }
         if (Object.keys(selected).length === 0) {
-          setInjectError('至少选择 1 个现有 Worker（mapping）');
+          setInjectError($t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.6'));
           return null;
         }
-        // 预检：现有 SOUL 与 build 不同时先让用户确认（不静默覆盖）。
+        // Precheck: when the existing SOUL differs from the build, ask the user to confirm first (no silent overwrite).
         if (!overwrite) {
           try {
             const preflight = await agentteamsApi.preflightMillforgeSouls(build.build_id, selected);
@@ -507,7 +508,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
               return null;
             }
           } catch {
-            /* 预检失败不阻断：注入侧仍有 409 兜底 */
+            /* A failed precheck does not block: the injection side still has the 409 fallback */
           }
         }
         setInjecting(true);
@@ -535,13 +536,13 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
       }
       const rows = createRows.filter((row) => (row.name || '').trim());
       if (rows.length === 0) {
-        setInjectError('请填写至少 1 个新建 Worker 名（create_workers）');
+        setInjectError($t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.7'));
         return null;
       }
       const invalid = rows.filter((row) => !/^[a-z0-9][a-z0-9-]{0,63}$/.test(row.name.trim()));
       if (invalid.length > 0) {
         setInjectError(
-          `Worker 名须小写字母/数字/-（≤64 字符）：${invalid.map((row) => row.name.trim()).join('、')}`,
+          $t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.9', invalid.map((row) => row.name.trim()).join($t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.8'))),
         );
         return null;
       }
@@ -576,12 +577,12 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
   );
   doInjectRef.current = doInject;
 
-  // ── 自定义团队（描述需求 → 提示词 → LLM JSON 校验）──
+  // ── Custom team (describe requirements → prompt → LLM JSON validation) ──
   const [custom, setCustom] = useState<MillforgeCustomState>(EMPTY_CUSTOM);
 
   const genPrompt = useCallback(async () => {
     if (!pack) {
-      setCustom((state) => ({ ...state, promptError: '尚未导入模板包——先选择源并导入' }));
+      setCustom((state) => ({ ...state, promptError: $t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.10') }));
       return;
     }
     setCustom((state) => ({ ...state, promptBusy: true, promptError: '' }));
@@ -603,11 +604,11 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
 
   const parseJson = useCallback(async () => {
     if (!pack) {
-      setCustom((state) => ({ ...state, parseError: '尚未导入模板包——先选择源并导入' }));
+      setCustom((state) => ({ ...state, parseError: $t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.11') }));
       return;
     }
     if (!(custom.jsonText || '').trim()) {
-      setCustom((state) => ({ ...state, parseError: '先粘贴 LLM 返回的 JSON 文本' }));
+      setCustom((state) => ({ ...state, parseError: $t('components.dashboard.sections.teams.millforge.use-millforge-core.useMillforgeCore.12') }));
       return;
     }
     setCustom((state) => ({ ...state, parseBusy: true, parseError: '', parseResult: null }));
@@ -621,7 +622,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
     }
   }, [pack, custom.jsonText]);
 
-  // ── 注入历史（GET /millforge/injections，留 50）──
+  // ── Injection history (GET /millforge/injections, keep 50) ──
   const [injections, setInjections] = useState<MillforgeInjectionRec[]>([]);
   const [injLoading, setInjLoading] = useState(false);
   const [injError, setInjError] = useState('');
@@ -645,7 +646,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
 
   return {
     teamName,
-    // 源
+    // Source
     source,
     sourceError,
     seg,
@@ -675,13 +676,13 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
     setComboWarning,
     lang,
     setLang,
-    // 编译
+    // Compile
     build,
     compiling,
     compileError,
     compileWithTemplate,
     compileWithTeamJson,
-    // 注入
+    // Inject
     injectMode,
     setInjectMode,
     mapping,
@@ -698,12 +699,12 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
     confirmSoulOverwrite,
     cancelSoulOverwrite,
     rollbackSoul,
-    // 自定义
+    // Custom
     custom,
     setCustom,
     genPrompt,
     parseJson,
-    // 历史
+    // History
     injections,
     injLoading,
     injError,

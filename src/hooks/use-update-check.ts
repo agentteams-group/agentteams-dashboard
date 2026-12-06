@@ -4,6 +4,7 @@ import { apiUrl } from '@/lib/api-base';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { compareSemver } from '@/lib/version';
+import { $t } from '@/lib/i18n';
 
 export { compareSemver };
 
@@ -38,7 +39,7 @@ function sleep(ms: number): Promise<void> {
 /**
  * Cache-busting reload. A plain location.reload() can keep hitting a
  * reverse-proxy/CDN-cached HTML document, so the page reloads straight back
- * onto the stale build (the "刷新了但构建号还是旧的" loop). Appending a
+ * onto the stale build (the "refreshed but the build number is still old" loop). Appending a
  * timestamp query param forces every intermediary to treat it as a fresh
  * URL and go to origin; the fresh HTML references the current build's
  * content-hashed chunks, which are also cache-cold by construction.
@@ -56,7 +57,7 @@ function fetchWithTimeout(url: string, init?: RequestInit): Promise<Response> {
 }
 
 /**
- * Manual "检查更新" state machine (设置 → 更新). One click runs two
+ * Manual "检查更新" (check for updates) state machine (设置 → 更新, Settings → Updates). One click runs two
  * independent comparisons:
  *  - page build id vs the running server's build id → stale page detection
  *    (the image was redeployed but this tab never refreshed)
@@ -123,7 +124,7 @@ export function useUpdateCheck(options?: UpdateCheckOptions) {
           buildState = { phase: 'uptodate' };
         }
       } else {
-        buildState = { phase: 'error', message: '无法获取服务器构建版本，请稍后重试' };
+        buildState = { phase: 'error', message: $t('hooks.use-update-check.useUpdateCheck.1') };
       }
 
       const upstreamVersion =
@@ -148,7 +149,7 @@ export function useUpdateCheck(options?: UpdateCheckOptions) {
       }
     } catch {
       inFlightRef.current = false;
-      setState({ phase: 'error', message: '检查更新失败，请稍后重试' });
+      setState({ phase: 'error', message: $t('hooks.use-update-check.useUpdateCheck.2') });
     }
   }, []);
 
@@ -179,14 +180,14 @@ export function useUpdateCheck(options?: UpdateCheckOptions) {
         const res = await fetch(apiUrl('/api/self-update'), { method: 'POST' });
         if (!res.ok) {
           const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
-          const message = typeof body?.error === 'string' ? body.error : `更新触发失败（${res.status}）`;
+          const message = typeof body?.error === 'string' ? body.error : $t('hooks.use-update-check.run.1', res.status);
           inFlightRef.current = false;
           setState({ phase: 'error', message });
           return;
         }
       } catch {
         inFlightRef.current = false;
-        setState({ phase: 'error', message: '更新触发失败，请稍后重试' });
+        setState({ phase: 'error', message: $t('hooks.use-update-check.run.2') });
         return;
       }
 
@@ -210,7 +211,7 @@ export function useUpdateCheck(options?: UpdateCheckOptions) {
         }
       }
       inFlightRef.current = false;
-      setState({ phase: 'error', message: '更新超时：容器仍在旧版本运行，请检查容器状态后重试' });
+      setState({ phase: 'error', message: $t('hooks.use-update-check.run.3') });
     };
 
     // Returned for testability; the UI fire-and-forgets it.

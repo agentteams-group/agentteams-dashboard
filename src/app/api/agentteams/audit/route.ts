@@ -3,6 +3,7 @@ import { appendAuditEvent, listAuditEvents, type AuditEventInput, type AuditEven
 import { normalizeControllerEvents, type NormalizedAuditEvent } from '@/lib/audit-normalize';
 import { getControllerUrl, proxyToAgentTeams } from '../proxy-helper';
 import { readServerIdentity, enforceLevelOnlyRbac, SERVER_USER_LEVEL_HEADER } from '@/lib/server-auth';
+import { $t } from '@/lib/i18n';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -105,7 +106,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: '需要审计权限',
+        error: $t('app.api.agentteams.audit.route.GET.1'),
         observedLevel,
         requiredLevel: 2,
       },
@@ -127,18 +128,18 @@ export async function GET(request: NextRequest) {
   const query: AuditQuery = {};
   if (from) {
     const ts = Number(from);
-    if (!Number.isFinite(ts)) return badRequest('from 不是合法时间戳');
+    if (!Number.isFinite(ts)) return badRequest($t('app.api.agentteams.audit.route.GET.2'));
     query.from = ts;
   }
   if (to) {
     const ts = Number(to);
-    if (!Number.isFinite(ts)) return badRequest('to 不是合法时间戳');
+    if (!Number.isFinite(ts)) return badRequest($t('app.api.agentteams.audit.route.GET.3'));
     query.to = ts;
   }
   let filterEntity: AuditEventInput['entity_type'] | null = null;
   if (entityType) {
     if (!ALLOWED_ENTITIES.has(entityType as AuditEventInput['entity_type'])) {
-      return badRequest('entityType 非法');
+      return badRequest($t('app.api.agentteams.audit.route.GET.4'));
     }
     filterEntity = entityType as AuditEventInput['entity_type'];
     query.entityType = filterEntity; // server-side filter for the local path
@@ -146,7 +147,7 @@ export async function GET(request: NextRequest) {
   let limit = 200;
   if (limitRaw) {
     const parsed = Number(limitRaw);
-    if (!Number.isFinite(parsed) || parsed <= 0) return badRequest('limit 必须为正整数');
+    if (!Number.isFinite(parsed) || parsed <= 0) return badRequest($t('app.api.agentteams.audit.route.GET.5'));
     limit = Math.floor(parsed);
   }
 
@@ -157,7 +158,7 @@ export async function GET(request: NextRequest) {
   } else {
     effectiveTeam = teamParam || (await resolveFirstAccessibleTeam(request));
     if (!effectiveTeam) {
-      return localAuditResponse(query, identity.name, isAdmin, '无法解析你可访问的团队，显示本实例本地日志');
+      return localAuditResponse(query, identity.name, isAdmin, $t('app.api.agentteams.audit.route.GET.6'));
     }
   }
 
@@ -176,7 +177,7 @@ export async function GET(request: NextRequest) {
       { method: 'GET', forwardBody: false },
     );
   } catch {
-    return localAuditResponse(query, identity.name, isAdmin, 'Controller 审计查询异常，显示本实例本地日志');
+    return localAuditResponse(query, identity.name, isAdmin, $t('app.api.agentteams.audit.route.GET.7'));
   }
 
   if (res.status === 200) {
@@ -184,11 +185,11 @@ export async function GET(request: NextRequest) {
     try {
       page = await res.json();
     } catch {
-      return localAuditResponse(query, identity.name, isAdmin, 'Controller 审计响应无法解析，显示本实例本地日志');
+      return localAuditResponse(query, identity.name, isAdmin, $t('app.api.agentteams.audit.route.GET.8'));
     }
     const events = normalizeControllerEvents(page);
     if (events === null) {
-      return localAuditResponse(query, identity.name, isAdmin, 'Controller 审计响应无法解析，显示本实例本地日志');
+      return localAuditResponse(query, identity.name, isAdmin, $t('app.api.agentteams.audit.route.GET.9'));
     }
     const filtered = filterEntity ? events.filter((e) => e.entity_type === filterEntity) : events;
     return NextResponse.json({
@@ -203,15 +204,15 @@ export async function GET(request: NextRequest) {
   if (res.status === 404) {
     // Old controller build (no #1270 route) or an L2 team read hidden as
     // 404 (W8 anti-probing) — degrade to the local log either way.
-    return localAuditResponse(query, identity.name, isAdmin, 'Controller 版本暂不支持审计查询，显示本实例本地日志');
+    return localAuditResponse(query, identity.name, isAdmin, $t('app.api.agentteams.audit.route.GET.10'));
   }
   if (res.status === 502) {
-    return localAuditResponse(query, identity.name, isAdmin, 'Controller 不可达，显示本实例本地日志');
+    return localAuditResponse(query, identity.name, isAdmin, $t('app.api.agentteams.audit.route.GET.11'));
   }
 
   // Any other upstream status (400 validation, 403 scope, 500/5xx):
   // surface the controller's message rather than silently switching source.
-  let detail = `Controller 审计查询失败 (HTTP ${res.status})`;
+  let detail = $t('app.api.agentteams.audit.route.GET.12', res.status);
   try {
     const body = (await res.json()) as { message?: unknown; error?: unknown };
     if (typeof body.message === 'string' && body.message) detail = body.message;
@@ -237,13 +238,13 @@ export async function POST(request: NextRequest) {
   const identity = readServerIdentity(request);
   if (!identity) {
     return NextResponse.json(
-      { success: false, error: '无身份头，禁止写入审计' },
+      { success: false, error: $t('app.api.agentteams.audit.route.POST.1') },
       { status: 403 },
     );
   }
-  // 审计写入属 admin-grade 操作，L3-only（manage 门）。常规持久化由
-  // proxy-helper 集中处理（见 audit-store.ts 注释，客户端不再 POST 镜像），
-  // 收紧该端点不影响现有链路。
+  // Audit writes are admin-grade operations, L3-only (manage gate). Regular persistence is handled centrally
+  // by proxy-helper (see audit-store.ts comments; clients no longer POST mirrors);
+  // tightening this endpoint does not affect existing paths.
   const denied = await enforceLevelOnlyRbac(request, 'manage', 'audit', 'write');
   if (denied) return denied;
 
@@ -251,21 +252,21 @@ export async function POST(request: NextRequest) {
   try {
     payload = (await request.json()) as typeof payload;
   } catch {
-    return badRequest('请求体不是合法 JSON');
+    return badRequest($t('app.api.agentteams.audit.route.POST.2'));
   }
 
-  if (!payload || typeof payload !== 'object') return badRequest('请求体必须为对象');
+  if (!payload || typeof payload !== 'object') return badRequest($t('app.api.agentteams.audit.route.POST.3'));
   if (typeof payload.entity_type !== 'string' || !ALLOWED_ENTITIES.has(payload.entity_type as AuditEventInput['entity_type'])) {
-    return badRequest('entity_type 非法');
+    return badRequest($t('app.api.agentteams.audit.route.POST.4'));
   }
   if (typeof payload.entity_name !== 'string' || payload.entity_name.length === 0) {
-    return badRequest('entity_name 必填');
+    return badRequest($t('app.api.agentteams.audit.route.POST.5'));
   }
   if (typeof payload.action !== 'string' || payload.action.length === 0) {
-    return badRequest('action 必填');
+    return badRequest($t('app.api.agentteams.audit.route.POST.6'));
   }
   if (payload.severity !== undefined && !VALID_SEVERITIES.has(payload.severity as AuditSeverity)) {
-    return badRequest('severity 非法（仅 info/warning/error）');
+    return badRequest($t('app.api.agentteams.audit.route.POST.7'));
   }
 
   const record: AuditEventRecord | undefined = await appendAuditEvent({
@@ -280,7 +281,7 @@ export async function POST(request: NextRequest) {
   });
 
   if (!record) {
-    return NextResponse.json({ success: false, error: '审计写入失败' }, { status: 500 });
+    return NextResponse.json({ success: false, error: $t('app.api.agentteams.audit.route.POST.8') }, { status: 500 });
   }
   return NextResponse.json({ success: true, id: record.id });
 }

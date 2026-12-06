@@ -1,36 +1,36 @@
-// 文件页刷新 / 缓存策略（stale-while-revalidate）。
+// Files page refresh / cache policy (stale-while-revalidate).
 //
-// 纯逻辑，不依赖 React / fetch，便于直接单测：
-//  * 新鲜期常量（staleTime / gcTime）集中一处，页面与测试共用同一口径；
-//  * `shouldBackgroundRefresh`：页面回到可见 / 触发后台重取前的时间闸门；
-//  * `pruneSelection`：刷新后把消失的条目从选择里摘掉（并报告摘掉了谁）；
-//  * `mergeOptimisticRename`：重命名 / 移动的乐观缓存替换；
-//  * `queryKeysForWrite`：写操作只失效相关 key（不一次清空搜索 + 回收站 + 递归）。
+// Pure logic, no React / fetch dependency, for easy direct unit testing:
+//  * freshness constants (staleTime / gcTime) centralized, so page and tests share one definition;
+//  * `shouldBackgroundRefresh`: time gate before a background refetch when the page becomes visible / is triggered;
+//  * `pruneSelection`: after refresh, removes vanished entries from the selection (and reports which);
+//  * `mergeOptimisticRename`: optimistic cache replacement for rename / move;
+//  * `queryKeysForWrite`: writes invalidate only related keys (not clearing search + trash + recursive all at once).
 
 import type { HumanFileEntry } from '@/lib/human-files-api';
 
-/** 目录 / 递归列表的新鲜期：窗口 focus 重取被它抑制（不会一 focus 就打请求）。 */
+/** Freshness of directory / recursive listings: suppresses window-focus refetch (no request on every focus). */
 export const FILES_STALE_MS = 30_000;
 
-/** 缓存保留期：离开目录 5 分钟内回来直接命中缓存，不再等网络。 */
+/** Cache retention: returning within 5 minutes of leaving a directory hits the cache without waiting on the network. */
 export const FILES_GC_MS = 5 * 60_000;
 
-/** 回收站变化慢，拉到 1 分钟。 */
+/** Trash changes slowly; stretched to 1 minute. */
 export const TRASH_STALE_MS = 60_000;
 
-/** 搜索结果 1 分钟：同一搜索词来回切换不重复扫全树。 */
+/** Search results 1 minute: switching back and forth on the same term doesn't rescan the whole tree. */
 export const SEARCH_STALE_MS = 60_000;
 
-/** 页面从隐藏回到可见：距上次成功超过 60s 才后台重取。 */
+/** Page returning from hidden to visible: background refetch only if more than 60s since last success. */
 export const VISIBLE_REFRESH_AFTER_MS = 60_000;
 
-/** 同一 query 的最小重取间隔：并发去重闸门（在飞请求由 React Query 再合并）。 */
+/** Minimum refetch interval for a query: dedup gate for concurrency (React Query further merges in-flight requests). */
 export const MIN_REFETCH_GAP_MS = 5_000;
 
-/** 距上次成功是否该后台重取。
+/** Whether to background refetch, based on time since last success.
  *
- * `lastUpdatedAt` = React Query 的 `dataUpdatedAt`（epoch ms；0 / 未加载 → 必须取）；
- * 时钟回拨（last > now）视为不新鲜，避免用未来时间戳永久压制刷新。 */
+ * `lastUpdatedAt` = React Query's `dataUpdatedAt` (epoch ms; 0 / not loaded → must fetch);
+ * clock rollback (last > now) counts as stale, so a future timestamp can't suppress refresh forever. */
 export function shouldBackgroundRefresh(
   lastUpdatedAt: number | null | undefined,
   now: number,
@@ -43,13 +43,13 @@ export function shouldBackgroundRefresh(
 }
 
 export interface PrunedSelection {
-  /** 仍可见的选择（全部可见时保持原引用，避免多余 re-render）。 */
+  /** Still-visible selection (keeps the original reference when all are visible, avoiding extra re-renders). */
   selected: Set<string>;
-  /** 已被摘掉的路径（顺序 = 原选择顺序），供 UI 提示。 */
+  /** Paths that were removed (order = original selection order), for the UI notice. */
   removed: string[];
 }
 
-/** 选择剪枝：只保留 `paths` 里仍存在的路径。 */
+/** Selection pruning: keep only paths still present in `paths`. */
 export function pruneSelection(
   paths: readonly string[],
   selected: Iterable<string>,
@@ -69,13 +69,13 @@ function lastSegment(path: string): string {
   return parts.length > 0 ? parts[parts.length - 1] : path;
 }
 
-/** 条目自身的行路径：新形态有 `path`，老形态只有 `name`（= 当前目录内名字）。 */
+/** An entry's own row path: the new shape has `path`, the old one only `name` (= name within the current directory). */
 function rowPathOf(entry: HumanFileEntry): string {
   return (entry.path ?? entry.name).replace(/\/+$/, '');
 }
 
-/** 重命名 / 移动的乐观替换：命中 `from` 的条目换成 `to`，目录子项按前缀重写。
- *  没命中时返回原数组引用（调用方据此判断要不要 setQueryData）。 */
+/** Optimistic replacement for rename / move: the entry matching `from` becomes `to`, directory children rewritten by prefix.
+ *  Returns the original array reference when nothing matches (callers use this to decide whether to setQueryData). */
 export function mergeOptimisticRename(
   entries: readonly HumanFileEntry[],
   from: string,
@@ -103,7 +103,7 @@ export function mergeOptimisticRename(
   return changed ? out : (entries as HumanFileEntry[]);
 }
 
-/** 页面使用的查询 key（全部经此构造，失效时才不会漏 key / 打错 key）。 */
+/** Query keys used by the page (all built here so invalidation never misses or mistypes a key). */
 export const filesQueryKeys = {
   dir: (human: string, dir: string) => ['human-files', human, dir] as const,
   recursive: (human: string) => ['human-files-recursive', human] as const,
@@ -113,7 +113,7 @@ export const filesQueryKeys = {
   quota: (human: string) => ['human-quota', human] as const,
 };
 
-/** 写操作种类（决定失效面）。 */
+/** Write operation kind (determines the invalidation scope). */
 export type FilesWriteKind =
   | 'upload'
   | 'create'
@@ -127,16 +127,16 @@ export type FilesWriteKind =
 export interface FilesWriteScope {
   kind: FilesWriteKind;
   human: string;
-  /** 受影响的目录（当前目录 / 删除项所在目录 / 移动源目录）。 */
+  /** Affected directory (current directory / directory containing the deleted item / move source). */
   dir: string;
-  /** 移动 / 重命名的目标目录（同目录时可省略）。 */
+  /** Target directory of move / rename (may be omitted when same directory). */
   destDir?: string;
 }
 
-/** 写操作 → 需要失效的 query key 前缀。
+/** Write operation → query key prefixes to invalidate.
  *
- * 刻意**不含** `human-files-search`：搜索有独立 60s 缓存 + keepPreviousData，
- * 一次写操作把搜索结果清空会让正在看的结果闪成空白（要新结果就改搜索词 / 等新鲜期过）。 */
+ * Deliberately **excludes** `human-files-search`: search has its own 60s cache + keepPreviousData, and
+ * clearing results on a write would flash what's being viewed to blank (for new results, change the term / wait out freshness). */
 export function queryKeysForWrite(
   scope: FilesWriteScope,
 ): ReadonlyArray<readonly unknown[]> {

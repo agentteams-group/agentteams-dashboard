@@ -1,9 +1,9 @@
 import { agentteamsApi, type ManagerResponse } from '@/lib/agentteams-api';
 
-// Manager 详情抽屉的写前读：列表投影只带标量列，抽屉打开时重读单个 Manager，
-// 让每张配置卡的摘要（文档字符数 / skills / MCP / env / config）有据可依。
-// 15s TTL 与 Worker 详情同档——抽屉反复开合不重复请求，又不会把刚保存的配置
-// 展示成陈旧快照（每次保存后调用方显式 invalidate）。
+// Read-before-write for the Manager detail drawer: the list projection carries only scalar columns; when the drawer opens, reread the single Manager
+// so each config card's summary (document length / skills / MCP / env / config) has a basis.
+// 15s TTL same tier as Worker details: reopening the drawer repeatedly does not refetch, nor is a just-saved config
+// shown as a stale snapshot (the caller explicitly invalidates after every save).
 
 const TTL_MS = 15_000;
 const cache = new Map<string, { at: number; value: ManagerResponse }>();
@@ -36,7 +36,7 @@ export function invalidateManagerDetail(name: string): void {
   cache.delete(name);
 }
 
-/** 测试钩子：清缓存（TTL 会跨用例残留）。 */
+/** Test hook: clear the cache (TTL would carry over across cases). */
 export function __resetManagerDetailCacheForTests(): void {
   cache.clear();
   inflight.clear();

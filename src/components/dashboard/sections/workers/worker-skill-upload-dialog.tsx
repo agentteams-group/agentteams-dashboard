@@ -11,8 +11,9 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useUploadWorkerSkill } from '@/hooks/use-agentteams-worker-skills';
+import { $t } from '@/lib/i18n';
 
-/** 技能包分发弹窗（从旧的详情弹窗抽出，现只在抽屉「技能」卡里打开）。 */
+/** Skill package distribution dialog (extracted from the old detail dialog; now opened only in the drawer's "skills" card). */
 export function WorkerSkillUploadDialog({
   open,
   workerName,
@@ -64,11 +65,11 @@ export function WorkerSkillUploadDialog({
     >
       <DialogContent className="sm:max-w-md max-w-[95vw]">
         <DialogHeader>
-          <DialogTitle>向 {workerName} 分发技能包</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.workers.worker-skill-upload-dialog.WorkerSkillUploadDialog.1', workerName)}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-2">
-            <label className="text-sm font-medium">技能包 (ZIP) *</label>
+            <label className="text-sm font-medium">{$t('components.dashboard.sections.workers.worker-skill-upload-dialog.WorkerSkillUploadDialog.2')}</label>
             <div
               className={`relative rounded-md border-2 border-dashed p-6 text-center transition-colors ${
                 dragging
@@ -85,7 +86,7 @@ export function WorkerSkillUploadDialog({
               <input
                 type="file"
                 accept=".zip"
-                aria-label="技能包 ZIP"
+                aria-label={$t('components.dashboard.sections.workers.worker-skill-upload-dialog.WorkerSkillUploadDialog.3')}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 onChange={handleFileChange}
               />
@@ -100,8 +101,8 @@ export function WorkerSkillUploadDialog({
               ) : (
                 <div className="flex flex-col items-center gap-2">
                   <Upload className="h-6 w-6 text-muted-foreground" />
-                  <p className="text-sm text-muted-foreground">拖拽 ZIP 文件到此处，或点击选择</p>
-                  <p className="text-xs text-muted-foreground">须包含 SKILL.md（含 name / description 字段）</p>
+                  <p className="text-sm text-muted-foreground">{$t('components.dashboard.sections.workers.worker-skill-upload-dialog.WorkerSkillUploadDialog.4')}</p>
+                  <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-skill-upload-dialog.WorkerSkillUploadDialog.5')}</p>
                 </div>
               )}
             </div>
@@ -110,7 +111,7 @@ export function WorkerSkillUploadDialog({
           {uploadMutation.isError && (
             <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <p>{uploadMutation.error?.message ?? '上传失败'}</p>
+              <p>{uploadMutation.error?.message ?? $t('components.dashboard.sections.workers.worker-skill-upload-dialog.WorkerSkillUploadDialog.6')}</p>
             </div>
           )}
 
@@ -129,10 +130,10 @@ export function WorkerSkillUploadDialog({
             <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <div>
-                <p className="font-medium">技能已就位，但 Worker 重启未确认</p>
-                <p className="text-xs opacity-80">{result.skillName} · 文件与 spec.skills 已写入</p>
+                <p className="font-medium">{$t('components.dashboard.sections.workers.worker-skill-upload-dialog.WorkerSkillUploadDialog.7')}</p>
+                <p className="text-xs opacity-80">{$t('components.dashboard.sections.workers.worker-skill-upload-dialog.WorkerSkillUploadDialog.8', result.skillName)}</p>
                 <p className="text-xs opacity-75 mt-1">
-                  {result.reloadError ?? '稍后会自动 reload，或手动触发 ensure-ready。'}
+                  {result.reloadError ?? $t('components.dashboard.sections.workers.worker-skill-upload-dialog.WorkerSkillUploadDialog.9')}
                 </p>
               </div>
             </div>
@@ -142,10 +143,10 @@ export function WorkerSkillUploadDialog({
             <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <div>
-                <p className="font-medium">技能文件已上传，但声明式分配更新失败</p>
-                <p className="text-xs opacity-80">{result.skillName} · {result.filesCount} 个文件</p>
+                <p className="font-medium">{$t('components.dashboard.sections.workers.worker-skill-upload-dialog.WorkerSkillUploadDialog.10')}</p>
+                <p className="text-xs opacity-80">{$t('components.dashboard.sections.workers.worker-skill-upload-dialog.WorkerSkillUploadDialog.11', result.skillName, result.filesCount)}</p>
                 <p className="text-xs opacity-75 mt-1">
-                  {result.specError ?? '请稍后重试，或手动刷新 Worker 详情。'}
+                  {result.specError ?? $t('components.dashboard.sections.workers.worker-skill-upload-dialog.WorkerSkillUploadDialog.12')}
                 </p>
               </div>
             </div>
@@ -153,7 +154,7 @@ export function WorkerSkillUploadDialog({
 
           {existingSkills.length > 0 && (
             <div className="space-y-2">
-              <p className="text-sm font-medium">该 Worker 已有技能</p>
+              <p className="text-sm font-medium">{$t('components.dashboard.sections.workers.worker-skill-upload-dialog.WorkerSkillUploadDialog.13')}</p>
               <div className="flex flex-wrap gap-1">
                 {existingSkills.map((skill) => (
                   <Badge key={skill} variant="secondary" className="text-xs">
@@ -166,7 +167,7 @@ export function WorkerSkillUploadDialog({
         </div>
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            取消
+            {$t('components.dashboard.sections.workers.worker-skill-upload-dialog.WorkerSkillUploadDialog.14')}
           </Button>
           <Button
             disabled={!file || uploadMutation.isPending}
@@ -177,17 +178,17 @@ export function WorkerSkillUploadDialog({
                 setFile(null);
                 onUploaded?.();
               } catch {
-                // 错误横幅由 uploadMutation.isError 渲染
+                // The error banner is rendered by uploadMutation.isError
               }
             }}
           >
             {uploadMutation.isPending ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                上传中...
+                {$t('components.dashboard.sections.workers.worker-skill-upload-dialog.WorkerSkillUploadDialog.15')}
               </>
             ) : (
-              '分发技能'
+              $t('components.dashboard.sections.workers.worker-skill-upload-dialog.WorkerSkillUploadDialog.16')
             )}
           </Button>
         </div>

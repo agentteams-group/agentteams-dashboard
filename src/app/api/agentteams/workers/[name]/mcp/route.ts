@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getControllerUrl, proxyToAgentTeams } from '../../../proxy-helper';
 import { isValidNameSegment } from '@/lib/skill-package';
 import { normalizeWorkerMcpItems } from '@/lib/worker-mcp';
+import { $t } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +24,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest, { params }: { params: Promise<{ name: string }> }) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.mcp.route.GET.1') }, { status: 400 });
   }
   const upstream = await proxyToAgentTeams(
     request,
@@ -37,7 +38,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   try {
     payload = await upstream.json();
   } catch {
-    return NextResponse.json({ error: 'worker MCP 响应不是合法 JSON' }, { status: 502 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.mcp.route.GET.2') }, { status: 502 });
   }
   return NextResponse.json({
     available: true,

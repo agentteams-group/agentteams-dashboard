@@ -10,6 +10,7 @@ import type { WorkflowResponse } from '@/lib/agentteams-projects-api';
 import { belongsToTeam, CHAT_ATTACHMENT_DIRECTORY } from '@/lib/collaboration-files';
 import type { IndexedTask } from '@/hooks/use-projects';
 import { getControllerUrl, proxyToAgentTeams } from '../proxy-helper';
+import { $t } from '@/lib/i18n';
 
 function error(message: string, status: number) {
   return NextResponse.json({ error: message }, { status });
@@ -29,12 +30,12 @@ async function controllerGet<T>(request: NextRequest, path: string): Promise<T |
 }
 
 async function resolveTeam(request: NextRequest, name: string) {
-  if (!safeSegment(name)) return error('团队无效', 400);
+  if (!safeSegment(name)) return error($t('app.api.agentteams.collaboration-files.route.resolveTeam.1'), 400);
   const data = await controllerGet<{ teams: TeamResponse[] }>(request, '/api/v1/teams');
   if (data instanceof NextResponse) return data;
   const team = data.teams.find(team => team.name === name);
-  if (!team) return error('团队不存在或无访问权限', 404);
-  return safeSegment(team.teamName || team.name) ? team : error('团队文件目录无效', 400);
+  if (!team) return error($t('app.api.agentteams.collaboration-files.route.resolveTeam.2'), 404);
+  return safeSegment(team.teamName || team.name) ? team : error($t('app.api.agentteams.collaboration-files.route.resolveTeam.3'), 400);
 }
 
 function taskRoot(team: string | undefined, kind: 'tasks' | 'projects', id: string) {
@@ -50,12 +51,12 @@ async function resolveRoot(request: NextRequest): Promise<string | NextResponse>
   }
   const room = request.nextUrl.searchParams.get('room') || '';
   const id = request.nextUrl.searchParams.get('taskId') || '';
-  if (!/^![^:\s]+:[^\s/]+$/.test(room)) return error('任务房间无效', 400);
+  if (!/^![^:\s]+:[^\s/]+$/.test(room)) return error($t('app.api.agentteams.collaboration-files.route.resolveRoot.1'), 400);
   const data = await controllerGet<{ tasks: IndexedTask[] }>(request, '/api/v1/tasks');
   if (data instanceof NextResponse) return data;
   const matchesRoom = (value?: string) => value?.replace(/^room:/, '') === room;
   const main = data.tasks.find(task => task.task_id === task.main_task_id && matchesRoom(task.room_id));
-  if (main) return taskRoot(main.team_id, 'tasks', main.task_id) ?? error('任务目录无效', 400);
+  if (main) return taskRoot(main.team_id, 'tasks', main.task_id) ?? error($t('app.api.agentteams.collaboration-files.route.resolveRoot.2'), 400);
 
   // Older project tasks only expose their room on workflow task details.
   if (safeSegment(id)) {
@@ -68,14 +69,14 @@ async function resolveRoot(request: NextRequest): Promise<string | NextResponse>
       if (workflow instanceof NextResponse) continue;
       const details = workflow.tasks_detail ?? [];
       if (workflow.project_id === id && details.some(detail => matchesRoom(detail.room_id))) {
-        return taskRoot(task.team_id, 'projects', id) ?? error('项目目录无效', 400);
+        return taskRoot(task.team_id, 'projects', id) ?? error($t('app.api.agentteams.collaboration-files.route.resolveRoot.3'), 400);
       }
       if (details.some(detail => detail.task_id === id && matchesRoom(detail.room_id))) {
-        return taskRoot(task.team_id, 'tasks', id) ?? error('任务目录无效', 400);
+        return taskRoot(task.team_id, 'tasks', id) ?? error($t('app.api.agentteams.collaboration-files.route.resolveRoot.4'), 400);
       }
     }
   }
-  return error('尚未找到此房间的任务目录', 404);
+  return error($t('app.api.agentteams.collaboration-files.route.resolveRoot.5'), 404);
 }
 
 const taskSourceFile = /(?:^|\/)(?:Dockerfile|Makefile|go\.(?:mod|sum)|yarn\.lock)$|\.(?:html?|css|scss|less|[cm]?js|jsx|[cm]?ts|tsx|vue|astro|svelte|py|go|rs|c|cc|cpp|h|hpp|java|kt|swift|cs|rb|php|sh|bash|sql|json|ya?ml|toml|patch|diff|bundle)$/i;
@@ -98,16 +99,16 @@ function listFiles(client: Client, bucket: string, root: string, base: string, t
 export async function GET(request: NextRequest) {
   const key = request.nextUrl.searchParams.get('key');
   const prefix = request.nextUrl.searchParams.get('prefix') ?? '';
-  if (!safeRelative(key ?? prefix) || (key !== null && (key === '' || key.endsWith('/')))) return error('文件路径无效', 400);
+  if (!safeRelative(key ?? prefix) || (key !== null && (key === '' || key.endsWith('/')))) return error($t('app.api.agentteams.collaboration-files.route.GET.1'), 400);
   const root = await resolveRoot(request);
   if (root instanceof NextResponse) return root;
   const bucket = getMinioBucket();
-  if (!bucket) return error('文件存储未配置', 503);
+  if (!bucket) return error($t('app.api.agentteams.collaboration-files.route.GET.2'), 503);
   try {
     const client = createMinioClient();
     if (key !== null) {
       const object = root + key;
-      if (isSensitiveObjectKey(object)) return error('文件不存在', 404);
+      if (isSensitiveObjectKey(object)) return error($t('app.api.agentteams.collaboration-files.route.GET.3'), 404);
       const stat = await client.statObject(bucket, object);
       const stream = await client.getObject(bucket, object);
       return new NextResponse(Readable.toWeb(stream) as ReadableStream, { headers: {
@@ -121,34 +122,34 @@ export async function GET(request: NextRequest) {
     const base = root + (prefix ? prefix.replace(/\/$/, '') + '/' : '');
     return NextResponse.json({ root, objects: await listFiles(client, bucket, root, base, !request.nextUrl.searchParams.has('team')) });
   } catch {
-    return error(key === null ? '无法读取文件列表' : '无法读取该文件', 502);
+    return error(key === null ? $t('app.api.agentteams.collaboration-files.route.GET.4') : $t('app.api.agentteams.collaboration-files.route.GET.5'), 502);
   }
 }
 
 export async function POST(request: NextRequest) {
   const teamName = request.nextUrl.searchParams.get('team') || '';
   const prefix = request.nextUrl.searchParams.get('prefix') ?? '';
-  if (!safeRelative(prefix)) return error('文件路径无效', 400);
+  if (!safeRelative(prefix)) return error($t('app.api.agentteams.collaboration-files.route.POST.1'), 400);
   const actor = readServerIdentity(request);
-  if (!actor) return error('请先登录', 401);
+  if (!actor) return error($t('app.api.agentteams.collaboration-files.route.POST.2'), 401);
   const team = await resolveTeam(request, teamName);
   if (team instanceof NextResponse) return team;
   const attachment = prefix === CHAT_ATTACHMENT_DIRECTORY;
-  if (attachment ? !belongsToTeam(team, actor.name) : actor.level < 3) return error('无权保存到此团队目录', 403);
+  if (attachment ? !belongsToTeam(team, actor.name) : actor.level < 3) return error($t('app.api.agentteams.collaboration-files.route.POST.3'), 403);
   const bucket = getMinioBucket();
-  if (!bucket) return error('文件存储未配置', 503);
+  if (!bucket) return error($t('app.api.agentteams.collaboration-files.route.POST.4'), 503);
   try {
     const file = (await request.formData()).get('file');
-    if (!(file instanceof File) || !safeSegment(file.name)) return error('文件名无效', 400);
+    if (!(file instanceof File) || !safeSegment(file.name)) return error($t('app.api.agentteams.collaboration-files.route.POST.5'), 400);
     const dir = prefix ? prefix.replace(/\/$/, '') + '/' : '';
     const key = `${dir}${attachment ? `${randomUUID()}-` : ''}${file.name}`;
     const object = `teams/${team.teamName || team.name}/shared/${key}`;
-    if (isSensitiveObjectKey(object)) return error('不支持保存到此路径', 400);
+    if (isSensitiveObjectKey(object)) return error($t('app.api.agentteams.collaboration-files.route.POST.6'), 400);
     await createMinioClient().putObject(bucket, object, Buffer.from(await file.arrayBuffer()), file.size, {
       'content-type': file.type || 'application/octet-stream',
     });
     return NextResponse.json({ key });
   } catch {
-    return error('保存团队文件失败', 502);
+    return error($t('app.api.agentteams.collaboration-files.route.POST.7'), 502);
   }
 }

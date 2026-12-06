@@ -1,6 +1,7 @@
 // GET /api/matrix/sync - Matrix sync endpoint
 import { NextRequest, NextResponse } from 'next/server';
 import { getMatrixHomeserver, getAccessToken, proxyToMatrix } from '../proxy-helper';
+import { $t } from '@/lib/i18n';
 
 export async function GET(request: NextRequest) {
   try {
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
       timeout: 60000, // Long polling can take up to 60s
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.matrix.sync.route.GET.1');
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

@@ -2,31 +2,31 @@
 
 import { isDesktopHover } from '@/lib/desktop-interactions';
 
-// 知识库 v3（9/17 装验定案「照插件做」三件：3D / 预览与图谱分离 /
-// 团队聚合图谱 + v4 2D 簇块布局——workbench 插件 KnowledgeBase.tsx 同款结构）。
-//   · 数据面（v2 不变）：/api/agentteams/workers/[name]/workspace-files/{tree|file-metadata|file-content}
-//     后端=Controller Docker 代理 tarball 只读（route.ts 内注释）——
-//     404=真实故障（容器/工作区缺失），直接显示服务端错误。
-//   · 布局（插件同构）：左=KB 文件树（四分类）；右=**图谱卡常驻** +
-//     **预览卡独立下置**——点节点/文件只更新预览卡，图谱永不消失
-//     （修「点开预览再点回退退到空白」：单格视图互斥 → 双视图并存）。
-//   · 图谱：2D 簇块布局（v4）+ 3D 双引擎（3D=knowledge-graph3d.tsx 插件
-//     Graph3D 移植，3d-force-graph+three；**默认 3D**、偏好持久化；引擎经
-//     next/dynamic ssr:false 按需分包——主 bundle 零 three 字节，切 3D 才拉
-//     chunk；WebGL 不可用/初始化失败→降级提示 + 一键回 2D，图谱不炸 tab）。
-//   · 团队聚合图谱（插件 fetchKbGraphMerged 的客户端等价物——dashboard
-//     无插件同款服务端合并端点，改客户端按团队拉各 Worker md 合并建图）：
-//     节点按 Worker 着色（AGENT_PALETTE 插件同值）、id=`worker::path`、
-//     边保留各 Worker 内部；点聚合节点开**目标 Worker** 文件，不切换
-//     当前 Worker（插件 agentOverride 同语义）。
-//   · 选择记忆（插件 kbState 同款）：worker / graphMode / team / 3D-2D
-//     localStorage 持久化，失效值回退默认。
-//   · 预览：file-content 分块读（offset/eof 循环；v2 后端单块 ≤1MB 即 eof）
+// Knowledge base v3 (9/17 install check decided "follow the plugin", three items: 3D / preview separated from graph /
+// team aggregate graph + v4 2D cluster-block layout — same structure as the workbench plugin's KnowledgeBase.tsx).
+//   · Data plane (v2 unchanged): /api/agentteams/workers/[name]/workspace-files/{tree|file-metadata|file-content}
+//     backend = Controller Docker proxy tarball, read-only (see comments in route.ts) —
+//     404 = real failure (container/workspace missing); show the server error directly.
+//   · Layout (isomorphic to plugin): left = KB file tree (four categories); right = **always-present graph card** +
+//     **separate preview card below** — clicking a node/file only updates the preview card; the graph never disappears
+//     (fixes "open preview, click back, land on blank": single mutually exclusive view → two coexisting views).
+//   · Graph: 2D cluster-block layout (v4) + 3D dual engine (3D = knowledge-graph3d.tsx, a port of the plugin
+//     Graph3D, 3d-force-graph+three; **3D by default**, preference persisted; the engine is
+//     code-split via next/dynamic ssr:false — zero three bytes in the main bundle, chunk fetched only on switching
+//     to 3D; WebGL unavailable/init failure → fallback notice + one-click back to 2D, the graph never crashes the tab).
+//   · Team aggregate graph (client-side equivalent of the plugin's fetchKbGraphMerged — dashboard
+//     has no server-side merge endpoint like the plugin's, so the client fetches each Worker's md per team and merges):
+//     nodes colored by Worker (AGENT_PALETTE, same values as plugin), id=`worker::path`,
+//     edges stay within each Worker; clicking an aggregate node opens the **target Worker's** file without switching
+//     the current Worker (same semantics as the plugin's agentOverride).
+//   · Selection memory (same as plugin kbState): worker / graphMode / team / 3D-2D
+//     persisted in localStorage; stale values fall back to defaults.
+//   · Preview: file-content read in chunks (offset/eof loop; v2 backend reaches eof within one chunk of ≤1MB)
 //
-// A5 拆分（2026-09-28，纯重构）：本文件保留主 section 组件与模块入口；
-// 实现按职责拆到 ./knowledge/ 子目录——types（类型）、shared（常量与
-// 小工具）、api（数据面抓取）、graph（assembleGraph 纯函数）、view2d
-// （2D 簇块布局纯函数族）、graph-2d（2D 图谱组件）、tree-rows（文件树行）。
+// A5 split (2026-09-28, pure refactor): this file keeps the main section component and module entry;
+// implementation is split by responsibility into ./knowledge/ — types, shared (constants and
+// small utilities), api (data-plane fetching), graph (assembleGraph pure function), view2d
+// (2D cluster-block layout pure functions), graph-2d (2D graph component), tree-rows (file tree rows).
 
 import { NativeSelect } from '@/components/ui/native-select';
 import dynamic from 'next/dynamic';
@@ -65,44 +65,45 @@ import { KnowledgeGraph } from './knowledge/graph-2d';
 import { clusterGridLayout } from './knowledge/view2d';
 import { DirRowReadOnly, FileRow, GroupLabel, TreeRow } from './knowledge/tree-rows';
 import type { GEdge, GNode, GraphData, TreeEntry } from './knowledge/types';
+import { $t } from '@/lib/i18n';
 
-// 拆分后公开面保持不变（测试与外部消费者兼容）。
+// The public surface is unchanged after the split (compatible with tests and external consumers).
 export { KnowledgeGraph } from './knowledge/graph-2d';
 export { assembleGraph } from './knowledge/graph';
 export { chipWidth, clampZoomView, clusterGridLayout, focusView, KB2D } from './knowledge/view2d';
 export type { GNode } from './knowledge/types';
 
-// 3D 引擎按需分包（评审体积顾虑的解法）：type-only import 编译期擦除零运行时；
-// ssr:false 保证 three 只在客户端 chunk 里，主 bundle 体积不变。
+// 3D engine code-split on demand (addresses the bundle-size concern from review): type-only import is erased at compile time, zero runtime;
+// ssr:false keeps three only in a client chunk, so the main bundle size is unchanged.
 const KnowledgeGraph3D = dynamic(
   () => import('@/components/dashboard/knowledge-graph3d'),
   {
     ssr: false,
     loading: () => (
       <div className="flex h-[480px] items-center justify-center text-xs text-muted-foreground">
-        3D 图谱引擎加载中…
+        {$t('components.dashboard.sections.knowledge-section.KnowledgeGraph3D.1')}
       </div>
     ),
   },
 );
 
-// ── 主 section ─────────────────────────────────────────────────────────────
+// ── Main section ─────────────────────────────────────────────────────────────
 export function KnowledgeSection() {
   const { data: workers } = useWorkers();
   const [worker, setWorker] = useState('');
-  // KB 数据面（workspace-files/{tree,file-metadata,file-content}）是
-  // QwenPaw 专属能力（端点布局按 QwenPaw workspace_files.py 实锤形状定案，
-  // 其他 runtime 404 或非约定形状 → 降级横幅/空树）。下拉只列 qwenpaw
-  // Worker，聚合图谱同源收窄（FUNC-10，2026-09-20 用户确认口径）。
+  // The KB data plane (workspace-files/{tree,file-metadata,file-content}) is
+  // a QwenPaw-only capability (endpoint layout settled from the verified shape of QwenPaw workspace_files.py;
+  // other runtimes 404 or return a non-conforming shape → fallback banner/empty tree). The dropdown lists only qwenpaw
+  // Workers, and the aggregate graph is narrowed the same way (FUNC-10, scope confirmed by user 2026-09-20).
   const kbWorkers = useMemo(
     () => (workers ?? []).filter((wd) => wd.runtime === 'qwenpaw'),
     [workers],
   );
-  // 默认 worker 漂移修复（9/16 真机 E2E 实锤）：Controller /api/v1/workers
-  // 列表顺序不稳定（k8s list 序），未手动选择时每轮轮询跟 workers[0] 走会
-  // 让整个视图静默重置换人（已展开的目录被清掉）。按任务看板同款「推导
-  // 选中、不同步状态」惯例（tasks-section effectiveProjectId）：对列表做
-  // 确定序（按名）推导默认，跨轮询稳定；用户手动选择后以选择为准。
+  // Default worker drift fix (confirmed by 9/16 real-machine E2E): Controller /api/v1/workers
+  // list order is unstable (k8s list order); following workers[0] on each poll without a manual selection
+  // silently resets the whole view to a different worker (expanded directories are cleared). Following the task board's
+  // "derive the selection, don't sync state" convention (tasks-section effectiveProjectId): impose a
+  // deterministic order (by name) to derive the default, stable across polls; a manual selection wins.
   const sortedWorkers = useMemo(
     () =>
       [...kbWorkers].sort((a, b) =>
@@ -112,8 +113,8 @@ export function KnowledgeSection() {
   );
   const effectiveWorker = worker || sortedWorkers[0]?.name || '';
 
-  // 选择记忆（插件 kbState 同款）：worker 列表落地后校验有效性再恢复
-  // （失效值回退默认推导，不闪错人）。
+  // Selection memory (same as plugin kbState): once the worker list arrives, validate then restore
+  // (stale values fall back to the derived default, so no flash of the wrong worker).
   useEffect(() => {
     if (worker || sortedWorkers.length === 0) return;
     const saved = readMem('worker');
@@ -124,11 +125,11 @@ export function KnowledgeSection() {
   }, [worker, sortedWorkers]);
   useEffect(() => { writeMem('worker', worker); }, [worker]);
 
-  // 图谱模式 / 聚合团队 / 3D-2D 偏好（持久化）
+  // Graph mode / aggregate team / 3D-2D preference (persisted)
   const [graphMode, setGraphMode] = useState<'worker' | 'merged'>(
     () => (readMem('graph-mode') === 'merged' ? 'merged' : 'worker'),
   );
-  const [kbTeam, setKbTeam] = useState(() => readMem('team')); // ''=全部团队（记忆恢复：团队选择也持久化）
+  const [kbTeam, setKbTeam] = useState(() => readMem('team')); // ''=all teams (restored from memory: team selection is persisted too)
   const [viewMode, setViewMode] = useState<'3d' | '2d'>(
     () => (readMem('view-mode') === '2d' ? '2d' : '3d'),
   );
@@ -144,7 +145,7 @@ export function KnowledgeSection() {
   const [graph, setGraph] = useState<GraphData | null>(null);
   const [mergedGraph, setMergedGraph] = useState<GraphData | null>(null);
   const [mergedLoading, setMergedLoading] = useState(false);
-  // 预览（v3：独立卡状态——{path, worker}，worker 可≠当前 Worker=聚合跨 Worker 打开）
+  // Preview (v3: separate card state — {path, worker}; worker may differ from current Worker = cross-Worker open from aggregate)
   const [preview, setPreview] = useState<{ path: string; worker: string } | null>(null);
   const [previewText, setPreviewText] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -154,9 +155,9 @@ export function KnowledgeSection() {
   const genRef = useRef(0);
   const mergedGenRef = useRef(0);
 
-  // 团队透传：worker 选择器按 team 分组（optgroup），负责人标记
-  // （loadMerged 聚合范围依赖此表，须先定义）。源=kbWorkers（qwenpaw 过滤，
-  // 见上），聚合图谱的范围随之收窄。
+  // Team pass-through: the worker selector groups by team (optgroup), with leader marking
+  // (loadMerged's aggregate scope depends on this table, so define it first). Source = kbWorkers (qwenpaw filtered,
+  // see above), so the aggregate graph's scope narrows accordingly.
   const teamGroups = useMemo(() => {
     const list: WorkerResponse[] = kbWorkers;
     const map = new Map<string, WorkerResponse[]>();
@@ -173,12 +174,12 @@ export function KnowledgeSection() {
       }));
   }, [kbWorkers]);
 
-  // 聚合团队有效值（派生——团队消失时回退全部团队，不同步 setState）。
-  // 必须先于 loadMerged 定义（其 useCallback 依赖数组在渲染期求值，
-  // const 后置声明会触发 TDZ ReferenceError）。
+  // Effective aggregate team (derived — falls back to all teams when the team disappears; no synchronous setState).
+  // Must be defined before loadMerged (its useCallback deps array is evaluated during render,
+  // and a later const declaration would trigger a TDZ ReferenceError).
   const effectiveKbTeam = kbTeam && teamGroups.some((g) => g.team === kbTeam) ? kbTeam : '';
-  // workers 列表落地前不写——首帧 teamGroups 为空，派生值必为 ''，
-  // 若此时写会覆盖掉刚恢复的合法记忆值（G5 记忆竞态）。
+  // Don't write before the workers list arrives — teamGroups is empty on the first frame, so the derived value is necessarily '',
+  // and writing then would overwrite the just-restored valid memory value (G5 memory race).
   useEffect(() => {
     if (workers == null) return;
     writeMem('team', effectiveKbTeam);
@@ -197,15 +198,15 @@ export function KnowledgeSection() {
       const { pos, size, blocks, view, sectorOf, hubs } = clusterGridLayout(ag.nodes as GNode[], pairs);
       setGraph({ nodes: ag.nodes as GNode[], edges: ag.edges, pos, size, blocks, view, sectorOf, hubs });
     } catch (err) {
-      if (gen === genRef.current) setLoadError(err instanceof Error ? err.message : '加载失败');
+      if (gen === genRef.current) setLoadError(err instanceof Error ? err.message : $t('components.dashboard.sections.knowledge-section.KnowledgeSection.1'));
     } finally {
       if (gen === genRef.current) setGraphLoading(false);
     }
   }, []);
 
-  // 团队聚合建图（客户端合并——插件 fetchKbGraphMerged 的等价物）：
-  // 范围=effectiveKbTeam 团队成员（''=全部 Worker）；总预算 240 文件、单 Worker 60；
-  // 节点 id 前缀 `worker::`，边保留各 Worker 内部（跨 Worker 无边=插件同款）。
+  // Team aggregate graph build (client-side merge — equivalent of the plugin's fetchKbGraphMerged):
+  // scope = members of effectiveKbTeam (''=all Workers); total budget 240 files, 60 per Worker;
+  // node ids prefixed `worker::`, edges stay within each Worker (no cross-Worker edges = same as plugin).
   const loadMerged = useCallback(async () => {
     const gen = ++mergedGenRef.current;
     setMergedLoading(true);
@@ -214,9 +215,9 @@ export function KnowledgeSection() {
       const scope = effectiveKbTeam
         ? teamGroups.find((g) => g.team === effectiveKbTeam)?.workers.map((wd) => wd.name) ?? []
         : sortedWorkers.map((wd) => wd.name);
-      // 单 Worker 份额=总预算均分（封顶 150、保底 30）——首 Worker 大 KB 不再
-      // 吃掉全员份额（旧版顺序扣减 60/Worker 的升级：4 Worker 仍各 60，
-      // 2 Worker 各 120，1 Worker 150）。
+      // Per-Worker share = total budget split evenly (cap 150, floor 30) — a large KB on the first Worker no longer
+      // eats everyone's share (upgrade of the old sequential 60/Worker deduction: 4 Workers still get 60 each,
+      // 2 Workers get 120 each, 1 Worker gets 150).
       const perWorker = Math.min(
         MAX_GRAPH_FILES,
         Math.max(30, Math.floor(MAX_MERGED_FILES / Math.max(1, scope.length))),
@@ -245,11 +246,11 @@ export function KnowledgeSection() {
     }
   }, [effectiveKbTeam, teamGroups, sortedWorkers]);
 
-  // 聚合范围签名（团队+成员名单）：真正变化才重拉。
-  // workers 每 ~15s 轮询换新数组（teamGroups/sortedWorkers 身份随之变），
-  // 旧版 effect 依赖身份 → 图谱周期自拉+重排（9/17 装验 G1「过一段时间
-  // 就重新加载」根因）。签名不变=跳过；手动「刷新」按钮直调 loadMerged
-  // 不经此门，不受影响。
+  // Aggregate scope signature (team + member list): refetch only on real change.
+  // workers is a new array every ~15s poll (so teamGroups/sortedWorkers identities change too);
+  // the old effect depended on identity → graph periodically refetched and re-laid out (root cause of 9/17 install check G1
+  // "reloads after a while"). Unchanged signature = skip; the manual refresh button calls loadMerged directly,
+  // bypassing this gate, so it is unaffected.
   const mergedScopeKey = useMemo(() => {
     const scope = effectiveKbTeam
       ? teamGroups.find((g) => g.team === effectiveKbTeam)?.workers.map((wd) => wd.name) ?? []
@@ -257,17 +258,17 @@ export function KnowledgeSection() {
     return `${effectiveKbTeam || '*'}::${scope.join(',')}`;
   }, [effectiveKbTeam, teamGroups, sortedWorkers]);
   const lastMergedKeyRef = useRef('');
-  // 聚合模式：切模式/切团队/范围真变 → 重拉（loadMerged 入口自带清旧图）
+  // Aggregate mode: switching mode/team or a real scope change → refetch (loadMerged clears the old graph on entry)
   useEffect(() => {
     if (graphMode !== 'merged') return;
     if (mergedScopeKey === lastMergedKeyRef.current) return;
     lastMergedKeyRef.current = mergedScopeKey;
-    // 宏任务触发（同 reload effect 模式：effect 内不同步 setState 链）
+    // Triggered via macrotask (same pattern as the reload effect: no synchronous setState chain inside effects)
     const t = setTimeout(() => { void loadMerged(); }, 0);
     return () => clearTimeout(t);
   }, [graphMode, mergedScopeKey, loadMerged]);
 
-  // 顶层文件树（四分类分组来源）+ 图谱，随 Worker 切换/刷新重载
+  // Top-level file tree (source of the four-category grouping) + graph, reloaded on Worker switch/refresh
   const reload = useCallback(async (w: string) => {
     setLoadError('');
     setTopEntries(null);
@@ -275,14 +276,14 @@ export function KnowledgeSection() {
     try {
       setTopEntries(await fetchTree(w, ''));
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : '文件树加载失败');
+      setLoadError(err instanceof Error ? err.message : $t('components.dashboard.sections.knowledge-section.KnowledgeSection.2'));
     } finally {
       setLoading(false);
     }
     void loadGraph(w);
   }, [loadGraph]);
 
-  // 延迟一个宏任务（同 B5：避免 effect 同步阶段 setState 链）
+  // Deferred by one macrotask (same as B5: avoids a setState chain in the effect's synchronous phase)
   useEffect(() => {
     if (!effectiveWorker) return;
     const t = setTimeout(() => {
@@ -300,20 +301,20 @@ export function KnowledgeSection() {
       const entries = await fetchTree(effectiveWorker, dir);
       setExpanded((m) => ({ ...m, [dir]: entries }));
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : '目录加载失败');
+      setLoadError(err instanceof Error ? err.message : $t('components.dashboard.sections.knowledge-section.KnowledgeSection.3'));
     } finally {
       setTreeDirsLoading((m) => ({ ...m, [dir]: false }));
     }
   }, [effectiveWorker]);
 
-  // 下载（对齐插件 KB 文件下载）：file-content?raw=1 原始字节 → blob → a[download]
+  // Download (aligned with plugin KB file download): file-content?raw=1 raw bytes → blob → a[download]
   const downloadFile = useCallback(async (worker: string, path: string) => {
     try {
       const qs = new URLSearchParams({ path, raw: '1' });
       const res = await fetch(`${base(worker)}/file-content?${qs.toString()}`, { cache: 'no-store' });
       if (!res.ok) {
         const j = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(j?.error || `下载失败（${res.status}）`);
+        throw new Error(j?.error || $t('components.dashboard.sections.knowledge-section.KnowledgeSection.4', res.status));
       }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -325,13 +326,13 @@ export function KnowledgeSection() {
       a.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setPreviewError(err instanceof Error ? err.message : '下载失败');
+      setPreviewError(err instanceof Error ? err.message : $t('components.dashboard.sections.knowledge-section.KnowledgeSection.5'));
     }
   }, []);
 
-  // 打开预览（v3：agentOverride=聚合模式跨 Worker 打开目标文件，
-  // **不切换当前 Worker**——插件 openFile(agentOverride) 同语义；
-  // 图谱卡保持不动，只更新预览卡）。
+  // Open preview (v3: agentOverride = aggregate mode opens the target file across Workers,
+  // **without switching the current Worker** — same semantics as plugin openFile(agentOverride);
+  // the graph card stays put, only the preview card updates).
   const openPreview = useCallback(async (path: string, agentOverride?: string) => {
     const w = agentOverride || effectiveWorker;
     setPreview({ path, worker: w });
@@ -341,13 +342,13 @@ export function KnowledgeSection() {
     try {
       setPreviewText(await fetchFullContent(w, path));
     } catch (err) {
-      setPreviewError(err instanceof Error ? err.message : '读取失败');
+      setPreviewError(err instanceof Error ? err.message : $t('components.dashboard.sections.knowledge-section.KnowledgeSection.6'));
     } finally {
       setPreviewLoading(false);
     }
   }, [effectiveWorker]);
 
-  // 四分类分组（插件同款）：档案=顶层 md / 文件=其余顶层（只列不展开）/ 日记 memory / 知识库 digest
+  // Four-category grouping (same as plugin): profile = top-level md / files = other top level (listed, not expanded) / diary memory / knowledge base digest
   const groups = useMemo(() => {
     if (topEntries === null) return null;
     const isMd = (e: TreeEntry) => e.kind === 'file' && e.name.toLowerCase().endsWith('.md');
@@ -360,7 +361,7 @@ export function KnowledgeSection() {
     };
   }, [topEntries]);
 
-  // 当前生效图（单 Agent / 聚合）
+  // Currently active graph (single Agent / aggregate)
   const currentGraph = graphMode === 'merged' ? mergedGraph : graph;
   const currentLoading = graphMode === 'merged' ? mergedLoading : graphLoading;
   const mergedScopeCount = graphMode === 'merged'
@@ -369,7 +370,7 @@ export function KnowledgeSection() {
         : sortedWorkers.length)
     : 0;
 
-  // 聚合图例（节点按 Worker 着色，插件 AGENT_PALETTE 顺序=首次出现序）
+  // Aggregate legend (nodes colored by Worker, plugin AGENT_PALETTE order = order of first appearance)
   const agentLegend = useMemo(() => {
     if (graphMode !== 'merged' || !currentGraph) return null;
     const order: string[] = [];
@@ -380,7 +381,7 @@ export function KnowledgeSection() {
     return order.map((name, i) => ({ name, color: AGENT_PALETTE[i % AGENT_PALETTE.length] }));
   }, [graphMode, currentGraph]);
 
-  // 3D 输入（插件 G3DNodeInput 同构：id/name/path/agent）
+  // 3D input (isomorphic to plugin G3DNodeInput: id/name/path/agent)
   const g3dNodes = useMemo<G3DNodeInput[]>(() => {
     if (!currentGraph) return [];
     return currentGraph.nodes.map((n) => ({
@@ -401,19 +402,19 @@ export function KnowledgeSection() {
   }, [currentGraph]);
   const colorFor3d = useCallback(
     (n: G3DNodeInput): string => {
-      // 插件 nodeColor 同序：聚合 Worker 色优先 → 分类根 → 未解析灰点
-      // → MEMORY.md 琥珀 → 普通文件靛蓝。
+      // Same order as plugin nodeColor: aggregate Worker color first → category root → unresolved gray dot
+      // → MEMORY.md amber → ordinary file indigo.
       if (agentLegend && n.agent) {
         return agentLegend.find((l) => l.name === n.agent)?.color ?? '#8c8c8c';
       }
-      if (n.virtual) return '#ff7f16'; // 分类根（QwenPaw --graph-3d-root 同值）
-      if (n.resolved === false) return '#9ca3af'; // 未解析引用灰点（不可点开）
+      if (n.virtual) return '#ff7f16'; // Category root (same value as QwenPaw --graph-3d-root)
+      if (n.resolved === false) return '#9ca3af'; // Unresolved reference gray dot (cannot be opened)
       return n.path === 'MEMORY.md' ? '#f59e0b' : '#6366f1';
     },
     [agentLegend],
   );
 
-  // 3D 选中条（节点名 + 出/入链计数——插件 {panel} 的轻量版）
+  // 3D selection bar (node name + outbound/inbound link counts — lightweight version of plugin {panel})
   const sel3d = useMemo(() => {
     if (!selectedId3d || !currentGraph) return null;
     const i = currentGraph.nodes.findIndex((n) => n.id === selectedId3d);
@@ -427,10 +428,10 @@ export function KnowledgeSection() {
     return { node: currentGraph.nodes[i], out, inn };
   }, [selectedId3d, currentGraph]);
 
-  // 3D 节点点击 → 开预览（聚合：`worker::path` 解析；单 Agent：path）
+  // 3D node click → open preview (aggregate: parse `worker::path`; single Agent: path)
   const onOpenNode3d = useCallback(
     (n: G3DNodeInput) => {
-      if (n.resolved === false) return; // 未解析灰点不可点开（插件同款）
+      if (n.resolved === false) return; // Unresolved gray dots cannot be opened (same as plugin)
       const sep = n.id.indexOf('::');
       if (graphMode === 'merged' && sep > 0) {
         void openPreview(n.id.slice(sep + 2), n.id.slice(0, sep));
@@ -444,21 +445,21 @@ export function KnowledgeSection() {
   return (
     <div className="space-y-4 p-4">
       <SectionHeader
-        title="知识库"
+        title={$t('components.dashboard.sections.knowledge-section.KnowledgeSection.7')}
         actions={
           <div className="flex items-center gap-2">
             <NativeSelect
               className="h-8 max-w-[220px] rounded-md border bg-transparent px-2 text-xs"
               value={effectiveWorker}
               onChange={(e) => setWorker(e.target.value)}
-              aria-label="选择 Worker（按团队分组）"
+              aria-label={$t('components.dashboard.sections.knowledge-section.KnowledgeSection.8')}
             >
-              {teamGroups.length === 0 && <option value="">（无 QwenPaw Worker）</option>}
+              {teamGroups.length === 0 && <option value="">{$t('components.dashboard.sections.knowledge-section.KnowledgeSection.9')}</option>}
               {teamGroups.map((g) => (
-                <optgroup key={g.team || 'ungrouped'} label={g.team || '未分组'}>
+                <optgroup key={g.team || 'ungrouped'} label={g.team || $t('components.dashboard.sections.knowledge-section.KnowledgeSection.10')}>
                   {g.workers.map((wd) => (
                     <option key={wd.name} value={wd.name}>
-                      {wd.name}{/leader/i.test(wd.role || '') ? ' · 负责人' : ''}
+                      {wd.name}{/leader/i.test(wd.role || '') ? $t('components.dashboard.sections.knowledge-section.KnowledgeSection.11') : ''}
                     </option>
                   ))}
                 </optgroup>
@@ -476,7 +477,7 @@ export function KnowledgeSection() {
               }}
             >
               <RefreshCw className={`mr-1 h-3.5 w-3.5 ${loading || graphLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
-              刷新
+              {$t('components.dashboard.sections.knowledge-section.KnowledgeSection.12')}
             </Button>
           </div>
         }
@@ -487,9 +488,9 @@ export function KnowledgeSection() {
         <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-700 dark:text-amber-400 flex items-start gap-2">
           <CircleAlert className="h-4 w-4 mt-0.5 shrink-0" />
           <div>
-            <p className="font-medium">知识库当前仅支持 QwenPaw 运行时的 Worker</p>
+            <p className="font-medium">{$t('components.dashboard.sections.knowledge-section.KnowledgeSection.13')}</p>
             <p className="text-xs opacity-80 mt-0.5">
-              数据面（workspace-files）按 QwenPaw 工作区布局实现；检测到 {workers.length} 个其他运行时 Worker（openclaw / hermes / copaw / openhuman / deepseek-harness）不在列表中。
+              {$t('components.dashboard.sections.knowledge-section.KnowledgeSection.14', workers.length)}
             </p>
           </div>
         </div>
@@ -502,7 +503,7 @@ export function KnowledgeSection() {
         </div>
       ) : (
         <>
-          {/* 图谱模式行（插件同款：当前 Agent 图谱 | 团队聚合图谱 + 聚合团队选择） */}
+          {/* Graph mode row (same as plugin: current Agent graph | team aggregate graph + aggregate team selector) */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex gap-0.5 rounded-md border border-border/60 bg-transparent p-0.5">
               <Button
@@ -511,7 +512,7 @@ export function KnowledgeSection() {
                 className="h-7 px-2 text-xs"
                 onClick={() => { setSelectedId3d(''); setGraphMode('worker'); }}
               >
-                当前 Worker 图谱
+                {$t('components.dashboard.sections.knowledge-section.KnowledgeSection.15')}
               </Button>
               <Button
                 variant={graphMode === 'merged' ? 'secondary' : 'ghost'}
@@ -520,7 +521,7 @@ export function KnowledgeSection() {
                 onClick={() => { setSelectedId3d(''); setGraphMode('merged'); }}
               >
                 <Users className="mr-1 h-3 w-3" aria-hidden="true" />
-                团队聚合图谱
+                {$t('components.dashboard.sections.knowledge-section.KnowledgeSection.16')}
               </Button>
             </div>
             {graphMode === 'merged' && teamGroups.length > 0 && (
@@ -528,47 +529,47 @@ export function KnowledgeSection() {
                 className="h-8 rounded-md border bg-transparent px-2 text-xs"
                 value={effectiveKbTeam}
                 onChange={(e) => setKbTeam(e.target.value)}
-                aria-label="聚合团队"
+                aria-label={$t('components.dashboard.sections.knowledge-section.KnowledgeSection.17')}
               >
-                <option value="">全部团队（{sortedWorkers.length} Workers）</option>
+                <option value="">{$t('components.dashboard.sections.knowledge-section.KnowledgeSection.18', sortedWorkers.length)}</option>
                 {teamGroups.map((g) => (
                   <option key={g.team} value={g.team}>
-                    {g.team}（{g.workers.length}）
+                    {$t('components.dashboard.sections.knowledge-section.KnowledgeSection.19', g.team, g.workers.length)}
                   </option>
                 ))}
               </NativeSelect>
             )}
             <span className="ml-auto text-xs text-muted-foreground">
               {graphMode === 'merged'
-                ? `聚合 ${mergedScopeCount} 个 Worker`
+                ? $t('components.dashboard.sections.knowledge-section.KnowledgeSection.20', mergedScopeCount)
                 : effectiveWorker || '—'}
             </span>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
-            {/* 左：KB 文件树（四分类，常驻——图谱不再占用此格） */}
+            {/* Left: KB file tree (four categories, always present — the graph no longer occupies this cell) */}
             <div className="rounded-md border border-border/60 p-2">
               <div className="mb-2 flex items-center gap-2">
                 <FileText className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                <span className="text-xs font-medium">知识文件</span>
+                <span className="text-xs font-medium">{$t('components.dashboard.sections.knowledge-section.KnowledgeSection.21')}</span>
                 <span className="ml-auto truncate text-xs text-muted-foreground">{effectiveWorker || '—'}</span>
               </div>
               <div className="space-y-0.5">
                 {groups === null ? (
                   <div className="flex items-center gap-2 px-1.5 py-1 text-xs text-muted-foreground">
                     <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                    加载文件树…
+                    {$t('components.dashboard.sections.knowledge-section.KnowledgeSection.22')}
                   </div>
                 ) : (
                   <>
-                    <GroupLabel text="档案" />
+                    <GroupLabel text={$t('components.dashboard.sections.knowledge-section.KnowledgeSection.23')} />
                     {groups.archive.map((e) => (
                       <FileRow key={e.path} entry={e} onFile={(p) => void openPreview(p)} />
                     ))}
                     {groups.archive.length === 0 && (
-                      <p className="px-4 py-0.5 text-xs text-muted-foreground/70">（无顶层 md）</p>
+                      <p className="px-4 py-0.5 text-xs text-muted-foreground/70">{$t('components.dashboard.sections.knowledge-section.KnowledgeSection.24')}</p>
                     )}
-                    <GroupLabel text="文件" />
+                    <GroupLabel text={$t('components.dashboard.sections.knowledge-section.KnowledgeSection.25')} />
                     {groups.files.map((e) => (
                       <FileRow key={e.path} entry={e} onFile={(p) => void openPreview(p)} />
                     ))}
@@ -576,7 +577,7 @@ export function KnowledgeSection() {
                       <DirRowReadOnly key={e.path} entry={e} />
                     ))}
                     {groups.files.length === 0 && groups.topDirs.length === 0 && (
-                      <p className="px-4 py-0.5 text-xs text-muted-foreground/70">（无）</p>
+                      <p className="px-4 py-0.5 text-xs text-muted-foreground/70">{$t('components.dashboard.sections.knowledge-section.KnowledgeSection.26')}</p>
                     )}
                     {(['memory', 'digest'] as const).map((d) => {
                       const root = d === 'memory' ? groups.memory : groups.digest;
@@ -585,7 +586,7 @@ export function KnowledgeSection() {
                       const open = !!entries;
                       return (
                         <div key={root.path}>
-                          <GroupLabel text={d === 'memory' ? '日记 memory' : '知识库 digest'} />
+                          <GroupLabel text={d === 'memory' ? $t('components.dashboard.sections.knowledge-section.KnowledgeSection.27') : $t('components.dashboard.sections.knowledge-section.KnowledgeSection.28')} />
                           <button
                             type="button"
                             className="flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-xs hover:bg-accent"
@@ -613,16 +614,16 @@ export function KnowledgeSection() {
               </div>
             </div>
 
-            {/* 右：图谱卡（常驻）+ 预览卡（独立下置） */}
+            {/* Right: graph card (always present) + preview card (separate, below) */}
             <div className="min-w-0 space-y-4">
-              {/* 图谱卡 */}
+              {/* Graph card */}
               <div className="rounded-md border border-border/60">
                 <div className="flex flex-wrap items-center gap-2 border-b border-border/60 px-3 py-2">
                   <Network className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                  <span className="text-xs font-medium">知识图谱（wikilink 引用网络）</span>
+                  <span className="text-xs font-medium">{$t('components.dashboard.sections.knowledge-section.KnowledgeSection.29')}</span>
                   {currentGraph && (
                     <span className="text-xs text-muted-foreground">
-                      {currentGraph.nodes.length} 节点 · {currentGraph.edges.length} 边
+                      {$t('components.dashboard.sections.knowledge-section.KnowledgeSection.30', currentGraph.nodes.length, currentGraph.edges.length)}
                     </span>
                   )}
                   {agentLegend ? (
@@ -635,7 +636,7 @@ export function KnowledgeSection() {
                       ))}
                     </span>
                   ) : (
-                    <span className="text-xs text-muted-foreground">→ 引用方向</span>
+                    <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.knowledge-section.KnowledgeSection.31')}</span>
                   )}
                   <div className="ml-auto flex items-center gap-1">
                     <div className="flex gap-0.5 rounded-md border border-border/60 p-0.5">
@@ -664,7 +665,7 @@ export function KnowledgeSection() {
                       className="h-7 px-2 text-xs"
                       onClick={() => setGraphVisible((v) => !v)}
                     >
-                      {graphVisible ? '收起' : '展开'}
+                      {graphVisible ? $t('components.dashboard.sections.knowledge-section.KnowledgeSection.32') : $t('components.dashboard.sections.knowledge-section.KnowledgeSection.33')}
                     </Button>
                   </div>
                 </div>
@@ -674,12 +675,12 @@ export function KnowledgeSection() {
                       <div className="flex h-[280px] items-center justify-center gap-2 text-xs text-muted-foreground">
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                         {graphMode === 'merged'
-                          ? `构建团队聚合图谱（${mergedScopeCount} 个 Worker，抓取 ≤${MAX_MERGED_FILES} 个 md 文件）…`
-                          : `构建 wikilink 图谱（抓取 ≤${MAX_GRAPH_FILES} 个 md 文件）…`}
+                          ? $t('components.dashboard.sections.knowledge-section.KnowledgeSection.34', mergedScopeCount, MAX_MERGED_FILES)
+                          : $t('components.dashboard.sections.knowledge-section.KnowledgeSection.35', MAX_GRAPH_FILES)}
                       </div>
                     ) : !currentGraph || currentGraph.nodes.length === 0 ? (
                       <div className="flex h-[280px] items-center justify-center text-xs text-muted-foreground">
-                        {graphMode === 'merged' ? '团队内暂无知识库文件' : '点「刷新」加载图谱'}
+                        {graphMode === 'merged' ? $t('components.dashboard.sections.knowledge-section.KnowledgeSection.36') : $t('components.dashboard.sections.knowledge-section.KnowledgeSection.37')}
                       </div>
                     ) : viewMode === '3d' ? (
                       <>
@@ -696,12 +697,12 @@ export function KnowledgeSection() {
                         />
                         {sel3d && (
                           <div className="mt-1 px-1 text-xs text-muted-foreground">
-                            选中：<span className="font-medium text-foreground">{sel3d.node.label}</span>
+                            {$t('components.dashboard.sections.knowledge-section.KnowledgeSection.38')}<span className="font-medium text-foreground">{sel3d.node.label}</span>
                             {sel3d.node.agent && (
                               <span className="ml-1 font-mono text-xs">{sel3d.node.agent}</span>
                             )}
-                            <span className="ml-2">出链 {sel3d.out} · 入链 {sel3d.inn}</span>
-                            <span className="ml-2">点节点打开预览 · 点空白取消选中</span>
+                            <span className="ml-2">{$t('components.dashboard.sections.knowledge-section.KnowledgeSection.39', sel3d.out, sel3d.inn)}</span>
+                            <span className="ml-2">{$t('components.dashboard.sections.knowledge-section.KnowledgeSection.40')}</span>
                           </div>
                         )}
                       </>
@@ -717,7 +718,7 @@ export function KnowledgeSection() {
                           sectorOf={currentGraph.sectorOf}
                           hubs={currentGraph.hubs}
                           onSelect={(p, agent) => {
-                            // 分类根/未解析灰点不可点开（与 3D 守卫同款）。
+                            // Category roots/unresolved gray dots cannot be opened (same guard as 3D).
                             if (p.startsWith('virtual:')) return;
                             const nd = currentGraph.nodes.find((x) => x.path === p);
                             if (nd?.resolved === false) return;
@@ -731,11 +732,11 @@ export function KnowledgeSection() {
                 )}
               </div>
 
-              {/* 预览卡（独立——图谱卡永不消失；点节点/文件只更新此卡） */}
+              {/* Preview card (separate — graph card never disappears; clicking a node/file only updates this card) */}
               <div className="flex min-h-[140px] flex-col rounded-md border border-border/60">
                 <div className="flex items-center gap-2 border-b border-border/60 px-3 py-2">
                   <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  <span className="truncate text-xs font-medium">{preview ? preview.path : '预览'}</span>
+                  <span className="truncate text-xs font-medium">{preview ? preview.path : $t('components.dashboard.sections.knowledge-section.KnowledgeSection.41')}</span>
                   {preview && preview.worker !== effectiveWorker && (
                     <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                       {preview.worker}
@@ -749,19 +750,19 @@ export function KnowledgeSection() {
                       onClick={() => void downloadFile(preview.worker, preview.path)}
                     >
                       <Download className="mr-1 h-3 w-3" aria-hidden="true" />
-                      下载
+                      {$t('components.dashboard.sections.knowledge-section.KnowledgeSection.42')}
                     </Button>
                   )}
                 </div>
                 <div className="max-h-[560px] flex-1 overflow-auto p-4">
                   {!preview ? (
                     <p className="py-6 text-center text-xs text-muted-foreground">
-                      点击左侧文件查看内容，或点图谱节点直接打开（预览与图谱相互独立）
+                      {$t('components.dashboard.sections.knowledge-section.KnowledgeSection.43')}
                     </p>
                   ) : previewLoading ? (
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                      读取中（分块 ≤{MAX_CHUNKS * CHUNK / 1024}KB）…
+                      {$t('components.dashboard.sections.knowledge-section.KnowledgeSection.44', MAX_CHUNKS * CHUNK / 1024)}
                     </div>
                   ) : previewError ? (
                     <p className="text-xs text-red-600">{previewError}</p>
@@ -772,7 +773,7 @@ export function KnowledgeSection() {
                       <pre className="whitespace-pre-wrap text-xs">{previewText}</pre>
                     )
                   ) : (
-                    <p className="py-4 text-center text-xs text-muted-foreground">（空文件）</p>
+                    <p className="py-4 text-center text-xs text-muted-foreground">{$t('components.dashboard.sections.knowledge-section.KnowledgeSection.45')}</p>
                   )}
                 </div>
               </div>

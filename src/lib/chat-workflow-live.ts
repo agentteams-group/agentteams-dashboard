@@ -1,16 +1,16 @@
 /**
- * 聊天工作流卡片 live 刷新（第 11 轮，装验反馈 9/18「聊天工作流卡片 live 刷新要」）。
+ * Live refresh for chat workflow cards (round 11, install-verification feedback 9/18 "chat workflow cards need live refresh").
  *
- * 背景（数据链实锤）：
- *   · workerflow 卡（payload.type === 'workerflow'，runId=run-xxxx）= 子代理
- *     fan-out，运行时靠 m.replace 逐版本编辑同一 Matrix 事件——聊天消息管线
- *     （formatMatrixEvents / mergeTimelineEvents）已聚合 m.replace → 本体已 live。
- *   · 项目工作流卡（runId=项目 id）= 一次性发布的快照：任务推进只发生在
- *     controller 侧（/api/v1/projects/{id}/workflow），无人再编辑卡片 → 恒旧。
+ * Background (confirmed along the data chain):
+ *   · workerflow card (payload.type === 'workerflow', runId=run-xxxx) = subagent
+ *     fan-out; at runtime the same Matrix event is edited version by version via m.replace: the chat message pipeline
+ *     (formatMatrixEvents / mergeTimelineEvents) already aggregates m.replace → the body is already live.
+ *   · project workflow card (runId=project id) = a one-time published snapshot: task progress happens only on the
+ *     controller side (/api/v1/projects/{id}/workflow), nobody edits the card again → forever stale.
  *
- * 本模块 = 正源 overlay：把 controller 项目 workflow（与任务看板同一数据源
- * useProjectWorkflow 的 getProjectWorkflow）映射成卡片展示模型，15s 轮询。
- * runId 不是项目（404/409/400）→ 停探，卡片永久回退快照（无 UI 噪音）。
+ * This module = authoritative overlay: maps the controller project workflow (same data source as the task board,
+ * useProjectWorkflow's getProjectWorkflow) to the card display model, polling every 15s.
+ * runId is not a project (404/409/400) → stop probing, card permanently falls back to the snapshot (no UI noise).
  */
 
 import { ApiError } from '@/lib/api-error';
@@ -20,25 +20,25 @@ import type { WorkflowItem } from '@/lib/a2ui/workflow';
 export interface ChatWorkflowLive {
   status?: string;
   title?: string;
-  /** 项目 id（接力卡 F1.2：跳转任务中心项目详情用）。 */
+  /** Project id (relay card F1.2: for jumping to the project detail in the task center). */
   projectId?: string;
-  /** 项目来源房间（F3.3：放行控制需要房间状态事件载体）。 */
+  /** Project source room (F3.3: release control needs a room state event carrier). */
   sourceRoomId?: string;
   steps: WorkflowItem[];
   subagents: WorkflowItem[];
 }
 
-/** WorkflowResponse → 卡片 overlay。steps=workflow nodes（status 已归一化，
- * 与任务看板同一口径）；每个 step 附带 assignedTo（node.assignee）、
- * dependsOn（edges 反推的上游显示名，串行链语义）、summary（tasks_detail
- * 按 task_id 对齐）；workers=tasks_detail.assigned_to 去重（稳定顺序）。
- * 恒返回（status 为必返回字段）——planning 等无 DAG 项目=纯状态 overlay，
- * 空 steps/subagents 由卡片逐字段回退快照。查询未成功（含 404 停探）才回退快照。 */
+/** WorkflowResponse → card overlay. steps = workflow nodes (status already normalized,
+ * same basis as the task board); each step carries assignedTo (node.assignee),
+ * dependsOn (upstream display names inferred from edges, serial-chain semantics), summary (tasks_detail
+ * aligned by task_id); workers = deduped tasks_detail.assigned_to (stable order).
+ * Always returns (status is a required field): projects without a DAG such as planning = pure status overlay,
+ * and the card falls back to the snapshot field by field for empty steps/subagents. Only an unsuccessful query (including 404 stop) falls back to the snapshot. */
 export function workflowLiveFromProject(wf: WorkflowResponse): ChatWorkflowLive {
   const nodes = wf.nodes ?? [];
-  // id → 显示名：依赖边存的是 node id，渲染用名字更可读。
+  // id → display name: dependency edges store node ids; names are more readable when rendered.
   const nameById = new Map(nodes.map((n) => [n.id, n.name] as const));
-  // node id → 上游显示名列表（按 edges 顺序去重 → 串行链/并行兄弟可辨）。
+  // node id → list of upstream display names (deduped in edges order → serial chain / parallel siblings distinguishable).
   const depsByNodeId = new Map<string, string[]>();
   for (const e of wf.edges ?? []) {
     const list = depsByNodeId.get(e.target) ?? [];
@@ -46,7 +46,7 @@ export function workflowLiveFromProject(wf: WorkflowResponse): ChatWorkflowLive 
     if (!list.includes(upstream)) list.push(upstream);
     depsByNodeId.set(e.target, list);
   }
-  // 任务摘要/工件按 task_id === node.id 对齐（对不上的节点静默省略）。
+  // Task summaries/artifacts aligned by task_id === node.id (unmatched nodes are silently omitted).
   const summaryByTaskId = new Map<string, string>();
   const deliverableCountByTaskId = new Map<string, number>();
   const resultPathByTaskId = new Map<string, string>();
@@ -93,8 +93,8 @@ export function workflowLiveFromProject(wf: WorkflowResponse): ChatWorkflowLive 
   };
 }
 
-/** runId 不是项目（404 无此项目 / 409 跨团队歧义 / 400 非法 id）→ 停探。
- * 5xx / 网络错误 = 暂时性 → 继续轮询（refetchInterval 由调用方按此决定）。 */
+/** runId is not a project (404 no such project / 409 cross-team ambiguity / 400 invalid id) → stop probing.
+ * 5xx / network errors = transient → keep polling (the caller decides refetchInterval from this). */
 export function isProjectMiss(err: unknown): boolean {
   return (
     err instanceof ApiError && (err.status === 404 || err.status === 409 || err.status === 400)

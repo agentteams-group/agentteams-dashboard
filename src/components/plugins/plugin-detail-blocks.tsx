@@ -5,6 +5,7 @@ import { usePluginDetailBlocks } from '@/lib/plugins/extension-store';
 import { usePluginRegistry } from '@/lib/plugins/registry';
 import type { DetailBlockProps, DetailEntityKind } from '@/lib/plugins/types';
 import { PluginErrorBoundary } from './plugin-error-boundary';
+import { $t } from '@/lib/i18n';
 
 /**
  * Extension point host: detail panel blocks.
@@ -38,7 +39,7 @@ export function PluginDetailBlocks({
               pluginName={records[pluginId]?.manifest.name}
               variant="inline"
             >
-              <Suspense fallback={<p className="text-xs text-muted-foreground">加载中…</p>}>
+              <Suspense fallback={<p className="text-xs text-muted-foreground">{$t('components.plugins.plugin-detail-blocks.PluginDetailBlocks.1')}</p>}>
                 <Block entity={data} />
               </Suspense>
             </PluginErrorBoundary>

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { matrixApi } from './matrix-api';
 import { formatErrorMessage } from './api-error';
+import { $t } from '@/lib/i18n';
 
 interface MatrixState {
   // Connection
@@ -65,7 +66,7 @@ export const useMatrixStore = create<MatrixState>()(
           });
           return true;
         } catch (err) {
-          const message = formatErrorMessage(err, 'Login failed');
+          const message = formatErrorMessage(err, $t('lib.matrix-store.useMatrixStore.1'));
           set({
             isLoggingIn: false,
             loginError: message,

@@ -1,6 +1,7 @@
 // POST /api/matrix/rooms/[roomId]/upload - Upload media to Matrix homeserver
 import { NextRequest, NextResponse } from 'next/server';
 import { getMatrixHomeserver, getAccessToken } from '../../../proxy-helper';
+import { $t } from '@/lib/i18n';
 
 export async function POST(
   request: NextRequest,
@@ -16,7 +17,7 @@ export async function POST(
     const file = formData.get('file') as File | null;
 
     if (!file) {
-      return NextResponse.json({ error: 'Missing file' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.matrix.rooms.roomId.upload.route.POST.1') }, { status: 400 });
     }
 
     // Matrix media upload expects the raw file bytes as the request body with
@@ -45,7 +46,7 @@ export async function POST(
       clearTimeout(timeout);
     }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.matrix.rooms.roomId.upload.route.POST.2');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

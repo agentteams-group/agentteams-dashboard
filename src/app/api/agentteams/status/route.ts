@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getControllerUrl, proxyToAgentTeams } from '../proxy-helper';
 
-// GET /api/agentteams/status - Controller 依赖健康检查
-// 用于 Kubernetes readinessProbe，探测后端 Controller 是否可达。
+// GET /api/agentteams/status - Controller dependency health check
+// Used by the Kubernetes readinessProbe to probe whether the backend Controller is reachable.
 export async function GET(request: NextRequest) {
   const controllerUrl = getControllerUrl(request);
   const res = await proxyToAgentTeams(request, controllerUrl, '/healthz', { forwardBody: false });

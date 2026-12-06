@@ -1,3 +1,4 @@
+import { $t } from '@/lib/i18n';
 // Runtime surface (member-config) contract + form helpers.
 //
 // Ported 1:1 from the workbench plugin (`lib/surfaceForm.ts` /
@@ -207,7 +208,7 @@ export function isSensitiveUnchanged(field: SurfaceField, draftValue: unknown): 
 
 export function formatFieldValue(field: SurfaceField, value: unknown): string {
   if (value === undefined || value === null) return '—';
-  if (field.type === 'boolean' || field.type === 'bool') return value ? '是' : '否';
+  if (field.type === 'boolean' || field.type === 'bool') return value ? $t('lib.runtime-surface.formatFieldValue.1') : $t('lib.runtime-surface.formatFieldValue.2');
   if (field.type === 'secret') return value === '' ? '' : '••••';
   if (Array.isArray(value)) return value.join(', ');
   if (typeof value === 'object') return JSON.stringify(value);

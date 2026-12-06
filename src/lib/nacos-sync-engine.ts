@@ -2,6 +2,7 @@ import { createMinioClient } from '@/lib/minio-client';
 import { getNacosConfig } from '@/lib/skill-center-config';
 import { fetchNacosSkillZip, cacheSkillContent, getNacosAccessToken } from '@/lib/nacos-fetcher';
 import { unzipSync } from 'fflate';
+import { $t } from '@/lib/i18n';
 
 export interface SyncEvent {
   type: 'skill-updated' | 'skill-unchanged' | 'skill-failed' | 'full-sync-start' | 'full-sync-end' | 'error';
@@ -41,14 +42,14 @@ class NacosSyncEngine {
     if (cached === nacosVersion) {
       this.emit({
         type: 'skill-unchanged', skillName, version: nacosVersion,
-        timestamp: Date.now(), message: `技能 "${skillName}" 无更新`,
+        timestamp: Date.now(), message: $t('lib.nacos-sync-engine.syncSkill.1', skillName),
       });
       return false;
     }
 
     try {
       const config = await getNacosConfig();
-      if (!config) throw new Error('Nacos 未配置');
+      if (!config) throw new Error($t('lib.nacos-sync-engine.syncSkill.2'));
 
       const result = await fetchNacosSkillZip(skillName, config);
 
@@ -67,14 +68,14 @@ class NacosSyncEngine {
 
       this.emit({
         type: 'skill-updated', skillName, version: nacosVersion,
-        timestamp: Date.now(), message: `技能 "${skillName}" 已更新到 ${nacosVersion}`,
+        timestamp: Date.now(), message: $t('lib.nacos-sync-engine.syncSkill.3', skillName, nacosVersion),
       });
       return true;
     } catch (err) {
       this.emit({
         type: 'skill-failed', skillName, version: nacosVersion,
         timestamp: Date.now(),
-        message: `技能 "${skillName}" 同步失败: ${err instanceof Error ? err.message : 'unknown'}`,
+        message: $t('lib.nacos-sync-engine.syncSkill.4', skillName, err instanceof Error ? err.message : 'unknown'),
       });
       throw err;
     }
@@ -84,19 +85,19 @@ class NacosSyncEngine {
   async fullSync(): Promise<{ downloaded: number; skipped: number; failed: number }> {
     this.emit({
       type: 'full-sync-start', timestamp: Date.now(),
-      message: '开始全量同步',
+      message: $t('lib.nacos-sync-engine.fullSync.1'),
     });
 
     const config = await getNacosConfig();
     if (!config) {
-      this.emit({ type: 'error', timestamp: Date.now(), message: 'Nacos 未配置' });
-      throw new Error('Nacos 未配置');
+      this.emit({ type: 'error', timestamp: Date.now(), message: $t('lib.nacos-sync-engine.fullSync.2') });
+      throw new Error($t('lib.nacos-sync-engine.fullSync.3'));
     }
 
     // Use syncNacosSkills from storage to get metadata, or do a direct API call
     const protocol = config.protocol || 'https';
     const urlMatch = config.registryUrl.match(/^nacos:\/\/([^/]+)\/(.+)$/);
-    if (!urlMatch) throw new Error('Nacos URL 格式无效');
+    if (!urlMatch) throw new Error($t('lib.nacos-sync-engine.fullSync.4'));
     const [, hostPort, namespace] = urlMatch;
     const apiBase = `${protocol}://${hostPort}`;
 
@@ -112,7 +113,7 @@ class NacosSyncEngine {
       signal: AbortSignal.timeout(15000),
     });
 
-    if (!listRes.ok) throw new Error(`获取技能列表失败: HTTP ${listRes.status}`);
+    if (!listRes.ok) throw new Error($t('lib.nacos-sync-engine.fullSync.5', listRes.status));
 
     const listData = await listRes.json() as {
       code?: number;
@@ -149,7 +150,7 @@ class NacosSyncEngine {
 
     this.emit({
       type: 'full-sync-end', timestamp: Date.now(),
-      message: `全量同步完成`,
+      message: $t('lib.nacos-sync-engine.fullSync.6'),
       synced: downloaded, skipped, failed,
     });
 

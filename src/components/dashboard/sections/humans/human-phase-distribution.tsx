@@ -2,11 +2,12 @@
 
 import { UserCheck } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
+import { $t } from '@/lib/i18n';
 
 const PHASE_TILES = [
-  { key: 'Active', label: '活跃', color: 'text-green-500' },
-  { key: 'Pending', label: '等待中', color: 'text-yellow-500' },
-  { key: 'Failed', label: '失败', color: 'text-red-500' },
+  { key: 'Active', get label() { return $t('components.dashboard.sections.humans.human-phase-distribution.PHASE_TILES.1'); }, color: 'text-green-500' },
+  { key: 'Pending', get label() { return $t('components.dashboard.sections.humans.human-phase-distribution.PHASE_TILES.2'); }, color: 'text-yellow-500' },
+  { key: 'Failed', get label() { return $t('components.dashboard.sections.humans.human-phase-distribution.PHASE_TILES.3'); }, color: 'text-red-500' },
 ] as const;
 
 export function PhaseDistribution({ stats }: { stats: Record<string, number> }) {

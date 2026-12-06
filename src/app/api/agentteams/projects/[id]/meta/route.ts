@@ -6,11 +6,11 @@ export const dynamic = 'force-dynamic';
 // GET/PUT /api/agentteams/projects/{id}/meta
 //
 // Proxies the controller's project meta.json endpoint (project_handler.go):
-//   GET 200 = meta.json 原文（不重排）+ ETag 响应头（透传给浏览器）
-//   PUT 必带 If-Match（缺失 → 428；不匹配 → 409 {"code":"conflict"}），
-//       200 → 新内容 ETag
-// 405（老 Controller 路由未部署）/ 404 / 409 均原样透传，前端据此隐藏
-// 入口或提示冲突。
+//   GET 200 = raw meta.json (not reordered) + ETag response header (passed through to the browser)
+//   PUT requires If-Match (missing → 428; mismatch → 409 {"code":"conflict"}),
+//       200 → ETag of the new content
+// 405 (route not deployed on old Controller) / 404 / 409 all pass through as is; the frontend uses them to hide
+// the entry or notify of a conflict.
 
 const pathFor = (id: string) => `/api/v1/projects/${encodeURIComponent(id)}/meta`;
 
@@ -21,7 +21,7 @@ export async function GET(
   const { id } = await params;
   return proxyToAgentTeams(request, getControllerUrl(request), pathFor(id), {
     forwardBody: false,
-    // ETag 是编辑器的并发写基线（If-Match），必须原样回到浏览器。
+    // ETag is the editor's concurrent-write baseline (If-Match) and must reach the browser unchanged.
     passthroughHeaders: ['etag'],
   });
 }

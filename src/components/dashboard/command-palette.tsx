@@ -17,6 +17,7 @@ import { readDrafts } from './sections/loops-section';
 import { shortUserId } from './sections/chat/format';
 import { highlightSnippet, searchableBody } from '@/lib/matrix-search';
 import { auditHash, hashForSection, loopHash, platformAssistantSettingsHash, roomHash, tasksHash } from '@/lib/nav-hash';
+import { $t, getLocale } from '@/lib/i18n';
 
 export interface SearchResult {
   entity:
@@ -32,8 +33,8 @@ export interface SearchResult {
     | 'room'
     | 'message'
     /**
-     * 跨房间消息检索的状态行（能力缺失 / 请求失败）。它不是命中，面板按纯文本
-     * 渲染、不可点开：把「搜不了」和「没有」混进同一类结果正是 B-1 要防的事。
+     * Status row for cross-room message search (capability missing / request failed). Not a hit; the panel renders it as plain text,
+     * not clickable: mixing "can't search" with "nothing found" in one result class is exactly what B-1 guards against.
      */
     | 'message-notice'
     | 'audit-event'
@@ -45,31 +46,31 @@ export interface SearchResult {
   /** Set for room hits: the palette deep-links straight into the room. */
   roomId?: string;
   /**
-   * 带参数的分层深链（含 leading '#'）。比 `section` 精细：任务/项目会选中
-   * 所属项目，循环会选中那条循环，审计事件会把实体类型筛选切过去。
-   * 导航仍然只写 hash，由 `use-active-section` 的 hashchange 解析（C-1 同一约定）。
+   * Parameterized layered deep link (with leading '#'). Finer than `section`: tasks/projects select
+   * their project, loops select that loop, audit events switch the entity type filter.
+   * Navigation still only writes the hash, parsed by `use-active-section`'s hashchange (same convention as C-1).
    */
   hash?: string;
 }
 
 const ENTITY_LABELS = {
-  task: '任务',
-  project: '项目',
-  loop: '自动化',
-  skill: '技能',
-  tool: '工具',
+  get task() { return $t('components.dashboard.command-palette.ENTITY_LABELS.1'); },
+  get project() { return $t('components.dashboard.command-palette.ENTITY_LABELS.2'); },
+  get loop() { return $t('components.dashboard.command-palette.ENTITY_LABELS.3'); },
+  get skill() { return $t('components.dashboard.command-palette.ENTITY_LABELS.4'); },
+  get tool() { return $t('components.dashboard.command-palette.ENTITY_LABELS.5'); },
   worker: 'Agent',
-  team: '团队',
+  get team() { return $t('components.dashboard.command-palette.ENTITY_LABELS.6'); },
   manager: 'Agent',
-  human: '用户',
-  room: '房间',
-  message: '消息',
-  'message-notice': '消息检索',
-  'audit-event': '审计事件',
-  section: '页面',
+  get human() { return $t('components.dashboard.command-palette.ENTITY_LABELS.7'); },
+  get room() { return $t('components.dashboard.command-palette.ENTITY_LABELS.8'); },
+  get message() { return $t('components.dashboard.command-palette.ENTITY_LABELS.9'); },
+  get 'message-notice'() { return $t('components.dashboard.command-palette.ENTITY_LABELS.10'); },
+  get 'audit-event'() { return $t('components.dashboard.command-palette.ENTITY_LABELS.11'); },
+  get section() { return $t('components.dashboard.command-palette.ENTITY_LABELS.12'); },
 } as const;
 
-/** 同等匹配度时，优先展示页面，再展示资源。 */
+/** At equal match score, show pages before resources. */
 const PALETTE_ORDER = [
   'section',
   'task',
@@ -97,10 +98,10 @@ function resourceSearchHash(section: 'skills' | 'tools', name: string) {
 }
 
 /**
- * 消息检索的状态行（服务端不支持 / 请求失败）。
+ * Status row for message search (unsupported by server / request failed).
  *
- * 借 SearchResult 的壳只是为了走同一条渲染与截断路径；`entity` 是
- * `message-notice`，面板把它渲染成没有按钮的说明文本，不参与键盘序号。
+ * Borrows the SearchResult shell only to go through the same render and truncation path; `entity` is
+ * `message-notice`, which the panel renders as button-less explanatory text, excluded from keyboard indexing.
  */
 function messageNotice(text: string): SearchResult {
   return { entity: 'message-notice', name: text, subtitle: '', phase: '', section: 'chat' };
@@ -122,27 +123,27 @@ export function useGlobalSearch(
   const sections = useMemo(() => sectionItems.flatMap(item => {
     const nav = navItems.find(nav => nav.id === item.id);
     if (nav && !isNavItemVisible(nav, mode, taskBoardVisible, userLevel)) return [];
-    const group = workspaceMenuFor(item.id)?.label ?? '设置';
+    const group = workspaceMenuFor(item.id)?.label ?? $t('components.dashboard.command-palette.useGlobalSearch.1');
     return [{
       entity: 'section' as const,
-      name: item.id === 'chat' ? 'AgentTeams助手' : item.label,
+      name: item.id === 'chat' ? $t('components.dashboard.command-palette.useGlobalSearch.2') : item.label,
       subtitle: group,
       phase: group,
       section: item.id,
     }];
   }), [mode, taskBoardVisible, userLevel]);
-  // 四类新实体（方案 v3 C-2）：只在面板开着时拉，并且关掉轮询——
-  // 顶栏不该为搜索常驻一个 8s/15s 的后台拉取（看板与审计页自己会拉，
-  // 共同一个 queryKey，面板只是提前读一眼缓存）。
+  // Four new entity types (plan v3 C-2): fetched only while the panel is open, with polling off —
+  // the top bar shouldn't keep an 8s/15s background fetch just for search (board and audit pages fetch their own
+  // with the same queryKey; the panel just peeks at the cache early).
   const enabled = options.enabled !== false && q.length > 0;
   const board = useMergedTaskBoard({ enabled, refetchInterval: false });
   const taskIndex = useTaskIndex({ enabled: enabled && taskBoardVisible, refetchInterval: false });
   const skills = useSkills(query.trim() || undefined, null, 1, 5, { enabled });
   const tools = useMcpServers({ enabled });
   const audit = useAuditEvents({ limit: 100 }, { enabled, refetchInterval: false });
-  // 跨房间消息（方案 v3 B-1 的延伸）：只在面板开着、词够长时打 /search（长度门在 hook 里）。
+  // Cross-room messages (extension of plan v3 B-1): hit /search only while the panel is open and the term is long enough (length gate in the hook).
   const messages = useMatrixMessageSearch(query, { enabled });
-  // 循环只存在本地草案里（发布前服务端没有循环列表），面板开一次重读一次。
+  // Loops exist only in local drafts (no server-side loop list before publishing); re-read once per panel open.
   const loopDrafts = useMemo(() => (enabled ? readDrafts() : []), [enabled]);
 
   return useMemo(() => {
@@ -153,9 +154,9 @@ export function useGlobalSearch(
     sections.forEach(hit => {
       if (hit.name.toLowerCase().includes(q)
         || workspaceMenus.some(menu => menu.id === hit.section && menu.label.toLowerCase().includes(q))
-        || (hit.section === 'chat' && 'at助手'.includes(q))
-        || (hit.section === 'skills' && '技能管理'.includes(q))
-        || (hit.section === 'tools' && 'mcp 工具'.includes(q))) results.push(hit);
+        || (hit.section === 'chat' && $t('components.dashboard.command-palette.useGlobalSearch.3').includes(q))
+        || (hit.section === 'skills' && $t('components.dashboard.command-palette.useGlobalSearch.4').includes(q))
+        || (hit.section === 'tools' && $t('components.dashboard.command-palette.useGlobalSearch.5').includes(q))) results.push(hit);
     });
 
     for (const skill of skills.data?.skills ?? []) {
@@ -177,18 +178,18 @@ export function useGlobalSearch(
           entity: 'room',
           name,
           subtitle: meta.lastMessagePreview || roomId,
-          phase: meta.unreadCount ? `${meta.unreadCount} 未读` : '房间',
+          phase: meta.unreadCount ? $t('components.dashboard.command-palette.useGlobalSearch.6', meta.unreadCount) : $t('components.dashboard.command-palette.useGlobalSearch.7'),
           section: 'chat',
           roomId,
         });
       }
     });
 
-    // 跨房间消息（B-1 延伸）：标题用命中正文片段，副标题带所属房间名。
-    // 房间名沿用上面 `room` 实体的同一取法（roomMeta.roomName），拿不到退回 room_id。
+    // Cross-room messages (B-1 extension): title is the matched body snippet, subtitle includes the room name.
+    // Room name is obtained as for the `room` entity above (roomMeta.roomName), falling back to room_id.
     const term = query.trim();
     (messages.data?.hits ?? []).forEach((hit) => {
-      // /search 返回的事件自带 room_id；没有它就定位不到会话，宁可不给这条结果。
+      // Events returned by /search carry room_id; without it the conversation can't be located, so rather omit the result.
       const roomId = hit.event.room_id;
       if (!roomId) return;
       const body = searchableBody(hit.event);
@@ -199,20 +200,20 @@ export function useGlobalSearch(
         entity: 'message',
         name: snippet ? `${snippet.before}${snippet.match}${snippet.after}` : body,
         subtitle: `${meta?.roomName || roomId} · ${shortUserId(hit.event.sender)}`,
-        phase: '消息',
+        phase: $t('components.dashboard.command-palette.useGlobalSearch.8'),
         section: 'chat',
         roomId,
-        // 深链到那个会话并带上词（D）：会话侧读到 q 就自动开搜索条并预填。
+        // Deep link to that conversation with the term (D): the chat side opens the search bar prefilled when it reads q.
         hash: `${roomHash(roomId)}?q=${encodeURIComponent(term)}`,
       });
     });
 
-    // 降级必须可见（B-1 硬要求）：服务端没有全文索引、或者请求挂了，都要把
-    // 「搜不了」明写出来——这种情况下绝不能只渲染成「没有匹配的消息」。
+    // Degradation must be visible (B-1 hard requirement): if the server has no full-text index or the request failed,
+    // state "can't search" explicitly — never render it as just "no matching messages".
     if (messages.data?.unsupported === true) {
-      results.push(messageNotice(`该服务端不支持内容检索${messages.data.reason ? `（${messages.data.reason}）` : ''}`));
+      results.push(messageNotice($t('components.dashboard.command-palette.useGlobalSearch.10', messages.data.reason ? $t('components.dashboard.command-palette.useGlobalSearch.9', messages.data.reason) : '')));
     } else if (messages.isError) {
-      results.push(messageNotice('消息检索失败'));
+      results.push(messageNotice($t('components.dashboard.command-palette.useGlobalSearch.11')));
     }
 
     const indexedTasks = taskBoardVisible ? mergeMainTaskIndex(board.tasks, taskIndex.data?.tasks ?? []) : [];
@@ -225,7 +226,7 @@ export function useGlobalSearch(
         results.push({
           entity: 'task',
           name: t.title,
-          subtitle: `${t.runId} · 负责 ${t.assignedTo || '未分配'}`,
+          subtitle: $t('components.dashboard.command-palette.useGlobalSearch.13', t.runId, t.assignedTo || $t('components.dashboard.command-palette.useGlobalSearch.12')),
           phase: t.status,
           section: 'tasks',
           hash: `${tasksHash()}?${new URLSearchParams({ task: t.runId, ...(t.teamId ? { team: t.teamId } : {}) })}`,
@@ -233,13 +234,13 @@ export function useGlobalSearch(
       }
     });
 
-    // 项目（C-2）
+    // Projects (C-2)
     (taskBoardVisible ? board.projects : []).forEach((p) => {
       if (p.name.toLowerCase().includes(q) || p.runId.toLowerCase().includes(q)) {
         results.push({
           entity: 'project',
           name: p.name,
-          subtitle: `${p.runId}${p.leader ? ` · 队长 ${p.leader}` : ''}`,
+          subtitle: `${p.runId}${p.leader ? $t('components.dashboard.command-palette.useGlobalSearch.14', p.leader) : ''}`,
           phase: p.status,
           section: 'tasks',
           hash: tasksHash(p.runId),
@@ -247,7 +248,7 @@ export function useGlobalSearch(
       }
     });
 
-    // 循环草案（C-2）
+    // Loop drafts (C-2)
     loopDrafts.forEach((draft) => {
       if (
         draft.name.toLowerCase().includes(q) ||
@@ -257,15 +258,15 @@ export function useGlobalSearch(
         results.push({
           entity: 'loop',
           name: draft.name,
-          subtitle: `${draft.definition.nodes.length} 个节点 · ${draft.id}`,
-          phase: status === 'published' ? '已发布' : status === 'archived' ? '已归档' : '草稿',
+          subtitle: $t('components.dashboard.command-palette.useGlobalSearch.15', draft.definition.nodes.length, draft.id),
+          phase: status === 'published' ? $t('components.dashboard.command-palette.useGlobalSearch.16') : status === 'archived' ? $t('components.dashboard.command-palette.useGlobalSearch.17') : $t('components.dashboard.command-palette.useGlobalSearch.18'),
           section: 'loops',
           hash: loopHash(draft.id),
         });
       }
     });
 
-    // 审计事件（C-2）：命中后把审计页的实体类型筛选切到那一类（现有筛选维度）。
+    // Audit events (C-2): on hit, switch the audit page's entity type filter to that type (existing filter dimension).
     (audit.data?.events ?? []).forEach((event) => {
       if (
         event.entity_name.toLowerCase().includes(q) ||
@@ -275,8 +276,8 @@ export function useGlobalSearch(
         results.push({
           entity: 'audit-event',
           name: `${event.action} · ${event.entity_name}`,
-          subtitle: `${event.actor ?? '系统'} · ${new Date(event.timestamp).toLocaleString('zh-CN', { hour12: false })}`,
-          phase: event.severity === 'error' ? '错误' : event.severity === 'warning' ? '警告' : '记录',
+          subtitle: `${event.actor ?? $t('components.dashboard.command-palette.useGlobalSearch.19')} · ${new Date(event.timestamp).toLocaleString(getLocale(), { hour12: false })}`,
+          phase: event.severity === 'error' ? $t('components.dashboard.command-palette.useGlobalSearch.20') : event.severity === 'warning' ? $t('components.dashboard.command-palette.useGlobalSearch.21') : $t('components.dashboard.command-palette.useGlobalSearch.22'),
           section: 'audit',
           hash: auditHash(event.entity_type),
         });
@@ -294,7 +295,7 @@ export function useGlobalSearch(
         results.push({
           entity: 'worker',
           name: w.name,
-          subtitle: `${w.runtime} · ${w.model || '无模型'}`,
+          subtitle: `${w.runtime} · ${w.model || $t('components.dashboard.command-palette.useGlobalSearch.23')}`,
           phase: w.phase,
           section: 'workers',
           hash: `#${hashForSection('workers')}?agent=${encodeURIComponent(w.name)}`,
@@ -324,13 +325,13 @@ export function useGlobalSearch(
     (userLevel >= 3 ? managers : [])?.forEach((m) => {
       if (
         m.name.toLowerCase().includes(q) ||
-        (m.name === 'default' && 'agentteams助手 at助手'.includes(q)) ||
+        (m.name === 'default' && $t('components.dashboard.command-palette.useGlobalSearch.24').includes(q)) ||
         m.model?.toLowerCase().includes(q) ||
         m.runtime?.toLowerCase().includes(q)
       ) {
         results.push({
           entity: 'manager',
-          name: m.name === 'default' ? 'AgentTeams助手' : m.name,
+          name: m.name === 'default' ? $t('components.dashboard.command-palette.useGlobalSearch.25') : m.name,
           subtitle: `${m.runtime || '-'} · ${m.model || '-'}`,
           phase: m.phase,
           section: 'platform-assistant-settings',
@@ -366,8 +367,8 @@ export function useGlobalSearch(
       return (orderIndex.get(a.entity) ?? 99) - (orderIndex.get(b.entity) ?? 99);
     });
 
-    // 每类最多 5 条再截总长：多了四类数据源后，一整屏任务会把房间和页面
-    // 完全顶掉（方案的原意是「找得到任务」，不是「只找得到任务」）。
+    // At most 5 per type, then truncate the total: with four more data sources, a screenful of tasks would completely
+    // push out rooms and pages (the plan intended "tasks are findable", not "only tasks are findable").
     const perType = new Map<string, number>();
     const capped = results.filter((r) => {
       const seen = perType.get(r.entity) ?? 0;
@@ -422,9 +423,9 @@ export function CommandPalette({ results, onSelect, onClose, inputRef, query = '
   }, [activeIndex, keyboardSelection]);
 
   return (
-    <div ref={listRef} role="region" aria-label={query ? '工作区搜索结果' : '常用页面'}
+    <div ref={listRef} role="region" aria-label={query ? $t('components.dashboard.command-palette.CommandPalette.1') : $t('components.dashboard.command-palette.CommandPalette.2')}
       className="absolute inset-x-0 top-full z-50 mt-1.5 max-h-[min(24rem,60dvh)] overflow-y-auto rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl custom-scrollbar">
-      {!results.length && <p role="status" className="px-3 py-3 text-sm text-muted-foreground">{loading ? '正在搜索…' : '没有找到匹配结果'}</p>}
+      {!results.length && <p role="status" className="px-3 py-3 text-sm text-muted-foreground">{loading ? $t('components.dashboard.command-palette.CommandPalette.3') : $t('components.dashboard.command-palette.CommandPalette.4')}</p>}
       {selectable.map((result, index) => (
         <button
           key={`${result.entity}-${index}-${result.name}`}

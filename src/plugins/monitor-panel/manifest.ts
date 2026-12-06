@@ -1,4 +1,5 @@
 import type { PluginManifest } from '@/lib/plugins/types';
+import { $t } from '@/lib/i18n';
 
 /**
  * Example plugin manifest (bundled).
@@ -7,9 +8,9 @@ import type { PluginManifest } from '@/lib/plugins/types';
  */
 export const manifest: PluginManifest = {
   id: 'monitor-panel',
-  name: '监控面板',
+  get name() { return $t('plugins.monitor-panel.manifest.manifest.1'); },
   version: '1.0.0',
-  description: '示例插件：集群运行状态监控（侧边栏菜单 + 独立页面 + 仪表盘组件）',
+  get description() { return $t('plugins.monitor-panel.manifest.manifest.2'); },
   author: 'AgentTeams',
   entry: { dashboard: 'index.tsx' },
   dashboardVersion: '>=0.2.0',

@@ -1,9 +1,9 @@
 'use client';
 
-// 千锻注入面板——注入模式（更新已选 Worker / 新建 Worker 并注入）+ mapping
-// 逐角色选现有 worker / create_workers 行（name/role/model）+ apply soul 开关
-// + 注入按钮；结果表逐 worker 状态（souls/created 逐项 + partial），覆盖前
-// 的 SOUL 冲突须显式确认。写入 Worker CR（Controller PUT/POST /workers）。
+// MillForge inject panel — inject mode (update selected Workers / create Workers and inject) + mapping
+// picking an existing worker per role / create_workers rows (name/role/model) + apply soul switch
+// + inject button; the result table shows per-worker status (souls/created itemized + partial); SOUL conflicts
+// before overwrite require explicit confirmation. Writes the Worker CR (Controller PUT/POST /workers).
 
 import { AlertTriangle, CheckCircle2, Loader2, MinusCircle, XCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -39,10 +39,11 @@ import {
 import type { MillforgeInjectEntry, WorkerResponse } from '@/lib/agentteams-api';
 import type { MillforgeInjectMode } from './use-millforge-core';
 import type { MillforgeCore } from './use-millforge-core';
+import { $t } from '@/lib/i18n';
 
 const MODES: { value: MillforgeInjectMode; label: string }[] = [
-  { value: 'mapping', label: '更新已选 Worker' },
-  { value: 'create', label: '新建 Worker 并注入' },
+  { value: 'mapping', get label() { return $t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MODES.1'); } },
+  { value: 'create', get label() { return $t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MODES.2'); } },
 ];
 
 function StatusCell({ entry }: { entry: MillforgeInjectEntry }) {
@@ -50,7 +51,7 @@ function StatusCell({ entry }: { entry: MillforgeInjectEntry }) {
     return (
       <span className="inline-flex items-center gap-1 text-muted-foreground">
         <MinusCircle className="size-3" aria-hidden="true" />
-        无变化（已跳过）
+        {$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.StatusCell.1')}
       </span>
     );
   }
@@ -58,23 +59,23 @@ function StatusCell({ entry }: { entry: MillforgeInjectEntry }) {
     return (
       <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
         <CheckCircle2 className="size-3" aria-hidden="true" />
-        成功{entry.verified ? '（读回验证）' : ''}
+        {$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.StatusCell.3', entry.verified ? $t('components.dashboard.sections.teams.millforge.millforge-inject-panel.StatusCell.2') : '')}
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1 text-destructive">
       <XCircle className="size-3" aria-hidden="true" />
-      失败
+      {$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.StatusCell.4')}
     </span>
   );
 }
 
 const MODE_LABELS: Record<string, string> = {
-  overwrite: '覆盖',
-  unchanged: '跳过',
-  rollback: '回滚',
-  apply: '写入',
+  get overwrite() { return $t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MODE_LABELS.1'); },
+  get unchanged() { return $t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MODE_LABELS.2'); },
+  get rollback() { return $t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MODE_LABELS.3'); },
+  get apply() { return $t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MODE_LABELS.4'); },
 };
 
 export function MillforgeInjectPanel({
@@ -86,7 +87,7 @@ export function MillforgeInjectPanel({
   core: MillforgeCore;
   workers: WorkerResponse[];
   teamName: string;
-  /** 新建 Worker 行的模型候选（与 Worker 模型编辑同源；空 = 纯自由输入）。 */
+  /** Model candidates for new Worker rows (same source as Worker model editing; empty = pure free input). */
   modelAliases?: readonly string[];
 }) {
   const {
@@ -113,19 +114,19 @@ export function MillforgeInjectPanel({
   const budgetAllOk = build.roles.every((role) => role.budget_ok);
   const workerOptions = workers.map((worker) => ({
     value: worker.name,
-    label: `${worker.name}（${worker.role || 'worker'}${worker.team ? ` · ${worker.team}` : ''}）`,
+    label: $t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.1', worker.name, worker.role || 'worker', worker.team ? ` · ${worker.team}` : ''),
   }));
 
   const resultRows = injectResult
     ? [
-        ...injectResult.souls.map((entry) => ({ kind: '更新 SOUL', target: entry.worker || '—', entry })),
-        ...injectResult.created.map((entry) => ({ kind: '新建 Worker', target: entry.name || '—', entry })),
+        ...injectResult.souls.map((entry) => ({ kind: $t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.2'), target: entry.worker || '—', entry })),
+        ...injectResult.created.map((entry) => ({ kind: $t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.3'), target: entry.name || '—', entry })),
       ]
     : [];
 
   return (
     <div className="space-y-2">
-      <div className="inline-flex overflow-hidden rounded-md border" role="group" aria-label="注入模式">
+      <div className="inline-flex overflow-hidden rounded-md border" role="group" aria-label={$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.4')}>
         {MODES.map((mode) => (
           <button
             key={mode.value}
@@ -144,7 +145,7 @@ export function MillforgeInjectPanel({
       {injectMode === 'mapping' ? (
         <div className="space-y-1">
           <p className="text-xs font-semibold text-muted-foreground">
-            逐角色选现有 Worker（mapping）
+            {$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.5')}
           </p>
           {build.roles.map((role) => (
             <div
@@ -154,7 +155,7 @@ export function MillforgeInjectPanel({
             >
               <span className="w-28 shrink-0 truncate font-mono text-xs">
                 {role.role}
-                <span className="text-muted-foreground">（{role.kind}）</span>
+                <span className="text-muted-foreground">{$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.6', role.kind)}</span>
               </span>
               <Select
                 value={mapping[role.role] || undefined}
@@ -162,9 +163,9 @@ export function MillforgeInjectPanel({
               >
                 <SelectTrigger
                   className="h-8 min-w-0 flex-1 text-xs"
-                  aria-label={`角色 ${role.role} 的 Worker`}
+                  aria-label={$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.7', role.role)}
                 >
-                  <SelectValue placeholder="选择现有 Worker（不选 = 该角色不注入）" />
+                  <SelectValue placeholder={$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.8')} />
                 </SelectTrigger>
                 <SelectContent>
                   {workerOptions.map((option) => (
@@ -180,18 +181,18 @@ export function MillforgeInjectPanel({
       ) : (
         <div className="space-y-1">
           <p className="text-xs font-semibold text-muted-foreground">
-            新建 Worker 行（create_workers：name/role/model）
+            {$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.9')}
           </p>
           {createRows.map((row) => (
             <div key={row.key} className="space-y-1 rounded-md border border-dashed p-1.5">
               <p className="text-xs text-muted-foreground">
-                角色：<span className="font-mono">{row.role_id}</span>
+                {$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.10')}<span className="font-mono">{row.role_id}</span>
               </p>
               <div className="flex flex-wrap items-center gap-1.5">
                 <Input
-                  aria-label={`Worker 名（${row.role_id}）`}
+                  aria-label={$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.11', row.role_id)}
                   className="h-8 min-w-0 flex-[1_1_140px] text-xs"
-                  placeholder={`Worker 名（${teamName || 'team'}-${row.role_id}）`}
+                  placeholder={$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.12', teamName || 'team', row.role_id)}
                   value={row.name}
                   onChange={(event) =>
                     setCreateRows((previous) =>
@@ -213,7 +214,7 @@ export function MillforgeInjectPanel({
                     )
                   }
                 >
-                  <SelectTrigger className="h-8 w-32 text-xs" aria-label={`角色类型（${row.role_id}）`}>
+                  <SelectTrigger className="h-8 w-32 text-xs" aria-label={$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.13', row.role_id)}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -226,10 +227,10 @@ export function MillforgeInjectPanel({
                   </SelectContent>
                 </Select>
                 <Combobox
-                  ariaLabel={`模型（${row.role_id}）`}
+                  ariaLabel={$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.14', row.role_id)}
                   className="min-w-0 flex-[1_1_140px]"
                   inputClassName="text-xs"
-                  placeholder="模型（可选，留空跟随集群默认）"
+                  placeholder={$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.15')}
                   value={row.model}
                   options={modelAliases}
                   onChange={(model) =>
@@ -254,10 +255,10 @@ export function MillforgeInjectPanel({
             checked={applySoul}
             onChange={(event) => setApplySoul(event.target.checked)}
           />
-          写入 SOUL（mapping/新建行）
+          {$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.16')}
         </label>
         <span className="text-xs text-muted-foreground">
-          core 技能已由 TeamHarness 提供（AgentTeams 1.2.6+），注入只写 SOUL
+          {$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.17')}
         </span>
       </div>
 
@@ -265,7 +266,7 @@ export function MillforgeInjectPanel({
         <Alert className="py-2">
           <AlertTriangle className="size-4" aria-hidden="true" />
           <AlertDescription className="text-xs">
-            预算未全绿——后端将拒绝注入（回模板层减片段或提预算走人审）。
+            {$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.18')}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -280,13 +281,13 @@ export function MillforgeInjectPanel({
         {injecting ? (
           <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
         ) : null}
-        注入到「{teamName || '—'}」
+        {$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.19', teamName || '—')}
       </Button>
 
       {injectError ? (
         <Alert variant="destructive">
           <XCircle className="size-4" aria-hidden="true" />
-          <AlertTitle>注入失败</AlertTitle>
+          <AlertTitle>{$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.20')}</AlertTitle>
           <AlertDescription className="break-all font-mono text-xs">
             {injectError}
           </AlertDescription>
@@ -299,10 +300,10 @@ export function MillforgeInjectPanel({
             {injectResult.partial ? (
               <>
                 <AlertTriangle className="size-3 text-amber-500" aria-hidden="true" />
-                注入结果（部分失败）
+                {$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.21')}
               </>
             ) : (
-              '注入结果（全部成功）'
+              $t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.22')
             )}
             {injectResult.partial ? (
               <Badge variant="outline" className="text-xs">
@@ -314,13 +315,13 @@ export function MillforgeInjectPanel({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="h-8 text-xs">Worker</TableHead>
-                  <TableHead className="h-8 text-xs">角色</TableHead>
-                  <TableHead className="h-8 text-xs">动作</TableHead>
-                  <TableHead className="h-8 text-xs">状态</TableHead>
-                  <TableHead className="h-8 text-xs">方式</TableHead>
-                  <TableHead className="h-8 text-xs">错误</TableHead>
-                  <TableHead className="h-8 text-xs">操作</TableHead>
+                  <TableHead className="h-8 text-xs">{$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.44')}</TableHead>
+                  <TableHead className="h-8 text-xs">{$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.23')}</TableHead>
+                  <TableHead className="h-8 text-xs">{$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.24')}</TableHead>
+                  <TableHead className="h-8 text-xs">{$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.25')}</TableHead>
+                  <TableHead className="h-8 text-xs">{$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.26')}</TableHead>
+                  <TableHead className="h-8 text-xs">{$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.27')}</TableHead>
+                  <TableHead className="h-8 text-xs">{$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.28')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -358,12 +359,12 @@ export function MillforgeInjectPanel({
                             onClick={async () => {
                               const ok = await rollbackSoul(row.target);
                               if (ok) {
-                                // 回滚成功即刷新历史（后端已记录 rollback）。
+                                // Refresh history right after a successful rollback (backend already recorded the rollback).
                                 void core.loadInjections();
                               }
                             }}
                           >
-                            回滚
+                            {$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.29')}
                           </Button>
                         ) : (
                           <span className="text-xs text-muted-foreground">—</span>
@@ -376,18 +377,17 @@ export function MillforgeInjectPanel({
             </Table>
           </div>
           <p className="text-xs text-muted-foreground">
-            core 技能：
+            {$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.30')}
             {injectResult.core_skill.status === 'ok' ? (
               <span className="text-emerald-600 dark:text-emerald-400">
-                成功
-                {injectResult.core_skill.assigned?.length
-                  ? `（已挂接：${injectResult.core_skill.assigned.join('、')}）`
-                  : ''}
+                {$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.33', injectResult.core_skill.assigned?.length
+                  ? $t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.32', injectResult.core_skill.assigned.join($t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.31')))
+                  : '')}
               </span>
             ) : injectResult.core_skill.status === 'skipped' ? (
-              <span>跳过</span>
+              <span>{$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.34')}</span>
             ) : (
-              <span className="text-amber-600 dark:text-amber-400">部分失败</span>
+              <span className="text-amber-600 dark:text-amber-400">{$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.35')}</span>
             )}
             {injectResult.core_skill.detail ? ` — ${injectResult.core_skill.detail}` : ''}
           </p>
@@ -402,9 +402,9 @@ export function MillforgeInjectPanel({
       >
         <AlertDialogContent className="max-h-[80vh] max-w-[95vw] overflow-y-auto sm:max-w-2xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>现有 SOUL 将被覆盖</AlertDialogTitle>
+            <AlertDialogTitle>{$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.36')}</AlertDialogTitle>
             <AlertDialogDescription>
-              以下 Worker 已有内容不同的 SOUL。确认后将整体覆盖（覆盖前会留底，可在结果里回滚）。
+              {$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.37')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-1 text-xs">
@@ -416,12 +416,11 @@ export function MillforgeInjectPanel({
                     {target.role_id}
                   </Badge>
                   <span className="text-muted-foreground">
-                    现有来源：
-                    {target.prev_provenance?.millforge
-                      ? `千锻 ${String(target.prev_provenance.build || target.prev_provenance.instance_fp || '').slice(0, 10)}`
-                      : '手工/未知'}
+                    {$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.40', target.prev_provenance?.millforge
+                      ? $t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.38', String(target.prev_provenance.build || target.prev_provenance.instance_fp || '').slice(0, 10))
+                      : $t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.39'))}
                   </span>
-                  <span className="text-muted-foreground">长度 {target.prev_len ?? '—'}</span>
+                  <span className="text-muted-foreground">{$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.41', target.prev_len ?? '—')}</span>
                 </p>
                 <p className="truncate font-mono text-xs text-muted-foreground">
                   {target.prev_head || '—'}
@@ -430,12 +429,12 @@ export function MillforgeInjectPanel({
             ))}
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={cancelSoulOverwrite}>取消</AlertDialogCancel>
+            <AlertDialogCancel onClick={cancelSoulOverwrite}>{$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.42')}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-white hover:bg-destructive/90"
               onClick={() => void confirmSoulOverwrite()}
             >
-              覆盖并注入
+              {$t('components.dashboard.sections.teams.millforge.millforge-inject-panel.MillforgeInjectPanel.43')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

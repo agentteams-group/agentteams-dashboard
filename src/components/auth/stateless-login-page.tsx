@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { SignInLayout } from './sign-in-layout';
+import { $t } from '@/lib/i18n';
 
 interface StatelessLoginPageProps {
   onLoginSuccess?: () => void;
@@ -50,7 +51,7 @@ async function loginWithFailover(
   username: string,
   password: string,
 ): Promise<LoginOutcome> {
-  let lastNetworkError = '所有 Matrix 地址不可达';
+  let lastNetworkError = $t('components.auth.stateless-login-page.loginWithFailover.1');
   for (const homeserver of homeservers) {
     try {
       const res = await fetch(apiUrl('/api/matrix/static-login'), {
@@ -72,14 +73,14 @@ async function loginWithFailover(
       // 502 = the dashboard could not reach this homeserver (network
       // failure) — walk to the next configured address (plugin parity).
       if (res.status === 502) {
-        lastNetworkError = `${homeserver} 不可达（${data.error || '网络错误'}）`;
+        lastNetworkError = $t('components.auth.stateless-login-page.loginWithFailover.3', homeserver, data.error || $t('components.auth.stateless-login-page.loginWithFailover.2'));
         continue;
       }
       // Any other status is an auth/validation answer from (in front of)
       // the homeserver — definitive, do not walk.
-      return { ok: false, definitive: true, message: data.error || `登录失败 (HTTP ${res.status})` };
+      return { ok: false, definitive: true, message: data.error || $t('components.auth.stateless-login-page.loginWithFailover.4', res.status) };
     } catch {
-      lastNetworkError = `${homeserver} 不可达`;
+      lastNetworkError = $t('components.auth.stateless-login-page.loginWithFailover.5', homeserver);
       continue;
     }
   }
@@ -119,14 +120,14 @@ export function StatelessLoginPage({ onLoginSuccess, reason, detail, defaultHome
 
     const matrixHomeservers = splitLines(homeserverText);
     if (matrixHomeservers.length === 0) {
-      setError('请先填写 Matrix 服务器地址');
+      setError($t('components.auth.stateless-login-page.handleLogin.1'));
       return;
     }
     const controllerUrls = splitLines(controllerText);
     for (const url of [...matrixHomeservers, ...controllerUrls]) {
       const err = validateClientAddress(url, matrixHomeservers.includes(url) ? 'matrix' : 'controller');
       if (err) {
-        setError(`${url}：${err}`);
+        setError($t('components.auth.stateless-login-page.handleLogin.2', url, err));
         return;
       }
     }
@@ -147,7 +148,7 @@ export function StatelessLoginPage({ onLoginSuccess, reason, detail, defaultHome
         return;
       }
       if (!outcome.accessToken || !outcome.userId) {
-        setError('登录响应缺少凭据字段');
+        setError($t('components.auth.stateless-login-page.handleLogin.3'));
         return;
       }
       setMatrixAuth({
@@ -158,7 +159,7 @@ export function StatelessLoginPage({ onLoginSuccess, reason, detail, defaultHome
       });
       setTimeout(() => onLoginSuccess?.(), 100);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : '登录失败');
+      setError(err instanceof Error ? err.message : $t('components.auth.stateless-login-page.handleLogin.4'));
     } finally {
       setIsLoading(false);
     }
@@ -172,9 +173,9 @@ export function StatelessLoginPage({ onLoginSuccess, reason, detail, defaultHome
               <KeyRound className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <CardTitle className="text-lg">AgentTeams Dashboard · 无状态模式</CardTitle>
+              <CardTitle className="text-lg">{$t('components.auth.stateless-login-page.StatelessLoginPage.1')}</CardTitle>
               <p className="text-xs text-muted-foreground">
-                凭据保存在本浏览器（localStorage），服务端零存储
+                {$t('components.auth.stateless-login-page.StatelessLoginPage.2')}
               </p>
             </div>
           </div>
@@ -185,15 +186,15 @@ export function StatelessLoginPage({ onLoginSuccess, reason, detail, defaultHome
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>
                 {fromData401
-                  ? '登录成功但数据面凭据被拒绝：请检查 Controller 服务账号 token / 网关认证，或使用 Controller token 登录'
-                  : '登录已过期或设备被撤销，请重新登录'}
+                  ? $t('components.auth.stateless-login-page.StatelessLoginPage.3')
+                  : $t('components.auth.stateless-login-page.StatelessLoginPage.4')}
               </span>
             </div>
           )}
           {reason === 'invalid' && (
             <div className="flex items-center gap-2 text-destructive text-sm">
               <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{detail || '凭据无效或已失效，请重新登录'}</span>
+              <span>{detail || $t('components.auth.stateless-login-page.StatelessLoginPage.5')}</span>
             </div>
           )}
 
@@ -204,16 +205,16 @@ export function StatelessLoginPage({ onLoginSuccess, reason, detail, defaultHome
               className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
             >
               <Server className="w-3.5 h-3.5" />
-              {addressOpen ? '收起服务地址配置 ▲' : '服务地址配置 ▼'}
+              {addressOpen ? $t('components.auth.stateless-login-page.StatelessLoginPage.6') : $t('components.auth.stateless-login-page.StatelessLoginPage.7')}
             </button>
             {addressOpen && (
               <div className="space-y-2">
                 <div className="space-y-1">
-                  <Label htmlFor="sl-matrix-urls">Matrix 服务器地址（每行一个，按顺序 failover）</Label>
+                  <Label htmlFor="sl-matrix-urls">{$t('components.auth.stateless-login-page.StatelessLoginPage.8')}</Label>
                   <textarea
                     id="sl-matrix-urls"
                     rows={2}
-                    placeholder={'http://<集群IP>:6867'}
+                    placeholder={$t('components.auth.stateless-login-page.StatelessLoginPage.9')}
                     value={homeserverText}
                     onChange={(e) => setHomeserverText(e.target.value)}
                     disabled={isLoading}
@@ -221,11 +222,11 @@ export function StatelessLoginPage({ onLoginSuccess, reason, detail, defaultHome
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="sl-controller-urls">Controller 地址（记录用·插件兼容——数据面走服务端部署配置）</Label>
+                  <Label htmlFor="sl-controller-urls">{$t('components.auth.stateless-login-page.StatelessLoginPage.10')}</Label>
                   <textarea
                     id="sl-controller-urls"
                     rows={2}
-                    placeholder={'http://<集群IP>:8090'}
+                    placeholder={$t('components.auth.stateless-login-page.StatelessLoginPage.11')}
                     value={controllerText}
                     onChange={(e) => setControllerText(e.target.value)}
                     disabled={isLoading}
@@ -233,11 +234,11 @@ export function StatelessLoginPage({ onLoginSuccess, reason, detail, defaultHome
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="sl-controller-token">Controller 管理员 token（可选）</Label>
+                  <Label htmlFor="sl-controller-token">{$t('components.auth.stateless-login-page.StatelessLoginPage.12')}</Label>
                   <Input
                     id="sl-controller-token"
                     type="password"
-                    placeholder="留空 = 按 Matrix 账号权限（L2/L3）；填写 = L1 全量视图"
+                    placeholder={$t('components.auth.stateless-login-page.StatelessLoginPage.13')}
                     value={controllerToken}
                     onChange={(e) => setControllerToken(e.target.value)}
                     disabled={isLoading}
@@ -248,7 +249,7 @@ export function StatelessLoginPage({ onLoginSuccess, reason, detail, defaultHome
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="sl-username">用户名</Label>
+            <Label htmlFor="sl-username">{$t('components.auth.stateless-login-page.StatelessLoginPage.14')}</Label>
             <Input
               id="sl-username"
               placeholder="l1 / l2 / l3"
@@ -259,7 +260,7 @@ export function StatelessLoginPage({ onLoginSuccess, reason, detail, defaultHome
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="sl-password">密码</Label>
+            <Label htmlFor="sl-password">{$t('components.auth.stateless-login-page.StatelessLoginPage.15')}</Label>
             <Input
               id="sl-password"
               type="password"
@@ -285,12 +286,12 @@ export function StatelessLoginPage({ onLoginSuccess, reason, detail, defaultHome
             {isLoading ? (
               <>
                 <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                登录中（逐个地址尝试）...
+                {$t('components.auth.stateless-login-page.StatelessLoginPage.16')}
               </>
             ) : (
               <>
                 <LogIn className="w-4 h-4 mr-2" />
-                登录
+                {$t('components.auth.stateless-login-page.StatelessLoginPage.17')}
               </>
             )}
           </Button>

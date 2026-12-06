@@ -3,14 +3,15 @@ import { getControllerUrl, proxyToAgentTeams } from '../../../../proxy-helper';
 import { enforceServerSideRbac } from '@/lib/server-auth';
 import { isValidNameSegment } from '@/lib/skill-package';
 import { isCodingCliId } from '@/lib/coding-cli-presets';
+import { $t } from '@/lib/i18n';
 
-// B7 worker Coding CLI 白名单代理（#1360 消费）。
-// 纪律（与 channels 同）：仅固定路径转发，禁通用反代。
+// B7 worker Coding CLI allowlist proxy (consumed by #1360).
+// Discipline (same as channels): forward fixed paths only, no generic reverse proxy.
 //   GET  {cli}/settings
 //   PUT  {cli}/settings          — RBAC update worker
 //   POST {cli}/install           — RBAC update worker
 //   GET  {cli}/install/{task_id}
-// CLI 白名单：qwen-code、opencode、qoder。其余 rest 组合 400。
+// CLI allowlist: qwen-code, opencode, qoder. Other rest combinations get 400.
 
 interface Endpoint {
   method: 'GET' | 'POST';
@@ -51,13 +52,13 @@ async function parseNameRest(
 ): Promise<{ name: string; rest: string[] } | NextResponse> {
   const { name, rest = [] } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.coding-cli....rest.route.parseNameRest.1') }, { status: 400 });
   }
   for (let i = 0; i < rest.length; i++) {
     const allowTaskId = i === 2 && rest[1] === 'install';
     const ok = allowTaskId ? isValidTaskId(rest[i]) : isValidNameSegment(rest[i]);
     if (!ok) {
-      return NextResponse.json({ error: allowTaskId ? '非法任务 ID' : '非法路径段' }, { status: 400 });
+      return NextResponse.json({ error: allowTaskId ? $t('app.api.agentteams.workers.name.coding-cli....rest.route.parseNameRest.2') : $t('app.api.agentteams.workers.name.coding-cli....rest.route.parseNameRest.3') }, { status: 400 });
     }
   }
   return { name, rest };
@@ -72,7 +73,7 @@ export async function GET(
   const { name, rest } = parsed;
   const ep = resolveEndpoint(rest);
   if (!ep || ep.method !== 'GET') {
-    return NextResponse.json({ error: '不支持的端点' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.coding-cli....rest.route.GET.1') }, { status: 400 });
   }
   const controllerUrl = getControllerUrl(request);
   return proxyToAgentTeams(request, controllerUrl, pathFor(name, rest), {
@@ -89,7 +90,7 @@ export async function PUT(
   if (parsed instanceof NextResponse) return parsed;
   const { name, rest } = parsed;
   if (rest.length !== 2 || rest[1] !== 'settings' || !isCodingCliId(rest[0])) {
-    return NextResponse.json({ error: '不支持的端点' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.coding-cli....rest.route.PUT.1') }, { status: 400 });
   }
   const denied = await enforceServerSideRbac(request, 'update', 'worker', name);
   if (denied) return denied;
@@ -109,7 +110,7 @@ export async function POST(
   const { name, rest } = parsed;
   const ep = resolveEndpoint(rest);
   if (!ep || ep.method !== 'POST') {
-    return NextResponse.json({ error: '不支持的端点' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.coding-cli....rest.route.POST.1') }, { status: 400 });
   }
   const denied = await enforceServerSideRbac(request, 'update', 'worker', name);
   if (denied) return denied;

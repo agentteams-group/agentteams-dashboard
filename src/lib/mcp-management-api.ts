@@ -1,11 +1,12 @@
 import { apiUrl } from '@/lib/api-base';
 import type { McpServerConfig } from '@/lib/agentteams-api';
 import type { McpManagedInput, McpVerification } from '@/lib/mcp-management';
+import { $t } from '@/lib/i18n';
 
 async function request<T>(body?: Record<string, unknown>): Promise<T> {
   const response = await fetch(apiUrl('/api/agentteams/mcps/manage'), { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || `请求失败（HTTP ${response.status}）`);
+  if (!response.ok) throw new Error(data.error || $t('lib.mcp-management-api.request.1', response.status));
   return data as T;
 }
 

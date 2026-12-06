@@ -1,21 +1,22 @@
 import { NextRequest } from 'next/server';
 import { getControllerUrl, proxyToAgentTeams } from '../../../../proxy-helper';
+import { $t } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
-// 文件区代理（human files）：读（含 Range/If-Range/If-None-Match 条件读）、
-// 写（PUT 直传 / POST presign+commit / DELETE 软删）。
+// Files area proxy (human files): read (including Range/If-Range/If-None-Match conditional reads),
+// write (PUT direct upload / POST presign+commit / DELETE soft delete).
 //
-// Controller 契约（agentteams-controller human_files_handler.go）：
-//   GET    /humans/{h}/files[?recursive=1&limit&cursor] → JSON 列表
-//   GET    /humans/{h}/files/{path}[?list=1]            → JSON 目录
-//   GET    /humans/{h}/files/{path}[?presign=1]         → JSON 预签名票
-//   GET    /humans/{h}/files/{path}                     → 字节（304/206/416）
-//   HEAD   /humans/{h}/files/{path}                     → 元信息
-//   PUT    /humans/{h}/files/{path}                     → 写（If-Match 乐观并发）
-//   POST   /humans/{h}/files/{path}[?presign=1]         → 上传票
-//   POST   /humans/{h}/files/{path}/commit              → 上传记账
-//   DELETE /humans/{h}/files/{path}                     → 软删（返回 trashId）
+// Controller contract (agentteams-controller human_files_handler.go):
+//   GET    /humans/{h}/files[?recursive=1&limit&cursor] → JSON list
+//   GET    /humans/{h}/files/{path}[?list=1]            → JSON directory
+//   GET    /humans/{h}/files/{path}[?presign=1]         → JSON presign ticket
+//   GET    /humans/{h}/files/{path}                     → bytes (304/206/416)
+//   HEAD   /humans/{h}/files/{path}                     → metadata
+//   PUT    /humans/{h}/files/{path}                     → write (If-Match optimistic concurrency)
+//   POST   /humans/{h}/files/{path}[?presign=1]         → upload ticket
+//   POST   /humans/{h}/files/{path}/commit              → upload bookkeeping
+//   DELETE /humans/{h}/files/{path}                     → soft delete (returns trashId)
 
 const PASSTHROUGH = [
   'content-disposition',
@@ -63,7 +64,7 @@ export async function GET(
       if (key === 'controllerUrl') continue;
       forwarded.append(key, value);
     }
-    // 递归平铺是文件区根端点；目录列表走路径端点 + ?list=1。
+    // Recursive flat listing is the files area root endpoint; directory listing uses the path endpoint + ?list=1.
     const upstream =
       search.get('recursive') === '1' && rel === ''
         ? jsonUpstream(name, '', forwarded)
@@ -112,7 +113,7 @@ export async function PUT(
   const { name, path: segments } = await params;
   const rel = encodeRel(segments);
   if (!rel) {
-    return Response.json({ message: 'path is required' }, { status: 400 });
+    return Response.json({ message: $t('app.api.agentteams.humans.name.files.path.route.PUT.1') }, { status: 400 });
   }
   const upstream = jsonUpstream(name, rel, new URLSearchParams());
   return proxyToAgentTeams(request, getControllerUrl(request), upstream, {
@@ -130,7 +131,7 @@ export async function POST(
   const decoded = decodedRel(segments);
   const search = request.nextUrl.searchParams;
 
-  // .../files/{path}/commit → 记账端点
+  // .../files/{path}/commit → bookkeeping endpoint
   if (decoded.length > 0 && decoded[decoded.length - 1] === 'commit') {
     const rel = encodeRel(decoded.slice(0, -1));
     const upstream = `/api/v1/humans/${encodeURIComponent(name)}/files/${rel}/commit`;
@@ -159,7 +160,7 @@ export async function DELETE(
   const { name, path: segments } = await params;
   const rel = encodeRel(segments);
   if (!rel) {
-    return Response.json({ message: 'path is required' }, { status: 400 });
+    return Response.json({ message: $t('app.api.agentteams.humans.name.files.path.route.DELETE.1') }, { status: 400 });
   }
   const upstream = jsonUpstream(name, rel, new URLSearchParams());
   return proxyToAgentTeams(request, getControllerUrl(request), upstream, {

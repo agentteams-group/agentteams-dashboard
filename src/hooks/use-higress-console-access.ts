@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiUrl } from '@/lib/api-base';
+import { $t } from '@/lib/i18n';
 
 interface SessionResponse {
   authenticated: boolean;
@@ -22,7 +23,7 @@ export function useHigressConsoleAccess() {
   });
   const canManage = session.data?.authenticated === true && session.data.level === 3;
   const reason = session.isLoading ? undefined
-    : !session.data?.authenticated ? '请先登录后再使用模型管理。'
-    : !canManage ? '模型网关管理需要 L1 管理员权限。' : undefined;
+    : !session.data?.authenticated ? $t('hooks.use-higress-console-access.useHigressConsoleAccess.1')
+    : !canManage ? $t('hooks.use-higress-console-access.useHigressConsoleAccess.2') : undefined;
   return { canManage, isLoading: session.isLoading, reason };
 }

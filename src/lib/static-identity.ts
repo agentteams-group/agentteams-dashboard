@@ -34,6 +34,7 @@ import type { NextRequest } from 'next/server';
 import { getControllerUrl } from '../app/api/agentteams/proxy-helper';
 import { backendAuthHeader, pickBackendUrl } from './backend-config';
 import { validateHomeserverUrl, HomeserverValidationError } from './homeserver-allowlist';
+import { $t } from '@/lib/i18n';
 
 export interface StaticIdentity {
   /** Display name (Human CR name / whoami localpart / 'admin'). */
@@ -76,8 +77,8 @@ async function probe(
 ): Promise<{ status: number; json: () => Promise<unknown> } | { networkError: true }> {
   try {
     const res = await fetch(url, {
-      // 逐地址覆盖凭据（公网网关 Basic / API key 门）优先于 Bearer：
-      // 网关门在前，Bearer 只会被门拒掉。
+      // Per-address override credentials (public gateway Basic / API key gate) take priority over Bearer:
+      // the gateway gate is in front, and Bearer would only be rejected by it.
       headers: { ...authHeaders, Authorization: authHeaders.Authorization ?? `Bearer ${token}` },
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     });
@@ -230,7 +231,7 @@ export async function resolveStaticIdentity(
         remember(key, identity);
         return { ok: true, identity };
       }
-      return { ok: 'invalid', detail: 'Controller 返回了无效的 Human 身份' };
+      return { ok: 'invalid', detail: $t('lib.static-identity.resolveStaticIdentity.1') };
     }
     // 1) admin-grade probe (list humans: L2/L3 tokens are 403 by the
     //    authorizer — the same discriminator login uses).
@@ -286,17 +287,17 @@ export async function resolveStaticIdentity(
     // definitive (expired / unknown / non-Human matrix account).
     return {
       ok: 'invalid',
-      detail: '该凭据在当前 Controller 上无可用权限（token 可能已过期或账号未创建 Human CR）',
+      detail: $t('lib.static-identity.resolveStaticIdentity.2'),
     };
   }
 
   if (allNetworkErrors) {
     return {
       ok: 'unreachable',
-      detail: `Controller 全部 ${bases.length} 个地址不可达，无法解析身份`,
+      detail: $t('lib.static-identity.resolveStaticIdentity.3', bases.length),
     };
   }
-  return { ok: 'invalid', detail: '该凭据在当前 Controller 上无可用权限' };
+  return { ok: 'invalid', detail: $t('lib.static-identity.resolveStaticIdentity.4') };
 }
 
 function remember(key: string, identity: StaticIdentity): void {

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { apiUrl, extractErrorDetail } from '@/lib/api-base';
+import { $t } from '@/lib/i18n';
 
 interface PublicSpeechConfig {
   baseUrl: string;
@@ -34,11 +35,11 @@ export function SpeechSettings({ canManage }: { canManage: boolean }) {
     setError(null);
     try {
       const response = await fetch(apiUrl('/api/agentteams/speech/config'), { cache: 'no-store', signal });
-      if (!response.ok) throw new Error(await extractErrorDetail(response, '无法读取语音配置'));
+      if (!response.ok) throw new Error(await extractErrorDetail(response, $t('components.dashboard.settings.speech-settings.SpeechSettings.1')));
       const value = await response.json();
       if (!signal?.aborted) applyConfig(value);
     } catch (cause) {
-      if (!signal?.aborted) setError(cause instanceof Error ? cause.message : '无法读取语音配置');
+      if (!signal?.aborted) setError(cause instanceof Error ? cause.message : $t('components.dashboard.settings.speech-settings.SpeechSettings.2'));
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
@@ -63,50 +64,50 @@ export function SpeechSettings({ canManage }: { canManage: boolean }) {
       const response = await fetch(apiUrl('/api/agentteams/speech/config'), {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       });
-      if (!response.ok) throw new Error(await extractErrorDetail(response, '语音配置保存失败'));
+      if (!response.ok) throw new Error(await extractErrorDetail(response, $t('components.dashboard.settings.speech-settings.save.1')));
       applyConfig(await response.json());
       setSaved(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '语音配置保存失败');
+      setError(cause instanceof Error ? cause.message : $t('components.dashboard.settings.speech-settings.save.2'));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <section className="space-y-3 rounded-lg border p-4" aria-label="语音识别配置">
-      <h3 className="text-sm font-medium">语音识别</h3>
-      <p className="text-xs text-muted-foreground">默认使用本地免费识别。配置百炼后，可在对话框的语音面板中选择付费识别。</p>
-      {!canManage ? <p className="text-xs text-muted-foreground">请联系管理员配置百炼语音服务。</p> : loading ? (
-        <p className="text-xs text-muted-foreground">加载语音配置…</p>
+    <section className="space-y-3 rounded-lg border p-4" aria-label={$t('components.dashboard.settings.speech-settings.SpeechSettings.3')}>
+      <h3 className="text-sm font-medium">{$t('components.dashboard.settings.speech-settings.SpeechSettings.4')}</h3>
+      <p className="text-xs text-muted-foreground">{$t('components.dashboard.settings.speech-settings.SpeechSettings.5')}</p>
+      {!canManage ? <p className="text-xs text-muted-foreground">{$t('components.dashboard.settings.speech-settings.SpeechSettings.6')}</p> : loading ? (
+        <p className="text-xs text-muted-foreground">{$t('components.dashboard.settings.speech-settings.SpeechSettings.7')}</p>
       ) : config ? (
         <form className="space-y-3" onSubmit={event => { event.preventDefault(); void save(); }}>
-          <p className="text-xs text-muted-foreground">{config.apiKeyConfigured ? 'API Key 已配置' : 'API Key 尚未配置'}</p>
+          <p className="text-xs text-muted-foreground">{config.apiKeyConfigured ? $t('components.dashboard.settings.speech-settings.SpeechSettings.8') : $t('components.dashboard.settings.speech-settings.SpeechSettings.9')}</p>
           <div className="space-y-1">
-            <Label htmlFor="speech-api-key">百炼 API Key</Label>
+            <Label htmlFor="speech-api-key">{$t('components.dashboard.settings.speech-settings.SpeechSettings.10')}</Label>
             <Input id="speech-api-key" type="password" autoComplete="off" value={apiKey} disabled={saving}
-              placeholder={config.apiKeyConfigured ? '留空保留已配置的 Key' : '填写百炼 API Key'}
+              placeholder={config.apiKeyConfigured ? $t('components.dashboard.settings.speech-settings.SpeechSettings.11') : $t('components.dashboard.settings.speech-settings.SpeechSettings.12')}
               onChange={event => { setApiKey(event.target.value); setSaved(false); }} />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="speech-base-url">语音服务地址</Label>
+            <Label htmlFor="speech-base-url">{$t('components.dashboard.settings.speech-settings.SpeechSettings.13')}</Label>
             <Input id="speech-base-url" value={baseUrl} disabled={saving}
               onChange={event => { setBaseUrl(event.target.value); setSaved(false); }} />
-            <p className="text-xs text-muted-foreground">使用百炼 OpenAI 兼容地址，API Key 需与地域匹配；更换服务主机时需重新填写 Key。</p>
+            <p className="text-xs text-muted-foreground">{$t('components.dashboard.settings.speech-settings.SpeechSettings.14')}</p>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="speech-model">语音识别模型</Label>
+            <Label htmlFor="speech-model">{$t('components.dashboard.settings.speech-settings.SpeechSettings.15')}</Label>
             <Input id="speech-model" value={model} disabled={saving}
               onChange={event => { setModel(event.target.value); setSaved(false); }} />
           </div>
-          <p className="text-xs text-muted-foreground">Key 保存在服务端，页面不会回显。保存后立即生效；仅在选择百炼并提交录音时调用付费接口。</p>
+          <p className="text-xs text-muted-foreground">{$t('components.dashboard.settings.speech-settings.SpeechSettings.16')}</p>
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" size="sm" disabled={saving || !baseUrl.trim() || !model.trim()}>{saving ? '保存中…' : '保存语音配置'}</Button>
-            <Button type="button" variant="outline" size="sm" disabled={saving || !config.apiKeyConfigured} onClick={() => void save(true)}>移除 API Key</Button>
-            {saved && <span role="status" className="text-xs text-emerald-600">已保存，立即生效</span>}
+            <Button type="submit" size="sm" disabled={saving || !baseUrl.trim() || !model.trim()}>{saving ? $t('components.dashboard.settings.speech-settings.SpeechSettings.17') : $t('components.dashboard.settings.speech-settings.SpeechSettings.18')}</Button>
+            <Button type="button" variant="outline" size="sm" disabled={saving || !config.apiKeyConfigured} onClick={() => void save(true)}>{$t('components.dashboard.settings.speech-settings.SpeechSettings.19')}</Button>
+            {saved && <span role="status" className="text-xs text-emerald-600">{$t('components.dashboard.settings.speech-settings.SpeechSettings.20')}</span>}
           </div>
         </form>
-      ) : <Button type="button" variant="outline" size="sm" onClick={() => void load()}>重新加载语音配置</Button>}
+      ) : <Button type="button" variant="outline" size="sm" onClick={() => void load()}>{$t('components.dashboard.settings.speech-settings.SpeechSettings.21')}</Button>}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     </section>
   );

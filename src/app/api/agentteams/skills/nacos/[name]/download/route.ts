@@ -11,6 +11,7 @@ import {
 import { zipSync } from 'fflate';
 import { fetchNacosSkillZip, cacheSkillContent } from '@/lib/nacos-fetcher';
 import type { NacosZipResult } from '@/lib/nacos-fetcher';
+import { $t } from '@/lib/i18n';
 
 async function getSkillMetadata(client: Client, skillName: string): Promise<SkillEntry | null> {
   const key = `${SKILLS_METADATA_PREFIX}${skillName}.json`;
@@ -34,17 +35,17 @@ export async function GET(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法技能名称' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.skills.nacos.name.download.route.GET.1') }, { status: 400 });
   }
 
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.skills.nacos.name.download.route.GET.2') }, { status: 503 });
   }
 
   const config = await getNacosConfig();
   if (!config) {
-    return NextResponse.json({ error: 'Nacos 未配置' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.skills.nacos.name.download.route.GET.3') }, { status: 400 });
   }
 
   try {
@@ -52,11 +53,11 @@ export async function GET(
     const metadata = await getSkillMetadata(client, name);
 
     if (!metadata) {
-      return NextResponse.json({ error: '技能不存在' }, { status: 404 });
+      return NextResponse.json({ error: $t('app.api.agentteams.skills.nacos.name.download.route.GET.4') }, { status: 404 });
     }
 
     if (metadata.source !== 'nacos') {
-      return NextResponse.json({ error: '此接口仅用于下载 Nacos 来源的技能' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.agentteams.skills.nacos.name.download.route.GET.5') }, { status: 400 });
     }
 
     // Check if content is already cached in MinIO. Use a recursive listing
@@ -78,7 +79,7 @@ export async function GET(
       // Reuse existing cached content
       const fileNames = existingFiles.slice().sort();
       if (fileNames.length === 0) {
-        return NextResponse.json({ error: '技能文件不存在' }, { status: 404 });
+        return NextResponse.json({ error: $t('app.api.agentteams.skills.nacos.name.download.route.GET.6') }, { status: 404 });
       }
 
       const entries: Record<string, Uint8Array> = {};
@@ -114,7 +115,7 @@ export async function GET(
       nacosResult = await fetchNacosSkillZip(name, config);
     } catch (nacosErr) {
       return NextResponse.json({
-        error: nacosErr instanceof Error ? nacosErr.message : 'Nacos 下载失败',
+        error: nacosErr instanceof Error ? nacosErr.message : $t('app.api.agentteams.skills.nacos.name.download.route.GET.7'),
       }, { status: 502 });
     }
 
@@ -128,7 +129,7 @@ export async function GET(
       }));
 
       if (files.length === 0) {
-        return NextResponse.json({ error: '从 Nacos 获取的技能包为空' }, { status: 502 });
+        return NextResponse.json({ error: $t('app.api.agentteams.skills.nacos.name.download.route.GET.8') }, { status: 502 });
       }
 
       await cacheSkillContent(client, name, files);
@@ -155,7 +156,7 @@ export async function GET(
       });
     }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.skills.nacos.name.download.route.GET.9');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

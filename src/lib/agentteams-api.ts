@@ -20,6 +20,7 @@ import {
   workspaceAccessEqual,
   type WorkspaceAccess,
 } from '@/lib/workspace-access';
+import { $t } from '@/lib/i18n';
 
 export type { WorkerMcpItem, WorkerMcpResult } from '@/lib/worker-mcp';
 export type { MetaReadResult } from '@/lib/meta-api';
@@ -48,8 +49,8 @@ export interface ExposedPort {
   domain: string;
 }
 
-// LLM 调优字段（#146 缺口 3）：见 src/lib/llm-tuning.ts。空/缺省 = 未设置
-// （回退团队默认，再回退 QwenPaw registry 默认）。Worker / Team 同构。
+// LLM tuning fields (#146 gap 3): see src/lib/llm-tuning.ts. Empty/omitted = unset
+// (fall back to the team default, then the QwenPaw registry default). Same shape for Worker / Team.
 export interface LlmTuningFields {
   llmMaxRetries?: string;
   llmBackoffBase?: string;
@@ -78,7 +79,7 @@ export interface WorkerResponse extends LlmTuningFields {
   state: WorkerState;
   containerManaged: boolean;
   model: RequestModelAlias;
-  /** APIG Model API name（per-worker LLM provider）；列表投影可能缺省。 */
+  /** APIG Model API name (per-worker LLM provider); may be omitted in list projections. */
   modelProvider?: string;
   runtime: WorkerRuntime;
   image: string;
@@ -140,13 +141,13 @@ export interface TeamResponse extends LlmTuningFields {
   readyWorkers: number;
   totalWorkers: number;
   message: string;
-  /** 团队成员可互 @（TeamSpec.peerMentions，缺省 = 控制器默认 true；旧控制器不投影）。 */
+  /** Team members may @ each other (TeamSpec.peerMentions, omitted = controller default true; old controllers don't project it). */
   peerMentions?: boolean;
   workerNames: string[];
   workerExposedPorts: Record<string, ExposedPort[]>;
-  /** 团队心跳间隔（TeamSpec.heartbeatEvery，如 "10m"；旧控制器不投影）。 */
+  /** Team heartbeat interval (TeamSpec.heartbeatEvery, e.g. "10m"; old controllers don't project it). */
   heartbeatEvery?: string;
-  /** 子代理默认模型（TeamSpec.subagentModel；留空 = 继承各 Worker 主模型）。 */
+  /** Default subagent model (TeamSpec.subagentModel; empty = inherit each Worker's primary model). */
   subagentModel?: string;
 }
 
@@ -236,8 +237,8 @@ export interface HumanResponse {
 }
 
 /**
- * GET /humans/{name}/quota 响应。quotaBytes null = 无限制，0 = 零额度；
- * quotaFiles 为前向兼容字段（当前 Controller 未实现，缺省 = 不限）。
+ * GET /humans/{name}/quota response. quotaBytes null = unlimited, 0 = zero quota;
+ * quotaFiles is a forward-compatible field (not implemented by the current Controller, omitted = unlimited).
  */
 export interface HumanQuotaResponse {
   usedBytes: number;
@@ -251,9 +252,9 @@ export interface SetHumanQuotaRequest {
 }
 
 /**
- * 人 CR 的配置面回读：GET /humans/{name} 的 flat 响应（HumanResponse）可能
- * 额外带 modelAccess / workspaceAccess / capabilities；整体 CR 形状则把
- * spec 嵌在 spec 下。两形状都兼容，写面按在场形状原样带回。
+ * Readback of the Human CR config surface: the flat response of GET /humans/{name} (HumanResponse) may
+ * additionally carry modelAccess / workspaceAccess / capabilities; the full-CR shape instead
+ * nests spec under spec. Both shapes are supported, and writes send back whichever shape is present.
  */
 export interface HumanConfigRecord extends HumanResponse {
   capabilities?: string[];
@@ -273,21 +274,21 @@ export interface SaveHumanConfigResult {
 }
 
 export interface SaveHumanWorkspaceAccessResult extends SaveHumanConfigResult {
-  /** re-GET 是否回读到所存内容（控制器不回显该字段时为 false）。 */
+  /** Whether the re-GET read back what was saved (false when the controller doesn't echo the field). */
   verified: boolean;
   current: WorkspaceAccess | null;
 }
 
-/** ManagerSpec.Config（controller v1beta1.ManagerConfig）——Manager 独有的运行
- * 调参。PUT 的 config 是整对象替换（UpdateManager：req.Config != nil 整体写），
- * 空串 = 回退 Controller 默认（15m / 720m / admin-dm）。 */
+/** ManagerSpec.Config (controller v1beta1.ManagerConfig) — Manager-only runtime
+ * tuning. config in PUT replaces the whole object (UpdateManager: req.Config != nil writes it all),
+ * empty string = fall back to Controller default (15m / 720m / admin-dm). */
 export interface ManagerConfigInfo {
   heartbeatInterval?: string;
   workerIdleTimeout?: string;
   notifyChannel?: string;
 }
 
-/** Manager 的 MCP server 声明（spec.mcpServers）。 */
+/** The Manager's MCP server declaration (spec.mcpServers). */
 export interface ManagerMcpServer {
   name: string;
   url: string;
@@ -300,7 +301,7 @@ export interface ManagerResponse {
   phase: ManagerPhase;
   state: ManagerState;
   model: RequestModelAlias;
-  /** APIG Model API 名（spec.modelProvider）；空 = 跟随默认。 */
+  /** APIG Model API name (spec.modelProvider); empty = follow the default. */
   modelProvider?: string;
   runtime: string;
   image: string;
@@ -310,9 +311,9 @@ export interface ManagerResponse {
   version: string;
   message: string;
   welcomeSent: boolean;
-  /* ── ManagerSpec 配置面 ──────────────────────────────────────────────
-   * controller 的 managerToResponse 目前只映射标量列，详情响应同样不带这些
-   * 字段；后端补齐后自动点亮，缺省时抽屉诚实降级为「未配置」。 */
+  /* ── ManagerSpec config surface ──────────────────────────────────────
+   * The controller's managerToResponse currently maps only scalar columns, and the detail response lacks these
+   * fields too; they light up automatically once the backend adds them, and until then the drawer honestly degrades to "not configured". */
   soul?: string;
   agents?: string;
   skills?: string[];
@@ -450,13 +451,13 @@ export interface ModuleInstallResult {
   [key: string]: unknown;
 }
 
-// ----- 千锻（Millforge）编译/注入域 -----
+// ----- Millforge compile/inject domain -----
 //
-// 契约 = agentteams_connector/millforge_api.py（工作台插件同一后端）：源配置 →
-// 导入 pack → 模板编译 → SOUL 注入 → LLM 二次生成。仪表盘只消费，不改契约。
-// 旧 Controller 无这些路由（404/405）→ 面板按「控制器不支持」降级。
+// Contract = agentteams_connector/millforge_api.py (same backend as the workbench plugin): source config →
+// import pack → template compile → SOUL injection → LLM regeneration. The dashboard only consumes it, never changes the contract.
+// Old Controllers lack these routes (404/405) → the panel degrades as "not supported by controller".
 
-/** GET/PUT /millforge/source（custom_url 空 = 按 kind+repo 派生 URL）。 */
+/** GET/PUT /millforge/source (empty custom_url = derive the URL from kind+repo). */
 export interface MillforgeSource {
   kind: 'github' | 'gitcode';
   repo: string;
@@ -471,7 +472,7 @@ export interface MillforgeSourcePatch {
   custom_url?: string;
 }
 
-/** POST /millforge/import（整包覆盖导入）。 */
+/** POST /millforge/import (full-pack overwrite import). */
 export interface MillforgeImportResult {
   ok: boolean;
   pack: string;
@@ -483,18 +484,18 @@ export interface MillforgeImportResult {
   has_core: boolean;
 }
 
-/** INDEX.yaml 单条目（skeletons/industry/domain/fragments 同构）。 */
+/** Single INDEX.yaml entry (same shape for skeletons/industry/domain/fragments). */
 export interface MillforgePackEntry {
   id: string;
   file: string;
   source?: string;
   applies_to?: string;
-  /** domain 条目 → 所属行业（行业→领域级联过滤；旧包无此字段 → 回退全显）。 */
+  /** domain entry → owning industry (industry→domain cascading filter; old packs lack this field → show all). */
   industry?: string;
   budget?: string;
 }
 
-/** INDEX 整队组合（teams 段；选中自动填 members/domains）。 */
+/** INDEX whole-team combo (teams section; selecting one auto-fills members/domains). */
 export interface MillforgeTeamCombo {
   id: string;
   name: string;
@@ -505,7 +506,7 @@ export interface MillforgeTeamCombo {
   experimental: string;
 }
 
-/** 解析后的 pack INDEX（null = 该包 INDEX 解析失败）。 */
+/** Parsed pack INDEX (null = this pack's INDEX failed to parse). */
 export interface MillforgePackIndex {
   skeletons: MillforgePackEntry[];
   industry: MillforgePackEntry[];
@@ -514,7 +515,7 @@ export interface MillforgePackIndex {
   teams: MillforgeTeamCombo[];
 }
 
-/** 单个模板包（pack 名 = 仓库 slug）。 */
+/** A single template pack (pack name = repo slug). */
 export interface MillforgePack {
   pack: string;
   meta: {
@@ -532,7 +533,7 @@ export interface MillforgePacksResponse {
   packs: MillforgePack[];
 }
 
-/** GET /millforge/packs/{pack}/file（.md/.yaml/.json/.py/.sh/.txt 只读预览）。 */
+/** GET /millforge/packs/{pack}/file (read-only preview of .md/.yaml/.json/.py/.sh/.txt). */
 export interface MillforgePackFile {
   pack: string;
   path: string;
@@ -540,7 +541,7 @@ export interface MillforgePackFile {
   content: string;
 }
 
-/** 模板路径输入（INDEX 整队组合或 industry+domains+members 确定性组装）。 */
+/** Template-path input (INDEX whole-team combo, or deterministic assembly from industry+domains+members). */
 export interface MillforgeTemplateSpec {
   team_combo?: string;
   industry?: string;
@@ -548,7 +549,7 @@ export interface MillforgeTemplateSpec {
   members?: { leader?: number; workers?: number; critic?: number };
 }
 
-/** 编译请求：template 与 team_json 恰好给一个。 */
+/** Compile request: provide exactly one of template and team_json. */
 export interface MillforgeCompileRequest {
   pack: string;
   team: string;
@@ -567,7 +568,7 @@ export interface MillforgeRoleOut {
   soul: string;
 }
 
-/** POST /millforge/compile 成功响应（build 落盘 + 全量 SOUL 预览）。 */
+/** POST /millforge/compile success response (build written to disk + full SOUL preview). */
 export interface MillforgeBuildResult {
   ok: boolean;
   build_id: string;
@@ -581,7 +582,7 @@ export interface MillforgeBuildResult {
   provenance: Record<string, unknown>;
 }
 
-/** create_workers 行（CR 角色 team_leader/worker）。 */
+/** create_workers row (CR role team_leader/worker). */
 export interface MillforgeCreateWorker {
   name: string;
   role_id: string;
@@ -590,7 +591,7 @@ export interface MillforgeCreateWorker {
   runtime?: string;
 }
 
-/** POST /millforge/inject 请求（mapping 与 create_workers 二选一语义）。 */
+/** POST /millforge/inject request (mapping and create_workers are either/or). */
 export interface MillforgeInjectRequest {
   build_id: string;
   team: string;
@@ -598,16 +599,16 @@ export interface MillforgeInjectRequest {
   create_workers: MillforgeCreateWorker[];
   core_skill: boolean;
   apply_soul: boolean;
-  /** 目标已有内容不同的 SOUL 时 true = 确认覆盖（未确认 → 后端 409）。 */
+  /** true = confirm overwrite when the target already has a SOUL with different content (unconfirmed → backend 409). */
   overwrite?: boolean;
 }
 
-/** 注入单项结果（souls / created 同构）。 */
+/** Per-item injection result (same shape for souls / created). */
 export interface MillforgeInjectEntry {
   worker?: string;
   name?: string;
   role_id: string;
-  /** unchanged = 内容相同已跳过。 */
+  /** unchanged = identical content, skipped. */
   status: 'ok' | 'unchanged' | 'error';
   error?: string;
   verified?: boolean;
@@ -616,7 +617,7 @@ export interface MillforgeInjectEntry {
   prev_provenance?: Record<string, string | boolean>;
 }
 
-/** POST /millforge/inject/preflight 单项（只读）。 */
+/** Single POST /millforge/inject/preflight item (read-only). */
 export interface MillforgePreflightTarget {
   worker: string;
   role_id: string;
@@ -635,7 +636,7 @@ export interface MillforgePreflightResult {
   conflict_count: number;
 }
 
-/** POST /millforge/inject 响应（HTTP 200 + partial 如实回报逐项成败）。 */
+/** POST /millforge/inject response (HTTP 200 + partial faithfully reports per-item success/failure). */
 export interface MillforgeInjectResult {
   ok: boolean;
   partial: boolean;
@@ -651,7 +652,7 @@ export interface MillforgeInjectResult {
   };
 }
 
-/** GET /millforge/injections 历史条目（留 50，最新在前）。 */
+/** GET /millforge/injections history entry (keeps 50, newest first). */
 export interface MillforgeInjectionRec {
   id: string;
   at: string;
@@ -667,7 +668,7 @@ export interface MillforgeInjectionsResponse {
   injections: MillforgeInjectionRec[];
 }
 
-/** POST /millforge/prompt 表单（空字段 = 提示词标注「未提供」）。 */
+/** POST /millforge/prompt form (empty fields = marked "not provided" in the prompt). */
 export interface MillforgePromptForm {
   members: string;
   task_types: string;
@@ -682,13 +683,13 @@ export interface MillforgePromptResult {
   prompt: string;
 }
 
-/** 字段级校验错误（jsonschema 路径 + 消息）。 */
+/** Field-level validation error (jsonschema path + message). */
 export interface MillforgeParseError {
   path: string;
   message: string;
 }
 
-/** POST /millforge/parse-team-json 响应（ok=true 时 team = 校验后的 team.json）。 */
+/** POST /millforge/parse-team-json response (when ok=true, team = the validated team.json). */
 export interface MillforgeParseResult {
   ok: boolean;
   team?: Record<string, unknown>;
@@ -708,7 +709,7 @@ export interface CreateWorkerRequest {
   llmHeartbeatEnabled?: boolean;
   name: string;
   model?: RequestModelAlias;
-  /** APIG Model API name；空 = 跟随默认。 */
+  /** APIG Model API name; empty = follow the default. */
   modelProvider?: string;
   runtime: WorkerRuntime;
   image?: string;
@@ -721,14 +722,14 @@ export interface CreateWorkerRequest {
   containerManaged?: boolean;
 }
 
-// LLM 调优（#146 缺口 3）：空串 = 清除回默认；缺省 = 不改动。
+// LLM tuning (#146 gap 3): empty string = clear back to default; omitted = leave unchanged.
 export interface UpdateWorkerRequest extends LlmTuningFields {
   approvalMode?: 'ask' | 'allow';
   autonomousChecksEnabled?: boolean;
   llmHeartbeatEnabled?: boolean;
   env?: Record<string, string>;
   model?: RequestModelAlias;
-  /** APIG Model API name；缺省 = 保持控制器现值（合并语义）。 */
+  /** APIG Model API name; omitted = keep the controller's current value (merge semantics). */
   modelProvider?: string;
   runtime?: WorkerRuntime;
   image?: string;
@@ -755,11 +756,11 @@ export interface CreateTeamRequest extends LlmTuningFields {
   defaultWorkerModel?: RequestModelAlias;
   /** Default runtime for newly provisioned worker members. */
   defaultWorkerRuntime?: WorkerRuntime;
-  /** TeamSpec.heartbeatEvery（如 "10m"）。 */
+  /** TeamSpec.heartbeatEvery (e.g. "10m"). */
   heartbeatEvery?: string;
-  /** TeamSpec.subagentModel（子代理默认模型；留空 = 继承各 Worker 主模型）。 */
+  /** TeamSpec.subagentModel (default subagent model; empty = inherit each Worker's primary model). */
   subagentModel?: string;
-  /** TeamSpec.peerMentions（删除撤销按快照重建时保留原值）。 */
+  /** TeamSpec.peerMentions (preserves the original value when delete-undo recreates from a snapshot). */
   peerMentions?: boolean;
 }
 
@@ -774,16 +775,16 @@ export interface UpdateTeamRequest extends LlmTuningFields {
   defaultWorkerModel?: RequestModelAlias;
   defaultWorkerRuntime?: WorkerRuntime;
   /**
-   * TeamSpec.workerIdleTimeout（默认 720m）。注意：controller v1.2.x 的
-   * UpdateTeamRequest 尚未接收该字段（PUT 会忽略）——保存后回读不一致时
-   * 抽屉会明示「服务端未应用」。
+   * TeamSpec.workerIdleTimeout (default 720m). Note: controller v1.2.x's
+   * UpdateTeamRequest doesn't accept this field yet (PUT ignores it) — when the readback after saving differs,
+   * the drawer explicitly shows "not applied by server".
    */
   workerIdleTimeout?: string;
-  /** TeamSpec.peerMentions（指针语义：省略 = 不改）。 */
+  /** TeamSpec.peerMentions (pointer semantics: omitted = unchanged). */
   peerMentions?: boolean;
-  /** TeamSpec.heartbeatEvery；null = 清空回 Controller 默认（与插件 doCfg 同语义）。 */
+  /** TeamSpec.heartbeatEvery; null = clear back to Controller default (same semantics as the plugin's doCfg). */
   heartbeatEvery?: string | null;
-  /** TeamSpec.subagentModel；null = 清空（继承各 Worker 主模型）。 */
+  /** TeamSpec.subagentModel; null = clear (inherit each Worker's primary model). */
   subagentModel?: string | null;
 }
 
@@ -861,7 +862,7 @@ export interface UpdateHumanRequest {
 export interface CreateManagerRequest {
   name: string;
   model?: RequestModelAlias;
-  /** APIG Model API name；空 = 跟随默认。 */
+  /** APIG Model API name; empty = follow the default. */
   modelProvider?: string;
   runtime?: string;
   image?: string;
@@ -873,18 +874,18 @@ export interface UpdateManagerRequest {
   modelProvider?: string;
   runtime?: string;
   image?: string;
-  /** 文档（Controller 仅应用非空值——空串无法清除既有内容）。 */
+  /** Documents (the Controller applies only non-empty values — an empty string can't clear existing content). */
   soul?: string;
   agents?: string;
-  /** 非 nil = 整表替换（空数组 = 清空）。 */
+  /** non-nil = replace the whole list (empty array = clear). */
   skills?: string[];
-  /** 非 nil = 整表替换（空数组 = 清空）。 */
+  /** non-nil = replace the whole list (empty array = clear). */
   mcpServers?: ManagerMcpServer[];
-  /** 环境变量整表替换；仅在详情返回 envEditable 时提交。 */
+  /** Whole-list replacement of env vars; submit only when the detail returns envEditable. */
   env?: Record<string, string>;
-  /** 整对象替换；空串 = 回退默认。 */
+  /** Whole-object replacement; empty string = fall back to default. */
   config?: ManagerConfigInfo;
-  /** 期望生命周期状态（desired-state 语义）。 */
+  /** Desired lifecycle state (desired-state semantics). */
   state?: ManagerState;
 }
 
@@ -1049,7 +1050,7 @@ async function proxyRequest<T>(
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     throw new ApiError(
-      `API Error ${res.status}: ${text || res.statusText}`,
+      $t('lib.agentteams-api.proxyRequest.2', res.status, text || res.statusText),
       res.status,
       path
     );
@@ -1063,7 +1064,7 @@ async function proxyRequest<T>(
   if (!contentType.includes('application/json')) {
     const text = await res.text().catch(() => '');
     throw new ApiError(
-      `API returned non-JSON response (${contentType}): ${text.slice(0, 200)}`,
+      $t('lib.agentteams-api.proxyRequest.3', contentType, text.slice(0, 200)),
       res.status,
       path
     );
@@ -1071,13 +1072,13 @@ async function proxyRequest<T>(
 
   try {
     const data = await res.json();
-    if (currentReadScope() !== requestScope) throw new ApiError('账号或连接已切换，请重新读取', 409, path);
+    if (currentReadScope() !== requestScope) throw new ApiError($t('lib.agentteams-api.proxyRequest.1'), 409, path);
     return data;
   } catch (err) {
     if (err instanceof ApiError) throw err;
     const message = err instanceof Error ? err.message : 'unknown';
     throw new ApiError(
-      `Failed to parse API JSON response: ${message}`,
+      $t('lib.agentteams-api.proxyRequest.4', message),
       res.status,
       path,
       err
@@ -1090,17 +1091,17 @@ async function healthRequest(controllerUrl: string): Promise<string> {
     ? `/api/agentteams/healthz/?controllerUrl=${encodeURIComponent(controllerUrl)}`
     : '/api/agentteams/healthz/';
   const res = await fetch(apiUrl(path), { method: 'GET' });
-  if (!res.ok) throw new ApiError(`Health check failed: ${res.status}`, res.status, '/healthz');
+  if (!res.ok) throw new ApiError($t('lib.agentteams-api.healthRequest.1', res.status), res.status, '/healthz');
   return res.text();
 }
 
-// 编码执行记录（#146 缺口 2；上游 v2 契约 @ agentscope-ai/AgentTeams#1381）。
-// 列表项基础字段为 v1 {task_id, run, team?}；v2 元数据为加性字段，来自每个
-// task 的 runs.jsonl 索引，未记录时上游省略（旧 run 降级为 v1）。
+// Coding run records (#146 gap 2; upstream v2 contract @ agentscope-ai/AgentTeams#1381).
+// Base list-item fields are v1 {task_id, run, team?}; v2 metadata are additive fields from each
+// task's runs.jsonl index, omitted upstream when not recorded (old runs degrade to v1).
 //
-// 注意：上游最终契约**不**从 run 文件名推导 started_at（文件名是容器本地时间，
-// 上游明确拒绝把本地时间当 UTC 呈现）。因此 started_at 仅在有 runs.jsonl 记录
-// 时出现；缺省即“未知”，前端不应伪造。
+// Note: the final upstream contract does **not** derive started_at from the run filename (the filename is container-local time,
+// and upstream explicitly refuses to present local time as UTC). So started_at appears only when there is a runs.jsonl
+// record; omitted means "unknown", and the frontend must not fabricate it.
 export interface CodingRun {
   task_id: string;
   run: string;
@@ -1116,8 +1117,8 @@ export interface CodingRun {
 
 export type CodingRunStatus = 'ok' | 'failed' | 'timeout' | 'blocked';
 
-// 详情 ?format=json 信封（上游 codingRunDetail）。meta 无记录时为空对象，
-// input.prompt_available 表示 prompt 是否已镜像可读，output.transcript 为原始日志。
+// Detail ?format=json envelope (upstream codingRunDetail). meta is an empty object when there is no record,
+// input.prompt_available says whether the prompt has been mirrored and is readable, output.transcript is the raw log.
 export interface CodingRunMeta {
   cli?: string;
   worker?: string;
@@ -1156,8 +1157,8 @@ export interface CodingRunDetail {
 }
 
 /**
- * 拉取单条编码执行记录详情。format='json' 时上游返回结构化信封（v2），
- * 缺省（不传）返回原始 text/plain。本地校验同路由一致：非 2xx 抛 ApiError。
+ * Fetches a single coding run record's detail. With format='json' upstream returns a structured envelope (v2),
+ * by default (not passed) it returns raw text/plain. Local validation matches the route: non-2xx throws ApiError.
  */
 async function fetchCodingRunDetail(
   taskId: string,
@@ -1179,7 +1180,7 @@ async function fetchCodingRunDetail(
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     throw new ApiError(
-      `API Error ${res.status}: ${text || res.statusText}`,
+      $t('lib.agentteams-api.fetchCodingRunDetail.1', res.status, text || res.statusText),
       res.status,
       path,
     );
@@ -1203,7 +1204,7 @@ async function fetchHumanSyncManifest(name: string): Promise<HumanSyncManifestRe
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     throw new ApiError(
-      `API Error ${res.status}: ${text || res.statusText}`,
+      $t('lib.agentteams-api.fetchHumanSyncManifest.1', res.status, text || res.statusText),
       res.status,
       path,
     );
@@ -1237,7 +1238,7 @@ async function writeHumanConfig(
 ): Promise<SaveHumanConfigResult> {
   const path = `/humans/${encodeURIComponent(name)}`;
   const record = asRecord(await proxyRequest<unknown>(path));
-  if (!record) throw new Error('人 CR 读取结果非法（期望对象）');
+  if (!record) throw new Error($t('lib.agentteams-api.writeHumanConfig.1'));
   try {
     await proxyRequest<unknown>(path, {
       method: 'PUT',
@@ -1255,9 +1256,9 @@ async function writeHumanConfig(
 }
 
 /**
- * 保存 spec.modelAccess（读-改-写，只改该字段）。
- * payload = null（无有效作用域）→ 发送空 scopes：该 Controller 以空 spec
- * 表示全锁（fail-closed），删键在 merge-patch 下反而不会清空。
+ * Saves spec.modelAccess (read-modify-write, only this field).
+ * payload = null (no valid scope) → send empty scopes: this Controller expresses "fully locked" as an empty spec
+ * (fail-closed), whereas deleting the key would not clear it under merge-patch.
  */
 export async function saveHumanModelAccess(
   name: string,
@@ -1280,15 +1281,15 @@ export async function saveHumanModelAccess(
 }
 
 /**
- * 保存 spec.workspaceAccess（读-改-写，只改该字段）→ re-GET 验证。
- * 当前 Controller 的 GET /humans/{name} 不回显 workspaceAccess（write-only）
- * 时 verified = false，调用方按「未回读」告警而不是断言保存失败。
+ * Saves spec.workspaceAccess (read-modify-write, only this field) → verify by re-GET.
+ * When the current Controller's GET /humans/{name} doesn't echo workspaceAccess (write-only),
+ * verified = false, and the caller warns "not read back" instead of asserting the save failed.
  */
 export async function saveHumanWorkspaceAccess(
   name: string,
   access: WorkspaceAccess,
 ): Promise<SaveHumanWorkspaceAccessResult> {
-  const payload = buildWorkspaceAccessPayload(access); // {} = 清空两列表
+  const payload = buildWorkspaceAccessPayload(access); // {} = clear both lists
   const result = await writeHumanConfig(
     name,
     (record) => {
@@ -1309,7 +1310,7 @@ export async function saveHumanWorkspaceAccess(
   return { ...result, verified: workspaceAccessEqual(current, access), current };
 }
 
-/** 共享模型授权表清单（404 / 缺 CRD → supported=false，隐藏表选择器）。 */
+/** Shared model grant table list (404 / missing CRD → supported=false, hide the table selector). */
 export async function listModelAccessTables(): Promise<{
   supported: boolean;
   tables: string[];
@@ -1457,7 +1458,7 @@ export const agentteamsApi = {
   },
 
   createTeam: async (data: CreateTeamRequest) => {
-    // 兼容旧字段 admin：Controller 实际接收的是 leader.name（workerMembers 中的 team_leader）
+    // Compat with the legacy admin field: the Controller actually receives leader.name (the team_leader in workerMembers)
     const { workerNames, leader, defaultWorkerModel, defaultWorkerRuntime, ...rest } = data;
     const payload: Record<string, unknown> = { ...rest };
     if (payload.admin && !leader) {
@@ -1498,15 +1499,15 @@ export const agentteamsApi = {
   deleteTeam: (name: string) =>
     proxyRequest<void>(`/teams/${encodeURIComponent(name)}`, { method: 'DELETE' }),
 
-  // 编码执行记录（#146 缺口 2，只读）
+  // Coding run records (#146 gap 2, read-only)
   listCodingRuns: () => proxyRequest<CodingRun[]>('/coding-runs'),
 
-  // 原始日志（v1 默认 text/plain，字节透传）。
+  // Raw log (v1 default text/plain, byte passthrough).
   getCodingRunLog: (taskId: string, run: string, team?: string): Promise<string> =>
     fetchCodingRunDetail(taskId, run, team).then((res) => res.text()),
 
-  // 详情视图：优先 v2 ?format=json 结构化信封；旧 Controller（忽略 format）
-  // 仍返回 text/plain，此时降级为原始日志（detail=null, text=原始内容）。
+  // Detail view: prefer the v2 ?format=json structured envelope; old Controllers (which ignore format)
+  // still return text/plain, in which case degrade to the raw log (detail=null, text=raw content).
   getCodingRunView: async (
     taskId: string,
     run: string,
@@ -1522,7 +1523,7 @@ export const agentteamsApi = {
           return { detail, text: detail.output.transcript ?? '' };
         }
       } catch {
-        // 落回原始文本
+        // Fall back to the raw text
       }
     }
     return { detail: null, text };
@@ -1552,7 +1553,7 @@ export const agentteamsApi = {
       body: JSON.stringify({ newPassword }),
     }),
 
-  // 配置面（详情抽屉四卡）：回读原始人 CR、配额、共享表清单、PATCH 兜底。
+  // Config surface (four detail-drawer cards): raw Human CR readback, quota, shared table list, PATCH fallback.
   getHumanConfig: (name: string) =>
     proxyRequest<HumanConfigRecord>(`/humans/${encodeURIComponent(name)}`),
 
@@ -1604,9 +1605,9 @@ export const agentteamsApi = {
   updateManager: (name: string, data: UpdateManagerRequest) =>
     proxyRequest<ManagerResponse>(`/managers/${encodeURIComponent(name)}`, { method: 'PUT', body: JSON.stringify(data) }),
 
-  /** 只改模型（PUT /managers/{name} 合并语义——Controller 仅在 model 非空时
-   * 写 spec）。多 provider 部署下同时下发 provider；空 provider 永不下发，
-   * 否则会把 Controller 现值清空。 */
+  /** Change only the model (PUT /managers/{name} has merge semantics — the Controller writes spec only
+   * when model is non-empty). In multi-provider deployments send provider too; an empty provider is never sent,
+   * otherwise it would wipe the Controller's current value. */
   updateManagerModel: (name: string, model: string, modelProvider?: string) => {
     const body: Record<string, unknown> = { model };
     if (modelProvider) body.modelProvider = modelProvider;
@@ -1616,14 +1617,14 @@ export const agentteamsApi = {
     });
   },
 
-  /** 重启 Manager（Controller POST /managers/{name}/restart，#1473）。 */
+  /** Restart the Manager (Controller POST /managers/{name}/restart, #1473). */
   restartManager: (name: string) =>
     proxyRequest<{ success?: boolean; note?: string }>(
       `/managers/${encodeURIComponent(name)}/restart`,
       { method: 'POST' },
     ),
 
-  /** Manager 容器日志（Dashboard 代理 Controller Docker API；默认尾 300 行）。 */
+  /** Manager container logs (Dashboard proxies the Controller Docker API; tail 300 lines by default). */
   getManagerLogs: (name: string, tail: number = MANAGER_LOG_TAIL) =>
     proxyRequest<LogLine[]>(`/managers/${encodeURIComponent(name)}/logs?tail=${clampLogTail(tail)}`),
 
@@ -1644,7 +1645,7 @@ export const agentteamsApi = {
     return proxyRequest<MillforgeIndex>(`/millforge/index?${params.toString()}`);
   },
 
-  // 千锻编译/注入域（工作台插件同一后端）；旧 Controller 404/405 由面板降级。
+  // Millforge compile/inject domain (same backend as the workbench plugin); the panel degrades on old Controller 404/405.
   getMillforgeSource: () => proxyRequest<MillforgeSource>('/millforge/source'),
 
   putMillforgeSource: (patch: MillforgeSourcePatch) =>
@@ -1653,7 +1654,7 @@ export const agentteamsApi = {
       body: JSON.stringify(patch),
     }),
 
-  /** 整包覆盖导入（git clone 90s 后端上限 → 前端 300s 宽限）。 */
+  /** Full-pack overwrite import (backend cap of 90s for git clone → frontend allows 300s). */
   importMillforgePack: (ref = 'main') =>
     proxyRequest<MillforgeImportResult>('/millforge/import', {
       method: 'POST',
@@ -1667,7 +1668,7 @@ export const agentteamsApi = {
       `/millforge/packs/${encodeURIComponent(pack)}/file?path=${encodeURIComponent(path)}`,
     ),
 
-  /** 编译预览（编译器 120s 后端上限 → 前端 180s 宽限；422 = 编译器非 0 退出）。 */
+  /** Compile preview (backend compiler cap 120s → frontend allows 180s; 422 = compiler exited non-zero). */
   compileMillforge: (req: MillforgeCompileRequest) =>
     proxyRequest<MillforgeBuildResult>('/millforge/compile', {
       method: 'POST',
@@ -1680,7 +1681,7 @@ export const agentteamsApi = {
       body: JSON.stringify({ build_id: buildId, mapping }),
     }),
 
-  /** 注入（逐项 Controller 调用 + 读回验证；HTTP 200 + partial 逐项如实）。 */
+  /** Inject (per-item Controller calls + readback verification; HTTP 200 + partial reported faithfully per item). */
   injectMillforge: (req: MillforgeInjectRequest) =>
     proxyRequest<MillforgeInjectResult>('/millforge/inject', {
       method: 'POST',
@@ -1771,7 +1772,7 @@ export const agentteamsApi = {
     });
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      throw new ApiError(`Upload failed ${res.status}: ${text}`, res.status, '/packages');
+      throw new ApiError($t('lib.agentteams-api.agentteamsApi.17', res.status, text), res.status, '/packages');
     }
     return res.json() as Promise<WorkerSkillUploadResponse>;
   },
@@ -1828,7 +1829,7 @@ export const agentteamsApi = {
     );
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      throw new ApiError(`文件上传失败: ${res.status} ${text}`, res.status, `/teams/${teamName}/files/upload`);
+      throw new ApiError($t('lib.agentteams-api.agentteamsApi.1', res.status, text), res.status, `/teams/${teamName}/files/upload`);
     }
     return res.json();
   },
@@ -1843,7 +1844,7 @@ export const agentteamsApi = {
     );
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      throw new ApiError(`文件上传失败: ${res.status} ${text}`, res.status, `/workers/${workerName}/files/upload`);
+      throw new ApiError($t('lib.agentteams-api.agentteamsApi.2', res.status, text), res.status, `/workers/${workerName}/files/upload`);
     }
     return res.json();
   },
@@ -1909,7 +1910,7 @@ export const agentteamsApi = {
     });
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      throw new ApiError(`Upload failed: ${res.status} ${text}`, res.status, url);
+      throw new ApiError($t('lib.agentteams-api.agentteamsApi.18', res.status, text), res.status, url);
     }
   },
 
@@ -1938,7 +1939,7 @@ export const agentteamsApi = {
     }).then(async (res) => {
       if (!res.ok) {
         const text = await res.text().catch(() => '');
-        throw new ApiError(`上传技能包失败: ${res.status} ${text}`, res.status, `/workers/${workerName}/skills`);
+        throw new ApiError($t('lib.agentteams-api.agentteamsApi.3', res.status, text), res.status, `/workers/${workerName}/skills`);
       }
       return res.json() as Promise<WorkerSkillUploadResponse>;
     });
@@ -1950,7 +1951,7 @@ export const agentteamsApi = {
     }).then(async (res) => {
       if (!res.ok) {
         const text = await res.text().catch(() => '');
-        throw new ApiError(`Worker 重启失败: ${res.status} ${text}`, res.status, `/workers/${workerName}/restart`);
+        throw new ApiError($t('lib.agentteams-api.agentteamsApi.4', res.status, text), res.status, `/workers/${workerName}/restart`);
       }
       return res.json();
     });
@@ -1993,7 +1994,7 @@ export const agentteamsApi = {
     return res.then(async (r) => {
       if (!r.ok) {
         const text = await r.text().catch(() => '');
-        throw new ApiError(`创建 MCP 服务器失败: ${r.status} ${text}`, r.status, '/mcps');
+        throw new ApiError($t('lib.agentteams-api.agentteamsApi.5', r.status, text), r.status, '/mcps');
       }
       return r.json() as Promise<McpServerConfig & { success: boolean }>;
     });
@@ -2008,7 +2009,7 @@ export const agentteamsApi = {
     return res.then(async (r) => {
       if (!r.ok) {
         const text = await r.text().catch(() => '');
-        throw new ApiError(`更新 MCP 服务器失败: ${r.status} ${text}`, r.status, `/mcps/${name}`);
+        throw new ApiError($t('lib.agentteams-api.agentteamsApi.6', r.status, text), r.status, `/mcps/${name}`);
       }
       return r.json() as Promise<McpServerConfig & { success: boolean }>;
     });
@@ -2021,7 +2022,7 @@ export const agentteamsApi = {
     return res.then(async (r) => {
       if (!r.ok) {
         const text = await r.text().catch(() => '');
-        throw new ApiError(`删除 MCP 服务器失败: ${r.status} ${text}`, r.status, `/mcps/${name}`);
+        throw new ApiError($t('lib.agentteams-api.agentteamsApi.7', r.status, text), r.status, `/mcps/${name}`);
       }
       await r.json();
       return undefined;
@@ -2036,7 +2037,7 @@ export const agentteamsApi = {
     });
     return res.then(async (r) => {
       const json = await r.json() as McpTestResult;
-      if (!r.ok) throw new ApiError(json.message || '连通性测试失败', r.status, '/mcps/test');
+      if (!r.ok) throw new ApiError(json.message || $t('lib.agentteams-api.agentteamsApi.8'), r.status, '/mcps/test');
       return json;
     });
   },
@@ -2055,7 +2056,7 @@ export const agentteamsApi = {
     return fetch(url).then(async (res) => {
       if (!res.ok) {
         const text = await res.text().catch(() => '');
-        throw new ApiError(`下载技能失败: ${res.status} ${text}`, res.status, `/skills/${name}/download`);
+        throw new ApiError($t('lib.agentteams-api.agentteamsApi.9', res.status, text), res.status, `/skills/${name}/download`);
       }
       const blob = await res.blob();
       return new File([blob], `${name}.zip`, { type: 'application/zip' });
@@ -2067,7 +2068,7 @@ export const agentteamsApi = {
     return fetch(url).then(async (res) => {
       if (!res.ok) {
         const text = await res.text().catch(() => '');
-        throw new ApiError(`下载 Nacos 技能失败: ${res.status} ${text}`, res.status, `/skills/nacos/${name}/download`);
+        throw new ApiError($t('lib.agentteams-api.agentteamsApi.10', res.status, text), res.status, `/skills/nacos/${name}/download`);
       }
       const blob = await res.blob();
       return new File([blob], `${name}.zip`, { type: 'application/zip' });
@@ -2102,7 +2103,7 @@ export const agentteamsApi = {
           } as SkillEntry & { success: boolean; conflict: boolean };
         }
         const text = await r.text().catch(() => '');
-        throw new ApiError(`上传技能失败: ${r.status} ${text}`, r.status, '/skills');
+        throw new ApiError($t('lib.agentteams-api.agentteamsApi.11', r.status, text), r.status, '/skills');
       }
       return json as unknown as SkillEntry & { success: boolean };
     });
@@ -2117,7 +2118,7 @@ export const agentteamsApi = {
     return res.then(async (r) => {
       if (!r.ok) {
         const text = await r.text().catch(() => '');
-        throw new ApiError(`更新技能失败: ${r.status} ${text}`, r.status, `/skills/${name}`);
+        throw new ApiError($t('lib.agentteams-api.agentteamsApi.12', r.status, text), r.status, `/skills/${name}`);
       }
       return r.json() as Promise<SkillEntry>;
     });
@@ -2130,7 +2131,7 @@ export const agentteamsApi = {
     return res.then(async (r) => {
       if (!r.ok) {
         const text = await r.text().catch(() => '');
-        throw new ApiError(`删除技能失败: ${r.status} ${text}`, r.status, `/skills/${name}`);
+        throw new ApiError($t('lib.agentteams-api.agentteamsApi.13', r.status, text), r.status, `/skills/${name}`);
       }
       await r.json();
       return undefined;
@@ -2150,7 +2151,7 @@ export const agentteamsApi = {
     return res.then(async (r) => {
       if (!r.ok) {
         const text = await r.text().catch(() => '');
-        throw new ApiError(`更新 Nacos 配置失败: ${r.status} ${text}`, r.status, '/skills/nacos/config');
+        throw new ApiError($t('lib.agentteams-api.agentteamsApi.14', r.status, text), r.status, '/skills/nacos/config');
       }
       return r.json() as Promise<NacosConfig>;
     });
@@ -2163,7 +2164,7 @@ export const agentteamsApi = {
     return res.then(async (r) => {
       if (!r.ok) {
         const text = await r.text().catch(() => '');
-        throw new ApiError(`Nacos 同步失败: ${r.status} ${text}`, r.status, '/skills/nacos/sync');
+        throw new ApiError($t('lib.agentteams-api.agentteamsApi.15', r.status, text), r.status, '/skills/nacos/sync');
       }
       return r.json() as Promise<{ synced: number }>;
     });
@@ -2176,7 +2177,7 @@ export const agentteamsApi = {
     return res.then(async (r) => {
       if (!r.ok) {
         const text = await r.text().catch(() => '');
-        throw new ApiError(`Nacos 全量同步失败: ${r.status} ${text}`, r.status, '/skills/nacos/full-sync');
+        throw new ApiError($t('lib.agentteams-api.agentteamsApi.16', r.status, text), r.status, '/skills/nacos/full-sync');
       }
       return r.json();
     });
@@ -2213,8 +2214,8 @@ export const agentteamsApi = {
     return proxyRequest(`/agentspecs/nacos/detail${qs}`);
   },
 
-  // 项目/任务 meta（meta.json）：GET 返回 {raw, etag}；保存 PUT + If-Match。
-  // 契约与错误分类在 @/lib/meta-api（405/404 = 端点不可用 → 入口隐藏）。
+  // Project/task meta (meta.json): GET returns {raw, etag}; save via PUT + If-Match.
+  // Contract and error classification live in @/lib/meta-api (405/404 = endpoint unavailable → hide the entry point).
   getProjectMeta: (id: string): Promise<MetaReadResult> => fetchProjectMeta(id),
 
   getTaskMeta: (id: string, team?: string): Promise<MetaReadResult> =>
@@ -2231,13 +2232,13 @@ export const agentteamsApi = {
   ): Promise<MetaReadResult> => putTaskMeta(id, raw, etag, team),
 };
 
-// ── Worker MCP 合并读（CRD 声明 + worker 自注册）─────────────────────────
+// ── Worker MCP merged read (CRD declaration + worker self-registration) ──
 //
 // GET /api/agentteams/workers/{name}/mcp → Controller
-// GET /api/v1/workers/{name}/mcp（worker 的 QwenPaw `mcp.clients` 注册表）。
-// Next 代理已在服务端把 200 响应归一化/脱敏（env/headers 只剩键名），
-// 本函数只负责状态码语义：端点缺失/无凭据/无权限/部署形态不支持都降级为
-// `available:false`，调用方据此显示一行提示而不是宣称「没有 MCP」。
+// GET /api/v1/workers/{name}/mcp (the worker's QwenPaw `mcp.clients` registry).
+// The Next proxy already normalizes/redacts 200 responses server-side (env/headers keep only key names),
+// so this function only handles status-code semantics: missing endpoint/no credentials/no permission/unsupported deployment all degrade to
+// `available:false`, from which the caller shows a one-line hint instead of claiming "no MCP".
 export async function fetchWorkerMcp(name: string): Promise<WorkerMcpResult> {
   const path = `/workers/${encodeURIComponent(name)}/mcp`;
   let res: Response;
@@ -2261,10 +2262,10 @@ export async function fetchWorkerMcp(name: string): Promise<WorkerMcpResult> {
   try {
     payload = await res.json();
   } catch {
-    throw new ApiError('worker 自注册 MCP 响应不是合法 JSON', res.status, path);
+    throw new ApiError($t('lib.agentteams-api.fetchWorkerMcp.1'), res.status, path);
   }
 
-  // 防御性：代理若已按插件契约返回 available=false 信封，直接透传降级原因。
+  // Defensive: if the proxy already returned an available=false envelope per the plugin contract, pass the degradation reason through.
   if (payload !== null && typeof payload === 'object' && !Array.isArray(payload)) {
     const envelope = payload as { available?: unknown; reason?: unknown; items?: unknown };
     if (envelope.available === false) {

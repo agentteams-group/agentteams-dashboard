@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ChevronDown, ChevronRight, Wrench, Zap } from 'lucide-react';
+import { $t } from '@/lib/i18n';
 
 interface StreamingCardProps {
   payload: Record<string, unknown>;
@@ -11,7 +12,7 @@ interface StreamingCardProps {
 
 function ToolCallCard({ payload }: { payload: Record<string, unknown> }) {
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
-  const toolName = typeof payload.tool_name === 'string' ? payload.tool_name : '未知工具';
+  const toolName = typeof payload.tool_name === 'string' ? payload.tool_name : $t('components.dashboard.sections.chat.streaming-card.ToolCallCard.1');
   const args = payload.arguments ?? payload.args;
   const result = payload.result;
   const status = typeof payload.status === 'string' ? payload.status : undefined;
@@ -74,7 +75,7 @@ function ToolCallCard({ payload }: { payload: Record<string, unknown> }) {
             <div>
               <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground mb-1">
                 <span className="rounded px-1.5 text-xs font-semibold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">IN</span>
-                参数
+                {$t('components.dashboard.sections.chat.streaming-card.ToolCallCard.2')}
               </p>
               <pre className="text-xs whitespace-pre-wrap font-mono bg-muted/50 rounded p-2 overflow-x-auto">
                 {formatJson(args)}
@@ -85,7 +86,7 @@ function ToolCallCard({ payload }: { payload: Record<string, unknown> }) {
             <div>
               <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground mb-1">
                 <span className={`rounded px-1.5 text-xs font-semibold border ${isError ? 'bg-red-500/10 text-red-600 border-red-500/20' : 'bg-sky-500/10 text-sky-600 border-sky-500/20'}`}>OUT</span>
-                结果
+                {$t('components.dashboard.sections.chat.streaming-card.ToolCallCard.3')}
               </p>
               <pre className={`text-xs whitespace-pre-wrap font-mono bg-muted/50 rounded p-2 overflow-x-auto ${isError ? 'text-red-600' : ''}`}>
                 {formatJson(result)}
@@ -104,7 +105,7 @@ export function StreamingCard({ payload }: StreamingCardProps) {
     return <ToolCallCard payload={payload} />;
   }
 
-  const title = typeof payload.title === 'string' ? payload.title : '卡片';
+  const title = typeof payload.title === 'string' ? payload.title : $t('components.dashboard.sections.chat.streaming-card.StreamingCard.1');
   const content = typeof payload.content === 'string' ? payload.content : JSON.stringify(payload, null, 2);
   const actions = Array.isArray(payload.actions) ? payload.actions as { label: string; url?: string }[] : [];
 

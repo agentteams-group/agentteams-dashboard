@@ -15,6 +15,7 @@ import { useRuntimeMap, useHumanMatrixIds } from '@/components/dashboard/section
 import { READ_AUDIENCE_KEY, SESSION_RECEIPT_TYPE } from '@/lib/message-read-status';
 import { assistantControlRunIds, isAssistantControlEvent, isAssistantProgressEvent } from '@/lib/assistant-control';
 import { isGroupSteerEvent } from '@/lib/group-execution';
+import { $t } from '@/lib/i18n';
 
 // Helper to get Matrix connection params
 function useMatrixParams() {
@@ -115,7 +116,7 @@ export interface RoomMeta {
   roomName?: string;
   /**
    * Joined member count (sync summary m.joined_member_count, refined by the
-   * one-shot state pass). Drives the plugin-style 群组/私聊 sidebar filter.
+   * one-shot state pass). Drives the plugin-style groups/DMs sidebar filter.
    */
   memberCount?: number;
 }
@@ -274,11 +275,11 @@ export function mergeRawEventsInto(
 }
 
 /**
- * 房间内容全文检索（方案 v3 B-1）。
+ * Full-text search of room content (proposal v3 B-1).
  *
- * 与消息分页不共用 queryKey：检索词变了不能把已加载的时间线刷掉。
- * `limit` 取 100 是给「命中很多但只想跳过去」的场景一次性多拿一些；再多靠 nextBatch。
- * 最少 2 个字符才发请求：单字在中文房间里几乎必然命中几十条，既慢又没用。
+ * Does not share a queryKey with message pagination: changing the search term must not wipe the loaded timeline.
+ * `limit` of 100 fetches more at once for the "many hits but just want to jump there" case; beyond that rely on nextBatch.
+ * Requests are sent only from 2 characters: a single character in Chinese rooms almost surely hits dozens, slow and useless.
  */
 export function useMatrixRoomSearch(
   roomId: string | null,
@@ -295,8 +296,8 @@ export function useMatrixRoomSearch(
       const result = await matrixApi.searchRoomMessages(homeserver, accessToken, roomId, trimmed, {
         limit: 100,
       });
-      // /search 关掉索引时返回的是错误码而不是空结果，所以只有真发过一次请求
-      // 才拿得到确定答案；记下来给能力弹层（B-6）显示「已实测」。
+      // When /search has indexing off it returns an error code rather than empty results, so only after really sending a request
+      // is there a definite answer; record it for the capability popover (B-6) to show "verified".
       recordSearchProbe(result.unsupported, result.reason);
       return result;
     },
@@ -307,17 +308,17 @@ export function useMatrixRoomSearch(
       !!homeserver &&
       !!accessToken &&
       trimmed.length >= 2,
-    // 搜索是边打字边触发的，同一个房间同一个词短期内不再打上游。
+    // Search fires while typing; the same term in the same room does not hit upstream again for a short while.
     staleTime: 30000,
   });
 }
 
 /**
- * 跨房间消息检索（方案 v3 B-1 的延伸：命令面板里的 `message` 实体）。
+ * Cross-room message search (extension of proposal v3 B-1: the `message` entity in the command palette).
  *
- * 与 useMatrixRoomSearch 的差别只有一处：不带房间约束，服务端在该用户已加入的
- * 全部房间里搜。命中项的房间从 `hit.event.room_id` 上取——`/search` 返回的事件
- * 自带这个字段，所以不需要为每条命中再发一次请求。
+ * The only difference from useMatrixRoomSearch: no room constraint; the server searches all rooms the user has
+ * joined. The hit's room is taken from `hit.event.room_id`: events returned by `/search`
+ * carry this field, so no extra request per hit is needed.
  */
 export function useMatrixMessageSearch(term: string, options: { enabled?: boolean } = {}) {
   const { homeserver, accessToken, isLoggedIn } = useMatrixParams();
@@ -330,7 +331,7 @@ export function useMatrixMessageSearch(term: string, options: { enabled?: boolea
         .searchRoomMessages(homeserver ?? '', accessToken ?? '', null, trimmed, {
           limit: 20,
         })
-        // 与房间内检索同一个口径：跑过一次就记下实测结论（B-6）。
+        // Same basis as in-room search: once run, record the verified conclusion (B-6).
         .then((result) => {
           recordSearchProbe(result.unsupported, result.reason);
           return result;
@@ -421,7 +422,7 @@ export function useMatrixSendMessage() {
 
   return useMutation({
     mutationFn: async ({ roomId, body, formattedBody, extra, mentions, relatesTo }: { roomId: string; body: string; formattedBody?: string; extra?: Record<string, unknown>; mentions?: { user_ids: string[] }; relatesTo?: { rel_type?: string; event_id?: string; 'm.in_reply_to'?: { event_id: string } } }) => {
-      if (!homeserver || !accessToken) throw new Error('Not logged in to Matrix');
+      if (!homeserver || !accessToken) throw new Error($t('hooks.use-matrix.useMatrixSendMessage.1'));
       return matrixApi.sendMessage(homeserver, accessToken, roomId, body, {
         trackReadStatus: true,
         agentUserIds: Object.keys(runtimeMap),
@@ -526,7 +527,7 @@ export function useMatrixEditMessage() {
 
   return useMutation({
     mutationFn: async ({ roomId, eventId, body, msgtype }: { roomId: string; eventId: string; body: string; msgtype?: string }) => {
-      if (!homeserver || !accessToken) throw new Error('Not logged in to Matrix');
+      if (!homeserver || !accessToken) throw new Error($t('hooks.use-matrix.useMatrixEditMessage.1'));
       return matrixApi.editMessage(homeserver, accessToken, roomId, eventId, body, { msgtype });
     },
     onSuccess: (_data, variables) => {
@@ -542,7 +543,7 @@ export function useMatrixRedactMessage() {
 
   return useMutation({
     mutationFn: async ({ roomId, eventId, reason }: { roomId: string; eventId: string; reason?: string }) => {
-      if (!homeserver || !accessToken) throw new Error('Not logged in to Matrix');
+      if (!homeserver || !accessToken) throw new Error($t('hooks.use-matrix.useMatrixRedactMessage.1'));
       return matrixApi.redactMessage(homeserver, accessToken, roomId, eventId, reason);
     },
     onSuccess: (_data, variables) => {
@@ -559,7 +560,7 @@ export function useMatrixUploadMedia() {
 
   return useMutation({
     mutationFn: async ({ roomId, file }: { roomId: string; file: File }) => {
-      if (!homeserver || !accessToken) throw new Error('Not logged in to Matrix');
+      if (!homeserver || !accessToken) throw new Error($t('hooks.use-matrix.useMatrixUploadMedia.1'));
       return matrixApi.uploadMedia(homeserver, accessToken, roomId, file);
     },
   });
@@ -706,7 +707,7 @@ export function useMatrixLogin() {
   return useMutation({
     mutationFn: async ({ homeserver, username, password }: { homeserver: string; username: string; password: string }) => {
       const success = await login(homeserver, username, password);
-      if (!success) throw new Error('Login failed');
+      if (!success) throw new Error($t('hooks.use-matrix.useMatrixLogin.1'));
       return true;
     },
   });

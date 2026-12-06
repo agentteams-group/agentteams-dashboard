@@ -1,4 +1,5 @@
 import type { DisplayMessage } from '@/hooks/use-matrix';
+import { getLocale } from '@/lib/i18n';
 
 /**
  * Group messages for display, determining continuation state.
@@ -51,7 +52,7 @@ export function buildGroupedMessages(messages: DisplayMessage[]): GroupedMessage
 }
 
 export function getMessageDateKey(timestamp: number): string {
-  return new Date(timestamp).toLocaleDateString('zh-CN', {
+  return new Date(timestamp).toLocaleDateString(getLocale(), {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

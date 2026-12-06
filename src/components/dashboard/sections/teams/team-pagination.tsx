@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import { $t } from '@/lib/i18n';
 
 export function PaginationFooter({
   pageKey,
@@ -24,7 +25,7 @@ export function PaginationFooter({
       className="flex items-center justify-between text-xs text-muted-foreground pt-2"
     >
       <span>
-        第 {currentPage} / {totalPages} 页 · 共 {totalItems} 个{label}
+        {$t('components.dashboard.sections.teams.team-pagination.PaginationFooter.1', currentPage, totalPages, totalItems, label)}
       </span>
       <div className="flex gap-2">
         <Button
@@ -34,7 +35,7 @@ export function PaginationFooter({
           disabled={currentPage <= 1}
           onClick={() => onChange(currentPage - 1)}
         >
-          上一页
+          {$t('components.dashboard.sections.teams.team-pagination.PaginationFooter.2')}
         </Button>
         <Button
           variant="outline"
@@ -43,7 +44,7 @@ export function PaginationFooter({
           disabled={currentPage >= totalPages}
           onClick={() => onChange(currentPage + 1)}
         >
-          下一页
+          {$t('components.dashboard.sections.teams.team-pagination.PaginationFooter.3')}
         </Button>
       </div>
     </div>

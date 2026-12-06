@@ -7,6 +7,7 @@ import { usePluginRegistry } from '@/lib/plugins/registry';
 import { parsePluginSectionId } from '@/lib/plugins/types';
 import { PluginErrorBoundary } from './plugin-error-boundary';
 import { SectionSkeleton } from '@/components/dashboard/section-skeleton';
+import { $t } from '@/lib/i18n';
 
 /**
  * Extension point host: standalone plugin pages.
@@ -20,7 +21,7 @@ export function PluginRouteView({ sectionId }: { sectionId: string }) {
   const parsed = parsePluginSectionId(sectionId);
 
   if (!parsed) {
-    return <PluginRouteMissing message="无效的插件页面地址" />;
+    return <PluginRouteMissing message={$t('components.plugins.plugin-route-view.PluginRouteView.1')} />;
   }
 
   const record = routes.find(
@@ -30,7 +31,7 @@ export function PluginRouteView({ sectionId }: { sectionId: string }) {
   if (!record) {
     return (
       <PluginRouteMissing
-        message={`插件页面不存在或插件未启用（${parsed.pluginId}/${parsed.routeId}）`}
+        message={$t('components.plugins.plugin-route-view.PluginRouteView.2', parsed.pluginId, parsed.routeId)}
       />
     );
   }

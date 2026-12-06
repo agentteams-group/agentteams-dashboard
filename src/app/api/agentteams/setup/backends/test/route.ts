@@ -17,6 +17,7 @@ import {
 } from '@/lib/backend-config';
 import { getSessionFromRequest } from '@/lib/dashboard-session';
 import { isAddressLike, resolveBackendUrl } from '@/lib/backend-url-resolve';
+import { $t } from '@/lib/i18n';
 
 // POST /api/agentteams/setup/backends/test — server-side connectivity test.
 //
@@ -45,7 +46,7 @@ import { isAddressLike, resolveBackendUrl } from '@/lib/backend-url-resolve';
 // unconditional deny of the cloud metadata sentinel (169.254.169.254).
 
 type DraftAddrs = { internal?: DraftSlot; external?: DraftSlot };
-/** 草稿槽位：URL 字符串（服务自身认证）或 {url, auth?}（草稿凭据参与探测）。 */
+/** Draft slot: URL string (the service's own auth) or {url, auth?} (draft credentials take part in probing). */
 type DraftSlot = string | { url: string; auth?: BackendAuth };
 
 function draftSlotUrl(slot: DraftSlot | undefined): string {
@@ -53,9 +54,9 @@ function draftSlotUrl(slot: DraftSlot | undefined): string {
   return slot?.url ?? '';
 }
 
-/** 草稿槽位解析：地址形状照旧（允许省略协议）；对象形态保留 auth —— 设置
- * 页「测试」必须能带上表单里刚填的网关凭据，否则门后地址永远 401。秘密的
- * 「'***' = 继承已存值」在探测侧判定，这里不丢字段。 */
+/** Draft slot parsing: address shape as before (protocol may be omitted); the object form keeps auth — the settings
+ * page "test" must be able to send the gateway credentials just typed into the form, otherwise addresses behind the door always 401. The secret's
+ * "'***' = inherit stored value" is decided on the probe side; no fields are dropped here. */
 function parseDraftSlot(raw: unknown): DraftSlot | undefined {
   if (typeof raw === 'string') return isAddressLike(raw) ? raw.trim() : undefined;
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
@@ -123,8 +124,8 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // SSRF 前置（PR-91）：无协议草稿在解析阶段就会发起网络请求，必须先按合成
-  // URL 过一遍过滤，不能等解析完再查。
+  // SSRF precheck (PR-91): protocol-less drafts issue network requests during resolution, so they must first go through the filter
+  // as synthesized URLs; checking after resolution is too late.
   for (const name of BACKEND_NAMES) {
     const draft = drafts[name];
     if (!draft) continue;
@@ -139,10 +140,10 @@ export async function POST(request: NextRequest) {
   }
 
   // Targets: draft values where provided, otherwise the configured list.
-  // 草稿先解析成确定的 http(s) URL（https 优先）再探测 —— 与保存路径同一
-  // 口径：TLS 端口若被当成 http 探测会「命中」，真正请求却吃 nginx 400。
-  // sources 记住「解析结果 ← 原始输入」的对应，行里回报 resolvedFrom 供 UI
-  // 回填输入框。
+  // Drafts are first resolved into definite http(s) URLs (https first) before probing — same convention as the save
+  // path: a TLS port probed as http would "hit", but real requests would get nginx 400.
+  // sources records the "resolved result ← original input" mapping; rows report resolvedFrom for the UI
+  // to fill back the input.
   const targets: Partial<Record<BackendName, string[]>> = {};
   const sources: Partial<
     Record<BackendName, Array<{ url: string; from?: string; auth?: BackendAuth }>>
@@ -183,7 +184,7 @@ export async function POST(request: NextRequest) {
   );
   if (Object.keys(targets).length === 0) {
     return NextResponse.json(
-      { ok: false, error: 'nothing-to-test', message: 'no addresses provided or configured' },
+      { ok: false, error: 'nothing-to-test', message: $t('app.api.agentteams.setup.backends.test.route.POST.1') },
       { status: 400 },
     );
   }

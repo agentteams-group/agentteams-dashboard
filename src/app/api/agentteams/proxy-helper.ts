@@ -6,6 +6,7 @@ import { appendAuditEvent } from '@/lib/audit-log';
 import { readServerIdentity } from '@/lib/server-auth';
 import { isStatelessAuthMode } from '@/lib/static-mode';
 import { createHash } from 'node:crypto';
+import { $t } from '@/lib/i18n';
 
 const TIMEOUT_MS = 10000;
 // Request-layer failover (plugin catch-all parity): a transport error retries
@@ -153,7 +154,7 @@ export function auditProxiedMutation(request: NextRequest, path: string, method:
     entity_type: mutation.entity_type,
     entity_name: mutation.entity_name,
     action: mutation.action,
-    details: `${method} ${path} → upstream ${upstreamStatus}`,
+    details: $t('app.api.agentteams.proxy-helper.auditProxiedMutation.1', method, path, upstreamStatus),
     severity: upstreamStatus < 400 ? 'info' : 'warning',
     source_ip: identity.sourceIp,
   });
@@ -292,7 +293,7 @@ export async function proxyToAgentTeams(
       }
     }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to read request body';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.proxy-helper.proxyToAgentTeams.3');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 
@@ -305,7 +306,7 @@ export async function proxyToAgentTeams(
     try {
       targetUrl = new URL(path, target).toString();
     } catch {
-      failures.push({ url: target, error: 'invalid controller URL' });
+      failures.push({ url: target, error: $t('app.api.agentteams.proxy-helper.proxyToAgentTeams.4') });
       continue;
     }
     for (let attempt = 0; attempt <= SAME_ADDRESS_RETRIES; attempt++) {
@@ -358,7 +359,7 @@ export async function proxyToAgentTeams(
             return new NextResponse(null, { status: 304, headers });
           }
           if (!conditionalRead || !upstreamHeaders.has('If-None-Match')) {
-            return NextResponse.json({ error: 'Controller returned 304 without a matching validator' }, { status: 502 });
+            return NextResponse.json({ error: $t('app.api.agentteams.proxy-helper.proxyToAgentTeams.5') }, { status: 502 });
           }
           return new NextResponse(null, {
             status: 304,
@@ -411,7 +412,7 @@ export async function proxyToAgentTeams(
           return NextResponse.json(
             {
               message:
-                '上游返回了 HTML 页面而非 API 数据（常见原因：目标 Worker 不存在，请求被网关兜底到了控制台页面，或上游登录态失效）',
+                $t('app.api.agentteams.proxy-helper.proxyToAgentTeams.1'),
               upstream_status: res.status,
             },
             { status: 502 },
@@ -452,10 +453,10 @@ export async function proxyToAgentTeams(
           url: target,
           error:
             err instanceof Error && err.name === 'AbortError'
-              ? `timeout after ${requestTimeout}ms`
+              ? $t('app.api.agentteams.proxy-helper.proxyToAgentTeams.6', requestTimeout)
               : err instanceof Error
                 ? err.message
-                : 'unknown error',
+                : $t('app.api.agentteams.proxy-helper.proxyToAgentTeams.7'),
         });
         break;
       }
@@ -468,7 +469,7 @@ export async function proxyToAgentTeams(
   );
   return NextResponse.json(
     {
-      error: `后端地址全部不可达 (all ${targets.length} backend address(es) unreachable)`,
+      error: $t('app.api.agentteams.proxy-helper.proxyToAgentTeams.2', targets.length),
       details: failures,
     },
     { status: 502 },

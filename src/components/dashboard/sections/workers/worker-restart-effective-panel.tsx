@@ -25,6 +25,7 @@ import {
   describeRestartError,
   type MemberConfigState,
 } from '@/lib/worker-config-apply';
+import { $t } from '@/lib/i18n';
 
 type LoadState =
   | { kind: 'loading' }
@@ -35,10 +36,10 @@ type LoadState =
 type ActionMessage = { kind: 'ok' | 'warn' | 'err'; text: string };
 
 const APPLIED_LABEL: Record<string, string> = {
-  applied: '已生效',
-  pending: '待重启生效',
-  unapplied: '未生效',
-  'applied-but-inactive': '已写入但未激活',
+  get applied() { return $t('components.dashboard.sections.workers.worker-restart-effective-panel.APPLIED_LABEL.1'); },
+  get pending() { return $t('components.dashboard.sections.workers.worker-restart-effective-panel.APPLIED_LABEL.2'); },
+  get unapplied() { return $t('components.dashboard.sections.workers.worker-restart-effective-panel.APPLIED_LABEL.3'); },
+  get 'applied-but-inactive'() { return $t('components.dashboard.sections.workers.worker-restart-effective-panel.APPLIED_LABEL.4'); },
 };
 
 async function readConfig(workerName: string): Promise<LoadState> {
@@ -55,9 +56,9 @@ async function readConfig(workerName: string): Promise<LoadState> {
 }
 
 const UNAVAILABLE_COPY: Record<'missing' | 'runtime' | 'mode', string> = {
-  missing: '该运行时未提供配置生效状态——Controller 升级后自动生效',
-  runtime: '该运行时暂不支持配置生效检测（支持 openclaw / hermes）',
-  mode: '当前部署模式不支持运行时配置管理（需嵌入式模式）',
+  get missing() { return $t('components.dashboard.sections.workers.worker-restart-effective-panel.UNAVAILABLE_COPY.1'); },
+  get runtime() { return $t('components.dashboard.sections.workers.worker-restart-effective-panel.UNAVAILABLE_COPY.2'); },
+  get mode() { return $t('components.dashboard.sections.workers.worker-restart-effective-panel.UNAVAILABLE_COPY.3'); },
 };
 
 export function WorkerRestartEffectivePanel({ workerName }: { workerName: string }) {
@@ -94,17 +95,17 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
     setMessage(null);
     try {
       const result = await restartWorkerForConfig(workerName);
-      toast.success('已触发重启，运行时配置将重新加载');
+      toast.success($t('components.dashboard.sections.workers.worker-restart-effective-panel.WorkerRestartEffectivePanel.1'));
       const next = await readConfig(workerName);
       setState(next);
       if (next.kind === 'ready' && restartRequired(next.config)) {
-        setMessage({ kind: 'warn', text: '重启已触发，但仍有未生效配置——请检查 Worker 日志或稍后刷新' });
+        setMessage({ kind: 'warn', text: $t('components.dashboard.sections.workers.worker-restart-effective-panel.WorkerRestartEffectivePanel.2') });
       } else if (next.kind === 'error' || next.kind === 'unavailable') {
-        setMessage({ kind: 'warn', text: '重启已触发，但状态刷新失败，请稍后手动刷新' });
+        setMessage({ kind: 'warn', text: $t('components.dashboard.sections.workers.worker-restart-effective-panel.WorkerRestartEffectivePanel.3') });
       } else {
         setMessage({
           kind: 'ok',
-          text: `重启完成（phase=${result.phase || 'unknown'}），运行时配置已生效`,
+          text: $t('components.dashboard.sections.workers.worker-restart-effective-panel.WorkerRestartEffectivePanel.4', result.phase || 'unknown'),
         });
       }
     } catch (err) {
@@ -120,7 +121,7 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
     return (
       <div className="flex items-center gap-2 rounded-lg border p-2.5 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        运行时配置生效状态加载中…
+        {$t('components.dashboard.sections.workers.worker-restart-effective-panel.WorkerRestartEffectivePanel.5')}
       </div>
     );
   }
@@ -137,7 +138,7 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
     return (
       <div className="flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
         <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="flex-1">配置生效状态加载失败：{state.message}</span>
+        <span className="flex-1">{$t('components.dashboard.sections.workers.worker-restart-effective-panel.WorkerRestartEffectivePanel.6', state.message)}</span>
         <Button
           variant="ghost"
           size="sm"
@@ -146,7 +147,7 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
           disabled={refreshing}
         >
           <RefreshCw className={`mr-1 h-3 w-3 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
-          重试
+          {$t('components.dashboard.sections.workers.worker-restart-effective-panel.WorkerRestartEffectivePanel.7')}
         </Button>
       </div>
     );
@@ -166,7 +167,7 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
           ) : (
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
           )}
-          运行时配置生效状态
+          {$t('components.dashboard.sections.workers.worker-restart-effective-panel.WorkerRestartEffectivePanel.8')}
         </span>
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
           <span className="font-mono">{config.runtime}</span>
@@ -184,7 +185,7 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
             className="h-6 px-1.5"
             onClick={() => void refresh()}
             disabled={refreshing || restarting}
-            aria-label="刷新配置生效状态"
+            aria-label={$t('components.dashboard.sections.workers.worker-restart-effective-panel.WorkerRestartEffectivePanel.9')}
           >
             <RefreshCw className={`h-3 w-3 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
           </Button>
@@ -193,7 +194,7 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
 
       {needsRestart ? (
         <div className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
-          <p className="font-medium">已保存，待重启生效</p>
+          <p className="font-medium">{$t('components.dashboard.sections.workers.worker-restart-effective-panel.WorkerRestartEffectivePanel.10')}</p>
           {keys.length > 0 && (
             <p className="mt-1 flex flex-wrap gap-1">
               {keys.map((key) => (
@@ -203,14 +204,14 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
               ))}
             </p>
           )}
-          <p className="mt-1 opacity-80">重启是显式操作，不会自动执行。</p>
+          <p className="mt-1 opacity-80">{$t('components.dashboard.sections.workers.worker-restart-effective-panel.WorkerRestartEffectivePanel.11')}</p>
         </div>
       ) : inactive.length > 0 ? (
         <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
-          配置已写入，但以下通道未激活：<span className="font-mono">{inactive.join(', ')}</span>
+          {$t('components.dashboard.sections.workers.worker-restart-effective-panel.WorkerRestartEffectivePanel.12')}<span className="font-mono">{inactive.join(', ')}</span>
         </p>
       ) : (
-        <p className="text-xs text-muted-foreground">运行时配置已生效，无需重启。</p>
+        <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-restart-effective-panel.WorkerRestartEffectivePanel.13')}</p>
       )}
 
       {needsRestart && (
@@ -226,9 +227,9 @@ export function WorkerRestartEffectivePanel({ workerName }: { workerName: string
             ) : (
               <RotateCw className="mr-1 h-4 w-4" aria-hidden="true" />
             )}
-            {restarting ? '重启中…' : '重启生效'}
+            {restarting ? $t('components.dashboard.sections.workers.worker-restart-effective-panel.WorkerRestartEffectivePanel.14') : $t('components.dashboard.sections.workers.worker-restart-effective-panel.WorkerRestartEffectivePanel.15')}
           </Button>
-          <span className="text-xs text-muted-foreground">重启后 Worker 会重新读取已保存的配置</span>
+          <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-restart-effective-panel.WorkerRestartEffectivePanel.16')}</span>
         </div>
       )}
 

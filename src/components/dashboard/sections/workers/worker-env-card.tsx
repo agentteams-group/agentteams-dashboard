@@ -6,8 +6,9 @@ import { WorkerEnvEditor } from './worker-env-editor';
 import { WorkerGatewayProbe } from './worker-gateway-probe';
 import { useUpdateWorker } from '@/hooks/use-agentteams-mutations';
 import type { WorkerResponse } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
-/** 环境变量与网关：env 编辑保存（PUT 合并语义）+ 网关探测。 */
+/** Environment variables and gateway: env edit and save (PUT merge semantics) + gateway probe. */
 export function WorkerEnvCard({ worker, onSaved }: { worker: WorkerResponse; onSaved?: () => void }) {
   const updateWorker = useUpdateWorker();
   const initial = worker.envEditable ? worker.env ?? {} : {};
@@ -18,7 +19,7 @@ export function WorkerEnvCard({ worker, onSaved }: { worker: WorkerResponse; onS
   if (!worker.envEditable) {
     return (
       <div className="space-y-2 text-xs text-muted-foreground">
-        <p>当前 Controller 或账号不支持编辑环境变量。</p>
+        <p>{$t('components.dashboard.sections.workers.worker-env-card.WorkerEnvCard.1')}</p>
         <WorkerGatewayProbe key={worker.name} workerName={worker.name} />
       </div>
     );
@@ -39,9 +40,9 @@ export function WorkerEnvCard({ worker, onSaved }: { worker: WorkerResponse; onS
             );
           }}
         >
-          {updateWorker.isPending ? '保存中...' : '保存环境变量'}
+          {updateWorker.isPending ? $t('components.dashboard.sections.workers.worker-env-card.WorkerEnvCard.2') : $t('components.dashboard.sections.workers.worker-env-card.WorkerEnvCard.3')}
         </Button>
-        {changed && <span className="text-xs text-amber-600">有未保存的修改</span>}
+        {changed && <span className="text-xs text-amber-600">{$t('components.dashboard.sections.workers.worker-env-card.WorkerEnvCard.4')}</span>}
       </div>
       <WorkerGatewayProbe key={worker.name} workerName={worker.name} />
     </div>

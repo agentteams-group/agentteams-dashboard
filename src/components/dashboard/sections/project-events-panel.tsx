@@ -25,6 +25,7 @@ import {
   isUnsupportedEndpointError,
   loadErrorMessage,
 } from '@/lib/api-error';
+import { $t } from '@/lib/i18n';
 
 type LoadState =
   | { kind: 'idle' }
@@ -89,7 +90,7 @@ async function fetchAllProjectEvents(
       if (isUnsupportedEndpointError(e)) {
         return { kind: 'not-deployed' };
       }
-      return { kind: 'error', message: loadErrorMessage(e, '事件流加载失败') };
+      return { kind: 'error', message: loadErrorMessage(e, $t('components.dashboard.sections.project-events-panel.fetchAllProjectEvents.1')) };
     }
   }
   return { kind: 'ok', events: all, truncated: true };
@@ -149,7 +150,7 @@ export function ProjectEventsPanel({
         })
         .catch((e: unknown) => {
           if (signal.stopped) return;
-          setState({ kind: 'error', message: loadErrorMessage(e, '事件流加载失败') });
+          setState({ kind: 'error', message: loadErrorMessage(e, $t('components.dashboard.sections.project-events-panel.run.1')) });
         })
         .finally(() => {
           busyRef.current = false;
@@ -167,19 +168,19 @@ export function ProjectEventsPanel({
   const shown =
     state.kind === 'ok' ? [...state.events].reverse() : [];
 
-  let listBody: ReactNode = <span className="text-muted-foreground">加载中…</span>;
+  let listBody: ReactNode = <span className="text-muted-foreground">{$t('components.dashboard.sections.project-events-panel.ProjectEventsPanel.1')}</span>;
   if (state.kind === 'error') {
     listBody = <span className="text-muted-foreground">{state.message}</span>;
   } else if (state.kind === 'not-deployed') {
     listBody = (
       <span className="text-muted-foreground">
-        事件流端点未部署——Controller 升级到含任务状态转换引擎（上游 #1233）的版本后这里会聚合
+        {$t('components.dashboard.sections.project-events-panel.ProjectEventsPanel.2')}
       </span>
     );
   } else if (state.kind === 'ok' && shown.length === 0) {
     listBody = (
       <span className="text-muted-foreground">
-        暂无转换事件——Agent 执行任务（delegate/ack/submit/report_progress）后这里会聚合
+        {$t('components.dashboard.sections.project-events-panel.ProjectEventsPanel.3')}
       </span>
     );
   } else if (state.kind === 'ok') {
@@ -187,7 +188,7 @@ export function ProjectEventsPanel({
       <>
         {state.truncated ? (
           <div className="text-amber-600 dark:text-amber-400">
-            更早事件超出 2000 条窗口，仅显示最近部分
+            {$t('components.dashboard.sections.project-events-panel.ProjectEventsPanel.4')}
           </div>
         ) : null}
         {shown.map((ev, i) => (
@@ -233,7 +234,7 @@ export function ProjectEventsPanel({
           <ChevronRight className="h-3.5 w-3.5" />
         )}
         <Activity className="h-3.5 w-3.5" />
-        <span>事件流</span>
+        <span>{$t('components.dashboard.sections.project-events-panel.ProjectEventsPanel.5')}</span>
         {state.kind === 'ok' && shown.length > 0 ? (
           <span className="rounded-full bg-muted px-1.5 text-xs">{shown.length}</span>
         ) : null}

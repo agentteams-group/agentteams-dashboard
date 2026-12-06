@@ -1,13 +1,14 @@
 /**
  * Release records over Matrix room state events (PRD F3.3, Stateless-safe).
  *
- * 放行/撤销以房间状态事件 `com.agentteams.release` 承载：随房间权限继承、
- * 无服务端持久化域（Stateless 兼容）、天然审计线索。每次动作用独立
- * stateKey（`release-<ts>`）写入，历史不被覆盖（撤销生成新记录而非改写）。
- * 空间级配置（自动放行开关 F3.4）走 `com.agentteams.space`。
+ * Release/revocation is carried by the room state event `com.agentteams.release`: it inherits room permissions,
+ * needs no server-side persistence domain (Stateless compatible), and is a natural audit trail. Each action writes
+ * with its own stateKey (`release-<ts>`), so history is not overwritten (revocation creates a new record rather than rewriting).
+ * Space-level config (auto-release switch F3.4) goes through `com.agentteams.space`.
  */
 
 import { matrixProxyFetch } from './matrix-write';
+import { $t } from '@/lib/i18n';
 
 export const RELEASE_STATE_EVENT = 'com.agentteams.release';
 export const SPACE_STATE_EVENT = 'com.agentteams.space';
@@ -16,7 +17,7 @@ export interface ReleaseRecord {
   action: 'release' | 'revoke';
   project_id?: string;
   task_id?: string;
-  /** 审查轮次（放行只针对当前轮次的最新版本，PRD §7.2）。 */
+  /** Review round (release applies only to the latest version of the current round, PRD §7.2). */
   round?: number;
   actor: string;
   ts: number;
@@ -40,9 +41,9 @@ function sortContent<T extends { ts: number }>(records: T[]): T[] {
 }
 
 /**
- * 从房间全量 state 响应中提取指定自定义事件类型的内容列表（按 ts 升序）。
- * 兼容两种响应形态：事件数组（含 type/content）与纯 content 数组（旧版
- * homeserver 差异）——后者无法判型，安全返回空。
+ * Extract the content list of a given custom event type from the room's full state response (ascending by ts).
+ * Supports two response shapes: event array (with type/content) and pure content array (old
+ * homeserver difference) — the latter's type cannot be determined, so safely return empty.
  */
 export function extractStateRecords<T>(state: unknown, eventType: string): T[] {
   if (!Array.isArray(state)) return [];
@@ -58,7 +59,7 @@ export function extractStateRecords<T>(state: unknown, eventType: string): T[] {
   return contents;
 }
 
-/** 解析放行记录（剔除畸形条目，按 ts 升序）。 */
+/** Parse release records (drop malformed entries, ascending by ts). */
 export function parseReleaseRecords(state: unknown): ReleaseRecord[] {
   const raw = extractStateRecords<Record<string, unknown>>(state, RELEASE_STATE_EVENT);
   const records: ReleaseRecord[] = [];
@@ -78,7 +79,7 @@ export function parseReleaseRecords(state: unknown): ReleaseRecord[] {
   return sortContent(records);
 }
 
-/** 解析空间配置（自动放行开关 F3.4）。 */
+/** Parse space config (auto-release switch F3.4). */
 export function parseSpaceConfig(state: unknown): SpaceConfigRecord | null {
   const raw = extractStateRecords<SpaceConfigRecord>(state, SPACE_STATE_EVENT);
   const latest = sortContent(raw.filter((c) => typeof c.ts === 'number')).pop();
@@ -86,8 +87,8 @@ export function parseSpaceConfig(state: unknown): SpaceConfigRecord | null {
 }
 
 /**
- * 当前工件态判定（F3.3）：有放行历史时以最新记录为准（release → released、
- * revoke → 回 draft），无历史回退任务状态推导。
+ * Current artifact state determination (F3.3): with release history, the latest record wins (release → released,
+ * revoke → back to draft); without history, fall back to deriving from task status.
  */
 export function latestReleaseForTask(
   records: ReleaseRecord[],
@@ -97,12 +98,12 @@ export function latestReleaseForTask(
   return scoped[scoped.length - 1];
 }
 
-/** stateKey 生成：每次动作独立键，历史不覆盖。 */
+/** stateKey generation: independent key per action, history is not overwritten. */
 export function releaseStateKey(action: ReleaseRecord['action']): string {
   return `${action}-${Date.now()}`;
 }
 
-/** 发送放行/撤销记录（经 BFF，服务端落 release.* 审计）。 */
+/** Send a release/revocation record (via BFF; the server writes the release.* audit). */
 export async function sendReleaseRecord(
   roomId: string,
   record: Omit<ReleaseRecord, 'ts'> & { ts?: number }
@@ -117,11 +118,11 @@ export async function sendReleaseRecord(
   });
   if (!res.ok) {
     const detail = await res.json().catch(() => null);
-    throw new Error(detail?.error ?? `release record failed (${res.status})`);
+    throw new Error(detail?.error ?? $t('lib.release-record.sendReleaseRecord.1', res.status));
   }
 }
 
-/** 更新空间配置（自动放行开关，经 BFF 落审计）。 */
+/** Update space config (auto-release switch, audited via BFF). */
 export async function sendSpaceConfig(
   roomId: string,
   config: Partial<SpaceConfigRecord> & { ts?: number }
@@ -136,15 +137,15 @@ export async function sendSpaceConfig(
   });
   if (!res.ok) {
     const detail = await res.json().catch(() => null);
-    throw new Error(detail?.error ?? `space config failed (${res.status})`);
+    throw new Error(detail?.error ?? $t('lib.release-record.sendSpaceConfig.1', res.status));
   }
 }
 
-/** 读取房间全量 state（经现有 GET BFF）。 */
+/** Read the room's full state (via the existing GET BFF). */
 export async function fetchRoomState(roomId: string): Promise<unknown> {
   const res = await matrixProxyFetch(`/api/matrix/rooms/${encodeURIComponent(roomId)}/state`, {
     method: 'GET',
   });
-  if (!res.ok) throw new Error(`room state failed (${res.status})`);
+  if (!res.ok) throw new Error($t('lib.release-record.fetchRoomState.1', res.status));
   return res.json();
 }

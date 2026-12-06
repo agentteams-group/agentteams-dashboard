@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { $t } from '@/lib/i18n';
 import { getControllerUrl, proxyToAgentTeams } from '../../proxy-helper';
 
 // GET /api/agentteams/setup/status - Return the controller's persisted setup state.
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
   }
 
   if (!res.ok) {
-    const text = await res.text().catch(() => 'Failed to load setup status');
+    const text = await res.text().catch(() => $t('app.api.agentteams.setup.status.route.GET.1'));
     return NextResponse.json({ error: text }, { status: res.status });
   }
 

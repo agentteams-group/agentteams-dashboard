@@ -1,4 +1,5 @@
 import { env, pipeline, type AutomaticSpeechRecognitionPipeline } from '@huggingface/transformers';
+import { $t } from '@/lib/i18n';
 
 let transcriber: Promise<AutomaticSpeechRecognitionPipeline> | null = null;
 
@@ -27,11 +28,11 @@ self.onmessage = async (event: MessageEvent<{ audio: Float32Array; assetBase: st
       stride_length_s: 5,
     });
     const text = (Array.isArray(result) ? result.map(part => part.text).join(' ') : result.text).trim();
-    if (!text) throw new Error('未识别到语音，请重试');
+    if (!text) throw new Error($t('components.dashboard.sections.chat.speech.worker.module.1'));
     self.postMessage({ type: 'result', text });
   } catch (error) {
     console.error('Local speech recognition failed', error);
     transcriber = null;
-    self.postMessage({ type: 'error', error: '本地语音识别失败，请重试或联系管理员检查语音资源' });
+    self.postMessage({ type: 'error', error: $t('components.dashboard.sections.chat.speech.worker.module.2') });
   }
 };

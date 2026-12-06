@@ -1,5 +1,5 @@
-// 拖拽上传收集：DataTransferItem.webkitGetAsEntry 只在事件同步阶段有效，
-// 故先 snapshotDrop（同步）再 collectDrop（异步递归）。
+// Drag-and-drop upload collection: DataTransferItem.webkitGetAsEntry is only valid during the synchronous event phase,
+// so first snapshotDrop (sync), then collectDrop (async recursion).
 
 export const DROP_MAX_FILES = 200;
 export const DROP_MAX_BYTES = 200 * 1024 * 1024;
@@ -188,7 +188,7 @@ export async function collectDrop(
   return { files: ctx.out, truncated: ctx.truncated };
 }
 
-/** 需要预建的子目录（浅层在前）。 */
+/** Subdirectories to pre-create (shallow first). */
 export function uniqueParentDirs(relPaths: readonly string[]): string[] {
   const set = new Set<string>();
   for (const p of relPaths) {

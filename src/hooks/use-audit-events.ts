@@ -1,5 +1,6 @@
 import { apiUrl } from '@/lib/api-base';
 import { useQuery } from '@tanstack/react-query';
+import { $t } from '@/lib/i18n';
 
 export interface AuditEvent {
   id: string;
@@ -69,7 +70,7 @@ export function useAuditEvents(
         const body = (await res.json().catch(() => ({}))) as Partial<AuditEventsResponse>;
         return {
           success: false,
-          error: '需要管理员权限',
+          error: $t('hooks.use-audit-events.useAuditEvents.1'),
           observedLevel: body.observedLevel ?? null,
           requiredLevel: body.requiredLevel ?? 3,
         };
@@ -80,8 +81,8 @@ export function useAuditEvents(
       }
       return (await res.json()) as AuditEventsResponse;
     },
-    // 默认给审计页的 15s 轮询；命令面板这类「只在打开时读一眼」的调用方
-    // 需要把 enabled 关掉、同轮询也关掉，否则顶栏会常驻一个后台拉取。
+    // Defaults to the audit page's 15s polling; callers like the command palette that "glance once only when open"
+    // need to turn enabled off, which also turns off polling, otherwise the top bar keeps a background fetch running.
     refetchInterval: options.refetchInterval ?? 15_000,
     staleTime: 10_000,
     enabled: options.enabled ?? true,

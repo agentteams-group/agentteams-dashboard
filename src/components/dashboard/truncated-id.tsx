@@ -6,6 +6,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { $t } from '@/lib/i18n';
 
 interface TruncatedIdProps {
   value: string;
@@ -25,7 +26,7 @@ export function TruncatedId({ value, label }: TruncatedIdProps) {
         </TooltipTrigger>
         <TooltipContent>
           <p className="font-mono text-xs break-all">{value}</p>
-          <p className="text-xs text-muted-foreground mt-1">点击复制按钮复制完整 {label}</p>
+          <p className="text-xs text-muted-foreground mt-1">{$t('components.dashboard.truncated-id.TruncatedId.1', label)}</p>
         </TooltipContent>
       </Tooltip>
       <CopyButton text={value} />

@@ -6,13 +6,14 @@ import type { BoardTask, TaskStatus } from '@/hooks/use-task-board';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { mainTasks, subtasksOf } from '@/lib/task-hierarchy';
 import type { RoomTaskData } from './RoomTasksPanel';
+import { $t } from '@/lib/i18n';
 
 const attentionLabels: Partial<Record<TaskStatus, string>> = {
-  completed: '任务已完成',
-  submitted: '需要确认',
-  revision: '任务需要返工',
-  blocked: '任务受阻',
-  failed: '任务执行异常',
+  get completed() { return $t('components.dashboard.sections.chat.components.RoomTaskActivity.attentionLabels.1'); },
+  get submitted() { return $t('components.dashboard.sections.chat.components.RoomTaskActivity.attentionLabels.2'); },
+  get revision() { return $t('components.dashboard.sections.chat.components.RoomTaskActivity.attentionLabels.3'); },
+  get blocked() { return $t('components.dashboard.sections.chat.components.RoomTaskActivity.attentionLabels.4'); },
+  get failed() { return $t('components.dashboard.sections.chat.components.RoomTaskActivity.attentionLabels.5'); },
 };
 
 type TaskNotice = {
@@ -69,7 +70,7 @@ export function RoomTaskActivity({ roomId, managedTeam, managedTeamLabel, platfo
       const previous = previousStatuses.current.get(key);
       previousStatuses.current.set(key, task.status);
       if (previous === undefined && task.kind === 'main' && cleanRoomId(task.roomId) === roomId && task.createdAt >= enteredAt) {
-        nextNotices.push({ key: `created:${key}`, title: task.title, label: '任务已创建，进展会通知', created: true });
+        nextNotices.push({ key: `created:${key}`, title: task.title, label: $t('components.dashboard.sections.chat.components.RoomTaskActivity.RoomTaskActivity.1'), created: true });
       } else if (previous !== undefined && previous !== task.status) {
         const label = attentionLabels[task.status];
         if (label) nextNotices.push({ key: `status:${key}`, title: task.title, label });
@@ -87,7 +88,7 @@ export function RoomTaskActivity({ roomId, managedTeam, managedTeamLabel, platfo
       nextNotices.push({
         key: `confirmation:${confirmation.id}`,
         title: related[0].title,
-        label: confirmation.question ? '需要确认' : '需要审批',
+        label: confirmation.question ? $t('components.dashboard.sections.chat.components.RoomTaskActivity.RoomTaskActivity.2') : $t('components.dashboard.sections.chat.components.RoomTaskActivity.RoomTaskActivity.3'),
       });
     }
 

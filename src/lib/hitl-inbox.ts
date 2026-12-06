@@ -6,6 +6,7 @@ import type { MatrixEvent } from '@/lib/matrix-api';
 import { parseRuntimeApproval, RUNTIME_APPROVAL_KEY } from './runtime-approval';
 import { APPROVAL_FEEDBACK_MARKER } from './approval-feedback';
 import { questionReceipts } from './runtime-hitl';
+import { $t } from '@/lib/i18n';
 
 export interface HitlConfirmation {
   id: string;
@@ -17,13 +18,13 @@ export interface HitlConfirmation {
   parameters?: string;
   approveReply: string;
   rejectReply: string;
-  /** v2 干预问题（F2.1）：存在 = 干预条目（非工具审批二态）。 */
+  /** v2 intervention question (F2.1): present = intervention entry (not a binary tool approval). */
   question?: string;
-  /** #235：运行时风险等级（CRITICAL/HIGH/MEDIUM/LOW/INFO）。 */
+  /** #235: runtime risk level (CRITICAL/HIGH/MEDIUM/LOW/INFO). */
   severity?: string;
-  /** #235：风险明细（findings 摘要）。 */
+  /** #235: risk details (findings summary). */
   riskDetails?: string;
-  /** #235：运行时请求 ID（`/approval approve <id>` 的绑定目标）。 */
+  /** #235: runtime request ID (binding target of `/approval approve <id>`). */
   requestId?: string;
   runtimeApproval?: boolean;
   awaitsReceipt?: boolean;
@@ -73,12 +74,12 @@ interface HitlInboxState {
 }
 
 /**
- * 已裁决记录的上限。`resolutions` 只用来「这个 id 我已经处理过了」的去重，
- * 旧条目掉出去不会让用户丢东西，所以它保留上限。
+ * Cap on resolved records. `resolutions` is only used to dedupe "I have already handled this id",
+ * so old entries dropping out loses the user nothing, and it keeps a cap.
  *
- * 待办（`confirmations`）**不再截断**（方案 v3 C-4）：以前超出 50 条会按
- * timestamp 静默删最旧的，刷新后没人知道少了几条；一条干预被删就等于任务
- * 永远卡在阻塞态。量大的困扰交给 UI 折叠（「另有 N 条更早待处理」）。
+ * Pending items (`confirmations`) are **no longer truncated** (proposal v3 C-4): previously, beyond 50 the oldest were
+ * silently deleted by timestamp, and after a refresh nobody knew how many were missing; deleting one intervention means the task
+ * stays blocked forever. Large volume is handled by UI collapsing ("N more older pending items").
  */
 const MAX_RESOLUTIONS = 50;
 
@@ -127,8 +128,8 @@ export const useHitlInboxStore = create<HitlInboxState>()(
         if (receipt) return applyResolution(state, { ...receipt, id: item.id });
       }
       const isNew = !(item.id in state.confirmations);
-      // hitl.request 审计（F2.4）：仅新条目上报一次（m.replace 修订
-      // 静默 upsert，不重复计审计）。
+      // hitl.request audit (F2.4): report once only for new entries (m.replace revisions
+      // upsert silently and are not counted again in the audit).
       if (isNew) {
         recordHitlAudit({
           action: 'request',
@@ -140,7 +141,7 @@ export const useHitlInboxStore = create<HitlInboxState>()(
         });
       }
       const next = { ...state.confirmations, [item.id]: item };
-      // 故意不截断：待办只能被答复或过期弄出去，不能因为列表长而被静默丢掉（C-4）。
+      // Deliberately not truncated: pending items leave only by being answered or expiring, never silently dropped because the list is long (C-4).
       return { confirmations: next };
     }),
 
@@ -224,12 +225,12 @@ export const useHitlInboxStore = create<HitlInboxState>()(
         if (linked.runtimeApproval || linked.awaitsReceipt) get().submitConfirmation(linked.id, sender, body);
         else get().resolveConfirmation(linked.id, sender, body);
       }
-      // 显式指向某张卡片时不再猜测其它卡片：目标可能已在本地处理过。
+      // When a card is explicitly pointed at, do not guess other cards: the target may already have been handled locally.
       return;
     }
 
-    // 干预答复只对应带 question 的干预条目；/approve 一类裁决优先对应
-    // 工具确认。找不到同类条目时才回退到全部待办（单条待办场景）。
+    // An intervention reply only matches intervention entries carrying a question; verdicts such as /approve match
+    // tool confirmations first. Fall back to all pending items only when no same-kind entry exists (single pending item case).
     const sameKind = pending.filter((item) => !item.runtimeApproval && (kind === 'intervention' ? item.question : !item.question));
     if (kind === 'intervention' && sameKind.length === 0) return;
     if (APPROVAL_COMMAND_RE.test(stripLeadingMentions(body))) return;
@@ -262,11 +263,11 @@ export const useHitlInboxStore = create<HitlInboxState>()(
     {
       name: 'agentteams-hitl-inbox',
       version: 1,
-      // 只存待办与已裁决集合。两个深链指针（pendingChatRoomId /
-      // pendingProjectKey）是一次性的导航指令，刷新后重新应用会把用户弹回
-      // 上一个房间；房间本身由 Matrix 侧重建，无需 here 冷启动。
-      // 副作用（recordHitlAudit）也不会在 rehydrate 时重复跑，因为它在
-      // upsertConfirmation 里，而 rehydrate 不经过 action。
+      // Persist only the pending and resolved sets. The two deep-link pointers (pendingChatRoomId /
+      // pendingProjectKey) are one-shot navigation commands; reapplying them after refresh would bounce the user back to
+      // the previous room; rooms are rebuilt by the Matrix side, no cold start needed here.
+      // Side effects (recordHitlAudit) also do not rerun on rehydrate, because they live in
+      // upsertConfirmation, and rehydrate does not go through actions.
       partialize: (state) => ({
         confirmations: state.confirmations,
         resolutions: state.resolutions,
@@ -281,22 +282,22 @@ export function selectConfirmationList(
   return Object.values(confirmations).sort((a, b) => b.timestamp - a.timestamp);
 }
 
-/** 「等我」事项的统一口径（C-1）：分项相加即 total，任何展示总数的地方都用它。 */
+/** Unified basis for "waiting on me" items (C-1): the parts sum to total; use it anywhere a total is shown. */
 export interface PendingTally {
-  /** 带 question 的干预请求。 */
+  /** Intervention requests carrying a question. */
   interventions: number;
-  /** 工具审批（无 question 的确认）。 */
+  /** Tool approvals (confirmations without a question). */
   approvals: number;
-  /** 待接受的 Matrix 邀请。 */
+  /** Matrix invites awaiting acceptance. */
   invites: number;
-  /** 有 @我 未读的房间数。 */
+  /** Number of rooms with unread @-mentions of me. */
   mentionRooms: number;
   total: number;
 }
 
 /**
- * 纯函数版「等我」计数：输入三个 store 的原始 map，输出分项与总数。
- * 组件侧请用 `usePendingTally()`（`src/hooks/use-pending-tally.ts`）。
+ * Pure-function "waiting on me" count: takes the raw maps of three stores, outputs the parts and total.
+ * Components should use `usePendingTally()` (`src/hooks/use-pending-tally.ts`).
  */
 export function selectPendingTally(
   confirmations: Record<string, HitlConfirmation>,
@@ -323,8 +324,8 @@ export function selectPendingTally(
 }
 
 /**
- * 多语言审批/拒绝关键词（大小写不敏感；见 FUNC-07）。
- * 精确匹配整条消息，避免正文里提到 "approve" 就误判成裁决。
+ * Multilingual approve/reject keywords (case-insensitive; see FUNC-07).
+ * Exact match on the whole message, so mentioning "approve" in body text is not mistaken for a verdict.
  */
 const APPROVE_KEYWORDS = new Set(['/approve', 'approve', 'approved', '同意', '批准', '允许']);
 const REJECT_KEYWORDS = new Set(['/deny', 'deny', 'denied', '/reject', 'reject', 'rejected', '拒绝', '驳回', '不允许']);
@@ -332,16 +333,16 @@ const REJECT_KEYWORDS = new Set(['/deny', 'deny', 'denied', '/reject', 'reject',
 const INTERVENTION_REPLY_MARKER = '【干预答复】';
 
 /**
- * QwenPaw 工具护栏命令族（#235）：`/approval approve [id]`、
+ * QwenPaw tool guardrail command family (#235): `/approval approve [id]`,
  * `/approval deny [id] [reason]`、`/approval cancel <id>`。
- * 斜杠命令是整条消息的前缀，按前缀匹配（deny 可带理由后缀）；
- * `/approval list` 一类查询不是裁决，不匹配。
+ * Slash commands are a prefix of the whole message, matched by prefix (deny may have a reason suffix);
+ * queries such as `/approval list` are not verdicts and do not match.
  */
 const APPROVAL_COMMAND_RE = /^\/approval\s+(approve|deny|cancel)\b/i;
 
 /**
- * Worker/team 房间的答复会自动带上 `@worker` 前缀（见 confirmation-reply），
- * 因此判定前先剥离开头的 @ 提及，否则 `/approve` 和干预答复都匹配不到。
+ * Replies in Worker/team rooms are automatically prefixed with `@worker` (see confirmation-reply),
+ * so strip the leading @-mention before judging, or neither `/approve` nor intervention replies would match.
  */
 export function stripLeadingMentions(body: string): string {
   let text = body.trim();
@@ -358,8 +359,8 @@ export function hitlResolutionKind(body: string): HitlResolutionKind | null {
   const text = stripLeadingMentions(body).toLowerCase();
   if (text.startsWith(INTERVENTION_REPLY_MARKER)) return 'intervention';
   if (APPROVE_KEYWORDS.has(text) || REJECT_KEYWORDS.has(text)) return 'verdict';
-  // /approval 命令族：取消同样让请求离开待办态（运行时按 id 作废），
-  // 因此与批准/拒绝同归 verdict，由 sameKind 池解掉对应工具审批卡。
+  // /approval command family: cancel also takes the request out of pending (the runtime voids it by id),
+  // so it counts as a verdict like approve/reject, and the sameKind pool resolves the matching tool approval card.
   if (APPROVAL_COMMAND_RE.test(text)) return 'verdict';
   if (/^\/agentteams-approval (approve|deny) [\w.-]+ [\w.-]+$/.test(text)) return 'verdict';
   if (/^\/(?:approve|reject)\s+[\w.:-]+(?:\s+[\w.:-]+)?$/.test(text)) return 'verdict';
@@ -391,9 +392,9 @@ export function rootEventIdOf(event: MatrixEvent): string {
 }
 
 /**
- * 答复消息显式指向的卡片事件：标准回复（m.in_reply_to）或引用
- * （m.reference）。m.thread 是结构性关系（所有线程回复都指向根），
- * 不能当成「答复了根卡片」的证据。
+ * The card event a reply message explicitly points to: standard reply (m.in_reply_to) or reference
+ * (m.reference). m.thread is a structural relation (all thread replies point to the root)
+ * and cannot be taken as evidence of "replied to the root card".
  */
 export function relatedEventIdOf(event: MatrixEvent): string | undefined {
   const relatesTo = event.content?.['m.relates_to'] as
@@ -436,9 +437,9 @@ export function extractConfirmationFromEvent(
   if (!confirmation) return null;
 
   const payload = (confirmation.payload ?? {}) as Record<string, unknown>;
-  const toolName = asString(payload.toolName) ?? asString(payload.tool_name) ?? '未知工具';
-  // #235：QwenPaw 通道审批（文本模板）带 requestId；v1 结构化块用
-  // confirmation_id。两者都是「可精确绑定」的运行时请求标识。
+  const toolName = asString(payload.toolName) ?? asString(payload.tool_name) ?? $t('lib.hitl-inbox.extractConfirmationFromEvent.1');
+  // #235: QwenPaw channel approvals (text template) carry requestId; v1 structured blocks use
+  // confirmation_id. Both are runtime request identifiers that can be "bound exactly".
   const confirmationId = asString(payload.confirmation_id) ?? asString(payload.requestId);
   const eventId = rootEventIdOf(event);
   const question =

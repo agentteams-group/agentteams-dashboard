@@ -5,8 +5,9 @@ import { Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { agentteamsApi, type PluginMetadataEntry } from '@/lib/agentteams-api';
 import { ApiError } from '@/lib/api-error';
+import { $t } from '@/lib/i18n';
 
-/** Worker 插件只读表（版本 / 启用状态；不提供安装入口）。 */
+/** Read-only Worker plugin table (version / enabled state; no install entry). */
 export function WorkerPluginsCard({ workerName }: { workerName: string }) {
   const [state, setState] = useState<'loading' | 'ready' | 'unsupported' | 'error'>('loading');
   const [plugins, setPlugins] = useState<PluginMetadataEntry[]>([]);
@@ -34,7 +35,7 @@ export function WorkerPluginsCard({ workerName }: { workerName: string }) {
     return (
       <div className="flex items-center gap-2 p-2.5 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        插件信息加载中…
+        {$t('components.dashboard.sections.workers.worker-plugins-card.WorkerPluginsCard.1')}
       </div>
     );
   }
@@ -42,7 +43,7 @@ export function WorkerPluginsCard({ workerName }: { workerName: string }) {
   if (state === 'unsupported') {
     return (
       <p className="rounded-lg border border-dashed p-2.5 text-xs text-muted-foreground">
-        该 Worker 未提供插件信息。
+        {$t('components.dashboard.sections.workers.worker-plugins-card.WorkerPluginsCard.2')}
       </p>
     );
   }
@@ -50,13 +51,13 @@ export function WorkerPluginsCard({ workerName }: { workerName: string }) {
   if (state === 'error') {
     return (
       <p className="p-2.5 text-xs text-muted-foreground">
-        插件信息读取失败，稍后重试。
+        {$t('components.dashboard.sections.workers.worker-plugins-card.WorkerPluginsCard.3')}
       </p>
     );
   }
 
   if (plugins.length === 0) {
-    return <p className="p-2.5 text-xs text-muted-foreground">未安装 Worker 插件。</p>;
+    return <p className="p-2.5 text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-plugins-card.WorkerPluginsCard.4')}</p>;
   }
 
   return (
@@ -66,7 +67,7 @@ export function WorkerPluginsCard({ workerName }: { workerName: string }) {
           <span className="min-w-0 flex-1 truncate" title={plugin.description}>{plugin.name || plugin.id || '-'}</span>
           <span className="shrink-0 font-mono text-muted-foreground">{plugin.version || '-'}</span>
           <Badge variant={plugin.enabled ? 'secondary' : 'outline'} className="shrink-0 text-xs">
-            {plugin.enabled ? '已启用' : '未启用'}
+            {plugin.enabled ? $t('components.dashboard.sections.workers.worker-plugins-card.WorkerPluginsCard.5') : $t('components.dashboard.sections.workers.worker-plugins-card.WorkerPluginsCard.6')}
           </Badge>
         </li>
       ))}

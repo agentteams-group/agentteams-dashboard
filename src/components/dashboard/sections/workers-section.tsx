@@ -58,6 +58,7 @@ import {
 import { WorkerDetailDialog } from './workers/worker-detail-dialog';
 import { WorkerConfigDialog } from './workers/worker-config-dialog';
 import { WorkerUploadDialog } from './workers/worker-upload-dialog';
+import { $t } from '@/lib/i18n';
 
 const DELETE_REFRESH_INTERVAL_MS = 2_000;
 const DELETE_REFRESH_TIMEOUT_MS = 30_000;
@@ -95,9 +96,9 @@ function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () =>
       <CardContent className="p-0">
         <SectionEmptyState
           icon={Bot}
-          title={hasQuery ? '没有匹配的 Worker' : '暂无 Worker'}
-          // 搜不到不等于一个都没有：筛选出来的空页不推「创建第一个」。
-          action={hasQuery ? undefined : { label: '创建第一个 Worker', onClick: onCreate }}
+          title={hasQuery ? $t('components.dashboard.sections.workers-section.EmptyState.1') : $t('components.dashboard.sections.workers-section.EmptyState.2')}
+          // Not found doesn't mean there are none: an empty page from filtering doesn't push "create the first one".
+          action={hasQuery ? undefined : { label: $t('components.dashboard.sections.workers-section.EmptyState.3'), onClick: onCreate }}
         />
       </CardContent>
     </Card>
@@ -105,9 +106,9 @@ function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () =>
 }
 
 function runtimeModelUpdateMessage(runtime: CreateWorkerRequest['runtime'] | undefined): string {
-  if (runtime === 'openclaw') return '模型配置已保存。OpenClaw 会在 Worker 重启后加载新模型。';
-  if (runtime === 'qwenpaw') return '模型配置已保存。QwenPaw 会在约 5 秒的轮询周期内加载新模型。';
-  return '模型配置已保存。Controller 将在下一次运行时调谐时加载新模型。';
+  if (runtime === 'openclaw') return $t('components.dashboard.sections.workers-section.runtimeModelUpdateMessage.1');
+  if (runtime === 'qwenpaw') return $t('components.dashboard.sections.workers-section.runtimeModelUpdateMessage.2');
+  return $t('components.dashboard.sections.workers-section.runtimeModelUpdateMessage.3');
 }
 
 function arraysEqual(a: string[], b: string[]): boolean {
@@ -181,7 +182,7 @@ export function WorkersSection() {
   const [newWorker, setNewWorker] = useState<CreateWorkerRequest>({ name: '', runtime: 'codex' });
   const [editForm, setEditForm] = useState<WorkerEditForm>({});
   const [agentSpecs, setAgentSpecs] = useState<Array<{ name: string; description: string; version: string }>>([]);
-  // modelOptions 来自 useModelSelection（上方）——同源单一实现。
+  // modelOptions comes from useModelSelection (above) — a single implementation from one source.
 
   const filtered = useMemo(() => filterWorkers(workers, searchQuery), [workers, searchQuery]);
   const sorted = useMemo(() => sortWorkers(filtered, sortKey), [filtered, sortKey]);
@@ -256,10 +257,10 @@ export function WorkersSection() {
     if (names.length === 0) return;
     if (bulkAction === 'sleep') {
       names.forEach((name) => sleepWorker.mutate(name));
-      toast.success(`已发送 ${names.length} 个休眠指令`);
+      toast.success($t('components.dashboard.sections.workers-section.WorkersSection.1', names.length));
     } else if (bulkAction === 'wake') {
       names.forEach((name) => wakeWorker.mutate(name));
-      toast.success(`已发送 ${names.length} 个唤醒指令`);
+      toast.success($t('components.dashboard.sections.workers-section.WorkersSection.2', names.length));
     } else if (bulkAction === 'delete') {
       markWorkersDeleting(names);
       let settled = 0;
@@ -280,17 +281,17 @@ export function WorkersSection() {
             settled += 1;
             if (settled === names.length) {
               if (accepted.length === 0) {
-                toast.error(`删除失败 ${failed} 个 Worker`);
+                toast.error($t('components.dashboard.sections.workers-section.WorkersSection.3', failed));
                 return;
               }
               void waitForWorkersToDisappear(accepted).then((remaining) => {
                 const removed = accepted.length - remaining.length;
                 if (remaining.length === 0) {
-                  toast.success(`已删除 ${removed} 个 Worker`);
+                  toast.success($t('components.dashboard.sections.workers-section.WorkersSection.4', removed));
                 } else {
-                  toast.warning(`${removed} 个 Worker 已移除，${remaining.length} 个仍在等待 Controller 完成删除`);
+                  toast.warning($t('components.dashboard.sections.workers-section.WorkersSection.5', removed, remaining.length));
                 }
-                if (failed > 0) toast.error(`删除失败 ${failed} 个 Worker`);
+                if (failed > 0) toast.error($t('components.dashboard.sections.workers-section.WorkersSection.6', failed));
               });
             }
           },
@@ -322,9 +323,9 @@ export function WorkersSection() {
       a.download = `agentteams-workers-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      toast.success('Workers 数据已导出');
+      toast.success($t('components.dashboard.sections.workers-section.WorkersSection.7'));
     } catch {
-      toast.error('Workers 数据导出失败，请重试');
+      toast.error($t('components.dashboard.sections.workers-section.WorkersSection.8'));
     }
   }, []);
 
@@ -333,11 +334,11 @@ export function WorkersSection() {
   // surface a toast.warning so the user knows the worker may fail to call LLMs,
   // but still let the mutation go through.
   const warnIfModelAliasUnbound = useCallback((model: string | undefined) => {
-    // F9②：会话不可用时数据未加载 ≠ 未配置——不误报"无可解析绑定"。
+    // F9②: when the session is unavailable, data not loaded ≠ not configured — don't falsely report "no resolvable binding".
     if (!model || sessionIssue || !aiRoutes || !providers) return;
     const bindings = buildModelBindings([model], aiRoutes, providers);
     if (hasUnavailableModelAliases([model], bindings)) {
-      toast.warning(`请求模型别名 "${model}" 在当前 AI 路由中无可解析绑定，Worker 调用 LLM 可能失败。请在「AI 网关」中配置对应路由。`);
+      toast.warning($t('components.dashboard.sections.workers-section.WorkersSection.9', model));
     }
   }, [aiRoutes, providers, sessionIssue]);
 
@@ -379,7 +380,7 @@ export function WorkersSection() {
         uploadedSkillNames.push(res.skillName);
       } catch {
         setSyncingSkills((prev) => prev && { ...prev, failed: [...prev.failed, skillName] });
-        toast.warning(`技能 "${skillName}" 安装失败，已跳过`);
+        toast.warning($t('components.dashboard.sections.workers-section.WorkersSection.10', skillName));
       }
     }
 
@@ -403,7 +404,7 @@ export function WorkersSection() {
       }
       specUpdated = true;
     } catch (err) {
-      specError = err instanceof Error ? err.message : 'spec.skills 更新失败';
+      specError = err instanceof Error ? err.message : $t('components.dashboard.sections.workers-section.WorkersSection.11');
     }
 
     if (!specUpdated) {
@@ -413,7 +414,7 @@ export function WorkersSection() {
           : prev,
       );
       toast.warning(
-        `技能文件已写入，但 spec.skills 更新失败: ${specError ?? 'unknown'}`,
+        $t('components.dashboard.sections.workers-section.WorkersSection.12', specError ?? 'unknown'),
       );
       return;
     }
@@ -426,7 +427,7 @@ export function WorkersSection() {
     }
 
     setSyncingSkills((prev) => prev && { ...prev, restarted: true });
-    toast.success(`已为 Worker "${workerName}" 安装 ${uploadedSkillNames.length} 个技能`);
+    toast.success($t('components.dashboard.sections.workers-section.WorkersSection.13', workerName, uploadedSkillNames.length));
     setTimeout(() => setSyncingSkills(null), 3000);
   }, [workers]);
 
@@ -472,9 +473,9 @@ export function WorkersSection() {
         setDeleteError(null);
         void waitForWorkersToDisappear([workerName]).then((remaining) => {
           if (remaining.length === 0) {
-            toast.success(`Worker "${workerName}" 已删除`);
+            toast.success($t('components.dashboard.sections.workers-section.WorkersSection.14', workerName));
           } else {
-            toast.warning(`Worker "${workerName}" 仍在等待 Controller 完成删除`);
+            toast.warning($t('components.dashboard.sections.workers-section.WorkersSection.15', workerName));
           }
         });
       },
@@ -535,7 +536,7 @@ export function WorkersSection() {
         });
       }
     } catch {
-      if (request === detailRequest.current) toast.error(`读取 Worker "${row.name}" 详情失败，请重试`);
+      if (request === detailRequest.current) toast.error($t('components.dashboard.sections.workers-section.WorkersSection.16', row.name));
     } finally {
       if (request === detailRequest.current) setLoadingWorker(null);
     }
@@ -548,7 +549,7 @@ export function WorkersSection() {
     setRestartingWorker(workerName);
     try {
       await agentteamsApi.restartWorker(workerName);
-      toast.success(`Worker "${workerName}" 重启中`);
+      toast.success($t('components.dashboard.sections.workers-section.WorkersSection.17', workerName));
       await refetch();
     } catch (err) {
       toast.error(formatErrorMessage(err));
@@ -599,7 +600,7 @@ export function WorkersSection() {
       {
         onSuccess: () => {
           closeEdit();
-          if (envChanged) toast.info("环境变量已保存；托管容器将重建，非托管 Worker 需手动更新进程环境。");
+          if (envChanged) toast.info($t('components.dashboard.sections.workers-section.WorkersSection.18'));
           if (editForm.model?.trim() && editForm.model !== editWorker.model) {
             toast.info(runtimeModelUpdateMessage(editForm.runtime ?? editWorker.runtime));
           }
@@ -637,7 +638,7 @@ export function WorkersSection() {
         },
       });
     } catch {
-      setConfigError('JSON 格式无效，请检查输入');
+      setConfigError($t('components.dashboard.sections.workers-section.WorkersSection.19'));
     }
   }, [configText, createWorker]);
 
@@ -649,8 +650,8 @@ export function WorkersSection() {
     <div className="space-y-6">
       {loadingWorker && (
         <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" />正在读取 {loadingWorker} 的详情…
-          <Button variant="ghost" size="sm" onClick={() => { detailRequest.current++; setLoadingWorker(null); }}>取消</Button>
+          <Loader2 className="h-4 w-4 animate-spin" />{$t('components.dashboard.sections.workers-section.WorkersSection.20', loadingWorker)}
+          <Button variant="ghost" size="sm" onClick={() => { detailRequest.current++; setLoadingWorker(null); }}>{$t('components.dashboard.sections.workers-section.WorkersSection.21')}</Button>
         </div>
       )}
       {syncingSkills && (
@@ -662,10 +663,10 @@ export function WorkersSection() {
               ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200'
               : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200';
           const title = syncingSkills.restarted
-            ? `Worker "${syncingSkills.workerName}" 技能安装完成`
+            ? $t('components.dashboard.sections.workers-section.WorkersSection.22', syncingSkills.workerName)
             : isPartial
-              ? `Worker "${syncingSkills.workerName}" 技能文件已上传，但 spec.skills 更新失败`
-              : `正在为 Worker "${syncingSkills.workerName}" 安装技能...`;
+              ? $t('components.dashboard.sections.workers-section.WorkersSection.23', syncingSkills.workerName)
+              : $t('components.dashboard.sections.workers-section.WorkersSection.24', syncingSkills.workerName);
           return (
             <div className={`rounded-md border p-3 text-sm ${tone}`}>
               <div className="flex items-center gap-2">
@@ -673,7 +674,7 @@ export function WorkersSection() {
                 <span>{title}</span>
               </div>
               {isPartial && (
-                <p className="mt-1 text-xs opacity-80">{syncingSkills.specError ?? '请稍后重试'}</p>
+                <p className="mt-1 text-xs opacity-80">{syncingSkills.specError ?? $t('components.dashboard.sections.workers-section.WorkersSection.25')}</p>
               )}
               <div className="mt-2 flex flex-wrap gap-2 text-xs">
                 {syncingSkills.skills.map((s) => {
@@ -695,23 +696,23 @@ export function WorkersSection() {
 
       <SectionHeader
         title={`Agent${workers ? ` · ${workers.length}` : ''}`}
-        description="管理 Agent 与运行状态"
+        description={$t('components.dashboard.sections.workers-section.WorkersSection.26')}
         isLive={isConnected}
         onRefresh={() => refetch()}
         isRefreshing={isRefetching}
         actions={
           <div className="flex gap-2 flex-wrap">
-            <ResourceListMenu label="列表更多操作" items={[
-              { label: '导出 JSON', onSelect: handleExport, disabled: !workers || workers.length === 0 },
-              { label: '上传包', onSelect: () => setUploadOpen(true) },
-              { label: 'JSON 应用', onSelect: () => setConfigOpen(true) },
+            <ResourceListMenu label={$t('components.dashboard.sections.workers-section.WorkersSection.27')} items={[
+              { label: $t('components.dashboard.sections.workers-section.WorkersSection.28'), onSelect: handleExport, disabled: !workers || workers.length === 0 },
+              { label: $t('components.dashboard.sections.workers-section.WorkersSection.29'), onSelect: () => setUploadOpen(true) },
+              { label: $t('components.dashboard.sections.workers-section.WorkersSection.30'), onSelect: () => setConfigOpen(true) },
             ]} />
             <Button
               size="sm"
               onClick={() => setCreateOpen(true)}
             >
               <Plus className="w-4 h-4 mr-1" aria-hidden="true" />
-              创建 Agent
+              {$t('components.dashboard.sections.workers-section.WorkersSection.31')}
             </Button>
           </div>
         }
@@ -734,18 +735,18 @@ export function WorkersSection() {
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={selectAll}>
               <CheckSquare className="w-3 h-3 mr-1" aria-hidden="true" />
-              全选
+              {$t('components.dashboard.sections.workers-section.WorkersSection.32')}
             </Button>
             <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={deselectAll}>
               <Square className="w-3 h-3 mr-1" aria-hidden="true" />
-              取消全选
+              {$t('components.dashboard.sections.workers-section.WorkersSection.33')}
             </Button>
           </div>
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2">
               <ArrowUpDown className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
               <Select value={sortKey} onValueChange={(v) => setSortKey(v as SortKey)}>
-                <SelectTrigger aria-label="排序方式" className="w-[140px] h-8 text-xs">
+                <SelectTrigger aria-label={$t('components.dashboard.sections.workers-section.WorkersSection.34')} className="w-[140px] h-8 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -763,13 +764,13 @@ export function WorkersSection() {
             <div
               className="bg-muted text-muted-foreground inline-flex h-8 w-fit items-center justify-center rounded-lg p-[3px] gap-0.5"
               role="group"
-              aria-label="视图模式"
+              aria-label={$t('components.dashboard.sections.workers-section.WorkersSection.35')}
             >
               {(
                 [
-                  { value: 'card', label: '卡片', Icon: LayoutGrid },
-                  { value: 'table', label: '表格', Icon: List },
-                  { value: 'compact', label: '紧凑', Icon: Rows3 },
+                  { value: 'card', label: $t('components.dashboard.sections.workers-section.WorkersSection.36'), Icon: LayoutGrid },
+                  { value: 'table', label: $t('components.dashboard.sections.workers-section.WorkersSection.37'), Icon: List },
+                  { value: 'compact', label: $t('components.dashboard.sections.workers-section.WorkersSection.38'), Icon: Rows3 },
                 ] as const
               ).map(({ value, label, Icon }) => (
                 <button
@@ -798,7 +799,7 @@ export function WorkersSection() {
           className="flex items-start justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           <p className="leading-relaxed break-all">
-            <span className="font-medium">Worker &quot;{deleteError.worker}&quot; 删除失败：</span>
+            <span className="font-medium">{$t('components.dashboard.sections.workers-section.WorkersSection.39', deleteError.worker)}</span>
             {deleteError.message}
           </p>
           <Button
@@ -806,7 +807,7 @@ export function WorkersSection() {
             size="sm"
             className="h-6 w-6 shrink-0 p-0"
             onClick={() => setDeleteError(null)}
-            aria-label="关闭错误提示"
+            aria-label={$t('components.dashboard.sections.workers-section.WorkersSection.40')}
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
@@ -822,11 +823,11 @@ export function WorkersSection() {
           {viewMode === 'card' ? (
             <div className="space-y-6">
               {cardGroups.map((group) => (
-                <section key={group.team || '__ungrouped'} aria-label={group.team || '未分组'}>
+                <section key={group.team || '__ungrouped'} aria-label={group.team || $t('components.dashboard.sections.workers-section.WorkersSection.41')}>
                   <div className="mb-2 flex items-center gap-2">
-                    <h3 className="text-sm font-semibold">{group.team || '未分组'}</h3>
+                    <h3 className="text-sm font-semibold">{group.team || $t('components.dashboard.sections.workers-section.WorkersSection.42')}</h3>
                     <Badge variant="secondary" className="text-xs">
-                      {group.workers.length} 个 Worker
+                      {$t('components.dashboard.sections.workers-section.WorkersSection.43', group.workers.length)}
                     </Badge>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

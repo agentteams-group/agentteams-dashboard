@@ -75,6 +75,7 @@ import { MODEL_PRESET_NOTES, providerModelPresets } from '@/lib/model-catalog';
 import { commonReasoningEfforts, MODEL_CAPABILITIES, readModelRequestParameters, REASONING_EFFORT_LABELS } from '@/lib/model-parameters';
 import type { ModelProbeInput, ModelProbeResult } from '@/lib/model-connection-probe';
 import { apiUrl } from '@/lib/api-base';
+import { $t } from '@/lib/i18n';
 
 const newProviderForm = (): ProviderForm => ({
   name: '', type: 'openai', protocol: 'openai/v1', baseUrl: PROVIDER_BASE_URLS.openai, tokens: [], modelMappings: [{ pattern: '', targetModel: '' }], pathPrefix: '/v1',
@@ -154,17 +155,17 @@ function FormErrors({ errors }: { errors: string[] }) {
 
 function MappingEditor({ value, onChange, label, modelOptions, simple = false, onTest, canTest }: { value: ModelMappingRule[]; onChange: (_value: ModelMappingRule[]) => void; label?: string; modelOptions?: readonly string[]; simple?: boolean; onTest?: (_model: string) => void; canTest?: boolean }) {
   if (simple) return <div className="space-y-3">
-    <div className="flex items-center justify-between gap-2"><Label>接入模型</Label><Button type="button" variant="outline" size="sm" onClick={() => onChange([...value, { pattern: '', targetModel: '' }])}><Plus className="mr-1 size-3" />添加模型</Button></div>
-    {value.length === 0 ? <p className="text-xs text-muted-foreground">添加要使用的模型 ID，支持搜索候选和手动输入。</p> : null}
+    <div className="flex items-center justify-between gap-2"><Label>{$t('components.dashboard.sections.models-section.MappingEditor.1')}</Label><Button type="button" variant="outline" size="sm" onClick={() => onChange([...value, { pattern: '', targetModel: '' }])}><Plus className="mr-1 size-3" />{$t('components.dashboard.sections.models-section.MappingEditor.2')}</Button></div>
+    {value.length === 0 ? <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.models-section.MappingEditor.3')}</p> : null}
     {value.map((mapping, index) => {
       const capability = MODEL_CAPABILITIES[mapping.targetModel];
       const update = (change: Partial<ModelMappingRule>) => onChange(value.map((item, itemIndex) => itemIndex === index ? { ...item, ...change } : item));
       return <div key={index} className="space-y-2 rounded-md border p-3">
-        <Label htmlFor={`connection-model-${index}`}>模型 ID</Label>
-        <div className="flex min-w-0 items-center gap-2"><Combobox id={`connection-model-${index}`} portal ariaLabel="模型 ID" value={mapping.targetModel} options={modelOptions ?? []} placeholder="搜索或输入模型 ID" className="min-w-0 flex-1" onChange={(targetModel) => update({ targetModel, ...(!mapping.pattern || mapping.pattern === mapping.targetModel ? { pattern: targetModel } : {}) })} />{onTest ? <Button type="button" variant="outline" size="sm" aria-label={`测试模型 ${mapping.targetModel || '未填写'}`} disabled={!canTest || !mapping.targetModel.trim()} onClick={() => onTest(mapping.targetModel.trim())}><Play className="mr-1 size-3.5" />测试</Button> : null}<Button type="button" variant="ghost" size="icon" aria-label="删除接入模型" onClick={() => onChange(value.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="size-4 text-destructive" /></Button></div>
-        {capability ? <div className="flex items-center gap-1"><p className="text-xs leading-5 text-muted-foreground">上下文窗口：{capability.contextWindow.toLocaleString('en-US')} Token{capability.maxOutputTokens || capability.outputLabel ? ` · 最大输出：${capability.maxOutputTokens?.toLocaleString('en-US') ?? capability.outputLabel} Token` : ''}</p><InfoTip label="模型容量说明">官方参考，实际以接入平台为准。上下文窗口是模型可处理的总容量，不会修改 Agent 的历史保留或压缩设置。</InfoTip></div> : mapping.targetModel ? <p className="text-xs text-muted-foreground">容量信息请以接入平台文档为准。</p> : null}
-        {MODEL_PRESET_NOTES[mapping.targetModel] ? mapping.targetModel.startsWith('MiniMax-') ? <InfoTip label="MiniMax 接入说明">{MODEL_PRESET_NOTES[mapping.targetModel]}</InfoTip> : <p className="text-xs leading-5 text-muted-foreground break-words">{MODEL_PRESET_NOTES[mapping.targetModel]}</p> : null}
-        <details open={Boolean(mapping.pattern && mapping.pattern !== mapping.targetModel) || undefined}><summary className="cursor-pointer text-xs text-muted-foreground">调用别名（可选）</summary><div className="mt-2 space-y-1"><Label htmlFor={`connection-alias-${index}`}>调用别名</Label><Input id={`connection-alias-${index}`} aria-label="调用别名" value={mapping.pattern} placeholder="默认与模型 ID 相同" onChange={(event) => update({ pattern: event.target.value })} /><p className="text-xs text-muted-foreground">Agent 使用的调用名称。多个连接使用相同模型时，可设置不同别名。</p></div></details>
+        <Label htmlFor={`connection-model-${index}`}>{$t('components.dashboard.sections.models-section.MappingEditor.4')}</Label>
+        <div className="flex min-w-0 items-center gap-2"><Combobox id={`connection-model-${index}`} portal ariaLabel={$t('components.dashboard.sections.models-section.MappingEditor.5')} value={mapping.targetModel} options={modelOptions ?? []} placeholder={$t('components.dashboard.sections.models-section.MappingEditor.6')} className="min-w-0 flex-1" onChange={(targetModel) => update({ targetModel, ...(!mapping.pattern || mapping.pattern === mapping.targetModel ? { pattern: targetModel } : {}) })} />{onTest ? <Button type="button" variant="outline" size="sm" aria-label={$t('components.dashboard.sections.models-section.MappingEditor.8', mapping.targetModel || $t('components.dashboard.sections.models-section.MappingEditor.7'))} disabled={!canTest || !mapping.targetModel.trim()} onClick={() => onTest(mapping.targetModel.trim())}><Play className="mr-1 size-3.5" />{$t('components.dashboard.sections.models-section.MappingEditor.9')}</Button> : null}<Button type="button" variant="ghost" size="icon" aria-label={$t('components.dashboard.sections.models-section.MappingEditor.10')} onClick={() => onChange(value.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="size-4 text-destructive" /></Button></div>
+        {capability ? <div className="flex items-center gap-1"><p className="text-xs leading-5 text-muted-foreground">{$t('components.dashboard.sections.models-section.MappingEditor.12', capability.contextWindow.toLocaleString('en-US'), capability.maxOutputTokens || capability.outputLabel ? $t('components.dashboard.sections.models-section.MappingEditor.11', capability.maxOutputTokens?.toLocaleString('en-US') ?? capability.outputLabel) : '')}</p><InfoTip label={$t('components.dashboard.sections.models-section.MappingEditor.13')}>{$t('components.dashboard.sections.models-section.MappingEditor.14')}</InfoTip></div> : mapping.targetModel ? <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.models-section.MappingEditor.15')}</p> : null}
+        {MODEL_PRESET_NOTES[mapping.targetModel] ? mapping.targetModel.startsWith('MiniMax-') ? <InfoTip label={$t('components.dashboard.sections.models-section.MappingEditor.16')}>{MODEL_PRESET_NOTES[mapping.targetModel]}</InfoTip> : <p className="text-xs leading-5 text-muted-foreground break-words">{MODEL_PRESET_NOTES[mapping.targetModel]}</p> : null}
+        <details open={Boolean(mapping.pattern && mapping.pattern !== mapping.targetModel) || undefined}><summary className="cursor-pointer text-xs text-muted-foreground">{$t('components.dashboard.sections.models-section.MappingEditor.17')}</summary><div className="mt-2 space-y-1"><Label htmlFor={`connection-alias-${index}`}>{$t('components.dashboard.sections.models-section.MappingEditor.18')}</Label><Input id={`connection-alias-${index}`} aria-label={$t('components.dashboard.sections.models-section.MappingEditor.19')} value={mapping.pattern} placeholder={$t('components.dashboard.sections.models-section.MappingEditor.20')} onChange={(event) => update({ pattern: event.target.value })} /><p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.models-section.MappingEditor.21')}</p></div></details>
       </div>;
     })}
   </div>;
@@ -172,24 +173,24 @@ function MappingEditor({ value, onChange, label, modelOptions, simple = false, o
     <div className="flex items-center justify-between">
       <div>
         <div className="flex items-center gap-1">
-          <Label>{label ?? '模型映射'}</Label>
-          <InfoTip label="模型映射填写说明">左边填请求模型别名（Worker 中选择的名称），右边填模型 ID。</InfoTip>
+          <Label>{label ?? $t('components.dashboard.sections.models-section.MappingEditor.22')}</Label>
+          <InfoTip label={$t('components.dashboard.sections.models-section.MappingEditor.23')}>{$t('components.dashboard.sections.models-section.MappingEditor.24')}</InfoTip>
         </div>
       </div>
-      <Button type="button" variant="outline" size="sm" onClick={() => onChange([...value, { pattern: '', targetModel: '' }])}><Plus className="mr-1 size-3" />添加映射</Button>
+      <Button type="button" variant="outline" size="sm" onClick={() => onChange([...value, { pattern: '', targetModel: '' }])}><Plus className="mr-1 size-3" />{$t('components.dashboard.sections.models-section.MappingEditor.25')}</Button>
     </div>
     {value.length > 0 && (
       <div className="hidden grid-cols-[1fr_auto_1fr] gap-2 text-xs text-muted-foreground px-1 md:grid">
-        <span>请求模型别名</span>
+        <span>{$t('components.dashboard.sections.models-section.MappingEditor.26')}</span>
         <span className="w-6" />
-        <span>模型 ID</span>
+        <span>{$t('components.dashboard.sections.models-section.MappingEditor.27')}</span>
       </div>
     )}
     {value.map((mapping, index) => <div key={index}><div className="flex items-center gap-2">
-      <Input aria-label="请求模型别名" value={mapping.pattern} placeholder="例: deepseek-chat" className="flex-1" onChange={(event) => onChange(value.map((item, itemIndex) => itemIndex === index ? { ...item, pattern: event.target.value } : item))} />
+      <Input aria-label={$t('components.dashboard.sections.models-section.MappingEditor.28')} value={mapping.pattern} placeholder={$t('components.dashboard.sections.models-section.MappingEditor.29')} className="flex-1" onChange={(event) => onChange(value.map((item, itemIndex) => itemIndex === index ? { ...item, pattern: event.target.value } : item))} />
       <ArrowRight className="size-4 text-muted-foreground shrink-0" />
-      {modelOptions ? <Combobox portal ariaLabel="模型 ID" value={mapping.targetModel} options={modelOptions} placeholder="选择或输入模型" className="flex-1" onChange={(targetModel) => onChange(value.map((item, itemIndex) => itemIndex === index ? { ...item, targetModel } : item))} /> : <Input aria-label="模型 ID" value={mapping.targetModel} placeholder="例: deepseek-chat" className="flex-1" onChange={(event) => onChange(value.map((item, itemIndex) => itemIndex === index ? { ...item, targetModel: event.target.value } : item))} />}
-      <Button type="button" variant="ghost" size="icon" aria-label="删除模型映射" onClick={() => onChange(value.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="size-4 text-destructive" /></Button>
+      {modelOptions ? <Combobox portal ariaLabel={$t('components.dashboard.sections.models-section.MappingEditor.30')} value={mapping.targetModel} options={modelOptions} placeholder={$t('components.dashboard.sections.models-section.MappingEditor.31')} className="flex-1" onChange={(targetModel) => onChange(value.map((item, itemIndex) => itemIndex === index ? { ...item, targetModel } : item))} /> : <Input aria-label={$t('components.dashboard.sections.models-section.MappingEditor.32')} value={mapping.targetModel} placeholder={$t('components.dashboard.sections.models-section.MappingEditor.33')} className="flex-1" onChange={(event) => onChange(value.map((item, itemIndex) => itemIndex === index ? { ...item, targetModel: event.target.value } : item))} />}
+      <Button type="button" variant="ghost" size="icon" aria-label={$t('components.dashboard.sections.models-section.MappingEditor.34')} onClick={() => onChange(value.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="size-4 text-destructive" /></Button>
     </div>{modelOptions && MODEL_PRESET_NOTES[mapping.targetModel] ? <p className="mt-1 text-xs leading-5 text-muted-foreground break-words">{MODEL_PRESET_NOTES[mapping.targetModel]}</p> : null}</div>)}
   </div>;
 }
@@ -199,9 +200,9 @@ async function probeModelConnection(input: ModelProbeInput): Promise<ModelProbeR
     const response = await fetch(apiUrl('/api/agentteams/models/probe'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
     const result = await response.json().catch(() => null);
     return result && typeof result.success === 'boolean' && typeof result.message === 'string'
-      ? result : { success: false, message: typeof result?.error === 'string' ? result.error : `连接测试失败（HTTP ${response.status}）` };
+      ? result : { success: false, message: typeof result?.error === 'string' ? result.error : $t('components.dashboard.sections.models-section.probeModelConnection.1', response.status) };
   } catch {
-    return { success: false, message: '无法完成连接测试，请检查网络后重试' };
+    return { success: false, message: $t('components.dashboard.sections.models-section.probeModelConnection.2') };
   }
 }
 
@@ -209,7 +210,7 @@ function ModelProbeStatus({ result, onRetry }: { result: ModelProbeResult | null
   return result ? <div role="status" className={'flex items-start gap-2 rounded-md border p-3 text-xs leading-5 ' + (result.success ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400' : 'border-destructive/30 bg-destructive/5 text-destructive')}>
     {result.success ? <Zap className="mt-0.5 size-3.5 shrink-0" /> : <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />}
     {result.code === 'model_probe_host_not_allowed' && result.blockedHost && onRetry ? <ModelProbeAllowlistPrompt host={result.blockedHost} onRetry={onRetry} /> : null}
-    <div className="min-w-0 break-words"><p className="font-medium">{result.success ? '连接测试成功，可以正常使用' : '连接测试失败'}</p>{!result.success && <p>失败原因：{result.message}</p>}{result.model || result.latencyMs !== undefined ? <p className="text-muted-foreground">{result.model}{result.latencyMs !== undefined ? ` · ${result.latencyMs} ms` : ''}</p> : null}</div>
+    <div className="min-w-0 break-words"><p className="font-medium">{result.success ? $t('components.dashboard.sections.models-section.ModelProbeStatus.1') : $t('components.dashboard.sections.models-section.ModelProbeStatus.2')}</p>{!result.success && <p>{$t('components.dashboard.sections.models-section.ModelProbeStatus.3', result.message)}</p>}{result.model || result.latencyMs !== undefined ? <p className="text-muted-foreground">{result.model}{result.latencyMs !== undefined ? ` · ${result.latencyMs} ms` : ''}</p> : null}</div>
   </div> : null;
 }
 
@@ -219,12 +220,13 @@ function ConnectionTestDialog({ provider, onClose }: { provider: LlmProviderResp
   const [model, setModel] = useState(models[0] ?? '');
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<ModelProbeResult | null>(null);
-  const handleTest = async () => { setTesting(true); setResult(null); const next = await probeModelConnection({ providerName: provider.name, model: model.trim() }); setResult(next); setTesting(false); };
-  return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent className="max-w-[95vw] sm:max-w-md" onOpenAutoFocus={(event) => { event.preventDefault(); titleRef.current?.focus(); }}><DialogHeader><DialogTitle ref={titleRef} tabIndex={-1}>测试连接 - {provider.name}</DialogTitle><DialogDescription>使用已保存的 API 地址和密钥，直连所选模型进行一次短调用。</DialogDescription></DialogHeader>
-    <div className="min-w-0 space-y-3 py-2"><Label htmlFor="saved-probe-model">模型 ID</Label><Combobox id="saved-probe-model" portal ariaLabel="测试模型 ID" value={model} options={models} disabled={testing} placeholder="选择或输入要测试的模型 ID" onChange={(next) => { setModel(next); setResult(null); }} />
-      <p className="text-xs leading-5 text-muted-foreground">测试输出预算最多 256 Token，可能产生少量费用；不验证 Agent 授权或工具调用能力。</p>
-      {testing ? <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" />正在调用模型，最长等待 30 秒…</p> : <ModelProbeStatus result={result} onRetry={handleTest} />}
-    </div><DialogFooter><Button variant="outline" onClick={onClose}>关闭</Button><Button disabled={testing || !model.trim()} onClick={() => void handleTest()}>{testing ? <Loader2 className="mr-1 size-3.5 animate-spin" /> : <Play className="mr-1 size-3.5" />}{testing ? '测试中…' : '开始测试'}</Button></DialogFooter>
+  const probeBusyRef = useRef(false);
+  const handleTest = async () => { if (probeBusyRef.current) return; probeBusyRef.current = true; setTesting(true); setResult(null); try { const next = await probeModelConnection({ providerName: provider.name, model: model.trim() }); setResult(next); } finally { probeBusyRef.current = false; setTesting(false); } };
+  return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent className="max-w-[95vw] sm:max-w-md" onOpenAutoFocus={(event) => { event.preventDefault(); titleRef.current?.focus(); }}><DialogHeader><DialogTitle ref={titleRef} tabIndex={-1}>{$t('components.dashboard.sections.models-section.ConnectionTestDialog.1', provider.name)}</DialogTitle><DialogDescription>{$t('components.dashboard.sections.models-section.ConnectionTestDialog.2')}</DialogDescription></DialogHeader>
+    <div className="min-w-0 space-y-3 py-2"><Label htmlFor="saved-probe-model">{$t('components.dashboard.sections.models-section.ConnectionTestDialog.3')}</Label><Combobox id="saved-probe-model" portal ariaLabel={$t('components.dashboard.sections.models-section.ConnectionTestDialog.4')} value={model} options={models} disabled={testing} placeholder={$t('components.dashboard.sections.models-section.ConnectionTestDialog.5')} onChange={(next) => { setModel(next); setResult(null); }} />
+      <p className="text-xs leading-5 text-muted-foreground">{$t('components.dashboard.sections.models-section.ConnectionTestDialog.6')}</p>
+      {testing ? <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" />{$t('components.dashboard.sections.models-section.ConnectionTestDialog.7')}</p> : <ModelProbeStatus result={result} onRetry={handleTest} />}
+    </div><DialogFooter><Button variant="outline" onClick={onClose}>{$t('components.dashboard.sections.models-section.ConnectionTestDialog.8')}</Button><Button disabled={testing || !model.trim()} onClick={() => void handleTest()}>{testing ? <Loader2 className="mr-1 size-3.5 animate-spin" /> : <Play className="mr-1 size-3.5" />}{testing ? $t('components.dashboard.sections.models-section.ConnectionTestDialog.9') : $t('components.dashboard.sections.models-section.ConnectionTestDialog.10')}</Button></DialogFooter>
   </DialogContent></Dialog>;
 }
 
@@ -257,7 +259,7 @@ function ProviderDialog({ open, provider, onOpenChange }: { open: boolean; provi
     const existing = (routes ?? []).find((route) => route.name === routeName && route.upstreams.length === 1 && route.upstreams[0].provider === providerName);
     if (!existing && (routes ?? []).some((route) => route.upstreams.some((upstream) => upstream.provider === providerName))) return;
     if (modelMappings.length === 0) {
-      toast.info(`模型连接 ${providerName} 已创建，添加模型和路由后即可供 Agent 使用。`);
+      toast.info($t('components.dashboard.sections.models-section.autoWireProviderRoute.1', providerName));
       return;
     }
     const modelPredicates = modelMappings
@@ -268,7 +270,7 @@ function ProviderDialog({ open, provider, onOpenChange }: { open: boolean; provi
         ...existing,
         modelPredicates: modelPredicates.map((predicate) => ({ ...predicate, matchType: 'EQUAL' })),
         upstreams: [{ ...existing.upstreams[0], modelMapping: Object.fromEntries(modelMappings.map((mapping) => [mapping.pattern.trim(), mapping.targetModel.trim()])) }],
-      } }, { onError: (error) => toast.error(`连接已保存，但模型路由同步失败：${error.message}。请在高级路由配置中检查。`) });
+      } }, { onError: (error) => toast.error($t('components.dashboard.sections.models-section.autoWireProviderRoute.2', error.message)) });
       return;
     }
     createRoute.mutate(serializeRouteForm({
@@ -278,19 +280,26 @@ function ProviderDialog({ open, provider, onOpenChange }: { open: boolean; provi
       modelPredicates,
       authConfig: { enabled: true, allowedCredentialTypes: ['key-auth'] },
     }), {
-      onSuccess: () => toast.success(`已自动创建路由 ${routeName}，可在 Manager/Worker 中直接选择模型`),
-      onError: (error) => toast.error(`服务商已创建，但自动接入路由失败：${error.message}。可手动创建路由。`),
+      onSuccess: () => toast.success($t('components.dashboard.sections.models-section.autoWireProviderRoute.3', routeName)),
+      onError: (error) => toast.error($t('components.dashboard.sections.models-section.autoWireProviderRoute.4', error.message)),
     });
   };
 
+  const probeBusyRef = useRef(false);
   const handleTest = async (model: string) => {
+    if (probeBusyRef.current) return;
+    probeBusyRef.current = true;
     setLastTestModel(model);
     setTestResult(null);
-    const token = tokenInput.split(',')[0]?.trim() || '';
+    const token = tokenInput.split(",")[0]?.trim() || "";
     setTesting(true);
-    const result = await probeModelConnection(token ? { model, type: form.type, protocol: form.protocol, token, baseUrl: form.baseUrl || undefined } : { model, providerName: provider?.name });
-    setTestResult(result);
-    setTesting(false);
+    try {
+      const result = await probeModelConnection(token ? { model, type: form.type, protocol: form.protocol, token, baseUrl: form.baseUrl || undefined } : { model, providerName: provider?.name });
+      setTestResult(result);
+    } finally {
+      probeBusyRef.current = false;
+      setTesting(false);
+    }
   };
 
   const submit = () => {
@@ -323,18 +332,18 @@ function ProviderDialog({ open, provider, onOpenChange }: { open: boolean; provi
       } : undefined}
     >
       <DialogHeader>
-        <DialogTitle ref={titleRef} tabIndex={-1}>{editing ? '编辑模型连接 - ' + provider?.name : '新增模型连接'}</DialogTitle>
-        <DialogDescription>保存 API 地址和密钥，再添加要使用的模型 ID。</DialogDescription>
+        <DialogTitle ref={titleRef} tabIndex={-1}>{editing ? $t('components.dashboard.sections.models-section.ProviderDialog.1') + provider?.name : $t('components.dashboard.sections.models-section.ProviderDialog.2')}</DialogTitle>
+        <DialogDescription>{$t('components.dashboard.sections.models-section.ProviderDialog.3')}</DialogDescription>
       </DialogHeader>
       <fieldset disabled={pending || testing} className="min-w-0 space-y-4 py-2">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="connection-name">连接名称 *</Label>
-            <Input id="connection-name" disabled={editing} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="例如 my-minimax" />
+            <Label htmlFor="connection-name">{$t('components.dashboard.sections.models-section.ProviderDialog.4')}</Label>
+            <Input id="connection-name" disabled={editing} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder={$t('components.dashboard.sections.models-section.ProviderDialog.5')} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="provider-type">厂商／平台 *</Label>
-            <Combobox id="provider-type" portal allowCustom={false} ariaLabel="厂商／平台" value={PROVIDER_TYPES.find((type) => type.value === form.type)?.label ?? form.type} options={PROVIDER_TYPES.map((type) => type.label)} placeholder="搜索或选择厂商／平台" onChange={(label) => {
+            <Label htmlFor="provider-type">{$t('components.dashboard.sections.models-section.ProviderDialog.6')}</Label>
+            <Combobox id="provider-type" portal allowCustom={false} ariaLabel={$t('components.dashboard.sections.models-section.ProviderDialog.7')} value={PROVIDER_TYPES.find((type) => type.value === form.type)?.label ?? form.type} options={PROVIDER_TYPES.map((type) => type.label)} placeholder={$t('components.dashboard.sections.models-section.ProviderDialog.8')} onChange={(label) => {
               const type = PROVIDER_TYPES.find((item) => item.label === label);
               if (type && type.value !== form.type) {
                 setForm({ ...form, type: type.value, baseUrl: PROVIDER_BASE_URLS[type.value] ?? '', protocol: 'openai/v1' });
@@ -344,70 +353,70 @@ function ProviderDialog({ open, provider, onOpenChange }: { open: boolean; provi
           </div>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="connection-base-url">API 地址（Base URL）</Label>
+          <Label htmlFor="connection-base-url">{$t('components.dashboard.sections.models-section.ProviderDialog.9')}</Label>
           <Input id="connection-base-url" value={form.baseUrl ?? ''} onChange={(event) => { setForm({ ...form, baseUrl: event.target.value }); setTestResult(null); }} placeholder={PROVIDER_BASE_URLS[form.type] ?? 'https://api.example.com/v1'} />
-          {form.type === 'minimax' ? <p className="text-xs leading-5 text-muted-foreground break-words">API Key 需匹配所属站点：在 platform.minimax.io 创建的 Key 使用 https://api.minimax.io/v1；国内站 Key 使用 https://api.minimax.cn/v1。</p> : null}
-          <p className="text-xs leading-5 text-muted-foreground">无需追加 /chat/completions。留空使用厂商默认地址；自定义地址须兼容 OpenAI。</p>
+          {form.type === 'minimax' ? <p className="text-xs leading-5 text-muted-foreground break-words">{$t('components.dashboard.sections.models-section.ProviderDialog.10')}</p> : null}
+          <p className="text-xs leading-5 text-muted-foreground">{$t('components.dashboard.sections.models-section.ProviderDialog.11')}</p>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="connection-api-key">{editing ? 'API Key（留空保留已保存密钥）' : 'API Key *'}</Label>
+          <Label htmlFor="connection-api-key">{editing ? $t('components.dashboard.sections.models-section.ProviderDialog.12') : $t('components.dashboard.sections.models-section.ProviderDialog.49')}</Label>
           <div className="flex flex-wrap gap-2">
-            <Input id="connection-api-key" type="password" autoComplete="off" value={tokenInput} onChange={(event) => { setTokenInput(event.target.value); setTestResult(null); }} className="min-w-0 flex-1" placeholder="输入 API Key" />
+            <Input id="connection-api-key" type="password" autoComplete="off" value={tokenInput} onChange={(event) => { setTokenInput(event.target.value); setTestResult(null); }} className="min-w-0 flex-1" placeholder={$t('components.dashboard.sections.models-section.ProviderDialog.13')} />
           </div>
-          <p className="text-xs leading-5 text-muted-foreground">{editing ? '当前已保存 ' + (provider?.tokenCount ?? 0) + ' 个密钥。' : ''}多个密钥用英文逗号分隔，测试使用第一个密钥。</p>
+          <p className="text-xs leading-5 text-muted-foreground">{$t('components.dashboard.sections.models-section.ProviderDialog.16', editing ? $t('components.dashboard.sections.models-section.ProviderDialog.14') + (provider?.tokenCount ?? 0) + $t('components.dashboard.sections.models-section.ProviderDialog.15') : '')}</p>
         </div>
         <MappingEditor simple value={form.modelMappings} modelOptions={modelOptions} onTest={handleTest} canTest={canTest} onChange={(modelMappings) => { setForm({ ...form, modelMappings }); setTestResult(null); }} />
-        {editing && !tokenInput.trim() && !savedEndpointUnchanged ? <p className="text-xs text-muted-foreground">地址或厂商已修改，请先保存连接或输入新 API Key 后测试。</p> : <p className="text-xs leading-5 text-muted-foreground">选择模型后可点「测试」直连调用，输出预算最多 256 Token，可能产生少量费用。Agent 授权和工具调用需另外验证。</p>}
-        {testing ? <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" />正在调用模型，最长等待 30 秒…</p> : <ModelProbeStatus result={testResult} onRetry={() => handleTest(lastTestModel)} />}
+        {editing && !tokenInput.trim() && !savedEndpointUnchanged ? <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.models-section.ProviderDialog.17')}</p> : <p className="text-xs leading-5 text-muted-foreground">{$t('components.dashboard.sections.models-section.ProviderDialog.18')}</p>}
+        {testing ? <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" />{$t('components.dashboard.sections.models-section.ProviderDialog.19')}</p> : <ModelProbeStatus result={testResult} onRetry={() => handleTest(lastTestModel)} />}
         <details className="rounded-md border p-3" open={Boolean(form.requestParameters || (Array.isArray(form.originalRawConfigs?.customSettings) && form.originalRawConfigs.customSettings.length)) || undefined}>
-          <summary className="cursor-pointer text-sm font-medium">调用参数（可选）</summary>
+          <summary className="cursor-pointer text-sm font-medium">{$t('components.dashboard.sections.models-section.ProviderDialog.20')}</summary>
           <div className="mt-3 space-y-3">
-            <p className="text-xs leading-5 text-muted-foreground">留空沿用默认值；设置后覆盖此连接下经网关转发的模型请求参数。直连模型的 Agent 不受此处控制；不同参数请分别创建连接。</p>
+            <p className="text-xs leading-5 text-muted-foreground">{$t('components.dashboard.sections.models-section.ProviderDialog.21')}</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="connection-output-tokens">输出 Token 上限</Label>
-                <Input id="connection-output-tokens" type="number" min="1" step="1" disabled={form.protocol !== 'openai/v1'} value={parameters.maxTokens} placeholder="留空沿用默认值" onChange={(event) => setForm({ ...form, requestParameters: { ...parameters, maxTokens: event.target.value } })} />
-                <p className="text-xs leading-5 text-muted-foreground">单次生成的输出预算，不是上下文窗口。部分模型的思考内容也计入该预算；Token 不等于字数。</p>
+                <Label htmlFor="connection-output-tokens">{$t('components.dashboard.sections.models-section.ProviderDialog.22')}</Label>
+                <Input id="connection-output-tokens" type="number" min="1" step="1" disabled={form.protocol !== 'openai/v1'} value={parameters.maxTokens} placeholder={$t('components.dashboard.sections.models-section.ProviderDialog.23')} onChange={(event) => setForm({ ...form, requestParameters: { ...parameters, maxTokens: event.target.value } })} />
+                <p className="text-xs leading-5 text-muted-foreground">{$t('components.dashboard.sections.models-section.ProviderDialog.24')}</p>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="connection-reasoning-effort">思考强度</Label>
+                <Label htmlFor="connection-reasoning-effort">{$t('components.dashboard.sections.models-section.ProviderDialog.25')}</Label>
                 <NativeSelect id="connection-reasoning-effort" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" disabled={form.protocol !== 'openai/v1' || (!efforts.length && !parameters.reasoningEffort)} value={parameters.reasoningEffort} onChange={(event) => setForm({ ...form, requestParameters: { ...parameters, reasoningEffort: event.target.value } })}>
-                  <option value="">跟随模型默认</option>
+                  <option value="">{$t('components.dashboard.sections.models-section.ProviderDialog.26')}</option>
                   {efforts.map((effort) => <option key={effort} value={effort}>{REASONING_EFFORT_LABELS[effort] ?? effort}</option>)}
-                  {parameters.reasoningEffort && !efforts.includes(parameters.reasoningEffort) ? <option value={parameters.reasoningEffort}>{parameters.reasoningEffort}（已保存，待确认）</option> : null}
+                  {parameters.reasoningEffort && !efforts.includes(parameters.reasoningEffort) ? <option value={parameters.reasoningEffort}>{$t('components.dashboard.sections.models-section.ProviderDialog.27', parameters.reasoningEffort)}</option> : null}
                 </NativeSelect>
-                <p className="text-xs leading-5 text-muted-foreground">{efforts.length ? '仅展示所选模型共同支持的档位。更高通常需要更多时间和 Token。' : '请先选择已核实支持思考强度的模型；未知型号保持默认，不猜测可用档位。'}</p>
+                <p className="text-xs leading-5 text-muted-foreground">{efforts.length ? $t('components.dashboard.sections.models-section.ProviderDialog.28') : $t('components.dashboard.sections.models-section.ProviderDialog.29')}</p>
               </div>
             </div>
-            <details><summary className="cursor-pointer text-xs text-muted-foreground">输出参数兼容设置</summary><div className="mt-2 space-y-1.5">
-              <Label htmlFor="connection-output-field">输出 Token 参数名</Label>
+            <details><summary className="cursor-pointer text-xs text-muted-foreground">{$t('components.dashboard.sections.models-section.ProviderDialog.30')}</summary><div className="mt-2 space-y-1.5">
+              <Label htmlFor="connection-output-field">{$t('components.dashboard.sections.models-section.ProviderDialog.31')}</Label>
               <NativeSelect id="connection-output-field" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" value={parameters.outputTokenParameter} disabled={form.protocol !== 'openai/v1'} onChange={(event) => setForm({ ...form, requestParameters: { ...parameters, outputTokenParameter: event.target.value as typeof parameters.outputTokenParameter } })}>
-                <option value="max_tokens">max_tokens（多数兼容接口）</option><option value="max_completion_tokens">max_completion_tokens（OpenAI 推理模型）</option>
+                <option value="max_tokens">{$t('components.dashboard.sections.models-section.ProviderDialog.32')}</option><option value="max_completion_tokens">{$t('components.dashboard.sections.models-section.ProviderDialog.33')}</option>
               </NativeSelect>
-              <p className="text-xs text-muted-foreground">默认根据模型 ID 选择；自定义服务请以服务文档为准。</p>
+              <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.models-section.ProviderDialog.34')}</p>
             </div></details>
-            {form.protocol !== 'openai/v1' ? <p className="text-xs text-muted-foreground">当前原生协议暂不提供统一调用参数，请沿用模型默认值。</p> : null}
+            {form.protocol !== 'openai/v1' ? <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.models-section.ProviderDialog.35')}</p> : null}
           </div>
         </details>
         <details className="rounded-md border p-3">
-          <summary className="cursor-pointer text-sm font-medium">高级设置</summary>
+          <summary className="cursor-pointer text-sm font-medium">{$t('components.dashboard.sections.models-section.ProviderDialog.36')}</summary>
           <div className="mt-3 space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5"><Label htmlFor="connection-protocol">请求协议</Label><NativeSelect id="connection-protocol" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" value={form.protocol} onChange={(event) => { setForm({ ...form, protocol: event.target.value as ProviderForm['protocol'] }); setTestResult(null); }}><option value="openai/v1">OpenAI 兼容（默认）</option><option value="original">厂商原生</option></NativeSelect></div>
-              <div className="space-y-1.5"><Label htmlFor="connection-path">网关路径前缀</Label><Input id="connection-path" value={form.pathPrefix || '/v1'} onChange={(event) => setForm({ ...form, pathPrefix: event.target.value })} placeholder="/v1" /></div>
+              <div className="space-y-1.5"><Label htmlFor="connection-protocol">{$t('components.dashboard.sections.models-section.ProviderDialog.37')}</Label><NativeSelect id="connection-protocol" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" value={form.protocol} onChange={(event) => { setForm({ ...form, protocol: event.target.value as ProviderForm['protocol'] }); setTestResult(null); }}><option value="openai/v1">{$t('components.dashboard.sections.models-section.ProviderDialog.38')}</option><option value="original">{$t('components.dashboard.sections.models-section.ProviderDialog.39')}</option></NativeSelect></div>
+              <div className="space-y-1.5"><Label htmlFor="connection-path">{$t('components.dashboard.sections.models-section.ProviderDialog.40')}</Label><Input id="connection-path" value={form.pathPrefix || '/v1'} onChange={(event) => setForm({ ...form, pathPrefix: event.target.value })} placeholder="/v1" /></div>
             </div>
-            <div className="flex items-center gap-2"><Input id="provider-failover" className="size-4" type="checkbox" checked={failover.enabled} onChange={(event) => setForm({ ...form, tokenFailoverConfig: { ...failover, enabled: event.target.checked } })} /><Label htmlFor="provider-failover">启用 API Key 故障转移</Label></div>
+            <div className="flex items-center gap-2"><Input id="provider-failover" className="size-4" type="checkbox" checked={failover.enabled} onChange={(event) => setForm({ ...form, tokenFailoverConfig: { ...failover, enabled: event.target.checked } })} /><Label htmlFor="provider-failover">{$t('components.dashboard.sections.models-section.ProviderDialog.41')}</Label></div>
             {failover.enabled ? <div className="grid gap-3 sm:grid-cols-2">
-              <div><Label htmlFor="connection-failure-threshold">失败阈值</Label><Input id="connection-failure-threshold" type="number" min="1" value={failover.failureThreshold} onChange={(event) => setForm({ ...form, tokenFailoverConfig: { ...failover, failureThreshold: Number(event.target.value) } })} /></div>
-              <div><Label htmlFor="connection-success-threshold">成功阈值</Label><Input id="connection-success-threshold" type="number" min="1" value={failover.successThreshold} onChange={(event) => setForm({ ...form, tokenFailoverConfig: { ...failover, successThreshold: Number(event.target.value) } })} /></div>
-              <div><Label htmlFor="connection-health-interval">检查间隔（秒）</Label><Input id="connection-health-interval" type="number" min="1" value={failover.healthCheckInterval} onChange={(event) => setForm({ ...form, tokenFailoverConfig: { ...failover, healthCheckInterval: Number(event.target.value) } })} /></div>
-              <div><Label htmlFor="connection-health-model">健康检查模型 ID</Label><Input id="connection-health-model" value={failover.healthCheckModel} onChange={(event) => setForm({ ...form, tokenFailoverConfig: { ...failover, healthCheckModel: event.target.value } })} /></div>
+              <div><Label htmlFor="connection-failure-threshold">{$t('components.dashboard.sections.models-section.ProviderDialog.42')}</Label><Input id="connection-failure-threshold" type="number" min="1" value={failover.failureThreshold} onChange={(event) => setForm({ ...form, tokenFailoverConfig: { ...failover, failureThreshold: Number(event.target.value) } })} /></div>
+              <div><Label htmlFor="connection-success-threshold">{$t('components.dashboard.sections.models-section.ProviderDialog.43')}</Label><Input id="connection-success-threshold" type="number" min="1" value={failover.successThreshold} onChange={(event) => setForm({ ...form, tokenFailoverConfig: { ...failover, successThreshold: Number(event.target.value) } })} /></div>
+              <div><Label htmlFor="connection-health-interval">{$t('components.dashboard.sections.models-section.ProviderDialog.44')}</Label><Input id="connection-health-interval" type="number" min="1" value={failover.healthCheckInterval} onChange={(event) => setForm({ ...form, tokenFailoverConfig: { ...failover, healthCheckInterval: Number(event.target.value) } })} /></div>
+              <div><Label htmlFor="connection-health-model">{$t('components.dashboard.sections.models-section.ProviderDialog.45')}</Label><Input id="connection-health-model" value={failover.healthCheckModel} onChange={(event) => setForm({ ...form, tokenFailoverConfig: { ...failover, healthCheckModel: event.target.value } })} /></div>
             </div> : null}
           </div>
         </details>
         <FormErrors errors={errors} />
       </fieldset>
-      <DialogFooter><Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>取消</Button><Button disabled={pending || testing} onClick={submit}>{pending ? <Loader2 className="mr-1 size-4 animate-spin" /> : null}{editing ? '保存修改' : '创建连接'}</Button></DialogFooter>
+      <DialogFooter><Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>{$t('components.dashboard.sections.models-section.ProviderDialog.46')}</Button><Button disabled={pending || testing} onClick={submit}>{pending ? <Loader2 className="mr-1 size-4 animate-spin" /> : null}{editing ? $t('components.dashboard.sections.models-section.ProviderDialog.47') : $t('components.dashboard.sections.models-section.ProviderDialog.48')}</Button></DialogFooter>
     </DialogContent>
   </Dialog>;
 }
@@ -431,31 +440,31 @@ function RouteDialog({ open, route, providerNames, fallbackConfigWritable, onOpe
     else create.mutate(payload, { onSuccess, onError: (error) => setErrors([error.message]) });
   };
   const updateUpstream = (index: number, patch: Partial<RouteForm['upstreams'][number]>) => setForm({ ...form, upstreams: form.upstreams.map((upstream, upstreamIndex) => upstreamIndex === index ? { ...upstream, ...patch } : upstream) });
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-h-[90vh] max-w-[95vw] overflow-y-auto sm:max-w-4xl"><DialogHeader><DialogTitle>{editing ? `编辑路由 - ${route?.name}` : '创建 AI 路由'}</DialogTitle><DialogDescription>路由决定请求模型别名如何匹配到上游模型连接。每个上游可配置独立的模型映射。</DialogDescription></DialogHeader><div className="space-y-4 py-2">
-    <div className="grid gap-3 md:grid-cols-3"><div><Label>路由名称 *</Label><Input disabled={editing || pending} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="例如 agentteams-ark" /></div><div><Label>路径匹配类型</Label><NativeSelect disabled={pending} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" value="PRE"><option value="PRE">前缀（PRE）</option></NativeSelect></div><div><Label>路径匹配 *</Label><Input disabled={pending} value={form.pathPredicate.matchValue} onChange={(event) => setForm({ ...form, pathPredicate: { ...form.pathPredicate, matchValue: event.target.value } })} /></div></div>
-    <div className="space-y-3 rounded-md border p-3"><div className="flex items-center justify-between"><div className="flex items-center gap-1"><Label>上游模型连接与权重</Label><InfoTip label="上游权重说明">选择模型连接并设置流量权重。多上游时权重总和必须为 100。</InfoTip></div><Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => setForm({ ...form, upstreams: [...form.upstreams, { provider: '', weight: 0, modelMappings: [] }] })}><Plus className="mr-1 size-3" />添加上游</Button></div>{form.upstreams.map((upstream, index) => { const selectedByOthers = new Set(form.upstreams.filter((_, upstreamIndex) => upstreamIndex !== index).map((item) => item.provider).filter(Boolean)); return <div className="space-y-2 rounded border p-3" key={index}><div className="grid gap-2 md:grid-cols-[1fr_110px_36px]"><NativeSelect aria-label="上游模型连接" disabled={pending} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" value={upstream.provider} onChange={(event) => updateUpstream(index, { provider: event.target.value })}><option value="">选择模型连接...</option>{providerNames.map((name) => <option key={name} value={name} disabled={selectedByOthers.has(name)}>{name}</option>)}</NativeSelect><Input aria-label="上游权重" disabled={pending} type="number" min="0" max="100" value={upstream.weight} onChange={(event) => updateUpstream(index, { weight: Number(event.target.value) })} /><Button type="button" variant="ghost" size="icon" disabled={pending || form.upstreams.length === 1} aria-label="删除上游" onClick={() => setForm({ ...form, upstreams: form.upstreams.filter((_, upstreamIndex) => upstreamIndex !== index) })}><Trash2 className="size-4 text-destructive" /></Button></div><MappingEditor label="上游模型映射（仅对此上游生效，覆盖模型连接级别映射）" value={upstream.modelMappings} onChange={(modelMappings) => updateUpstream(index, { modelMappings })} /></div>; })}</div>
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-h-[90vh] max-w-[95vw] overflow-y-auto sm:max-w-4xl"><DialogHeader><DialogTitle>{editing ? $t('components.dashboard.sections.models-section.RouteDialog.1', route?.name) : $t('components.dashboard.sections.models-section.RouteDialog.2')}</DialogTitle><DialogDescription>{$t('components.dashboard.sections.models-section.RouteDialog.3')}</DialogDescription></DialogHeader><div className="space-y-4 py-2">
+    <div className="grid gap-3 md:grid-cols-3"><div><Label>{$t('components.dashboard.sections.models-section.RouteDialog.4')}</Label><Input disabled={editing || pending} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder={$t('components.dashboard.sections.models-section.RouteDialog.5')} /></div><div><Label>{$t('components.dashboard.sections.models-section.RouteDialog.6')}</Label><NativeSelect disabled={pending} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" value="PRE"><option value="PRE">{$t('components.dashboard.sections.models-section.RouteDialog.7')}</option></NativeSelect></div><div><Label>{$t('components.dashboard.sections.models-section.RouteDialog.8')}</Label><Input disabled={pending} value={form.pathPredicate.matchValue} onChange={(event) => setForm({ ...form, pathPredicate: { ...form.pathPredicate, matchValue: event.target.value } })} /></div></div>
+    <div className="space-y-3 rounded-md border p-3"><div className="flex items-center justify-between"><div className="flex items-center gap-1"><Label>{$t('components.dashboard.sections.models-section.RouteDialog.9')}</Label><InfoTip label={$t('components.dashboard.sections.models-section.RouteDialog.10')}>{$t('components.dashboard.sections.models-section.RouteDialog.11')}</InfoTip></div><Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => setForm({ ...form, upstreams: [...form.upstreams, { provider: '', weight: 0, modelMappings: [] }] })}><Plus className="mr-1 size-3" />{$t('components.dashboard.sections.models-section.RouteDialog.12')}</Button></div>{form.upstreams.map((upstream, index) => { const selectedByOthers = new Set(form.upstreams.filter((_, upstreamIndex) => upstreamIndex !== index).map((item) => item.provider).filter(Boolean)); return <div className="space-y-2 rounded border p-3" key={index}><div className="grid gap-2 md:grid-cols-[1fr_110px_36px]"><NativeSelect aria-label={$t('components.dashboard.sections.models-section.RouteDialog.13')} disabled={pending} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" value={upstream.provider} onChange={(event) => updateUpstream(index, { provider: event.target.value })}><option value="">{$t('components.dashboard.sections.models-section.RouteDialog.14')}</option>{providerNames.map((name) => <option key={name} value={name} disabled={selectedByOthers.has(name)}>{name}</option>)}</NativeSelect><Input aria-label={$t('components.dashboard.sections.models-section.RouteDialog.15')} disabled={pending} type="number" min="0" max="100" value={upstream.weight} onChange={(event) => updateUpstream(index, { weight: Number(event.target.value) })} /><Button type="button" variant="ghost" size="icon" disabled={pending || form.upstreams.length === 1} aria-label={$t('components.dashboard.sections.models-section.RouteDialog.16')} onClick={() => setForm({ ...form, upstreams: form.upstreams.filter((_, upstreamIndex) => upstreamIndex !== index) })}><Trash2 className="size-4 text-destructive" /></Button></div><MappingEditor label={$t('components.dashboard.sections.models-section.RouteDialog.17')} value={upstream.modelMappings} onChange={(modelMappings) => updateUpstream(index, { modelMappings })} /></div>; })}</div>
     <div className="space-y-3 rounded-md border p-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1">
-          <Label>请求模型匹配</Label>
-          <InfoTip label="模型匹配规则说明">
-            <span className="block">精确（EXACT）：只匹配指定的模型别名。</span>
-            <span className="mt-1 block">前缀（PRE）：匹配以该值开头的所有别名，不要加 *。</span>
-            <span className="mt-1 block">不添加任何匹配规则会变成通配符路由，容易造成绑定表混乱。</span>
+          <Label>{$t('components.dashboard.sections.models-section.RouteDialog.18')}</Label>
+          <InfoTip label={$t('components.dashboard.sections.models-section.RouteDialog.19')}>
+            <span className="block">{$t('components.dashboard.sections.models-section.RouteDialog.20')}</span>
+            <span className="mt-1 block">{$t('components.dashboard.sections.models-section.RouteDialog.21')}</span>
+            <span className="mt-1 block">{$t('components.dashboard.sections.models-section.RouteDialog.22')}</span>
           </InfoTip>
         </div>
-        <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => setForm({ ...form, modelPredicates: [...form.modelPredicates, { matchType: 'EXACT', matchValue: '' }] })}><Plus className="mr-1 size-3" />添加匹配</Button>
+        <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => setForm({ ...form, modelPredicates: [...form.modelPredicates, { matchType: 'EXACT', matchValue: '' }] })}><Plus className="mr-1 size-3" />{$t('components.dashboard.sections.models-section.RouteDialog.23')}</Button>
       </div>
       {form.modelPredicates.length === 0 && (
-        <p className="text-xs text-muted-foreground italic">尚未添加匹配规则，当前为通配符路由（不推荐）</p>
+        <p className="text-xs text-muted-foreground italic">{$t('components.dashboard.sections.models-section.RouteDialog.24')}</p>
       )}
-      {form.modelPredicates.map((predicate, index) => <div className="grid gap-2 md:grid-cols-[150px_1fr_36px]" key={index}><NativeSelect aria-label="模型匹配类型" disabled={pending} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" value={predicate.matchType} onChange={(event) => setForm({ ...form, modelPredicates: form.modelPredicates.map((item, itemIndex) => itemIndex === index ? { ...item, matchType: event.target.value } : item) })}><option value="EXACT">精确（EXACT）</option><option value="PRE">前缀（PRE）</option></NativeSelect><Input aria-label="模型匹配值" disabled={pending} value={predicate.matchValue} placeholder={predicate.matchType === 'EXACT' ? '例: deepseek-chat' : '例: kimi-'} onChange={(event) => setForm({ ...form, modelPredicates: form.modelPredicates.map((item, itemIndex) => itemIndex === index ? { ...item, matchValue: event.target.value } : item) })} /><Button type="button" variant="ghost" size="icon" disabled={pending} aria-label="删除模型匹配" onClick={() => setForm({ ...form, modelPredicates: form.modelPredicates.filter((_, itemIndex) => itemIndex !== index) })}><Trash2 className="size-4 text-destructive" /></Button></div>)}</div>
-    <div className="space-y-3 rounded-md border p-3"><div className="flex items-center gap-2"><Input id="route-auth" className="size-4" type="checkbox" checked={form.authConfig.enabled} disabled={pending} onChange={(event) => setForm({ ...form, authConfig: { ...form.authConfig, enabled: event.target.checked } })} /><Label htmlFor="route-auth">启用认证</Label><InfoTip label="路由认证与授权说明">新增路由不会自动授权已有 Worker。保存后请在 Consumers 中检查绑定范围，并在 Worker 编辑页验证已保存模型；模型连接连接成功不代表 Worker 已有访问权限。</InfoTip></div>{form.authConfig.enabled && <div className="flex items-center gap-2"><Input id="key-auth" className="size-4" type="checkbox" checked={form.authConfig.allowedCredentialTypes.includes('key-auth')} disabled={pending} onChange={(event) => setForm({ ...form, authConfig: { ...form.authConfig, allowedCredentialTypes: event.target.checked ? ['key-auth'] : [] } })} /><Label htmlFor="key-auth">Key Auth</Label></div>}
-      {form.authConfig.enabled && <div className="space-y-2"><div className="flex items-center gap-1"><Label htmlFor="route-consumers">授权 Consumer（逗号分隔）</Label><InfoTip label="Consumer 授权说明">只授权此路由；Worker Consumer 通常为 worker-加运行时名称。保存后在 Worker 编辑页验证，不要通过关闭认证解决授权失败。</InfoTip></div><ConsumerNamesInput value={form.authConfig.allowedConsumers || []} disabled={pending} onChange={(allowedConsumers) => setForm({ ...form, authConfig: { ...form.authConfig, allowedConsumers } })} /></div>}
+      {form.modelPredicates.map((predicate, index) => <div className="grid gap-2 md:grid-cols-[150px_1fr_36px]" key={index}><NativeSelect aria-label={$t('components.dashboard.sections.models-section.RouteDialog.25')} disabled={pending} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" value={predicate.matchType} onChange={(event) => setForm({ ...form, modelPredicates: form.modelPredicates.map((item, itemIndex) => itemIndex === index ? { ...item, matchType: event.target.value } : item) })}><option value="EXACT">{$t('components.dashboard.sections.models-section.RouteDialog.26')}</option><option value="PRE">{$t('components.dashboard.sections.models-section.RouteDialog.27')}</option></NativeSelect><Input aria-label={$t('components.dashboard.sections.models-section.RouteDialog.28')} disabled={pending} value={predicate.matchValue} placeholder={predicate.matchType === 'EXACT' ? $t('components.dashboard.sections.models-section.RouteDialog.29') : $t('components.dashboard.sections.models-section.RouteDialog.30')} onChange={(event) => setForm({ ...form, modelPredicates: form.modelPredicates.map((item, itemIndex) => itemIndex === index ? { ...item, matchValue: event.target.value } : item) })} /><Button type="button" variant="ghost" size="icon" disabled={pending} aria-label={$t('components.dashboard.sections.models-section.RouteDialog.31')} onClick={() => setForm({ ...form, modelPredicates: form.modelPredicates.filter((_, itemIndex) => itemIndex !== index) })}><Trash2 className="size-4 text-destructive" /></Button></div>)}</div>
+    <div className="space-y-3 rounded-md border p-3"><div className="flex items-center gap-2"><Input id="route-auth" className="size-4" type="checkbox" checked={form.authConfig.enabled} disabled={pending} onChange={(event) => setForm({ ...form, authConfig: { ...form.authConfig, enabled: event.target.checked } })} /><Label htmlFor="route-auth">{$t('components.dashboard.sections.models-section.RouteDialog.32')}</Label><InfoTip label={$t('components.dashboard.sections.models-section.RouteDialog.33')}>{$t('components.dashboard.sections.models-section.RouteDialog.34')}</InfoTip></div>{form.authConfig.enabled && <div className="flex items-center gap-2"><Input id="key-auth" className="size-4" type="checkbox" checked={form.authConfig.allowedCredentialTypes.includes('key-auth')} disabled={pending} onChange={(event) => setForm({ ...form, authConfig: { ...form.authConfig, allowedCredentialTypes: event.target.checked ? ['key-auth'] : [] } })} /><Label htmlFor="key-auth">{$t('components.dashboard.sections.models-section.RouteDialog.43')}</Label></div>}
+      {form.authConfig.enabled && <div className="space-y-2"><div className="flex items-center gap-1"><Label htmlFor="route-consumers">{$t('components.dashboard.sections.models-section.RouteDialog.35')}</Label><InfoTip label={$t('components.dashboard.sections.models-section.RouteDialog.36')}>{$t('components.dashboard.sections.models-section.RouteDialog.37')}</InfoTip></div><ConsumerNamesInput value={form.authConfig.allowedConsumers || []} disabled={pending} onChange={(allowedConsumers) => setForm({ ...form, authConfig: { ...form.authConfig, allowedConsumers } })} /></div>}
     </div>
-    <div><Label>回退配置</Label>{fallbackConfigWritable ? <textarea disabled={pending} className="min-h-28 w-full rounded-md border border-input bg-transparent p-3 font-mono text-sm" value={fallbackJson} onChange={(event) => setFallbackJson(event.target.value)} placeholder={'{\n  "maxRetries": 2\n}'} /> : <p className="mt-2 rounded-md border border-border bg-muted/30 p-3 text-sm text-muted-foreground">{summarizeFallbackConfig(route?.fallbackConfig)}。当前 Higress Console API 版本仅提供只读摘要。</p>}</div>
+    <div><Label>{$t('components.dashboard.sections.models-section.RouteDialog.38')}</Label>{fallbackConfigWritable ? <textarea disabled={pending} className="min-h-28 w-full rounded-md border border-input bg-transparent p-3 font-mono text-sm" value={fallbackJson} onChange={(event) => setFallbackJson(event.target.value)} placeholder={'{\n  "maxRetries": 2\n}'} /> : <p className="mt-2 rounded-md border border-border bg-muted/30 p-3 text-sm text-muted-foreground">{$t('components.dashboard.sections.models-section.RouteDialog.39', summarizeFallbackConfig(route?.fallbackConfig))}</p>}</div>
     <FormErrors errors={errors} />
-  </div><DialogFooter><Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>取消</Button><Button disabled={pending} onClick={submit}>{pending && <Loader2 className="mr-1 size-4 animate-spin" />}{editing ? '保存修改' : '创建路由'}</Button></DialogFooter></DialogContent></Dialog>;
+  </div><DialogFooter><Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>{$t('components.dashboard.sections.models-section.RouteDialog.40')}</Button><Button disabled={pending} onClick={submit}>{pending && <Loader2 className="mr-1 size-4 animate-spin" />}{editing ? $t('components.dashboard.sections.models-section.RouteDialog.41') : $t('components.dashboard.sections.models-section.RouteDialog.42')}</Button></DialogFooter></DialogContent></Dialog>;
 }
 
 function RouteProviderSwitchDialog({ open, route, providers, onOpenChange }: { open: boolean; route: AiRoute | null; providers: LlmProviderResponse[]; onOpenChange: (_open: boolean) => void }) {
@@ -505,11 +514,11 @@ function RouteProviderSwitchDialog({ open, route, providers, onOpenChange }: { o
     });
   };
 
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-w-[95vw] sm:max-w-md"><DialogHeader><DialogTitle>切换模型连接 - {route?.name}</DialogTitle></DialogHeader><div className="space-y-4 py-2">
-    <div className="rounded-md border border-border/50 bg-muted/30 p-3 text-xs text-muted-foreground"><p>当前上游模型连接：{currentProviders.length > 0 ? currentProviders.join('、') : '-'}</p><InfoTip label="切换模型连接说明">切换将调整权重使目标模型连接接管 100% 流量，其余上游权重置 0；现有上游的模型映射与故障转移配置均保留。若目标模型连接尚未在路由中，将追加为新上游，其模型映射为空，需在编辑路由中补充别名映射后才能正常解析。</InfoTip></div>
-    <div><Label>目标模型连接 *</Label><NativeSelect aria-label="目标模型连接" disabled={pending} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" value={selected} onChange={(event) => setSelected(event.target.value)}><option value="">选择模型连接...</option>{candidates.map((provider) => <option key={provider.name} value={provider.name}>{provider.name}（{PROVIDER_TYPES.find((type) => type.value === provider.type)?.label || provider.type}，{provider.tokenCount} 个 API Key）</option>)}</NativeSelect>{candidates.length === 0 && <p className="mt-2 text-xs text-amber-600">没有可切换的模型连接（当前路由已使用全部可用模型连接）。请先添加新的模型连接。</p>}</div>
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-w-[95vw] sm:max-w-md"><DialogHeader><DialogTitle>{$t('components.dashboard.sections.models-section.RouteProviderSwitchDialog.1')}{route?.name}</DialogTitle></DialogHeader><div className="space-y-4 py-2">
+    <div className="rounded-md border border-border/50 bg-muted/30 p-3 text-xs text-muted-foreground"><p>{$t('components.dashboard.sections.models-section.RouteProviderSwitchDialog.3', currentProviders.length > 0 ? currentProviders.join($t('components.dashboard.sections.models-section.RouteProviderSwitchDialog.2')) : '-')}</p><InfoTip label={$t('components.dashboard.sections.models-section.RouteProviderSwitchDialog.4')}>{$t('components.dashboard.sections.models-section.RouteProviderSwitchDialog.5')}</InfoTip></div>
+    <div><Label>{$t('components.dashboard.sections.models-section.RouteProviderSwitchDialog.6')}</Label><NativeSelect aria-label={$t('components.dashboard.sections.models-section.RouteProviderSwitchDialog.7')} disabled={pending} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" value={selected} onChange={(event) => setSelected(event.target.value)}><option value="">{$t('components.dashboard.sections.models-section.RouteProviderSwitchDialog.8')}</option>{candidates.map((provider) => <option key={provider.name} value={provider.name}>{$t('components.dashboard.sections.models-section.RouteProviderSwitchDialog.9', provider.name, PROVIDER_TYPES.find((type) => type.value === provider.type)?.label || provider.type, provider.tokenCount)}</option>)}</NativeSelect>{candidates.length === 0 && <p className="mt-2 text-xs text-amber-600">{$t('components.dashboard.sections.models-section.RouteProviderSwitchDialog.10')}</p>}</div>
     <FormErrors errors={errors} />
-  </div><DialogFooter><Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>取消</Button><Button disabled={pending || !selected} onClick={submit}>{pending && <Loader2 className="mr-1 size-4 animate-spin" />}切换并保存</Button></DialogFooter></DialogContent></Dialog>;
+  </div><DialogFooter><Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>{$t('components.dashboard.sections.models-section.RouteProviderSwitchDialog.11')}</Button><Button disabled={pending || !selected} onClick={submit}>{pending && <Loader2 className="mr-1 size-4 animate-spin" />}{$t('components.dashboard.sections.models-section.RouteProviderSwitchDialog.12')}</Button></DialogFooter></DialogContent></Dialog>;
 }
 
 export function ModelsSection() {
@@ -540,26 +549,26 @@ export function ModelsSection() {
   };
   if (!consoleAccess.canManage) return <ModelsSessionFallback reason={consoleAccess.reason} isLoading={consoleAccess.isLoading} />;
   return <div className="space-y-4">
-    <SectionHeader title="模型管理" meta={
+    <SectionHeader title={$t('components.dashboard.sections.models-section.ModelsSection.1')} meta={
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-sm text-muted-foreground">{providers.length} 个模型连接 · {routes.length} 条路由</span>
+        <span className="text-sm text-muted-foreground">{$t('components.dashboard.sections.models-section.ModelsSection.2', providers.length, routes.length)}</span>
         <RuntimeStatusControl higress={infrastructure?.higress} />
       </div>
     } />
     <ManagerModelSetup />
     <Tabs value={activeTab} onValueChange={value => { setActiveTab(value); if (value === 'network') setPolicyVisited(true); }} className="gap-4">
-      <TabsList aria-label="模型配置分类" className="max-w-full justify-start overflow-x-auto [&>[role=tab]]:shrink-0">
-        <TabsTrigger value="providers">模型连接</TabsTrigger>
-        <TabsTrigger value="routes">AI 路由</TabsTrigger>
-        <TabsTrigger value="access">访问凭证</TabsTrigger>
-        <TabsTrigger value="limits">限流与参考</TabsTrigger>
-        <TabsTrigger value="network">内网白名单</TabsTrigger>
+      <TabsList aria-label={$t('components.dashboard.sections.models-section.ModelsSection.3')} className="max-w-full justify-start overflow-x-auto [&>[role=tab]]:shrink-0">
+        <TabsTrigger value="providers">{$t('components.dashboard.sections.models-section.ModelsSection.4')}</TabsTrigger>
+        <TabsTrigger value="routes">{$t('components.dashboard.sections.models-section.ModelsSection.5')}</TabsTrigger>
+        <TabsTrigger value="access">{$t('components.dashboard.sections.models-section.ModelsSection.6')}</TabsTrigger>
+        <TabsTrigger value="limits">{$t('components.dashboard.sections.models-section.ModelsSection.7')}</TabsTrigger>
+        <TabsTrigger value="network">{$t('components.dashboard.sections.models-section.ModelsSection.8')}</TabsTrigger>
       </TabsList>
       <TabsContent value="providers">
-    <Card className="gap-0 py-0 shadow-none"><CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b px-4 py-3"><div className="space-y-1"><CardTitle className="flex flex-wrap items-center gap-3 text-base">模型连接<span className="text-sm font-normal text-muted-foreground">共 {providers.length} 个模型连接</span></CardTitle><CardDescription>连接模型服务：地址、协议和密钥</CardDescription></div><Button variant="outline" size="sm" disabled={deleting} onClick={() => setProviderDialog(null)}>添加连接</Button></CardHeader><CardContent className="space-y-4 p-4"><ResourceError error={providersQuery.error} /><ProviderTable loading={providersQuery.isLoading} providers={providers} pending={deleting} onEdit={setProviderDialog} onTest={setTestProvider} onDelete={(name) => setDeleteTarget({ type: 'provider', name })} /></CardContent></Card>
+    <Card className="gap-0 py-0 shadow-none"><CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b px-4 py-3"><div className="space-y-1"><CardTitle className="flex flex-wrap items-center gap-3 text-base">{$t('components.dashboard.sections.models-section.ModelsSection.9')}<span className="text-sm font-normal text-muted-foreground">{$t('components.dashboard.sections.models-section.ModelsSection.10', providers.length)}</span></CardTitle><CardDescription>{$t('components.dashboard.sections.models-section.ModelsSection.11')}</CardDescription></div><Button variant="outline" size="sm" disabled={deleting} onClick={() => setProviderDialog(null)}>{$t('components.dashboard.sections.models-section.ModelsSection.12')}</Button></CardHeader><CardContent className="space-y-4 p-4"><ResourceError error={providersQuery.error} /><ProviderTable loading={providersQuery.isLoading} providers={providers} pending={deleting} onEdit={setProviderDialog} onTest={setTestProvider} onDelete={(name) => setDeleteTarget({ type: 'provider', name })} /></CardContent></Card>
       </TabsContent>
       <TabsContent value="routes">
-    <Card className="gap-0 py-0 shadow-none"><CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b px-4 py-3"><div className="space-y-1"><CardTitle className="flex items-center gap-1 text-base">AI 路由<InfoTip label="AI 路由分发说明">AI 路由按 model 别名分发到不同模型连接。所有 AI 路由共享网关路径前缀（默认 /v1），网关通过请求体中的 model 别名匹配对应路由分发到不同模型连接；给不同模型连接配置不同的模型映射别名即可实现多路分发。</InfoTip><span className="ml-2 text-sm font-normal text-muted-foreground">{routes.length} 条</span></CardTitle><CardDescription>决定请求由哪个模型连接处理，以及哪些 Agent 可以访问</CardDescription></div><Button variant="outline" size="sm" disabled={deleting || providerNames.length === 0} onClick={() => setRouteDialog(null)}>添加路由</Button></CardHeader><CardContent className="space-y-4 p-4">{providerNames.length === 0 && <p className="text-sm text-muted-foreground">请先创建至少一个模型连接后再添加路由。</p>}<ResourceError error={routesQuery.error} /><RouteTable loading={routesQuery.isLoading} routes={routes} pending={deleting} onEdit={setRouteDialog} onSwitch={setSwitchRoute} onDelete={(name) => setDeleteTarget({ type: 'route', name })} /></CardContent></Card>
+    <Card className="gap-0 py-0 shadow-none"><CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b px-4 py-3"><div className="space-y-1"><CardTitle className="flex items-center gap-1 text-base">{$t('components.dashboard.sections.models-section.ModelsSection.13')}<InfoTip label={$t('components.dashboard.sections.models-section.ModelsSection.14')}>{$t('components.dashboard.sections.models-section.ModelsSection.15')}</InfoTip><span className="ml-2 text-sm font-normal text-muted-foreground">{$t('components.dashboard.sections.models-section.ModelsSection.16', routes.length)}</span></CardTitle><CardDescription>{$t('components.dashboard.sections.models-section.ModelsSection.17')}</CardDescription></div><Button variant="outline" size="sm" disabled={deleting || providerNames.length === 0} onClick={() => setRouteDialog(null)}>{$t('components.dashboard.sections.models-section.ModelsSection.18')}</Button></CardHeader><CardContent className="space-y-4 p-4">{providerNames.length === 0 && <p className="text-sm text-muted-foreground">{$t('components.dashboard.sections.models-section.ModelsSection.19')}</p>}<ResourceError error={routesQuery.error} /><RouteTable loading={routesQuery.isLoading} routes={routes} pending={deleting} onEdit={setRouteDialog} onSwitch={setSwitchRoute} onDelete={(name) => setDeleteTarget({ type: 'route', name })} /></CardContent></Card>
       </TabsContent>
       <TabsContent value="access"><ConsumerSection /></TabsContent>
       <TabsContent value="network" forceMount hidden={activeTab !== 'network'}>{policyVisited && <ModelProbePolicySettings active={activeTab === 'network'} />}</TabsContent>
@@ -567,35 +576,35 @@ export function ModelsSection() {
     </Tabs>
     <ProviderDialog key={`provider-${providerDialog?.name ?? 'new'}-${providerDialog !== undefined}`} open={providerDialog !== undefined} provider={providerDialog ?? null} onOpenChange={(open) => !open && setProviderDialog(undefined)} /><RouteDialog key={`route-${routeDialog?.name ?? 'new'}-${routeDialog !== undefined}`} open={routeDialog !== undefined} route={routeDialog ?? null} providerNames={providerNames} fallbackConfigWritable={routes.some((item) => item.fallbackConfigWritable)} onOpenChange={(open) => !open && setRouteDialog(undefined)} /><RouteProviderSwitchDialog key={`switch-${switchRoute?.name ?? 'none'}`} open={switchRoute !== null} route={switchRoute} providers={providers} onOpenChange={(open) => !open && setSwitchRoute(null)} />
     {testProvider ? <ConnectionTestDialog key={testProvider.name} provider={testProvider} onClose={() => setTestProvider(null)} /> : null}
-    <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && !deleting && setDeleteTarget(null)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>确认删除{deleteTarget?.type === 'provider' ? '模型连接' : '路由'}</AlertDialogTitle><AlertDialogDescription>{deleteTarget?.type === 'provider' && providerInUse.length > 0 ? `以下路由仍引用该模型连接：${providerInUse.join('、')}。删除后这些路由将失效。` : `将删除 ${deleteTarget?.name ?? ''}，此操作无法撤销。`}</AlertDialogDescription>{(deleteProvider.isError || deleteRoute.isError) && <p className="text-sm text-destructive">{(deleteProvider.error ?? deleteRoute.error)?.message}</p>}</AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel><AlertDialogAction disabled={deleting} onClick={confirmDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">{deleting && <Loader2 className="mr-1 inline size-4 animate-spin" />}删除</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && !deleting && setDeleteTarget(null)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{$t('components.dashboard.sections.models-section.ModelsSection.22', deleteTarget?.type === 'provider' ? $t('components.dashboard.sections.models-section.ModelsSection.20') : $t('components.dashboard.sections.models-section.ModelsSection.21'))}</AlertDialogTitle><AlertDialogDescription>{deleteTarget?.type === 'provider' && providerInUse.length > 0 ? $t('components.dashboard.sections.models-section.ModelsSection.24', providerInUse.join($t('components.dashboard.sections.models-section.ModelsSection.23'))) : $t('components.dashboard.sections.models-section.ModelsSection.25', deleteTarget?.name ?? '')}</AlertDialogDescription>{(deleteProvider.isError || deleteRoute.isError) && <p className="text-sm text-destructive">{(deleteProvider.error ?? deleteRoute.error)?.message}</p>}</AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={deleting}>{$t('components.dashboard.sections.models-section.ModelsSection.26')}</AlertDialogCancel><AlertDialogAction disabled={deleting} onClick={confirmDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">{deleting && <Loader2 className="mr-1 inline size-4 animate-spin" />}{$t('components.dashboard.sections.models-section.ModelsSection.27')}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;
 }
 
-// Console 会话不可用时的降级视图：保留原因说明 + 追加只读模型网关路由目录
-// （Controller #1242，token 鉴权，L1 可读）——治「Console 会话反复失效 → 模型
-// 面整块不可用」的实痛：即使 Console 会话挂了，L1 仍能看到已配置的路由/
-// 模型连接/授权 consumer（编辑仍需有效 Console 会话）。旧 Controller 404 → 隐藏；
-// L2 403 → 权限提示。
+// Fallback view when the Console session is unavailable: keeps the reason note + appends a read-only model gateway route catalog
+// (Controller #1242, token auth, readable by L1) — fixes the real pain "Console session keeps expiring → the whole model
+// surface is unusable": even if the Console session is down, L1 can still see configured routes/
+// model connections/authorized consumers (editing still needs a valid Console session). Old Controller 404 → hidden;
+// L2 403 → permission notice.
 function ModelsSessionFallback({ reason, isLoading }: { reason?: string; isLoading: boolean }) {
   const catalog = useGatewayRouteCatalog();
   return <div className="space-y-4">
-    <SectionHeader title="Higress Console 管理" description="模型连接和 AI 路由由外部 Higress Console 管理" />
-    <div className="rounded-lg border border-border/50 bg-muted/30 p-4 text-sm text-muted-foreground">{isLoading ? '正在检查 Higress Console 状态...' : (reason || '需要有效的 Higress Console 会话')}</div>
+    <SectionHeader title={$t('components.dashboard.sections.models-section.ModelsSessionFallback.1')} description={$t('components.dashboard.sections.models-section.ModelsSessionFallback.2')} />
+    <div className="rounded-lg border border-border/50 bg-muted/30 p-4 text-sm text-muted-foreground">{isLoading ? $t('components.dashboard.sections.models-section.ModelsSessionFallback.3') : (reason || $t('components.dashboard.sections.models-section.ModelsSessionFallback.4'))}</div>
     {catalog.off ? null : catalog.noAccess ? (
-      <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-600">仅 L1 管理员可查看只读路由目录（当前会话无权限）。恢复 Console 会话后即可管理。</div>
+      <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-600">{$t('components.dashboard.sections.models-section.ModelsSessionFallback.5')}</div>
     ) : (
-      <Card className="glass-card"><CardHeader><CardTitle className="text-base">模型网关路由（只读降级视图）</CardTitle><CardDescription>来自 Controller 只读路由目录（Console 会话不可用时的降级展示；路由名=网关 /v1 入口，非模型 ID。编辑仍需有效 Console 会话）</CardDescription></CardHeader><CardContent>{catalog.loading ? <p className="text-sm text-muted-foreground"><Loader2 className="mr-2 inline size-4 animate-spin" />加载中...</p> : catalog.routes.length === 0 ? <p className="text-sm text-muted-foreground">暂无 AI 路由（网关未配置路由）</p> : <Table className="min-w-[800px] table-fixed"><TableHeader><TableRow><TableHead>路由名</TableHead><TableHead>上游模型连接</TableHead><TableHead>授权 Consumer</TableHead></TableRow></TableHeader><TableBody>{catalog.routes.map((route) => <TableRow key={route.name}><TableCell className="font-mono text-xs"><OverflowText text={route.name} /></TableCell><TableCell><OverflowText text={(route.upstreams ?? []).map((upstream) => `${upstream.provider}${typeof upstream.weight === 'number' ? ` (${upstream.weight}%)` : ''}`).join('、')} className="text-xs" /></TableCell><TableCell><OverflowText text={(route.allowedConsumers ?? []).join('、')} className="text-xs" /></TableCell></TableRow>)}</TableBody></Table>}</CardContent></Card>
+      <Card className="glass-card"><CardHeader><CardTitle className="text-base">{$t('components.dashboard.sections.models-section.ModelsSessionFallback.6')}</CardTitle><CardDescription>{$t('components.dashboard.sections.models-section.ModelsSessionFallback.7')}</CardDescription></CardHeader><CardContent>{catalog.loading ? <p className="text-sm text-muted-foreground"><Loader2 className="mr-2 inline size-4 animate-spin" />{$t('components.dashboard.sections.models-section.ModelsSessionFallback.8')}</p> : catalog.routes.length === 0 ? <p className="text-sm text-muted-foreground">{$t('components.dashboard.sections.models-section.ModelsSessionFallback.9')}</p> : <Table className="min-w-[800px] table-fixed"><TableHeader><TableRow><TableHead>{$t('components.dashboard.sections.models-section.ModelsSessionFallback.10')}</TableHead><TableHead>{$t('components.dashboard.sections.models-section.ModelsSessionFallback.11')}</TableHead><TableHead>{$t('components.dashboard.sections.models-section.ModelsSessionFallback.12')}</TableHead></TableRow></TableHeader><TableBody>{catalog.routes.map((route) => <TableRow key={route.name}><TableCell className="font-mono text-xs"><OverflowText text={route.name} /></TableCell><TableCell><OverflowText text={(route.upstreams ?? []).map((upstream) => `${upstream.provider}${typeof upstream.weight === 'number' ? ` (${upstream.weight}%)` : ''}`).join($t('components.dashboard.sections.models-section.ModelsSessionFallback.13'))} className="text-xs" /></TableCell><TableCell><OverflowText text={(route.allowedConsumers ?? []).join($t('components.dashboard.sections.models-section.ModelsSessionFallback.14'))} className="text-xs" /></TableCell></TableRow>)}</TableBody></Table>}</CardContent></Card>
     )}
   </div>;
 }
 
-function ResourceError({ error }: { error: Error | null }) { return error ? <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">加载失败：{error.message}</p> : null; }
+function ResourceError({ error }: { error: Error | null }) { return error ? <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{$t('components.dashboard.sections.models-section.ResourceError.1', error.message)}</p> : null; }
 
-function ProviderTable({ loading, providers, pending, onEdit, onTest, onDelete }: { loading: boolean; providers: LlmProviderResponse[]; pending: boolean; onEdit: (_provider: LlmProviderResponse) => void; onTest: (_provider: LlmProviderResponse) => void; onDelete: (_name: string) => void }) { return <Table className="min-w-[800px] table-fixed"><TableHeader><TableRow><TableHead>名称</TableHead><TableHead>类型</TableHead><TableHead>协议</TableHead><TableHead>API Key 数量</TableHead><TableHead className="text-right">操作</TableHead></TableRow></TableHeader><TableBody>{loading ? <LoadingRow /> : providers.length === 0 ? <EmptyRow icon={<Server className="mx-auto mb-2 size-8 text-muted-foreground/50" />} text="暂无 AI 模型连接配置" /> : providers.map((provider) => <TableRow key={provider.name}><TableCell className="font-medium"><div className="flex items-center gap-2"><Server className="size-3.5 shrink-0 text-muted-foreground" /><OverflowText text={provider.name} /></div></TableCell><TableCell><Badge variant="outline" className="text-xs">{PROVIDER_TYPES.find((type) => type.value === modelProviderType(provider))?.label || provider.type}</Badge></TableCell><TableCell className="font-mono text-xs text-muted-foreground">{provider.protocol || 'openai/v1'}</TableCell><TableCell><span className="flex items-center gap-1 text-xs"><Key className="size-3 text-muted-foreground" />{provider.tokenCount} 个</span></TableCell><TableCell className="text-right"><Button variant="outline" size="sm" className="mr-1" title="测试连接" aria-label={`测试连接 ${provider.name}`} disabled={pending || provider.tokenCount === 0} onClick={() => onTest(provider)}><Play className="mr-1 size-3.5" />测试</Button><Button variant="ghost" size="icon" title="编辑模型连接" aria-label={`编辑 ${provider.name}`} disabled={pending} onClick={() => onEdit(provider)}><Pencil className="size-4" /></Button><Button variant="ghost" size="icon" title="删除模型连接" aria-label={`删除 ${provider.name}`} disabled={pending} onClick={() => onDelete(provider.name)}><Trash2 className="size-4 text-destructive" /></Button></TableCell></TableRow>)}</TableBody></Table>; }
+function ProviderTable({ loading, providers, pending, onEdit, onTest, onDelete }: { loading: boolean; providers: LlmProviderResponse[]; pending: boolean; onEdit: (_provider: LlmProviderResponse) => void; onTest: (_provider: LlmProviderResponse) => void; onDelete: (_name: string) => void }) { return <Table className="min-w-[800px] table-fixed"><TableHeader><TableRow><TableHead>{$t('components.dashboard.sections.models-section.ProviderTable.1')}</TableHead><TableHead>{$t('components.dashboard.sections.models-section.ProviderTable.2')}</TableHead><TableHead>{$t('components.dashboard.sections.models-section.ProviderTable.3')}</TableHead><TableHead>{$t('components.dashboard.sections.models-section.ProviderTable.4')}</TableHead><TableHead className="text-right">{$t('components.dashboard.sections.models-section.ProviderTable.5')}</TableHead></TableRow></TableHeader><TableBody>{loading ? <LoadingRow /> : providers.length === 0 ? <EmptyRow icon={<Server className="mx-auto mb-2 size-8 text-muted-foreground/50" />} text={$t('components.dashboard.sections.models-section.ProviderTable.6')} /> : providers.map((provider) => <TableRow key={provider.name}><TableCell className="font-medium"><div className="flex items-center gap-2"><Server className="size-3.5 shrink-0 text-muted-foreground" /><OverflowText text={provider.name} /></div></TableCell><TableCell><Badge variant="outline" className="text-xs">{PROVIDER_TYPES.find((type) => type.value === modelProviderType(provider))?.label || provider.type}</Badge></TableCell><TableCell className="font-mono text-xs text-muted-foreground">{provider.protocol || 'openai/v1'}</TableCell><TableCell><span className="flex items-center gap-1 text-xs"><Key className="size-3 text-muted-foreground" />{$t('components.dashboard.sections.models-section.ProviderTable.7', provider.tokenCount)}</span></TableCell><TableCell className="text-right"><Button variant="outline" size="sm" className="mr-1" title={$t('components.dashboard.sections.models-section.ProviderTable.8')} aria-label={$t('components.dashboard.sections.models-section.ProviderTable.9', provider.name)} disabled={pending || provider.tokenCount === 0} onClick={() => onTest(provider)}><Play className="mr-1 size-3.5" />{$t('components.dashboard.sections.models-section.ProviderTable.10')}</Button><Button variant="ghost" size="icon" title={$t('components.dashboard.sections.models-section.ProviderTable.11')} aria-label={$t('components.dashboard.sections.models-section.ProviderTable.12', provider.name)} disabled={pending} onClick={() => onEdit(provider)}><Pencil className="size-4" /></Button><Button variant="ghost" size="icon" title={$t('components.dashboard.sections.models-section.ProviderTable.13')} aria-label={$t('components.dashboard.sections.models-section.ProviderTable.14', provider.name)} disabled={pending} onClick={() => onDelete(provider.name)}><Trash2 className="size-4 text-destructive" /></Button></TableCell></TableRow>)}</TableBody></Table>; }
 
-function RouteTable({ loading, routes, pending, onEdit, onSwitch, onDelete }: { loading: boolean; routes: AiRoute[]; pending: boolean; onEdit: (_route: AiRoute) => void; onSwitch: (_route: AiRoute) => void; onDelete: (_name: string) => void }) { return <Table className="min-w-[800px] table-fixed"><TableHeader><TableRow><TableHead>名称</TableHead><TableHead>路径</TableHead><TableHead>上游模型连接</TableHead><TableHead>认证 / 授权 Consumer</TableHead><TableHead className="text-right">操作</TableHead></TableRow></TableHeader><TableBody>{loading ? <LoadingRow /> : routes.length === 0 ? <EmptyRow icon={<Route className="mx-auto mb-2 size-8 text-muted-foreground/50" />} text="暂无 AI 路由" /> : routes.map((route) => <TableRow key={route.name}><TableCell className="font-medium"><div className="flex items-center gap-2"><Route className="size-3.5 shrink-0 text-muted-foreground" /><OverflowText text={route.name} /></div></TableCell><TableCell className="font-mono text-xs text-muted-foreground"><OverflowText text={route.pathPredicate.matchValue} /></TableCell><TableCell><OverflowText text={route.upstreams.map((upstream) => `${upstream.provider} (${upstream.weight}%)`).join('、')} className="text-xs" /></TableCell><TableCell>{route.authConfig?.enabled ? <div className="flex min-w-0 items-center gap-1"><Badge variant="outline" className="text-xs">已启用</Badge><OverflowText text={(route.authConfig?.allowedConsumers ?? []).join('、')} className="text-xs" />{(route.authConfig?.allowedConsumers ?? []).length === 0 && <span className="text-xs text-muted-foreground">未限定 Consumer</span>}</div> : <span className="text-xs text-muted-foreground">未启用</span>}</TableCell><TableCell className="text-right"><Button variant="ghost" size="icon" title="切换模型连接" aria-label={`切换 ${route.name} 模型连接`} disabled={pending} onClick={() => onSwitch(route)}><ArrowLeftRight className="size-4 text-muted-foreground" /></Button><Button variant="ghost" size="icon" title="编辑路由" aria-label={`编辑 ${route.name}`} disabled={pending} onClick={() => onEdit(route)}><Pencil className="size-4" /></Button><Button variant="ghost" size="icon" title="删除路由" aria-label={`删除 ${route.name}`} disabled={pending} onClick={() => onDelete(route.name)}><Trash2 className="size-4 text-destructive" /></Button></TableCell></TableRow>)}</TableBody></Table>; }
+function RouteTable({ loading, routes, pending, onEdit, onSwitch, onDelete }: { loading: boolean; routes: AiRoute[]; pending: boolean; onEdit: (_route: AiRoute) => void; onSwitch: (_route: AiRoute) => void; onDelete: (_name: string) => void }) { return <Table className="min-w-[800px] table-fixed"><TableHeader><TableRow><TableHead>{$t('components.dashboard.sections.models-section.RouteTable.1')}</TableHead><TableHead>{$t('components.dashboard.sections.models-section.RouteTable.2')}</TableHead><TableHead>{$t('components.dashboard.sections.models-section.RouteTable.3')}</TableHead><TableHead>{$t('components.dashboard.sections.models-section.RouteTable.4')}</TableHead><TableHead className="text-right">{$t('components.dashboard.sections.models-section.RouteTable.5')}</TableHead></TableRow></TableHeader><TableBody>{loading ? <LoadingRow /> : routes.length === 0 ? <EmptyRow icon={<Route className="mx-auto mb-2 size-8 text-muted-foreground/50" />} text={$t('components.dashboard.sections.models-section.RouteTable.6')} /> : routes.map((route) => <TableRow key={route.name}><TableCell className="font-medium"><div className="flex items-center gap-2"><Route className="size-3.5 shrink-0 text-muted-foreground" /><OverflowText text={route.name} /></div></TableCell><TableCell className="font-mono text-xs text-muted-foreground"><OverflowText text={route.pathPredicate.matchValue} /></TableCell><TableCell><OverflowText text={route.upstreams.map((upstream) => `${upstream.provider} (${upstream.weight}%)`).join($t('components.dashboard.sections.models-section.RouteTable.7'))} className="text-xs" /></TableCell><TableCell>{route.authConfig?.enabled ? <div className="flex min-w-0 items-center gap-1"><Badge variant="outline" className="text-xs">{$t('components.dashboard.sections.models-section.RouteTable.8')}</Badge><OverflowText text={(route.authConfig?.allowedConsumers ?? []).join($t('components.dashboard.sections.models-section.RouteTable.9'))} className="text-xs" />{(route.authConfig?.allowedConsumers ?? []).length === 0 && <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.models-section.RouteTable.10')}</span>}</div> : <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.models-section.RouteTable.11')}</span>}</TableCell><TableCell className="text-right"><Button variant="ghost" size="icon" title={$t('components.dashboard.sections.models-section.RouteTable.12')} aria-label={$t('components.dashboard.sections.models-section.RouteTable.13', route.name)} disabled={pending} onClick={() => onSwitch(route)}><ArrowLeftRight className="size-4 text-muted-foreground" /></Button><Button variant="ghost" size="icon" title={$t('components.dashboard.sections.models-section.RouteTable.14')} aria-label={$t('components.dashboard.sections.models-section.RouteTable.15', route.name)} disabled={pending} onClick={() => onEdit(route)}><Pencil className="size-4" /></Button><Button variant="ghost" size="icon" title={$t('components.dashboard.sections.models-section.RouteTable.16')} aria-label={$t('components.dashboard.sections.models-section.RouteTable.17', route.name)} disabled={pending} onClick={() => onDelete(route.name)}><Trash2 className="size-4 text-destructive" /></Button></TableCell></TableRow>)}</TableBody></Table>; }
 
-function LoadingRow() { return <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground"><Loader2 className="mr-2 inline size-4 animate-spin" />加载中...</TableCell></TableRow>; }
+function LoadingRow() { return <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground"><Loader2 className="mr-2 inline size-4 animate-spin" />{$t('components.dashboard.sections.models-section.LoadingRow.1')}</TableCell></TableRow>; }
 function EmptyRow({ icon, text }: { icon: ReactNode; text: string }) { return <TableRow><TableCell colSpan={5} className="py-8 text-center text-muted-foreground">{icon}{text}</TableCell></TableRow>; }
 
 // ============ Higress Reference Panel ============
@@ -605,28 +614,28 @@ function HigressReferencePanel() {
   return <div className="rounded-lg border border-border/50 bg-muted/30 overflow-hidden">
     <button className="w-full flex items-center gap-2 px-4 py-2 text-xs text-muted-foreground hover:bg-muted/50 transition-colors" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
       <Info className="size-3.5 shrink-0" />
-      <span>Higress 网关对接参考</span>
+      <span>{$t('components.dashboard.sections.models-section.HigressReferencePanel.1')}</span>
       {open ? <ChevronDown className="size-3.5 ml-auto" /> : <ChevronRight className="size-3.5 ml-auto" />}
     </button>
     {open && <div className="px-4 pb-3 text-xs text-muted-foreground space-y-2">
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="space-y-1">
-          <p className="font-medium text-foreground">数据面端点</p>
-          <p>• <code className="font-mono">POST /v1/chat/completions</code> — 对话补全（支持流式）</p>
-          <p>• <code className="font-mono">POST /v1/embeddings</code> — 向量化（memorySearch 使用）</p>
-          <p>• <code className="font-mono">GET /v1/models</code> — 仅认证/连通性探测（非完整模型列表）</p>
-          <p>• <code className="font-mono">POST /mcp-servers/{'{name}'}/mcp</code> — MCP Server 端点（Streamable HTTP）</p>
+          <p className="font-medium text-foreground">{$t('components.dashboard.sections.models-section.HigressReferencePanel.2')}</p>
+          <p>• <code className="font-mono">POST /v1/chat/completions</code>{$t('components.dashboard.sections.models-section.HigressReferencePanel.3')}</p>
+          <p>• <code className="font-mono">POST /v1/embeddings</code>{$t('components.dashboard.sections.models-section.HigressReferencePanel.4')}</p>
+          <p>• <code className="font-mono">GET /v1/models</code>{$t('components.dashboard.sections.models-section.HigressReferencePanel.5')}</p>
+          <p>• <code className="font-mono">POST /mcp-servers/{'{name}'}/mcp</code>{$t('components.dashboard.sections.models-section.HigressReferencePanel.6')}</p>
         </div>
         <div className="space-y-1">
-          <p className="font-medium text-foreground">认证方式</p>
-          <p>• LLM/MCP：key-auth Bearer，凭据为 Consumer <code className="font-mono">GatewayKey</code></p>
-          <p>• 授权范围：<code className="font-mono">authConfig.allowedConsumers</code></p>
-          <p>• 暴露 Worker 端口：无认证（公开）</p>
-          <p>• OpenClaw Console：basic-auth（<code className="font-mono">AGENTTEAMS_ADMIN_USER</code>）</p>
+          <p className="font-medium text-foreground">{$t('components.dashboard.sections.models-section.HigressReferencePanel.7')}</p>
+          <p>{$t('components.dashboard.sections.models-section.HigressReferencePanel.8')}<code className="font-mono">GatewayKey</code></p>
+          <p>{$t('components.dashboard.sections.models-section.HigressReferencePanel.9')}<code className="font-mono">authConfig.allowedConsumers</code></p>
+          <p>{$t('components.dashboard.sections.models-section.HigressReferencePanel.10')}</p>
+          <p>{$t('components.dashboard.sections.models-section.HigressReferencePanel.11')}<code className="font-mono">AGENTTEAMS_ADMIN_USER</code>{$t('components.dashboard.sections.models-section.HigressReferencePanel.12')}</p>
         </div>
       </div>
-      <p>• Gateway 健康探测使用 <code className="font-mono">POST /v1/chat/completions</code>；仅 404 判为不可用，401/403 仍视为数据面已服务。</p>
-      <p>• 嵌入模式默认域名：<code className="font-mono">aigw-local.agentteams.io:8080</code>（容器内）/ <code className="font-mono">:18080</code>（宿主机）。Console：<code className="font-mono">agentteams-controller:8001</code>（容器内）/ <code className="font-mono">:18001</code>（宿主机）。</p>
+      <p>{$t('components.dashboard.sections.models-section.HigressReferencePanel.13')}<code className="font-mono">POST /v1/chat/completions</code>{$t('components.dashboard.sections.models-section.HigressReferencePanel.14')}</p>
+      <p>{$t('components.dashboard.sections.models-section.HigressReferencePanel.15')}<code className="font-mono">aigw-local.agentteams.io:8080</code>{$t('components.dashboard.sections.models-section.HigressReferencePanel.16')}<code className="font-mono">:18080</code>{$t('components.dashboard.sections.models-section.HigressReferencePanel.17')}<code className="font-mono">agentteams-controller:8001</code>{$t('components.dashboard.sections.models-section.HigressReferencePanel.18')}<code className="font-mono">:18001</code>{$t('components.dashboard.sections.models-section.HigressReferencePanel.19')}</p>
     </div>}
   </div>;
 }
@@ -653,9 +662,9 @@ function ConsumerSection() {
     if (!createdKey) return;
     try {
       await navigator.clipboard.writeText(createdKey.key);
-      toast.success('API Key 已复制');
+      toast.success($t('components.dashboard.sections.models-section.ConsumerSection.1'));
     } catch {
-      toast.error('复制失败，请手动选中复制');
+      toast.error($t('components.dashboard.sections.models-section.ConsumerSection.2'));
     }
   }, [createdKey]);
 
@@ -670,30 +679,30 @@ function ConsumerSection() {
         // The full key lives in memory only and is shown until dismissed;
         // it is never written to localStorage or the notification store.
         setCreatedKey({ name: consumerName.trim(), key: created.api_key });
-        toast.success(`Consumer "${consumerName}" 已创建，请及时复制 API Key`);
+        toast.success($t('components.dashboard.sections.models-section.ConsumerSection.3', consumerName));
       } else {
-        toast.success(`Consumer "${consumerName}" 已创建`);
+        toast.success($t('components.dashboard.sections.models-section.ConsumerSection.4', consumerName));
       }
       setConsumerName('');
       setConsumerKey('');
       setShowAdd(false);
       try {
         await bindConsumer.mutateAsync(consumerName.trim());
-        toast.success(`Consumer "${consumerName}" 已自动绑定到 AI 路由`);
+        toast.success($t('components.dashboard.sections.models-section.ConsumerSection.5', consumerName));
       } catch (bindErr) {
-        toast.error(bindErr instanceof Error ? `自动绑定失败：${bindErr.message}` : '自动绑定失败');
+        toast.error(bindErr instanceof Error ? $t('components.dashboard.sections.models-section.ConsumerSection.6', bindErr.message) : $t('components.dashboard.sections.models-section.ConsumerSection.7'));
       }
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : '创建失败');
+      toast.error(err instanceof Error ? err.message : $t('components.dashboard.sections.models-section.ConsumerSection.8'));
     }
   }, [consumerName, consumerKey, createConsumer, bindConsumer]);
 
   const handleBind = useCallback(async (name: string) => {
     try {
       await bindConsumer.mutateAsync(name);
-      toast.success(`Consumer "${name}" 已绑定到 AI 路由`);
+      toast.success($t('components.dashboard.sections.models-section.ConsumerSection.9', name));
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : '绑定失败');
+      toast.error(err instanceof Error ? err.message : $t('components.dashboard.sections.models-section.ConsumerSection.10'));
     }
   }, [bindConsumer]);
 
@@ -701,20 +710,20 @@ function ConsumerSection() {
     if (!consumerPendingDeletion) return;
     try {
       await deleteConsumer.mutateAsync(consumerPendingDeletion);
-      toast.success('Consumer 已删除');
+      toast.success($t('components.dashboard.sections.models-section.ConsumerSection.11'));
       setConsumerPendingDeletion(null);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : '删除失败');
+      toast.error(err instanceof Error ? err.message : $t('components.dashboard.sections.models-section.ConsumerSection.12'));
     }
   }, [consumerPendingDeletion, deleteConsumer]);
 
-  return <div className="space-y-3"><div className="flex items-center justify-between"><h3 className="text-sm font-semibold flex items-center gap-2"><Users className="size-4 text-violet-500" />Consumers（认证凭证）</h3><Button variant="outline" size="sm" onClick={() => setShowAdd((v) => !v)}><Plus className="mr-1 size-3.5" />添加 Consumer</Button></div>
-    {createdKey && <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500" /><div className="flex-1 text-xs"><p className="font-medium">Consumer "{createdKey.name}" 已创建</p><p className="mt-1 break-all font-mono text-sm">{createdKey.key}</p><p className="mt-1 text-muted-foreground">API Key 仅在本次显示，关闭后将无法再次查看，请立即复制保存。</p></div><div className="flex shrink-0 gap-2"><Button variant="outline" size="sm" aria-label="复制 API Key" onClick={copyCreatedKey}>复制</Button><Button variant="ghost" size="sm" onClick={() => setCreatedKey(null)}>关闭</Button></div></div>}
-    {showAdd && <div className="flex items-end gap-2 p-3 border border-border rounded-lg bg-card/50"><div className="flex-1"><Label className="text-xs">名称</Label><Input value={consumerName} onChange={(e) => setConsumerName(e.target.value)} placeholder="consumer-name" className="h-8 text-sm" /></div><div className="flex-1"><Label className="text-xs">API Key (可选)</Label><Input value={consumerKey} onChange={(e) => setConsumerKey(e.target.value)} placeholder="留空自动生成" type="password" className="h-8 text-sm" /></div><Button size="sm" onClick={handleCreate} disabled={!consumerName.trim() || createConsumer.isPending}>{createConsumer.isPending ? <Loader2 className="mr-1 size-3.5 animate-spin" /> : '创建'}</Button><Button variant="ghost" size="sm" onClick={() => setShowAdd(false)}>取消</Button></div>}
-    {consumerListUnsupported && <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-muted-foreground"><AlertTriangle className="size-4 text-amber-500 shrink-0 mt-0.5" /><p>当前 Controller 版本缺少 GET /api/v1/gateway/consumers 接口，无法获取 Consumer 列表，仍可创建新 Consumer。</p></div>}
-    {consumersError && <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"><AlertTriangle className="size-4 shrink-0 mt-0.5" /><p>Consumer 列表加载失败: {formatErrorMessage(consumersError)}</p></div>}
-    <Table className="min-w-[800px] table-fixed"><TableHeader><TableRow><TableHead>名称</TableHead><TableHead>凭证</TableHead><TableHead className="text-right">操作</TableHead></TableRow></TableHeader><TableBody>{consumersLoading ? <TableRow><TableCell colSpan={3} className="text-center text-muted-foreground"><Loader2 className="mr-2 inline size-4 animate-spin" />加载中...</TableCell></TableRow> : !consumersLoading && consumers?.length === 0 ? <TableRow><TableCell colSpan={3} className="text-center text-muted-foreground">暂无 Consumer</TableCell></TableRow> : consumers?.map((consumer) => <TableRow key={consumer.name}><TableCell className="font-medium"><div className="flex items-center gap-2"><Key className="size-3.5 shrink-0 text-muted-foreground" /><OverflowText text={consumer.name} /></div></TableCell><TableCell>{consumer.status && <Badge variant="outline" className="text-xs">{consumer.status}</Badge>}</TableCell><TableCell className="text-right"><Button variant="ghost" size="sm" title="绑定到 AI 路由" aria-label={`绑定 ${consumer.name}`} onClick={() => handleBind(consumer.name)} disabled={bindConsumer.isPending || deleteConsumer.isPending}><Link2 className="size-4 text-muted-foreground" /></Button><Button variant="ghost" size="sm" aria-label={`删除 ${consumer.name}`} onClick={() => setConsumerPendingDeletion(consumer.name)} disabled={bindConsumer.isPending || deleteConsumer.isPending}><Trash2 className="size-4 text-destructive" /></Button></TableCell></TableRow>)}</TableBody></Table>
-    <AlertDialog open={Boolean(consumerPendingDeletion)} onOpenChange={(open) => !open && !deleteConsumer.isPending && setConsumerPendingDeletion(null)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>确认删除 Consumer</AlertDialogTitle><AlertDialogDescription>将删除 {consumerPendingDeletion ?? ''} 的认证凭证。依赖该凭证的调用将无法通过 Higress 认证。</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={deleteConsumer.isPending}>取消</AlertDialogCancel><AlertDialogAction disabled={deleteConsumer.isPending} onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">{deleteConsumer.isPending && <Loader2 className="mr-1 inline size-4 animate-spin" />}删除</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+  return <div className="space-y-3"><div className="flex items-center justify-between"><h3 className="text-sm font-semibold flex items-center gap-2"><Users className="size-4 text-violet-500" />{$t('components.dashboard.sections.models-section.ConsumerSection.13')}</h3><Button variant="outline" size="sm" onClick={() => setShowAdd((v) => !v)}><Plus className="mr-1 size-3.5" />{$t('components.dashboard.sections.models-section.ConsumerSection.14')}</Button></div>
+    {createdKey && <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500" /><div className="flex-1 text-xs"><p className="font-medium">{$t('components.dashboard.sections.models-section.ConsumerSection.15', createdKey.name)}</p><p className="mt-1 break-all font-mono text-sm">{createdKey.key}</p><p className="mt-1 text-muted-foreground">{$t('components.dashboard.sections.models-section.ConsumerSection.16')}</p></div><div className="flex shrink-0 gap-2"><Button variant="outline" size="sm" aria-label={$t('components.dashboard.sections.models-section.ConsumerSection.17')} onClick={copyCreatedKey}>{$t('components.dashboard.sections.models-section.ConsumerSection.18')}</Button><Button variant="ghost" size="sm" onClick={() => setCreatedKey(null)}>{$t('components.dashboard.sections.models-section.ConsumerSection.19')}</Button></div></div>}
+    {showAdd && <div className="flex items-end gap-2 p-3 border border-border rounded-lg bg-card/50"><div className="flex-1"><Label className="text-xs">{$t('components.dashboard.sections.models-section.ConsumerSection.20')}</Label><Input value={consumerName} onChange={(e) => setConsumerName(e.target.value)} placeholder="consumer-name" className="h-8 text-sm" /></div><div className="flex-1"><Label className="text-xs">{$t('components.dashboard.sections.models-section.ConsumerSection.21')}</Label><Input value={consumerKey} onChange={(e) => setConsumerKey(e.target.value)} placeholder={$t('components.dashboard.sections.models-section.ConsumerSection.22')} type="password" className="h-8 text-sm" /></div><Button size="sm" onClick={handleCreate} disabled={!consumerName.trim() || createConsumer.isPending}>{createConsumer.isPending ? <Loader2 className="mr-1 size-3.5 animate-spin" /> : $t('components.dashboard.sections.models-section.ConsumerSection.23')}</Button><Button variant="ghost" size="sm" onClick={() => setShowAdd(false)}>{$t('components.dashboard.sections.models-section.ConsumerSection.24')}</Button></div>}
+    {consumerListUnsupported && <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-muted-foreground"><AlertTriangle className="size-4 text-amber-500 shrink-0 mt-0.5" /><p>{$t('components.dashboard.sections.models-section.ConsumerSection.25')}</p></div>}
+    {consumersError && <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"><AlertTriangle className="size-4 shrink-0 mt-0.5" /><p>{$t('components.dashboard.sections.models-section.ConsumerSection.26', formatErrorMessage(consumersError))}</p></div>}
+    <Table className="min-w-[800px] table-fixed"><TableHeader><TableRow><TableHead>{$t('components.dashboard.sections.models-section.ConsumerSection.27')}</TableHead><TableHead>{$t('components.dashboard.sections.models-section.ConsumerSection.28')}</TableHead><TableHead className="text-right">{$t('components.dashboard.sections.models-section.ConsumerSection.29')}</TableHead></TableRow></TableHeader><TableBody>{consumersLoading ? <TableRow><TableCell colSpan={3} className="text-center text-muted-foreground"><Loader2 className="mr-2 inline size-4 animate-spin" />{$t('components.dashboard.sections.models-section.ConsumerSection.30')}</TableCell></TableRow> : !consumersLoading && consumers?.length === 0 ? <TableRow><TableCell colSpan={3} className="text-center text-muted-foreground">{$t('components.dashboard.sections.models-section.ConsumerSection.31')}</TableCell></TableRow> : consumers?.map((consumer) => <TableRow key={consumer.name}><TableCell className="font-medium"><div className="flex items-center gap-2"><Key className="size-3.5 shrink-0 text-muted-foreground" /><OverflowText text={consumer.name} /></div></TableCell><TableCell>{consumer.status && <Badge variant="outline" className="text-xs">{consumer.status}</Badge>}</TableCell><TableCell className="text-right"><Button variant="ghost" size="sm" title={$t('components.dashboard.sections.models-section.ConsumerSection.32')} aria-label={$t('components.dashboard.sections.models-section.ConsumerSection.33', consumer.name)} onClick={() => handleBind(consumer.name)} disabled={bindConsumer.isPending || deleteConsumer.isPending}><Link2 className="size-4 text-muted-foreground" /></Button><Button variant="ghost" size="sm" aria-label={$t('components.dashboard.sections.models-section.ConsumerSection.34', consumer.name)} onClick={() => setConsumerPendingDeletion(consumer.name)} disabled={bindConsumer.isPending || deleteConsumer.isPending}><Trash2 className="size-4 text-destructive" /></Button></TableCell></TableRow>)}</TableBody></Table>
+    <AlertDialog open={Boolean(consumerPendingDeletion)} onOpenChange={(open) => !open && !deleteConsumer.isPending && setConsumerPendingDeletion(null)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{$t('components.dashboard.sections.models-section.ConsumerSection.35')}</AlertDialogTitle><AlertDialogDescription>{$t('components.dashboard.sections.models-section.ConsumerSection.36', consumerPendingDeletion ?? '')}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={deleteConsumer.isPending}>{$t('components.dashboard.sections.models-section.ConsumerSection.37')}</AlertDialogCancel><AlertDialogAction disabled={deleteConsumer.isPending} onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">{deleteConsumer.isPending && <Loader2 className="mr-1 inline size-4 animate-spin" />}{$t('components.dashboard.sections.models-section.ConsumerSection.38')}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;
 }
 
@@ -725,27 +734,27 @@ function RuntimeStatusControl({ higress }: { higress: HigressStatus | undefined 
   const console_ = higress?.console;
   if (!higress) return null;
 
-  const modeLabel = higress.mode === 'external' ? '外部适配' : '嵌入直连';
+  const modeLabel = higress.mode === 'external' ? $t('components.dashboard.sections.models-section.RuntimeStatusControl.1') : $t('components.dashboard.sections.models-section.RuntimeStatusControl.2');
   const gatewayLabel = gateway?.configured
     ? gateway.endpoint
-    : '未配置';
+    : $t('components.dashboard.sections.models-section.RuntimeStatusControl.3');
   const consoleLabel = console_?.configured
     ? console_.endpoint
-    : '未配置';
+    : $t('components.dashboard.sections.models-section.RuntimeStatusControl.4');
 
   const summary = higress.mode === 'external'
     ? gateway?.state === 'reachable'
-      ? `Manager/Worker 经 Higress Gateway 访问模型：${gatewayLabel}`
-      : '外部适配模式尚未配置可用的 Gateway 数据平面地址'
+      ? $t('components.dashboard.sections.models-section.RuntimeStatusControl.5', gatewayLabel)
+      : $t('components.dashboard.sections.models-section.RuntimeStatusControl.6')
     : gateway?.state === 'reachable'
-      ? `嵌入模式经 Gateway 访问：${gatewayLabel}`
-      : 'Controller 直连 LLM Provider（未启用 Gateway 数据平面）';
+      ? $t('components.dashboard.sections.models-section.RuntimeStatusControl.7', gatewayLabel)
+      : $t('components.dashboard.sections.models-section.RuntimeStatusControl.8');
 
   return <Popover>
     <Tooltip>
       <TooltipTrigger asChild>
         <PopoverTrigger asChild>
-          <Button variant="outline" size="sm" className="h-7 rounded-full px-2.5 text-xs" aria-label="运行时模型访问方式">
+          <Button variant="outline" size="sm" className="h-7 rounded-full px-2.5 text-xs" aria-label={$t('components.dashboard.sections.models-section.RuntimeStatusControl.9')}>
             <Zap className={`size-3.5 ${higress.healthy ? 'text-emerald-500' : 'text-amber-500'}`} aria-hidden="true" />
             {modeLabel}
           </Button>
@@ -753,14 +762,14 @@ function RuntimeStatusControl({ higress }: { higress: HigressStatus | undefined 
       </TooltipTrigger>
       <TooltipContent className="max-w-xs break-words">{summary}</TooltipContent>
     </Tooltip>
-    <PopoverContent align="start" aria-label="运行时模型访问方式" className="grid w-[min(30rem,calc(100vw_-_2rem))] gap-3 text-xs">
+    <PopoverContent align="start" aria-label={$t('components.dashboard.sections.models-section.RuntimeStatusControl.10')} className="grid w-[min(30rem,calc(100vw_-_2rem))] gap-3 text-xs">
       <div className="space-y-1">
-        <p className="font-medium">运行时模型访问方式</p>
+        <p className="font-medium">{$t('components.dashboard.sections.models-section.RuntimeStatusControl.11')}</p>
         <p className="break-words text-muted-foreground">{summary}</p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="space-y-1">
-          <p className="font-medium flex items-center gap-1.5"><Globe className="size-3.5 text-cyan-500" />Gateway 数据平面</p>
+          <p className="font-medium flex items-center gap-1.5"><Globe className="size-3.5 text-cyan-500" />{$t('components.dashboard.sections.models-section.RuntimeStatusControl.12')}</p>
           <p className="font-mono text-xs text-muted-foreground break-all">{gatewayLabel}</p>
           <div className="flex items-center gap-1.5">
             {gateway?.state === 'reachable' && <Monitor className="size-3 text-emerald-500" />}
@@ -772,7 +781,7 @@ function RuntimeStatusControl({ higress }: { higress: HigressStatus | undefined 
           {gateway?.error && <p className="text-xs text-destructive">{gateway.error}</p>}
         </div>
         <div className="space-y-1">
-          <p className="font-medium flex items-center gap-1.5"><Server className="size-3.5 text-violet-500" />Console 管理端</p>
+          <p className="font-medium flex items-center gap-1.5"><Server className="size-3.5 text-violet-500" />{$t('components.dashboard.sections.models-section.RuntimeStatusControl.13')}</p>
           <p className="font-mono text-xs text-muted-foreground break-all">{consoleLabel}</p>
           <div className="flex items-center gap-1.5">
             {console_?.state === 'reachable' && <Monitor className="size-3 text-emerald-500" />}
@@ -784,7 +793,7 @@ function RuntimeStatusControl({ higress }: { higress: HigressStatus | undefined 
           {console_?.error && <p className="text-xs text-destructive">{console_.error}</p>}
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">健康状态以 Gateway POST /v1/chat/completions 探测为准；仅 404 表示 AI 路由未代理。Console 为可选管理端，不影响运行时可用状态。</p>
+      <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.models-section.RuntimeStatusControl.14')}</p>
     </PopoverContent>
   </Popover>;
 }
@@ -859,11 +868,11 @@ function RateLimitSection({ routes }: { routes: Array<{ name: string }> | undefi
   }, [configs]);
 
   return <div className="space-y-3">
-    <div className="flex items-center justify-between"><h3 className="text-sm font-semibold flex items-center gap-2"><Gauge className="size-4 text-amber-500" />限流策略 (Rate Limit)</h3><div className="flex items-center gap-2">{configs.length > 0 && <Button variant="outline" size="sm" className="h-7 text-xs" onClick={handleExportConfig}><Save className="mr-1 size-3" />导出配置</Button>}<Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setShowAdd((v) => !v)}><Plus className="mr-1 size-3" />添加限流规则</Button></div></div>
-    {showAdd && <div className="border border-border rounded-lg p-4 space-y-3 bg-card/50"><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"><div><label className="text-xs text-muted-foreground">目标路由 *</label><NativeSelect className="flex h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm" value={newConfig.routeName} onChange={(e) => setNewConfig({ ...newConfig, routeName: e.target.value })}><option value="">选择路由...</option>{routes?.map((r) => <option key={r.name} value={r.name}>{r.name}</option>)}</NativeSelect></div><div><label className="text-xs text-muted-foreground">RPS (每秒请求数)</label><input type="number" className="flex h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm" value={newConfig.rps} onChange={(e) => setNewConfig({ ...newConfig, rps: parseInt(e.target.value) || 0 })} min={0} /></div><div><label className="text-xs text-muted-foreground">RPM (每分钟请求数)</label><input type="number" className="flex h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm" value={newConfig.rpm} onChange={(e) => setNewConfig({ ...newConfig, rpm: parseInt(e.target.value) || 0 })} min={0} /></div><div><label className="text-xs text-muted-foreground">突发容量</label><input type="number" className="flex h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm" value={newConfig.burst} onChange={(e) => setNewConfig({ ...newConfig, burst: parseInt(e.target.value) || 0 })} min={0} /></div></div><div className="flex items-center gap-3"><label className="flex items-center gap-2 text-xs cursor-pointer"><input type="checkbox" checked={newConfig.perConsumer} onChange={(e) => setNewConfig({ ...newConfig, perConsumer: e.target.checked })} className="rounded" />按 Consumer 限流（不同 Consumer 独立计数）</label></div><div className="flex items-center gap-2"><Button size="sm" onClick={handleAdd} disabled={!newConfig.routeName}>添加</Button><Button variant="ghost" size="sm" onClick={() => setShowAdd(false)}>取消</Button></div></div>}
-    {configs.length === 0 && !showAdd && <p className="text-xs text-muted-foreground text-center py-4">暂无限流规则。点击「添加限流规则」为 AI 路由配置请求频率限制。</p>}
-    {configs.map((config, idx) => <div key={`${config.routeName}-${idx}`} className={`flex items-center gap-3 p-3 rounded-lg border ${config.enabled ? 'border-border bg-card/50' : 'border-border/50 bg-muted/20 opacity-60'}`}><button type="button" onClick={() => handleToggle(idx)} role="switch" aria-checked={config.enabled} aria-label={`限流规则 ${config.routeName} 启用状态`}>{config.enabled ? <ToggleRight className="size-5 text-emerald-500" aria-hidden="true" /> : <ToggleLeft className="size-5 text-gray-400" aria-hidden="true" />}</button><div className="flex-1 min-w-0"><div className="flex items-center gap-2"><Route className="size-3.5 text-muted-foreground" /><span className="text-xs font-medium">{config.routeName}</span>{config.perConsumer && <Badge variant="secondary" className="text-xs">按 Consumer</Badge>}</div><div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">{config.rps > 0 && <span className="flex items-center gap-1"><Zap className="size-3" />{config.rps} req/s</span>}{config.rpm > 0 && <span className="flex items-center gap-1"><Clock className="size-3" />{config.rpm} req/min</span>}{config.burst > 0 && <span>突发: {config.burst}</span>}</div></div><input type="number" className="w-16 h-7 rounded border border-input bg-transparent px-1.5 text-xs text-center" value={config.rps} onChange={(e) => handleUpdateField(idx, 'rps', parseInt(e.target.value) || 0)} title="RPS" /><span className="text-xs text-muted-foreground">req/s</span><Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => handleRemove(idx)}><Trash2 className="size-3.5 text-destructive" /></Button></div>)}
-    {configs.length > 0 && <div className="border border-border/50 rounded-lg p-3 bg-muted/20"><div className="flex items-start gap-2"><AlertTriangle className="size-4 text-amber-500 shrink-0 mt-0.5" /><div className="text-xs text-muted-foreground space-y-0.5"><p>限流配置导出后需通过 Higress Console API 或 kubectl 应用到网关。</p><p>配置格式: Higress <code>wasm-rate-limit</code> 插件，支持 per-route 和 per-consumer 限流。</p></div></div></div>}
+    <div className="flex items-center justify-between"><h3 className="text-sm font-semibold flex items-center gap-2"><Gauge className="size-4 text-amber-500" />{$t('components.dashboard.sections.models-section.RateLimitSection.1')}</h3><div className="flex items-center gap-2">{configs.length > 0 && <Button variant="outline" size="sm" className="h-7 text-xs" onClick={handleExportConfig}><Save className="mr-1 size-3" />{$t('components.dashboard.sections.models-section.RateLimitSection.2')}</Button>}<Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setShowAdd((v) => !v)}><Plus className="mr-1 size-3" />{$t('components.dashboard.sections.models-section.RateLimitSection.3')}</Button></div></div>
+    {showAdd && <div className="border border-border rounded-lg p-4 space-y-3 bg-card/50"><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"><div><label className="text-xs text-muted-foreground">{$t('components.dashboard.sections.models-section.RateLimitSection.4')}</label><NativeSelect className="flex h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm" value={newConfig.routeName} onChange={(e) => setNewConfig({ ...newConfig, routeName: e.target.value })}><option value="">{$t('components.dashboard.sections.models-section.RateLimitSection.5')}</option>{routes?.map((r) => <option key={r.name} value={r.name}>{r.name}</option>)}</NativeSelect></div><div><label className="text-xs text-muted-foreground">{$t('components.dashboard.sections.models-section.RateLimitSection.6')}</label><input type="number" className="flex h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm" value={newConfig.rps} onChange={(e) => setNewConfig({ ...newConfig, rps: parseInt(e.target.value) || 0 })} min={0} /></div><div><label className="text-xs text-muted-foreground">{$t('components.dashboard.sections.models-section.RateLimitSection.7')}</label><input type="number" className="flex h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm" value={newConfig.rpm} onChange={(e) => setNewConfig({ ...newConfig, rpm: parseInt(e.target.value) || 0 })} min={0} /></div><div><label className="text-xs text-muted-foreground">{$t('components.dashboard.sections.models-section.RateLimitSection.8')}</label><input type="number" className="flex h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm" value={newConfig.burst} onChange={(e) => setNewConfig({ ...newConfig, burst: parseInt(e.target.value) || 0 })} min={0} /></div></div><div className="flex items-center gap-3"><label className="flex items-center gap-2 text-xs cursor-pointer"><input type="checkbox" checked={newConfig.perConsumer} onChange={(e) => setNewConfig({ ...newConfig, perConsumer: e.target.checked })} className="rounded" />{$t('components.dashboard.sections.models-section.RateLimitSection.9')}</label></div><div className="flex items-center gap-2"><Button size="sm" onClick={handleAdd} disabled={!newConfig.routeName}>{$t('components.dashboard.sections.models-section.RateLimitSection.10')}</Button><Button variant="ghost" size="sm" onClick={() => setShowAdd(false)}>{$t('components.dashboard.sections.models-section.RateLimitSection.11')}</Button></div></div>}
+    {configs.length === 0 && !showAdd && <p className="text-xs text-muted-foreground text-center py-4">{$t('components.dashboard.sections.models-section.RateLimitSection.12')}</p>}
+    {configs.map((config, idx) => <div key={`${config.routeName}-${idx}`} className={`flex items-center gap-3 p-3 rounded-lg border ${config.enabled ? 'border-border bg-card/50' : 'border-border/50 bg-muted/20 opacity-60'}`}><button type="button" onClick={() => handleToggle(idx)} role="switch" aria-checked={config.enabled} aria-label={$t('components.dashboard.sections.models-section.RateLimitSection.13', config.routeName)}>{config.enabled ? <ToggleRight className="size-5 text-emerald-500" aria-hidden="true" /> : <ToggleLeft className="size-5 text-gray-400" aria-hidden="true" />}</button><div className="flex-1 min-w-0"><div className="flex items-center gap-2"><Route className="size-3.5 text-muted-foreground" /><span className="text-xs font-medium">{config.routeName}</span>{config.perConsumer && <Badge variant="secondary" className="text-xs">{$t('components.dashboard.sections.models-section.RateLimitSection.14')}</Badge>}</div><div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">{config.rps > 0 && <span className="flex items-center gap-1"><Zap className="size-3" />{config.rps} req/s</span>}{config.rpm > 0 && <span className="flex items-center gap-1"><Clock className="size-3" />{config.rpm} req/min</span>}{config.burst > 0 && <span>{$t('components.dashboard.sections.models-section.RateLimitSection.15', config.burst)}</span>}</div></div><input type="number" className="w-16 h-7 rounded border border-input bg-transparent px-1.5 text-xs text-center" value={config.rps} onChange={(e) => handleUpdateField(idx, 'rps', parseInt(e.target.value) || 0)} title="RPS" /><span className="text-xs text-muted-foreground">req/s</span><Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => handleRemove(idx)}><Trash2 className="size-3.5 text-destructive" /></Button></div>)}
+    {configs.length > 0 && <div className="border border-border/50 rounded-lg p-3 bg-muted/20"><div className="flex items-start gap-2"><AlertTriangle className="size-4 text-amber-500 shrink-0 mt-0.5" /><div className="text-xs text-muted-foreground space-y-0.5"><p>{$t('components.dashboard.sections.models-section.RateLimitSection.16')}</p><p>{$t('components.dashboard.sections.models-section.RateLimitSection.17')}<code>wasm-rate-limit</code>{$t('components.dashboard.sections.models-section.RateLimitSection.18')}</p></div></div></div>}
   </div>;
 }
 

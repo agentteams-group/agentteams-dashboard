@@ -15,6 +15,7 @@ import {
   HomeserverValidationError,
   validateHomeserverUrl,
 } from '@/lib/homeserver-allowlist';
+import { $t } from '@/lib/i18n';
 
 const TIMEOUT_MS = 30000;
 
@@ -36,7 +37,7 @@ export async function GET(
   const homeserver = request.nextUrl.searchParams.get('homeserver');
   if (!homeserver) {
     return NextResponse.json(
-      { error: 'Missing homeserver URL. Provide via ?homeserver= parameter.' },
+      { error: $t('app.api.matrix.media.path.route.GET.1') },
       { status: 400 }
     );
   }
@@ -50,11 +51,11 @@ export async function GET(
         { status: 403 }
       );
     }
-    return NextResponse.json({ error: 'Invalid homeserver URL' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.matrix.media.path.route.GET.2') }, { status: 400 });
   }
 
   if (!path.length || path.some((seg) => !seg || seg === '.' || seg === '..')) {
-    return NextResponse.json({ error: 'Invalid media path' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.matrix.media.path.route.GET.3') }, { status: 400 });
   }
 
   const mediaPath = path.map((seg) => encodeURIComponent(seg)).join('/');
@@ -83,7 +84,7 @@ export async function GET(
     const data = await res.arrayBuffer();
     return new NextResponse(data, { status: res.status, headers: responseHeaders });
   } catch {
-    return NextResponse.json({ error: 'Matrix media request failed' }, { status: 502 });
+    return NextResponse.json({ error: $t('app.api.matrix.media.path.route.GET.4') }, { status: 502 });
   } finally {
     clearTimeout(timeoutId);
   }

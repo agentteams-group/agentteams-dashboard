@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { $t } from '@/lib/i18n';
 
 export interface MemberPickerOption {
   value: string;
@@ -15,19 +16,19 @@ export interface MemberPickerOption {
 }
 
 /**
- * 成员名单编辑器（对齐插件 antd Select mode="multiple" 交互）：已选成员
- * 渲染为可删除的 chip，Select 只提供"存在且未选"的名字——从界面上根本
- * 输不出不存在的名字（悬空引用在输入层即不可能）。
+ * Member list editor (aligned with the plugin's antd Select mode="multiple" interaction): selected members
+ * render as removable chips, and the Select offers only names that "exist and are not selected" — the UI simply
+ * cannot input a nonexistent name (dangling references are impossible at the input layer).
  *
- * key={selected.length}：每次增删后重挂载 Select，让触发器回到占位符
- * 状态（已选内容以 chip 呈现，不重复占用触发器）。
+ * key={selected.length}: remount the Select after each add/remove so the trigger returns to the placeholder
+ * state (selected content is shown as chips and doesn't occupy the trigger again).
  */
 export function MemberPicker({
   options,
   selected,
   onAdd,
   onRemove,
-  placeholder = '选择成员添加…',
+  placeholder = $t('components.dashboard.sections.shared.member-picker.MemberPicker.1'),
   disabled = false,
   loading = false,
   emptyHint,
@@ -42,18 +43,18 @@ export function MemberPicker({
   onRemove: (_value: string) => void;
   placeholder?: string;
   disabled?: boolean;
-  /** 候选还在加载：不渲染选择器，避免"空列表 = 没有成员"的误读。 */
+  /** Candidates still loading: don't render the selector, to avoid misreading "empty list = no members". */
   loading?: boolean;
-  /** 没有可选项且没有任何已选时的说明。 */
+  /** Note for when there are no options and nothing selected. */
   emptyHint?: string;
-  /** 候选已全部被选中时的说明。 */
+  /** Note for when all candidates are already selected. */
   allSelectedHint?: string;
-  /** 仍保留但已不在候选里的值（悬空引用）——红色 chip 标记。 */
+  /** Values still kept but no longer among candidates (dangling references) — marked with red chips. */
   invalidValues?: string[];
   triggerId?: string;
   triggerLabel?: string;
 }) {
-  // 展示层去重：上游数据偶发重复时不会渲染两个同名 chip。
+  // Display-layer dedup: occasional duplicates in upstream data won't render two chips with the same name.
   const selectedValues = [...new Set(selected)];
   const invalid = new Set(invalidValues ?? []);
   const remaining = [
@@ -71,7 +72,7 @@ export function MemberPicker({
             <span
               key={name}
               data-invalid={invalid.has(name) || undefined}
-              title={invalid.has(name) ? '该团队不存在或不可用' : undefined}
+              title={invalid.has(name) ? $t('components.dashboard.sections.shared.member-picker.MemberPicker.2') : undefined}
               className={`inline-flex min-h-11 max-w-full items-center gap-1 rounded-md border bg-muted/50 px-2 py-0.5 text-xs sm:min-h-6 ${
                 invalid.has(name) ? 'border-destructive/50 text-destructive' : 'border-border'
               }`}
@@ -79,7 +80,7 @@ export function MemberPicker({
               <span className="min-w-0 truncate">{name}</span>
               <button
                 type="button"
-                aria-label={`移除 ${name}`}
+                aria-label={$t('components.dashboard.sections.shared.member-picker.MemberPicker.3', name)}
                 onClick={() => onRemove(name)}
                 disabled={disabled}
                 className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 sm:size-4"
@@ -92,7 +93,7 @@ export function MemberPicker({
       )}
       {loading ? (
         <p role="status" className="text-xs text-muted-foreground">
-          加载中…
+          {$t('components.dashboard.sections.shared.member-picker.MemberPicker.4')}
         </p>
       ) : remaining.length > 0 ? (
         <Select key={selectedValues.length} onValueChange={onAdd} disabled={disabled}>
@@ -110,19 +111,19 @@ export function MemberPicker({
       ) : (
         <p className="text-xs text-muted-foreground">
           {selectedValues.length > 0
-            ? (allSelectedHint ?? '已无其他可选成员')
-            : (emptyHint ?? '暂无可选成员（先到 Worker 列表创建）')}
+            ? (allSelectedHint ?? $t('components.dashboard.sections.shared.member-picker.MemberPicker.5'))
+            : (emptyHint ?? $t('components.dashboard.sections.shared.member-picker.MemberPicker.6'))}
         </p>
       )}
     </div>
   );
 }
 
-/** Worker 选项标签（对齐插件 workerOptionLabel：名字 + 现况；
- *  dashboard WorkerResponse 无 team 字段，只拼模型）。 */
+/** Worker option label (aligned with plugin workerOptionLabel: name + current state;
+ *  dashboard WorkerResponse has no team field, so only the model is appended). */
 export function workerPickerLabel(
   name: string,
   model?: string | null,
 ): string {
-  return model?.trim() ? `${name}（${model.trim()}）` : name;
+  return model?.trim() ? $t('components.dashboard.sections.shared.member-picker.workerPickerLabel.1', name, model.trim()) : name;
 }

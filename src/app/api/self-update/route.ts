@@ -4,6 +4,7 @@ import { appendAuditEvent } from '@/lib/audit-log';
 import { readServerIdentity } from '@/lib/server-auth';
 import { compareSemver } from '@/lib/version';
 import { applyHotfix, claimHotfixRun, releaseHotfixRun, selectHotfixAssets } from '@/lib/hotfix';
+import { $t } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,7 +66,7 @@ function scheduleHardRestart(): void {
 export async function POST(request: NextRequest) {
   const session = getSessionFromRequest(request);
   if (!session || session.level < 3) {
-    return NextResponse.json({ error: '仅管理员（L1）可触发热更新' }, { status: 403 });
+    return NextResponse.json({ error: $t('app.api.self-update.route.POST.1') }, { status: 403 });
   }
 
   const { repo, assetPrefix, currentVersion } = hotfixConfig();
@@ -77,25 +78,25 @@ export async function POST(request: NextRequest) {
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
-      return NextResponse.json({ error: `无法获取最新 Release（HTTP ${res.status}）` }, { status: 502 });
+      return NextResponse.json({ error: $t('app.api.self-update.route.POST.2', res.status) }, { status: 502 });
     }
     release = selectHotfixAssets((await res.json()) as Record<string, unknown>, assetPrefix);
   } catch {
-    return NextResponse.json({ error: '无法连接 GitHub，请检查网络后重试' }, { status: 502 });
+    return NextResponse.json({ error: $t('app.api.self-update.route.POST.3') }, { status: 502 });
   }
 
   if (!release) {
     return NextResponse.json(
-      { error: `最新 Release 未附带热更新包（${assetPrefix}*.tar.gz），请走镜像部署` },
+      { error: $t('app.api.self-update.route.POST.4', assetPrefix) },
       { status: 404 }
     );
   }
   if (compareSemver(release.tag, currentVersion) <= 0) {
-    return NextResponse.json({ error: `已是最新版本（${currentVersion}），无需热更新` }, { status: 409 });
+    return NextResponse.json({ error: $t('app.api.self-update.route.POST.5', currentVersion) }, { status: 409 });
   }
 
   if (!claimHotfixRun()) {
-    return NextResponse.json({ error: '热更新进行中，请勿重复触发' }, { status: 409 });
+    return NextResponse.json({ error: $t('app.api.self-update.route.POST.6') }, { status: 409 });
   }
 
   try {
@@ -108,7 +109,7 @@ export async function POST(request: NextRequest) {
         entity_type: 'system',
         entity_name: 'dashboard-hotfix',
         action: 'self-update',
-        details: `hot-patched ${currentVersion} → ${result.version} (build ${result.buildId}); restarting`,
+        details: $t('app.api.self-update.route.POST.8', currentVersion, result.version, result.buildId),
         severity: 'warning',
         source_ip: identity.sourceIp,
       });
@@ -121,7 +122,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, version: result.version, buildId: result.buildId });
   } catch (error) {
     releaseHotfixRun();
-    const message = error instanceof Error ? error.message : '热更新失败';
+    const message = error instanceof Error ? error.message : $t('app.api.self-update.route.POST.7');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

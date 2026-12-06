@@ -1,18 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getControllerUrl, proxyToAgentTeams } from '../../../proxy-helper';
 import { isValidNameSegment } from '@/lib/skill-package';
+import { $t } from '@/lib/i18n';
 
-// C worker 会话只读列表（上游 #1295，等合并；issue #1293）：
-// GET 透传，状态码原样回传（proxy-helper 既有语义）——
-// - 响应 = list[ChatSpec]：{id, name, session_id, user_id, channel,
+// C worker sessions read-only list (upstream #1295, awaiting merge; issue #1293):
+// GET passthrough, status code returned as-is (existing proxy-helper semantics):
+// - response = list[ChatSpec]: {id, name, session_id, user_id, channel,
 //   created_at, updated_at, pinned, archived, source, metadata}
-// - query 白名单（user_id/channel/archived/include_app_owned）与未知参数 400
-//   由上游强制（本层薄透传，不重复实现白名单）
-// - L2 服务端强制 room 级参与边界（caller token → joined_rooms），
-//   前端不做过滤——过滤≠鉴权
-// - 404 = 未知 worker / L2 不在该 worker 团队（W8 不可探测）/ 旧 Controller
-//   → 前端占位横幅；400 / 502（worker 不可达）/ 503（非 embedded）透传
-// - 只读端点，无审计（checkpoints/channels-GET 一致先例）
+// - query allowlist (user_id/channel/archived/include_app_owned) and 400 on unknown params
+//   are enforced upstream (this layer is a thin passthrough and does not reimplement the allowlist)
+// - the L2 server enforces the room-level participation boundary (caller token → joined_rooms),
+//   the frontend does no filtering: filtering ≠ authorization
+// - 404 = unknown worker / L2 not in that worker's team (W8 not probeable) / old Controller
+//   → frontend placeholder banner; 400 / 502 (worker unreachable) / 503 (not embedded) passed through
+// - read-only endpoint, no audit (consistent with the checkpoints/channels-GET precedent)
 
 const pathFor = (name: string, search: string) =>
   `/api/v1/workers/${encodeURIComponent(name)}/chats${search}`;
@@ -23,7 +24,7 @@ export async function GET(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.chats.route.GET.1') }, { status: 400 });
   }
   const controllerUrl = getControllerUrl(request);
   return proxyToAgentTeams(request, controllerUrl, pathFor(name, request.nextUrl.search), {

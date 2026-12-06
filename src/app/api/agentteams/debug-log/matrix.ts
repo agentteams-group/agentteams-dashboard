@@ -4,6 +4,7 @@
 
 import { validateHomeserverUrl } from '@/lib/homeserver-allowlist';
 import { redactJsonStrings } from './redact';
+import { $t } from '@/lib/i18n';
 
 const REQUEST_TIMEOUT_MS = 30000;
 
@@ -135,7 +136,7 @@ export async function exportMatrixMessages(options: {
     const data = await matrixApi(homeserver, token, 'joined_rooms');
     rooms = (data.joined_rooms as string[] | undefined) ?? [];
   } catch (err) {
-    result.error = err instanceof Error ? err.message : 'Failed to list joined rooms';
+    result.error = err instanceof Error ? err.message : $t('app.api.agentteams.debug-log.matrix.exportMatrixMessages.1');
     return result;
   }
 

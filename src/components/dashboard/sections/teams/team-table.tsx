@@ -25,6 +25,7 @@ import {
   TableCell,
 } from '@/components/ui/table';
 import type { TeamResponse, WorkerResponse } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 export function TeamTable({
   teams,
@@ -54,18 +55,18 @@ export function TeamTable({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>名称</TableHead>
-            <TableHead>阶段</TableHead>
-            <TableHead>Leader</TableHead>
-            <TableHead>成员就绪</TableHead>
-            <TableHead className="text-right">操作</TableHead>
+            <TableHead>{$t('components.dashboard.sections.teams.team-table.TeamTable.1')}</TableHead>
+            <TableHead>{$t('components.dashboard.sections.teams.team-table.TeamTable.2')}</TableHead>
+            <TableHead>{$t('components.dashboard.sections.teams.team-table.TeamTable.20')}</TableHead>
+            <TableHead>{$t('components.dashboard.sections.teams.team-table.TeamTable.3')}</TableHead>
+            <TableHead className="text-right">{$t('components.dashboard.sections.teams.team-table.TeamTable.4')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {teams.map((team) => {
             const isDeleting = deletingTeamNames.has(team.name);
             return (
-              // 整行点击打开团队设置抽屉（右侧 Sheet）；操作列自行阻断冒泡。
+              // Clicking the whole row opens the team settings drawer (right-side Sheet); the actions column stops propagation itself.
               <TableRow
                 key={team.name}
                 className="cursor-pointer"
@@ -90,7 +91,7 @@ export function TeamTable({
               </TableCell>
               <TableCell>
                 <PhaseBadge kind="team" phase={team.phase} />
-                {isDeleting && <span role="status" className="ml-2 text-xs text-amber-600">删除中</span>}
+                {isDeleting && <span role="status" className="ml-2 text-xs text-amber-600">{$t('components.dashboard.sections.teams.team-table.TeamTable.5')}</span>}
               </TableCell>
               <TableCell>
                 <Tooltip>
@@ -100,8 +101,8 @@ export function TeamTable({
                     </span>
                   </TooltipTrigger>
                   <TooltipContent>
-                    <p>Leader: {team.leaderName || '未指定'}</p>
-                    <p>就绪: {team.leaderReady ? '是' : '否'}</p>
+                    <p>{$t('components.dashboard.sections.teams.team-table.TeamTable.21')} {team.leaderName || $t('components.dashboard.sections.teams.team-table.TeamTable.6')}</p>
+                    <p>{$t('components.dashboard.sections.teams.team-table.TeamTable.9', team.leaderReady ? $t('components.dashboard.sections.teams.team-table.TeamTable.7') : $t('components.dashboard.sections.teams.team-table.TeamTable.8'))}</p>
                   </TooltipContent>
                 </Tooltip>
               </TableCell>
@@ -120,8 +121,8 @@ export function TeamTable({
                     size="sm"
                     className="h-7 w-7 p-0"
                     onClick={() => onView(team)}
-                    title="查看详情"
-                    aria-label={`查看 ${team.name} 详情`}
+                    title={$t('components.dashboard.sections.teams.team-table.TeamTable.10')}
+                    aria-label={$t('components.dashboard.sections.teams.team-table.TeamTable.11', team.name)}
                   >
                     <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                   </Button>
@@ -136,8 +137,8 @@ export function TeamTable({
                         variant="ghost"
                         size="sm"
                         className="h-7 w-7 p-0"
-                        title="添加 Worker"
-                        aria-label={`为 ${team.name} 添加 Worker`}
+                        title={$t('components.dashboard.sections.teams.team-table.TeamTable.12')}
+                        aria-label={$t('components.dashboard.sections.teams.team-table.TeamTable.13', team.name)}
                         disabled={isDeleting}
                       >
                         <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -146,11 +147,11 @@ export function TeamTable({
                     <PopoverContent className="w-56 p-2" align="end">
                       <div className="space-y-1">
                         <p className="text-xs font-medium px-2 py-1 text-muted-foreground">
-                          可添加的 Workers
+                          {$t('components.dashboard.sections.teams.team-table.TeamTable.14')}
                         </p>
                         {getAvailableFor(team.name, team.workerNames || []).length === 0 ? (
                           <p className="text-xs text-muted-foreground px-2 py-2">
-                            没有可添加的 Worker
+                            {$t('components.dashboard.sections.teams.team-table.TeamTable.15')}
                           </p>
                         ) : (
                           <div className="max-h-40 overflow-y-auto">
@@ -171,10 +172,10 @@ export function TeamTable({
                       </div>
                     </PopoverContent>
                   </Popover>
-                  <ResourceListMenu label={`${team.name} 更多操作`} disabled={isDeleting} items={[
-                    { label: '查看拓扑', onSelect: () => onShowTopology(team) },
-                    { label: '编辑', onSelect: () => onEdit(team) },
-                    { label: '删除', onSelect: () => onDelete(team.name), destructive: true },
+                  <ResourceListMenu label={$t('components.dashboard.sections.teams.team-table.TeamTable.16', team.name)} disabled={isDeleting} items={[
+                    { label: $t('components.dashboard.sections.teams.team-table.TeamTable.17'), onSelect: () => onShowTopology(team) },
+                    { label: $t('components.dashboard.sections.teams.team-table.TeamTable.18'), onSelect: () => onEdit(team) },
+                    { label: $t('components.dashboard.sections.teams.team-table.TeamTable.19'), onSelect: () => onDelete(team.name), destructive: true },
                   ]} />
                 </div>
               </TableCell>

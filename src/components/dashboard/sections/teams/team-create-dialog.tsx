@@ -32,19 +32,20 @@ import {
 } from '@/components/dashboard/sections/shared/member-picker';
 import { CREATABLE_WORKER_RUNTIMES, rejectCopawCreate } from '@/lib/runtime-options';
 import { InfoTip } from '@/components/dashboard/info-tip';
+import { $t } from '@/lib/i18n';
 
 export function parseWorkerNames(value: string): string[] {
   return value.split(/[,，]/).map((name) => name.trim()).filter(Boolean);
 }
 
 const RUNTIME_OPTIONS: { value: WorkerRuntime; label: string }[] = CREATABLE_WORKER_RUNTIMES.map((option) =>
-  option.value === 'codex' ? { ...option, label: 'Codex（默认）' } : option,
+  option.value === 'codex' ? { ...option, label: $t('components.dashboard.sections.teams.team-create-dialog.RUNTIME_OPTIONS.1') } : option,
 );
 
-/** 建队内联新建 Worker 的空白表单（对齐插件 nw 初始态）。
- * role：对齐插件 CrdManage 成员行 { name, role }——新建 Worker 后选择
- * Leader（team_leader）还是普通 Worker（9/13 装验反馈：dashboard 建队 leader
- * 只能从现有的选，应参考插件允许新建即 leader）。 */
+/** Blank form for creating a new Worker inline during team creation (matches the plugin's initial nw state).
+ * role: matches the member row { name, role } of the plugin's CrdManage: after creating a Worker choose
+ * Leader (team_leader) or ordinary Worker (9/13 install verification feedback: dashboard team creation only let the leader
+ * be picked from existing ones; follow the plugin and allow a new one to be the leader). */
 const EMPTY_NEW_WORKER = {
   name: '',
   runtime: 'codex' as WorkerRuntime,
@@ -55,10 +56,10 @@ const EMPTY_NEW_WORKER = {
 };
 
 /**
- * 创建团队（对齐插件建队卡：Worker 从已有 CR 选择，**且可内联新建 Worker**
- * ——9/13 装验反馈，参考插件 CrdManage「＋ 新建 Worker（Worker CRD）」
- * 折叠区：先 POST /workers 显式建 CR，再把名字编入团队；Controller 调和
- * 拉镜像起容器（数分钟就绪），可先保存团队，Worker 就绪后自动生效）。
+ * Create team (matches the plugin's team card: Workers are chosen from existing CRs, **and can also be created inline**
+ * (9/13 install verification feedback, following the plugin CrdManage "＋ 新建 Worker（Worker CRD）"
+ * collapsible: first explicitly create the CR via POST /workers, then add the name to the team; the Controller reconciles,
+ * pulls the image and starts the container (ready in minutes); the team can be saved first and takes effect once the Worker is ready).
  */
 export function TeamCreateDialog({
   open,
@@ -81,25 +82,25 @@ export function TeamCreateDialog({
   workers: WorkerResponse[];
   modelOptions: ModelSelectionOption[];
   sessionIssue?: string | null;
-  /** 内联新建 Worker 成功后回调（上层刷新 workers 查询，新名字进选择列表）。 */
+  /** Callback after inline Worker creation succeeds (parent refreshes the workers query so the new name enters the list). */
   onWorkerCreated?: (_name: string) => void;
 }) {
   const workerNames = value.workerNames ?? [];
-  // 内联新建 Worker 走 POST /workers（CreateWorkerRequest 支持 modelProvider），
-  // 因此与 Worker 创建页共用 provider-first 的 ModelPicker。
+  // Inline Worker creation uses POST /workers (CreateWorkerRequest supports modelProvider),
+  // so it shares the provider-first ModelPicker with the Worker creation page.
   const modelCatalog = buildModelCandidateCatalog(modelOptions ?? []);
 
-  // ── 内联新建 Worker（对齐插件：显式 POST /workers 后入队，不靠隐式自动建站）──
+  // ── Inline Worker creation (matches plugin: explicit POST /workers before adding, no implicit auto-creation) ──
   const [nwOpen, setNwOpen] = useState(false);
   const [nw, setNw] = useState(EMPTY_NEW_WORKER);
   const [nwBusy, setNwBusy] = useState(false);
   const [nwError, setNwError] = useState<string | null>(null);
-  /** 本会话内联新建成功、但父级 workers 查询尚未刷新的条目——并入选项列表，
-   *  让 Leader/Workers 下拉立即可选（否则新名字在下拉里缺席，role=leader
-   *  自动填入的 Leader 值在 Select 中显示空白）。 */
+  /** Entries created inline in this session but not yet in the parent's refreshed workers query: merged into options,
+   *  so the Leader/Workers dropdowns can select them immediately (otherwise the new name is missing from the dropdown and the
+   *  Leader value auto-filled by role=leader shows blank in the Select). */
   const [createdWorkers, setCreatedWorkers] = useState<{ name: string; model?: string }[]>([]);
 
-  // 选项条目 = 已有 Worker + 本会话新建（父级刷新前的补充项，携带创建时填的模型）。
+  // Options = existing Workers + ones created this session (supplement until parent refresh, carrying the model entered at creation).
   const knownNames = new Set(workers.map((worker) => worker.name));
   const createdExtras = createdWorkers
     .filter((entry) => !knownNames.has(entry.name))
@@ -111,7 +112,7 @@ export function TeamCreateDialog({
 
   const selectedWorkers = allWorkers.filter((worker) => workerNames.includes(worker.name));
   const workersWithoutModel = selectedWorkers.filter((worker) => !worker.model?.trim());
-  // Leader 从已有（或本会话新建）Worker 里选；Worker 选项排除当前 Leader（不重复编入）。
+  // Leader is chosen from existing (or newly created) Workers; Worker options exclude the current Leader (no double adding).
   const workerOptions = allWorkers
     .filter((worker) => worker.name !== value.leader?.name)
     .map((worker) => ({
@@ -127,11 +128,11 @@ export function TeamCreateDialog({
     const name = nw.name.trim();
     if (!name || nwNameError) return;
     if (nwInTeam) {
-      setNwError('该 Worker 已在团队 Workers 中');
+      setNwError($t('components.dashboard.sections.teams.team-create-dialog.submitNewWorker.1'));
       return;
     }
     if (nwDuplicate) {
-      setNwError('该 Worker 已存在，请从下方 Workers 列表选择');
+      setNwError($t('components.dashboard.sections.teams.team-create-dialog.submitNewWorker.2'));
       return;
     }
     const blocked = rejectCopawCreate(nw.runtime);
@@ -149,8 +150,8 @@ export function TeamCreateDialog({
         modelProvider: nw.modelProvider.trim() || undefined,
         soul: nw.soul.trim() || undefined,
       });
-      // role=leader：新建 Worker 直接成为本团队 Leader（对齐插件成员行 role
-      // 选择；Controller team CRD 的 team_leader 引用该名字，就绪前保存合法）。
+      // role=leader: the new Worker directly becomes this team's Leader (matches the plugin member row role
+      // choice; the Controller team CRD's team_leader references the name, saving before readiness is valid).
       onChange({
         ...value,
         workerNames: [...workerNames, name],
@@ -164,7 +165,7 @@ export function TeamCreateDialog({
       setNw(EMPTY_NEW_WORKER);
       setNwOpen(false);
     } catch (err) {
-      setNwError(err instanceof Error ? err.message : 'Worker 创建失败');
+      setNwError(err instanceof Error ? err.message : $t('components.dashboard.sections.teams.team-create-dialog.submitNewWorker.3'));
     } finally {
       setNwBusy(false);
     }
@@ -174,11 +175,11 @@ export function TeamCreateDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-w-[95vw] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>创建团队</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.1')}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <Label>名称 *</Label>
+            <Label>{$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.2')}</Label>
             <Input
               value={value.name}
               onChange={(e) => onChange({ ...value, name: e.target.value })}
@@ -186,14 +187,14 @@ export function TeamCreateDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label>Leader *</Label>
+            <Label>{$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.38')}</Label>
             {allWorkers.length > 0 ? (
               <Select
                 value={value.leader?.name || undefined}
                 onValueChange={(name) => onChange({ ...value, leader: { name } })}
               >
                 <SelectTrigger className="w-full min-w-0">
-                  <SelectValue placeholder="选择 Leader（已有或新建 Worker）" />
+                  <SelectValue placeholder={$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.3')} />
                 </SelectTrigger>
                 <SelectContent>
                   {allWorkers.map((worker) => (
@@ -205,29 +206,29 @@ export function TeamCreateDialog({
               </Select>
             ) : (
               <p className="text-xs text-muted-foreground">
-                暂无 Worker，先在下方「新建 Worker」创建（可创建后直接设为 Leader），或到 Worker 列表创建后再建团队
+                {$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.4')}
               </p>
             )}
           </div>
           <div className="space-y-2">
-            <Label>团队名称</Label>
+            <Label>{$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.5')}</Label>
             <Input
               value={value.teamName || ''}
               onChange={(e) => onChange({ ...value, teamName: e.target.value })}
-              placeholder="显示名称（可选）"
+              placeholder={$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.6')}
             />
           </div>
           <div className="space-y-2">
-            <Label>描述</Label>
+            <Label>{$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.7')}</Label>
             <Textarea
               value={value.description || ''}
               onChange={(e) => onChange({ ...value, description: e.target.value })}
-              placeholder="团队描述（可选）"
+              placeholder={$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.8')}
               rows={3}
             />
           </div>
 
-          {/* 内联新建 Worker（对齐插件折叠区；默认收起，建队主路径仍是选已有） */}
+          {/* Inline Worker creation (matches plugin collapsible; collapsed by default, the main path is still picking existing ones) */}
           <div className="rounded-md border border-dashed border-border p-3">
             <Button
               type="button"
@@ -235,12 +236,12 @@ export function TeamCreateDialog({
               size="sm"
               onClick={() => setNwOpen((v) => !v)}
             >
-              {nwOpen ? '收起' : '＋ 新建 Worker（Worker CRD）'}
+              {nwOpen ? $t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.9') : $t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.10')}
             </Button>
             {nwOpen && (
               <div className="mt-3 space-y-3">
                 <div className="space-y-1">
-                  <Label className="text-xs">Worker 名（唯一，小写字母/数字/-）</Label>
+                  <Label className="text-xs">{$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.11')}</Label>
                   <Input
                     value={nw.name}
                     onChange={(e) => {
@@ -251,10 +252,10 @@ export function TeamCreateDialog({
                   />
                   {nwNameError && <p className="text-xs text-red-600 dark:text-red-400">{nwNameError}</p>}
                 </div>
-                {/* 对齐插件 CrdManage 成员行 { name, role }：新建 Worker 后
-                    选择 Leader（team_leader）还是普通 Worker。 */}
+                {/* Matches the plugin CrdManage member row { name, role }: after creating a Worker
+                    choose Leader (team_leader) or ordinary Worker. */}
                 <div className="space-y-1">
-                  <Label className="text-xs">创建后</Label>
+                  <Label className="text-xs">{$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.12')}</Label>
                   <Select
                     value={nw.role}
                     onValueChange={(v) => setNw((p) => ({ ...p, role: v as 'leader' | 'worker' }))}
@@ -263,18 +264,18 @@ export function TeamCreateDialog({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="worker">普通 Worker（加入 Workers 列表）</SelectItem>
-                      <SelectItem value="leader">团队 Leader（设为本团队 Leader）</SelectItem>
+                      <SelectItem value="worker">{$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.13')}</SelectItem>
+                      <SelectItem value="leader">{$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.14')}</SelectItem>
                     </SelectContent>
                   </Select>
                   {nw.role === 'leader' && (
                     <p className="text-xs text-emerald-600 dark:text-emerald-400">
-                      创建后该 Worker 将设为本团队 Leader（上方 Leader 选择自动填入）。
+                      {$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.15')}
                     </p>
                   )}
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">运行时</Label>
+                  <Label className="text-xs">{$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.16')}</Label>
                   <Select
                     value={nw.runtime}
                     onValueChange={(v) => setNw((p) => ({ ...p, runtime: v as WorkerRuntime }))}
@@ -293,28 +294,28 @@ export function TeamCreateDialog({
                 </div>
                 <div className="space-y-1">
                   <div className="flex items-center gap-1">
-                    <Label className="text-xs">请求模型</Label>
-                    <InfoTip label="模型访问与验证说明">
-                      已配置别名仅表示存在模型映射，尚未验证该 Worker 的授权和调用结果。
+                    <Label className="text-xs">{$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.17')}</Label>
+                    <InfoTip label={$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.18')}>
+                      {$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.19')}
                     </InfoTip>
                   </div>
-                  {/* 内联新建 Worker 实际走 POST /workers，CreateWorkerRequest 支持
-                      modelProvider；与 Worker 创建页同用 provider-first 选择。 */}
+                  {/* Inline Worker creation actually uses POST /workers; CreateWorkerRequest supports
+                      modelProvider; same provider-first selection as the Worker creation page. */}
                   <ModelPicker
                     providers={modelCatalog.providers}
                     provider={nw.modelProvider}
                     model={nw.model}
                     modelsByProvider={modelCatalog.modelsByProvider}
                     allModels={modelCatalog.models}
-                    providerPlaceholder="选择或输入 Provider（留空 = 跟随默认）"
-                    modelPlaceholder="留空 = 跟随集群默认"
+                    providerPlaceholder={$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.20')}
+                    modelPlaceholder={$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.21')}
                     onChange={(provider, model) =>
                       setNw((p) => ({ ...p, modelProvider: provider.trim(), model }))
                     }
                   />
                   {sessionIssue ? (
                     <p className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-600 break-words">
-                      模型别名组暂不可用：{sessionIssue}。内置模型与自定义输入仍可使用。
+                      {$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.22', sessionIssue)}
                     </p>
                   ) : null}
                 </div>
@@ -323,7 +324,7 @@ export function TeamCreateDialog({
                   <SoulField
                     value={nw.soul}
                     onChange={(soul) => setNw((p) => ({ ...p, soul }))}
-                    placeholder="SOUL（可选，多行，worker ≤150 行）"
+                    placeholder={$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.23')}
                     rows={2}
                   />
                 </div>
@@ -335,17 +336,17 @@ export function TeamCreateDialog({
                   onClick={() => void submitNewWorker()}
                 >
                   {nwBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-                  {nwBusy ? '创建中...' : nw.role === 'leader' ? '创建并设为 Leader' : '创建并加入团队'}
+                  {nwBusy ? $t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.24') : nw.role === 'leader' ? $t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.25') : $t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.26')}
                 </Button>
                 <p className="text-xs text-muted-foreground">
-                  创建后由 Controller 调和器拉镜像起容器（数分钟就绪）；可先保存团队，Worker 就绪后自动生效。
+                  {$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.27')}
                 </p>
               </div>
             )}
           </div>
 
           <div className="space-y-2">
-            <Label>Workers（从已有 Worker 选择）</Label>
+            <Label>{$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.28')}</Label>
             <MemberPicker
               options={workerOptions}
               selected={workerNames}
@@ -358,31 +359,31 @@ export function TeamCreateDialog({
                   workerNames: workerNames.filter((w) => w !== name),
                 })
               }
-              placeholder="选择 Worker 添加…"
+              placeholder={$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.29')}
             />
           </div>
           <div className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground space-y-1">
-            <p>团队模型由 Leader 运行时与成员 Worker 的“请求模型别名”分别管理。</p>
+            <p>{$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.30')}</p>
             {workersWithoutModel.length > 0 ? (
               <p className="text-amber-600 dark:text-amber-400">
-                以下已选 Worker 仍需配置模型：{workersWithoutModel.map((worker) => worker.name).join('、')}
+                {$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.32', workersWithoutModel.map((worker) => worker.name).join($t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.31')))}
               </p>
             ) : selectedWorkers.length > 0 ? (
-              <p className="text-emerald-600 dark:text-emerald-400">已选 Worker 均已填写请求模型别名。</p>
+              <p className="text-emerald-600 dark:text-emerald-400">{$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.33')}</p>
             ) : (
-              <p>添加成员后可在此检查成员模型配置。</p>
+              <p>{$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.34')}</p>
             )}
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            取消
+            {$t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.35')}
           </Button>
           <Button
             onClick={onSubmit}
             disabled={!value.name || !value.leader?.name || isPending}
           >
-            {isPending ? '创建中...' : '创建'}
+            {isPending ? $t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.36') : $t('components.dashboard.sections.teams.team-create-dialog.TeamCreateDialog.37')}
           </Button>
         </DialogFooter>
       </DialogContent>

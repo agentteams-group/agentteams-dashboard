@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { useHumans } from '@/hooks/use-agentteams-humans';
 import { agentteamsApi, teamHumanMembers, type TeamResponse, type TeamHumanMember } from '@/lib/agentteams-api';
 import { formatErrorMessage } from '@/lib/api-error';
+import { $t } from '@/lib/i18n';
 
 export function TeamUsersPanel({ team, onChanged }: { team: TeamResponse; onChanged?: () => void }) {
   const { data: humans = [], isLoading, isError } = useHumans();
@@ -37,7 +38,7 @@ export function TeamUsersPanel({ team, onChanged }: { team: TeamResponse; onChan
       });
       const saved = teamHumanMembers(next);
       if ((next.admin?.name ?? '') !== admin || (membersChanged && (saved.length !== rows.length || rows.some((row) => !saved.some((member) => member.name === row.name && (member.role || 'coordinator') === (row.role || 'coordinator')))))) {
-        throw new Error('服务端未应用用户角色变更，请升级 Controller 后重试。');
+        throw new Error($t('components.dashboard.sections.teams.team-users-panel.save.1'));
       }
       // accessibleTeams also grants membership; remove that source when a user is removed here.
       for (const human of humans) {
@@ -48,7 +49,7 @@ export function TeamUsersPanel({ team, onChanged }: { team: TeamResponse; onChan
       }
       setMembers(rows);
       setSaved(snapshot);
-      setMessage('用户角色已保存');
+      setMessage($t('components.dashboard.sections.teams.team-users-panel.save.2'));
     } catch (err) {
       setMessage(formatErrorMessage(err));
     } finally {
@@ -59,42 +60,42 @@ export function TeamUsersPanel({ team, onChanged }: { team: TeamResponse; onChan
     }
   }
 
-  if (isLoading) return <p className="text-xs text-muted-foreground">正在加载用户…</p>;
-  if (isError) return <p role="alert" className="text-xs text-destructive">读取用户失败，请刷新后重试。</p>;
+  if (isLoading) return <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.1')}</p>;
+  if (isError) return <p role="alert" className="text-xs text-destructive">{$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.2')}</p>;
 
   return <div className="space-y-3">
-    <label className="grid gap-1 text-xs">Team Admin
-      <NativeSelect aria-label="Team Admin" className="h-10 min-w-0 rounded-md border bg-background px-2" value={admin} disabled={saving} onChange={(event) => setAdmin(event.target.value)}>
-        <option value="">未设置</option>
+    <label className="grid gap-1 text-xs">{$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.22')}
+      <NativeSelect aria-label={$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.23')} className="h-10 min-w-0 rounded-md border bg-background px-2" value={admin} disabled={saving} onChange={(event) => setAdmin(event.target.value)}>
+        <option value="">{$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.3')}</option>
         {admin && !humans.some((human) => human.name === admin) && <option value={admin}>{admin}</option>}
         {humans.map((human) => <option key={human.name} value={human.name}>{human.displayName || human.name} ({human.name})</option>)}
       </NativeSelect>
     </label>
-    <p className="text-xs text-muted-foreground">团队管理员可管理团队；协调用户可在团队中分派任务；普通用户作为团队成员加入。</p>
-    <Input aria-label="搜索成员" placeholder="搜索显示名称或用户名…" value={search} onChange={(event) => setSearch(event.target.value)} />
+    <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.4')}</p>
+    <Input aria-label={$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.5')} placeholder={$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.6')} value={search} onChange={(event) => setSearch(event.target.value)} />
     <div className="overflow-hidden rounded-lg border">
     <table className="w-full table-fixed text-left text-sm">
-      <thead className="bg-muted/40 text-xs text-muted-foreground"><tr><th className="p-3 font-medium">成员</th><th className="w-28 p-3 font-medium">角色</th><th className="w-20 p-3 font-medium">操作</th></tr></thead>
+      <thead className="bg-muted/40 text-xs text-muted-foreground"><tr><th className="p-3 font-medium">{$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.7')}</th><th className="w-28 p-3 font-medium">{$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.8')}</th><th className="w-20 p-3 font-medium">{$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.9')}</th></tr></thead>
       <tbody>{visibleRows.map((member) => <tr key={member.name} className="border-t">
       <td className="min-w-0 p-3"><p className="truncate">{humans.find((human) => human.name === member.name)?.displayName || member.name}</p><p className="truncate text-xs text-muted-foreground">{member.name}</p></td>
       <td className="p-3">
-      <NativeSelect aria-label={`${member.name} 的角色`} className="h-9 rounded-md border bg-background px-1 text-xs" value={member.role || 'coordinator'} disabled={saving} onChange={(event) => setMembers(rows.map((row) => row.name === member.name ? { ...row, role: event.target.value } : row))}>
-        <option value="coordinator">协调用户</option><option value="member">普通用户</option>
+      <NativeSelect aria-label={$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.10', member.name)} className="h-9 rounded-md border bg-background px-1 text-xs" value={member.role || 'coordinator'} disabled={saving} onChange={(event) => setMembers(rows.map((row) => row.name === member.name ? { ...row, role: event.target.value } : row))}>
+        <option value="coordinator">{$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.11')}</option><option value="member">{$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.12')}</option>
         {member.role && !['coordinator', 'member'].includes(member.role) && <option value={member.role}>{member.role}</option>}
       </NativeSelect>
       </td>
-      <td className="p-2"><Button size="sm" variant="ghost" disabled={saving} aria-label={`移除用户 ${member.name}`} onClick={() => setMembers(rows.filter((row) => row.name !== member.name))}>移除</Button></td>
+      <td className="p-2"><Button size="sm" variant="ghost" disabled={saving} aria-label={$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.13', member.name)} onClick={() => setMembers(rows.filter((row) => row.name !== member.name))}>{$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.14')}</Button></td>
     </tr>)}</tbody>
     </table>
-    {visibleRows.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">{search ? '没有匹配的成员' : '暂无普通成员，可在下方添加。'}</p>}
+    {visibleRows.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">{search ? $t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.15') : $t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.16')}</p>}
     </div>
-    <label className="grid gap-1 text-xs">添加人类成员
-    <NativeSelect aria-label="添加用户" className="h-10 w-full rounded-md border bg-background px-2 text-xs" value="" disabled={saving || options.length === 0} onChange={(event) => setMembers([...rows, { name: event.target.value, role: 'member' }])}>
-      <option value="" disabled>选择用户添加…</option>
+    <label className="grid gap-1 text-xs">{$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.17')}
+    <NativeSelect aria-label={$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.18')} className="h-10 w-full rounded-md border bg-background px-2 text-xs" value="" disabled={saving || options.length === 0} onChange={(event) => setMembers([...rows, { name: event.target.value, role: 'member' }])}>
+      <option value="" disabled>{$t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.19')}</option>
       {options.map((human) => <option key={human.name} value={human.name}>{human.displayName || human.name} ({human.name})</option>)}
     </NativeSelect>
     </label>
     {message && <p role="status" className="text-xs">{message}</p>}
-    <Button size="sm" disabled={!dirty || saving} onClick={() => void save()}>{saving ? '保存中…' : '保存用户角色'}</Button>
+    <Button size="sm" disabled={!dirty || saving} onClick={() => void save()}>{saving ? $t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.20') : $t('components.dashboard.sections.teams.team-users-panel.TeamUsersPanel.21')}</Button>
   </div>;
 }

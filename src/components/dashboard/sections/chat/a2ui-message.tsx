@@ -5,6 +5,7 @@ import { A2uiSurface, type ReactComponentImplementation } from '@a2ui/react/v0_9
 import { MessageProcessor, type A2uiMessage } from '@a2ui/web_core/v0_9';
 import { agentteamsChatCatalog } from '@/lib/a2ui/catalog';
 import { AlertTriangle } from 'lucide-react';
+import { $t } from '@/lib/i18n';
 
 interface A2uiMessageProps {
   messages: A2uiMessage[];
@@ -35,7 +36,7 @@ export function A2uiMessage({ messages }: A2uiMessageProps) {
       <div className="a2ui-message my-2 rounded-xl border border-red-500/20 bg-red-500/5 px-3 py-2 text-xs text-muted-foreground flex items-start gap-2">
         <AlertTriangle className="w-3.5 h-3.5 text-red-500 mt-0.5 shrink-0" />
         <div className="min-w-0">
-          <p>交互消息解析失败，已降级为文本</p>
+          <p>{$t('components.dashboard.sections.chat.a2ui-message.A2uiMessage.1')}</p>
           <pre className="mt-1 whitespace-pre-wrap break-all font-mono text-muted-foreground/80">
             {JSON.stringify(messages)}
           </pre>

@@ -7,15 +7,16 @@ import {
 } from '@/lib/skill-package';
 import { GLOBAL_SKILLS_PREFIX, CUSTOM_SKILL_MARKER } from '@/lib/skill-center-types';
 import { enforceLevelOnlyRbac } from '@/lib/server-auth';
+import { $t } from '@/lib/i18n';
 
 export async function POST(request: NextRequest) {
-  // 全局技能包发布仅限 L3 会话（与 skills POST 的上传门同资源同动作）。
+  // Global skill package publishing is limited to L3 sessions (same resource and action as the skills POST upload gate).
   const denied = await enforceLevelOnlyRbac(request, 'create', 'skill', 'upload');
   if (denied) return denied;
   const contentType = request.headers.get('content-type') || '';
   if (!contentType.includes('multipart/form-data')) {
     return NextResponse.json(
-      { error: '需要 multipart/form-data 请求' },
+      { error: $t('app.api.agentteams.packages.route.POST.1') },
       { status: 400 }
     );
   }
@@ -23,20 +24,20 @@ export async function POST(request: NextRequest) {
   const client = createMinioClient();
   const bucket = getMinioBucket();
   if (!bucket) {
-    return NextResponse.json({ error: 'MinIO 未配置' }, { status: 503 });
+    return NextResponse.json({ error: $t('app.api.agentteams.packages.route.POST.2') }, { status: 503 });
   }
 
   try {
     const form = await request.formData();
     const file = form.get('file') as File | null;
     if (!file || !file.name) {
-      return NextResponse.json({ error: '缺少技能包文件' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.agentteams.packages.route.POST.3') }, { status: 400 });
     }
     if (!file.name.toLowerCase().endsWith('.zip')) {
-      return NextResponse.json({ error: '技能包须为 .zip 文件' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.agentteams.packages.route.POST.4') }, { status: 400 });
     }
     if (file.size > SKILL_PACKAGE_MAX_BYTES) {
-      return NextResponse.json({ error: '技能包超过 64 MB 大小限制' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.agentteams.packages.route.POST.5') }, { status: 400 });
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -45,7 +46,7 @@ export async function POST(request: NextRequest) {
     try {
       parsed = parseSkillPackage(bytes);
     } catch (err) {
-      const message = err instanceof Error ? err.message : '技能包校验失败';
+      const message = err instanceof Error ? err.message : $t('app.api.agentteams.packages.route.POST.6');
       return NextResponse.json({ error: message }, { status: 400 });
     }
 
@@ -67,10 +68,10 @@ export async function POST(request: NextRequest) {
       description: parsed.description,
       filesCount: parsed.files.length,
       packageUri: `global:${parsed.skillName}`,
-      note: '技能包已上传，可在 Worker 详情对话框中分发',
+      note: $t('app.api.agentteams.packages.route.POST.7'),
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown storage error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.packages.route.POST.8');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

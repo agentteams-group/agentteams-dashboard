@@ -4,6 +4,7 @@ import {
   HomeserverValidationError,
   validateHomeserverUrl,
 } from '@/lib/homeserver-allowlist';
+import { $t } from '@/lib/i18n';
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,13 +13,13 @@ export async function POST(request: NextRequest) {
 
     if (!homeserver || !username || !password) {
       return NextResponse.json(
-        { error: 'Missing required fields: homeserver, username, password' },
+        { error: $t('app.api.matrix.login.route.POST.1') },
         { status: 400 }
       );
     }
 
     try {
-      // SEC-05：登录请求携带原始用户名/密码，目标 homeserver 必须在允许列表内。
+      // SEC-05: login requests carry raw username/password, so the target homeserver must be on the allowlist.
       validateHomeserverUrl(homeserver, { requireAllowlist: true });
     } catch (err) {
       if (err instanceof HomeserverValidationError) {
@@ -27,7 +28,7 @@ export async function POST(request: NextRequest) {
           { status: 403 }
         );
       }
-      return NextResponse.json({ error: 'Invalid homeserver URL' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.matrix.login.route.POST.2') }, { status: 400 });
     }
 
     const loginUrl = `${homeserver}/_matrix/client/v3/login`;
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
 
       if (!res.ok) {
         return NextResponse.json(
-          { error: data.error || data.errmsg || 'Login failed', code: data.errcode },
+          { error: data.error || data.errmsg || $t('app.api.matrix.login.route.POST.3'), code: data.errcode },
           { status: res.status }
         );
       }
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
       clearTimeout(timeout);
     }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.matrix.login.route.POST.4');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

@@ -5,6 +5,7 @@ import { higressErrorResponse, higressProxyErrorResponse } from '../../proxy-hel
 import { requireHigressConsoleAccess } from '../../access';
 import { validateAiRoutePayload } from '@/lib/higress-api';
 import { unwrapData } from '../../helpers';
+import { $t } from '@/lib/i18n';
 
 // PUT — Update an AI route
 export async function PUT(
@@ -31,7 +32,7 @@ export async function PUT(
 
     return NextResponse.json(unwrapData(resBody) ?? body);
   } catch (err: unknown) {
-    return higressProxyErrorResponse(err, 'Failed to update route');
+    return higressProxyErrorResponse(err, $t('app.api.higress.ai-routes.name.route.PUT.1'));
   }
 }
 
@@ -56,6 +57,6 @@ export async function DELETE(
 
     return NextResponse.json({ success: true });
   } catch (err: unknown) {
-    return higressProxyErrorResponse(err, 'Failed to delete route');
+    return higressProxyErrorResponse(err, $t('app.api.higress.ai-routes.name.route.DELETE.1'));
   }
 }

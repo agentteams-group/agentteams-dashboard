@@ -6,6 +6,8 @@
 // unit tests (VITEST), so the loop only runs in a live server process.
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
+  const { installRequestLocale } = await import('./lib/i18n/server');
+  installRequestLocale();
   if (process.env.NEXT_PHASE) return;
   if (process.env.VITEST) return;
   const { isSharedMode, isSetupTokenEnforced } = await import('./lib/backend-config');

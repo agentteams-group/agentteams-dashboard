@@ -14,6 +14,7 @@ import { ManagerModelGate } from './manager-model-gate';
 import { RoomArchiveAction } from './room-archive';
 import { useRoomArchiveStatus } from '@/hooks/use-room-archive';
 import { AssistantReminderSettings } from './assistant-reminder-settings';
+import { $t } from '@/lib/i18n';
 
 export type { ChatContextPanel } from './ChatRoom';
 
@@ -52,7 +53,7 @@ export function ChatPanel({
   const workerId = room.type === 'worker' ? room.workerName : undefined;
   const topic = [
     workerId && `ID ${workerId}`,
-    room.parentTeam && `团队: ${room.parentTeam}`,
+    room.parentTeam && $t('components.dashboard.sections.chat.ChatPanel.ChatPanel.1', room.parentTeam),
   ].filter(Boolean).join(' · ');
   const renderPanel = (configured = true) => (
     <div className={`${styles.conversation} relative flex h-full min-w-0 ${className}`}>
@@ -79,8 +80,8 @@ export function ChatPanel({
             {headerActions}
             {room.agentRole && <AssistantReminderSettings roomId={room.id} team={room.agentRole === 'leader' ? room.parentTeam : undefined} manager={managerName} />}
             <RoomArchiveAction room={room} />
-            {room.agentRole === 'operations' && managerName && userLevel >= 3 && <Button size="sm" variant="ghost" aria-label="平台助手设置" title="平台助手设置"
-              onClick={() => { window.location.hash = platformAssistantSettingsHash(managerName); }}><Settings className="size-4" /><span className="hidden lg:inline">设置</span></Button>}
+            {room.agentRole === 'operations' && managerName && userLevel >= 3 && <Button size="sm" variant="ghost" aria-label={$t('components.dashboard.sections.chat.ChatPanel.renderPanel.1')} title={$t('components.dashboard.sections.chat.ChatPanel.renderPanel.2')}
+              onClick={() => { window.location.hash = platformAssistantSettingsHash(managerName); }}><Settings className="size-4" /><span className="hidden lg:inline">{$t('components.dashboard.sections.chat.ChatPanel.renderPanel.3')}</span></Button>}
           </>}
           contextPanel={contextPanel}
           onContextPanelChange={onContextPanelChange}

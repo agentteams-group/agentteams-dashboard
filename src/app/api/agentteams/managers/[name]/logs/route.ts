@@ -4,16 +4,17 @@ import { enforceLevelOnlyRbac } from '@/lib/server-auth';
 import { isValidNameSegment } from '@/lib/skill-package';
 import { clampLogTail, managerContainerName, parseManagerLogText } from '@/lib/manager-logs';
 import { demuxDockerStream } from '../../../debug-log/docker';
+import { $t } from '@/lib/i18n';
 
 // GET /api/agentteams/managers/{name}/logs?tail=300
 //
-// Manager 容器日志：Controller 没有 manager 日志路由，只有 Docker API 透传面
-// （同 logs/[component] 与 wen-tian/logs 的做法）。容器名按 Controller 的
-// ResourcePrefix.ManagerPodName 口径推导（default → agentteams-manager）。
+// Manager container logs: the Controller has no manager log route, only the Docker API passthrough
+// (same approach as logs/[component] and wen-tian/logs). The container name is derived per the Controller's
+// ResourcePrefix.ManagerPodName convention (default → agentteams-manager).
 //
-// 门：host/Docker 级读取属 admin-adjacent（'manage'，L3-only）——与
-// logs/[component] 的 SEC-07 判定一致。404（容器不存在）/403 原样透传，其余
-// 上游异常折成 502（卡内「加载失败 · 重试」）。
+// Gate: host/Docker-level reads are admin-adjacent ('manage', L3-only) — consistent with the
+// SEC-07 ruling for logs/[component]. 404 (container missing)/403 pass through as is; other
+// upstream errors collapse to 502 (in-card "load failed · retry").
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +28,7 @@ export async function GET(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Manager 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.managers.name.logs.route.GET.1') }, { status: 400 });
   }
 
   const denied = await enforceLevelOnlyRbac(request, 'manage', 'container-log', name);
@@ -58,11 +59,11 @@ export async function GET(
 
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      // 404 = 容器不存在（Manager 未起容器/已删除）；403 = 无权；两者让前端
-      // 分别落到「无日志源」「无权限」可读态。
+      // 404 = container doesn't exist (Manager has no container/was deleted); 403 = no permission; the two let the frontend
+      // show the "no log source" and "no permission" readable states respectively.
       const status = res.status === 404 || res.status === 403 ? res.status : 502;
       return NextResponse.json(
-        { error: `Docker API ${res.status}: ${text.slice(0, 500)}` },
+        { error: $t('app.api.agentteams.managers.name.logs.route.GET.2', res.status, text.slice(0, 500)) },
         { status },
       );
     }
@@ -70,7 +71,7 @@ export async function GET(
     const text = demuxDockerStream(await res.arrayBuffer());
     return NextResponse.json(parseManagerLogText(text, name));
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown log error';
+    const message = err instanceof Error ? err.message : $t('app.api.agentteams.managers.name.logs.route.GET.3');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

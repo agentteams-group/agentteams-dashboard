@@ -9,31 +9,32 @@ import { useMatrixRoomSearch } from '@/hooks/use-matrix';
 import { formatDate, formatTime, shortUserId, type MemberMap } from '@/components/dashboard/sections/chat/format';
 import type { MatrixEvent } from '@/lib/matrix-api';
 import { highlightSnippet, searchableBody, searchInLoadedMessages, type RoomSearchHit } from '@/lib/matrix-search';
+import { $t } from '@/lib/i18n';
 
-/** 命中不在已加载窗口时，最多往前翻几页去找（每页 50 条）。 */
+/** Max pages to page back when a hit isn't in the loaded window (50 per page). */
 const MAX_EARLIER_PAGES = 8;
-/** 边打字边检索的节流：300ms 内继续输入就不打上游。 */
+/** Throttle for search-as-you-type: no upstream call while input continues within 300ms. */
 const DEBOUNCE_MS = 300;
 
 interface RoomSearchBarProps {
   roomId: string;
-  /** 当前已加载的原始事件：服务端不支持全文检索时的匹配范围。 */
+  /** Raw events currently loaded: the match scope when the server lacks full-text search. */
   loadedEvents: MatrixEvent[];
-  /** MXID → 成员显示名，命中行要显示「谁说的」。 */
+  /** MXID → member display name; hit rows show "who said it". */
   memberMap?: MemberMap;
-  /** 定位一条消息；返回 true 表示已在当前时间线里找到并滚动过去。 */
+  /** Locate a message; returns true if found in the current timeline and scrolled to. */
   onReveal: (_eventId: string) => boolean;
-  /** 再加载更早的一页；返回时新事件已进缓存。 */
+  /** Load one earlier page; new events are in the cache on return. */
   onLoadEarlier: () => Promise<unknown>;
   /**
-   * 预填的检索词：命令面板命中跨房间消息后带 `?q=` 深链进来，
-   * 搜索条得替用户把词准备好。只做初始值，不追打外部变化。
+   * Prefilled search term: after the command palette hits a cross-room message and deep-links with `?q=`,
+   * the search bar must have the term ready. Initial value only; external changes aren't chased.
    */
   initialTerm?: string;
   onClose: () => void;
 }
 
-/** 命中行的一行摘要：发送者 + 时间 + 带 <mark> 的片段。 */
+/** One-line summary of a hit row: sender + time + snippet with <mark>. */
 function HitRow({
   hit,
   term,
@@ -76,7 +77,7 @@ function HitRow({
               {snippet.after}
             </>
           ) : (
-            body || '（该消息没有可搜索的正文）'
+            body || $t('components.dashboard.sections.chat.room-search-bar.HitRow.1')
           )}
         </span>
       </button>
@@ -85,12 +86,12 @@ function HitRow({
 }
 
 /**
- * 房间内容搜索条（方案 v3 B-1）：Ctrl/⌘+F 唤起，命中计数、上下跳转、点击定位。
+ * Room content search bar (plan v3 B-1): opened with Ctrl/⌘+F; hit count, prev/next, click to locate.
  *
- * 为什么要有本地降级这条路：全文检索依赖 homeserver 开启消息索引（Synapse 的
- * `search_indexing_enabled`，运营者可以关）。关掉后上游返回错误而不是空结果，
- * 如果只按「0 条命中」渲染，用户会以为房间里没有这句话。所以这里区分两种情形，
- * 并在退回本地已加载消息匹配时把「仅覆盖已加载消息」明写出来，不静默。
+ * Why the local fallback path: full-text search depends on the homeserver enabling message indexing (Synapse's
+ * `search_indexing_enabled`, which operators can turn off). When off, upstream returns an error rather than empty results;
+ * rendering it as "0 hits" would make users think the room has no such sentence. So the two cases are distinguished,
+ * and when falling back to matching loaded messages, "covers loaded messages only" is stated explicitly, not silently.
  */
 export function RoomSearchBar({
   roomId,
@@ -101,8 +102,8 @@ export function RoomSearchBar({
   initialTerm,
   onClose,
 }: RoomSearchBarProps) {
-  // 预填词直接进初始 state（含 debounced）：走 effect 去追打会让 300ms 去抖
-  // 在挂载时再跑一遍，深链进房的那一下检索会被推迟，还可能盖掉用户已经改掉的输入。
+  // The prefill goes straight into initial state (incl. debounced): chasing it via an effect would rerun the 300ms debounce
+  // on mount, delaying the first search of a deep link and possibly overwriting input the user already changed.
   const [term, setTerm] = useState(initialTerm ?? '');
   const [debounced, setDebounced] = useState(initialTerm ?? '');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -124,7 +125,7 @@ export function RoomSearchBar({
     return result?.hits ?? [];
   }, [debounced, unsupported, result, loadedEvents]);
 
-  // 换一轮检索就回到第一条，和浏览器内查找的肌肉记忆一致。
+  // A new search round returns to the first hit, matching in-browser find muscle memory.
   useEffect(() => {
     setActiveIndex(0);
   }, [debounced]);
@@ -133,15 +134,15 @@ export function RoomSearchBar({
     const input = inputRef.current;
     if (!input) return;
     input.focus();
-    // 深链预填时把光标落到词尾：用户要接着改词，不是覆盖它。
+    // On deep-link prefill put the caret at the end of the word: the user wants to edit it, not overwrite it.
     const len = input.value.length;
     input.setSelectionRange(len, len);
-    // 只在挂载那一次：依赖 term 会让每次按键都把光标弹到末尾。
+    // Only at mount: depending on term would bounce the caret to the end on every keystroke.
   }, []);
 
   /**
-   * 定位一条命中。已加载窗口内直接滚过去；不在窗口内就往前翻页继续找，
-   * 翻到上限还没有就明确告诉用户「这条在更早的历史里，当前窗口没加载到」。
+   * Locate a hit. Within the loaded window scroll right to it; otherwise page back and keep looking,
+   * and if still not found at the page limit, tell the user "this is in older history not loaded in the current window".
    */
   const reveal = useCallback(
     async (hit: RoomSearchHit) => {
@@ -172,7 +173,7 @@ export function RoomSearchBar({
     [activeIndex, hits, reveal],
   );
 
-  // 结果集一变就跳到第一条：用户看到的应该是命中处，不是列表。
+  // Jump to the first hit whenever the result set changes: the user should see the hit, not the list.
   const firstHit = hits[0];
   const jumpedFor = useRef<string | null>(null);
   useEffect(() => {
@@ -193,7 +194,7 @@ export function RoomSearchBar({
       return;
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      // 上下键用来逐条跳，不用于移动光标——单行输入框里没有可移的行。
+      // Up/down keys step through hits, not move the caret — a single-line input has no lines to move.
       event.preventDefault();
       step(event.key === 'ArrowDown' ? 1 : -1);
     }
@@ -203,14 +204,14 @@ export function RoomSearchBar({
   const countLabel =
     hits.length === 0
       ? debounced.trim().length >= 2
-        ? '无命中'
+        ? $t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.1')
         : ''
-      : `${activeIndex + 1}/${hits.length}${total && total > hits.length ? `·约${total}` : ''}`;
+      : `${activeIndex + 1}/${hits.length}${total && total > hits.length ? $t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.2', total) : ''}`;
 
   return (
     <div
       role="search"
-      aria-label="在房间中搜索"
+      aria-label={$t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.3')}
       className="shrink-0 border-b border-border bg-card px-3 py-2 space-y-1.5"
     >
       <div className="flex items-center gap-2">
@@ -221,8 +222,8 @@ export function RoomSearchBar({
             value={term}
             onChange={(e) => setTerm(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="搜索房间消息内容，Enter 跳下一条"
-            aria-label="搜索房间消息内容"
+            placeholder={$t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.4')}
+            aria-label={$t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.5')}
             className="h-8 pl-8 pr-2 text-sm"
           />
         </div>
@@ -234,7 +235,7 @@ export function RoomSearchBar({
           className="h-8 w-8 p-0 shrink-0"
           onClick={() => step(-1)}
           disabled={hits.length === 0}
-          aria-label="上一条命中"
+          aria-label={$t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.6')}
         >
           <ArrowUp className="w-3.5 h-3.5" />
         </Button>
@@ -244,25 +245,25 @@ export function RoomSearchBar({
           className="h-8 w-8 p-0 shrink-0"
           onClick={() => step(1)}
           disabled={hits.length === 0}
-          aria-label="下一条命中"
+          aria-label={$t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.7')}
         >
           <ArrowDown className="w-3.5 h-3.5" />
         </Button>
-        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 shrink-0" onClick={onClose} aria-label="关闭搜索">
+        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 shrink-0" onClick={onClose} aria-label={$t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.8')}>
           <X className="w-3.5 h-3.5" />
         </Button>
       </div>
 
       {unsupported && (
         <p className="text-xs text-status-waiting">
-          该服务端不支持内容检索{result?.reason ? `（${result.reason}）` : ''}，已退回只搜索已加载的消息。
+          {$t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.10', result?.reason ? $t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.9', result.reason) : '')}
         </p>
       )}
       {searchingEarlier && (
-        <p className="text-xs text-muted-foreground">命中不在当前窗口，正在加载更早的消息…</p>
+        <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.11')}</p>
       )}
       {hits.length > 0 && (
-        <ul className="max-h-56 overflow-y-auto space-y-0.5" aria-label="命中列表">
+        <ul className="max-h-56 overflow-y-auto space-y-0.5" aria-label={$t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.12')}>
           {hits.slice(0, 50).map((hit) => (
             <HitRow
               key={hit.event.event_id}
@@ -281,7 +282,7 @@ export function RoomSearchBar({
       )}
       {hits.length === 0 && debounced.trim().length >= 2 && !search.isFetching && (
         <p className="text-xs text-muted-foreground">
-          {unsupported ? '已加载的消息里没有这句话' : '这个房间里没有搜到这句话'}
+          {unsupported ? $t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.13') : $t('components.dashboard.sections.chat.room-search-bar.RoomSearchBar.14')}
         </p>
       )}
     </div>

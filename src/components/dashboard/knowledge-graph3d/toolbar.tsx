@@ -2,10 +2,11 @@
 
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { $t } from '@/lib/i18n';
 
 const ENGINE_CREDIT = '3d-force-graph (MIT) + three.js (MIT)';
 
-/** 工具条（插件同款：缩放/适配/自动旋转/引擎标注/回到 2D）。 */
+/** Toolbar (same as the plugin: zoom/fit/auto-rotate/engine label/back to 2D). */
 export function Graph3DToolbar({
   ready,
   autoRotate,
@@ -31,9 +32,9 @@ export function Graph3DToolbar({
         className="h-7 w-7 p-0 text-xs"
         onClick={onZoomIn}
         disabled={!ready}
-        aria-label="放大"
+        aria-label={$t('components.dashboard.knowledge-graph3d.toolbar.Graph3DToolbar.1')}
       >
-        ＋
+        {$t('components.dashboard.knowledge-graph3d.toolbar.Graph3DToolbar.2')}
       </Button>
       <Button
         variant="outline"
@@ -41,9 +42,9 @@ export function Graph3DToolbar({
         className="h-7 w-7 p-0 text-xs"
         onClick={onZoomOut}
         disabled={!ready}
-        aria-label="缩小"
+        aria-label={$t('components.dashboard.knowledge-graph3d.toolbar.Graph3DToolbar.3')}
       >
-        －
+        {$t('components.dashboard.knowledge-graph3d.toolbar.Graph3DToolbar.4')}
       </Button>
       <Button
         variant="outline"
@@ -52,7 +53,7 @@ export function Graph3DToolbar({
         onClick={onFit}
         disabled={!ready}
       >
-        适配视图
+        {$t('components.dashboard.knowledge-graph3d.toolbar.Graph3DToolbar.5')}
       </Button>
       <Switch
         id="graph3d-rotate"
@@ -64,14 +65,14 @@ export function Graph3DToolbar({
         htmlFor="graph3d-rotate"
         className="cursor-pointer select-none text-xs text-muted-foreground"
       >
-        自动旋转
+        {$t('components.dashboard.knowledge-graph3d.toolbar.Graph3DToolbar.6')}
       </label>
       <span className="flex-1" />
       <span title={ENGINE_CREDIT} className="text-xs text-muted-foreground">
-        引擎：{ENGINE_CREDIT}
+        {$t('components.dashboard.knowledge-graph3d.toolbar.Graph3DToolbar.7', ENGINE_CREDIT)}
       </span>
       <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={onExit3D}>
-        回到 2D
+        {$t('components.dashboard.knowledge-graph3d.toolbar.Graph3DToolbar.8')}
       </Button>
     </div>
   );

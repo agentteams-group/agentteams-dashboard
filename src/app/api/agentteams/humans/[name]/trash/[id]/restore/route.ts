@@ -5,8 +5,8 @@ export const dynamic = 'force-dynamic';
 
 // POST /api/agentteams/humans/{name}/trash/{id}/restore[?overwrite=1]
 //
-// 回收站恢复（human_files_handler.go restoreTrash）。目标路径已存在 → 409；
-// admin 可用 ?overwrite=1 覆盖恢复。权限由 Controller 终裁。
+// Trash restore (human_files_handler.go restoreTrash). Target path already exists → 409;
+// admin may overwrite-restore with ?overwrite=1. Permission is finally decided by the Controller.
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ name: string; id: string }> },

@@ -1,44 +1,44 @@
-// ── 2D 簇矩形布局（v4，第 12 轮；替代 v2/v3 分层径向；插件 KnowledgeBase 同算法同值）──
-// 径向的结构性问题（装验反馈 9/18「很乱、不够直观、看不清楚」）：
-//   ① 环上按弧长排节点 → 标签沿弧旋转挤压，簇一多就糊成一团；
-//   ② 深度环 + 过密外溢同心环 → 同一分类的文件散在不同半径上，看不出从属；
-//   ③ 跨簇边全是节点级曲线 → 毛球。
-// v4 = 簇矩形块（block）：
-//   每簇一块（hub 横幅置顶 + 成员网格），块间大留白（BLOCK_GAP_*）；
-//   标签水平直排、永不重叠（网格保证）；跨簇边收敛为「块-块」单线
-//   （hub 中心到 hub 中心，簇对去重）——毛球消失；
-//   簇轮廓虚线框 = 簇分离视觉锚（替代 v3 扇区边界弧）。
-// 纯函数、无 Math.random——确定性布局可单测复现（与 v2/v3 同款纪律）。
-// （自 knowledge-section.tsx 拆分，A5 纯重构。）
+// ── 2D cluster rectangle layout (v4, round 12; replaces the v2/v3 layered radial; same algorithm and values as the plugin KnowledgeBase) ──
+// Structural problems of the radial layout (install feedback 9/18 "very messy, not intuitive, hard to see"):
+//   ① nodes arranged along the ring by arc length → labels rotated and squeezed along the arc; with many clusters it becomes a blur;
+//   ② depth rings + concentric overflow rings → files of one category scattered over different radii, hierarchy not visible;
+//   ③ all cross-cluster edges are node-level curves → hairball.
+// v4 = cluster rectangle block:
+//   one block per cluster (hub banner on top + member grid), generous spacing between blocks (BLOCK_GAP_*);
+//   labels laid out horizontally, never overlapping (guaranteed by the grid); cross-cluster edges converge into one "block-to-block" line
+//   (hub center to hub center, deduplicated per cluster pair) — the hairball disappears;
+//   dashed cluster outline box = visual anchor for cluster separation (replaces the v3 sector boundary arcs).
+// Pure functions, no Math.random — deterministic layout reproducible in unit tests (same discipline as v2/v3).
+// (Split out of knowledge-section.tsx, A5 pure refactor.)
 
 import { nd_virtual } from './shared';
 import type { GNode } from './types';
 
 export interface RadialView { minX: number; minY: number; width: number; height: number }
 
-/** 簇块包围盒（渲染虚线框 + 聚焦视野）。 */
+/** Cluster block bounding box (renders the dashed box + focus viewport). */
 export interface ClusterBlock { hubId: string; minX: number; minY: number; w: number; h: number }
 
-// 几何常量（双端同值——插件镜像时逐字对齐，勿单端调参）。
+// Geometry constants (same values on both sides — the plugin mirrors them verbatim; do not tune one side only).
 export const KB2D = {
-  CHIP_H: 26,        // 成员节点 chip 高
-  HUB_H: 34,         // hub（簇横幅）chip 高
-  CHIP_PAD_X: 12,    // chip 左右内边距（各）
-  FONT_W: 6.2,       // 11px 字体拉丁平均字宽
-  FONT_W_CJK: 11,    // 11px 字体 CJK 全角字宽（= 字号，1:1；12.12 与插件同款）
+  CHIP_H: 26,        // member node chip height
+  HUB_H: 34,         // hub (cluster banner) chip height
+  CHIP_PAD_X: 12,    // chip left/right padding (each)
+  FONT_W: 6.2,       // average Latin glyph width for the 11px font
+  FONT_W_CJK: 11,    // CJK full-width glyph width for the 11px font (= font size, 1:1; same as the plugin since 12.12)
   MIN_W: 44,
   MAX_W: 180,
-  GAP_X: 16,         // 簇内网格列距
-  GAP_Y: 14,         // 簇内网格行距
-  HUB_GAP_Y: 12,     // hub 与成员网格间距
-  BLOCK_GAP_X: 88,   // 簇块间横向留白（「分开簇」）
-  BLOCK_GAP_Y: 72,   // 簇块间纵向留白
-  ROW_MAX_W: 1560,   // 块流式换行阈值
-  PAD: 64,           // 视野留白
+  GAP_X: 16,         // grid column gap within a cluster
+  GAP_Y: 14,         // grid row gap within a cluster
+  HUB_GAP_Y: 12,     // gap between hub and member grid
+  BLOCK_GAP_X: 88,   // horizontal spacing between cluster blocks ("separate the clusters")
+  BLOCK_GAP_Y: 72,   // vertical spacing between cluster blocks
+  ROW_MAX_W: 1560,   // block flow wrap threshold
+  PAD: 64,           // viewport padding
 } as const;
 
-/** 缩放钳制：zoom = fit.width / vb.width 必须落在 [minZoom, maxZoom]，
- * 越界时以当前视野中心为锚回缩。平移不限（自由拖，复位按钮兜底）。 */
+/** Zoom clamping: zoom = fit.width / vb.width must lie within [minZoom, maxZoom];
+ * when out of bounds, scale back anchored at the current viewport center. Panning is unrestricted (free drag, reset button as fallback). */
 export function clampZoomView(
   vb: RadialView,
   fit: RadialView,
@@ -54,10 +54,10 @@ export function clampZoomView(
   return { minX: cx - width / 2, minY: cy - (vb.height * (width / vb.width)) / 2, width, height: vb.height * (width / vb.width) };
 }
 
-/** 聚焦目标：簇（块）或单节点邻域。 */
+/** Focus target: a cluster (block) or a single node neighborhood. */
 export type FocusTarget = { kind: 'sector'; hubId: string } | { kind: 'node'; id: string };
 
-/** 一组点的包围盒 + 留白（聚焦视野）。空集 → null。 */
+/** Bounding box of a set of points + padding (focus viewport). Empty set → null. */
 export function focusView(points: Array<{ x: number; y: number }>, pad = 70): RadialView | null {
   if (points.length === 0) return null;
   let minX = Infinity;
@@ -73,10 +73,10 @@ export function focusView(points: Array<{ x: number; y: number }>, pad = 70): Ra
   return { minX: minX - pad, minY: minY - pad, width: maxX - minX + pad * 2, height: maxY - minY + pad * 2 };
 }
 
-/** CJK 加权文本像素宽（11px 字体：CJK/全角 ≈ 字号，拉丁 ≈ FONT_W）。
- *  12.12：原 label.length * FONT_W 对中文名低估 ~44%，圆角 chip 内文字外溢压盖
- *  （「簇重叠」双端复报根因之一）；chipWidth 与标签截断共用同一估宽。
- *  与插件 KnowledgeBase.textWidthUnits 同款同值。 */
+/** CJK-weighted text pixel width (11px font: CJK/full-width ≈ font size, Latin ≈ FONT_W).
+ *  12.12: the old label.length * FONT_W underestimated Chinese names by ~44%, so text spilled out of rounded chips and overlapped
+ *  (one root cause of the "overlapping clusters" report raised again on both sides); chipWidth and label truncation share one width estimate.
+ *  Same as the plugin's KnowledgeBase.textWidthUnits, same values. */
 export function textWidthUnits(label: string): number {
   let units = 0;
   for (const ch of label) {
@@ -87,25 +87,25 @@ export function textWidthUnits(label: string): number {
   return units;
 }
 
-/** chip 宽：按 label 估宽，钳制 [MIN_W, MAX_W]。 */
+/** chip width: estimated from label, clamped to [MIN_W, MAX_W]. */
 export function chipWidth(label: string, h: number = KB2D.CHIP_H): number {
-  void h; // 宽度与高度无关，签名保留便于双端对齐
+  void h; // Width is independent of height; the signature is kept to ease alignment across both sides
   const w = textWidthUnits(label) + KB2D.CHIP_PAD_X * 2;
   return Math.min(KB2D.MAX_W, Math.max(KB2D.MIN_W, Math.round(w)));
 }
 
 export interface ClusterLayout {
-  /** 节点 id → chip 中心。 */
+  /** node id → chip center. */
   pos: Map<string, { x: number; y: number }>;
-  /** 节点 id → chip 尺寸（渲染 rect）。 */
+  /** node id → chip size (rendered rect). */
   size: Map<string, { w: number; h: number }>;
-  /** 节点 id → 所属簇 hub 的节点 id。 */
+  /** node id → node id of its cluster hub. */
   sectorOf: Map<string, string>;
-  /** 簇 hub 的节点 id 列表（顺序=簇顺序）。 */
+  /** list of cluster hub node ids (order = cluster order). */
   hubs: string[];
-  /** 簇块包围盒（虚线框 + 聚焦）。 */
+  /** cluster block bounding boxes (dashed box + focus). */
   blocks: ClusterBlock[];
-  /** 自适应视野。 */
+  /** auto-fit viewport. */
   view: RadialView;
 }
 
@@ -133,11 +133,11 @@ export function clusterGridLayout(
     if (i == null || j == null || i === j) continue;
     adj[i].push(j); adj[j].push(i); deg[i] += 1; deg[j] += 1;
   }
-  // 1) 簇 = 连通分量（v4 语义：一块=一个连通簇）。
-  //    聚合模式例外：簇按 agent 字段划分（Worker 块），不被跨 Worker 链接切碎。
+  // 1) cluster = connected component (v4 semantics: one block = one connected cluster).
+  //    Exception in aggregate mode: clusters are partitioned by the agent field (Worker blocks), not cut up by cross-Worker links.
   const degRank = (x: number, y: number) =>
-    // 降序：最高度数优先（hub=簇内最连接文件）。v3 的 deg[x]-deg[y] 是升序，
-    // hub 会取到最低度叶子——R12 插件冒烟 T1 抓出，双端同修。
+    // Descending: highest degree first (hub = most connected file in the cluster). v3's deg[x]-deg[y] was ascending,
+    // so the hub got the lowest-degree leaf — caught by R12 plugin smoke T1, fixed on both sides.
     deg[y] - deg[x] || nodes[x].label.localeCompare(nodes[y].label) || x - y;
   const sectorIdx = new Array<number>(n).fill(-1);
   const sectors: { hub: number }[] = [];
@@ -153,8 +153,8 @@ export function clusterGridLayout(
       nodes.forEach((nd, i) => { if (nd.agent === agent) sectorIdx[i] = si; });
     });
   } else {
-    // 连通分量（按最小节点序确定顺序）→ 每分量一个簇：
-    // hub = 分量内 virtual 根（首个）；无 virtual → 分量内最高度数节点。
+    // Connected components (order determined by smallest node index) → one cluster per component:
+    // hub = the virtual root in the component (first one); no virtual → the highest-degree node in the component.
     const comp = new Array<number>(n).fill(-1);
     let ci = 0;
     for (let s = 0; s < n; s += 1) {
@@ -180,7 +180,7 @@ export function clusterGridLayout(
     }
   }
   if (sectors.length === 0) sectors.push({ hub: 0 });
-  // 未归属节点（agent 不在列表/陈旧数据）→ 挂末簇，不丢点。
+  // Unassigned nodes (agent not in the list/stale data) → attach to the last cluster, so no points are lost.
   nodes.forEach((_, i) => { if (sectorIdx[i] === -1) sectorIdx[i] = sectors.length - 1; });
   const depth = new Array<number>(n).fill(-1);
   {
@@ -196,7 +196,7 @@ export function clusterGridLayout(
     }
     for (let i = 0; i < n; i += 1) if (depth[i] === -1) depth[i] = 1;
   }
-  // 2) 逐簇排块：hub 横幅置顶 + 成员网格（depth 升序 → label 升序，确定性）。
+  // 2) Lay out blocks cluster by cluster: hub banner on top + member grid (depth ascending → label ascending, deterministic).
   const pos = new Map<string, { x: number; y: number }>();
   const size = new Map<string, { w: number; h: number }>();
   const sectorOf = new Map<string, string>();
@@ -218,7 +218,7 @@ export function clusterGridLayout(
     const h = KB2D.HUB_H + KB2D.HUB_GAP_Y + (rows > 0 ? rows * KB2D.CHIP_H + (rows - 1) * KB2D.GAP_Y : 0);
     return { hub: s.hub, members, w, h, hubW };
   });
-  // 3) 块流式布局（按簇顺序，超 ROW_MAX_W 换行，行内整体居中）。
+  // 3) Block flow layout (in cluster order, wrap past ROW_MAX_W, each row centered as a whole).
   const rowsBlocks: PlacedBlock[][] = [];
   {
     let row: PlacedBlock[] = [];
@@ -236,8 +236,8 @@ export function clusterGridLayout(
     }
     if (row.length > 0) rowsBlocks.push(row);
   }
-  // 12.12：yTop 改累计行高（原 ri*( 本行 max 高+gap) 行高不等时跨行重叠——
-  // 「簇重叠」真根因；与插件同款修复（数值复现：588×104px 块重叠）。
+  // 12.12: yTop switched to accumulated row heights (the old ri*(max height of this row + gap) overlapped across rows when row heights differed —
+  // the real root cause of "overlapping clusters"; same fix as the plugin (reproduced numerically: 588×104px block overlap).
   let yAcc = 0;
   rowsBlocks.forEach((row) => {
     const rowW = row.reduce((acc, b) => acc + b.w, 0) + (row.length - 1) * KB2D.BLOCK_GAP_X;
@@ -245,7 +245,7 @@ export function clusterGridLayout(
     const yTop = yAcc;
     yAcc += Math.max(...row.map((b) => b.h)) + KB2D.BLOCK_GAP_Y;
     for (const b of row) {
-      // 行内块顶对齐（hub 横幅一条线，最直观）。
+      // Blocks in a row are top-aligned (hub banners on one line, most intuitive).
       const cx = x + b.w / 2;
       const hubY = yTop + KB2D.HUB_H / 2;
       pos.set(nodes[b.hub].id, { x: cx, y: hubY });
@@ -270,9 +270,9 @@ export function clusterGridLayout(
       x += b.w + KB2D.BLOCK_GAP_X;
     }
   });
-  // 4) 簇块包围盒（含 chip 半宽半高的外扩）。
+  // 4) Cluster block bounding box (expanded by chip half-width and half-height).
   const blocks: ClusterBlock[] = placed.map((b) => {
-    // 块原点=行内左缘 x0（渲染需 x0——这里从 hub 中心反推）。
+    // Block origin = left edge x0 within the row (rendering needs x0 — here derived back from the hub center).
     const hubPos = pos.get(nodes[b.hub].id)!;
     return {
       hubId: nodes[b.hub].id,
@@ -282,7 +282,7 @@ export function clusterGridLayout(
       h: b.h + 16,
     };
   });
-  // 5) 视野自适应。
+  // 5) Auto-fit viewport.
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   blocks.forEach((b) => {
     minX = Math.min(minX, b.minX); minY = Math.min(minY, b.minY);

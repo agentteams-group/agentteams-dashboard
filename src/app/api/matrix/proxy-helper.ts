@@ -5,25 +5,26 @@ import {
   validateHomeserverUrl,
 } from '@/lib/homeserver-allowlist';
 import { backendAuthHeader } from '@/lib/backend-config';
+import { $t } from '@/lib/i18n';
 
 const TIMEOUT_MS = 30000; // Matrix sync can take longer
 
 export function getMatrixHomeserver(request: NextRequest): string {
   const url = request.nextUrl.searchParams.get('homeserver');
   if (!url) {
-    throw new Error('Missing homeserver URL. Provide via ?homeserver= parameter.');
+    throw new Error($t('app.api.matrix.proxy-helper.getMatrixHomeserver.1'));
   }
   try {
-    // SEC-05：这些路由会把用户的 Authorization Bearer token 转发给
-    // homeserver——必须强制允许列表（内置默认列表覆盖嵌入部署的
+    // SEC-05: these routes forward the user's Authorization Bearer token to the
+    // homeserver — the allowlist must be enforced (the built-in default list covers the embedded deployment's
     // localhost / agentteams-controller / matrix-local.agentteams.io），
-    // 避免 token 中继到运维未批准的任意公网主机。
+    // to avoid relaying the token to any public host not approved by operations.
     validateHomeserverUrl(url, { requireAllowlist: true });
   } catch (err) {
     if (err instanceof HomeserverValidationError) {
       throw err;
     }
-    throw new Error('Invalid homeserver URL format');
+    throw new Error($t('app.api.matrix.proxy-helper.getMatrixHomeserver.2'));
   }
   return url;
 }
@@ -33,7 +34,7 @@ export function getAccessToken(request: NextRequest): string {
   // would leak into access logs, browser history, and referer headers.
   const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
   if (!token) {
-    throw new Error('Missing access token. Provide via Authorization header.');
+    throw new Error($t('app.api.matrix.proxy-helper.getAccessToken.1'));
   }
   return token;
 }
@@ -56,8 +57,8 @@ export async function proxyToMatrix(
   const timeoutId = setTimeout(() => controller.abort(), timeout);
 
   try {
-    // 逐地址覆盖凭据（公网网关 Basic / API key 门）：命中该地址已存凭据时
-    // 整体替换 Authorization（插件 headers_with_auth 语义）。凭据只进请求头。
+    // Per-address override credentials (public gateway Basic / API key door): on a hit of stored credentials for this address,
+    // replace Authorization entirely (the plugin's headers_with_auth semantics). Credentials go only into request headers.
     const perAddressAuth = backendAuthHeader('matrix', homeserver).Authorization;
     const fetchOptions: RequestInit = {
       method,
@@ -91,10 +92,10 @@ export async function proxyToMatrix(
   } catch (err: unknown) {
     clearTimeout(timeoutId);
     const message = err instanceof Error && err.name === 'AbortError'
-      ? 'Matrix request timeout'
+      ? $t('app.api.matrix.proxy-helper.proxyToMatrix.1')
       : err instanceof Error
         ? err.message
-        : 'Unknown error';
+        : $t('app.api.matrix.proxy-helper.proxyToMatrix.2');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

@@ -30,6 +30,7 @@ import {
   PERMISSION_LEVELS,
 } from './human-types';
 import { TeamAccessField, uniqueTeamNames } from './team-access-field';
+import { $t } from '@/lib/i18n';
 
 function recordList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
@@ -77,7 +78,7 @@ export function HumanAccessDialog({
     teams.join('|') !== currentTeams.join('|') ||
     workers.join('|') !== currentWorkers.join('|');
   const pending = updateHuman.isPending;
-  // 列表读不到时不判悬空（保留已有值，不做无依据的拦截）。
+  // When the list can't be read, don't judge dangling (keep the existing value; no unfounded blocking).
   const unavailableTeams =
     teamsLoading || teamsError ? [] : teams.filter((name) => !teamNames.includes(name));
 
@@ -96,7 +97,7 @@ export function HumanAccessDialog({
       onSaved();
       onOpenChange(false);
     } catch (err) {
-      const prefix = err instanceof ApiError && err.status === 403 ? '403 无权限：' : '保存失败：';
+      const prefix = err instanceof ApiError && err.status === 403 ? $t('components.dashboard.sections.humans.human-access-dialog.save.1') : $t('components.dashboard.sections.humans.human-access-dialog.save.2');
       setError(`${prefix}${formatErrorMessage(err)}`);
     }
   };
@@ -107,17 +108,17 @@ export function HumanAccessDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Shield className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            访问与权限 · {human.name}
+            {$t('components.dashboard.sections.humans.human-access-dialog.HumanAccessDialog.1', human.name)}
           </DialogTitle>
           <DialogDescription>
-            权限档位、可访问团队与可访问 Worker 一次保存；只改这三个字段。
+            {$t('components.dashboard.sections.humans.human-access-dialog.HumanAccessDialog.2')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="max-h-[60vh] space-y-4 overflow-y-auto py-1">
           {!canManage && (
             <p role="status" className="rounded-md border border-status-waiting/30 bg-status-waiting/5 p-2 text-xs text-status-waiting">
-              只读（403）：需要 L1 管理员权限（Controller 管理员 token）才能保存。
+              {$t('components.dashboard.sections.humans.human-access-dialog.HumanAccessDialog.3')}
             </p>
           )}
           {error && (
@@ -127,7 +128,7 @@ export function HumanAccessDialog({
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="human-access-level">权限档位</Label>
+            <Label htmlFor="human-access-level">{$t('components.dashboard.sections.humans.human-access-dialog.HumanAccessDialog.4')}</Label>
             <div className="flex flex-wrap items-center gap-2">
               <Select
                 value={String(level)}
@@ -150,12 +151,12 @@ export function HumanAccessDialog({
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground">
-              L1 = 管理员（Controller 管理员 token）；L2 = 团队成员；L3 = Worker 级。
+              {$t('components.dashboard.sections.humans.human-access-dialog.HumanAccessDialog.5')}
             </p>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="human-access-teams">可访问团队</Label>
+            <Label htmlFor="human-access-teams">{$t('components.dashboard.sections.humans.human-access-dialog.HumanAccessDialog.6')}</Label>
             <TeamAccessField
               triggerId="human-access-teams"
               selected={teams}
@@ -172,13 +173,13 @@ export function HumanAccessDialog({
           </div>
 
           <div className="space-y-2">
-            <Label>可访问 Workers</Label>
+            <Label>{$t('components.dashboard.sections.humans.human-access-dialog.HumanAccessDialog.7')}</Label>
             <MemberPicker
               options={workerNames.map((name) => ({ value: name, label: name }))}
               selected={workers}
               onAdd={(name) => setWorkers((prev) => [...prev, name])}
               onRemove={(name) => setWorkers((prev) => prev.filter((item) => item !== name))}
-              placeholder="选择 Worker 添加…"
+              placeholder={$t('components.dashboard.sections.humans.human-access-dialog.HumanAccessDialog.8')}
             />
           </div>
         </div>
@@ -190,14 +191,14 @@ export function HumanAccessDialog({
             onClick={() => onOpenChange(false)}
             disabled={pending}
           >
-            取消
+            {$t('components.dashboard.sections.humans.human-access-dialog.HumanAccessDialog.9')}
           </Button>
           <Button
             className="min-h-11"
             onClick={() => void save()}
             disabled={!canManage || pending || !changed || unavailableTeams.length > 0}
           >
-            {pending ? '保存中…' : '保存'}
+            {pending ? $t('components.dashboard.sections.humans.human-access-dialog.HumanAccessDialog.10') : $t('components.dashboard.sections.humans.human-access-dialog.HumanAccessDialog.11')}
           </Button>
         </DialogFooter>
       </DialogContent>

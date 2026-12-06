@@ -1,14 +1,14 @@
 'use client';
 
-// B6 worker 内置工具面板（#1255 消费；上游已合并 main，issue #1254）：
-//   · 声明式单字段 PATCH——Switch 切换即发 {enabled}/{asyncExecution}，
-//     幂等可重试（上游先读后写，无变化 = 200 空操作零上游写入）
-//   · requiresConfig 只做徽章提示——工具配置值可能含凭据，
-//     上游代理边界已剔除，本层永不展示配置内容（fail-closed 定案不放松）
-//   · 404（旧 Controller 未含 #1255 / L2 跨团队 W8 防探测隐藏，不可区分）
-//     → 占位横幅；400（非 qwenpaw 运行时）/ 502 / 503 → 错误横幅 + 重试
-//   · PATCH 403（团队 Leader 只读 / L2 越权写）→ 整面板转只读
-//     （authorizer 是权威，前端锁定只是 UX）
+// B6 worker built-in tools panel (consumes #1255; upstream merged to main, issue #1254):
+//   · Declarative single-field PATCH — toggling a Switch immediately sends {enabled}/{asyncExecution},
+//     idempotent and retryable (upstream reads before writing; no change = 200 no-op with zero upstream writes)
+//   · requiresConfig only shows a badge — tool config values may contain credentials,
+//     stripped at the upstream proxy boundary; this layer never shows config content (fail-closed decision stands)
+//   · 404 (old Controller without #1255 / L2 cross-team W8 anti-probing hide, indistinguishable)
+//     → placeholder banner; 400 (non-qwenpaw runtime) / 502 / 503 → error banner + retry
+//   · PATCH 403 (team Leader read-only / L2 unauthorized write) → whole panel becomes read-only
+//     (the authorizer is authoritative; frontend locking is only UX)
 
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Check, Loader2, RefreshCw } from 'lucide-react';
@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { WorkerToolIcon } from './tool-icons';
+import { $t } from '@/lib/i18n';
 
 interface ToolEntry {
   name: string;
@@ -33,7 +34,7 @@ export function WorkerToolsPanel({
   runtime,
 }: {
   workerName: string;
-  /** Worker 运行时；驱动工具图标表（未知/空 → 分组图标，不回退 emoji）。 */
+  /** Worker runtime; drives the tool icon map (unknown/empty → group icon, no emoji fallback). */
   runtime?: string;
 }) {
   const [state, setState] = useState<LoadState>('loading');
@@ -46,7 +47,7 @@ export function WorkerToolsPanel({
   const listUrl = `/api/agentteams/workers/${encodeURIComponent(workerName)}/tools`;
 
   const load = useCallback(async () => {
-    // 初值即 'loading'；重试期间沿用旧错误横幅直到响应回来（同 B5 惯例）
+    // Initial value is already 'loading'; during retry keep the old error banner until the response returns (same as B5 convention)
     try {
       const res = await fetch(listUrl, { cache: 'no-store' });
       if (res.status === 404) {
@@ -71,12 +72,12 @@ export function WorkerToolsPanel({
       setState('ready');
     } catch (err) {
       setState('error');
-      setLoadError(err instanceof Error ? err.message : '网络错误');
+      setLoadError(err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.1'));
     }
   }, [listUrl]);
 
-  // load 的 catch 分支含 setState——延迟一个宏任务调用，
-  // 保证 effect 同步阶段不进入 load 的 setState 链（react-hooks/set-state-in-effect，同 B5 惯例）
+  // load's catch branch calls setState — invoke deferred by one macrotask,
+  // so the effect's synchronous phase never enters load's setState chain (react-hooks/set-state-in-effect, same as B5 convention)
   useEffect(() => {
     const t = setTimeout(() => void load(), 0);
     return () => clearTimeout(t);
@@ -88,7 +89,7 @@ export function WorkerToolsPanel({
       const key = `${tool}.${field}`;
       setBusy(key);
       setPatchMsg(null);
-      // 乐观更新 + 失败回滚
+      // Optimistic update + rollback on failure
       setTools((prev) => prev.map((t) => (t.name === tool ? { ...t, [field]: value } : t)));
       try {
         const res = await fetch(`${listUrl}/${encodeURIComponent(tool)}`, {
@@ -101,7 +102,7 @@ export function WorkerToolsPanel({
             prev.map((t) => (t.name === tool ? { ...t, [field]: !value } : t)),
           );
           setReadOnly(true);
-          setPatchMsg({ kind: 'err', text: '当前角色仅可查看，不能修改工具设置' });
+          setPatchMsg({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.2') });
           return;
         }
         if (!res.ok) {
@@ -116,10 +117,10 @@ export function WorkerToolsPanel({
           setTools((prev) =>
             prev.map((t) => (t.name === tool ? { ...t, [field]: !value } : t)),
           );
-          setPatchMsg({ kind: 'err', text: `修改失败：${detail}` });
+          setPatchMsg({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.3', detail) });
           return;
         }
-        // 200（含空操作）：回传更新条目时防御性同步，非 JSON 也不视为失败
+        // 200 (including no-op): defensively sync when the updated entry is returned; non-JSON is not treated as failure
         try {
           const data = (await res.json()) as Partial<ToolEntry> | null;
           if (data && typeof data === 'object' && 'name' in data) {
@@ -135,14 +136,14 @@ export function WorkerToolsPanel({
           kind: 'ok',
           text:
             field === 'enabled'
-              ? `${tool} 已${value ? '启用' : '停用'}`
-              : `${tool} 已设为${value ? '异步执行' : '同步执行'}`,
+              ? $t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.6', tool, value ? $t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.4') : $t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.5'))
+              : $t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.9', tool, value ? $t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.7') : $t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.8')),
         });
       } catch (err) {
         setTools((prev) =>
           prev.map((t) => (t.name === tool ? { ...t, [field]: !value } : t)),
         );
-        setPatchMsg({ kind: 'err', text: err instanceof Error ? err.message : '修改失败' });
+        setPatchMsg({ kind: 'err', text: err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.10') });
       } finally {
         setBusy(null);
       }
@@ -154,7 +155,7 @@ export function WorkerToolsPanel({
     return (
       <div className="flex items-center gap-2 pt-2 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        内置工具加载中…
+        {$t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.11')}
       </div>
     );
   }
@@ -164,7 +165,7 @@ export function WorkerToolsPanel({
       <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
         <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>
-          当前无法加载工具设置（Controller 版本不支持或当前账号无该 Worker 访问权），升级后自动生效。
+          {$t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.12')}
         </span>
       </div>
     );
@@ -174,10 +175,10 @@ export function WorkerToolsPanel({
     return (
       <div className="flex items-center gap-2 rounded-md border border-red-300 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
         <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="flex-1">加载失败：{loadError}</span>
+        <span className="flex-1">{$t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.13', loadError)}</span>
         <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void load()}>
           <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-          重试
+          {$t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.14')}
         </Button>
       </div>
     );
@@ -186,17 +187,17 @@ export function WorkerToolsPanel({
   return (
     <div className="space-y-2 pt-2">
       <div className="flex items-center justify-between">
-        <p className="text-muted-foreground">内置工具（声明式保存，切换即生效）</p>
+        <p className="text-muted-foreground">{$t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.15')}</p>
         <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void load()}>
           <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-          刷新
+          {$t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.16')}
         </Button>
       </div>
 
       {readOnly && (
         <div className="flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
           <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>当前角色仅可查看工具设置，不能修改。</span>
+          <span>{$t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.17')}</span>
         </div>
       )}
 
@@ -216,7 +217,7 @@ export function WorkerToolsPanel({
                 <span className="truncate font-mono text-xs">{t.name}</span>
                 {t.requiresConfig && (
                   <Badge variant="secondary" className="h-4 px-1 text-xs">
-                    需配置
+                    {$t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.18')}
                   </Badge>
                 )}
               </div>
@@ -231,28 +232,28 @@ export function WorkerToolsPanel({
             )}
             <div className="flex shrink-0 items-center gap-3">
               <label className="flex items-center gap-1 text-xs text-muted-foreground">
-                启用
+                {$t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.19')}
                 <Switch
                   checked={t.enabled}
                   disabled={readOnly || busy !== null}
                   onCheckedChange={(v) => void patch(t.name, 'enabled', v)}
-                  aria-label={`启用 ${t.name}`}
+                  aria-label={$t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.20', t.name)}
                 />
               </label>
               <label className="flex items-center gap-1 text-xs text-muted-foreground">
-                异步
+                {$t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.21')}
                 <Switch
                   checked={t.asyncExecution ?? false}
                   disabled={readOnly || busy !== null}
                   onCheckedChange={(v) => void patch(t.name, 'asyncExecution', v)}
-                  aria-label={`${t.name} 异步执行`}
+                  aria-label={$t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.22', t.name)}
                 />
               </label>
             </div>
           </div>
         ))}
         {tools.length === 0 && (
-          <p className="px-2 py-1 text-xs text-muted-foreground">该 Worker 未返回工具列表。</p>
+          <p className="px-2 py-1 text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-tools-panel.WorkerToolsPanel.23')}</p>
         )}
       </div>
 

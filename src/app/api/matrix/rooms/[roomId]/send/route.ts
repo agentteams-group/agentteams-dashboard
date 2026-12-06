@@ -4,6 +4,7 @@ import { getMatrixHomeserver, getAccessToken } from '../../../proxy-helper';
 import { READ_AUDIENCE_KEY } from '@/lib/message-read-status';
 import { CONTROL_KEY } from '@/lib/direct-execution';
 import { GROUP_CONTROL_EVENT, isGroupControl } from '@/lib/group-execution';
+import { $t } from '@/lib/i18n';
 
 export async function PUT(
   request: NextRequest,
@@ -18,7 +19,7 @@ export async function PUT(
     const { msgtype = 'm.text', body: messageBody, format, formatted_body: formattedBody, url: mediaUrl, info, 'm.mentions': mentions, 'm.relates_to': relatesTo, 'm.new_content': newContent, 'com.agentteams.long_message': longMessage, 'com.agentteams.file_refs': fileRefs, 'com.agentteams.artifact_comment': artifactComment } = body;
 
     if (!messageBody) {
-      return NextResponse.json({ error: 'Missing message body' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.matrix.rooms.roomId.send.route.PUT.1') }, { status: 400 });
     }
 
     const control = body[CONTROL_KEY];
@@ -26,19 +27,19 @@ export async function PUT(
     if (answer !== undefined && (!answer || typeof answer !== 'object' || Array.isArray(answer)
       || typeof answer.confirmation_id !== 'string' || !answer.confirmation_id.trim()
       || typeof answer.answer !== 'string')) {
-      return NextResponse.json({ error: 'Invalid confirmation answer' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.matrix.rooms.roomId.send.route.PUT.2') }, { status: 400 });
     }
     if (control !== undefined && (!control || typeof control !== 'object'
       || !['stop', 'steer'].includes(control.action)
       || typeof control.run_id !== 'string' || !control.run_id
       || typeof control.agent_id !== 'string' || !control.agent_id)) {
-      return NextResponse.json({ error: 'Invalid execution control' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.matrix.rooms.roomId.send.route.PUT.3') }, { status: 400 });
     }
 
     const group = body[GROUP_CONTROL_EVENT];
     if (group !== undefined && (!isGroupControl(group) || control || answer || msgtype !== 'm.text'
       || typeof messageBody !== 'string' || !messageBody.trim() || mediaUrl || fileRefs || newContent || longMessage || artifactComment)) {
-      return NextResponse.json({ error: 'Invalid group execution control' }, { status: 400 });
+      return NextResponse.json({ error: $t('app.api.matrix.rooms.roomId.send.route.PUT.4') }, { status: 400 });
     }
     const txnId = group ? `agentteams_group_${group.transaction_id}` : `agentteams_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const encodedRoomId = encodeURIComponent(roomId);
@@ -141,8 +142,8 @@ export async function PUT(
     if (fileRefs) {
       messageContent['com.agentteams.file_refs'] = fileRefs;
     }
-    // 工件位置级评论（F6.2）：锚点元数据随消息携带（Stateless 安全），
-    // 消息正文同时进房间时间线（「成果沉淀对话流」）。
+    // Artifact position-level comment (F6.2): anchor metadata travels with the message (Stateless-safe),
+    // and the message body also enters the room timeline ("results accumulate in the conversation flow").
     if (artifactComment && typeof artifactComment === 'object') {
       messageContent['com.agentteams.artifact_comment'] = artifactComment;
     }
@@ -174,7 +175,7 @@ export async function PUT(
       clearTimeout(timeout);
     }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.matrix.rooms.roomId.send.route.PUT.5');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

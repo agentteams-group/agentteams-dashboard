@@ -3,12 +3,13 @@ import { TracingError } from '@/lib/tracing-error';
 import { controllerObservabilityConfig, observabilityController } from '@/lib/observability-controller';
 import { readServerIdentity } from '@/lib/server-auth';
 import { getTraceScope } from '@/lib/tracing-access';
+import { $t } from '@/lib/i18n';
 
 export const runtime = 'nodejs';
 
 export async function GET(request: NextRequest, context: { params: Promise<{ traceId: string }> }) {
   const identity = readServerIdentity(request);
-  if (!identity) return NextResponse.json({ error: '请先登录' }, { status: 401 });
+  if (!identity) return NextResponse.json({ error: $t('app.api.agentteams.traces.traceId.route.GET.1') }, { status: 401 });
   try {
     const scope = await getTraceScope(request);
     const { traceId } = await context.params;
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tra
     const result = await getTrace(traceId, scope, config);
     return NextResponse.json({ ...result, backendUrl: identity.level >= 3 ? result.backendUrl : null, langfuseUrl: identity.level >= 3 ? result.langfuseUrl : null });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof TracingError ? error.status === 404 ? 'Trace 不存在或无权访问' : error.message : 'Tracing 查询失败' },
+    return NextResponse.json({ error: error instanceof TracingError ? error.status === 404 ? $t('app.api.agentteams.traces.traceId.route.GET.2') : error.message : $t('app.api.agentteams.traces.traceId.route.GET.3') },
       { status: error instanceof TracingError ? error.status : 502 });
   }
 }

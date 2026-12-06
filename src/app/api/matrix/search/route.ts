@@ -1,14 +1,15 @@
-// GET /api/matrix/search - 房间内容全文检索（方案 v3 B-1）
+// GET /api/matrix/search - full-text search of room content (proposal v3 B-1)
 //
-// 走服务端代理而不是让浏览器直连 homeserver，和其余 matrix 路由同一条约定：
-// homeserver 允许列表校验（SEC-05）和审计留在服务端，Bearer token 只从
-// Authorization 头取，绝不接受 query 传 token。
-// filter JSON 在这里拼装，客户端只传 search_term / room_id / limit / next_batch
-// 四个白名单参数（next_batch 供翻页，原样透传上游），
-// 避免运维界面被人塞任意 filter 打到上游。room_id 缺省即不限制房间。
+// Goes through a server proxy instead of the browser hitting the homeserver directly, same convention as other matrix routes:
+// homeserver allowlist validation (SEC-05) and audit stay server-side, the Bearer token is only taken from the
+// Authorization header, and tokens via query are never accepted.
+// The filter JSON is assembled here; the client passes only the four allowlisted params search_term / room_id / limit / next_batch
+// (next_batch for paging, passed through upstream as-is),
+// to prevent the ops UI from being fed arbitrary filters hitting upstream. No room_id means no room restriction.
 import { NextRequest, NextResponse } from 'next/server';
 import { getMatrixHomeserver, getAccessToken, proxyToMatrix } from '../proxy-helper';
 import { buildRoomSearchFilter, buildSearchProxyPath } from '@/lib/matrix-search';
+import { $t } from '@/lib/i18n';
 
 const MAX_TERM_LENGTH = 256;
 
@@ -23,10 +24,10 @@ export async function GET(request: NextRequest) {
     const limitParam = Number(request.nextUrl.searchParams.get('limit') || '50');
     const limit = Number.isFinite(limitParam) ? limitParam : 50;
 
-    // search_term 必需；room_id 可选——缺它就是跨房间检索（命令面板的 message 实体）。
+    // search_term required; room_id optional: without it this is a cross-room search (command palette message entity).
     if (!term.trim()) {
       return NextResponse.json(
-        { errcode: 'M_MISSING_PARAM', error: 'search_term is required' },
+        { errcode: 'M_MISSING_PARAM', error: $t('app.api.matrix.search.route.GET.1') },
         { status: 400 },
       );
     }
@@ -37,7 +38,7 @@ export async function GET(request: NextRequest) {
       forwardBody: false,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.matrix.search.route.GET.2');
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

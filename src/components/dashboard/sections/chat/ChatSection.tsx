@@ -40,17 +40,18 @@ import { useApiTaskBoard } from '@/hooks/use-projects';
 import { isTeamAdmin } from '@/lib/team-access';
 import { AssistantRoomList } from './assistant-room-list';
 import { TeamRoomList } from './team-room-list';
+import { $t } from '@/lib/i18n';
 
 function projectionHint(label: string, err: unknown): string {
   const status = err instanceof ApiError ? err.status : undefined;
   if (status === 403 || status === 401) {
-    return `${label} 投影失败（${status}）：当前账号无权查看，相关房间不会出现在侧栏。请用管理员身份重登。`;
+    return $t('components.dashboard.sections.chat.ChatSection.projectionHint.1', label, status);
   }
   if (status === 502) {
-    return `${label} 投影失败（502）：Controller 不可达，相关房间暂未加载。`;
+    return $t('components.dashboard.sections.chat.ChatSection.projectionHint.2', label);
   }
-  const detail = err instanceof Error ? err.message : '未知错误';
-  return `${label} 投影失败：${detail}`;
+  const detail = err instanceof Error ? err.message : $t('components.dashboard.sections.chat.ChatSection.projectionHint.3');
+  return $t('components.dashboard.sections.chat.ChatSection.projectionHint.4', label, detail);
 }
 
 export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 'teams' } = {}) {
@@ -125,9 +126,9 @@ export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 't
   // badge. We don't re-sort on every keystroke — just pass the meta to
   // buildRooms and sort at the boundary.
   const roomMeta = useRoomMetaStore((s) => s.meta);
-  // Controller 项目工作流是项目群的第二来源：/sync 没采集到 m.room.name 时
-  // source_room_id 仍能补齐侧栏房间。这里始终拉取（enabled=true），同一份
-  // taskFeed 继续驱动 attention 徽标，不额外发起第二套 projects 查询。
+  // The Controller project workflow is the second source of project rooms: when /sync did not capture m.room.name,
+  // source_room_id can still fill in sidebar rooms. Always fetched here (enabled=true); the same
+  // taskFeed keeps driving the attention badge, without a second projects query.
   const taskFeed = useAssistantTaskFeed(undefined, true);
   const taskBoard = useApiTaskBoard();
   const availableRooms = useMemo(
@@ -146,13 +147,13 @@ export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 't
       for (const archived of archivedRooms.data?.rooms ?? []) {
         const existing = projected.find(room => room.id === archived.room_id);
         if (existing) existing.archived = true;
-        else projected.push({ id: archived.room_id, name: archived.name || '任务房间', type: 'project', members: [], parentTeam: archived.room_meta?.teamName, archived: true, memberCount: archived.joined_member_count });
+        else projected.push({ id: archived.room_id, name: archived.name || $t('components.dashboard.sections.chat.ChatSection.ChatSection.1'), type: 'project', members: [], parentTeam: archived.room_meta?.teamName, archived: true, memberCount: archived.joined_member_count });
       }
       // Legacy Controllers omit task rooms; /sync can also lag room names.
       // A deep link may still open a room verified by this user's membership.
       for (const id of [pendingChatRoomId, selectedRoomId]) {
         if (id && roomAccess.state === 'joined' && roomAccess.joinedRooms?.includes(id) && !projected.some(room => room.id === id)) {
-          projected.push({ id, name: roomMeta[id]?.roomName || '协作房间', type: 'unknown', members: [] });
+          projected.push({ id, name: roomMeta[id]?.roomName || $t('components.dashboard.sections.chat.ChatSection.ChatSection.2'), type: 'unknown', members: [] });
         }
       }
       return withLeaderAccess(sortRoomsByRecency(projected), roomAccess.joinedRooms, roomAccess.state)
@@ -168,7 +169,7 @@ export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 't
     : canOpenConversation(room) && (view === 'all' || isTeamViewRoom(room)))), [availableRooms, view, isTeamViewRoom]);
   const confirmations = useHitlInboxStore(state => state.confirmations);
   const attention = useMemo(() => Object.fromEntries(rooms.filter(room => room.agentRole || room.type === 'team').map(room => [room.id, attentionCounts(assistantTaskNotes(room, rooms, taskFeed.workflows, confirmations))])), [rooms, taskFeed.workflows, confirmations]);
-  const attentionPending = taskFeed.degraded || taskFeed.partialError ? '任务数据待更新' : taskFeed.loading ? '任务同步中…' : undefined;
+  const attentionPending = taskFeed.degraded || taskFeed.partialError ? $t('components.dashboard.sections.chat.ChatSection.ChatSection.3') : taskFeed.loading ? $t('components.dashboard.sections.chat.ChatSection.ChatSection.4') : undefined;
   const taskIdForRoom = useCallback((room: RoomInfo) => {
     if (room.type !== 'project' && room.type !== 'unknown') return undefined;
     const task = taskBoard.tasks.find(task => task.executionRoomId?.replace(/^room:/, '') === room.id);
@@ -290,7 +291,7 @@ export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 't
       const privateTeam = teams?.find(team => team.leaderDMRoomID === pendingChatRoomId);
       if (privateTeam && !isTeamAdmin(privateTeam, sessionUser, userId)) {
         useHitlInboxStore.getState().takePendingChatRoomId();
-        setRoomNotice('团队助手私聊仅对该团队的 Team Admin 开放。你可以在「我的团队」参与群聊。');
+        setRoomNotice($t('components.dashboard.sections.chat.ChatSection.ChatSection.5'));
         return;
       }
       const target = availableRooms.find(room => room.id === pendingChatRoomId);
@@ -327,14 +328,14 @@ export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 't
     return <ApiErrorState />;
   }
 
-  const pickerLabel = view === 'assistants' ? '切换助手' : view === 'teams' ? '切换团队' : '切换团队及任务房间';
+  const pickerLabel = view === 'assistants' ? $t('components.dashboard.sections.chat.ChatSection.ChatSection.6') : view === 'teams' ? $t('components.dashboard.sections.chat.ChatSection.ChatSection.7') : $t('components.dashboard.sections.chat.ChatSection.ChatSection.8');
   const roomSelector = (
     <Popover open={roomPicker.open} onOpenChange={roomPicker.setOpen}>
       <PopoverTrigger asChild>
         <Button variant="outline" size="sm" {...roomPicker.triggerProps} aria-label={pickerLabel} className="max-w-full gap-2 rounded-lg">
           {view === 'assistants' ? <Bot className="size-4 shrink-0" /> : <Users className="size-4 shrink-0" />}
-          <span className="min-w-0 truncate">{selectedRoom?.type === 'team' ? selectedRoom.team?.teamName || selectedRoom.parentTeam || selectedRoom.name : selectedRoom?.name || (view === 'assistants' ? '选择助手' : view === 'teams' ? '选择团队' : '选择团队及任务房间')}</span>
-          {view !== 'assistants' && selectedRoom?.teamRole && <span className="text-xs text-muted-foreground">{selectedRoom.teamRole === 'admin' ? '管理员' : '成员'}</span>}
+          <span className="min-w-0 truncate">{selectedRoom?.type === 'team' ? selectedRoom.team?.teamName || selectedRoom.parentTeam || selectedRoom.name : selectedRoom?.name || (view === 'assistants' ? $t('components.dashboard.sections.chat.ChatSection.ChatSection.9') : view === 'teams' ? $t('components.dashboard.sections.chat.ChatSection.ChatSection.10') : $t('components.dashboard.sections.chat.ChatSection.ChatSection.11'))}</span>
+          {view !== 'assistants' && selectedRoom?.teamRole && <span className="text-xs text-muted-foreground">{selectedRoom.teamRole === 'admin' ? $t('components.dashboard.sections.chat.ChatSection.ChatSection.12') : $t('components.dashboard.sections.chat.ChatSection.ChatSection.13')}</span>}
           <ChevronDown className="size-3.5 shrink-0" />
         </Button>
       </PopoverTrigger>
@@ -342,7 +343,7 @@ export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 't
         {view === 'assistants'
           ? <AssistantRoomList rooms={rooms} selectedRoomId={selectedRoomId} onSelectRoom={handleSelectRoom} />
           : view === 'teams' ? <TeamRoomList rooms={rooms} selectedRoomId={selectedRoomId} onSelectRoom={handleSelectRoom} isLoading={isLoading} attention={attention} attentionPending={attentionPending} />
-          : <ChatRoomSidebar embedded rooms={rooms} title="团队及任务房间" showInvites={false} selectedRoomId={selectedRoomId} onSelectRoom={handleSelectRoom} isLoggedIn={isLoggedIn} userId={userId} isLoading={isLoading} onCollapse={() => roomPicker.setOpen(false)} attention={attention} attentionPending={attentionPending} />}
+          : <ChatRoomSidebar embedded rooms={rooms} title={$t('components.dashboard.sections.chat.ChatSection.ChatSection.14')} showInvites={false} selectedRoomId={selectedRoomId} onSelectRoom={handleSelectRoom} isLoggedIn={isLoggedIn} userId={userId} isLoading={isLoading} onCollapse={() => roomPicker.setOpen(false)} attention={attention} attentionPending={attentionPending} />}
       </PopoverContent>
     </Popover>
   );
@@ -355,14 +356,14 @@ export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 't
         {view !== 'assistants' && <div className="workspace-content"><InviteInbox /></div>}
         {!taskCollaboration && <div className="shrink-0 px-4"><WelcomeSteps visible={isLoggedIn && availableRooms.length === 0} /></div>}
         {taskCollaboration && (
-          <nav aria-label="任务协作导航" className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2 text-sm sm:px-6">
+          <nav aria-label={$t('components.dashboard.sections.chat.ChatSection.ChatSection.15')} className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2 text-sm sm:px-6">
             <Button variant="ghost" size="sm" className="shrink-0 gap-1" onClick={() => useSectionStore.getState().setActiveSection('tasks')}>
-              <ArrowLeft className="size-4" />返回任务看板
+              <ArrowLeft className="size-4" />{$t('components.dashboard.sections.chat.ChatSection.ChatSection.16')}
             </Button>
             <span aria-hidden className="text-muted-foreground">/</span>
             <span className="min-w-0 truncate" title={taskCollaboration.taskId}>{taskBoard.tasks.find(task => task.runId === taskCollaboration.taskId)?.title || taskCollaboration.taskId}</span>
             <span aria-hidden className="text-muted-foreground">/</span>
-            <span aria-current="page">协作</span>
+            <span aria-current="page">{$t('components.dashboard.sections.chat.ChatSection.ChatSection.17')}</span>
           </nav>
         )}
         {!selectedRoom && (
@@ -379,12 +380,12 @@ export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 't
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
             <p className="flex-1">{notice.message}</p>
             <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={notice.retry}>
-              重试
+              {$t('components.dashboard.sections.chat.ChatSection.ChatSection.18')}
             </Button>
           </div>
         ))}
 
-        {roomAccess.state === 'error' && <div role="status" className="mx-4 flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground"><span className="flex-1">对话成员身份暂时无法核验，请重试。</span><Button variant="ghost" size="sm" onClick={() => { void roomAccess.refetch(); }}>重新核验</Button></div>}
+        {roomAccess.state === 'error' && <div role="status" className="mx-4 flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground"><span className="flex-1">{$t('components.dashboard.sections.chat.ChatSection.ChatSection.19')}</span><Button variant="ghost" size="sm" onClick={() => { void roomAccess.refetch(); }}>{$t('components.dashboard.sections.chat.ChatSection.ChatSection.20')}</Button></div>}
         {pendingChatRoomId && rooms.some(room => room.id === pendingChatRoomId && !canOpenConversation(room)) && <p role="status" className="mx-4 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">{LEADER_ACCESS_LABELS[rooms.find(room => room.id === pendingChatRoomId)!.access as keyof typeof LEADER_ACCESS_LABELS]}</p>}
         {roomNotice && <p role="status" className="mx-4 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">{roomNotice}</p>}
         {/* Login banner */}
@@ -393,7 +394,7 @@ export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 't
         )}
         <Dialog open={showLoginDialog} onOpenChange={setShowLoginDialog}>
           <DialogContent className="max-w-[95vw] sm:max-w-sm">
-            <DialogHeader><DialogTitle>重新连接对话</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>{$t('components.dashboard.sections.chat.ChatSection.ChatSection.21')}</DialogTitle></DialogHeader>
             <MatrixLoginForm onLoginSuccess={() => setShowLoginDialog(false)} />
           </DialogContent>
         </Dialog>

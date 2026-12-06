@@ -1,10 +1,10 @@
 'use client';
 
-// B7 worker Coding CLI 面板（#1360 消费）：
-//   · 探测 / settings 脱敏 / 哨兵 *** / 异步安装轮询 / 六场景 preset
-//   · 404 → 占位横幅（中性文案，不裸露上游变更编号）
-//   · 502 容器不可达 / 503 非 embedded → 错误横幅
-//   · 403 写拒绝 → 整面板只读
+// B7 worker Coding CLI panel (consumes #1360):
+//   · probe / settings redaction / sentinel *** / async install polling / six scenario presets
+//   · 404 → placeholder banner (neutral wording, no upstream change numbers exposed)
+//   · 502 container unreachable / 503 not embedded → error banner
+//   · 403 write rejected → whole panel read-only
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Check, Loader2, RefreshCw } from 'lucide-react';
@@ -37,6 +37,7 @@ import {
 } from '@/lib/coding-cli-presets';
 import type { WorkerRuntime } from '@/lib/agentteams-api';
 import { WorkerQwenCodeBridgeCard } from './worker-qwen-code-bridge-card';
+import { $t } from '@/lib/i18n';
 
 type LoadState = 'loading' | 'ready' | 'unavailable' | 'error';
 
@@ -51,8 +52,8 @@ const POLL_MS = 1500;
 const POLL_MAX_MS = 5 * 60 * 1000;
 
 function httpDetail(status: number, body: { error?: string; message?: string } | null): string {
-  if (status === 503) return '当前部署模式不支持容器内安装与配置（embedded 才可执行）';
-  if (status === 502) return '无法在该 Worker 容器内执行管理命令';
+  if (status === 503) return $t('components.dashboard.sections.workers.worker-coding-cli-panel.httpDetail.1');
+  if (status === 502) return $t('components.dashboard.sections.workers.worker-coding-cli-panel.httpDetail.2');
   if (typeof body?.message === 'string' && body.message) return body.message;
   if (typeof body?.error === 'string' && body.error) return body.error;
   return `HTTP ${status}`;
@@ -97,7 +98,7 @@ function normalizeProbe(body: unknown): CodingCliProbeItem[] {
       }
     }
   }
-  // 白名单重映射：未知 CLI id 静默丢弃，面板只展示 qwen-code / opencode / qoder。
+  // Whitelist remap: unknown CLI ids are silently dropped; the panel shows only qwen-code / opencode / qoder.
   return CODING_CLI_IDS.map((id) => {
     const found = byId.get(id);
     return {
@@ -119,7 +120,7 @@ function getModelName(settings: SettingsObject): string {
   return '';
 }
 
-/** QwenCode 顶层 voiceModel（语音/转写模型）；非字符串一律视为未设置。 */
+/** QwenCode top-level voiceModel (voice/transcription model); any non-string counts as unset. */
 function getVoiceModel(settings: SettingsObject): string {
   const value = settings.voiceModel;
   return typeof value === 'string' ? value : '';
@@ -129,7 +130,7 @@ function collectRedacted(
   obj: SettingsObject,
   path: string[] = [],
 ): Array<{ path: string[]; has_value: boolean }> {
-  // 只递归普通对象；数组内脱敏键走 JSON 补丁区。
+  // Recurse only into plain objects; redacted keys inside arrays go to the JSON patch area.
   const out: Array<{ path: string[]; has_value: boolean }> = [];
   for (const [key, value] of Object.entries(obj)) {
     const next = [...path, key];
@@ -201,11 +202,11 @@ export function WorkerCodingCliPanel({
   onChanged,
 }: {
   workerName: string;
-  /** Worker 运行时：QwenCode 卡的「QwenPaw × QwenCode 桥」仅 qwenpaw 渲染。 */
+  /** Worker runtime: the "QwenPaw × QwenCode bridge" on the QwenCode card renders only for qwenpaw. */
   runtime?: WorkerRuntime;
-  /** 模型别名候选（与 Worker 模型编辑同源；空 = 纯自由输入）。 */
+  /** Model alias candidates (same source as Worker model editing; empty = pure free input). */
   modelAliases?: readonly string[];
-  /** 桥模块安装/更新成功后通知父级（抽屉刷新详情）。 */
+  /** Notify the parent after the bridge module is installed/updated (drawer refreshes details). */
   onChanged?: () => void;
 }) {
   const [state, setState] = useState<LoadState>('loading');
@@ -265,7 +266,7 @@ export function WorkerCodingCliPanel({
     } catch (err) {
       if (cancelledRef.current) return;
       setState('error');
-      setLoadError(err instanceof Error ? err.message : '网络错误');
+      setLoadError(err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.1'));
     }
   }, [base]);
 
@@ -294,7 +295,7 @@ export function WorkerCodingCliPanel({
         if (res.status === 403) {
           setReadOnly(true);
           setSettingsOpen(false);
-          setMsg({ kind: 'err', text: '当前角色仅可查看，不能修改编码 CLI' });
+          setMsg({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.2') });
           return;
         }
         if (!res.ok) {
@@ -318,7 +319,7 @@ export function WorkerCodingCliPanel({
       } catch (err) {
         if (cancelledRef.current || reqId !== settingsReqRef.current) return;
         setSettingsOpen(false);
-        setMsg({ kind: 'err', text: err instanceof Error ? err.message : '加载 settings 失败' });
+        setMsg({ kind: 'err', text: err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.3') });
       }
     },
     [base],
@@ -330,9 +331,9 @@ export function WorkerCodingCliPanel({
     if (modelName !== getModelName(settings)) {
       assignPath(diff, ['model', 'name'], modelName);
     }
-    // QwenCode 语音模型（顶层 voiceModel）：留空且从未设置过 → 不写盘（文件里
-    // 不出现该键）；已有值清空 → 空串=清除覆盖（controller settings PUT 只做
-    // 深合并、没有删键语义，与插件 16.142 同口径）。
+    // QwenCode voice model (top-level voiceModel): blank and never set → do not write to disk (the key
+    // does not appear in the file); clearing an existing value → empty string = clear the override (controller settings PUT only
+    // deep-merges and has no key deletion semantics, same as plugin 16.142).
     if (selected === 'qwen-code') {
       const currentVoice = getVoiceModel(settings);
       if (voiceModel.trim() === '') {
@@ -353,15 +354,15 @@ export function WorkerCodingCliPanel({
       try {
         parsed = JSON.parse(patchText) as unknown;
       } catch {
-        setMsg({ kind: 'err', text: '补丁不是合法 JSON' });
+        setMsg({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.4') });
         return;
       }
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        setMsg({ kind: 'err', text: '补丁须为 JSON 对象' });
+        setMsg({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.5') });
         return;
       }
       if (hasRedactedPlaceholder(parsed as SettingsObject)) {
-        setMsg({ kind: 'err', text: '补丁不能包含脱敏占位，请填写真实密钥或留空由密钥栏保留' });
+        setMsg({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.6') });
         return;
       }
       mergePatch(diff, parsed as SettingsObject);
@@ -377,17 +378,17 @@ export function WorkerCodingCliPanel({
       });
       if (res.status === 403) {
         setReadOnly(true);
-        setMsg({ kind: 'err', text: '当前角色仅可查看，不能修改编码 CLI' });
+        setMsg({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.7') });
         return;
       }
       if (!res.ok) {
         setMsg({ kind: 'err', text: await readError(res) });
         return;
       }
-      setMsg({ kind: 'ok', text: '已保存' });
+      setMsg({ kind: 'ok', text: $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.8') });
       await loadSettings(selected);
     } catch (err) {
-      setMsg({ kind: 'err', text: err instanceof Error ? err.message : '保存失败' });
+      setMsg({ kind: 'err', text: err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.9') });
     } finally {
       setBusy(false);
     }
@@ -411,7 +412,7 @@ export function WorkerCodingCliPanel({
           if (cancelledRef.current) return 'stop';
           const state = task.state ?? task.status;
           if (state === 'done') {
-            setMsg({ kind: 'ok', text: `${CLI_LABEL[cli]} 任务完成` });
+            setMsg({ kind: 'ok', text: $t('components.dashboard.sections.workers.worker-coding-cli-panel.tick.1', CLI_LABEL[cli]) });
             await load();
             return 'stop';
           }
@@ -421,15 +422,15 @@ export function WorkerCodingCliPanel({
               typeof stderr === 'string' && stderr
                 ? stderr
                 : typeof task.exit_code === 'number'
-                  ? `退出码 ${task.exit_code}`
-                  : '安装失败';
+                  ? $t('components.dashboard.sections.workers.worker-coding-cli-panel.tick.2', task.exit_code)
+                  : $t('components.dashboard.sections.workers.worker-coding-cli-panel.tick.3');
             setMsg({ kind: 'err', text: extra });
             return 'stop';
           }
           return 'continue';
         } catch (err) {
           if (cancelledRef.current) return 'stop';
-          setMsg({ kind: 'err', text: err instanceof Error ? err.message : '查询任务失败' });
+          setMsg({ kind: 'err', text: err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-coding-cli-panel.tick.4') });
           return 'stop';
         }
       };
@@ -449,7 +450,7 @@ export function WorkerCodingCliPanel({
             if (Date.now() - started > POLL_MAX_MS) {
               stopPoll();
               setBusy(false);
-              setMsg({ kind: 'err', text: '安装仍在进行，请稍后刷新' });
+              setMsg({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-coding-cli-panel.schedule.1') });
               return;
             }
             const result = await tick();
@@ -484,12 +485,12 @@ export function WorkerCodingCliPanel({
         if (res.status === 403) {
           setReadOnly(true);
           setBusy(false);
-          setMsg({ kind: 'err', text: '当前角色仅可查看，不能修改编码 CLI' });
+          setMsg({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.10') });
           return;
         }
         if (res.status === 409) {
           setBusy(false);
-          setMsg({ kind: 'err', text: '该 CLI 已有安装任务进行中' });
+          setMsg({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.11') });
           return;
         }
         if (res.status !== 202) {
@@ -500,13 +501,13 @@ export function WorkerCodingCliPanel({
         const accepted = (await res.json()) as { task_id?: string };
         if (!accepted.task_id) {
           setBusy(false);
-          setMsg({ kind: 'err', text: '安装请求未返回任务 ID' });
+          setMsg({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.12') });
           return;
         }
         await pollTask(cli, accepted.task_id);
       } catch (err) {
         setBusy(false);
-        setMsg({ kind: 'err', text: err instanceof Error ? err.message : '安装请求失败' });
+        setMsg({ kind: 'err', text: err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.13') });
       }
     },
     [base, busy, pollTask, readOnly, versionTag],
@@ -519,7 +520,7 @@ export function WorkerCodingCliPanel({
       if (Object.keys(patch).length === 0) {
         setAppliedPreset(preset.id);
         setSuggestion(preset);
-        setMsg({ kind: 'ok', text: `已套用 ${localizedText(preset.name)}` });
+        setMsg({ kind: 'ok', text: $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.14', localizedText(preset.name)) });
         return;
       }
       setBusy(true);
@@ -532,7 +533,7 @@ export function WorkerCodingCliPanel({
         });
         if (res.status === 403) {
           setReadOnly(true);
-          setMsg({ kind: 'err', text: '当前角色仅可查看，不能修改编码 CLI' });
+          setMsg({ kind: 'err', text: $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.15') });
           return;
         }
         if (!res.ok) {
@@ -541,10 +542,10 @@ export function WorkerCodingCliPanel({
         }
         setAppliedPreset(preset.id);
         setSuggestion(preset);
-        setMsg({ kind: 'ok', text: `已套用 ${localizedText(preset.name)}` });
+        setMsg({ kind: 'ok', text: $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.16', localizedText(preset.name)) });
         if (settingsOpen) await loadSettings(selected);
       } catch (err) {
-        setMsg({ kind: 'err', text: err instanceof Error ? err.message : '套用模板失败' });
+        setMsg({ kind: 'err', text: err instanceof Error ? err.message : $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.17') });
       } finally {
         setBusy(false);
       }
@@ -556,7 +557,7 @@ export function WorkerCodingCliPanel({
     return (
       <div className="flex items-center gap-2 pt-2 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        编码 CLI 加载中…
+        {$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.18')}
       </div>
     );
   }
@@ -565,7 +566,7 @@ export function WorkerCodingCliPanel({
     return (
       <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
         <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span>该 Worker 的编码 CLI 管理暂不可用，升级 AgentTeams 后自动生效。</span>
+        <span>{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.19')}</span>
       </div>
     );
   }
@@ -574,10 +575,10 @@ export function WorkerCodingCliPanel({
     return (
       <div className="flex items-center gap-2 rounded-md border border-red-300 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
         <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="flex-1">加载失败：{loadError}</span>
+        <span className="flex-1">{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.20', loadError)}</span>
         <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void load()}>
           <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-          重试
+          {$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.21')}
         </Button>
       </div>
     );
@@ -589,15 +590,15 @@ export function WorkerCodingCliPanel({
   return (
     <div className="space-y-2 pt-2">
       <div className="flex items-center justify-between">
-        <p className="text-muted-foreground">编码 CLI（探测 / 安装 / 配置）</p>
+        <p className="text-muted-foreground">{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.22')}</p>
         <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void load()}>
           <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-          刷新
+          {$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.23')}
         </Button>
       </div>
 
       {readOnly && (
-        <p className="text-xs text-amber-700 dark:text-amber-300">当前角色仅可查看，不能修改编码 CLI。</p>
+        <p className="text-xs text-amber-700 dark:text-amber-300">{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.24')}</p>
       )}
 
       <div className="space-y-1.5">
@@ -612,7 +613,7 @@ export function WorkerCodingCliPanel({
               <button
                 type="button"
                 className="font-mono text-xs"
-                aria-label={`选择 ${CLI_LABEL[cli.id]}`}
+                aria-label={$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.25', CLI_LABEL[cli.id])}
                 aria-pressed={selected === cli.id}
                 onClick={() => {
                   settingsReqRef.current += 1;
@@ -625,16 +626,16 @@ export function WorkerCodingCliPanel({
                 {CLI_LABEL[cli.id]}
               </button>
               <Badge variant="secondary" className="h-4 px-1 text-xs">
-                {cli.installed ? cli.version || '已安装' : '未安装'}
+                {cli.installed ? cli.version || $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.26') : $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.27')}
               </Badge>
               {cli.auth_configured && (
                 <Badge variant="secondary" className="h-4 px-1 text-xs">
-                  鉴权已配置
+                  {$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.28')}
                 </Badge>
               )}
               {cli.auth_configured && !cli.installed && (
                 <span className="text-xs text-amber-700 dark:text-amber-300">
-                  容器重建后需重新安装；已保存的鉴权可保留
+                  {$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.29')}
                 </span>
               )}
               <span className="ml-auto flex items-center gap-1">
@@ -645,20 +646,20 @@ export function WorkerCodingCliPanel({
                       size="sm"
                       className="h-6 px-2 text-xs"
                       disabled={busy || readOnly}
-                      aria-label={`编辑 ${CLI_LABEL[cli.id]} 配置`}
+                      aria-label={$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.30', CLI_LABEL[cli.id])}
                       onClick={() => void loadSettings(cli.id)}
                     >
-                      编辑配置
+                      {$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.31')}
                     </Button>
                     <Button
                       variant="ghost"
                       size="sm"
                       className="h-6 px-2 text-xs"
                       disabled={busy || readOnly}
-                      aria-label={`卸载 ${CLI_LABEL[cli.id]}`}
+                      aria-label={$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.32', CLI_LABEL[cli.id])}
                       onClick={() => setUninstallTarget(cli.id)}
                     >
-                      卸载
+                      {$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.33')}
                     </Button>
                   </>
                 ) : (
@@ -667,10 +668,10 @@ export function WorkerCodingCliPanel({
                     size="sm"
                     className="h-6 px-2 text-xs"
                     disabled={busy || readOnly}
-                    aria-label={`安装 ${CLI_LABEL[cli.id]}`}
+                    aria-label={$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.34', CLI_LABEL[cli.id])}
                     onClick={() => void runInstall(cli.id, 'install')}
                   >
-                    安装
+                    {$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.35')}
                   </Button>
                 )}
               </span>
@@ -680,17 +681,17 @@ export function WorkerCodingCliPanel({
       </div>
 
       <div className="flex items-center gap-2">
-        <span className="text-xs text-muted-foreground">安装版本（可选）</span>
+        <span className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.36')}</span>
         <Input
           value={versionTag}
           onChange={(e) => setVersionTag(e.target.value)}
           className="h-7 max-w-[10rem] text-xs"
-          placeholder="默认 latest"
+          placeholder={$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.37')}
           disabled={readOnly}
         />
       </div>
 
-      {/* QwenCode 卡展开后、settings 之前：QwenPaw × QwenCode 桥安装/更新 */}
+      {/* After the QwenCode card is expanded, before settings: QwenPaw × QwenCode bridge install/update */}
       {selected === 'qwen-code' && (
         <WorkerQwenCodeBridgeCard
           workerName={workerName}
@@ -700,41 +701,41 @@ export function WorkerCodingCliPanel({
       )}
 
       {settingsOpen && !settings && (
-        <p className="text-xs text-muted-foreground">加载 settings…</p>
+        <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.38')}</p>
       )}
 
       {settingsOpen && settings && (
         <div className="space-y-1.5 rounded-md border border-border/60 p-2">
           <p className="text-xs text-muted-foreground">{CLI_LABEL[selected]} settings</p>
           <label className="block text-xs text-muted-foreground">
-            模型名
+            {$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.39')}
             <Combobox
               value={modelName}
               options={modelAliases}
               onChange={setModelName}
-              placeholder="选择或输入模型别名"
-              ariaLabel="模型名"
+              placeholder={$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.40')}
+              ariaLabel={$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.41')}
               className="mt-0.5"
               disabled={readOnly}
             />
           </label>
-          {/* 语音（Voice）：QwenCode 独有的顶层 voiceModel（对齐插件 16.142）。
-           * 独立分组卡，不与模型/密钥混排；触控目标 h-11（44px），窄屏
-           * min-w-0 + w-full 不横溢，深浅色走主题 token。 */}
+          {/* Voice: QwenCode-only top-level voiceModel (matches plugin 16.142).
+           * Separate group card, not mixed with model/key; touch target h-11 (44px), narrow screens
+           * min-w-0 + w-full without horizontal overflow, light/dark via theme tokens. */}
           {selected === 'qwen-code' && (
             <div className="min-w-0 space-y-1 rounded-md border border-border/60 bg-muted/20 p-2">
-              <p className="text-xs font-medium">语音（Voice）</p>
+              <p className="text-xs font-medium">{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.42')}</p>
               <p className="text-xs text-muted-foreground">
-                QwenCode 语音/转写模型（写入顶层 voiceModel）；留空=使用 CLI 默认，从未设置过则不写盘。
+                {$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.43')}
               </p>
               <label className="block min-w-0 text-xs text-muted-foreground">
-                语音模型 / Voice model
+                {$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.44')}
                 <Input
                   value={voiceModel}
                   onChange={(e) => setVoiceModel(e.target.value)}
                   className="mt-0.5 h-11 w-full min-w-0 text-sm"
-                  placeholder="留空使用 CLI 默认"
-                  aria-label="语音模型"
+                  placeholder={$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.45')}
+                  aria-label={$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.46')}
                   disabled={readOnly}
                 />
               </label>
@@ -745,27 +746,27 @@ export function WorkerCodingCliPanel({
             return (
               <label key={key} className="block text-xs text-muted-foreground">
                 {key}
-                {field.has_value ? '（已保存，留空保留）' : ''}
+                {field.has_value ? $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.47') : ''}
                 <Input
                   type="password"
                   value={secrets[key] ?? ''}
                   onChange={(e) => setSecrets((prev) => ({ ...prev, [key]: e.target.value }))}
                   className="mt-0.5 h-7 text-xs"
-                  placeholder={field.has_value ? '已保存' : ''}
+                  placeholder={field.has_value ? $t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.48') : ''}
                   disabled={readOnly}
                 />
               </label>
             );
           })}
-          <p className="text-xs text-muted-foreground">当前配置（只读）</p>
+          <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.49')}</p>
           <pre
             className="max-h-40 overflow-auto rounded bg-muted/40 p-2 font-mono text-xs"
-            aria-label="当前配置只读预览"
+            aria-label={$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.50')}
           >
             {previewJson(settings)}
           </pre>
           <label className="block text-xs text-muted-foreground">
-            可选 JSON 补丁（同键以补丁为准）
+            {$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.51')}
             <Textarea
               value={jsonPatch}
               onChange={(e) => setJsonPatch(e.target.value)}
@@ -780,17 +781,17 @@ export function WorkerCodingCliPanel({
             disabled={busy || readOnly}
             onClick={() => void saveSettings()}
           >
-            保存配置
+            {$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.52')}
           </Button>
         </div>
       )}
 
       <div className="space-y-1">
         <p className="text-xs text-muted-foreground">
-          场景模板（只写模型名，工具链/MCP 需确认）· 当前 CLI：{CLI_LABEL[selected]}
+          {$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.53', CLI_LABEL[selected])}
         </p>
         {!selectedInstalled && (
-          <p className="text-xs text-muted-foreground">先安装当前 CLI，再套用场景模板</p>
+          <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.54')}</p>
         )}
         <div className="flex flex-wrap gap-1">
           {CODING_CLI_PRESETS.map((preset) => (
@@ -810,25 +811,25 @@ export function WorkerCodingCliPanel({
 
       {suggestion && (
         <div className="space-y-1 rounded-md border border-border/60 p-2 text-xs">
-          <p className="text-muted-foreground">建议清单（需人工确认，未写入 Worker CR）</p>
+          <p className="text-muted-foreground">{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.55')}</p>
           {suggestion.toolchain.shared_volume && (
-            <p>共享卷：{suggestion.toolchain.shared_volume}</p>
+            <p>{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.56', suggestion.toolchain.shared_volume)}</p>
           )}
           {suggestion.toolchain.install && (
-            <p>工具链：{localizedText(suggestion.toolchain.install)}</p>
+            <p>{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.57', localizedText(suggestion.toolchain.install))}</p>
           )}
           {suggestion.toolchain.env && Object.keys(suggestion.toolchain.env).length > 0 && (
-            <p>环境变量：{Object.keys(suggestion.toolchain.env).join(', ')}</p>
+            <p>{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.58', Object.keys(suggestion.toolchain.env).join(', '))}</p>
           )}
           {suggestion.toolchain.note && (
-            <p>工具链说明：{localizedText(suggestion.toolchain.note)}</p>
+            <p>{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.59', localizedText(suggestion.toolchain.note))}</p>
           )}
           {suggestion.mcp.suggested.length > 0 && (
-            <p>MCP：{suggestion.mcp.suggested.join('；')}</p>
+            <p>{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.61', suggestion.mcp.suggested.join($t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.60')))}</p>
           )}
-          {suggestion.artifacts?.note && <p>产物：{suggestion.artifacts.note}</p>}
+          {suggestion.artifacts?.note && <p>{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.62', suggestion.artifacts.note)}</p>}
           {suggestion.arch_note && (
-            <p>架构注意：{localizedText(suggestion.arch_note)}</p>
+            <p>{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.63', localizedText(suggestion.arch_note))}</p>
           )}
         </div>
       )}
@@ -858,13 +859,13 @@ export function WorkerCodingCliPanel({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>确认卸载</AlertDialogTitle>
+            <AlertDialogTitle>{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.64')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {`将从该 Worker 容器卸载 ${uninstallTarget ? CLI_LABEL[uninstallTarget] : ''}。安装状态会丢失，已保存的鉴权可保留。`}
+              {$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.65', uninstallTarget ? CLI_LABEL[uninstallTarget] : '')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>取消</AlertDialogCancel>
+            <AlertDialogCancel disabled={busy}>{$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.66')}</AlertDialogCancel>
             <AlertDialogAction
               disabled={busy}
               onClick={() => {
@@ -874,7 +875,7 @@ export function WorkerCodingCliPanel({
                 void runInstall(cli, 'uninstall');
               }}
             >
-              确认卸载
+              {$t('components.dashboard.sections.workers.worker-coding-cli-panel.WorkerCodingCliPanel.67')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

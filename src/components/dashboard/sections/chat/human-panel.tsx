@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useHumans } from '@/hooks/use-agentteams-humans';
 import { CopyButton } from '@/components/dashboard/copy-button';
 import { getAvatarColor } from './format';
+import { $t } from '@/lib/i18n';
 
 export function HumanPanel() {
   const { data: humans, isLoading } = useHumans();
@@ -58,7 +59,7 @@ export function HumanPanel() {
                 {human.rooms && human.rooms.length > 0 && (
                   <div className="mt-2">
                     <p className="text-xs text-muted-foreground mb-1">
-                      所在房间 ({human.rooms.length})
+                      {$t('components.dashboard.sections.chat.human-panel.HumanPanel.1', human.rooms.length)}
                     </p>
                     <div className="flex flex-wrap gap-1">
                       {human.rooms.slice(0, 2).map((roomId) => (
@@ -82,7 +83,7 @@ export function HumanPanel() {
         <Card className="glass-card">
           <CardContent className="p-6 text-center">
             <UserCheck className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-            <p className="text-xs text-muted-foreground">暂无人类用户</p>
+            <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.chat.human-panel.HumanPanel.2')}</p>
           </CardContent>
         </Card>
       )}

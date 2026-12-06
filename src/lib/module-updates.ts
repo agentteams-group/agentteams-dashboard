@@ -9,6 +9,7 @@
 // bundle module is the index `pluginId`, not the index module key.
 
 import { compareSemver } from './version';
+import { $t } from '@/lib/i18n';
 
 export interface MillforgeArtifact {
   name: string;
@@ -130,18 +131,18 @@ export function moduleUpdateState(
 /** Current-version label for a row; empty when the module is absent. */
 export function installedVersionsLabel(versions: string[] | null | undefined): string {
   const unique = Array.from(new Set((versions ?? []).filter((version) => version.trim().length > 0)));
-  return unique.length > 0 ? unique.join(' / ') : '未安装';
+  return unique.length > 0 ? unique.join(' / ') : $t('lib.module-updates.installedVersionsLabel.1');
 }
 
 /** One selectable index version (version dropdown). */
 export interface ModuleVersionOption {
   value: string;
   disabled: boolean;
-  /** current = already installed；unavailable = 缺可安装的 zip 制品/校验和. */
+  /** current = already installed; unavailable = no installable zip artifact/checksum. */
   reason: 'current' | 'unavailable' | null;
 }
 
-/** 版本条目是否有可安装制品（安装 payload 需要 .zip + sha256）。 */
+/** Whether a version entry has an installable artifact (the install payload needs .zip + sha256). */
 function installableVersion(version: MillforgeVersion | null | undefined): boolean {
   return (version?.artifacts ?? []).some(
     (artifact) => !!artifact?.sha256 && !!artifact?.name?.endsWith('.zip'),

@@ -1,48 +1,48 @@
 import type { MatrixEvent } from '@/lib/matrix-api';
 
 /**
- * 房间内容检索（方案 v3 B-1）的纯逻辑层。
+ * Pure logic layer for room content search (plan v3 B-1).
  *
- * 为什么单独成文件：Matrix 的 `/rooms/{id}/messages?filter=` 走的是 RoomEventFilter，
- * 只能按 type / sender / limit 筛，**不支持文本匹配**——早期方案里写的「messages 加
- * filter 参数」做不出「搜到上周那条消息」。全文检索只有 `/_matrix/client/v3/search`
- * 一条路，而 Synapse 的搜索索引可被运营者关掉（`search_indexing_enabled`），关掉后
- * 返回错误码而不是空结果。所以这里同时负责：构造 filter、解析两种历史响应形状、
- * 判定「服务端不支持检索」并退回本地已加载消息的匹配。
+ * Why a separate file: Matrix `/rooms/{id}/messages?filter=` uses RoomEventFilter, which
+ * can only filter by type / sender / limit and **does not support text matching** — the early plan's "add a
+ * filter param to messages" cannot deliver "find that message from last week". The only full-text route is
+ * `/_matrix/client/v3/search`, and operators can disable Synapse's search index (`search_indexing_enabled`), after which
+ * it returns an error code rather than empty results. So this file handles: building the filter, parsing the two historical response shapes,
+ * and detecting "server doesn't support search" to fall back to matching locally loaded messages.
  */
 
-/** 单条命中：事件本体 + 服务端给的相关度（本地降级结果没有 rank）。 */
+/** A single hit: the event itself + server-provided relevance (local fallback results have no rank). */
 export interface RoomSearchHit {
   event: MatrixEvent;
   rank?: number;
 }
 
-/** 一次检索的结果；`nextBatch` 为空表示没有更多分页。 */
+/** Result of one search; empty `nextBatch` means no more pages. */
 export interface RoomSearchResult {
   hits: RoomSearchHit[];
   nextBatch?: string;
-  /** 服务端报告的总命中数，用于「3/17」计数；拿不到时为 undefined。 */
+  /** Total hit count reported by the server, used for the "3/17" counter; undefined when unavailable. */
   totalHits?: number;
-  /** true = 这个 homeserver 没有可用的全文检索，调用方应显示降级提示。 */
+  /** true = this homeserver has no usable full-text search; the caller should show a degradation notice. */
   unsupported: boolean;
-  /** 降级原因文案（服务端返回的 error 字段），仅 unsupported 时有值。 */
+  /** Degradation reason text (the server's error field), set only when unsupported. */
   reason?: string;
 }
 
 const SEARCHABLE_TYPES = ['m.room.message'];
 
 /**
- * 构造 `search` 的 filter JSON 字符串。
+ * Builds the filter JSON string for `search`.
  *
- * 同时写两份是刻意的：`category` + `filter` 是 Client-Server 早期形状（Synapse 一直
- * 在收），`room_events` 是 1.2 之后搜索 API 推荐的形状；只写一份会在另一类服务端上
- * 退化成「全库搜」。房间范围靠 `filter.rooms`，RoomEventFilter 认这个字段。
+ * Writing both is deliberate: `category` + `filter` is the early Client-Server shape (Synapse has always
+ * accepted it), `room_events` is the shape recommended by the search API since 1.2; writing only one would degrade
+ * into "search everything" on the other kind of server. Room scope relies on `filter.rooms`, which RoomEventFilter recognizes.
  *
- * @param roomId 具体房间；传 null = 不限房间（跨房间检索，命令面板的 `message` 实体用）。
+ * @param roomId a specific room; null = no room restriction (cross-room search, used by the command palette's `message` entity).
  */
 export function buildRoomSearchFilter(roomId: string | null, term: string, limit = 50): string {
   const clamped = Math.max(1, Math.min(100, Math.floor(limit)));
-  // 不限房间时不能拼 `rooms: []`：空数组在 Synapse 上是「不匹配任何房间」，而不是「无限制」。
+  // With no room restriction we must not add `rooms: []`: on Synapse an empty array means "match no room", not "unlimited".
   const roomScope = roomId ? { rooms: [roomId] } : {};
   return JSON.stringify({
     search_terms: [term],
@@ -62,7 +62,7 @@ export function buildRoomSearchFilter(roomId: string | null, term: string, limit
   });
 }
 
-/** 服务端错误码里表示「检索能力不可用」的那些——不是没搜到，是搜不了。 */
+/** Server error codes that mean "search capability unavailable" — not "nothing found" but "cannot search". */
 const UNSUPPORTED_ERRCODES = new Set([
   'M_SEARCH_DISABLED',
   'M_UNRECOGNIZED',
@@ -76,7 +76,7 @@ function errcodeOf(body: unknown): string | undefined {
   return typeof code === 'string' ? code : undefined;
 }
 
-/** 上游 `error` 文案（如 Synapse 的 "Searching is not enabled"），降级提示直接引它。 */
+/** Upstream `error` text (e.g. Synapse's "Searching is not enabled"), quoted directly in the degradation notice. */
 export function searchErrorMessage(body: unknown): string | undefined {
   if (!body || typeof body !== 'object') return undefined;
   const text = (body as { error?: unknown }).error;
@@ -84,9 +84,9 @@ export function searchErrorMessage(body: unknown): string | undefined {
 }
 
 /**
- * 判定这次失败是「服务端不支持内容检索」而非「没搜到」或「凭据/网络问题」。
- * 404 = 路由不存在（非 Synapse 的实现或被网关屏蔽）；400/405 带上述错误码时同样算。
- * 401/403/5xx 不算 unsupported：那是登录或上游故障，要照常报错，不能伪装成降级。
+ * Decides whether this failure is "server doesn't support content search" rather than "nothing found" or a "credential/network problem".
+ * 404 = route doesn't exist (non-Synapse implementation or blocked by a gateway); 400/405 with the above error codes also count.
+ * 401/403/5xx don't count as unsupported: those are login or upstream failures that must be reported as errors, not disguised as degradation.
  */
 export function detectSearchUnsupported(status: number, body: unknown): boolean {
   if (status === 404) return true;
@@ -104,7 +104,7 @@ function toHits(raw: unknown): RoomSearchHit[] {
   if (!Array.isArray(raw)) return [];
   const out: RoomSearchHit[] = [];
   for (const item of raw as RawSearchHit[]) {
-    // 没有 event_id 的条目不能用来定位气泡，直接丢弃而不是渲染成空行。
+    // Entries without event_id can't be used to locate a bubble; drop them rather than render empty rows.
     if (!item?.event?.event_id) continue;
     out.push({ event: item.event, rank: typeof item.rank === 'number' ? item.rank : undefined });
   }
@@ -112,10 +112,10 @@ function toHits(raw: unknown): RoomSearchHit[] {
 }
 
 /**
- * 解析 `/search` 响应。两种形状都吃：
- * - 早期：`results.results`
+ * Parses a `/search` response. Accepts both shapes:
+ * - early: `results.results`
  * - 1.2+：`results.room_events.results`
- * 拿不到数组时按空结果处理，但 `unsupported` 留给调用方按 HTTP 状态判定。
+ * No array available is treated as an empty result, but `unsupported` is left for the caller to decide by HTTP status.
  */
 export function parseRoomSearchResponse(body: unknown): RoomSearchResult {
   const results = (body as { results?: Record<string, unknown> } | null)?.results;
@@ -140,7 +140,7 @@ export function parseRoomSearchResponse(body: unknown): RoomSearchResult {
   };
 }
 
-/** 组装带检索参数的代理路径；只白名单 `filter` 与 `next_batch` 两个上游参数。 */
+/** Builds the proxy path with search params; whitelists only the `filter` and `next_batch` upstream params. */
 export function buildSearchProxyPath(filter: string, nextBatch?: string): string {
   const params = new URLSearchParams({ filter });
   if (nextBatch) params.set('next_batch', nextBatch);
@@ -148,8 +148,8 @@ export function buildSearchProxyPath(filter: string, nextBatch?: string): string
 }
 
 /**
- * 取一条消息的纯文本正文，用于搜索结果的片段与本地降级匹配。
- * `formatted_body` 是 HTML，拿来做子串匹配会把标签也算进去，所以只取 `body`。
+ * Gets a message's plain-text body, used for search result snippets and local fallback matching.
+ * `formatted_body` is HTML and substring matching on it would count tags too, so only `body` is used.
  */
 export function searchableBody(event: MatrixEvent): string {
   const content = event.content ?? {};
@@ -159,8 +159,8 @@ export function searchableBody(event: MatrixEvent): string {
 }
 
 /**
- * 本地降级检索：服务端没有全文索引时，在当前会话已加载的消息里找。
- * 覆盖范围只有已加载窗口，所以调用方必须同时标注「仅搜索已加载消息」。
+ * Local fallback search: when the server has no full-text index, search messages already loaded in the current chat.
+ * Coverage is only the loaded window, so the caller must also label it "searching loaded messages only".
  */
 export function searchInLoadedMessages(events: MatrixEvent[], term: string): RoomSearchHit[] {
   const needle = term.trim().toLowerCase();
@@ -174,8 +174,8 @@ export function searchInLoadedMessages(events: MatrixEvent[], term: string): Roo
 }
 
 /**
- * 命中片段：以第一个命中词为中心截一段，前后各留 padding 让上下文可读。
- * 返回 [前缀, 命中, 后缀]，UI 侧只给中间那段套 <mark>，避免在渲染层再解析一次字符串。
+ * Hit snippet: cuts a segment centered on the first matched term, with padding on both sides for readable context.
+ * Returns [prefix, match, suffix]; the UI wraps only the middle in <mark>, avoiding re-parsing the string in the render layer.
  */
 export function highlightSnippet(
   text: string,

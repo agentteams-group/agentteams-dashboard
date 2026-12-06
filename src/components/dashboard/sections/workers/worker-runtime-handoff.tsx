@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { apiUrl, extractErrorDetail } from '@/lib/api-base';
 import { CREATABLE_WORKER_RUNTIMES } from '@/lib/runtime-options';
 import { runtimeLabel } from '@/lib/runtime-labels';
+import { $t } from '@/lib/i18n';
 
 interface Handoff {
   id: string;
@@ -24,20 +25,20 @@ interface Snapshot {
 }
 
 const phases: Record<string, string> = {
-  preflight: '预检中', draining: '停止领取新工作', checkpointed: '已保存检查点',
-  stopping: '正在停止旧实例', stopped: '已确认旧实例停止', creating: '正在创建目标实例',
-  recovering: '等待新实例就绪', completed: '运行时已切换',
+  get preflight() { return $t('components.dashboard.sections.workers.worker-runtime-handoff.phases.1'); }, get draining() { return $t('components.dashboard.sections.workers.worker-runtime-handoff.phases.2'); }, get checkpointed() { return $t('components.dashboard.sections.workers.worker-runtime-handoff.phases.3'); },
+  get stopping() { return $t('components.dashboard.sections.workers.worker-runtime-handoff.phases.4'); }, get stopped() { return $t('components.dashboard.sections.workers.worker-runtime-handoff.phases.5'); }, get creating() { return $t('components.dashboard.sections.workers.worker-runtime-handoff.phases.6'); },
+  get recovering() { return $t('components.dashboard.sections.workers.worker-runtime-handoff.phases.7'); }, get completed() { return $t('components.dashboard.sections.workers.worker-runtime-handoff.phases.8'); },
 };
 
 async function readSnapshot(response: Response): Promise<Snapshot> {
   if (!response.ok) {
-    if (response.status === 404 || response.status === 405) throw new Error('当前 Controller 未提供此 Worker 的运行时交接。');
-    if (response.status === 403) throw new Error('当前账号无权操作此 Worker 的运行时交接。');
-    throw new Error(await extractErrorDetail(response, `交接请求失败（HTTP ${response.status}）`));
+    if (response.status === 404 || response.status === 405) throw new Error($t('components.dashboard.sections.workers.worker-runtime-handoff.readSnapshot.1'));
+    if (response.status === 403) throw new Error($t('components.dashboard.sections.workers.worker-runtime-handoff.readSnapshot.2'));
+    throw new Error(await extractErrorDetail(response, $t('components.dashboard.sections.workers.worker-runtime-handoff.readSnapshot.3', response.status)));
   }
   const state = await response.json();
   if (state?.kind !== 'WorkerRuntimeState' || state.schema_version !== 1) {
-    throw new Error('Controller 未返回支持的运行时交接状态。');
+    throw new Error($t('components.dashboard.sections.workers.worker-runtime-handoff.readSnapshot.4'));
   }
   return { active_start: state.active_start, handoff: state.handoff,
     target_failure: state.target_failure, etag: response.headers.get('ETag') };
@@ -74,7 +75,7 @@ export function WorkerRuntimeHandoff({ name, runtime, ref }: {
         if (state.handoff?.id === request.current?.id) setWriteError('');
         if (state.handoff && state.handoff.phase !== 'completed') timer = setTimeout(read, 2000);
       } catch (error) {
-        if (!abort.signal.aborted) setReadError(error instanceof Error ? error.message : '读取交接状态失败');
+        if (!abort.signal.aborted) setReadError(error instanceof Error ? error.message : $t('components.dashboard.sections.workers.worker-runtime-handoff.read.1'));
       }
     }
     void read();
@@ -106,7 +107,7 @@ export function WorkerRuntimeHandoff({ name, runtime, ref }: {
       setSnapshot(state);
       return true;
     } catch (error) {
-      setWriteError(error instanceof Error ? error.message : '提交交接失败');
+      setWriteError(error instanceof Error ? error.message : $t('components.dashboard.sections.workers.worker-runtime-handoff.switchRuntime.1'));
       return false;
     } finally {
       setPosting(false);
@@ -120,25 +121,25 @@ export function WorkerRuntimeHandoff({ name, runtime, ref }: {
 
   return (
     <div className="space-y-2">
-      <Label htmlFor={`handoff-${name}`}>运行时</Label>
-      <p className="text-xs text-muted-foreground">当前运行时为 {current ? runtimeLabel(current) : '未指定'}</p>
+      <Label htmlFor={`handoff-${name}`}>{$t('components.dashboard.sections.workers.worker-runtime-handoff.WorkerRuntimeHandoff.1')}</Label>
+      <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.workers.worker-runtime-handoff.WorkerRuntimeHandoff.3', current ? runtimeLabel(current) : $t('components.dashboard.sections.workers.worker-runtime-handoff.WorkerRuntimeHandoff.2'))}</p>
       <Select value={target} disabled={disabled} onValueChange={(value) => { if (!disabled) setSelected(value); }}>
-        <SelectTrigger id={`handoff-${name}`} className="w-full"><SelectValue placeholder="选择目标运行时" /></SelectTrigger>
+        <SelectTrigger id={`handoff-${name}`} className="w-full"><SelectValue placeholder={$t('components.dashboard.sections.workers.worker-runtime-handoff.WorkerRuntimeHandoff.4')} /></SelectTrigger>
         <SelectContent>
-          {unknown && <SelectItem value={current} disabled>{runtimeLabel(current)}（存量）</SelectItem>}
+          {unknown && <SelectItem value={current} disabled>{$t('components.dashboard.sections.workers.worker-runtime-handoff.WorkerRuntimeHandoff.5', runtimeLabel(current))}</SelectItem>}
           {CREATABLE_WORKER_RUNTIMES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
         </SelectContent>
       </Select>
       {op && <p role="status" className="text-xs text-muted-foreground">
         {runtimeLabel(op.source.runtime)} → {runtimeLabel(op.target_runtime)} · {phases[op.phase] || op.phase}
-        <span className="block break-all">请求 {op.id}</span>
+        <span className="block break-all">{$t('components.dashboard.sections.workers.worker-runtime-handoff.WorkerRuntimeHandoff.6', op.id)}</span>
       </p>}
-      {snapshot?.target_failure && <p role="alert" className="text-xs text-destructive">目标实例启动异常。{snapshot.target_failure}</p>}
+      {snapshot?.target_failure && <p role="alert" className="text-xs text-destructive">{$t('components.dashboard.sections.workers.worker-runtime-handoff.WorkerRuntimeHandoff.7', snapshot.target_failure)}</p>}
       {readError && <p role="alert" className="text-xs text-destructive">{readError}</p>}
       {writeError && <p role="alert" className="text-xs text-destructive">{writeError}</p>}
-      {readError && <Button type="button" size="sm" variant="outline" onClick={() => setRefresh((n) => n + 1)}>重新读取交接状态</Button>}
+      {readError && <Button type="button" size="sm" variant="outline" onClick={() => setRefresh((n) => n + 1)}>{$t('components.dashboard.sections.workers.worker-runtime-handoff.WorkerRuntimeHandoff.8')}</Button>}
       {!busy && target && target !== current && <p className="text-xs text-muted-foreground">
-        保存后将停止当前实例，并切换为 {runtimeLabel(target)}。
+        {$t('components.dashboard.sections.workers.worker-runtime-handoff.WorkerRuntimeHandoff.9', runtimeLabel(target))}
       </p>}
     </div>
   );

@@ -26,6 +26,7 @@ import { unwrapFencedTables, convertFencedTablesInHtml } from './fenced-table';
 import { AttachmentCard } from './attachment-card';
 import { parseObservabilityLink } from '@/lib/observability-links';
 import { markdownUrl } from '@/lib/markdown-url';
+import { $t } from '@/lib/i18n';
 
 interface MarkdownMessageProps {
   content: string;
@@ -59,7 +60,7 @@ function CodeBlock({ language, children }: { language?: string; children: ReactN
           size="icon"
           className="h-6 w-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity"
           onClick={handleCopy}
-          aria-label={copied ? '已复制' : '复制代码'}
+          aria-label={copied ? $t('components.dashboard.sections.chat.markdown-message.CodeBlock.1') : $t('components.dashboard.sections.chat.markdown-message.CodeBlock.2')}
         >
           {copied ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
         </Button>
@@ -148,12 +149,12 @@ function formatFileSize(size?: number): string {
 }
 
 /**
- * 引用块（回复时带进来的原消息）在气泡内的唯一一套版式（方案 v3 B-4）。
+ * The single layout for quote blocks (the original message brought in on reply) inside bubbles (plan v3 B-4).
  *
- * 原来两处各写一份 `border-l-4 border-emerald-500/50 pl-4 italic`（一份在流式
- * 渲染的 [&_blockquote] 变体里，一份在 react-markdown 的 components 里），
- * 颜色写死绿色不跟随主题，缩进也比消息里其它次级信息宽一档。引用是「别人的
- * 话」而不是正文，统一成细左边线 + 12px 缩进 + 次要色。
+ * Previously two places each wrote `border-l-4 border-emerald-500/50 pl-4 italic` (one in the [&_blockquote]
+ * variant of streaming render, one in react-markdown's components),
+ * with hardcoded green that didn't follow the theme and indentation one step wider than other secondary info. A quote is "someone
+ * else's words", not body text: unified to a thin left border + 12px indent + secondary color.
  */
 const QUOTE_CLASS = 'my-2 border-l-2 border-border pl-3 italic text-muted-foreground';
 const EVIDENCE_CLASS = 'my-3 min-w-0 rounded-xl border border-border bg-card p-4 text-foreground not-italic shadow-none [&_pre]:max-h-56 [&_pre]:whitespace-pre-wrap [&_pre]:break-words';
@@ -251,7 +252,7 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
           type="button"
           className="block max-w-full rounded-lg cursor-zoom-in focus:outline-none focus:ring-1 focus:ring-ring"
           onClick={() => setViewerOpen(true)}
-          title="点击查看大图"
+          title={$t('components.dashboard.sections.chat.markdown-message.MarkdownMessage.1')}
         >
           <img
             src={resolvedMediaUrl}
@@ -269,13 +270,13 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
             className="inline-flex items-center gap-1 text-xs text-primary underline underline-offset-2 shrink-0"
           >
             <Download className="w-3 h-3" />
-            下载
+            {$t('components.dashboard.sections.chat.markdown-message.MarkdownMessage.2')}
           </a>
         </div>
         {viewerOpen && (
           <MediaViewer
             src={resolvedMediaUrl}
-            filename={content || '图片'}
+            filename={content || $t('components.dashboard.sections.chat.markdown-message.MarkdownMessage.3')}
             onClose={() => setViewerOpen(false)}
           />
         )}

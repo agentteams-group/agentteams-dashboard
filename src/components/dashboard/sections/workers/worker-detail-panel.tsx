@@ -3,16 +3,16 @@
 import { apiUrl } from '@/lib/api-base';
 import { workerDisplayName } from '@/lib/worker-display-name';
 
-// Worker 详情面板（F7 唯一实现）：WorkerDrawer 与「团队与Agent」页内联详情
-// 共用本组件。对齐工作台插件 WorkerDetailPane：
-// - 状态叙述 + 心跳/最近活动/在跑任务/上次运行/上次完成/loop 预算（D2）；
-// - 竖向配置标签页；只挂载当前分区，编辑模型仍使用确认弹窗；
-// - 「会话」页：WorkerChatsPanel showKindTabs —— 会话/子代理会话双 tab；
-// - 生命周期动作：唤醒 / 休眠 / 重启 / Ensure Ready（仅 Pending/Stopped，
-//   404 → 隐藏）/ Tracing（Langfuse 外链，仅 L1）/ 删除（仅 L1，D8 409
-//   团队占用走友好文案）/ CoPaw 升级；
-// - 头部「私聊」按钮（D1）：复用 dmTargetFor；onDm 缺省回落 hash 导航。
-// 网关探测（WorkerEnvCard 内）、编辑弹窗等均为既有组件复用，不重复实现。
+// Worker detail panel (F7 single implementation): shared by WorkerDrawer and the inline detail on the "Teams & Agents"
+// page. Aligned with the workbench plugin's WorkerDetailPane:
+// - status narrative + heartbeat/last activity/running tasks/last run/last finish/loop budget (D2);
+// - vertical config tabs; only the current section is mounted, model editing still uses a confirm dialog;
+// - "Sessions" tab: WorkerChatsPanel showKindTabs: sessions/subagent sessions dual tabs;
+// - lifecycle actions: wake / sleep / restart / Ensure Ready (Pending/Stopped only,
+//   404 → hidden) / Tracing (Langfuse external link, L1 only) / delete (L1 only, D8 409
+//   team occupancy gets friendly text) / CoPaw upgrade;
+// - header "direct message" button (D1): reuses dmTargetFor; without onDm falls back to hash navigation.
+// Gateway probe (inside WorkerEnvCard), edit dialogs etc. reuse existing components, not reimplemented.
 
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -75,17 +75,18 @@ import type { ModelSelectionOption } from '@/lib/model-catalog';
 import { formatErrorMessage } from '@/lib/api-error';
 import { dmTargetFor } from '../managers/manager-drawer-logic';
 import { toast } from 'sonner';
+import { $t } from '@/lib/i18n';
 
 const ROLE_LABEL: Record<string, string> = {
-  team_leader: '团队负责人',
-  leader: '团队负责人',
-  worker: '成员',
-  member: '成员',
-  critic: '评审',
+  get team_leader() { return $t('components.dashboard.sections.workers.worker-detail-panel.ROLE_LABEL.1'); },
+  get leader() { return $t('components.dashboard.sections.workers.worker-detail-panel.ROLE_LABEL.2'); },
+  get worker() { return $t('components.dashboard.sections.workers.worker-detail-panel.ROLE_LABEL.3'); },
+  get member() { return $t('components.dashboard.sections.workers.worker-detail-panel.ROLE_LABEL.4'); },
+  get critic() { return $t('components.dashboard.sections.workers.worker-detail-panel.ROLE_LABEL.5'); },
 };
 
 function roleLabel(role: string | undefined): string {
-  if (!role) return '成员';
+  if (!role) return $t('components.dashboard.sections.workers.worker-detail-panel.roleLabel.1');
   return ROLE_LABEL[role] ?? role;
 }
 
@@ -103,11 +104,11 @@ export type WorkerDetailPanelProps = {
   modelOptions: ModelSelectionOption[];
   sessionIssue?: string | null;
   userLevel: number;
-  /** 提供后头部显示「关闭」按钮（抽屉场景）；内联页面不传。 */
+  /** When provided, the header shows a "close" button (drawer case); inline pages do not pass it. */
   onClose?: () => void;
-  /** 私聊跳转；缺省时回落 hash 导航（roomHash / chat 首页）。 */
+  /** DM navigation; falls back to hash navigation when omitted (roomHash / chat home). */
   onDm?: (_mxid: string, _roomId?: string) => void;
-  /** 根节点附加 class（内联页面用 min-h-0 flex-1 参与父级 flex 布局）。 */
+  /** Extra class for the root node (inline pages use min-h-0 flex-1 to join the parent flex layout). */
   className?: string;
   initialTab?: string;
   chrome?: 'full' | 'section';
@@ -158,12 +159,12 @@ export function WorkerDetailPanel({
       const next = await fetchWorkerDetail(workerName, { force });
       setDetail(next);
     } catch {
-      // 读取失败时保留卡片快照，不阻塞抽屉
+      // Keep the card snapshot on read failure; do not block the drawer
     }
   }, [workerName]);
 
   useEffect(() => {
-    // 状态或运行时变化时刷新详情；列表轮询仅更换对象引用不触发读取。
+    // Refresh details on status or runtime changes; list polling only swapping object references does not trigger a read.
     let alive = true;
     setEnsureReadyUnsupported(false);
     setLoopStatus(null);
@@ -177,7 +178,7 @@ export function WorkerDetailPanel({
     };
   }, [workerName, worker.phase, worker.runtime, worker.state]);
 
-  // loop 预算：按 1:1 Worker 房间 session 查激活 loop；404/失败 → 整行不显。
+  // loop budget: look up the active loop by the 1:1 Worker room session; 404/failure → hide the whole row.
   useEffect(() => {
     if (!view?.roomID) return;
     let alive = true;
@@ -200,7 +201,7 @@ export function WorkerDetailPanel({
     };
   }, [workerName, view?.roomID]);
 
-  // Tracing 跳转目标：可观测配置里的浏览器访问地址（publicUrl > langfuseUrl）。
+  // Tracing target: the browser access address in observability config (publicUrl > langfuseUrl).
   useEffect(() => {
     if (userLevel < 3) {
       setTracingUrl(null);
@@ -235,7 +236,7 @@ export function WorkerDetailPanel({
     try {
       await agentteamsApi.restartWorker(workerName);
       invalidateWorkerDetail(workerName);
-      toast.success(`Worker "${workerName}" 重启中`);
+      toast.success($t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.1', workerName));
       void refreshDetail(true);
       onChanged?.();
     } catch (err) {
@@ -294,19 +295,19 @@ export function WorkerDetailPanel({
   }> = [
     {
       id: 'runtime',
-      title: '高级配置',
-      desc: 'Agent 整体工具审批策略',
+      title: $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.2'),
+      desc: $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.3'),
       render: () => (
         <div className="space-y-3">
-          <p className="text-sm">当前策略：{view.approvalMode === 'allow' ? '自动通过' : view.approvalMode === 'ask' ? '请求审批' : '尚未设置'}</p>
-          <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>编辑工具审批</Button>
+          <p className="text-sm">{$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.7', view.approvalMode === 'allow' ? $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.4') : view.approvalMode === 'ask' ? $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.5') : $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.6'))}</p>
+          <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>{$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.8')}</Button>
         </div>
       ),
     },
     {
       id: 'mcp',
       title: 'MCP',
-      desc: `${view.mcpServers?.length ?? 0} 个 MCP 服务`,
+      desc: $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.9', view.mcpServers?.length ?? 0),
       render: () => (
           <WorkerMcpPanel
             key={`mcp-${view.name}`}
@@ -324,12 +325,12 @@ export function WorkerDetailPanel({
     },
     {
       id: 'skills',
-      title: '技能',
-      desc: `${view.skills?.length ?? 0} 项 · 目录 / 分配矩阵`,
+      title: $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.10'),
+      desc: $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.11', view.skills?.length ?? 0),
       render: () => (
           <div className="space-y-2">
             {Boolean(worker.skillWarnings?.length) && <div role="alert" className="space-y-1 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-sm text-amber-700 dark:text-amber-400">
-              <p className="font-medium">部分技能未能加载，Agent 可继续运行</p>
+              <p className="font-medium">{$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.12')}</p>
               <ul className="list-disc space-y-1 pl-4">{worker.skillWarnings!.map((warning) => <li key={warning} className="break-words">{warning}</li>)}</ul>
             </div>}
             <WorkerSkillAssign
@@ -343,7 +344,7 @@ export function WorkerDetailPanel({
             />
             <Button size="sm" variant="outline" className="h-11 text-sm sm:h-9" onClick={() => setUploadOpen(true)}>
               <Upload className="mr-1 h-4 w-4" />
-              上传技能包
+              {$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.13')}
             </Button>
           </div>
         ),
@@ -351,7 +352,7 @@ export function WorkerDetailPanel({
     {
       id: 'coding-cli',
       title: 'Coding CLI',
-      desc: '安装 / 升级 / 配置（含 QwenCode 桥）',
+      desc: $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.14'),
       render: () => (
         <WorkerCodingCliPanel
           key={`coding-cli-${view.name}`}
@@ -364,8 +365,8 @@ export function WorkerDetailPanel({
     },
     {
       id: 'workspace-files',
-      title: '工作区文件',
-      desc: 'Agent 工作区和存储文件',
+      title: $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.15'),
+      desc: $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.16'),
       render: () => (
         <div className="space-y-4">
           <WorkerWorkspaceFilesPanel key={`ws-${view.name}`} workerName={view.name} />
@@ -375,17 +376,17 @@ export function WorkerDetailPanel({
     },
     {
       id: 'plugins',
-      title: 'Worker 插件',
-      desc: 'id / 名称 / 版本 / 启用（只读）',
+      title: $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.17'),
+      desc: $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.18'),
       render: () => <WorkerPluginsCard key={`plugins-${view.name}`} workerName={view.name} />,
     },
     {
       id: 'chats',
-      title: '会话',
-      desc: '会话列表 / 子代理会话（只读）',
+      title: $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.19'),
+      desc: $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.20'),
       render: () => nonQwenpaw ? (
         <p className="text-sm text-muted-foreground">
-          {runtimeName} 暂不支持在这里查看会话记录。{dm && '可点击上方「私聊」打开对话。'}
+          {$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.21', runtimeName)}{dm && $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.22')}
         </p>
       ) : (
         <WorkerChatsPanel key={`chats-${view.name}`} workerName={view.name} showKindTabs />
@@ -396,12 +397,12 @@ export function WorkerDetailPanel({
   if (isLegacyCopaw(view.runtime)) {
     resourceCards.push({
       id: 'upgrade',
-      title: '运行时升级',
+      title: $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.23'),
       desc: 'CoPaw → QwenPaw',
       render: () => (
         <div className="space-y-3 text-sm">
           <p className="text-muted-foreground">
-            通过 Controller 将此 Worker 交接到 QwenPaw。
+            {$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.24')}
           </p>
           <Button
             variant="outline"
@@ -410,7 +411,7 @@ export function WorkerDetailPanel({
               setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode });
             }}
           >
-            升级到 QwenPaw
+            {$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.25')}
           </Button>
         </div>
       ),
@@ -419,12 +420,12 @@ export function WorkerDetailPanel({
 
   resourceCards.push({
     id: 'checkpoints',
-    title: '检查点',
-    desc: '回迁 / 恢复',
+    title: $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.26'),
+    desc: $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.27'),
     render: () => <WorkerCheckpointsCard key={`checkpoints-${view.name}`} workerName={view.name} />,
   });
   resourceCards.push({
-    id: 'environment', title: '环境变量与参数', desc: '环境变量与网关',
+    id: 'environment', title: $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.28'), desc: $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.29'),
     render: () => <WorkerEnvCard key={view.name} worker={view} onSaved={() => {
       invalidateWorkerDetail(view.name); void refreshDetail(true); onChanged?.();
     }} />,
@@ -438,7 +439,7 @@ export function WorkerDetailPanel({
       {chrome === 'full' && <div className="sticky top-0 z-10 shrink-0 border-b bg-background px-4 py-3">
         <div className="flex items-start gap-3">
           {userLevel >= 3 ? <button type="button" className="shrink-0 rounded-full hover:ring-2 hover:ring-ring focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label={`更换 ${view.name} 的头像`} title="更换头像" onClick={() => setAvatarOpen(true)}>
+            aria-label={$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.30', view.name)} title={$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.31')} onClick={() => setAvatarOpen(true)}>
             <AccountAvatar kind="agent" name={view.name} className="size-9" />
           </button> : <AccountAvatar kind="agent" name={view.name} className="size-9" />}
           <div className="min-w-0 flex-1">
@@ -451,7 +452,7 @@ export function WorkerDetailPanel({
               <StatusDot phase={view.phase} />
               <PhaseBadge kind="worker" phase={view.phase} />
               <RuntimeBadge runtime={view.runtime} />
-              <span className="truncate font-mono text-muted-foreground">{view.model || '未设置模型'}</span>
+              <span className="truncate font-mono text-muted-foreground">{view.model || $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.32')}</span>
             </div>
           </div>
           {onClose && (
@@ -459,9 +460,9 @@ export function WorkerDetailPanel({
               type="button"
               onClick={onClose}
               className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded px-3 text-xs text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              aria-label="关闭详情面板"
+              aria-label={$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.33')}
             >
-              关闭
+              {$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.34')}
             </button>
           )}
         </div>
@@ -475,11 +476,11 @@ export function WorkerDetailPanel({
             onClick={() => (sleeping ? wakeWorker.mutate(view.name) : sleepWorker.mutate(view.name))}
           >
             {sleeping ? <Sun className="mr-1 h-3 w-3" /> : <Moon className="mr-1 h-3 w-3" />}
-            {sleeping ? '唤醒' : '休眠'}
+            {sleeping ? $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.35') : $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.36')}
           </Button>
           <Button size="sm" variant="outline" className="text-xs" disabled={restarting} onClick={() => void handleRestart()}>
             <RefreshCw className={`mr-1 h-3 w-3 ${restarting ? 'animate-spin' : ''}`} />
-            重启
+            {$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.37')}
           </Button>
           {showEnsureReady && !ensureReadyUnsupported && (
             <Button
@@ -496,21 +497,21 @@ export function WorkerDetailPanel({
               }}
             >
               <Rocket className="mr-1 h-3 w-3" />
-              Ensure Ready
+              {$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.70')}
             </Button>
           )}
           {tracingUrl && (
             <Button size="sm" variant="outline" className="text-xs" asChild>
               <a href={tracingUrl} target="_blank" rel="noopener noreferrer">
                 <Activity className="mr-1 h-3 w-3" />
-                Tracing
+                {$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.71')}
               </a>
             </Button>
           )}
           {dm && (
             <Button size="sm" variant="outline" className="text-xs" onClick={openDm}>
               <MessageCircle className="mr-1 h-3 w-3" />
-              私聊
+              {$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.38')}
             </Button>
           )}
           {userLevel >= 3 && (
@@ -521,33 +522,33 @@ export function WorkerDetailPanel({
               onClick={() => setDeleteOpen(true)}
             >
               <Trash2 className="mr-1 h-3 w-3" />
-              删除
+              {$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.39')}
             </Button>
           )}
         </div>
       </div>}
 
-      <ResourceDetailTabs key={workerName} label="Agent 配置" initialTab={initialTab} chrome={chrome} items={[
-        { id: 'basic', title: '基础配置', render: () => <div className="space-y-4">
-        <section className="space-y-2 rounded-lg border p-3" aria-label="基础配置">
-          <Row label="运行时" value={runtimeName} />
-          <Row label="模型 ID" value={view.model || '未设置'} />
-          <Row label="模型连接" value={view.modelProvider || providerName || '默认连接'} />
-          <Row label="镜像" value={view.image || '默认镜像'} />
-          <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>编辑基础配置</Button>
+      <ResourceDetailTabs key={workerName} label={$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.40')} initialTab={initialTab} chrome={chrome} items={[
+        { id: 'basic', title: $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.41'), render: () => <div className="space-y-4">
+        <section className="space-y-2 rounded-lg border p-3" aria-label={$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.42')}>
+          <Row label={$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.43')} value={runtimeName} />
+          <Row label={$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.44')} value={view.model || $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.45')} />
+          <Row label={$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.46')} value={view.modelProvider || providerName || $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.47')} />
+          <Row label={$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.48')} value={view.image || $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.49')} />
+          <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>{$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.50')}</Button>
         </section>
-        {/* 状态区 */}
-        <section className="space-y-1.5 rounded-lg border p-2.5" aria-label="状态">
+        {/* Status area */}
+        <section className="space-y-1.5 rounded-lg border p-2.5" aria-label={$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.51')}>
           <p className="text-xs text-foreground/80" title={buildStatusNarrative(view, now)}>
             {buildStatusNarrative(view, now)}
           </p>
-          <Row label="心跳" value={view.agentStatus || '未上报'} />
-          <Row label="最近活动" value={view.lastActivityAt ? formatAgoZh(view.lastActivityAt, now) ?? '-' : '暂无'} />
-          <Row label="在跑任务" value={view.runningTaskCount != null ? `${view.runningTaskCount} 个` : '暂无'} />
-          <Row label="上次运行" value={view.lastRunAt ? formatAgoZh(view.lastRunAt, now) ?? '-' : '暂无'} />
-          <Row label="上次完成" value={view.lastFinishAt ? formatAgoZh(view.lastFinishAt, now) ?? '-' : '暂无'} />
+          <Row label={$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.52')} value={view.agentStatus || $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.53')} />
+          <Row label={$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.54')} value={view.lastActivityAt ? formatAgoZh(view.lastActivityAt, now) ?? '-' : $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.55')} />
+          <Row label={$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.56')} value={view.runningTaskCount != null ? $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.57', view.runningTaskCount) : $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.58')} />
+          <Row label={$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.59')} value={view.lastRunAt ? formatAgoZh(view.lastRunAt, now) ?? '-' : $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.60')} />
+          <Row label={$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.61')} value={view.lastFinishAt ? formatAgoZh(view.lastFinishAt, now) ?? '-' : $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.62')} />
           {loopStatus && (
-            <Row label="loop 预算" value={`${loopStatus.state}${loopStatus.modeName ? ` · ${loopStatus.modeName}` : ''}`} />
+            <Row label={$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.63')} value={`${loopStatus.state}${loopStatus.modeName ? ` · ${loopStatus.modeName}` : ''}`} />
           )}
         </section>
 
@@ -585,7 +586,7 @@ export function WorkerDetailPanel({
         ) })),
       ]} />
 
-      {actionPending && <p role="status" className="flex items-center gap-2 border-t px-4 py-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" aria-hidden="true" />正在下发操作…</p>}
+      {actionPending && <p role="status" className="flex items-center gap-2 border-t px-4 py-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" aria-hidden="true" />{$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.64')}</p>}
 
       {editForm && <WorkerEditDialog
         open
@@ -638,15 +639,15 @@ export function WorkerDetailPanel({
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>删除 Worker {view.name}</AlertDialogTitle>
+            <AlertDialogTitle>{$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.65', view.name)}</AlertDialogTitle>
             <AlertDialogDescription>
-              删除 Worker CR 及其容器。若该 Worker 属于某团队，Controller 会拒绝删除（请先从团队移除）。
+              {$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.66')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteWorker.isPending}>取消</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteWorker.isPending}>{$t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.67')}</AlertDialogCancel>
             <AlertDialogAction onClick={handleDelete} disabled={deleteWorker.isPending}>
-              {deleteWorker.isPending ? '删除中...' : '确认删除'}
+              {deleteWorker.isPending ? $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.68') : $t('components.dashboard.sections.workers.worker-detail-panel.WorkerDetailPanel.69')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

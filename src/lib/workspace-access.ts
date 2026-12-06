@@ -1,16 +1,16 @@
 /**
- * Human CR spec.workspaceAccess 的纯逻辑（无 React / window 依赖）。
+ * Pure logic for Human CR spec.workspaceAccess (no React / window dependency).
  *
- * 契约（controller human_workspace_access.go）：
+ * Contract (controller human_workspace_access.go):
  *   workspaceAccess = {
  *     grants:       [{ team, paths, mode: 'read' | 'readwrite' }],
  *     restrictions: [{ team, paths, mode: 'none' | 'read' }],
  *   }
- * - 默认访问按成员关系派生（accessibleTeams ∪ humanMembers），grant 只加授，
- *   restriction 收窄且同路径优先；
- * - 路径必须在 files/ 下；禁止绝对路径、反斜杠、控制字符、尾 /、空段、
- *   . / .. 段、顶层保留名 .trash/.sync/.control；glob 只有 * 与 **；
- * - 同一列表内团队不重复；每列表 ≤32 条规则、每规则 1..16 条路径。
+ * - Default access is derived from membership (accessibleTeams ∪ humanMembers); grant only adds,
+ *   restriction narrows and takes priority on the same path;
+ * - Paths must be under files/; absolute paths, backslashes, control characters, trailing /, empty segments,
+ *   . / .. segments and the reserved top-level names .trash/.sync/.control are forbidden; glob only has * and **;
+ * - Teams don't repeat within one list; ≤32 rules per list, 1..16 paths per rule.
  */
 
 export type AccessMode = 'read' | 'readwrite' | 'none';
@@ -38,7 +38,7 @@ function asRecord(x: unknown): Record<string, unknown> | null {
     : null;
 }
 
-/** 单条路径校验；null = 合法，否则返回结构化原因码。 */
+/** Single path validation; null = valid, otherwise a structured reason code. */
 export function validateAccessPath(path: unknown): string | null {
   if (typeof path !== 'string' || path === '') return 'empty';
   if (path.startsWith('/')) return 'absolute';
@@ -62,7 +62,7 @@ export function validateAccessPath(path: unknown): string | null {
 
 export interface AccessIssue {
   list: 'grants' | 'restrictions';
-  /** 规则下标；-1 = 列表级问题。 */
+  /** Rule index; -1 = list-level problem. */
   index: number;
   kind:
     | 'bad_path'
@@ -97,8 +97,8 @@ function listRules(
 }
 
 /**
- * 纯校验（行内红字与保存门同一来源）：
- * teams = 团队名候选；null/undefined = 端点不可用 → 跳过「团队不存在」检查。
+ * Pure validation (same source for inline red text and the save gate):
+ * teams = team name candidates; null/undefined = endpoint unavailable → skip the "team does not exist" check.
  */
 export function validateAccess(
   access: WorkspaceAccess | null | undefined,
@@ -148,9 +148,9 @@ export function validateAccess(
 }
 
 /**
- * 编辑器值 → wire 载荷（恒为对象）：
- * - 合法规则保留（team trim 非空 + ≥1 路径 + 模式在列表范围内）；
- * - 两列表都为空 → {}（server 语义：空对象 = 清空两列表）。
+ * Editor values → wire payload (always an object):
+ * - Valid rules are kept (team non-empty after trim + ≥1 path + mode within the list's range);
+ * - Both lists empty → {} (server semantics: empty object = clear both lists).
  */
 export function buildWorkspaceAccessPayload(
   access: WorkspaceAccess | null | undefined,
@@ -179,7 +179,7 @@ export function buildWorkspaceAccessPayload(
   return out;
 }
 
-/** 从人 CR（flat 或 {spec:{...}} 两形状）读取 workspaceAccess。 */
+/** Read workspaceAccess from a human CR (flat or {spec:{...}} shape). */
 export function extractWorkspaceAccess(
   record: unknown,
 ): WorkspaceAccess | null {
@@ -196,7 +196,7 @@ export function extractWorkspaceAccess(
   return out;
 }
 
-/** 回读比较（team/paths/mode 集合等价，序不敏感）；用于 silent-drop 检测。 */
+/** Read-back comparison (team/paths/mode set equivalence, order-insensitive); for silent-drop detection. */
 export function workspaceAccessEqual(
   a: WorkspaceAccess | null,
   b: WorkspaceAccess | null,

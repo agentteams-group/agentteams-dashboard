@@ -1,7 +1,7 @@
 'use client';
 
-// Manager MCP Servers 弹窗：name / url / transport 行编辑（插件
-// ManagerDetailPane 同款）。保存为整表替换（空表 = 清空全部）。
+// Manager MCP Servers dialog: name / url / transport row editing (same as the plugin's
+// ManagerDetailPane). Saving replaces the whole table (empty table = clear all).
 
 import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
@@ -17,6 +17,7 @@ import {
 import { Input } from '@/components/ui/input';
 import type { ManagerMcpServer } from '@/lib/agentteams-api';
 import { normalizeMcpDraft } from './manager-drawer-logic';
+import { $t } from '@/lib/i18n';
 
 export function ManagerMcpDialog({
   open,
@@ -41,7 +42,7 @@ export function ManagerMcpDialog({
     setInitMarker(managerName);
     setRows(value.map((row) => ({ ...row })));
   }
-  // 每次打开都从当前 spec 重新起稿（取消后重开不留上次未保存的行）。
+  // Each open starts a fresh draft from the current spec (cancel then reopen keeps no unsaved rows).
   if (wasOpen !== open) {
     setWasOpen(open);
     if (open) {
@@ -57,7 +58,7 @@ export function ManagerMcpDialog({
   const submit = () => {
     const normalized = normalizeMcpDraft(rows);
     if (normalized.error || !normalized.servers) {
-      setError(normalized.error ?? '配置不完整');
+      setError(normalized.error ?? $t('components.dashboard.sections.managers.manager-mcp-dialog.submit.1'));
       return;
     }
     setError(null);
@@ -68,37 +69,37 @@ export function ManagerMcpDialog({
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
       <DialogContent className="max-w-[95vw] sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>MCP Servers 配置 - {managerName}</DialogTitle>
+          <DialogTitle>{$t('components.dashboard.sections.managers.manager-mcp-dialog.ManagerMcpDialog.1', managerName)}</DialogTitle>
           <DialogDescription>
-            每行一个 MCP server；保存为整表替换（清空全部 = 保存空表）。
+            {$t('components.dashboard.sections.managers.manager-mcp-dialog.ManagerMcpDialog.2')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2 py-2">
           {rows.length === 0 ? (
-            <p className="text-xs text-muted-foreground">暂无 MCP server。</p>
+            <p className="text-xs text-muted-foreground">{$t('components.dashboard.sections.managers.manager-mcp-dialog.ManagerMcpDialog.3')}</p>
           ) : null}
 
           {rows.map((row, index) => (
             <div key={index} className="flex flex-wrap items-center gap-2">
               <Input
-                aria-label={`MCP name ${index + 1}`}
+                aria-label={$t('components.dashboard.sections.managers.manager-mcp-dialog.ManagerMcpDialog.10', index + 1)}
                 className="w-32 shrink-0"
                 placeholder="name"
                 value={row.name}
                 onChange={(event) => setRow(index, { name: event.target.value })}
               />
               <Input
-                aria-label={`MCP url ${index + 1}`}
+                aria-label={$t('components.dashboard.sections.managers.manager-mcp-dialog.ManagerMcpDialog.11', index + 1)}
                 className="min-w-32 flex-1 font-mono text-xs"
                 placeholder="http://host/mcp"
                 value={row.url}
                 onChange={(event) => setRow(index, { url: event.target.value })}
               />
               <Input
-                aria-label={`MCP transport ${index + 1}`}
+                aria-label={$t('components.dashboard.sections.managers.manager-mcp-dialog.ManagerMcpDialog.12', index + 1)}
                 className="w-32 shrink-0 font-mono text-xs"
-                placeholder="transport（可选）"
+                placeholder={$t('components.dashboard.sections.managers.manager-mcp-dialog.ManagerMcpDialog.4')}
                 value={row.transport ?? ''}
                 onChange={(event) => setRow(index, { transport: event.target.value })}
               />
@@ -107,7 +108,7 @@ export function ManagerMcpDialog({
                 variant="ghost"
                 size="sm"
                 className="h-9 w-9 shrink-0 p-0 text-destructive hover:text-destructive"
-                aria-label={`删除 MCP ${index + 1}`}
+                aria-label={$t('components.dashboard.sections.managers.manager-mcp-dialog.ManagerMcpDialog.5', index + 1)}
                 onClick={() => setRows((current) => current.filter((_, i) => i !== index))}
               >
                 <X className="size-3.5" aria-hidden="true" />
@@ -128,16 +129,16 @@ export function ManagerMcpDialog({
             onClick={() => setRows((current) => [...current, { name: '', url: '' }])}
           >
             <Plus className="mr-1 size-3.5" aria-hidden="true" />
-            添加
+            {$t('components.dashboard.sections.managers.manager-mcp-dialog.ManagerMcpDialog.6')}
           </Button>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={onCancel}>
-            取消
+            {$t('components.dashboard.sections.managers.manager-mcp-dialog.ManagerMcpDialog.7')}
           </Button>
           <Button disabled={saving} onClick={submit}>
-            {saving ? '保存中…' : '保存'}
+            {saving ? $t('components.dashboard.sections.managers.manager-mcp-dialog.ManagerMcpDialog.8') : $t('components.dashboard.sections.managers.manager-mcp-dialog.ManagerMcpDialog.9')}
           </Button>
         </DialogFooter>
       </DialogContent>

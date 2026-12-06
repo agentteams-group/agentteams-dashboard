@@ -19,6 +19,7 @@ import { ChevronDown, ChevronRight, HelpCircle } from 'lucide-react';
 import { getProjectAttention, type ProjectAttentionItem } from '@/lib/agentteams-projects-api';
 import { isUnsupportedEndpointError, loadErrorMessage } from '@/lib/api-error';
 import { openChatRoom } from '@/lib/open-chat-room';
+import { $t } from '@/lib/i18n';
 
 type LoadState =
   | { kind: 'idle' }
@@ -33,10 +34,10 @@ const POLL_MS = 15_000;
 function formatRelativeTime(timestamp: number): string {
   const diff = Date.now() - timestamp;
   if (!Number.isFinite(timestamp)) return '';
-  if (diff < 60000) return `${Math.max(1, Math.floor(diff / 1000))}秒前`;
-  if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`;
-  if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`;
-  return `${Math.floor(diff / 86400000)}天前`;
+  if (diff < 60000) return $t('components.dashboard.sections.project-attention-panel.formatRelativeTime.1', Math.max(1, Math.floor(diff / 1000)));
+  if (diff < 3600000) return $t('components.dashboard.sections.project-attention-panel.formatRelativeTime.2', Math.floor(diff / 60000));
+  if (diff < 86400000) return $t('components.dashboard.sections.project-attention-panel.formatRelativeTime.3', Math.floor(diff / 3600000));
+  return $t('components.dashboard.sections.project-attention-panel.formatRelativeTime.4', Math.floor(diff / 86400000));
 }
 
 function isOverdue(item: ProjectAttentionItem, now: number): boolean {
@@ -52,25 +53,25 @@ function AttentionRow({ item, now }: { item: ProjectAttentionItem; now: number }
     <>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="truncate font-medium">
-          {item.kind || '提问'}
-          {item.attempt > 0 ? ` · 第 ${item.attempt} 次` : ''}
-          {item.options?.length ? ` · ${item.options.length} 个选项` : ''}
+          {item.kind || $t('components.dashboard.sections.project-attention-panel.AttentionRow.1')}
+          {item.attempt > 0 ? $t('components.dashboard.sections.project-attention-panel.AttentionRow.2', item.attempt) : ''}
+          {item.options?.length ? $t('components.dashboard.sections.project-attention-panel.AttentionRow.3', item.options.length) : ''}
         </span>
         <span className="whitespace-nowrap text-xs text-muted-foreground">
           {formatRelativeTime(Date.parse(item.requested_at) || Date.now())}
         </span>
       </div>
       <div className="mt-0.5 truncate text-xs text-muted-foreground">
-        {item.question || '（无问题文本）'}
+        {item.question || $t('components.dashboard.sections.project-attention-panel.AttentionRow.4')}
       </div>
       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
         <span className="truncate font-mono">{item.task_id}</span>
         {item.task_title && <span className="truncate">· {item.task_title}</span>}
-        {item.suggested && <span className="truncate">· 建议 {item.suggested}</span>}
+        {item.suggested && <span className="truncate">{$t('components.dashboard.sections.project-attention-panel.AttentionRow.5', item.suggested)}</span>}
         {overdue && pending && (
-          <span className="text-red-600 dark:text-red-400">· 已超时</span>
+          <span className="text-red-600 dark:text-red-400">{$t('components.dashboard.sections.project-attention-panel.AttentionRow.6')}</span>
         )}
-        {item.resolved && <span className="text-emerald-600 dark:text-emerald-400">· 已处理</span>}
+        {item.resolved && <span className="text-emerald-600 dark:text-emerald-400">{$t('components.dashboard.sections.project-attention-panel.AttentionRow.7')}</span>}
       </div>
     </>
   );
@@ -128,7 +129,7 @@ export function ProjectAttentionPanel({
           if (isUnsupportedEndpointError(e)) {
             setState({ kind: 'not-deployed' });
           } else {
-            setState({ kind: 'error', message: loadErrorMessage(e, '待决策加载失败') });
+            setState({ kind: 'error', message: loadErrorMessage(e, $t('components.dashboard.sections.project-attention-panel.run.1')) });
           }
         })
         .finally(() => {
@@ -148,19 +149,19 @@ export function ProjectAttentionPanel({
   const overdue = unresolved.filter((it) => isOverdue(it, now));
   const count = unresolved.length;
 
-  let listBody: ReactNode = <span className="text-muted-foreground">加载中…</span>;
+  let listBody: ReactNode = <span className="text-muted-foreground">{$t('components.dashboard.sections.project-attention-panel.ProjectAttentionPanel.1')}</span>;
   if (state.kind === 'error') {
     listBody = <span className="text-muted-foreground">{state.message}</span>;
   } else if (state.kind === 'not-deployed') {
     listBody = (
       <span className="text-muted-foreground">
-        待决策端点未部署——Controller 升级到含项目 attention 读端（上游 #1434）的版本后这里会聚合
+        {$t('components.dashboard.sections.project-attention-panel.ProjectAttentionPanel.2')}
       </span>
     );
   } else if (state.kind === 'ok' && items.length === 0) {
     listBody = (
       <span className="text-muted-foreground">
-        暂无待决策——Agent 发起审批/决策/升级请求后这里会聚合
+        {$t('components.dashboard.sections.project-attention-panel.ProjectAttentionPanel.3')}
       </span>
     );
   } else if (state.kind === 'ok') {
@@ -190,7 +191,7 @@ export function ProjectAttentionPanel({
           <ChevronRight className="h-3.5 w-3.5" />
         )}
         <HelpCircle className="h-3.5 w-3.5" />
-        <span>待决策</span>
+        <span>{$t('components.dashboard.sections.project-attention-panel.ProjectAttentionPanel.4')}</span>
         {count > 0 ? (
           <span className="rounded-full bg-sky-500/15 px-1.5 text-xs text-sky-700 dark:text-sky-300">
             {count}
@@ -198,7 +199,7 @@ export function ProjectAttentionPanel({
         ) : null}
         {overdue.length > 0 ? (
           <span className="rounded-full bg-red-500/15 px-1.5 text-xs text-red-700 dark:text-red-300">
-            超时 {overdue.length}
+            {$t('components.dashboard.sections.project-attention-panel.ProjectAttentionPanel.5', overdue.length)}
           </span>
         ) : null}
       </button>

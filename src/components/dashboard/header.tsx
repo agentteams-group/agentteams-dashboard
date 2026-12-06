@@ -47,8 +47,10 @@ import { CommandPalette, useGlobalSearch, type SearchResult } from './command-pa
 import { openChatRoom } from '@/lib/open-chat-room';
 import { AccountAvatar } from './account-avatar';
 import { AvatarEditor } from './avatar-editor';
+import { LanguageSwitcher } from '@/components/language-switcher';
 import { AdminPasswordDialog, type AdminPasswordStatus } from './admin-password-dialog';
 import type { WorkerResponse, TeamResponse, ManagerResponse, HumanResponse } from '@/lib/agentteams-api';
+import { $t } from '@/lib/i18n';
 
 interface DashboardHeaderProps {
   pageLabel?: string;
@@ -75,7 +77,7 @@ interface DashboardHeaderProps {
 }
 
 export function DashboardHeader({
-  pageLabel = '首页',
+  pageLabel = $t('components.dashboard.header.DashboardHeader.1'),
   groupLabel,
   isConnected,
   versionString,
@@ -118,7 +120,7 @@ export function DashboardHeader({
     throwOnError: false,
   });
 
-  // 退出登录：清服务端 session（at_dash_sess + 残留 _hi_sess）→ 回登录页。
+  // Log out: clear the server session (at_dash_sess + leftover _hi_sess) → back to the login page.
   const handleLogout = () => {
     // The login UI is rendered at the ROOT path (page.tsx shows LoginPage when
     // unauthenticated) — there is no /login route (404).
@@ -127,7 +129,7 @@ export function DashboardHeader({
     });
   };
 
-  const levelLabel = userLevel === 3 ? '管理员' : userLevel === 2 ? '团队成员' : '观察者';
+  const levelLabel = userLevel === 3 ? $t('components.dashboard.header.DashboardHeader.2') : userLevel === 2 ? $t('components.dashboard.header.DashboardHeader.3') : $t('components.dashboard.header.DashboardHeader.4');
 
   const visibleActions = useMemo(
     () => actions.filter((action) => isCreateActionVisible(action, mode, undefined, userLevel)),
@@ -177,12 +179,12 @@ export function DashboardHeader({
         size="icon"
         className="md:hidden"
         onClick={onOpenMobileMenu}
-        aria-label="打开导航菜单"
+        aria-label={$t('components.dashboard.header.DashboardHeader.5')}
       >
         <Menu className="w-5 h-5" aria-hidden="true" />
       </Button>
 
-      <nav aria-label="面包屑" className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+      <nav aria-label={$t('components.dashboard.header.DashboardHeader.6')} className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
         <span className="hidden sm:inline">AgentTeams</span><Image src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/agentteams-logo.svg`} alt="AgentTeams" width={20} height={20} className="shrink-0 sm:hidden" /><ChevronRight className="size-3 shrink-0" aria-hidden />
         {groupLabel && groupLabel !== pageLabel && <><span className="hidden sm:inline">{groupLabel}</span><ChevronRight className="hidden size-3 shrink-0 sm:block" aria-hidden /></>}
         <span aria-current="page" title={pageLabel} className="truncate font-semibold text-foreground">{pageLabel}</span>
@@ -198,15 +200,15 @@ export function DashboardHeader({
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input
           ref={searchInputRef}
-          placeholder={paletteOpen ? "搜索页面、任务、技能或工具…" : "搜索工作区"}
-          aria-label="搜索工作区"
+          placeholder={paletteOpen ? $t('components.dashboard.header.DashboardHeader.7') : $t('components.dashboard.header.DashboardHeader.8')}
+          aria-label={$t('components.dashboard.header.DashboardHeader.9')}
           value={query}
           onChange={event => { setQuery(event.target.value); setPaletteOpen(true); }}
           onFocus={() => setPaletteOpen(true)}
           onClick={() => setPaletteOpen(true)}
           className="h-9 rounded-full border-border bg-background pl-9 pr-8 shadow-none"
         />
-        {query && <button type="button" aria-label="清除搜索" title="清除搜索"
+        {query && <button type="button" aria-label={$t('components.dashboard.header.DashboardHeader.10')} title={$t('components.dashboard.header.DashboardHeader.11')}
           className="absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
           onMouseDown={event => event.preventDefault()}
           onClick={() => {
@@ -240,13 +242,13 @@ export function DashboardHeader({
       <div className="ml-auto flex items-center gap-1 sm:gap-2">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="h-9 gap-1.5 text-sm" aria-label="创建">
+          <Button variant="outline" size="sm" className="h-9 gap-1.5 text-sm" aria-label={$t('components.dashboard.header.DashboardHeader.12')}>
             <Zap className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">创建</span>
+            <span className="hidden sm:inline">{$t('components.dashboard.header.DashboardHeader.13')}</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
-          <DropdownMenuLabel>快速操作</DropdownMenuLabel>
+          <DropdownMenuLabel>{$t('components.dashboard.header.DashboardHeader.14')}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {visibleActions.map((action) => {
             const ActionIcon = action.icon;
@@ -254,7 +256,7 @@ export function DashboardHeader({
               <DropdownMenuItem
                 key={action.id}
                 onClick={() => {
-                  // 精确深链（如团队与Agent 的 tab）优先；其余仍走 section 导航。
+                  // Exact deep links (e.g. the Teams & Agents tab) take priority; the rest still go through section navigation.
                   if (action.hash) window.location.hash = action.hash;
                   else onNavClick(action.section);
                 }}
@@ -276,18 +278,20 @@ export function DashboardHeader({
               className="h-9 w-9"
               onClick={onRefreshAll}
               disabled={isRefreshingAll}
-              aria-label="刷新所有数据"
+              aria-label={$t('components.dashboard.header.DashboardHeader.15')}
             >
               <RefreshCw className={`h-4 w-4 ${isRefreshingAll ? 'animate-spin' : ''}`} />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>刷新所有数据</TooltipContent>
+          <TooltipContent>{$t('components.dashboard.header.DashboardHeader.16')}</TooltipContent>
         </Tooltip>
 
         {/* Plugin-contributed toolbar buttons (extension point: toolbar) */}
         <PluginToolbarButtons />
 
         <ConnectionStatus isConnected={isConnected} versionString={versionString} mode={mode} />
+
+        <LanguageSwitcher />
 
         <NotificationPopover />
 
@@ -300,23 +304,23 @@ export function DashboardHeader({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuLabel>当前账号</DropdownMenuLabel>
+              <DropdownMenuLabel>{$t('components.dashboard.header.DashboardHeader.17')}</DropdownMenuLabel>
               <div className="px-2 py-1.5 text-xs text-muted-foreground">
                 {sessionUser} · {levelLabel}
               </div>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setAvatarOpen(true)}>
                 <ImageIcon className="mr-2 h-4 w-4" />
-                更换我的头像
+                {$t('components.dashboard.header.DashboardHeader.18')}
               </DropdownMenuItem>
               {userLevel === 3 && adminPassword.data?.available && adminPassword.data.username === sessionUser &&
                 <DropdownMenuItem onSelect={() => setPasswordOpen(true)}>
                   <KeyRound className="mr-2 h-4 w-4" aria-hidden="true" />
-                  修改管理员密码
+                  {$t('components.dashboard.header.DashboardHeader.19')}
                 </DropdownMenuItem>}
               <DropdownMenuItem onClick={handleLogout} className="text-red-600 dark:text-red-400 focus:text-red-600 dark:focus:text-red-400">
                 <LogOut className="mr-2 h-4 w-4" />
-                退出登录
+                {$t('components.dashboard.header.DashboardHeader.20')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -329,6 +333,8 @@ export function DashboardHeader({
           handleLogout();
         }} />}
 
+        <LanguageSwitcher />
+
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -337,7 +343,7 @@ export function DashboardHeader({
               onClick={cycleTheme}
               disabled={themeLocked}
               className="h-9 w-9"
-              aria-label="切换主题"
+              aria-label={$t('components.dashboard.header.DashboardHeader.21')}
             >
               {resolvedTheme.id === 'high-contrast' ? (
                 <Contrast className="h-4 w-4" />
@@ -348,10 +354,10 @@ export function DashboardHeader({
               )}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>切换主题（当前：{themeLabel}）</TooltipContent>
+          <TooltipContent>{$t('components.dashboard.header.DashboardHeader.22', themeLabel)}</TooltipContent>
         </Tooltip>
 
-        <Button variant="ghost" size="icon" onClick={onOpenSettings} className="h-9 w-9" aria-label="打开设置">
+        <Button variant="ghost" size="icon" onClick={onOpenSettings} className="h-9 w-9" aria-label={$t('components.dashboard.header.DashboardHeader.23')}>
           <Settings className="w-4 h-4" aria-hidden="true" />
         </Button>
       </div>

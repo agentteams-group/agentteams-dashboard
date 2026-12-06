@@ -1,6 +1,7 @@
 // PUT /api/matrix/rooms/[roomId]/redact/[eventId] - Delete (redact) a message
 import { NextRequest, NextResponse } from 'next/server';
 import { getMatrixHomeserver, getAccessToken } from '../../../../proxy-helper';
+import { $t } from '@/lib/i18n';
 
 export async function PUT(
   request: NextRequest,
@@ -46,7 +47,7 @@ export async function PUT(
       clearTimeout(timeout);
     }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message = err instanceof Error ? err.message : $t('app.api.matrix.rooms.roomId.redact.eventId.route.PUT.1');
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

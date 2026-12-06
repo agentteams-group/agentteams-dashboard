@@ -11,52 +11,53 @@ import {
   readApprovalDocker,
   writeApprovalDocker,
 } from '@/lib/approval-docker';
+import { $t } from '@/lib/i18n';
 
-// Worker 工具执行安全（approval_level 四档）——双数据面，9/18 装验定案「照插件做」。
+// Worker tool execution safety (approval_level, four levels) — dual data plane, 9/18 install check decided "follow the plugin".
 //
-// 平面 1（REST，Controller >= #1216，主平面）：
+// Plane 1 (REST, Controller >= #1216, primary plane):
 //   GET/PUT /api/v1/workers/{name}/approval
-//   L2 本团队可读写（OFF→403）；team leader 只读（PUT 403）；跨团队 404(W8)。
-//   读写均走此平面优先（含 Controller 侧审计；评审修订：写路径也 REST 优先，
-//   新 Controller 不再绕开 #1216 边界）。
-// 平面 2（Docker，兜底；env flag AGENTTEAMS_APPROVAL_DOCKER_PLANE=1 才启用，
-// 默认关——评审修订：exec 写入容器属高敏感通道，须显式开启）：
-//   仅 L1 会话（credential kind 'sa' / 'controller-token'，dashboard level 3）
-//   可走——与 Controller RequireAuthz(ActionGateway) 的 L1-only 语义对齐。
-//   L2（kind 'matrix'）永不走 Docker 平面（防越权：BFF 侧先拦，不依赖
-//   Controller 侧 403）。
-//   读 = archive 直读容器 agent.json（与 KB v2 同通道）
-//   写 = exec 容器内 python GET→改 approval_level→整 PUT running-config
-//        （live 热加载 + agent.json 落盘 + push_loop MinIO 同步；插件同款）
+//   L2 can read/write own team (OFF→403); team leader is read-only (PUT 403); cross-team 404 (W8).
+//   Both reads and writes prefer this plane (includes Controller-side audit; review revision: write path also REST-first,
+//   so new Controllers no longer bypass the #1216 boundary).
+// Plane 2 (Docker, fallback; enabled only with env flag AGENTTEAMS_APPROVAL_DOCKER_PLANE=1,
+// off by default — review revision: writing into containers via exec is highly sensitive and must be explicitly enabled):
+//   Only L1 sessions (credential kind 'sa' / 'controller-token', dashboard level 3)
+//   may use it — aligned with the L1-only semantics of the Controller's RequireAuthz(ActionGateway).
+//   L2 (kind 'matrix') never uses the Docker plane (anti-escalation: the BFF blocks first, not relying
+//   on a Controller-side 403).
+//   Read = archive read of the container's agent.json directly (same channel as KB v2)
+//   Write = exec python inside the container: GET → change approval_level → PUT the whole running-config
+//        (live hot reload + agent.json persisted + push_loop MinIO sync; same as plugin)
 //
-// 路由顺序（读/写一致）：REST 优先 → 404 时：
-//   L1 + flag 开 → Docker 兜底；
-//   否则区分「Worker 不在本会话 scope（跨团队 W8 防探测，404 隐藏）」与
-//   「端点未上线（旧 Controller，GET 403 琥珀提示 / PUT 404 文案）」——评审
-//   修订：二者不可混为一谈。
+// Routing order (same for read/write): REST first → on 404:
+//   L1 + flag on → Docker fallback;
+//   otherwise distinguish "Worker not in this session's scope (cross-team W8 anti-probing, hidden as 404)" from
+//   "endpoint not deployed (old Controller, GET 403 amber notice / PUT 404 message)" — review
+//   revision: the two must not be conflated.
 //
-// 状态语义（UI 契约）：
-//   GET 200 {approval_level, source}        → 显示
-//   GET 403 {error, l2_hint}                → 琥珀提示（端点未上线/账号无权限，不报错）
-//   GET 404 {error}                         → 整节隐藏（Worker 不存在/越权/两平面均不可用）
-//   PUT 200 {ok, level, verified, source}   → toast 成功（verified=null → 前端重读）
-//   PUT 400 {error}                         → 非法档位（未触碰上游）
-//   PUT 403 {error}                         → 无权限（L2 设 OFF / team leader）
-//   PUT 404 {error}                         → Worker 不存在/越权/端点未上线
-//   PUT 409 {error}                         → 并发冲突，稍后重试
+// Status semantics (UI contract):
+//   GET 200 {approval_level, source}        → display
+//   GET 403 {error, l2_hint}                → amber notice (endpoint not deployed / no permission, not an error)
+//   GET 404 {error}                         → hide whole section (Worker missing/unauthorized/both planes unavailable)
+//   PUT 200 {ok, level, verified, source}   → success toast (verified=null → frontend re-reads)
+//   PUT 400 {error}                         → invalid level (upstream untouched)
+//   PUT 403 {error}                         → no permission (L2 setting OFF / team leader)
+//   PUT 404 {error}                         → Worker missing/unauthorized/endpoint not deployed
+//   PUT 409 {error}                         → concurrency conflict, retry later
 
-const ENDPOINT_MISSING_HINT = '审批端点未上线（Controller 升级含 #1216 审批端点后自动开放）';
-const L2_READ_HINT = 'L2 账号无权限读取（需 L1 管理员凭据；Controller 升级含 #1216 审批端点后自动开放）';
+const ENDPOINT_MISSING_HINT = $t('app.api.agentteams.workers.name.approval.route.ENDPOINT_MISSING_HINT.1');
+const L2_READ_HINT = $t('app.api.agentteams.workers.name.approval.route.L2_READ_HINT.1');
 
-// Docker 平面开关（评审修订：默认关；=1 / =true 显式开启）。
+// Docker plane switch (review revision: off by default; =1 / =true enables explicitly).
 function dockerPlaneEnabled(): boolean {
   const v = process.env.AGENTTEAMS_APPROVAL_DOCKER_PLANE;
   return v === '1' || v === 'true';
 }
 
-// 与 proxyToAgentTeams 同款 token 解析（proxy-helper L205-215）：会话 token
-// 优先（L2 matrix / CR level 1 controller-token），无会话 token 回落 SA env
-// token，最后才是浏览器头（仅 legacy dev 兜底）。
+// Same token resolution as proxyToAgentTeams (proxy-helper L205-215): session token
+// first (L2 matrix / CR level 1 controller-token); without a session token fall back to the SA env
+// token, and only then the browser header (legacy dev fallback only).
 async function resolveRestToken(request: NextRequest): Promise<string | undefined> {
   const session = getSessionFromRequest(request);
   const sessionToken =
@@ -72,8 +73,8 @@ async function resolveRestToken(request: NextRequest): Promise<string | undefine
   );
 }
 
-// Docker 平面 token：L1 会话自己的凭据（'controller-token' 用自带 token，
-// 'sa'/pre-login 用 env SA token）。L2 会话不进 Docker 平面（调用方已门控）。
+// Docker plane token: the L1 session's own credential ('controller-token' uses its own token,
+// 'sa'/pre-login uses the env SA token). L2 sessions never enter the Docker plane (gated by the caller).
 async function resolveDockerToken(request: NextRequest): Promise<string | undefined> {
   const session = getSessionFromRequest(request);
   if (session?.credential.kind === 'controller-token') return session.credential.token;
@@ -86,7 +87,7 @@ function isL1Session(request: NextRequest): boolean {
 }
 
 function identityHeaders(request: NextRequest): Record<string, string> {
-  // 转发服务端解析的身份头（middleware 写入），Controller 据此归属 L2 写操作。
+  // Forward the server-resolved identity headers (written by middleware) so the Controller can attribute L2 writes.
   const out: Record<string, string> = {};
   for (const name of ['x-agentteams-user', 'x-agentteams-user-level']) {
     const value = request.headers.get(name);
@@ -122,14 +123,14 @@ async function restApproval(
   } catch (err) {
     return {
       status: 502,
-      json: { error: `Controller 请求失败：${err instanceof Error ? err.message : String(err)}` },
+      json: { error: $t('app.api.agentteams.workers.name.approval.route.restApproval.1', err instanceof Error ? err.message : String(err)) },
     };
   }
   let json: unknown = null;
   try {
     json = await res.json();
   } catch {
-    json = { error: `Controller 响应非 JSON（${res.status}）` };
+    json = { error: $t('app.api.agentteams.workers.name.approval.route.restApproval.2', res.status) };
   }
   return { status: res.status, json };
 }
@@ -146,10 +147,10 @@ function jsonFromError(e: unknown): NextResponse {
   );
 }
 
-// REST 404 时区分「跨团队 W8 防探测」vs「端点未上线」（评审修订）：查本会话
-// scope 内的 Worker 列表（identity 头由 Controller 侧裁剪），目标在列 → 端点
-// 未上线；不在列 → Worker 不可见（隐藏）。列表本身不可用 → null（调用方走
-// 保守语义）。
+// On REST 404, distinguish "cross-team W8 anti-probing" from "endpoint not deployed" (review revision): query this session's
+// in-scope Worker list (identity headers are trimmed Controller-side); target listed → endpoint
+// not deployed; not listed → Worker invisible (hide). List itself unavailable → null (caller uses
+// conservative semantics).
 async function workerVisibleInScope(
   request: NextRequest,
   controllerUrl: string,
@@ -178,7 +179,7 @@ async function workerVisibleInScope(
 }
 
 function auditDockerWrite(request: NextRequest, name: string, level: string, source: string): void {
-  // Docker 平面写不经 proxyToAgentTeams → 这里补审计（同 proxy 钩子语义）。
+  // Docker plane writes don't go through proxyToAgentTeams → add audit here (same semantics as the proxy hook).
   const identity = readServerIdentity(request);
   if (!identity) return;
   void appendAuditEvent({
@@ -199,7 +200,7 @@ export async function GET(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.approval.route.GET.1') }, { status: 400 });
   }
   const controllerUrl = getControllerUrl(request);
   const token = await resolveRestToken(request);
@@ -211,12 +212,12 @@ export async function GET(
     });
   }
   if (rest.status === 401 || rest.status === 403 || rest.status === 503) {
-    // 鉴权/权限/模式问题：透传（L1 token 异常 / kube 模式 503 / leader 读不受影响）。
+    // Auth/permission/mode issues: pass through (bad L1 token / kube mode 503 / leader reads unaffected).
     return NextResponse.json(rest.json, { status: rest.status });
   }
-  // 404（旧 Controller 或跨团队 W8）/其他：
-  //   L1 + Docker flag 开 → Docker 兜底；
-  //   否则区分「端点未上线」（403 琥珀提示）与「Worker 不可见」（404 隐藏）。
+  // 404 (old Controller or cross-team W8) / other:
+  //   L1 + Docker flag on → Docker fallback;
+  //   otherwise distinguish "endpoint not deployed" (403 amber notice) from "Worker invisible" (404 hide).
   const dockerOk = isL1Session(request) && dockerPlaneEnabled();
   if (!dockerOk) {
     const visible = await workerVisibleInScope(request, controllerUrl, token, name);
@@ -228,15 +229,15 @@ export async function GET(
     }
     if (visible === false) {
       return NextResponse.json(
-        { error: 'Worker 不存在或无权限访问' },
+        { error: $t('app.api.agentteams.workers.name.approval.route.GET.2') },
         { status: 404 },
       );
     }
-    // 列表不可用 → 保守回退：L2 琥珀提示（与旧版一致），L1 隐藏。
+    // List unavailable → conservative fallback: amber notice for L2 (same as old version), hide for L1.
     if (!isL1Session(request)) {
       return NextResponse.json({ error: L2_READ_HINT, l2_hint: L2_READ_HINT }, { status: 403 });
     }
-    return NextResponse.json({ error: '审批端点不可用' }, { status: 404 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.approval.route.GET.3') }, { status: 404 });
   }
   try {
     const level = await readApprovalDocker(controllerUrl, await resolveDockerToken(request), name);
@@ -252,18 +253,18 @@ export async function PUT(
 ) {
   const { name } = await params;
   if (!isValidNameSegment(name)) {
-    return NextResponse.json({ error: '非法 Worker 名' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.approval.route.PUT.1') }, { status: 400 });
   }
   let body: { approval_level?: unknown };
   try {
     body = (await request.json()) as { approval_level?: unknown };
   } catch {
-    return NextResponse.json({ error: '请求体需为 JSON' }, { status: 400 });
+    return NextResponse.json({ error: $t('app.api.agentteams.workers.name.approval.route.PUT.2') }, { status: 400 });
   }
   const raw = String(body.approval_level ?? '').trim().toUpperCase();
   if (!(APPROVAL_LEVELS as readonly string[]).includes(raw)) {
     return NextResponse.json(
-      { error: `approval_level 必须是 ${APPROVAL_LEVELS.join(' / ')} 之一` },
+      { error: $t('app.api.agentteams.workers.name.approval.route.PUT.3', APPROVAL_LEVELS.join(' / ')) },
       { status: 400 },
     );
   }
@@ -272,14 +273,14 @@ export async function PUT(
   const l1 = isL1Session(request);
   const token = await resolveRestToken(request);
 
-  // REST 平面优先（L1/L2 一致——评审修订：新 Controller 走正规边界，含审计，
-  // 写路径不再绕开 #1216）。
+  // REST plane first (same for L1/L2 — review revision: new Controllers go through the proper boundary, with audit,
+  // and the write path no longer bypasses #1216).
   const rest = await restApproval(request, controllerUrl, token, name, 'PUT', {
     approval_level: level,
   });
   auditProxiedMutation(request, `/api/v1/workers/${name}/approval`, 'PUT', rest.status);
   if (rest.status === 200) {
-    // best-effort 回读验证（#1216：409 透传、全量往返）。
+    // Best-effort read-back verification (#1216: 409 passed through, full round trip).
     let verified: string | null = null;
     try {
       const back = await restApproval(request, controllerUrl, token, name, 'GET');
@@ -297,7 +298,7 @@ export async function PUT(
       ? (rest.json as { detail: string }).detail
       : '';
 
-  // REST 404 + L1 + Docker flag 开 → Docker 兜底（旧 Controller 即开即用）。
+  // REST 404 + L1 + Docker flag on → Docker fallback (works out of the box with old Controllers).
   if (rest.status === 404 && l1 && dockerPlaneEnabled()) {
     try {
       const { verified } = await writeApprovalDocker(
@@ -314,11 +315,11 @@ export async function PUT(
   }
 
   if (rest.status === 404) {
-    // 区分「跨团队 W8 防探测」vs「端点未上线」（评审修订）。
+    // Distinguish "cross-team W8 anti-probing" from "endpoint not deployed" (review revision).
     const visible = await workerVisibleInScope(request, controllerUrl, token, name);
     if (visible === true) {
       const msg = l1 && !dockerPlaneEnabled()
-        ? `${ENDPOINT_MISSING_HINT}；如需旧版通道可启用 AGENTTEAMS_APPROVAL_DOCKER_PLANE=1`
+        ? $t('app.api.agentteams.workers.name.approval.route.PUT.4', ENDPOINT_MISSING_HINT)
         : ENDPOINT_MISSING_HINT;
       return NextResponse.json({ error: msg }, { status: 404 });
     }
@@ -326,26 +327,26 @@ export async function PUT(
       {
         error:
           visible === false
-            ? 'Worker 不存在或无权限访问'
-            : '审批端点不可用（Controller 未升级 #1216 且 L1 通道不可用）',
+            ? $t('app.api.agentteams.workers.name.approval.route.PUT.5')
+            : $t('app.api.agentteams.workers.name.approval.route.PUT.6'),
       },
       { status: 404 },
     );
   }
   if (rest.status === 403) {
     return NextResponse.json(
-      { error: detail || '无权限设置该级别（L2 不能设 OFF；team leader 只读）' },
+      { error: detail || $t('app.api.agentteams.workers.name.approval.route.PUT.7') },
       { status: 403 },
     );
   }
   if (rest.status === 409) {
     return NextResponse.json(
-      { error: `Worker 更新中（并发冲突），请稍后重试${detail ? `：${detail}` : ''}` },
+      { error: $t('app.api.agentteams.workers.name.approval.route.PUT.9', detail ? $t('app.api.agentteams.workers.name.approval.route.PUT.8', detail) : '') },
       { status: 409 },
     );
   }
   return NextResponse.json(
-    { error: detail || `设置失败（Controller ${rest.status}）` },
+    { error: detail || $t('app.api.agentteams.workers.name.approval.route.PUT.10', rest.status) },
     { status: rest.status >= 400 && rest.status < 600 ? rest.status : 502 },
   );
 }

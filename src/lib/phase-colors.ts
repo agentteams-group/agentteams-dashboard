@@ -1,16 +1,17 @@
+import { $t } from '@/lib/i18n';
 // Shared Phase Colors & Labels for AgentTeams Dashboard
 // Used by overview charts, worker/team/manager sections, and status dots
 //
-// 颜色单轨（方案 v3 A-2）：本文件不再自带一套调色盘，全部引用 A-1 的
-// 六个语义状态 token（--status-running/-waiting/-blocked/-done/-failed/-info）。
-// 以前 worker 徽章用 green/yellow、项目徽章用 emerald/amber、我的工作台内联写
-// text-sky-500，同一个「等待」在三个地方是三种颜色，高对比主题下也各自不同。
+// Single color track (plan v3 A-2): this file no longer carries its own palette; everything references A-1's
+// six semantic status tokens (--status-running/-waiting/-blocked/-done/-failed/-info).
+// Previously worker badges used green/yellow, project badges used emerald/amber, and My workbench inlined
+// text-sky-500, so the same "waiting" had three colors in three places, each also differing under the high-contrast theme.
 
 // ============ Chart / canvas colors (CSS vars, resolved per theme) ============
 
 /**
- * 给图表用的颜色。值是 CSS 变量引用：写在 `style` 里直接生效，
- * 要真色的地方（Recharts 的 `fill` 属性、canvas）用 `useStatusColors()` 解算。
+ * Colors for charts. Values are CSS variable references: they take effect directly in `style`;
+ * where real colors are needed (Recharts `fill` attribute, canvas), resolve them with `useStatusColors()`.
  */
 export const WORKER_PHASE_COLORS: Record<string, string> = {
   Running: 'var(--status-running)',
@@ -26,32 +27,32 @@ export const WORKER_PHASE_COLORS: Record<string, string> = {
 // ============ Chinese Labels ============
 
 export const WORKER_PHASE_LABELS: Record<string, string> = {
-  Running: '运行中',
-  Ready: '就绪',
-  Sleeping: '休眠中',
-  Failed: '失败',
-  Pending: '等待中',
-  Stopped: '已停止',
-  Updating: '更新中',
+  get Running() { return $t('lib.phase-colors.WORKER_PHASE_LABELS.1'); },
+  get Ready() { return $t('lib.phase-colors.WORKER_PHASE_LABELS.2'); },
+  get Sleeping() { return $t('lib.phase-colors.WORKER_PHASE_LABELS.3'); },
+  get Failed() { return $t('lib.phase-colors.WORKER_PHASE_LABELS.4'); },
+  get Pending() { return $t('lib.phase-colors.WORKER_PHASE_LABELS.5'); },
+  get Stopped() { return $t('lib.phase-colors.WORKER_PHASE_LABELS.6'); },
+  get Updating() { return $t('lib.phase-colors.WORKER_PHASE_LABELS.7'); },
 };
 
 export const TEAM_PHASE_LABELS: Record<string, string> = {
-  Pending: '等待中',
-  Active: '活跃',
-  Degraded: '降级',
-  Failed: '失败',
+  get Pending() { return $t('lib.phase-colors.TEAM_PHASE_LABELS.1'); },
+  get Active() { return $t('lib.phase-colors.TEAM_PHASE_LABELS.2'); },
+  get Degraded() { return $t('lib.phase-colors.TEAM_PHASE_LABELS.3'); },
+  get Failed() { return $t('lib.phase-colors.TEAM_PHASE_LABELS.4'); },
 };
 
 export const MANAGER_PHASE_LABELS: Record<string, string> = {
-  Running: '运行中',
-  Pending: '等待中',
-  Failed: '失败',
+  get Running() { return $t('lib.phase-colors.MANAGER_PHASE_LABELS.1'); },
+  get Pending() { return $t('lib.phase-colors.MANAGER_PHASE_LABELS.2'); },
+  get Failed() { return $t('lib.phase-colors.MANAGER_PHASE_LABELS.3'); },
 };
 
 export const HUMAN_PHASE_LABELS: Record<string, string> = {
-  Pending: '等待中',
-  Active: '活跃',
-  Failed: '失败',
+  get Pending() { return $t('lib.phase-colors.HUMAN_PHASE_LABELS.1'); },
+  get Active() { return $t('lib.phase-colors.HUMAN_PHASE_LABELS.2'); },
+  get Failed() { return $t('lib.phase-colors.HUMAN_PHASE_LABELS.3'); },
 };
 
 export const RUNTIME_LABELS: Record<string, string> = {
@@ -66,7 +67,7 @@ export const RUNTIME_LABELS: Record<string, string> = {
 };
 
 // ============ Tailwind Badge Classes (for Badge components) ============
-// 运行 / 活跃复用主操作黄绿色底与深色文字；其他状态使用语义色。
+// Running / active reuses the primary action's yellow-green background with dark text; other statuses use semantic colors.
 const ACTIVE_RESOURCE_BADGE = 'bg-[var(--action-primary)] text-[var(--action-primary-foreground)] border-transparent';
 
 export const WORKER_PHASE_BADGE_CLASSES: Record<string, string> = {

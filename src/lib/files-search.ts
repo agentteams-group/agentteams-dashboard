@@ -1,9 +1,9 @@
-// 文件页「全局搜索」（跨目录名称 / 路径）纯逻辑：输入归一 / 匹配排序 /
-// 结果路径 / 分页状态 / 递归平铺 → 搜索条目。无 React、无 window，可直接单测。
+// Pure logic for the files page "global search" (cross-directory name / path): input normalization / match ranking /
+// result paths / paging state / recursive flat listing -> search entries. No React, no window; directly unit-testable.
 //
-// 数据口径（组件侧）：首屏 = listRecursive(human, {limit: 1000}) 的递归平铺
-// （控制器只返回文件，目录条目由路径派生）；后续经 nextKey 游标显式续拉。
-// 复用的文件模型 / 名称比较 / 路径拼接全部来自 files-model，不另造一套。
+// Data scheme (component side): first screen = flat recursive listing from listRecursive(human, {limit: 1000})
+// (the controller returns only files; directory entries are derived from paths); further pages are fetched explicitly via the nextKey cursor.
+// Reused file model / name comparison / path joining all come from files-model; no second set.
 
 import {
   baseName,
@@ -18,25 +18,25 @@ import {
   type HumanFileRecursiveEntry,
 } from '@/lib/human-files-api';
 
-/** 触发搜索的最小字符数（更短只提示，不发请求）。 */
+/** Minimum characters to trigger a search (shorter only shows a hint, no request). */
 export const SEARCH_MIN_CHARS = 2;
-/** 结果展示上限（超出提示继续输入缩小范围）。 */
+/** Result display cap (beyond it, prompt to keep typing to narrow). */
 export const SEARCH_RESULT_CAP = 200;
-/** 首屏拉取上限（不自动无限拉取）。 */
+/** First-screen fetch cap (no automatic unlimited fetching). */
 export const SEARCH_FETCH_LIMIT = 1000;
-/** 输入去抖（ms）。 */
+/** Input debounce (ms). */
 export const SEARCH_DEBOUNCE_MS = 250;
 
 export interface SearchQuery {
-  /** 原始输入（未 trim——输入框回显用）。 */
+  /** Raw input (untrimmed, for echoing in the input box). */
   raw: string;
-  /** trim 后的原文（提示用）。 */
+  /** Trimmed original text (for hints). */
   display: string;
-  /** 小写归一的匹配串（匹配统一用它）。 */
+  /** Lowercase-normalized match string (matching always uses this). */
   term: string;
-  /** 有输入但不足最小长度（显示「输入至少 2 个字符」）。 */
+  /** Has input but below minimum length (shows "输入至少 2 个字符"). */
   tooShort: boolean;
-  /** 达到最小长度 → 可触发搜索。 */
+  /** Minimum length reached -> search can be triggered. */
   active: boolean;
 }
 
@@ -53,29 +53,29 @@ export function parseSearchQuery(raw: unknown): SearchQuery {
   };
 }
 
-/** 命中层级：0 = 名称前缀 / 1 = 名称包含 / 2 = 路径包含。 */
+/** Match tier: 0 = name prefix / 1 = name contains / 2 = path contains. */
 export type SearchRank = 0 | 1 | 2;
 
 export interface RankedSearch {
-  /** 按层级排序后的结果（最多 SEARCH_RESULT_CAP 条）。 */
+  /** Results sorted by tier (at most SEARCH_RESULT_CAP). */
   results: HumanFileEntry[];
-  /** 匹配总数（含超出展示上限的部分）。 */
+  /** Total matches (including those beyond the display cap). */
   matched: number;
-  /** 匹配数超过展示上限（UI：「仅显示前 200 条…」）。 */
+  /** Matches exceed the display cap (UI: "仅显示前 200 条…"). */
   capped: boolean;
 }
 
-/** 结果条目相对路径（目录路径无尾斜杠）。 */
+/** Relative path of a result entry (directory paths have no trailing slash). */
 export function resultRelPath(entry: HumanFileEntry): string {
   return entryRowPath(entry, '').replace(/\/+$/, '');
 }
 
-/** 结果条目显示名（目录 / 文件同口径；path 末段优先）。 */
+/** Display name of a result entry (same rule for directories / files; last path segment first). */
 export function searchEntryName(entry: HumanFileEntry): string {
   return baseName(resultRelPath(entry)) || entryDisplayName(entry);
 }
 
-/** 结果行的父目录（根层返回 ""）。 */
+/** Parent directory of a result row (returns "" at root). */
 export function resultParentPath(entry: HumanFileEntry): string {
   return parentDir(resultRelPath(entry));
 }
@@ -88,7 +88,7 @@ function rankOf(entry: HumanFileEntry, term: string): SearchRank | null {
   return null;
 }
 
-/** 结果排序：层级升序 → 目录优先 → 名称 numeric / 中文升序（同名再按路径定序）。 */
+/** Result ordering: tier ascending -> directories first -> name numeric / Chinese ascending (same name ordered by path). */
 function compareRanked(
   a: { entry: HumanFileEntry; rank: SearchRank },
   b: { entry: HumanFileEntry; rank: SearchRank },
@@ -105,7 +105,7 @@ function compareRanked(
   });
 }
 
-/** 过滤 + 排序 + 截断。未达最小长度 / 空查询 → 空结果。 */
+/** Filter + sort + truncate. Below minimum length / empty query -> empty result. */
 export function rankSearchResults(
   entries: readonly HumanFileEntry[],
   query: string | SearchQuery,
@@ -123,17 +123,17 @@ export function rankSearchResults(
 }
 
 export interface SearchPageState {
-  /** 已拉取条目数（含已加载的后续页）。 */
+  /** Number of entries fetched (including subsequent loaded pages). */
   loaded: number;
-  /** 本次拉取上限（首屏 SEARCH_FETCH_LIMIT）。 */
+  /** Fetch cap for this request (first screen SEARCH_FETCH_LIMIT). */
   limit: number;
-  /** 还有下一页（nextKey 非空——UI 显示「加载更多」）。 */
+  /** There is a next page (nextKey non-empty; UI shows "加载更多"). */
   hasMore: boolean;
-  /** 已拉满首屏上限（UI：「结果基于前 N 项」）。 */
+  /** First-screen cap filled (UI: "结果基于前 N 项"). */
   atLimit: boolean;
 }
 
-/** 分页状态（首屏最多 SEARCH_FETCH_LIMIT 条；不自动无限拉取）。 */
+/** Paging state (first screen at most SEARCH_FETCH_LIMIT; no automatic unlimited fetching). */
 export function searchPageState(inp: {
   entries: readonly HumanFileEntry[];
   nextKey: string | null | undefined;
@@ -151,8 +151,8 @@ export function searchPageState(inp: {
 }
 
 /**
- * 递归平铺（控制器只返回文件条目）→ 搜索条目：文件原样 + 由路径派生的目录。
- * 目录去重（同一目录只出一条），祖先链逐级补齐，供「目录进入」与目录优先排序。
+ * Flat recursive listing (controller returns only file entries) -> search entries: files as-is + directories derived from paths.
+ * Directories deduplicated (one entry each), ancestor chain filled level by level, for "enter directory" and directories-first ordering.
  */
 export function searchEntriesFromRecursive(
   entries: readonly HumanFileRecursiveEntry[],

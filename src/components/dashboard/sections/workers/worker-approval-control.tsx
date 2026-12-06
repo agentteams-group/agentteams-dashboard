@@ -1,23 +1,24 @@
 'use client';
 
-// 工具执行安全（QwenPaw 原生四模式）——workbench 插件同款官方 ToolExecutionLevelCard
-// 卡片式四档选择器（9/18 装验定案「照插件做」）：内联 SVG 图标（lucide ISC 路径逐字
-// 取自插件 ApprovalControl.tsx）+ 官方模式名/描述 + 选中=模式色 2px 边框整卡可点。
+// Tool execution security (QwenPaw's four native modes) — the same official ToolExecutionLevelCard
+// card-style four-level selector as the workbench plugin (9/18 install-verification ruling "do as the plugin does"): inline SVG icons (lucide ISC paths taken verbatim
+// from the plugin's ApprovalControl.tsx) + official mode names/descriptions + selected = 2px mode-colored border, whole card clickable.
 //
-// 数据面（BFF 双平面，REST 优先）：
-//   REST = Controller #1216（本团队 Worker 可读写；OFF→403；team leader 只读；
-//          跨团队 404(W8) 防探测）
-//   Docker = Controller Docker 代理（env flag AGENTTEAMS_APPROVAL_DOCKER_PLANE=1
-//          才启用，默认关；仅 L1：archive 直读 agent.json / exec 容器内
-//          running-config 整对象写——live 热加载+落盘+MinIO 同步）
-//   404（Worker 不存在/无可用平面）→ 整节隐藏；读 403 → 琥珀提示不报错（文案
-//   由 BFF l2_hint 给出，区分「端点未上线」与「账号无权限」）。
+// Data plane (BFF dual plane, REST first):
+//   REST = Controller #1216 (read/write for Workers of own team; OFF→403; team leader read-only;
+//          cross-team 404(W8) anti-probing)
+//   Docker = Controller Docker proxy (enabled only with env flag AGENTTEAMS_APPROVAL_DOCKER_PLANE=1,
+//          off by default; L1 only: archive reads agent.json directly / exec writes the whole running-config object
+//          in the container — live hot reload + persisted to disk + MinIO sync)
+//   404 (Worker doesn't exist/no usable plane) → hide the whole section; read 403 → amber notice, no error (text
+//   supplied by the BFF l2_hint, distinguishing "endpoint not deployed" from "account lacks permission").
 
 import { useState } from 'react';
 import { AlertTriangle, Info, Loader2, RotateCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useWorkerApproval, APPROVAL_LEVELS, APPROVAL_LEVEL_LABELS } from '@/hooks/use-worker-approval';
+import { $t } from '@/lib/i18n';
 
 const APPROVAL_ICON: Record<string, { d: string; circle?: boolean }> = {
   STRICT: { circle: true, d: 'm4.9 4.9 14.2 14.2' }, // lucide Ban
@@ -26,16 +27,16 @@ const APPROVAL_ICON: Record<string, { d: string; circle?: boolean }> = {
   OFF: { circle: true, d: 'm9 12 2 2 4-4' }, // lucide CircleCheck
 };
 const APPROVAL_CARD_LABEL: Record<string, string> = {
-  OFF: '关闭模式',
-  AUTO: '自动模式',
-  SMART: '智能模式',
-  STRICT: '严格模式',
+  get OFF() { return $t('components.dashboard.sections.workers.worker-approval-control.APPROVAL_CARD_LABEL.1'); },
+  get AUTO() { return $t('components.dashboard.sections.workers.worker-approval-control.APPROVAL_CARD_LABEL.2'); },
+  get SMART() { return $t('components.dashboard.sections.workers.worker-approval-control.APPROVAL_CARD_LABEL.3'); },
+  get STRICT() { return $t('components.dashboard.sections.workers.worker-approval-control.APPROVAL_CARD_LABEL.4'); },
 };
 const APPROVAL_DESC: Record<string, string> = {
-  OFF: '关闭所有工具审批，所有工具自动执行',
-  AUTO: '仅被明确标记为需要审批的工具才会要求审批（默认）',
-  SMART: '低风险工具自动放行，中高风险工具需要审批',
-  STRICT: '所有工具调用都需要审批，最高安全级别',
+  get OFF() { return $t('components.dashboard.sections.workers.worker-approval-control.APPROVAL_DESC.1'); },
+  get AUTO() { return $t('components.dashboard.sections.workers.worker-approval-control.APPROVAL_DESC.2'); },
+  get SMART() { return $t('components.dashboard.sections.workers.worker-approval-control.APPROVAL_DESC.3'); },
+  get STRICT() { return $t('components.dashboard.sections.workers.worker-approval-control.APPROVAL_DESC.4'); },
 };
 const APPROVAL_COLOR: Record<string, string> = {
   OFF: '#52c41a',
@@ -68,31 +69,31 @@ function ApprovalLevelIcon({ lv, size, color }: { lv: string; size: number; colo
 
 export function WorkerApprovalControl({ workerName }: { workerName: string }) {
   const { off, l2Hint, l2HintText, loading, level, saving, error, setLevel, reload } = useWorkerApproval(workerName);
-  // draft = 用户暂选（null = 跟随当前 level）。不用 effect 同步（避免
-  // set-state-in-effect 级联）：选中=draft??level，应用成功后重置 draft=null。
+  // draft = the user's tentative choice (null = follow the current level). Not synced with an effect (avoids
+  // set-state-in-effect cascades): selected = draft??level; reset draft=null after a successful apply.
   const [draft, setDraft] = useState<string | null>(null);
-  if (off) return null; // 404 → 整节隐藏（Worker 不存在/两平面均不可用）
+  if (off) return null; // 404 → hide the whole section (Worker doesn't exist/neither plane available)
   const effective = draft ?? level;
   const changed = draft !== null && effective !== level;
   return (
     <div className="rounded-lg border p-2.5 pt-2.5">
       <div className="mb-1.5 flex flex-wrap items-center gap-2">
-        <span className="flex items-center gap-1.5 text-xs font-semibold" title="QwenPaw 原生「工具执行安全」四模式（设置页同款）">
+        <span className="flex items-center gap-1.5 text-xs font-semibold" title={$t('components.dashboard.sections.workers.worker-approval-control.WorkerApprovalControl.1')}>
           <ApprovalLevelIcon lv="AUTO" size={15} color={APPROVAL_COLOR.AUTO} />
-          工具执行安全
+          {$t('components.dashboard.sections.workers.worker-approval-control.WorkerApprovalControl.2')}
         </span>
         <span className="flex flex-basis-full items-center gap-1 text-xs text-blue-500">
           <Info className="size-3.5 shrink-0" aria-hidden="true" />
-          配置工具调用的审批策略，控制 Agent 执行工具时的安全级别
+          {$t('components.dashboard.sections.workers.worker-approval-control.WorkerApprovalControl.3')}
         </span>
       </div>
       {loading ? (
         <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          加载工具执行安全...
+          {$t('components.dashboard.sections.workers.worker-approval-control.WorkerApprovalControl.4')}
         </div>
       ) : l2Hint ? (
-        <p className="py-2 text-xs text-amber-600">{l2HintText ?? '工具执行安全级别当前不可读（Controller 升级后自动开放）'}</p>
+        <p className="py-2 text-xs text-amber-600">{l2HintText ?? $t('components.dashboard.sections.workers.worker-approval-control.WorkerApprovalControl.5')}</p>
       ) : level ? (
         <>
           <div className="grid grid-cols-2 gap-1.5">
@@ -123,7 +124,7 @@ export function WorkerApprovalControl({ workerName }: { workerName: string }) {
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Badge variant="secondary" className="text-xs" style={{ color: APPROVAL_COLOR[level] }}>
-              当前模式: {APPROVAL_LEVEL_LABELS[level]}（{level}）
+              {$t('components.dashboard.sections.workers.worker-approval-control.WorkerApprovalControl.6', APPROVAL_LEVEL_LABELS[level], level)}
             </Badge>
             {changed && effective ? (
               <Button
@@ -135,10 +136,10 @@ export function WorkerApprovalControl({ workerName }: { workerName: string }) {
                 }}
               >
                 {saving ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
-                应用: {APPROVAL_CARD_LABEL[effective]}
+                {$t('components.dashboard.sections.workers.worker-approval-control.WorkerApprovalControl.7', APPROVAL_CARD_LABEL[effective])}
               </Button>
             ) : (
-              <span className="text-xs text-muted-foreground/60">无变更</span>
+              <span className="text-xs text-muted-foreground/60">{$t('components.dashboard.sections.workers.worker-approval-control.WorkerApprovalControl.8')}</span>
             )}
             <Button size="sm" variant="ghost" className="h-6 px-2" onClick={reload}>
               <RotateCcw className="h-3 w-3" />
@@ -148,7 +149,7 @@ export function WorkerApprovalControl({ workerName }: { workerName: string }) {
       ) : (
         <p className="flex items-center gap-1 py-2 text-xs text-destructive">
           <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-          {error ?? '该 Worker 未读到工具执行安全级别'}
+          {error ?? $t('components.dashboard.sections.workers.worker-approval-control.WorkerApprovalControl.9')}
         </p>
       )}
       {error && level && <p className="mt-1 text-xs text-destructive">{error}</p>}

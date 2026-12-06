@@ -4,33 +4,34 @@ import type { WorkerResponse } from '@/lib/agentteams-api';
 import type { ModelSelectionOption } from '@/lib/model-catalog';
 import { WorkerDetailPanel } from '../workers/worker-detail-panel';
 import { DetailDialogShell } from './detail-dialog-shell';
+import { $t } from '@/lib/i18n';
 
 /**
- * 分区标题映射（弹窗标题 `<实体名> · <分区名>`）：与面板 detailTabs /
- * Inspector 分区列表同名同义；未命中的 initialTab 回退「基础配置」。
+ * Section title mapping (dialog title `<entity name> · <section name>`): same names and meanings as the panel's detailTabs /
+ * Inspector section list; unmatched initialTab falls back to "基础配置".
  */
 const WORKER_SECTION_TITLES: Record<string, string> = {
-  basic: '基础配置',
+  get basic() { return $t('components.dashboard.sections.team-agents.worker-detail-dialog.WORKER_SECTION_TITLES.1'); },
   mcp: 'MCP',
-  skills: '技能',
-  runtime: '高级配置',
-  'workspace-files': '工作区文件',
-  chats: '会话',
-  tools: '工具',
-  channels: '频道',
-  approval: '审批模式',
+  get skills() { return $t('components.dashboard.sections.team-agents.worker-detail-dialog.WORKER_SECTION_TITLES.2'); },
+  get runtime() { return $t('components.dashboard.sections.team-agents.worker-detail-dialog.WORKER_SECTION_TITLES.3'); },
+  get 'workspace-files'() { return $t('components.dashboard.sections.team-agents.worker-detail-dialog.WORKER_SECTION_TITLES.4'); },
+  get chats() { return $t('components.dashboard.sections.team-agents.worker-detail-dialog.WORKER_SECTION_TITLES.5'); },
+  get tools() { return $t('components.dashboard.sections.team-agents.worker-detail-dialog.WORKER_SECTION_TITLES.6'); },
+  get channels() { return $t('components.dashboard.sections.team-agents.worker-detail-dialog.WORKER_SECTION_TITLES.7'); },
+  get approval() { return $t('components.dashboard.sections.team-agents.worker-detail-dialog.WORKER_SECTION_TITLES.8'); },
   'coding-cli': 'Coding CLI',
-  plugins: 'Worker 插件',
-  upgrade: '运行时升级',
-  checkpoints: '检查点',
+  get plugins() { return $t('components.dashboard.sections.team-agents.worker-detail-dialog.WORKER_SECTION_TITLES.9'); },
+  get upgrade() { return $t('components.dashboard.sections.team-agents.worker-detail-dialog.WORKER_SECTION_TITLES.10'); },
+  get checkpoints() { return $t('components.dashboard.sections.team-agents.worker-detail-dialog.WORKER_SECTION_TITLES.11'); },
 };
 
 /**
- * Agent 详情大弹窗（R1 分区直出）：以 chrome={chrome} 嵌入
- * WorkerDetailPanel —— 弹窗标题承担实体身份（`<实体名> · <分区名>`），
- * body 只渲染 initialTab 命中的分区内容；initialTab 缺失/无效时面板回退
- * 'full'（完整头部 + 动作条 + 垂直 tab 列表，行为与旧版一致）。
- * body 用 flex 定高 + overflow-hidden，分区内容由面板内部自滚。
+ * Large Agent detail dialog (R1 direct section): embeds
+ * WorkerDetailPanel with chrome={chrome}: the dialog title carries entity identity (`<entity name> · <section name>`),
+ * the body renders only the section content matched by initialTab; with missing/invalid initialTab the panel falls back to
+ * 'full' (full header + action bar + vertical tab list, same behavior as the old version).
+ * body uses fixed flex height + overflow-hidden; section content scrolls inside the panel.
  */
 export function WorkerDetailDialog({
   open,
@@ -53,9 +54,9 @@ export function WorkerDetailDialog({
   userLevel: number;
   onDm?: (_mxid: string, _roomId?: string) => void;
   onChanged?: () => void;
-  /** 面板内删除 Worker 成功后：关弹窗并清选中。 */
+  /** After deleting the Worker inside the panel: close the dialog and clear selection. */
   onDeleted?: () => void;
-  /** 初始 tab（默认 basic，行为不变）；A3 Inspector 分区直达。 */
+  /** Initial tab (default basic, behavior unchanged); A3 Inspector direct section. */
   initialTab?: string;
   chrome?: 'full' | 'section';
 }) {
@@ -66,7 +67,7 @@ export function WorkerDetailDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`${worker.name} · ${sectionTitle}`}
-      description="智能体运行状态与配置详情"
+      description={$t('components.dashboard.sections.team-agents.worker-detail-dialog.WorkerDetailDialog.1')}
       bodyClassName="flex flex-col overflow-hidden"
     >
       <WorkerDetailPanel

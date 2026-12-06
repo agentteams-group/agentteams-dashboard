@@ -1,4 +1,5 @@
 import { summarizeTrace, type TraceObservation, type TraceSummary } from './tracing-types';
+import { $t } from '@/lib/i18n';
 
 export interface TaskTraceBundle {
   task_id: string;
@@ -25,7 +26,7 @@ export function summarizeTaskTraces(bundle: TaskTraceBundle) {
   let start = Infinity, end = -Infinity;
   for (const entry of traces) {
     const meta = entry.trace.metadata ?? {};
-    const agent = entry.trace.userId || String(meta['agentteams.worker.name'] || meta['gen_ai.agent.id'] || '未识别 Agent');
+    const agent = entry.trace.userId || String(meta['agentteams.worker.name'] || meta['gen_ai.agent.id'] || $t('lib.task-tracing.summarizeTaskTraces.1'));
     const usage = summarizeTrace(entry.observations);
     const group = groups.get(agent) ?? { name: agent, tokens: 0, calls: 0, reported: 0, complete: 0, tools: 0, failedTools: 0 };
     group.tokens += usage.tokens; group.calls += usage.calls.length;
@@ -56,11 +57,11 @@ export function summarizeTaskTraces(bundle: TaskTraceBundle) {
 }
 
 export function traceDuration(ms: number | null) {
-  if (ms == null) return '未上报';
+  if (ms == null) return $t('lib.task-tracing.traceDuration.1');
   if (ms < 1000) return `${Math.round(ms)} ms`;
-  if (ms < 60000) return `${(ms / 1000).toFixed(1)} 秒`;
+  if (ms < 60000) return $t('lib.task-tracing.traceDuration.2', (ms / 1000).toFixed(1));
   const minutes = Math.floor(ms / 60000), seconds = Math.floor(ms % 60000 / 1000);
-  return `${minutes} 分 ${seconds.toString().padStart(2, '0')} 秒`;
+  return $t('lib.task-tracing.traceDuration.3', minutes, seconds.toString().padStart(2, '0'));
 }
 
 /** Read only reasoning text the model actually returned in its native payload. */
