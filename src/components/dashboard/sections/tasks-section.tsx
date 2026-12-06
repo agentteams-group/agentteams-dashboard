@@ -39,7 +39,7 @@ import {
 import { SectionHeader } from '@/components/dashboard/section-header';
 import { ArchivedRoomsDialog } from './chat/room-archive';
 import { useArchivedRooms } from '@/hooks/use-room-archive';
-import { currentHashParams, tasksHash } from '@/lib/nav-hash';
+import { currentHashParams, taskCollaborationHash, taskDetailHash, tasksHash } from '@/lib/nav-hash';
 import { useMatrixStore } from '@/lib/matrix-store';
 import { useActiveSection } from '@/components/dashboard/use-active-section';
 import { useManagers } from '@/hooks/use-agentteams-managers';
@@ -555,11 +555,7 @@ export function TasksSection() {
   // A conversation can still link to a task hidden from the board by archiving.
   const selectedTask = boardSelection ?? primary.tasks.find(matchesSelectedTask) ?? null;
   const selectTask = (task: BoardTask) => {
-    const params = currentHashParams() ?? new URLSearchParams();
-    params.set('task', task.runId);
-    if (task.teamId) params.set('team', task.teamId);
-    else params.delete('team');
-    window.history.pushState(window.history.state, '', `${tasksHash()}?${params}`);
+    window.history.pushState(window.history.state, '', taskDetailHash(task.runId, task.teamId, currentHashParams() ?? undefined));
     setSelectedTaskKey({ id: task.runId, team: task.teamId });
   };
   const closeTask = () => {
@@ -568,6 +564,8 @@ export function TasksSection() {
     if (window.location.hash.split('?')[0] !== tasksHash() || !params?.has('task')) return;
     params.delete('task');
     params.delete('team');
+    params.delete('fromRoom');
+    params.delete('fromTask');
     window.history.replaceState(window.history.state, '', params.size ? `${tasksHash()}?${params}` : tasksHash());
   };
   const [selectedProjectId, setSelectedProjectId] = usePersistentState<
@@ -710,8 +708,12 @@ export function TasksSection() {
     const project = board.projects.find(entry => entry.runId === selectedTask.projectId && (!selectedTask.teamId || entry.teamId === selectedTask.teamId));
     const teamId = selectedTask.teamId ?? project?.teamId;
     const teamName = findWorkerByName(workers ?? [], selectedTask.assignedTo)?.team;
+    const params = currentHashParams();
+    const fromRoom = params?.get('fromRoom');
+    const fromTask = params?.get('fromTask');
     return <TaskDetailPage key={`${teamId ?? ''}/${selectedTask.runId}`} task={selectedTask} teamId={teamId}
       tasks={boardSelection ? board.tasks : primary.tasks} teamName={teamName} onClose={closeTask} onOpenTask={selectTask}
+      collaborationHref={fromRoom && fromTask ? taskCollaborationHash(fromTask, fromRoom) : undefined}
       onOpenProject={project ? () => { setSelectedProjectId(project.runId); setView('projects'); closeTask(); } : undefined} />;
   }
 

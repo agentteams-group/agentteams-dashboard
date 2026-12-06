@@ -43,7 +43,7 @@ function renderBubble(message: DisplayMessage) {
 
 /** Finished runs start folded; open the process disclosure before inner assertions. */
 function expandProcess() {
-  fireEvent.click(screen.getByRole('button', { name: /^过程/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
 }
 
 describe('MessageBubble runtime chrome (AC-C7)', () => {
@@ -108,6 +108,7 @@ describe('MessageBubble runtime chrome (AC-C7)', () => {
     );
     expandProcess();
     expect(screen.queryByTestId('event-chain-info')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '思考过程' }));
     fireEvent.click(screen.getByRole('button', { name: '查看消息详情' }));
     expect(screen.getByTestId('event-chain-info')).toHaveTextContent('$root-event-id-1234567890');
     expect(screen.getByText('编辑 2 次')).toBeInTheDocument();
@@ -115,6 +116,20 @@ describe('MessageBubble runtime chrome (AC-C7)', () => {
 });
 
 describe('MessageBubble live run progress', () => {
+  it('shows elapsed time beside the sender and leaves the final answer outside the process', () => {
+    const startedAt = Date.UTC(2026, 11, 1, 3);
+    const { container } = renderBubble(makeMessage({
+      runtime: 'codex', turnState: 'finalized', turnTiming: { startedAt, endedAt: startedAt + 42_000 },
+      precomputedBlocks: [{ type: 'thinking', content: '核对回归结果', processTimestamp: startedAt + 5000 }, { type: 'text', text: '审批回归通过' }],
+    }));
+    expect(container.querySelector('[data-chat-message-meta]')).toHaveTextContent('耗时 42 秒');
+    const process = screen.getByTestId('run-process');
+    expect(process).toHaveAttribute('data-state', 'closed');
+    expect(screen.getByText('审批回归通过')).toBeVisible();
+    expandProcess();
+    expect(within(process).getByText('+5 秒')).toBeVisible();
+    expect(within(process).queryByText('审批回归通过')).toBeNull();
+  });
   it('opens the process fold while the turn is still pending', () => {
     renderBubble(
       makeMessage({
@@ -130,7 +145,8 @@ describe('MessageBubble live run progress', () => {
     const fold = screen.getByTestId('run-process');
     expect(fold).toHaveAttribute('data-state', 'open');
     expect(screen.getByText('正在处理')).toBeInTheDocument();
-    expect(screen.getByText('先拆解需求')).toBeInTheDocument();
+    expect(screen.queryByText('先拆解需求')).toBeNull();
+    expect(within(fold).getByRole('button', { name: '查看思考过程' })).toBeVisible();
   });
 
   it('keeps one process disclosure across a visible delivery file and conclusion', () => {

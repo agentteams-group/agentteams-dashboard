@@ -78,7 +78,12 @@ it('uses the shared root for browsing and restricts member uploads to the attach
   expect(mock.list).toHaveBeenCalledWith('bucket', 'teams/旅行团队/shared/聊天附件/', false);
   expect((await POST(request({ team: 'travel' }, 'outsider'))).status).toBe(403);
   expect((await POST(request({ team: 'travel' }, 'alice', 'tasks/t1/'))).status).toBe(403);
+  expect((await POST(request({ team: 'travel' }, 'outsider', '任务文件/'))).status).toBe(403);
   expect(mock.put).not.toHaveBeenCalled();
+  const copied = await POST(request({ team: 'travel' }, 'alice', '任务文件/'));
+  expect(copied.status).toBe(200);
+  expect((await copied.json()).key).toMatch(/^任务文件\/[a-f0-9-]+-报告\.md$/);
+
   const saved = await POST(request({ team: 'travel' }, 'alice'));
   expect(saved.status).toBe(200);
   const { key } = await saved.json();

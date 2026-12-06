@@ -131,13 +131,16 @@ describe('任务看板项目视图：右栏详情独立滚动（9/17 验收反�
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.click(card);
     const detail = await screen.findByRole('region', { name: '交付优先级筛选' });
+    fireEvent.mouseDown(within(detail).getByRole('tab', { name: '拓扑图' }), { button: 0 });
     const graph = within(detail).getByRole('group', { name: '任务依赖图' });
     expect(graph).toHaveTextContent('分析筛选规则');
     const node = within(graph).getByRole('button', { name: /实现筛选接口/ });
     fireEvent.click(node);
     expect(node).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.mouseDown(within(detail).getByRole('tab', { name: '执行记录' }), { button: 0 });
+    fireEvent.mouseDown(within(detail).getByRole('tab', { name: '任务概要' }), { button: 0 });
     expect(await within(detail).findByRole('link', { name: '查看任务 Trace' })).toHaveAttribute('href', traceLink.getAttribute('href'));
+    fireEvent.mouseDown(within(detail).getByRole('tab', { name: '拓扑图' }), { button: 0 });
+    expect(within(graph).getByRole('button', { name: /实现筛选接口/ })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(within(detail).getByRole('button', { name: '返回看板' }));
     expect(taskCard(/交付优先级筛选/)).toBeInTheDocument();
   });
@@ -225,6 +228,8 @@ it('opens the selected task detail and keeps populated groups at a fixed height'
   expect(card.closest('[class*="h-[360px]"]')?.querySelector('[aria-hidden="true"]')).toHaveStyle({ backgroundColor: '#CB9300' });
   fireEvent.click(card);
   const detail = await screen.findByRole('region', { name: '检查交付文件' });
+  fireEvent.mouseDown(within(detail).getByRole('tab', { name: '拓扑图' }), { button: 0 });
+  fireEvent.mouseDown(within(detail).getByRole('tab', { name: '节点产物' }), { button: 0 });
   expect(await within(detail).findByRole('button', { name: '报告.md' })).toBeInTheDocument();
   expect(await within(detail).findByText('已验证的交付文件')).toBeInTheDocument();
   expect(within(detail).getByText('待验收')).toBeInTheDocument();
@@ -285,11 +290,22 @@ describe('task collaboration room entry', () => {
     window.history.replaceState(null, '', '#workbench/tasks?task=task-room&team=travel-crew');
     renderSection();
     const detail = await screen.findByRole('region', { name: '执行分析' });
-    fireEvent.mouseDown(within(detail).getByRole('tab', { name: '执行记录' }), { button: 0 });
-    expect(await within(detail).findByText('task-room')).toBeInTheDocument();
+    const overview = within(detail).getByRole('tabpanel', { name: '任务概要' });
+    expect(await within(overview).findByText('task-room')).toBeInTheDocument();
     fireEvent.click(within(detail).getByRole('button', { name: '返回看板' }));
     expect(screen.queryByRole('region', { name: '执行分析' })).toBeNull();
     expect(window.location.hash).toBe('#workbench/tasks');
+  });
+  it('returns to the original collaboration room from the shared task details', async () => {
+    task();
+    viewPreference.tasks[0].teamId = 'travel-crew';
+    viewPreference.tasks[0].status = 'pending';
+    window.history.replaceState(null, '', '#workbench/tasks?task=task-room&team=travel-crew&fromRoom=%21execution%3Atest&fromTask=parent');
+    renderSection();
+    const detail = await screen.findByRole('region', { name: '执行分析' });
+    expect(within(detail).getByRole('tab', { name: '任务概要' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(detail).getByRole('link', { name: '返回协作房间' }))
+      .toHaveAttribute('href', '#workbench/tasks/parent/collaboration?room=!execution%3Atest');
   });
   it('moves a refreshed task between columns while keeping the board mounted and ignoring a stale chat status', async () => {
     task();
@@ -333,6 +349,8 @@ describe('task collaboration room entry', () => {
     expect(fetch).not.toHaveBeenCalled();
     fireEvent.click(within(preview).getByRole('button', { name: '查看完整详情' }));
     const detail = await screen.findByRole('region', { name: '执行分析' });
+    fireEvent.mouseDown(within(detail).getByRole('tab', { name: '拓扑图' }), { button: 0 });
+    fireEvent.mouseDown(within(detail).getByRole('tab', { name: '节点产物' }), { button: 0 });
     expect(await within(detail).findByText('暂无产物')).toBeInTheDocument();
     expect(fetch.mock.calls.every(([url]) => !String(url).includes('/meta'))).toBe(true);
   });
@@ -416,7 +434,7 @@ describe('task collaboration room entry', () => {
     const fetch = vi.fn(async (input: string) => {
       const url = new URL(input, 'http://dashboard.test');
       if (url.pathname.endsWith('/meta/')) return Response.json({ tasks: [
-        { task_id: 'new-db', title: '数据库迁移', status: 'planned', rework_of: 'old-db' },
+        { task_id: 'new-db', title: '数据库迁移', status: 'planned', assigned_to: '@database-agent:matrix.test', spec: '修复数据库迁移脚本\n同时验证回滚路径和现有数据', rework_of: 'old-db' },
         { task_id: 'new-review', title: '集成验收', status: 'planned', depends_on: ['new-db'], rework_of: 'old-review' },
       ] });
       if (url.searchParams.has('view')) return Response.json({ text: 'SQL 内容', truncated: false });
@@ -429,9 +447,22 @@ describe('task collaboration room entry', () => {
     renderSection();
     fireEvent.click(taskCard(/执行分析/));
     const detail = await screen.findByRole('region', { name: '执行分析' });
+    fireEvent.mouseDown(within(detail).getByRole('tab', { name: '拓扑图' }), { button: 0 });
     const node = await within(detail).findByRole('button', { name: /数据库迁移 · 待返工/ });
     expect(within(detail).getByRole('button', { name: /集成验收 · 等待上游验收/ })).toBeInTheDocument();
+    expect(within(node).getByText('database-agent')).toBeInTheDocument();
+    expect(within(node).getByText('修复数据库迁移脚本')).toBeInTheDocument();
+    fireEvent.pointerMove(node, { pointerType: 'mouse' });
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip).toHaveTextContent('同时验证回滚路径和现有数据');
+    expect(node).toHaveAttribute('aria-pressed', 'false');
+    expect(within(detail).queryByRole('heading', { name: '数据库迁移' })).toBeNull();
     fireEvent.click(node);
+    expect(within(detail).getByRole('tab', { name: '子任务概要' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(detail).getByRole('heading', { name: '数据库迁移' })).toBeInTheDocument();
+    expect(within(within(detail).getByRole('tabpanel', { name: '子任务概要' })).getByText(/同时验证回滚路径和现有数据/)).toBeInTheDocument();
+    expect(within(detail).queryByRole('button', { name: '迁移.sql' })).toBeNull();
+    fireEvent.mouseDown(within(detail).getByRole('tab', { name: '节点产物' }), { button: 0 });
     expect(await within(detail).findByRole('button', { name: '迁移.sql' })).toBeInTheDocument();
     expect(within(detail).getByRole('button', { name: '报告.md' })).toBeInTheDocument();
     expect(await within(detail).findByText('SQL 内容')).toBeInTheDocument();
@@ -439,6 +470,41 @@ describe('task collaboration room entry', () => {
     fireEvent.click(within(detail).getByRole('button', { name: '报告.md' }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/agentteams/tasks/new-db/files/?team=team&name=%E6%8A%A5%E5%91%8A.md&version=v1&view=text', expect.anything()));
     expect(within(detail).getByRole('link', { name: '下载' })).toHaveAttribute('download', '报告.md');
+  });
+  it('merges the recorded main task and node events in chronological order', async () => {
+    task();
+    Object.assign(viewPreference.tasks[0], { kind: 'main', teamId: 'team' });
+    const fetch = vi.fn(async (input: string) => {
+      if (input.includes('/task-room/meta')) return Response.json({
+        created_at: '2026-12-05T01:00:00Z',
+        tasks: [
+          { task_id: 'ready', title: '数据库迁移', status: 'completed' },
+          { task_id: 'pending', title: '待派发节点', status: 'planned' },
+        ],
+        history: [{ action: 'assign_task', to: 'assigned', ts: '2026-12-05T01:01:00Z' }],
+      });
+      return Response.json({ history: [
+        { action: 'submit_task', to: 'submitted', ts: '2026-12-05T01:03:00Z' },
+        { action: 'ack_task', to: 'in_progress', ts: '2026-12-05T01:02:00Z', actor: 'database-agent' },
+      ] });
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderSection();
+    fireEvent.click(taskCard(/执行分析/));
+    const detail = await screen.findByRole('region', { name: '执行分析' });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    fireEvent.mouseDown(within(detail).getByRole('tab', { name: '任务事件' }), { button: 0 });
+    const timeline = await within(detail).findByRole('list', { name: '任务事件时间线' });
+    await within(timeline).findByText('提交结果');
+    const events = within(timeline).getAllByRole('listitem');
+    expect(events).toHaveLength(4);
+    expect(events[0]).toHaveTextContent('任务创建');
+    expect(events[1]).toHaveTextContent('已派发');
+    expect(events[2]).toHaveTextContent('开始执行');
+    expect(events[2]).toHaveTextContent('数据库迁移');
+    expect(events[2].querySelector('time')).toHaveAttribute('datetime', '2026-12-05T01:02:00.000Z');
+    expect(events[3]).toHaveTextContent('提交结果');
+    expect(fetch.mock.calls.some(([url]) => url.includes('/pending/meta'))).toBe(false);
   });
   it('does not substitute the source room when there is no execution room', async () => {
     task();
@@ -489,8 +555,7 @@ describe('task collaboration room entry', () => {
     renderSection();
     fireEvent.click(taskCard(/执行分析/));
     const detail = await screen.findByRole('region', { name: '执行分析' });
-    fireEvent.mouseDown(within(detail).getByRole('tab', { name: '执行记录' }), { button: 0 });
-    await within(detail).findByText('协作详情已加载');
+    await within(within(detail).getByRole('tabpanel', { name: '任务概要' })).findByText('协作详情已加载');
     fireEvent.click(within(detail).getByRole('button', { name: '进入协作房间' }));
     await vi.waitFor(() => expect(roomNavigation.open).toHaveBeenCalledWith('!execution:test', 'task-room'));
     expect(fetch.mock.calls.filter(([url]) => String(url).includes('/meta'))).toHaveLength(1);

@@ -705,20 +705,21 @@ function projectTurn(
 
   const processBlocks: ParsedA2uiBlock[] = [];
   for (const entry of entries) {
+    const processTimestamp = entry.blocks.length === 1 ? entry.message.timestamp : undefined;
     for (const block of entry.blocks) {
       // A recovered attempt supersedes the old ending, not its tool history.
       if (isRunEnding(block) && (block !== latestEnding || block.payload?.kind === 'quiet')) continue;
       if (block.type === 'text') {
         if (!block.text?.trim() || isAgentPlaceholderBody(block.text)) continue;
         if (entry === answer) continue;
-        processBlocks.push({ ...block, inProcess: true });
+        processBlocks.push({ ...block, inProcess: true, processTimestamp });
         continue;
       }
       if (block.type === 'attachment') {
-        processBlocks.push({ ...block, inProcess: true });
+        processBlocks.push({ ...block, inProcess: true, processTimestamp });
         continue;
       }
-      processBlocks.push(block);
+      processBlocks.push(processTimestamp === undefined ? block : { ...block, processTimestamp });
     }
     processBlocks.push(...entry.attachments);
   }
@@ -763,6 +764,20 @@ function projectTurn(
   else if (expired) state = 'interrupted';
   else state = 'pending';
 
+  // An edited reply is displayed at the final revision's time. Recover the
+  // original root/tool event times from the same turn for the measured start.
+  const observedStart = entries.reduce((earliest, { message }) => {
+    const original = index.byId.get(message.canonicalEventId ?? message.eventId ?? message.id);
+    return Math.min(earliest, original?.ts ?? message.timestamp);
+  }, startedAt);
+  const endedAt = answer?.message.timestamp;
+  const hasTiming = !detached && Number.isFinite(observedStart) && observedStart > 0
+    && !(rootMessage.revisionCount && !index.byId.has(canonicalEventId));
+  const hasEndTime = state === 'finalized' && endedAt !== undefined && Number.isFinite(endedAt) && endedAt > observedStart;
+  const turnTiming = hasTiming
+    ? { startedAt: observedStart, ...(hasEndTime ? { endedAt } : {}) }
+    : undefined;
+
   const sourceEventIds = [...new Set(
     entries.flatMap((entry) => messageEventIds(entry.message)),
   )];
@@ -777,6 +792,7 @@ function projectTurn(
     sourceEventIds,
     turnId,
     turnState: state,
+    turnTiming,
     detached,
     content: answerText,
     formattedContent: undefined,

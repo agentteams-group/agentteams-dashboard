@@ -9,12 +9,16 @@ describe('Assistant private room picker', () => {
   it('separates AT and team assistants and requires confirmed room membership', () => {
     const choose = vi.fn();
     const rooms: RoomInfo[] = [
-      { id: '!ops:test', name: 'AgentTeams助手', type: 'manager', agentRole: 'operations', members: [], access: 'joined' },
+      { id: '!ops:test', name: 'AgentTeams助手', type: 'manager', agentRole: 'operations', workerName: 'manager', members: [], access: 'joined' },
       { id: '!leader:test', name: '设计团队助手', type: 'manager', agentRole: 'leader', members: [], access: 'not-joined' },
       { id: '!group:test', name: '设计团队群聊', type: 'team', members: [], access: 'joined' },
     ];
     render(<AssistantRoomList rooms={rooms} selectedRoomId="!ops:test" onSelectRoom={choose} />);
-    const at = within(screen.getByRole('region', { name: 'AgentTeams助手' })).getByRole('button', { name: 'AgentTeams助手' });
+    const platform = within(screen.getByRole('region', { name: 'AgentTeams助手' }));
+    const at = platform.getByRole('button', { name: 'AgentTeams助手' });
+    expect(platform.queryByRole('heading')).toBeNull();
+    expect(platform.getAllByText('AgentTeams助手')).toHaveLength(1);
+    expect(within(at).getByTitle('AgentTeams助手')).toHaveClass('size-4');
     fireEvent.pointerEnter(at, { pointerType: 'mouse' });
     expect(choose).not.toHaveBeenCalled();
     fireEvent.click(at);

@@ -1,5 +1,6 @@
 'use client';
 
+import type { Ref } from 'react';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Settings, X } from 'lucide-react';
@@ -10,6 +11,7 @@ import type { DeploymentMode } from './nav-items';
 import type { RoomInfo } from './sections/chat/room-info';
 
 interface MobileSidebarProps {
+  conversationListRef?: Ref<HTMLDivElement>;
   agentRooms?: RoomInfo[];
   open: boolean;
   activeSection: string;
@@ -20,7 +22,7 @@ interface MobileSidebarProps {
   mode?: DeploymentMode | null;
 }
 
-export function MobileSidebar({ agentRooms, open, activeSection, countMap, sectionsWithNotifications, onNavClick, onClose, mode }: MobileSidebarProps) {
+export function MobileSidebar({ agentRooms, open, activeSection, countMap, sectionsWithNotifications, onNavClick, onClose, mode, conversationListRef }: MobileSidebarProps) {
   const openSettings = useAgentTeamsStore(state => state.openSettings);
   return (
     <AnimatePresence>
@@ -36,7 +38,7 @@ export function MobileSidebar({ agentRooms, open, activeSection, countMap, secti
             <Button variant="ghost" size="icon" aria-label="关闭导航" onClick={onClose}><X className="size-5" /></Button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
-            <WorkspaceNavigation mode={mode} agentRooms={agentRooms} activeSection={activeSection} countMap={countMap} sectionsWithNotifications={sectionsWithNotifications} onNavClick={onNavClick} />
+            <WorkspaceNavigation mode={mode} conversationListRef={conversationListRef} agentRooms={agentRooms} activeSection={activeSection} countMap={countMap} sectionsWithNotifications={sectionsWithNotifications} onNavClick={onNavClick} />
           </div>
           <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <Button variant="ghost" className="min-h-11 w-full justify-start" aria-label="设置" onClick={() => { onClose(); openSettings(); }}>

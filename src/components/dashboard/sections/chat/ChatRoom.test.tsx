@@ -278,10 +278,10 @@ describe('ChatRoom read-position dual-write', () => {
     const panel = within(screen.getByRole('complementary'));
     const first = panel.getByText('第一次处理已完成').closest<HTMLElement>('[data-chat-message]')!;
     const second = panel.getByText('第二次处理已完成').closest<HTMLElement>('[data-chat-message]')!;
-    expect(panel.getAllByText('过程', { exact: true })).toHaveLength(2);
+    expect(panel.getAllByText('执行过程', { exact: true })).toHaveLength(2);
     expect(first).not.toBe(second);
-    expect(within(first).getByText('思考 2')).toBeInTheDocument();
-    expect(within(second).getByText('思考 1')).toBeInTheDocument();
+    expect(within(first).getByText('2 步')).toBeInTheDocument();
+    expect(within(second).getByText('1 步')).toBeInTheDocument();
     expect(panel.getByText('2 条回复')).toBeInTheDocument();
   });
 
@@ -565,9 +565,28 @@ describe('ChatRoom read-position dual-write', () => {
     expect(composer).toHaveValue('尚未发送的草稿');
   });
 
+  it('keeps the task room utilities on the right while switching and collapsing the drawer', () => {
+    const { container } = renderChatRoom({ taskRoom: true, taskId: 'task-1', headerActions: <button>归档</button> });
+    const header = within(container.querySelector('[data-chat-room-header]')!);
+    expect(header.getByRole('link', { name: '任务详情' })).toBeVisible();
+    expect(header.getByRole('button', { name: '归档' })).toBeVisible();
+    expect(header.queryByRole('button', { name: /成员|文件|话题/ })).toBeNull();
+    const rail = within(screen.getByRole('navigation', { name: '会话资料' }));
+    const members = rail.getByRole('button', { name: '成员' });
+    fireEvent.click(members);
+    const drawer = screen.getByRole('complementary', { name: '会话上下文面板' });
+    expect(drawer).toHaveTextContent('成员 (0)');
+    expect(members).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(rail.getByRole('button', { name: '话题' }));
+    expect(drawer).toHaveTextContent('本空间暂无回复话题');
+    fireEvent.click(within(drawer).getByRole('button', { name: '关闭上下文面板' }));
+    expect(drawer).not.toBeInTheDocument();
+    expect(rail.getByRole('button', { name: '文件' })).toBeVisible();
+  });
+
   it('opens the floating panel on mouse entry and closes only after leaving the whole panel', async () => {
     vi.stubGlobal('PointerEvent', MouseEvent);
-    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true } as MediaQueryList));
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: query.startsWith('(hover:') } as MediaQueryList)));
     try {
       renderChatRoom({ integratedSidebar: true, roomTaskData: { board: { tasks: [] }, roots: [], snapshots: [], count: 0 } });
       const toggle = screen.getByRole('button', { name: '展开上下文面板' });
@@ -599,6 +618,22 @@ describe('ChatRoom read-position dual-write', () => {
       expect(toggle).toHaveAttribute('aria-expanded', 'true');
       fireEvent.click(toggle, { detail: 0 });
       expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('docks the task panel by default on desktop and keeps it collapsed after a click', () => {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: true, media: query } as MediaQueryList)));
+    try {
+      renderChatRoom({ integratedSidebar: true, roomTaskData: { board: { tasks: [] }, roots: [], snapshots: [], count: 0 } });
+      const panel = screen.getByRole('complementary', { name: '会话上下文面板' });
+      expect(within(panel).getByRole('heading', { name: '任务' })).toBeVisible();
+      expect(panel).not.toHaveClass('absolute');
+      fireEvent.click(within(panel).getByRole('button', { name: '关闭上下文面板' }));
+      expect(panel).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: '任务 0' }));
+      expect(screen.getByRole('heading', { name: '任务' })).toBeVisible();
     } finally {
       vi.unstubAllGlobals();
     }

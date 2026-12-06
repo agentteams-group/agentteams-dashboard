@@ -1,18 +1,16 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Activity, AlertTriangle, ChevronUp, CircleCheck, CircleX, Clock, Eye, Loader2, MessageSquareReply, RotateCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
-import { ProjectDagSvg, type DagNodeColor } from '@/components/dashboard/project-dag-svg';
-import type { BoardTask, BoardProject, TaskStatus, ProjectStatus } from '@/hooks/use-task-board';
+import type { DagNodeColor } from '@/components/dashboard/project-dag-svg';
+import type { BoardTask, TaskStatus, ProjectStatus } from '@/hooks/use-task-board';
 import { apiUrl, requestJson } from '@/lib/api-base';
+import type { TaskTransition } from '@/lib/agentteams-projects-api';
 import { ApiError } from '@/lib/api-error';
 import { openChatRoom } from '@/lib/open-chat-room';
-import { buildTaskDag, buildProjectDag } from '@/lib/project-dag';
 import { OUTCOME_COLOR } from '@/lib/status-colors';
 import { subtasksOf, subtaskProgress } from '@/lib/task-hierarchy';
 import { awaitsLeaderReview, taskStatus } from '@/lib/task-status';
@@ -199,39 +197,11 @@ export function TaskRoomActions({ task, tasks = [], compact = false }: { task: B
   </TaskCollaborationActions>;
 }
 
-export function TaskDependencies({ task, tasks, project, showSingleTask = false }: { task: BoardTask; tasks: BoardTask[]; project?: BoardProject; showSingleTask?: boolean }) {
-  const children = subtasksOf(task, tasks);
-  const [selectedId, setSelectedId] = useState(task.runId);
-  const dag = useMemo(() => {
-    const descendants = subtasksOf(task, tasks);
-    if (!descendants.length) {
-      if (showSingleTask) return buildTaskDag([task]);
-      return task.projectId ? buildProjectDag(tasks, task.projectId) : null;
-    }
-    const ids = new Set(descendants.map(child => child.runId));
-    return buildTaskDag([task, ...descendants.map(child => ({ ...child, dependsOn: child.dependsOn.some(id => ids.has(id)) ? child.dependsOn.filter(id => ids.has(id)) : [task.runId] }))]);
-  }, [tasks, task, showSingleTask]);
-  const selected = tasks.find(item => item.runId === selectedId) ?? task;
-  const graphTitle = showSingleTask ? '任务依赖图' : '项目任务分工与依赖';
-  return (
-    <section className="space-y-2"><h4 className="text-xs font-medium">{showSingleTask || !children.length ? graphTitle : '子任务分工与依赖'}</h4>
-      {dag && dag.nodes.length > 0 ? <>
-        {!children.length && project && <section aria-label="项目整体进度" className="rounded-lg bg-muted/40 px-3 py-2 text-center text-xs"><p className="truncate font-medium" title={project.name}>{project.name}</p><p className="mt-1 text-muted-foreground">项目{PROJECT_STATUS_LABEL[project.status] ?? '状态待同步'} · 已完成 {dag.nodes.filter(node => node.status === 'completed').length}/{dag.nodes.length}</p></section>}
-        {dag.nodes.length > 1 && <p className="text-xs text-muted-foreground">{children.length ? '顶部为主任务；下方展示子任务及其前置依赖。' : '连线表示前置依赖，不是父子任务；前置任务完成后，下游任务才能开始。'}</p>}
-        <div className="max-h-[32rem] overflow-auto rounded-xl border border-border/70 bg-muted/35 p-3 [&>svg]:mx-auto">
-          <ProjectDagSvg dag={dag} nodeColors={DAG_NODE_FILL} neutral colorByStatus nodeWidth={172} nodeHeight={48} gapY={88} title={graphTitle} currentNodeId={task.runId} selectedNodeId={selectedId} onNodeClick={setSelectedId} />
-        </div>
-        <div className="space-y-1.5 rounded-lg border border-border/70 bg-card px-3 py-2.5 text-xs"><p className="font-medium">所选任务：{selected.title}</p><div className="flex flex-wrap items-center gap-2 text-muted-foreground"><span>{selected.assignedTo || (subtasksOf(selected, tasks).length ? '团队 Leader 协调' : '未分配')}</span><StatusBadge status={selected.status} progress={subtaskProgress(selected, tasks)} /></div></div>
-      </> : <p className="text-xs text-muted-foreground">该任务暂无项目分工信息</p>}
-    </section>
-  );
-}
-
 export interface TaskMetaDetail {
-  tasks?: Array<{ task_id: string; title?: string; status: string; assigned_to?: string; depends_on?: string[]; rework_of?: string }>;
+  tasks?: Array<{ task_id: string; title?: string; status: string; assigned_to?: string; depends_on?: string[]; spec?: string; rework_of?: string }>;
   created_at?: string | number;
   completed_at?: string | number;
-  history?: Array<{ action: string; note?: string; to?: string; ts?: string }>;
+  history?: TaskTransition[];
   room_id?: string;
   status?: string;
   summary?: string;
@@ -247,7 +217,7 @@ export function taskMetaQuery(taskId: string, teamId?: string) {
   const query = teamId ? `?team=${encodeURIComponent(teamId)}` : '';
   return {
     queryKey: ['task-detail', taskId, teamId],
-    queryFn: () => requestJson<TaskMetaDetail>(apiUrl(`/api/agentteams/tasks/${encodeURIComponent(taskId)}/meta${query}`)),
+    queryFn: ({ signal }: { signal: AbortSignal }) => requestJson<TaskMetaDetail>(apiUrl(`/api/agentteams/tasks/${encodeURIComponent(taskId)}/meta${query}`), signal),
     staleTime: 15000,
     retry: false,
   };
@@ -271,60 +241,4 @@ export function taskSummaryText(value?: string) {
 export function SubtaskProgress({ task, tasks }: { task: BoardTask; tasks: BoardTask[] }) {
   const progress = subtaskProgress(task, tasks);
   return progress.total > 0 ? <div aria-label="子任务进度" className="space-y-1.5 text-xs text-muted-foreground"><p>子任务 {progress.completed}/{progress.total} 已完成 <span className="float-right tabular-nums">{progress.percent}%</span></p><Progress value={progress.percent} aria-label="子任务完成百分比" aria-valuenow={progress.percent} className={`h-1.5 bg-muted ${progress.completed === progress.total ? '[&_[data-slot=progress-indicator]]:bg-status-done' : '[&_[data-slot=progress-indicator]]:bg-status-running'}`} /></div> : null;
-}
-
-export function TaskDetailSheet({ task, tasks, onSelectTask, teamId, onClose, onOpenProject, restoreFocus }: {
-  task: BoardTask | null;
-  tasks: BoardTask[];
-  onSelectTask: (_task: BoardTask) => void;
-  teamId?: string;
-  onClose: () => void;
-  onOpenProject?: () => void;
-  restoreFocus?: () => void;
-}) {
-  const children = task ? subtasksOf(task, tasks) : [];
-  const parent = task?.parentTaskId ? tasks.find(item => item.runId === task.parentTaskId && item.projectId === task.projectId && item.teamId === task.teamId) : undefined;
-  const detail = useQuery({
-    ...taskMetaQuery(task?.runId ?? '', teamId),
-    enabled: !!task && (task.kind === 'main' || children.length === 0) && (task.status !== 'pending' || !!task.executionRoomId),
-    throwOnError: false,
-  });
-  const duration = task && completedTaskDuration(task, detail.data);
-  const progress = task ? subtaskProgress(task, tasks) : undefined;
-  const assignee = task?.assignedTo?.replace(/^@([^:]+):.+$/, '$1');
-  return <Sheet open={!!task} onOpenChange={open => { if (!open) onClose(); }}>
-    <SheetContent className="sm:max-w-lg" onCloseAutoFocus={restoreFocus ? event => {
-      event.preventDefault();
-      restoreFocus();
-    } : undefined}>
-      <SheetHeader className="shrink-0 gap-2 border-b border-border bg-muted/30 pr-12">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="mr-auto">任务详情</span>{task && <>
-          <StatusBadge status={detail.data?.status === 'submitted' ? 'submitted' : task.status} progress={progress} />
-          <TaskTraceLink task={task} teamId={task.teamId ?? teamId} />
-        </>}</div>
-        <SheetTitle className="line-clamp-2 text-base leading-snug">{task?.title ?? '任务详情'}</SheetTitle>
-        <SheetDescription className="line-clamp-1">{taskSummaryText(detail.data?.summary || detail.data?.description || task?.spec) || '查看任务状态、执行说明与交付结果'}</SheetDescription>
-        {task && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="min-w-0 truncate" title={task.assignedTo}>负责人 {assignee || '待分配'}</span>{!!progress?.total && <span className="ml-auto tabular-nums">子任务 {progress.completed}/{progress.total} 已完成</span>}{duration && <span>耗时 {duration}</span>}</div>}
-      </SheetHeader>
-      {task && <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5 custom-scrollbar">
-        {parent && <Button variant="ghost" size="sm" onClick={() => onSelectTask(parent)}>返回主任务：{parent.title}</Button>}
-        {children.length > 0 && <section aria-label="子任务列表" className="space-y-2"><h3 className="text-sm font-medium">子任务（{children.length}）</h3>{children.map(child => <button key={child.runId} className="flex w-full items-start justify-between gap-3 rounded-lg border border-border p-3 text-left hover:bg-muted/40" onClick={() => onSelectTask(child)}><span className="min-w-0 text-sm"><span className="block">{child.title}</span><span className="mt-1 block text-xs text-muted-foreground">{child.assignedTo || '未分配'}</span></span><StatusBadge status={child.status} /></button>)}</section>}
-        {task.outcome && <OutcomeBadge outcome={task.outcome} />}
-        <TaskRoomActions task={{ ...task, teamId: task.teamId ?? teamId }} tasks={tasks} />
-        <dl className="grid grid-cols-[5rem_1fr] gap-x-4 gap-y-3 text-sm">
-          {duration && <><dt className="text-muted-foreground">总耗时</dt><dd>{duration}</dd></>}
-          <dt className="text-muted-foreground">负责人</dt><dd>{task.assignedTo || (children.length ? '团队 Leader 协调' : '未分配')}</dd>
-          <dt className="text-muted-foreground">任务编号</dt><dd className="break-all font-mono text-xs">{task.runId}</dd>
-          {task.projectId && onOpenProject && <><dt className="text-muted-foreground">所属项目</dt><dd><button className="text-primary hover:underline" onClick={onOpenProject}>查看项目详情</button></dd></>}
-          {task.dependsOn.length > 0 && <><dt className="text-muted-foreground">前置依赖</dt><dd className="break-all">{task.dependsOn.join('、')}</dd></>}
-        </dl>
-        {detail.isLoading && <p role="status" className="text-sm text-muted-foreground">正在加载详情…</p>}
-        {detail.isError && <div role="alert" className="text-sm text-status-failed">详情暂时无法加载<Button variant="ghost" size="sm" onClick={() => void detail.refetch()}>重试</Button></div>}
-        <TaskDependencies key={task.runId} task={task} tasks={tasks} />
-        <section className="space-y-2"><h3 className="text-sm font-medium">任务说明</h3><p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{detail.data?.description || detail.data?.spec || detail.data?.summary || task.spec || '暂无补充说明'}</p></section>
-        {(detail.data?.result_summary || detail.data?.result_path) && <section className="space-y-2"><h3 className="text-sm font-medium">执行结果</h3><p className="whitespace-pre-wrap break-all text-sm leading-6 text-muted-foreground">{detail.data.result_summary || detail.data.result_path}</p></section>}
-        {!!detail.data?.deliverables?.length && <section className="space-y-2"><h3 className="text-sm font-medium">交付文件</h3><ul className="space-y-2">{detail.data.deliverables.map((file, i) => <li key={i} className="break-all rounded-md border border-border px-3 py-2 text-sm">{typeof file === 'string' ? file : file.name || file.path || file.description || '交付文件'}</li>)}</ul></section>}
-      </div>}
-    </SheetContent>
-  </Sheet>;
 }

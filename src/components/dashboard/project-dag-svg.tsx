@@ -1,7 +1,8 @@
 'use client';
 
-import { CircleCheck, Clock, RotateCcw } from 'lucide-react';
+import { Bot, CircleCheck, Clock, LoaderCircle, RotateCcw } from 'lucide-react';
 import { useId, useMemo } from 'react';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { criticalPathOf, layoutProjectDag, type ProjectDag } from '@/lib/project-dag';
 
 /** SVG node colors, keyed by status. Callers pass their own table
@@ -15,7 +16,22 @@ export interface DagNodeColor {
 /** 卡住状态（F5.1）：blocked / revision → 红色警示描边 + 定位入口。 */
 const STUCK_STATUSES = new Set(['blocked', 'revision']);
 
+export interface DagNodeDetails {
+  status: string;
+  summary: string;
+  description: string;
+}
+
 const CRITICAL_STROKE = '#f59e0b';
+const ATTENTION_NODE_ACCENT = { accent: '#EE7D89', ink: '#A23C50' };
+const HORIZONTAL_NODE_ACCENTS: Record<string, { accent: string; ink: string }> = {
+  completed: { accent: '#07C160', ink: '#058742' },
+  in_progress: { accent: '#F4BD2B', ink: '#795800' },
+  revision: ATTENTION_NODE_ACCENT,
+  failed: ATTENTION_NODE_ACCENT,
+  blocked: ATTENTION_NODE_ACCENT,
+};
+const NEUTRAL_NODE_ACCENT = { accent: '#94A3B8', ink: '#475569' };
 
 /**
  * Shared top-down DAG renderer (dependency graph as an SVG). Used by the
@@ -47,7 +63,7 @@ export function ProjectDagSvg({
   neutral = false,
   colorByStatus = false,
   statusLabels,
-  horizontalLabels,
+  horizontalDetails,
   scale = 1,
 }: {
   dag: ProjectDag;
@@ -66,13 +82,13 @@ export function ProjectDagSvg({
   neutral?: boolean;
   colorByStatus?: boolean;
   statusLabels?: Record<string, string>;
-  horizontalLabels?: ReadonlyMap<string, string>;
+  horizontalDetails?: ReadonlyMap<string, DagNodeDetails>;
   scale?: number;
 }) {
   const W = nodeWidth;
   const H = nodeHeight;
   const GY = gapY;
-  const horizontal = !!horizontalLabels;
+  const horizontal = !!horizontalDetails;
 
   // Per-instance marker id — the task board and the projects topo view can
   // render on the same page; a shared document id would make url(#...) always
@@ -144,15 +160,18 @@ export function ProjectDagSvg({
         const maxLabel = statusLabels ? Math.floor((W - 92) / 12) : neutral && n.status === 'completed' ? Math.floor((W - 52) / 12) : W === 190 ? 14 : Math.floor((W - 32) / 12);
         const label = n.title.length > maxLabel ? `${n.title.slice(0, maxLabel)}…` : n.title;
         const assignee = n.assignee && n.assignee.length > 18 ? `${n.assignee.slice(0, 18)}…` : n.assignee;
-        const presentation = horizontalLabels?.get(n.id);
+        const details = horizontalDetails?.get(n.id);
+        const presentation = details?.status;
         const selected = n.id === selectedNodeId;
-        const HorizontalIcon = n.status === 'completed' ? CircleCheck : presentation === '待返工' || n.status === 'revision' ? RotateCcw : Clock;
-        const ink = presentation === '待返工' ? 'var(--status-waiting)' : colors.stroke;
+        const visualStatus = presentation === '待返工' ? 'revision' : n.status;
+        const running = visualStatus === 'in_progress';
+        const HorizontalIcon = running ? LoaderCircle : visualStatus === 'completed' ? CircleCheck : visualStatus === 'revision' ? RotateCcw : Clock;
+        const { accent, ink } = HORIZONTAL_NODE_ACCENTS[visualStatus] ?? NEUTRAL_NODE_ACCENT;
         const handleClick = () => {
           if (stuck && onStuckNodeClick) onStuckNodeClick(n.id);
           else onNodeClick?.(n.id);
         };
-        return (
+        const node = (
           <g
             key={n.id}
             onClick={clickable ? handleClick : undefined}
@@ -165,17 +184,27 @@ export function ProjectDagSvg({
             className={clickable ? 'cursor-pointer focus-visible:outline-ring' : undefined}
           >
             {horizontal ? <>
-              <title>{n.title}</title>
-              <rect x={p.x} y={p.y} width={W} height={H} rx={10}
-                fill={`color-mix(in srgb, ${selected ? '#c9df54' : ink} 12%, var(--card))`}
-                stroke={selected ? '#9cb62c' : ink} strokeWidth={selected ? 1.8 : 1.1} />
+              {!clickable && <title>{n.title}</title>}
+              <rect x={p.x} y={p.y} width={W} height={H} rx={10} fill="var(--card)"
+                style={{ filter: `drop-shadow(-3px 0 0 ${accent}) drop-shadow(0 2px 2px #23424316)` }} />
               <foreignObject x={p.x + 14} y={p.y} width={W - 28} height={H}>
-                <div className="flex h-full items-center gap-2 text-foreground">
-                  <HorizontalIcon className="size-4 shrink-0" style={{ color: ink }} aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{n.title}</span>
-                  {n.status !== 'completed' && presentation && <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] ${presentation === '待返工' ? 'bg-status-waiting/10 text-status-waiting' : 'bg-muted text-muted-foreground'}`}>{presentation}</span>}
+                <div className="flex h-full min-w-0 flex-col justify-center gap-0.5 overflow-hidden text-foreground">
+                  <div className={`flex min-w-0 items-center gap-1.5${selected ? ' pr-3' : ''}`}>
+                    <HorizontalIcon className={`size-3.5 shrink-0 dark:brightness-150${running ? ' motion-safe:animate-spin' : ''}`}
+                      style={{ color: ink }} aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate text-sm leading-4 font-semibold">{n.title}</span>
+                    {n.status !== 'completed' && presentation && <span className="max-w-24 shrink-0 truncate rounded-full px-1.5 text-[10px] leading-4 dark:brightness-150"
+                      style={{ color: ink, backgroundColor: `color-mix(in srgb, ${accent} 14%, var(--card))` }}>{presentation}</span>}
+                  </div>
+                  {details?.summary && <p className="truncate pl-5 text-xs leading-3.5 text-muted-foreground">{details.summary}</p>}
+                  <p className="flex min-w-0 items-center gap-2 text-[11px] leading-3.5 text-muted-foreground">
+                    <Bot className="size-3 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{n.assignee || '待分配'}</span>
+                  </p>
                 </div>
               </foreignObject>
+              {selected && <circle cx={p.x + W - 18} cy={p.y + 10} r={3.5}
+                fill="var(--foreground)" stroke="var(--card)" strokeWidth={2} aria-hidden="true" />}
             </> : <>
             <title>{stuck ? `${n.title}（卡住 — 点击定位责任 Agent）` : n.title}</title>
             {!neutral && n.id === currentNodeId && <rect x={p.x - 4} y={p.y - 4} width={W + 8} height={H + (assignee ? 12 : 0) + 8} rx={10} fill="none" stroke="currentColor" strokeDasharray="4 3" opacity={0.6} />}
@@ -223,6 +252,17 @@ export function ProjectDagSvg({
             </>}
           </g>
         );
+        return horizontal && clickable ? <Tooltip key={n.id}>
+          <TooltipTrigger asChild>{node}</TooltipTrigger>
+          <TooltipContent hideArrow sideOffset={8} className="w-max max-w-[min(22rem,calc(100vw-2rem))] space-y-1.5 rounded-lg border border-border bg-popover p-3 text-left text-wrap text-popover-foreground shadow-md">
+            <p className="break-words font-semibold">{n.title}</p>
+            <div className="flex flex-wrap gap-x-3 gap-y-1 break-all text-muted-foreground">
+              <span>{presentation}</span>
+              <span>执行 Agent · {n.assignee || '待分配'}</span>
+            </div>
+            {details?.description && <p className="line-clamp-6 whitespace-pre-wrap [overflow-wrap:anywhere]">{details.description}</p>}
+          </TooltipContent>
+        </Tooltip> : node;
       })}
     </svg>
   );

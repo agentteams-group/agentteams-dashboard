@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatComposer } from './chat-composer';
 import { decodeSpeechRecording } from '@/lib/speech-audio';
+import { useAgentTeamsStore } from '@/lib/agentteams-store';
 
 vi.mock('@/lib/speech-audio', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/speech-audio')>(),
@@ -47,6 +48,7 @@ function Composer({ roomId = 'room-a' }: { roomId?: string }) {
 }
 
 beforeEach(() => {
+  useAgentTeamsStore.setState({ speechRecognitionProvider: 'local', speechRecognitionLanguage: 'zh' });
   FakeWorker.instances = [];
   FakeRecorder.instances = [];
   vi.stubGlobal('Worker', FakeWorker);
@@ -94,6 +96,20 @@ describe('voice input in the composer', () => {
     expect(screen.getByRole('combobox', { name: '识别语言' })).toHaveValue('en');
     expect(screen.getByRole('textbox')).toHaveValue('@worker 原有草稿');
     expect(getUserMedia).not.toHaveBeenCalled();
+  });
+
+  it('keeps speech recognition preferences when switching conversations', async () => {
+    const open = () => fireEvent.click(screen.getByRole('button', { name: '聊天输入设置' }));
+    vi.mocked(fetch).mockImplementation(async () => Response.json({ dashscopeAvailable: true }));
+    const view = render(<Composer key="assistant" roomId="assistant" />);
+    open();
+    await waitFor(() => expect(screen.getByRole('option', { name: '百炼（按量付费）' })).not.toBeDisabled());
+    fireEvent.change(screen.getByLabelText('语音识别方式'), { target: { value: 'dashscope' } });
+    fireEvent.change(screen.getByLabelText('识别语言'), { target: { value: 'en' } });
+    view.rerender(<Composer key="task" roomId="task" />);
+    open();
+    expect(screen.getByLabelText('语音识别方式')).toHaveValue('dashscope');
+    expect(screen.getByLabelText('识别语言')).toHaveValue('en');
   });
 
   it('loads no model initially, appends successive recordings to the draft and sends only on user action', async () => {

@@ -2,7 +2,8 @@ import { afterEach, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { ProjectDagSvg } from './project-dag-svg';
-import { buildProjectDag } from '@/lib/project-dag';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { buildProjectDag, buildTaskDag } from '@/lib/project-dag';
 import type { BoardTask } from '@/hooks/use-task-board';
 
 afterEach(cleanup);
@@ -26,4 +27,43 @@ it('uses neutral nodes and edges, marks only completed tasks with a green check,
   const edges = [...graph.querySelectorAll('path[marker-end]')];
   expect(edges.every(path => /^M [\d.]+ [\d.]+ V [\d.]+ H [\d.]+ V [\d.]+$/.test(path.getAttribute('d') ?? ''))).toBe(true);
   expect(new Set([...graph.querySelectorAll('rect')].map(rect => rect.getAttribute('stroke-width'))).size).toBe(1);
+});
+
+it('uses white cards with a left status accent and animates only the running node', () => {
+  const nodes = [
+    ['completed', '已完成', '#07C160'],
+    ['completed', '已完成', '#07C160'],
+    ['pending', '待办', '#94A3B8'],
+    ['assigned', '已派发', '#94A3B8'],
+    ['submitted', '待验收', '#94A3B8'],
+    ['pending', '等待上游验收', '#94A3B8'],
+    ['unknown', '状态未知', '#94A3B8'],
+    ['in_progress', '进行中', '#F4BD2B'],
+    ['pending', '待返工', '#EE7D89'],
+  ] as const;
+  const tasks = nodes.map<BoardTask>(([status], index) => ({
+    runId: String(index), title: `任务${index}`, status, dependsOn: [], assignedTo: 'worker', createdAt: 0,
+    roomId: '', outcome: null, source: 'api',
+  }));
+  const horizontalDetails = new Map(nodes.map(([, status], index) => [String(index), { status, summary: '', description: '' }]));
+  render(<TooltipProvider><ProjectDagSvg dag={buildTaskDag(tasks)} horizontalDetails={horizontalDetails} selectedNodeId="1"
+    nodeColors={{ unknown: { fill: 'white', stroke: 'brown', text: 'brown' } }} onNodeClick={() => {}} /></TooltipProvider>);
+
+  const cards = screen.getAllByRole('button');
+  expect(cards).toHaveLength(nodes.length);
+  cards.forEach((card, index) => {
+    const [status, label, accent] = nodes[index];
+    const selected = index === 1;
+    const background = card.querySelector<SVGRectElement>(':scope > rect');
+    expect(card).toHaveAccessibleName(`任务${index} · ${label}`);
+    expect(background).toHaveAttribute('rx', '10');
+    expect(background).toHaveAttribute('fill', 'var(--card)');
+    expect(background).not.toHaveAttribute('stroke');
+    expect(background?.style.filter).toContain(`drop-shadow(-3px 0 0 ${accent})`);
+    expect(Boolean(card.querySelector(':scope > circle'))).toBe(selected);
+    const icon = card.querySelector('foreignObject svg');
+    expect(icon).toBeInTheDocument();
+    expect(icon?.classList.contains('motion-safe:animate-spin')).toBe(status === 'in_progress');
+  });
+  expect(cards[1]).toHaveAttribute('aria-pressed', 'true');
 });

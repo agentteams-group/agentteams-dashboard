@@ -127,7 +127,7 @@ export function RoomArchiveAction({ room }: { room: RoomInfo }) {
     {archived && canDelete && <RoomActionConfirm
       trigger={<Button variant="ghost" size="sm" aria-label="删除房间" title="删除房间" disabled={busy}><Trash2 className="size-4" /><span className="hidden xl:inline">删除房间</span></Button>}
       title="永久删除房间？"
-      description="房间消息将无法恢复。工作区产物会保留。"
+      description="房间消息和关联的任务文件将永久删除。需要保留的文件可以先保存到个人或团队文件区。"
       action="永久删除"
       destructive
       onConfirm={() => remove.mutate(room.id)}

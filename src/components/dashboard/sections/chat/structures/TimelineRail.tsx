@@ -12,9 +12,11 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import type { DisplayMessage } from '@/hooks/use-matrix';
+import { isAgentPlaceholderBody, normalizeToBlocks } from '@/lib/a2ui/normalize';
 import type { GroupedMessage } from '../grouper/MainGrouper';
 import { formatMessageTime } from '../format';
 import { interactionActivity } from '../confirmation-reply';
+import type { TimelineItem } from './TimelinePanel';
 
 export interface TimelineRailHandle {
   /** Reports the data indices currently rendered in the viewport. */
@@ -22,7 +24,7 @@ export interface TimelineRailHandle {
 }
 
 interface TimelineRailProps {
-  items: GroupedMessage[];
+  items: (TimelineItem | GroupedMessage)[];
   onJump: (_index: number) => void;
 }
 
@@ -39,9 +41,14 @@ const UNMEASURED_TICKS = 40;
 
 interface RailTick {
   index: number;
-  count: number;
+  entries: RailEntry[];
   label: string;
   unread: boolean;
+  message: DisplayMessage | null;
+}
+
+interface RailEntry {
+  index: number;
   message: DisplayMessage | null;
 }
 
@@ -55,36 +62,49 @@ export function tickLimitFor(railHeight: number): number {
   return Math.max(1, Math.min(MAX_TICKS, Math.floor((railHeight + TICK_GAP) / TICK_PITCH)));
 }
 
-function messageOf(item: GroupedMessage): DisplayMessage | null {
-  const entry = item as unknown as { gm?: GroupedMessage; message?: DisplayMessage };
-  return entry.gm?.message ?? entry.message ?? null;
-}
+function messageForRail(message: DisplayMessage): DisplayMessage | null {
+  if (message.isMe) return message;
+  if (message.isStreaming || message.turnState === 'pending' || message.turnState === 'running') return null;
+  if (message.mediaUrl) return message;
+  if (!message.precomputedBlocks && (message.type === 'm.notice' || message.rawContent?.['org.agentteams.progress_only'] === true)) return null;
 
-function isReadMarker(item: GroupedMessage): boolean {
-  return (item as unknown as { kind?: string }).kind === 'read-marker';
+  const blocks = message.precomputedBlocks ?? normalizeToBlocks({
+    body: message.content,
+    formattedBody: message.formattedContent,
+    content: message.rawContent ?? {},
+    isStreaming: false,
+    isMine: false,
+    runtime: message.runtime,
+  });
+  const content = blocks.flatMap(block => (
+    block.type === 'text' && !block.inProcess && !block.isStreaming
+      && block.text?.trim() && !isAgentPlaceholderBody(block.text) ? [block.text] : []
+  )).join('\n\n');
+  if (content) return content === message.content ? message : { ...message, content };
+  if (blocks.some(block => !block.inProcess && (block.type === 'attachment' || block.type === 'file_refs'))) return message;
+  return null;
 }
 
 /**
  * The rail is a position map, not a 1:1 message list: rooms longer than the
  * dash budget are bucketed so one dash stands for a stretch of messages.
  */
-function buildTicks(items: GroupedMessage[], tickLimit: number): RailTick[] {
-  if (items.length < MIN_ITEMS) return [];
-  const bucketSize = Math.max(1, Math.ceil(items.length / Math.min(items.length, tickLimit)));
+function buildTicks(entries: RailEntry[], tickLimit: number): RailTick[] {
+  const bucketSize = Math.max(1, Math.ceil(entries.length / tickLimit));
   const ticks: RailTick[] = [];
 
-  for (let start = 0; start < items.length; start += bucketSize) {
-    const end = Math.min(start + bucketSize, items.length);
-    const slice = items.slice(start, end);
-    const unread = slice.some(isReadMarker);
-    const first = slice.map(messageOf).find((message) => message !== null);
-    const span = end - start;
+  for (let start = 0; start < entries.length; start += bucketSize) {
+    const slice = entries.slice(start, start + bucketSize);
+    const marker = slice.find(entry => entry.message === null);
+    const first = (marker ?? slice[0]).message;
+    const span = slice.length;
+    const unread = marker !== undefined;
     const label = unread
       ? '未读消息'
       : first
         ? `${first.senderShort} · ${formatMessageTime(first.timestamp)}${span > 1 ? `（${span} 条）` : ''}`
         : `第 ${start + 1} 条`;
-    ticks.push({ index: start, count: span, label, unread, message: first ?? null });
+    ticks.push({ index: (marker ?? slice[0]).index, entries: slice, label, unread, message: first });
   }
 
   return ticks;
@@ -103,7 +123,13 @@ export const TimelineRail = forwardRef<TimelineRailHandle, TimelineRailProps>(fu
   const railRef = useRef<HTMLElement>(null);
   const previewId = useId();
   const [preview, setPreview] = useState<{ index: number; top: number; right: number } | null>(null);
-  const mounted = items.length >= MIN_ITEMS;
+  // Keep the original indices so filtering the rail never retargets a jump.
+  const entries = useMemo(() => items.flatMap((item, index): RailEntry[] => {
+    if ('kind' in item && item.kind === 'read-marker') return [{ index, message: null }];
+    const message = messageForRail('kind' in item ? item.gm.message : item.message);
+    return message ? [{ index, message }] : [];
+  }), [items]);
+  const mounted = entries.length >= MIN_ITEMS;
 
   useImperativeHandle(ref, () => ({
     setRange: (start, end) => {
@@ -127,7 +153,7 @@ export const TimelineRail = forwardRef<TimelineRailHandle, TimelineRailProps>(fu
     return () => observer.disconnect();
   }, [mounted]);
 
-  const ticks = useMemo(() => buildTicks(items, tickLimitFor(railHeight)), [items, railHeight]);
+  const ticks = useMemo(() => mounted ? buildTicks(entries, tickLimitFor(railHeight)) : [], [entries, mounted, railHeight]);
 
   const jump = useCallback((index: number) => onJump(index), [onJump]);
   const showPreview = (index: number, element: HTMLElement) => {
@@ -147,8 +173,7 @@ export const TimelineRail = forwardRef<TimelineRailHandle, TimelineRailProps>(fu
       className="pointer-events-none absolute inset-y-3 right-1.5 z-10 flex w-3.5 flex-col items-center overflow-hidden"
     >
       {ticks.map((tick, tickIndex) => {
-        const last = tick.index + tick.count - 1;
-        const active = range !== null && range.start <= last && range.end >= tick.index;
+        const active = range !== null && tick.entries.some(({ index }) => range.start <= index && index <= range.end);
         const tone = tick.unread
           ? active
             ? 'w-3.5 bg-primary'
@@ -181,7 +206,7 @@ export const TimelineRail = forwardRef<TimelineRailHandle, TimelineRailProps>(fu
             {previewTick.message && <time dateTime={new Date(previewTick.message.timestamp).toISOString()}>{new Date(previewTick.message.timestamp).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}</time>}
           </div>
           <p className="line-clamp-4 whitespace-pre-wrap break-words text-sm">{previewTick.message ? interactionActivity(previewTick.message.content, previewTick.message.rawContent, previewTick.message.isMe) ?? previewTick.message.content : previewTick.label}</p>
-          <p className="mt-2 text-xs text-muted-foreground">点击定位{previewTick.count > 1 ? ` · 此处包含 ${previewTick.count} 条` : ''}</p>
+          <p className="mt-2 text-xs text-muted-foreground">点击定位{previewTick.entries.length > 1 ? ` · 此处包含 ${previewTick.entries.length} 条` : ''}</p>
         </div>, document.body,
       )}
     </>
