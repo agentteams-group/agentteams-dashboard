@@ -46,7 +46,7 @@ import { isDesktopHover } from '@/lib/desktop-interactions';
 import { Button } from '@/components/ui/button';
 import { ChatComposer, type MentionEntry } from './chat-composer';
 import { getDirectExecution, executionControl, EXECUTION_KEY, markStoppedMessages } from '@/lib/direct-execution';
-import { getGroupExecutions, groupControl, groupSteerTargets, groupMessageTarget, GROUP_CONTROL_EVENT } from '@/lib/group-execution';
+import { endedGroupSupplements, getGroupExecutions, groupControl, groupSteerTargets, groupMessageTarget, GROUP_CONTROL_EVENT } from '@/lib/group-execution';
 import { withFileReferences, type FileRef } from '@/lib/file-refs';
 import { parseOutboundCommand } from './composer-commands';
 import { useCopyToClipboard } from '@/lib/use-copy-to-clipboard';
@@ -372,9 +372,13 @@ export function ChatRoom({
     () => assembleChatTimeline(matrixMessages, allEvents, { currentUserId, runtimeMap, now: sessionTick }),
     [matrixMessages, allEvents, currentUserId, runtimeMap, sessionTick],
   );
-  const formattedMessages = useMemo(() => markStoppedMessages(
-    chatIr.messages, allEvents, workerMatrixUserIds,
-  ), [chatIr.messages, allEvents, workerMatrixUserIds]);
+  const formattedMessages = useMemo(() => {
+    const ended = endedGroupSupplements(allEvents);
+    return markStoppedMessages(chatIr.messages, allEvents, workerMatrixUserIds).map(message => {
+      const endedSupplement = ended.get(message.eventId || message.id);
+      return endedSupplement ? { ...message, endedSupplement } : message;
+    });
+  }, [chatIr.messages, allEvents, workerMatrixUserIds]);
 
   const roomReplies = useMemo(
     () => indexRoomReplies(formattedMessages, allEvents), [formattedMessages, allEvents],

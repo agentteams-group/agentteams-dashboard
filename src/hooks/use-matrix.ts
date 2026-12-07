@@ -729,6 +729,7 @@ export interface DisplayMessage {
   type: string;
   isMe: boolean;
   status?: 'sending' | 'sent' | 'error';
+  endedSupplement?: 'all' | 'some';
   mediaUrl?: string;
   mediaInfo?: { mimetype?: string; size?: number; w?: number; h?: number };
   /** Workspace file references attached to this message (optimistic local sends). */

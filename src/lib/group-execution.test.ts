@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { getGroupExecutions, groupSteerTargets, groupMessageTarget } from './group-execution';
+import { endedGroupSupplements, getGroupExecutions, groupSteerTargets, groupMessageTarget } from './group-execution';
 import type { MatrixEvent } from './matrix-api';
 import { formatMatrixEvent, type DisplayMessage } from '@/hooks/use-matrix';
 
@@ -31,4 +31,18 @@ it('renders a group steer as a normal text message and omits the stop request', 
     content: { body, msgtype: 'm.text', version: 1, action: 'steer' } };
   expect(formatMatrixEvent(event, sender)).toMatchObject({ content: body, type: 'm.text', isMe: true });
   expect(formatMatrixEvent({ ...event, content: { ...event.content, action: 'stop' } }, sender)).toBeNull();
+});
+
+it('marks a supplement ended only for matching request, run, and worker', () => {
+  const original: MatrixEvent = { sender: '@human:test', event_id: '$supplement', origin_server_ts: 1,
+    type: 'com.agentteams.group_control', content: { version: 1, action: 'steer', body: 'extra', targets: [
+      { agent_id: '@first:test', run_id: 'first' }, { agent_id: '@second:test', run_id: 'second' },
+    ] } };
+  const ack = (sender: string, run_id: string, status = 'rejected'): MatrixEvent => ({
+    type: 'com.agentteams.group_control_ack', origin_server_ts: 2, event_id: `$${run_id}`, sender,
+    content: { version: 1, status, request_event_id: '$supplement', run_id, reason: 'run_ended' },
+  });
+  expect(endedGroupSupplements([original, ack('@outsider:test', 'first'), ack('@first:test', 'old')]).size).toBe(0);
+  expect(endedGroupSupplements([original, ack('@first:test', 'first'), ack('@second:test', 'second', 'accepted')]).get('$supplement')).toBe('some');
+  expect(endedGroupSupplements([original, ack('@first:test', 'first'), ack('@second:test', 'second')]).get('$supplement')).toBe('all');
 });

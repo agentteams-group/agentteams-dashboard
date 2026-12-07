@@ -1,6 +1,7 @@
-import { EXECUTION_KEY, type DirectControl } from './direct-execution';
+import { CONTROL_KEY, EXECUTION_KEY, type DirectControl } from './direct-execution';
 import type { MatrixEvent } from './matrix-api';
 import type { DisplayMessage } from '@/hooks/use-matrix';
+import { GROUP_CONTROL_ACK } from './message-read-status';
 
 export const GROUP_CONTROL_EVENT = 'com.agentteams.group_control';
 
@@ -77,6 +78,33 @@ export function groupControl(action: GroupControl['action'], targets: GroupTarge
 
 export function isGroupSteerEvent(event: MatrixEvent) {
   return event.type === GROUP_CONTROL_EVENT && event.content?.version === 1 && event.content?.action === 'steer';
+}
+
+export function endedGroupSupplements(events: MatrixEvent[]) {
+  const requests = new Map<string, GroupTarget[]>();
+  const rejected = new Map<string, Set<string>>();
+  for (const event of events) {
+    if (event.unsigned?.redacted_because) continue;
+    const direct = event.content[CONTROL_KEY] as DirectControl | undefined;
+    if (isGroupSteerEvent(event) && Array.isArray(event.content.targets)) {
+      requests.set(event.event_id, event.content.targets as GroupTarget[]);
+    } else if (event.type === 'm.room.message' && direct?.action === 'steer') {
+      requests.set(event.event_id, [direct]);
+    }
+  }
+  for (const event of events) {
+    if (event.type !== GROUP_CONTROL_ACK || event.unsigned?.redacted_because) continue;
+    const { version, status, reason, request_event_id: source, run_id: run } = event.content;
+    if (version !== 1 || status !== 'rejected' || (reason !== 'run_ended' && reason !== 'run_ending')
+      || typeof source !== 'string' || typeof run !== 'string') continue;
+    if (!requests.get(source)?.some(target => target?.agent_id === event.sender && target?.run_id === run)) continue;
+    const agents = rejected.get(source) ?? new Set<string>();
+    agents.add(event.sender);
+    rejected.set(source, agents);
+  }
+  return new Map(Array.from(rejected, ([source, agents]): [string, 'all' | 'some'] => [
+    source, requests.get(source)!.every(target => agents.has(target?.agent_id)) ? 'all' : 'some',
+  ]));
 }
 
 export function isGroupControl(value: unknown): value is GroupControl {

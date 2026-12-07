@@ -870,6 +870,13 @@ export function MessageBubble({
         )}
 
         {message.isMe && !!message.rawContent?.[READ_AUDIENCE_KEY] && !message.status && <MessageReadStatus message={message} />}
+        {message.isMe && message.endedSupplement && (
+          <p role="status" className="mt-1 text-xs text-muted-foreground">
+            {message.endedSupplement === 'all'
+              ? '原执行已结束，补充未执行。可复制后作为新消息发送。'
+              : '部分目标的执行已结束，未处理这条补充。'}
+          </p>
+        )}
 
         {message.replyCount && message.replyCount > 0 && onOpenThread && (
           <button
