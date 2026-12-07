@@ -17,6 +17,7 @@ const animeSeriesIcons: Record<string, { icon: string; label: string }> = {
   'local-naruto': { icon: '🍥', label: '忍者系列' },
   'local-lets-and-go': { icon: '🏎️', label: '赛车系列' },
 };
+const malePortraitIds = new Set([4, 5, 6, 9, 11, 12, 14, 17, 18, 21, 23, 24].map(id => `open-peeps-${id}`));
 
 export function AvatarEditor({ kind, name, onClose }: {
   kind: AvatarKind;
@@ -36,6 +37,10 @@ export function AvatarEditor({ kind, name, onClose }: {
   });
   const catalog = catalogQuery.data ?? builtInAvatarCatalog(kind);
   const choices = catalog.presets.filter(item => item.series === series);
+  const portraitGroups = series === 'open-peeps' ? [
+    { label: '男生', presets: choices.filter(item => malePortraitIds.has(item.id)) },
+    { label: '女生', presets: choices.filter(item => !malePortraitIds.has(item.id)) },
+  ] : null;
   const preview = upload?.preview ?? (preset ? avatarAssetUrl(preset) : null);
 
   useEffect(() => () => { if (upload) URL.revokeObjectURL(upload.preview); }, [upload]);
@@ -44,6 +49,16 @@ export function AvatarEditor({ kind, name, onClose }: {
     setPreset(id);
     setUpload(null);
     setError('');
+  }
+
+  function renderPresetButtons(items: AvatarCatalog['presets']) {
+    return items.map(item => (
+      <button key={item.id} type="button" aria-label={item.label} aria-pressed={preset === item.id} title={item.label} disabled={pending}
+        className={`rounded-lg border p-1 transition-colors hover:bg-muted ${preset === item.id ? 'border-emerald-600 bg-emerald-500/10 ring-1 ring-emerald-600' : 'border-border'}`}
+        onClick={() => choosePreset(item.id)}>
+        <Avatar className="aspect-square h-auto w-full rounded-md"><AvatarImage src={avatarAssetUrl(item.id)} alt="" /></Avatar>
+      </button>
+    ));
   }
 
   async function save() {
@@ -107,14 +122,13 @@ export function AvatarEditor({ kind, name, onClose }: {
             </Button>;
           })}
         </div>
-        <div role="group" aria-label="预设头像" className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-          {choices.map(item => (
-            <button key={item.id} type="button" aria-label={item.label} aria-pressed={preset === item.id} title={item.label} disabled={pending}
-              className={`rounded-lg border p-1 transition-colors hover:bg-muted ${preset === item.id ? 'border-emerald-600 bg-emerald-500/10 ring-1 ring-emerald-600' : 'border-border'}`}
-              onClick={() => choosePreset(item.id)}>
-              <Avatar className="aspect-square h-auto w-full rounded-md"><AvatarImage src={avatarAssetUrl(item.id)} alt="" /></Avatar>
-            </button>
-          ))}
+        <div role="group" aria-label="预设头像" className={portraitGroups ? 'grid grid-cols-2 gap-3' : 'grid grid-cols-3 gap-2 sm:grid-cols-6'}>
+          {portraitGroups ? portraitGroups.map(({ label, presets }) => (
+            <div key={label} role="group" aria-label={label} className="min-w-0">
+              <p aria-hidden="true" className="mb-1.5 text-xs font-medium text-muted-foreground">{label}</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{renderPresetButtons(presets)}</div>
+            </div>
+          )) : renderPresetButtons(choices)}
         </div>
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         <DialogFooter>

@@ -87,9 +87,7 @@ function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail,
   const isRunning = isRunningStatus(payload.status) || !!payload.isStreaming;
   const errorSummary = isError ? errorSummaryOf(payload, failureReason) : null;
   const isTerminal = Icon === SquareTerminal;
-  const iconClass = isTerminal
-    ? 'size-4 [&>rect]:fill-foreground [&>rect]:stroke-foreground [&>path]:stroke-background'
-    : `size-3.5 ${embedded ? 'text-muted-foreground' : ''}`;
+  const iconClass = isTerminal ? 'size-4' : `size-3.5 ${embedded ? 'text-muted-foreground' : ''}`;
 
   return (
     <section

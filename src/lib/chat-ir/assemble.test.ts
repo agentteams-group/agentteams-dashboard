@@ -416,6 +416,35 @@ describe('ChatIR turn assembly', () => {
     });
   });
 
+  it('keeps one copy of a report that the final root edit supersedes', () => {
+    const report = [
+      '## 开发小队部署完成报告',
+      '**请求 ID：** `08366cb0-aa42-4f5a-93c6-ece78be1e94b`（已持久记录）',
+      '### 1. 小队标识\n小队已创建',
+      '### 2. 四份角色 Skill\n角色技能已安装',
+    ].join('\n\n');
+    const draft = `---\n\n${report}\n\n### 3. 四个 Worker 配置\n正在验证`;
+    const final = `临时文件清理超时。\n\n---\n\n${report}\n\n### 3. 四个 Worker\n全部就绪`;
+    const otherReport = report.replace('08366cb0-aa42-4f5a-93c6-ece78be1e94b', 'a85490f2-a50f-4b8c-8af8-f1ebc673e52e');
+    const events = [
+      notice('root', '@w:server', '处理中...', 0),
+      ev('draft', '@w:server', draft, 1_000, threadOf('root')),
+      ev('other', '@w:server', otherReport, 1_100, threadOf('root')),
+      ev('tool', '@w:server', '🔧 **execute_shell_command**\n```json\n{"command":"ls"}\n```', 2_000, threadOf('root')),
+      ev('answer', '@w:server', '* 答案', 3_000, replaceOf('root', final)),
+    ];
+
+    expect(assemble(events.slice(0, 2), 'qwenpaw').messages[0].precomputedBlocks)
+      .toContainEqual(expect.objectContaining({ text: draft, inProcess: true }));
+    const { messages } = assemble(events, 'qwenpaw');
+    expect(messages).toHaveLength(1);
+    expect(messages[0].precomputedBlocks).toEqual([
+      expect.objectContaining({ text: otherReport, inProcess: true }),
+      expect.objectContaining({ type: 'tool_call' }),
+      expect.objectContaining({ type: 'text', text: final }),
+    ]);
+  });
+
   it('marks a qwenpaw run without a final edit as interrupted once stale', () => {
     const events = [
       notice('root', '@w:server', '处理中...', 0),

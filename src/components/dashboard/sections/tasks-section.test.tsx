@@ -471,7 +471,7 @@ describe('task collaboration room entry', () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/agentteams/tasks/new-db/files/?team=team&name=%E6%8A%A5%E5%91%8A.md&version=v1&view=text', expect.anything()));
     expect(within(detail).getByRole('link', { name: '下载' })).toHaveAttribute('download', '报告.md');
   });
-  it('merges the recorded main task and node events in chronological order', async () => {
+  it('shows the latest recorded task and node events first', async () => {
     task();
     Object.assign(viewPreference.tasks[0], { kind: 'main', teamId: 'team' });
     const fetch = vi.fn(async (input: string) => {
@@ -484,7 +484,8 @@ describe('task collaboration room entry', () => {
         history: [{ action: 'assign_task', to: 'assigned', ts: '2026-12-05T01:01:00Z' }],
       });
       return Response.json({ history: [
-        { action: 'submit_task', to: 'submitted', ts: '2026-12-05T01:03:00Z' },
+        { action: 'submit_task', to: 'submitted', ts: '2026-12-05T01:03:00Z', seq: 2 },
+        { action: 'review_task', to: 'completed', ts: '2026-12-05T01:03:00Z', seq: 3 },
         { action: 'ack_task', to: 'in_progress', ts: '2026-12-05T01:02:00Z', actor: 'database-agent' },
       ] });
     });
@@ -497,13 +498,14 @@ describe('task collaboration room entry', () => {
     const timeline = await within(detail).findByRole('list', { name: '任务事件时间线' });
     await within(timeline).findByText('提交结果');
     const events = within(timeline).getAllByRole('listitem');
-    expect(events).toHaveLength(4);
-    expect(events[0]).toHaveTextContent('任务创建');
-    expect(events[1]).toHaveTextContent('已派发');
+    expect(events).toHaveLength(5);
+    expect(events[0]).toHaveTextContent('验收通过');
+    expect(events[1]).toHaveTextContent('提交结果');
     expect(events[2]).toHaveTextContent('开始执行');
     expect(events[2]).toHaveTextContent('数据库迁移');
     expect(events[2].querySelector('time')).toHaveAttribute('datetime', '2026-12-05T01:02:00.000Z');
-    expect(events[3]).toHaveTextContent('提交结果');
+    expect(events[3]).toHaveTextContent('已派发');
+    expect(events[4]).toHaveTextContent('任务创建');
     expect(fetch.mock.calls.some(([url]) => url.includes('/pending/meta'))).toBe(false);
   });
   it('does not substitute the source room when there is no execution room', async () => {

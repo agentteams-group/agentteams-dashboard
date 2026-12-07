@@ -85,12 +85,18 @@ describe('ChatComposer keyboard submission', () => {
     expect(onQueue).not.toHaveBeenCalled();
   });
 
-  it('adds an interruption hint without changing the send label', () => {
-    render(<ChatComposer value="检查退款" onChange={vi.fn()} onSend={vi.fn()} interruptsOnSend
+  it('sends a supplement only through its explicit control', () => {
+    const onSend = vi.fn();
+    const onSteer = vi.fn();
+    render(<ChatComposer value="检查退款" onChange={vi.fn()} onSend={onSend} onSteer={onSteer}
       isSending={false} sendError={null} placeholder="消息" disabled={false}
       execution={{ runId: '$run', agentId: '@agent:test', status: 'running' }} />);
-    expect(screen.getByRole('status').textContent).toContain('发送会打断当前会话');
-    expect(screen.getByRole('button', { name: '发送消息' }).textContent).toBe('发送');
+    fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
+    expect(onSend).toHaveBeenCalledOnce();
+    expect(onSteer).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '补充当前执行' }));
+    expect(onSteer).toHaveBeenCalledOnce();
+    expect(onSend).toHaveBeenCalledOnce();
   });
 
   it('does not send when composition ends before the confirming Enter', () => {

@@ -54,14 +54,13 @@ export function executionControl(execution: DirectExecution, action: DirectContr
 /** A Stop request is not an acknowledgement. Only the Agent's stopped event marks a message. */
 export function markStoppedMessages(messages: DisplayMessage[], events: MatrixEvent[], agentIds: string[] = []): DisplayMessage[] {
   const result = [...messages];
-  const seen = new Set<string>();
+  const acknowledged = new Map<string, number>();
   for (const event of events) {
     if (event.type !== 'm.room.message' || !agentIds.includes(event.sender)) continue;
     const data = event.content[EXECUTION_KEY] as Record<string, unknown> | undefined;
     if (!data || data.status !== 'stopped' || typeof data.run_id !== 'string') continue;
     const key = `${event.sender}:${data.run_id}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
+    if (acknowledged.has(key)) continue;
     const messageId = data.message_id ?? data.message_run_id;
     const index = typeof messageId === 'string' ? result.findIndex(message =>
       message.sender === event.sender && [message.id, message.eventId, message.turnId, message.runId,
@@ -79,8 +78,14 @@ export function markStoppedMessages(messages: DisplayMessage[], events: MatrixEv
       const next = result.findIndex(message => message.timestamp > event.origin_server_ts);
       result.splice(next < 0 ? result.length : next, 0, acknowledgement);
     }
+    acknowledged.set(key, event.origin_server_ts);
   }
   // ChatIR already places each assembled turn at its original position.
   // Its final edit time must not move that process behind its own handoff.
-  return result;
+  return result.filter(message => {
+    const control = message.rawContent?.[CONTROL_KEY] as Partial<DirectControl> | undefined;
+    if (control?.action !== 'stop') return true;
+    const confirmedAt = acknowledged.get(`${control.agent_id}:${control.run_id}`);
+    return confirmedAt === undefined || message.timestamp > confirmedAt;
+  });
 }

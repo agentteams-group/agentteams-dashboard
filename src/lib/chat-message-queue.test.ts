@@ -30,13 +30,11 @@ it.each(['running', 'stopping', 'stopped', 'failed', 'unavailable'] as const)('d
   expect(messages()).toHaveLength(1);
 });
 
-it('sends a selected later input as native steer and keeps the remaining order', async () => {
+it('sends a selected later input independently and keeps the remaining order', async () => {
   enqueue('first'); const id = enqueue('correction'); enqueue('third');
-  const send = vi.fn().mockResolvedValue({ event_id: '$steer' });
+  const send = vi.fn().mockResolvedValue({ event_id: '$sent' });
   await sendQueuedMessage(key, id, { ...execution, status: 'running' }, send);
-  expect(send.mock.calls[0][0]).toMatchObject({ body: 'correction', extra: {
-    'com.agentteams.control': { action: 'steer', agent_id: scope.agentId, run_id: '$run' },
-  } });
+  expect(send.mock.calls[0][0]).toEqual({ roomId: scope.roomId, body: 'correction' });
   expect(messages().map(message => message.request.body)).toEqual(['first', 'third']);
 });
 

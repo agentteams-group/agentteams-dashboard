@@ -690,6 +690,32 @@ interface ProjectedTurn {
   turn: ChatTurn | null;
 }
 
+function repeatsFinalAnswer(text: string, answer: string): boolean {
+  const step = text.trim();
+  if (step === answer) return true;
+
+  // Agents may publish a report before a final tool call and revise it in the
+  // final reply. Match the report heading, its opening detail and its sections.
+  const lines = step.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (lines[0] === '---') lines.shift();
+  const title = lines[0];
+  const level = title?.match(/^(#{1,5})\s+\S/)?.[1].length;
+  const openingDetail = lines[1];
+  if (!level || !openingDetail || openingDetail.length < 24 || openingDetail.startsWith('#')) return false;
+
+  const finalLines = answer.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const titleIndex = finalLines.indexOf(title);
+  if (titleIndex < 0 || finalLines[titleIndex + 1] !== openingDetail) return false;
+  const finalSections = new Set<string>();
+  for (const line of finalLines.slice(titleIndex + 2)) {
+    const headingLevel = line.match(/^(#{1,6})\s+\S/)?.[1].length;
+    if (!headingLevel) continue;
+    if (headingLevel <= level) break;
+    finalSections.add(line);
+  }
+  return new Set(lines.slice(2).filter(line => finalSections.has(line))).size >= 2;
+}
+
 function projectTurn(
   open: WorkingTurn,
   index: RawIndex,
@@ -712,6 +738,7 @@ function projectTurn(
       if (block.type === 'text') {
         if (!block.text?.trim() || isAgentPlaceholderBody(block.text)) continue;
         if (entry === answer) continue;
+        if (answer && !answer.message.isStreaming && repeatsFinalAnswer(block.text, answerText)) continue;
         processBlocks.push({ ...block, inProcess: true, processTimestamp });
         continue;
       }

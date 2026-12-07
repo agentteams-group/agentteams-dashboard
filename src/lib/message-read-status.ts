@@ -2,6 +2,7 @@ import type { MatrixEvent } from './matrix-api';
 
 export const READ_AUDIENCE_KEY = 'com.agentteams.read_audience';
 export const SESSION_RECEIPT_TYPE = 'com.agentteams.session_receipt';
+export const GROUP_CONTROL_ACK = 'com.agentteams.group_control_ack';
 
 export interface ReadMember {
   userId: string;
@@ -33,6 +34,25 @@ export function sessionReceiptTarget(event: MatrixEvent): string | null {
     && (event.content.status === 'read' || event.content.status === 'received') ? relation.event_id : null;
 }
 
+export function groupReadReceiptTarget(event: MatrixEvent): string | null {
+  if (event.type !== GROUP_CONTROL_ACK || event.unsigned?.redacted_because) return null;
+  const { request_event_id: target, version, status, run_id: run } = event.content;
+  return version === 1 && status === 'accepted' && typeof run === 'string' && run.length > 0
+    && typeof target === 'string' && target.startsWith('$') ? target : null;
+}
+
+export function groupReadReceipts(events: MatrixEvent[]) {
+  const receipts = new Map<string, MatrixEvent[]>();
+  for (const event of events) {
+    const target = groupReadReceiptTarget(event);
+    if (!target) continue;
+    const matches = receipts.get(target) ?? [];
+    matches.push(event);
+    receipts.set(target, matches);
+  }
+  return receipts;
+}
+
 // Only infer a historical audience when every leading @name is unambiguous.
 function addressedMembers(body: unknown, members: Array<{ user_id: string; display_name?: string }>): string[] {
   if (typeof body !== 'string') return [];
@@ -57,8 +77,15 @@ export function messageReadMembers(message: ReadMessage, evidence: MatrixEvent[]
   const mentions = message.rawContent?.['m.mentions'] as { user_ids?: string[]; room?: boolean } | undefined;
   const ids = mentions ? mentions.user_ids : addressedMembers(message.rawContent?.body, audience.members);
   const targets = !mentions?.room && Array.isArray(ids) && ids.length ? new Set(ids) : null;
+  const executionTargets = message.rawContent?.version === 1 && message.rawContent.action === 'steer'
+    && Array.isArray(message.rawContent.targets) ? message.rawContent.targets : [];
   const states = new Map<string, 'read' | 'unread'>();
   for (const event of evidence) {
+    if (groupReadReceiptTarget(event) === targetId
+      && executionTargets.some(target => target?.agent_id === event.sender && target?.run_id === event.content.run_id)) {
+      states.set(event.sender, 'read');
+      continue;
+    }
     if (sessionReceiptTarget(event) !== targetId) continue;
     if (event.content.status === 'read') states.set(event.sender, 'read');
     else if (!states.has(event.sender)) states.set(event.sender, 'unread');

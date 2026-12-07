@@ -2,7 +2,7 @@
 
 import { create } from 'zustand';
 import type { useMatrixSendMessage } from '@/hooks/use-matrix';
-import { CONTROL_KEY, executionControl, type DirectExecution } from './direct-execution';
+import type { DirectExecution } from './direct-execution';
 
 export type QueuedMessageRequest = Parameters<ReturnType<typeof useMatrixSendMessage>['mutateAsync']>[0];
 export interface ChatQueueScope {
@@ -76,10 +76,7 @@ export async function sendQueuedMessage(
     lastReleasedRunId: execution.status === 'completed' ? execution.runId : queue.lastReleasedRunId,
   } } }));
   try {
-    const steer = !automatic && (execution.status === 'running' || execution.status === 'stopping');
-    await send({ ...message.request, ...(steer ? { extra: {
-      ...message.request.extra, [CONTROL_KEY]: executionControl(execution, 'steer'),
-    } } : {}) });
+    await send(message.request);
     useChatMessageQueue.setState(({ queues }) => {
       const current = queues[key];
       if (!current) return {};
