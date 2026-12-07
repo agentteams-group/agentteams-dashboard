@@ -6,6 +6,8 @@ import { traceInScope } from './tracing-scope';
 import { TracingError } from './tracing-error';
 import type { TraceDetail, TraceList, TraceObservation, TraceScope, TraceSummary } from './tracing-types';
 
+import { tr } from '@/lib/tr';
+
 type Row = Record<string, unknown>;
 let credential: Credential;
 
@@ -24,7 +26,7 @@ function observation(row: Row): TraceObservation {
   const attrs = attributes(row);
   const start = Number(BigInt(String(row.startTime)) / BigInt(1000000));
   const duration = row.duration == null ? null : Number(BigInt(String(row.duration)) / BigInt(1000)) / 1000;
-  if (!Number.isFinite(start) || (duration != null && duration < 0)) throw new TracingError(502, 'AgentLoop Trace 时间字段无效');
+  if (!Number.isFinite(start) || (duration != null && duration < 0)) throw new TracingError(502, tr('AgentLoop Trace 时间字段无效'));
   const kind = String(attrs['gen_ai.span.kind'] ?? '');
   const operation = attrs['gen_ai.operation.name'];
   const type = kind === 'LLM' || operation === 'chat' ? 'GENERATION' : kind === 'TOOL' || operation === 'execute_tool' ? 'TOOL' : ['ENTRY', 'AGENT'].includes(kind) ? 'AGENT' : 'SPAN';
@@ -57,7 +59,7 @@ function summary(row: Row): TraceSummary {
 }
 
 function term(key: string, value: string) {
-  if (value.length > 1024 || /[\r\n\0]/.test(value)) throw new TracingError(400, 'Trace 筛选值无效');
+  if (value.length > 1024 || /[\r\n\0]/.test(value)) throw new TracingError(400, tr('Trace 筛选值无效'));
   return `${key}:${JSON.stringify(value)}`;
 }
 
@@ -71,12 +73,12 @@ async function page(config: ObservabilityConfig, query: string, from: number, to
   validateAgentLoopConfig(config);
   const { region, project, logstore } = config.agentloop;
   const endpoint = observabilityUrl(process.env.AGENTLOOP_SLS_ENDPOINT || `https://${project}.${region}.log.aliyuncs.com`, 'AgentLoop SLS');
-  if (new URL(endpoint).pathname !== '/') throw new TracingError(400, 'AgentLoop SLS 接入点须为 Project 域名');
+  if (new URL(endpoint).pathname !== '/') throw new TracingError(400, tr('AgentLoop SLS 接入点须为 Project 域名'));
   credential ??= new Credential();
   let keys;
   try { keys = await credential.getCredential(); }
-  catch { throw new TracingError(503, 'AgentLoop 查询凭证不可用，请配置 Dashboard 服务端阿里云凭证链'); }
-  if (!keys.accessKeyId || !keys.accessKeySecret) throw new TracingError(503, 'AgentLoop 查询凭证不可用');
+  catch { throw new TracingError(503, tr('AgentLoop 查询凭证不可用，请配置 Dashboard 服务端阿里云凭证链')); }
+  if (!keys.accessKeyId || !keys.accessKeySecret) throw new TracingError(503, tr('AgentLoop 查询凭证不可用'));
   const path = `/logstores/${encodeURIComponent(logstore)}`;
   const params = { type: 'log', from: String(from), to: String(to), query, line: String(line), offset: String(offset), reverse: 'true' };
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -88,22 +90,22 @@ async function page(config: ObservabilityConfig, query: string, from: number, to
     headers.authorization = `LOG ${keys.accessKeyId}:${createHmac('sha1', keys.accessKeySecret).update(`GET\n\napplication/json\n${headers.date}\n${canonicalHeaders}${resource}`).digest('base64')}`;
     let response: Response;
     try { response = await fetch(`${endpoint}${path}?${new URLSearchParams(params)}`, { headers, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(10000) }); }
-    catch { throw new TracingError(502, '无法连接 AgentLoop Trace 数据源'); }
+    catch { throw new TracingError(502, tr('无法连接 AgentLoop Trace 数据源')); }
     if (!response.ok) {
       await response.body?.cancel();
-      throw new TracingError(502, `AgentLoop 查询失败（HTTP ${response.status}）`);
+      throw new TracingError(502, tr('AgentLoop 查询失败（HTTP {1}）', { 1: response.status }));
     }
     const progress = response.headers.get('x-log-progress');
     if (progress !== 'Complete') {
       await response.body?.cancel();
       if (progress === 'Incomplete') continue;
-      throw new TracingError(502, 'AgentLoop 查询缺少完整性标记');
+      throw new TracingError(502, tr('AgentLoop 查询缺少完整性标记'));
     }
     const rows = await response.json();
-    if (!Array.isArray(rows)) throw new TracingError(502, 'AgentLoop Trace 数据格式无效');
+    if (!Array.isArray(rows)) throw new TracingError(502, tr('AgentLoop Trace 数据格式无效'));
     return rows as Row[];
   }
-  throw new TracingError(503, 'AgentLoop 查询尚未完整，请缩小范围或稍后重试');
+  throw new TracingError(503, tr('AgentLoop 查询尚未完整，请缩小范围或稍后重试'));
 }
 
 async function allRows(config: ObservabilityConfig, query: string, from: number): Promise<Row[]> {
@@ -118,19 +120,19 @@ async function allRows(config: ObservabilityConfig, query: string, from: number)
     if (bytes > 32 * 1024 * 1024) break;
     result.push(...rows); offset += rows.length;
   }
-  throw new TracingError(503, 'AgentLoop 查询范围过大，请增加筛选；未返回不完整结果');
+  throw new TracingError(503, tr('AgentLoop 查询范围过大，请增加筛选；未返回不完整结果'));
 }
 
 export async function listTraces(search: URLSearchParams, scope: TraceScope, config: ObservabilityConfig): Promise<TraceList> {
   const current = search.get('page') ?? '1';
-  if (!/^[1-9]\d{0,4}$/.test(current)) throw new TracingError(400, '无效页码');
+  if (!/^[1-9]\d{0,4}$/.test(current)) throw new TracingError(400, tr('无效页码'));
   const worker = search.get('worker'); const team = search.get('team');
-  if ((worker && !scope.workers.some((w) => w.name === worker)) || (team && !scope.teams.some((t) => t.name === team))) throw new TracingError(404, '资源不存在或无权访问');
+  if ((worker && !scope.workers.some((w) => w.name === worker)) || (team && !scope.teams.some((t) => t.name === team))) throw new TracingError(404, tr('资源不存在或无权访问'));
   const allowed = { ...scope, workers: scope.workers.filter((w) => (!worker || w.name === worker) && (!team || w.team === team)) };
   const empty = { data: [], meta: { page: Number(current), totalPages: 0, totalItems: 0 } };
   if (!allowed.workers.length) return empty;
   const hours = Number(search.get('hours') ?? '24');
-  if (![1, 24, 168].includes(hours)) throw new TracingError(400, '无效时间范围');
+  if (![1, 24, 168].includes(hours)) throw new TracingError(400, tr('无效时间范围'));
   const conditions = [workerQuery(allowed), 'attributes.gen_ai.span.kind:"ENTRY"'];
   const fields = { session: 'gen_ai.session.id', runtime: 'agentteams.runtime', task: 'agentteams.task.id', team: 'agentteams.team.id', room: 'agentteams.room.id', project: 'agentteams.project.id' };
   for (const [filter, field] of Object.entries(fields)) if (search.get(filter)) conditions.push(term(`attributes.${field}`, search.get(filter)!));
@@ -147,11 +149,11 @@ export async function listTraces(search: URLSearchParams, scope: TraceScope, con
 }
 
 export async function getTrace(id: string, scope: TraceScope, config: ObservabilityConfig): Promise<TraceDetail> {
-  if (!/^[a-f0-9]{32}$/i.test(id)) throw new TracingError(400, '无效 Trace ID');
-  if (!scope.workers.length) throw new TracingError(404, 'Trace 不存在或无权访问');
+  if (!/^[a-f0-9]{32}$/i.test(id)) throw new TracingError(400, tr('无效 Trace ID'));
+  if (!scope.workers.length) throw new TracingError(404, tr('Trace 不存在或无权访问'));
   const rows = (await allRows(config, `${workerQuery(scope)} AND ${term('traceId', id)}`, 0)).filter((r) => r.traceId === id);
   const root = rows.find((r) => attributes(r)['gen_ai.span.kind'] === 'ENTRY' && traceInScope(summary(r), scope));
-  if (!root) throw new TracingError(404, 'Trace 不存在或无权访问');
+  if (!root) throw new TracingError(404, tr('Trace 不存在或无权访问'));
   const trace = summary(root);
   const own = rows.filter((r) => { const attrs = attributes(r); return attrs['agentteams.worker.name'] === trace.userId && attrs['agentteams.team.id'] === trace.metadata['agentteams.team.id']; });
   return { ...trace, metadata: attributes(root), backend: 'agentloop', backendUrl: 'https://agentloop.console.aliyun.com/', langfuseUrl: null,
@@ -162,5 +164,5 @@ export async function testAgentLoopConnection(config: ObservabilityConfig) {
   const now = Math.floor(Date.now() / 1000);
   await page(config, 'attributes.gen_ai.span.kind:"ENTRY" AND attributes.agentteams.worker.name:"__connection_check__"', now - 60, now + 1, 0, 1);
   return { projectId: config.agentloop.project, projectName: `AgentLoop / ${config.agentloop.workspace}`, source: 'dashboard',
-    message: 'Trace 数据源查询认证成功；Collector 可达不代表云上入库，需运行 Worker 任务验证。' };
+    message: tr('Trace 数据源查询认证成功；Collector 可达不代表云上入库，需运行 Worker 任务验证。') };
 }
