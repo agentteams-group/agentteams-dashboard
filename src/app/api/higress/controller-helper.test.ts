@@ -52,6 +52,32 @@ describe('Controller gateway forwarding', () => {
     });
   }
 
+  it('sends descriptions only to the supported Controller asset API', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => Response.json({ name: 'qwen-prod', description: '生产模型' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await callControllerGateway(request(), '/v1/ai/providers', {
+      method: 'POST', body: { name: 'qwen-prod', description: '生产模型' },
+    });
+    expect(result.response.status).toBe(200);
+    expect(fetchMock.mock.calls[0][0]).toBe('http://controller.test:8090/api/v1/gateway/assets/models');
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({
+      action: 'save-with-description', input: { name: 'qwen-prod', description: '生产模型' }, update: false,
+    });
+    expect(consoleMock).not.toHaveBeenCalled();
+  });
+
+  it('does not send descriptions to a Console-only or older deployment', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => Response.json({}, { status: 404 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const options = { method: 'PUT', body: { name: 'qwen-prod', description: '' } };
+    expect((await callControllerGateway(request(), '/v1/ai/providers/qwen-prod', options)).response.status).toBe(501);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    vi.stubEnv('AGENTTEAMS_HIGRESS_ADAPTER_MODE', 'external');
+    expect((await callControllerGateway(request(), '/v1/ai/providers/qwen-prod', options)).response.status).toBe(501);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(consoleMock).not.toHaveBeenCalled();
+  });
+
   it('uses the server SA for an sa session, never the browser token', async () => {
     vi.stubEnv('AGENTTEAMS_AUTH_TOKEN', 'server-sa-token');
     vi.spyOn(backendConfig, 'backendAuthHeader').mockReturnValue({});

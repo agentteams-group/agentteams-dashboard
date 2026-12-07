@@ -43,6 +43,7 @@ export interface LlmProvider {
 }
 
 export interface LlmProviderResponse {
+  description?: string;
   gatewayManaged?: boolean;
   name: string;
   type: string;
@@ -60,6 +61,7 @@ export interface AiRouteAuthConfig {
 }
 
 export interface CreateLlmProviderRequest {
+  description?: string;
   name: string;
   type: string;
   protocol?: string;
@@ -69,6 +71,7 @@ export interface CreateLlmProviderRequest {
 }
 
 export interface UpdateLlmProviderRequest {
+  description?: string;
   type?: string;
   protocol?: string;
   tokens?: string[];
@@ -113,6 +116,7 @@ export interface ModelMappingRule {
 }
 
 export interface ProviderForm {
+  description?: string;
   name: string;
   type: string;
   protocol: 'openai/v1' | 'original';
@@ -179,11 +183,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+const CONNECTION_ID = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+const CONNECTION_ID_ERROR = '连接标识须为 1–40 个小写英文字母、数字或短横线，首尾须为字母或数字';
+const DESCRIPTION_ERROR = '描述须为不超过 256 个字符的文本';
+
 export function validateProviderPayload(value: unknown, isUpdate = false): string[] {
   if (!isRecord(value)) return ['请求体必须是 JSON 对象'];
 
   const errors: string[] = [];
-  if (!isUpdate && (typeof value.name !== 'string' || !value.name.trim())) errors.push('name 不能为空');
+  if (!isUpdate && (typeof value.name !== 'string' || !CONNECTION_ID.test(value.name))) errors.push(CONNECTION_ID_ERROR);
+  if (value.description !== undefined && (typeof value.description !== 'string' || Array.from(value.description).length > 256)) errors.push(DESCRIPTION_ERROR);
   if (!isUpdate && (typeof value.type !== 'string' || !value.type.trim())) errors.push('type 不能为空');
   if (value.type !== undefined && (typeof value.type !== 'string' || !value.type.trim())) errors.push('type 必须是非空字符串');
   if (value.protocol !== undefined && value.protocol !== 'openai/v1' && value.protocol !== 'original') errors.push('protocol 必须是 openai/v1 或 original');
@@ -209,7 +218,8 @@ export function validateAiRoutePayload(value: unknown, isUpdate = false): string
   if (!isRecord(value)) return ['请求体必须是 JSON 对象'];
 
   const errors: string[] = [];
-  if (!isUpdate && (typeof value.name !== 'string' || !value.name.trim())) errors.push('name 不能为空');
+  if (!isUpdate && (typeof value.name !== 'string' || !CONNECTION_ID.test(value.name))) errors.push(CONNECTION_ID_ERROR);
+  if (value.description !== undefined && (typeof value.description !== 'string' || Array.from(value.description).length > 256)) errors.push(DESCRIPTION_ERROR);
   if (!isUpdate && !isRecord(value.pathPredicate)) errors.push('pathPredicate 必须是对象');
   if (value.pathPredicate !== undefined && (!isRecord(value.pathPredicate) || typeof value.pathPredicate.matchType !== 'string' || value.pathPredicate.matchType !== 'PRE' || typeof value.pathPredicate.matchValue !== 'string' || !value.pathPredicate.matchValue.trim())) errors.push('pathPredicate 必须使用 PRE 前缀匹配');
   if (value.modelPredicates !== undefined && (!Array.isArray(value.modelPredicates) || value.modelPredicates.some((predicate) => !isRecord(predicate) || typeof predicate.matchType !== 'string' || !['EQUAL', 'PRE'].includes(predicate.matchType) || typeof predicate.matchValue !== 'string' || !predicate.matchValue.trim()))) errors.push('modelPredicates 配置无效（仅支持 EQUAL/PRE）');
@@ -278,7 +288,8 @@ export function serializeModelMappings(rules: ModelMappingRule[]): Record<string
 
 export function validateProviderForm(form: ProviderForm, isUpdate = false): string[] {
   const errors = validateModelMappings(form.modelMappings);
-  if (!isUpdate && !form.name.trim()) errors.push('连接名称不能为空');
+  if (!isUpdate && !CONNECTION_ID.test(form.name.trim())) errors.push(CONNECTION_ID_ERROR);
+  if (form.description !== undefined && Array.from(form.description).length > 256) errors.push(DESCRIPTION_ERROR);
   if (!form.type.trim()) errors.push('请选择厂商／平台');
   if (['custom', 'tokenplan'].includes(form.type) && !form.baseUrl?.trim()) errors.push('此连接必须填写 API 地址');
   if (form.baseUrl?.trim() && form.protocol === 'original' && form.type !== 'openai') errors.push('自定义 API 地址请使用 OpenAI 兼容协议');
