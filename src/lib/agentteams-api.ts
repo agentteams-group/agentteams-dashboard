@@ -129,6 +129,8 @@ export interface TeamResponse extends LlmTuningFields {
   description: string;
   githubRepository?: string;
   leaderResponsibilities?: string;
+  /** Team-level Leader delegation; omitted = false. This is not Worker self-edit. */
+  allowLeaderPromptEdit?: boolean;
   admin: { name: string; matrixUserId?: string } | null;
   humanMembers: (TeamHumanMember | string)[];
   leaderName: string;
@@ -747,6 +749,7 @@ export interface CreateTeamRequest extends LlmTuningFields {
   description?: string;
   githubRepository?: string;
   leaderResponsibilities?: string;
+  allowLeaderPromptEdit?: boolean;
   leader?: { name: string };
   admin?: { name: string };
   workerNames?: string[];
@@ -767,6 +770,7 @@ export interface UpdateTeamRequest extends LlmTuningFields {
   teamName?: string;
   description?: string;
   leaderResponsibilities?: string;
+  allowLeaderPromptEdit?: boolean;
   leader?: { name: string } | null;
   admin?: { name: string } | null;
   workerNames?: string[];
