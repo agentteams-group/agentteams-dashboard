@@ -36,6 +36,8 @@
 //                             → tasks_detail[]（deliverables[] + result_path）
 //   getTaskArtifactUrl(id, taskId, path?)  → 下载/预览 URL（白名单在 controller）
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { previewMaxBytes, previewMaxBytesLabel } from '@/lib/preview-limit';
 import {
@@ -112,11 +114,11 @@ function kindOf(name: string): ArtifactKind {
 }
 
 const KIND_META: Record<ArtifactKind, { label: string; icon: LucideIcon; className: string }> = {
-  image: { label: '图片', icon: FileImage, className: 'text-amber-500' },
-  document: { label: '文档', icon: FileText, className: 'text-blue-500' },
-  data: { label: '数据', icon: Database, className: 'text-emerald-500' },
-  code: { label: '代码', icon: FileCode2, className: 'text-violet-500' },
-  other: { label: '其他', icon: File, className: 'text-muted-foreground' },
+  image: { get label() { return tr('图片'); }, icon: FileImage, className: 'text-amber-500' },
+  document: { get label() { return tr('文档'); }, icon: FileText, className: 'text-blue-500' },
+  data: { get label() { return tr('数据'); }, icon: Database, className: 'text-emerald-500' },
+  code: { get label() { return tr('代码'); }, icon: FileCode2, className: 'text-violet-500' },
+  other: { get label() { return tr('其他'); }, icon: File, className: 'text-muted-foreground' },
 };
 
 /** 统一文件条目（插件 FileEntry 的 dashboard 版：无 mxc 直链 fallback）。 */
@@ -166,10 +168,11 @@ function formatTime(ts: number): string {
     d.getMonth() === now.getMonth() &&
     d.getDate() === now.getDate();
   if (sameDay) return `${hh}:${mm}`;
-  return `${d.getMonth() + 1}月${d.getDate()}日 ${hh}:${mm}`;
+  return tr('{1}月{2}日 {3}:{4}', { 1: String(d.getMonth() + 1), 2: String(d.getDate()), 3: String(hh), 4: String(mm) });
 }
 
 export function ArtifactsSection() {
+  const { t: translate } = useDashboardLocale();
   const [data, setData] = useState<ProjectListResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -196,7 +199,7 @@ export function ArtifactsSection() {
       // 手动刷新 = 全量重拉（分类计数跟着刷新，不残留旧项目的 tasks_detail）。
       loadedRef.current.clear();
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : '项目列表加载失败');
+      setLoadError(err instanceof Error ? err.message : tr('项目列表加载失败'));
     } finally {
       setLoading(false);
     }
@@ -249,7 +252,7 @@ export function ArtifactsSection() {
     } catch (err) {
       setTasksError((prev) => ({
         ...prev,
-        [project.project_id]: err instanceof Error ? err.message : '任务加载失败',
+        [project.project_id]: err instanceof Error ? err.message : tr('任务加载失败'),
       }));
     } finally {
       setTasksLoading((prev) => ({ ...prev, [project.project_id]: false }));
@@ -302,7 +305,7 @@ export function ArtifactsSection() {
         if (task.result_path) {
           out.push({
             key: `${project.project_id}/${task.task_id}/result`,
-            name: task.result_path.split('/').pop() || '结果文件',
+            name: task.result_path.split('/').pop() || tr('结果文件'),
             kind: kindOf(task.result_path.split('/').pop() || 'result'),
             source: title,
             taskLabel,
@@ -395,7 +398,7 @@ export function ArtifactsSection() {
         }
         setPreview({ entry, status: 'ready', text });
       } catch (err) {
-        setPreview({ entry, status: 'error', error: err instanceof Error ? err.message : '预览失败' });
+        setPreview({ entry, status: 'error', error: err instanceof Error ? err.message : tr('预览失败') });
       }
     })();
   }, []);
@@ -405,11 +408,11 @@ export function ArtifactsSection() {
   /** 面包屑（回到上一级）：全部产物 › 项目 › 任务，段段可点。 */
   const breadcrumb = useMemo(() => {
     const segs: { label: string; onSelect: () => void; active: boolean }[] = [
-      { label: '全部产物', onSelect: () => setSelected({ kind: 'root' }), active: selected.kind === 'root' },
+      { label: translate('全部产物'), onSelect: () => setSelected({ kind: 'root' }), active: selected.kind === 'root' },
     ];
     if (selected.kind === 'type') {
       segs.push({
-        label: KIND_META[selected.artifactKind].label,
+        label: translate(KIND_META[selected.artifactKind].label),
         onSelect: () => setSelected(selected),
         active: true,
       });
@@ -436,12 +439,12 @@ export function ArtifactsSection() {
       });
     }
     return segs;
-  }, [selected, projects]);
+  }, [selected, projects, translate]);
 
   return (
     <div className="space-y-4">
       <SectionHeader
-        title="产物"
+        title={translate('产物')}
         isLive
         onRefresh={() => void refresh()}
         isRefreshing={loading}
@@ -452,9 +455,9 @@ export function ArtifactsSection() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="time_desc">时间 新→旧</SelectItem>
-                <SelectItem value="time_asc">时间 旧→新</SelectItem>
-                <SelectItem value="name">名称 A→Z</SelectItem>
+                <SelectItem value="time_desc">{translate('时间 新→旧')}</SelectItem>
+                <SelectItem value="time_asc">{translate('时间 旧→新')}</SelectItem>
+                <SelectItem value="name">{translate('名称 A→Z')}</SelectItem>
               </SelectContent>
             </Select>
             <Select value={teamFilter} onValueChange={setTeamFilter}>
@@ -462,7 +465,7 @@ export function ArtifactsSection() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">全部团队</SelectItem>
+                <SelectItem value="all">{translate('全部团队')}</SelectItem>
                 {teamNames.map((name) => (
                   <SelectItem key={name} value={name}>
                     {name}
@@ -477,7 +480,7 @@ export function ArtifactsSection() {
       {loadError && (
         <div className="flex items-start gap-2 rounded-md border border-red-300 bg-red-50 p-3 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
           <CircleAlert className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-          <span>项目列表加载失败：{loadError}</span>
+          <span>{translate('项目列表加载失败：')}{loadError}</span>
         </div>
       )}
 
@@ -487,14 +490,14 @@ export function ArtifactsSection() {
           <div>
             <p className="font-medium">
               {degraded.degradedReason === 'api-not-deployed'
-                ? 'Controller 未升级到含项目产物列表的版本（404）'
-                : 'Controller 项目列表请求失败'}
+                ? translate('Controller 未升级到含项目产物列表的版本（404）')
+                : translate('Controller 项目列表请求失败')}
             </p>
             {degraded.error && (
               <p className="mt-1 break-all text-muted-foreground">{degraded.error.slice(0, 220)}</p>
             )}
             <p className="mt-1 text-muted-foreground">
-              产物功能依赖 Controller 项目端点（#1169）——升级 Controller 后刷新即可。
+              {translate('产物功能依赖 Controller 项目端点（#1169）——升级 Controller 后刷新即可。')}
             </p>
           </div>
         </div>
@@ -504,7 +507,7 @@ export function ArtifactsSection() {
         {/* 左栏：产物树（全部 / 类型分类 / 项目→任务）；小屏改横排整宽，详情在下 */}
         <div className="w-full lg:w-[280px] shrink-0 overflow-y-auto border-b lg:border-b-0 lg:border-r bg-muted/20 p-2 lg:max-h-[calc(100vh-320px)]" style={{ minHeight: 420 }}>
           <TreeRow
-            label="全部产物"
+            label={translate('全部产物')}
             icon={FolderOpen}
             selected={selected.kind === 'root'}
             onClick={() => setSelected({ kind: 'root' })}
@@ -516,7 +519,7 @@ export function ArtifactsSection() {
             return (
               <TreeRow
                 key={k}
-                label={meta.label}
+                label={translate(meta.label)}
                 icon={KindIcon}
                 depth={1}
                 selected={selected.kind === 'type' && selected.artifactKind === k}
@@ -536,7 +539,7 @@ export function ArtifactsSection() {
               <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             )}
             <FolderOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="truncate">项目产物</span>
+            <span className="truncate">{translate('项目产物')}</span>
             <span className="ml-auto text-xs text-muted-foreground">
               {sortedProjects.length > 0 ? String(sortedProjects.length) : ''}
             </span>
@@ -544,7 +547,7 @@ export function ArtifactsSection() {
           {projectsGroupOpen && (
             <>
               {sortedProjects.length === 0 && !loading && !degraded && (
-                <p className="px-2 py-3 text-xs text-muted-foreground">暂无项目</p>
+                <p className="px-2 py-3 text-xs text-muted-foreground">{translate('暂无项目')}</p>
               )}
               {sortedProjects.map((project) => {
                 const tasks = tasksByProject[project.project_id];
@@ -571,7 +574,7 @@ export function ArtifactsSection() {
                           e.stopPropagation();
                           toggleProject(project);
                         }}
-                        aria-label={isExpanded ? '折叠' : '展开'}
+                        aria-label={isExpanded ? translate('折叠') : translate('展开')}
                       >
                         {tasksLoading[project.project_id] ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -609,7 +612,7 @@ export function ArtifactsSection() {
                           </p>
                         )}
                         {tasks && tasks.length === 0 && (
-                          <p className="px-1.5 py-1 text-xs text-muted-foreground">无任务</p>
+                          <p className="px-1.5 py-1 text-xs text-muted-foreground">{translate('无任务')}</p>
                         )}
                         {tasks?.map((task) => {
                           const taskFiles = allFiles.filter(
@@ -638,7 +641,7 @@ export function ArtifactsSection() {
                                 <span className="truncate text-xs text-muted-foreground">· {task.assigned_to}</span>
                               )}
                               <span className="ml-auto text-xs text-muted-foreground shrink-0">
-                                {taskFiles.length > 0 ? `${taskFiles.length} 文件` : ''}
+                                {taskFiles.length > 0 ? translate('{1} 文件', { 1: String(taskFiles.length) }) : ''}
                               </span>
                             </div>
                           );
@@ -654,7 +657,7 @@ export function ArtifactsSection() {
 
         {/* 右栏：面包屑（回上级）+ 文件列表 */}
         <div className="flex-1 overflow-y-auto p-3" style={{ maxHeight: 'calc(100vh - 320px)', minHeight: 420 }}>
-          <nav className="mb-2 flex items-center gap-1 text-xs text-muted-foreground" aria-label="当前层级">
+          <nav className="mb-2 flex items-center gap-1 text-xs text-muted-foreground" aria-label={translate('当前层级')}>
             {breadcrumb.map((seg, i) => (
               <span key={i} className="flex items-center gap-1 min-w-0">
                 {i > 0 && (
@@ -678,8 +681,8 @@ export function ArtifactsSection() {
               <SearchX className="h-8 w-8" aria-hidden="true" />
               <p className="text-xs">
                 {selected.kind === 'root' && sortedProjects.length > 0
-                  ? '暂无已加载的产物——展开左侧项目加载任务产物'
-                  : '该分类下还没有文件'}
+                  ? translate('暂无已加载的产物——展开左侧项目加载任务产物')
+                  : translate('该分类下还没有文件')}
               </p>
             </div>
           ) : (
@@ -692,7 +695,7 @@ export function ArtifactsSection() {
                     key={entry.key}
                     className="flex items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-xs cursor-pointer hover:border-border hover:bg-muted/50"
                     onClick={() => openPreview(entry)}
-                    title="点击预览"
+                    title={translate('点击预览')}
                   >
                     <KindIcon className={`h-4 w-4 shrink-0 ${meta.className}`} aria-hidden="true" />
                     <div className="min-w-0 flex-1">
@@ -701,7 +704,7 @@ export function ArtifactsSection() {
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
                         {entry.source}
-                        {entry.path ? '' : ' · 结果文件'}
+                        {entry.path ? '' : translate(' · 结果文件')}
                       </p>
                     </div>
                     <Badge variant="secondary" className="h-4 px-1 text-xs shrink-0">
@@ -715,7 +718,7 @@ export function ArtifactsSection() {
                         variant="ghost"
                         size="icon"
                         className="h-7 w-7"
-                        title="预览"
+                        title={translate('预览')}
                         onClick={() => openPreview(entry)}
                       >
                         <Eye className="h-3.5 w-3.5" aria-hidden="true" />
@@ -740,7 +743,7 @@ export function ArtifactsSection() {
           : 'sm:max-w-5xl max-w-[95vw]'}>
           <DialogHeader>
             <DialogTitle className="truncate">
-              {preview ? `${preview.entry.name} — 预览` : ''}
+              {preview ? translate('{1} — 预览', { 1: String(preview.entry.name) }) : ''}
             </DialogTitle>
             <DialogDescription className="truncate">
               {preview ? `${preview.entry.source} · ${preview.entry.taskLabel}` : ''}
@@ -759,19 +762,19 @@ export function ArtifactsSection() {
               {preview.status === 'loading' && (
                 <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  加载中…
+                  {translate('加载中…')}
                 </div>
               )}
               {preview.status === 'error' && (
                 <p className="flex items-center gap-2 text-xs text-red-600 dark:text-red-400">
                   <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  预览失败：{preview.error}
+                  {translate('预览失败：')}{preview.error}
                 </p>
               )}
               {preview.status === 'binary' && (
                 <p className="flex items-center gap-2 text-xs text-muted-foreground">
                   <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {`二进制或超过 ${previewMaxBytesLabel()} 的文件不支持内联预览，请直接用「下载」。`}
+                  {translate('二进制或超过 {1} 的文件不支持内联预览，请直接用「下载」。', { 1: String(previewMaxBytesLabel()) })}
                 </p>
               )}
               {preview.status === 'ready' &&
@@ -794,7 +797,7 @@ export function ArtifactsSection() {
                     </div>
                     <HtmlPreview
                       html={preview.text ?? ''}
-                      title={`${preview.entry.name} 预览`}
+                      title={translate('{1} 预览', { 1: String(preview.entry.name) })}
                       baseHref={getTaskArtifactUrl(preview.entry.projectId, preview.entry.taskId, preview.entry.path)}
                     />
                   </div>
@@ -852,6 +855,7 @@ function ArtifactDownloadButton({
   filename: string;
   withLabel?: boolean;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [downloading, setDownloading] = useState(false);
   const handleDownload = async () => {
     setDownloading(true);
@@ -866,7 +870,7 @@ function ArtifactDownloadButton({
         } catch {
           // non-JSON error body
         }
-        toast.error(`下载失败：${detail}`);
+        toast.error(translate('下载失败：{1}', { 1: String(detail) }));
         return;
       }
       const blob = await res.blob();
@@ -877,7 +881,7 @@ function ArtifactDownloadButton({
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      toast.error(`下载失败：${err instanceof Error ? err.message : String(err)}`);
+      toast.error(translate('下载失败：{1}', { 1: String(err instanceof Error ? err.message : String(err)) }));
     } finally {
       setDownloading(false);
     }
@@ -887,7 +891,7 @@ function ArtifactDownloadButton({
       variant="ghost"
       size={withLabel ? 'sm' : 'icon'}
       className={withLabel ? 'h-7 text-xs' : 'h-7 w-7'}
-      title="下载"
+      title={translate('下载')}
       disabled={downloading}
       onClick={() => void handleDownload()}
     >
@@ -896,7 +900,7 @@ function ArtifactDownloadButton({
       ) : (
         <Download className="h-3.5 w-3.5" aria-hidden="true" />
       )}
-      {withLabel && '下载'}
+      {withLabel && translate('下载')}
     </Button>
   );
 }

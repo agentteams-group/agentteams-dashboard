@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useState } from 'react';
 import { AlertCircle, Check, Loader2, Upload } from 'lucide-react';
 import {
@@ -26,6 +27,7 @@ export function WorkerSkillUploadDialog({
   onOpenChange: (_open: boolean) => void;
   onUploaded?: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const uploadMutation = useUploadWorkerSkill();
@@ -64,11 +66,11 @@ export function WorkerSkillUploadDialog({
     >
       <DialogContent className="sm:max-w-md max-w-[95vw]">
         <DialogHeader>
-          <DialogTitle>向 {workerName} 分发技能包</DialogTitle>
+          <DialogTitle>{translate('向')} {workerName} {translate('分发技能包')}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-2">
-            <label className="text-sm font-medium">技能包 (ZIP) *</label>
+            <label className="text-sm font-medium">{translate('技能包 (ZIP) *')}</label>
             <div
               className={`relative rounded-md border-2 border-dashed p-6 text-center transition-colors ${
                 dragging
@@ -85,7 +87,7 @@ export function WorkerSkillUploadDialog({
               <input
                 type="file"
                 accept=".zip"
-                aria-label="技能包 ZIP"
+                aria-label={translate('技能包 ZIP')}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 onChange={handleFileChange}
               />
@@ -100,8 +102,8 @@ export function WorkerSkillUploadDialog({
               ) : (
                 <div className="flex flex-col items-center gap-2">
                   <Upload className="h-6 w-6 text-muted-foreground" />
-                  <p className="text-sm text-muted-foreground">拖拽 ZIP 文件到此处，或点击选择</p>
-                  <p className="text-xs text-muted-foreground">须包含 SKILL.md（含 name / description 字段）</p>
+                  <p className="text-sm text-muted-foreground">{translate('拖拽 ZIP 文件到此处，或点击选择')}</p>
+                  <p className="text-xs text-muted-foreground">{translate('须包含 SKILL.md（含 name / description 字段）')}</p>
                 </div>
               )}
             </div>
@@ -110,7 +112,7 @@ export function WorkerSkillUploadDialog({
           {uploadMutation.isError && (
             <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <p>{uploadMutation.error?.message ?? '上传失败'}</p>
+              <p>{uploadMutation.error?.message ?? translate('上传失败')}</p>
             </div>
           )}
 
@@ -129,10 +131,10 @@ export function WorkerSkillUploadDialog({
             <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <div>
-                <p className="font-medium">技能已就位，但 Worker 重启未确认</p>
-                <p className="text-xs opacity-80">{result.skillName} · 文件与 spec.skills 已写入</p>
+                <p className="font-medium">{translate('技能已就位，但 Worker 重启未确认')}</p>
+                <p className="text-xs opacity-80">{result.skillName} {translate('· 文件与 spec.skills 已写入')}</p>
                 <p className="text-xs opacity-75 mt-1">
-                  {result.reloadError ?? '稍后会自动 reload，或手动触发 ensure-ready。'}
+                  {result.reloadError ?? translate('稍后会自动 reload，或手动触发 ensure-ready。')}
                 </p>
               </div>
             </div>
@@ -142,10 +144,10 @@ export function WorkerSkillUploadDialog({
             <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <div>
-                <p className="font-medium">技能文件已上传，但声明式分配更新失败</p>
-                <p className="text-xs opacity-80">{result.skillName} · {result.filesCount} 个文件</p>
+                <p className="font-medium">{translate('技能文件已上传，但声明式分配更新失败')}</p>
+                <p className="text-xs opacity-80">{result.skillName} · {result.filesCount} {translate('个文件')}</p>
                 <p className="text-xs opacity-75 mt-1">
-                  {result.specError ?? '请稍后重试，或手动刷新 Worker 详情。'}
+                  {result.specError ?? translate('请稍后重试，或手动刷新 Worker 详情。')}
                 </p>
               </div>
             </div>
@@ -153,7 +155,7 @@ export function WorkerSkillUploadDialog({
 
           {existingSkills.length > 0 && (
             <div className="space-y-2">
-              <p className="text-sm font-medium">该 Worker 已有技能</p>
+              <p className="text-sm font-medium">{translate('该 Worker 已有技能')}</p>
               <div className="flex flex-wrap gap-1">
                 {existingSkills.map((skill) => (
                   <Badge key={skill} variant="secondary" className="text-xs">
@@ -166,7 +168,7 @@ export function WorkerSkillUploadDialog({
         </div>
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            取消
+            {translate('取消')}
           </Button>
           <Button
             disabled={!file || uploadMutation.isPending}
@@ -184,10 +186,10 @@ export function WorkerSkillUploadDialog({
             {uploadMutation.isPending ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                上传中...
+                {translate('上传中...')}
               </>
             ) : (
-              '分发技能'
+              translate('分发技能')
             )}
           </Button>
         </div>

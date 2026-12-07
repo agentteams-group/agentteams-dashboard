@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import packageJson from '../../../package.json';
 import { toast } from 'sonner';
 import { apiUrl } from '@/lib/api-base';
@@ -48,7 +49,7 @@ export function createPluginApi(options: CreatePluginApiOptions): DashboardPlugi
   const assertPointAllowed = (point: ExtensionPointId) => {
     if (declaredPoints && !declaredPoints.includes(point)) {
       throw new Error(
-        `插件 ${pluginId}: 清单未声明扩展点 "${point}"，请在 plugin.json 的 extensionPoints 中添加`
+        tr('插件 {1}: 清单未声明扩展点 "{2}"，请在 plugin.json 的 extensionPoints 中添加', { 1: String(pluginId), 2: String(point) })
       );
     }
   };
@@ -87,7 +88,7 @@ export function createPluginApi(options: CreatePluginApiOptions): DashboardPlugi
     fetch: (path: string, init?: RequestInit) => fetch(apiUrl(path), init),
     get: async <T,>(path: string): Promise<T> => {
       const res = await fetch(apiUrl(path), { credentials: 'same-origin' });
-      if (!res.ok) throw new Error(`GET ${path} 失败: HTTP ${res.status}`);
+      if (!res.ok) throw new Error(tr('GET {1} 失败: HTTP {2}', { 1: String(path), 2: String(res.status) }));
       return (await res.json()) as T;
     },
     post: async <T,>(path: string, body?: unknown): Promise<T> => {
@@ -97,7 +98,7 @@ export function createPluginApi(options: CreatePluginApiOptions): DashboardPlugi
         headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
         body: body !== undefined ? JSON.stringify(body) : undefined,
       });
-      if (!res.ok) throw new Error(`POST ${path} 失败: HTTP ${res.status}`);
+      if (!res.ok) throw new Error(tr('POST {1} 失败: HTTP {2}', { 1: String(path), 2: String(res.status) }));
       return (await res.json()) as T;
     },
   };
@@ -147,7 +148,7 @@ export function createPluginApi(options: CreatePluginApiOptions): DashboardPlugi
     registerToolbarButton: (button: ToolbarButtonContribution) => register('toolbar', button),
     registerComponent: (point: ExtensionPointId, contribution: AnyContribution) => {
       if (!EXTENSION_POINTS.includes(point)) {
-        throw new Error(`插件 ${pluginId}: 未知扩展点 "${String(point)}"`);
+        throw new Error(tr('插件 {1}: 未知扩展点 "{2}"', { 1: String(pluginId), 2: String(String(point)) }));
       }
       return register(point, contribution);
     },

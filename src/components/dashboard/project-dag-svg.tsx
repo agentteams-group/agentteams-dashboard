@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Bot, CircleCheck, Clock, LoaderCircle, RotateCcw } from 'lucide-react';
 import { useId, useMemo } from 'react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -85,6 +86,7 @@ export function ProjectDagSvg({
   horizontalDetails?: ReadonlyMap<string, DagNodeDetails>;
   scale?: number;
 }) {
+  const { t: translate } = useDashboardLocale();
   const W = nodeWidth;
   const H = nodeHeight;
   const GY = gapY;
@@ -110,7 +112,7 @@ export function ProjectDagSvg({
       height={renderedHeight * scale}
       viewBox={`0 0 ${width} ${renderedHeight}`}
       role={onNodeClick || onStuckNodeClick ? 'group' : 'img'}
-      aria-label={title ?? '项目任务依赖图'}
+      aria-label={title ?? translate('项目任务依赖图')}
     >
       {dag.edges.map((e, i) => {
         const a = positions.get(e.source);
@@ -177,7 +179,7 @@ export function ProjectDagSvg({
             onClick={clickable ? handleClick : undefined}
             role={clickable ? 'button' : undefined}
             tabIndex={clickable ? 0 : undefined}
-            aria-label={clickable ? `${n.title} · ${horizontal ? presentation || '待办' : n.assignee || '未分配'}` : undefined}
+            aria-label={clickable ? `${n.title} · ${horizontal ? presentation || '待办' : n.assignee || translate('未分配')}` : undefined}
             aria-pressed={clickable ? n.id === selectedNodeId : undefined}
             data-current={n.id === currentNodeId || undefined}
             onKeyDown={clickable ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleClick(); } } : undefined}
@@ -199,14 +201,14 @@ export function ProjectDagSvg({
                   {details?.summary && <p className="truncate pl-5 text-xs leading-3.5 text-muted-foreground">{details.summary}</p>}
                   <p className="flex min-w-0 items-center gap-2 text-xs leading-3.5 text-muted-foreground">
                     <Bot className="size-3 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{n.assignee || '待分配'}</span>
+                    <span className="truncate">{n.assignee || translate('待分配')}</span>
                   </p>
                 </div>
               </foreignObject>
               {selected && <circle cx={p.x + W - 18} cy={p.y + 10} r={3.5}
                 fill="var(--foreground)" stroke="var(--card)" strokeWidth={2} aria-hidden="true" />}
             </> : <>
-            <title>{stuck ? `${n.title}（卡住 — 点击定位责任 Agent）` : n.title}</title>
+            <title>{stuck ? translate('{1}（卡住 — 点击定位责任 Agent）', { 1: n.title }) : n.title}</title>
             {!neutral && n.id === currentNodeId && <rect x={p.x - 4} y={p.y - 4} width={W + 8} height={H + (assignee ? 12 : 0) + 8} rx={10} fill="none" stroke="currentColor" strokeDasharray="4 3" opacity={0.6} />}
             <rect
               x={p.x}
@@ -219,7 +221,7 @@ export function ProjectDagSvg({
               strokeWidth={colorByStatus && n.id === selectedNodeId ? 2 : neutral ? 1 : n.id === selectedNodeId ? 2 : stuck ? 2.2 : onCritical && !n.ready ? 1.8 : n.ready ? 1.8 : 1}
               strokeDasharray={!neutral && n.ready ? '5 3' : undefined}
             />
-            {neutral && !statusLabels && n.status === 'completed' && <path data-completed="true" aria-label="已完成" d={`M ${p.x + W - 20} ${p.y + 14} l 3 3 l 6 -6`} fill="none" stroke="#16a34a" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />}
+            {neutral && !statusLabels && n.status === 'completed' && <path data-completed="true" aria-label={translate('已完成')} d={`M ${p.x + W - 20} ${p.y + 14} l 3 3 l 6 -6`} fill="none" stroke="#16a34a" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />}
             {statusLabels && <g><rect x={p.x + W - 62} y={p.y + 9} width={52} height={19} rx={5} fill={['in_progress', 'completed'].includes(n.status) ? 'rgba(16,185,129,0.15)' : 'var(--muted)'} /><text x={p.x + W - 36} y={p.y + 22} textAnchor="middle" fontSize={10} fill={['in_progress', 'completed'].includes(n.status) ? '#047857' : 'var(--muted-foreground)'}>{statusLabels[n.status] ?? n.status}</text></g>}
             {!neutral && n.ready && (
               <circle cx={p.x + 10} cy={p.y + H / 2 - (assignee ? 6 : 0)} r={3} fill="#22d3ee" />
@@ -246,7 +248,7 @@ export function ProjectDagSvg({
                 fill={currentNodeId ? 'currentColor' : 'rgba(113,113,122,0.9)'}
                 fontFamily="inherit"
               >
-                {assignee ? `@${assignee}` : '未分配'}
+                {assignee ? `@${assignee}` : translate('未分配')}
               </text>
             )}
             </>}
@@ -258,7 +260,7 @@ export function ProjectDagSvg({
             <p className="break-words font-semibold">{n.title}</p>
             <div className="flex flex-wrap gap-x-3 gap-y-1 break-all text-muted-foreground">
               <span>{presentation}</span>
-              <span>执行 Agent · {n.assignee || '待分配'}</span>
+              <span>{translate('执行 Agent')} · {n.assignee || translate('待分配')}</span>
             </div>
             {details?.description && <p className="line-clamp-6 whitespace-pre-wrap [overflow-wrap:anywhere]">{details.description}</p>}
           </TooltipContent>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { ProjectStatusBadge } from './status-views';
 import type { ProjectSummary } from '@/lib/agentteams-projects-api';
 
@@ -14,6 +15,7 @@ export function ProjectCard({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <button
       type="button"
@@ -32,7 +34,7 @@ export function ProjectCard({
         {project.project_id}
       </p>
       <p className="text-xs text-muted-foreground mt-1">
-        {project.team_id ? `团队 ${project.team_id} · ` : ''}
+        {project.team_id ? translate('团队 {1} · ', { 1: String(project.team_id) }) : ''}
         {project.plan_type ?? 'dag'} · {project.mode ?? 'project'}
       </p>
     </button>

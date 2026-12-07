@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getSessionFromRequest } from './lib/dashboard-session';
@@ -123,13 +124,13 @@ export async function middleware(request: NextRequest) {
       }
       if (result.ok === 'unreachable') {
         return NextResponse.json(
-          { error: '无法解析身份（后端不可达）', detail: result.detail },
+          { error: tr('无法解析身份（后端不可达）'), detail: result.detail },
           { status: 503 },
         );
       }
       if (result.ok === 'invalid') {
         return NextResponse.json(
-          { error: '凭据无效或已失效，请重新登录', detail: result.detail },
+          { error: tr('凭据无效或已失效，请重新登录'), detail: result.detail },
           { status: 401 },
         );
       }

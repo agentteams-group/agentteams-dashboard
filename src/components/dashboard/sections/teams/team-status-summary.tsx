@@ -11,6 +11,7 @@
 // 复制按钮复用 CopyButton：触控断点下 ≥44px 命中区由 ui/button.tsx 的触控外框
 // 约定保证（min-h-11 min-w-11 → sm:min-h-0 sm:min-w-0）。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { CopyButton } from '@/components/dashboard/copy-button';
@@ -35,10 +36,11 @@ export interface TeamStatusSummaryProps {
 }
 
 export function TeamStatusSummary({ team, workers }: TeamStatusSummaryProps) {
+  const { t: translate } = useDashboardLocale();
   const analytics = useMemo(() => computeTeamAnalytics(team, workers), [team, workers]);
   return (
     <div className="space-y-1 rounded-md bg-muted/20 p-2">
-      <SummaryRow label="阶段">
+      <SummaryRow label={translate('阶段')}>
         <span className="flex items-center gap-1.5">
           <StatusDot phase={team.phase} />
           <PhaseBadge kind="team" phase={team.phase} />
@@ -49,21 +51,21 @@ export function TeamStatusSummary({ team, workers }: TeamStatusSummaryProps) {
       </SummaryRow>
       <SummaryRow label="Workers">
         <span>
-          {team.readyWorkers}/{team.totalWorkers} 就绪
+          {team.readyWorkers}/{team.totalWorkers} {translate('就绪')}
         </span>
       </SummaryRow>
-      <SummaryRow label="团队房间">
+      <SummaryRow label={translate('团队房间')}>
         {team.teamRoomID ? (
           <span className="flex min-w-0 items-center gap-1">
             <span className="truncate font-mono">{team.teamRoomID}</span>
-            <CopyButton text={team.teamRoomID} label="复制团队房间 ID" className="shrink-0" />
+            <CopyButton text={team.teamRoomID} label={translate('复制团队房间 ID')} className="shrink-0" />
           </span>
         ) : (
           '-'
         )}
       </SummaryRow>
 
-      <SummaryRow label="健康度">
+      <SummaryRow label={translate('健康度')}>
         <span className="flex flex-wrap items-center gap-1.5">
           <Badge
             variant={analytics.trend === 'critical' ? 'destructive' : analytics.trend === 'healthy' ? 'secondary' : 'outline'}
@@ -72,7 +74,7 @@ export function TeamStatusSummary({ team, workers }: TeamStatusSummaryProps) {
             {analytics.label}
           </Badge>
           <span className="text-muted-foreground">
-            就绪率 {analytics.readinessPct}% · 成员健康 {analytics.healthScore}
+            {translate('就绪率')} {analytics.readinessPct}{translate('% · 成员健康')} {analytics.healthScore}
           </span>
         </span>
       </SummaryRow>

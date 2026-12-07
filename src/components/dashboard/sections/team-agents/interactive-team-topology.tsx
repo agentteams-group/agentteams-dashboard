@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { AlertTriangle, ArrowLeft, Loader2, Play, Settings, Users, WandSparkles } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -64,6 +65,7 @@ export interface InteractiveTeamTopologyProps {
  * 失败回落的 toast 由 useEnsureReadyWorker 统一发）。
  */
 function MemberEnsureReadyButton({ workerName }: { workerName: string }) {
+  const { t: translate } = useDashboardLocale();
   const ensureReady = useEnsureReadyWorker();
   const [pending, setPending] = useState(false);
   const [unsupported, setUnsupported] = useState(false);
@@ -71,8 +73,8 @@ function MemberEnsureReadyButton({ workerName }: { workerName: string }) {
   return (
     <button
       type="button"
-      title="拉起就绪"
-      aria-label="拉起就绪"
+      title={translate('拉起就绪')}
+      aria-label={translate('拉起就绪')}
       disabled={pending}
       onClick={(event) => {
         event.stopPropagation();
@@ -123,6 +125,7 @@ export function InteractiveTeamTopology({
   userLevel,
   className,
 }: InteractiveTeamTopologyProps) {
+  const { t: translate } = useDashboardLocale();
   const updateTeam = useUpdateTeam();
   const [description, setDescription] = useState<string | null>(null);
   const [newAgent, setNewAgent] = useState('');
@@ -168,7 +171,7 @@ export function InteractiveTeamTopology({
     : allMembers.filter(({ worker }) => worker.name.toLowerCase().includes(query));
 
   return (
-    <Card role="region" aria-label="团队拓扑" className={cn('flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card py-0 shadow-none', className)}>
+    <Card role="region" aria-label={translate('团队拓扑')} className={cn('flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card py-0 shadow-none', className)}>
       <CardContent className="flex min-h-0 flex-1 flex-col gap-3 p-0">
         <header
           data-testid="team-topology-header"
@@ -182,7 +185,7 @@ export function InteractiveTeamTopology({
               onClick={onBack}
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
-              团队列表
+              {translate('团队列表')}
             </Button>
           )}
           <div className="min-w-0 flex-1">
@@ -192,18 +195,18 @@ export function InteractiveTeamTopology({
               <PhaseBadge kind="team" phase={team.phase} className="shrink-0" />
             </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-              <span>{counts.total} 个 Agent</span>
+              <span>{counts.total} {translate('个 Agent')}</span>
               <span aria-hidden="true">·</span>
               <span>
-                就绪 {counts.ready}/{counts.total}
+                {translate('就绪')} {counts.ready}/{counts.total}
               </span>
               {counts.sleeping > 0 && (
-                <span className="text-status-waiting">休眠 {counts.sleeping}</span>
+                <span className="text-status-waiting">{translate('休眠')} {counts.sleeping}</span>
               )}
               {counts.abnormal > 0 && (
                 <span className="inline-flex items-center gap-1 text-destructive">
                   <AlertTriangle className="size-3" aria-hidden="true" />
-                  异常 {counts.abnormal}
+                  {translate('异常')} {counts.abnormal}
                 </span>
               )}
             </p>
@@ -213,19 +216,19 @@ export function InteractiveTeamTopology({
           {onOpenMillforge && <Button
             variant="outline"
             size="sm"
-            aria-label="打开千锻"
-            title={(userLevel ?? 0) < 3 ? '千锻注入需管理员（L1）权限' : '千锻'}
+            aria-label={translate('打开千锻')}
+            title={(userLevel ?? 0) < 3 ? translate('千锻注入需管理员（L1）权限') : translate('千锻')}
             disabled={(userLevel ?? 0) < 3}
             onClick={() => onOpenMillforge(team)}
-          ><WandSparkles className="size-3.5" aria-hidden="true" />千锻</Button>}
+          ><WandSparkles className="size-3.5" aria-hidden="true" />{translate('千锻')}</Button>}
           {/* 「查看团队详情」齿轮（≥44px 触控目标）：section 按布局分派——
               多栏选中该团队（常驻右栏 / dual 抽屉，不弹窗），single 开整面板。 */}
           <Button
             variant="outline"
             size="icon"
             className="min-h-11 min-w-11 shrink-0"
-            aria-label="查看团队详情"
-            title="查看团队详情"
+            aria-label={translate('查看团队详情')}
+            title={translate('查看团队详情')}
             onClick={() => onOpenTeamSettings(team)}
           >
             <Settings className="size-4" aria-hidden="true" />
@@ -234,50 +237,50 @@ export function InteractiveTeamTopology({
         </header>
 
         {inlinePanel && inlinePanel !== 'users' ? <div className="flex min-h-0 flex-1 flex-col px-4 pb-4">
-          <Button variant="ghost" size="sm" className="mb-3 w-fit" onClick={onCloseInlinePanel}><ArrowLeft />返回团队详情</Button>
+          <Button variant="ghost" size="sm" className="mb-3 w-fit" onClick={onCloseInlinePanel}><ArrowLeft />{translate('返回团队详情')}</Button>
           <TeamSettingsPanel key={team.name} team={team} allTeams={allTeams} workers={workers ?? []} modelOptions={modelOptions} sessionIssue={sessionIssue} userLevel={userLevel ?? 0} onChanged={onChanged} initialTab={inlinePanel === 'agents' || inlinePanel === 'team-skills' ? 'agents' : 'basic'} />
         </div> : <Tabs key={team.name} defaultValue="overview" className="min-h-0 flex-1 gap-3 px-4 pb-4">
-          <TabsList aria-label="团队详情视图" className="shrink-0">
-            <TabsTrigger value="overview">基础信息</TabsTrigger>
-            <TabsTrigger value="files">团队文件</TabsTrigger>
+          <TabsList aria-label={translate('团队详情视图')} className="shrink-0">
+            <TabsTrigger value="overview">{translate('基础信息')}</TabsTrigger>
+            <TabsTrigger value="files">{translate('团队文件')}</TabsTrigger>
           </TabsList>
           <TabsContent value="overview" className="min-h-0 space-y-5 overflow-y-auto overflow-x-hidden custom-scrollbar">
-          <section aria-label="基础信息" className="space-y-2">
+          <section aria-label={translate('基础信息')} className="space-y-2">
             {description !== null ? <div className="space-y-2">
-              <Textarea aria-label="团队描述" value={description} onChange={event => setDescription(event.target.value)} disabled={updateTeam.isPending} />
-              <div className="flex gap-2"><Button size="sm" disabled={updateTeam.isPending} onClick={() => void saveDescription()}>保存描述</Button><Button size="sm" variant="ghost" disabled={updateTeam.isPending} onClick={() => setDescription(null)}>取消</Button></div>
+              <Textarea aria-label={translate('团队描述')} value={description} onChange={event => setDescription(event.target.value)} disabled={updateTeam.isPending} />
+              <div className="flex gap-2"><Button size="sm" disabled={updateTeam.isPending} onClick={() => void saveDescription()}>{translate('保存描述')}</Button><Button size="sm" variant="ghost" disabled={updateTeam.isPending} onClick={() => setDescription(null)}>{translate('取消')}</Button></div>
             </div> : <div className="flex items-start justify-between gap-2">
-              <p className="text-sm leading-relaxed text-muted-foreground">{team.description || '暂无团队描述'}</p>
-              {(userLevel ?? 0) >= 3 && <Button size="sm" variant="ghost" onClick={() => setDescription(team.description || '')}>编辑描述</Button>}
+              <p className="text-sm leading-relaxed text-muted-foreground">{team.description || translate('暂无团队描述')}</p>
+              {(userLevel ?? 0) >= 3 && <Button size="sm" variant="ghost" onClick={() => setDescription(team.description || '')}>{translate('编辑描述')}</Button>}
             </div>}
             {editError && <p role="alert" className="text-xs text-destructive">{editError}</p>}
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg bg-muted/30 p-3 text-xs">
-              <div><dt className="text-muted-foreground">团队标识</dt><dd className="mt-1 break-all">{team.name}</dd></div>
-              <div><dt className="text-muted-foreground">负责人</dt><dd className="mt-1 break-all">{team.leaderName || '未设置'}</dd></div>
-              <div><dt className="text-muted-foreground">成员</dt><dd className="mt-1">{people.length} 位人类 · {counts.total} 个 Agent</dd></div>
-              <div><dt className="text-muted-foreground">空闲休眠</dt><dd className="mt-1">{team.workerIdleTimeout || '默认策略'}</dd></div>
+              <div><dt className="text-muted-foreground">{translate('团队标识')}</dt><dd className="mt-1 break-all">{team.name}</dd></div>
+              <div><dt className="text-muted-foreground">{translate('负责人')}</dt><dd className="mt-1 break-all">{team.leaderName || translate('未设置')}</dd></div>
+              <div><dt className="text-muted-foreground">{translate('成员')}</dt><dd className="mt-1">{people.length} {translate('位人类 ·')} {counts.total} {translate('个 Agent')}</dd></div>
+              <div><dt className="text-muted-foreground">{translate('空闲休眠')}</dt><dd className="mt-1">{team.workerIdleTimeout || translate('默认策略')}</dd></div>
             </dl>
           </section>
-          <section aria-label="Agent 成员" className="space-y-2">
-          <h3 className="text-sm font-semibold">Agent 成员 <span className="ml-1 font-normal text-muted-foreground">{counts.total}</span></h3>
+          <section aria-label={translate('Agent 成员')} className="space-y-2">
+          <h3 className="text-sm font-semibold">{translate('Agent 成员')} <span className="ml-1 font-normal text-muted-foreground">{counts.total}</span></h3>
           {query && !teamHit && (
             <p className="px-1 pb-1 text-xs text-muted-foreground" role="status">
-              匹配 {members.length} / {allMembers.length} 名成员
+              {translate('匹配')} {members.length} / {allMembers.length} {translate('名成员')}
             </p>
           )}
           {(userLevel ?? 0) >= 3 && <div className="flex flex-wrap items-center gap-2 pt-2">
-            <NativeSelect aria-label="添加未归属团队的 Agent" value={newAgent} disabled={updateTeam.isPending || availableAgents.length === 0} className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-xs" onChange={event => setNewAgent(event.target.value)}>
-              <option value="">{availableAgents.length ? '选择未归属团队的 Agent…' : '暂无未归属团队的 Agent'}</option>
+            <NativeSelect aria-label={translate('添加未归属团队的 Agent')} value={newAgent} disabled={updateTeam.isPending || availableAgents.length === 0} className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-xs" onChange={event => setNewAgent(event.target.value)}>
+              <option value="">{availableAgents.length ? translate('选择未归属团队的 Agent…') : translate('暂无未归属团队的 Agent')}</option>
               {availableAgents.map(worker => <option key={worker.name} value={worker.name}>{worker.name} · {worker.model}</option>)}
             </NativeSelect>
-            <Button size="sm" variant="outline" disabled={!newAgent || updateTeam.isPending} onClick={() => void addAgent()}>添加 Agent</Button>
+            <Button size="sm" variant="outline" disabled={!newAgent || updateTeam.isPending} onClick={() => void addAgent()}>{translate('添加 Agent')}</Button>
           </div>}
           {members.length === 0 ? (
             <p className="px-2 py-8 text-center text-xs text-muted-foreground">
-              {allMembers.length === 0 ? '暂无成员' : '没有匹配的成员'}
+              {allMembers.length === 0 ? translate('暂无成员') : translate('没有匹配的成员')}
             </p>
           ) : (
-            <ul className="space-y-0.5" aria-label={`${team.name} 成员`}>
+            <ul className="space-y-0.5" aria-label={translate('{1} 成员', { 1: String(team.name) })}>
               {members.map(({ worker, role }) => {
                 const abnormal = isAbnormalPhase(worker.phase);
                 const sessions = memberSessionCount(worker);
@@ -326,15 +329,15 @@ export function InteractiveTeamTopology({
                       </span>
                       <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
                         {worker.runningTaskCount != null && worker.runningTaskCount > 0 && (
-                          <span className="tabular-nums">在跑 {worker.runningTaskCount}</span>
+                          <span className="tabular-nums">{translate('在跑')} {worker.runningTaskCount}</span>
                         )}
                         {sessions !== undefined && (
-                          <span className="tabular-nums">{sessions} 会话</span>
+                          <span className="tabular-nums">{sessions} {translate('会话')}</span>
                         )}
                         {abnormal && (
                           <span className="inline-flex items-center gap-0.5 text-destructive">
                             <AlertTriangle className="size-3" aria-hidden="true" />
-                            异常
+                            {translate('异常')}
                           </span>
                         )}
                         <PhaseBadge kind="worker" phase={worker.phase} />
@@ -347,23 +350,23 @@ export function InteractiveTeamTopology({
             </ul>
           )}
           </section>
-          <section aria-label="人类成员" className="space-y-2 border-t pt-4">
+          <section aria-label={translate('人类成员')} className="space-y-2 border-t pt-4">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">人类成员 <span className="ml-1 font-normal text-muted-foreground">{people.length}</span></h3>
-              {onOpenMembers && (userLevel ?? 0) >= 3 && <Button size="sm" variant="outline" onClick={inlinePanel === 'users' ? onCloseInlinePanel : onOpenMembers}>{inlinePanel === 'users' ? '收起管理' : '管理成员'}</Button>}
+              <h3 className="text-sm font-semibold">{translate('人类成员')} <span className="ml-1 font-normal text-muted-foreground">{people.length}</span></h3>
+              {onOpenMembers && (userLevel ?? 0) >= 3 && <Button size="sm" variant="outline" onClick={inlinePanel === 'users' ? onCloseInlinePanel : onOpenMembers}>{inlinePanel === 'users' ? translate('收起管理') : translate('管理成员')}</Button>}
             </div>
             {inlinePanel === 'users' ? <TeamUsersPanel key={team.name} team={team} onChanged={onChanged} /> : <>
-            <ul className="space-y-1" aria-label="团队人类成员">
+            <ul className="space-y-1" aria-label={translate('团队人类成员')}>
               {people.map(person => {
                 const displayName = humans.find(human => human.name === person.name)?.displayName || person.name;
                 return <li key={person.name} className="flex items-center gap-2 py-2 text-xs">
                 <AccountAvatar kind="human" name={person.name} className="size-7 shrink-0" />
                 <span className="min-w-0 flex-1"><span className="block truncate font-medium">{displayName}</span>{displayName !== person.name && <span className="block truncate text-muted-foreground">{person.name}</span>}</span>
-                <Badge variant="outline">{person.role === 'admin' ? '管理员' : person.role === 'coordinator' ? '协调用户' : '成员'}</Badge>
+                <Badge variant="outline">{person.role === 'admin' ? translate('管理员') : person.role === 'coordinator' ? translate('协调用户') : translate('成员')}</Badge>
               </li>; })}
             </ul>
-            {humansQuery.isError && <p role="alert" className="text-xs text-muted-foreground">部分用户信息加载失败</p>}
-            {people.length === 0 && <p className="py-2 text-xs text-muted-foreground">暂无人类成员</p>}
+            {humansQuery.isError && <p role="alert" className="text-xs text-muted-foreground">{translate('部分用户信息加载失败')}</p>}
+            {people.length === 0 && <p className="py-2 text-xs text-muted-foreground">{translate('暂无人类成员')}</p>}
             </>}
           </section>
           </TabsContent>

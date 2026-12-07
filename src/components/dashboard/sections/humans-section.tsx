@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { UserCheck } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -54,14 +56,15 @@ function HumansSkeleton() {
 }
 
 function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () => void }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <Card className="glass-card">
       <CardContent className="p-0">
         <SectionEmptyState
           icon={UserCheck}
-          title={hasQuery ? '没有匹配的用户' : '暂无用户'}
+          title={hasQuery ? translate('没有匹配的用户') : translate('暂无用户')}
           // 搜不到不等于一个都没有：筛选出来的空页不推「创建第一个」。
-          action={hasQuery ? undefined : { label: '创建第一个用户', onClick: onCreate }}
+          action={hasQuery ? undefined : { label: tr('创建第一个用户'), onClick: onCreate }}
         />
       </CardContent>
     </Card>
@@ -69,6 +72,7 @@ function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () =>
 }
 
 export function HumansSection() {
+  const { t: translate } = useDashboardLocale();
   const { data: allHumans, isLoading, isError, refetch, isRefetching } = useHumans();
   const humans = useMemo(() => allHumans?.filter(isManagedHuman), [allHumans]);
   const {
@@ -79,7 +83,7 @@ export function HumansSection() {
     refetch: refetchTeams,
   } = useTeams();
   const teamsErrorMessage = teamsError
-    ? formatErrorMessage(teamsErrorObject, '团队列表加载失败')
+    ? formatErrorMessage(teamsErrorObject, tr('团队列表加载失败'))
     : undefined;
   const { data: workers } = useWorkers();
   const { searchQuery } = useSearch();
@@ -133,8 +137,8 @@ export function HumansSection() {
     a.download = `agentteams-humans-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success('Humans 数据已导出');
-  }, [humans]);
+    toast.success(translate('Humans 数据已导出'));
+  }, [humans, translate]);
 
   const handleCreate = useCallback(() => {
     createHuman.mutate(newHuman, {
@@ -161,24 +165,24 @@ export function HumansSection() {
   return (
     <div className="space-y-3">
       {profileName ? <>
-        <SectionHeader title="用户主页" actions={<>
-          <Button size="sm" variant="outline" asChild><a href="#console/resources/humans">返回用户列表</a></Button>
-          {profileHuman && !profileHuman.systemAdmin && <Button size="sm" onClick={() => setDrawerHuman(profileHuman)}>编辑用户</Button>}
+        <SectionHeader title={translate('用户主页')} actions={<>
+          <Button size="sm" variant="outline" asChild><a href="#console/resources/humans">{translate('返回用户列表')}</a></Button>
+          {profileHuman && !profileHuman.systemAdmin && <Button size="sm" onClick={() => setDrawerHuman(profileHuman)}>{translate('编辑用户')}</Button>}
         </>} />
         {profileHuman ? <Card className="max-w-3xl gap-0 py-0 shadow-none"><CardContent className="space-y-5 p-5">
           <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">{profileHuman.displayName || profileHuman.name}</h2><PhaseBadge kind="human" phase={profileHuman.phase} /></div>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-8 gap-y-4 text-sm">
-            <dt className="text-muted-foreground">账号</dt><dd>{profileHuman.name}</dd>
-            <dt className="text-muted-foreground">角色</dt><dd>{PERMISSION_LABELS[profileHuman.permissionLevel ?? 2]}</dd>
-            <dt className="text-muted-foreground">邮箱</dt><dd>{profileHuman.email || '未填写'}</dd>
-            <dt className="text-muted-foreground">可访问团队</dt><dd className="break-words">{profileHuman.accessibleTeams?.join('、') || '未配置'}</dd>
-            <dt className="text-muted-foreground">可访问 Agent</dt><dd className="break-words">{profileHuman.accessibleWorkers?.join('、') || '未配置'}</dd>
-            <dt className="text-muted-foreground">Matrix 账号</dt><dd className="break-all text-muted-foreground">{profileHuman.matrixUserID || '未配置'}</dd>
+            <dt className="text-muted-foreground">{translate('账号')}</dt><dd>{profileHuman.name}</dd>
+            <dt className="text-muted-foreground">{translate('角色')}</dt><dd>{PERMISSION_LABELS[profileHuman.permissionLevel ?? 2]}</dd>
+            <dt className="text-muted-foreground">{translate('邮箱')}</dt><dd>{profileHuman.email || translate('未填写')}</dd>
+            <dt className="text-muted-foreground">{translate('可访问团队')}</dt><dd className="break-words">{profileHuman.accessibleTeams?.join('、') || translate('未配置')}</dd>
+            <dt className="text-muted-foreground">{translate('可访问 Agent')}</dt><dd className="break-words">{profileHuman.accessibleWorkers?.join('、') || translate('未配置')}</dd>
+            <dt className="text-muted-foreground">{translate('Matrix 账号')}</dt><dd className="break-all text-muted-foreground">{profileHuman.matrixUserID || translate('未配置')}</dd>
           </dl>
-        </CardContent></Card> : <p className="py-8 text-sm text-muted-foreground">{isLoading ? '正在加载用户…' : '未找到该用户，或当前账号无权查看。'}</p>}
+        </CardContent></Card> : <p className="py-8 text-sm text-muted-foreground">{isLoading ? translate('正在加载用户…') : translate('未找到该用户，或当前账号无权查看。')}</p>}
       </> : <>
       <SectionHeader
-        title={`用户${humans ? ` · ${humans.length}` : ''}`}
+        title={translate('用户{1}', { 1: String(humans ? ` · ${humans.length}` : '') })}
         isLive={isConnected}
         onRefresh={() => refetch()}
         isRefreshing={isRefetching}
@@ -187,7 +191,7 @@ export function HumansSection() {
             {sortedHumans.length > 0 && (
               <div className="flex items-center gap-2">
                 <Select value={sortKey} onValueChange={(v) => setSortKey(v as SortKey)}>
-                  <SelectTrigger aria-label="用户排序" className="w-[140px] h-8 text-xs">
+                  <SelectTrigger aria-label={translate('用户排序')} className="w-[140px] h-8 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -200,14 +204,14 @@ export function HumansSection() {
                 </Select>
               </div>
             )}
-            <ResourceListMenu label="列表更多操作" items={[
-              { label: '导出 JSON', onSelect: handleExport, disabled: !humans || humans.length === 0 },
+            <ResourceListMenu label={translate('列表更多操作')} items={[
+              { label: tr('导出 JSON'), onSelect: handleExport, disabled: !humans || humans.length === 0 },
             ]} />
             <Button
               size="sm"
               onClick={() => setCreateOpen(true)}
             >
-              创建用户
+              {translate('创建用户')}
             </Button>
           </div>
         }
@@ -226,7 +230,7 @@ export function HumansSection() {
           onResetPassword={userLevel >= 3 ? setPasswordTarget : undefined}
         />
       )}
-      {!isLoading && <ListPagination {...pagination} label="用户" />}
+      {!isLoading && <ListPagination {...pagination} label={translate('用户')} />}
 
       </>}
 

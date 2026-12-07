@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoginPage } from './login-page';
+import { DashboardDocumentLanguage } from '@/components/dashboard/locale-select';
 
 const { setMatrixAuth } = vi.hoisted(() => ({ setMatrixAuth: vi.fn() }));
 
@@ -41,6 +42,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  localStorage.clear();
+  document.documentElement.lang = '';
 });
 
 describe('LoginPage Controller token-only login', () => {
@@ -212,5 +215,25 @@ describe('LoginPage L1 admin verification', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({ username: 'admin', password: 'password' });
+  });
+});
+
+describe('Dashboard language preference', () => {
+  it('updates sign-in copy and the document language, retaining the choice on remount', () => {
+    const { unmount } = render(<><DashboardDocumentLanguage /><LoginPage /></>);
+
+    expect(screen.getByLabelText('用户名')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: '语言' }), { target: { value: 'en' } });
+    expect(screen.getByLabelText('Username')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe('en');
+
+    unmount();
+    render(<><DashboardDocumentLanguage /><LoginPage /></>);
+    expect(screen.getByLabelText('Username')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'zh-CN' } });
+    expect(screen.getByLabelText('用户名')).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe('zh-CN');
   });
 });

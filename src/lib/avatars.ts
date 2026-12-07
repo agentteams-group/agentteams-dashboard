@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import { apiUrl } from './api-base';
 
 export type AvatarKind = 'human' | 'agent';
@@ -19,8 +20,8 @@ const MODEL_GIRLS = [
 
 export function builtInAvatarCatalog(kind: AvatarKind): AvatarCatalog {
   const series = kind === 'agent'
-    ? [{ id: 'animal', label: '卡通动物' }, { id: 'pixelbot', label: '像素机器人' }, { id: 'model-girl', label: '模型娘' }]
-    : [{ id: 'open-peeps', label: '手绘人物' }, { id: 'shapes', label: '几何图形' }];
+    ? [{ id: 'animal', label: tr('卡通动物') }, { id: 'pixelbot', label: tr('像素机器人') }, { id: 'model-girl', label: tr('模型娘') }]
+    : [{ id: 'open-peeps', label: tr('手绘人物') }, { id: 'shapes', label: tr('几何图形') }];
   return {
     series,
     presets: series.flatMap(({ id, label }) => {

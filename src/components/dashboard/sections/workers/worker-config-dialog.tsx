@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -28,14 +29,15 @@ export function WorkerConfigDialog({
   isPending: boolean;
   error: string | null;
 }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl max-w-[95vw]">
         <DialogHeader>
-          <DialogTitle>JSON 应用</DialogTitle>
+          <DialogTitle>{translate('JSON 应用')}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3 py-4">
-          <Label>粘贴 Worker JSON 配置</Label>
+          <Label>{translate('粘贴 Worker JSON 配置')}</Label>
           <Textarea
             value={value}
             onChange={(e) => onChange(e.target.value)}
@@ -53,13 +55,13 @@ export function WorkerConfigDialog({
               onChange('');
             }}
           >
-            取消
+            {translate('取消')}
           </Button>
           <Button
             onClick={onApply}
             disabled={isPending || !value.trim()}
           >
-            {isPending ? '创建中...' : '应用'}
+            {isPending ? translate('创建中...') : translate('应用')}
           </Button>
         </DialogFooter>
       </DialogContent>

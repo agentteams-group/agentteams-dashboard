@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import type { ToolCallPayload } from './index';
 
 const TASK_ACTIONS: Record<string, { title: string; success?: string }> = {
@@ -67,8 +68,8 @@ export function taskToolPresentation(payload: ToolCallPayload) {
   const reason = [receipt?.message, error?.message, receipt?.error, receipt?.reason, error?.code]
     .find(value => typeof value === 'string' && value.trim());
   return {
-    title: labels?.title ?? '调用任务工具',
-    success,
+    title: tr(labels?.title ?? '调用任务工具'),
+    success: tr(success),
     failed,
     failureReason: typeof reason === 'string' ? reason : undefined,
   };

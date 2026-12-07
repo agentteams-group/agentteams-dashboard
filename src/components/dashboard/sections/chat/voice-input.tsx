@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, Loader2, Mic, Square, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -20,6 +22,7 @@ interface VoiceInputProps {
 }
 
 export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputProps) {
+  const { t: translate } = useDashboardLocale();
   const [phase, setPhase] = useState<Phase>('idle');
   const [seconds, setSeconds] = useState(0);
   const [progress, setProgress] = useState('');
@@ -70,7 +73,7 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
 
   const finishRecording = () => {
     setPhase('transcribing');
-    setProgress('正在处理录音…');
+    setProgress(tr('正在处理录音…'));
     recorder.current?.stop();
     releaseMicrophone();
   };
@@ -80,11 +83,11 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
     setSettingsOpen(false);
     setError(null);
     if (!globalThis.isSecureContext) {
-      setError('语音输入需要 HTTPS 或 localhost，请使用安全地址打开 Dashboard');
+      setError(tr('语音输入需要 HTTPS 或 localhost，请使用安全地址打开 Dashboard'));
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      setError('当前浏览器不支持录音，请使用新版 Chrome、Edge 或 Safari');
+      setError(tr('当前浏览器不支持录音，请使用新版 Chrome、Edge 或 Safari'));
       return;
     }
     const current = ++generation.current;
@@ -100,7 +103,7 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
     };
     const accept = async (text: string) => {
       if (current !== generation.current) return;
-      if (!text.trim()) { fail('未识别到语音，请重试'); return; }
+      if (!text.trim()) { fail(tr('未识别到语音，请重试')); return; }
       try {
         const normalized = await normalizeSpeechTranscript(text, language);
         if (current !== generation.current) return;
@@ -108,7 +111,7 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
         setPhase('idle');
         onBusyChange(false);
       } catch {
-        fail('语音文字转换失败，请重试');
+        fail(tr('语音文字转换失败，请重试'));
       }
     };
 
@@ -121,7 +124,7 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
       recorder.current = capture;
       const chunks: Blob[] = [];
       capture.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-      capture.onerror = () => fail('麦克风录音中断，请重试');
+      capture.onerror = () => fail(tr('麦克风录音中断，请重试'));
       capture.onstop = async () => {
         releaseMicrophone();
         if (current !== generation.current) return;
@@ -130,7 +133,7 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
           const audio = await decodeSpeechRecording(new Blob(chunks, { type: capture.mimeType }));
           if (current !== generation.current) return;
           if (provider === 'dashscope') {
-            setProgress('百炼正在识别…');
+            setProgress(tr('百炼正在识别…'));
             const controller = new AbortController();
             request.current = controller;
             const timeout = setTimeout(() => controller.abort(), 65000);
@@ -140,28 +143,28 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
                 body: encodeSpeechWav(audio), signal: controller.signal,
               });
               const result = await response.json();
-              if (!response.ok) throw new Error(result.error || '语音识别失败，请重试');
+              if (!response.ok) throw new Error(result.error || tr('语音识别失败，请重试'));
               await accept(result.text);
             } finally {
               clearTimeout(timeout);
             }
           } else {
-            setProgress('正在加载本地语音模型，首次使用需要稍等…');
+            setProgress(tr('正在加载本地语音模型，首次使用需要稍等…'));
             worker.current ??= new Worker(new URL('./speech.worker.ts', import.meta.url), { type: 'module' });
             worker.current.onmessage = event => {
               if (current !== generation.current) return;
               const result = event.data;
-              if (result.type === 'progress') setProgress(`正在加载本地语音模型 ${result.progress}%`);
-              if (result.type === 'recognizing') setProgress('正在本地识别…');
+              if (result.type === 'progress') setProgress(tr('正在加载本地语音模型 {1}%', { 1: String(result.progress) }));
+              if (result.type === 'recognizing') setProgress(tr('正在本地识别…'));
               if (result.type === 'result') void accept(result.text);
               if (result.type === 'error') fail(result.error);
             };
-            worker.current.onerror = () => fail('本地语音识别无法启动，请重试');
+            worker.current.onerror = () => fail(tr('本地语音识别无法启动，请重试'));
             const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
             worker.current.postMessage({ audio, language, assetBase: new URL(`${basePath}/speech/ff41770`, window.location.origin).href }, [audio.buffer]);
           }
         } catch (cause) {
-          fail(cause instanceof Error && cause.name !== 'AbortError' ? cause.message : '语音识别超时，请重试');
+          fail(cause instanceof Error && cause.name !== 'AbortError' ? cause.message : tr('语音识别超时，请重试'));
         }
       };
       capture.start();
@@ -175,14 +178,14 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
       }, 250);
     } catch (cause) {
       fail(cause instanceof DOMException && cause.name === 'NotAllowedError'
-        ? '麦克风权限未开启，请允许录音后重试'
-        : '无法打开麦克风，请检查设备后重试');
+        ? tr('麦克风权限未开启，请允许录音后重试')
+        : tr('无法打开麦克风，请检查设备后重试'));
     }
   };
 
   const recording = phase === 'recording';
   const processing = phase === 'requesting' || phase === 'transcribing';
-  const actionLabel = recording ? '完成录音' : processing ? '语音处理中' : '开始录音';
+  const actionLabel = recording ? tr('完成录音') : processing ? tr('语音处理中') : tr('开始录音');
 
   return (
     <div className="flex min-w-0 items-center justify-end gap-1">
@@ -190,14 +193,14 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
         <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
           <PopoverTrigger asChild>
             <Button variant="ghost" size="sm" className="h-8 w-7 shrink-0 p-0 text-muted-foreground"
-              aria-label="聊天输入设置" title="聊天输入设置">
+              aria-label={translate('聊天输入设置')} title={translate('聊天输入设置')}>
               <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </PopoverTrigger>
-          <PopoverContent side="top" align="end" sideOffset={8} collisionPadding={16} aria-label="聊天输入设置面板"
+          <PopoverContent side="top" align="end" sideOffset={8} collisionPadding={16} aria-label={translate('聊天输入设置面板')}
             onInteractOutside={event => { if (event.target instanceof Node && voiceTrigger.current?.contains(event.target)) event.preventDefault(); }}
             className="max-h-[min(32rem,75dvh)] w-[min(22rem,calc(100vw-2rem))] space-y-3 overflow-y-auto rounded-xl p-4 text-xs">
-            <p className="text-sm font-medium">聊天输入</p>
+            <p className="text-sm font-medium">{translate('聊天输入')}</p>
             <ChatInputSettings className="space-y-3" />
             <SpeechInputPreferences className="space-y-3 border-t border-border/60 pt-3" />
           </PopoverContent>
@@ -205,10 +208,10 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
       ) : (
         <>
           <span role="status" className="min-w-0 max-w-36 truncate text-xs text-muted-foreground" title={phase === 'transcribing' ? progress : undefined}>
-            {recording ? <>录音中<span aria-hidden="true"> · {seconds}s</span> · {provider === 'local' ? '本地免费' : '百炼付费'}</>
-              : phase === 'requesting' ? '等待麦克风权限…' : progress}
+            {recording ? <>{translate('录音中')}<span aria-hidden="true"> · {seconds}s</span> · {provider === 'local' ? translate('本地免费') : translate('百炼付费')}</>
+              : phase === 'requesting' ? translate('等待麦克风权限…') : progress}
           </span>
-          <Button variant="ghost" size="sm" className="h-7 w-7 shrink-0 p-0" onClick={cancel} aria-label="取消语音输入" title="取消语音输入">
+          <Button variant="ghost" size="sm" className="h-7 w-7 shrink-0 p-0" onClick={cancel} aria-label={translate('取消语音输入')} title={translate('取消语音输入')}>
             <X className="h-4 w-4" />
           </Button>
         </>
@@ -217,7 +220,7 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
       <Button ref={voiceTrigger} type="button" variant="ghost" size="sm"
         className={`h-8 w-8 shrink-0 p-0 ${recording ? 'rounded-full bg-neutral-200 text-black hover:bg-neutral-300 hover:text-black dark:hover:bg-neutral-300' : 'text-muted-foreground'}`}
         disabled={phase === 'idle' && disabled} aria-disabled={processing || undefined} aria-busy={processing || undefined}
-        aria-label={actionLabel} title={phase === 'idle' ? `开始录音（${provider === 'local' ? '本地免费' : '百炼付费'}）` : actionLabel}
+        aria-label={actionLabel} title={phase === 'idle' ? translate('开始录音（{1}）', { 1: String(provider === 'local' ? translate('本地免费') : translate('百炼付费')) }) : actionLabel}
         onClick={recording ? finishRecording : start}>
         {recording ? <Square className="size-3 fill-current" aria-hidden="true" />
           : processing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

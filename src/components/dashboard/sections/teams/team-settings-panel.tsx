@@ -15,6 +15,8 @@
 // workerMembers / heartbeatEvery / peerMentions / subagentModel），
 // 删除成功后 toast.warning + 「撤销（按快照重建）」= createTeam。
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -132,6 +134,7 @@ export function TeamSettingsPanel({
   initialTab,
   chrome = 'full',
 }: TeamSettingsPanelProps) {
+  const { t: translate } = useDashboardLocale();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const initial = initialTab && ['basic', 'users', 'agents'].includes(initialTab) ? initialTab : 'basic';
   const [tab, setTab] = useState(initial);
@@ -156,8 +159,8 @@ export function TeamSettingsPanel({
 
   const analytics = useMemo(() => computeTeamAnalytics(team, workers), [team, workers]);
   const failureSummary = /matrix/i.test(team.message) && /connection refused|ECONNREFUSED/i.test(team.message)
-    ? '暂时无法连接对话服务，请检查服务状态。'
-    : '展开技术详情，查看具体失败原因。';
+    ? tr('暂时无法连接对话服务，请检查服务状态。')
+    : tr('展开技术详情，查看具体失败原因。');
   const showPeerMentions = typeof team.peerMentions === 'boolean';
   const teamLeader = workers.find(worker => worker.name === team.leaderName);
   const supportsHeartbeat = getRuntimeMeta(teamLeader?.runtime)?.supportsAutonomousHeartbeat === true &&
@@ -176,7 +179,7 @@ export function TeamSettingsPanel({
     if (saving) return;
     const data = buildBasicUpdate(team, basic, pickLlmTuning(team));
     if (Object.keys(data).length === 0) {
-      toast.info('没有需要保存的改动');
+      toast.info(translate('没有需要保存的改动'));
       return;
     }
     setSaving(true);
@@ -186,21 +189,21 @@ export function TeamSettingsPanel({
       // 上游 PUT 的静默忽略（空描述 / 未接收 workerIdleTimeout）如实提示。
       const nextNotices: string[] = [];
       if (data.description !== undefined && (updated?.description ?? '') !== data.description) {
-        nextNotices.push('描述未生效：上游 PUT 忽略空描述（清空需另行处理）');
+        nextNotices.push(tr('描述未生效：上游 PUT 忽略空描述（清空需另行处理）'));
       }
       if (
         data.workerIdleTimeout !== undefined &&
         (updated?.workerIdleTimeout ?? '').trim() !== (data.workerIdleTimeout ?? '').trim()
       ) {
         nextNotices.push(
-          '空闲超时未确认：后端未回显该字段（controller v1.2.x 的团队 PUT 尚未接收 workerIdleTimeout）',
+          tr('空闲超时未确认：后端未回显该字段（controller v1.2.x 的团队 PUT 尚未接收 workerIdleTimeout）'),
         );
       }
       if (data.leaderResponsibilities !== undefined && (updated?.leaderResponsibilities ?? '') !== data.leaderResponsibilities) {
-        nextNotices.push('Leader 职责与关注事项未保存，请检查控制器版本。');
+        nextNotices.push(tr('Leader 职责与关注事项未保存，请检查控制器版本。'));
       }
       if (data.teamName && (updated?.teamName ?? '') !== data.teamName) {
-        nextNotices.push('团队名称未生效：请检查后端返回');
+        nextNotices.push(tr('团队名称未生效：请检查后端返回'));
       }
       setNotices(nextNotices);
       onChanged?.();
@@ -231,18 +234,18 @@ export function TeamSettingsPanel({
       await deleteTeam.mutateAsync(team.name);
       setDeleteOpen(false);
       onDeleted?.();
-      toast.warning(`团队 ${team.name} 已删除（房间历史与容器状态不随之恢复）`, {
+      toast.warning(translate('团队 {1} 已删除（房间历史与容器状态不随之恢复）', { 1: String(team.name) }), {
         duration: 6000,
         action: {
-          label: '撤销（按快照重建）',
+          label: translate('撤销（按快照重建）'),
           onClick: () => {
             createTeam.mutate(snapshot, {
               onSuccess: () => {
-                toast.success(`团队 ${team.name} 已按快照重建`);
+                toast.success(translate('团队 {1} 已按快照重建', { 1: String(team.name) }));
                 onChanged?.();
               },
               onError: (err) => {
-                toast.error(`重建失败：${formatErrorMessage(err)}`);
+                toast.error(translate('重建失败：{1}', { 1: String(formatErrorMessage(err)) }));
               },
             });
           },
@@ -264,7 +267,7 @@ export function TeamSettingsPanel({
           {chrome === 'full' && <PhaseBadge kind="team" phase={team.phase} />}
           {tab === 'basic' && <Button size="sm" data-testid="basic-save" disabled={saving} onClick={() => void handleSaveBasic()}>
             {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Check className="size-3.5" aria-hidden="true" />}
-            保存基本信息
+            {translate('保存基本信息')}
           </Button>}
         </div>
       </div>}
@@ -274,10 +277,10 @@ export function TeamSettingsPanel({
         setVisitedTabs((previous) => new Set([...previous, next]));
       }} className="min-h-0 flex-1 gap-0">
         {chrome === 'full' && <div className="shrink-0 border-b px-4 py-3">
-          <TabsList aria-label="团队编辑" className="grid h-10 w-full max-w-lg grid-cols-3">
-            <TabsTrigger value="basic">基本信息</TabsTrigger>
-            <TabsTrigger value="users">成员管理 <span className="text-xs text-muted-foreground">{humanNames.size}</span></TabsTrigger>
-            <TabsTrigger value="agents">Agent 管理 <span className="text-xs text-muted-foreground">{agentCount}</span></TabsTrigger>
+          <TabsList aria-label={translate('团队编辑')} className="grid h-10 w-full max-w-lg grid-cols-3">
+            <TabsTrigger value="basic">{translate('基本信息')}</TabsTrigger>
+            <TabsTrigger value="users">{translate('成员管理')} <span className="text-xs text-muted-foreground">{humanNames.size}</span></TabsTrigger>
+            <TabsTrigger value="agents">{translate('Agent 管理')} <span className="text-xs text-muted-foreground">{agentCount}</span></TabsTrigger>
           </TabsList>
         </div>}
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
@@ -285,14 +288,14 @@ export function TeamSettingsPanel({
             {team.phase === 'Failed' && team.message ? (
               <Alert className="min-w-0 border-destructive/20 bg-destructive/5 px-3 py-2.5 text-destructive">
                 <AlertTriangle aria-hidden="true" />
-                <AlertTitle className="text-xs">团队暂未就绪</AlertTitle>
+                <AlertTitle className="text-xs">{translate('团队暂未就绪')}</AlertTitle>
                 <AlertDescription className="min-w-0 w-full gap-2 text-xs">
                   <p>{failureSummary}</p>
                   <details className="w-full min-w-0 border-t border-destructive/10 pt-2">
-                    <summary className="cursor-pointer rounded-sm text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">技术详情</summary>
+                    <summary className="cursor-pointer rounded-sm text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{translate('技术详情')}</summary>
                     <div className="mt-2 flex min-w-0 items-start gap-2 rounded-md border bg-background/80 p-2">
                       <pre className="max-h-32 min-w-0 flex-1 overflow-y-auto font-mono text-xs leading-5 break-all whitespace-pre-wrap">{team.message}</pre>
-                      <CopyButton text={team.message} label="复制失败详情" className="shrink-0" />
+                      <CopyButton text={team.message} label={translate('复制失败详情')} className="shrink-0" />
                     </div>
                   </details>
                 </AlertDescription>
@@ -300,41 +303,41 @@ export function TeamSettingsPanel({
             ) : null}
 
             <dl className="grid grid-cols-1 gap-x-8 gap-y-5 rounded-xl border bg-muted/20 p-4 sm:grid-cols-2">
-              <div className="space-y-1"><dt className="text-xs text-muted-foreground">团队 Admin</dt><dd className="text-sm">{humans.find((human) => human.name === team.admin?.name)?.displayName || team.admin?.name || '未设置'}</dd></div>
-              <div className="space-y-1"><dt className="text-xs text-muted-foreground">Leader Agent</dt><dd className="break-all text-sm">{team.leaderName || '未设置'}</dd></div>
-              <div className="space-y-1"><dt className="text-xs text-muted-foreground">成员数</dt><dd className="text-sm">{humanNames.size}</dd></div>
-              <div className="space-y-1"><dt className="text-xs text-muted-foreground">Agent 数</dt><dd className="text-sm">{agentCount}</dd></div>
+              <div className="space-y-1"><dt className="text-xs text-muted-foreground">{translate('团队 Admin')}</dt><dd className="text-sm">{humans.find((human) => human.name === team.admin?.name)?.displayName || team.admin?.name || translate('未设置')}</dd></div>
+              <div className="space-y-1"><dt className="text-xs text-muted-foreground">Leader Agent</dt><dd className="break-all text-sm">{team.leaderName || translate('未设置')}</dd></div>
+              <div className="space-y-1"><dt className="text-xs text-muted-foreground">{translate('成员数')}</dt><dd className="text-sm">{humanNames.size}</dd></div>
+              <div className="space-y-1"><dt className="text-xs text-muted-foreground">{translate('Agent 数')}</dt><dd className="text-sm">{agentCount}</dd></div>
             </dl>
             <div className="space-y-4">
             <div className="space-y-1">
               <Label htmlFor="team-drawer-team-name" className="text-xs">
-                团队名称
+                {translate('团队名称')}
               </Label>
               <Input
                 id="team-drawer-team-name"
                 className="min-h-11 text-xs sm:min-h-9"
                 value={basic.teamName}
-                placeholder="显示名称"
+                placeholder={translate('显示名称')}
                 onChange={(event) => setBasic({ ...basic, teamName: event.target.value })}
               />
             </div>
             <div className="space-y-1">
               <Label htmlFor="team-drawer-description" className="text-xs">
-                描述
+                {translate('描述')}
               </Label>
               <Textarea
                 id="team-drawer-description"
                 className="min-h-16 text-xs"
                 rows={2}
                 value={basic.description}
-                placeholder="团队描述"
+                placeholder={translate('团队描述')}
                 onChange={(event) => setBasic({ ...basic, description: event.target.value })}
               />
             </div>
 
             <div className="space-y-1">
               <Label htmlFor="team-drawer-leader-responsibilities" className="text-xs">
-                Leader 职责与关注事项
+                {translate('Leader 职责与关注事项')}
               </Label>
               <Textarea
                 id="team-drawer-leader-responsibilities"
@@ -346,7 +349,7 @@ export function TeamSettingsPanel({
                 onChange={(event) => setBasic({ ...basic, leaderResponsibilities: event.target.value })}
               />
               <p id="team-drawer-leader-responsibilities-hint" className="text-xs text-muted-foreground">
-                选填。Leader 每轮提醒都会检查这里的事项，也会结合近期任务和对话判断其他值得提醒的变化。
+                {translate('选填。Leader 每轮提醒都会检查这里的事项，也会结合近期任务和对话判断其他值得提醒的变化。')}
               </p>
             </div>
 
@@ -354,22 +357,22 @@ export function TeamSettingsPanel({
               <div role="status" className="space-y-1 rounded-md border border-status-waiting/30 bg-status-waiting/10 p-2">
                 {notices.map((notice) => (
                   <p key={notice} className="text-xs text-status-waiting">
-                    {notice}
+                    {translate(notice)}
                   </p>
                 ))}
               </div>
             )}
             {error && (
               <p role="alert" className="text-xs text-destructive">
-                {error}
+                {translate(error)}
               </p>
             )}
             </div>
-            <SettingsSection title="高级设置" icon={SlidersHorizontal} expanded={expanded.has('advanced')} onToggle={() => toggle('advanced')}>
+            <SettingsSection title={translate('高级设置')} icon={SlidersHorizontal} expanded={expanded.has('advanced')} onToggle={() => toggle('advanced')}>
               <div className="space-y-4">
             <div className="space-y-1">
               <Label htmlFor="team-drawer-idle-timeout" className="text-xs">
-                空闲超时（workerIdleTimeout，如 720m）
+                {translate('空闲超时（workerIdleTimeout，如 720m）')}
               </Label>
               <Input
                 id="team-drawer-idle-timeout"
@@ -383,20 +386,20 @@ export function TeamSettingsPanel({
             </div>
             <div className="space-y-1">
               <Label htmlFor="team-drawer-heartbeat" className="text-xs">
-                Leader 任务巡检间隔（如 5m）
+                {translate('Leader 任务巡检间隔（如 5m）')}
               </Label>
               <Input
                 id="team-drawer-heartbeat"
                 disabled={!supportsHeartbeat}
                 className="min-h-11 text-xs sm:min-h-9"
                 value={basic.heartbeatEvery}
-                placeholder="如 5m（留空 = 清空）"
+                placeholder={translate('如 5m（留空 = 清空）')}
                 onChange={(event) =>
                   setBasic({ ...basic, heartbeatEvery: event.target.value })
                 }
               />
-              <p className="text-xs text-muted-foreground">检查团队任务中的阻塞、待确认和待验证状态。助手提醒的周期在会话的「提醒」中设置。</p>
-              {!supportsHeartbeat && <p className="text-xs text-muted-foreground">当前 Leader 的运行时尚未报告任务巡检能力。</p>}
+              <p className="text-xs text-muted-foreground">{translate('检查团队任务中的阻塞、待确认和待验证状态。助手提醒的周期在会话的「提醒」中设置。')}</p>
+              {!supportsHeartbeat && <p className="text-xs text-muted-foreground">{translate('当前 Leader 的运行时尚未报告任务巡检能力。')}</p>}
             </div>
             {showPeerMentions && (
               <div className="flex min-h-11 items-center gap-2">
@@ -406,17 +409,17 @@ export function TeamSettingsPanel({
                   onCheckedChange={(checked) => setBasic({ ...basic, peerMentions: checked })}
                 />
                 <Label htmlFor="team-drawer-peer-mentions" className="text-xs">
-                  peerMentions（团队成员可互 @）
+                  {translate('peerMentions（团队成员可互 @）')}
                 </Label>
               </div>
             )}
 
               </div>
             </SettingsSection>
-            <SettingsSection title="运行状态与房间信息" icon={Users} expanded={expanded.has('status')} onToggle={() => toggle('status')}>
+            <SettingsSection title={translate('运行状态与房间信息')} icon={Users} expanded={expanded.has('status')} onToggle={() => toggle('status')}>
             <div className="mb-2"><TeamAssistantButton team={team} /></div>
             <div className="space-y-1 rounded-md bg-muted/20 p-2">
-              <SummaryRow label="阶段">
+              <SummaryRow label={translate('阶段')}>
                 <span className="flex items-center gap-1.5">
                   <StatusDot phase={team.phase} />
                   <PhaseBadge kind="team" phase={team.phase} />
@@ -427,10 +430,10 @@ export function TeamSettingsPanel({
               </SummaryRow>
               <SummaryRow label="Workers">
                 <span>
-                  {team.readyWorkers}/{team.totalWorkers} 就绪
+                  {team.readyWorkers}/{team.totalWorkers} {translate('就绪')}
                 </span>
               </SummaryRow>
-              <SummaryRow label="团队房间">
+              <SummaryRow label={translate('团队房间')}>
                 {team.teamRoomID ? (
                   <span className="flex min-w-0 items-center gap-1">
                     <span className="truncate font-mono">{team.teamRoomID}</span>
@@ -440,7 +443,7 @@ export function TeamSettingsPanel({
                   '-'
                 )}
               </SummaryRow>
-              <SummaryRow label="健康度">
+              <SummaryRow label={translate('健康度')}>
                 <span className="flex flex-wrap items-center gap-1.5">
                   <Badge
                     variant={analytics.trend === 'critical' ? 'destructive' : analytics.trend === 'healthy' ? 'secondary' : 'outline'}
@@ -449,7 +452,7 @@ export function TeamSettingsPanel({
                     {analytics.label}
                   </Badge>
                   <span className="text-muted-foreground">
-                    就绪率 {analytics.readinessPct}% · 成员健康 {analytics.healthScore}
+                    {translate('就绪率')} {analytics.readinessPct}{translate('% · 成员健康')} {analytics.healthScore}
                   </span>
                 </span>
               </SummaryRow>
@@ -458,7 +461,7 @@ export function TeamSettingsPanel({
 
             </SettingsSection>
         <SettingsSection
-          title="危险区"
+          title={translate('危险区')}
           icon={AlertTriangle}
           expanded={expanded.has('danger')}
           onToggle={() => toggle('danger')}
@@ -473,15 +476,15 @@ export function TeamSettingsPanel({
                   onClick={() => setDeleteOpen(true)}
                 >
                   <Trash2 className="size-3.5" aria-hidden="true" />
-                  删除团队
+                  {translate('删除团队')}
                 </Button>
                 <p className="text-xs text-muted-foreground">
-                  删除团队配置并解除成员 Agent 的团队归属。
+                  {translate('删除团队配置并解除成员 Agent 的团队归属。')}
                 </p>
               </>
             ) : (
               <p className="text-xs text-muted-foreground">
-                删除团队需要管理员（L1）权限。
+                {translate('删除团队需要管理员（L1）权限。')}
               </p>
             )}
           </div>
@@ -489,15 +492,15 @@ export function TeamSettingsPanel({
           </TabsContent>
 
           {visitedTabs.has('users') && <TabsContent value="users" forceMount hidden={tab !== 'users'} className="m-0 space-y-4">
-            <div><h3 className="text-sm font-medium">成员管理</h3><p className="mt-1 text-xs text-muted-foreground">设置团队管理员，添加成员并调整角色。</p></div>
-            {userLevel >= 3 ? <TeamUsersPanel team={team} onChanged={onChanged} /> : <p className="text-sm text-muted-foreground">需要管理员权限才能编辑团队成员。</p>}
+            <div><h3 className="text-sm font-medium">{translate('成员管理')}</h3><p className="mt-1 text-xs text-muted-foreground">{translate('设置团队管理员，添加成员并调整角色。')}</p></div>
+            {userLevel >= 3 ? <TeamUsersPanel team={team} onChanged={onChanged} /> : <p className="text-sm text-muted-foreground">{translate('需要管理员权限才能编辑团队成员。')}</p>}
           </TabsContent>}
 
           {visitedTabs.has('agents') && <TabsContent value="agents" forceMount hidden={tab !== 'agents'} className="m-0 space-y-5">
-            <div><h3 className="text-sm font-medium">Agent 管理</h3><p className="mt-1 text-xs text-muted-foreground">查看 Leader 和 Worker，添加或移除 Agent，并调整模型。</p></div>
+            <div><h3 className="text-sm font-medium">{translate('Agent 管理')}</h3><p className="mt-1 text-xs text-muted-foreground">{translate('查看 Leader 和 Worker，添加或移除 Agent，并调整模型。')}</p></div>
             <TeamMembersPanel team={team} workers={workers} modelOptions={modelOptions} sessionIssue={sessionIssue} onChanged={onChanged} />
         <SettingsSection
-          title="团队技能"
+          title={translate('团队技能')}
           icon={Puzzle}
           expanded={expanded.has('skills')}
           onToggle={() => toggle('skills')}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 
@@ -23,6 +24,7 @@ export function Graph3DToolbar({
   onFit: () => void;
   onExit3D: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
       <Button
@@ -31,7 +33,7 @@ export function Graph3DToolbar({
         className="h-7 w-7 p-0 text-xs"
         onClick={onZoomIn}
         disabled={!ready}
-        aria-label="放大"
+        aria-label={translate('放大')}
       >
         ＋
       </Button>
@@ -41,7 +43,7 @@ export function Graph3DToolbar({
         className="h-7 w-7 p-0 text-xs"
         onClick={onZoomOut}
         disabled={!ready}
-        aria-label="缩小"
+        aria-label={translate('缩小')}
       >
         －
       </Button>
@@ -52,7 +54,7 @@ export function Graph3DToolbar({
         onClick={onFit}
         disabled={!ready}
       >
-        适配视图
+        {translate('适配视图')}
       </Button>
       <Switch
         id="graph3d-rotate"
@@ -64,14 +66,14 @@ export function Graph3DToolbar({
         htmlFor="graph3d-rotate"
         className="cursor-pointer select-none text-xs text-muted-foreground"
       >
-        自动旋转
+        {translate('自动旋转')}
       </label>
       <span className="flex-1" />
       <span title={ENGINE_CREDIT} className="text-xs text-muted-foreground">
-        引擎：{ENGINE_CREDIT}
+        {translate('引擎：')}{ENGINE_CREDIT}
       </span>
       <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={onExit3D}>
-        回到 2D
+        {translate('回到 2D')}
       </Button>
     </div>
   );

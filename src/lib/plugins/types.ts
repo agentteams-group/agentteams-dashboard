@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import type { ComponentType } from 'react';
 
 /**
@@ -22,11 +23,11 @@ export const EXTENSION_POINTS = [
 export type ExtensionPointId = (typeof EXTENSION_POINTS)[number];
 
 export const EXTENSION_POINT_LABELS: Record<ExtensionPointId, string> = {
-  'sidebar-menu': '侧边栏菜单',
-  route: '独立页面',
-  'dashboard-widget': '仪表盘组件',
-  'detail-panel': '详情面板区块',
-  toolbar: '工具栏按钮',
+  get 'sidebar-menu'() { return tr('侧边栏菜单'); },
+  get route() { return tr('独立页面'); },
+  get 'dashboard-widget'() { return tr('仪表盘组件'); },
+  get 'detail-panel'() { return tr('详情面板区块'); },
+  get toolbar() { return tr('工具栏按钮'); },
 };
 
 // ────────────────────────────────────────────

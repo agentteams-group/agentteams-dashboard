@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useEffect, useSyncExternalStore } from 'react';
 
 /**
@@ -22,10 +23,10 @@ const STORAGE_KEY = 'agentteams:intervention-timeout-ms';
 
 /** 可选项；不做自由输入，避免把待办折叠阈值配成一个没人看得懂的数。 */
 export const INTERVENTION_TIMEOUT_PRESETS = [
-  { label: '10 分钟', ms: 10 * 60 * 1000 },
-  { label: '30 分钟', ms: 30 * 60 * 1000 },
-  { label: '1 小时', ms: 60 * 60 * 1000 },
-  { label: '4 小时', ms: 4 * 60 * 60 * 1000 },
+  { get label() { return tr('10 分钟'); }, ms: 10 * 60 * 1000 },
+  { get label() { return tr('30 分钟'); }, ms: 30 * 60 * 1000 },
+  { get label() { return tr('1 小时'); }, ms: 60 * 60 * 1000 },
+  { get label() { return tr('4 小时'); }, ms: 4 * 60 * 60 * 1000 },
 ] as const;
 
 export const INTERVENTION_TIMEOUT_STORAGE_KEY = STORAGE_KEY;
@@ -113,7 +114,7 @@ export function useInterventionTimeoutMs(): number {
 export function formatInterventionTimeout(ms: number): string {
   const match = INTERVENTION_TIMEOUT_PRESETS.find((p) => p.ms === ms);
   if (match) return match.label;
-  return ms >= 60 * 60 * 1000 ? `${Math.round(ms / (60 * 60 * 1000))} 小时` : `${Math.round(ms / 60_000)} 分钟`;
+  return ms >= 60 * 60 * 1000 ? tr('{1} 小时', { 1: String(Math.round(ms / (60 * 60 * 1000))) }) : tr('{1} 分钟', { 1: String(Math.round(ms / 60_000)) });
 }
 
 /**

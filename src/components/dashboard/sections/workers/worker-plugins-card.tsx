@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -8,6 +9,7 @@ import { ApiError } from '@/lib/api-error';
 
 /** Worker 插件只读表（版本 / 启用状态；不提供安装入口）。 */
 export function WorkerPluginsCard({ workerName }: { workerName: string }) {
+  const { t: translate } = useDashboardLocale();
   const [state, setState] = useState<'loading' | 'ready' | 'unsupported' | 'error'>('loading');
   const [plugins, setPlugins] = useState<PluginMetadataEntry[]>([]);
 
@@ -34,7 +36,7 @@ export function WorkerPluginsCard({ workerName }: { workerName: string }) {
     return (
       <div className="flex items-center gap-2 p-2.5 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        插件信息加载中…
+        {translate('插件信息加载中…')}
       </div>
     );
   }
@@ -42,7 +44,7 @@ export function WorkerPluginsCard({ workerName }: { workerName: string }) {
   if (state === 'unsupported') {
     return (
       <p className="rounded-lg border border-dashed p-2.5 text-xs text-muted-foreground">
-        该 Worker 未提供插件信息。
+        {translate('该 Worker 未提供插件信息。')}
       </p>
     );
   }
@@ -50,13 +52,13 @@ export function WorkerPluginsCard({ workerName }: { workerName: string }) {
   if (state === 'error') {
     return (
       <p className="p-2.5 text-xs text-muted-foreground">
-        插件信息读取失败，稍后重试。
+        {translate('插件信息读取失败，稍后重试。')}
       </p>
     );
   }
 
   if (plugins.length === 0) {
-    return <p className="p-2.5 text-xs text-muted-foreground">未安装 Worker 插件。</p>;
+    return <p className="p-2.5 text-xs text-muted-foreground">{translate('未安装 Worker 插件。')}</p>;
   }
 
   return (
@@ -66,7 +68,7 @@ export function WorkerPluginsCard({ workerName }: { workerName: string }) {
           <span className="min-w-0 flex-1 truncate" title={plugin.description}>{plugin.name || plugin.id || '-'}</span>
           <span className="shrink-0 font-mono text-muted-foreground">{plugin.version || '-'}</span>
           <Badge variant={plugin.enabled ? 'secondary' : 'outline'} className="shrink-0 text-xs">
-            {plugin.enabled ? '已启用' : '未启用'}
+            {plugin.enabled ? translate('已启用') : translate('未启用')}
           </Badge>
         </li>
       ))}

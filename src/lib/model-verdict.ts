@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 /**
  * model 字段写前校验（对齐插件 G2 纪律，9/13 装验反馈「创建 worker 参考插件」）。
  *
@@ -34,17 +35,17 @@ export function validateModelValue(raw: string, candidates: string[]): ModelVerd
 /** 判定文案（与插件 modelVerdictText 同构，适配 alias 层措辞）。 */
 export function modelVerdictText(v: ModelVerdict, value: string, candidates: string[]): string {
   if (v.level === 'error') {
-    return '模型名不能是路径/URL 或含空格（如 /models——9/2 事故值）';
+    return tr('模型名不能是路径/URL 或含空格（如 /models——9/2 事故值）');
   }
   if (v.level === 'warn' && v.reason === 'list') {
     const list = `${candidates.slice(0, 8).join(', ')}${candidates.length > 8 ? '…' : ''}`;
-    return `未命中 alias 组（可用：${list}）——将按原样写入，需网关路由支持`;
+    return tr('未命中 alias 组（可用：{1}）——将按原样写入，需网关路由支持', { 1: String(list) });
   }
   if (v.level === 'warn' && v.reason === 'nocands') {
-    return 'alias 列表不可用：未校验，创建后须人工确认路由';
+    return tr('alias 列表不可用：未校验，创建后须人工确认路由');
   }
   if (!(value || '').trim()) {
-    return '留空 = 跟随集群默认';
+    return tr('留空 = 跟随集群默认');
   }
-  return '命中 alias 组';
+  return tr('命中 alias 组');
 }

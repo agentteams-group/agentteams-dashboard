@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useQueryClient } from '@tanstack/react-query';
 import { Activity, AlertTriangle, ChevronUp, CircleCheck, CircleX, Clock, Eye, Loader2, MessageSquareReply, RotateCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -29,89 +31,89 @@ export const TASK_STATUS_COLUMNS: Array<{
 }> = [
   {
     key: 'pending',
-    label: '待办',
-    description: '已交给团队 Leader，等待分析、拆分和派发',
+    get label() { return tr('待办'); },
+    get description() { return tr('已交给团队 Leader，等待分析、拆分和派发'); },
     color: 'text-muted-foreground bg-muted border-border',
     icon: Clock,
   },
   {
     key: 'assigned',
-    label: '已派发',
-    description: 'Leader 已拆分并派发给 Worker，等待接单',
+    get label() { return tr('已派发'); },
+    get description() { return tr('Leader 已拆分并派发给 Worker，等待接单'); },
     color: 'text-foreground bg-muted border-border',
     icon: ChevronUp,
   },
   {
     key: 'in_progress',
-    label: '进行中',
-    description: 'Worker 正在执行',
+    get label() { return tr('进行中'); },
+    get description() { return tr('Worker 正在执行'); },
     color: 'text-status-running bg-status-running/5 border-status-running/15',
     icon: Loader2,
   },
   {
     key: 'submitted',
-    label: '待验收',
-    description: '已提交结果，等待验收',
+    get label() { return tr('待验收'); },
+    get description() { return tr('已提交结果，等待验收'); },
     color: 'text-status-waiting bg-status-waiting/5 border-status-waiting/15',
     icon: CircleCheck,
   },
   {
     key: 'completed',
-    label: '已完成',
-    description: 'Worker 报完成,Manager 已确认',
+    get label() { return tr('已完成'); },
+    get description() { return tr('Worker 报完成,Manager 已确认'); },
     color: 'text-status-done bg-status-done/5 border-status-done/15',
     icon: CircleCheck,
   },
   {
     key: 'revision',
-    label: '需修订',
-    description: 'Manager 验收未通过,打回重做',
+    get label() { return tr('需修订'); },
+    get description() { return tr('Manager 验收未通过,打回重做'); },
     color: 'text-status-waiting bg-status-waiting/5 border-status-waiting/15',
     icon: RotateCcw,
   },
   {
     key: 'failed',
-    label: '失败',
-    description: '执行失败,需要人工介入',
+    get label() { return tr('失败'); },
+    get description() { return tr('执行失败,需要人工介入'); },
     color: 'text-status-failed bg-status-failed/5 border-status-failed/15',
     icon: CircleX,
   },
   {
     key: 'blocked',
-    label: '阻塞',
-    description: '等待依赖项完成或外部解锁',
+    get label() { return tr('阻塞'); },
+    get description() { return tr('等待依赖项完成或外部解锁'); },
     color: 'text-status-waiting bg-status-waiting/5 border-status-waiting/15',
     icon: AlertTriangle,
   },
   {
     key: 'cancelled',
-    label: '已取消',
-    description: '任务已终止，不再执行',
+    get label() { return tr('已取消'); },
+    get description() { return tr('任务已终止，不再执行'); },
     color: 'text-muted-foreground bg-muted border-border',
     icon: CircleX,
   },
   {
     key: 'unknown',
-    label: '未知',
-    description: '状态未知',
+    get label() { return tr('未知'); },
+    get description() { return tr('状态未知'); },
     color: 'text-muted-foreground bg-muted border-border',
     icon: Eye,
   },
 ];
 
 export const PROJECT_STATUS_LABEL: Record<ProjectStatus, string> = {
-  planning: '规划中',
-  active: '进行中',
-  paused: '已暂停',
-  completed: '已完成',
-  unknown: '未知',
+  get planning() { return tr('规划中'); },
+  get active() { return tr('进行中'); },
+  get paused() { return tr('已暂停'); },
+  get completed() { return tr('已完成'); },
+  get unknown() { return tr('未知'); },
 };
 
 const OUTCOME_LABEL: Record<NonNullable<BoardTask['outcome']>, string> = {
-  SUCCESS: '成功',
-  SUCCESS_WITH_NOTES: '成功 (附注)',
-  REVISION_NEEDED: '需修订',
-  BLOCKED: '阻塞',
+  get SUCCESS() { return tr('成功'); },
+  get SUCCESS_WITH_NOTES() { return tr('成功 (附注)'); },
+  get REVISION_NEEDED() { return tr('需修订'); },
+  get BLOCKED() { return tr('阻塞'); },
 };
 
 export const DAG_NODE_FILL: Record<string, DagNodeColor> = {
@@ -127,9 +129,10 @@ export const DAG_NODE_FILL: Record<string, DagNodeColor> = {
 };
 
 export function StatusBadge({ status, progress }: { status: TaskStatus; progress?: { total: number; completed: number } }) {
+  const { t } = useDashboardLocale();
   const cfg = TASK_STATUS_COLUMNS.find((c) => c.key === status);
   if (!cfg) {
-    return <Badge variant="outline" className="text-xs">未知</Badge>;
+    return <Badge variant="outline" className="text-xs">{t('未知')}</Badge>;
   }
   const reviewing = awaitsLeaderReview(status, progress);
   const Icon = reviewing ? Eye : cfg.icon;
@@ -137,26 +140,28 @@ export function StatusBadge({ status, progress }: { status: TaskStatus; progress
   return (
     <Badge variant="outline" className="text-xs gap-1.5" style={{ color: presentation.color, borderColor: `color-mix(in srgb, ${presentation.color} 25%, transparent)`, backgroundColor: `color-mix(in srgb, ${presentation.color} 9%, transparent)` }}>
       <Icon className={`h-3 w-3 ${status === 'in_progress' && !reviewing ? 'motion-safe:animate-spin' : ''}`} />
-      {presentation.label}
+      {t(presentation.label)}
     </Badge>
   );
 }
 
 export function OutcomeBadge({ outcome }: { outcome: BoardTask['outcome'] }) {
+  const { t } = useDashboardLocale();
   if (!outcome) return null;
   return (
     <Badge className={`text-xs border ${OUTCOME_COLOR[outcome]}`}>
-      {OUTCOME_LABEL[outcome]}
+      {t(OUTCOME_LABEL[outcome])}
     </Badge>
   );
 }
 
 export function TaskTraceLink({ task, teamId = task.teamId }: { task: BoardTask; teamId?: string }) {
+  const { t: translate } = useDashboardLocale();
   if (task.kind === 'project-summary') return null;
   const query = new URLSearchParams({ task: task.parentTaskId || task.runId });
   if (teamId) query.set('team', teamId);
   return <Button asChild variant="ghost" size="icon" className="size-8 text-muted-foreground">
-    <a href={`#console/governance/tracing?${query}`} aria-label="查看任务 Trace" title="查看任务 Trace"
+    <a href={`#console/governance/tracing?${query}`} aria-label={translate('查看任务 Trace')} title={translate('查看任务 Trace')}
       onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
       <Activity className="size-3.5" aria-hidden="true" />
     </a>
@@ -164,6 +169,7 @@ export function TaskTraceLink({ task, teamId = task.teamId }: { task: BoardTask;
 }
 
 export function TaskRoomActions({ task, tasks = [], compact = false }: { task: BoardTask; tasks?: BoardTask[]; compact?: boolean }) {
+  const { t } = useDashboardLocale();
   const queryClient = useQueryClient();
   const children = subtasksOf(task, tasks);
   const projectSummary = task.kind === 'project-summary';
@@ -178,7 +184,7 @@ export function TaskRoomActions({ task, tasks = [], compact = false }: { task: B
   ].filter(item => item.executionRoomId || item.status !== 'pending');
 
   return <TaskCollaborationActions task={task} tasks={tasks} compact={compact}>
-      {task.roomId && <Button variant="ghost" size={compact ? 'icon' : 'sm'} className={compact ? 'size-8 text-muted-foreground' : 'text-xs text-muted-foreground'} aria-label="查看来源会话" title="查看来源会话" onKeyDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); openChatRoom(task.roomId); }}><MessageSquareReply className="size-3.5" />{!compact && '查看来源会话'}</Button>}
+      {task.roomId && <Button variant="ghost" size={compact ? 'icon' : 'sm'} className={compact ? 'size-8 text-muted-foreground' : 'text-xs text-muted-foreground'} aria-label={t('查看来源会话')} title={t('查看来源会话')} onKeyDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); openChatRoom(task.roomId); }}><MessageSquareReply className="size-3.5" />{!compact && t('查看来源会话')}</Button>}
       {compact && <TaskTraceLink task={task} />}
       {cancelTarget && <TaskCancelAction key={task.runId} title={task.title} target={cancelTarget} compact={compact} projectSummary={projectSummary} />}
       {executionTasks.length > 0 && <TaskArchiveAction title={task.title} active={task.status === 'in_progress' || children.some(child => child.status === 'in_progress')} resolveRooms={async () => {
@@ -239,6 +245,7 @@ export function taskSummaryText(value?: string) {
 }
 
 export function SubtaskProgress({ task, tasks }: { task: BoardTask; tasks: BoardTask[] }) {
+  const { t } = useDashboardLocale();
   const progress = subtaskProgress(task, tasks);
-  return progress.total > 0 ? <div aria-label="子任务进度" className="space-y-1.5 text-xs text-muted-foreground"><p>子任务 {progress.completed}/{progress.total} 已完成 <span className="float-right tabular-nums">{progress.percent}%</span></p><Progress value={progress.percent} aria-label="子任务完成百分比" aria-valuenow={progress.percent} className={`h-1.5 bg-muted ${progress.completed === progress.total ? '[&_[data-slot=progress-indicator]]:bg-status-done' : '[&_[data-slot=progress-indicator]]:bg-status-running'}`} /></div> : null;
+  return progress.total > 0 ? <div aria-label={t('子任务进度')} className="space-y-1.5 text-xs text-muted-foreground"><p>{t('子任务 {completed}/{total} 已完成', progress)}{' '} <span className="float-right tabular-nums">{progress.percent}%</span></p><Progress value={progress.percent} aria-label={t('子任务完成百分比')} aria-valuenow={progress.percent} className={`h-1.5 bg-muted ${progress.completed === progress.total ? '[&_[data-slot=progress-indicator]]:bg-status-done' : '[&_[data-slot=progress-indicator]]:bg-status-running'}`} /></div> : null;
 }

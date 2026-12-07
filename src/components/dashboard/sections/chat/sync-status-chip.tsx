@@ -1,14 +1,15 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useEffect, useState } from 'react';
 import { useSyncDiagnostics, syncStatusOf } from '@/lib/matrix-sync-buffer';
 
 function agoLabel(ts: number, now: number): string {
   if (!ts) return '—';
   const s = Math.max(0, Math.round((now - ts) / 1000));
-  if (s < 60) return `${s}s 前`;
-  if (s < 3600) return `${Math.floor(s / 60)}min 前`;
-  return `${Math.floor(s / 3600)}h 前`;
+  if (s < 60) return tr('{1}s 前', { 1: String(s) });
+  if (s < 3600) return tr('{1}min 前', { 1: String(Math.floor(s / 60)) });
+  return tr('{1}h 前', { 1: String(Math.floor(s / 3600)) });
 }
 
 /**
@@ -44,12 +45,12 @@ export function SyncStatusChip() {
           ? 'bg-red-500'
           : 'bg-muted-foreground/40';
   const label =
-    status === 'live' ? '实时' : status === 'stale' ? '延迟' : status === 'error' ? '断开' : '连接中';
+    status === 'live' ? tr('实时') : status === 'stale' ? tr('延迟') : status === 'error' ? tr('断开') : tr('连接中');
 
   const title = [
-    `最后同步：${agoLabel(d.lastSyncAt, now)}`,
-    `最后事件：${agoLabel(d.lastEventTs, now)}`,
-    d.error ? `错误：${d.error}（连续 ${d.failCount} 次）` : '错误：无',
+    tr('最后同步：{1}', { 1: String(agoLabel(d.lastSyncAt, now)) }),
+    tr('最后事件：{1}', { 1: String(agoLabel(d.lastEventTs, now)) }),
+    d.error ? tr('错误：{1}（连续 {2} 次）', { 1: String(d.error), 2: String(d.failCount) }) : tr('错误：无'),
   ].join('\n');
 
   return (

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { UserCheck } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -9,6 +10,7 @@ import { CopyButton } from '@/components/dashboard/copy-button';
 import { getAvatarColor } from './format';
 
 export function HumanPanel() {
+  const { t: translate } = useDashboardLocale();
   const { data: humans, isLoading } = useHumans();
 
   return (
@@ -58,7 +60,7 @@ export function HumanPanel() {
                 {human.rooms && human.rooms.length > 0 && (
                   <div className="mt-2">
                     <p className="text-xs text-muted-foreground mb-1">
-                      所在房间 ({human.rooms.length})
+                      {translate('所在房间 (')}{human.rooms.length})
                     </p>
                     <div className="flex flex-wrap gap-1">
                       {human.rooms.slice(0, 2).map((roomId) => (
@@ -82,7 +84,7 @@ export function HumanPanel() {
         <Card className="glass-card">
           <CardContent className="p-6 text-center">
             <UserCheck className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-            <p className="text-xs text-muted-foreground">暂无人类用户</p>
+            <p className="text-xs text-muted-foreground">{translate('暂无人类用户')}</p>
           </CardContent>
         </Card>
       )}

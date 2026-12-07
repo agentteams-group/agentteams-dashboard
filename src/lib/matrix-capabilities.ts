@@ -15,6 +15,7 @@
  * 其余四项在本仓里是代码事实，不需要探测，也不假装探测过。
  */
 
+import { tr } from '@/lib/tr';
 import type { StatusToken } from '@/lib/status-tokens';
 
 /** 一项能力的支持状态。`server-dependent` 只用于检索这种确实要看服务端的项。 */
@@ -35,9 +36,9 @@ export const MATRIX_CAPABILITY_PRESENTATION: Record<
   MatrixCapabilityState,
   { token: StatusToken; label: string }
 > = {
-  'supported': { token: 'done', label: '支持' },
-  'not-supported': { token: 'blocked', label: '本控制台不支持' },
-  'server-dependent': { token: 'waiting', label: '取决于服务端' },
+  'supported': { token: 'done', get label() { return tr('支持'); } },
+  'not-supported': { token: 'blocked', get label() { return tr('本控制台不支持'); } },
+  'server-dependent': { token: 'waiting', get label() { return tr('取决于服务端'); } },
 };
 
 /**
@@ -73,10 +74,10 @@ export function resetSearchProbeForTests(): void {
 /** 探测时刻的短文案；交出去而不是在清单里拼死，方便测试与本地化。 */
 export function probeTimeText(at: number, now: number): string {
   const seconds = Math.max(0, Math.round((now - at) / 1000));
-  if (seconds < 60) return '刚刚';
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} 分钟前`;
-  if (seconds < 86_400) return `${Math.floor(seconds / 3600)} 小时前`;
-  return `${Math.floor(seconds / 86_400)} 天前`;
+  if (seconds < 60) return tr('刚刚');
+  if (seconds < 3600) return tr('{1} 分钟前', { 1: String(Math.floor(seconds / 60)) });
+  if (seconds < 86_400) return tr('{1} 小时前', { 1: String(Math.floor(seconds / 3600)) });
+  return tr('{1} 天前', { 1: String(Math.floor(seconds / 86_400)) });
 }
 
 const SEARCH_UNAVAILABLE_DETAIL =
@@ -94,12 +95,12 @@ export function listMatrixCapabilities(now: number = Date.now()): MatrixCapabili
   const probe = getSearchProbe();
   const searchRow: MatrixCapabilityRow = {
     key: 'search',
-    label: '内容检索（search）',
+    label: tr('内容检索（search）'),
     state: probe ? (probe.unsupported ? 'not-supported' : 'supported') : 'server-dependent',
     detail: probe
       ? probe.unsupported
-        ? `已实测：这个 homeserver 没有可用的全文检索${probe.reason ? `——${probe.reason}` : ''}。检索退回当前会话已加载的消息。`
-        : '已实测：服务端全文检索可用，能搜到历史消息。'
+        ? tr('已实测：这个 homeserver 没有可用的全文检索{1}。检索退回当前会话已加载的消息。', { 1: String(probe.reason ? `——${probe.reason}` : '') })
+        : tr('已实测：服务端全文检索可用，能搜到历史消息。')
       : SEARCH_UNAVAILABLE_DETAIL,
     ...(probe ? { probe: { unsupported: probe.unsupported, ...(probe.reason ? { reason: probe.reason } : {}), atText: probeTimeText(probe.at, now) } } : {}),
   };
@@ -107,32 +108,32 @@ export function listMatrixCapabilities(now: number = Date.now()): MatrixCapabili
   return [
     {
       key: 'threads',
-      label: '话题回复（threads）',
+      label: tr('话题回复（threads）'),
       state: 'supported',
       detail:
-        '回复会挂到原消息上（m.thread），右侧话题面板展开；运行时发来的 thread 子消息同样读得到。',
+        tr('回复会挂到原消息上（m.thread），右侧话题面板展开；运行时发来的 thread 子消息同样读得到。'),
     },
     {
       key: 'reactions',
-      label: '表情回应（reactions）',
+      label: tr('表情回应（reactions）'),
       state: 'not-supported',
       detail:
-        '本控制台没有收发 m.reaction 的入口：既不能给消息加表情，别处加的表情也不会出现在这里。这是控制台的实现缺口，不是 homeserver 的限制。',
+        tr('本控制台没有收发 m.reaction 的入口：既不能给消息加表情，别处加的表情也不会出现在这里。这是控制台的实现缺口，不是 homeserver 的限制。'),
     },
     searchRow,
     {
       key: 'encryption',
-      label: '加密房间（E2EE）',
+      label: tr('加密房间（E2EE）'),
       state: 'not-supported',
       detail:
-        '本控制台不提供也不承诺端到端加密：消息经服务端代理明文转发，也不解密。不要在需要长期留存的协作房间开启加密——加密消息在这里读不出来。信任边界见 docs/trust-boundary.md。',
+        tr('本控制台不提供也不承诺端到端加密：消息经服务端代理明文转发，也不解密。不要在需要长期留存的协作房间开启加密——加密消息在这里读不出来。信任边界见 docs/trust-boundary.md。'),
     },
     {
       key: 'push',
-      label: '离线推送（push）',
+      label: tr('离线推送（push）'),
       state: 'not-supported',
       detail:
-        '本控制台不注册 Matrix pusher，也没有 push gateway：页面开着时靠 /sync 长连接收到新消息，关掉页面后不会推送到手机。通知中心只汇总控制台运行期间观察到的待办。',
+        tr('本控制台不注册 Matrix pusher，也没有 push gateway：页面开着时靠 /sync 长连接收到新消息，关掉页面后不会推送到手机。通知中心只汇总控制台运行期间观察到的待办。'),
     },
   ];
 }

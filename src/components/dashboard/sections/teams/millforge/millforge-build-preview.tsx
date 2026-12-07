@@ -4,6 +4,8 @@
 // 全文）+ fragments/spawn-specs 清单 + provenance（SOUL 头注释解析）。
 // 数据 = POST /millforge/compile 响应（SOUL 全文仅在编译响应内）。
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { CheckCircle2, Copy, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
@@ -13,15 +15,16 @@ import type { MillforgeBuildResult } from '@/lib/agentteams-api';
 function copyText(text: string) {
   try {
     void navigator.clipboard?.writeText(text).then(
-      () => toast.success('已复制'),
-      () => toast.info('复制失败，请手动选择'),
+      () => toast.success(tr('已复制')),
+      () => toast.info(tr('复制失败，请手动选择')),
     );
   } catch {
-    toast.info('复制失败，请手动选择');
+    toast.info(tr('复制失败，请手动选择'));
   }
 }
 
 export function MillforgeBuildPreview({ build }: { build: MillforgeBuildResult }) {
+  const { t: translate } = useDashboardLocale();
   const hasProvenance = Object.keys(build.provenance || {}).length > 0;
 
   return (
@@ -39,26 +42,26 @@ export function MillforgeBuildPreview({ build }: { build: MillforgeBuildResult }
           <TabsContent key={role.role} value={role.role} className="space-y-2 pt-2">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className={role.budget_ok ? 'font-bold' : 'font-bold text-destructive'}>
-                {role.lines} / {role.budget} 行
+                {role.lines} / {role.budget} {translate('行')}
               </span>
               {role.budget_ok ? (
                 <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="size-3" aria-hidden="true" />
-                  预算内
+                  {translate('预算内')}
                 </span>
               ) : (
                 <span
                   className="inline-flex items-center gap-1 text-destructive"
-                  title="超支：行数超出预算（须回模板层减片段或提预算走人审，否则不可注入）"
+                  title={translate('超支：行数超出预算（须回模板层减片段或提预算走人审，否则不可注入）')}
                 >
                   <XCircle className="size-3" aria-hidden="true" />
-                  超支
+                  {translate('超支')}
                 </span>
               )}
               <button
                 type="button"
                 className="inline-flex items-center gap-1 font-mono text-muted-foreground hover:text-foreground"
-                title="点击复制完整 sha256"
+                title={translate('点击复制完整 sha256')}
                 onClick={() => copyText(role.soul_sha256)}
               >
                 <Copy className="size-3" aria-hidden="true" />
@@ -83,7 +86,7 @@ export function MillforgeBuildPreview({ build }: { build: MillforgeBuildResult }
 
       <div className="space-y-1">
         <p className="text-xs font-semibold text-muted-foreground">
-          fragments 清单（{build.fragments.length}）
+          {translate('fragments 清单（')}{build.fragments.length}）
         </p>
         {build.fragments.length > 0 ? (
           <div className="flex flex-wrap gap-1">
@@ -94,10 +97,10 @@ export function MillforgeBuildPreview({ build }: { build: MillforgeBuildResult }
             ))}
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">（无）</p>
+          <p className="text-xs text-muted-foreground">{translate('（无）')}</p>
         )}
         <p className="text-xs font-semibold text-muted-foreground">
-          spawn-specs 清单（{build.spawn_specs.length}）
+          {translate('spawn-specs 清单（')}{build.spawn_specs.length}）
         </p>
         {build.spawn_specs.length > 0 ? (
           <div className="flex flex-wrap gap-1">
@@ -108,7 +111,7 @@ export function MillforgeBuildPreview({ build }: { build: MillforgeBuildResult }
             ))}
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">（无）</p>
+          <p className="text-xs text-muted-foreground">{translate('（无）')}</p>
         )}
       </div>
     </div>

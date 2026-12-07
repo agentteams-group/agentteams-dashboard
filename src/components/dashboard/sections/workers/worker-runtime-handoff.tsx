@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { v4 as uuid } from 'uuid';
 import { Button } from '@/components/ui/button';
@@ -24,20 +26,20 @@ interface Snapshot {
 }
 
 const phases: Record<string, string> = {
-  preflight: '预检中', draining: '停止领取新工作', checkpointed: '已保存检查点',
-  stopping: '正在停止旧实例', stopped: '已确认旧实例停止', creating: '正在创建目标实例',
-  recovering: '等待新实例就绪', completed: '运行时已切换',
+  get preflight() { return tr('预检中'); }, get draining() { return tr('停止领取新工作'); }, get checkpointed() { return tr('已保存检查点'); },
+  get stopping() { return tr('正在停止旧实例'); }, get stopped() { return tr('已确认旧实例停止'); }, get creating() { return tr('正在创建目标实例'); },
+  get recovering() { return tr('等待新实例就绪'); }, get completed() { return tr('运行时已切换'); },
 };
 
 async function readSnapshot(response: Response): Promise<Snapshot> {
   if (!response.ok) {
-    if (response.status === 404 || response.status === 405) throw new Error('当前 Controller 未提供此 Worker 的运行时交接。');
-    if (response.status === 403) throw new Error('当前账号无权操作此 Worker 的运行时交接。');
-    throw new Error(await extractErrorDetail(response, `交接请求失败（HTTP ${response.status}）`));
+    if (response.status === 404 || response.status === 405) throw new Error(tr('当前 Controller 未提供此 Worker 的运行时交接。'));
+    if (response.status === 403) throw new Error(tr('当前账号无权操作此 Worker 的运行时交接。'));
+    throw new Error(await extractErrorDetail(response, tr('交接请求失败（HTTP {1}）', { 1: String(response.status) })));
   }
   const state = await response.json();
   if (state?.kind !== 'WorkerRuntimeState' || state.schema_version !== 1) {
-    throw new Error('Controller 未返回支持的运行时交接状态。');
+    throw new Error(tr('Controller 未返回支持的运行时交接状态。'));
   }
   return { active_start: state.active_start, handoff: state.handoff,
     target_failure: state.target_failure, etag: response.headers.get('ETag') };
@@ -52,6 +54,7 @@ export function WorkerRuntimeHandoff({ name, runtime, ref }: {
   runtime: string;
   ref?: Ref<WorkerRuntimeHandoffHandle>;
 }) {
+  const { t: translate } = useDashboardLocale();
   const url = apiUrl(`/api/agentteams/workers/${encodeURIComponent(name)}/runtime-handoff`);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [selected, setSelected] = useState('');
@@ -74,7 +77,7 @@ export function WorkerRuntimeHandoff({ name, runtime, ref }: {
         if (state.handoff?.id === request.current?.id) setWriteError('');
         if (state.handoff && state.handoff.phase !== 'completed') timer = setTimeout(read, 2000);
       } catch (error) {
-        if (!abort.signal.aborted) setReadError(error instanceof Error ? error.message : '读取交接状态失败');
+        if (!abort.signal.aborted) setReadError(error instanceof Error ? error.message : tr('读取交接状态失败'));
       }
     }
     void read();
@@ -106,7 +109,7 @@ export function WorkerRuntimeHandoff({ name, runtime, ref }: {
       setSnapshot(state);
       return true;
     } catch (error) {
-      setWriteError(error instanceof Error ? error.message : '提交交接失败');
+      setWriteError(error instanceof Error ? error.message : tr('提交交接失败'));
       return false;
     } finally {
       setPosting(false);
@@ -120,25 +123,25 @@ export function WorkerRuntimeHandoff({ name, runtime, ref }: {
 
   return (
     <div className="space-y-2">
-      <Label htmlFor={`handoff-${name}`}>运行时</Label>
-      <p className="text-xs text-muted-foreground">当前运行时为 {current ? runtimeLabel(current) : '未指定'}</p>
+      <Label htmlFor={`handoff-${name}`}>{translate('运行时')}</Label>
+      <p className="text-xs text-muted-foreground">{translate('当前运行时为')} {current ? runtimeLabel(current) : translate('未指定')}</p>
       <Select value={target} disabled={disabled} onValueChange={(value) => { if (!disabled) setSelected(value); }}>
-        <SelectTrigger id={`handoff-${name}`} className="w-full"><SelectValue placeholder="选择目标运行时" /></SelectTrigger>
+        <SelectTrigger id={`handoff-${name}`} className="w-full"><SelectValue placeholder={translate('选择目标运行时')} /></SelectTrigger>
         <SelectContent>
-          {unknown && <SelectItem value={current} disabled>{runtimeLabel(current)}（存量）</SelectItem>}
-          {CREATABLE_WORKER_RUNTIMES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+          {unknown && <SelectItem value={current} disabled>{runtimeLabel(current)}{translate('（存量）')}</SelectItem>}
+          {CREATABLE_WORKER_RUNTIMES.map((r) => <SelectItem key={r.value} value={r.value}>{translate(r.label)}</SelectItem>)}
         </SelectContent>
       </Select>
       {op && <p role="status" className="text-xs text-muted-foreground">
         {runtimeLabel(op.source.runtime)} → {runtimeLabel(op.target_runtime)} · {phases[op.phase] || op.phase}
-        <span className="block break-all">请求 {op.id}</span>
+        <span className="block break-all">{translate('请求')} {op.id}</span>
       </p>}
-      {snapshot?.target_failure && <p role="alert" className="text-xs text-destructive">目标实例启动异常。{snapshot.target_failure}</p>}
+      {snapshot?.target_failure && <p role="alert" className="text-xs text-destructive">{translate('目标实例启动异常。')}{snapshot.target_failure}</p>}
       {readError && <p role="alert" className="text-xs text-destructive">{readError}</p>}
       {writeError && <p role="alert" className="text-xs text-destructive">{writeError}</p>}
-      {readError && <Button type="button" size="sm" variant="outline" onClick={() => setRefresh((n) => n + 1)}>重新读取交接状态</Button>}
+      {readError && <Button type="button" size="sm" variant="outline" onClick={() => setRefresh((n) => n + 1)}>{translate('重新读取交接状态')}</Button>}
       {!busy && target && target !== current && <p className="text-xs text-muted-foreground">
-        保存后将停止当前实例，并切换为 {runtimeLabel(target)}。
+        {translate('保存后将停止当前实例，并切换为')} {runtimeLabel(target)}。
       </p>}
     </div>
   );

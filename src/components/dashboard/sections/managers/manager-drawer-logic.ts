@@ -1,6 +1,7 @@
 // Manager 详情抽屉的纯逻辑：私聊目标、草稿归一化、错误文案、保存回读判定。
 // 无 React 依赖，node 环境直测。
 
+import { tr } from '@/lib/tr';
 import { ApiError, formatErrorMessage } from '@/lib/api-error';
 import type {
   ManagerConfigInfo,
@@ -16,12 +17,12 @@ export interface ManagerDmTarget {
 
 export function managerVersionLabel(image: string, version?: string): string {
   const value = version || image;
-  if (!value) return '未标记版本';
+  if (!value) return tr('未标记版本');
   const digest = value.indexOf('@');
   if (digest >= 0) return value.slice(digest + 1, digest + 20);
   const tag = value.lastIndexOf(':');
   if (tag > value.lastIndexOf('/')) return value.slice(tag + 1);
-  return value.includes('/') ? '未标记版本' : value;
+  return value.includes('/') ? tr('未标记版本') : value;
 }
 
 /** 有 MXID 才可私聊（房间可选：有个人房间就直跳私聊，无则入口隐藏跳转）。 */
@@ -99,7 +100,7 @@ export function normalizeMcpDraft(rows: ManagerMcpServer[]): McpDraftNormalized 
   const incomplete = rows.some(
     (row) => (row.name.trim() !== '') !== (row.url.trim() !== ''),
   );
-  if (incomplete) return { error: '存在未完成行（name 与 url 必填）' };
+  if (incomplete) return { error: tr('存在未完成行（name 与 url 必填）') };
   const servers: ManagerMcpServer[] = [];
   for (const row of rows) {
     const name = row.name.trim();
@@ -129,10 +130,10 @@ export function normalizeEnvDraft(rows: EnvDraftRow[]): EnvDraftNormalized {
     const value = row.value;
     if (!key) {
       if (value.trim() === '') continue;
-      return { error: '存在未完成行（key 必填）' };
+      return { error: tr('存在未完成行（key 必填）') };
     }
     if (Object.prototype.hasOwnProperty.call(env, key)) {
-      return { error: `环境变量名重复：${key}` };
+      return { error: tr('环境变量名重复：{1}', { 1: String(key) }) };
     }
     env[key] = value;
   }
@@ -185,13 +186,13 @@ export function managerSpecReadable(manager: ManagerResponse | null | undefined)
 export function managerActionErrorText(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 403) {
-      return '无权限：Manager 配置需要 L1 管理员权限（Controller 管理员 token）';
+      return tr('无权限：Manager 配置需要 L1 管理员权限（Controller 管理员 token）');
     }
     if (err.status === 404) {
-      return 'Manager 不存在，或当前 Controller 不支持该操作（404）';
+      return tr('Manager 不存在，或当前 Controller 不支持该操作（404）');
     }
     if (err.status === 409) {
-      return '操作冲突（409）：Manager 正在调谐或已有并发修改，请稍后重试';
+      return tr('操作冲突（409）：Manager 正在调谐或已有并发修改，请稍后重试');
     }
   }
   return formatErrorMessage(err);

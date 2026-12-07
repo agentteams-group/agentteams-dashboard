@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -138,6 +140,7 @@ function HumanDrawerContent({
   onOpenChange: (_open: boolean) => void;
   onDeleted?: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const queryClient = useQueryClient();
   const deleteHuman = useDeleteHuman();
   const canManage = userLevel >= 3;
@@ -192,14 +195,14 @@ function HumanDrawerContent({
 
   const quota = quotaQuery.data;
   const quotaSubtitle = quotaQuery.isError
-    ? '配额读取失败（点开重试）'
+    ? tr('配额读取失败（点开重试）')
     : quotaQuery.isLoading
-      ? '读取中…'
+      ? tr('读取中…')
       : quota
         ? quota.quotaBytes !== null
-          ? `已用 ${formatQuotaValue(quota.usedBytes)} / 上限 ${formatQuotaValue(quota.quotaBytes)}`
-          : `无限制 · 已用 ${formatQuotaValue(quota.usedBytes)}`
-        : '未读取';
+          ? tr('已用 {1} / 上限 {2}', { 1: String(formatQuotaValue(quota.usedBytes)), 2: String(formatQuotaValue(quota.quotaBytes)) })
+          : tr('无限制 · 已用 {1}', { 1: String(formatQuotaValue(quota.usedBytes)) })
+        : tr('未读取');
 
   const refreshConfig = () => {
     void queryClient.invalidateQueries({ queryKey: ['agentteams-human-config', human.name] });
@@ -224,7 +227,7 @@ function HumanDrawerContent({
               <AccountAvatar kind="human" name={human.name} className="size-9" />
               <div className="min-w-0 flex-1">
                 <SheetTitle className="flex flex-wrap items-center gap-1.5 text-base">
-                  <span>编辑人员</span>
+                  <span>{translate('编辑人员')}</span>
                   <Badge variant="outline" className={`text-xs ${PERMISSION_BADGE_CLASSES[level] || ''}`}>
                     {PERMISSION_LABELS[level] || `L${level}`}
                   </Badge>
@@ -233,20 +236,20 @@ function HumanDrawerContent({
                   <span className="min-w-0 truncate font-medium text-foreground">{human.name}</span>
                   <StatusDot phase={human.phase} />
                   <PhaseBadge kind="human" phase={human.phase} />
-                  <span className="min-w-0 break-all font-mono">{human.matrixUserID || '无 Matrix 用户'}</span>
+                  <span className="min-w-0 break-all font-mono">{human.matrixUserID || translate('无 Matrix 用户')}</span>
                 </SheetDescription>
               </div>
             </div>
           </SheetHeader>
 
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden px-4 py-4">
-            <section className="space-y-1.5 rounded-lg border p-3" aria-label="基本信息">
-              <InfoRow label="显示名称">{human.displayName || '-'}</InfoRow>
-              <InfoRow label="邮箱">{human.email || '-'}</InfoRow>
-              <InfoRow label="备注">{human.note || '-'}</InfoRow>
-              <InfoRow label="房间">{human.rooms?.length ?? 0} 个</InfoRow>
+            <section className="space-y-1.5 rounded-lg border p-3" aria-label={translate('基本信息')}>
+              <InfoRow label={translate('显示名称')}>{human.displayName || '-'}</InfoRow>
+              <InfoRow label={translate('邮箱')}>{human.email || '-'}</InfoRow>
+              <InfoRow label={translate('备注')}>{human.note || '-'}</InfoRow>
+              <InfoRow label={translate('房间')}>{human.rooms?.length ?? 0} {translate('个')}</InfoRow>
               {human.initialPassword && (
-                <InfoRow label="初始密码">
+                <InfoRow label={translate('初始密码')}>
                   <span className="inline-flex min-w-0 items-center gap-1">
                     <span className="truncate font-mono">{human.initialPassword}</span>
                     <CopyButton text={human.initialPassword} />
@@ -257,21 +260,21 @@ function HumanDrawerContent({
 
             {!canManage && (
               <p role="status" className="rounded-md border border-status-waiting/30 bg-status-waiting/5 p-2 text-xs text-status-waiting">
-                只读（403）：配置人员需要 L1 管理员（Controller 管理员 token）。
+                {translate('只读（403）：配置人员需要 L1 管理员（Controller 管理员 token）。')}
               </p>
             )}
 
             <div className="space-y-2">
               <CardButton
                 icon={<Shield className="h-4 w-4" aria-hidden="true" />}
-                title="访问与权限"
-                subtitle={`L${level} · 团队 ${accessibleTeams.length} · Worker ${accessibleWorkers.length}`}
+                title={translate('访问与权限')}
+                subtitle={translate('L{1} · 团队 {2} · Worker {3}', { 1: String(level), 2: String(accessibleTeams.length), 3: String(accessibleWorkers.length) })}
                 disabled={!canManage}
                 onClick={() => setAccessOpen(true)}
               />
               <CardButton
                 icon={<HardDrive className="h-4 w-4" aria-hidden="true" />}
-                title="工作区容量配额"
+                title={translate('工作区容量配额')}
                 subtitle={quotaSubtitle}
                 onClick={() => {
                   if (quotaQuery.isError) void quotaQuery.refetch();
@@ -280,38 +283,38 @@ function HumanDrawerContent({
               />
               <CardButton
                 icon={<Brain className="h-4 w-4" aria-hidden="true" />}
-                title="模型授权"
+                title={translate('模型授权')}
                 subtitle={
                   configFailed
-                    ? '读取失败（点开重试）'
+                    ? translate('读取失败（点开重试）')
                     : configQuery.isLoading
-                      ? '读取中…'
+                      ? translate('读取中…')
                       : modelScopes.length
-                        ? `${modelScopes.length} 个作用域`
-                        : '未配置（fail-closed）'
+                        ? translate('{1} 个作用域', { 1: String(modelScopes.length) })
+                        : translate('未配置（fail-closed）')
                 }
                 disabled={!canManage}
                 onClick={() => openConfigDialog(() => setModelOpen(true))}
               />
               <CardButton
                 icon={<DoorOpen className="h-4 w-4" aria-hidden="true" />}
-                title="工作区访问"
+                title={translate('工作区访问')}
                 subtitle={
                   configFailed
-                    ? '读取失败（点开重试）'
+                    ? translate('读取失败（点开重试）')
                     : configQuery.isLoading
-                      ? '读取中…'
+                      ? translate('读取中…')
                       : grants || restrictions
-                        ? `授予 ${grants} 条 · 限制 ${restrictions} 条`
-                        : '未配置（继承默认）'
+                        ? translate('授予 {1} 条 · 限制 {2} 条', { 1: String(grants), 2: String(restrictions) })
+                        : translate('未配置（继承默认）')
                 }
                 disabled={!canManage}
                 onClick={() => openConfigDialog(() => setWorkspaceOpen(true))}
               />
             </div>
 
-            <section className="space-y-2 rounded-lg border border-destructive/30 p-3" aria-label="危险区">
-              <p className="text-xs font-semibold text-destructive">危险区</p>
+            <section className="space-y-2 rounded-lg border border-destructive/30 p-3" aria-label={translate('危险区')}>
+              <p className="text-xs font-semibold text-destructive">{translate('危险区')}</p>
               <Button
                 variant="outline"
                 className="min-h-11 w-full justify-start text-destructive hover:text-destructive"
@@ -319,10 +322,10 @@ function HumanDrawerContent({
                 onClick={() => setDeleteOpen(true)}
               >
                 <Trash2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                删除人员
+                {translate('删除人员')}
               </Button>
               <p className="text-xs text-muted-foreground">
-                删除 Human CR：Matrix 账号停用并离开全部房间；文件区保留。不可撤销。
+                {translate('删除 Human CR：Matrix 账号停用并离开全部房间；文件区保留。不可撤销。')}
               </p>
             </section>
           </div>

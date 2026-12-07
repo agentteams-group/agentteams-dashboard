@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Bot, Eye, UserPlus } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Card, CardContent } from '@/components/ui/card';
@@ -44,6 +46,7 @@ export function TeamCard({
   isAddWorkerOpen: boolean;
   isDeleting: boolean;
 }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -61,7 +64,7 @@ export function TeamCard({
                 type="button"
                 className="font-medium truncate text-left hover:underline"
                 onClick={() => onView(team)}
-                title="打开团队设置"
+                title={translate('打开团队设置')}
               >
                 {team.name}
               </button>
@@ -71,7 +74,7 @@ export function TeamCard({
 
           {isDeleting && (
             <p role="status" className="mb-3 text-xs font-medium text-amber-600 dark:text-amber-400">
-              删除中，等待 Controller 完成任务
+              {translate('删除中，等待 Controller 完成任务')}
             </p>
           )}
 
@@ -88,13 +91,13 @@ export function TeamCard({
                   </span>
                 </TooltipTrigger>
                 <TooltipContent>
-                  <p>Leader: {team.leaderName || '未指定'}</p>
-                  <p>就绪状态: {team.leaderReady ? '已就绪' : '未就绪'}</p>
+                  <p>Leader: {team.leaderName || translate('未指定')}</p>
+                  <p>{translate('就绪状态:')} {team.leaderReady ? translate('已就绪') : translate('未就绪')}</p>
                 </TooltipContent>
               </Tooltip>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">成员就绪</span>
+              <span className="text-muted-foreground">{translate('成员就绪')}</span>
               <span className="text-xs">
                 {team.readyWorkers}/{team.totalWorkers}
               </span>
@@ -109,7 +112,7 @@ export function TeamCard({
               onClick={() => onView(team)}
             >
               <Eye className="w-3 h-3 mr-1" aria-hidden="true" />
-              详情
+              {translate('详情')}
             </Button>
             <Popover
               open={isAddWorkerOpen}
@@ -120,8 +123,8 @@ export function TeamCard({
                   variant="ghost"
                   size="sm"
                   className="h-7 text-xs"
-                  title="添加 Worker"
-                  aria-label={`为 ${team.name} 添加 Worker`}
+                  title={translate('添加 Worker')}
+                  aria-label={translate('为 {1} 添加 Worker', { 1: String(team.name) })}
                   disabled={isDeleting}
                 >
                   <UserPlus className="w-3 h-3" aria-hidden="true" />
@@ -130,11 +133,11 @@ export function TeamCard({
               <PopoverContent className="w-56 p-2" align="end">
                 <div className="space-y-1">
                   <p className="text-xs font-medium px-2 py-1 text-muted-foreground">
-                    可添加的 Workers
+                    {translate('可添加的 Workers')}
                   </p>
                   {availableWorkers.length === 0 ? (
                     <p className="text-xs text-muted-foreground px-2 py-2">
-                      没有可添加的 Worker
+                      {translate('没有可添加的 Worker')}
                     </p>
                   ) : (
                     <div className="max-h-40 overflow-y-auto">
@@ -155,10 +158,10 @@ export function TeamCard({
                 </div>
               </PopoverContent>
             </Popover>
-            <ResourceListMenu label={`${team.name} 更多操作`} disabled={isDeleting} items={[
-              { label: '查看拓扑', onSelect: () => onShowTopology(team) },
-              { label: '编辑', onSelect: () => onEdit(team) },
-              { label: '删除', onSelect: () => onDelete(team.name), destructive: true },
+            <ResourceListMenu label={translate('{1} 更多操作', { 1: String(team.name) })} disabled={isDeleting} items={[
+              { label: tr('查看拓扑'), onSelect: () => onShowTopology(team) },
+              { label: tr('编辑'), onSelect: () => onEdit(team) },
+              { label: tr('删除'), onSelect: () => onDelete(team.name), destructive: true },
             ]} />
           </div>
         </CardContent>

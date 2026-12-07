@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import type { WorkerResponse } from '@/lib/agentteams-api';
 import type { ModelSelectionOption } from '@/lib/model-catalog';
 import { WorkerDetailPanel } from '../workers/worker-detail-panel';
@@ -10,19 +12,19 @@ import { DetailDialogShell } from './detail-dialog-shell';
  * Inspector 分区列表同名同义；未命中的 initialTab 回退「基础配置」。
  */
 const WORKER_SECTION_TITLES: Record<string, string> = {
-  basic: '基础配置',
+  get basic() { return tr('基础配置'); },
   mcp: 'MCP',
-  skills: '技能',
-  runtime: '高级配置',
-  'workspace-files': '工作区文件',
-  chats: '会话',
-  tools: '工具',
-  channels: '频道',
-  approval: '审批模式',
+  get skills() { return tr('技能'); },
+  get runtime() { return tr('高级配置'); },
+  get 'workspace-files'() { return tr('工作区文件'); },
+  get chats() { return tr('会话'); },
+  get tools() { return tr('工具'); },
+  get channels() { return tr('频道'); },
+  get approval() { return tr('审批模式'); },
   'coding-cli': 'Coding CLI',
-  plugins: 'Worker 插件',
-  upgrade: '运行时升级',
-  checkpoints: '检查点',
+  get plugins() { return tr('Worker 插件'); },
+  get upgrade() { return tr('运行时升级'); },
+  get checkpoints() { return tr('检查点'); },
 };
 
 /**
@@ -59,6 +61,7 @@ export function WorkerDetailDialog({
   initialTab?: string;
   chrome?: 'full' | 'section';
 }) {
+  const { t: translate } = useDashboardLocale();
   if (!worker) return null;
   const sectionTitle = WORKER_SECTION_TITLES[initialTab ?? 'basic'] ?? WORKER_SECTION_TITLES.basic;
   return (
@@ -66,7 +69,7 @@ export function WorkerDetailDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`${worker.name} · ${sectionTitle}`}
-      description="智能体运行状态与配置详情"
+      description={translate('智能体运行状态与配置详情')}
       bodyClassName="flex flex-col overflow-hidden"
     >
       <WorkerDetailPanel

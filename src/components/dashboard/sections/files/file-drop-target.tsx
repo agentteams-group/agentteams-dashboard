@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { UploadCloud } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -24,6 +25,7 @@ export function FileDropTarget({
   /** 树视图目录行：该目录为上传目标（高亮时不透传区域遮罩）。 */
   dropDir?: string | null;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [active, setActive] = useState(false);
 
   const handleDrop = async (e: React.DragEvent) => {
@@ -63,7 +65,7 @@ export function FileDropTarget({
           role="status"
         >
           <UploadCloud className="size-8 text-primary" aria-hidden="true" />
-          松开以上传{dropDir ? `到 ${dropDir}/` : '到当前目录'}
+          {translate('松开以上传')}{dropDir ? translate('到 {1}/', { 1: String(dropDir) }) : translate('到当前目录')}
         </div>
       )}
     </div>

@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { HardDrive } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -54,6 +56,7 @@ export function HumanQuotaDialog({
   onOpenChange: (_open: boolean) => void;
   onSaved: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const initial = quotaToForm(quota);
   const [value, setValue] = useState<number | null>(initial.value);
   const [unit, setUnit] = useState<QuotaUnit>(initial.unit);
@@ -70,11 +73,11 @@ export function HumanQuotaDialog({
     setError('');
     try {
       await agentteamsApi.setHumanQuota(humanName, payload);
-      toast.success('配额已保存');
+      toast.success(translate('配额已保存'));
       onSaved();
       onOpenChange(false);
     } catch (err) {
-      const prefix = err instanceof ApiError && err.status === 403 ? '403 无权限：' : '保存失败：';
+      const prefix = err instanceof ApiError && err.status === 403 ? tr('403 无权限：') : tr('保存失败：');
       setError(`${prefix}${formatErrorMessage(err)}`);
     } finally {
       setBusy(false);
@@ -83,7 +86,7 @@ export function HumanQuotaDialog({
 
   const save = () => {
     if (!quotaFormValid(form)) {
-      setError('请输入有效配额（容量与文件数须 ≥ 0，文件数为整数）');
+      setError(tr('请输入有效配额（容量与文件数须 ≥ 0，文件数为整数）'));
       return;
     }
     void submit(quotaFormToPayload(form));
@@ -100,17 +103,17 @@ export function HumanQuotaDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <HardDrive className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            编辑配额 · {humanName}
+            {translate('编辑配额 ·')} {humanName}
           </DialogTitle>
           <DialogDescription>
-            十进制：1 MB = 1,000,000 bytes，1 GB = 1,000,000,000 bytes；留空 = 不限，0 = 零额度。
+            {translate('十进制：1 MB = 1,000,000 bytes，1 GB = 1,000,000,000 bytes；留空 = 不限，0 = 零额度。')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-1">
           {!canManage && (
             <p role="status" className="rounded-md border border-status-waiting/30 bg-status-waiting/5 p-2 text-xs text-status-waiting">
-              只读（403）：需要 L1 管理员权限才能修改配额。
+              {translate('只读（403）：需要 L1 管理员权限才能修改配额。')}
             </p>
           )}
           {error && (
@@ -120,7 +123,7 @@ export function HumanQuotaDialog({
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="human-quota-value">容量</Label>
+            <Label htmlFor="human-quota-value">{translate('容量')}</Label>
             <div className="flex flex-wrap items-center gap-2">
               <Input
                 id="human-quota-value"
@@ -129,7 +132,7 @@ export function HumanQuotaDialog({
                 step={0.1}
                 inputMode="decimal"
                 value={value ?? ''}
-                placeholder="留空 = 不限"
+                placeholder={translate('留空 = 不限')}
                 disabled={!canManage || busy}
                 onChange={(event) => setValue(parseNumberInput(event.target.value))}
                 className="min-w-[140px] flex-1"
@@ -139,7 +142,7 @@ export function HumanQuotaDialog({
                 onValueChange={(next) => setUnit(next === 'GB' ? 'GB' : 'MB')}
                 disabled={!canManage || busy}
               >
-                <SelectTrigger className="w-[96px]" aria-label="配额单位">
+                <SelectTrigger className="w-[96px]" aria-label={translate('配额单位')}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -148,11 +151,11 @@ export function HumanQuotaDialog({
                 </SelectContent>
               </Select>
             </div>
-            <p className="text-xs text-muted-foreground">{exact || '留空 = 不限；0 = 零额度'}</p>
+            <p className="text-xs text-muted-foreground">{exact || translate('留空 = 不限；0 = 零额度')}</p>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="human-quota-files">文件数（可选）</Label>
+            <Label htmlFor="human-quota-files">{translate('文件数（可选）')}</Label>
             <Input
               id="human-quota-files"
               type="number"
@@ -160,18 +163,18 @@ export function HumanQuotaDialog({
               step={1}
               inputMode="numeric"
               value={files ?? ''}
-              placeholder="留空 = 不限"
+              placeholder={translate('留空 = 不限')}
               disabled={!canManage || busy}
               onChange={(event) => setFiles(parseNumberInput(event.target.value))}
             />
             <p className="text-xs text-muted-foreground">
-              {files === null ? '留空 = 不限；0 = 零额度' : `${files} 个文件`}
+              {files === null ? translate('留空 = 不限；0 = 零额度') : translate('{1} 个文件', { 1: String(files) })}
             </p>
           </div>
 
           {quota && (
             <p className="text-xs text-muted-foreground">
-              当前已用 {formatQuotaValue(quota.usedBytes)}
+              {translate('当前已用')} {formatQuotaValue(quota.usedBytes)}
             </p>
           )}
         </div>
@@ -183,7 +186,7 @@ export function HumanQuotaDialog({
             onClick={clear}
             disabled={!canManage || busy}
           >
-            清除配额
+            {translate('清除配额')}
           </Button>
           <div className="flex flex-wrap justify-end gap-2">
             <Button
@@ -192,10 +195,10 @@ export function HumanQuotaDialog({
               onClick={() => onOpenChange(false)}
               disabled={busy}
             >
-              取消
+              {translate('取消')}
             </Button>
             <Button className="min-h-11" onClick={save} disabled={!canManage || busy}>
-              {busy ? '保存中…' : '保存'}
+              {busy ? translate('保存中…') : translate('保存')}
             </Button>
           </div>
         </DialogFooter>

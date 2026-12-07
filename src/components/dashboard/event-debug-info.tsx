@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Info } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { CopyButton } from '@/components/dashboard/copy-button';
@@ -16,21 +17,22 @@ interface EventDebugInfoProps {
  * full id (not a truncated one) with a copy action for troubleshooting.
  */
 export function EventDebugInfo({ eventId, revisionCount }: EventDebugInfoProps) {
+  const { t: translate } = useDashboardLocale();
   return (
     <Popover>
       <PopoverTrigger asChild>
         <button
           type="button"
           data-testid="event-debug-trigger"
-          aria-label="查看消息详情"
-          title="查看消息详情"
+          aria-label={translate('查看消息详情')}
+          title={translate('查看消息详情')}
           className="inline-flex items-center rounded p-1 text-muted-foreground/60 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         >
           <Info className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 max-w-[90vw] p-3">
-        <p className="text-xs font-medium text-muted-foreground">Matrix 事件 ID</p>
+        <p className="text-xs font-medium text-muted-foreground">{translate('Matrix 事件 ID')}</p>
         <div className="mt-1 flex items-start gap-1">
           <code
             data-testid="event-chain-info"
@@ -38,10 +40,10 @@ export function EventDebugInfo({ eventId, revisionCount }: EventDebugInfoProps) 
           >
             {eventId}
           </code>
-          <CopyButton text={eventId} label="复制事件 ID" />
+          <CopyButton text={eventId} label={translate('复制事件 ID')} />
         </div>
         {revisionCount ? (
-          <p className="mt-2 text-xs text-muted-foreground">编辑 {revisionCount} 次</p>
+          <p className="mt-2 text-xs text-muted-foreground">{translate('编辑')} {revisionCount} {translate('次')}</p>
         ) : null}
       </PopoverContent>
     </Popover>

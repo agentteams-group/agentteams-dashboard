@@ -1,5 +1,6 @@
 // 编码执行记录辅助（#146 缺口 2）。
 
+import { tr } from '@/lib/tr';
 import type { CodingRunStatus } from '@/lib/agentteams-api';
 
 const RUN_FILE = /^run-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})\.log$/;
@@ -30,10 +31,10 @@ export const CODING_RUN_STATUS_META: Record<
   CodingRunStatus,
   { label: string; className: string }
 > = {
-  ok: { label: '成功', className: 'border-emerald-500/30 text-emerald-600 dark:text-emerald-400' },
-  failed: { label: '失败', className: 'border-red-500/30 text-red-600 dark:text-red-400' },
-  timeout: { label: '超时', className: 'border-amber-500/30 text-amber-600 dark:text-amber-400' },
-  blocked: { label: '受阻', className: 'border-slate-500/30 text-slate-600 dark:text-slate-400' },
+  ok: { get label() { return tr('成功'); }, className: 'border-emerald-500/30 text-emerald-600 dark:text-emerald-400' },
+  failed: { get label() { return tr('失败'); }, className: 'border-red-500/30 text-red-600 dark:text-red-400' },
+  timeout: { get label() { return tr('超时'); }, className: 'border-amber-500/30 text-amber-600 dark:text-amber-400' },
+  blocked: { get label() { return tr('受阻'); }, className: 'border-slate-500/30 text-slate-600 dark:text-slate-400' },
 };
 
 /** 人类可读的字节数。 */

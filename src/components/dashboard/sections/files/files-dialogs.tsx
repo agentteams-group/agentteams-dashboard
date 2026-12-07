@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
@@ -70,10 +72,11 @@ export function DialogShell({
 }
 
 function ErrorLine({ text }: { text: string }) {
+  const { t: translate } = useDashboardLocale();
   if (!text) return null;
   return (
     <p role="alert" className="text-xs text-destructive">
-      {text}
+      {translate(text)}
     </p>
   );
 }
@@ -90,6 +93,7 @@ export function NewFolderDialog({
   targetDir: string;
   onCreate: (_name: string) => Promise<void>;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -105,7 +109,7 @@ export function NewFolderDialog({
   const submit = async () => {
     const valid = validateFileName(name);
     if (!valid.ok) {
-      setError(valid.issue === 'reserved' ? '该名称为系统保留名' : '名称不能包含 / 或 \\');
+      setError(valid.issue === 'reserved' ? tr('该名称为系统保留名') : tr('名称不能包含 / 或 \\'));
       return;
     }
     setBusy(true);
@@ -123,22 +127,22 @@ export function NewFolderDialog({
     <DialogShell
       open={open}
       onOpenChange={onOpenChange}
-      title="新建文件夹"
-      description={targetDir ? `目标位置：${targetDir}/` : '目标位置：我的文件（根目录）'}
+      title={translate('新建文件夹')}
+      description={targetDir ? translate('目标位置：{1}/', { 1: String(targetDir) }) : translate('目标位置：我的文件（根目录）')}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
-            取消
+            {translate('取消')}
           </Button>
           <Button onClick={() => void submit()} disabled={busy || !name.trim()}>
             {busy && <Loader2 className="size-4 animate-spin" />}
-            创建
+            {translate('创建')}
           </Button>
         </>
       }
     >
       <div className="space-y-2">
-        <Label htmlFor="hf-new-folder">文件夹名称</Label>
+        <Label htmlFor="hf-new-folder">{translate('文件夹名称')}</Label>
         <Input
           id="hf-new-folder"
           autoFocus
@@ -150,7 +154,7 @@ export function NewFolderDialog({
           onKeyDown={(e) => {
             if (e.key === 'Enter') void submit();
           }}
-          placeholder="例如 docs"
+          placeholder={translate('例如 docs')}
         />
         <ErrorLine text={error} />
       </div>
@@ -170,6 +174,7 @@ export function RenameDialog({
   target: FileOpTarget | null;
   onSubmit: (_plan: { from: string; to: string }) => Promise<void>;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -188,10 +193,10 @@ export function RenameDialog({
     if (!plan.ok) {
       const text =
         plan.issue === 'same_name'
-          ? '名称未变化'
+          ? tr('名称未变化')
           : plan.issue === 'invalid_name'
-            ? '名称非法（不能包含 / 或 \\，不能是保留名）'
-            : '路径非法';
+            ? tr('名称非法（不能包含 / 或 \\，不能是保留名）')
+            : tr('路径非法');
       setError(text);
       return;
     }
@@ -210,22 +215,22 @@ export function RenameDialog({
     <DialogShell
       open={open}
       onOpenChange={onOpenChange}
-      title="重命名"
+      title={translate('重命名')}
       description={target ? target.path : undefined}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
-            取消
+            {translate('取消')}
           </Button>
           <Button onClick={() => void submit()} disabled={busy || !name.trim()}>
             {busy && <Loader2 className="size-4 animate-spin" />}
-            保存
+            {translate('保存')}
           </Button>
         </>
       }
     >
       <div className="space-y-2">
-        <Label htmlFor="hf-rename">新名称</Label>
+        <Label htmlFor="hf-rename">{translate('新名称')}</Label>
         <Input
           id="hf-rename"
           autoFocus
@@ -260,6 +265,7 @@ export function MoveDialog({
   knownDirs: readonly string[];
   onSubmit: (_plan: { from: string; to: string }) => Promise<void>;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [dir, setDir] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -278,10 +284,10 @@ export function MoveDialog({
     if (!plan.ok) {
       const text =
         plan.issue === 'into_self'
-          ? '不能移动到自身或自身的子目录'
+          ? tr('不能移动到自身或自身的子目录')
           : plan.issue === 'same_dir'
-            ? '目标与当前位置相同'
-            : '路径非法（禁止 ../ 与绝对路径）';
+            ? tr('目标与当前位置相同')
+            : tr('路径非法（禁止 ../ 与绝对路径）');
       setError(text);
       return;
     }
@@ -300,22 +306,22 @@ export function MoveDialog({
     <DialogShell
       open={open}
       onOpenChange={onOpenChange}
-      title="移动到"
-      description={target ? `将 ${target.name} 移动到目标目录` : undefined}
+      title={translate('移动到')}
+      description={target ? translate('将 {1} 移动到目标目录', { 1: String(target.name) }) : undefined}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
-            取消
+            {translate('取消')}
           </Button>
           <Button onClick={() => void submit()} disabled={busy}>
             {busy && <Loader2 className="size-4 animate-spin" />}
-            移动
+            {translate('移动')}
           </Button>
         </>
       }
     >
       <div className="space-y-2">
-        <Label htmlFor="hf-move">目标目录（留空 = 根目录）</Label>
+        <Label htmlFor="hf-move">{translate('目标目录（留空 = 根目录）')}</Label>
         <Input
           id="hf-move"
           autoFocus
@@ -355,6 +361,7 @@ export function DeleteConfirmDialog({
   count?: number;
   onConfirm: (_purge: boolean) => Promise<void>;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [soft, setSoft] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -383,16 +390,16 @@ export function DeleteConfirmDialog({
     <DialogShell
       open={open}
       onOpenChange={onOpenChange}
-      title={count > 1 ? `删除 ${count} 项` : '删除文件'}
+      title={count > 1 ? translate('删除 {1} 项', { 1: String(count) }) : translate('删除文件')}
       description={target ? target.path : undefined}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
-            取消
+            {translate('取消')}
           </Button>
           <Button variant="destructive" onClick={() => void submit()} disabled={busy}>
             {busy && <Loader2 className="size-4 animate-spin" />}
-            删除
+            {translate('删除')}
           </Button>
         </>
       }
@@ -406,17 +413,17 @@ export function DeleteConfirmDialog({
             disabled={count > 1}
             onChange={(e) => setSoft(e.target.checked)}
           />
-          移入回收站（可恢复）
+          {translate('移入回收站（可恢复）')}
         </label>
         {!soft && count === 1 && (
           <p className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            将立即彻底删除，不可恢复。
+            {translate('将立即彻底删除，不可恢复。')}
           </p>
         )}
         {count > 1 && (
           <p className="text-xs text-muted-foreground">
-            批量删除统一移入回收站；目录会被跳过并提示。
+            {translate('批量删除统一移入回收站；目录会被跳过并提示。')}
           </p>
         )}
         <ErrorLine text={error} />
@@ -439,6 +446,7 @@ export function QuotaDialog({
   canAdmin: boolean;
   onSave: (_bytes: number | null) => Promise<void>;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [raw, setRaw] = useState('');
   const [unit, setUnit] = useState<QuotaUnit>('MB');
   const [error, setError] = useState('');
@@ -458,12 +466,12 @@ export function QuotaDialog({
 
   const submit = async () => {
     if (invalid) {
-      setError('请输入 ≥0 的数值，留空表示不限');
+      setError(tr('请输入 ≥0 的数值，留空表示不限'));
       return;
     }
     const form = { value: parsed, unit, files: null };
     if (!quotaFormValid(form)) {
-      setError('配额值非法');
+      setError(tr('配额值非法'));
       return;
     }
     setBusy(true);
@@ -481,18 +489,18 @@ export function QuotaDialog({
     <DialogShell
       open={open}
       onOpenChange={onOpenChange}
-      title="编辑配额"
+      title={translate('编辑配额')}
       description={
-        canAdmin ? '留空 = 不限；0 = 零额度（十进制：1 MB = 1,000,000 bytes）' : '仅管理员可修改'
+        canAdmin ? translate('留空 = 不限；0 = 零额度（十进制：1 MB = 1,000,000 bytes）') : translate('仅管理员可修改')
       }
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
-            取消
+            {translate('取消')}
           </Button>
           <Button onClick={() => void submit()} disabled={busy || !canAdmin}>
             {busy && <Loader2 className="size-4 animate-spin" />}
-            保存
+            {translate('保存')}
           </Button>
         </>
       }
@@ -500,7 +508,7 @@ export function QuotaDialog({
       <div className="space-y-3">
         <div className="grid grid-cols-[minmax(0,1fr)_110px] gap-2">
           <div className="space-y-2">
-            <Label htmlFor="hf-quota">容量</Label>
+            <Label htmlFor="hf-quota">{translate('容量')}</Label>
             <Input
               id="hf-quota"
               inputMode="decimal"
@@ -510,11 +518,11 @@ export function QuotaDialog({
                 setRaw(e.target.value);
                 setError('');
               }}
-              placeholder="留空 = 不限"
+              placeholder={translate('留空 = 不限')}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="hf-quota-unit">单位</Label>
+            <Label htmlFor="hf-quota-unit">{translate('单位')}</Label>
             <NativeSelect
               id="hf-quota-unit"
               value={unit}
@@ -528,7 +536,7 @@ export function QuotaDialog({
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          {raw.trim() === '' ? '不限' : quotaExactText(parsed, unit)}
+          {raw.trim() === '' ? translate('不限') : quotaExactText(parsed, unit)}
         </p>
         <ErrorLine text={error} />
       </div>
@@ -550,6 +558,7 @@ export function TextEditorDialog({
   target: FileOpTarget | null;
   onSaved: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [text, setText] = useState('');
   const [baseline, setBaseline] = useState('');
   const [etag, setEtag] = useState<string | undefined>(undefined);
@@ -611,7 +620,7 @@ export function TextEditorDialog({
 
   const requestClose = (next: boolean) => {
     if (!next && needsUnsavedConfirm(text, baseline)) {
-      if (!window.confirm('有未保存的修改，确定关闭？')) return;
+      if (!window.confirm(translate('有未保存的修改，确定关闭？'))) return;
     }
     onOpenChange(next);
   };
@@ -620,29 +629,29 @@ export function TextEditorDialog({
     <Dialog open={open} onOpenChange={requestClose}>
       <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>编辑 {target?.name ?? ''}</DialogTitle>
+          <DialogTitle>{translate('编辑')} {target?.name ?? ''}</DialogTitle>
           <DialogDescription>
-            不超过 1 MiB 的文本文件；保存使用 If-Match，冲突（412）时选择重新加载或覆盖。
+            {translate('不超过 1 MiB 的文本文件；保存使用 If-Match，冲突（412）时选择重新加载或覆盖。')}
           </DialogDescription>
         </DialogHeader>
         {conflict && (
           <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-status-waiting/40 bg-status-waiting/10 p-2 text-xs">
             <AlertTriangle className="size-4 shrink-0 text-status-waiting" />
-            <span className="min-w-0 flex-1">文件已被他人修改（412）。</span>
+            <span className="min-w-0 flex-1">{translate('文件已被他人修改（412）。')}</span>
             <Button size="sm" variant="outline" onClick={() => void load()}>
-              重新加载
+              {translate('重新加载')}
             </Button>
             <Button size="sm" variant="destructive" onClick={() => void save(true)}>
-              覆盖保存
+              {translate('覆盖保存')}
             </Button>
           </div>
         )}
         <div className="min-h-0 flex-1">
           {loading ? (
-            <p className="py-8 text-center text-xs text-muted-foreground">加载中…</p>
+            <p className="py-8 text-center text-xs text-muted-foreground">{translate('加载中…')}</p>
           ) : (
             <textarea
-              aria-label="文件内容"
+              aria-label={translate('文件内容')}
               value={text}
               onChange={(e) => setText(e.target.value)}
               spellCheck={false}
@@ -656,11 +665,11 @@ export function TextEditorDialog({
         <ErrorLine text={error} />
         <DialogFooter>
           <Button variant="ghost" onClick={() => requestClose(false)} disabled={busy}>
-            取消
+            {translate('取消')}
           </Button>
           <Button onClick={() => void save(false)} disabled={busy || loading}>
             {busy && <Loader2 className="size-4 animate-spin" />}
-            保存
+            {translate('保存')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -670,8 +679,8 @@ export function TextEditorDialog({
 
 /** 打开编辑前的大小/类型门（≤1MiB 且扩展名可编辑）。 */
 export function editableReason(target: FileOpTarget | null, maxBytes: number): string | null {
-  if (!target || target.isDir) return '目录不可编辑';
-  if ((target.size ?? 0) > maxBytes) return '文件超过 1 MiB，无法在线编辑';
+  if (!target || target.isDir) return tr('目录不可编辑');
+  if ((target.size ?? 0) > maxBytes) return tr('文件超过 1 MiB，无法在线编辑');
   return null;
 }
 

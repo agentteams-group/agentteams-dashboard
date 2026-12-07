@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -224,6 +225,7 @@ function TeamListRow({
   onSelect: (_team: TeamResponse) => void;
   onPreview?: (_team: TeamResponse) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const { team, matchedMembers } = row;
   const members = useMemo(() => teamMembers(team, workers), [team, workers]);
   const counts = useMemo(() => teamAgentCounts(members), [members]);
@@ -266,12 +268,12 @@ function TeamListRow({
                 variant="outline"
                 className="shrink-0 border-amber-500/40 bg-amber-500/10 text-xs text-amber-600 dark:text-amber-400"
               >
-                待决策 {attentionCount}
+                {translate('待决策')} {attentionCount}
               </Badge>
             )}
             {counts.sleeping > 0 && (
               <Badge variant="outline" className="shrink-0 px-1.5 text-xs">
-                休眠 {counts.sleeping}
+                {translate('休眠')} {counts.sleeping}
               </Badge>
             )}
             {counts.abnormal > 0 && (
@@ -279,18 +281,18 @@ function TeamListRow({
                 variant="outline"
                 className="shrink-0 border-destructive/40 bg-destructive/10 px-1.5 text-xs text-destructive"
               >
-                异常 {counts.abnormal}
+                {translate('异常')} {counts.abnormal}
               </Badge>
             )}
             {matchedMembers.length > 0 && (
-              <span className="min-w-0 truncate text-xs text-primary" title={`匹配成员：${matchedMembers.join('、')}`}>
-                匹配成员：{matchedMembers.join('、')}
+              <span className="min-w-0 truncate text-xs text-primary" title={translate('匹配成员：{1}', { 1: String(matchedMembers.join('、')) })}>
+                {translate('匹配成员：')}{matchedMembers.join('、')}
               </span>
             )}
           </span>
           <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
             <span className="min-w-0 truncate hover:underline" title={team.name}>{team.name}</span>
-            <span className="shrink-0">· 成员 {humanCount} · Agent {counts.total}</span>
+            <span className="shrink-0">{translate('· 成员')} {humanCount} · Agent {counts.total}</span>
           </span>
         </span>
       </button>
@@ -342,6 +344,7 @@ function StandaloneWorkersRow({
   onToggle: () => void;
   onSelect: (_worker: WorkerResponse) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <div className="rounded-lg border border-dashed p-1">
       <button
@@ -350,7 +353,7 @@ function StandaloneWorkersRow({
         onClick={onToggle}
         className="flex min-h-11 w-full cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
-        <span className="min-w-0 truncate">智能体（{workers.length}）</span>
+        <span className="min-w-0 truncate">{translate('智能体（')}{workers.length}）</span>
         {expanded ? (
           <ChevronDown className="ml-auto size-3.5 shrink-0" aria-hidden="true" />
         ) : (
@@ -360,7 +363,7 @@ function StandaloneWorkersRow({
       {expanded && (
         <div className="space-y-0.5 p-1.5">
           <p className="px-1 text-xs text-muted-foreground">
-            智能体——能运行、能被私聊，不参与团队任务；点名字看详情，在团队设置里可加进团队。
+            {translate('智能体——能运行、能被私聊，不参与团队任务；点名字看详情，在团队设置里可加进团队。')}
           </p>
           {workers.map((worker) => (
             <StandaloneWorkerRow
@@ -378,25 +381,26 @@ function StandaloneWorkersRow({
 
 /** 选中未加入团队的智能体时的中栏上下文卡（替代「团队不存在」空态）。 */
 function StandaloneWorkerContextCard({ name, onBack }: { name: string; onBack: () => void }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <div className="space-y-2.5 p-3">
       <div className="flex min-w-0 items-center gap-2">
         <span className="min-w-0 flex-1 truncate text-sm font-semibold">{name}</span>
         <Badge variant="outline" className="shrink-0 text-xs">
-          智能体（不属于任何团队）
+          {translate('智能体（不属于任何团队）')}
         </Badge>
       </div>
       <div className="flex items-start gap-2 rounded-md border bg-muted/20 p-2 text-xs">
         <Info className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <p className="min-w-0">
-          智能体（不属于任何团队）：能运行、能被私聊，但不参与团队任务。
+          {translate('智能体（不属于任何团队）：能运行、能被私聊，但不参与团队任务。')}
           <span className="mt-1 block text-muted-foreground">
-            加进团队：打开目标团队 → 团队设置 →「添加智能体」一键加入。
+            {translate('加进团队：打开目标团队 → 团队设置 →「添加智能体」一键加入。')}
           </span>
         </p>
       </div>
       <Button size="sm" variant="outline" className="min-h-11 text-xs sm:min-h-9" onClick={onBack}>
-        回团队列表
+        {translate('回团队列表')}
       </Button>
     </div>
   );
@@ -438,6 +442,7 @@ function StaleSelectionState({
  * （拓扑内「团队列表」返回）。
  */
 export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { toolbar?: ReactNode; extraActions?: ReactNode; search?: string } = {}) {
+  const { t: translate } = useDashboardLocale();
   const { data: teams, isLoading, isError, refetch, isRefetching } = useTeams();
   const { data: workers } = useWorkers();
   const { data: managers } = useManagers();
@@ -884,10 +889,10 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
         className="h-full"
       />
     ) : (
-      <Pane label="团队拓扑">
+      <Pane label={translate('团队拓扑')}>
         <StaleSelectionState
-          text="所选团队已不在最新数据中"
-          buttonLabel="回列表"
+          text={translate('所选团队已不在最新数据中')}
+          buttonLabel={translate('回列表')}
           onBack={clearSelection}
         />
       </Pane>
@@ -895,7 +900,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
   } else if (selection?.kind === 'worker' && selectedWorker) {
     if (standalone.some((item) => item.name === selectedWorker.name)) {
       topology = (
-        <Pane label="团队拓扑">
+        <Pane label={translate('团队拓扑')}>
           <StandaloneWorkerContextCard name={selectedWorker.name} onBack={clearSelection} />
         </Pane>
       );
@@ -926,10 +931,10 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
           className="h-full"
         />
       ) : (
-        <Pane label="团队拓扑">
+        <Pane label={translate('团队拓扑')}>
           <StaleSelectionState
-            text="所选 Worker 已不在最新数据中"
-            buttonLabel="回列表"
+            text={translate('所选 Worker 已不在最新数据中')}
+            buttonLabel={translate('回列表')}
             onBack={clearSelection}
           />
         </Pane>
@@ -937,34 +942,34 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
     }
   } else if (selection?.kind === 'worker' && !selectedWorker) {
     topology = (
-      <Pane label="团队拓扑">
+      <Pane label={translate('团队拓扑')}>
         <StaleSelectionState
-          text="所选 Worker 已不在最新数据中"
-          buttonLabel="回列表"
+          text={translate('所选 Worker 已不在最新数据中')}
+          buttonLabel={translate('回列表')}
           onBack={clearSelection}
         />
       </Pane>
     );
   } else {
     topology = (
-      <Pane label="团队拓扑">
+      <Pane label={translate('团队拓扑')}>
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 p-4 text-center">
-          <p className="text-sm font-semibold">选择团队</p>
-          <p className="text-xs text-muted-foreground">点列表中的团队查看其拓扑</p>
+          <p className="text-sm font-semibold">{translate('选择团队')}</p>
+          <p className="text-xs text-muted-foreground">{translate('点列表中的团队查看其拓扑')}</p>
         </div>
       </Pane>
     );
   }
 
   const listPane = (
-    <Pane label="团队列表">
+    <Pane label={translate('团队列表')}>
       <PaneHeader
-        title={teamPage ? '团队' : '团队与智能体'}
+        title={teamPage ? translate('团队') : translate('团队与智能体')}
         meta={hasSearch ? `${teamRows.length} / ${teams?.length ?? 0}` : `${teams?.length ?? 0}`}
       />
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overflow-x-hidden p-1.5 custom-scrollbar">
         {isLoading ? (
-          <p className="px-2 py-8 text-center text-xs text-muted-foreground">加载中…</p>
+          <p className="px-2 py-8 text-center text-xs text-muted-foreground">{translate('加载中…')}</p>
         ) : (
           <>
             {!teamPage && managers && managers.length > 0 && (
@@ -983,7 +988,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
             {teamRows.length === 0 ? (
               <div className="space-y-2 px-2 py-6 text-center">
                 <p className="text-xs text-muted-foreground">
-                  {hasSearch ? '没有匹配的团队 / 成员' : '暂无团队'}
+                  {hasSearch ? translate('没有匹配的团队 / 成员') : translate('暂无团队')}
                 </p>
                 {!hasSearch && (
                   <Button
@@ -992,7 +997,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
                     className="min-h-11 text-xs sm:min-h-9"
                     onClick={() => setCreateTeamOpen(true)}
                   >
-                    创建团队
+                    {translate('创建团队')}
                   </Button>
                 )}
               </div>
@@ -1039,7 +1044,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
   return (
     <div className="space-y-3" data-testid="team-agents-section" data-layout={layout}>
       <SectionHeader
-        title="团队与智能体"
+        title={translate('团队与智能体')}
         onRefresh={refresh}
         isRefreshing={isRefetching}
         meta={toolbar}
@@ -1053,7 +1058,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
               onClick={() => setCreateWorkerOpen(true)}
             >
               <Bot className="size-3.5" aria-hidden="true" />
-              创建智能体
+              {translate('创建智能体')}
             </Button>
             <Button
               size="sm"
@@ -1061,7 +1066,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
               onClick={() => setCreateTeamOpen(true)}
             >
               <Plus className="size-3.5" aria-hidden="true" />
-              创建团队
+              {translate('创建团队')}
             </Button>
           </div>
         }
@@ -1095,7 +1100,7 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
           </motion.div>
         )}
         {(layout === 'triple' || layout === 'triple-compact') && selection?.kind !== 'team' && (
-          <Pane label="实体详情">
+          <Pane label={translate('实体详情')}>
             <EntityInspector
               entity={inspectorEntity}
               workers={workers ?? []}
@@ -1118,8 +1123,8 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
               // B：分区弹窗打开期间抽屉不因焦点/外部交互被 dismiss（与弹窗共存）。
               {...drawerDismissGuards(detailOpen)}
             >
-              <SheetTitle className="sr-only">实体详情</SheetTitle>
-              <SheetDescription className="sr-only">当前选中实体（团队 / 智能体 / Manager）的详情分区</SheetDescription>
+              <SheetTitle className="sr-only">{translate('实体详情')}</SheetTitle>
+              <SheetDescription className="sr-only">{translate('当前选中实体（团队 / 智能体 / Manager）的详情分区')}</SheetDescription>
               {inspectorEntity && (
                 <EntityInspector
                   entity={inspectorEntity}

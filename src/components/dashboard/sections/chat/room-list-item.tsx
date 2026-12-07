@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { motion } from 'framer-motion';
 import { Bot, Crown, FolderKanban, MessageSquare, UserCheck, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -50,6 +51,7 @@ export function RoomListItem({
   attentionPending?: string;
   teamList?: boolean;
 }) {
+  const { t: translate } = useDashboardLocale();
   // Clear the unread red dot immediately on click. The actual m.fully_read
   // upload (and any subsequent server-confirmed reset) is handled by
   // ChatRoom's markAllRead — but doing this here too means the badge
@@ -135,7 +137,7 @@ export function RoomListItem({
               </Badge>
             ) : null}
             <p className="text-xs text-muted-foreground truncate min-w-0">
-              {accessLabel || (teamList ? room.teamRole === 'admin' ? '管理员' : '成员' : room.lastMessagePreview || (room.agentRole === 'operations' ? '资源管理与日常运维' : room.agentRole === 'leader' ? '任务协调 · 与 Leader 私聊' : room.type === 'team' ? '团队协作群聊' : room.type === 'project' ? '项目协作群聊' : '暂无消息'))}
+              {accessLabel || (teamList ? room.teamRole === 'admin' ? translate('管理员') : translate('成员') : room.lastMessagePreview || (room.agentRole === 'operations' ? translate('资源管理与日常运维') : room.agentRole === 'leader' ? translate('任务协调 · 与 Leader 私聊') : room.type === 'team' ? translate('团队协作群聊') : room.type === 'project' ? translate('项目协作群聊') : translate('暂无消息')))}
             </p>
           </div>
           {(room.agentRole || teamList) && <TaskAttention counts={attention} pending={attentionPending} />}
@@ -145,8 +147,8 @@ export function RoomListItem({
             <Badge
               variant="secondary"
               className="h-4 px-1.5 text-xs"
-              aria-label={`${pendingCount} 条待处理`}
-              title={`${pendingCount} 条待处理`}
+              aria-label={translate('{1} 条待处理', { 1: String(pendingCount) })}
+              title={translate('{1} 条待处理', { 1: String(pendingCount) })}
             >
               {pendingCount}
             </Badge>
@@ -160,13 +162,13 @@ export function RoomListItem({
               }`}
               aria-label={
                 room.unreadHighlightCount
-                  ? `${room.unreadHighlightCount} 条 @提醒 · ${room.unreadCount} 条未读`
-                  : `${room.unreadCount} 条未读`
+                  ? translate('{1} 条 @提醒 · {2} 条未读', { 1: String(room.unreadHighlightCount), 2: String(room.unreadCount) })
+                  : translate('{1} 条未读', { 1: String(room.unreadCount) })
               }
               title={
                 room.unreadHighlightCount
-                  ? `${room.unreadHighlightCount} 条 @提醒 · ${room.unreadCount} 条未读`
-                  : `${room.unreadCount} 条未读`
+                  ? translate('{1} 条 @提醒 · {2} 条未读', { 1: String(room.unreadHighlightCount), 2: String(room.unreadCount) })
+                  : translate('{1} 条未读', { 1: String(room.unreadCount) })
               }
             />
           ) : null}

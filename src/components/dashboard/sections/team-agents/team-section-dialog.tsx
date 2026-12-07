@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import type { TeamResponse, WorkerResponse } from '@/lib/agentteams-api';
 import type { ModelSelectionOption } from '@/lib/model-catalog';
 import { TeamSettingsPanel } from '../teams/team-settings-panel';
@@ -11,12 +13,12 @@ import { DetailDialogShell } from './detail-dialog-shell';
  * （team-skills → agents；llm / danger → basic）；未命中的 initialTab 回退 basic。
  */
 const TEAM_PANELS: Record<string, { tab: string; title: string }> = {
-  basic: { tab: 'basic', title: '基本信息' },
-  users: { tab: 'users', title: '团队成员' },
-  'team-skills': { tab: 'agents', title: '团队技能' },
-  llm: { tab: 'basic', title: 'LLM 调优' },
-  agents: { tab: 'agents', title: '智能体管理' },
-  danger: { tab: 'basic', title: '危险区' },
+  basic: { tab: 'basic', get title() { return tr('基本信息'); } },
+  users: { tab: 'users', get title() { return tr('团队成员'); } },
+  'team-skills': { tab: 'agents', get title() { return tr('团队技能'); } },
+  llm: { tab: 'basic', get title() { return tr('LLM 调优'); } },
+  agents: { tab: 'agents', get title() { return tr('智能体管理'); } },
+  danger: { tab: 'basic', get title() { return tr('危险区'); } },
 };
 
 /**
@@ -57,6 +59,7 @@ export function TeamSectionDialog({
   initialTab?: string;
   chrome?: 'full' | 'section';
 }) {
+  const { t: translate } = useDashboardLocale();
   if (!team) return null;
   const panel = TEAM_PANELS[initialTab ?? 'basic'] ?? TEAM_PANELS.basic;
   return (
@@ -64,7 +67,7 @@ export function TeamSectionDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`${team.name} · ${panel.title}`}
-      description="团队基本信息、LLM 调参与成员管理"
+      description={translate('团队基本信息、LLM 调参与成员管理')}
       bodyClassName="flex flex-col overflow-hidden"
     >
       {/* 按 team.name key 重挂载：切队重建草稿、同队草稿不丢（面板契约）。 */}

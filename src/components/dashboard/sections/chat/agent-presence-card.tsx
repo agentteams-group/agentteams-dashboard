@@ -28,6 +28,8 @@
  * 原有的「打开该 Worker 的只读会话」这一点没动。
  */
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -67,9 +69,8 @@ export interface PresenceRow {
 }
 
 const ROOM_SCOPE_BADGE = {
-  label: '房间级',
-  title:
-    '这个任务没有按 Agent 归属的字段（TaskEntry 只有 steps[].assignedTo / subagents[].assignedTo 能对上），对不上时只能给房间级数据',
+  get label() { return tr('房间级'); },
+  get title() { return tr('这个任务没有按 Agent 归属的字段（TaskEntry 只有 steps[].assignedTo / subagents[].assignedTo 能对上），对不上时只能给房间级数据'); },
 };
 
 /** 当前节点/任务名。scope 决定标签措辞，不骗用户。 */
@@ -85,38 +86,38 @@ const FAILED_NODE_STATUSES = new Set(['failed', 'error', 'cancelled', 'canceled'
 const BLOCKED_NODE_STATUSES = new Set(['blocked', 'paused', 'on_hold']);
 
 const NODE_STATUS_ZH: Record<string, string> = {
-  running: '进行中',
-  in_progress: '进行中',
-  active: '进行中',
-  done: '已完成',
-  completed: '已完成',
-  success: '已完成',
-  succeeded: '已完成',
-  failed: '失败',
-  error: '失败',
-  cancelled: '已取消',
-  canceled: '已取消',
-  aborted: '已中止',
-  blocked: '已阻塞',
-  paused: '已暂停',
-  on_hold: '挂起',
-  pending: '等待中',
-  queued: '排队中',
+  get running() { return tr('进行中'); },
+  get in_progress() { return tr('进行中'); },
+  get active() { return tr('进行中'); },
+  get done() { return tr('已完成'); },
+  get completed() { return tr('已完成'); },
+  get success() { return tr('已完成'); },
+  get succeeded() { return tr('已完成'); },
+  get failed() { return tr('失败'); },
+  get error() { return tr('失败'); },
+  get cancelled() { return tr('已取消'); },
+  get canceled() { return tr('已取消'); },
+  get aborted() { return tr('已中止'); },
+  get blocked() { return tr('已阻塞'); },
+  get paused() { return tr('已暂停'); },
+  get on_hold() { return tr('挂起'); },
+  get pending() { return tr('等待中'); },
+  get queued() { return tr('排队中'); },
 };
 
 /** Controller 心跳的 agentStatus 取值（idle/running/disabled）。 */
 const AGENT_STATUS_ZH: Record<string, string> = {
-  waiting_user: '等待人工',
-  running: '运行中',
-  idle: '空闲',
-  disabled: '已停用',
+  get waiting_user() { return tr('等待人工'); },
+  get running() { return tr('运行中'); },
+  get idle() { return tr('空闲'); },
+  get disabled() { return tr('已停用'); },
 };
 
 const SESSION_STATE_ZH: Record<WorkerSessionState, string> = {
-  waiting_user: '等待人工',
-  running: '运行中',
-  done: '刚完成',
-  idle: '空闲',
+  get waiting_user() { return tr('等待人工'); },
+  get running() { return tr('运行中'); },
+  get done() { return tr('刚完成'); },
+  get idle() { return tr('空闲'); },
 };
 
 const SESSION_STATE_TOKEN: Record<WorkerSessionState, StatusToken> = {
@@ -145,7 +146,7 @@ export function assignedToMatches(assignedTo: string | undefined, workerName: st
 }
 
 function nodeTitle(step: WorkflowItem): string {
-  return step.title || step.name || step.id || '未命名节点';
+  return step.title || step.name || step.id || tr('未命名节点');
 }
 
 function nodeToken(status: string | undefined): StatusToken {
@@ -159,7 +160,7 @@ function nodeToken(status: string | undefined): StatusToken {
 
 function nodeBadge(status: string | undefined): string {
   const s = normalize(status);
-  return NODE_STATUS_ZH[s] ?? (s || '未知');
+  return NODE_STATUS_ZH[s] ?? (s || tr('未知'));
 }
 
 /** 这个 Agent 名下的节点：优先仍在执行的那一个，其次它名下第一条。 */
@@ -198,7 +199,7 @@ export function buildPresenceRows({
 
   if (node) {
     rows.push({
-      label: node.scope === 'agent' ? '当前节点' : '本房间当前',
+      label: node.scope === 'agent' ? tr('当前节点') : tr('本房间当前'),
       value: node.title,
       ...(node.status ? { badge: nodeBadge(node.status), token: nodeToken(node.status) } : {}),
       ...(node.scope === 'room' ? { scopeBadge: ROOM_SCOPE_BADGE } : {}),
@@ -206,23 +207,23 @@ export function buildPresenceRows({
   }
 
   if (pendingToolName) {
-    rows.push({ label: '等待确认', value: pendingToolName, badge: 'HITL', token: 'waiting' });
+    rows.push({ label: tr('等待确认'), value: pendingToolName, badge: 'HITL', token: 'waiting' });
   } else if (status) {
     const parts: string[] = [];
     if (status.agentStatus) {
       parts.push(AGENT_STATUS_ZH[normalize(status.agentStatus)] ?? status.agentStatus);
     }
     if (typeof status.runningTaskCount === 'number' && status.runningTaskCount > 0) {
-      parts.push(`${status.runningTaskCount} 个任务在跑`);
+      parts.push(tr('{1} 个任务在跑', { 1: String(status.runningTaskCount) }));
     }
-    if (parts.length > 0) rows.push({ label: '运行时', value: parts.join(' · ') });
+    if (parts.length > 0) rows.push({ label: tr('运行时'), value: parts.join(' · ') });
   }
 
   const running = status?.lastRunAt ? formatDurationZh(status.lastRunAt, now) : null;
-  if (running) rows.push({ label: '已运行', value: `运行了 ${running}` });
+  if (running) rows.push({ label: tr('已运行'), value: tr('运行了 {1}', { 1: String(running) }) });
 
   const finished = status?.lastFinishAt ? formatAgoZh(status.lastFinishAt, now) : null;
-  if (finished) rows.push({ label: '最近状态变更', value: `${finished}完成` });
+  if (finished) rows.push({ label: tr('最近状态变更'), value: tr('{1}完成', { 1: String(finished) }) });
 
   return rows;
 }
@@ -393,14 +394,14 @@ function buildHeaderChip(
     return {
       label: status.phase,
       token: PHASE_STATUS_TOKEN[status.phase] ?? 'info',
-      title: '容器阶段（Controller 回报）',
+      title: tr('容器阶段（Controller 回报）'),
     };
   }
   if (senderStatus) {
     return {
       label: SESSION_STATE_ZH[senderStatus],
       token: SESSION_STATE_TOKEN[senderStatus],
-      title: '按输入状态与最近消息推断（服务端未回报阶段）',
+      title: tr('按输入状态与最近消息推断（服务端未回报阶段）'),
     };
   }
   return null;
@@ -422,6 +423,7 @@ function PresenceCard({
   onDepart,
   onClose,
 }: PresenceCardContentProps) {
+  const { t: translate } = useDashboardLocale();
   // 共享 60s 时钟（与状态点同一口径）：时长/「X 分钟前」随它一起走，
   // 卡片不自己开定时器。
   const now = useSessionTick();
@@ -517,7 +519,7 @@ function PresenceCard({
 
       {rows.length === 0 ? (
         <p className="mt-2 text-xs text-muted-foreground" role="status">
-          这个服务端没有回报该 Agent 的运行状态
+          {translate('这个服务端没有回报该 Agent 的运行状态')}
         </p>
       ) : (
         <>
@@ -559,7 +561,7 @@ function PresenceCard({
               className="mt-2.5 inline-flex items-center gap-1.5 self-start rounded-md border border-border/60 px-2 py-1 text-xs text-muted-foreground transition-colors hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             >
               <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>在任务看板打开</span>
+              <span>{translate('在任务看板打开')}</span>
             </a>
           )}
         </>

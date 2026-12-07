@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Eye, Shield, UserCheck } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Card, CardContent } from '@/components/ui/card';
@@ -29,6 +31,7 @@ export function HumanCard({
   onEdit: (_human: HumanResponse) => void;
   onDelete: (_name: string) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const level = human.permissionLevel ?? 2;
   return (
     <motion.div
@@ -42,7 +45,7 @@ export function HumanCard({
         data-testid="human-card"
         role="group"
         tabIndex={0}
-        aria-label={`打开 ${human.name} 详情`}
+        aria-label={translate('打开 {1} 详情', { 1: String(human.name) })}
         onClick={() => onView(human)}
         onKeyDown={(event) => {
           if (event.target !== event.currentTarget) return;
@@ -66,7 +69,7 @@ export function HumanCard({
               <p className="truncate text-xs text-muted-foreground" title={human.name}>{human.name}</p>
             )}
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">权限</span>
+              <span className="text-muted-foreground">{translate('权限')}</span>
               <Badge
                 variant="outline"
                 className={`text-xs ${PERMISSION_BADGE_CLASSES[level] || ''}`}
@@ -88,11 +91,11 @@ export function HumanCard({
               onClick={() => onView(human)}
             >
               <Eye className="w-3 h-3 mr-1" aria-hidden="true" />
-              详情
+              {translate('详情')}
             </Button>
-            <ResourceListMenu label={`${human.name} 更多操作`} items={[
-              { label: '编辑', onSelect: () => onEdit(human) },
-              { label: '删除', onSelect: () => onDelete(human.name), destructive: true },
+            <ResourceListMenu label={translate('{1} 更多操作', { 1: String(human.name) })} items={[
+              { label: tr('编辑'), onSelect: () => onEdit(human) },
+              { label: tr('删除'), onSelect: () => onDelete(human.name), destructive: true },
             ]} />
           </div>
         </CardContent>

@@ -35,3 +35,17 @@ it('hides members for assistants while retaining task, file and topic entries', 
   expect(screen.queryByRole('button', { name: /成员/ })).toBeNull();
   for (const name of ['任务', '文件', '话题']) expect(screen.getByRole('button', { name })).toBeInTheDocument();
 });
+
+it('uses English labels for the collapsed assistant shortcuts', () => {
+  localStorage.setItem('agentteams-dashboard-locale', 'en');
+  try {
+    const change = vi.fn();
+    render(<RoomContextTabs activeTab={null} vertical showMembers={false} taskCount={0} onTabChange={change} />);
+    expect(screen.getByRole('button', { name: 'Task 0' })).toHaveAttribute('title', 'Task');
+    expect(screen.getByRole('button', { name: 'Files' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Thread' }));
+    expect(change).toHaveBeenCalledWith('thread');
+  } finally {
+    localStorage.removeItem('agentteams-dashboard-locale');
+  }
+});

@@ -9,6 +9,7 @@
  * `src/middleware.ts` and must not be read off the original browser request
  * (those would be forgeable).
  */
+import { tr } from '@/lib/tr';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkPermission, checkPermissionByLevel, type Permission } from '@/lib/rbac-engine';
 import type { HumanResponse } from '@/lib/agentteams-api';
@@ -153,14 +154,14 @@ export async function enforceLevelOnlyRbac(
     entity_type: 'system',
     entity_name: resourceName,
     action: `rbac.deny.${action}`,
-    details: `权限等级 ${identity.level} 不允许 "${action}" ${resourceType} 操作`,
+    details: tr('权限等级 {1} 不允许 "{2}" {3} 操作', { 1: String(identity.level), 2: String(action), 3: String(resourceType) }),
     severity: 'warning',
     source_ip: identity.sourceIp,
   });
   return NextResponse.json(
     {
       success: false,
-      error: `权限等级 ${identity.level} 不允许 "${action}" ${resourceType} 操作`,
+      error: tr('权限等级 {1} 不允许 "{2}" {3} 操作', { 1: String(identity.level), 2: String(action), 3: String(resourceType) }),
       action,
       resourceType,
       resourceName,

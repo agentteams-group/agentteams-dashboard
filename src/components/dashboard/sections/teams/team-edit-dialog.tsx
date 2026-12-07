@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -46,6 +47,7 @@ export function TeamEditDialog({
   onSubmit: () => void;
   workers: WorkerResponse[];
 }) {
+  const { t: translate } = useDashboardLocale();
   const workerNames = value.workerNames ?? [];
   // 兜底守卫：从服务端载入的存量成员可能已失效（被删的 Worker）——
   // 界面上选不出的幽灵名仍然红标 + 拦提交（防服务端 400 裸奔）。
@@ -63,28 +65,28 @@ export function TeamEditDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-w-[95vw]">
         <DialogHeader>
-          <DialogTitle>编辑团队 - {teamName}</DialogTitle>
+          <DialogTitle>{translate('编辑团队 -')} {teamName}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <Label>团队名称</Label>
+            <Label>{translate('团队名称')}</Label>
             <Input
               value={value.teamName || ''}
               onChange={(e) => onChange({ ...value, teamName: e.target.value })}
-              placeholder="显示名称"
+              placeholder={translate('显示名称')}
             />
           </div>
           <div className="space-y-2">
-            <Label>描述</Label>
+            <Label>{translate('描述')}</Label>
             <Textarea
               value={value.description || ''}
               onChange={(e) => onChange({ ...value, description: e.target.value })}
-              placeholder="团队描述"
+              placeholder={translate('团队描述')}
               rows={3}
             />
           </div>
           <div className="space-y-2">
-            <Label>Workers（从已有 Worker 选择）</Label>
+            <Label>{translate('Workers（从已有 Worker 选择）')}</Label>
             {workerNames.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {workerNames.map((name) => (
@@ -99,7 +101,7 @@ export function TeamEditDialog({
                     {name}
                     <button
                       type="button"
-                      aria-label={`移除 ${name}`}
+                      aria-label={translate('移除 {1}', { 1: String(name) })}
                       onClick={() =>
                         onChange({
                           ...value,
@@ -121,7 +123,7 @@ export function TeamEditDialog({
                 }
               >
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="选择 Worker 添加…" />
+                  <SelectValue placeholder={translate('选择 Worker 添加…')} />
                 </SelectTrigger>
                 <SelectContent>
                   {workerOptions.map((option) => (
@@ -133,25 +135,25 @@ export function TeamEditDialog({
               </Select>
             ) : (
               workerNames.length > 0 && (
-                <p className="text-xs text-muted-foreground">已无其他可添加的 Worker</p>
+                <p className="text-xs text-muted-foreground">{translate('已无其他可添加的 Worker')}</p>
               )
             )}
             {missingWorkerNames.length > 0 && (
               <p className="text-xs text-red-600 dark:text-red-400">
-                以下 Worker 不存在：{missingWorkerNames.join('、')}——团队编辑不能引用不存在的 Worker（移除后保存）
+                {translate('以下 Worker 不存在：')}{missingWorkerNames.join('、')}{translate('——团队编辑不能引用不存在的 Worker（移除后保存）')}
               </p>
             )}
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            取消
+            {translate('取消')}
           </Button>
           <Button
             onClick={onSubmit}
             disabled={missingWorkerNames.length > 0 || isPending}
           >
-            {isPending ? '更新中...' : '更新'}
+            {isPending ? translate('更新中...') : translate('更新')}
           </Button>
         </DialogFooter>
       </DialogContent>

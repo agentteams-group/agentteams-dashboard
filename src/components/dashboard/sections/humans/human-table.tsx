@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ResourceListMenu } from '@/components/dashboard/resource-list-menu';
@@ -35,15 +37,16 @@ export function HumanTable({
   onDelete: (_name: string) => void;
   onResetPassword?: (_human: HumanResponse) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <Card className="gap-0 overflow-hidden rounded-lg py-0 shadow-none">
       <Table className="min-w-[640px] table-fixed">
         <TableHeader>
           <TableRow>
-            <TableHead className="w-[40%]">用户</TableHead>
-            <TableHead>状态</TableHead>
-            <TableHead>角色</TableHead>
-            <TableHead className="text-right">操作</TableHead>
+            <TableHead className="w-[40%]">{translate('用户')}</TableHead>
+            <TableHead>{translate('状态')}</TableHead>
+            <TableHead>{translate('角色')}</TableHead>
+            <TableHead className="text-right">{translate('操作')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -92,17 +95,17 @@ export function HumanTable({
                       variant="ghost"
                       size="sm"
                       onClick={() => onView(human)}
-                      title="查看详情"
-                      aria-label={`查看 ${human.name} 详情`}
+                      title={translate('查看详情')}
+                      aria-label={translate('查看 {1} 详情', { 1: String(human.name) })}
                     >
-                      详情
+                      {translate('详情')}
                     </Button>
-                    <ResourceListMenu label={`${human.name} 更多操作`} items={[
-                      { label: '编辑', onSelect: () => onEdit(human) },
+                    <ResourceListMenu label={translate('{1} 更多操作', { 1: String(human.name) })} items={[
+                      { label: tr('编辑'), onSelect: () => onEdit(human) },
                       ...(onResetPassword && human.passwordResetAvailable
-                        ? [{ label: '重置密码', onSelect: () => onResetPassword(human) }]
+                        ? [{ label: tr('重置密码'), onSelect: () => onResetPassword(human) }]
                         : []),
-                      { label: '删除', onSelect: () => onDelete(human.name), destructive: true },
+                      { label: tr('删除'), onSelect: () => onDelete(human.name), destructive: true },
                     ]} />
                   </div>
                 </TableCell>

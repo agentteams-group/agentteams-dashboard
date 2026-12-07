@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useWorkers } from '@/hooks/use-agentteams-workers';
@@ -20,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api-error';
 import { buildRooms, sortRoomsByRecency, type RoomMetaByRoomId } from './room-builders';
 import type { RoomInfo } from './room-info';
+import { displayRoomName } from './room-info';
 import { MatrixLoginForm } from './matrix-login-form';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ChatRoomSidebar, InviteInbox } from './chat-room-sidebar';
@@ -45,13 +48,13 @@ import { TeamRoomList } from './team-room-list';
 function projectionHint(label: string, err: unknown): string {
   const status = err instanceof ApiError ? err.status : undefined;
   if (status === 403 || status === 401) {
-    return `${label} 投影失败（${status}）：当前账号无权查看，相关房间不会出现在侧栏。请用管理员身份重登。`;
+    return tr('{1} 投影失败（{2}）：当前账号无权查看，相关房间不会出现在侧栏。请用管理员身份重登。', { 1: String(label), 2: String(status) });
   }
   if (status === 502) {
-    return `${label} 投影失败（502）：Controller 不可达，相关房间暂未加载。`;
+    return tr('{1} 投影失败（502）：Controller 不可达，相关房间暂未加载。', { 1: String(label) });
   }
-  const detail = err instanceof Error ? err.message : '未知错误';
-  return `${label} 投影失败：${detail}`;
+  const detail = err instanceof Error ? err.message : tr('未知错误');
+  return tr('{1} 投影失败：{2}', { 1: String(label), 2: String(detail) });
 }
 
 export function ChatSection({ view = 'all', desktopConversationList, mobileConversationList, onMobileConversationSelect }: {
@@ -60,6 +63,7 @@ export function ChatSection({ view = 'all', desktopConversationList, mobileConve
   mobileConversationList?: HTMLElement | null;
   onMobileConversationSelect?: () => void;
 } = {}) {
+  const { t } = useDashboardLocale();
   const {
     data: workers,
     isLoading: workersLoading,
@@ -151,20 +155,20 @@ export function ChatSection({ view = 'all', desktopConversationList, mobileConve
       for (const archived of archivedRooms.data?.rooms ?? []) {
         const existing = projected.find(room => room.id === archived.room_id);
         if (existing) existing.archived = true;
-        else projected.push({ id: archived.room_id, name: archived.name || '任务房间', type: 'project', members: [], parentTeam: archived.room_meta?.teamName, archived: true, memberCount: archived.joined_member_count });
+        else projected.push({ id: archived.room_id, name: archived.name || t('任务房间'), type: 'project', members: [], parentTeam: archived.room_meta?.teamName, archived: true, memberCount: archived.joined_member_count });
       }
       // Legacy Controllers omit task rooms; /sync can also lag room names.
       // A deep link may still open a room verified by this user's membership.
       for (const id of [pendingChatRoomId, selectedRoomId]) {
         if (id && roomAccess.state === 'joined' && roomAccess.joinedRooms?.includes(id) && !projected.some(room => room.id === id)) {
-          projected.push({ id, name: roomMeta[id]?.roomName || '协作房间', type: 'unknown', members: [] });
+          projected.push({ id, name: roomMeta[id]?.roomName || t('协作房间'), type: 'unknown', members: [] });
         }
       }
       return withLeaderAccess(sortRoomsByRecency(projected), roomAccess.joinedRooms, roomAccess.state)
       .filter(room => (userLevel >= 3 || room.agentRole !== 'operations') && (room.agentRole !== 'leader' || !!room.team && isTeamAdmin(room.team, sessionUser, userId)))
       .map(room => ({ ...room, teamRole: room.team ? isTeamAdmin(room.team, sessionUser, userId) ? 'admin' as const : 'member' as const : undefined }));
     },
-    [workers, teams, managers, humans, roomMeta, taskFeed.workflows, taskBoard.tasks, roomAccess.joinedRooms, roomAccess.state, userLevel, sessionUser, userId, pendingChatRoomId, selectedRoomId, archivedRooms.data],
+    [workers, teams, managers, humans, roomMeta, taskFeed.workflows, taskBoard.tasks, roomAccess.joinedRooms, roomAccess.state, userLevel, sessionUser, userId, pendingChatRoomId, selectedRoomId, archivedRooms.data, t],
   );
   // Project deep links still open here; the sidebar lists joined teams only.
   const isTeamViewRoom = useCallback((room: RoomInfo) => room.type === 'team' || room.type === 'project' || room.type === 'unknown' && /^TASK[：:]/i.test(room.name), []);
@@ -173,7 +177,7 @@ export function ChatSection({ view = 'all', desktopConversationList, mobileConve
     : canOpenConversation(room) && (view === 'all' || isTeamViewRoom(room)))), [availableRooms, view, isTeamViewRoom]);
   const confirmations = useHitlInboxStore(state => state.confirmations);
   const attention = useMemo(() => Object.fromEntries(rooms.filter(room => room.agentRole || room.type === 'team').map(room => [room.id, attentionCounts(assistantTaskNotes(room, rooms, taskFeed.workflows, confirmations))])), [rooms, taskFeed.workflows, confirmations]);
-  const attentionPending = taskFeed.degraded || taskFeed.partialError ? '任务数据待更新' : taskFeed.loading ? '任务同步中…' : undefined;
+  const attentionPending = taskFeed.degraded || taskFeed.partialError ? t('任务数据待更新') : taskFeed.loading ? t('任务同步中…') : undefined;
   const taskIdForRoom = useCallback((room: RoomInfo) => {
     if (room.type !== 'project' && room.type !== 'unknown') return undefined;
     const task = taskBoard.tasks.find(task => task.executionRoomId?.replace(/^room:/, '') === room.id);
@@ -294,7 +298,7 @@ export function ChatSection({ view = 'all', desktopConversationList, mobileConve
       const privateTeam = teams?.find(team => team.leaderDMRoomID === pendingChatRoomId);
       if (privateTeam && !isTeamAdmin(privateTeam, sessionUser, userId)) {
         useHitlInboxStore.getState().takePendingChatRoomId();
-        setRoomNotice('团队助手私聊仅对该团队的 Team Admin 开放。你可以在「我的团队」参与群聊。');
+        setRoomNotice(tr('团队助手私聊仅对该团队的 Team Admin 开放。你可以在「我的团队」参与群聊。'));
         return;
       }
       const target = availableRooms.find(room => room.id === pendingChatRoomId);
@@ -331,19 +335,19 @@ export function ChatSection({ view = 'all', desktopConversationList, mobileConve
     return <ApiErrorState />;
   }
 
-  const pickerLabel = '切换团队及任务房间';
+  const pickerLabel = t('切换团队及任务房间');
   const roomSelector = view === 'all' && (
     <Popover open={roomPicker.open} onOpenChange={roomPicker.setOpen}>
       <PopoverTrigger asChild>
         <Button variant="outline" size="sm" {...roomPicker.triggerProps} aria-label={pickerLabel} className="max-w-full gap-2 rounded-lg">
           <Users className="size-4 shrink-0" />
-          <span className="min-w-0 truncate">{selectedRoom?.type === 'team' ? selectedRoom.team?.teamName || selectedRoom.parentTeam || selectedRoom.name : selectedRoom?.name || '选择团队及任务房间'}</span>
-          {selectedRoom?.teamRole && <span className="text-xs text-muted-foreground">{selectedRoom.teamRole === 'admin' ? '管理员' : '成员'}</span>}
+          <span className="min-w-0 truncate">{selectedRoom?.type === 'team' ? selectedRoom.team?.teamName || selectedRoom.parentTeam || selectedRoom.name : (selectedRoom && displayRoomName(selectedRoom, t)) || t('选择团队及任务房间')}</span>
+          {selectedRoom?.teamRole && <span className="text-xs text-muted-foreground">{selectedRoom.teamRole === 'admin' ? t('管理员') : t('成员')}</span>}
           <ChevronDown className="size-3.5 shrink-0" />
         </Button>
       </PopoverTrigger>
       <PopoverContent aria-label={pickerLabel} align="start" className="h-[min(520px,70dvh)] w-[min(360px,calc(100vw-24px))] overflow-hidden rounded-xl p-0" {...roomPicker.contentProps} onOpenAutoFocus={roomPicker.preserveFocus} onCloseAutoFocus={roomPicker.preserveFocus}>
-        <ChatRoomSidebar embedded rooms={rooms} title="团队及任务房间" showInvites={false} selectedRoomId={selectedRoomId} onSelectRoom={handleSelectRoom} isLoggedIn={isLoggedIn} userId={userId} isLoading={isLoading} onCollapse={() => roomPicker.setOpen(false)} attention={attention} attentionPending={attentionPending} />
+        <ChatRoomSidebar embedded rooms={rooms} title={t('团队及任务房间')} showInvites={false} selectedRoomId={selectedRoomId} onSelectRoom={handleSelectRoom} isLoggedIn={isLoggedIn} userId={userId} isLoading={isLoading} onCollapse={() => roomPicker.setOpen(false)} attention={attention} attentionPending={attentionPending} />
       </PopoverContent>
     </Popover>
   );
@@ -371,14 +375,14 @@ export function ChatSection({ view = 'all', desktopConversationList, mobileConve
         {view !== 'assistants' && <div className="workspace-content"><InviteInbox /></div>}
         {!taskCollaboration && <div className="shrink-0 px-4"><WelcomeSteps visible={isLoggedIn && availableRooms.length === 0} /></div>}
         {taskCollaboration && (
-          <nav aria-label="任务协作导航" className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2 text-sm sm:px-6">
+          <nav aria-label={t('任务协作导航')} className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2 text-sm sm:px-6">
             <Button variant="ghost" size="sm" className="shrink-0 gap-1" onClick={() => useSectionStore.getState().setActiveSection('tasks')}>
-              <ArrowLeft className="size-4" />返回任务看板
+              <ArrowLeft className="size-4" />{t('返回任务看板')}
             </Button>
             <span aria-hidden className="text-muted-foreground">/</span>
             <span className="min-w-0 truncate" title={taskCollaboration.taskId}>{taskBoard.tasks.find(task => task.runId === taskCollaboration.taskId)?.title || taskCollaboration.taskId}</span>
             <span aria-hidden className="text-muted-foreground">/</span>
-            <span aria-current="page">协作</span>
+            <span aria-current="page">{t('协作')}</span>
           </nav>
         )}
         {!selectedRoom && roomSelector && (
@@ -395,21 +399,21 @@ export function ChatSection({ view = 'all', desktopConversationList, mobileConve
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
             <p className="flex-1">{notice.message}</p>
             <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={notice.retry}>
-              重试
+              {t('重试')}
             </Button>
           </div>
         ))}
 
-        {roomAccess.state === 'error' && <div role="status" className="mx-4 flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground"><span className="flex-1">对话成员身份暂时无法核验，请重试。</span><Button variant="ghost" size="sm" onClick={() => { void roomAccess.refetch(); }}>重新核验</Button></div>}
-        {pendingChatRoomId && rooms.some(room => room.id === pendingChatRoomId && !canOpenConversation(room)) && <p role="status" className="mx-4 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">{LEADER_ACCESS_LABELS[rooms.find(room => room.id === pendingChatRoomId)!.access as keyof typeof LEADER_ACCESS_LABELS]}</p>}
-        {roomNotice && <p role="status" className="mx-4 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">{roomNotice}</p>}
+        {roomAccess.state === 'error' && <div role="status" className="mx-4 flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground"><span className="flex-1">{t('对话成员身份暂时无法核验，请重试。')}</span><Button variant="ghost" size="sm" onClick={() => { void roomAccess.refetch(); }}>{t('重新核验')}</Button></div>}
+        {pendingChatRoomId && rooms.some(room => room.id === pendingChatRoomId && !canOpenConversation(room)) && <p role="status" className="mx-4 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">{t(LEADER_ACCESS_LABELS[rooms.find(room => room.id === pendingChatRoomId)!.access as keyof typeof LEADER_ACCESS_LABELS])}</p>}
+        {roomNotice && <p role="status" className="mx-4 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">{t(roomNotice)}</p>}
         {/* Login banner */}
         {!isLoggedIn && (
           <MatrixStatusBanner isLoggedIn={isLoggedIn} onLoginClick={() => setShowLoginDialog(true)} />
         )}
         <Dialog open={showLoginDialog} onOpenChange={setShowLoginDialog}>
           <DialogContent className="max-w-[95vw] sm:max-w-sm">
-            <DialogHeader><DialogTitle>重新连接对话</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>{t('重新连接对话')}</DialogTitle></DialogHeader>
             <MatrixLoginForm onLoginSuccess={() => setShowLoginDialog(false)} />
           </DialogContent>
         </Dialog>

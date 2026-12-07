@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import { createMinioClient, getMinioBucket } from './minio-client';
 import {
   SkillEntry,
@@ -270,7 +271,7 @@ export async function syncNacosSkills(config: NacosConfig): Promise<{
   if (!urlMatch) {
     return {
       nacosSkills: [],
-      updatedConfig: { ...config, lastSyncAt: new Date().toISOString(), lastSyncStatus: 'error' as const, lastSyncError: '无效的 Nacos URL 格式' },
+      updatedConfig: { ...config, lastSyncAt: new Date().toISOString(), lastSyncStatus: 'error' as const, lastSyncError: tr('无效的 Nacos URL 格式') },
     };
   }
 
@@ -295,15 +296,15 @@ export async function syncNacosSkills(config: NacosConfig): Promise<{
       if (loginRes.ok) {
         const loginData = await loginRes.json() as { accessToken?: string };
         accessToken = loginData.accessToken || '';
-        loginInfo = accessToken ? '已认证' : '登录成功但无 token';
+        loginInfo = accessToken ? tr('已认证') : tr('登录成功但无 token');
       } else {
-        loginInfo = `登录失败 HTTP ${loginRes.status}`;
+        loginInfo = tr('登录失败 HTTP {1}', { 1: String(loginRes.status) });
       }
     } catch (err) {
-      loginInfo = `登录异常: ${err instanceof Error ? err.message : 'unknown'}`;
+      loginInfo = tr('登录异常: {1}', { 1: String(err instanceof Error ? err.message : 'unknown') });
     }
   } else {
-    loginInfo = '无凭据，跳过登录';
+    loginInfo = tr('无凭据，跳过登录');
   }
 
   const tokenParam = accessToken ? `&accessToken=${encodeURIComponent(accessToken)}` : '';
@@ -330,7 +331,7 @@ export async function syncNacosSkills(config: NacosConfig): Promise<{
           ...config,
           lastSyncAt: new Date().toISOString(),
           lastSyncStatus: 'error' as const,
-          lastSyncError: `Nacos 请求失败: HTTP ${response.status}\n模式: ${mode}\n登录: ${loginInfo}\nURL: ${listUrl}\n响应: ${errorBody.substring(0, 500)}`,
+          lastSyncError: tr('Nacos 请求失败: HTTP {1}\n模式: {2}\n登录: {3}\nURL: {4}\n响应: {5}', { 1: String(response.status), 2: String(mode), 3: String(loginInfo), 4: String(listUrl), 5: String(errorBody.substring(0, 500)) }),
         },
       };
     }
@@ -381,7 +382,7 @@ export async function syncNacosSkills(config: NacosConfig): Promise<{
       }))
       .filter((s) => !!s.name);
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Nacos 连接失败';
+    const message = err instanceof Error ? err.message : tr('Nacos 连接失败');
     return {
       nacosSkills: [],
       updatedConfig: { ...config, lastSyncAt: new Date().toISOString(), lastSyncStatus: 'error' as const, lastSyncError: message },
@@ -392,7 +393,7 @@ export async function syncNacosSkills(config: NacosConfig): Promise<{
   if (!bucket) {
     return {
       nacosSkills: [],
-      updatedConfig: { ...config, lastSyncAt: new Date().toISOString(), lastSyncStatus: 'error' as const, lastSyncError: 'MinIO 未配置' },
+      updatedConfig: { ...config, lastSyncAt: new Date().toISOString(), lastSyncStatus: 'error' as const, lastSyncError: tr('MinIO 未配置') },
     };
   }
 

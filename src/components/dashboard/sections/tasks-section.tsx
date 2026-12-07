@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale, type DashboardLocale } from '@/lib/dashboard-locale';
 import { awaitsLeaderReview, taskStatus } from '@/lib/task-status';
 
 import { useState, useMemo, useCallback, useEffect, useRef, useId } from 'react';
@@ -86,11 +88,11 @@ import { PROJECT_STATUS_COLOR } from '@/lib/status-colors';
 import { INTERACTIVE_CARD_CLASS, handleActivate } from '@/lib/interaction-states';
 
 const MARKER_LABEL: Record<string, string> = {
-  ' ': '待办',
-  '~': '进行中',
-  x: '完成',
-  '!': '阻塞',
-  '→': '需修订',
+  get ' '() { return tr('待办'); },
+  get '~'() { return tr('进行中'); },
+  get x() { return tr('完成'); },
+  get '!'() { return tr('阻塞'); },
+  get '→'() { return tr('需修订'); },
 };
 
 // ----- Helpers -----
@@ -100,15 +102,15 @@ function shortId(id: string, head = 14): string {
   return `${id.slice(0, head)}…`;
 }
 
-function displayTime(epochMs: number): string {
+function displayTime(epochMs: number, locale: DashboardLocale, t: ReturnType<typeof useDashboardLocale>['t']): string {
   if (!epochMs) return '—';
   const d = new Date(epochMs);
   const now = Date.now();
   const diff = now - epochMs;
-  if (diff < 60_000) return '刚刚';
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`;
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小时前`;
-  return d.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' });
+  if (diff < 60_000) return t('刚刚');
+  if (diff < 3_600_000) return t('{count} 分钟前', { count: Math.floor(diff / 60_000) });
+  if (diff < 86_400_000) return t('{count} 小时前', { count: Math.floor(diff / 3_600_000) });
+  return d.toLocaleDateString(locale, { month: '2-digit', day: '2-digit' });
 }
 
 function findManagerByMatrixId(
@@ -134,9 +136,10 @@ function findWorkerByName(
 // ----- Sub-components -----
 
 function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
+  const { t } = useDashboardLocale();
   return (
     <Badge className={`text-xs border ${PROJECT_STATUS_COLOR[status]}`}>
-      {PROJECT_STATUS_LABEL[status]}
+      {t(PROJECT_STATUS_LABEL[status])}
     </Badge>
   );
 }
@@ -149,11 +152,12 @@ function TaskPreview({ task, tasks, team, onOpenDetails }: { task: BoardTask; ta
     {(team || task.assignedTo) && <p className="truncate text-xs text-muted-foreground">{team || task.assignedTo.replace(/^@([^:]+):.+$/, '$1')}</p>}
     {summary && <p className="line-clamp-2 break-words text-xs leading-5 text-muted-foreground">{summary}</p>}
     <SubtaskProgress task={task} tasks={tasks} />
-    <Button variant="ghost" size="sm" className="h-7 px-1 text-xs" onClick={onOpenDetails}>查看完整详情</Button>
+    <Button variant="ghost" size="sm" className="h-7 px-1 text-xs" onClick={onOpenDetails}>{tr('查看完整详情')}</Button>
   </div>;
 }
 
 function PlanItemRow({ item }: { item: PlanItem }) {
+  const { t } = useDashboardLocale();
   const markerChar = item.marker.replace(/[[\]]/g, '');
   const color =
     item.done
@@ -167,7 +171,7 @@ function PlanItemRow({ item }: { item: PlanItem }) {
     <div className="flex items-start gap-2 text-xs">
       <span
         className={`shrink-0 font-mono w-4 text-center ${color}`}
-        title={MARKER_LABEL[markerChar] ?? markerChar}
+        title={t(MARKER_LABEL[markerChar] ?? markerChar)}
       >
         {item.marker}
       </span>
@@ -205,6 +209,7 @@ function TaskCard({
   onClick?: () => void;
   tasks?: BoardTask[];
 }) {
+  const { t, locale } = useDashboardLocale();
   const expanded = selected ?? (highlightProjectId === task.projectId);
   const progress = subtaskProgress(task, tasks);
   const reviewing = awaitsLeaderReview(task.status, progress);
@@ -238,8 +243,8 @@ function TaskCard({
       <CardContent className="space-y-3 p-4">
         <div className="flex items-start gap-2">
           <OverflowText text={task.title} multiline className="min-w-0 flex-1 text-sm font-medium leading-6" />
-          {task.kind === 'project-summary' && <Badge variant="outline">项目</Badge>}
-          {!showStatus && (reviewing ? <StatusBadge status={task.status} progress={progress} /> : task.status === 'in_progress' && <Loader2 aria-label="任务正在执行" className="mt-1 size-3.5 shrink-0 text-status-running motion-safe:animate-spin" />)}
+          {task.kind === 'project-summary' && <Badge variant="outline">{t('项目')}</Badge>}
+          {!showStatus && (reviewing ? <StatusBadge status={task.status} progress={progress} /> : task.status === 'in_progress' && <Loader2 aria-label={t('任务正在执行')} className="mt-1 size-3.5 shrink-0 text-status-running motion-safe:animate-spin" />)}
         </div>
         <SubtaskProgress task={task} tasks={tasks} />
         {(showStatus || task.outcome || task.dependsOn.length > 0) && <div className="flex items-start gap-2">
@@ -249,9 +254,9 @@ function TaskCard({
             <Badge
               variant="outline"
               className="text-xs gap-1 border-amber-500/40 text-amber-600 dark:text-amber-400"
-              title={`依赖 ${task.dependsOn.length} 个前置任务`}
+              title={t('依赖 {count} 个前置任务', { count: task.dependsOn.length })}
             >
-              依赖 {task.dependsOn.length}
+              {t('依赖')} {task.dependsOn.length}
             </Badge>
           )}
         </div>}
@@ -267,7 +272,7 @@ function TaskCard({
           )}
           {task.createdAt > 0 && <span className="flex items-center gap-1">
             <Clock className="h-3 w-3" />
-            {displayTime(task.createdAt)}
+            {displayTime(task.createdAt, locale, t)}
           </span>}
         </div>
         <TaskRoomActions task={task} tasks={tasks} compact />
@@ -277,7 +282,7 @@ function TaskCard({
     <PopoverContent side="right" align="start" sideOffset={10} collisionPadding={16} className="w-72 max-w-[calc(100vw-32px)] rounded-lg p-3 shadow-md" aria-labelledby={previewTitle}
       onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
       onPointerEnter={clearTimer} onPointerLeave={() => schedulePreview(false)} onFocus={clearTimer} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) schedulePreview(false); }}>
-      <span id={previewTitle} className="sr-only">任务预览：{task.title}</span>
+      <span id={previewTitle} className="sr-only">{tr('任务预览：')}{task.title}</span>
       {previewOpen && <TaskPreview task={task} tasks={tasks} team={workerTeam} onOpenDetails={openDetails} />}
     </PopoverContent>
     </Popover>
@@ -297,6 +302,7 @@ function ProjectCard({
   selected: boolean;
   onMetaSaved?: () => void;
 }) {
+  const { t } = useDashboardLocale();
   const allItems = project.phases.flatMap((p) => p.items);
   const done = allItems.length ? allItems.filter((i) => i.done).length : tasks.filter(task => task.status === 'completed').length;
   const total = allItems.length || tasks.length;
@@ -320,11 +326,11 @@ function ProjectCard({
           <ProjectStatusBadge status={project.status} />
           <Badge variant="outline" className="text-xs gap-1">
             <Layers className="h-2.5 w-2.5" />
-            {project.phases.length} 阶段
+            {project.phases.length} {t('阶段')}
           </Badge>
           <Badge variant="outline" className="text-xs gap-1">
             <ListTodo className="h-2.5 w-2.5" />
-            {tasks.length} 任务
+            {tasks.length} {t('任务')}
           </Badge>
         </div>
         <div>
@@ -348,7 +354,7 @@ function ProjectCard({
         </div>
         <div className="space-y-1">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>{allItems.length ? '计划进度' : '任务进度'}</span>
+            <span>{allItems.length ? t('计划进度') : t('任务进度')}</span>
             <span>
               {done}/{total} · {progressPct}%
             </span>
@@ -371,13 +377,13 @@ function ProjectCard({
           {inProgress > 0 && (
             <span className="flex items-center gap-1 text-violet-600 dark:text-violet-400">
               <Loader2 className="h-3 w-3 animate-spin" />
-              {inProgress} 进行中
+              {inProgress} {t('进行中')}
             </span>
           )}
           {blocked > 0 && (
             <span className="flex items-center gap-1 text-red-600 dark:text-red-400">
               <AlertTriangle className="h-3 w-3" />
-              {blocked} 阻塞
+              {blocked} {t('阻塞')}
             </span>
           )}
         </div>
@@ -387,11 +393,12 @@ function ProjectCard({
 }
 
 function ProjectPlanPreview({ project }: { project: BoardProject }) {
+  const { t } = useDashboardLocale();
   const allItems = project.phases.flatMap((p) => p.items);
   if (allItems.length === 0) {
     return (
       <p className="text-xs text-muted-foreground italic">
-        该项目暂无 plan.md 计划阶段
+        {t('该项目暂无 plan.md 计划阶段')}
       </p>
     );
   }
@@ -408,7 +415,7 @@ function ProjectPlanPreview({ project }: { project: BoardProject }) {
           </p>
           <div className="space-y-1">
             {phase.items.length === 0 ? (
-              <p className="text-xs text-muted-foreground italic">无子任务</p>
+              <p className="text-xs text-muted-foreground italic">{t('无子任务')}</p>
             ) : (
               phase.items.map((item, j) => (
                 <PlanItemRow key={`${i}-${j}-${item.taskId ?? item.text}`} item={item} />
@@ -424,6 +431,7 @@ function ProjectPlanPreview({ project }: { project: BoardProject }) {
 // ----- Project DAG view -----
 
 function ProjectDagView({ project, tasks }: { project: BoardProject; tasks: BoardTask[] }) {
+  const { t } = useDashboardLocale();
   const dag = useMemo(
     () => buildProjectDag(tasks, project.runId),
     [tasks, project.runId],
@@ -435,10 +443,10 @@ function ProjectDagView({ project, tasks }: { project: BoardProject; tasks: Boar
       <div>
         <p className="text-xs font-semibold text-muted-foreground mb-2 flex items-center gap-1.5">
           <GitBranch className="h-3 w-3" />
-          依赖图
+          {t('依赖图')}
         </p>
         <p className="text-xs text-muted-foreground italic">
-          该项目任务之间暂无依赖关系
+          {t('该项目任务之间暂无依赖关系')}
         </p>
       </div>
     );
@@ -448,14 +456,14 @@ function ProjectDagView({ project, tasks }: { project: BoardProject; tasks: Boar
     <div>
       <p className="text-xs font-semibold text-muted-foreground mb-2 flex items-center gap-1.5">
         <GitBranch className="h-3 w-3" />
-        依赖图
+        {t('依赖图')}
         <span className="text-xs text-muted-foreground/70 font-normal">
-          {dag.nodes.length} 任务 · {dag.edges.length} 依赖
-          {dag.externalDeps.length > 0 && ` · ${dag.externalDeps.length} 外部依赖`}
+          {dag.nodes.length} {t('任务 ·')} {dag.edges.length} {t('依赖')}
+          {dag.externalDeps.length > 0 && t(' · {count} 外部依赖', { count: dag.externalDeps.length })}
         </span>
       </p>
       <div className="rounded-lg border bg-background/40 overflow-x-auto p-2">
-        <ProjectDagSvg dag={dag} nodeColors={DAG_NODE_FILL} title={`${project.name} 任务依赖图`} />
+        <ProjectDagSvg dag={dag} nodeColors={DAG_NODE_FILL} title={t('{project} 任务依赖图', { project: project.name })} />
       </div>
     </div>
   );
@@ -477,6 +485,7 @@ const isProjectIdOrNone = (raw: unknown): raw is string | null =>
   raw === null || (typeof raw === 'string' && raw.length > 0);
 
 export function TasksSection() {
+  const { t } = useDashboardLocale();
   const reduceMotion = useReducedMotion();
   const { setActiveSection } = useActiveSection();
   const matrixLoggedIn = useMatrixStore((s) => s.isLoggedIn);
@@ -720,13 +729,13 @@ export function TasksSection() {
   return (
     <div className="space-y-4">
       <SectionHeader
-        title="任务看板"
+        title={t('任务看板')}
         meta={
           <div className="relative w-full min-w-0 sm:w-96">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              aria-label="搜索任务"
-              placeholder="搜索任务标题 / Run ID / 负责人 / 项目 ID..."
+              aria-label={t('搜索任务')}
+              placeholder={t('搜索任务标题 / Run ID / 负责人 / 项目 ID...')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="h-9 pl-9"
@@ -747,12 +756,12 @@ export function TasksSection() {
                   {v === 'kanban' ? (
                     <>
                       <Layers className="h-3.5 w-3.5 mr-1" />
-                      看板
+                      {t('看板')}
                     </>
                   ) : (
                     <>
                       <FolderTree className="h-3.5 w-3.5 mr-1" />
-                      项目
+                      {t('项目')}
                     </>
                   )}
                 </Button>
@@ -765,12 +774,12 @@ export function TasksSection() {
               disabled={board.isLoading}
               title={
               apiBoard.degraded
-                ? '清空 Matrix 缓存并重新拉取 MinIO 任务'
-                : '清空 Matrix 实时叠加并重新拉取 Controller 项目 API'
+                ? t('清空 Matrix 缓存并重新拉取 MinIO 任务')
+                : t('清空 Matrix 实时叠加并重新拉取 Controller 项目 API')
             }
             >
               <RefreshCw className={`h-3.5 w-3.5 mr-1 ${board.isLoading ? 'animate-spin' : ''}`} />
-              刷新
+              {t('刷新')}
             </Button>
           </div>
         }
@@ -784,22 +793,22 @@ export function TasksSection() {
             <Database className="h-3.5 w-3.5 text-amber-500 mt-0.5 shrink-0" />
             <div className="space-y-1">
               <p className="font-medium text-amber-700 dark:text-amber-400">
-                MinIO 暂未发现任务数据（Controller API 已降级）
+                {t('MinIO 暂未发现任务数据（Controller API 已降级）')}
               </p>
               <p className="text-muted-foreground">
-                Bucket <code className="font-mono">{minioBoard.bucket}</code> · 扫描路径{' '}
+                Bucket <code className="font-mono">{minioBoard.bucket}</code> {t('· 扫描路径')}{' '}
                 <code className="font-mono">shared/tasks/, shared/projects/, agents/*/task-history.json</code>
                 {minioBoard.matchedPrefixes.length > 0 && (
                   <>
-                    {' '}· 匹配:{' '}
+                    {' '}{t('· 匹配:')}{' '}
                     <code className="font-mono">{minioBoard.matchedPrefixes.join(', ')}</code>
                   </>
                 )}
               </p>
               <p className="text-muted-foreground/70">
-                数据完全来自 Matrix 房间实时消息:Manager 在 Worker/Project 房间内的
+                {t('数据完全来自 Matrix 房间实时消息:Manager 在 Worker/Project 房间内的')}
                 <code className="font-mono mx-1">agentteams.workflow</code>
-                结构体会在实时列出现;MinIO 同步后将在持久列出现。
+                {t('结构体会在实时列出现;MinIO 同步后将在持久列出现。')}
               </p>
             </div>
           </CardContent>
@@ -808,16 +817,16 @@ export function TasksSection() {
 
       {/* One quiet empty state instead of eight oversized empty columns. */}
       {view === 'kanban' && filteredTasks.length === 0 && <div className="rounded-xl border border-border bg-muted/10">
-        <SectionEmptyState title={board.isLoading ? '正在加载任务…' : (apiBoard.degraded && minioBoard.error) ? '暂时无法读取任务' : search ? '未找到匹配任务' : '暂无任务'} description={(apiBoard.degraded && minioBoard.error) ? '请刷新重试。' : search ? '试试其他关键词。' : '与助手创建任务后，可以在这里跟进执行进度。'} />
+        <SectionEmptyState title={board.isLoading ? t('正在加载任务…') : (apiBoard.degraded && minioBoard.error) ? t('暂时无法读取任务') : search ? t('未找到匹配任务') : t('暂无任务')} description={(apiBoard.degraded && minioBoard.error) ? t('请刷新重试。') : search ? t('试试其他关键词。') : t('与助手创建任务后，可以在这里跟进执行进度。')} />
       </div>}
 
       {/* Neutral columns; state color is limited to the header indicator. */}
       {view === 'kanban' && filteredTasks.length > 0 && (
         <div className="space-y-5">
           {[
-            { title: '任务流程', keys: ['pending', 'assigned', 'in_progress', 'submitted', 'completed'], layout: 'grid-cols-1 md:grid-cols-3 xl:grid-cols-5' },
-            { title: '需要关注', keys: ['blocked', 'revision', 'failed', ...(tasksByStatus.get('unknown')?.length ? ['unknown'] : [])], layout: 'grid-cols-1 md:grid-cols-3' },
-            ...(tasksByStatus.get('cancelled')?.length ? [{ title: '已取消', keys: ['cancelled'], layout: 'grid-cols-1' }] : []),
+            { title: t('任务流程'), keys: ['pending', 'assigned', 'in_progress', 'submitted', 'completed'], layout: 'grid-cols-1 md:grid-cols-3 xl:grid-cols-5' },
+            { title: t('需要关注'), keys: ['blocked', 'revision', 'failed', ...(tasksByStatus.get('unknown')?.length ? ['unknown'] : [])], layout: 'grid-cols-1 md:grid-cols-3' },
+            ...(tasksByStatus.get('cancelled')?.length ? [{ title: t('已取消'), keys: ['cancelled'], layout: 'grid-cols-1' }] : []),
           ].map((group) => (
             <section key={group.title} className="space-y-3" aria-label={group.title}>
               <h3 className="text-sm font-medium text-muted-foreground">{group.title}</h3>
@@ -831,14 +840,14 @@ export function TasksSection() {
               >
                 <div className="-mx-3 -mt-3 flex items-center gap-2 border-b border-border bg-background px-3 py-3 text-foreground">
                   <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: taskStatus(col.key).color }} />
-                  <p data-task-column-title className="font-semibold">{taskStatus(col.key).label}</p>
+                  <p data-task-column-title className="font-semibold">{t(taskStatus(col.key).label)}</p>
                   <span className="ml-auto rounded-md bg-background px-1.5 py-0.5 font-mono text-xs text-muted-foreground">{list.length}</span>
                 </div>
                 <div className="relative min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain custom-scrollbar">
                   <AnimatePresence initial={false} mode="popLayout">
                     {list.length === 0 ? (
                       <p key="empty" className="py-4 text-center text-xs text-muted-foreground/70">
-                        暂无任务
+                        {t('暂无任务')}
                       </p>
                     ) : (
                       list.map((t) => {
@@ -895,8 +904,8 @@ export function TasksSection() {
                 <CardContent className="p-0">
                   <SectionEmptyState
                     icon={FolderTree}
-                    title="暂无项目"
-                    description="Manager 创建项目后会写入 shared/projects/{id}/meta.json"
+                    title={t('暂无项目')}
+                    description={t('Manager 创建项目后会写入 shared/projects/{id}/meta.json')}
                   />
                 </CardContent>
               </Card>
@@ -904,7 +913,7 @@ export function TasksSection() {
               <Card className="glass-card">
                 <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
                   <p className="text-xs font-semibold text-muted-foreground">
-                    选择项目（{board.projects.length}）
+                    {t('选择项目（{count}）', { count: board.projects.length })}
                   </p>
                   <Select
                     value={projSort}
@@ -916,9 +925,9 @@ export function TasksSection() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="time_desc">时间 新→旧</SelectItem>
-                      <SelectItem value="time_asc">时间 旧→新</SelectItem>
-                      <SelectItem value="name">名称</SelectItem>
+                      <SelectItem value="time_desc">{t('时间 新→旧')}</SelectItem>
+                      <SelectItem value="time_asc">{t('时间 旧→新')}</SelectItem>
+                      <SelectItem value="name">{t('名称')}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -959,7 +968,7 @@ export function TasksSection() {
                       <button
                         type="button"
                         onClick={() => openChatRoom(selectedProject.roomId)}
-                        title="打开该项目的协作空间会话"
+                        title={t('打开该项目的协作空间会话')}
                         className="text-xs text-muted-foreground flex items-center gap-1 hover:text-foreground transition-colors"
                       >
                         <MessageSquare className="h-3 w-3" />
@@ -970,7 +979,7 @@ export function TasksSection() {
                     )}
                   </div>
                   <div>
-                    <p className="text-xs font-semibold text-muted-foreground mb-2">执行计划</p>
+                    <p className="text-xs font-semibold text-muted-foreground mb-2">{t('执行计划')}</p>
                     <ProjectPlanPreview project={selectedProject} />
                   </div>
                   <ProjectDagView
@@ -978,14 +987,14 @@ export function TasksSection() {
                     tasks={tasksForProject(selectedProject.runId)}
                   />
                   {selectedProject.source === 'api' ? (
-                    <div className="space-y-4"><section aria-label="项目主任务" className="space-y-2"><h4 className="text-sm font-medium">项目任务（{tasksForProject(selectedProject.runId).length}）</h4><div className="grid grid-cols-1 gap-2 md:grid-cols-2">{tasksForProject(selectedProject.runId).map(task => <TaskCard key={task.runId} task={task} tasks={board.tasks} onClick={() => selectTask(task)} />)}</div></section><details className="rounded-lg border border-border p-3"><summary className="cursor-pointer text-sm text-muted-foreground">项目管理与完整执行记录</summary><div className="mt-4"><WorkflowDetail
+                    <div className="space-y-4"><section aria-label={t('项目主任务')} className="space-y-2"><h4 className="text-sm font-medium">项目任务（{tasksForProject(selectedProject.runId).length}）</h4><div className="grid grid-cols-1 gap-2 md:grid-cols-2">{tasksForProject(selectedProject.runId).map(task => <TaskCard key={task.runId} task={task} tasks={board.tasks} onClick={() => selectTask(task)} />)}</div></section><details className="rounded-lg border border-border p-3"><summary className="cursor-pointer text-sm text-muted-foreground">{t('项目管理与完整执行记录')}</summary><div className="mt-4"><WorkflowDetail
                       projectId={selectedProject.runId}
                       teamId={selectedProject.teamId}
                     /></div></details></div>
                   ) : (
                     <div>
                       <p className="text-xs font-semibold text-muted-foreground mb-2">
-                        主任务 ({tasksForProject(selectedProject.runId).length})
+                        {t('主任务 (')}{tasksForProject(selectedProject.runId).length})
                       </p>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                         {tasksForProject(selectedProject.runId).map((t) => (
@@ -1001,7 +1010,7 @@ export function TasksSection() {
               <Card className="glass-card">
                 <CardContent className="p-8 text-center">
                   <Sparkles className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
-                  <p className="text-sm text-muted-foreground">从左侧选择一个项目查看详情</p>
+                  <p className="text-sm text-muted-foreground">{t('从左侧选择一个项目查看详情')}</p>
                 </CardContent>
               </Card>
             )}
@@ -1014,9 +1023,9 @@ export function TasksSection() {
         <Card className="glass-card">
           <CardContent className="p-12 text-center">
             <ListTodo className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-            <p className="text-sm font-medium">尚未登录 Matrix</p>
+            <p className="text-sm font-medium">{t('尚未登录 Matrix')}</p>
             <p className="text-xs text-muted-foreground mt-1">
-              登录后可看到 Manager / Worker 实时工作汇报
+              {t('登录后可看到 Manager / Worker 实时工作汇报')}
             </p>
             <Button
               variant="default"
@@ -1025,7 +1034,7 @@ export function TasksSection() {
               onClick={() => setActiveSection('chat')}
             >
               <MessageSquare className="h-3.5 w-3.5 mr-1" />
-              前往聊天登录
+              {t('前往聊天登录')}
             </Button>
           </CardContent>
         </Card>

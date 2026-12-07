@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useContext, useState } from 'react';
 import { Download, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -18,13 +20,14 @@ interface AttachmentCardProps {
 function attachmentType(mimetype: string, kind: ReturnType<typeof attachmentPreviewKind>) {
   if (kind === 'html') return 'HTML';
   if (kind === 'markdown') return 'Markdown';
-  if (kind === 'text') return '文本';
+  if (kind === 'text') return tr('文本');
   if (mimetype.startsWith('application/pdf')) return 'PDF';
-  if (mimetype.startsWith('application/zip')) return '压缩包';
-  return '文件';
+  if (mimetype.startsWith('application/zip')) return tr('压缩包');
+  return tr('文件');
 }
 
 export function AttachmentCard({ payload, homeserver, compact }: AttachmentCardProps) {
+  const { t: translate } = useDashboardLocale();
   const { homeserver: storeHomeserver } = useMatrixStore();
   const openPreview = useContext(AttachmentPreviewContext);
   const [standalonePreview, setStandalonePreview] = useState(false);
@@ -49,12 +52,12 @@ export function AttachmentCard({ payload, homeserver, compact }: AttachmentCardP
         {download && <div className="ml-auto flex shrink-0 items-center gap-1">
           <SaveToHumanFiles filename={file.filename} mediaUrl={file.url} homeserver={file.homeserver} iconsOnly />
           <Button asChild variant="ghost" size="icon" className="size-8 text-muted-foreground">
-            <a href={download} download target="_blank" rel="noopener noreferrer" aria-label={`下载 ${file.filename}`} title="下载"><Download className="size-4" /></a>
+            <a href={download} download target="_blank" rel="noopener noreferrer" aria-label={translate('下载 {1}', { 1: String(file.filename) })} title={translate('下载')}><Download className="size-4" /></a>
           </Button>
           {kind && <Button variant="outline" size="sm" className="h-8 rounded-lg px-2.5"
-            aria-label={`查看 ${file.filename}`}
+            aria-label={translate('查看 {1}', { 1: String(file.filename) })}
             onClick={event => { event.stopPropagation(); if (openPreview) openPreview(file); else setStandalonePreview(true); }}>
-            查看
+            {translate('查看')}
           </Button>}
         </div>}
       </div>

@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Shield } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -62,6 +64,7 @@ export function HumanAccessDialog({
   onOpenChange: (_open: boolean) => void;
   onSaved: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const updateHuman = useUpdateHuman();
   const currentLevel = record?.permissionLevel ?? human.permissionLevel ?? 2;
   const currentTeams = uniqueTeamNames(recordList(record?.accessibleTeams ?? human.accessibleTeams));
@@ -96,7 +99,7 @@ export function HumanAccessDialog({
       onSaved();
       onOpenChange(false);
     } catch (err) {
-      const prefix = err instanceof ApiError && err.status === 403 ? '403 无权限：' : '保存失败：';
+      const prefix = err instanceof ApiError && err.status === 403 ? tr('403 无权限：') : tr('保存失败：');
       setError(`${prefix}${formatErrorMessage(err)}`);
     }
   };
@@ -107,17 +110,17 @@ export function HumanAccessDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Shield className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            访问与权限 · {human.name}
+            {translate('访问与权限 ·')} {human.name}
           </DialogTitle>
           <DialogDescription>
-            权限档位、可访问团队与可访问 Worker 一次保存；只改这三个字段。
+            {translate('权限档位、可访问团队与可访问 Worker 一次保存；只改这三个字段。')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="max-h-[60vh] space-y-4 overflow-y-auto py-1">
           {!canManage && (
             <p role="status" className="rounded-md border border-status-waiting/30 bg-status-waiting/5 p-2 text-xs text-status-waiting">
-              只读（403）：需要 L1 管理员权限（Controller 管理员 token）才能保存。
+              {translate('只读（403）：需要 L1 管理员权限（Controller 管理员 token）才能保存。')}
             </p>
           )}
           {error && (
@@ -127,7 +130,7 @@ export function HumanAccessDialog({
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="human-access-level">权限档位</Label>
+            <Label htmlFor="human-access-level">{translate('权限档位')}</Label>
             <div className="flex flex-wrap items-center gap-2">
               <Select
                 value={String(level)}
@@ -150,12 +153,12 @@ export function HumanAccessDialog({
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground">
-              L1 = 管理员（Controller 管理员 token）；L2 = 团队成员；L3 = Worker 级。
+              {translate('L1 = 管理员（Controller 管理员 token）；L2 = 团队成员；L3 = Worker 级。')}
             </p>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="human-access-teams">可访问团队</Label>
+            <Label htmlFor="human-access-teams">{translate('可访问团队')}</Label>
             <TeamAccessField
               triggerId="human-access-teams"
               selected={teams}
@@ -172,13 +175,13 @@ export function HumanAccessDialog({
           </div>
 
           <div className="space-y-2">
-            <Label>可访问 Workers</Label>
+            <Label>{translate('可访问 Workers')}</Label>
             <MemberPicker
               options={workerNames.map((name) => ({ value: name, label: name }))}
               selected={workers}
               onAdd={(name) => setWorkers((prev) => [...prev, name])}
               onRemove={(name) => setWorkers((prev) => prev.filter((item) => item !== name))}
-              placeholder="选择 Worker 添加…"
+              placeholder={translate('选择 Worker 添加…')}
             />
           </div>
         </div>
@@ -190,14 +193,14 @@ export function HumanAccessDialog({
             onClick={() => onOpenChange(false)}
             disabled={pending}
           >
-            取消
+            {translate('取消')}
           </Button>
           <Button
             className="min-h-11"
             onClick={() => void save()}
             disabled={!canManage || pending || !changed || unavailableTeams.length > 0}
           >
-            {pending ? '保存中…' : '保存'}
+            {pending ? translate('保存中…') : translate('保存')}
           </Button>
         </DialogFooter>
       </DialogContent>

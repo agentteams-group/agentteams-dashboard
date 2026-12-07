@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useState, useMemo, useCallback } from 'react';
 import { Search, Plus, X } from 'lucide-react';
@@ -23,6 +24,7 @@ interface SkillSelectorProps {
 }
 
 export function SkillSelector({ value, onChange, placeholder = '' }: SkillSelectorProps) {
+  const { t: translate } = useDashboardLocale();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'custom' | 'nacos'>('all');
   const [open, setOpen] = useState(false);
@@ -101,13 +103,13 @@ export function SkillSelector({ value, onChange, placeholder = '' }: SkillSelect
         >
           <Search className="h-4 w-4 mr-2" />
           {value.length > 0
-            ? `${value.length} 个技能已选择，点击查看更多...`
-            : '选择技能...'}
+            ? translate('{1} 个技能已选择，点击查看更多...', { 1: String(value.length) })
+            : translate('选择技能...')}
         </Button>
 
         <DialogContent className="w-full min-w-0 max-w-[95vw] overflow-y-auto sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>选择技能</DialogTitle>
+            <DialogTitle>{translate('选择技能')}</DialogTitle>
           </DialogHeader>
 
           <div className="min-w-0 space-y-3 overflow-x-hidden py-3">
@@ -115,7 +117,7 @@ export function SkillSelector({ value, onChange, placeholder = '' }: SkillSelect
               <div className="relative flex-1 min-w-0">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10" />
                 <Input
-                  placeholder="搜索技能..."
+                  placeholder={translate('搜索技能...')}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="pl-9"
@@ -126,22 +128,22 @@ export function SkillSelector({ value, onChange, placeholder = '' }: SkillSelect
                 onChange={(e) => setFilter(e.target.value as 'all' | 'custom' | 'nacos')}
                 className="rounded-md border border-input bg-background px-2 py-1 text-sm shrink-0"
               >
-                <option value="all">全部</option>
-                <option value="custom">自定义</option>
+                <option value="all">{translate('全部')}</option>
+                <option value="custom">{translate('自定义')}</option>
                 <option value="nacos">Nacos</option>
               </NativeSelect>
             </div>
 
             <div className="max-h-60 min-h-0 overflow-y-auto space-y-1">
               {isLoading ? (
-                <p className="text-center text-sm text-muted-foreground py-4">加载中...</p>
+                <p className="text-center text-sm text-muted-foreground py-4">{translate('加载中...')}</p>
               ) : isError ? (
                 <p className="text-center text-sm text-red-500 py-4">
-                  加载失败: {error instanceof Error ? error.message : '未知错误'}
+                  {translate('加载失败:')} {error instanceof Error ? error.message : translate('未知错误')}
                 </p>
               ) : availableSkills.length === 0 ? (
                 <p className="text-center text-sm text-muted-foreground py-4">
-                  {skills.length === 0 ? '暂无可用技能' : '没有匹配的技能'}
+                  {skills.length === 0 ? translate('暂无可用技能') : translate('没有匹配的技能')}
                 </p>
               ) : (
                 availableSkills.map((skill) => (
@@ -160,7 +162,7 @@ export function SkillSelector({ value, onChange, placeholder = '' }: SkillSelect
                           </Badge>
                         ) : (
                           <Badge variant="secondary" className="text-xs shrink-0">
-                            自定义
+                            {translate('自定义')}
                           </Badge>
                         )}
                       </div>
@@ -174,14 +176,14 @@ export function SkillSelector({ value, onChange, placeholder = '' }: SkillSelect
             {selectedSkills.length > 0 && (
               <div className="pt-2 border-t">
                 <p className="text-xs text-muted-foreground mb-2">
-                  已选择 ({selectedSkills.length}):
+                  {translate('已选择 (')}{selectedSkills.length}):
                   <Button
                     variant="ghost"
                     size="sm"
                     className="h-5 px-1 text-xs text-destructive hover:text-destructive ml-2"
                     onClick={() => onChange([])}
                   >
-                    全部取消
+                    {translate('全部取消')}
                   </Button>
                 </p>
                 <div className="flex flex-wrap gap-1">
@@ -203,10 +205,10 @@ export function SkillSelector({ value, onChange, placeholder = '' }: SkillSelect
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>
-              取消
+              {translate('取消')}
             </Button>
             <Button onClick={() => setOpen(false)}>
-              确定（{value.length} 个）
+              {translate('确定（')}{value.length} {translate('个）')}
             </Button>
           </DialogFooter>
         </DialogContent>

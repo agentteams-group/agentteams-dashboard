@@ -17,6 +17,8 @@
 //
 // 只发 mutation / 导航，不承载可编辑面板本体——编辑仍是大弹窗里的单一实现。
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
@@ -75,12 +77,12 @@ interface SectionEntry {
 
 /** Agent 分区 = WorkerDetailPanel 的 tab（同 id，弹窗可直达）。 */
 const WORKER_SECTIONS: SectionEntry[] = [
-  { id: 'basic', title: '基础配置' },
+  { id: 'basic', get title() { return tr('基础配置'); } },
   { id: 'mcp', title: 'MCP' },
-  { id: 'skills', title: '技能' },
-  { id: 'runtime', title: '高级配置' },
-  { id: 'workspace-files', title: '工作区文件' },
-  { id: 'chats', title: '会话' },
+  { id: 'skills', get title() { return tr('技能'); } },
+  { id: 'runtime', get title() { return tr('高级配置'); } },
+  { id: 'workspace-files', get title() { return tr('工作区文件'); } },
+  { id: 'chats', get title() { return tr('会话'); } },
 ];
 
 /**
@@ -89,24 +91,24 @@ const WORKER_SECTIONS: SectionEntry[] = [
  * （team-skills → agents；llm / danger → basic；users → users）。
  */
 const TEAM_SECTIONS: SectionEntry[] = [
-  { id: 'basic', title: '基本信息' },
-  { id: 'users', title: '团队成员' },
-  { id: 'team-skills', title: '团队技能' },
-  { id: 'llm', title: 'LLM 调优' },
-  { id: 'agents', title: '智能体管理' },
-  { id: 'danger', title: '危险区' },
+  { id: 'basic', get title() { return tr('基本信息'); } },
+  { id: 'users', get title() { return tr('团队成员'); } },
+  { id: 'team-skills', get title() { return tr('团队技能'); } },
+  { id: 'llm', get title() { return tr('LLM 调优'); } },
+  { id: 'agents', get title() { return tr('智能体管理'); } },
+  { id: 'danger', get title() { return tr('危险区'); } },
 ];
 
 /** Manager 分区 = ManagerDetailPanel 现有的八个 tab。 */
 const MANAGER_SECTIONS: SectionEntry[] = [
-  { id: 'basic', title: '基本信息' },
-  { id: 'model', title: '模型' },
-  { id: 'prompts', title: '提示词' },
-  { id: 'skills', title: '技能' },
+  { id: 'basic', get title() { return tr('基本信息'); } },
+  { id: 'model', get title() { return tr('模型'); } },
+  { id: 'prompts', get title() { return tr('提示词'); } },
+  { id: 'skills', get title() { return tr('技能'); } },
   { id: 'mcp', title: 'MCP' },
-  { id: 'env', title: '环境变量' },
-  { id: 'config', title: '运行参数' },
-  { id: 'logs', title: '日志' },
+  { id: 'env', get title() { return tr('环境变量'); } },
+  { id: 'config', get title() { return tr('运行参数'); } },
+  { id: 'logs', get title() { return tr('日志'); } },
 ];
 
 export type EntityInspectorEntity =
@@ -147,6 +149,7 @@ export function EntityInspector({
   onDeleted,
   onClose,
 }: EntityInspectorProps) {
+  const { t: translate } = useDashboardLocale();
   const sleepWorker = useSleepWorker();
   const wakeWorker = useWakeWorker();
   const deleteWorker = useDeleteWorker();
@@ -159,11 +162,11 @@ export function EntityInspector({
   if (!entity) {
     return (
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 p-4 text-center">
-        <p className="text-sm font-semibold">未选中实体</p>
+        <p className="text-sm font-semibold">{translate('未选中实体')}</p>
         <p className="text-xs text-muted-foreground">
-          从列表或拓扑中选择一个团队 / 智能体 / Manager，
+          {translate('从列表或拓扑中选择一个团队 / 智能体 / Manager，')}
           <br />
-          这里会显示它的详情与快速操作。
+          {translate('这里会显示它的详情与快速操作。')}
         </p>
       </div>
     );
@@ -238,7 +241,7 @@ export function EntityInspector({
           {onClose && (
             <button
               type="button"
-              aria-label="关闭 Inspector"
+              aria-label={translate('关闭 Inspector')}
               onClick={onClose}
               className="ml-auto flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
@@ -296,7 +299,7 @@ export function EntityInspector({
                 ) : (
                   <Moon className="mr-1 size-3.5" aria-hidden="true" />
                 )}
-                {entity.worker.phase === 'Sleeping' || entity.worker.phase === 'Stopped' ? '唤醒' : '休眠'}
+                {entity.worker.phase === 'Sleeping' || entity.worker.phase === 'Stopped' ? translate('唤醒') : translate('休眠')}
               </Button>
               <Button
                 size="sm"
@@ -307,7 +310,7 @@ export function EntityInspector({
                   setRestarting(true);
                   try {
                     await agentteamsApi.restartWorker(entity.worker.name);
-                    toast.success(`Worker "${entity.worker.name}" 重启中`);
+                    toast.success(translate('Worker "{1}" 重启中', { 1: String(entity.worker.name) }));
                     onChanged?.();
                   } catch (err) {
                     toast.error(formatErrorMessage(err));
@@ -317,12 +320,12 @@ export function EntityInspector({
                 }}
               >
                 <RefreshCw className={`mr-1 size-3.5 ${restarting ? 'animate-spin' : ''}`} aria-hidden="true" />
-                重启
+                {translate('重启')}
               </Button>
               {dmTargetFor(entity.worker) ? (
                 <Button size="sm" variant="outline" className="text-xs" onClick={() => openDm(dmTargetFor(entity.worker))}>
                   <MessageCircle className="mr-1 size-3.5" aria-hidden="true" />
-                  私聊
+                  {translate('私聊')}
                 </Button>
               ) : null}
               {canWrite && (
@@ -333,7 +336,7 @@ export function EntityInspector({
                   onClick={() => setDeleteTarget({ kind: 'worker', name: entity.worker.name })}
                 >
                   <Trash2 className="mr-1 size-3.5" aria-hidden="true" />
-                  删除
+                  {translate('删除')}
                 </Button>
               )}
             </>
@@ -347,10 +350,10 @@ export function EntityInspector({
                 onClick={() => setDeleteTarget({ kind: 'team', name: entity.team.name })}
               >
                 <Trash2 className="mr-1 size-3.5" aria-hidden="true" />
-                删除团队
+                {translate('删除团队')}
               </Button>
             ) : (
-              <p className="text-xs text-muted-foreground">删除团队需要管理员（L1）权限</p>
+              <p className="text-xs text-muted-foreground">{translate('删除团队需要管理员（L1）权限')}</p>
             ))}
           {isManager && (
             <>
@@ -372,7 +375,7 @@ export function EntityInspector({
                   ) : (
                     <Moon className="mr-1 size-3.5" aria-hidden="true" />
                   )}
-                  {isManagerAsleep(entity.manager.state) ? '唤醒' : '休眠'}
+                  {isManagerAsleep(entity.manager.state) ? translate('唤醒') : translate('休眠')}
                 </Button>
               )}
               {canWrite && (
@@ -384,7 +387,7 @@ export function EntityInspector({
                   onClick={async () => {
                     try {
                       await agentteamsApi.restartManager(entity.manager.name);
-                      toast.success('已发送重启');
+                      toast.success(translate('已发送重启'));
                       onChanged?.();
                     } catch (err) {
                       toast.error(formatErrorMessage(err));
@@ -392,7 +395,7 @@ export function EntityInspector({
                   }}
                 >
                   <RefreshCw className="mr-1 size-3.5" aria-hidden="true" />
-                  重启
+                  {translate('重启')}
                 </Button>
               )}
               {dmTargetFor(entity.manager) ? (
@@ -403,7 +406,7 @@ export function EntityInspector({
                   onClick={() => openDm(dmTargetFor(entity.manager))}
                 >
                   <MessageCircle className="mr-1 size-3.5" aria-hidden="true" />
-                  私聊
+                  {translate('私聊')}
                 </Button>
               ) : null}
             </>
@@ -413,8 +416,8 @@ export function EntityInspector({
 
       {/* 分区列表 + 常驻只读详情（独立滚动；只读，可编辑面在分区弹窗）。 */}
       <div className="min-h-0 flex-1 overflow-y-auto p-2 custom-scrollbar">
-        <p className="px-1.5 pb-1 pt-0.5 text-xs font-semibold text-muted-foreground">详情分区</p>
-        <ul className="space-y-0.5" aria-label="详情分区">
+        <p className="px-1.5 pb-1 pt-0.5 text-xs font-semibold text-muted-foreground">{translate('详情分区')}</p>
+        <ul className="space-y-0.5" aria-label={translate('详情分区')}>
           {sections.map((entry, index) => (
             <li key={`${entry.id}-${index}`} className="min-w-0">
               <button
@@ -432,7 +435,7 @@ export function EntityInspector({
             team 的只读摘要在头部（TeamStatusSummary），manager 无现成只读组件。 */}
         {entity.kind === 'worker' && (
           <div className="mt-2 border-t pt-2">
-            <p className="px-1.5 pb-1 text-xs font-semibold text-muted-foreground">只读详情</p>
+            <p className="px-1.5 pb-1 text-xs font-semibold text-muted-foreground">{translate('只读详情')}</p>
             <WorkerDetailSummary worker={entity.worker} />
           </div>
         )}
@@ -443,22 +446,22 @@ export function EntityInspector({
           <AlertDialogHeader>
             <AlertDialogTitle>
               {deleteTarget?.kind === 'worker'
-                ? `删除 Worker ${deleteTarget.name}？`
-                : `删除团队 ${deleteTarget?.name ?? ''}？`}
+                ? translate('删除 Worker {1}？', { 1: String(deleteTarget.name) })
+                : translate('删除团队 {1}？', { 1: String(deleteTarget?.name ?? '') })}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {deleteTarget?.kind === 'worker'
-                ? '容器与相关配置将被删除，不可恢复。'
-                : '团队房间与团队配置将删除；成员 Worker 保留（变为智能体）。'}
+                ? translate('容器与相关配置将被删除，不可恢复。')
+                : translate('团队房间与团队配置将删除；成员 Worker 保留（变为智能体）。')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogCancel>{translate('取消')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              确认删除
+              {translate('确认删除')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

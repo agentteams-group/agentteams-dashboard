@@ -1,7 +1,9 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Circle, CircleAlert, CircleCheck, ListTree, Loader2, TriangleAlert } from 'lucide-react';
+import { ChevronDown, ChevronRight, Loader2, TriangleAlert, Circle, CircleAlert, CircleCheck, ListTree } from 'lucide-react';
 import type { AttachmentPayload, ParsedA2uiBlock } from '@/lib/a2ui/parser';
 import { formatElapsedDuration } from '@/lib/assistant-task-notes';
 import { AttachmentCard } from '../attachment-card';
@@ -81,8 +83,8 @@ function stepElapsedLabel(tool: ToolCallPayload | null, running: boolean, now: n
   const end = tool?.finished_at ?? (running ? now : undefined);
   if (typeof end !== 'number' || !Number.isFinite(end) || end < start) return null;
   const elapsed = end - start;
-  const label = elapsed < 1_000 ? `${Math.round(elapsed)} 毫秒` : formatElapsedDuration(elapsed);
-  return `${tool?.finished_at === undefined ? '已用时' : '耗时'} ${label}`;
+  const label = elapsed < 1_000 ? tr('{1} 毫秒', { 1: Math.round(elapsed) }) : formatElapsedDuration(elapsed);
+  return `${tool?.finished_at === undefined ? tr('已用时') : tr('耗时')} ${label}`;
 }
 
 function groupSteps(blocks: ParsedA2uiBlock[]) {
@@ -110,6 +112,7 @@ export function RunProcessDisclosure({
   eventId,
   revisionCount,
 }: RunProcessDisclosureProps) {
+  const { t: translate } = useDashboardLocale();
   const [userOpen, setUserOpen] = useState<{ live: boolean; open: boolean } | null>(null);
   const [now, setNow] = useState(Date.now);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -154,10 +157,10 @@ export function RunProcessDisclosure({
     return () => observer.disconnect();
   }, [blocks, live, open]);
 
-  const parts = [`${steps.length} 步`];
-  if (toolCount > 0) parts.push(`${toolCount} 次工具调用`);
-  if (failedCount > 0) parts.push(`${failedCount} 次失败`);
-  const detail = live ? '正在处理' : parts.join(' · ');
+  const parts = [translate('{1} 步', { 1: steps.length })];
+  if (toolCount > 0) parts.push(translate('{1} 次工具调用', { 1: toolCount }));
+  if (failedCount > 0) parts.push(translate('{1} 次失败', { 1: failedCount }));
+  const detail = live ? translate('正在处理') : parts.join(' · ');
 
   return (
     <section
@@ -181,7 +184,7 @@ export function RunProcessDisclosure({
         ) : (
           <ListTree className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         )}
-        <span className="shrink-0 font-medium text-foreground/80">执行过程</span>
+        <span className="shrink-0 font-medium text-foreground/80">{translate('执行过程')}</span>
         <span className="min-w-0 truncate">{detail}</span>
         {open ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
           : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}
@@ -201,7 +204,7 @@ export function RunProcessDisclosure({
             followLatest.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 32;
           }}
         >
-          <ol ref={contentRef} aria-label="执行步骤" className="relative space-y-1.5 before:absolute before:inset-y-3 before:left-[7px] before:w-px before:bg-border">
+          <ol ref={contentRef} aria-label={translate('执行步骤')} className="relative space-y-1.5 before:absolute before:inset-y-3 before:left-[7px] before:w-px before:bg-border">
           {steps.map(({ block, index, reasoning }, idx) => {
             const tool = toolPayloadOf(block);
             const currentStep = live && idx === steps.length - 1;
@@ -210,7 +213,7 @@ export function RunProcessDisclosure({
               : currentStep && (block.type === 'thinking' || block.type === 'text') && block.isStreaming !== false);
             const state = isBlockFailed(block) ? 'failed' : stepRunning ? 'running'
               : tool && !isSuccessfulToolStatus(tool.status) ? 'unknown' : 'completed';
-            const stateLabel = { failed: '失败', running: '进行中', unknown: '结果未确认', completed: '已完成' }[state];
+            const stateLabel = { failed: translate('失败'), running: translate('进行中'), unknown: translate('结果未确认'), completed: translate('已完成') }[state];
             const StatusIcon = { failed: CircleAlert, running: Loader2, unknown: Circle, completed: CircleCheck }[state];
             const statusColor = { failed: 'text-destructive', running: 'text-emerald-600 motion-safe:animate-spin', unknown: 'text-muted-foreground', completed: 'text-emerald-600 dark:text-emerald-400' }[state];
             const elapsed = stepElapsedLabel(tool, stepRunning, now);
@@ -223,7 +226,7 @@ export function RunProcessDisclosure({
                   ...tool,
                   isStreaming: false,
                   status: !tool.status || ['pending', 'running', 'in_progress', 'queued'].includes(tool.status)
-                    ? '结果未确认'
+                    ? tr('结果未确认')
                     : tool.status,
                 }
               : block.payload;
@@ -277,7 +280,7 @@ export function RunProcessDisclosure({
                   <StatusIcon className={`size-[15px] ${statusColor}`} aria-hidden="true" />
                 </span>
                 {(elapsed || eventTime) && (
-                  <span className="mt-1 shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums" title={elapsed ? undefined : '事件发生时间（相对本轮开始）'}>
+                  <span className="mt-1 shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums" title={elapsed ? undefined : translate('事件发生时间（相对本轮开始）')}>
                     {elapsed ?? eventTime}
                   </span>
                 )}

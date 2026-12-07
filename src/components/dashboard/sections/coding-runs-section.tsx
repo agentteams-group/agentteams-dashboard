@@ -20,6 +20,8 @@
 // 与聊天区的 QwenPaw 会话上下文（WorkerChatsPanel）不是同一数据面：这里是编码
 // 执行（编码 CLI）的记录，不是 Agent 上下文。
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useState } from 'react';
 import { AlertCircle, FileText, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -56,6 +58,7 @@ import {
 } from '@/lib/coding-runs';
 
 export function CodingRunsSection() {
+  const { t: translate } = useDashboardLocale();
   const { data: runs, isLoading, isFetching, error, refetch } = useCodingRuns();
   const [selected, setSelected] = useState<CodingRun | null>(null);
   const [detail, setDetail] = useState<CodingRunDetail | null>(null);
@@ -78,7 +81,7 @@ export function CodingRunsSection() {
       setDetail(d);
       setRawLog(text);
     } catch (err) {
-      setDetailError(err instanceof Error ? err.message : '读取失败');
+      setDetailError(err instanceof Error ? err.message : tr('读取失败'));
     } finally {
       setDetailLoading(false);
     }
@@ -89,7 +92,7 @@ export function CodingRunsSection() {
   return (
     <div className="space-y-4">
       <SectionHeader
-        title="编码执行记录"
+        title={translate('编码执行记录')}
         onRefresh={() => void refetch()}
         isRefreshing={isFetching}
       />
@@ -97,35 +100,35 @@ export function CodingRunsSection() {
       {isLoading ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          加载编码执行记录…
+          {translate('加载编码执行记录…')}
         </div>
       ) : notDeployed ? (
         <div className="flex items-center gap-2 rounded-md border border-border/60 p-4 text-sm text-muted-foreground">
           <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          当前 Controller 版本未提供编码执行记录（升级后自动开放）。
+          {translate('当前 Controller 版本未提供编码执行记录（升级后自动开放）。')}
         </div>
       ) : error ? (
         <div className="flex items-center gap-2 rounded-md border border-red-200 p-4 text-sm text-red-600 dark:border-red-900 dark:text-red-400">
           <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {error instanceof Error ? error.message : '加载失败'}
+          {error instanceof Error ? error.message : translate('加载失败')}
         </div>
       ) : !runs || runs.length === 0 ? (
-        <SectionEmptyState icon={FileText} title="暂无编码执行记录。" />
+        <SectionEmptyState icon={FileText} title={translate('暂无编码执行记录。')} />
       ) : (
         <div className="overflow-x-auto rounded-md border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>时间</TableHead>
-                <TableHead>任务</TableHead>
-                <TableHead>团队</TableHead>
+                <TableHead>{translate('时间')}</TableHead>
+                <TableHead>{translate('任务')}</TableHead>
+                <TableHead>{translate('团队')}</TableHead>
                 <TableHead>CLI</TableHead>
                 <TableHead>Worker</TableHead>
-                <TableHead>状态</TableHead>
-                <TableHead>退出码</TableHead>
-                <TableHead>大小</TableHead>
-                <TableHead>执行记录</TableHead>
-                <TableHead className="text-right">操作</TableHead>
+                <TableHead>{translate('状态')}</TableHead>
+                <TableHead>{translate('退出码')}</TableHead>
+                <TableHead>{translate('大小')}</TableHead>
+                <TableHead>{translate('执行记录')}</TableHead>
+                <TableHead className="text-right">{translate('操作')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -136,7 +139,7 @@ export function CodingRunsSection() {
                     title={
                       run.started_at
                         ? undefined
-                        : '由 run 文件名推导（容器本地时间，非 UTC）'
+                        : translate('由 run 文件名推导（容器本地时间，非 UTC）')
                     }
                   >
                     {runTime(run)}
@@ -167,7 +170,7 @@ export function CodingRunsSection() {
                       onClick={() => void openRun(run)}
                     >
                       <FileText className="mr-1 h-3 w-3" aria-hidden="true" />
-                      查看日志
+                      {translate('查看日志')}
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -195,7 +198,7 @@ export function CodingRunsSection() {
             {detailLoading ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                读取详情…
+                {translate('读取详情…')}
               </div>
             ) : detailError ? (
               <p className="text-sm text-red-600 dark:text-red-400">{detailError}</p>
@@ -204,7 +207,7 @@ export function CodingRunsSection() {
                 {detail && <RunMetaBlock detail={detail} />}
                 {detail?.input.prompt_available && detail.input.prompt && (
                   <section className="space-y-1">
-                    <h3 className="text-xs font-medium text-muted-foreground">输入（Prompt）</h3>
+                    <h3 className="text-xs font-medium text-muted-foreground">{translate('输入（Prompt）')}</h3>
                     <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-md border bg-muted/20 p-3 font-mono text-xs">
                       {detail.input.prompt}
                     </pre>
@@ -212,7 +215,7 @@ export function CodingRunsSection() {
                 )}
                 <section className="space-y-1">
                   <h3 className="text-xs font-medium text-muted-foreground">
-                    {detail ? '输出（原始日志）' : '原始日志'}
+                    {detail ? translate('输出（原始日志）') : translate('原始日志')}
                   </h3>
                   <pre className="whitespace-pre-wrap break-all rounded-md border bg-muted/20 p-3 font-mono text-xs">
                     {rawLog ?? ''}
@@ -243,24 +246,25 @@ function runStatus(status: CodingRun['status']) {
 }
 
 function RunMetaBlock({ detail }: { detail: CodingRunDetail }) {
+  const { t: translate } = useDashboardLocale();
   const { meta, output } = detail;
   const rows: { label: string; value: string }[] = [];
   if (meta.cli) rows.push({ label: 'CLI', value: meta.cli });
   if (meta.worker) rows.push({ label: 'Worker', value: meta.worker });
   if (meta.runner) rows.push({ label: 'Runner', value: meta.runner });
-  if (meta.status) rows.push({ label: '状态', value: CODING_RUN_STATUS_META[meta.status].label });
-  if (meta.exit_code !== undefined) rows.push({ label: '退出码', value: String(meta.exit_code) });
-  if (meta.timeout_secs !== undefined) rows.push({ label: '超时上限', value: `${meta.timeout_secs}s` });
-  if (meta.started_at) rows.push({ label: '开始', value: formatCodingRunInstant(meta.started_at) });
-  if (meta.ended_at) rows.push({ label: '结束', value: formatCodingRunInstant(meta.ended_at) });
-  if (meta.log_bytes !== undefined) rows.push({ label: '日志大小', value: formatBytes(meta.log_bytes) });
+  if (meta.status) rows.push({ label: tr('状态'), value: CODING_RUN_STATUS_META[meta.status].label });
+  if (meta.exit_code !== undefined) rows.push({ label: tr('退出码'), value: String(meta.exit_code) });
+  if (meta.timeout_secs !== undefined) rows.push({ label: tr('超时上限'), value: `${meta.timeout_secs}s` });
+  if (meta.started_at) rows.push({ label: tr('开始'), value: formatCodingRunInstant(meta.started_at) });
+  if (meta.ended_at) rows.push({ label: tr('结束'), value: formatCodingRunInstant(meta.ended_at) });
+  if (meta.log_bytes !== undefined) rows.push({ label: tr('日志大小'), value: formatBytes(meta.log_bytes) });
   if (output.status && !meta.status) {
-    rows.push({ label: '状态', value: CODING_RUN_STATUS_META[output.status].label });
+    rows.push({ label: tr('状态'), value: CODING_RUN_STATUS_META[output.status].label });
   }
   if (rows.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
-        该执行记录无结构化元数据（旧 run 或上游未记录）。
+        {translate('该执行记录无结构化元数据（旧 run 或上游未记录）。')}
       </p>
     );
   }

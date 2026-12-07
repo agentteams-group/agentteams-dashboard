@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,12 +16,14 @@ import { ManagerDetailPanel } from './managers/manager-detail-panel';
 import { ManagersSection } from './managers-section';
 
 export function PlatformAssistantSettingsSection() {
+  const { t: translate } = useDashboardLocale();
   const userLevel = useAgentTeamsStore(state => state.userLevel);
   return userLevel >= 3 ? <AssistantSettings userLevel={userLevel} />
-    : <p className="p-6 text-sm text-muted-foreground">仅管理员可以配置平台助手。</p>;
+    : <p className="p-6 text-sm text-muted-foreground">{translate('仅管理员可以配置平台助手。')}</p>;
 }
 
 function AssistantSettings({ userLevel }: { userLevel: number }) {
+  const { t: translate } = useDashboardLocale();
   const { data: managers = [], isLoading, isError, refetch, isRefetching } = useManagers();
   const { options: modelOptions, sessionIssue } = useModelSelection();
   const [requestedName, setRequestedName] = useState(() => currentHashParams()?.get('manager') ?? null);
@@ -35,23 +38,23 @@ function AssistantSettings({ userLevel }: { userLevel: number }) {
 
   if (isError) return <ApiErrorState onRetry={() => void refetch()} />;
   return <div className="space-y-4">
-    <SectionHeader title="平台助手设置" onRefresh={() => void refetch()} isRefreshing={isRefetching}
+    <SectionHeader title={translate('平台助手设置')} onRefresh={() => void refetch()} isRefreshing={isRefetching}
       actions={<>{managers.length === 0 && <ManagersSection compact />}<Button size="sm" variant="outline" onClick={() => {
         if (selected?.roomID) openChatRoom(selected.roomID);
         else window.location.hash = hashForSection('chat');
-      }}><ArrowLeft className="size-4" />返回对话</Button></>} />
+      }}><ArrowLeft className="size-4" />{translate('返回对话')}</Button></>} />
     {managers.length > 1 && <div className="flex items-center gap-3">
-      <label id="assistant-instance-label" className="text-sm font-medium">助手实例</label>
+      <label id="assistant-instance-label" className="text-sm font-medium">{translate('助手实例')}</label>
       <Select value={selected?.name ?? ''} onValueChange={name => {
         setRequestedName(name);
         window.location.hash = platformAssistantSettingsHash(name);
-      }}><SelectTrigger aria-labelledby="assistant-instance-label" className="w-64"><SelectValue placeholder="选择助手实例" /></SelectTrigger>
+      }}><SelectTrigger aria-labelledby="assistant-instance-label" className="w-64"><SelectValue placeholder={translate('选择助手实例')} /></SelectTrigger>
         <SelectContent>{managers.map(manager => <SelectItem key={manager.name} value={manager.name}>{manager.name}</SelectItem>)}</SelectContent>
       </Select>
     </div>}
-    {isLoading ? <p role="status" className="p-6 text-sm text-muted-foreground">正在加载平台助手…</p> : selected ?
+    {isLoading ? <p role="status" className="p-6 text-sm text-muted-foreground">{translate('正在加载平台助手…')}</p> : selected ?
       <ManagerDetailPanel key={selected.name} manager={selected} modelOptions={modelOptions} sessionIssue={sessionIssue} userLevel={userLevel}
         onChanged={() => void refetch()} className="h-[calc(100dvh-18rem)] min-h-[420px] overflow-hidden rounded-xl border bg-card" /> :
-      <p role="status" className="rounded-xl border p-6 text-sm text-muted-foreground">{requestedName ? '未找到该助手实例，请从实例管理中选择或创建。' : '尚未配置平台助手，请从实例管理中新建助手。'}</p>}
+      <p role="status" className="rounded-xl border p-6 text-sm text-muted-foreground">{requestedName ? translate('未找到该助手实例，请从实例管理中选择或创建。') : translate('尚未配置平台助手，请从实例管理中新建助手。')}</p>}
   </div>;
 }

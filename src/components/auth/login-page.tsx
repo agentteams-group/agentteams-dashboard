@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { apiUrl } from '@/lib/api-base';
 import { useMatrixStore } from '@/lib/matrix-store';
@@ -20,6 +21,7 @@ interface LoginPageProps {
 }
 
 export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejected = false }: LoginPageProps) {
+  const { t } = useDashboardLocale();
   const [username, setUsername] = useState(defaultUsername);
   const [password, setPassword] = useState('');
   const [adminUsername, setAdminUsername] = useState('');
@@ -116,8 +118,8 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
               <Lock className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <CardTitle className="text-xl font-semibold tracking-tight">欢迎回到 AgentTeams</CardTitle>
-              <p className="mt-1.5 text-sm text-muted-foreground">登录你的工作区，继续和 Agent 协作。</p>
+              <CardTitle className="text-xl font-semibold tracking-tight">{t('欢迎回到 AgentTeams')}</CardTitle>
+              <p className="mt-1.5 text-sm text-muted-foreground">{t('登录你的工作区，继续和 Agent 协作。')}</p>
             </div>
           </div>
         </CardHeader>
@@ -126,12 +128,12 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
             <div className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
               <AlertCircle className="mt-0.5 w-4 h-4 shrink-0" />
               <span>
-                登录凭据被 Controller 拒绝，请重新登录。若仍无法访问，请联系管理员检查 Human 权限和后端配置。
+                {t('登录凭据被 Controller 拒绝，请重新登录。若仍无法访问，请联系管理员检查 Human 权限和后端配置。')}
               </span>
             </div>
           )}
           <div className="space-y-2">
-            <Label htmlFor="higress-username">用户名</Label>
+            <Label htmlFor="higress-username">{t('用户名')}</Label>
             <Input
               id="higress-username"
               autoComplete="username"
@@ -143,7 +145,7 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="higress-password">密码</Label>
+            <Label htmlFor="higress-password">{t('密码')}</Label>
             <Input
               id="higress-password"
               type="password"
@@ -162,13 +164,13 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
               onClick={() => setAdminVisible((v) => !v)}
               className="text-xs text-muted-foreground hover:text-foreground transition-colors"
             >
-              {adminVisible ? '收起 L1 账号管理员验证' : 'L1 账号管理员验证（旧 Controller 需要）'}
+              {adminVisible ? t('收起 L1 账号管理员验证') : t('L1 账号管理员验证（旧 Controller 需要）')}
             </button>
             {adminVisible && (
               <div className="space-y-2">
                 <Input
                   id="admin-username"
-                  placeholder="管理员账号"
+                  placeholder={t('管理员账号')}
                   autoComplete="username"
                   value={adminUsername}
                   onChange={(e) => setAdminUsername(e.target.value)}
@@ -177,7 +179,7 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
                 <Input
                   id="admin-password"
                   type="password"
-                  placeholder="管理员密码"
+                  placeholder={t('管理员密码')}
                   autoComplete="current-password"
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}
@@ -185,7 +187,7 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
                   disabled={isLoading}
                 />
                 <p className="text-xs text-muted-foreground">
-                  旧 Controller 上使用 Matrix 账号登录 L1 时，必须填写这里的 Console 管理员账号/密码；admin 账号本身不需要重复填写。
+                  {t('旧 Controller 上使用 Matrix 账号登录 L1 时，必须填写这里的 Console 管理员账号/密码；admin 账号本身不需要重复填写。')}
                 </p>
               </div>
             )}
@@ -196,14 +198,14 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
               onClick={() => setTokenOnlyVisible((v) => !v)}
               className="text-xs text-muted-foreground hover:text-foreground transition-colors"
             >
-              {tokenOnlyVisible ? '收起 token 直接登录' : '仅用 Controller 管理员 token 登录'}
+              {tokenOnlyVisible ? t('收起 token 直接登录') : t('仅用 Controller 管理员 token 登录')}
             </button>
             {tokenOnlyVisible && (
               <div className="space-y-2">
                 <Input
                   id="controller-token-only"
                   type="password"
-                  placeholder="Controller 管理员 token"
+                  placeholder={t('Controller 管理员 token')}
                   value={tokenOnlyToken}
                   onChange={(e) => setTokenOnlyToken(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleTokenLogin()}
@@ -219,17 +221,17 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
                   {isLoading ? (
                     <>
                       <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                      登录中...
+                      {t('登录中...')}
                     </>
                   ) : (
                     <>
                       <ShieldCheck className="w-4 h-4 mr-2" />
-                      Token 登录
+                      {t('Token 登录')}
                     </>
                   )}
                 </Button>
                 <p className="text-xs text-muted-foreground">
-                  没有 Console / Matrix 账号时使用。该 token 等同于管理员凭据，请勿在公共设备上保存。
+                  {t('没有 Console / Matrix 账号时使用。该 token 等同于管理员凭据，请勿在公共设备上保存。')}
                 </p>
               </div>
             )}
@@ -238,7 +240,7 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
           {error && (
             <div className="flex items-center gap-2 text-destructive text-sm">
               <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+              <span>{t(error)}</span>
             </div>
           )}
           <Button
@@ -249,12 +251,12 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
             {isLoading ? (
               <>
                 <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                登录中...
+                {t('登录中...')}
               </>
             ) : (
               <>
                 <LogIn className="w-4 h-4 mr-2" />
-                登录工作区 <ArrowUpRight className="ml-auto size-4" />
+                {t('登录工作区')} <ArrowUpRight className="ml-auto size-4" />
               </>
             )}
           </Button>
@@ -270,7 +272,7 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
               onClick={() => window.location.assign(`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/?setup=1`)}
             >
               <Settings2 className="w-3.5 h-3.5 mr-1" />
-              配置后端地址
+              {t('配置后端地址')}
             </Button>
           </div>
         </CardContent>

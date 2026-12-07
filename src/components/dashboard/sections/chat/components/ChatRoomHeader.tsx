@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import type { ReactNode } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { AccountAvatar } from '@/components/dashboard/account-avatar';
@@ -66,8 +68,8 @@ function ContextChip({
       size="sm"
       className="h-8 gap-1.5 px-2 text-sm max-sm:gap-1 max-sm:px-1.5"
       onClick={onClick}
-      title={`${active ? '隐藏' : '显示'}${label}`}
-      aria-label={`${active ? '隐藏' : '显示'}${label}`}
+      title={`${active ? tr('隐藏') : tr('显示')}${label}`}
+      aria-label={`${active ? tr('隐藏') : tr('显示')}${label}`}
       aria-pressed={active}
     >
       <Icon className="h-4 w-4" />
@@ -98,6 +100,7 @@ export function ChatRoomHeader({
   activePanel,
   onTogglePanel,
 }: ChatRoomHeaderProps) {
+  const { t: translate } = useDashboardLocale();
   const teamName = team ? team.teamName || team.name : '';
   const compactTeam = compact && !!team && !!headerTitle && !agentRole;
   return (
@@ -134,7 +137,7 @@ export function ChatRoomHeader({
           )}
         </div>
         {agentRole ? !headerTitle && (
-          <p className="mt-1 truncate text-sm text-muted-foreground">{agentRole === 'operations' ? '你的平台管理助手 · 资源、部署与日常运维' : '你的团队助手 · 目标拆解、任务协调与交付'}</p>
+          <p className="mt-1 truncate text-sm text-muted-foreground">{agentRole === 'operations' ? translate('你的平台管理助手 · 资源、部署与日常运维') : translate('你的团队助手 · 目标拆解、任务协调与交付')}</p>
         ) : compactTeam ? null : team ? (
           <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
             {teamName && teamName !== roomName && (
@@ -143,7 +146,7 @@ export function ChatRoomHeader({
                 <span className="truncate">{teamName}</span>
               </span>
             )}
-            <span className="inline-flex shrink-0 items-center gap-1" title="就绪 Worker / 总 Worker">
+            <span className="inline-flex shrink-0 items-center gap-1" title={translate('就绪 Worker / 总 Worker')}>
               <UserCheck className="w-3 h-3 text-emerald-500" />
               {team.readyWorkers}/{team.totalWorkers} Worker
             </span>
@@ -164,27 +167,27 @@ export function ChatRoomHeader({
         {taskAction ?? (!compact && <ContextChip
           active={activePanel === 'tasks'}
           icon={ListTodo}
-          label="任务"
+          label={translate('任务')}
           onClick={() => onTogglePanel('tasks')}
         />)}
         {!compact && <>
         {!agentRole && <ContextChip
           active={activePanel === 'members'}
           icon={Users}
-          label="成员"
+          label={translate('成员')}
           count={memberCount}
           onClick={() => onTogglePanel('members')}
         />}
         <ContextChip
           active={activePanel === 'files'}
           icon={FolderTree}
-          label="文件"
+          label={translate('文件')}
           onClick={() => onTogglePanel('files')}
         />
         <ContextChip
           active={activePanel === 'thread'}
           icon={MessagesSquare}
-          label="话题"
+          label={translate('话题')}
           count={threadCount}
           onClick={() => onTogglePanel('thread')}
         />

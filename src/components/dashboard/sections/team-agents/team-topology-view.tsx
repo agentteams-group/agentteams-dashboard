@@ -1,3 +1,4 @@
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Bot, Crown, Users } from 'lucide-react';
 import { PhaseBadge } from '@/components/dashboard/phase-badge';
@@ -14,10 +15,11 @@ type TeamTopologyViewProps = {
 };
 
 export function TeamTopologyView({ rows, workers, hasSearch, onOpenTeam, onOpenWorker }: TeamTopologyViewProps) {
+  const { t: translate } = useDashboardLocale();
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const selected = rows.find(({ team }) => team.name === selectedName) ?? rows[0];
   if (!selected) {
-    return <p className="py-12 text-sm text-muted-foreground">{hasSearch ? '没有匹配的团队' : '暂无团队，创建团队开始协作。'}</p>;
+    return <p className="py-12 text-sm text-muted-foreground">{hasSearch ? translate('没有匹配的团队') : translate('暂无团队，创建团队开始协作。')}</p>;
   }
 
   const { team, matchedMembers } = selected;
@@ -27,9 +29,9 @@ export function TeamTopologyView({ rows, workers, hasSearch, onOpenTeam, onOpenW
   const teamName = team.teamName || team.name;
 
   return (
-    <section aria-label="团队拓扑" className="@container">
+    <section aria-label={translate('团队拓扑')} className="@container">
       <div className="grid min-w-0 gap-4 @min-[680px]:grid-cols-[minmax(180px,240px)_minmax(0,1fr)]">
-        <div role="group" aria-label="选择团队" className="flex min-w-0 gap-1 overflow-x-auto rounded-xl border bg-card p-2 @min-[680px]:flex-col">
+        <div role="group" aria-label={translate('选择团队')} className="flex min-w-0 gap-1 overflow-x-auto rounded-xl border bg-card p-2 @min-[680px]:flex-col">
           {rows.map(({ team: item }) => (
             <Button key={item.name} size="sm" variant={item.name === team.name ? 'secondary' : 'ghost'}
               aria-pressed={item.name === team.name} className="min-w-0 max-w-full shrink-0 justify-start"
@@ -40,7 +42,7 @@ export function TeamTopologyView({ rows, workers, hasSearch, onOpenTeam, onOpenW
           ))}
         </div>
 
-        <div role="group" aria-label={`${teamName} 拓扑图`} className="min-w-0 rounded-xl border bg-card p-4">
+        <div role="group" aria-label={translate('{1} 拓扑图', { 1: String(teamName) })} className="min-w-0 rounded-xl border bg-card p-4">
           <div className="flex min-w-0 flex-col items-center">
             <Button variant="outline" className="h-auto min-h-9 max-w-full flex-wrap" onClick={() => onOpenTeam(team.name)}>
               <Users className="size-4" aria-hidden="true" />
@@ -52,17 +54,17 @@ export function TeamTopologyView({ rows, workers, hasSearch, onOpenTeam, onOpenW
               <Button variant="outline" className="h-auto min-h-9 max-w-full flex-wrap" onClick={() => onOpenWorker(leader.name)}>
                 <Crown className="size-4" aria-hidden="true" />
                 <span className="min-w-0 break-all">{leader.name}</span>
-                <span className="text-xs text-muted-foreground">负责人</span>
+                <span className="text-xs text-muted-foreground">{translate('负责人')}</span>
               </Button>
             ) : (
               <p className="max-w-full break-all rounded-lg border px-3 py-2 text-sm text-muted-foreground">
-                {team.leaderName ? `负责人 · ${team.leaderName}` : '未指定负责人'}
+                {team.leaderName ? translate('负责人 · {1}', { 1: String(team.leaderName) }) : translate('未指定负责人')}
               </p>
             )}
             {otherMembers.length > 0 ? (
               <>
                 <span aria-hidden="true" className="h-6 w-px bg-border" />
-                <ul aria-label="团队成员" className="flex max-w-full flex-wrap justify-center gap-2 rounded-lg border p-2">
+                <ul aria-label={translate('团队成员')} className="flex max-w-full flex-wrap justify-center gap-2 rounded-lg border p-2">
                   {otherMembers.map(({ worker, role }) => (
                     <li key={worker.name} className="min-w-0 max-w-full">
                       <Button
@@ -79,7 +81,7 @@ export function TeamTopologyView({ rows, workers, hasSearch, onOpenTeam, onOpenW
                   ))}
                 </ul>
               </>
-            ) : <p className="mt-3 text-xs text-muted-foreground">暂无其他团队成员</p>}
+            ) : <p className="mt-3 text-xs text-muted-foreground">{translate('暂无其他团队成员')}</p>}
           </div>
         </div>
       </div>

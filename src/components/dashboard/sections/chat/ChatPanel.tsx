@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import type { ReactNode } from 'react';
 import { Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -46,6 +48,7 @@ export function ChatPanel({
   headerActions,
   managerName,
 }: ChatPanelProps) {
+  const { t: translate } = useDashboardLocale();
   const userLevel = useAgentTeamsStore(state => state.userLevel);
   const archiveStatus = useRoomArchiveStatus(room.id);
   const roomTaskData = useRoomTaskData(room.id, taskBoard);
@@ -53,7 +56,7 @@ export function ChatPanel({
   const workerId = room.type === 'worker' ? room.workerName : undefined;
   const topic = [
     workerId && `ID ${workerId}`,
-    room.parentTeam && `团队: ${room.parentTeam}`,
+    room.parentTeam && tr('团队: {1}', { 1: String(room.parentTeam) }),
   ].filter(Boolean).join(' · ');
   const renderPanel = (configured = true) => (
     <div className={`${styles.conversation} relative flex h-full min-w-0 ${className}`}>
@@ -80,8 +83,8 @@ export function ChatPanel({
             {!taskRoom && headerActions}
             {!taskRoom && room.agentRole && <AssistantReminderSettings roomId={room.id} team={room.agentRole === 'leader' ? room.parentTeam : undefined} manager={managerName} />}
             <RoomArchiveAction room={room} />
-            {!taskRoom && room.agentRole === 'operations' && managerName && userLevel >= 3 && <Button size="sm" variant="ghost" aria-label="平台助手设置" title="平台助手设置"
-              onClick={() => { window.location.hash = platformAssistantSettingsHash(managerName); }}><Settings className="size-4" /><span className="hidden lg:inline">设置</span></Button>}
+            {!taskRoom && room.agentRole === 'operations' && managerName && userLevel >= 3 && <Button size="sm" variant="ghost" aria-label={translate('平台助手设置')} title={translate('平台助手设置')}
+              onClick={() => { window.location.hash = platformAssistantSettingsHash(managerName); }}><Settings className="size-4" /><span className="hidden lg:inline">{translate('设置')}</span></Button>}
           </>}
           contextPanel={contextPanel}
           onContextPanelChange={onContextPanelChange}

@@ -5,6 +5,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { useExtensionStore } from '@/lib/plugins/extension-store';
 import { Sidebar } from './sidebar';
+import { LocaleSelect } from './locale-select';
 import { MobileSidebar } from './mobile-sidebar';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { useRoomMetaStore } from '@/hooks/use-matrix';
@@ -19,7 +20,7 @@ beforeEach(() => {
   useExtensionStore.getState().clear();
   useExtensionStore.getState().add('menuItems', 'monitor', { id: 'dashboard', label: '监控面板', target: { type: 'plugin-route', routeId: 'dashboard' } });
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); localStorage.clear(); });
 
 describe('compact workspace navigation', () => {
   it('keeps automation out of the sidebar workbench group', () => {
@@ -51,6 +52,20 @@ describe('compact workspace navigation', () => {
     expect(props.onNavClick.mock.calls).toEqual([['models'], ['overview']]);
     expect(screen.getByRole('button', { name: '助手' })).toHaveAttribute('title', '助手');
   });
+  it('localizes navigation without changing destinations or Team member access', () => {
+    useAgentTeamsStore.setState({ userLevel: 2 });
+    render(<><LocaleSelect /><Sidebar {...props} activeSection="teams" collapsed={false} onToggleCollapse={vi.fn()} /></>);
+
+    fireEvent.change(screen.getByRole('combobox', { name: '语言' }), { target: { value: 'en' } });
+    const nav = within(screen.getByRole('navigation', { name: 'Main navigation' }));
+    expect(nav.getByRole('button', { name: 'Members and teams' })).toHaveAttribute('aria-expanded', 'true');
+    const teams = nav.getByRole('button', { name: 'Teams' });
+    expect(teams).toHaveAttribute('aria-current', 'page');
+    expect(nav.queryByRole('button', { name: 'Users' })).toBeNull();
+    fireEvent.click(teams);
+    expect(props.onNavClick).toHaveBeenCalledWith('teams');
+  });
+
   it('moves Tracing into observability even before collection is configured', () => {
     render(<Sidebar {...props} activeSection="tracing" collapsed={false} onToggleCollapse={vi.fn()} />);
     const tracing = screen.getByRole('button', { name: 'Tracing' });

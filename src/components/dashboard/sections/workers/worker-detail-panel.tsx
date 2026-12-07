@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { apiUrl } from '@/lib/api-base';
 import { workerDisplayName } from '@/lib/worker-display-name';
 
@@ -77,16 +79,16 @@ import { dmTargetFor } from '../managers/manager-drawer-logic';
 import { toast } from 'sonner';
 
 const ROLE_LABEL: Record<string, string> = {
-  team_leader: '团队负责人',
-  leader: '团队负责人',
-  worker: '成员',
-  member: '成员',
+  get team_leader() { return tr('团队负责人'); },
+  get leader() { return tr('团队负责人'); },
+  get worker() { return tr('成员'); },
+  get member() { return tr('成员'); },
   critic: '评审',
 };
 
 function roleLabel(role: string | undefined): string {
-  if (!role) return '成员';
-  return ROLE_LABEL[role] ?? role;
+  if (!role) return tr('成员');
+  return tr(ROLE_LABEL[role] ?? role);
 }
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -128,6 +130,7 @@ export function WorkerDetailPanel({
   onChanged,
   onDeleted,
 }: WorkerDetailPanelProps) {
+  const { t: translate } = useDashboardLocale();
   const workerName = worker.name;
   const [detail, setDetail] = useState<WorkerResponse | null>(worker);
   const [editForm, setEditForm] = useState<WorkerEditForm | null>(null);
@@ -235,7 +238,7 @@ export function WorkerDetailPanel({
     try {
       await agentteamsApi.restartWorker(workerName);
       invalidateWorkerDetail(workerName);
-      toast.success(`Worker "${workerName}" 重启中`);
+      toast.success(translate('Worker "{1}" 重启中', { 1: String(workerName) }));
       void refreshDetail(true);
       onChanged?.();
     } catch (err) {
@@ -243,7 +246,7 @@ export function WorkerDetailPanel({
     } finally {
       setRestarting(false);
     }
-  }, [onChanged, refreshDetail, restarting, workerName]);
+  }, [onChanged, refreshDetail, restarting, workerName, translate]);
 
   const handleDelete = useCallback(() => {
     if (!workerName) return;
@@ -294,19 +297,19 @@ export function WorkerDetailPanel({
   }> = [
     {
       id: 'runtime',
-      title: '高级配置',
-      desc: 'Agent 整体工具审批策略',
+      title: tr('高级配置'),
+      desc: tr('Agent 整体工具审批策略'),
       render: () => (
         <div className="space-y-3">
-          <p className="text-sm">当前策略：{view.approvalMode === 'allow' ? '自动通过' : view.approvalMode === 'ask' ? '请求审批' : '尚未设置'}</p>
-          <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>编辑工具审批</Button>
+          <p className="text-sm">{translate('当前策略：')}{view.approvalMode === 'allow' ? translate('自动通过') : view.approvalMode === 'ask' ? translate('请求审批') : translate('尚未设置')}</p>
+          <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>{translate('编辑工具审批')}</Button>
         </div>
       ),
     },
     {
       id: 'mcp',
       title: 'MCP',
-      desc: `${view.mcpServers?.length ?? 0} 个 MCP 服务`,
+      desc: tr('{1} 个 MCP 服务', { 1: String(view.mcpServers?.length ?? 0) }),
       render: () => (
           <WorkerMcpPanel
             key={`mcp-${view.name}`}
@@ -324,12 +327,12 @@ export function WorkerDetailPanel({
     },
     {
       id: 'skills',
-      title: '技能',
-      desc: `${view.skills?.length ?? 0} 项 · 目录 / 分配矩阵`,
+      title: tr('技能'),
+      desc: tr('{1} 项 · 目录 / 分配矩阵', { 1: String(view.skills?.length ?? 0) }),
       render: () => (
           <div className="space-y-2">
             {Boolean(worker.skillWarnings?.length) && <div role="alert" className="space-y-1 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-sm text-amber-700 dark:text-amber-400">
-              <p className="font-medium">部分技能未能加载，Agent 可继续运行</p>
+              <p className="font-medium">{translate('部分技能未能加载，Agent 可继续运行')}</p>
               <ul className="list-disc space-y-1 pl-4">{worker.skillWarnings!.map((warning) => <li key={warning} className="break-words">{warning}</li>)}</ul>
             </div>}
             <WorkerSkillAssign
@@ -343,7 +346,7 @@ export function WorkerDetailPanel({
             />
             <Button size="sm" variant="outline" className="h-11 text-sm sm:h-9" onClick={() => setUploadOpen(true)}>
               <Upload className="mr-1 h-4 w-4" />
-              上传技能包
+              {translate('上传技能包')}
             </Button>
           </div>
         ),
@@ -351,7 +354,7 @@ export function WorkerDetailPanel({
     {
       id: 'coding-cli',
       title: 'Coding CLI',
-      desc: '安装 / 升级 / 配置（含 QwenCode 桥）',
+      desc: tr('安装 / 升级 / 配置（含 QwenCode 桥）'),
       render: () => (
         <WorkerCodingCliPanel
           key={`coding-cli-${view.name}`}
@@ -364,8 +367,8 @@ export function WorkerDetailPanel({
     },
     {
       id: 'workspace-files',
-      title: '工作区文件',
-      desc: 'Agent 工作区和存储文件',
+      title: tr('工作区文件'),
+      desc: tr('Agent 工作区和存储文件'),
       render: () => (
         <div className="space-y-4">
           <WorkerWorkspaceFilesPanel key={`ws-${view.name}`} workerName={view.name} />
@@ -375,17 +378,17 @@ export function WorkerDetailPanel({
     },
     {
       id: 'plugins',
-      title: 'Worker 插件',
-      desc: 'id / 名称 / 版本 / 启用（只读）',
+      title: tr('Worker 插件'),
+      desc: tr('id / 名称 / 版本 / 启用（只读）'),
       render: () => <WorkerPluginsCard key={`plugins-${view.name}`} workerName={view.name} />,
     },
     {
       id: 'chats',
-      title: '会话',
-      desc: '会话列表 / 子代理会话（只读）',
+      title: tr('会话'),
+      desc: tr('会话列表 / 子代理会话（只读）'),
       render: () => nonQwenpaw ? (
         <p className="text-sm text-muted-foreground">
-          {runtimeName} 暂不支持在这里查看会话记录。{dm && '可点击上方「私聊」打开对话。'}
+          {runtimeName} {translate('暂不支持在这里查看会话记录。')}{dm && translate('可点击上方「私聊」打开对话。')}
         </p>
       ) : (
         <WorkerChatsPanel key={`chats-${view.name}`} workerName={view.name} showKindTabs />
@@ -396,12 +399,12 @@ export function WorkerDetailPanel({
   if (isLegacyCopaw(view.runtime)) {
     resourceCards.push({
       id: 'upgrade',
-      title: '运行时升级',
+      title: tr('运行时升级'),
       desc: 'CoPaw → QwenPaw',
       render: () => (
         <div className="space-y-3 text-sm">
           <p className="text-muted-foreground">
-            通过 Controller 将此 Worker 交接到 QwenPaw。
+            {translate('通过 Controller 将此 Worker 交接到 QwenPaw。')}
           </p>
           <Button
             variant="outline"
@@ -410,7 +413,7 @@ export function WorkerDetailPanel({
               setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode });
             }}
           >
-            升级到 QwenPaw
+            {translate('升级到 QwenPaw')}
           </Button>
         </div>
       ),
@@ -419,12 +422,12 @@ export function WorkerDetailPanel({
 
   resourceCards.push({
     id: 'checkpoints',
-    title: '检查点',
-    desc: '回迁 / 恢复',
+    title: tr('检查点'),
+    desc: tr('回迁 / 恢复'),
     render: () => <WorkerCheckpointsCard key={`checkpoints-${view.name}`} workerName={view.name} />,
   });
   resourceCards.push({
-    id: 'environment', title: '环境变量与参数', desc: '环境变量与网关',
+    id: 'environment', title: tr('环境变量与参数'), desc: tr('环境变量与网关'),
     render: () => <WorkerEnvCard key={view.name} worker={view} onSaved={() => {
       invalidateWorkerDetail(view.name); void refreshDetail(true); onChanged?.();
     }} />,
@@ -438,7 +441,7 @@ export function WorkerDetailPanel({
       {chrome === 'full' && <div className="sticky top-0 z-10 shrink-0 border-b bg-background px-4 py-3">
         <div className="flex items-start gap-3">
           {userLevel >= 3 ? <button type="button" className="shrink-0 rounded-full hover:ring-2 hover:ring-ring focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label={`更换 ${view.name} 的头像`} title="更换头像" onClick={() => setAvatarOpen(true)}>
+            aria-label={translate('更换 {1} 的头像', { 1: String(view.name) })} title={translate('更换头像')} onClick={() => setAvatarOpen(true)}>
             <AccountAvatar kind="agent" name={view.name} className="size-9" />
           </button> : <AccountAvatar kind="agent" name={view.name} className="size-9" />}
           <div className="min-w-0 flex-1">
@@ -451,7 +454,7 @@ export function WorkerDetailPanel({
               <StatusDot phase={view.phase} />
               <PhaseBadge kind="worker" phase={view.phase} />
               <RuntimeBadge runtime={view.runtime} />
-              <span className="truncate font-mono text-muted-foreground">{view.model || '未设置模型'}</span>
+              <span className="truncate font-mono text-muted-foreground">{view.model || translate('未设置模型')}</span>
             </div>
           </div>
           {onClose && (
@@ -459,9 +462,9 @@ export function WorkerDetailPanel({
               type="button"
               onClick={onClose}
               className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded px-3 text-xs text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              aria-label="关闭详情面板"
+              aria-label={translate('关闭详情面板')}
             >
-              关闭
+              {translate('关闭')}
             </button>
           )}
         </div>
@@ -475,11 +478,11 @@ export function WorkerDetailPanel({
             onClick={() => (sleeping ? wakeWorker.mutate(view.name) : sleepWorker.mutate(view.name))}
           >
             {sleeping ? <Sun className="mr-1 h-3 w-3" /> : <Moon className="mr-1 h-3 w-3" />}
-            {sleeping ? '唤醒' : '休眠'}
+            {sleeping ? translate('唤醒') : translate('休眠')}
           </Button>
           <Button size="sm" variant="outline" className="text-xs" disabled={restarting} onClick={() => void handleRestart()}>
             <RefreshCw className={`mr-1 h-3 w-3 ${restarting ? 'animate-spin' : ''}`} />
-            重启
+            {translate('重启')}
           </Button>
           {showEnsureReady && !ensureReadyUnsupported && (
             <Button
@@ -510,7 +513,7 @@ export function WorkerDetailPanel({
           {dm && (
             <Button size="sm" variant="outline" className="text-xs" onClick={openDm}>
               <MessageCircle className="mr-1 h-3 w-3" />
-              私聊
+              {translate('私聊')}
             </Button>
           )}
           {userLevel >= 3 && (
@@ -521,33 +524,33 @@ export function WorkerDetailPanel({
               onClick={() => setDeleteOpen(true)}
             >
               <Trash2 className="mr-1 h-3 w-3" />
-              删除
+              {translate('删除')}
             </Button>
           )}
         </div>
       </div>}
 
-      <ResourceDetailTabs key={workerName} label="Agent 配置" initialTab={initialTab} chrome={chrome} items={[
-        { id: 'basic', title: '基础配置', render: () => <div className="space-y-4">
-        <section className="space-y-2 rounded-lg border p-3" aria-label="基础配置">
-          <Row label="运行时" value={runtimeName} />
-          <Row label="模型 ID" value={view.model || '未设置'} />
-          <Row label="模型连接" value={view.modelProvider || providerName || '默认连接'} />
-          <Row label="镜像" value={view.image || '默认镜像'} />
-          <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>编辑基础配置</Button>
+      <ResourceDetailTabs key={workerName} label={translate('Agent 配置')} initialTab={initialTab} chrome={chrome} items={[
+        { id: 'basic', title: tr('基础配置'), render: () => <div className="space-y-4">
+        <section className="space-y-2 rounded-lg border p-3" aria-label={translate('基础配置')}>
+          <Row label={translate('运行时')} value={runtimeName} />
+          <Row label={translate('模型 ID')} value={view.model || tr('未设置')} />
+          <Row label={translate('模型连接')} value={view.modelProvider || providerName || tr('默认连接')} />
+          <Row label={translate('镜像')} value={view.image || tr('默认镜像')} />
+          <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>{translate('编辑基础配置')}</Button>
         </section>
         {/* 状态区 */}
-        <section className="space-y-1.5 rounded-lg border p-2.5" aria-label="状态">
+        <section className="space-y-1.5 rounded-lg border p-2.5" aria-label={translate('状态')}>
           <p className="text-xs text-foreground/80" title={buildStatusNarrative(view, now)}>
             {buildStatusNarrative(view, now)}
           </p>
-          <Row label="心跳" value={view.agentStatus || '未上报'} />
-          <Row label="最近活动" value={view.lastActivityAt ? formatAgoZh(view.lastActivityAt, now) ?? '-' : '暂无'} />
-          <Row label="在跑任务" value={view.runningTaskCount != null ? `${view.runningTaskCount} 个` : '暂无'} />
-          <Row label="上次运行" value={view.lastRunAt ? formatAgoZh(view.lastRunAt, now) ?? '-' : '暂无'} />
-          <Row label="上次完成" value={view.lastFinishAt ? formatAgoZh(view.lastFinishAt, now) ?? '-' : '暂无'} />
+          <Row label={translate('心跳')} value={view.agentStatus || tr('未上报')} />
+          <Row label={translate('最近活动')} value={view.lastActivityAt ? formatAgoZh(view.lastActivityAt, now) ?? '-' : tr('暂无')} />
+          <Row label={translate('在跑任务')} value={view.runningTaskCount != null ? tr('{1} 个', { 1: String(view.runningTaskCount) }) : tr('暂无')} />
+          <Row label={translate('上次运行')} value={view.lastRunAt ? formatAgoZh(view.lastRunAt, now) ?? '-' : tr('暂无')} />
+          <Row label={translate('上次完成')} value={view.lastFinishAt ? formatAgoZh(view.lastFinishAt, now) ?? '-' : tr('暂无')} />
           {loopStatus && (
-            <Row label="loop 预算" value={`${loopStatus.state}${loopStatus.modeName ? ` · ${loopStatus.modeName}` : ''}`} />
+            <Row label={translate('loop 预算')} value={`${loopStatus.state}${loopStatus.modeName ? ` · ${loopStatus.modeName}` : ''}`} />
           )}
         </section>
 
@@ -585,7 +588,7 @@ export function WorkerDetailPanel({
         ) })),
       ]} />
 
-      {actionPending && <p role="status" className="flex items-center gap-2 border-t px-4 py-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" aria-hidden="true" />正在下发操作…</p>}
+      {actionPending && <p role="status" className="flex items-center gap-2 border-t px-4 py-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" aria-hidden="true" />{translate('正在下发操作…')}</p>}
 
       {editForm && <WorkerEditDialog
         open
@@ -638,15 +641,15 @@ export function WorkerDetailPanel({
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>删除 Worker {view.name}</AlertDialogTitle>
+            <AlertDialogTitle>{translate('删除 Worker')} {view.name}</AlertDialogTitle>
             <AlertDialogDescription>
-              删除 Worker CR 及其容器。若该 Worker 属于某团队，Controller 会拒绝删除（请先从团队移除）。
+              {translate('删除 Worker CR 及其容器。若该 Worker 属于某团队，Controller 会拒绝删除（请先从团队移除）。')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteWorker.isPending}>取消</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteWorker.isPending}>{translate('取消')}</AlertDialogCancel>
             <AlertDialogAction onClick={handleDelete} disabled={deleteWorker.isPending}>
-              {deleteWorker.isPending ? '删除中...' : '确认删除'}
+              {deleteWorker.isPending ? translate('删除中...') : translate('确认删除')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -1,6 +1,7 @@
 // Team Readiness & Composition Analysis
 // Computes team-level health and readiness metrics
 
+import { tr } from '@/lib/tr';
 import type { TeamResponse, WorkerResponse } from '@/lib/agentteams-api';
 import { computeAgentHealth } from '@/lib/agent-health';
 
@@ -49,7 +50,7 @@ export function computeTeamAnalytics(
   const combinedScore = Math.round(readinessPct * 0.6 + avgHealth * 0.4);
 
   const trend = team.phase === 'Failed' ? 'critical' : combinedScore >= 70 ? 'healthy' : combinedScore >= 40 ? 'degraded' : 'critical';
-  const label = trend === 'healthy' ? '健康' : trend === 'degraded' ? '降级' : '异常';
+  const label = trend === 'healthy' ? tr('健康') : trend === 'degraded' ? tr('降级') : tr('异常');
 
   return {
     readinessPct,

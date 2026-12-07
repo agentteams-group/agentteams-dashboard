@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -32,6 +33,7 @@ export function TaskDetailRow({
   /** meta 保存成功 → 刷新工作流（detail 行由详情面板提供）。 */
   onMetaSaved?: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const deliverables = Array.isArray(task.deliverables)
     ? task.deliverables.filter((d): d is string => typeof d === 'string')
     : [];
@@ -62,7 +64,7 @@ export function TaskDetailRow({
           <span className="text-xs text-muted-foreground">{task.assigned_to}</span>
         )}
         {task.result_status && (
-          <span className="text-xs text-muted-foreground">验收：{task.result_status}</span>
+          <span className="text-xs text-muted-foreground">{translate('验收：')}{task.result_status}</span>
         )}
         {task.summary && (
           <span className="text-muted-foreground truncate max-w-[300px]" title={task.summary}>
@@ -77,7 +79,7 @@ export function TaskDetailRow({
             type="button"
             onClick={() => setExpanded((v) => !v)}
             className="text-muted-foreground hover:text-foreground transition-colors"
-            title={expanded ? '收起任务巡检详情' : '展开任务巡检详情（spec / 状态转换 / tracing）'}
+            title={expanded ? translate('收起任务巡检详情') : translate('展开任务巡检详情（spec / 状态转换 / tracing）')}
           >
             <ChevronDown className={`h-3.5 w-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`} />
           </button>
@@ -87,7 +89,7 @@ export function TaskDetailRow({
         <div className="pt-1.5 mt-1.5 border-t space-y-1.5">
           {task.spec_path ? (
             <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground shrink-0">规格：</span>
+              <span className="text-xs text-muted-foreground shrink-0">{translate('规格：')}</span>
               <ArtifactLink
                 href={getTaskArtifactUrl(projectId, task.task_id, task.spec_path)}
                 label={task.spec_path.split('/').pop() || task.spec_path}
@@ -97,7 +99,7 @@ export function TaskDetailRow({
           {history.length > 0 && (
             <div>
               <p className="text-xs text-muted-foreground mb-1">
-                状态转换（{history.length}，新→旧）
+                {translate('状态转换（')}{history.length}{translate('，新→旧）')}
               </p>
               <div className="space-y-0.5 max-h-40 overflow-y-auto">
                 {[...history].reverse().map((h, i) => (
@@ -126,13 +128,13 @@ export function TaskDetailRow({
             </div>
           )}
           <p className="text-xs font-mono text-muted-foreground/80 break-all">
-            tracing 过滤：agentteams.project.id={projectId} · agentteams.task.id={task.task_id}
+            {translate('tracing 过滤：agentteams.project.id=')}{projectId} · agentteams.task.id={task.task_id}
           </p>
         </div>
       )}
       {(task.result_path || deliverables.length > 0) && (
         <div className="flex items-center gap-2 flex-wrap pt-1">
-          <span className="text-xs text-muted-foreground shrink-0">产物：</span>
+          <span className="text-xs text-muted-foreground shrink-0">{translate('产物：')}</span>
           {/* 工件三态 + 放行控制（F1.3/F3.3）：有放行历史以最新记录为准，
               否则由任务状态推导（15s 正源轮询即时反映） */}
           <ReleaseControls
@@ -146,7 +148,7 @@ export function TaskDetailRow({
           {task.result_path ? (
             <ArtifactLink
               href={getTaskArtifactUrl(projectId, task.task_id)}
-              label="结果文件"
+              label={translate('结果文件')}
               roomId={roomId}
               assignee={task.assigned_to}
             />

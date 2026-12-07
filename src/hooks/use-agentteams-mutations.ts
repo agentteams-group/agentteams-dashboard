@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import { useCallback } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { agentteamsApi } from '@/lib/agentteams-api';
@@ -52,13 +53,13 @@ export function useCreateWorker() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['agentteams-workers'] });
       queryClient.invalidateQueries({ queryKey: ['agentteams-cluster-status'] });
-      toast.success(`Worker "${variables.name}" 创建成功`);
-      addNotification({ type: 'success', title: 'Worker 创建成功', message: `Worker "${variables.name}" 已创建` });
+      toast.success(tr('Worker "{1}" 创建成功', { 1: String(variables.name) }));
+      addNotification({ type: 'success', title: tr('Worker 创建成功'), message: tr('Worker "{1}" 已创建', { 1: String(variables.name) }) });
       auditMutation('worker', variables.name, 'create');
     },
     onError: (err, variables) => {
-      toast.error(`Worker "${variables.name}" 创建失败: ${formatErrorMessage(err)}`);
-      addNotification({ type: 'error', title: 'Worker 创建失败', message: formatErrorMessage(err) });
+      toast.error(tr('Worker "{1}" 创建失败: {2}', { 1: String(variables.name), 2: String(formatErrorMessage(err)) }));
+      addNotification({ type: 'error', title: tr('Worker 创建失败'), message: formatErrorMessage(err) });
       auditMutation('worker', variables.name, 'create-failed', formatErrorMessage(err), 'error');
     },
   });
@@ -71,8 +72,8 @@ export function useDeleteWorker() {
   return useMutation({
     mutationFn: (name: string) => agentteamsApi.deleteWorker(name),
     onError: (err, name) => {
-      toast.error(`Worker "${name}" 删除失败: ${describeWorkerDeleteError(err, name)}`);
-      addNotification({ type: 'error', title: 'Worker 删除失败', message: describeWorkerDeleteError(err, name) });
+      toast.error(tr('Worker "{1}" 删除失败: {2}', { 1: String(name), 2: String(describeWorkerDeleteError(err, name)) }));
+      addNotification({ type: 'error', title: tr('Worker 删除失败'), message: describeWorkerDeleteError(err, name) });
     },
     onSuccess: (_, name) => {
       queryClient.invalidateQueries({ queryKey: ['agentteams-cluster-status'] });
@@ -93,12 +94,12 @@ export function useUpdateWorker() {
       queryClient.invalidateQueries({ queryKey: ['agentteams-workers'] });
       queryClient.invalidateQueries({ queryKey: ['agentteams-worker-detail', variables.name] });
       queryClient.invalidateQueries({ queryKey: ['agentteams-cluster-status'] });
-      toast.success(`Worker "${variables.name}" 更新成功`);
-      addNotification({ type: 'success', title: 'Worker 更新成功', message: `Worker "${variables.name}" 已更新` });
+      toast.success(tr('Worker "{1}" 更新成功', { 1: String(variables.name) }));
+      addNotification({ type: 'success', title: tr('Worker 更新成功'), message: tr('Worker "{1}" 已更新', { 1: String(variables.name) }) });
     },
     onError: (err, variables) => {
-      toast.error(`Worker "${variables.name}" 更新失败: ${formatErrorMessage(err)}`);
-      addNotification({ type: 'error', title: 'Worker 更新失败', message: formatErrorMessage(err) });
+      toast.error(tr('Worker "{1}" 更新失败: {2}', { 1: String(variables.name), 2: String(formatErrorMessage(err)) }));
+      addNotification({ type: 'error', title: tr('Worker 更新失败'), message: formatErrorMessage(err) });
     },
   });
 }
@@ -119,13 +120,13 @@ export function useWakeWorker() {
     },
     onError: (err, name, context) => {
       if (context?.previous) queryClient.setQueryData(['agentteams-workers'], context.previous);
-      toast.error(`Worker "${name}" 唤醒失败: ${formatErrorMessage(err)}`);
-      addNotification({ type: 'error', title: 'Worker 唤醒失败', message: formatErrorMessage(err) });
+      toast.error(tr('Worker "{1}" 唤醒失败: {2}', { 1: String(name), 2: String(formatErrorMessage(err)) }));
+      addNotification({ type: 'error', title: tr('Worker 唤醒失败'), message: formatErrorMessage(err) });
     },
     onSuccess: (_, name) => {
       queryClient.invalidateQueries({ queryKey: ['agentteams-cluster-status'] });
-      toast.success(`Worker "${name}" 已唤醒`);
-      addNotification({ type: 'success', title: 'Worker 已唤醒', message: `Worker "${name}" 已唤醒` });
+      toast.success(tr('Worker "{1}" 已唤醒', { 1: String(name) }));
+      addNotification({ type: 'success', title: tr('Worker 已唤醒'), message: tr('Worker "{1}" 已唤醒', { 1: String(name) }) });
       auditMutation('worker', name, 'wake');
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['agentteams-workers'] }),
@@ -148,13 +149,13 @@ export function useSleepWorker() {
     },
     onError: (err, name, context) => {
       if (context?.previous) queryClient.setQueryData(['agentteams-workers'], context.previous);
-      toast.error(`Worker "${name}" 休眠失败: ${formatErrorMessage(err)}`);
-      addNotification({ type: 'error', title: 'Worker 休眠失败', message: formatErrorMessage(err) });
+      toast.error(tr('Worker "{1}" 休眠失败: {2}', { 1: String(name), 2: String(formatErrorMessage(err)) }));
+      addNotification({ type: 'error', title: tr('Worker 休眠失败'), message: formatErrorMessage(err) });
     },
     onSuccess: (_, name) => {
       queryClient.invalidateQueries({ queryKey: ['agentteams-cluster-status'] });
-      toast.success(`Worker "${name}" 已休眠`);
-      addNotification({ type: 'success', title: 'Worker 已休眠', message: `Worker "${name}" 已休眠` });
+      toast.success(tr('Worker "{1}" 已休眠', { 1: String(name) }));
+      addNotification({ type: 'success', title: tr('Worker 已休眠'), message: tr('Worker "{1}" 已休眠', { 1: String(name) }) });
       auditMutation('worker', name, 'sleep');
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['agentteams-workers'] }),
@@ -170,12 +171,12 @@ export function useEnsureReadyWorker() {
     onSuccess: (_, name) => {
       queryClient.invalidateQueries({ queryKey: ['agentteams-workers'] });
       queryClient.invalidateQueries({ queryKey: ['agentteams-cluster-status'] });
-      toast.success(`Worker "${name}" 已请求就绪`);
-      addNotification({ type: 'success', title: 'Worker 就绪请求已发送', message: `Worker "${name}" 已请求就绪` });
+      toast.success(tr('Worker "{1}" 已请求就绪', { 1: String(name) }));
+      addNotification({ type: 'success', title: tr('Worker 就绪请求已发送'), message: tr('Worker "{1}" 已请求就绪', { 1: String(name) }) });
     },
     onError: (err, name) => {
-      toast.error(`Worker "${name}" 就绪请求失败: ${formatErrorMessage(err)}`);
-      addNotification({ type: 'error', title: 'Worker 就绪请求失败', message: formatErrorMessage(err) });
+      toast.error(tr('Worker "{1}" 就绪请求失败: {2}', { 1: String(name), 2: String(formatErrorMessage(err)) }));
+      addNotification({ type: 'error', title: tr('Worker 就绪请求失败'), message: formatErrorMessage(err) });
     },
   });
 }
@@ -190,13 +191,13 @@ export function useCreateTeam() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['agentteams-teams'] });
       queryClient.invalidateQueries({ queryKey: ['agentteams-cluster-status'] });
-      toast.success(`团队 "${variables.name}" 创建成功`);
-      addNotification({ type: 'success', title: '团队创建成功', message: `团队 "${variables.name}" 已创建` });
+      toast.success(tr('团队 "{1}" 创建成功', { 1: String(variables.name) }));
+      addNotification({ type: 'success', title: tr('团队创建成功'), message: tr('团队 "{1}" 已创建', { 1: String(variables.name) }) });
       auditMutation('team', variables.name, 'create');
     },
     onError: (err, variables) => {
-      toast.error(`团队 "${variables.name}" 创建失败: ${formatErrorMessage(err)}`);
-      addNotification({ type: 'error', title: '团队创建失败', message: formatErrorMessage(err) });
+      toast.error(tr('团队 "{1}" 创建失败: {2}', { 1: String(variables.name), 2: String(formatErrorMessage(err)) }));
+      addNotification({ type: 'error', title: tr('团队创建失败'), message: formatErrorMessage(err) });
       auditMutation('team', variables.name, 'create-failed', formatErrorMessage(err), 'error');
     },
   });
@@ -216,13 +217,13 @@ export function useDeleteTeam() {
       );
       queryClient.invalidateQueries({ queryKey: ['agentteams-teams'] });
       queryClient.invalidateQueries({ queryKey: ['agentteams-cluster-status'] });
-      toast.success(`团队 "${name}" 已删除`);
-      addNotification({ type: 'success', title: '团队已删除', message: `团队 "${name}" 已删除` });
+      toast.success(tr('团队 "{1}" 已删除', { 1: String(name) }));
+      addNotification({ type: 'success', title: tr('团队已删除'), message: tr('团队 "{1}" 已删除', { 1: String(name) }) });
       auditMutation('team', name, 'delete');
     },
     onError: (err, name) => {
-      toast.error(`团队 "${name}" 删除失败: ${formatErrorMessage(err)}`);
-      addNotification({ type: 'error', title: '团队删除失败', message: formatErrorMessage(err) });
+      toast.error(tr('团队 "{1}" 删除失败: {2}', { 1: String(name), 2: String(formatErrorMessage(err)) }));
+      addNotification({ type: 'error', title: tr('团队删除失败'), message: formatErrorMessage(err) });
       auditMutation('team', name, 'delete-failed', formatErrorMessage(err), 'error');
     },
   });
@@ -237,12 +238,12 @@ export function useUpdateTeam() {
       agentteamsApi.updateTeam(name, data),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['agentteams-teams'] });
-      toast.success(`团队 "${variables.name}" 更新成功`);
-      addNotification({ type: 'success', title: '团队更新成功', message: `团队 "${variables.name}" 已更新` });
+      toast.success(tr('团队 "{1}" 更新成功', { 1: String(variables.name) }));
+      addNotification({ type: 'success', title: tr('团队更新成功'), message: tr('团队 "{1}" 已更新', { 1: String(variables.name) }) });
     },
     onError: (err, variables) => {
-      toast.error(`团队 "${variables.name}" 更新失败: ${formatErrorMessage(err)}`);
-      addNotification({ type: 'error', title: '团队更新失败', message: formatErrorMessage(err) });
+      toast.error(tr('团队 "{1}" 更新失败: {2}', { 1: String(variables.name), 2: String(formatErrorMessage(err)) }));
+      addNotification({ type: 'error', title: tr('团队更新失败'), message: formatErrorMessage(err) });
     },
   });
 }
@@ -257,12 +258,12 @@ export function useCreateHuman() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['agentteams-humans'] });
       queryClient.invalidateQueries({ queryKey: ['agentteams-cluster-status'] });
-      toast.success(`人类用户 "${variables.displayName}" 创建成功`);
-      addNotification({ type: 'success', title: '用户创建成功', message: `用户 "${variables.displayName}" 已创建` });
+      toast.success(tr('人类用户 "{1}" 创建成功', { 1: String(variables.displayName) }));
+      addNotification({ type: 'success', title: tr('用户创建成功'), message: tr('用户 "{1}" 已创建', { 1: String(variables.displayName) }) });
     },
     onError: (err, variables) => {
-      toast.error(`用户 "${variables.displayName}" 创建失败: ${formatErrorMessage(err)}`);
-      addNotification({ type: 'error', title: '用户创建失败', message: formatErrorMessage(err) });
+      toast.error(tr('用户 "{1}" 创建失败: {2}', { 1: String(variables.displayName), 2: String(formatErrorMessage(err)) }));
+      addNotification({ type: 'error', title: tr('用户创建失败'), message: formatErrorMessage(err) });
     },
   });
 }
@@ -276,12 +277,12 @@ export function useUpdateHuman() {
       agentteamsApi.updateHuman(name, data),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['agentteams-humans'] });
-      toast.success(`用户 "${variables.name}" 已更新`);
-      addNotification({ type: 'success', title: '用户更新成功', message: `用户 "${variables.name}" 已更新` });
+      toast.success(tr('用户 "{1}" 已更新', { 1: String(variables.name) }));
+      addNotification({ type: 'success', title: tr('用户更新成功'), message: tr('用户 "{1}" 已更新', { 1: String(variables.name) }) });
     },
     onError: (err, variables) => {
-      toast.error(`用户 "${variables.name}" 更新失败: ${formatErrorMessage(err)}`);
-      addNotification({ type: 'error', title: '用户更新失败', message: formatErrorMessage(err) });
+      toast.error(tr('用户 "{1}" 更新失败: {2}', { 1: String(variables.name), 2: String(formatErrorMessage(err)) }));
+      addNotification({ type: 'error', title: tr('用户更新失败'), message: formatErrorMessage(err) });
     },
   });
 }
@@ -295,12 +296,12 @@ export function useDeleteHuman() {
     onSuccess: (_, name) => {
       queryClient.invalidateQueries({ queryKey: ['agentteams-humans'] });
       queryClient.invalidateQueries({ queryKey: ['agentteams-cluster-status'] });
-      toast.success(`用户 "${name}" 已删除`);
-      addNotification({ type: 'success', title: '用户已删除', message: `用户 "${name}" 已删除` });
+      toast.success(tr('用户 "{1}" 已删除', { 1: String(name) }));
+      addNotification({ type: 'success', title: tr('用户已删除'), message: tr('用户 "{1}" 已删除', { 1: String(name) }) });
     },
     onError: (err, name) => {
-      toast.error(`用户 "${name}" 删除失败: ${formatErrorMessage(err)}`);
-      addNotification({ type: 'error', title: '用户删除失败', message: formatErrorMessage(err) });
+      toast.error(tr('用户 "{1}" 删除失败: {2}', { 1: String(name), 2: String(formatErrorMessage(err)) }));
+      addNotification({ type: 'error', title: tr('用户删除失败'), message: formatErrorMessage(err) });
     },
   });
 }
@@ -315,13 +316,13 @@ export function useCreateManager() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['agentteams-managers'] });
       queryClient.invalidateQueries({ queryKey: ['agentteams-cluster-status'] });
-      toast.success(`Manager "${variables.name}" 创建成功`);
-      addNotification({ type: 'success', title: 'Manager 创建成功', message: `Manager "${variables.name}" 已创建` });
+      toast.success(tr('Manager "{1}" 创建成功', { 1: String(variables.name) }));
+      addNotification({ type: 'success', title: tr('Manager 创建成功'), message: tr('Manager "{1}" 已创建', { 1: String(variables.name) }) });
       auditMutation('manager', variables.name, 'create');
     },
     onError: (err, variables) => {
-      toast.error(`Manager "${variables.name}" 创建失败: ${formatErrorMessage(err)}`);
-      addNotification({ type: 'error', title: 'Manager 创建失败', message: formatErrorMessage(err) });
+      toast.error(tr('Manager "{1}" 创建失败: {2}', { 1: String(variables.name), 2: String(formatErrorMessage(err)) }));
+      addNotification({ type: 'error', title: tr('Manager 创建失败'), message: formatErrorMessage(err) });
       auditMutation('manager', variables.name, 'create-failed', formatErrorMessage(err), 'error');
     },
   });
@@ -336,13 +337,13 @@ export function useDeleteManager() {
     onSuccess: (_, name) => {
       queryClient.invalidateQueries({ queryKey: ['agentteams-managers'] });
       queryClient.invalidateQueries({ queryKey: ['agentteams-cluster-status'] });
-      toast.success(`Manager "${name}" 已删除`);
-      addNotification({ type: 'success', title: 'Manager 已删除', message: `Manager "${name}" 已删除` });
+      toast.success(tr('Manager "{1}" 已删除', { 1: String(name) }));
+      addNotification({ type: 'success', title: tr('Manager 已删除'), message: tr('Manager "{1}" 已删除', { 1: String(name) }) });
       auditMutation('manager', name, 'delete');
     },
     onError: (err, name) => {
-      toast.error(`Manager "${name}" 删除失败: ${formatErrorMessage(err)}`);
-      addNotification({ type: 'error', title: 'Manager 删除失败', message: formatErrorMessage(err) });
+      toast.error(tr('Manager "{1}" 删除失败: {2}', { 1: String(name), 2: String(formatErrorMessage(err)) }));
+      addNotification({ type: 'error', title: tr('Manager 删除失败'), message: formatErrorMessage(err) });
       auditMutation('manager', name, 'delete-failed', formatErrorMessage(err), 'error');
     },
   });
@@ -357,12 +358,12 @@ export function useUpdateManager() {
       agentteamsApi.updateManager(name, data),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['agentteams-managers'] });
-      toast.success(`Manager "${variables.name}" 更新成功`);
-      addNotification({ type: 'success', title: 'Manager 更新成功', message: `Manager "${variables.name}" 已更新` });
+      toast.success(tr('Manager "{1}" 更新成功', { 1: String(variables.name) }));
+      addNotification({ type: 'success', title: tr('Manager 更新成功'), message: tr('Manager "{1}" 已更新', { 1: String(variables.name) }) });
     },
     onError: (err, variables) => {
-      toast.error(`Manager "${variables.name}" 更新失败: ${formatErrorMessage(err)}`);
-      addNotification({ type: 'error', title: 'Manager 更新失败', message: formatErrorMessage(err) });
+      toast.error(tr('Manager "{1}" 更新失败: {2}', { 1: String(variables.name), 2: String(formatErrorMessage(err)) }));
+      addNotification({ type: 'error', title: tr('Manager 更新失败'), message: formatErrorMessage(err) });
     },
   });
 }
@@ -380,15 +381,15 @@ export function useCreateConsumer() {
       // the persisted notification only carries a masked credential.
       addNotification({
         type: 'success',
-        title: 'Consumer 创建成功',
+        title: tr('Consumer 创建成功'),
         message: created?.api_key
-          ? `Consumer "${variables.name}" 已创建，API Key: ${maskApiKey(created.api_key)}`
-          : `Consumer "${variables.name}" 已创建`,
+          ? tr('Consumer "{1}" 已创建，API Key: {2}', { 1: String(variables.name), 2: String(maskApiKey(created.api_key)) })
+          : tr('Consumer "{1}" 已创建', { 1: String(variables.name) }),
       });
     },
     onError: (err) => {
-      toast.error(`Consumer 创建失败: ${formatErrorMessage(err)}`);
-      addNotification({ type: 'error', title: 'Consumer 创建失败', message: formatErrorMessage(err) });
+      toast.error(tr('Consumer 创建失败: {1}', { 1: String(formatErrorMessage(err)) }));
+      addNotification({ type: 'error', title: tr('Consumer 创建失败'), message: formatErrorMessage(err) });
     },
   });
 }
@@ -401,11 +402,11 @@ export function useDeleteConsumer() {
     mutationFn: (id: string) => agentteamsApi.deleteConsumer(id),
     onSuccess: (_, id) => {
       queryClient.invalidateQueries({ queryKey: ['agentteams-consumers'] });
-      addNotification({ type: 'success', title: 'Consumer 已删除', message: `Consumer ${id} 已删除` });
+      addNotification({ type: 'success', title: tr('Consumer 已删除'), message: tr('Consumer {1} 已删除', { 1: String(id) }) });
     },
     onError: (err) => {
-      toast.error(`Consumer 删除失败: ${formatErrorMessage(err)}`);
-      addNotification({ type: 'error', title: 'Consumer 删除失败', message: formatErrorMessage(err) });
+      toast.error(tr('Consumer 删除失败: {1}', { 1: String(formatErrorMessage(err)) }));
+      addNotification({ type: 'error', title: tr('Consumer 删除失败'), message: formatErrorMessage(err) });
     },
   });
 }
@@ -418,11 +419,11 @@ export function useBindConsumer() {
     mutationFn: (id: string) => agentteamsApi.bindConsumer(id),
     onSuccess: (_, id) => {
       queryClient.invalidateQueries({ queryKey: ['agentteams-consumers'] });
-      addNotification({ type: 'success', title: 'Consumer 已绑定', message: `Consumer ${id} 已授权访问 AI 路由` });
+      addNotification({ type: 'success', title: tr('Consumer 已绑定'), message: tr('Consumer {1} 已授权访问 AI 路由', { 1: String(id) }) });
     },
     onError: (err) => {
-      toast.error(`Consumer 绑定失败: ${formatErrorMessage(err)}`);
-      addNotification({ type: 'error', title: 'Consumer 绑定失败', message: formatErrorMessage(err) });
+      toast.error(tr('Consumer 绑定失败: {1}', { 1: String(formatErrorMessage(err)) }));
+      addNotification({ type: 'error', title: tr('Consumer 绑定失败'), message: formatErrorMessage(err) });
     },
   });
 }

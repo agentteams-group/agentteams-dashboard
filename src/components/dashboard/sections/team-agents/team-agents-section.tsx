@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Rocket } from 'lucide-react';
@@ -58,6 +60,7 @@ export function AgentsSection() { return <TeamAgentsSection view="agents" />; }
 export function TeamsSection() { return <TeamAgentsSection view="teams" />; }
 
 export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
+  const { t: translate } = useDashboardLocale();
   const teamsQuery = useTeams();
   const workersQuery = useWorkers();
   const { data: humans } = useHumans();
@@ -121,7 +124,7 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
   const query = `${searchQuery} ${search}`.trim().toLowerCase();
   const teamRows = filterTeamRows(teams, workers, query);
   const allAgents = [
-    ...workers.map((worker) => ({ ...worker, kind: 'agent' as const, label: teams.some((team) => team.leaderName === worker.name) ? '团队负责人 · Leader' : '执行成员 · Worker' })),
+    ...workers.map((worker) => ({ ...worker, kind: 'agent' as const, label: teams.some((team) => team.leaderName === worker.name) ? tr('团队负责人 · Leader') : tr('执行成员 · Worker') })),
   ].sort((a, b) => a.name.localeCompare(b.name));
   const agents = allAgents.filter((agent) => [workerDisplayName(agent), agent.name, agent.model, agent.runtime, agent.team].some((value) => value?.toLowerCase().includes(query)));
   const teamPage = useListPagination(teamRows, 12, `${location.tab}:${query}`);
@@ -149,7 +152,7 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
   function memberList(names: string[], renderMember: (_name: string) => ReactNode, label: string, title: string) {
     return <div className={`grid min-w-0 items-center gap-1.5 ${names.length > 2 ? 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]' : 'grid-cols-2'}`}>
       {names.slice(0, 2).map(renderMember)}
-      {names.length > 2 && <MemberPreview name={label} label={`… +${names.length - 2}`} ariaLabel={`展开${label}`}>
+      {names.length > 2 && <MemberPreview name={label} label={`… +${names.length - 2}`} ariaLabel={translate('展开{1}', { 1: String(label) })}>
         <div className="p-4"><h3 className="mb-3 truncate text-sm font-medium">{title} · {names.length}</h3><div className="grid max-h-64 gap-2 overflow-y-auto">{names.map(renderMember)}</div></div>
       </MemberPreview>}
     </div>;
@@ -158,71 +161,71 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
   if ((teamsQuery.isError || workersQuery.isError) && !isConnected) return <ApiErrorState />;
 
   const isTopology = view === 'teams' && teamView === 'topology';
-  const deploySquadAction = location.tab === 'teams' && (<Button size="sm" variant="outline" disabled={!isConnected} onClick={() => setDevelopmentSquadOpen(true)}><Rocket className="mr-1 size-4" aria-hidden="true" />部署开发小队</Button>);
-  const controls = <div className="flex min-w-0 flex-wrap items-center gap-3">{!view && <Tabs value={location.tab} onValueChange={(value) => navigate(value as TeamAgentsTab)}><TabsList aria-label="资源分类">
-        <TabsTrigger value="teams">团队 <span className="text-muted-foreground tabular-nums">{teams.length}</span></TabsTrigger>
+  const deploySquadAction = location.tab === 'teams' && (<Button size="sm" variant="outline" disabled={!isConnected} onClick={() => setDevelopmentSquadOpen(true)}><Rocket className="mr-1 size-4" aria-hidden="true" />{translate('部署开发小队')}</Button>);
+  const controls = <div className="flex min-w-0 flex-wrap items-center gap-3">{!view && <Tabs value={location.tab} onValueChange={(value) => navigate(value as TeamAgentsTab)}><TabsList aria-label={translate('资源分类')}>
+        <TabsTrigger value="teams">{translate('团队')} <span className="text-muted-foreground tabular-nums">{teams.length}</span></TabsTrigger>
         <TabsTrigger value="agents">Agent <span className="text-muted-foreground tabular-nums">{workers.length}</span></TabsTrigger>
       </TabsList></Tabs>}
-        <Input className="h-9 w-72 max-w-full" aria-label="搜索团队或 Agent" placeholder={location.tab === 'teams' ? '搜索团队或成员…' : '搜索名称、模型或运行时…'} value={search} onChange={(event) => setSearch(event.target.value)} />
+        <Input className="h-9 w-72 max-w-full" aria-label={translate('搜索团队或 Agent')} placeholder={location.tab === 'teams' ? translate('搜索团队或成员…') : translate('搜索名称、模型或运行时…')} value={search} onChange={(event) => setSearch(event.target.value)} />
         {view === 'teams' && (
-          <div role="group" aria-label="团队视图" className="inline-flex shrink-0 rounded-lg border p-0.5">
-            <Button size="sm" variant={teamView === 'cards' ? 'secondary' : 'ghost'} aria-pressed={teamView === 'cards'} onPointerEnter={event => { if (isDesktopHover(event)) switchView('cards'); }} onClick={() => switchView('cards')}>卡片</Button>
-            <Button size="sm" variant={teamView === 'topology' ? 'secondary' : 'ghost'} aria-pressed={teamView === 'topology'} onPointerEnter={event => { if (isDesktopHover(event)) switchView('topology'); }} onClick={() => switchView('topology')}>拓扑</Button>
+          <div role="group" aria-label={translate('团队视图')} className="inline-flex shrink-0 rounded-lg border p-0.5">
+            <Button size="sm" variant={teamView === 'cards' ? 'secondary' : 'ghost'} aria-pressed={teamView === 'cards'} onPointerEnter={event => { if (isDesktopHover(event)) switchView('cards'); }} onClick={() => switchView('cards')}>{translate('卡片')}</Button>
+            <Button size="sm" variant={teamView === 'topology' ? 'secondary' : 'ghost'} aria-pressed={teamView === 'topology'} onPointerEnter={event => { if (isDesktopHover(event)) switchView('topology'); }} onClick={() => switchView('topology')}>{translate('拓扑')}</Button>
           </div>
         )}
       </div>;
 
   return <div className="space-y-4" data-testid="team-agents-section">
-    {!isTopology && <SectionHeader title={view === 'agents' ? 'Agent' : view === 'teams' ? '团队' : '团队与 Agent'} onRefresh={refresh} isRefreshing={teamsQuery.isRefetching}
+    {!isTopology && <SectionHeader title={view === 'agents' ? 'Agent' : view === 'teams' ? translate('团队') : translate('团队与 Agent')} onRefresh={refresh} isRefreshing={teamsQuery.isRefetching}
       meta={!isDetail && controls}
-      actions={isDetail ? <Button size="sm" variant="outline" onClick={() => navigate(location.tab)}>返回列表</Button> :
+      actions={isDetail ? <Button size="sm" variant="outline" onClick={() => navigate(location.tab)}>{translate('返回列表')}</Button> :
         <div className="flex gap-2">
           {deploySquadAction}
-          <Button size="sm" onClick={() => location.tab === 'teams' ? setCreateTeamOpen(true) : setCreateWorkerOpen(true)}>{location.tab === 'teams' ? '创建团队' : '创建 Agent'}</Button>
+          <Button size="sm" onClick={() => location.tab === 'teams' ? setCreateTeamOpen(true) : setCreateWorkerOpen(true)}>{location.tab === 'teams' ? translate('创建团队') : translate('创建 Agent')}</Button>
         </div>} />}
 
     {isTopology ? <TeamAgentsWorkbench toolbar={controls} extraActions={deploySquadAction} search={search} /> : isDetail ? <div className="flex h-[calc(100dvh-15rem)] min-h-[420px] flex-col rounded-xl border bg-card">
       {!selectedWorker && <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
-        <h2 className="min-w-0 font-medium"><OverflowText text={`${location.edit ? '编辑' : '主页'} · ${selectedTeam?.teamName || location.team || location.agent}`} /></h2>
-        {selectedTeam && <Button size="sm" variant="outline" onClick={() => setMillforgeTeam(selectedTeam.name)}>千锻 · 团队配置</Button>}
+        <h2 className="min-w-0 font-medium"><OverflowText text={`${location.edit ? tr('编辑') : tr('主页')} · ${selectedTeam?.teamName || location.team || location.agent}`} /></h2>
+        {selectedTeam && <Button size="sm" variant="outline" onClick={() => setMillforgeTeam(selectedTeam.name)}>{translate('千锻 · 团队配置')}</Button>}
       </div>}
       {selectedTeam ? <TeamSettingsPanel key={selectedTeam.name} team={selectedTeam} allTeams={teams} workers={workers} modelOptions={modelOptions} sessionIssue={sessionIssue} userLevel={userLevel} onChanged={refresh} onDeleted={() => navigate('teams')} /> :
         selectedWorker ? <WorkerDetailPanel key={selectedWorker.name} worker={selectedWorker} modelOptions={modelOptions} sessionIssue={sessionIssue} userLevel={userLevel} className="min-h-0 flex-1" onChanged={refresh} onDeleted={() => navigate('agents')} /> :
-            <p className="p-6 text-sm text-muted-foreground">{teamsQuery.isLoading || workersQuery.isLoading ? '正在加载…' : '未找到该资源，请返回列表刷新。'}</p>}
+            <p className="p-6 text-sm text-muted-foreground">{teamsQuery.isLoading || workersQuery.isLoading ? translate('正在加载…') : translate('未找到该资源，请返回列表刷新。')}</p>}
     </div> : <>
       {teamsQuery.isLoading || workersQuery.isLoading ? <div className="grid gap-4 md:grid-cols-2">{[0, 1].map((item) => <div key={item} className="h-56 rounded-xl border bg-muted/30 animate-pulse" />)}</div> :
-        location.tab === 'teams' ? <div className={RESOURCE_CARD_GRID} aria-label="团队卡片">
+        location.tab === 'teams' ? <div className={RESOURCE_CARD_GRID} aria-label={translate('团队卡片')}>
           {teamPage.items.map(({ team }) => {
             const members = [...new Set([...teamHumanMembers(team).map((member) => member.name), ...(humans ?? []).filter((human) => human.accessibleTeams?.includes(team.name)).map((human) => human.name)])].filter((name) => name !== team.admin?.name).sort((a, b) => a.localeCompare(b));
             const teamWorkers = teamMemberWorkers(team, workers).filter((worker) => worker.name !== team.leaderName);
             const humanNames = [...(team.admin?.name ? [team.admin.name] : []), ...members];
             const agentNames = [...(team.leaderName ? [team.leaderName] : []), ...teamWorkers.map(worker => worker.name)];
             return <Card key={team.name} className="min-w-0 w-full max-w-[360px] gap-0 overflow-hidden rounded-2xl border-border/80 py-0 shadow-sm transition-shadow hover:shadow-md"><CardContent className="space-y-3 p-4">
-              <ResourceIdentity name={team.teamName || team.name} role={`团队 · ${members.length + (team.admin?.name ? 1 : 0)} 人 · ${teamWorkers.length + (team.leaderName ? 1 : 0)} Agent`} kind="team" phase={team.phase} onView={() => navigate('teams', 'team', team.name)} />
+              <ResourceIdentity name={team.teamName || team.name} role={tr('团队 · {1} 人 · {2} Agent', { 1: String(members.length + (team.admin?.name ? 1 : 0)), 2: String(teamWorkers.length + (team.leaderName ? 1 : 0)) })} kind="team" phase={team.phase} onView={() => navigate('teams', 'team', team.name)} />
               {team.description && <OverflowText text={team.description} multiline className="text-xs leading-5 text-muted-foreground" />}
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 text-sm">
-                <dt className="pt-1 text-muted-foreground">成员 · {humanNames.length}</dt><dd className="h-7 min-w-0">{humanNames.length ? memberList(humanNames, humanChip, `${team.teamName || team.name}的成员`, '成员') : '暂无成员'}</dd>
-                <dt className="pt-1 text-muted-foreground">Agent · {agentNames.length}</dt><dd className="h-7 min-w-0">{agentNames.length ? memberList(agentNames, agentChip, `${team.teamName || team.name}的 Agent`, 'Agent') : '暂无 Agent'}</dd>
-                <dt className="pt-1 text-muted-foreground">Team Admin</dt><dd className="h-7 min-w-0">{team.admin?.name ? humanChip(team.admin.name) : '未设置'}</dd>
-                <dt className="pt-1 text-muted-foreground">Leader</dt><dd className="h-7 min-w-0">{team.leaderName ? agentChip(team.leaderName) : '未设置'}</dd>
+                <dt className="pt-1 text-muted-foreground">{translate('成员 ·')} {humanNames.length}</dt><dd className="h-7 min-w-0">{humanNames.length ? memberList(humanNames, humanChip, tr('{1}的成员', { 1: String(team.teamName || team.name) }), tr('成员')) : translate('暂无成员')}</dd>
+                <dt className="pt-1 text-muted-foreground">Agent · {agentNames.length}</dt><dd className="h-7 min-w-0">{agentNames.length ? memberList(agentNames, agentChip, tr('{1}的 Agent', { 1: String(team.teamName || team.name) }), 'Agent') : translate('暂无 Agent')}</dd>
+                <dt className="pt-1 text-muted-foreground">Team Admin</dt><dd className="h-7 min-w-0">{team.admin?.name ? humanChip(team.admin.name) : translate('未设置')}</dd>
+                <dt className="pt-1 text-muted-foreground">Leader</dt><dd className="h-7 min-w-0">{team.leaderName ? agentChip(team.leaderName) : translate('未设置')}</dd>
               </dl>
             </CardContent>
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border/60 px-5 py-3">
-                <Button variant="outline" size="sm" onClick={() => navigate('teams', 'team', team.name)}>详情</Button>
-                <Button variant="outline" size="sm" onClick={() => navigate('teams', 'team', team.name, true)}>编辑</Button>
+                <Button variant="outline" size="sm" onClick={() => navigate('teams', 'team', team.name)}>{translate('详情')}</Button>
+                <Button variant="outline" size="sm" onClick={() => navigate('teams', 'team', team.name, true)}>{translate('编辑')}</Button>
                 {userLevel >= 3 && <Button variant="outline" size="sm" className="text-destructive hover:text-destructive"
-                  aria-label={`删除团队 ${team.teamName || team.name}`} onClick={() => setDeleteTeamName(team.name)}>删除</Button>}
+                  aria-label={translate('删除团队 {1}', { 1: String(team.teamName || team.name) })} onClick={() => setDeleteTeamName(team.name)}>{translate('删除')}</Button>}
               </div>
             </Card>;
           })}
-          {teamRows.length === 0 && <p className="py-12 text-sm text-muted-foreground">{query ? '没有匹配的团队' : '暂无团队，创建团队开始协作。'}</p>}
-        </div> : <div className={RESOURCE_CARD_GRID} aria-label="Agent 卡片">
+          {teamRows.length === 0 && <p className="py-12 text-sm text-muted-foreground">{query ? translate('没有匹配的团队') : translate('暂无团队，创建团队开始协作。')}</p>}
+        </div> : <div className={RESOURCE_CARD_GRID} aria-label={translate('Agent 卡片')}>
           {agentPage.items.map((agent) => <AgentSummaryCard key={`${agent.kind}-${agent.name}`} agent={agent}
             onView={() => navigate('agents', agent.kind, agent.name)}
             onEdit={() => navigate('agents', agent.kind, agent.name, true)} />)}
-          {agents.length === 0 && <p className="py-12 text-sm text-muted-foreground">{query ? '没有匹配的 Agent' : '暂无 Agent'}</p>}
+          {agents.length === 0 && <p className="py-12 text-sm text-muted-foreground">{query ? translate('没有匹配的 Agent') : translate('暂无 Agent')}</p>}
         </div>}
-      {!teamsQuery.isLoading && !workersQuery.isLoading && <ListPagination {...(location.tab === 'teams' ? teamPage : agentPage)} label={location.tab === 'teams' ? '团队' : 'Agent'} />}
+      {!teamsQuery.isLoading && !workersQuery.isLoading && <ListPagination {...(location.tab === 'teams' ? teamPage : agentPage)} label={location.tab === 'teams' ? translate('团队') : 'Agent'} />}
     </>}
 
     {userLevel >= 3 && deleteTeamName && <TeamDeleteDialog

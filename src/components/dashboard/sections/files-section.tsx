@@ -1,6 +1,8 @@
 'use client';
 
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMatrixStore } from '@/lib/matrix-store';
@@ -180,6 +182,7 @@ export interface FilesSectionProps {
 }
 
 export function FilesSection(props: FilesSectionProps = {}) {
+  const { t: translate } = useDashboardLocale();
   const teamsQuery = useTeams();
   const teams = teamsQuery.data ?? [];
   const [showTeamFiles, setShowTeamFiles] = useState(false);
@@ -188,12 +191,12 @@ export function FilesSection(props: FilesSectionProps = {}) {
 
   return (
     <div className="space-y-4">
-      <div role="group" aria-label="文件范围" className="inline-flex gap-1 rounded-lg bg-muted p-1">
+      <div role="group" aria-label={translate('文件范围')} className="inline-flex gap-1 rounded-lg bg-muted p-1">
         <Button variant={showTeamFiles ? 'ghost' : 'secondary'} size="sm" aria-pressed={!showTeamFiles} onClick={() => setShowTeamFiles(false)}>
-          个人文件
+          {translate('个人文件')}
         </Button>
         <Button variant={showTeamFiles ? 'secondary' : 'ghost'} size="sm" aria-pressed={showTeamFiles} onClick={() => setShowTeamFiles(true)}>
-          团队文件
+          {translate('团队文件')}
         </Button>
       </div>
       <div hidden={showTeamFiles}>
@@ -202,7 +205,7 @@ export function FilesSection(props: FilesSectionProps = {}) {
       {showTeamFiles && (team ? (
         <div className="space-y-3">
           <Select value={team.name} onValueChange={setSelectedTeam}>
-            <SelectTrigger aria-label="选择团队" className="w-64 max-w-full">
+            <SelectTrigger aria-label={translate('选择团队')} className="w-64 max-w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -217,7 +220,7 @@ export function FilesSection(props: FilesSectionProps = {}) {
         </div>
       ) : (
         <p className="text-sm text-muted-foreground" role="status">
-          {teamsQuery.isPending ? '正在加载团队…' : teamsQuery.isError ? '团队列表加载失败' : '暂无可查看的团队文件'}
+          {teamsQuery.isPending ? translate('正在加载团队…') : teamsQuery.isError ? translate('团队列表加载失败') : translate('暂无可查看的团队文件')}
         </p>
       ))}
     </div>
@@ -225,6 +228,7 @@ export function FilesSection(props: FilesSectionProps = {}) {
 }
 
 function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { active: boolean }) {
+  const { t: translate } = useDashboardLocale();
   const queryClient = useQueryClient();
   const userLevel = useAgentTeamsStore((s) => s.userLevel);
   const sessionUser = useAgentTeamsStore((s) => s.sessionUser);
@@ -535,12 +539,12 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
         const next = pruneSelection(visiblePaths, cur);
         return next.removed.length === 0 ? cur : next.selected;
       });
-      toast.info(`${dropped.length} 个已选项已不存在，已从选择中移除`, {
+      toast.info(translate('{1} 个已选项已不存在，已从选择中移除', { 1: String(dropped.length) }), {
         id: 'files-selection-pruned',
       });
     }
     if (focusedRef.current && vanished.includes(focusedRef.current)) setFocusedPath(null);
-  }, [knownPathSet, searchOn, visiblePaths]);
+  }, [knownPathSet, searchOn, visiblePaths, translate]);
 
   const targetDir = resolveTargetDir(uploadDir, dirPath);
 
@@ -906,11 +910,11 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
         saveBlob(blob, name.split('/').pop() || name);
         return true;
       } catch (err) {
-        toast.error('下载失败', { description: filesErrorText(err) });
+        toast.error(translate('下载失败'), { description: filesErrorText(err) });
         return false;
       }
     },
-    [humanName],
+    [humanName, translate],
   );
 
   // ── 上传 ───────────────────────────────────────────────────────────
@@ -934,7 +938,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     async (item: UploadItem) => {
       const file = uploadFiles.current.get(item.id);
       if (!file) {
-        setUploadItems((prev) => markUploadStatus(prev, item.id, 'failed', '文件已失效，请重新选择'));
+        setUploadItems((prev) => markUploadStatus(prev, item.id, 'failed', tr('文件已失效，请重新选择')));
         return;
       }
       const ctrl = new AbortController();
@@ -992,11 +996,11 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     completedRef.current = uploadItems;
     mutateDone();
     if (success === total) {
-      toast.success('上传成功');
+      toast.success(translate('上传成功'));
       const completed = new Set(uploadItems.map((item) => item.id));
       setUploadItems((prev) => prev.filter((item) => !completed.has(item.id)));
     }
-  }, [finished, mutateDone, success, total, uploadItems]);
+  }, [finished, mutateDone, success, total, uploadItems, translate]);
 
   const cancelUpload = (id: string) => {
     uploadAborts.current.get(id)?.abort();
@@ -1006,7 +1010,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
       const item = prev.find((it) => it.id === id);
       if (!item) return prev;
       if (item.status === 'waiting') return prev.filter((it) => it.id !== id);
-      return markUploadStatus(prev, id, 'failed', '已取消');
+      return markUploadStatus(prev, id, 'failed', tr('已取消'));
     });
   };
 
@@ -1029,7 +1033,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     const name = target.split('/').pop() ?? target;
     const res = await humanFilesApi.listDirectory(humanName, parent);
     if (res.entries.some((e) => e.name === name)) {
-      const err = new ApiError('目标路径已存在', 409, target);
+      const err = new ApiError(tr('目标路径已存在'), 409, target);
       throw err;
     }
   };
@@ -1084,7 +1088,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
       afterWrite('rename', { dir: parentDir(plan.from), destDir: parentDir(plan.to) });
     } catch (err) {
       rollback();
-      toast.error('重命名失败', { description: filesErrorText(err) });
+      toast.error(translate('重命名失败'), { description: filesErrorText(err) });
       throw err;
     }
   };
@@ -1098,7 +1102,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
       afterWrite('move', { dir: parentDir(plan.from), destDir: parentDir(plan.to) });
     } catch (err) {
       rollback();
-      toast.error('移动失败', { description: filesErrorText(err) });
+      toast.error(translate('移动失败'), { description: filesErrorText(err) });
       throw err;
     }
   };
@@ -1118,27 +1122,27 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
       trashId = await deleteEntry(target.path);
     } catch (err) {
       rollback();
-      toast.error('删除失败', { description: filesErrorText(err) });
+      toast.error(translate('删除失败'), { description: filesErrorText(err) });
       throw err;
     }
     if (purge && trashId) {
       try {
         await humanFilesApi.purgeTrash(humanName, trashId);
       } catch (err) {
-        toast.error('彻底删除失败', { description: filesErrorText(err) });
+        toast.error(translate('彻底删除失败'), { description: filesErrorText(err) });
       }
     } else if (trashId) {
       // 软删成功：撤销条 8s（复用 toast action 形态）。
-      toast('已移入回收站', {
+      toast(translate('已移入回收站'), {
         description: target.name,
         duration: 8000,
         action: {
-          label: '撤销',
+          label: tr('撤销'),
           onClick: () => {
             void humanFilesApi
               .restoreTrash(humanName, trashId, false)
               .then(() => afterWrite('restore', { dir: parentDir(target.path) }))
-              .catch((err) => toast.error('撤销失败', { description: filesErrorText(err) }));
+              .catch((err) => toast.error(translate('撤销失败'), { description: filesErrorText(err) }));
           },
         },
       });
@@ -1171,22 +1175,22 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     // 批量删除只重建当前目录（+ 回收站/配额），已成功的逐项摘掉，不整页刷新。
     if (deleted.length > 0) afterWrite('delete');
     if (skippedDirs > 0) {
-      toast.warning(`目录不支持批量删除，已跳过 ${skippedDirs} 个`);
+      toast.warning(translate('目录不支持批量删除，已跳过 {1} 个', { 1: String(skippedDirs) }));
     }
-    toast[failed > 0 ? 'error' : 'success'](`删除完成：成功 ${deleted.length} 项${failed ? `，失败 ${failed} 项（${firstError}）` : ''}`);
+    toast[failed > 0 ? 'error' : 'success'](tr('删除完成：成功 {1} 项{2}', { 1: String(deleted.length), 2: String(failed ? tr('，失败 {1} 项（{2}）', { 1: String(failed), 2: String(firstError) }) : '') }));
   };
 
   const batchDownload = async () => {
     const targets = knownEntries.filter((e) => selected.has(entryRowPath(e, dirPath)));
     const files = targets.filter((e) => e.type === 'file');
     const skipped = targets.length - files.length;
-    if (skipped > 0) toast.warning(`目录不支持下载，已跳过 ${skipped} 个`);
+    if (skipped > 0) toast.warning(translate('目录不支持下载，已跳过 {1} 个', { 1: String(skipped) }));
     let failed = 0;
     for (const e of files) {
       const ok = await doDownload(entryRowPath(e, dirPath), e.name, e.size);
       if (!ok) failed += 1;
     }
-    if (failed > 0) toast.error(`下载完成，失败 ${failed} 项`);
+    if (failed > 0) toast.error(translate('下载完成，失败 {1} 项', { 1: String(failed) }));
   };
 
   const onCreateFolder = async (name: string) => {
@@ -1203,13 +1207,13 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
       afterWrite('create', { dir: parentDir(dir) });
     } catch (err) {
       rollback();
-      toast.error('新建文件夹失败', { description: filesErrorText(err) });
+      toast.error(translate('新建文件夹失败'), { description: filesErrorText(err) });
       throw err;
     }
   };
 
   const onDrop = (files: { file: File; relPath: string }[], truncated: boolean) => {
-    if (truncated) toast.warning('已按 200 文件 / 200 MB 上限截断');
+    if (truncated) toast.warning(translate('已按 200 文件 / 200 MB 上限截断'));
     enqueueFiles(files, targetDir);
   };
 
@@ -1275,7 +1279,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     // 搜索结果的文件可能不在当前目录：详情里的目录上下文取它自己的父目录。
     const entryDir = searchOn && entry.path ? parentDir(entryPath) : dirPath;
     return (
-      <aside className="min-h-0 w-full shrink-0 md:w-[380px]" aria-label="文件详情">
+      <aside className="min-h-0 w-full shrink-0 md:w-[380px]" aria-label={translate('文件详情')}>
         <FileDetailCard
           humanName={humanName}
           entry={entry}
@@ -1313,10 +1317,10 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
           <div className="flex min-w-0 flex-wrap items-center gap-3">
             {canAdmin ? (
               <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground">人员</span>
+                <span className="text-xs text-muted-foreground">{translate('人员')}</span>
                 <Select value={humanName} onValueChange={(v) => { setHumanName(v); enterDir(''); }}>
-                  <SelectTrigger className="h-11 w-40 md:h-9" aria-label="选择人员">
-                    <SelectValue placeholder="选择人员" />
+                  <SelectTrigger className="h-11 w-40 md:h-9" aria-label={translate('选择人员')}>
+                    <SelectValue placeholder={translate('选择人员')} />
                   </SelectTrigger>
                   <SelectContent>
                     {(humans ?? []).map((h) => (
@@ -1330,8 +1334,8 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
             ) : (
               <div className="flex h-11 items-center gap-2 rounded-md border bg-muted/30 px-3 text-xs md:h-9">
                 <Users className="size-3.5" />
-                当前用户：{humanName || '未识别'}
-                <Badge variant="outline" className="text-xs">只读提示</Badge>
+                {translate('当前用户：')}{humanName || translate('未识别')}
+                <Badge variant="outline" className="text-xs">{translate('只读提示')}</Badge>
               </div>
             )}
             {quota ? (
@@ -1339,10 +1343,10 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
                 type="button"
                 onClick={() => setQuotaOpen(true)}
                 className="flex h-11 w-40 flex-col justify-center gap-1 rounded-md px-2 text-left text-xs hover:bg-accent/40 md:h-9"
-                aria-label="编辑配额"
+                aria-label={translate('编辑配额')}
               >
                 <span className="flex items-center justify-between gap-3">
-                  <span className="text-muted-foreground">配额</span>
+                  <span className="text-muted-foreground">{translate('配额')}</span>
                   <span className="tabular-nums">
                     {formatQuotaValue(quota.usedBytes)} / {formatQuotaValue(quota.quotaBytes)}
                   </span>
@@ -1351,7 +1355,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
               </button>
             ) : (
               <div className="flex h-11 items-center rounded-md border px-3 text-xs text-muted-foreground md:h-9">
-                {quotaQuery.isPending ? '配额加载中…' : '配额不可用'}
+                {quotaQuery.isPending ? translate('配额加载中…') : translate('配额不可用')}
               </div>
             )}
           </div>
@@ -1367,16 +1371,16 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
             />
             <Button className="min-h-11 md:min-h-9" onClick={() => fileInputRef.current?.click()}>
               <Upload className="size-4" />
-              <span className="hidden sm:inline">上传文件</span>
+              <span className="hidden sm:inline">{translate('上传文件')}</span>
             </Button>
             <Button
               variant="outline"
               className="min-h-11 md:min-h-9"
               onClick={() => setNewFolderOpen(true)}
-              aria-label="新建文件夹"
+              aria-label={translate('新建文件夹')}
             >
               <FolderPlus className="size-4" />
-              <span className="hidden sm:inline">新建文件夹</span>
+              <span className="hidden sm:inline">{translate('新建文件夹')}</span>
             </Button>
             <Button
               variant={multiSelect ? 'secondary' : 'outline'}
@@ -1385,16 +1389,16 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
               onClick={toggleMultiSelect}
             >
               <List className="size-4" />
-              <span className="hidden sm:inline">多选</span>
+              <span className="hidden sm:inline">{translate('多选')}</span>
             </Button>
             <Button
               variant="outline"
               className="min-h-11 md:min-h-9"
               onClick={() => setTrashOpen(true)}
-              aria-label={`回收站${trashQuery.data?.length ? `（${trashQuery.data.length}）` : ''}`}
+              aria-label={translate('回收站{1}', { 1: String(trashQuery.data?.length ? `（${trashQuery.data.length}）` : '') })}
             >
               <Trash className="size-4" />
-              <span className="hidden sm:inline">回收站</span>
+              <span className="hidden sm:inline">{translate('回收站')}</span>
               {(trashQuery.data?.length ?? 0) > 0 && (
                 <Badge variant="secondary" className="ml-1 h-5 px-1 text-xs">
                   {trashQuery.data?.length}
@@ -1405,8 +1409,8 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
               variant="ghost"
               size="icon"
               className="size-11 md:size-9"
-              aria-label="刷新"
-              title="刷新当前视图（保留选中与滚动位置）"
+              aria-label={translate('刷新')}
+              title={translate('刷新当前视图（保留选中与滚动位置）')}
               onClick={() => refetchCurrent()}
               disabled={loading || refreshing}
             >
@@ -1419,7 +1423,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
         <div className="flex flex-wrap items-center gap-2 border-t pt-3">
           {searchOn ? (
             <div className="flex min-w-0 flex-1 items-center gap-2 text-xs" data-testid="files-search-summary">
-              <span className="truncate font-medium">搜索结果 · {searchRanked.matched} 项</span>
+              <span className="truncate font-medium">{translate('搜索结果 ·')} {searchRanked.matched} {translate('项')}</span>
             </div>
           ) : (
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-xs">
@@ -1440,7 +1444,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
               ))}
               {targetDir && targetDir !== dirPath && (
                 <Badge variant="outline" className="ml-1 text-xs">
-                  上传/新建目标：{targetDir}/
+                  {translate('上传/新建目标：')}{targetDir}/
                 </Badge>
               )}
             </div>
@@ -1456,8 +1460,8 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
               <input
                 type="text"
                 value={searchRaw}
-                aria-label="搜索全部文件"
-                placeholder="搜索全部文件（名称或路径）"
+                aria-label={translate('搜索全部文件')}
+                placeholder={translate('搜索全部文件（名称或路径）')}
                 onChange={(e) => setSearchRaw(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') {
@@ -1470,7 +1474,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
               {searchRaw !== '' && (
                 <button
                   type="button"
-                  aria-label="清除搜索"
+                  aria-label={translate('清除搜索')}
                   onClick={clearSearch}
                   className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-9"
                 >
@@ -1479,17 +1483,17 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
               )}
             </div>
             {searchQuery.tooShort && (
-              <span className="text-xs text-muted-foreground">输入至少 2 个字符</span>
+              <span className="text-xs text-muted-foreground">{translate('输入至少 2 个字符')}</span>
             )}
           </div>
 
           {!searchOn && (
             <>
-              <div className="inline-flex items-center gap-1 rounded-lg bg-muted p-[3px]" role="group" aria-label="文件视图">
+              <div className="inline-flex items-center gap-1 rounded-lg bg-muted p-[3px]" role="group" aria-label={translate('文件视图')}>
                 {([
-                  ['list', List, '列表'],
-                  ['tree', FolderOpen, '树'],
-                  ['grid', Grid2X2, '网格'],
+                  ['list', List, tr('列表')],
+                  ['tree', FolderOpen, tr('树')],
+                  ['grid', Grid2X2, tr('网格')],
                 ] as const).map(([id, Icon, label]) => (
                   <button
                     key={id}
@@ -1512,22 +1516,22 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
               </div>
 
               <NativeSelect
-                aria-label="排序键"
+                aria-label={translate('排序键')}
                 value={sort.key}
                 onChange={(e) => setSort(nextFileSort(sort, e.target.value as FileSort['key']))}
                 className="min-h-11 rounded-md border bg-background px-2 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-9 sm:min-h-9"
               >
-                <option value="name">名称</option>
-                <option value="size">大小</option>
-                <option value="type">类型</option>
-                <option value="updatedAt">修改时间</option>
+                <option value="name">{translate('名称')}</option>
+                <option value="size">{translate('大小')}</option>
+                <option value="type">{translate('类型')}</option>
+                <option value="updatedAt">{translate('修改时间')}</option>
               </NativeSelect>
               <Button
                 variant="ghost"
                 size="sm"
                 className="min-h-11 sm:min-h-9"
                 onClick={() => setSort({ ...sort, dir: sort.dir === 'asc' ? 'desc' : 'asc' })}
-                aria-label={sort.dir === 'asc' ? '升序' : '降序'}
+                aria-label={sort.dir === 'asc' ? translate('升序') : translate('降序')}
               >
                 {sort.dir === 'asc' ? '↑' : '↓'}
               </Button>
@@ -1539,7 +1543,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
                   aria-pressed={recursive}
                   onClick={() => setRecursive((v) => !v)}
                 >
-                  全部文件
+                  {translate('全部文件')}
                 </Button>
               )}
             </>
@@ -1552,7 +1556,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
             role="alert"
             className="rounded-xl border border-status-waiting/30 bg-status-waiting/5 p-3 text-xs text-status-waiting"
           >
-            全局搜索不可用（当前目录内容不受影响）
+            {translate('全局搜索不可用（当前目录内容不受影响）')}
           </div>
         )}
       </div>
@@ -1565,7 +1569,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
           data-testid="files-updating-bar"
         >
           <Loader2 className="size-3 animate-spin" />
-          正在后台更新…
+          {translate('正在后台更新…')}
         </div>
       )}
 
@@ -1583,11 +1587,11 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
       {multiSelect && selected.size > 0 && (
         <div className="sticky bottom-2 z-10 flex flex-wrap items-center gap-2 rounded-xl border bg-card/95 p-2 shadow-sm backdrop-blur">
           <span className="text-xs">
-            已选 {selectionSummary.count} 项 · {fmtBytes(selectionSummary.bytes)}
+            {translate('已选')} {selectionSummary.count} {translate('项 ·')} {fmtBytes(selectionSummary.bytes)}
           </span>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <Button variant="ghost" size="sm" className="min-h-11 sm:min-h-9" onClick={() => void batchDownload()}>
-              <Download className="size-3.5" /> 下载
+              <Download className="size-3.5" /> {translate('下载')}
             </Button>
             <Button
               variant="ghost"
@@ -1595,10 +1599,10 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
               className="min-h-11 text-destructive sm:min-h-9"
               onClick={() => setBatchDeleteOpen(true)}
             >
-              <Trash className="size-3.5" /> 删除
+              <Trash className="size-3.5" /> {translate('删除')}
             </Button>
             <Button variant="ghost" size="sm" className="min-h-11 sm:min-h-9" onClick={clearFocusAndSelection}>
-              <X className="size-3.5" /> 取消选择
+              <X className="size-3.5" /> {translate('取消选择')}
             </Button>
           </div>
         </div>
@@ -1612,9 +1616,9 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
               role="alert"
               className="mb-2 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
             >
-              <span className="min-w-0 flex-1">更新失败：{staleErrorText}（屏上是上次结果）</span>
+              <span className="min-w-0 flex-1">{translate('更新失败：')}{staleErrorText}{translate('（屏上是上次结果）')}</span>
               <Button variant="ghost" size="sm" className="min-h-11 sm:min-h-9" onClick={() => refetchCurrent()}>
-                重试
+                {translate('重试')}
               </Button>
             </div>
           )}
@@ -1634,13 +1638,13 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
             </div>
           ) : listStatus === '404' ? (
             <div role="alert" className="rounded-xl border border-status-waiting/30 bg-status-waiting/5 p-4 text-sm text-status-waiting">
-              无权限或不存在（该文件区不可见）
+              {translate('无权限或不存在（该文件区不可见）')}
             </div>
           ) : listStatus === 'err' ? (
             <div role="alert" className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">
               <span className="min-w-0 flex-1">{filesErrorText(listError)}</span>
               <Button variant="ghost" size="sm" className="min-h-11 sm:min-h-9" onClick={() => refetchCurrent()}>
-                重试
+                {translate('重试')}
               </Button>
             </div>
           ) : loading ? (
@@ -1652,9 +1656,9 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
           ) : sortedEntries.length === 0 ? (
             <div className="rounded-xl border border-dashed p-8 text-center">
               <FolderOpen className="mx-auto size-8 text-muted-foreground" />
-              <p className="mt-2 text-sm">{recursive ? '文件区还没有文件' : '此目录还是空的'}</p>
+              <p className="mt-2 text-sm">{recursive ? translate('文件区还没有文件') : translate('此目录还是空的')}</p>
               <Button variant="link" className="mt-1 min-h-11" onClick={() => fileInputRef.current?.click()}>
-                上传一个文件
+                {translate('上传一个文件')}
               </Button>
             </div>
           ) : (
@@ -1721,19 +1725,19 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
                 )}
                 {recursive && recursiveQuery.isError && (
                   <div className="flex flex-wrap items-center justify-center gap-2 py-2 text-xs text-destructive">
-                    <span>加载更多失败：{filesErrorText(recursiveQuery.error)}</span>
+                    <span>{translate('加载更多失败：')}{filesErrorText(recursiveQuery.error)}</span>
                     <Button
                       variant="outline"
                       size="sm"
                       className="min-h-11 sm:min-h-9"
-                      aria-label="重试加载更多"
+                      aria-label={translate('重试加载更多')}
                       onClick={() =>
                         void (recursiveQuery.isFetchNextPageError
                           ? recursiveQuery.fetchNextPage()
                           : recursiveQuery.refetch())
                       }
                     >
-                      重试
+                      {translate('重试')}
                     </Button>
                   </div>
                 )}
@@ -1746,7 +1750,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
                       disabled={recursiveQuery.isFetchingNextPage}
                       onClick={() => void recursiveQuery.fetchNextPage()}
                     >
-                      {recursiveQuery.isFetchingNextPage ? '加载中…' : '加载更多'}
+                      {recursiveQuery.isFetchingNextPage ? translate('加载中…') : translate('加载更多')}
                     </Button>
                   </div>
                 )}
@@ -1772,11 +1776,11 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
           )}
           role="dialog"
           aria-modal="true"
-          aria-label="文件详情"
+          aria-label={translate('文件详情')}
         >
           <button
             type="button"
-            aria-label="关闭详情"
+            aria-label={translate('关闭详情')}
             className="absolute inset-0 cursor-default"
             onClick={() => setFocusedPath(null)}
           />

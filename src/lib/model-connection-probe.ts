@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import { PROVIDER_BASE_URLS } from './higress-api';
 import { MODEL_CAPABILITIES } from './model-parameters';
 
@@ -41,8 +42,8 @@ export function buildModelProbe(input: ModelProbeInput & { token: string }) {
   const nativeClaude = type === 'claude' && (!input.baseUrl || protocol === 'original');
   const nativeGemini = type === 'gemini' && protocol === 'original';
   const baseUrl = (input.baseUrl || (nativeGemini ? 'https://generativelanguage.googleapis.com/v1beta' : MODEL_PROBE_BASES[type]))?.trim().replace(/\/+$/, '');
-  if (!baseUrl) throw new Error('请填写该平台的 API 地址');
-  if (protocol === 'original' && !nativeClaude && !nativeGemini && type !== 'openai') throw new Error('该平台的原生协议暂不支持连接测试，请使用 OpenAI 兼容接口');
+  if (!baseUrl) throw new Error(tr('请填写该平台的 API 地址'));
+  if (protocol === 'original' && !nativeClaude && !nativeGemini && type !== 'openai') throw new Error(tr('该平台的原生协议暂不支持连接测试，请使用 OpenAI 兼容接口'));
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   let url = baseUrl + '/chat/completions';
   let body: Record<string, unknown> = { model, messages: [{ role: 'user', content: 'Reply with only one word: OK' }], stream: false };
@@ -66,7 +67,7 @@ export function buildModelProbe(input: ModelProbeInput & { token: string }) {
 
 export function redactProbeError(message: string, secrets: string[]): string {
   let result = message;
-  for (const secret of secrets) if (secret) result = result.split(secret).join('[已隐藏]');
+  for (const secret of secrets) if (secret) result = result.split(secret).join(tr('[已隐藏]'));
   return result.replace(/Bearer\s+[A-Za-z0-9._~+\/=:-]+/gi, 'Bearer [已隐藏]').replace(/\bsk-[A-Za-z0-9_-]+/g, '[已隐藏]').slice(0, 300);
 }
 
@@ -76,13 +77,13 @@ function record(value: unknown): Record<string, unknown> {
 
 export function evaluateModelProbe(status: number, value: unknown, secrets: string[]): Pick<ModelProbeResult, 'success' | 'message'> {
   const data = record(value);
-  const error = data.error || (data.success === false ? data.message || '业务请求失败' : undefined);
+  const error = data.error || (data.success === false ? data.message || tr('业务请求失败') : undefined);
   const code = data.code ?? record(data.base_resp).status_code;
   const businessFailure = code !== undefined && ![0, '0', 200, '200', 'OK', 'ok', 'Success', 'success'].includes(code as string | number);
   if (status < 200 || status >= 300 || error || businessFailure) {
     const errorObject = record(error);
     const detail = errorObject.message ?? error ?? data.message ?? record(data.base_resp).status_msg ?? code;
-    const label = status === 401 ? 'API Key 认证失败' : status === 403 ? '模型访问被拒绝，请检查权限或额度' : status === 404 ? '接口或模型不存在，请检查 API 地址和模型 ID' : status === 429 ? '请求被限流或额度不足' : status >= 500 ? '模型服务异常' : '模型调用失败';
+    const label = status === 401 ? tr('API Key 认证失败') : status === 403 ? tr('模型访问被拒绝，请检查权限或额度') : status === 404 ? tr('接口或模型不存在，请检查 API 地址和模型 ID') : status === 429 ? tr('请求被限流或额度不足') : status >= 500 ? tr('模型服务异常') : tr('模型调用失败');
     return { success: false, message: label + `（HTTP ${status}）` + (typeof detail === 'string' || typeof detail === 'number' ? '：' + redactProbeError(String(detail), secrets) : '') };
   }
   const choices = Array.isArray(data.choices) ? data.choices : [];
@@ -93,6 +94,6 @@ export function evaluateModelProbe(status: number, value: unknown, secrets: stri
   const parts = record(record(candidates[0]).content).parts;
   const hasGeminiText = Array.isArray(parts) && parts.some((part) => typeof record(part).text === 'string' && String(record(part).text).trim());
   const hasReasoning = typeof message.reasoning_content === 'string' && Boolean(message.reasoning_content.trim());
-  if (hasText || hasGeminiText || hasReasoning) return { success: true, message: hasText || hasGeminiText ? '模型已返回生成内容，连接可用' : '模型已返回思考内容，连接可用；本次短测试未生成最终回答' };
-  return { success: false, message: '接口已响应，但未返回有效生成内容；请检查模型 ID、协议或思考预算' };
+  if (hasText || hasGeminiText || hasReasoning) return { success: true, message: hasText || hasGeminiText ? tr('模型已返回生成内容，连接可用') : tr('模型已返回思考内容，连接可用；本次短测试未生成最终回答') };
+  return { success: false, message: tr('接口已响应，但未返回有效生成内容；请检查模型 ID、协议或思考预算') };
 }

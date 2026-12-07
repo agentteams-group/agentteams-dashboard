@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 // Official model specifications checked 2026-11-14. These are reference
 // capabilities, not account entitlements or runtime context configuration.
 export interface ModelCapabilities {
@@ -31,8 +32,8 @@ export const MODEL_CAPABILITIES: Readonly<Record<string, ModelCapabilities>> = {
 };
 
 export const REASONING_EFFORT_LABELS: Readonly<Record<string, string>> = {
-  low: '低（low）', medium: '中（medium）', high: '高（high）',
-  xhigh: '很高（xhigh）', max: '最高（max）',
+  get low() { return tr('低（low）'); }, get medium() { return tr('中（medium）'); }, get high() { return tr('高（high）'); },
+  get xhigh() { return tr('很高（xhigh）'); }, get max() { return tr('最高（max）'); },
 };
 
 export interface ModelRequestParameters {
@@ -63,14 +64,14 @@ export function commonReasoningEfforts(modelIds: string[]): string[] {
 
 export function validateModelRequestParameters(parameters: ModelRequestParameters, modelIds: string[], protocol: string): string[] {
   const errors: string[] = [];
-  if (protocol !== 'openai/v1' && (parameters.maxTokens.trim() || parameters.reasoningEffort)) errors.push('调用参数目前仅支持 OpenAI 兼容协议');
+  if (protocol !== 'openai/v1' && (parameters.maxTokens.trim() || parameters.reasoningEffort)) errors.push(tr('调用参数目前仅支持 OpenAI 兼容协议'));
   if (parameters.maxTokens.trim()) {
     const value = Number(parameters.maxTokens.trim());
-    if (!/^\d+$/.test(parameters.maxTokens.trim()) || !Number.isSafeInteger(value) || value <= 0) errors.push('输出 Token 上限必须是正整数');
+    if (!/^\d+$/.test(parameters.maxTokens.trim()) || !Number.isSafeInteger(value) || value <= 0) errors.push(tr('输出 Token 上限必须是正整数'));
     const limits = modelIds.map((id) => MODEL_CAPABILITIES[id]?.maxOutputTokens).filter((limit): limit is number => limit !== undefined);
-    if (limits.length && value > Math.min(...limits)) errors.push(`输出 Token 上限不能超过所选模型的已知上限 ${Math.min(...limits).toLocaleString('en-US')}`);
+    if (limits.length && value > Math.min(...limits)) errors.push(tr('输出 Token 上限不能超过所选模型的已知上限 {1}', { 1: String(Math.min(...limits).toLocaleString('en-US')) }));
   }
-  if (parameters.reasoningEffort && !commonReasoningEfforts(modelIds).includes(parameters.reasoningEffort)) errors.push('所选模型不共同支持此思考强度，请调整档位或拆分模型连接');
+  if (parameters.reasoningEffort && !commonReasoningEfforts(modelIds).includes(parameters.reasoningEffort)) errors.push(tr('所选模型不共同支持此思考强度，请调整档位或拆分模型连接'));
   return errors;
 }
 

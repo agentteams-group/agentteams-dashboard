@@ -5,6 +5,7 @@
 // 复用同一面板，F7 单一数据源）。
 // 入口：Worker 列表行点击。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import {
   Dialog,
   DialogContent,
@@ -28,6 +29,7 @@ type WorkerDrawerProps = {
 
 /** 关闭时整棵子树不挂载：抽屉内各面板的 useQuery 不会在列表页空跑。 */
 export function WorkerDrawer({ worker, onOpenChange, ...rest }: WorkerDrawerProps) {
+  const { t: translate } = useDashboardLocale();
   if (!worker) return null;
   return (
     <Dialog open onOpenChange={onOpenChange}>
@@ -36,8 +38,8 @@ export function WorkerDrawer({ worker, onOpenChange, ...rest }: WorkerDrawerProp
         showCloseButton={false}
       >
         <DialogHeader className="sr-only">
-          <DialogTitle>Worker 详情</DialogTitle>
-          <DialogDescription>Worker 详情面板</DialogDescription>
+          <DialogTitle>{translate('Worker 详情')}</DialogTitle>
+          <DialogDescription>{translate('Worker 详情面板')}</DialogDescription>
         </DialogHeader>
         <WorkerDetailPanel
           key={worker.name}

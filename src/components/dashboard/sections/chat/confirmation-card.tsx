@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { Shield, Check, X, Ban, AlertTriangle, Clock, Terminal, Loader2, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -59,7 +61,7 @@ export function toConfirmationCardPayload(payload: Record<string, unknown>): Con
     typeof value === 'string' && value.trim() ? value : undefined;
   const confirmationId = str(payload.confirmation_id) ?? str(payload.requestId);
   return {
-    toolName: str(payload.toolName) ?? str(payload.tool_name) ?? '未知工具',
+    toolName: str(payload.toolName) ?? str(payload.tool_name) ?? tr('未知工具'),
     triggeredBy: str(payload.triggeredBy),
     parameters: str(payload.parameters),
     // v1 结构化路径没有文本命令约定，沿用收件箱抽取的同一套缺省。
@@ -83,12 +85,13 @@ export function toConfirmationCardPayload(payload: Record<string, unknown>): Con
 type Decision = 'approve' | 'reject' | 'cancel';
 
 const DECISION_LABEL: Record<Decision, string> = {
-  approve: '已批准',
-  reject: '已拒绝',
-  cancel: '已取消',
+  get approve() { return tr('已批准'); },
+  get reject() { return tr('已拒绝'); },
+  get cancel() { return tr('已取消'); },
 };
 
 export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: ConfirmationCardProps) {
+  const { t: translate } = useDashboardLocale();
   const currentUserId = useMatrixStore((s) => s.userId);
   const resolutionKey = payload.resolutionKey ?? payload.requestId;
   const feedbackOnly = !payload.requestId;
@@ -171,18 +174,18 @@ export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: Con
     }
   };
 
-  const settledLabel = expired ? '已超时'
-    : feedbackOnly ? '审批意见已发送'
+  const settledLabel = expired ? tr('已超时')
+    : feedbackOnly ? tr('审批意见已发送')
     : resolution?.status === 'answered' && awaitsReceipt
-      ? ({ approved: '已批准', rejected: '已拒绝', cancelled: '已取消' }[resolution.answer ?? ''] ?? '已处理')
+      ? ({ approved: tr('已批准'), rejected: tr('已拒绝'), cancelled: tr('已取消') }[resolution.answer ?? ''] ?? tr('已处理'))
     : awaitsReceipt && (decision || resolution?.status === 'submitted')
-      ? '已提交，等待运行时确认'
+      ? tr('已提交，等待运行时确认')
     : decision ? DECISION_LABEL[decision]
     : resolution?.status === 'expired'
-      ? '已超时'
+      ? tr('已超时')
       : resolution?.actor
-        ? `已处理 - ${resolution.actor}`
-        : '已处理';
+        ? tr('已处理 - {1}', { 1: String(resolution.actor) })
+        : tr('已处理');
 
   let command = payload.parameters;
   let directory: string | undefined;
@@ -207,12 +210,12 @@ export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: Con
     : outcome === 'rejected' && !waiting && !expired ? 'bg-red-500/10 text-red-700 dark:text-red-400' : 'bg-muted text-muted-foreground';
 
   return (
-    <section aria-label={`操作审批：${payload.toolName}`} className={`my-2 w-full max-w-2xl overflow-hidden rounded-xl border bg-card shadow-sm ${surface}`}>
+    <section aria-label={translate('操作审批：{1}', { 1: String(payload.toolName) })} className={`my-2 w-full max-w-2xl overflow-hidden rounded-xl border bg-card shadow-sm ${surface}`}>
       <div className="flex flex-wrap items-center gap-3 px-4 pt-4">
         <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${complete ? statusSurface : 'bg-amber-500/10 text-amber-600'}`}>
           {complete ? <Icon className={`size-4 ${waiting ? 'animate-spin' : ''}`} aria-hidden="true" /> : <Shield className="size-4" aria-hidden="true" />}
         </span>
-        <h3 className="min-w-0 flex-1 text-sm font-medium">{payload.toolName} <span className="font-normal text-muted-foreground">· 操作审批</span></h3>
+        <h3 className="min-w-0 flex-1 text-sm font-medium">{payload.toolName} <span className="font-normal text-muted-foreground">{translate('· 操作审批')}</span></h3>
         {complete
           ? <span role="status" className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${statusSurface}`}>{settledLabel}</span>
           : <ApprovalSeverityBadge severity={payload.severity} />}
@@ -221,18 +224,18 @@ export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: Con
         {command && <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-muted/60 p-3 font-mono text-xs leading-relaxed">{command}</pre>}
         {directory && <p className="flex items-start gap-2 break-all text-xs text-muted-foreground"><Terminal className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span>{directory}</span></p>}
         {payload.riskDetails && <div className="flex items-start gap-2 rounded-lg bg-muted/35 p-3"><AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /><p className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{payload.riskDetails}</p></div>}
-        {payload.triggeredBy && <p className="text-xs text-muted-foreground">触发来源：{payload.triggeredBy}</p>}
-        <details className="text-xs text-muted-foreground"><summary className="cursor-pointer hover:text-foreground">请求详情</summary><div className="mt-2 space-y-2 break-all"><div>请求 ID：{payload.requestId ?? '未提供'}</div>{payload.parameters && <pre className="max-h-40 overflow-auto whitespace-pre-wrap">{payload.parameters}</pre>}</div></details>
-        {feedbackOnly && !complete && <div className="space-y-2"><p className="text-xs text-muted-foreground">审批意见将连同原请求内容发送给 Agent。</p><Textarea aria-label="补充审批意见（可选）" placeholder="补充审批意见（可选）" value={comment} onChange={event => setComment(event.target.value)} disabled={submitting} className="min-h-16 text-sm" /></div>}
-        {sendFailed && <p role="alert" className="text-xs text-red-600">发送失败，请重试</p>}
+        {payload.triggeredBy && <p className="text-xs text-muted-foreground">{translate('触发来源：')}{payload.triggeredBy}</p>}
+        <details className="text-xs text-muted-foreground"><summary className="cursor-pointer hover:text-foreground">{translate('请求详情')}</summary><div className="mt-2 space-y-2 break-all"><div>{translate('请求 ID：')}{payload.requestId ?? translate('未提供')}</div>{payload.parameters && <pre className="max-h-40 overflow-auto whitespace-pre-wrap">{payload.parameters}</pre>}</div></details>
+        {feedbackOnly && !complete && <div className="space-y-2"><p className="text-xs text-muted-foreground">{translate('审批意见将连同原请求内容发送给 Agent。')}</p><Textarea aria-label={translate('补充审批意见（可选）')} placeholder={translate('补充审批意见（可选）')} value={comment} onChange={event => setComment(event.target.value)} disabled={submitting} className="min-h-16 text-sm" /></div>}
+        {sendFailed && <p role="alert" className="text-xs text-red-600">{translate('发送失败，请重试')}</p>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 bg-muted/15 px-4 py-3">
         {complete
-          ? <p className={`flex items-center gap-1.5 text-xs ${outcomeTone}`}><Icon className={`size-3.5 ${waiting ? 'animate-spin' : ''}`} aria-hidden="true" />{expired ? '此请求已不可操作' : feedbackOnly ? '已发送给 Agent，请等待处理回复' : waiting ? '正在等待 Agent 确认，请稍候' : outcome === 'approved' ? '已允许本次操作，执行进展见后续回复' : outcome === 'rejected' ? '本次操作未获允许' : '此请求已处理'}</p>
-          : <><span className="text-xs text-muted-foreground">{feedbackOnly ? '意见仅针对当前操作' : '授权仅对本次操作生效'}</span><div className="flex flex-wrap items-center gap-3">
-            {payload.cancelReply && onCancel && <Button size="sm" variant="ghost" disabled={submitting} onClick={() => void submit('cancel')}>{feedbackOnly ? '取消并发送' : '取消'}</Button>}
-            <Button size="sm" variant="outline" className="min-w-24" disabled={submitting} onClick={() => void submit('reject')}><X className="mr-1.5 size-3.5" />{feedbackOnly ? '拒绝并发送' : '拒绝本次'}</Button>
-            <Button size="sm" className="min-w-24" disabled={submitting} onClick={() => void submit('approve')}><Check className="mr-1.5 size-3.5" />{submitting ? '提交中…' : feedbackOnly ? '同意并发送' : '批准本次'}</Button>
+          ? <p className={`flex items-center gap-1.5 text-xs ${outcomeTone}`}><Icon className={`size-3.5 ${waiting ? 'animate-spin' : ''}`} aria-hidden="true" />{expired ? translate('此请求已不可操作') : feedbackOnly ? translate('已发送给 Agent，请等待处理回复') : waiting ? translate('正在等待 Agent 确认，请稍候') : outcome === 'approved' ? translate('已允许本次操作，执行进展见后续回复') : outcome === 'rejected' ? translate('本次操作未获允许') : translate('此请求已处理')}</p>
+          : <><span className="text-xs text-muted-foreground">{feedbackOnly ? translate('意见仅针对当前操作') : translate('授权仅对本次操作生效')}</span><div className="flex flex-wrap items-center gap-3">
+            {payload.cancelReply && onCancel && <Button size="sm" variant="ghost" disabled={submitting} onClick={() => void submit('cancel')}>{feedbackOnly ? translate('取消并发送') : translate('取消')}</Button>}
+            <Button size="sm" variant="outline" className="min-w-24" disabled={submitting} onClick={() => void submit('reject')}><X className="mr-1.5 size-3.5" />{feedbackOnly ? translate('拒绝并发送') : translate('拒绝本次')}</Button>
+            <Button size="sm" className="min-w-24" disabled={submitting} onClick={() => void submit('approve')}><Check className="mr-1.5 size-3.5" />{submitting ? translate('提交中…') : feedbackOnly ? translate('同意并发送') : translate('批准本次')}</Button>
           </div></>}
       </div>
     </section>

@@ -10,6 +10,8 @@
 //   · PATCH 403（团队 Leader 只读 / L2 越权写）→ 整面板转只读
 //     （authorizer 是权威，前端锁定只是 UX）
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Check, Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -36,6 +38,7 @@ export function WorkerToolsPanel({
   /** Worker 运行时；驱动工具图标表（未知/空 → 分组图标，不回退 emoji）。 */
   runtime?: string;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [state, setState] = useState<LoadState>('loading');
   const [tools, setTools] = useState<ToolEntry[]>([]);
   const [loadError, setLoadError] = useState('');
@@ -71,7 +74,7 @@ export function WorkerToolsPanel({
       setState('ready');
     } catch (err) {
       setState('error');
-      setLoadError(err instanceof Error ? err.message : '网络错误');
+      setLoadError(err instanceof Error ? err.message : tr('网络错误'));
     }
   }, [listUrl]);
 
@@ -101,7 +104,7 @@ export function WorkerToolsPanel({
             prev.map((t) => (t.name === tool ? { ...t, [field]: !value } : t)),
           );
           setReadOnly(true);
-          setPatchMsg({ kind: 'err', text: '当前角色仅可查看，不能修改工具设置' });
+          setPatchMsg({ kind: 'err', text: tr('当前角色仅可查看，不能修改工具设置') });
           return;
         }
         if (!res.ok) {
@@ -116,7 +119,7 @@ export function WorkerToolsPanel({
           setTools((prev) =>
             prev.map((t) => (t.name === tool ? { ...t, [field]: !value } : t)),
           );
-          setPatchMsg({ kind: 'err', text: `修改失败：${detail}` });
+          setPatchMsg({ kind: 'err', text: tr('修改失败：{1}', { 1: String(detail) }) });
           return;
         }
         // 200（含空操作）：回传更新条目时防御性同步，非 JSON 也不视为失败
@@ -135,14 +138,14 @@ export function WorkerToolsPanel({
           kind: 'ok',
           text:
             field === 'enabled'
-              ? `${tool} 已${value ? '启用' : '停用'}`
-              : `${tool} 已设为${value ? '异步执行' : '同步执行'}`,
+              ? tr('{1} 已{2}', { 1: String(tool), 2: String(value ? tr('启用') : tr('停用')) })
+              : tr('{1} 已设为{2}', { 1: String(tool), 2: String(value ? tr('异步执行') : tr('同步执行')) }),
         });
       } catch (err) {
         setTools((prev) =>
           prev.map((t) => (t.name === tool ? { ...t, [field]: !value } : t)),
         );
-        setPatchMsg({ kind: 'err', text: err instanceof Error ? err.message : '修改失败' });
+        setPatchMsg({ kind: 'err', text: err instanceof Error ? err.message : tr('修改失败') });
       } finally {
         setBusy(null);
       }
@@ -154,7 +157,7 @@ export function WorkerToolsPanel({
     return (
       <div className="flex items-center gap-2 pt-2 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        内置工具加载中…
+        {translate('内置工具加载中…')}
       </div>
     );
   }
@@ -164,7 +167,7 @@ export function WorkerToolsPanel({
       <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
         <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>
-          当前无法加载工具设置（Controller 版本不支持或当前账号无该 Worker 访问权），升级后自动生效。
+          {translate('当前无法加载工具设置（Controller 版本不支持或当前账号无该 Worker 访问权），升级后自动生效。')}
         </span>
       </div>
     );
@@ -174,10 +177,10 @@ export function WorkerToolsPanel({
     return (
       <div className="flex items-center gap-2 rounded-md border border-red-300 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
         <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="flex-1">加载失败：{loadError}</span>
+        <span className="flex-1">{translate('加载失败：')}{loadError}</span>
         <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void load()}>
           <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-          重试
+          {translate('重试')}
         </Button>
       </div>
     );
@@ -186,17 +189,17 @@ export function WorkerToolsPanel({
   return (
     <div className="space-y-2 pt-2">
       <div className="flex items-center justify-between">
-        <p className="text-muted-foreground">内置工具（声明式保存，切换即生效）</p>
+        <p className="text-muted-foreground">{translate('内置工具（声明式保存，切换即生效）')}</p>
         <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void load()}>
           <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-          刷新
+          {translate('刷新')}
         </Button>
       </div>
 
       {readOnly && (
         <div className="flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
           <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>当前角色仅可查看工具设置，不能修改。</span>
+          <span>{translate('当前角色仅可查看工具设置，不能修改。')}</span>
         </div>
       )}
 
@@ -216,7 +219,7 @@ export function WorkerToolsPanel({
                 <span className="truncate font-mono text-xs">{t.name}</span>
                 {t.requiresConfig && (
                   <Badge variant="secondary" className="h-4 px-1 text-xs">
-                    需配置
+                    {translate('需配置')}
                   </Badge>
                 )}
               </div>
@@ -231,28 +234,28 @@ export function WorkerToolsPanel({
             )}
             <div className="flex shrink-0 items-center gap-3">
               <label className="flex items-center gap-1 text-xs text-muted-foreground">
-                启用
+                {translate('启用')}
                 <Switch
                   checked={t.enabled}
                   disabled={readOnly || busy !== null}
                   onCheckedChange={(v) => void patch(t.name, 'enabled', v)}
-                  aria-label={`启用 ${t.name}`}
+                  aria-label={translate('启用 {1}', { 1: String(t.name) })}
                 />
               </label>
               <label className="flex items-center gap-1 text-xs text-muted-foreground">
-                异步
+                {translate('异步')}
                 <Switch
                   checked={t.asyncExecution ?? false}
                   disabled={readOnly || busy !== null}
                   onCheckedChange={(v) => void patch(t.name, 'asyncExecution', v)}
-                  aria-label={`${t.name} 异步执行`}
+                  aria-label={translate('{1} 异步执行', { 1: String(t.name) })}
                 />
               </label>
             </div>
           </div>
         ))}
         {tools.length === 0 && (
-          <p className="px-2 py-1 text-xs text-muted-foreground">该 Worker 未返回工具列表。</p>
+          <p className="px-2 py-1 text-xs text-muted-foreground">{translate('该 Worker 未返回工具列表。')}</p>
         )}
       </div>
 

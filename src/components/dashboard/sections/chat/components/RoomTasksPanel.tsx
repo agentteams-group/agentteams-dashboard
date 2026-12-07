@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useShallow } from 'zustand/react/shallow';
@@ -47,11 +49,11 @@ function StepGlyph({ status }: { status?: string }) {
 function RoomTaskProgress({ completed, total, percent }: { completed: number; total: number; percent: number }) {
   return <div className="space-y-1 text-xs text-muted-foreground">
     <div className="flex justify-between gap-2">
-      <span>子任务 {completed}/{total} 已完成</span><span className="tabular-nums">{percent}%</span>
+      <span>{tr('子任务 {completed}/{total} 已完成', { completed, total })}</span><span className="tabular-nums">{percent}%</span>
     </div>
     <Progress
       className={`h-1.5 bg-muted ${percent === 100 ? '[&_[data-slot=progress-indicator]]:bg-status-done' : '[&_[data-slot=progress-indicator]]:bg-amber-400'}`}
-      aria-label="子任务进度"
+      aria-label={tr('子任务进度')}
       value={percent}
     />
   </div>;
@@ -64,7 +66,7 @@ const createdTimeFormat = new Intl.DateTimeFormat('zh-CN', {
 function RoomTaskTiming({ createdAt, elapsed }: { createdAt: number; elapsed?: string | null }) {
   return <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs tabular-nums text-muted-foreground">
     {elapsed && <span>{elapsed}</span>}
-    {createdAt > 0 && <time className="ml-auto whitespace-nowrap" dateTime={new Date(createdAt).toISOString()}>创建 {createdTimeFormat.format(createdAt)}</time>}
+    {createdAt > 0 && <time className="ml-auto whitespace-nowrap" dateTime={new Date(createdAt).toISOString()}>{tr('创建 {1}', { 1: createdTimeFormat.format(createdAt) })}</time>}
   </div>;
 }
 
@@ -89,9 +91,9 @@ function RoomTaskCard({ task, now }: { task: TaskEntry; now: number }) {
   const percent = steps.length ? Math.round(completed / steps.length * 100) : COMPLETE_STATUSES.has(status ?? '') ? 100 : 0;
   const snapshotOnly = isError && !isProjectMiss(error);
   const elapsed = COMPLETE_STATUSES.has(task.status)
-    ? `总耗时 ${formatElapsedDuration(Math.max(0, task.updatedAt - task.createdAt))}`
+    ? `${tr('总耗时')} ${formatElapsedDuration(Math.max(0, task.updatedAt - task.createdAt))}`
     : (status === 'running' || status === 'in_progress') && now >= task.createdAt
-      ? `已用时 ${formatElapsedDuration(now - task.createdAt)}`
+      ? `${tr('已用时')} ${formatElapsedDuration(now - task.createdAt)}`
       : null;
 
   const openProjectDetail = () => {
@@ -116,8 +118,8 @@ function RoomTaskCard({ task, now }: { task: TaskEntry; now: number }) {
 
       <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-1.5">
         <span className="min-w-0 truncate text-xs text-muted-foreground">
-          {data && <span className="ml-1 text-emerald-600 dark:text-emerald-400">已同步</span>}
-          {snapshotOnly && <span className="ml-1 text-amber-600 dark:text-amber-400">快照</span>}
+          {data && <span className="ml-1 text-emerald-600 dark:text-emerald-400">{tr('已同步')}</span>}
+          {snapshotOnly && <span className="ml-1 text-amber-600 dark:text-amber-400">{tr('快照')}</span>}
         </span>
         <Button
           type="button"
@@ -125,7 +127,7 @@ function RoomTaskCard({ task, now }: { task: TaskEntry; now: number }) {
           className="shrink-0 gap-1 px-2 text-xs"
           onClick={openProjectDetail}
         >
-          查看项目详情 <ChevronRight className="size-3.5" aria-hidden="true" />
+          {tr('查看项目详情')} <ChevronRight className="size-3.5" aria-hidden="true" />
         </Button>
       </div>
     </article>
@@ -172,13 +174,14 @@ function StandaloneRoomTasks({ roomId }: { roomId: string }) {
 }
 
 function RoomTaskCards({ data: { board, roots, snapshots } }: { data: RoomTaskData }) {
+  const { t: translate } = useDashboardLocale();
   const boardTasks = board.tasks;
   const now = useSessionTick();
   if (roots.length === 0 && snapshots.length === 0) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
         <ListTodo className="h-8 w-8 text-muted-foreground/50" aria-hidden="true" />
-        <p className="text-xs font-medium">{board.isLoading ? '正在加载任务…' : board.degraded ? '任务暂时无法加载' : '本空间还没有关联任务'}</p>
+        <p className="text-xs font-medium">{board.isLoading ? translate('正在加载任务…') : board.degraded ? translate('任务暂时无法加载') : translate('本空间还没有关联任务')}</p>
       </div>
     );
   }
@@ -204,9 +207,9 @@ function RoomBoardTaskCard({ root, tasks, now }: { root: BoardTask; tasks: Board
   const percent = progress.total ? progress.percent : root.status === 'completed' ? 100 : 0;
   const createdAt = (detail.data?.created_at && new Date(detail.data.created_at).getTime()) || root.createdAt;
   const elapsed = root.status === 'completed'
-    ? `总耗时 ${duration ?? (detail.isLoading ? '读取中…' : '暂无记录')}`
+    ? `${tr('总耗时')} ${duration ?? (detail.isLoading ? tr('读取中…') : tr('暂无记录'))}`
     : (root.status === 'in_progress' || root.status === 'submitted') && createdAt > 0 && now >= createdAt
-      ? `已用时 ${formatElapsedDuration(now - createdAt)}`
+      ? `${tr('已用时')} ${formatElapsedDuration(now - createdAt)}`
       : null;
   return <article aria-label={root.title} className="overflow-hidden rounded-xl border border-border/70 bg-card shadow-sm">
     <div className="space-y-2 p-3">
@@ -218,7 +221,7 @@ function RoomBoardTaskCard({ root, tasks, now }: { root: BoardTask; tasks: Board
       <RoomTaskTiming createdAt={createdAt} elapsed={elapsed} />
       <TaskCollaborationActions task={root} tasks={tasks} compact>
         <Button asChild size="sm" variant="ghost" className="ml-auto h-8 px-2 text-xs text-foreground">
-          <a href={taskDetailHash(root.runId, root.teamId)}>查看详情 <ChevronRight className="size-3.5" aria-hidden="true" /></a>
+          <a href={taskDetailHash(root.runId, root.teamId)}>{tr('查看详情')} <ChevronRight className="size-3.5" aria-hidden="true" /></a>
         </Button>
       </TaskCollaborationActions>
     </div>

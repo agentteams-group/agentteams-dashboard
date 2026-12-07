@@ -17,6 +17,8 @@
 // editable through a JSON control. Saving sends only changed leaves, never the
 // whole document and never a masked sensitive value.
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, AlertTriangle, Check, Loader2, RefreshCw, RotateCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -61,6 +63,7 @@ export function WorkerRuntimeConfigSurface({
   bucket = 'config',
   onChanged,
 }: WorkerRuntimeConfigSurfaceProps) {
+  const { t: translate } = useDashboardLocale();
   const [loading, setLoading] = useState(true);
   const [unsupported, setUnsupported] = useState(false);
   const [supportedList, setSupportedList] = useState('');
@@ -111,7 +114,7 @@ export function WorkerRuntimeConfigSurface({
         }
         if (classified.kind === 'forbidden') {
           setReadOnly(true);
-          setLoadErr('当前账号无权限读取运行时配置面');
+          setLoadErr(tr('当前账号无权限读取运行时配置面'));
           return;
         }
         setLoadErr(classified.detail);
@@ -131,7 +134,7 @@ export function WorkerRuntimeConfigSurface({
         }
         if (classified.kind === 'forbidden') {
           setReadOnly(true);
-          setLoadErr('当前账号无权限读取该 Worker 配置');
+          setLoadErr(tr('当前账号无权限读取该 Worker 配置'));
           setDraft(buildDraft(nextSurface, {}));
           return;
         }
@@ -183,13 +186,13 @@ export function WorkerRuntimeConfigSurface({
       const pending = fresh ? fresh.pendingRestart ?? [] : result.pendingRestart ?? [];
       setPendingKeys(pending);
       const notes: string[] = [];
-      if (pending.length > 0) notes.push(`已写入，重启后生效：${pending.join('、')}`);
-      else if ((fresh ? fresh.applied : result.applied) === 'pending') notes.push('已写入，尚未生效');
-      else notes.push('已保存');
+      if (pending.length > 0) notes.push(tr('已写入，重启后生效：{1}', { 1: String(pending.join('、')) }));
+      else if ((fresh ? fresh.applied : result.applied) === 'pending') notes.push(tr('已写入，尚未生效'));
+      else notes.push(tr('已保存'));
       const unsupportedKeys = result.unsupported ?? [];
       if (unsupportedKeys.length > 0) {
         notes.push(
-          `运行时不接受：${unsupportedKeys.map((item) => `${item.key}（${item.reason}）`).join('、')}`,
+          tr('运行时不接受：{1}', { 1: String(unsupportedKeys.map((item) => `${item.key}（${item.reason}）`).join('、')) }),
         );
       }
       setBanner({ kind: unsupportedKeys.length > 0 ? 'warn' : 'ok', text: notes.join('　') });
@@ -206,27 +209,27 @@ export function WorkerRuntimeConfigSurface({
           void fetchMemberConfig(workerName)
             .then((next) => setConfig(next))
             .catch(() => undefined);
-          setBanner({ kind: 'warn', text: '配置已被他人修改，已重新读取' });
+          setBanner({ kind: 'warn', text: tr('配置已被他人修改，已重新读取') });
           return;
         case 'unknown_field':
           setBanner({
             kind: 'err',
-            text: `存在未知字段：${result.fields.join('、')}（请刷新后重试）`,
+            text: tr('存在未知字段：{1}（请刷新后重试）', { 1: String(result.fields.join('、')) }),
           });
           return;
         case 'no_writable_keys':
           setBanner({
             kind: 'err',
-            text: `运行时不接受：${result.unsupported
+            text: tr('运行时不接受：{1}', { 1: String(result.unsupported
               .map((item) => `${item.key}（${item.reason}）`)
-              .join('、')}`,
+              .join('、')) }),
           });
           return;
         case 'invalid_value':
           if (result.key) {
             setFieldErrors((prev) => ({ ...prev, [result.key]: result.detail || result.key }));
           }
-          setBanner({ kind: 'err', text: result.detail || '保存失败' });
+          setBanner({ kind: 'err', text: result.detail || tr('保存失败') });
           return;
         case 'runtime_unknown':
           setSupportedList(result.supported);
@@ -234,16 +237,16 @@ export function WorkerRuntimeConfigSurface({
           return;
         case 'forbidden':
           setReadOnly(true);
-          setBanner({ kind: 'info', text: '只读：团队 Leader 或策略限制' });
+          setBanner({ kind: 'info', text: tr('只读：团队 Leader 或策略限制') });
           return;
         case 'gone':
           setUnsupported(true);
           return;
         case 'retryable':
-          setBanner({ kind: 'err', text: `保存失败（${result.detail}）` });
+          setBanner({ kind: 'err', text: tr('保存失败（{1}）', { 1: String(result.detail) }) });
           return;
         default:
-          setBanner({ kind: 'err', text: result.detail || '保存失败' });
+          setBanner({ kind: 'err', text: result.detail || tr('保存失败') });
       }
     },
     [workerName],
@@ -254,13 +257,13 @@ export function WorkerRuntimeConfigSurface({
     const values = config.values ?? {};
     const patch = diffNested(draft, values);
     if (Object.keys(patch).length === 0) {
-      setBanner({ kind: 'info', text: '无改动' });
+      setBanner({ kind: 'info', text: tr('无改动') });
       return;
     }
     const parsed = applySensitiveObjectText(fields, draft, patch);
     if (Object.keys(parsed.errors).length > 0) {
       setFieldErrors((prev) => ({ ...prev, ...parsed.errors }));
-      setBanner({ kind: 'err', text: 'JSON 格式不对' });
+      setBanner({ kind: 'err', text: tr('JSON 格式不对') });
       return;
     }
     setSaving(true);
@@ -293,7 +296,7 @@ export function WorkerRuntimeConfigSurface({
     setBanner(null);
     try {
       await restartWorkerForConfig(workerName);
-      setBanner({ kind: 'ok', text: '已发送重启，配置将重新加载' });
+      setBanner({ kind: 'ok', text: tr('已发送重启，配置将重新加载') });
       await load();
     } catch (err) {
       setBanner({ kind: 'err', text: describeRestartError(err) });
@@ -306,7 +309,7 @@ export function WorkerRuntimeConfigSurface({
     return (
       <p className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        运行时配置加载中…
+        {translate('运行时配置加载中…')}
       </p>
     );
   }
@@ -318,14 +321,14 @@ export function WorkerRuntimeConfigSurface({
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div className="min-w-0 flex-1 space-y-1">
             <p className="font-medium text-foreground">
-              {runtimeLabel(runtime)} 暂不支持在此编辑这项配置
+              {runtimeLabel(runtime)} {translate('暂不支持在此编辑这项配置')}
             </p>
             <p>
-              你可以在左侧查看已支持的配置项。
+              {translate('你可以在左侧查看已支持的配置项。')}
             </p>
             <Button variant="outline" size="sm" className="h-9 text-xs" onClick={() => void load()}>
               <RefreshCw className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-              重试
+              {translate('重试')}
             </Button>
           </div>
         </div>
@@ -338,10 +341,10 @@ export function WorkerRuntimeConfigSurface({
       <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div className="min-w-0 flex-1 space-y-1">
-          <p>当前控制器版本不支持该运行时配置面（控制器支持：{supportedList || '无'}）</p>
+          <p>{translate('当前控制器版本不支持该运行时配置面（控制器支持：')}{supportedList || translate('无')}）</p>
           <Button variant="outline" size="sm" className="h-9 text-xs" onClick={() => void load()}>
             <RefreshCw className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-            重试
+            {translate('重试')}
           </Button>
         </div>
       </div>
@@ -353,10 +356,10 @@ export function WorkerRuntimeConfigSurface({
       <div className="flex items-start gap-2 rounded-md border border-red-300 bg-red-50 p-3 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div className="min-w-0 flex-1 space-y-1">
-          <p>读取配置失败：{loadErr}</p>
+          <p>{translate('读取配置失败：')}{loadErr}</p>
           <Button variant="outline" size="sm" className="h-9 text-xs" onClick={() => void load()}>
             <RefreshCw className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-            重试
+            {translate('重试')}
           </Button>
         </div>
       </div>
@@ -372,7 +375,7 @@ export function WorkerRuntimeConfigSurface({
     <div className="space-y-3">
       {noWrite ? (
         <p className="rounded-md border border-blue-200 bg-blue-50 p-2 text-xs text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
-          只读：团队 Leader 或策略限制
+          {translate('只读：团队 Leader 或策略限制')}
         </p>
       ) : null}
 
@@ -400,7 +403,7 @@ export function WorkerRuntimeConfigSurface({
       {pendingKeys.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
           <span className="min-w-0 flex-1">
-            已写入，重启后生效：<span className="font-mono">{pendingKeys.join('、')}</span>
+            {translate('已写入，重启后生效：')}<span className="font-mono">{pendingKeys.join('、')}</span>
           </span>
           <Button
             size="sm"
@@ -413,7 +416,7 @@ export function WorkerRuntimeConfigSurface({
             ) : (
               <RotateCw className="mr-1 h-4 w-4" aria-hidden="true" />
             )}
-            立即重启
+            {translate('立即重启')}
           </Button>
         </div>
       ) : null}
@@ -441,7 +444,7 @@ export function WorkerRuntimeConfigSurface({
           ) : (
             <Check className="mr-1 h-4 w-4" aria-hidden="true" />
           )}
-          保存改动
+          {translate('保存改动')}
         </Button>
         <Button
           variant="outline"
@@ -454,7 +457,7 @@ export function WorkerRuntimeConfigSurface({
           ) : (
             <RotateCcwIcon />
           )}
-          回滚到上次写入
+          {translate('回滚到上次写入')}
         </Button>
         <Button
           variant="ghost"
@@ -463,11 +466,11 @@ export function WorkerRuntimeConfigSurface({
           onClick={() => void load()}
         >
           <RefreshCw className="mr-1 h-4 w-4" aria-hidden="true" />
-          刷新
+          {translate('刷新')}
         </Button>
         {config ? (
           <span className="ml-auto text-xs text-muted-foreground">
-            rev {config.rev.slice(0, 8)} · {config.applied === 'applied' ? '已生效' : '待生效'}
+            rev {config.rev.slice(0, 8)} · {config.applied === 'applied' ? translate('已生效') : translate('待生效')}
           </span>
         ) : null}
       </div>

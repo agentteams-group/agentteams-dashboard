@@ -1,5 +1,8 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { LocalizedCopy } from '@/components/dashboard/localized-copy';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { isDesktopHover } from '@/lib/desktop-interactions';
 
 // 知识库 v3（9/17 装验定案「照插件做」三件：3D / 预览与图谱分离 /
@@ -80,7 +83,7 @@ const KnowledgeGraph3D = dynamic(
     ssr: false,
     loading: () => (
       <div className="flex h-[480px] items-center justify-center text-xs text-muted-foreground">
-        3D 图谱引擎加载中…
+        <LocalizedCopy message={tr('3D 图谱引擎加载中…')} />
       </div>
     ),
   },
@@ -88,6 +91,7 @@ const KnowledgeGraph3D = dynamic(
 
 // ── 主 section ─────────────────────────────────────────────────────────────
 export function KnowledgeSection() {
+  const { t: translate } = useDashboardLocale();
   const { data: workers } = useWorkers();
   const [worker, setWorker] = useState('');
   // KB 数据面（workspace-files/{tree,file-metadata,file-content}）是
@@ -197,7 +201,7 @@ export function KnowledgeSection() {
       const { pos, size, blocks, view, sectorOf, hubs } = clusterGridLayout(ag.nodes as GNode[], pairs);
       setGraph({ nodes: ag.nodes as GNode[], edges: ag.edges, pos, size, blocks, view, sectorOf, hubs });
     } catch (err) {
-      if (gen === genRef.current) setLoadError(err instanceof Error ? err.message : '加载失败');
+      if (gen === genRef.current) setLoadError(err instanceof Error ? err.message : tr('加载失败'));
     } finally {
       if (gen === genRef.current) setGraphLoading(false);
     }
@@ -275,7 +279,7 @@ export function KnowledgeSection() {
     try {
       setTopEntries(await fetchTree(w, ''));
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : '文件树加载失败');
+      setLoadError(err instanceof Error ? err.message : tr('文件树加载失败'));
     } finally {
       setLoading(false);
     }
@@ -300,7 +304,7 @@ export function KnowledgeSection() {
       const entries = await fetchTree(effectiveWorker, dir);
       setExpanded((m) => ({ ...m, [dir]: entries }));
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : '目录加载失败');
+      setLoadError(err instanceof Error ? err.message : tr('目录加载失败'));
     } finally {
       setTreeDirsLoading((m) => ({ ...m, [dir]: false }));
     }
@@ -313,7 +317,7 @@ export function KnowledgeSection() {
       const res = await fetch(`${base(worker)}/file-content?${qs.toString()}`, { cache: 'no-store' });
       if (!res.ok) {
         const j = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(j?.error || `下载失败（${res.status}）`);
+        throw new Error(j?.error || tr('下载失败（{1}）', { 1: String(res.status) }));
       }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -325,7 +329,7 @@ export function KnowledgeSection() {
       a.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setPreviewError(err instanceof Error ? err.message : '下载失败');
+      setPreviewError(err instanceof Error ? err.message : tr('下载失败'));
     }
   }, []);
 
@@ -341,7 +345,7 @@ export function KnowledgeSection() {
     try {
       setPreviewText(await fetchFullContent(w, path));
     } catch (err) {
-      setPreviewError(err instanceof Error ? err.message : '读取失败');
+      setPreviewError(err instanceof Error ? err.message : tr('读取失败'));
     } finally {
       setPreviewLoading(false);
     }
@@ -444,21 +448,21 @@ export function KnowledgeSection() {
   return (
     <div className="space-y-4 p-4">
       <SectionHeader
-        title="知识库"
+        title={translate('知识库')}
         actions={
           <div className="flex items-center gap-2">
             <NativeSelect
               className="h-8 max-w-[220px] rounded-md border bg-transparent px-2 text-xs"
               value={effectiveWorker}
               onChange={(e) => setWorker(e.target.value)}
-              aria-label="选择 Worker（按团队分组）"
+              aria-label={translate('选择 Worker（按团队分组）')}
             >
-              {teamGroups.length === 0 && <option value="">（无 QwenPaw Worker）</option>}
+              {teamGroups.length === 0 && <option value="">{translate('（无 QwenPaw Worker）')}</option>}
               {teamGroups.map((g) => (
-                <optgroup key={g.team || 'ungrouped'} label={g.team || '未分组'}>
+                <optgroup key={g.team || 'ungrouped'} label={g.team || translate('未分组')}>
                   {g.workers.map((wd) => (
                     <option key={wd.name} value={wd.name}>
-                      {wd.name}{/leader/i.test(wd.role || '') ? ' · 负责人' : ''}
+                      {wd.name}{/leader/i.test(wd.role || '') ? translate(' · 负责人') : ''}
                     </option>
                   ))}
                 </optgroup>
@@ -476,7 +480,7 @@ export function KnowledgeSection() {
               }}
             >
               <RefreshCw className={`mr-1 h-3.5 w-3.5 ${loading || graphLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
-              刷新
+              {translate('刷新')}
             </Button>
           </div>
         }
@@ -487,9 +491,9 @@ export function KnowledgeSection() {
         <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-700 dark:text-amber-400 flex items-start gap-2">
           <CircleAlert className="h-4 w-4 mt-0.5 shrink-0" />
           <div>
-            <p className="font-medium">知识库当前仅支持 QwenPaw 运行时的 Worker</p>
+            <p className="font-medium">{translate('知识库当前仅支持 QwenPaw 运行时的 Worker')}</p>
             <p className="text-xs opacity-80 mt-0.5">
-              数据面（workspace-files）按 QwenPaw 工作区布局实现；检测到 {workers.length} 个其他运行时 Worker（openclaw / hermes / copaw / openhuman / deepseek-harness）不在列表中。
+              {translate('数据面（workspace-files）按 QwenPaw 工作区布局实现；检测到')} {workers.length} {translate('个其他运行时 Worker（openclaw / hermes / copaw / openhuman / deepseek-harness）不在列表中。')}
             </p>
           </div>
         </div>
@@ -511,7 +515,7 @@ export function KnowledgeSection() {
                 className="h-7 px-2 text-xs"
                 onClick={() => { setSelectedId3d(''); setGraphMode('worker'); }}
               >
-                当前 Worker 图谱
+                {translate('当前 Worker 图谱')}
               </Button>
               <Button
                 variant={graphMode === 'merged' ? 'secondary' : 'ghost'}
@@ -520,7 +524,7 @@ export function KnowledgeSection() {
                 onClick={() => { setSelectedId3d(''); setGraphMode('merged'); }}
               >
                 <Users className="mr-1 h-3 w-3" aria-hidden="true" />
-                团队聚合图谱
+                {translate('团队聚合图谱')}
               </Button>
             </div>
             {graphMode === 'merged' && teamGroups.length > 0 && (
@@ -528,9 +532,9 @@ export function KnowledgeSection() {
                 className="h-8 rounded-md border bg-transparent px-2 text-xs"
                 value={effectiveKbTeam}
                 onChange={(e) => setKbTeam(e.target.value)}
-                aria-label="聚合团队"
+                aria-label={translate('聚合团队')}
               >
-                <option value="">全部团队（{sortedWorkers.length} Workers）</option>
+                <option value="">{translate('全部团队（')}{sortedWorkers.length} Workers）</option>
                 {teamGroups.map((g) => (
                   <option key={g.team} value={g.team}>
                     {g.team}（{g.workers.length}）
@@ -540,7 +544,7 @@ export function KnowledgeSection() {
             )}
             <span className="ml-auto text-xs text-muted-foreground">
               {graphMode === 'merged'
-                ? `聚合 ${mergedScopeCount} 个 Worker`
+                ? translate('聚合 {1} 个 Worker', { 1: String(mergedScopeCount) })
                 : effectiveWorker || '—'}
             </span>
           </div>
@@ -550,25 +554,25 @@ export function KnowledgeSection() {
             <div className="rounded-md border border-border/60 p-2">
               <div className="mb-2 flex items-center gap-2">
                 <FileText className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                <span className="text-xs font-medium">知识文件</span>
+                <span className="text-xs font-medium">{translate('知识文件')}</span>
                 <span className="ml-auto truncate text-xs text-muted-foreground">{effectiveWorker || '—'}</span>
               </div>
               <div className="space-y-0.5">
                 {groups === null ? (
                   <div className="flex items-center gap-2 px-1.5 py-1 text-xs text-muted-foreground">
                     <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                    加载文件树…
+                    {translate('加载文件树…')}
                   </div>
                 ) : (
                   <>
-                    <GroupLabel text="档案" />
+                    <GroupLabel text={translate('档案')} />
                     {groups.archive.map((e) => (
                       <FileRow key={e.path} entry={e} onFile={(p) => void openPreview(p)} />
                     ))}
                     {groups.archive.length === 0 && (
-                      <p className="px-4 py-0.5 text-xs text-muted-foreground/70">（无顶层 md）</p>
+                      <p className="px-4 py-0.5 text-xs text-muted-foreground/70">{translate('（无顶层 md）')}</p>
                     )}
-                    <GroupLabel text="文件" />
+                    <GroupLabel text={translate('文件')} />
                     {groups.files.map((e) => (
                       <FileRow key={e.path} entry={e} onFile={(p) => void openPreview(p)} />
                     ))}
@@ -576,7 +580,7 @@ export function KnowledgeSection() {
                       <DirRowReadOnly key={e.path} entry={e} />
                     ))}
                     {groups.files.length === 0 && groups.topDirs.length === 0 && (
-                      <p className="px-4 py-0.5 text-xs text-muted-foreground/70">（无）</p>
+                      <p className="px-4 py-0.5 text-xs text-muted-foreground/70">{translate('（无）')}</p>
                     )}
                     {(['memory', 'digest'] as const).map((d) => {
                       const root = d === 'memory' ? groups.memory : groups.digest;
@@ -585,7 +589,7 @@ export function KnowledgeSection() {
                       const open = !!entries;
                       return (
                         <div key={root.path}>
-                          <GroupLabel text={d === 'memory' ? '日记 memory' : '知识库 digest'} />
+                          <GroupLabel text={d === 'memory' ? translate('日记 memory') : translate('知识库 digest')} />
                           <button
                             type="button"
                             className="flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-xs hover:bg-accent"
@@ -619,10 +623,10 @@ export function KnowledgeSection() {
               <div className="rounded-md border border-border/60">
                 <div className="flex flex-wrap items-center gap-2 border-b border-border/60 px-3 py-2">
                   <Network className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                  <span className="text-xs font-medium">知识图谱（wikilink 引用网络）</span>
+                  <span className="text-xs font-medium">{translate('知识图谱（wikilink 引用网络）')}</span>
                   {currentGraph && (
                     <span className="text-xs text-muted-foreground">
-                      {currentGraph.nodes.length} 节点 · {currentGraph.edges.length} 边
+                      {currentGraph.nodes.length} {translate('节点 ·')} {currentGraph.edges.length} {translate('边')}
                     </span>
                   )}
                   {agentLegend ? (
@@ -635,7 +639,7 @@ export function KnowledgeSection() {
                       ))}
                     </span>
                   ) : (
-                    <span className="text-xs text-muted-foreground">→ 引用方向</span>
+                    <span className="text-xs text-muted-foreground">{translate('→ 引用方向')}</span>
                   )}
                   <div className="ml-auto flex items-center gap-1">
                     <div className="flex gap-0.5 rounded-md border border-border/60 p-0.5">
@@ -664,7 +668,7 @@ export function KnowledgeSection() {
                       className="h-7 px-2 text-xs"
                       onClick={() => setGraphVisible((v) => !v)}
                     >
-                      {graphVisible ? '收起' : '展开'}
+                      {graphVisible ? translate('收起') : translate('展开')}
                     </Button>
                   </div>
                 </div>
@@ -674,12 +678,12 @@ export function KnowledgeSection() {
                       <div className="flex h-[280px] items-center justify-center gap-2 text-xs text-muted-foreground">
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                         {graphMode === 'merged'
-                          ? `构建团队聚合图谱（${mergedScopeCount} 个 Worker，抓取 ≤${MAX_MERGED_FILES} 个 md 文件）…`
-                          : `构建 wikilink 图谱（抓取 ≤${MAX_GRAPH_FILES} 个 md 文件）…`}
+                          ? translate('构建团队聚合图谱（{1} 个 Worker，抓取 ≤{2} 个 md 文件）…', { 1: String(mergedScopeCount), 2: String(MAX_MERGED_FILES) })
+                          : translate('构建 wikilink 图谱（抓取 ≤{1} 个 md 文件）…', { 1: String(MAX_GRAPH_FILES) })}
                       </div>
                     ) : !currentGraph || currentGraph.nodes.length === 0 ? (
                       <div className="flex h-[280px] items-center justify-center text-xs text-muted-foreground">
-                        {graphMode === 'merged' ? '团队内暂无知识库文件' : '点「刷新」加载图谱'}
+                        {graphMode === 'merged' ? translate('团队内暂无知识库文件') : translate('点「刷新」加载图谱')}
                       </div>
                     ) : viewMode === '3d' ? (
                       <>
@@ -696,12 +700,12 @@ export function KnowledgeSection() {
                         />
                         {sel3d && (
                           <div className="mt-1 px-1 text-xs text-muted-foreground">
-                            选中：<span className="font-medium text-foreground">{sel3d.node.label}</span>
+                            {translate('选中：')}<span className="font-medium text-foreground">{sel3d.node.label}</span>
                             {sel3d.node.agent && (
                               <span className="ml-1 font-mono text-xs">{sel3d.node.agent}</span>
                             )}
-                            <span className="ml-2">出链 {sel3d.out} · 入链 {sel3d.inn}</span>
-                            <span className="ml-2">点节点打开预览 · 点空白取消选中</span>
+                            <span className="ml-2">{translate('出链')} {sel3d.out} {translate('· 入链')} {sel3d.inn}</span>
+                            <span className="ml-2">{translate('点节点打开预览 · 点空白取消选中')}</span>
                           </div>
                         )}
                       </>
@@ -735,7 +739,7 @@ export function KnowledgeSection() {
               <div className="flex min-h-[140px] flex-col rounded-md border border-border/60">
                 <div className="flex items-center gap-2 border-b border-border/60 px-3 py-2">
                   <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  <span className="truncate text-xs font-medium">{preview ? preview.path : '预览'}</span>
+                  <span className="truncate text-xs font-medium">{preview ? preview.path : translate('预览')}</span>
                   {preview && preview.worker !== effectiveWorker && (
                     <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                       {preview.worker}
@@ -749,19 +753,19 @@ export function KnowledgeSection() {
                       onClick={() => void downloadFile(preview.worker, preview.path)}
                     >
                       <Download className="mr-1 h-3 w-3" aria-hidden="true" />
-                      下载
+                      {translate('下载')}
                     </Button>
                   )}
                 </div>
                 <div className="max-h-[560px] flex-1 overflow-auto p-4">
                   {!preview ? (
                     <p className="py-6 text-center text-xs text-muted-foreground">
-                      点击左侧文件查看内容，或点图谱节点直接打开（预览与图谱相互独立）
+                      {translate('点击左侧文件查看内容，或点图谱节点直接打开（预览与图谱相互独立）')}
                     </p>
                   ) : previewLoading ? (
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                      读取中（分块 ≤{MAX_CHUNKS * CHUNK / 1024}KB）…
+                      {translate('读取中（分块 ≤')}{MAX_CHUNKS * CHUNK / 1024}KB）…
                     </div>
                   ) : previewError ? (
                     <p className="text-xs text-red-600">{previewError}</p>
@@ -772,7 +776,7 @@ export function KnowledgeSection() {
                       <pre className="whitespace-pre-wrap text-xs">{previewText}</pre>
                     )
                   ) : (
-                    <p className="py-4 text-center text-xs text-muted-foreground">（空文件）</p>
+                    <p className="py-4 text-center text-xs text-muted-foreground">{translate('（空文件）')}</p>
                   )}
                 </div>
               </div>

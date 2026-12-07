@@ -13,6 +13,8 @@
 //  - unknown/unclassified types keep editing possible via a free-form JSON
 //    textarea instead of silently dropping the field.
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -57,17 +59,18 @@ function coerceText(text: string): unknown {
 }
 
 function AppliesBadge({ applies }: { applies: SurfaceField['applies'] }) {
+  const { t: translate } = useDashboardLocale();
   if (applies === 'next-turn') {
     return (
       <Badge variant="secondary" className="text-xs">
-        下一轮生效
+        {translate('下一轮生效')}
       </Badge>
     );
   }
   if (applies === 'restart') {
     return (
       <Badge variant="outline" className="border-red-500/40 text-xs text-red-600 dark:text-red-400">
-        需重启
+        {translate('需重启')}
       </Badge>
     );
   }
@@ -85,6 +88,7 @@ function ArrayEditor({
   onChange: (_v: unknown) => void;
   disabled?: boolean;
 }) {
+  const { t: translate } = useDashboardLocale();
   const rows = Array.isArray(value) ? value : [];
   const first =
     rows.length > 0
@@ -108,7 +112,7 @@ function ArrayEditor({
               type="number"
               className="h-8 text-xs"
               disabled={disabled}
-              aria-label={`${field.label || field.key} 第 ${index + 1} 行`}
+              aria-label={translate('{1} 第 {2} 行', { 1: String(field.label || field.key), 2: String(index + 1) })}
               value={typeof row === 'number' ? String(row) : ''}
               onChange={(event) =>
                 setRow(index, event.target.value === '' ? null : Number(event.target.value))
@@ -117,7 +121,7 @@ function ArrayEditor({
           ) : elemType === 'boolean' ? (
             <Switch
               disabled={disabled}
-              aria-label={`${field.label || field.key} 第 ${index + 1} 行`}
+              aria-label={translate('{1} 第 {2} 行', { 1: String(field.label || field.key), 2: String(index + 1) })}
               checked={row === true}
               onCheckedChange={(checked) => setRow(index, checked)}
             />
@@ -125,7 +129,7 @@ function ArrayEditor({
             <Input
               className="h-8 text-xs"
               disabled={disabled}
-              aria-label={`${field.label || field.key} 第 ${index + 1} 行`}
+              aria-label={translate('{1} 第 {2} 行', { 1: String(field.label || field.key), 2: String(index + 1) })}
               value={row === undefined || row === null ? '' : String(row)}
               onChange={(event) => setRow(index, event.target.value)}
             />
@@ -136,7 +140,7 @@ function ArrayEditor({
             size="sm"
             className="h-8 px-2"
             disabled={disabled}
-            aria-label={`删除 ${field.label || field.key} 第 ${index + 1} 行`}
+            aria-label={translate('删除 {1} 第 {2} 行', { 1: String(field.label || field.key), 2: String(index + 1) })}
             onClick={() => onChange(rows.filter((_, i) => i !== index))}
           >
             ×
@@ -153,7 +157,7 @@ function ArrayEditor({
           onChange([...rows, elemType === 'number' ? null : elemType === 'boolean' ? false : ''])
         }
       >
-        添加一行
+        {translate('添加一行')}
       </Button>
     </div>
   );
@@ -170,6 +174,7 @@ function RecordEditor({
   disabled?: boolean;
   label: string;
 }) {
+  const { t: translate } = useDashboardLocale();
   const normalized =
     value && typeof value === 'object' && !Array.isArray(value)
       ? (value as Record<string, unknown>)
@@ -216,8 +221,8 @@ function RecordEditor({
           <Input
             className="h-8 flex-[0_1_45%] text-xs"
             disabled={disabled}
-            placeholder="键"
-            aria-label={`${label} 键 ${index + 1}`}
+            placeholder={translate('键')}
+            aria-label={translate('{1} 键 {2}', { 1: String(label), 2: String(index + 1) })}
             value={row.key}
             onChange={(event) =>
               commit(rows.map((x, i) => (i === index ? { ...x, key: event.target.value } : x)))
@@ -226,8 +231,8 @@ function RecordEditor({
           <Input
             className="h-8 flex-1 text-xs"
             disabled={disabled}
-            placeholder="值"
-            aria-label={`${label} 值 ${index + 1}`}
+            placeholder={translate('值')}
+            aria-label={translate('{1} 值 {2}', { 1: String(label), 2: String(index + 1) })}
             value={row.text}
             onChange={(event) =>
               commit(rows.map((x, i) => (i === index ? { ...x, text: event.target.value } : x)))
@@ -239,7 +244,7 @@ function RecordEditor({
             size="sm"
             className="h-8 px-2"
             disabled={disabled}
-            aria-label={`删除 ${label} 第 ${index + 1} 行`}
+            aria-label={translate('删除 {1} 第 {2} 行', { 1: String(label), 2: String(index + 1) })}
             onClick={() => commit(rows.filter((_, i) => i !== index))}
           >
             ×
@@ -254,7 +259,7 @@ function RecordEditor({
         disabled={disabled}
         onClick={() => commit([...rows, { key: '', text: '' }])}
       >
-        添加一行
+        {translate('添加一行')}
       </Button>
     </div>
   );
@@ -273,6 +278,7 @@ function JsonEditor({
   error?: string;
   masked?: boolean;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [text, setText] = useState(() => prettyJson(value));
   const [invalid, setInvalid] = useState(false);
 
@@ -298,12 +304,12 @@ function JsonEditor({
       <Textarea
         className="min-h-[64px] font-mono text-xs"
         disabled={disabled}
-        placeholder={masked ? MASK : prettyJson(value)}
-        aria-label="JSON 值"
+        placeholder={masked ? tr(MASK) : prettyJson(value)}
+        aria-label={translate('JSON 值')}
         value={text}
         onChange={(event) => handle(event.target.value)}
       />
-      {invalid ? <p className="text-xs text-red-600 dark:text-red-400">JSON 格式不对</p> : null}
+      {invalid ? <p className="text-xs text-red-600 dark:text-red-400">{translate('JSON 格式不对')}</p> : null}
       {error ? <p className="text-xs text-red-600 dark:text-red-400">{error}</p> : null}
     </div>
   );
@@ -324,9 +330,10 @@ export function SchemaField({
   error?: string;
   readOnly?: boolean;
 }) {
+  const { t: translate } = useDashboardLocale();
   const label = field.label || field.key;
   const masked = isMasked(field, value);
-  const placeholder = masked ? MASK : undefined;
+  const placeholder = masked ? tr(MASK) : undefined;
 
   if (readOnly || isReadOnlyField(field)) {
     const text = Array.isArray(value)
@@ -341,7 +348,7 @@ export function SchemaField({
           </span>
           <AppliesBadge applies={field.applies} />
           <Badge variant="secondary" className="text-xs">
-            复合结构，暂不支持编辑
+            {translate('复合结构，暂不支持编辑')}
           </Badge>
         </div>
         <pre className="max-h-40 overflow-auto rounded-md border bg-muted/20 p-2 text-xs whitespace-pre-wrap break-all">
@@ -362,7 +369,7 @@ export function SchemaField({
               onValueChange={(next) => onChange(next)}
             >
               <SelectTrigger className="w-full" aria-label={label}>
-                <SelectValue placeholder={placeholder ?? '选择…'} />
+                <SelectValue placeholder={placeholder ?? translate('选择…')} />
               </SelectTrigger>
               <SelectContent>
                 {field.enum.map((option) => (
@@ -485,7 +492,7 @@ export function SchemaField({
             onValueChange={(next) => onChange(next)}
           >
             <SelectTrigger className="w-full" aria-label={label}>
-              <SelectValue placeholder={placeholder ?? '选择…'} />
+              <SelectValue placeholder={placeholder ?? translate('选择…')} />
             </SelectTrigger>
             <SelectContent>
               {(field.enum ?? []).map((option) => (
@@ -502,7 +509,7 @@ export function SchemaField({
             className="h-9 text-sm"
             disabled={disabled}
             aria-label={label}
-            placeholder={placeholder ?? '逗号分隔'}
+            placeholder={placeholder ?? translate('逗号分隔')}
             value={Array.isArray(value) ? value.map((v) => String(v)).join(', ') : ''}
             onChange={(event) =>
               onChange(

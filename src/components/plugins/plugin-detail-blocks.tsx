@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Suspense } from 'react';
 import { usePluginDetailBlocks } from '@/lib/plugins/extension-store';
 import { usePluginRegistry } from '@/lib/plugins/registry';
@@ -19,6 +20,7 @@ export function PluginDetailBlocks({
   entity: DetailEntityKind;
   data: unknown;
 }) {
+  const { t: translate } = useDashboardLocale();
   const blocks = usePluginDetailBlocks(entity);
   const records = usePluginRegistry((s) => s.records);
 
@@ -38,7 +40,7 @@ export function PluginDetailBlocks({
               pluginName={records[pluginId]?.manifest.name}
               variant="inline"
             >
-              <Suspense fallback={<p className="text-xs text-muted-foreground">加载中…</p>}>
+              <Suspense fallback={<p className="text-xs text-muted-foreground">{translate('加载中…')}</p>}>
                 <Block entity={data} />
               </Suspense>
             </PluginErrorBoundary>

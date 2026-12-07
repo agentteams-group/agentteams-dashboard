@@ -1,5 +1,7 @@
 'use client';
 
+import { translateBundledPluginCopy } from '@/lib/plugins/bundled-copy';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Suspense } from 'react';
 import { Puzzle } from 'lucide-react';
 import { usePluginRoutes } from '@/lib/plugins/extension-store';
@@ -15,12 +17,13 @@ import { SectionSkeleton } from '@/components/dashboard/section-skeleton';
  */
 
 export function PluginRouteView({ sectionId }: { sectionId: string }) {
+  const { t: translate } = useDashboardLocale();
   const routes = usePluginRoutes();
   const records = usePluginRegistry((s) => s.records);
   const parsed = parsePluginSectionId(sectionId);
 
   if (!parsed) {
-    return <PluginRouteMissing message="无效的插件页面地址" />;
+    return <PluginRouteMissing message={translate('无效的插件页面地址')} />;
   }
 
   const record = routes.find(
@@ -30,7 +33,7 @@ export function PluginRouteView({ sectionId }: { sectionId: string }) {
   if (!record) {
     return (
       <PluginRouteMissing
-        message={`插件页面不存在或插件未启用（${parsed.pluginId}/${parsed.routeId}）`}
+        message={translate('插件页面不存在或插件未启用（{1}/{2}）', { 1: String(parsed.pluginId), 2: String(parsed.routeId) })}
       />
     );
   }
@@ -41,7 +44,7 @@ export function PluginRouteView({ sectionId }: { sectionId: string }) {
   return (
     <div className="space-y-3">
       {parsed.pluginId !== 'monitor-panel' && <div className="flex items-center gap-2">
-        <h1 className="text-lg font-semibold">{record.contribution.title}</h1>
+        <h1 className="text-lg font-semibold">{translateBundledPluginCopy(parsed.pluginId, record.contribution.title, translate)}</h1>
       </div>}
       <PluginErrorBoundary pluginId={parsed.pluginId} pluginName={pluginName}>
         <Suspense fallback={<SectionSkeleton />}>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 /**
  * Worker resource name validation.
  *
@@ -14,10 +15,10 @@ export function workerNameError(name: string): string | null {
   const trimmed = name.trim();
   if (!trimmed) return null;
   if (trimmed.length < WORKER_NAME_MIN_LENGTH) {
-    return `名称至少 ${WORKER_NAME_MIN_LENGTH} 个字符（Worker 名用作 MinIO 访问密钥，长度要求 ${WORKER_NAME_MIN_LENGTH}-${WORKER_NAME_MAX_LENGTH}）。`;
+    return tr('名称至少 {1} 个字符（Worker 名用作 MinIO 访问密钥，长度要求 {2}-{3}）。', { 1: String(WORKER_NAME_MIN_LENGTH), 2: String(WORKER_NAME_MIN_LENGTH), 3: String(WORKER_NAME_MAX_LENGTH) });
   }
   if (trimmed.length > WORKER_NAME_MAX_LENGTH) {
-    return `名称最多 ${WORKER_NAME_MAX_LENGTH} 个字符（Worker 名用作 MinIO 访问密钥，长度要求 ${WORKER_NAME_MIN_LENGTH}-${WORKER_NAME_MAX_LENGTH}）。`;
+    return tr('名称最多 {1} 个字符（Worker 名用作 MinIO 访问密钥，长度要求 {2}-{3}）。', { 1: String(WORKER_NAME_MAX_LENGTH), 2: String(WORKER_NAME_MIN_LENGTH), 3: String(WORKER_NAME_MAX_LENGTH) });
   }
   return null;
 }

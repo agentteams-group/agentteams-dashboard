@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
@@ -79,6 +80,7 @@ export interface EntryActions {
 }
 
 function ActionsMenu({ entry, actions }: { entry: HumanFileEntry; actions: EntryActions }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -86,7 +88,7 @@ function ActionsMenu({ entry, actions }: { entry: HumanFileEntry; actions: Entry
           variant="ghost"
           size="icon"
           className="size-11 sm:size-9"
-          aria-label={`更多操作 ${entry.name}`}
+          aria-label={translate('更多操作 {1}', { 1: String(entry.name) })}
           onClick={(e) => e.stopPropagation()}
         >
           <MoreHorizontal className="size-4" />
@@ -94,23 +96,23 @@ function ActionsMenu({ entry, actions }: { entry: HumanFileEntry; actions: Entry
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
         <DropdownMenuItem onSelect={() => actions.onDetails(entry)}>
-          <Info className="size-4" /> 详情
+          <Info className="size-4" /> {translate('详情')}
         </DropdownMenuItem>
         {entry.type === 'file' && (
           <DropdownMenuItem onSelect={() => actions.onDownload(entry)}>
-            <Download className="size-4" /> 下载
+            <Download className="size-4" /> {translate('下载')}
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => actions.onRename(entry)}>
-          <Pencil className="size-4" /> 重命名
+          <Pencil className="size-4" /> {translate('重命名')}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => actions.onMove(entry)}>
-          <FolderOpen className="size-4" /> 移动
+          <FolderOpen className="size-4" /> {translate('移动')}
         </DropdownMenuItem>
         {entry.type === 'file' && actions.editable(entry) && (
           <DropdownMenuItem onSelect={() => actions.onEdit(entry)}>
-            <FileText className="size-4" /> 编辑
+            <FileText className="size-4" /> {translate('编辑')}
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
@@ -119,7 +121,7 @@ function ActionsMenu({ entry, actions }: { entry: HumanFileEntry; actions: Entry
           disabled={entry.type === 'directory'}
           onSelect={() => actions.onDelete(entry)}
         >
-          <Trash2 className="size-4" /> {entry.type === 'directory' ? '暂不支持删除文件夹' : '删除'}
+          <Trash2 className="size-4" /> {entry.type === 'directory' ? translate('暂不支持删除文件夹') : translate('删除')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -148,12 +150,13 @@ function HeaderCell({
   onSort: (_key: FileSortKey) => void;
   className?: string;
 }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <button
       type="button"
       onClick={() => onSort(column)}
       className={cn('flex min-h-11 cursor-pointer items-center gap-1 text-left text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8', className)}
-      aria-label={`按${label}排序`}
+      aria-label={translate('按{1}排序', { 1: String(label) })}
     >
       {label}
       <SortIcon sort={sort} column={column} />
@@ -192,6 +195,7 @@ export function ListView({
   allState,
   actions,
 }: ListViewProps) {
+  const { t: translate } = useDashboardLocale();
   const grid = columns.grid;
   return (
     <div className="min-w-0">
@@ -205,7 +209,7 @@ export function ListView({
           <label className="flex size-11 items-center justify-center">
             <input
               type="checkbox"
-              aria-label="全选"
+              aria-label={translate('全选')}
               className="size-4 accent-primary"
               checked={allState === 'all'}
               ref={(el) => {
@@ -215,15 +219,15 @@ export function ListView({
             />
           </label>
         )}
-        <HeaderCell column="name" label="名称" sort={sort} onSort={onSort} />
-        {columns.showSize && <HeaderCell column="size" label="大小" sort={sort} onSort={onSort} />}
+        <HeaderCell column="name" label={translate('名称')} sort={sort} onSort={onSort} />
+        {columns.showSize && <HeaderCell column="size" label={translate('大小')} sort={sort} onSort={onSort} />}
         {columns.showUpdatedAt && (
           <>
-            <HeaderCell column="type" label="类型" sort={sort} onSort={onSort} />
-            <HeaderCell column="updatedAt" label="修改时间" sort={sort} onSort={onSort} />
+            <HeaderCell column="type" label={translate('类型')} sort={sort} onSort={onSort} />
+            <HeaderCell column="updatedAt" label={translate('修改时间')} sort={sort} onSort={onSort} />
           </>
         )}
-        <span className="text-right text-xs text-muted-foreground">操作</span>
+        <span className="text-right text-xs text-muted-foreground">{translate('操作')}</span>
       </div>
 
       <ul className="divide-y divide-border/50" role="list">
@@ -263,7 +267,7 @@ export function ListView({
                   >
                     <input
                       type="checkbox"
-                      aria-label={`选择 ${entry.name}`}
+                      aria-label={translate('选择 {1}', { 1: String(entry.name) })}
                       className="size-4 accent-primary"
                       checked={checked}
                       onChange={(e) => onToggleSelect(entry, e as unknown as React.MouseEvent)}
@@ -304,7 +308,7 @@ export function ListView({
                         variant="ghost"
                         size="icon"
                         className="size-11 sm:size-9"
-                        aria-label={`详情 ${entry.name}`}
+                        aria-label={translate('详情 {1}', { 1: String(entry.name) })}
                         onClick={(e) => {
                           e.stopPropagation();
                           actions.onDetails(entry);
@@ -317,7 +321,7 @@ export function ListView({
                           variant="ghost"
                           size="icon"
                           className="size-11 sm:size-9"
-                          aria-label={`下载 ${entry.name}`}
+                          aria-label={translate('下载 {1}', { 1: String(entry.name) })}
                           onClick={(e) => {
                             e.stopPropagation();
                             actions.onDownload(entry);
@@ -362,6 +366,7 @@ export function TreeView({
   actions,
   error,
 }: TreeViewProps) {
+  const { t: translate } = useDashboardLocale();
   const grid = treeGrid(columns.columns);
   return (
     <div className="min-w-0">
@@ -371,22 +376,22 @@ export function TreeView({
         data-testid="files-tree-header"
       >
         {columns.showMultiSelect && <span className="size-11" />}
-        <span>名称</span>
-        {columns.showSize && <span>大小</span>}
+        <span>{translate('名称')}</span>
+        {columns.showSize && <span>{translate('大小')}</span>}
         {columns.showUpdatedAt && (
           <>
-            <span>类型</span>
-            <span>修改时间</span>
+            <span>{translate('类型')}</span>
+            <span>{translate('修改时间')}</span>
           </>
         )}
-        <span className="text-right">操作</span>
+        <span className="text-right">{translate('操作')}</span>
       </div>
       {error && (
         <p role="alert" className="p-3 text-xs text-destructive">
           {error}
         </p>
       )}
-      <ul role="tree" aria-label="文件树" className="divide-y divide-border/40">
+      <ul role="tree" aria-label={translate('文件树')} className="divide-y divide-border/40">
         {rows.map((row, index) => {
           const checked = selected.has(row.path);
           const focused = focusedPath === row.path;
@@ -408,7 +413,7 @@ export function TreeView({
                   <label className="flex size-11 items-center justify-center" onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
-                      aria-label={`选择 ${row.name}`}
+                      aria-label={translate('选择 {1}', { 1: String(row.name) })}
                       className="size-4 accent-primary"
                       checked={checked}
                       onChange={(e) => onToggleSelect(row, e as unknown as React.MouseEvent)}
@@ -421,7 +426,7 @@ export function TreeView({
                     <button
                       type="button"
                       className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded hover:bg-accent after:absolute after:-inset-2.5 after:content-[''] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                      aria-label={row.expanded ? `收起 ${row.name}` : `展开 ${row.name}`}
+                      aria-label={row.expanded ? translate('收起 {1}', { 1: String(row.name) }) : translate('展开 {1}', { 1: String(row.name) })}
                       onClick={(e) => {
                         e.stopPropagation();
                         onToggleExpand(row.path);
@@ -457,7 +462,7 @@ export function TreeView({
                         variant="ghost"
                         size="icon"
                         className="size-11 sm:size-9"
-                        aria-label={`详情 ${row.name}`}
+                        aria-label={translate('详情 {1}', { 1: String(row.name) })}
                         onClick={(e) => {
                           e.stopPropagation();
                           actions.onDetails(row.entry);
@@ -557,6 +562,7 @@ export function GridView({
   onToggleSelect,
   onEnterDir,
 }: GridViewProps) {
+  const { t: translate } = useDashboardLocale();
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
       {entries.map((entry) => {
@@ -581,7 +587,7 @@ export function GridView({
               <label className="absolute right-0 top-0 z-10 flex size-11 items-center justify-center">
                 <input
                   type="checkbox"
-                  aria-label={`选择 ${entry.name}`}
+                  aria-label={translate('选择 {1}', { 1: String(entry.name) })}
                   className="size-4 accent-primary"
                   checked={selected.has(path)}
                   onChange={(e) => onToggleSelect(entry, e as unknown as React.MouseEvent)}

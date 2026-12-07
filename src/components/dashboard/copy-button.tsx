@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { Copy, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCopyToClipboard } from '@/lib/use-copy-to-clipboard';
@@ -12,7 +13,7 @@ interface CopyButtonProps {
   disabled?: boolean;
 }
 
-export function CopyButton({ text, className, label = '复制', successLabel = '已复制', disabled = false }: CopyButtonProps) {
+export function CopyButton({ text, className, label = tr('复制'), successLabel = tr('已复制'), disabled = false }: CopyButtonProps) {
   const { copied, copy } = useCopyToClipboard();
 
   return (

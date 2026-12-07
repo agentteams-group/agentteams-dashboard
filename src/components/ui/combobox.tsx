@@ -10,6 +10,7 @@
 //
 // 无新依赖：Popover 走已有的 @radix-ui/react-popover，样式 token 与 Select 一致。
 
+import { tr } from '@/lib/tr';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
@@ -46,7 +47,7 @@ export function Combobox({
   className,
   inputClassName,
   ariaLabel,
-  emptyText = '无候选项',
+  emptyText = tr('无候选项'),
   portal = false,
 }: ComboboxProps) {
   const [open, setOpen] = useState(false);

@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import {
   forwardRef,
   useCallback,
@@ -100,10 +102,10 @@ function buildTicks(entries: RailEntry[], tickLimit: number): RailTick[] {
     const span = slice.length;
     const unread = marker !== undefined;
     const label = unread
-      ? '未读消息'
+      ? tr('未读消息')
       : first
-        ? `${first.senderShort} · ${formatMessageTime(first.timestamp)}${span > 1 ? `（${span} 条）` : ''}`
-        : `第 ${start + 1} 条`;
+        ? `${first.senderShort} · ${formatMessageTime(first.timestamp)}${span > 1 ? tr('（{1} 条）', { 1: span }) : ''}`
+        : tr('第 {1} 条', { 1: start + 1 });
     ticks.push({ index: (marker ?? slice[0]).index, entries: slice, label, unread, message: first });
   }
 
@@ -118,6 +120,7 @@ export const TimelineRail = forwardRef<TimelineRailHandle, TimelineRailProps>(fu
   { items, onJump },
   ref
 ) {
+  const { t: translate } = useDashboardLocale();
   const [range, setRange] = useState<{ start: number; end: number } | null>(null);
   const [railHeight, setRailHeight] = useState(0);
   const railRef = useRef<HTMLElement>(null);
@@ -167,7 +170,7 @@ export const TimelineRail = forwardRef<TimelineRailHandle, TimelineRailProps>(fu
   return (
     <><nav
       ref={railRef}
-      aria-label="会话导航"
+      aria-label={translate('会话导航')}
       data-testid="timeline-rail"
       style={{ gap: `${TICK_GAP}px` }}
       className="pointer-events-none absolute inset-y-3 right-1.5 z-10 flex w-3.5 flex-col items-center overflow-hidden"
@@ -206,7 +209,7 @@ export const TimelineRail = forwardRef<TimelineRailHandle, TimelineRailProps>(fu
             {previewTick.message && <time dateTime={new Date(previewTick.message.timestamp).toISOString()}>{new Date(previewTick.message.timestamp).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}</time>}
           </div>
           <p className="line-clamp-4 whitespace-pre-wrap break-words text-sm">{previewTick.message ? interactionActivity(previewTick.message.content, previewTick.message.rawContent, previewTick.message.isMe) ?? previewTick.message.content : previewTick.label}</p>
-          <p className="mt-2 text-xs text-muted-foreground">点击定位{previewTick.entries.length > 1 ? ` · 此处包含 ${previewTick.entries.length} 条` : ''}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{translate('点击定位')}{previewTick.entries.length > 1 ? translate(' · 此处包含 {1} 条', { 1: previewTick.entries.length }) : ''}</p>
         </div>, document.body,
       )}
     </>

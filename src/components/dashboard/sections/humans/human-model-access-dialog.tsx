@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Brain, Plus, Trash2 } from 'lucide-react';
@@ -62,6 +64,7 @@ function PairRows({
   disabled: boolean;
   onChange: (_next: ModelAccessPair[]) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const patch = (index: number, next: ModelAccessPair) =>
     onChange(entries.map((item, i) => (i === index ? next : item)));
   return (
@@ -76,7 +79,7 @@ function PairRows({
                 value={entry.provider}
                 options={catalog.providers}
                 ariaLabel={`provider ${index + 1}`}
-                placeholder="provider（如 higress）"
+                placeholder={translate('provider（如 higress）')}
                 className="min-w-[120px] flex-1"
                 disabled={disabled}
                 onChange={(provider) => patch(index, { ...entry, provider })}
@@ -85,7 +88,7 @@ function PairRows({
                 value={entry.model}
                 options={modelOptionsForProvider(catalog, entry.provider)}
                 ariaLabel={`model ${index + 1}`}
-                placeholder="model（路由 alias）"
+                placeholder={translate('model（路由 alias）')}
                 className="min-w-[120px] flex-1"
                 disabled={disabled}
                 onChange={(model) =>
@@ -104,7 +107,7 @@ function PairRows({
                 variant="ghost"
                 size="icon"
                 className="min-h-11 min-w-11 shrink-0 text-muted-foreground"
-                aria-label={`删除模型行 ${index + 1}`}
+                aria-label={translate('删除模型行 {1}', { 1: String(index + 1) })}
                 disabled={disabled}
                 onClick={() => onChange(entries.filter((_, i) => i !== index))}
               >
@@ -112,7 +115,7 @@ function PairRows({
               </Button>
             </div>
             {incomplete && (
-              <p className="text-xs text-destructive">provider 与 model 需成对填写</p>
+              <p className="text-xs text-destructive">{translate('provider 与 model 需成对填写')}</p>
             )}
           </div>
         );
@@ -125,7 +128,7 @@ function PairRows({
         onClick={() => onChange([...entries, { provider: '', model: '' }])}
       >
         <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-        添加 (provider, model)
+        {translate('添加 (provider, model)')}
       </Button>
     </div>
   );
@@ -168,6 +171,7 @@ function ScopeEditor({
   onChange: (_next: ModelAccessScopeDraft) => void;
   onRemove: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const tableOptions = scope.table && !tables.includes(scope.table)
     ? [...tables, scope.table]
     : tables;
@@ -183,7 +187,7 @@ function ScopeEditor({
   return (
     <div className="space-y-2 rounded-lg border p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold">作用域 {index + 1}</span>
+        <span className="text-xs font-semibold">{translate('作用域')} {index + 1}</span>
         <Button
           variant="ghost"
           size="sm"
@@ -192,13 +196,13 @@ function ScopeEditor({
           disabled={disabled}
         >
           <Trash2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-          移除作用域
+          {translate('移除作用域')}
         </Button>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="space-y-1">
-          <Label className="text-xs">角色</Label>
+          <Label className="text-xs">{translate('角色')}</Label>
           <Select
             value={scope.role || DEFAULT_ROLE}
             onValueChange={(value) =>
@@ -206,7 +210,7 @@ function ScopeEditor({
             }
             disabled={disabled}
           >
-            <SelectTrigger className="w-full" aria-label={`作用域 ${index + 1} 角色`}>
+            <SelectTrigger className="w-full" aria-label={translate('作用域 {1} 角色', { 1: String(index + 1) })}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -219,7 +223,7 @@ function ScopeEditor({
           </Select>
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">共享表（可选）</Label>
+          <Label className="text-xs">{translate('共享表（可选）')}</Label>
           <Select
             value={scope.table || NO_TABLE}
             onValueChange={(value) =>
@@ -227,11 +231,11 @@ function ScopeEditor({
             }
             disabled={disabled}
           >
-            <SelectTrigger className="w-full" aria-label={`作用域 ${index + 1} 共享表`}>
+            <SelectTrigger className="w-full" aria-label={translate('作用域 {1} 共享表', { 1: String(index + 1) })}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={NO_TABLE}>不使用共享表（内联授权）</SelectItem>
+              <SelectItem value={NO_TABLE}>{translate('不使用共享表（内联授权）')}</SelectItem>
               {tableOptions.map((name) => (
                 <SelectItem key={name} value={name}>
                   {name}
@@ -244,11 +248,11 @@ function ScopeEditor({
 
       {scope.table ? (
         <p className="text-xs text-muted-foreground">
-          共享表与内联授权二选一：当前作用域只引用表「{scope.table}」，内联配置不写入。
+          {translate('共享表与内联授权二选一：当前作用域只引用表「')}{scope.table}{translate('」，内联配置不写入。')}
         </p>
       ) : (
         <div className="space-y-2">
-          <SurfaceSection title="主模型" hint="(provider, model) 成对；空 = 全锁">
+          <SurfaceSection title={translate('主模型')} hint={translate('(provider, model) 成对；空 = 全锁')}>
             <PairRows
               entries={scope.main}
               catalog={catalog}
@@ -257,7 +261,7 @@ function ScopeEditor({
             />
           </SurfaceSection>
 
-          <SurfaceSection title="spawn" hint="空值可继承主模型">
+          <SurfaceSection title="spawn" hint={translate('空值可继承主模型')}>
             <label className="flex items-center gap-2 text-xs">
               <Switch
                 checked={scope.spawn.inherit === true}
@@ -265,9 +269,9 @@ function ScopeEditor({
                   onChange({ ...scope, spawn: { ...scope.spawn, inherit: checked || undefined } })
                 }
                 disabled={disabled}
-                aria-label={`作用域 ${index + 1} spawn 继承`}
+                aria-label={translate('作用域 {1} spawn 继承', { 1: String(index + 1) })}
               />
-              继承主模型（不再填 entries）
+              {translate('继承主模型（不再填 entries）')}
             </label>
             {!scope.spawn.inherit && (
               <PairRows
@@ -310,9 +314,9 @@ function ScopeEditor({
                           setCli(cliIndex, { ...cli, inherit: checked || undefined })
                         }
                         disabled={disabled}
-                        aria-label={`CLI ${cliIndex + 1} 继承`}
+                        aria-label={translate('CLI {1} 继承', { 1: String(cliIndex + 1) })}
                       />
-                      继承
+                      {translate('继承')}
                     </label>
                     <Button
                       variant="ghost"
@@ -326,7 +330,7 @@ function ScopeEditor({
                       }
                       disabled={disabled}
                     >
-                      移除 CLI
+                      {translate('移除 CLI')}
                     </Button>
                   </div>
                   {!cli.inherit && (
@@ -352,7 +356,7 @@ function ScopeEditor({
                 }
               >
                 <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                添加 CLI
+                {translate('添加 CLI')}
               </Button>
             </div>
           </SurfaceSection>
@@ -377,6 +381,7 @@ export function HumanModelAccessDialog({
   onOpenChange: (_open: boolean) => void;
   onSaved: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [draft, setDraft] = useState<ModelAccessDraft>(() => draftFromHumanRecord(record));
   const [dirty, setDirty] = useState(false);
   const [tables, setTables] = useState<string[]>([]);
@@ -423,11 +428,11 @@ export function HumanModelAccessDialog({
     setError('');
     try {
       await agentteamsApi.saveHumanModelAccess(humanName, buildModelAccessPayload(draft));
-      toast.success('模型授权已保存');
+      toast.success(translate('模型授权已保存'));
       onSaved();
       onOpenChange(false);
     } catch (err) {
-      const prefix = err instanceof ApiError && err.status === 403 ? '403 无权限：' : '';
+      const prefix = err instanceof ApiError && err.status === 403 ? tr('403 无权限：') : '';
       setError(`${prefix}${formatErrorMessage(err)}`);
     } finally {
       setBusy(false);
@@ -440,17 +445,17 @@ export function HumanModelAccessDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Brain className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            模型授权 · {humanName}
+            {translate('模型授权 ·')} {humanName}
           </DialogTitle>
           <DialogDescription>
-            读-改-写只更新 spec.modelAccess；无有效作用域 = fail-closed（该人员名下 Worker 默认全部模型锁定）。
+            {translate('读-改-写只更新 spec.modelAccess；无有效作用域 = fail-closed（该人员名下 Worker 默认全部模型锁定）。')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="max-h-[62vh] space-y-3 overflow-y-auto py-1">
           {readOnly && (
             <p role="status" className="rounded-md border border-status-waiting/30 bg-status-waiting/5 p-2 text-xs text-status-waiting">
-              只读（403）：{locked ? '当前授权由上游继承或策略限制。' : '需要 L1 管理员权限才能修改模型授权。'}
+              {translate('只读（403）：')}{locked ? translate('当前授权由上游继承或策略限制。') : translate('需要 L1 管理员权限才能修改模型授权。')}
             </p>
           )}
           {error && (
@@ -460,12 +465,12 @@ export function HumanModelAccessDialog({
           )}
           {draft.scopes.length === 0 && (
             <p className="rounded-md border border-status-waiting/30 bg-status-waiting/5 p-2 text-xs text-status-waiting">
-              未配置模型授权（fail-closed）：添加作用域并授权 (provider, model) 对后保存。
+              {translate('未配置模型授权（fail-closed）：添加作用域并授权 (provider, model) 对后保存。')}
             </p>
           )}
           {issues.length > 0 && (
             <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
-              有 {issues.length} 行 (provider, model) 不完整——补全或删除后再保存。
+              {translate('有')} {issues.length} {translate('行 (provider, model) 不完整——补全或删除后再保存。')}
             </p>
           )}
 
@@ -497,7 +502,7 @@ export function HumanModelAccessDialog({
             }}
           >
             <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
-            添加作用域
+            {translate('添加作用域')}
           </Button>
         </div>
 
@@ -508,14 +513,14 @@ export function HumanModelAccessDialog({
             onClick={() => onOpenChange(false)}
             disabled={busy}
           >
-            取消
+            {translate('取消')}
           </Button>
           <Button
             className="min-h-11"
             onClick={() => void save()}
             disabled={readOnly || busy || issues.length > 0 || !dirty}
           >
-            {busy ? '保存中…' : '保存'}
+            {busy ? translate('保存中…') : translate('保存')}
           </Button>
         </DialogFooter>
       </DialogContent>

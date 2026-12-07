@@ -1,18 +1,20 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ListTodo } from 'lucide-react';
 import type { BoardTask, TaskStatus } from '@/hooks/use-task-board';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { mainTasks, subtasksOf } from '@/lib/task-hierarchy';
 import type { RoomTaskData } from './RoomTasksPanel';
 
 const attentionLabels: Partial<Record<TaskStatus, string>> = {
-  completed: '任务已完成',
-  submitted: '需要确认',
-  revision: '任务需要返工',
-  blocked: '任务受阻',
-  failed: '任务执行异常',
+  get completed() { return tr('任务已完成'); },
+  get submitted() { return tr('需要确认'); },
+  get revision() { return tr('任务需要返工'); },
+  get blocked() { return tr('任务受阻'); },
+  get failed() { return tr('任务执行异常'); },
 };
 
 type TaskNotice = {
@@ -44,6 +46,7 @@ export function RoomTaskActivity({ roomId, managedTeam, managedTeamLabel, platfo
   panelOpen: boolean;
   onFlightCountChange: (_count: number) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const confirmations = useHitlInboxStore(state => state.confirmations);
   const [enteredAt] = useState(Date.now);
   const [notices, setNotices] = useState<TaskNotice[]>([]);
@@ -69,7 +72,7 @@ export function RoomTaskActivity({ roomId, managedTeam, managedTeamLabel, platfo
       const previous = previousStatuses.current.get(key);
       previousStatuses.current.set(key, task.status);
       if (previous === undefined && task.kind === 'main' && cleanRoomId(task.roomId) === roomId && task.createdAt >= enteredAt) {
-        nextNotices.push({ key: `created:${key}`, title: task.title, label: '任务已创建，进展会通知', created: true });
+        nextNotices.push({ key: `created:${key}`, title: task.title, label: tr('任务已创建，进展会通知'), created: true });
       } else if (previous !== undefined && previous !== task.status) {
         const label = attentionLabels[task.status];
         if (label) nextNotices.push({ key: `status:${key}`, title: task.title, label });
@@ -87,7 +90,7 @@ export function RoomTaskActivity({ roomId, managedTeam, managedTeamLabel, platfo
       nextNotices.push({
         key: `confirmation:${confirmation.id}`,
         title: related[0].title,
-        label: confirmation.question ? '需要确认' : '需要审批',
+        label: confirmation.question ? tr('需要确认') : tr('需要审批'),
       });
     }
 
@@ -157,7 +160,7 @@ export function RoomTaskActivity({ roomId, managedTeam, managedTeamLabel, platfo
       {notices.map(notice => <div key={notice.key} className="flex w-max max-w-full items-start gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs shadow-md">
         <ListTodo className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <div className="min-w-0">
-          <p className="font-medium">{notice.label}</p>
+          <p className="font-medium">{translate(notice.label)}</p>
           <p className="truncate text-muted-foreground" title={notice.title}>{notice.title}</p>
         </div>
       </div>)}

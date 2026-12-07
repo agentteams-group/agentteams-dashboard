@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import { apiUrl } from '@/lib/api-base';
 import { useQuery } from '@tanstack/react-query';
 
@@ -69,7 +70,7 @@ export function useAuditEvents(
         const body = (await res.json().catch(() => ({}))) as Partial<AuditEventsResponse>;
         return {
           success: false,
-          error: '需要管理员权限',
+          error: tr('需要管理员权限'),
           observedLevel: body.observedLevel ?? null,
           requiredLevel: body.requiredLevel ?? 3,
         };

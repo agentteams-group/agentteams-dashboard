@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,23 +29,24 @@ export function ConfirmDeleteDialog({
   onConfirm,
   isLoading = false,
 }: ConfirmDeleteDialogProps) {
+  const { t: translate } = useDashboardLocale();
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>确认删除</AlertDialogTitle>
+          <AlertDialogTitle>{translate('确认删除')}</AlertDialogTitle>
           <AlertDialogDescription>
-            确定要删除{resourceType} &quot;{itemName}&quot; 吗？此操作不可撤销。
+            {translate('确定要删除')}{resourceType} &quot;{itemName}{translate('&quot; 吗？此操作不可撤销。')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isLoading}>取消</AlertDialogCancel>
+          <AlertDialogCancel disabled={isLoading}>{translate('取消')}</AlertDialogCancel>
           <AlertDialogAction
             onClick={onConfirm}
             disabled={isLoading}
             className="bg-destructive text-destructive-foreground"
           >
-            {isLoading ? '删除中...' : '删除'}
+            {isLoading ? translate('删除中...') : translate('删除')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

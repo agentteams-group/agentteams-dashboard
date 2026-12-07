@@ -23,6 +23,8 @@
 // 自绘节点在 node-visual.ts，场景定格（相机/灯/雾/物理力）在 scene.ts，
 // 自持点击层在 click-layer.ts，工具条在 toolbar.tsx，类型在 types.ts。
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import * as React from 'react';
 import * as THREE from 'three';
 import ForceGraph3DImpl from '3d-force-graph';
@@ -52,6 +54,7 @@ type G3DLinkDatum = { source: string; target: string; _bi?: boolean };
 
 // ── 主组件 ──────────────────────────────────────────────────────────────
 export function KnowledgeGraph3D(props: G3DGraph) {
+  const { t: translate } = useDashboardLocale();
   const {
     nodes,
     links,
@@ -379,7 +382,7 @@ export function KnowledgeGraph3D(props: G3DGraph) {
               node.path && node.path !== node.id ? String(node.path) : String(node.id);
             if (full !== String(node.name)) lines.push(full);
             if (node.agent) lines.push(`Worker：${node.agent}`);
-            if (node.resolved === false) lines.push('未解析引用（文件不存在，不可点开）');
+            if (node.resolved === false) lines.push(tr('未解析引用（文件不存在，不可点开）'));
             tip.textContent = lines.join('\n');
             tip.style.display = 'block';
             positionTip(lastPtr.x, lastPtr.y);
@@ -671,10 +674,10 @@ export function KnowledgeGraph3D(props: G3DGraph) {
   if (webglFail) {
     return (
       <div className="my-10 rounded-md border border-amber-300 bg-amber-50 p-4 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
-        <p className="font-medium">当前浏览器/设备不支持 WebGL，3D 图谱不可用</p>
-        <p className="mt-1 opacity-80">已自动保留 2D 图谱视图</p>
+        <p className="font-medium">{translate('当前浏览器/设备不支持 WebGL，3D 图谱不可用')}</p>
+        <p className="mt-1 opacity-80">{translate('已自动保留 2D 图谱视图')}</p>
         <Button variant="outline" size="sm" className="mt-2 h-6 px-2 text-xs" onClick={onExit3D}>
-          回到 2D
+          {translate('回到 2D')}
         </Button>
       </div>
     );
@@ -683,10 +686,10 @@ export function KnowledgeGraph3D(props: G3DGraph) {
   if (initError) {
     return (
       <div className="my-10 rounded-md border border-amber-300 bg-amber-50 p-4 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
-        <p className="font-medium">3D 图谱初始化失败，已回退 2D</p>
+        <p className="font-medium">{translate('3D 图谱初始化失败，已回退 2D')}</p>
         <p className="mt-1 font-mono opacity-80">{initError}</p>
         <Button variant="outline" size="sm" className="mt-2 h-6 px-2 text-xs" onClick={onExit3D}>
-          回到 2D
+          {translate('回到 2D')}
         </Button>
       </div>
     );
@@ -720,12 +723,12 @@ export function KnowledgeGraph3D(props: G3DGraph) {
         {!ready ? (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden="true" />
-            <span className="text-xs text-muted-foreground">3D 布局计算中…</span>
+            <span className="text-xs text-muted-foreground">{translate('3D 布局计算中…')}</span>
           </div>
         ) : null}
       </div>
       <div className="mt-1 text-xs text-muted-foreground">
-        拖拽旋转 · 滚轮缩放 · 右键平移 · 点节点选中（邻接高亮）并打开预览 · 点空白取消
+        {translate('拖拽旋转 · 滚轮缩放 · 右键平移 · 点节点选中（邻接高亮）并打开预览 · 点空白取消')}
       </div>
     </div>
   );

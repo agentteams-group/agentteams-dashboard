@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 /**
  * Human CR spec.modelAccess 的纯逻辑（无 React / window 依赖）。
  *
@@ -53,8 +54,8 @@ export interface ModelAccessCapabilities {
 }
 
 export const MODEL_ACCESS_ROLES = [
-  { value: '', label: '默认（全部 role）' },
-  { value: '*', label: '*（全部 role）' },
+  { value: '', get label() { return tr('默认（全部 role）'); } },
+  { value: '*', get label() { return tr('*（全部 role）'); } },
   { value: 'team_leader', label: 'team_leader' },
   { value: 'worker', label: 'worker' },
 ] as const;

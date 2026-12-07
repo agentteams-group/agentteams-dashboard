@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 /**
  * Client-side configuration store (F7 stateless terminal state).
  *
@@ -131,18 +132,18 @@ export function validateClientAddress(
   try {
     parsed = new URL(url.trim());
   } catch {
-    return '不是合法的 URL';
+    return tr('不是合法的 URL');
   }
   if (!['http:', 'https:'].includes(parsed.protocol)) {
-    return '仅支持 http/https';
+    return tr('仅支持 http/https');
   }
-  if (!parsed.hostname) return '缺少主机名';
+  if (!parsed.hostname) return tr('缺少主机名');
   const port = parsed.port ? Number(parsed.port) : parsed.protocol === 'https:' ? 443 : 80;
-  if (!Number.isInteger(port) || port < 1 || port > 65535) return '端口非法';
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return tr('端口非法');
   // Kind-specific sanity: the Matrix Client-Server API lives on a homeserver
   // root; a trailing path is almost always a copy/paste mistake.
   if (kind === 'matrix' && parsed.pathname !== '/' && parsed.pathname !== '') {
-    return 'Matrix 地址应为服务器根地址（不带路径）';
+    return tr('Matrix 地址应为服务器根地址（不带路径）');
   }
   return null;
 }

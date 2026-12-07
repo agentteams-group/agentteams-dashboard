@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import type { WorkerRuntime } from '@/lib/agentteams-api';
 
 /** Worker runtimes that can be selected when creating a new instance. */
@@ -8,7 +9,7 @@ export const CREATABLE_WORKER_RUNTIMES: { value: WorkerRuntime; label: string }[
   { value: 'hermes', label: 'Hermes' },
   { value: 'deepseek-harness', label: 'DeepSeek Harness' },
   { value: 'openhuman', label: 'OpenHuman' },
-  { value: 'openclaw', label: 'OpenClaw（不推荐）' },
+  { value: 'openclaw', get label() { return tr('OpenClaw（不推荐）'); } },
 ];
 
 /** Manager runtimes accepted by the current Controller. */
@@ -38,6 +39,6 @@ export function creatableWorkerRuntimeValues(): WorkerRuntime[] {
 }
 
 export function rejectCopawCreate(runtime: string | null | undefined): string | null {
-  if (isLegacyCopaw(runtime)) return COPAW_MIGRATION_HINT;
+  if (isLegacyCopaw(runtime)) return tr(COPAW_MIGRATION_HINT);
   return null;
 }

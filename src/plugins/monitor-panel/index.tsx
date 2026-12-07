@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -46,6 +48,7 @@ function createMonitorPage(api: DashboardPluginApi) {
 
 function createHealthWidget(api: DashboardPluginApi) {
   return function ClusterHealthWidget() {
+  const { t: translate } = useDashboardLocale();
     const [status, setStatus] = useState<ClusterStatusSnapshot | null>(null);
 
     useEffect(() => {
@@ -68,9 +71,9 @@ function createHealthWidget(api: DashboardPluginApi) {
         <CardHeader className="pb-2">
           <CardTitle className="text-sm flex items-center gap-1.5">
             <Activity className="w-4 h-4 text-primary" />
-            集群健康概览
+            {translate('集群健康概览')}
             <Badge variant="outline" className="text-xs ml-auto">
-              插件
+              {translate('插件')}
             </Badge>
           </CardTitle>
         </CardHeader>
@@ -83,7 +86,7 @@ function createHealthWidget(api: DashboardPluginApi) {
               </div>
               <div>
                 <div className="text-xl font-bold">{status.totalTeams}</div>
-                <div className="text-xs text-muted-foreground">团队</div>
+                <div className="text-xs text-muted-foreground">{translate('团队')}</div>
               </div>
               <div>
                 <div className="text-xl font-bold">{status.totalHumans}</div>
@@ -91,7 +94,7 @@ function createHealthWidget(api: DashboardPluginApi) {
               </div>
             </div>
           ) : (
-            <p className="text-muted-foreground text-xs">加载中…</p>
+            <p className="text-muted-foreground text-xs">{translate('加载中…')}</p>
           )}
         </CardContent>
       </Card>
@@ -112,7 +115,7 @@ export function activate(api: DashboardPluginApi): void {
   unregisterFns.push(
     api.registerRoute({
       id: 'monitor',
-      title: '运行监控',
+      title: tr('运行监控'),
       component: MonitorPage,
     })
   );
@@ -120,7 +123,7 @@ export function activate(api: DashboardPluginApi): void {
   unregisterFns.push(
     api.registerMenuItem({
       id: 'monitor',
-      label: '运行监控',
+      label: tr('运行监控'),
       icon: 'activity',
       target: { type: 'plugin-route', routeId: 'monitor' },
     })
@@ -129,13 +132,13 @@ export function activate(api: DashboardPluginApi): void {
   unregisterFns.push(
     api.registerWidget({
       id: 'cluster-health',
-      title: '集群健康概览',
+      title: tr('集群健康概览'),
       component: ClusterHealthWidget,
       size: 'md',
     })
   );
 
-  api.log.info('监控面板插件已激活');
+  api.log.info(tr('监控面板插件已激活'));
 }
 
 export function deactivate(): void {

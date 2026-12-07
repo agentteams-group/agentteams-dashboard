@@ -51,6 +51,32 @@ describe('GET /api/agentteams/infrastructure', () => {
     );
   });
 
+  it('probes the configured Manager model without sending a prompt in direct mode', async () => {
+    vi.resetModules();
+    vi.stubEnv('AGENTTEAMS_HIGRESS_ADAPTER_MODE', 'direct');
+    vi.stubEnv('AGENTTEAMS_AI_GATEWAY_URL', 'http://aigw-local.agentteams.io:8080');
+    vi.stubEnv('AGENTTEAMS_CONTROLLER_URL', 'http://controller.test');
+    const configUrl = 'http://controller.test/api/v1/managers/default/model-status';
+    const probeUrl = 'http://aigw-local.agentteams.io:8080/v1/chat/completions';
+    const model = 'accounts/fireworks/models/deepseek-v4p1-flash';
+    const probeBody = JSON.stringify({ model });
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+      if (url === configUrl) return Promise.resolve(Response.json({ configured: true, model }));
+      if (url === probeUrl) {
+        return Promise.resolve(new Response(null, { status: init?.body === probeBody ? 401 : 404 }));
+      }
+      return Promise.resolve(new Response(null, { status: 200 }));
+    }));
+
+    const { GET } = await import('./route');
+    const response = await GET({} as never);
+    expect((await response.json()).higress).toMatchObject({
+      gateway: { configured: true, state: 'reachable', httpStatus: 401 },
+      healthy: true,
+    });
+    expect(fetch).toHaveBeenCalledWith(probeUrl, expect.objectContaining({ method: 'POST', body: probeBody }));
+  });
+
   it('marks the gateway unreachable when the AI route is not proxied (404)', async () => {
     vi.resetModules();
     vi.stubEnv('AGENTTEAMS_HIGRESS_ADAPTER_MODE', 'external');

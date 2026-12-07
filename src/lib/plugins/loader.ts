@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import type { PluginModule } from './types';
 
 /**
@@ -51,7 +52,7 @@ export async function loadUrlPluginModule(
   }
   const mod = await runtimeImport(url);
   if (typeof mod !== 'object' || mod === null) {
-    throw new Error(`插件入口模块无效: ${url}`);
+    throw new Error(tr('插件入口模块无效: {1}', { 1: String(url) }));
   }
   return mod as PluginModule;
 }
@@ -59,7 +60,7 @@ export async function loadUrlPluginModule(
 export async function fetchManifestJson(manifestUrl: string): Promise<unknown> {
   const res = await fetch(manifestUrl, { credentials: 'omit' });
   if (!res.ok) {
-    throw new Error(`获取 plugin.json 失败: HTTP ${res.status} (${manifestUrl})`);
+    throw new Error(tr('获取 plugin.json 失败: HTTP {1} ({2})', { 1: String(res.status), 2: String(manifestUrl) }));
   }
   return await res.json();
 }

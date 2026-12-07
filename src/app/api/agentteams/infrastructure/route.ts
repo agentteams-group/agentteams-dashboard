@@ -201,20 +201,32 @@ async function checkExternalService(name: BackendName, endpoint: string | undefi
   }
 }
 
-// Probe the Higress data plane on its real readiness surface. Per the Higress
-// gateway API reference, the ai-proxy plugin only matches `/v1/chat/completions`
-// and `/v1/embeddings`; a bare `GET /` therefore cannot distinguish a live AI
-// route from a gateway that is up but not proxying. We POST an unauthenticated
-// chat/completions probe and treat only a definitive auth/route answer as
-// "reachable": 200 (route open), 401/403 (route matched, key missing) still
-// prove the data plane is serving AI traffic, whereas 404 means the request
-// never reached an ai-proxy route.
-async function checkHigressGateway(endpoint: string | undefined) {
+async function resolveGatewayProbeModel(controllerUrl: string): Promise<string> {
+  const fallback = 'health-probe';
+  if (HIGRESS_MODE !== 'direct') return fallback;
+  try {
+    const authToken = await getAuthToken();
+    const response = await fetchWithTimeout(
+      new URL('/api/v1/managers/default/model-status', controllerUrl).toString(),
+      { headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined },
+    );
+    if (!response.ok) return fallback;
+    const { configured, model } = await response.json();
+    return configured === true && typeof model === 'string' && model.trim() ? model : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+// Match an AI route without sending a prompt. Embedded routes can require an
+// exact model alias before the gateway returns an authentication response.
+async function checkHigressGateway(endpoint: string | undefined, controllerUrl: string) {
   if (!endpoint) {
     return { configured: false, state: 'unconfigured' as const };
   }
 
   try {
+    const model = await resolveGatewayProbeModel(controllerUrl);
     const probeUrl = new URL('/v1/chat/completions', endpoint).toString();
     const res = await fetchWithTimeout(probeUrl, {
       method: 'POST',
@@ -224,7 +236,7 @@ async function checkHigressGateway(endpoint: string | undefined) {
         'Content-Type': 'application/json',
         ...backendAuthHeader('higress-gateway', endpoint),
       },
-      body: JSON.stringify({ model: 'health-probe', messages: [{ role: 'user', content: 'ok' }] }),
+      body: JSON.stringify({ model }),
     });
     // 404 => path not handled by ai-proxy (misconfigured gateway/route).
     const state = res.status === 404 ? ('unreachable' as const) : ('reachable' as const);
@@ -249,10 +261,11 @@ async function checkHigressGateway(endpoint: string | undefined) {
 
 async function checkHigress(
   gatewayEndpoint: string | undefined,
-  consoleEndpoint: string | undefined
+  consoleEndpoint: string | undefined,
+  controllerUrl: string,
 ): Promise<NonNullable<InfrastructureInfo['higress']>> {
   const [gateway, console] = await Promise.all([
-    checkHigressGateway(gatewayEndpoint),
+    checkHigressGateway(gatewayEndpoint, controllerUrl),
     checkExternalService('higress-console', consoleEndpoint),
   ]);
   if (gateway.state === 'reachable' && gatewayEndpoint) markWorking('higress-gateway', gatewayEndpoint);
@@ -286,7 +299,7 @@ export async function GET(_request: NextRequest) {
     checkKubernetes(),
     checkMinio(minioEndpoint),
     checkMatrix(matrixEndpoint),
-    checkHigress(higressGateway, higressConsole),
+    checkHigress(higressGateway, higressConsole, controllerUrl),
     checkSglang(sglangEndpoint),
   ]);
 

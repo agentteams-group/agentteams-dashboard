@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 // Shared Phase Colors & Labels for AgentTeams Dashboard
 // Used by overview charts, worker/team/manager sections, and status dots
 //
@@ -26,32 +27,32 @@ export const WORKER_PHASE_COLORS: Record<string, string> = {
 // ============ Chinese Labels ============
 
 export const WORKER_PHASE_LABELS: Record<string, string> = {
-  Running: '运行中',
-  Ready: '就绪',
-  Sleeping: '休眠中',
-  Failed: '失败',
-  Pending: '等待中',
-  Stopped: '已停止',
-  Updating: '更新中',
+  get Running() { return tr('运行中'); },
+  get Ready() { return tr('就绪'); },
+  get Sleeping() { return tr('休眠中'); },
+  get Failed() { return tr('失败'); },
+  get Pending() { return tr('等待中'); },
+  get Stopped() { return tr('已停止'); },
+  get Updating() { return tr('更新中'); },
 };
 
 export const TEAM_PHASE_LABELS: Record<string, string> = {
-  Pending: '等待中',
-  Active: '活跃',
-  Degraded: '降级',
-  Failed: '失败',
+  get Pending() { return tr('等待中'); },
+  get Active() { return tr('活跃'); },
+  get Degraded() { return tr('降级'); },
+  get Failed() { return tr('失败'); },
 };
 
 export const MANAGER_PHASE_LABELS: Record<string, string> = {
-  Running: '运行中',
-  Pending: '等待中',
-  Failed: '失败',
+  get Running() { return tr('运行中'); },
+  get Pending() { return tr('等待中'); },
+  get Failed() { return tr('失败'); },
 };
 
 export const HUMAN_PHASE_LABELS: Record<string, string> = {
-  Pending: '等待中',
-  Active: '活跃',
-  Failed: '失败',
+  get Pending() { return tr('等待中'); },
+  get Active() { return tr('活跃'); },
+  get Failed() { return tr('失败'); },
 };
 
 export const RUNTIME_LABELS: Record<string, string> = {

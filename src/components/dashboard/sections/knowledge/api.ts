@@ -3,6 +3,7 @@
 // 后端=Controller Docker 代理 tarball 只读（route.ts 内注释）——
 // 404=真实故障（容器/工作区缺失），直接显示服务端错误。
 
+import { tr } from '@/lib/tr';
 import { assembleGraph } from './graph';
 import {
   base,
@@ -13,7 +14,7 @@ import type { FileContentResponse, GEdge, GNode, TreeEntry, TreeResponse } from 
 
 /** 服务端错误消息提取（401=会话过期友好文案；正文 error/message 优先，解析失败退回状态码）。 */
 async function httpError(res: Response, what: string): Promise<Error> {
-  if (res.status === 401) return new Error('登录已过期，请刷新页面重新登录');
+  if (res.status === 401) return new Error(tr('登录已过期，请刷新页面重新登录'));
   let detail = '';
   try {
     const b = (await res.json()) as { error?: string; message?: string };
@@ -32,7 +33,7 @@ async function jsonBody<T>(res: Response, what: string): Promise<T> {
     return (await res.json()) as T;
   } catch {
     throw new Error(
-      `${what} → 服务返回了非预期的页面而非 JSON（可能登录已过期或网关异常），请刷新页面重新登录`,
+      tr('{1} → 服务返回了非预期的页面而非 JSON（可能登录已过期或网关异常），请刷新页面重新登录', { 1: String(what) }),
     );
   }
 }

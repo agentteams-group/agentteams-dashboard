@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { GitBranch, CircleAlert, Loader2, RefreshCw, Pause, Play, Map as MapIcon } from 'lucide-react';
 import { toast } from 'sonner';
@@ -51,6 +53,7 @@ export function WorkflowDetail({
   projectId: string;
   teamId?: string;
 }) {
+  const { t: translate } = useDashboardLocale();
   const { data: wf, isLoading, isError, error, refetch, isRefetching } = useProjectWorkflow(
     projectId,
     teamId,
@@ -77,9 +80,9 @@ export function WorkflowDetail({
         onSuccess: () => {
           setPauseOpen(false);
           setPauseReason('');
-          toast.success('项目已暂停', { description: '团队已收到暂停通知' });
+          toast.success(translate('项目已暂停'), { description: translate('团队已收到暂停通知') });
         },
-        onError: (err) => toastMutationError('暂停', err),
+        onError: (err) => toastMutationError(tr('暂停'), err),
       },
     );
   };
@@ -88,8 +91,8 @@ export function WorkflowDetail({
     resumeMutation.mutate(
       { projectId, teamId: mutationTeamId },
       {
-        onSuccess: () => toast.success('项目已恢复', { description: '任务继续执行' }),
-        onError: (err) => toastMutationError('恢复', err),
+        onSuccess: () => toast.success(translate('项目已恢复'), { description: translate('任务继续执行') }),
+        onError: (err) => toastMutationError(tr('恢复'), err),
       },
     );
   };
@@ -99,11 +102,11 @@ export function WorkflowDetail({
     try {
       const parsed = JSON.parse(replanText.trim());
       if (!Array.isArray(parsed)) {
-        throw new Error('必须是 tasks 数组（JSON）');
+        throw new Error(translate('必须是 tasks 数组（JSON）'));
       }
       tasks = parsed;
     } catch (parseErr) {
-      toast.error('JSON 解析失败', {
+      toast.error(translate('JSON 解析失败'), {
         description: parseErr instanceof Error ? parseErr.message : String(parseErr),
       });
       return;
@@ -114,9 +117,9 @@ export function WorkflowDetail({
         onSuccess: () => {
           setReplanOpen(false);
           setReplanText('');
-          toast.success('项目已重规划', { description: '新 DAG 已生效' });
+          toast.success(translate('项目已重规划'), { description: translate('新 DAG 已生效') });
         },
-        onError: (err) => toastMutationError('重规划', err),
+        onError: (err) => toastMutationError(tr('重规划'), err),
       },
     );
   };
@@ -159,7 +162,7 @@ export function WorkflowDetail({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-10 text-muted-foreground text-sm gap-2">
-        <Loader2 className="h-4 w-4 animate-spin" /> 加载工作流…
+        <Loader2 className="h-4 w-4 animate-spin" /> {translate('加载工作流…')}
       </div>
     );
   }
@@ -173,14 +176,13 @@ export function WorkflowDetail({
       <div className="text-center py-10 text-muted-foreground text-sm space-y-1">
         {ambiguous ? (
           <>
-            <p>该项目 id 在多个团队下存在（Controller 返回 409）。</p>
+            <p>{translate('该项目 id 在多个团队下存在（Controller 返回 409）。')}</p>
             <p className="text-xs">
-              请从左侧选择带正确团队标签的条目重试；若列表只显示一条，请在
-              Controller 侧核对 project meta 的 team 归属。
+              {translate('请从左侧选择带正确团队标签的条目重试；若列表只显示一条，请在 Controller 侧核对 project meta 的 team 归属。')}
             </p>
           </>
         ) : (
-          <p>无法加载项目工作流（项目不存在或 API 不可用）</p>
+          <p>{translate('无法加载项目工作流（项目不存在或 API 不可用）')}</p>
         )}
       </div>
     );
@@ -215,7 +217,7 @@ export function WorkflowDetail({
               className="text-xs"
             >
               <Pause className="h-3.5 w-3.5 mr-1" />
-              暂停
+              {translate('暂停')}
             </Button>
           )}
           {canReplan && (
@@ -227,7 +229,7 @@ export function WorkflowDetail({
               className="text-xs"
             >
               <MapIcon className="h-3.5 w-3.5 mr-1" />
-              重规划
+              {translate('重规划')}
             </Button>
           )}
           <Button variant="ghost" size="sm" onClick={() => refetch()} disabled={isRefetching}>
@@ -240,21 +242,21 @@ export function WorkflowDetail({
       <Dialog open={pauseOpen} onOpenChange={setPauseOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>暂停项目</DialogTitle>
+            <DialogTitle>{translate('暂停项目')}</DialogTitle>
             <DialogDescription>
-              暂停后任务停止派发，团队会收到暂停通知。可在中断卡处随时恢复。
+              {translate('暂停后任务停止派发，团队会收到暂停通知。可在中断卡处随时恢复。')}
             </DialogDescription>
           </DialogHeader>
           <Textarea
             value={pauseReason}
             onChange={(e) => setPauseReason(e.target.value)}
-            placeholder="暂停原因（可选，将通知团队）"
+            placeholder={translate('暂停原因（可选，将通知团队）')}
             rows={3}
             className="text-sm"
           />
           <DialogFooter>
             <Button variant="ghost" size="sm" onClick={() => setPauseOpen(false)}>
-              取消
+              {translate('取消')}
             </Button>
             <Button
               size="sm"
@@ -262,7 +264,7 @@ export function WorkflowDetail({
               disabled={pauseMutation.isPending}
             >
               {pauseMutation.isPending && <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />}
-              确认暂停
+              {translate('确认暂停')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -272,22 +274,21 @@ export function WorkflowDetail({
       <Dialog open={replanOpen} onOpenChange={setReplanOpen}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>重规划 DAG</DialogTitle>
+            <DialogTitle>{translate('重规划 DAG')}</DialogTitle>
             <DialogDescription>
-              粘贴新任务图（tasks 数组：taskId/title/assignedTo/dependsOn/status）。
-              Controller 校验重复任务、未知依赖与环。有任务执行中时会被 409 拒绝。
+              {translate('粘贴新任务图（tasks 数组：taskId/title/assignedTo/dependsOn/status）。 Controller 校验重复任务、未知依赖与环。有任务执行中时会被 409 拒绝。')}
             </DialogDescription>
           </DialogHeader>
           <Textarea
             value={replanText}
             onChange={(e) => setReplanText(e.target.value)}
-            placeholder='[{"taskId":"t1","title":"任务一","dependsOn":[]}]'
+            placeholder={translate('[{"taskId":"t1","title":"任务一","dependsOn":[]}]')}
             rows={10}
             className="font-mono text-xs"
           />
           <DialogFooter>
             <Button variant="ghost" size="sm" onClick={() => setReplanOpen(false)}>
-              取消
+              {translate('取消')}
             </Button>
             <Button
               size="sm"
@@ -295,7 +296,7 @@ export function WorkflowDetail({
               disabled={replanMutation.isPending}
             >
               {replanMutation.isPending && <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />}
-              提交重规划
+              {translate('提交重规划')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -303,19 +304,19 @@ export function WorkflowDetail({
 
       {wf.team_id && (
         <p className="text-xs text-muted-foreground">
-          {wf.team_id ? `团队 ${wf.team_id} · ` : ''}
+          {wf.team_id ? translate('团队 {1} · ', { 1: String(wf.team_id) }) : ''}
           {wf.mode ?? 'project'} · {wf.plan_type ?? 'dag'}
-          {wf.source ? ` · 来源 ${wf.source}` : ''}
+          {wf.source ? translate(' · 来源 {1}', { 1: String(wf.source) }) : ''}
         </p>
       )}
 
       {/* Interrupts (paused project surfaces action_request resume) */}
       {wf.interrupts.length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs font-semibold text-muted-foreground">中断</p>
+          <p className="text-xs font-semibold text-muted-foreground">{translate('中断')}</p>
           {wf.pause_reason && (
             <p className="text-xs text-orange-700 dark:text-orange-400">
-              暂停原因：{wf.pause_reason}
+              {translate('暂停原因：')}{wf.pause_reason}
             </p>
           )}
           {wf.interrupts.map((it) => (
@@ -331,7 +332,7 @@ export function WorkflowDetail({
               {it.action_request && (
                 <p className="text-xs text-muted-foreground mt-1 font-mono">
                   action: {it.action_request.action}
-                  {it.config?.allow_accept ? ' · 可接受(恢复)' : ''}
+                  {it.config?.allow_accept ? translate(' · 可接受(恢复)') : ''}
                 </p>
               )}
               {it === resumeInterrupt && (
@@ -346,7 +347,7 @@ export function WorkflowDetail({
                   ) : (
                     <Play className="h-3.5 w-3.5 mr-1" />
                   )}
-                  恢复执行
+                  {translate('恢复执行')}
                 </Button>
               )}
             </div>
@@ -358,16 +359,16 @@ export function WorkflowDetail({
       {wf.loop && (
         <div className="rounded-lg border p-2.5 text-xs space-y-1">
           <p className="font-semibold text-muted-foreground">
-            Loop 进度
+            {translate('Loop 进度')}
             {wf.loop.status && <span className="ml-2 font-normal opacity-75">{wf.loop.status}</span>}
           </p>
           {wf.loop.pause_sources && wf.loop.pause_sources.length > 0 && (
             // Additive pause gate (#1402/#1431): dispatch stays paused while
             // any source remains. Resuming one source leaves the others.
             <p className="text-amber-700 dark:text-amber-400">
-              暂停来源：
+              {translate('暂停来源：')}
               {wf.loop.pause_sources
-                .map((source) => (source === 'user' ? '人工' : source === 'project' ? '项目' : source))
+                .map((source) => (source === 'user' ? translate('人工') : source === 'project' ? translate('项目') : source))
                 .join('、')}
             </p>
           )}
@@ -411,7 +412,7 @@ export function WorkflowDetail({
       {wf.next.length > 0 && (
         <div>
           <p className="text-xs font-semibold text-muted-foreground mb-1.5">
-            下一步（{wf.next.length}）
+            {translate('下一步（')}{wf.next.length}）
           </p>
           <div className="flex flex-wrap gap-1.5">
             {wf.next.map((taskId) => {
@@ -432,7 +433,7 @@ export function WorkflowDetail({
       {/* Task count distribution */}
       {statuses.length > 0 && (
         <div>
-          <p className="text-xs font-semibold text-muted-foreground mb-1.5">任务分布</p>
+          <p className="text-xs font-semibold text-muted-foreground mb-1.5">{translate('任务分布')}</p>
           <div className="flex flex-wrap gap-1.5">
             {statuses.map(([status, count]) => (
               <Badge key={status} className={`text-xs border ${NODE_STATUS_COLOR[status as WorkflowNodeStatus] ?? ''}`}>
@@ -447,7 +448,7 @@ export function WorkflowDetail({
       {wf.tasks_detail && wf.tasks_detail.length > 0 && (
         <div>
           <p className="text-xs font-semibold text-muted-foreground mb-1.5">
-            任务详情（{wf.tasks_detail.length}）
+            {translate('任务详情（')}{wf.tasks_detail.length}）
           </p>
           <div className="space-y-1.5">
             {wf.tasks_detail.map((t) => (
@@ -482,7 +483,7 @@ export function WorkflowDetail({
       {/* Nodes */}
       <div>
         <p className="text-xs font-semibold text-muted-foreground mb-1.5">
-          节点（{wf.nodes.length}）
+          {translate('节点（')}{wf.nodes.length}）
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
           {wf.nodes.map((n) => (

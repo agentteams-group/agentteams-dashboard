@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 // Pure data shared between the server-side backend-config module and
 // client components (the setup page). Kept dependency-free on purpose:
 // this file is importable from the browser bundle, while backend-config.ts
@@ -37,9 +38,9 @@ export const EMBEDDED_DEFAULTS: Record<BackendName, string | undefined> = {
 
 export const BACKEND_LABELS: Record<BackendName, string> = {
   controller: 'AgentTeams Controller',
-  matrix: 'Matrix 服务器',
-  minio: 'MinIO 文件存储',
-  'higress-gateway': 'Higress AI 网关',
+  get matrix() { return tr('Matrix 服务器'); },
+  get minio() { return tr('MinIO 文件存储'); },
+  get 'higress-gateway'() { return tr('Higress AI 网关'); },
   'higress-console': 'Higress Console',
-  sglang: 'SGLang 推理服务（可选）',
+  get sglang() { return tr('SGLang 推理服务（可选）'); },
 };

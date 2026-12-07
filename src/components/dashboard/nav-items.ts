@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import {
   Activity,
   LayoutDashboard,
@@ -74,42 +75,42 @@ export interface NavItem {
 export const navItems: NavItem[] = [
   // ── 工作台（一级主线） ──
   // 协作空间：Matrix 房间升级为「工作单元」（F1.1）。id 仍为 chat。
-  { id: 'chat', label: '助手', icon: MessageSquare, area: 'workbench', group: 'space', legacyGroup: 'core' },
-  { id: 'my-teams', label: '我的团队', icon: Users, area: 'workbench', group: 'space', legacyGroup: 'core' },
+  { id: 'chat', get label() { return tr('助手'); }, icon: MessageSquare, area: 'workbench', group: 'space', legacyGroup: 'core' },
+  { id: 'my-teams', get label() { return tr('我的团队'); }, icon: Users, area: 'workbench', group: 'space', legacyGroup: 'core' },
   // 任务中心（原「任务看板 + 产物 + 编码执行」收拢，13 项零删减）。
   // The standalone projects section was merged into the task board's 项目
   // view, so there is no longer a separate 'projects' nav item.
-  { id: 'tasks', label: '任务看板', icon: ListTodo, area: 'workbench', group: 'task-center', legacyGroup: 'runtime', hiddenByFlag: 'taskBoard' },
+  { id: 'tasks', get label() { return tr('任务看板'); }, icon: ListTodo, area: 'workbench', group: 'task-center', legacyGroup: 'runtime', hiddenByFlag: 'taskBoard' },
   // 产物（项目→任务→产物文件树 + 预览/下载）。项目视图已并入任务看板，
   // 数据依赖同样是 Controller 项目端点，故与任务看板同走 taskBoard 标志；
   // 图标为手绘 SVG 箱子（lucide 同款规格）。
-  { id: 'artifacts', label: '产物', icon: ArtifactsBoxIcon, area: 'workbench', group: 'task-center', legacyGroup: 'runtime', hiddenByFlag: 'taskBoard' },
+  { id: 'artifacts', get label() { return tr('产物'); }, icon: ArtifactsBoxIcon, area: 'workbench', group: 'task-center', legacyGroup: 'runtime', hiddenByFlag: 'taskBoard' },
   // 编码执行记录（#146 缺口 2）：编码 CLI 一次性执行记录 + 原始日志（只读）。
-  { id: 'coding-runs', label: '编码执行', icon: SquareTerminal, area: 'workbench', group: 'task-center', legacyGroup: 'runtime' },
+  { id: 'coding-runs', get label() { return tr('编码执行'); }, icon: SquareTerminal, area: 'workbench', group: 'task-center', legacyGroup: 'runtime' },
   // 循环（M3 F5.2-F5.5）：定义/发布/复用由 Dashboard 承载，执行在上游。
-  { id: 'loops', label: '自动化', icon: RefreshCcw, area: 'workbench', group: 'loop' },
+  { id: 'loops', get label() { return tr('自动化'); }, icon: RefreshCcw, area: 'workbench', group: 'loop' },
 
   // ── 控制台（二级：资源与治理合并） ──
   // 成员管理：Agent、用户、团队独立页面；Manager 设置由平台助手进入。
-  { id: 'resources', label: '成员与团队', icon: Users, area: 'console', group: 'resources' },
+  { id: 'resources', get label() { return tr('成员与团队'); }, icon: Users, area: 'console', group: 'resources' },
   { id: 'workers', label: 'Agent', icon: Bot, area: 'console', group: 'resources', legacyGroup: 'runtime' },
   // L1-only (minLevel 3): the Controller's A2 chain 403s L2 (Matrix token)
   // reads on managers, and the humans list exposes sensitive fields
   // (initialPassword) that must not be visible to team-level users.
-  { id: 'humans', label: '用户', icon: UserCheck, area: 'console', group: 'resources', legacyGroup: 'runtime', minLevel: 3 },
+  { id: 'humans', get label() { return tr('用户'); }, icon: UserCheck, area: 'console', group: 'resources', legacyGroup: 'runtime', minLevel: 3 },
   { id: 'teams', label: '团队', icon: Users, area: 'console', group: 'resources', legacyGroup: 'runtime' },
-  { id: 'platform-assistant-settings', label: '平台助手设置', icon: Bot, area: 'workbench', group: 'space', minLevel: 3 },
-  { id: 'skills', label: '技能', icon: Sparkles, area: 'console', group: 'resources', legacyGroup: 'resource' },
-  { id: 'models', label: '模型', icon: Brain, area: 'console', group: 'resources', legacyGroup: 'resource' },
-  { id: 'tools', label: '工具', icon: Wrench, area: 'console', group: 'resources', legacyGroup: 'resource' },
+  { id: 'platform-assistant-settings', get label() { return tr('平台助手设置'); }, icon: Bot, area: 'workbench', group: 'space', minLevel: 3 },
+  { id: 'skills', get label() { return tr('技能'); }, icon: Sparkles, area: 'console', group: 'resources', legacyGroup: 'resource' },
+  { id: 'models', get label() { return tr('模型'); }, icon: Brain, area: 'console', group: 'resources', legacyGroup: 'resource' },
+  { id: 'tools', get label() { return tr('工具'); }, icon: Wrench, area: 'console', group: 'resources', legacyGroup: 'resource' },
   // 知识库（#1208 workspace-files 消费：MEMORY.md/memory/**/digest/** 只读 +
   // wikilink 2D 图谱）。图标=手绘 SVG 摊书（lucide 同款规格）。
-  { id: 'knowledge', label: '知识库', icon: KnowledgeBookIcon, area: 'console', group: 'resources', legacyGroup: 'resource' },
+  { id: 'knowledge', get label() { return tr('知识库'); }, icon: KnowledgeBookIcon, area: 'console', group: 'resources', legacyGroup: 'resource' },
   // 文件（资产中心）：Human 文件区完整管理（列表/树/网格、上传、编辑、
   // 回收站、配额）。权限与 Humans 同档（L1 only）。
-  { id: 'files', label: '文件', icon: FolderOpen, area: 'console', group: 'resources', legacyGroup: 'resource', minLevel: 2 },
+  { id: 'files', get label() { return tr('文件'); }, icon: FolderOpen, area: 'console', group: 'resources', legacyGroup: 'resource', minLevel: 2 },
   // 治理：审计。
-  { id: 'audit', label: '操作审计', icon: ScrollText, area: 'console', group: 'governance', legacyGroup: 'resource', minLevel: 2 },
+  { id: 'audit', get label() { return tr('操作审计'); }, icon: ScrollText, area: 'console', group: 'governance', legacyGroup: 'resource', minLevel: 2 },
   { id: 'tracing', label: 'Tracing', icon: Activity, area: 'console', group: 'governance', legacyGroup: 'resource', minLevel: 1 },
   // 系统：集群概览归入系统（附录 A）。
   { id: 'overview', label: '首页', icon: LayoutDashboard, area: 'console', group: 'system', legacyGroup: 'core' },
@@ -117,26 +118,26 @@ export const navItems: NavItem[] = [
 
 /** 工作台/控制台两级的区定义（侧栏一级入口）。 */
 export const navAreas: { id: NavArea; label: string; icon: LucideIcon }[] = [
-  { id: 'workbench', label: '工作进展', icon: Hammer },
-  { id: 'console', label: '管理工具', icon: Wrench },
+  { id: 'workbench', get label() { return tr('工作进展'); }, icon: Hammer },
+  { id: 'console', get label() { return tr('管理工具'); }, icon: Wrench },
 ];
 
 /** 区内分组定义。 */
 export const navGroups: { area: NavArea; id: NavGroup; label: string }[] = [
-  { area: 'workbench', id: 'mine', label: '我的' },
-  { area: 'workbench', id: 'space', label: '协作空间' },
-  { area: 'workbench', id: 'task-center', label: '任务中心' },
-  { area: 'workbench', id: 'loop', label: '循环' },
-  { area: 'console', id: 'resources', label: '资源' },
-  { area: 'console', id: 'governance', label: '治理' },
-  { area: 'console', id: 'system', label: '系统' },
+  { area: 'workbench', id: 'mine', get label() { return tr('我的'); } },
+  { area: 'workbench', id: 'space', get label() { return tr('协作空间'); } },
+  { area: 'workbench', id: 'task-center', get label() { return tr('任务中心'); } },
+  { area: 'workbench', id: 'loop', get label() { return tr('循环'); } },
+  { area: 'console', id: 'resources', get label() { return tr('资源'); } },
+  { area: 'console', id: 'governance', get label() { return tr('治理'); } },
+  { area: 'console', id: 'system', get label() { return tr('系统'); } },
 ];
 
 /** 经典导航的平铺分组（v1.x 口径，仅 classicNavigation 开启时渲染）。 */
 export const legacyNavGroups: { id: LegacyNavGroup; label: string }[] = [
-  { id: 'core', label: '基础' },
-  { id: 'runtime', label: '运行时' },
-  { id: 'resource', label: '资源中心' },
+  { id: 'core', get label() { return tr('基础'); } },
+  { id: 'runtime', get label() { return tr('运行时'); } },
+  { id: 'resource', get label() { return tr('资源中心'); } },
 ];
 
 export function isNavItemVisible(
@@ -174,10 +175,10 @@ export interface CreateAction {
 }
 
 export const createActions: readonly CreateAction[] = [
-  { id: 'create-worker', label: '创建 Agent', icon: Bot, section: 'workers', hash: '#console/resources/workers', group: 'resources' },
-  { id: 'create-team', label: '创建团队', icon: Users, section: 'teams', hash: '#console/resources/teams', group: 'resources' },
-  { id: 'create-human', label: '创建 Human', icon: UserCheck, section: 'humans', group: 'resources', minLevel: 3 },
-  { id: 'open-chat', label: '打开协作空间', icon: MessageSquare, section: 'chat', group: 'space' },
+  { id: 'create-worker', get label() { return tr('创建 Agent'); }, icon: Bot, section: 'workers', hash: '#console/resources/workers', group: 'resources' },
+  { id: 'create-team', get label() { return tr('创建团队'); }, icon: Users, section: 'teams', hash: '#console/resources/teams', group: 'resources' },
+  { id: 'create-human', get label() { return tr('创建 Human'); }, icon: UserCheck, section: 'humans', group: 'resources', minLevel: 3 },
+  { id: 'open-chat', get label() { return tr('打开协作空间'); }, icon: MessageSquare, section: 'chat', group: 'space' },
 ] as const;
 
 export function isCreateActionVisible(

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { ChevronDown, ChevronRight, Lightbulb, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -30,9 +31,10 @@ export function ThinkingCard({
   embedded,
   animate = false,
 }: ThinkingCardProps) {
+  const { t: translate } = useDashboardLocale();
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
   const open = userOpen ?? Boolean(isStreaming);
-  const resolvedTitle = title ?? '思考过程';
+  const resolvedTitle = title ?? translate('思考过程');
   const visibleContent = useProgressiveChatText(content, animate);
 
   if (embedded) {
@@ -46,7 +48,7 @@ export function ThinkingCard({
         </button>
         <p className={`mt-0.5 whitespace-pre-wrap break-words text-xs leading-5 text-muted-foreground ${expanded ? '' : 'line-clamp-2'}`}
           data-chat-revealing={visibleContent !== content || undefined}>
-          {visibleContent || (isStreaming && !content ? '正在思考...' : '')}
+          {visibleContent || (isStreaming && !content ? translate('正在思考...') : '')}
         </p>
         {expanded && eventId && (
           <div className="mt-2">
@@ -74,7 +76,7 @@ export function ThinkingCard({
           )}
           <span className="truncate">{resolvedTitle}</span>
           {isStreaming && (
-            <span className="text-xs text-emerald-500 animate-pulse">思考中...</span>
+            <span className="text-xs text-emerald-500 animate-pulse">{translate('思考中...')}</span>
           )}
         </span>
         {open ? (
@@ -86,7 +88,7 @@ export function ThinkingCard({
       {open && (
         <div className="px-3 pb-3">
           <pre className={`text-xs whitespace-pre-wrap font-mono text-muted-foreground ${isStreaming ? 'animate-pulse' : ''}`}>
-            {content || (isStreaming ? '正在思考...' : '')}
+            {content || (isStreaming ? translate('正在思考...') : '')}
           </pre>
           {eventId && (
             <div className="mt-2">

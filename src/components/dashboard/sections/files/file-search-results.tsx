@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Download, FolderOpen, Info, MoreHorizontal, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -47,6 +48,7 @@ export interface FileSearchResultsProps {
 }
 
 function RowActions({ entry, actions }: { entry: HumanFileEntry; actions: SearchRowActions }) {
+  const { t: translate } = useDashboardLocale();
   const isDir = entry.type === 'directory';
   return (
     <DropdownMenu>
@@ -55,7 +57,7 @@ function RowActions({ entry, actions }: { entry: HumanFileEntry; actions: Search
           variant="ghost"
           size="icon"
           className="size-11 sm:size-9"
-          aria-label={`更多操作 ${searchEntryName(entry)}`}
+          aria-label={translate('更多操作 {1}', { 1: String(searchEntryName(entry)) })}
           onClick={(e) => e.stopPropagation()}
         >
           <MoreHorizontal className="size-4" />
@@ -64,15 +66,15 @@ function RowActions({ entry, actions }: { entry: HumanFileEntry; actions: Search
       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
         {isDir && (
           <DropdownMenuItem onSelect={() => actions.onEnter(entry)}>
-            <FolderOpen className="size-4" /> 进入
+            <FolderOpen className="size-4" /> {translate('进入')}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={() => actions.onDetails(entry)}>
-          <Info className="size-4" /> 详情
+          <Info className="size-4" /> {translate('详情')}
         </DropdownMenuItem>
         {!isDir && (
           <DropdownMenuItem onSelect={() => actions.onDownload(entry)}>
-            <Download className="size-4" /> 下载
+            <Download className="size-4" /> {translate('下载')}
           </DropdownMenuItem>
         )}
         {!isDir && (
@@ -82,7 +84,7 @@ function RowActions({ entry, actions }: { entry: HumanFileEntry; actions: Search
               className="text-destructive focus:text-destructive"
               onSelect={() => actions.onDelete(entry)}
             >
-              <Trash2 className="size-4" /> 删除
+              <Trash2 className="size-4" /> {translate('删除')}
             </DropdownMenuItem>
           </>
         )}
@@ -102,6 +104,7 @@ function SearchResultRow({
   actions: SearchRowActions;
   onActivate: (_entry: HumanFileEntry) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const path = resultRelPath(entry);
   const name = searchEntryName(entry);
   const isDir = entry.type === 'directory';
@@ -139,8 +142,8 @@ function SearchResultRow({
               {name}
               {isDir && <span className="text-muted-foreground"> ›</span>}
             </p>
-            <p className="truncate text-xs text-muted-foreground" title={parent || '根目录'}>
-              {parent === '' ? '根目录' : parent}
+            <p className="truncate text-xs text-muted-foreground" title={parent || translate('根目录')}>
+              {parent === '' ? translate('根目录') : parent}
             </p>
           </div>
         </div>
@@ -165,22 +168,23 @@ export function FileSearchResults({
   onActivate,
   onLoadMore,
 }: FileSearchResultsProps) {
+  const { t: translate } = useDashboardLocale();
   const empty = !pending && error === '' && ranked.matched === 0;
   return (
     <div className="min-w-0" data-testid="files-search-results">
       {pending && (
         <p className="py-8 text-center text-xs text-muted-foreground" role="status">
-          搜索中…
+          {translate('搜索中…')}
         </p>
       )}
       {!pending && error !== '' && (
         <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">
-          搜索失败：{error}
+          {translate('搜索失败：')}{error}
         </div>
       )}
       {empty && (
         <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-          没有匹配的文件或文件夹
+          {translate('没有匹配的文件或文件夹')}
         </div>
       )}
       {ranked.results.length > 0 && (
@@ -201,16 +205,16 @@ export function FileSearchResults({
       )}
       {ranked.capped && (
         <p className="px-2 pt-2 text-xs text-muted-foreground">
-          仅显示前 {SEARCH_RESULT_CAP} 条，继续输入缩小范围
+          {translate('仅显示前')} {SEARCH_RESULT_CAP} {translate('条，继续输入缩小范围')}
         </p>
       )}
       {page.hasMore && (
         <div className="flex flex-wrap items-center gap-2 px-2 pt-2">
           <Badge variant="outline" className="text-xs">
-            结果基于前 {page.loaded} 项
+            {translate('结果基于前')} {page.loaded} {translate('项')}
           </Badge>
           <Button variant="outline" size="sm" className="min-h-11 sm:min-h-9" disabled={loadingMore} onClick={onLoadMore}>
-            {loadingMore ? '加载中…' : '加载更多'}
+            {loadingMore ? translate('加载中…') : translate('加载更多')}
           </Button>
         </div>
       )}

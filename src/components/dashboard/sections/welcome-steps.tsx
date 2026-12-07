@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Check, CheckCircle2, MessageSquare, PlayCircle, RefreshCcw, Send, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -49,6 +51,7 @@ function saveCompletedSteps(completed: Record<number, boolean>): void {
  * 外部资源的离线全闭环演练（接力卡、审查报告卡、人工干预卡）。
  */
 export function WelcomeSteps({ visible }: { visible: boolean }) {
+  const { t: translate } = useDashboardLocale();
   const [dismissed, setDismissed] = useState(readDone);
   const [completedSteps, setCompletedSteps] = useState<Record<number, boolean>>(readCompletedSteps);
   const [demoOpen, setDemoOpen] = useState(false);
@@ -84,24 +87,24 @@ export function WelcomeSteps({ visible }: { visible: boolean }) {
   }> = [
     {
       icon: MessageSquare,
-      title: '① 打开协作空间',
-      hint: '空间 = 和 Agent 一起干活的房间',
+      title: tr('① 打开协作空间'),
+      hint: tr('空间 = 和 Agent 一起干活的房间'),
       go: 'chat',
-      goLabel: '进入空间',
+      goLabel: tr('进入空间'),
     },
     {
       icon: RefreshCcw,
-      title: '② 挑一个模板循环',
-      hint: '流程画一次，复用无数次（可选）',
+      title: tr('② 挑一个模板循环'),
+      hint: tr('流程画一次，复用无数次（可选）'),
       go: 'loops',
-      goLabel: '浏览模板',
+      goLabel: tr('浏览模板'),
     },
     {
       icon: Send,
-      title: '③ 发第一条任务消息',
-      hint: '@Agent 说清做什么，接力开始',
+      title: tr('③ 发第一条任务消息'),
+      hint: tr('@Agent 说清做什么，接力开始'),
       go: 'chat',
-      goLabel: '去发消息',
+      goLabel: tr('去发消息'),
     },
   ];
 
@@ -114,10 +117,10 @@ export function WelcomeSteps({ visible }: { visible: boolean }) {
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-emerald-500" aria-hidden="true" />
             <p className="text-sm font-semibold">
-              三步跑通第一个闭环
+              {translate('三步跑通第一个闭环')}
               {allCompleted && (
                 <span className="ml-2 text-xs font-normal text-emerald-600 dark:text-emerald-400">
-                  （已全部完成，棒！）
+                  {translate('（已全部完成，棒！）')}
                 </span>
               )}
             </p>
@@ -130,10 +133,10 @@ export function WelcomeSteps({ visible }: { visible: boolean }) {
               onClick={() => setDemoOpen(true)}
             >
               <PlayCircle className="h-3.5 w-3.5" />
-              离线体验示例闭环 (免后端)
+              {translate('离线体验示例闭环 (免后端)')}
             </Button>
             <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={finish}>
-              跳过（不再显示）
+              {translate('跳过（不再显示）')}
             </Button>
           </div>
         </div>
@@ -155,7 +158,7 @@ export function WelcomeSteps({ visible }: { visible: boolean }) {
                 <div className="flex items-start justify-between gap-1">
                   <p className="text-xs font-medium flex items-center gap-1.5">
                     <Icon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-                    <span className={isDone ? 'line-through text-muted-foreground' : ''}>{step.title}</span>
+                    <span className={isDone ? 'line-through text-muted-foreground' : ''}>{translate(step.title)}</span>
                   </p>
                   <button
                     onClick={() => toggleStep(idx)}
@@ -164,14 +167,14 @@ export function WelcomeSteps({ visible }: { visible: boolean }) {
                         ? 'border-emerald-600 bg-emerald-600 text-white'
                         : 'border-muted-foreground/40 hover:border-foreground'
                     }`}
-                    title={isDone ? '取消已完成' : '标记为此步骤已完成'}
-                    aria-label={`标记第 ${idx + 1} 步为${isDone ? '未完成' : '已完成'}`}
+                    title={isDone ? translate('取消已完成') : translate('标记为此步骤已完成')}
+                    aria-label={translate('标记第 {1} 步为{2}', { 1: String(idx + 1), 2: String(isDone ? '未完成' : '已完成') })}
                   >
                     {isDone && <Check className="h-3 w-3 stroke-[3]" />}
                   </button>
                 </div>
 
-                <p className="text-xs text-muted-foreground">{step.hint}</p>
+                <p className="text-xs text-muted-foreground">{translate(step.hint)}</p>
 
                 <div className="flex items-center gap-2 pt-1">
                   <Button
@@ -183,12 +186,12 @@ export function WelcomeSteps({ visible }: { visible: boolean }) {
                       setActive(step.go);
                     }}
                   >
-                    {isDone ? '再次前往' : step.goLabel}
+                    {isDone ? translate('再次前往') : translate(step.goLabel)}
                   </Button>
                   {isDone && (
                     <span className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
                       <CheckCircle2 className="h-3 w-3" />
-                      已完成
+                      {translate('已完成')}
                     </span>
                   )}
                 </div>

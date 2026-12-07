@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import type { PluginManifest } from '@/lib/plugins/types';
 
 /**
@@ -16,7 +17,7 @@ export const manifest: PluginManifest = {
   id: 'wen-tian',
   name: '问天诊断',
   version: '1.1.0',
-  description: '运行时诊断助手：集群健康概览 + AI 日志分析诊断（症状描述 × 实时日志采集 × 可选模型，输出结构化诊断报告），并内置日志收集配置与离线 ZIP 导出。',
+  get description() { return tr('运行时诊断助手：集群健康概览 + AI 日志分析诊断（症状描述 × 实时日志采集 × 可选模型，输出结构化诊断报告），并内置日志收集配置与离线 ZIP 导出。'); },
   author: 'AgentTeams',
   entry: { dashboard: 'index.tsx' },
   dashboardVersion: '>=0.2.0',

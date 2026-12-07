@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, useCallback } from 'react';
 import { Send, Check, AlertCircle, Loader2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -37,6 +39,7 @@ export function SkillDistributeToWorkerDialog({
   open: boolean;
   onOpenChange: (_open: boolean) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [selectedWorkers, setSelectedWorkers] = useState<string[]>([]);
   const [step, setStep] = useState<'idle' | 'downloading' | 'uploading' | 'restarting' | 'done'>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +91,7 @@ export function SkillDistributeToWorkerDialog({
         file = await agentteamsApi.downloadNacosSkill(skillName);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : '下载技能失败');
+      setError(err instanceof Error ? err.message : tr('下载技能失败'));
       setStep('idle');
       return;
     }
@@ -133,12 +136,12 @@ export function SkillDistributeToWorkerDialog({
           { restart: false },
         );
         resolvedName = res.skillName;
-        fileNote = res.note ?? '上传成功';
+        fileNote = res.note ?? tr('上传成功');
         perWorker[workerName].uploaded = true;
         perWorker[workerName].uploadedSkillName = resolvedName;
         perWorker[workerName].fileNote = fileNote;
       } catch (err) {
-        uploadError = err instanceof Error ? err.message : '上传失败';
+        uploadError = err instanceof Error ? err.message : tr('上传失败');
       }
 
       // Files are on disk; now extend `spec.skills` idempotently. We must
@@ -172,14 +175,14 @@ export function SkillDistributeToWorkerDialog({
           }
         } catch (specErr) {
           perWorker[workerName].specError =
-            specErr instanceof Error ? specErr.message : 'spec.skills 更新失败';
+            specErr instanceof Error ? specErr.message : tr('spec.skills 更新失败');
           setWorkerStates((prev) =>
             prev.map((s) =>
               s.name === workerName
                 ? {
                     ...s,
                     status: 'spec-failed' as WorkerStatus,
-                    note: `文件已上传，但 spec.skills 更新失败: ${perWorker[workerName].specError}`,
+                    note: tr('文件已上传，但 spec.skills 更新失败: {1}', { 1: String(perWorker[workerName].specError) }),
                   }
                 : s,
             ),
@@ -192,7 +195,7 @@ export function SkillDistributeToWorkerDialog({
         setWorkerStates((prev) =>
           prev.map((s) =>
             s.name === workerName
-              ? { ...s, status: 'failed' as WorkerStatus, note: uploadError ?? '上传失败' }
+              ? { ...s, status: 'failed' as WorkerStatus, note: uploadError ?? tr('上传失败') }
               : s,
           ),
         );
@@ -214,7 +217,7 @@ export function SkillDistributeToWorkerDialog({
       setWorkerStates((prev) =>
         prev.map((s) =>
           s.name === workerName
-            ? { ...s, status: 'restarting' as WorkerStatus, note: '重启中...' }
+            ? { ...s, status: 'restarting' as WorkerStatus, note: tr('重启中...') }
             : s,
         ),
       );
@@ -226,7 +229,7 @@ export function SkillDistributeToWorkerDialog({
               ? {
                   ...s,
                   status: 'done' as WorkerStatus,
-                  note: restartRes.note || '已重启',
+                  note: restartRes.note || tr('已重启'),
                 }
               : s,
           ),
@@ -238,7 +241,7 @@ export function SkillDistributeToWorkerDialog({
               ? {
                   ...s,
                   status: 'failed' as WorkerStatus,
-                  note: `文件与 spec.skills 已就绪，但重启失败: ${err instanceof Error ? err.message : 'unknown'}`,
+                  note: tr('文件与 spec.skills 已就绪，但重启失败: {1}', { 1: String(err instanceof Error ? err.message : 'unknown') }),
                 }
               : s,
           ),
@@ -258,20 +261,20 @@ export function SkillDistributeToWorkerDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Send className="h-5 w-5" />
-            分发技能到 Worker
+            {translate('分发技能到 Worker')}
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
           <div className="p-3 rounded-md bg-muted/50 border">
-            <p className="text-xs text-muted-foreground">技能</p>
+            <p className="text-xs text-muted-foreground">{translate('技能')}</p>
             <p className="font-mono font-medium">{skillName}</p>
           </div>
 
           {/* Multi-worker selector */}
           <div className="space-y-2">
             <label className="text-sm font-medium">
-              目标 Worker * ({selectedWorkers.length} 个已选)
+              {translate('目标 Worker * (')}{selectedWorkers.length} {translate('个已选)')}
             </label>
                 {isRunning ? (
               <div className="space-y-1 max-h-48 overflow-y-auto">
@@ -289,7 +292,7 @@ export function SkillDistributeToWorkerDialog({
             ) : (
               <div className="max-h-48 overflow-y-auto rounded-md border divide-y">
                 {workers.length === 0 && (
-                  <p className="p-3 text-sm text-muted-foreground">暂无可用的 Worker</p>
+                  <p className="p-3 text-sm text-muted-foreground">{translate('暂无可用的 Worker')}</p>
                 )}
                 {workers.map((w) => {
                   const selected = selectedWorkers.includes(w.name);
@@ -316,17 +319,17 @@ export function SkillDistributeToWorkerDialog({
           {isRunning && (
             <div className="space-y-2 p-3 rounded-md border bg-muted/30">
               <StepItem
-                label="下载技能包"
+                label={translate('下载技能包')}
                 activeStep={step}
                 stepKey="downloading"
               />
               <StepItem
-                label={`上传到 ${selectedWorkers.length} 个 Worker`}
+                label={translate('上传到 {1} 个 Worker', { 1: String(selectedWorkers.length) })}
                 activeStep={step}
                 stepKey="uploading"
               />
               <StepItem
-                label="重启 Worker"
+                label={translate('重启 Worker')}
                 activeStep={step}
                 stepKey="restarting"
               />
@@ -347,11 +350,11 @@ export function SkillDistributeToWorkerDialog({
               <div className="flex items-start gap-2 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700 dark:border-green-900 dark:bg-green-950 dark:text-green-300">
                 <Check className="h-4 w-4 shrink-0 mt-0.5" />
                 <p>
-                  技能 "{skillName}" 已分发到 {workerStates.filter((s) => s.status === 'done').length} 个 Worker
+                  {translate('技能 "')}{skillName}{translate('" 已分发到')} {workerStates.filter((s) => s.status === 'done').length} {translate('个 Worker')}
                   {workerStates.filter((s) => s.status === 'failed').length > 0 &&
-                    `，${workerStates.filter((s) => s.status === 'failed').length} 个失败`}
+                    translate('，{1} 个失败', { 1: String(workerStates.filter((s) => s.status === 'failed').length) })}
                   {workerStates.filter((s) => s.status === 'spec-failed').length > 0 &&
-                    `，${workerStates.filter((s) => s.status === 'spec-failed').length} 个部分失败`}
+                    translate('，{1} 个部分失败', { 1: String(workerStates.filter((s) => s.status === 'spec-failed').length) })}
                 </p>
               </div>
               {(workerStates.some((s) => s.status === 'failed') || workerStates.some((s) => s.status === 'spec-failed')) && (
@@ -378,10 +381,10 @@ export function SkillDistributeToWorkerDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={handleClose}>
-            {step === 'done' ? '关闭' : '取消'}
+            {step === 'done' ? translate('关闭') : translate('取消')}
           </Button>
           {step === 'done' ? (
-            <Button onClick={handleClose}>完成</Button>
+            <Button onClick={handleClose}>{translate('完成')}</Button>
           ) : (
             <Button
               onClick={handleDistribute}
@@ -390,10 +393,10 @@ export function SkillDistributeToWorkerDialog({
               {isRunning ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {step === 'downloading' ? '下载中...' : step === 'uploading' ? '上传中...' : '重启中...'}
+                  {step === 'downloading' ? translate('下载中...') : step === 'uploading' ? translate('上传中...') : translate('重启中...')}
                 </>
               ) : (
-                `分发到 ${selectedWorkers.length || ''} 个 Worker`
+                translate('分发到 {1} 个 Worker', { 1: String(selectedWorkers.length || '') })
               )}
             </Button>
           )}
@@ -408,20 +411,20 @@ type DistributeStep = 'idle' | 'downloading' | 'uploading' | 'restarting' | 'don
 function workerStateLabel(status: WorkerStatus): string {
   switch (status) {
     case 'uploading':
-      return '上传中';
+      return tr('上传中');
     case 'uploading-done':
-      return '已上传';
+      return tr('已上传');
     case 'restarting':
-      return '重启中';
+      return tr('重启中');
     case 'done':
-      return '完成';
+      return tr('完成');
     case 'spec-failed':
-      return '部分失败';
+      return tr('部分失败');
     case 'failed':
-      return '失败';
+      return tr('失败');
     case 'pending':
     default:
-      return '等待';
+      return tr('等待');
   }
 }
 

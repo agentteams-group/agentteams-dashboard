@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Lock, Mail, Shield, Eye, Play, Pencil, Trash2, Sun, Moon, CheckCircle } from 'lucide-react';
@@ -86,6 +88,7 @@ export function HumanDetailDialog({
   human: HumanResponse | null;
   onOpenChange: (_open: boolean) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const { data, isFetching, isError, refetch } = useQuery({
     queryKey: ['agentteams-human-detail', summary?.name],
     queryFn: () => agentteamsApi.getHuman(summary!.name),
@@ -107,19 +110,19 @@ export function HumanDetailDialog({
         }`}
       >
         <DialogHeader>
-          <DialogTitle>Human 详情 - {human?.name}</DialogTitle>
+          <DialogTitle>{translate('Human 详情 -')} {human?.name}</DialogTitle>
         </DialogHeader>
         <Tabs value={tab} onValueChange={setTab} className="min-w-0">
           <TabsList className="w-full justify-start">
-            <TabsTrigger value="info">基本信息</TabsTrigger>
-            <TabsTrigger value="files">文件</TabsTrigger>
+            <TabsTrigger value="info">{translate('基本信息')}</TabsTrigger>
+            <TabsTrigger value="files">{translate('文件')}</TabsTrigger>
           </TabsList>
           <TabsContent value="info" className="space-y-3 py-4 text-sm">
-            {isFetching && <p className="text-xs text-muted-foreground">详情加载中…</p>}
+            {isFetching && <p className="text-xs text-muted-foreground">{translate('详情加载中…')}</p>}
             {isError && (
               <div className="flex items-center gap-2 text-xs text-destructive" role="alert">
-                详情加载失败
-                <Button variant="ghost" size="sm" onClick={() => void refetch()}>重试</Button>
+                {translate('详情加载失败')}
+                <Button variant="ghost" size="sm" onClick={() => void refetch()}>{translate('重试')}</Button>
               </div>
             )}
             {human && (
@@ -132,12 +135,12 @@ export function HumanDetailDialog({
                   <DetailRow key={label} label={label} value={read(human)} />
                 ))}
                 <DetailRow
-                  label="Matrix 用户"
+                  label={translate('Matrix 用户')}
                   value={human.matrixUserID || '-'}
                   copy={human.matrixUserID || undefined}
                 />
                 <div className="flex justify-between py-1 border-b border-border/50">
-                  <span className="text-muted-foreground">初始密码</span>
+                  <span className="text-muted-foreground">{translate('初始密码')}</span>
                   {human.initialPassword ? (
                     <div className="flex items-center gap-1 min-w-0 max-w-[60%]">
                       <Badge
@@ -145,7 +148,7 @@ export function HumanDetailDialog({
                         className="text-xs gap-1 bg-status-waiting/10 text-status-waiting border-status-waiting/20 shrink-0"
                       >
                         <Lock className="w-2.5 h-2.5" aria-hidden="true" />
-                        敏感
+                        {translate('敏感')}
                       </Badge>
                       <span className="font-mono text-xs truncate">{human.initialPassword}</span>
                       <CopyButton text={human.initialPassword} />
@@ -155,7 +158,7 @@ export function HumanDetailDialog({
                   )}
                 </div>
                 <div className="flex justify-between py-1 border-b border-border/50">
-                  <span className="text-muted-foreground">邮箱</span>
+                  <span className="text-muted-foreground">{translate('邮箱')}</span>
                   {human.email ? (
                     <div className="flex items-center gap-1 min-w-0 max-w-[60%]">
                       <Mail className="w-3 h-3 text-muted-foreground shrink-0" aria-hidden="true" />
@@ -166,7 +169,7 @@ export function HumanDetailDialog({
                   )}
                 </div>
                 <div className="flex justify-between py-1 border-b border-border/50">
-                  <span className="text-muted-foreground">权限等级</span>
+                  <span className="text-muted-foreground">{translate('权限等级')}</span>
                   <Badge
                     variant="outline"
                     className={`text-xs ${
@@ -178,14 +181,14 @@ export function HumanDetailDialog({
                   </Badge>
                 </div>
                 {human.message && (
-                  <DetailRow label="消息" value={human.message} />
+                  <DetailRow label={translate('消息')} value={human.message} />
                 )}
                 <RBACSummary human={human} />
-                <TagList items={human.accessibleTeams} label="可访问团队" />
-                <TagList items={human.accessibleWorkers} label="可访问 Workers" />
+                <TagList items={human.accessibleTeams} label={translate('可访问团队')} />
+                <TagList items={human.accessibleWorkers} label={translate('可访问 Workers')} />
                 {data && <HumanSyncPanel humanName={human.name} />}
                 <div className="pt-2">
-                  <p className="text-muted-foreground mb-2">房间 ({human.rooms?.length || 0})</p>
+                  <p className="text-muted-foreground mb-2">{translate('房间 (')}{human.rooms?.length || 0})</p>
                   <div className="max-h-32 overflow-y-auto custom-scrollbar">
                     <div className="flex flex-wrap gap-1">
                       {human.rooms && human.rooms.length > 0 ? (
@@ -225,23 +228,24 @@ const PERM_ICONS: Record<string, React.ReactNode> = {
 };
 
 const PERM_LABELS: Record<string, string> = {
-  view: '查看',
-  create: '创建',
-  update: '编辑',
-  delete: '删除',
-  wake: '唤醒',
-  sleep: '休眠',
-  'ensure-ready': '就绪',
+  get view() { return tr('查看'); },
+  get create() { return tr('创建'); },
+  get update() { return tr('编辑'); },
+  get delete() { return tr('删除'); },
+  get wake() { return tr('唤醒'); },
+  get sleep() { return tr('休眠'); },
+  get 'ensure-ready'() { return tr('就绪'); },
 };
 
 function RBACSummary({ human }: { human: HumanResponse }) {
+  const { t: translate } = useDashboardLocale();
   const summary = useMemo(() => getAccessSummary(human), [human]);
 
   return (
     <div className="p-3 rounded-lg bg-muted/30 border border-border/50 space-y-2">
       <div className="flex items-center gap-2">
         <Shield className="w-4 h-4 text-status-info" />
-        <span className="text-xs font-medium">权限摘要</span>
+        <span className="text-xs font-medium">{translate('权限摘要')}</span>
         <Badge variant="outline" className="text-xs">{summary.level}</Badge>
       </div>
       <div className="flex flex-wrap gap-1">
@@ -253,8 +257,8 @@ function RBACSummary({ human }: { human: HumanResponse }) {
         ))}
       </div>
       <div className="text-xs text-muted-foreground space-y-0.5">
-        <p>团队范围: {summary.teamScope}</p>
-        <p>Worker 范围: {summary.workerScope}</p>
+        <p>{translate('团队范围:')} {summary.teamScope}</p>
+        <p>{translate('Worker 范围:')} {summary.workerScope}</p>
       </div>
     </div>
   );

@@ -2,6 +2,7 @@
 // Watches React Query cache for worker/team/manager phase transitions
 // and fires notifications when phases change
 
+import { tr } from '@/lib/tr';
 import { useEffect, useRef } from 'react';
 import { useWorkers } from '@/hooks/use-agentteams-workers';
 import { useTeams } from '@/hooks/use-agentteams-teams';
@@ -23,7 +24,7 @@ function detectWorkerChanges(prev: WorkerResponse[], curr: WorkerResponse[]) {
     if (p.phase !== w.phase) {
       const severity = w.phase === 'Failed' ? 'error' : w.phase === 'Running' || w.phase === 'Ready' ? 'info' : 'warning';
       notifications.push({
-        title: `Worker "${w.name}" 状态变更`,
+        title: tr('Worker "{1}" 状态变更', { 1: String(w.name) }),
         message: `${p.phase} → ${w.phase}`,
         severity,
       });
@@ -35,8 +36,8 @@ function detectWorkerChanges(prev: WorkerResponse[], curr: WorkerResponse[]) {
   for (const p of prev) {
     if (!currMap.has(p.name)) {
       notifications.push({
-        title: `Worker "${p.name}" 已移除`,
-        message: '该 Worker 已从集群中删除',
+        title: tr('Worker "{1}" 已移除', { 1: String(p.name) }),
+        message: tr('该 Worker 已从集群中删除'),
         severity: 'warning',
       });
     }
@@ -55,7 +56,7 @@ function detectTeamChanges(prev: TeamResponse[], curr: TeamResponse[]) {
     if (p.phase !== t.phase) {
       const severity = t.phase === 'Failed' ? 'error' : t.phase === 'Active' ? 'info' : 'warning';
       notifications.push({
-        title: `团队 "${t.teamName || t.name}" 状态变更`,
+        title: tr('团队 "{1}" 状态变更', { 1: String(t.teamName || t.name) }),
         message: `${p.phase} → ${t.phase}`,
         severity,
       });

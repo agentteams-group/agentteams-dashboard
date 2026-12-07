@@ -26,6 +26,7 @@
 // is warmed at module init; the sync read path (readConfigSync) uses the
 // warmed cache and degrades to "no config file" until it is available,
 // which is the correct behavior in test environments.
+import { tr } from '@/lib/tr';
 import {
   BACKEND_NAMES,
   EMBEDDED_DEFAULTS,
@@ -809,7 +810,7 @@ export interface ProbeRow {
 // ---------------------------------------------------------------------------
 
 export function classifyProbeError(err: unknown, timedOut: boolean): string {
-  if (timedOut) return '连接超时（网络慢或地址不可达）';
+  if (timedOut) return tr('连接超时（网络慢或地址不可达）');
   // undici wraps the real error in `TypeError: fetch failed` — walk the cause
   // chain collecting codes and messages.
   const codes: string[] = [];
@@ -823,37 +824,37 @@ export function classifyProbeError(err: unknown, timedOut: boolean): string {
   }
   const msg = messages.join(' | ');
   if (codes.includes('ENOTFOUND') || codes.includes('EAI_AGAIN') || /getaddrinfo|ENOTFOUND/i.test(msg)) {
-    return 'DNS 解析失败 — 检查域名拼写或内网 IP';
+    return tr('DNS 解析失败 — 检查域名拼写或内网 IP');
   }
-  if (codes.includes('ECONNREFUSED')) return '连接被拒绝 — 端口未开放或服务未启动（公网地址若确认端口开放，亦可能为中间盒/DPI RST 拦截）';
-  if (codes.includes('ETIMEDOUT')) return '连接超时（网络慢或地址不可达）';
+  if (codes.includes('ECONNREFUSED')) return tr('连接被拒绝 — 端口未开放或服务未启动（公网地址若确认端口开放，亦可能为中间盒/DPI RST 拦截）');
+  if (codes.includes('ETIMEDOUT')) return tr('连接超时（网络慢或地址不可达）');
   if (
     /CERTIFICATE_VERIFY_FAILED|certificate verify failed|certificate has expired|certificate is not yet valid|self[- ]signed|unable to verify the first certificate|unable to get local issuer|UNABLE_TO_VERIFY_LEAF_SIGNATURE/i.test(msg)
   ) {
-    return 'TLS 证书校验失败 — 证书不受信任（自签/过期/链不完整）';
+    return tr('TLS 证书校验失败 — 证书不受信任（自签/过期/链不完整）');
   }
   if (codes.includes('EPROTO') || /TLS|SSL|wrong version number|unexpected eof|handshake/i.test(msg)) {
-    return `TLS 握手失败（加密协商被中断）— 常见于：部署机代理/中间盒拦截、DNS 解析到非公网 IP（fake-ip）、服务端协议不匹配｜detail: ${msg.slice(0, 220)}`;
+    return tr('TLS 握手失败（加密协商被中断）— 常见于：部署机代理/中间盒拦截、DNS 解析到非公网 IP（fake-ip）、服务端协议不匹配｜detail: {1}', { 1: String(msg.slice(0, 220)) });
   }
   if (codes.includes('ECONNRESET') || codes.includes('EPIPE') || /socket hang up/i.test(msg)) {
-    return '连接被重置(RST) — 常见于：中间盒/DPI 拦截（SNI+TLS 栈指纹）、服务端主动断开、网络不稳定';
+    return tr('连接被重置(RST) — 常见于：中间盒/DPI 拦截（SNI+TLS 栈指纹）、服务端主动断开、网络不稳定');
   }
-  return `连接失败: ${msg.slice(0, 120) || 'unknown error'}`;
+  return tr('连接失败: {1}', { 1: String(msg.slice(0, 120) || 'unknown error') });
 }
 
 // Non-public address segments (port of plugin _FAKE_IP_HINTS): when DNS is
 // hijacked by a proxy, resolution lands in these ranges and the visible error
 // looks like a TLS failure while the root cause is on the deployment host.
 const IP_SEGMENT_HINTS: Array<{ match: (_ip: string) => boolean; label: string }> = [
-  { match: (ip) => ip.startsWith('198.18.') || ip.startsWith('198.19.'), label: 'fake-ip 段（代理/Clash 常用，非公网）' },
+  { match: (ip) => ip.startsWith('198.18.') || ip.startsWith('198.19.'), get label() { return tr('fake-ip 段（代理/Clash 常用，非公网）'); } },
   {
     match: (ip) => ip.startsWith('::ffff:198.18.') || ip.startsWith('::ffff:198.19.'),
-    label: 'fake-ip 段（v4 映射，代理 DNS 劫持典型）',
+    get label() { return tr('fake-ip 段（v4 映射，代理 DNS 劫持典型）'); },
   },
-  { match: (ip) => ip.startsWith('fdfe:') || ip.startsWith('fc') || ip.startsWith('fd'), label: 'IPv6 ULA 私有段（非公网）' },
+  { match: (ip) => ip.startsWith('fdfe:') || ip.startsWith('fc') || ip.startsWith('fd'), get label() { return tr('IPv6 ULA 私有段（非公网）'); } },
   {
     match: (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|169\.254\.)/.test(ip),
-    label: '内网/保留段（非公网）',
+    get label() { return tr('内网/保留段（非公网）'); },
   },
 ];
 
@@ -876,7 +877,7 @@ export async function resolveIpHint(url: string): Promise<string> {
     // IP literal: no DNS involved — only state the segment.
     if (net.isIP(host) !== 0) {
       const note = describe([host]);
-      return note ? `该 IP 属于${note}` : '';
+      return note ? tr('该 IP 属于{1}', { 1: String(note) }) : '';
     }
     const dns = await import('node:dns');
     const infos = await dns.promises.lookup(host, { all: true });
@@ -884,7 +885,7 @@ export async function resolveIpHint(url: string): Promise<string> {
     if (ips.length === 0) return '';
     const note = describe(ips);
     if (!note) return '';
-    return `解析到 ${ips.join('/')} — ${note}：域名部署机的 DNS 可能被代理劫持，检查系统代理/DNS 设置（服务端证书本身可能没问题）`;
+    return tr('解析到 {1} — {2}：域名部署机的 DNS 可能被代理劫持，检查系统代理/DNS 设置（服务端证书本身可能没问题）', { 1: String(ips.join('/')), 2: String(note) });
   } catch {
     return '';
   }
@@ -952,7 +953,7 @@ async function probeOnce(
     const latencyMs = Date.now() - startedAt;
     if (name === 'higress-gateway' && res.status === 404) {
       // 404 = the gateway answered, but the AI route is missing.
-      return { ok: true, httpOk: false, status: 404, latencyMs, error: '网关在线，AI 路由缺失（HTTP 404）' };
+      return { ok: true, httpOk: false, status: 404, latencyMs, error: tr('网关在线，AI 路由缺失（HTTP 404）') };
     }
     return { ok: true, httpOk: res.status < 400, status: res.status, latencyMs };
   } catch (err) {
@@ -988,13 +989,13 @@ export function toProbeRow(url: string, r: ProbeResult, resolvedFrom?: string): 
     const detail =
       r.error ??
       (r.httpOk
-        ? `HTTP ${r.status}，正常`
+        ? tr('HTTP {1}，正常', { 1: String(r.status) })
         : r.status === 401 || r.status === 403
-          ? `已连通，HTTP ${r.status}（需鉴权）`
-          : `已连通，HTTP ${r.status}（状态异常）`);
+          ? tr('已连通，HTTP {1}（需鉴权）', { 1: String(r.status) })
+          : tr('已连通，HTTP {1}（状态异常）', { 1: String(r.status) }));
     return { url, ok: true, httpOk: r.httpOk, ms: r.latencyMs, detail, ...resolved };
   }
-  return { url, ok: false, httpOk: false, ms: null, detail: r.error ?? '不可达', ...resolved };
+  return { url, ok: false, httpOk: false, ms: null, detail: r.error ?? tr('不可达'), ...resolved };
 }
 
 // ---------------------------------------------------------------------------

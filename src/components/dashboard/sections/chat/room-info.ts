@@ -1,3 +1,4 @@
+import type { DashboardTranslator } from '@/lib/dashboard-locale';
 import type { TeamResponse } from '@/lib/agentteams-api';
 
 export interface RoomInfo {
@@ -37,4 +38,14 @@ export interface RoomInfo {
   unreadHighlightCount?: number;
   /** Joined member count (drives the 群组/私聊 kind filter; >2 = group). */
   memberCount?: number;
+}
+
+/** Translate the built-in assistant name at display time without changing Matrix room names. */
+export function displayRoomName(room: RoomInfo, t: DashboardTranslator): string {
+  if (room.agentRole !== 'operations') return room.name;
+  if (room.name === 'AgentTeams助手') return t('AgentTeams助手');
+  const prefix = 'AgentTeams助手 · ';
+  return room.name.startsWith(prefix)
+    ? t('AgentTeams助手 · {name}', { name: room.name.slice(prefix.length) })
+    : room.name;
 }

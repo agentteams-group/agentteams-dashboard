@@ -14,6 +14,8 @@
 // `expires_at` is the server-resolved S0 deadline (`timeoutAt`), so overdue
 // highlighting uses the controller's clock rather than a local window.
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, HelpCircle } from 'lucide-react';
 import { getProjectAttention, type ProjectAttentionItem } from '@/lib/agentteams-projects-api';
@@ -33,10 +35,10 @@ const POLL_MS = 15_000;
 function formatRelativeTime(timestamp: number): string {
   const diff = Date.now() - timestamp;
   if (!Number.isFinite(timestamp)) return '';
-  if (diff < 60000) return `${Math.max(1, Math.floor(diff / 1000))}秒前`;
-  if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`;
-  if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`;
-  return `${Math.floor(diff / 86400000)}天前`;
+  if (diff < 60000) return tr('{1}秒前', { 1: String(Math.max(1, Math.floor(diff / 1000))) });
+  if (diff < 3600000) return tr('{1}分钟前', { 1: String(Math.floor(diff / 60000)) });
+  if (diff < 86400000) return tr('{1}小时前', { 1: String(Math.floor(diff / 3600000)) });
+  return tr('{1}天前', { 1: String(Math.floor(diff / 86400000)) });
 }
 
 function isOverdue(item: ProjectAttentionItem, now: number): boolean {
@@ -46,31 +48,32 @@ function isOverdue(item: ProjectAttentionItem, now: number): boolean {
 }
 
 function AttentionRow({ item, now }: { item: ProjectAttentionItem; now: number }) {
+  const { t: translate } = useDashboardLocale();
   const overdue = isOverdue(item, now);
   const pending = !item.resolved;
   const body = (
     <>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="truncate font-medium">
-          {item.kind || '提问'}
-          {item.attempt > 0 ? ` · 第 ${item.attempt} 次` : ''}
-          {item.options?.length ? ` · ${item.options.length} 个选项` : ''}
+          {item.kind || translate('提问')}
+          {item.attempt > 0 ? translate(' · 第 {1} 次', { 1: String(item.attempt) }) : ''}
+          {item.options?.length ? translate(' · {1} 个选项', { 1: String(item.options.length) }) : ''}
         </span>
         <span className="whitespace-nowrap text-xs text-muted-foreground">
           {formatRelativeTime(Date.parse(item.requested_at) || Date.now())}
         </span>
       </div>
       <div className="mt-0.5 truncate text-xs text-muted-foreground">
-        {item.question || '（无问题文本）'}
+        {item.question || translate('（无问题文本）')}
       </div>
       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
         <span className="truncate font-mono">{item.task_id}</span>
         {item.task_title && <span className="truncate">· {item.task_title}</span>}
-        {item.suggested && <span className="truncate">· 建议 {item.suggested}</span>}
+        {item.suggested && <span className="truncate">{translate('· 建议')} {item.suggested}</span>}
         {overdue && pending && (
-          <span className="text-red-600 dark:text-red-400">· 已超时</span>
+          <span className="text-red-600 dark:text-red-400">{translate('· 已超时')}</span>
         )}
-        {item.resolved && <span className="text-emerald-600 dark:text-emerald-400">· 已处理</span>}
+        {item.resolved && <span className="text-emerald-600 dark:text-emerald-400">{translate('· 已处理')}</span>}
       </div>
     </>
   );
@@ -103,6 +106,7 @@ export function ProjectAttentionPanel({
   teamId?: string;
   now: number;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<LoadState>({ kind: 'idle' });
 
@@ -128,7 +132,7 @@ export function ProjectAttentionPanel({
           if (isUnsupportedEndpointError(e)) {
             setState({ kind: 'not-deployed' });
           } else {
-            setState({ kind: 'error', message: loadErrorMessage(e, '待决策加载失败') });
+            setState({ kind: 'error', message: loadErrorMessage(e, tr('待决策加载失败')) });
           }
         })
         .finally(() => {
@@ -148,19 +152,19 @@ export function ProjectAttentionPanel({
   const overdue = unresolved.filter((it) => isOverdue(it, now));
   const count = unresolved.length;
 
-  let listBody: ReactNode = <span className="text-muted-foreground">加载中…</span>;
+  let listBody: ReactNode = <span className="text-muted-foreground">{translate('加载中…')}</span>;
   if (state.kind === 'error') {
     listBody = <span className="text-muted-foreground">{state.message}</span>;
   } else if (state.kind === 'not-deployed') {
     listBody = (
       <span className="text-muted-foreground">
-        待决策端点未部署——Controller 升级到含项目 attention 读端（上游 #1434）的版本后这里会聚合
+        {translate('待决策端点未部署——Controller 升级到含项目 attention 读端（上游 #1434）的版本后这里会聚合')}
       </span>
     );
   } else if (state.kind === 'ok' && items.length === 0) {
     listBody = (
       <span className="text-muted-foreground">
-        暂无待决策——Agent 发起审批/决策/升级请求后这里会聚合
+        {translate('暂无待决策——Agent 发起审批/决策/升级请求后这里会聚合')}
       </span>
     );
   } else if (state.kind === 'ok') {
@@ -190,7 +194,7 @@ export function ProjectAttentionPanel({
           <ChevronRight className="h-3.5 w-3.5" />
         )}
         <HelpCircle className="h-3.5 w-3.5" />
-        <span>待决策</span>
+        <span>{translate('待决策')}</span>
         {count > 0 ? (
           <span className="rounded-full bg-sky-500/15 px-1.5 text-xs text-sky-700 dark:text-sky-300">
             {count}
@@ -198,7 +202,7 @@ export function ProjectAttentionPanel({
         ) : null}
         {overdue.length > 0 ? (
           <span className="rounded-full bg-red-500/15 px-1.5 text-xs text-red-700 dark:text-red-300">
-            超时 {overdue.length}
+            {translate('超时')} {overdue.length}
           </span>
         ) : null}
       </button>

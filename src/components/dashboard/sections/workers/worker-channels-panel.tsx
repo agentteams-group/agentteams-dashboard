@@ -19,6 +19,8 @@
 // builtin 频道表单 = lib/channel-field-templates.ts（单一数据表+通用渲染器，字段集=pydantic 正源）。
 // 降级：Controller 无端点 / qwenpaw 无 channel router → 404 → 占位横幅（版本门双源）。
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -84,6 +86,7 @@ const base = (workerName: string) => `/api/agentteams/workers/${encodeURICompone
 const QR_CHANNELS = new Set(['wechat', 'wecom', 'dingtalk', 'feishu', 'qq']);
 
 export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
+  const { t: translate } = useDashboardLocale();
   const [state, setState] = useState<LoadState>('loading');
   const [loadError, setLoadError] = useState('');
   const [channels, setChannels] = useState<ChannelsMap>({});
@@ -159,7 +162,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
       void loadHealth(map);
     } catch (err) {
       setState('error');
-      setLoadError(err instanceof Error ? err.message : '加载失败');
+      setLoadError(err instanceof Error ? err.message : tr('加载失败'));
     }
   }, [workerName, loadHealth]);
 
@@ -221,7 +224,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
           } catch {
             // non-JSON
           }
-          setSaveMsg({ kind: 'err', text: `保存失败：${detail}` });
+          setSaveMsg({ kind: 'err', text: tr('保存失败：{1}', { 1: String(detail) }) });
           return;
         }
         const persisted = res.headers.get('x-agentteams-minio-persisted') ?? 'skipped';
@@ -235,19 +238,19 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
             const mismatch = Object.keys(payload).filter(
               (f) => String(payload[f] ?? '') !== String(got[f] ?? ''),
             );
-            readbackNote = mismatch.length > 0 ? `读回不一致（${mismatch.join(', ')}），请手动核对` : '读回验证通过';
+            readbackNote = mismatch.length > 0 ? tr('读回不一致（{1}），请手动核对', { 1: String(mismatch.join(', ')) }) : tr('读回验证通过');
           }
         } catch {
-          readbackNote = '读回验证不可用';
+          readbackNote = tr('读回验证不可用');
         }
         const persistNote =
-          persisted === 'true' ? 'MinIO 基线已收敛' : persisted === 'false' ? 'MinIO 基线未收敛（参考值，非写失败）' : 'MinIO 读回跳过';
-        setSaveMsg({ kind: 'ok', text: `已保存 · ${readbackNote} · ${persistNote}` });
+          persisted === 'true' ? tr('MinIO 基线已收敛') : persisted === 'false' ? tr('MinIO 基线未收敛（参考值，非写失败）') : tr('MinIO 读回跳过');
+        setSaveMsg({ kind: 'ok', text: tr('已保存 · {1} · {2}', { 1: String(readbackNote), 2: String(persistNote) }) });
         setChannels((prev) => ({ ...prev, [editing]: { ...prev[editing], ...payload } }));
         setEditing(null);
         void loadHealth({ ...channelsRef.current, [editing]: { ...channelsRef.current[editing], ...payload } });
       } catch (err) {
-        setSaveMsg({ kind: 'err', text: err instanceof Error ? err.message : '保存失败' });
+        setSaveMsg({ kind: 'err', text: err instanceof Error ? err.message : tr('保存失败') });
       } finally {
         setSaving(false);
       }
@@ -302,14 +305,14 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
       try {
         const res = await fetch(`${base(workerName)}/${encodeURIComponent(ch)}/restart`, { method: 'POST' });
         if (!res.ok) {
-          setRestartMsg({ kind: 'err', text: `restart 失败：HTTP ${res.status}` });
+          setRestartMsg({ kind: 'err', text: tr('restart 失败：HTTP {1}', { 1: String(res.status) }) });
           return;
         }
         const body = (await res.json().catch(() => null)) as { status?: string; detail?: string } | null;
-        setRestartMsg({ kind: 'ok', text: `已重启频道（${body?.status ?? 'restarted'}）` });
+        setRestartMsg({ kind: 'ok', text: tr('已重启频道（{1}）', { 1: String(body?.status ?? 'restarted') }) });
         void loadHealth(channelsRef.current);
       } catch (err) {
-        setRestartMsg({ kind: 'err', text: err instanceof Error ? err.message : 'restart 失败' });
+        setRestartMsg({ kind: 'err', text: err instanceof Error ? err.message : tr('restart 失败') });
       }
     },
     [loadHealth, workerName],
@@ -323,11 +326,11 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     try {
       const res = await fetch(`${base(workerName)}/${encodeURIComponent(ch)}/qrcode`, { cache: 'no-store' });
       if (res.status === 404) {
-        setQrError('该频道不支持二维码登录（或 qwenpaw 版本无此路由）');
+        setQrError(tr('该频道不支持二维码登录（或 qwenpaw 版本无此路由）'));
         return;
       }
       if (!res.ok) {
-        setQrError(`二维码获取失败：HTTP ${res.status}`);
+        setQrError(tr('二维码获取失败：HTTP {1}', { 1: String(res.status) }));
         return;
       }
       const body = (await res.json()) as { qrcode_img: string; poll_token: string };
@@ -347,7 +350,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
         }
       }, 2000);
     } catch (err) {
-      setQrError(err instanceof Error ? err.message : '二维码获取失败');
+      setQrError(err instanceof Error ? err.message : tr('二维码获取失败'));
     }
   }, [stopPoll, workerName]);
 
@@ -363,14 +366,14 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
         body: JSON.stringify(merged),
       });
       if (!res.ok) {
-        setQrError(`凭证回写失败：HTTP ${res.status}`);
+        setQrError(tr('凭证回写失败：HTTP {1}', { 1: String(res.status) }));
         return;
       }
       setChannels((prev) => ({ ...prev, [qr.channel]: merged }));
       setQr(null);
-      setSaveMsg({ kind: 'ok', text: '扫码凭证已回写并热加载' });
+      setSaveMsg({ kind: 'ok', text: tr('扫码凭证已回写并热加载') });
     } catch (err) {
-      setQrError(err instanceof Error ? err.message : '凭证回写失败');
+      setQrError(err instanceof Error ? err.message : tr('凭证回写失败'));
     }
   }, [qr, workerName]);
 
@@ -379,7 +382,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     return (
       <div className="flex items-center gap-2 pt-2 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        频道配置加载中…
+        {translate('频道配置加载中…')}
       </div>
     );
   }
@@ -388,7 +391,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     return (
       <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
         <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span>当前 Controller 未提供频道端点，或该 Worker 的 QwenPaw 版本过旧（无 channel 路由）。升级 AgentTeams / Worker 运行时后自动生效。</span>
+        <span>{translate('当前 Controller 未提供频道端点，或该 Worker 的 QwenPaw 版本过旧（无 channel 路由）。升级 AgentTeams / Worker 运行时后自动生效。')}</span>
       </div>
     );
   }
@@ -397,10 +400,10 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
     return (
       <div className="flex items-center gap-2 rounded-md border border-red-300 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
         <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="flex-1">加载失败：{loadError}</span>
+        <span className="flex-1">{translate('加载失败：')}{loadError}</span>
         <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void load()}>
           <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-          重试
+          {translate('重试')}
         </Button>
       </div>
     );
@@ -412,7 +415,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
 
   return (
     <div className="space-y-2 pt-2">
-      <p className="text-muted-foreground">频道接入（#1219）</p>
+      <p className="text-muted-foreground">{translate('频道接入（#1219）')}</p>
 
       <div className="space-y-1">
         {ordered.map((ch) => {
@@ -448,7 +451,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
                       onClick={() => void handleQrcode(ch)}
                     >
                       <QrCode className="mr-1 h-3 w-3" aria-hidden="true" />
-                      扫码
+                      {translate('扫码')}
                     </Button>
                   )}
                   <Button
@@ -458,7 +461,7 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
                     onClick={() => void handleRestart(ch)}
                   >
                     <RotateCw className="mr-1 h-3 w-3" aria-hidden="true" />
-                    重启
+                    {translate('重启')}
                   </Button>
                 </div>
               </div>
@@ -477,18 +480,18 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
                   {conflictPrompt && conflictPrompt.channel === ch && (
                     <div className="space-y-1.5 rounded-md border border-red-300 bg-red-50 p-2 dark:border-red-800 dark:bg-red-950/40">
                       <p className="text-xs text-red-700 dark:text-red-300">
-                        Bot 冲突：
+                        {translate('Bot 冲突：')}
                         {conflictPrompt.agents
                           .map((a) => (a.agent_name && a.agent_name !== a.agent_id ? `${a.agent_name} (${a.agent_id})` : a.agent_id))
                           .join('、')}
-                        正在使用相同的 Bot 凭据，保存后对方将被挤下线。
+                        {translate('正在使用相同的 Bot 凭据，保存后对方将被挤下线。')}
                       </p>
                       <div className="flex items-center gap-2">
                         <Button variant="destructive" size="sm" className="h-7 text-xs" onClick={confirmConflictSave}>
-                          仍要保存
+                          {translate('仍要保存')}
                         </Button>
                         <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setConflictPrompt(null)}>
-                          取消
+                          {translate('取消')}
                         </Button>
                       </div>
                     </div>
@@ -496,10 +499,10 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
                   <div className="flex items-center gap-2">
                     <Button size="sm" className="h-7 text-xs" disabled={saving} onClick={() => void handleSave()}>
                       {saving ? <Loader2 className="mr-1 h-3 w-3 animate-spin" aria-hidden="true" /> : <Check className="mr-1 h-3 w-3" aria-hidden="true" />}
-                      保存（热加载免重启）
+                      {translate('保存（热加载免重启）')}
                     </Button>
                     <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setEditing(null)}>
-                      取消
+                      {translate('取消')}
                     </Button>
                   </div>
                 </div>
@@ -509,18 +512,18 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
                 <div className="space-y-1 border-t border-border/60 p-2">
                   <img
                     src={`data:image/png;base64,${qr.img}`}
-                    alt={`扫码登录 ${ch}`}
+                    alt={translate('扫码登录 {1}', { 1: String(ch) })}
                     className="h-40 w-40"
                   />
                   <p className="text-xs text-muted-foreground">
-                    {qr.status === 'waiting' && '等待扫码…'}
-                    {qr.status === 'success' && '扫码成功，可回写凭证。'}
-                    {qr.status === 'fail' && '扫码失败，请重试。'}
-                    {qr.status === 'expired' && '二维码已过期，请重新获取。'}
+                    {qr.status === 'waiting' && translate('等待扫码…')}
+                    {qr.status === 'success' && translate('扫码成功，可回写凭证。')}
+                    {qr.status === 'fail' && translate('扫码失败，请重试。')}
+                    {qr.status === 'expired' && translate('二维码已过期，请重新获取。')}
                   </p>
                   {qr.status === 'success' && (
                     <Button size="sm" className="h-7 text-xs" onClick={() => void writeBackCredentials()}>
-                      回写凭证
+                      {translate('回写凭证')}
                     </Button>
                   )}
                 </div>
@@ -539,7 +542,8 @@ export function WorkerChannelsPanel({ workerName }: { workerName: string }) {
 }
 
 function HealthDot({ info, enabled }: { info?: HealthInfo; enabled: boolean }) {
-  if (!enabled) return <span className="text-xs text-muted-foreground">未启用</span>;
+  const { t: translate } = useDashboardLocale();
+  if (!enabled) return <span className="text-xs text-muted-foreground">{translate('未启用')}</span>;
   const cls =
     info?.status === 'healthy'
       ? 'bg-emerald-500'
@@ -550,7 +554,7 @@ function HealthDot({ info, enabled }: { info?: HealthInfo; enabled: boolean }) {
           : 'bg-amber-400';
   return (
     <span
-      title={info?.detail || info?.status || '健康检查中…'}
+      title={info?.detail || info?.status || translate('健康检查中…')}
       className={`inline-block h-2 w-2 rounded-full ${cls}`}
       aria-label={info?.status || 'checking'}
     />
@@ -579,6 +583,7 @@ function FieldControl({
   value: unknown;
   onChange: (_v: unknown) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   if (field.type === 'switch') {
     return (
       <input
@@ -596,7 +601,7 @@ function FieldControl({
         value={String(value ?? '')}
         onChange={(e) => onChange(e.target.value)}
       >
-        <option value="">（空）</option>
+        <option value="">{translate('（空）')}</option>
         {(field.options ?? []).map((o) => (
           <option key={o} value={o}>
             {o}
@@ -611,7 +616,7 @@ function FieldControl({
         type="text"
         className="h-8 text-xs"
         value={Array.isArray(value) ? value.map((v) => String(v)).join(', ') : String(value ?? '')}
-        placeholder={localize(field.placeholder) || '逗号分隔，如：@alice:example.org, @bob:example.org'}
+        placeholder={localize(field.placeholder) || translate('逗号分隔，如：@alice:example.org, @bob:example.org')}
         onChange={(e) => {
           const t = e.target.value;
           onChange(t.trim() === '' ? [] : t.split(',').map((s) => s.trim()).filter(Boolean));
@@ -628,7 +633,7 @@ function FieldControl({
       <textarea
         className="h-20 w-full rounded-md border bg-transparent px-2 py-1 font-mono text-xs"
         value={text}
-        placeholder='JSON 对象，如：{"!room:example.org": {"require_mention": true}}'
+        placeholder={translate('JSON 对象，如：{"!room:example.org": {"require_mention": true}}')}
         onChange={(e) => {
           const t = e.target.value.trim();
           if (t === '') {

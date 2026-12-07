@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -44,6 +46,7 @@ function fmtTime(ms: number): string {
 
 /** 检查点只读卡：GET /workers/{name}/checkpoints/{status,graph}。 */
 export function WorkerCheckpointsCard({ workerName }: { workerName: string }) {
+  const { t: translate } = useDashboardLocale();
   const [state, setState] = useState<State>({ kind: 'loading' });
 
   const load = useCallback(async () => {
@@ -79,7 +82,7 @@ export function WorkerCheckpointsCard({ workerName }: { workerName: string }) {
         },
       });
     } catch (err) {
-      setState({ kind: 'error', message: err instanceof Error ? err.message : '网络错误' });
+      setState({ kind: 'error', message: err instanceof Error ? err.message : tr('网络错误') });
     }
   }, [workerName]);
 
@@ -92,7 +95,7 @@ export function WorkerCheckpointsCard({ workerName }: { workerName: string }) {
     return (
       <div className="flex items-center gap-2 p-2.5 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        检查点加载中…
+        {translate('检查点加载中…')}
       </div>
     );
   }
@@ -100,7 +103,7 @@ export function WorkerCheckpointsCard({ workerName }: { workerName: string }) {
   if (state.kind === 'unsupported') {
     return (
       <p className="rounded-lg border border-dashed p-2.5 text-xs text-muted-foreground">
-        该 Controller 不支持检查点读取（需 QwenPaw ≥ 2.1）。
+        {translate('该 Controller 不支持检查点读取（需 QwenPaw ≥ 2.1）。')}
       </p>
     );
   }
@@ -108,7 +111,7 @@ export function WorkerCheckpointsCard({ workerName }: { workerName: string }) {
   if (state.kind === 'unavailable') {
     return (
       <p className="rounded-lg border border-dashed p-2.5 text-xs text-muted-foreground">
-        检查点暂不可用（Worker 未运行或运行时不支持）。
+        {translate('检查点暂不可用（Worker 未运行或运行时不支持）。')}
       </p>
     );
   }
@@ -117,10 +120,10 @@ export function WorkerCheckpointsCard({ workerName }: { workerName: string }) {
     return (
       <div className="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
         <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="flex-1">检查点读取失败：{state.message}</span>
+        <span className="flex-1">{translate('检查点读取失败：')}{state.message}</span>
         <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void load()}>
           <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-          重试
+          {translate('重试')}
         </Button>
       </div>
     );
@@ -130,7 +133,7 @@ export function WorkerCheckpointsCard({ workerName }: { workerName: string }) {
   if (graph.nodes.length === 0) {
     return (
       <p className="rounded-lg border border-dashed p-2.5 text-xs text-muted-foreground">
-        暂无检查点{status.auto_enabled ? '（自动快照已开启，执行一轮后出现）' : '（自动快照未开启）'}。
+        {translate('暂无检查点')}{status.auto_enabled ? translate('（自动快照已开启，执行一轮后出现）') : translate('（自动快照未开启）')}。
       </p>
     );
   }
@@ -138,12 +141,12 @@ export function WorkerCheckpointsCard({ workerName }: { workerName: string }) {
   return (
     <div className="space-y-2 text-xs">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline" className="text-xs">共 {graph.summary.total}</Badge>
-        <Badge variant="outline" className="text-xs">自动 {graph.summary.auto}</Badge>
-        <Badge variant="outline" className="text-xs">快照 {graph.summary.snapshots}</Badge>
+        <Badge variant="outline" className="text-xs">{translate('共')} {graph.summary.total}</Badge>
+        <Badge variant="outline" className="text-xs">{translate('自动')} {graph.summary.auto}</Badge>
+        <Badge variant="outline" className="text-xs">{translate('快照')} {graph.summary.snapshots}</Badge>
         <span className="text-muted-foreground">
-          {status.auto_enabled ? '自动快照已开启' : '自动快照未开启'}
-          {graph.truncated ? ' · 已截断' : ''}
+          {status.auto_enabled ? translate('自动快照已开启') : translate('自动快照未开启')}
+          {graph.truncated ? translate(' · 已截断') : ''}
         </span>
       </div>
       <ul className="space-y-1">

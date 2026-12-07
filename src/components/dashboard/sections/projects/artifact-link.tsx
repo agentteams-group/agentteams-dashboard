@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { FolderKanban, CircleAlert, Code2, Download, Eye, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -49,6 +51,7 @@ function SourceView({
   anchorLine: number | null;
   onAnchor: (_line: number | null) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed">
       {text.split('\n').map((lineText, i) => {
@@ -59,7 +62,7 @@ function SourceView({
             key={lineNo}
             className={`flex ${anchored ? 'bg-sky-500/15' : 'hover:bg-accent/40'} rounded cursor-pointer`}
             onClick={() => onAnchor(anchored ? null : lineNo)}
-            title={`点击${anchored ? '取消' : '锚定'} L${lineNo} 评论`}
+            title={translate('点击{1} L{2} 评论', { 1: String(anchored ? '取消' : '锚定'), 2: String(lineNo) })}
           >
             <span className="w-8 shrink-0 select-none text-right pr-2 text-muted-foreground/60">
               {lineNo}
@@ -85,6 +88,7 @@ export function ArtifactLink({
   /** 责任 Agent（F6.3 批量派单默认指派对象）。 */
   assignee?: string;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [downloading, setDownloading] = useState(false);
   const [preview, setPreview] = useState<ArtifactPreviewState | null>(null);
   const [anchorLine, setAnchorLine] = useState<number | null>(null);
@@ -134,7 +138,7 @@ export function ArtifactLink({
           ctype.includes('text/html') || ['html', 'htm'].includes(artifactExt(label));
         setPreview({ status: 'ready', text, isHtml });
       } catch (err) {
-        setPreview({ status: 'error', error: err instanceof Error ? err.message : '预览失败' });
+        setPreview({ status: 'error', error: err instanceof Error ? err.message : tr('预览失败') });
       }
     })();
   };
@@ -169,7 +173,7 @@ export function ArtifactLink({
         } catch {
           // non-JSON error body; keep the status
         }
-        toast.error('产物下载失败', { description: detail });
+        toast.error(translate('产物下载失败'), { description: detail });
         return;
       }
       const blob = await res.blob();
@@ -182,7 +186,7 @@ export function ArtifactLink({
       a.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
-      toast.error('产物下载失败', {
+      toast.error(translate('产物下载失败'), {
         description: err instanceof Error ? err.message : String(err),
       });
     } finally {
@@ -198,7 +202,7 @@ export function ArtifactLink({
           type="button"
           onClick={openPreview}
           className="inline-flex items-center gap-1 px-1.5 py-0.5 text-xs hover:bg-amber-500/15"
-          title={`预览：${href}`}
+          title={translate('预览：{1}', { 1: String(href) })}
         >
           <FolderKanban className="h-3 w-3" />
           {label}
@@ -208,7 +212,7 @@ export function ArtifactLink({
           onClick={() => void handleDownload()}
           disabled={downloading}
           className="inline-flex h-[22px] w-5 items-center justify-center border-l border-amber-500/30 hover:bg-amber-500/15 disabled:opacity-50"
-          title={`下载：${label}`}
+          title={translate('下载：{1}', { 1: String(label) })}
         >
           {downloading ? (
             <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
@@ -224,7 +228,7 @@ export function ArtifactLink({
           ? 'inset-y-0 left-auto right-0 top-0 flex h-dvh w-[min(52rem,100vw)] max-w-none translate-x-0 translate-y-0 flex-col rounded-none overflow-y-auto sm:max-w-none'
           : 'sm:max-w-5xl max-w-[95vw] max-h-[90vh] overflow-y-auto'}>
           <DialogHeader>
-            <DialogTitle className="truncate">{label} — 预览</DialogTitle>
+            <DialogTitle className="truncate">{label} {translate('— 预览')}</DialogTitle>
             <DialogDescription className="truncate font-mono">{href}</DialogDescription>
           </DialogHeader>
           {preview?.status === 'document' && (
@@ -238,19 +242,19 @@ export function ArtifactLink({
               {preview.status === 'loading' && (
                 <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  加载中…
+                  {translate('加载中…')}
                 </div>
               )}
               {preview.status === 'error' && (
                 <p className="flex items-center gap-2 text-xs text-red-600 dark:text-red-400">
                   <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  预览失败：{preview.error}
+                  {translate('预览失败：')}{preview.error}
                 </p>
               )}
               {preview.status === 'binary' && (
                 <p className="flex items-center gap-2 text-xs text-muted-foreground">
                   <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {`二进制或超过 ${previewMaxBytesLabel()} 的文件不支持内联预览，请用「下载」。`}
+                  {translate('二进制或超过 {1} 的文件不支持内联预览，请用「下载」。', { 1: String(previewMaxBytesLabel()) })}
                 </p>
               )}
               {preview.status === 'ready' &&
@@ -262,7 +266,7 @@ export function ArtifactLink({
                         alt={label}
                         onClick={handleImageAnchor}
                         className="max-w-full max-h-[60vh] rounded-md object-contain cursor-crosshair"
-                        title="点击图片任意位置锚定坐标评论（再点同一处取消）"
+                        title={translate('点击图片任意位置锚定坐标评论（再点同一处取消）')}
                       />
                       {anchorCoordinate && (
                         <span
@@ -278,8 +282,8 @@ export function ArtifactLink({
                     {roomId && (
                       <p className="text-xs text-muted-foreground">
                         {anchorCoordinate
-                          ? `已锚定 (${Math.round(anchorCoordinate.x * 100)}%, ${Math.round(anchorCoordinate.y * 100)}%)，再点同一处取消`
-                          : '点击图片任意位置锚定坐标评论'}
+                          ? translate('已锚定 ({1}%, {2}%)，再点同一处取消', { 1: String(Math.round(anchorCoordinate.x * 100)), 2: String(Math.round(anchorCoordinate.y * 100)) })
+                          : translate('点击图片任意位置锚定坐标评论')}
                       </p>
                     )}
                   </div>
@@ -298,7 +302,7 @@ export function ArtifactLink({
                         ) : (
                           <Download className="h-3.5 w-3.5" aria-hidden="true" />
                         )}
-                        下载
+                        {translate('下载')}
                       </Button>
                       <Button
                         variant="ghost"
@@ -311,7 +315,7 @@ export function ArtifactLink({
                         ) : (
                           <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
                         )}
-                        {showSource ? '预览' : '源码'}
+                        {showSource ? translate('预览') : translate('源码')}
                       </Button>
                     </div>
                     {showSource ? (
@@ -323,7 +327,7 @@ export function ArtifactLink({
                     ) : (
                       <HtmlPreview
                         html={preview.text ?? ''}
-                        title={`${label} 预览`}
+                        title={translate('{1} 预览', { 1: String(label) })}
                         baseHref={href}
                       />
                     )}
@@ -361,7 +365,7 @@ export function ArtifactLink({
               ) : (
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              下载
+              {translate('下载')}
             </Button>
           </DialogFooter>
         </DialogContent>

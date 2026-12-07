@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Inbox, MessageSquare, Search } from 'lucide-react';
 import { useSectionStore } from '@/lib/section-store';
 import { usePendingTally } from '@/hooks/use-pending-tally';
@@ -83,6 +84,7 @@ function BarButton({ label, Icon, active, count, onClick }: BarButtonProps) {
 }
 
 export function MobileQuickBar({ onSearch }: MobileQuickBarProps) {
+  const { t } = useDashboardLocale();
   const activeSection = useSectionStore((s) => s.activeSection);
   const pendingCount = usePendingTally().total;
 
@@ -93,7 +95,7 @@ export function MobileQuickBar({ onSearch }: MobileQuickBarProps) {
 
   return (
     <nav
-      aria-label="快捷导航"
+      aria-label={t('快捷导航')}
       /*
         z-30 而不是 z-50：抽屉导航（mobile-sidebar）的遮罩是 z-40、面板是 z-50，
         抽屉打开时底部栏要一起被压暗并让点击落到遮罩上，不能浮在遮罩之上。
@@ -103,7 +105,7 @@ export function MobileQuickBar({ onSearch }: MobileQuickBarProps) {
       <ul className="flex items-stretch">
         <li className="flex-1">
           <BarButton
-            label="待处理"
+            label={t('待处理')}
             Icon={Inbox}
             active={false}
             count={pendingCount}
@@ -112,14 +114,14 @@ export function MobileQuickBar({ onSearch }: MobileQuickBarProps) {
         </li>
         <li className="flex-1">
           <BarButton
-            label="助手"
+            label={t('助手')}
             Icon={MessageSquare}
             active={activeSection === 'chat'}
             onClick={() => goTo('chat')}
           />
         </li>
         <li className="flex-1">
-          <BarButton label="搜索" Icon={Search} active={false} onClick={onSearch} />
+          <BarButton label={t('搜索')} Icon={Search} active={false} onClick={onSearch} />
         </li>
       </ul>
     </nav>

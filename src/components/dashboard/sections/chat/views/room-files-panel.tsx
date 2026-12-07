@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -72,7 +74,7 @@ function extractFilesFromMessages(
     })
     .map((m) => ({
       eventId: m.event_id,
-      filename: (m.content?.body as string) || m.content?.url?.split('/').pop() || '文件',
+      filename: (m.content?.body as string) || m.content?.url?.split('/').pop() || tr('文件'),
       mimetype: m.content?.info?.mimetype || 'application/octet-stream',
       size: m.content?.info?.size || 0,
       timestamp: m.origin_server_ts,
@@ -100,7 +102,7 @@ async function fetchRoomFiles(homeserver: string, roomId: string): Promise<RoomF
     `/api/matrix/rooms/${encodeURIComponent(roomId)}/messages?dir=b&limit=200`,
     { method: 'GET' },
   );
-  if (!res.ok) throw new Error(`获取房间消息失败: ${res.status}`);
+  if (!res.ok) throw new Error(tr('获取房间消息失败: {1}', { 1: String(res.status) }));
   const data = await res.json() as RoomFilesQueryResult;
   const files = extractFilesFromMessages(homeserver, data.chunk);
   const totalSize = files.reduce((sum, f) => sum + f.size, 0);
@@ -108,6 +110,7 @@ async function fetchRoomFiles(homeserver: string, roomId: string): Promise<RoomF
 }
 
 export function RoomFilesPanel({ roomId }: { roomId: string }) {
+  const { t: translate } = useDashboardLocale();
   const homeserver = useMatrixStore((s) => s.homeserver);
   const accessToken = useMatrixStore((s) => s.accessToken);
   const [selectedFile, setSelectedFile] = useState<RoomFile | null>(null);
@@ -134,7 +137,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
       form.append('file', file);
       const url = `/api/matrix/rooms/${encodeURIComponent(roomId)}/upload`;
       const res = await matrixProxyFetch(url, { method: 'POST', body: form });
-      if (!res.ok) throw new Error(`上传失败: ${res.status}`);
+      if (!res.ok) throw new Error(tr('上传失败: {1}', { 1: String(res.status) }));
       return res.json();
     },
     onSuccess: () => {
@@ -167,7 +170,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
         <CardContent className="flex items-center justify-center py-12">
           <div className="text-center text-muted-foreground">
             <Folder className="h-12 w-12 mx-auto mb-2 opacity-50" />
-            <p className="text-sm">请输入房间 ID</p>
+            <p className="text-sm">{translate('请输入房间 ID')}</p>
           </div>
         </CardContent>
       </Card>
@@ -180,15 +183,15 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
       <div className="flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <Folder className="h-4 w-4 text-emerald-500 shrink-0" />
-          <span className="font-semibold text-xs truncate">房间文件</span>
+          <span className="font-semibold text-xs truncate">{translate('房间文件')}</span>
           <Badge variant="secondary" className="text-xs shrink-0">
-            {safeFiles.length} 个文件
+            {safeFiles.length} {translate('个文件')}
           </Badge>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           {lastSyncTime && (
             <span className="text-xs text-muted-foreground hidden sm:inline">
-              同步于 {lastSyncTime.toLocaleTimeString('zh-CN')}
+              {translate('同步于')} {lastSyncTime.toLocaleTimeString('zh-CN')}
             </span>
           )}
           <input
@@ -203,7 +206,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
             className="h-7 w-7"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploadMutation.isPending}
-            title="上传文件"
+            title={translate('上传文件')}
           >
             <Upload className="h-3.5 w-3.5" />
           </Button>
@@ -225,7 +228,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
           <CardHeader className="py-2 px-3 shrink-0">
             <CardTitle className="text-sm flex items-center gap-2">
               <Folder className="h-4 w-4" />
-              文件列表
+              {translate('文件列表')}
             </CardTitle>
           </CardHeader>
           <CardContent className="flex-1 min-h-0 p-0 overflow-hidden">
@@ -239,13 +242,13 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
               ) : error ? (
                 <div className="p-4 text-center text-sm text-red-500 flex items-center justify-center gap-2">
                   <AlertCircle className="h-4 w-4" />
-                  加载失败
+                  {translate('加载失败')}
                 </div>
               ) : safeFiles.length === 0 ? (
                 <div className="p-6 text-center text-sm text-muted-foreground">
                   <Folder className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p>该房间暂无文件</p>
-                  <p className="mt-1 text-xs">点击上传按钮添加文件</p>
+                  <p>{translate('该房间暂无文件')}</p>
+                  <p className="mt-1 text-xs">{translate('点击上传按钮添加文件')}</p>
                 </div>
               ) : (
                 <div className="py-1">
@@ -273,7 +276,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
                           href={file.downloadUrl}
                           download
                           className="shrink-0 opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-background text-muted-foreground hover:text-foreground transition-all"
-                          title="下载文件"
+                          title={translate('下载文件')}
                           onClick={(e) => e.stopPropagation()}
                         >
                           <Download className="h-3.5 w-3.5" />
@@ -292,7 +295,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
           <CardHeader className="py-2 px-3 shrink-0">
             <CardTitle className="text-sm flex items-center gap-2">
               <FileText className="h-4 w-4" />
-              {selectedFile ? selectedFile.filename : '预览'}
+              {selectedFile ? selectedFile.filename : translate('预览')}
             </CardTitle>
           </CardHeader>
           <CardContent className="flex-1 min-h-0 p-0 overflow-hidden">
@@ -302,7 +305,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
               <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
                 <div className="text-center">
                   <FileIcon className="h-12 w-12 mx-auto mb-2 opacity-30" />
-                  <p>选择文件查看预览</p>
+                  <p>{translate('选择文件查看预览')}</p>
                 </div>
               </div>
             )}
@@ -314,6 +317,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
 }
 
 function FilePreview({ file, expanded, onExpandChange }: { file: RoomFile; expanded: boolean; onExpandChange: (_v: boolean) => void }) {
+  const { t: translate } = useDashboardLocale();
   const ext = file.filename.split('.').pop()?.toLowerCase();
   const isImage = ['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext || '');
 
@@ -332,7 +336,7 @@ function FilePreview({ file, expanded, onExpandChange }: { file: RoomFile; expan
           onClick={() => onExpandChange(!expanded)}
         >
           {expanded ? <Minimize2 className="h-3 w-3 mr-1" /> : <Maximize2 className="h-3 w-3 mr-1" />}
-          {expanded ? '缩小' : '放大'}
+          {expanded ? translate('缩小') : translate('放大')}
         </Button>
       </div>
     );
@@ -347,7 +351,7 @@ function FilePreview({ file, expanded, onExpandChange }: { file: RoomFile; expan
           className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm hover:bg-primary/90"
         >
           <FileText className="h-4 w-4" />
-          下载文件
+          {translate('下载文件')}
         </a>
       </div>
     );
@@ -356,7 +360,7 @@ function FilePreview({ file, expanded, onExpandChange }: { file: RoomFile; expan
   return (
     <div className="p-4 text-sm text-muted-foreground text-center">
       <FileIcon className="h-12 w-12 mx-auto mb-2 opacity-30" />
-      <p>无法预览此文件类型</p>
+      <p>{translate('无法预览此文件类型')}</p>
     </div>
   );
 }

@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bot,
@@ -60,6 +62,7 @@ import { DiagnosisReport } from './diagnosis-report';
 
 export function createDiagnosticsPage(api: DashboardPluginApi) {
   return function DiagnosticsPage() {
+  const { t: translate } = useDashboardLocale();
     const [cluster, setCluster] = useState<ClusterStatusSnapshot | null>(null);
     const [version, setVersion] = useState<VersionSnapshot | null>(null);
     const [workers, setWorkers] = useState<WorkerResponse[]>([]);
@@ -124,7 +127,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
         setHumans(Array.isArray(rawHumans) ? (rawHumans as HumanResponse[]) : []);
         setInfra(isObject(rawInfra) ? (rawInfra as InfrastructureInfo) : null);
       } catch (err) {
-        setFetchError(err instanceof Error ? err.message : '加载失败');
+        setFetchError(err instanceof Error ? err.message : tr('加载失败'));
       } finally {
         setLoading(false);
       }
@@ -142,24 +145,24 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
       // 1. Deployment mode
       result.push({
         id: 'deployment-mode',
-        label: '部署模式',
+        label: tr('部署模式'),
         severity: cluster ? 'ok' : 'warn',
         detail: cluster
           ? `${cluster.kubeMode ? 'Kubernetes (incluster)' : 'Embedded (standalone)'}`
-          : '尚未获取到集群状态',
+          : tr('尚未获取到集群状态'),
       });
 
       // 2. Controller / Dashboard version
-      const ctrlVer = version?.controller ?? '未知';
-      const dashVer = version?.dashboard ?? '未知';
+      const ctrlVer = version?.controller ?? tr('未知');
+      const dashVer = version?.dashboard ?? tr('未知');
       const verOk = version?.controller && version?.dashboard;
       result.push({
         id: 'version-consistency',
-        label: '版本信息',
+        label: tr('版本信息'),
         severity: verOk ? 'ok' : 'warn',
         detail: verOk
           ? `Controller ${ctrlVer} · Dashboard ${dashVer}`
-          : `Controller ${ctrlVer} · Dashboard ${dashVer}（无法读取完整版本）`,
+          : tr('Controller {1} · Dashboard {2}（无法读取完整版本）', { 1: String(ctrlVer), 2: String(dashVer) }),
       });
 
       // 3. Workers — rich analysis
@@ -174,7 +177,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
         id: 'workers',
         label: 'Workers',
         severity: failedW > 0 ? 'error' : pendingW > 0 && totalW > 0 ? 'warn' : 'ok',
-        detail: `${runningW}/${totalW} 运行中${failedW > 0 ? ` · ${failedW} Failed` : ''}${pendingW > 0 ? ` · ${pendingW} Pending` : ''}${updatingW > 0 ? ` · ${updatingW} Updating` : ''}${sleepingW > 0 ? ` · ${sleepingW} Sleeping` : ''}${workerMsgs ? ' · ' + workerMsgs : ''}`,
+        detail: tr('{1}/{2} 运行中{3}{4}{5}{6}{7}', { 1: String(runningW), 2: String(totalW), 3: String(failedW > 0 ? ` · ${failedW} Failed` : ''), 4: String(pendingW > 0 ? ` · ${pendingW} Pending` : ''), 5: String(updatingW > 0 ? ` · ${updatingW} Updating` : ''), 6: String(sleepingW > 0 ? ` · ${sleepingW} Sleeping` : ''), 7: String(workerMsgs ? ' · ' + workerMsgs : '') }),
       });
 
       // 4. Teams — rich analysis
@@ -185,9 +188,9 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
       const workerMismatch = teams.filter((t) => t.totalWorkers > 0 && t.readyWorkers < t.totalWorkers).length;
       result.push({
         id: 'teams',
-        label: '团队',
+        label: tr('团队'),
         severity: failedT > 0 ? 'error' : degradedT > 0 || workerMismatch > 0 ? 'warn' : 'ok',
-        detail: `${activeT}/${totalT} 活跃${degradedT > 0 ? ` · ${degradedT} Degraded` : ''}${failedT > 0 ? ` · ${failedT} Failed` : ''}${workerMismatch > 0 ? ` · ${workerMismatch}  Workers不足` : ''}`,
+        detail: tr('{1}/{2} 活跃{3}{4}{5}', { 1: String(activeT), 2: String(totalT), 3: String(degradedT > 0 ? ` · ${degradedT} Degraded` : ''), 4: String(failedT > 0 ? ` · ${failedT} Failed` : ''), 5: String(workerMismatch > 0 ? tr(' · {1}  Workers不足', { 1: String(workerMismatch) }) : '') }),
       });
 
       // 5. Humans
@@ -198,7 +201,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
         id: 'humans',
         label: 'Humans',
         severity: failedH > 0 ? 'error' : totalH > 0 && activeH === 0 ? 'warn' : 'ok',
-        detail: `${activeH}/${totalH} 活跃${failedH > 0 ? ` · ${failedH} Failed` : ''}`,
+        detail: tr('{1}/{2} 活跃{3}', { 1: String(activeH), 2: String(totalH), 3: String(failedH > 0 ? ` · ${failedH} Failed` : '') }),
       });
 
       // 6. Infrastructure — richer
@@ -216,7 +219,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
             : 'error';
       result.push({
         id: 'infra',
-        label: '基础设施',
+        label: tr('基础设施'),
         severity: infraSev,
         detail: [
           `MinIO ${minioOk ? '✓' : '✗'}`,
@@ -232,14 +235,14 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
       const warnCount = result.filter((c) => c.severity === 'warn').length;
       result.push({
         id: 'severity-rollup',
-        label: '健康汇总',
+        label: tr('健康汇总'),
         severity: errorCount > 0 ? 'error' : warnCount > 0 ? 'warn' : 'ok',
         detail:
           errorCount > 0
-            ? `${errorCount} 项异常、${warnCount} 项警告，建议立即处理`
+            ? tr('{1} 项异常、{2} 项警告，建议立即处理', { 1: String(errorCount), 2: String(warnCount) })
             : warnCount > 0
-              ? `${warnCount} 项警告，建议排查`
-              : '全部正常，系统健康',
+              ? tr('{1} 项警告，建议排查', { 1: String(warnCount) })
+              : tr('全部正常，系统健康'),
       });
 
       return result;
@@ -248,29 +251,29 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
     const handleCopyReport = () => {
       navigator.clipboard.writeText(
         [
-          '# 问天诊断报告',
-          `生成时间：${new Date().toISOString()}`,
+          tr('# 问天诊断报告'),
+          tr('生成时间：{1}', { 1: String(new Date().toISOString()) }),
           '',
-          `Workers: ${workers.length} (运行中 ${workers.filter((w) => w.phase === 'Running' || w.phase === 'Ready').length})`,
-          `团队: ${teams.length} (活跃 ${teams.filter((t) => t.phase === 'Active').length})`,
-          `Humans: ${humans.length} (活跃 ${humans.filter((h) => h.phase === 'Active').length})`,
-          `部署模式: ${cluster?.kubeMode ? 'K8s' : 'Embedded'}`,
-          `Controller: ${version?.controller ?? '未知'}`,
-          `Dashboard: ${version?.dashboard ?? '未知'}`,
+          tr('Workers: {1} (运行中 {2})', { 1: String(workers.length), 2: String(workers.filter((w) => w.phase === 'Running' || w.phase === 'Ready').length) }),
+          tr('团队: {1} (活跃 {2})', { 1: String(teams.length), 2: String(teams.filter((t) => t.phase === 'Active').length) }),
+          tr('Humans: {1} (活跃 {2})', { 1: String(humans.length), 2: String(humans.filter((h) => h.phase === 'Active').length) }),
+          tr('部署模式: {1}', { 1: String(cluster?.kubeMode ? 'K8s' : 'Embedded') }),
+          `Controller: ${version?.controller ?? tr('未知')}`,
+          `Dashboard: ${version?.dashboard ?? tr('未知')}`,
         ].join('\n')
       ).then(
         () => {
           setCopied(true);
-          toast.success('诊断报告已复制到剪贴板');
+          toast.success(translate('诊断报告已复制到剪贴板'));
           setTimeout(() => setCopied(false), 2000);
         },
-        () => toast.error('复制失败，请手动复制')
+        () => toast.error(translate('复制失败，请手动复制'))
       );
     };
 
     const handleDiagnose = async () => {
       if (!symptom.trim()) {
-        toast.warning('请填写症状描述');
+        toast.warning(translate('请填写症状描述'));
         return;
       }
       // FUNC-05: abort any in-flight stream before starting a new one.
@@ -281,7 +284,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
       setDiagError(null);
       setDiagAnswer('');
       setDiagMeta(null);
-      setDiagProgress({ phase: 'init', pct: 0, message: '准备中…' });
+      setDiagProgress({ phase: 'init', pct: 0, message: tr('准备中…') });
       try {
         const headers: Record<string, string> = {};
         if (matrixReady) headers['Authorization'] = `Bearer ${accessToken}`;
@@ -296,7 +299,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
           model: model.trim() || undefined,
           snapshot,
         };
-        const modelLabel = model.trim() || '默认模型';
+        const modelLabel = model.trim() || tr('默认模型');
         for await (const { event, data } of collectSSE(apiUrl('/api/agentteams/wen-tian/logs'), body, headers, controller.signal)) {
           if (event === 'progress' && isObject(data)) {
             const d = data as Record<string, unknown>;
@@ -315,7 +318,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
             if (typeof d['answer'] === 'string') {
               setDiagAnswer(d['answer'] as string);
               setDiagMeta({ model: modelLabel, finishedAt: Date.now() });
-              toast.success('AI 日志分析诊断完成');
+              toast.success(translate('AI 日志分析诊断完成'));
             }
           } else if (event === 'error' && isObject(data)) {
             const d = data as Record<string, unknown>;
@@ -328,8 +331,8 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
         // FUNC-05: an abort is an intentional stop (unmount / re-run), not a
         // diagnostic failure — leave the partial answer in place quietly.
         if (controller.signal.aborted) return;
-        setDiagError(err instanceof Error ? err.message : 'AI 日志分析诊断失败');
-        toast.error('AI 日志分析诊断失败');
+        setDiagError(err instanceof Error ? err.message : tr('AI 日志分析诊断失败'));
+        toast.error(translate('AI 日志分析诊断失败'));
       } finally {
         if (!controller.signal.aborted) {
           setDiagRunning(false);
@@ -379,9 +382,9 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
-        toast.success(`日志包已下载：${filename}`);
+        toast.success(translate('日志包已下载：{1}', { 1: String(filename) }));
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : '收集日志失败');
+        toast.error(err instanceof Error ? err.message : translate('收集日志失败'));
       } finally {
         setZipping(false);
       }
@@ -390,8 +393,8 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
     const handleCopyDiagAnswer = () => {
       if (!diagAnswer) return;
       navigator.clipboard.writeText(diagAnswer).then(
-        () => toast.success('诊断报告已复制到剪贴板'),
-        () => toast.error('复制失败，请手动复制')
+        () => toast.success(translate('诊断报告已复制到剪贴板')),
+        () => toast.error(translate('复制失败，请手动复制'))
       );
     };
 
@@ -400,35 +403,35 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <Stethoscope className="w-5 h-5 text-primary" />
-            <h2 className="text-lg font-semibold">问天诊断</h2>
-            <Badge variant="outline" className="text-xs">内置插件</Badge>
+            <h2 className="text-lg font-semibold">{translate('问天诊断')}</h2>
+            <Badge variant="outline" className="text-xs">{translate('内置插件')}</Badge>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => void refresh()} disabled={loading}>
               <RefreshCw className={`w-3.5 h-3.5 mr-1 ${loading ? 'animate-spin' : ''}`} />
-              刷新
+              {translate('刷新')}
             </Button>
             <Button size="sm" onClick={handleCopyReport} disabled={loading}>
               {copied ? <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> : <Copy className="w-3.5 h-3.5 mr-1" />}
-              复制报告
+              {translate('复制报告')}
             </Button>
           </div>
         </div>
 
         {fetchError && (
           <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-            数据加载失败：{fetchError}
+            {translate('数据加载失败：')}{fetchError}
           </div>
         )}
 
         {/* Cluster overview stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <SummaryStat icon={<Bot className="w-4 h-4" />} label="Workers" value={workers.length} sub={`${workers.filter((w) => w.phase === 'Running' || w.phase === 'Ready').length} 运行中`} />
-          <SummaryStat icon={<Users className="w-4 h-4" />} label="团队" value={teams.length} sub={`${teams.filter((t) => t.phase === 'Active').length} 活跃`} />
-          <SummaryStat icon={<UserCheck className="w-4 h-4" />} label="Humans" value={humans.length} sub={`${humans.filter((h) => h.phase === 'Active').length} 活跃`} />
+          <SummaryStat icon={<Bot className="w-4 h-4" />} label="Workers" value={workers.length} sub={translate('{count} 运行中', { count: workers.filter(w => w.phase === 'Running' || w.phase === 'Ready').length })} />
+          <SummaryStat icon={<Users className="w-4 h-4" />} label={translate('团队')} value={teams.length} sub={translate('{count} 活跃', { count: teams.filter(item => item.phase === 'Active').length })} />
+          <SummaryStat icon={<UserCheck className="w-4 h-4" />} label="Humans" value={humans.length} sub={translate('{count} 活跃', { count: humans.filter(item => item.phase === 'Active').length })} />
           <SummaryStat
             icon={<Container className="w-4 h-4" />}
-            label="部署模式"
+            label={translate('部署模式')}
             value={cluster ? (cluster.kubeMode ? 'K8s' : 'Embedded') : '--'}
             textMode
           />
@@ -439,7 +442,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
           <CardHeader className="pb-3">
             <CardTitle className="text-sm flex items-center gap-1.5">
               <Sparkles className="w-4 h-4 text-primary" />
-              AI 日志分析诊断
+              {translate('AI 日志分析诊断')}
               {diagRunning && (
                 <Badge variant="outline" className="text-xs ml-auto animate-pulse">{diagProgress.pct}%</Badge>
               )}
@@ -449,12 +452,12 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
             {/* 1. Symptom */}
             <div className="space-y-1.5">
               <Label className="text-xs text-muted-foreground">
-                症状描述 <span className="text-destructive">*</span>
+                {translate('症状描述')} <span className="text-destructive">*</span>
               </Label>
               <Textarea
                 value={symptom}
                 onChange={(e) => setSymptom(e.target.value)}
-                placeholder="例如：Worker 一直 Pending · 团队创建失败 · Matrix 房间没生成 · 模型调用报 429…"
+                placeholder={translate('例如：Worker 一直 Pending · 团队创建失败 · Matrix 房间没生成 · 模型调用报 429…')}
                 rows={3}
                 disabled={diagRunning}
               />
@@ -464,37 +467,37 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
             <div className="rounded-lg border border-border/70 bg-muted/20 p-3 space-y-3">
               <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <FolderSearch className="w-3.5 h-3.5" />
-                日志收集配置
+                {translate('日志收集配置')}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs">时间范围</Label>
+                  <Label className="text-xs">{translate('时间范围')}</Label>
                   <Select value={range} onValueChange={setRange} disabled={diagRunning}>
-                    <SelectTrigger className="w-full" aria-label="日志时间范围">
+                    <SelectTrigger className="w-full" aria-label={translate('日志时间范围')}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       {RANGE_OPTIONS.map((o) => (
-                        <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                        <SelectItem key={o.value} value={o.value}>{translate(o.label)}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">容器过滤（可选）</Label>
+                  <Label className="text-xs">{translate('容器过滤（可选）')}</Label>
                   <Input
                     value={container}
                     onChange={(e) => setContainer(e.target.value)}
-                    placeholder="例如 agentteams-worker"
+                    placeholder={translate('例如 agentteams-worker')}
                     disabled={diagRunning}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">房间过滤（可选）</Label>
+                  <Label className="text-xs">{translate('房间过滤（可选）')}</Label>
                   <Input
                     value={room}
                     onChange={(e) => setRoom(e.target.value)}
-                    placeholder="例如 Worker"
+                    placeholder={translate('例如 Worker')}
                     disabled={diagRunning}
                   />
                 </div>
@@ -503,10 +506,10 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
                 <div>
                   <Label className="flex items-center gap-1.5 text-xs">
                     <ShieldCheck className="w-3.5 h-3.5" />
-                    PII 脱敏
+                    {translate('PII 脱敏')}
                   </Label>
                   <p className="text-xs text-muted-foreground">
-                    自动屏蔽手机号、邮箱、API Key、Token 等敏感信息（建议保持开启）
+                    {translate('自动屏蔽手机号、邮箱、API Key、Token 等敏感信息（建议保持开启）')}
                   </p>
                 </div>
                 <Switch checked={redact} onCheckedChange={setRedact} disabled={diagRunning} />
@@ -514,10 +517,10 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
               <div className="flex items-center gap-2 text-xs rounded-md border bg-muted/50 px-2 py-1.5">
                 <MessageSquareText className="w-3.5 h-3.5 shrink-0" />
                 {matrixReady ? (
-                  <span>已登录 Matrix，诊断与日志包将包含房间消息。</span>
+                  <span>{translate('已登录 Matrix，诊断与日志包将包含房间消息。')}</span>
                 ) : (
                   <span className="text-muted-foreground">
-                    未登录 Matrix，将跳过房间消息（仅收集容器日志与 Agent 会话）。
+                    {translate('未登录 Matrix，将跳过房间消息（仅收集容器日志与 Agent 会话）。')}
                   </span>
                 )}
               </div>
@@ -529,14 +532,14 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
                   disabled={zipping || diagRunning}
                 >
                   {zipping ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <FileDown className="w-3.5 h-3.5 mr-1" />}
-                  {zipping ? '正在收集，请稍候…' : '仅收集日志 ZIP'}
+                  {zipping ? translate('正在收集，请稍候…') : translate('仅收集日志 ZIP')}
                 </Button>
               </div>
             </div>
 
             {/* 3. Model */}
             <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">诊断模型</Label>
+              <Label className="text-xs text-muted-foreground">{translate('诊断模型')}</Label>
               <DiagnosisModelSelect value={model} onChange={setModel} disabled={diagRunning} />
             </div>
 
@@ -546,10 +549,10 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
                 {diagRunning
                   ? <Loader2 className="w-4 h-4 mr-1 animate-spin" />
                   : <Sparkles className="w-4 h-4 mr-1" />}
-                {diagRunning ? '诊断中…' : 'AI 日志分析诊断'}
+                {diagRunning ? translate('诊断中…') : translate('AI 日志分析诊断')}
               </Button>
               <span className="text-xs text-muted-foreground">
-                按上方配置实时采集容器日志 / Agent 会话 / Matrix 消息，结合症状与环境快照生成结构化诊断报告
+                {translate('按上方配置实时采集容器日志 / Agent 会话 / Matrix 消息，结合症状与环境快照生成结构化诊断报告')}
               </span>
             </div>
 
@@ -557,7 +560,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
             {diagRunning && (
               <div className="space-y-1.5">
                 <Progress value={diagProgress.pct} />
-                <p className="text-xs text-muted-foreground">{diagProgress.message || '正在收集日志并分析…'}</p>
+                <p className="text-xs text-muted-foreground">{diagProgress.message || translate('正在收集日志并分析…')}</p>
               </div>
             )}
 
@@ -570,7 +573,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
                 <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/40">
                   <div className="flex items-center gap-2 text-xs min-w-0">
                     <Heart className="w-3.5 h-3.5 text-primary shrink-0" />
-                    <span className="font-medium shrink-0">AI 诊断报告</span>
+                    <span className="font-medium shrink-0">{translate('AI 诊断报告')}</span>
                     {diagMeta && (
                       <span className="text-muted-foreground truncate">
                         · {diagMeta.model} · {new Date(diagMeta.finishedAt).toLocaleString('zh-CN')}
@@ -579,7 +582,7 @@ export function createDiagnosticsPage(api: DashboardPluginApi) {
                   </div>
                   <Button variant="ghost" size="sm" className="h-7 shrink-0" onClick={handleCopyDiagAnswer} disabled={!diagAnswer}>
                     <Copy className="w-3 h-3 mr-1" />
-                    复制报告
+                    {translate('复制报告')}
                   </Button>
                 </div>
                 <div className="p-4 max-h-[32rem] overflow-auto bg-background">

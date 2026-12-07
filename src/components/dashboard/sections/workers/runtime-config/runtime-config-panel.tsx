@@ -14,6 +14,7 @@
 // load-time baseline. Values/keys come exclusively from the surface — no field
 // is invented client-side.
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState } from 'react';
 import { RotateCcw, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -66,6 +67,7 @@ function fieldsFor(
 }
 
 export function RuntimeConfigPanel(props: RuntimeConfigPanelProps) {
+  const { t: translate } = useDashboardLocale();
   const { surface, runtime = '', bucket = 'config', draft, initialDraft, onChange, disabled, errors } =
     props;
   const [query, setQuery] = useState('');
@@ -109,11 +111,11 @@ export function RuntimeConfigPanel(props: RuntimeConfigPanelProps) {
             size="sm"
             className="h-8 shrink-0 px-2 text-xs"
             disabled={disabled}
-            aria-label={`还原 ${fieldLabel(field.key, field.label)}`}
+            aria-label={translate('还原 {1}', { 1: String(fieldLabel(field.key, field.label)) })}
             onClick={() => onChange(field.key, initialDraft[field.key])}
           >
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
-            还原
+            {translate('还原')}
           </Button>
         ) : null}
       </div>
@@ -185,13 +187,13 @@ export function RuntimeConfigPanel(props: RuntimeConfigPanelProps) {
   if (faceMode && filterByBucket(runtime, surface, bucket).every((face) => face.fields.length === 0)) {
     return (
       <p className="p-3 text-xs text-muted-foreground">
-        该运行时没有这部分配置面
+        {translate('该运行时没有这部分配置面')}
       </p>
     );
   }
 
   if (!faceMode && !allSections.some((section) => section.id === 'config' && section.fields.length > 0)) {
-    return <p className="p-3 text-xs text-muted-foreground">暂无可配置字段</p>;
+    return <p className="p-3 text-xs text-muted-foreground">{translate('暂无可配置字段')}</p>;
   }
 
   return (
@@ -201,25 +203,25 @@ export function RuntimeConfigPanel(props: RuntimeConfigPanelProps) {
           <Search className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input
             className="h-9 pl-7 text-sm"
-            placeholder="搜索字段…"
-            aria-label="搜索字段"
+            placeholder={translate('搜索字段…')}
+            aria-label={translate('搜索字段')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
-        <span className="text-xs text-muted-foreground">{hitCount} 个命中</span>
+        <span className="text-xs text-muted-foreground">{hitCount} {translate('个命中')}</span>
         <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Switch
             checked={showAdvanced}
             onCheckedChange={setShowAdvanced}
-            aria-label="显示高级字段"
+            aria-label={translate('显示高级字段')}
           />
-          显示高级
+          {translate('显示高级')}
         </label>
         <div className="flex-1" />
         {changed.length > 0 ? (
           <Badge variant="outline" className="border-amber-500/50 text-xs text-amber-700 dark:text-amber-400">
-            已改 {changed.length} 项
+            {translate('已改')} {changed.length} {translate('项')}
           </Badge>
         ) : null}
         <Button
@@ -232,11 +234,11 @@ export function RuntimeConfigPanel(props: RuntimeConfigPanelProps) {
             for (const key of changed) onChange(key, initialDraft[key]);
           }}
         >
-          重置
+          {translate('重置')}
         </Button>
       </div>
 
-      {hitCount === 0 ? <p className="p-3 text-xs text-muted-foreground">没有匹配的字段</p> : groups.length > 0 ? (
+      {hitCount === 0 ? <p className="p-3 text-xs text-muted-foreground">{translate('没有匹配的字段')}</p> : groups.length > 0 ? (
         <div className="space-y-4">
           {groups.map((group) => (
             <section key={group.id} className="space-y-1">

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -106,6 +107,7 @@ export function HumanEditDialog({
   onOpenChange: (_open: boolean) => void;
   onSubmit: (_payload: UpdateHumanRequest) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   // Re-sync the draft whenever the target human changes (dialog open/close).
   const [lastHuman, setLastHuman] = useState<HumanResponse | null>(human);
   const [draft, setDraft] = useState<HumanEditDraft>(() => toDraft(human));
@@ -130,20 +132,20 @@ export function HumanEditDialog({
     <Dialog open={!!human} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-w-[95vw] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>编辑 Human - {human?.name}</DialogTitle>
+          <DialogTitle>{translate('编辑 Human -')} {human?.name}</DialogTitle>
         </DialogHeader>
         {human && (
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>显示名称</Label>
+              <Label>{translate('显示名称')}</Label>
               <Input
                 value={draft.displayName}
                 onChange={(e) => setDraft({ ...draft, displayName: e.target.value })}
-                placeholder="用户显示名称"
+                placeholder={translate('用户显示名称')}
               />
             </div>
             <div className="space-y-2">
-              <Label>邮箱</Label>
+              <Label>{translate('邮箱')}</Label>
               <Input
                 value={draft.email}
                 onChange={(e) => setDraft({ ...draft, email: e.target.value })}
@@ -152,9 +154,9 @@ export function HumanEditDialog({
             </div>
             <div className="space-y-2">
               <div className="flex items-center gap-1">
-                <Label>权限等级</Label>
-                <InfoTip label="权限等级说明">
-                  L1 = 管理员（Controller 管理员 token；Matrix 登录获得 L2）
+                <Label>{translate('权限等级')}</Label>
+                <InfoTip label={translate('权限等级说明')}>
+                  {translate('L1 = 管理员（Controller 管理员 token；Matrix 登录获得 L2）')}
                 </InfoTip>
               </div>
               <Select
@@ -174,7 +176,7 @@ export function HumanEditDialog({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="human-edit-teams">可访问团队（留空 = 清空）</Label>
+              <Label htmlFor="human-edit-teams">{translate('可访问团队（留空 = 清空）')}</Label>
               <TeamAccessField
                 triggerId="human-edit-teams"
                 selected={parseNameList(draft.accessibleTeams)}
@@ -188,7 +190,7 @@ export function HumanEditDialog({
               />
             </div>
             <div className="space-y-2">
-              <Label>可访问 Workers（留空 = 清空）</Label>
+              <Label>{translate('可访问 Workers（留空 = 清空）')}</Label>
               <MemberPicker
                 options={workers.map((worker) => ({ value: worker, label: worker }))}
                 selected={parseNameList(draft.accessibleWorkers)}
@@ -208,20 +210,20 @@ export function HumanEditDialog({
                       .join(', '),
                   })
                 }
-                placeholder="选择 Worker 添加…"
+                placeholder={translate('选择 Worker 添加…')}
               />
               {missingWorkers.length > 0 && (
                 <p className="text-xs text-destructive">
-                  以下 Workers 不存在：{missingWorkers.join('、')}（服务端拒绝悬空引用，请核对后再保存）
+                  {translate('以下 Workers 不存在：')}{missingWorkers.join('、')}{translate('（服务端拒绝悬空引用，请核对后再保存）')}
                 </p>
               )}
             </div>
             <div className="space-y-2">
-              <Label>备注</Label>
+              <Label>{translate('备注')}</Label>
               <Textarea
                 value={draft.note}
                 onChange={(e) => setDraft({ ...draft, note: e.target.value })}
-                placeholder="备注（可选）"
+                placeholder={translate('备注（可选）')}
                 rows={2}
               />
             </div>
@@ -229,7 +231,7 @@ export function HumanEditDialog({
         )}
         <DialogFooter>
           <Button variant="outline" className="min-h-11" onClick={() => onOpenChange(false)}>
-            取消
+            {translate('取消')}
           </Button>
           <Button
             className="min-h-11"
@@ -238,7 +240,7 @@ export function HumanEditDialog({
               !hasChanges || missingTeams.length > 0 || missingWorkers.length > 0 || isPending
             }
           >
-            {isPending ? '保存中...' : '保存'}
+            {isPending ? translate('保存中...') : translate('保存')}
           </Button>
         </DialogFooter>
       </DialogContent>

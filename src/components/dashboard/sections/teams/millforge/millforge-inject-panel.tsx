@@ -5,6 +5,8 @@
 // + 注入按钮；结果表逐 worker 状态（souls/created 逐项 + partial），覆盖前
 // 的 SOUL 冲突须显式确认。写入 Worker CR（Controller PUT/POST /workers）。
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { AlertTriangle, CheckCircle2, Loader2, MinusCircle, XCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
@@ -41,16 +43,17 @@ import type { MillforgeInjectMode } from './use-millforge-core';
 import type { MillforgeCore } from './use-millforge-core';
 
 const MODES: { value: MillforgeInjectMode; label: string }[] = [
-  { value: 'mapping', label: '更新已选 Worker' },
-  { value: 'create', label: '新建 Worker 并注入' },
+  { value: 'mapping', get label() { return tr('更新已选 Worker'); } },
+  { value: 'create', get label() { return tr('新建 Worker 并注入'); } },
 ];
 
 function StatusCell({ entry }: { entry: MillforgeInjectEntry }) {
+  const { t: translate } = useDashboardLocale();
   if (entry.status === 'unchanged') {
     return (
       <span className="inline-flex items-center gap-1 text-muted-foreground">
         <MinusCircle className="size-3" aria-hidden="true" />
-        无变化（已跳过）
+        {translate('无变化（已跳过）')}
       </span>
     );
   }
@@ -58,23 +61,23 @@ function StatusCell({ entry }: { entry: MillforgeInjectEntry }) {
     return (
       <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
         <CheckCircle2 className="size-3" aria-hidden="true" />
-        成功{entry.verified ? '（读回验证）' : ''}
+        {translate('成功')}{entry.verified ? translate('（读回验证）') : ''}
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1 text-destructive">
       <XCircle className="size-3" aria-hidden="true" />
-      失败
+      {translate('失败')}
     </span>
   );
 }
 
 const MODE_LABELS: Record<string, string> = {
-  overwrite: '覆盖',
-  unchanged: '跳过',
-  rollback: '回滚',
-  apply: '写入',
+  get overwrite() { return tr('覆盖'); },
+  get unchanged() { return tr('跳过'); },
+  get rollback() { return tr('回滚'); },
+  get apply() { return tr('写入'); },
 };
 
 export function MillforgeInjectPanel({
@@ -89,6 +92,7 @@ export function MillforgeInjectPanel({
   /** 新建 Worker 行的模型候选（与 Worker 模型编辑同源；空 = 纯自由输入）。 */
   modelAliases?: readonly string[];
 }) {
+  const { t: translate } = useDashboardLocale();
   const {
     build,
     injectMode,
@@ -118,14 +122,14 @@ export function MillforgeInjectPanel({
 
   const resultRows = injectResult
     ? [
-        ...injectResult.souls.map((entry) => ({ kind: '更新 SOUL', target: entry.worker || '—', entry })),
-        ...injectResult.created.map((entry) => ({ kind: '新建 Worker', target: entry.name || '—', entry })),
+        ...injectResult.souls.map((entry) => ({ kind: tr('更新 SOUL'), target: entry.worker || '—', entry })),
+        ...injectResult.created.map((entry) => ({ kind: tr('新建 Worker'), target: entry.name || '—', entry })),
       ]
     : [];
 
   return (
     <div className="space-y-2">
-      <div className="inline-flex overflow-hidden rounded-md border" role="group" aria-label="注入模式">
+      <div className="inline-flex overflow-hidden rounded-md border" role="group" aria-label={translate('注入模式')}>
         {MODES.map((mode) => (
           <button
             key={mode.value}
@@ -144,7 +148,7 @@ export function MillforgeInjectPanel({
       {injectMode === 'mapping' ? (
         <div className="space-y-1">
           <p className="text-xs font-semibold text-muted-foreground">
-            逐角色选现有 Worker（mapping）
+            {translate('逐角色选现有 Worker（mapping）')}
           </p>
           {build.roles.map((role) => (
             <div
@@ -162,9 +166,9 @@ export function MillforgeInjectPanel({
               >
                 <SelectTrigger
                   className="h-8 min-w-0 flex-1 text-xs"
-                  aria-label={`角色 ${role.role} 的 Worker`}
+                  aria-label={translate('角色 {1} 的 Worker', { 1: String(role.role) })}
                 >
-                  <SelectValue placeholder="选择现有 Worker（不选 = 该角色不注入）" />
+                  <SelectValue placeholder={translate('选择现有 Worker（不选 = 该角色不注入）')} />
                 </SelectTrigger>
                 <SelectContent>
                   {workerOptions.map((option) => (
@@ -180,18 +184,18 @@ export function MillforgeInjectPanel({
       ) : (
         <div className="space-y-1">
           <p className="text-xs font-semibold text-muted-foreground">
-            新建 Worker 行（create_workers：name/role/model）
+            {translate('新建 Worker 行（create_workers：name/role/model）')}
           </p>
           {createRows.map((row) => (
             <div key={row.key} className="space-y-1 rounded-md border border-dashed p-1.5">
               <p className="text-xs text-muted-foreground">
-                角色：<span className="font-mono">{row.role_id}</span>
+                {translate('角色：')}<span className="font-mono">{row.role_id}</span>
               </p>
               <div className="flex flex-wrap items-center gap-1.5">
                 <Input
-                  aria-label={`Worker 名（${row.role_id}）`}
+                  aria-label={translate('Worker 名（{1}）', { 1: String(row.role_id) })}
                   className="h-8 min-w-0 flex-[1_1_140px] text-xs"
-                  placeholder={`Worker 名（${teamName || 'team'}-${row.role_id}）`}
+                  placeholder={translate('Worker 名（{1}-{2}）', { 1: String(teamName || 'team'), 2: String(row.role_id) })}
                   value={row.name}
                   onChange={(event) =>
                     setCreateRows((previous) =>
@@ -213,7 +217,7 @@ export function MillforgeInjectPanel({
                     )
                   }
                 >
-                  <SelectTrigger className="h-8 w-32 text-xs" aria-label={`角色类型（${row.role_id}）`}>
+                  <SelectTrigger className="h-8 w-32 text-xs" aria-label={translate('角色类型（{1}）', { 1: String(row.role_id) })}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -226,10 +230,10 @@ export function MillforgeInjectPanel({
                   </SelectContent>
                 </Select>
                 <Combobox
-                  ariaLabel={`模型（${row.role_id}）`}
+                  ariaLabel={translate('模型（{1}）', { 1: String(row.role_id) })}
                   className="min-w-0 flex-[1_1_140px]"
                   inputClassName="text-xs"
-                  placeholder="模型（可选，留空跟随集群默认）"
+                  placeholder={translate('模型（可选，留空跟随集群默认）')}
                   value={row.model}
                   options={modelAliases}
                   onChange={(model) =>
@@ -254,10 +258,10 @@ export function MillforgeInjectPanel({
             checked={applySoul}
             onChange={(event) => setApplySoul(event.target.checked)}
           />
-          写入 SOUL（mapping/新建行）
+          {translate('写入 SOUL（mapping/新建行）')}
         </label>
         <span className="text-xs text-muted-foreground">
-          core 技能已由 TeamHarness 提供（AgentTeams 1.2.6+），注入只写 SOUL
+          {translate('core 技能已由 TeamHarness 提供（AgentTeams 1.2.6+），注入只写 SOUL')}
         </span>
       </div>
 
@@ -265,7 +269,7 @@ export function MillforgeInjectPanel({
         <Alert className="py-2">
           <AlertTriangle className="size-4" aria-hidden="true" />
           <AlertDescription className="text-xs">
-            预算未全绿——后端将拒绝注入（回模板层减片段或提预算走人审）。
+            {translate('预算未全绿——后端将拒绝注入（回模板层减片段或提预算走人审）。')}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -280,13 +284,13 @@ export function MillforgeInjectPanel({
         {injecting ? (
           <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
         ) : null}
-        注入到「{teamName || '—'}」
+        {translate('注入到「')}{teamName || '—'}」
       </Button>
 
       {injectError ? (
         <Alert variant="destructive">
           <XCircle className="size-4" aria-hidden="true" />
-          <AlertTitle>注入失败</AlertTitle>
+          <AlertTitle>{translate('注入失败')}</AlertTitle>
           <AlertDescription className="break-all font-mono text-xs">
             {injectError}
           </AlertDescription>
@@ -299,10 +303,10 @@ export function MillforgeInjectPanel({
             {injectResult.partial ? (
               <>
                 <AlertTriangle className="size-3 text-amber-500" aria-hidden="true" />
-                注入结果（部分失败）
+                {translate('注入结果（部分失败）')}
               </>
             ) : (
-              '注入结果（全部成功）'
+              translate('注入结果（全部成功）')
             )}
             {injectResult.partial ? (
               <Badge variant="outline" className="text-xs">
@@ -315,12 +319,12 @@ export function MillforgeInjectPanel({
               <TableHeader>
                 <TableRow>
                   <TableHead className="h-8 text-xs">Worker</TableHead>
-                  <TableHead className="h-8 text-xs">角色</TableHead>
-                  <TableHead className="h-8 text-xs">动作</TableHead>
-                  <TableHead className="h-8 text-xs">状态</TableHead>
-                  <TableHead className="h-8 text-xs">方式</TableHead>
-                  <TableHead className="h-8 text-xs">错误</TableHead>
-                  <TableHead className="h-8 text-xs">操作</TableHead>
+                  <TableHead className="h-8 text-xs">{translate('角色')}</TableHead>
+                  <TableHead className="h-8 text-xs">{translate('动作')}</TableHead>
+                  <TableHead className="h-8 text-xs">{translate('状态')}</TableHead>
+                  <TableHead className="h-8 text-xs">{translate('方式')}</TableHead>
+                  <TableHead className="h-8 text-xs">{translate('错误')}</TableHead>
+                  <TableHead className="h-8 text-xs">{translate('操作')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -363,7 +367,7 @@ export function MillforgeInjectPanel({
                               }
                             }}
                           >
-                            回滚
+                            {translate('回滚')}
                           </Button>
                         ) : (
                           <span className="text-xs text-muted-foreground">—</span>
@@ -376,18 +380,18 @@ export function MillforgeInjectPanel({
             </Table>
           </div>
           <p className="text-xs text-muted-foreground">
-            core 技能：
+            {translate('core 技能：')}
             {injectResult.core_skill.status === 'ok' ? (
               <span className="text-emerald-600 dark:text-emerald-400">
-                成功
+                {translate('成功')}
                 {injectResult.core_skill.assigned?.length
-                  ? `（已挂接：${injectResult.core_skill.assigned.join('、')}）`
+                  ? translate('（已挂接：{1}）', { 1: String(injectResult.core_skill.assigned.join('、')) })
                   : ''}
               </span>
             ) : injectResult.core_skill.status === 'skipped' ? (
-              <span>跳过</span>
+              <span>{translate('跳过')}</span>
             ) : (
-              <span className="text-amber-600 dark:text-amber-400">部分失败</span>
+              <span className="text-amber-600 dark:text-amber-400">{translate('部分失败')}</span>
             )}
             {injectResult.core_skill.detail ? ` — ${injectResult.core_skill.detail}` : ''}
           </p>
@@ -402,9 +406,9 @@ export function MillforgeInjectPanel({
       >
         <AlertDialogContent className="max-h-[80vh] max-w-[95vw] overflow-y-auto sm:max-w-2xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>现有 SOUL 将被覆盖</AlertDialogTitle>
+            <AlertDialogTitle>{translate('现有 SOUL 将被覆盖')}</AlertDialogTitle>
             <AlertDialogDescription>
-              以下 Worker 已有内容不同的 SOUL。确认后将整体覆盖（覆盖前会留底，可在结果里回滚）。
+              {translate('以下 Worker 已有内容不同的 SOUL。确认后将整体覆盖（覆盖前会留底，可在结果里回滚）。')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-1 text-xs">
@@ -416,12 +420,12 @@ export function MillforgeInjectPanel({
                     {target.role_id}
                   </Badge>
                   <span className="text-muted-foreground">
-                    现有来源：
+                    {translate('现有来源：')}
                     {target.prev_provenance?.millforge
-                      ? `千锻 ${String(target.prev_provenance.build || target.prev_provenance.instance_fp || '').slice(0, 10)}`
-                      : '手工/未知'}
+                      ? translate('千锻 {1}', { 1: String(String(target.prev_provenance.build || target.prev_provenance.instance_fp || '').slice(0, 10)) })
+                      : translate('手工/未知')}
                   </span>
-                  <span className="text-muted-foreground">长度 {target.prev_len ?? '—'}</span>
+                  <span className="text-muted-foreground">{translate('长度')} {target.prev_len ?? '—'}</span>
                 </p>
                 <p className="truncate font-mono text-xs text-muted-foreground">
                   {target.prev_head || '—'}
@@ -430,12 +434,12 @@ export function MillforgeInjectPanel({
             ))}
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={cancelSoulOverwrite}>取消</AlertDialogCancel>
+            <AlertDialogCancel onClick={cancelSoulOverwrite}>{translate('取消')}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-white hover:bg-destructive/90"
               onClick={() => void confirmSoulOverwrite()}
             >
-              覆盖并注入
+              {translate('覆盖并注入')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

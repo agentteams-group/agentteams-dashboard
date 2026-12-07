@@ -1,3 +1,5 @@
+import { tr } from '@/lib/tr';
+import { LocalizedCopy } from '@/components/dashboard/localized-copy';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { isReplayId, replayDir } from '../../api/agentteams/replay/export/route';
@@ -31,7 +33,7 @@ export default async function ReplayPage({
 
   if (!isReplayId(id)) {
     return (
-      <div className="mx-auto max-w-3xl p-8 text-sm text-muted-foreground">无效的回放链接。</div>
+      <div className="mx-auto max-w-3xl p-8 text-sm text-muted-foreground"><LocalizedCopy message={tr('无效的回放链接。')} /></div>
     );
   }
 
@@ -41,7 +43,7 @@ export default async function ReplayPage({
     bundle = JSON.parse(raw) as ReplayBundle;
   } catch {
     return (
-      <div className="mx-auto max-w-3xl p-8 text-sm text-muted-foreground">回放不存在或已被清理。</div>
+      <div className="mx-auto max-w-3xl p-8 text-sm text-muted-foreground"><LocalizedCopy message={tr('回放不存在或已被清理。')} /></div>
     );
   }
 
@@ -77,18 +79,18 @@ export default async function ReplayPage({
       <header className="sticky top-0 z-10 -mx-6 -mt-6 border-b border-border/60 bg-background/95 px-6 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-base font-semibold tracking-tight">会话回放（只读）</h1>
+            <h1 className="text-base font-semibold tracking-tight"><LocalizedCopy message={tr('会话回放（只读）')} /></h1>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              房间 <span className="font-mono font-medium text-foreground">{bundle.room}</span> · 导出时间{' '}
-              {new Date(bundle.createdAt).toLocaleString()} · 共 {allEvents.length} 个原始事件
+              <LocalizedCopy message={tr('房间')} /> <span className="font-mono font-medium text-foreground">{bundle.room}</span> <LocalizedCopy message={tr('· 导出时间')} />{' '}
+              {new Date(bundle.createdAt).toLocaleString()} <LocalizedCopy message={tr('· 共')} /> {allEvents.length} <LocalizedCopy message={tr('个原始事件')} />
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center rounded-full border border-border/80 bg-muted/50 px-2.5 py-0.5 text-xs text-muted-foreground">
-              已默认 PII 脱敏
+              <LocalizedCopy message={tr('已默认 PII 脱敏')} />
             </span>
             <span className="inline-flex items-center rounded-full bg-status-info/10 border border-status-info/30 px-2.5 py-0.5 text-xs font-medium text-status-info">
-              链接即凭据，请勿外传
+              <LocalizedCopy message={tr('链接即凭据，请勿外传')} />
             </span>
           </div>
         </div>

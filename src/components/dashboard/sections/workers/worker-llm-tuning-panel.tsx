@@ -4,6 +4,8 @@
 // 读回显：GET /api/v1/workers/{name}；保存：PUT /api/v1/workers/{name}（字段级 diff）。
 // 归属层级：Worker 覆盖 → 团队默认 → QwenPaw registry 默认（见 src/lib/llm-tuning.ts）。
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Check, Loader2, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -20,6 +22,7 @@ import { LlmTuningFields } from './llm-tuning-fields';
 type LoadState = 'loading' | 'ready' | 'error';
 
 export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
+  const { t: translate } = useDashboardLocale();
   const [state, setState] = useState<LoadState>('loading');
   const [loadError, setLoadError] = useState('');
   const [current, setCurrent] = useState<LlmTuningRecord | null>(null);
@@ -35,7 +38,7 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
       setDraft(picked);
       setState('ready');
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : '加载失败');
+      setLoadError(err instanceof Error ? err.message : tr('加载失败'));
       setState('error');
     }
   }, [workerName]);
@@ -65,9 +68,9 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
       // 本地落值（= 服务端合并结果）：不依赖 PUT 回显形状。
       setCurrent((prev) => (prev ? { ...prev, ...diff } : prev));
       setDraft((prev) => (prev ? { ...prev, ...diff } : prev));
-      setSaveMsg({ kind: 'ok', text: '已保存（启动期参数需重建容器生效）' });
+      setSaveMsg({ kind: 'ok', text: tr('已保存（启动期参数需重建容器生效）') });
     } catch (err) {
-      setSaveMsg({ kind: 'err', text: err instanceof Error ? err.message : '保存失败' });
+      setSaveMsg({ kind: 'err', text: err instanceof Error ? err.message : tr('保存失败') });
     } finally {
       setSaving(false);
     }
@@ -77,7 +80,7 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
     return (
       <div className="flex items-center gap-2 pt-2 text-xs text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        LLM 调优参数加载中…
+        {translate('LLM 调优参数加载中…')}
       </div>
     );
   }
@@ -85,14 +88,14 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
   if (state === 'error' || !current || !draft) {
     return (
       <div className="space-y-1 pt-2">
-        <p className="text-muted-foreground">LLM 调优参数</p>
+        <p className="text-muted-foreground">{translate('LLM 调优参数')}</p>
         <p className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
           <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
-          {loadError || '该 Worker 未读到 LLM 调优参数（Controller 升级后自动开放）'}
+          {loadError || translate('该 Worker 未读到 LLM 调优参数（Controller 升级后自动开放）')}
         </p>
         <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => void load()}>
           <RotateCcw className="mr-1 h-3 w-3" aria-hidden="true" />
-          重试
+          {translate('重试')}
         </Button>
       </div>
     );
@@ -105,9 +108,9 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
     <div className="space-y-2 pt-2">
       <p
         className="text-muted-foreground"
-        title="归属层级：Worker 覆盖 → 团队默认 → QwenPaw registry 默认。留空 = 不设置（逐级继承）。"
+        title={translate('归属层级：Worker 覆盖 → 团队默认 → QwenPaw registry 默认。留空 = 不设置（逐级继承）。')}
       >
-        LLM 调优参数（Worker 覆盖团队默认）
+        {translate('LLM 调优参数（Worker 覆盖团队默认）')}
       </p>
 
       <LlmTuningFields
@@ -118,7 +121,7 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
       />
 
       <p className="text-xs text-muted-foreground">
-        留空表示不设置：先继承团队默认，再回退 QwenPaw 默认。「重试与限流」改动需重建容器生效；「流式超时」即时生效。
+        {translate('留空表示不设置：先继承团队默认，再回退 QwenPaw 默认。「重试与限流」改动需重建容器生效；「流式超时」即时生效。')}
       </p>
 
       {error && (
@@ -140,7 +143,7 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
           ) : (
             <Check className="mr-1 h-3 w-3" aria-hidden="true" />
           )}
-          保存改动
+          {translate('保存改动')}
         </Button>
         <Button
           size="sm"
@@ -151,7 +154,7 @@ export function WorkerLlmTuningPanel({ workerName }: { workerName: string }) {
             setSaveMsg(null);
           }}
         >
-          撤销
+          {translate('撤销')}
         </Button>
         {saveMsg && (
           <span

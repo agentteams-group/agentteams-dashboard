@@ -11,6 +11,8 @@
 //   - 400/403 等原样展示服务端错误；
 //   - 405/404（老 Controller 路由未部署 / 目标消失）→ 静默关窗 + 隐藏入口。
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import {
   useCallback,
   useEffect,
@@ -45,10 +47,10 @@ import { cn } from '@/lib/utils';
 export type MetaKind = 'project' | 'task';
 
 const VALIDATION_TEXT: Record<MetaValidationError, string> = {
-  empty: 'meta 不能为空（清空请用空对象 {}）',
-  invalid_json: '不是合法 JSON，无法保存',
-  not_object: 'meta 必须是 JSON 对象（不接受数组/标量）',
-  oversize: `内容超过 ${META_MAX_BYTES / 1024} KiB，已拒绝保存（请精简）`,
+  get empty() { return tr('meta 不能为空（清空请用空对象 {}）'); },
+  get invalid_json() { return tr('不是合法 JSON，无法保存'); },
+  get not_object() { return tr('meta 必须是 JSON 对象（不接受数组/标量）'); },
+  get oversize() { return tr('内容超过 {1} KiB，已拒绝保存（请精简）', { 1: String(META_MAX_BYTES / 1024) }); },
 };
 
 interface Notice {
@@ -90,6 +92,7 @@ export function MetaEditorModal({
   onUnsupported,
   onSaved,
 }: MetaEditorModalProps) {
+  const { t: translate } = useDashboardLocale();
   const [phase, setPhase] = useState<Phase>('loading');
   const [text, setText] = useState('');
   const [etag, setEtag] = useState('');
@@ -97,7 +100,7 @@ export function MetaEditorModal({
   const [conflict, setConflict] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
 
-  const kindLabel = kind === 'task' ? '任务 meta' : '项目 meta';
+  const kindLabel = kind === 'task' ? tr('任务 meta') : tr('项目 meta');
 
   // keepText = 冲突自动重读（只换新 ETag，不覆盖用户编辑文本）。
   const read = useCallback(
@@ -125,7 +128,7 @@ export function MetaEditorModal({
           setPhase('error');
           setNotice({
             tone: 'error',
-            text: '同一任务存在于多个团队（409 ambiguous_task），请从带团队归属的入口重试',
+            text: tr('同一任务存在于多个团队（409 ambiguous_task），请从带团队归属的入口重试'),
           });
           return;
         }
@@ -134,10 +137,10 @@ export function MetaEditorModal({
           tone: 'error',
           text:
             classifyMetaError(e) === 'forbidden'
-              ? '无权限读取 meta'
+              ? tr('无权限读取 meta')
               : e instanceof Error
                 ? e.message
-                : '加载 meta 失败',
+                : tr('加载 meta 失败'),
         });
       }
     },
@@ -168,7 +171,7 @@ export function MetaEditorModal({
           ? await agentteamsApi.saveProjectMeta(id, text, etag)
           : await agentteamsApi.saveTaskMeta(id, text, etag, teamId);
       setEtag(res.etag || etag);
-      toast.success('meta 已保存');
+      toast.success(translate('meta 已保存'));
       onSaved?.();
       onOpenChange(false);
     } catch (e) {
@@ -182,7 +185,7 @@ export function MetaEditorModal({
         setConflict(true);
         setNotice({
           tone: 'warn',
-          text: '已被他人修改（409），编辑内容已保留：点「重读」放弃自己的修改，或点「覆盖」以最新版本为基线保存。',
+          text: tr('已被他人修改（409），编辑内容已保留：点「重读」放弃自己的修改，或点「覆盖」以最新版本为基线保存。'),
         });
         // 自动重读一次：只刷新 ETag，用户文本原样保留。
         void read({ keepText: true, keepNotice: true });
@@ -191,14 +194,14 @@ export function MetaEditorModal({
       if (why === 'ambiguous') {
         setNotice({
           tone: 'error',
-          text: '同一任务存在于多个团队（409 ambiguous_task），请从带团队归属的入口重试',
+          text: tr('同一任务存在于多个团队（409 ambiguous_task），请从带团队归属的入口重试'),
         });
         return;
       }
       // 400 / 403 / 428 / 5xx：原样展示服务端错误。
       setNotice({
         tone: 'error',
-        text: e instanceof Error ? e.message : '保存 meta 失败',
+        text: e instanceof Error ? e.message : tr('保存 meta 失败'),
       });
     } finally {
       setSaving(false);
@@ -215,7 +218,7 @@ export function MetaEditorModal({
     onSaved,
     onOpenChange,
     onUnsupported,
-    read,
+    read, translate,
   ]);
 
   const canSave = phase === 'ready' && validation.ok && !!etag && !saving;
@@ -228,23 +231,22 @@ export function MetaEditorModal({
             {kindLabel} — {title || id}
           </DialogTitle>
           <DialogDescription>
-            meta.json 原文（pretty）。保存走 ETag / If-Match 并发保护：版本已被修改会返回
-            409，此时可重读或覆盖。
+            {translate('meta.json 原文（pretty）。保存走 ETag / If-Match 并发保护：版本已被修改会返回 409，此时可重读或覆盖。')}
           </DialogDescription>
         </DialogHeader>
 
         {phase === 'loading' && (
           <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
-            加载 meta…
+            {translate('加载 meta…')}
           </div>
         )}
 
         {phase === 'error' && (
           <div className="space-y-2">
-            <p className={cn('text-xs', NOTICE_TONE.error)}>{notice?.text ?? '加载 meta 失败'}</p>
+            <p className={cn('text-xs', NOTICE_TONE.error)}>{notice?.text ?? translate('加载 meta 失败')}</p>
             <Button variant="outline" size="sm" className="h-11 sm:h-8" onClick={() => void read()}>
-              重试
+              {translate('重试')}
             </Button>
           </div>
         )}
@@ -271,10 +273,10 @@ export function MetaEditorModal({
                 onClick={() => void read()}
                 disabled={saving}
               >
-                重读
+                {translate('重读')}
               </Button>
               <span className="text-xs text-muted-foreground font-mono break-all">
-                ETag: {etag || '（无）'}
+                ETag: {etag || translate('（无）')}
               </span>
             </div>
           </div>
@@ -288,7 +290,7 @@ export function MetaEditorModal({
             onClick={() => onOpenChange(false)}
             disabled={saving}
           >
-            关闭
+            {translate('关闭')}
           </Button>
           <Button
             size="sm"
@@ -297,7 +299,7 @@ export function MetaEditorModal({
             disabled={!canSave}
           >
             {saving && <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />}
-            {conflict ? '覆盖' : '保存'}
+            {conflict ? translate('覆盖') : translate('保存')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -327,11 +329,12 @@ export function MetaEditorEntry({
   id,
   title,
   teamId,
-  label = '编辑 meta',
+  label = tr('编辑 meta'),
   className,
   onSaved,
   stopPropagation = true,
 }: MetaEditorEntryProps) {
+  const { t: translate } = useDashboardLocale();
   const [supported, setSupported] = useState(
     () => !unsupportedMetaTargets.has(targetKey(kind, id)),
   );
@@ -356,7 +359,7 @@ export function MetaEditorEntry({
         className={cn('h-11 gap-1 text-xs', className)}
         onClick={handleOpen}
         onKeyDown={handleKeyDown}
-        title={`编辑${kind === 'task' ? '任务' : '项目'} meta（JSON，ETag 并发保护）`}
+        title={translate('编辑{1} meta（JSON，ETag 并发保护）', { 1: String(kind === 'task' ? '任务' : '项目') })}
       >
         <Pencil className="h-3 w-3" />
         {label}

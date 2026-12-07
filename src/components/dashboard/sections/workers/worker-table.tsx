@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { CheckSquare, Eye, MessageSquare, Square } from 'lucide-react';
 import { AccountAvatar } from '@/components/dashboard/account-avatar';
 import { Card } from '@/components/ui/card';
@@ -51,17 +53,18 @@ export function WorkerTable({
   /** Compact mode omits the team column. */
   compact?: boolean;
 }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <Card className="glass-card overflow-hidden">
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead className="w-10"></TableHead>
-            <TableHead>名称</TableHead>
-            <TableHead>阶段</TableHead>
-            <TableHead>运行时</TableHead>
-            {!compact && <TableHead>团队</TableHead>}
-            <TableHead className="text-right">操作</TableHead>
+            <TableHead>{translate('名称')}</TableHead>
+            <TableHead>{translate('阶段')}</TableHead>
+            <TableHead>{translate('运行时')}</TableHead>
+            {!compact && <TableHead>{translate('团队')}</TableHead>}
+            <TableHead className="text-right">{translate('操作')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -75,8 +78,8 @@ export function WorkerTable({
               <TableCell>
                 <button
                   onClick={() => onToggleSelect(worker.name)}
-                  title={selectedWorkers.has(worker.name) ? '取消选择' : '选择'}
-                  aria-label={selectedWorkers.has(worker.name) ? '取消选择' : '选择'}
+                  title={selectedWorkers.has(worker.name) ? translate('取消选择') : translate('选择')}
+                  aria-label={selectedWorkers.has(worker.name) ? translate('取消选择') : translate('选择')}
                   aria-pressed={selectedWorkers.has(worker.name)}
                   disabled={isDeleting}
                 >
@@ -99,7 +102,7 @@ export function WorkerTable({
               </TableCell>
               <TableCell>
                 <PhaseBadge kind="worker" phase={worker.phase} />
-                {isDeleting && <span role="status" className="ml-2 text-xs text-amber-600">删除中</span>}
+                {isDeleting && <span role="status" className="ml-2 text-xs text-amber-600">{translate('删除中')}</span>}
               </TableCell>
               <TableCell>
                 <RuntimeBadge runtime={worker.runtime} withTooltip />
@@ -116,8 +119,8 @@ export function WorkerTable({
                     size="sm"
                     className="h-7 w-7 p-0"
                     onClick={() => onView(worker)}
-                    title="查看详情"
-                    aria-label={`查看 ${worker.name} 详情`}
+                    title={translate('查看详情')}
+                    aria-label={translate('查看 {1} 详情', { 1: String(worker.name) })}
                   >
                     <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                   </Button>
@@ -127,19 +130,19 @@ export function WorkerTable({
                     size="sm"
                     className="h-7 w-7 p-0"
                     onClick={() => onOpenChat?.(worker)}
-                    title="打开聊天"
-                    aria-label={`打开 ${worker.name} 聊天`}
+                    title={translate('打开聊天')}
+                    aria-label={translate('打开 {1} 聊天', { 1: String(worker.name) })}
                     disabled={isDeleting || !worker.roomID || !onOpenChat}
                   >
                     <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
                   </Button>
-                  <ResourceListMenu label={`${worker.name} 更多操作`} disabled={isDeleting} items={[
-                    { label: '编辑', onSelect: () => onEdit(worker) },
-                    ...(worker.state === 'Sleeping' ? [{ label: '唤醒', onSelect: () => onWake(worker.name), disabled: isActionPending }] : []),
-                    ...(worker.state === 'Running' ? [{ label: '休眠', onSelect: () => onSleep(worker.name), disabled: isActionPending }] : []),
+                  <ResourceListMenu label={translate('{1} 更多操作', { 1: String(worker.name) })} disabled={isDeleting} items={[
+                    { label: tr('编辑'), onSelect: () => onEdit(worker) },
+                    ...(worker.state === 'Sleeping' ? [{ label: tr('唤醒'), onSelect: () => onWake(worker.name), disabled: isActionPending }] : []),
+                    ...(worker.state === 'Running' ? [{ label: tr('休眠'), onSelect: () => onSleep(worker.name), disabled: isActionPending }] : []),
                     ...(['Pending', 'Stopped'].includes(worker.phase) ? [{ label: 'Ensure Ready', onSelect: () => onEnsureReady(worker.name), disabled: isActionPending }] : []),
-                    ...(isLegacyCopaw(worker.runtime) && onUpgradeToQwenPaw ? [{ label: '升级到 QwenPaw', onSelect: () => onUpgradeToQwenPaw(worker), disabled: isActionPending }] : []),
-                    { label: '删除', onSelect: () => onDelete(worker.name), disabled: isActionPending, destructive: true },
+                    ...(isLegacyCopaw(worker.runtime) && onUpgradeToQwenPaw ? [{ label: tr('升级到 QwenPaw'), onSelect: () => onUpgradeToQwenPaw(worker), disabled: isActionPending }] : []),
+                    { label: tr('删除'), onSelect: () => onDelete(worker.name), disabled: isActionPending, destructive: true },
                   ]} />
                 </div>
               </TableCell>

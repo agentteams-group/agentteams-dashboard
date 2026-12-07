@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useState, useCallback } from 'react';
 import { Upload, Check, AlertCircle, Loader2 } from 'lucide-react';
@@ -22,6 +23,7 @@ export function SkillDistributeDialog({
   dialogOpen: boolean;
   onOpenChange: (_open: boolean) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [selectedWorker, setSelectedWorker] = useState<string>('');
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -62,17 +64,17 @@ export function SkillDistributeDialog({
     <Dialog open={dialogOpen} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-lg max-w-[95vw]">
         <DialogHeader>
-          <DialogTitle>向 Worker 分发技能包</DialogTitle>
+          <DialogTitle>{translate('向 Worker 分发技能包')}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <label className="text-sm font-medium">选择 Worker *</label>
+            <label className="text-sm font-medium">{translate('选择 Worker *')}</label>
             <NativeSelect
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               value={selectedWorker}
               onChange={(e) => setSelectedWorker(e.target.value)}
             >
-              <option value="">-- 选择 Worker --</option>
+              <option value="">{translate('-- 选择 Worker --')}</option>
               {workers.map((w) => (
                 <option key={w.name} value={w.name}>
                   {w.name}
@@ -82,7 +84,7 @@ export function SkillDistributeDialog({
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium">技能包 (ZIP) *</label>
+            <label className="text-sm font-medium">{translate('技能包 (ZIP) *')}</label>
             <div
               className={`relative rounded-md border-2 border-dashed p-6 text-center transition-colors ${
                 dragging
@@ -114,10 +116,10 @@ export function SkillDistributeDialog({
                 <div className="flex flex-col items-center gap-2">
                   <Upload className="h-6 w-6 text-muted-foreground" />
                   <p className="text-sm text-muted-foreground">
-                    拖拽 ZIP 文件到此处，或点击选择
+                    {translate('拖拽 ZIP 文件到此处，或点击选择')}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    须包含 SKILL.md（含 name / description 字段）
+                    {translate('须包含 SKILL.md（含 name / description 字段）')}
                   </p>
                 </div>
               )}
@@ -127,7 +129,7 @@ export function SkillDistributeDialog({
           {uploadMutation.isError && (
             <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <p>{uploadMutation.error?.message ?? '上传失败'}</p>
+              <p>{uploadMutation.error?.message ?? translate('上传失败')}</p>
             </div>
           )}
 
@@ -145,12 +147,12 @@ export function SkillDistributeDialog({
               <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-medium">技能已就位，但 Worker 重启未确认</p>
+                  <p className="font-medium">{translate('技能已就位，但 Worker 重启未确认')}</p>
                   <p className="text-xs opacity-80">
-                    {uploadMutation.data.skillName} · 文件与 spec.skills 已写入
+                    {uploadMutation.data.skillName} {translate('· 文件与 spec.skills 已写入')}
                   </p>
                   <p className="text-xs opacity-75 mt-1">
-                    {uploadMutation.data.reloadError ?? '稍后会自动 reload，或手动触发 ensure-ready。'}
+                    {uploadMutation.data.reloadError ?? translate('稍后会自动 reload，或手动触发 ensure-ready。')}
                   </p>
                 </div>
               </div>
@@ -158,13 +160,13 @@ export function SkillDistributeDialog({
               <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-medium">技能文件已上传，但声明式分配更新失败</p>
+                  <p className="font-medium">{translate('技能文件已上传，但声明式分配更新失败')}</p>
                   <p className="text-xs opacity-80">
                     {uploadMutation.data.skillName} ·{' '}
-                    {uploadMutation.data.filesCount} 个文件
+                    {uploadMutation.data.filesCount} {translate('个文件')}
                   </p>
                   <p className="text-xs opacity-75 mt-1">
-                    {uploadMutation.data.specError ?? '请稍后重试，或手动刷新 Worker 详情。'}
+                    {uploadMutation.data.specError ?? translate('请稍后重试，或手动刷新 Worker 详情。')}
                   </p>
                 </div>
               </div>
@@ -173,7 +175,7 @@ export function SkillDistributeDialog({
 
           {selectedWorker && currentSkills !== undefined && currentSkills.length > 0 && (
             <div className="space-y-2">
-              <p className="text-sm font-medium">该 Worker 已有技能</p>
+              <p className="text-sm font-medium">{translate('该 Worker 已有技能')}</p>
               <div className="flex flex-wrap gap-1">
                 {currentSkills.map((s) => (
                   <Badge key={s} variant="secondary" className="text-xs">
@@ -187,16 +189,16 @@ export function SkillDistributeDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={handleClose}>
-            取消
+            {translate('取消')}
           </Button>
           <Button onClick={handleUpload} disabled={!isReady || uploadMutation.isPending}>
             {uploadMutation.isPending ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                上传中...
+                {translate('上传中...')}
               </>
             ) : (
-              '分发技能'
+              translate('分发技能')
             )}
           </Button>
         </DialogFooter>

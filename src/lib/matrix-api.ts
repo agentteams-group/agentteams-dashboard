@@ -1,6 +1,7 @@
 // Matrix Client-Server API Client
 // All requests go through Next.js API proxy routes to the Matrix homeserver
 
+import { tr } from '@/lib/tr';
 import { FILE_REFS_CONTENT_KEY, type FileRefsPayload } from '@/lib/file-refs';
 import { apiUrl } from '@/lib/api-base';
 import { CONTROL_KEY, type DirectControl } from './direct-execution';
@@ -248,24 +249,24 @@ export const matrixApi = {
 
   getArchivedRooms: async (homeserver: string, accessToken: string, filters: ArchivedRoomFilters = {}): Promise<{ rooms: ArchivedRoom[] }> => {
     const res = await fetch(buildMatrixUrl('/api/matrix/archived-rooms', { homeserver, ...filters }), { headers: buildHeaders(accessToken), cache: 'no-store' });
-    await throwIfNotOk(res, '无法加载归档房间');
+    await throwIfNotOk(res, tr('无法加载归档房间'));
     return res.json();
   },
 
   getRoomArchiveStatus: async (homeserver: string, accessToken: string, roomId: string): Promise<RoomArchiveStatus> => {
     const res = await fetch(buildMatrixUrl(`/api/matrix/rooms/${encodeURIComponent(roomId)}/archive`, { homeserver }), { headers: buildHeaders(accessToken), cache: 'no-store' });
-    await throwIfNotOk(res, '无法加载任务房间权限');
+    await throwIfNotOk(res, tr('无法加载任务房间权限'));
     return res.json();
   },
 
   setRoomArchived: async (homeserver: string, accessToken: string, roomId: string, archived: boolean): Promise<void> => {
     const res = await fetch(buildMatrixUrl(`/api/matrix/rooms/${encodeURIComponent(roomId)}/${archived ? 'archive' : 'unarchive'}`, { homeserver }), { method: 'POST', headers: buildHeaders(accessToken) });
-    await throwIfNotOk(res, archived ? '归档失败' : '取消归档失败');
+    await throwIfNotOk(res, archived ? tr('归档失败') : tr('取消归档失败'));
   },
 
   deleteArchivedRoom: async (homeserver: string, accessToken: string, roomId: string): Promise<void> => {
     const res = await fetch(buildMatrixUrl(`/api/matrix/rooms/${encodeURIComponent(roomId)}/delete`, { homeserver }), { method: 'POST', headers: buildHeaders(accessToken) });
-    await throwIfNotOk(res, '删除归档房间失败');
+    await throwIfNotOk(res, tr('删除归档房间失败'));
   },
 
   joinRoom: async (homeserver: string, accessToken: string, roomId: string): Promise<MatrixJoinedRoom> => {

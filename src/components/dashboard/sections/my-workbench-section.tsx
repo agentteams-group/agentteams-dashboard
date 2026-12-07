@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState } from 'react';
 import {
   Inbox,
@@ -24,9 +26,9 @@ import { PendingRequest } from '../pending-request';
 
 function formatRelative(ts: number): string {
   const diff = Date.now() - ts;
-  if (diff < 60_000) return '刚刚';
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`;
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小时前`;
+  if (diff < 60_000) return tr('刚刚');
+  if (diff < 3_600_000) return tr('{1} 分钟前', { 1: String(Math.floor(diff / 60_000)) });
+  if (diff < 86_400_000) return tr('{1} 小时前', { 1: String(Math.floor(diff / 3_600_000)) });
   return new Date(ts).toLocaleDateString('zh-CN');
 }
 
@@ -36,6 +38,7 @@ function formatRelative(ts: number): string {
  * 优先级：待干预 > 待放行/审批 > @我（F4.3 同一口径）。
  */
 export function MyWorkbenchSection({ onNavigate }: { onNavigate?: () => void }) {
+  const { t: translate } = useDashboardLocale();
   // selector 只取 map（引用稳定），排序派生走 useMemo —— 直接把
   // selectConfirmationList 当 selector 会每次返回新数组，触发
   // useSyncExternalStore 的 getSnapshot 缓存告警并无限重渲染。
@@ -69,7 +72,7 @@ export function MyWorkbenchSection({ onNavigate }: { onNavigate?: () => void }) 
   // 待办横幅取同一个 selector，不再各算一套。
   const pendingCount = usePendingTally().total;
 
-  if (pendingCount === 0) return <p className="flex items-center gap-2 py-4 text-sm text-muted-foreground"><Sparkles className="size-4" aria-hidden="true" />暂无待处理事项</p>;
+  if (pendingCount === 0) return <p className="flex items-center gap-2 py-4 text-sm text-muted-foreground"><Sparkles className="size-4" aria-hidden="true" />{translate('暂无待处理事项')}</p>;
 
   return (
     <div className="space-y-4">
@@ -80,10 +83,10 @@ export function MyWorkbenchSection({ onNavigate }: { onNavigate?: () => void }) 
         <CardContent className="px-4 space-y-2">
           <p className="text-xs font-semibold flex items-center gap-1.5">
             <Inbox className="h-3.5 w-3.5 text-status-waiting" aria-hidden="true" />
-            待处理干预（{interventions.length}）
+            {translate('待处理干预（')}{interventions.length}）
           </p>
           {interventions.length === 0 && (
-            <p className="text-xs text-muted-foreground">没有等待你答复的执行中提问。</p>
+            <p className="text-xs text-muted-foreground">{translate('没有等待你答复的执行中提问。')}</p>
           )}
           {shownInterventions.map((item) => (
             <PendingRequest key={item.id} item={item} onNavigate={onNavigate}>
@@ -122,10 +125,10 @@ export function MyWorkbenchSection({ onNavigate }: { onNavigate?: () => void }) 
         <CardContent className="px-4 space-y-2">
           <p className="text-xs font-semibold flex items-center gap-1.5">
             <Inbox className="h-3.5 w-3.5 text-status-blocked" aria-hidden="true" />
-            待审批（{approvals.length}）· 邀请（{Object.keys(invites).length}）
+            {translate('待审批（')}{approvals.length}{translate('）· 邀请（')}{Object.keys(invites).length}）
           </p>
           {approvals.length === 0 && Object.keys(invites).length === 0 && (
-            <p className="text-xs text-muted-foreground">没有待你审批的工具请求或房间邀请。</p>
+            <p className="text-xs text-muted-foreground">{translate('没有待你审批的工具请求或房间邀请。')}</p>
           )}
           {shownApprovals.map((item) => (
             <PendingRequest key={item.id} item={item} onNavigate={onNavigate}>
@@ -137,7 +140,7 @@ export function MyWorkbenchSection({ onNavigate }: { onNavigate?: () => void }) 
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium truncate flex items-center gap-1.5">
-                  工具审批 · {item.toolName}
+                  {translate('工具审批 ·')} {item.toolName}
                   <ApprovalSeverityBadge severity={item.severity} />
                 </span>
                 <span className="text-xs text-muted-foreground whitespace-nowrap">
@@ -170,7 +173,7 @@ export function MyWorkbenchSection({ onNavigate }: { onNavigate?: () => void }) 
               }}
               className="w-full text-left rounded-lg border border-border/60 hover:bg-accent/50 px-3 py-2 transition-colors"
             >
-              <span className="text-sm font-medium">房间邀请 · {roomLabels[roomId] ?? invite.roomId ?? roomId}</span>
+              <span className="text-sm font-medium">{translate('房间邀请 ·')} {roomLabels[roomId] ?? invite.roomId ?? roomId}</span>
             </button>
           ))}
         </CardContent>
@@ -181,10 +184,10 @@ export function MyWorkbenchSection({ onNavigate }: { onNavigate?: () => void }) 
         <CardContent className="px-4 space-y-2">
           <p className="text-xs font-semibold flex items-center gap-1.5">
             <AtSign className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-            @我的消息（{mentionedRooms.length} 个房间）
+            {translate('@我的消息（')}{mentionedRooms.length} {translate('个房间）')}
           </p>
           {mentionedRooms.length === 0 && (
-            <p className="text-xs text-muted-foreground">没有未读的 @提及。</p>
+            <p className="text-xs text-muted-foreground">{translate('没有未读的 @提及。')}</p>
           )}
           <div className="max-h-[32rem] space-y-2 overflow-y-auto">
           {mentionedRooms.map(([roomId, meta]) => (
@@ -197,7 +200,7 @@ export function MyWorkbenchSection({ onNavigate }: { onNavigate?: () => void }) 
               <MessageSquare className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
               <span className="text-sm truncate flex-1">{roomLabels[roomId] ?? meta.roomName ?? roomId}</span>
               <Badge variant="outline" className="text-xs shrink-0">
-                {meta.unreadHighlightCount} 条 @提醒
+                {meta.unreadHighlightCount} {translate('条 @提醒')}
               </Badge>
               <ArrowRight className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
             </button>
@@ -227,6 +230,7 @@ function AgedToggle({
   expanded: boolean;
   onToggle: () => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <button
       type="button"
@@ -239,7 +243,7 @@ function AgedToggle({
       ) : (
         <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
       )}
-      另有 {count} 条更早待处理（超过 {timeoutLabel}）
+      {translate('另有')} {count} {translate('条更早待处理（超过')} {timeoutLabel}）
     </button>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -15,6 +16,7 @@ interface SectionHeaderProps {
 }
 
 export function SectionHeader({ title, description, isLive, onRefresh, isRefreshing, actions, meta }: SectionHeaderProps) {
+  const { t: translate } = useDashboardLocale();
   return (
     <div data-slot="section-header" className="flex flex-wrap items-center gap-3">
       <h1 className="sr-only">{title}</h1>
@@ -22,7 +24,7 @@ export function SectionHeader({ title, description, isLive, onRefresh, isRefresh
         {isLive && (
           <Badge variant="outline" className="text-xs border-emerald-500/30 text-emerald-600 dark:text-emerald-400 gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            实时
+            {translate('实时')}
           </Badge>
         )}
       {meta}
@@ -36,7 +38,7 @@ export function SectionHeader({ title, description, isLive, onRefresh, isRefresh
             disabled={isRefreshing}
           >
             <RefreshCw className={`w-3.5 h-3.5 mr-1 ${isRefreshing ? 'animate-spin' : ''}`} />
-            刷新
+            {translate('刷新')}
           </Button>
         )}
         {actions}

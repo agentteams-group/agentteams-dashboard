@@ -19,6 +19,7 @@
 //  * the trash listing reports the original path as `files/<rel>`, so the UI
 //    strips that prefix to show what the user recognises.
 
+import { tr } from '@/lib/tr';
 import { ApiError, NetworkError, shortErrorMessage } from '@/lib/api-error';
 import { apiUrl, requestJson } from '@/lib/api-base';
 import {
@@ -140,7 +141,7 @@ export function parentHumanDir(dir: string): string {
 /** Breadcrumb trail for the current directory, root first. */
 export function humanBreadcrumbs(dir: string): Array<{ label: string; path: string }> {
   const parts = dir.split('/').filter((segment) => segment !== '');
-  const crumbs = [{ label: '文件', path: '' }];
+  const crumbs = [{ label: tr('文件'), path: '' }];
   for (let i = 0; i < parts.length; i++) {
     crumbs.push({ label: parts[i], path: parts.slice(0, i + 1).join('/') });
   }
@@ -157,9 +158,9 @@ export function joinHumanDir(dir: string, name: string): string {
  * different wording and must not be collapsed into a generic error. */
 export function describeHumanFileError(err: unknown): HumanFileErrorState {
   const status = err instanceof ApiError ? err.status : 0;
-  if (status === 403) return { kind: 'forbidden', message: '无权限访问该文件区' };
-  if (status === 404) return { kind: 'hidden', message: '不存在或不可见' };
-  return { kind: 'error', message: shortErrorMessage(err) || '文件区加载失败' };
+  if (status === 403) return { kind: 'forbidden', message: tr('无权限访问该文件区') };
+  if (status === 404) return { kind: 'hidden', message: tr('不存在或不可见') };
+  return { kind: 'error', message: shortErrorMessage(err) || tr('文件区加载失败') };
 }
 
 function stripFilesPrefix(path: string): string {
@@ -309,11 +310,11 @@ function xhrSend(o: {
       if (xhr.status >= 200 && xhr.status < 300) resolve();
       else reject(new HumanFilesError(`HTTP ${xhr.status}`, xhr.status, o.url, 'storage_http'));
     };
-    xhr.onerror = () => reject(new HumanFilesError('网络错误', 0, o.url, 'storage_network'));
-    xhr.onabort = () => reject(new HumanFilesError('已取消', 0, o.url, 'aborted'));
+    xhr.onerror = () => reject(new HumanFilesError(tr('网络错误'), 0, o.url, 'storage_network'));
+    xhr.onabort = () => reject(new HumanFilesError(tr('已取消'), 0, o.url, 'aborted'));
     if (o.signal) {
       if (o.signal.aborted) {
-        reject(new HumanFilesError('已取消', 0, o.url, 'aborted'));
+        reject(new HumanFilesError(tr('已取消'), 0, o.url, 'aborted'));
         return;
       }
       o.signal.addEventListener('abort', () => xhr.abort(), { once: true });
@@ -559,7 +560,7 @@ export const humanFilesApi = {
         },
       };
     } catch {
-      return { ok: false, status: 0, message: '网络错误' };
+      return { ok: false, status: 0, message: tr('网络错误') };
     }
   },
 

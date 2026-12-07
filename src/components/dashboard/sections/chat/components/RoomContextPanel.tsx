@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import type { ReactNode } from 'react';
 import { MessagesSquare, PanelRightClose } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -70,11 +71,12 @@ export function RoomContextPanel({
   showTasks = true,
   showCloseButton = true,
 }: RoomContextPanelProps) {
-  const closeButton = <Button variant="ghost" size="sm" className="ml-auto h-6 w-6 shrink-0 p-0" onClick={onClose} title="关闭面板" aria-label="关闭上下文面板">
+  const { t: translate } = useDashboardLocale();
+  const closeButton = <Button variant="ghost" size="sm" className="ml-auto h-6 w-6 shrink-0 p-0" onClick={onClose} title={translate('关闭面板')} aria-label={translate('关闭上下文面板')}>
     <PanelRightClose className="h-3.5 w-3.5" />
   </Button>;
   return (
-    <aside aria-label="会话上下文面板" className={`pointer-events-auto z-40 flex shrink-0 flex-col overflow-hidden border-l border-border bg-card ${taskSidebar
+    <aside aria-label={translate('会话上下文面板')} className={`pointer-events-auto z-40 flex shrink-0 flex-col overflow-hidden border-l border-border bg-card ${taskSidebar
       ? 'w-[clamp(14rem,24vw,18rem)]'
       : docked
       ? 'w-72 max-lg:fixed max-lg:inset-y-0 max-lg:right-11 max-lg:max-w-[calc(100vw-3rem)] max-lg:shadow-xl'
@@ -131,13 +133,14 @@ function ThreadList({
   memberMap?: Record<string, string>;
   onOpen: (_message: DisplayMessage) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   if (roots.length === 0) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
         <MessagesSquare className="h-8 w-8 text-muted-foreground/50" aria-hidden="true" />
-        <p className="text-xs font-medium">本空间暂无回复话题</p>
+        <p className="text-xs font-medium">{translate('本空间暂无回复话题')}</p>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          在任意消息上使用「回复」开启话题，集中讨论同一项工作。
+          {translate('在任意消息上使用「回复」开启话题，集中讨论同一项工作。')}
         </p>
       </div>
     );
@@ -157,7 +160,7 @@ function ThreadList({
               {memberMap?.[root.sender] ?? root.senderShort}
             </span>
             <span className="shrink-0 font-mono text-xs text-muted-foreground">
-              {root.replyCount} 条回复
+              {root.replyCount} {translate('条回复')}
             </span>
           </span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">

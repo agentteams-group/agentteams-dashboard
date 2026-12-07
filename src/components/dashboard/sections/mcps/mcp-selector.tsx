@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Search, Wifi, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -32,6 +33,7 @@ interface McpSelectorProps {
 }
 
 export function McpSelector({ value, onChange, defaultSelectedNames }: McpSelectorProps) {
+  const { t: translate } = useDashboardLocale();
   const { data: servers = [] } = useMcpServers();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -85,17 +87,17 @@ export function McpSelector({ value, onChange, defaultSelectedNames }: McpSelect
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1.5">
-        <InfoTip label="MCP 分配与授权说明">
-          <span className="block">仅分配已登记的 MCP 地址，不会创建网关服务或授予权限。</span>
+        <InfoTip label={translate('MCP 分配与授权说明')}>
+          <span className="block">{translate('仅分配已登记的 MCP 地址，不会创建网关服务或授予权限。')}</span>
           <span className="mt-1 block">
-            受管服务请到「MCP 工具 → 详情 → Agent 授权」分配；外部地址请先通过 Manager / Higress 接入并授权。后端凭证与自定义 Headers 在网关配置。
+            {translate('受管服务请到「MCP 工具 → 详情 → Agent 授权」分配；外部地址请先通过 Manager / Higress 接入并授权。后端凭证与自定义 Headers 在网关配置。')}
           </span>
           <span className="mt-1 block">
-            分配后请通过「已保存配置的网关验证」确认该 Worker 的 Consumer 已获授权。
+            {translate('分配后请通过「已保存配置的网关验证」确认该 Worker 的 Consumer 已获授权。')}
           </span>
         </InfoTip>
         {value.length === 0 && (
-          <span className="text-sm text-muted-foreground">暂未选择 MCP 服务器</span>
+          <span className="text-sm text-muted-foreground">{translate('暂未选择 MCP 服务器')}</span>
         )}
         {value.map((srv) => (
           <Badge key={srv.name} variant="secondary" className="max-w-full gap-1 pr-1">
@@ -103,7 +105,7 @@ export function McpSelector({ value, onChange, defaultSelectedNames }: McpSelect
             <span className="min-w-0 max-w-[22ch] truncate" title={srv.name}>{srv.name}</span>
             <button
               type="button"
-              aria-label={`移除 ${srv.name}`}
+              aria-label={translate('移除 {1}', { 1: String(srv.name) })}
               onClick={() => handleRemove(srv.name)}
               className="ml-1 rounded-full hover:bg-muted p-0.5"
             >
@@ -116,17 +118,17 @@ export function McpSelector({ value, onChange, defaultSelectedNames }: McpSelect
         <DialogTrigger asChild>
           <Button variant="outline" size="sm" className="w-full justify-start" type="button">
             <Search className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
-            {value.length > 0 ? `${value.length} 个 MCP 服务器已选择...` : '选择 MCP 服务器...'}
+            {value.length > 0 ? translate('{1} 个 MCP 服务器已选择...', { 1: String(value.length) }) : translate('选择 MCP 服务器...')}
           </Button>
         </DialogTrigger>
         <DialogContent className="w-full min-w-0 max-w-[95vw] overflow-y-auto sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>选择 MCP 服务器</DialogTitle>
+            <DialogTitle>{translate('选择 MCP 服务器')}</DialogTitle>
           </DialogHeader>
 
           <div className="min-w-0 space-y-3">
             <Input
-              placeholder="搜索 MCP 服务器..."
+              placeholder={translate('搜索 MCP 服务器...')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="min-w-0"
@@ -135,7 +137,7 @@ export function McpSelector({ value, onChange, defaultSelectedNames }: McpSelect
             <div className="max-h-[240px] overflow-y-auto space-y-1">
               {filtered.length === 0 && (
                 <p className="text-sm text-muted-foreground text-center py-6">
-                  {search ? '没有匹配的 MCP 服务器' : '暂无已登记的 MCP 地址，请先到资产中心 → 工具登记'}
+                  {search ? translate('没有匹配的 MCP 服务器') : translate('暂无已登记的 MCP 地址，请先到资产中心 → 工具登记')}
                 </p>
               )}
               {filtered.map((srv) => {
@@ -149,7 +151,7 @@ export function McpSelector({ value, onChange, defaultSelectedNames }: McpSelect
                       isSelected ? 'bg-primary/5 border border-primary/20' : 'hover:bg-accent'
                     }`}
                   >
-                    <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center shrink-0" title="仅表示已登记地址；可用性与授权需在 Worker 编辑页验证">
+                    <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center shrink-0" title={translate('仅表示已登记地址；可用性与授权需在 Worker 编辑页验证')}>
                       <Wifi className="w-4 h-4 text-muted-foreground" />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -175,7 +177,7 @@ export function McpSelector({ value, onChange, defaultSelectedNames }: McpSelect
 
             {draft.length > 0 && (
               <div className="border-t pt-2">
-                <span className="text-xs text-muted-foreground">已选择 ({draft.length}):</span>
+                <span className="text-xs text-muted-foreground">{translate('已选择 (')}{draft.length}):</span>
                 <div className="flex flex-wrap gap-1 mt-1">
                   {draft.map((srv) => (
                     <Badge key={srv.name} variant="secondary" className="max-w-full text-xs"><span className="max-w-[22ch] truncate" title={srv.name}>{srv.name}</span></Badge>
@@ -186,8 +188,8 @@ export function McpSelector({ value, onChange, defaultSelectedNames }: McpSelect
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>取消</Button>
-            <Button onClick={handleConfirm}>确定 ({draft.length} 个)</Button>
+            <Button variant="outline" onClick={() => setOpen(false)}>{translate('取消')}</Button>
+            <Button onClick={handleConfirm}>{translate('确定 (')}{draft.length} {translate('个)')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

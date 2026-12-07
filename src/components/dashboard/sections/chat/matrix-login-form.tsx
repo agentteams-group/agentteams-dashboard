@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Lock, LogIn, RefreshCw, AlertCircle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -9,6 +10,7 @@ import { useMatrixLogin } from '@/hooks/use-matrix';
 import { useInfrastructure } from '@/hooks/use-agentteams-infrastructure';
 
 export function MatrixLoginForm({ onLoginSuccess }: { onLoginSuccess?: () => void }) {
+  const { t: translate } = useDashboardLocale();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [homeserverUrl, setHomeserverUrl] = useState('');
@@ -33,15 +35,15 @@ export function MatrixLoginForm({ onLoginSuccess }: { onLoginSuccess?: () => voi
             <Lock className="w-5 h-5 text-primary" />
           </div>
           <div>
-            <h3 className="font-semibold">连接对话</h3>
-            <p className="text-xs text-muted-foreground">使用你的 AgentTeams 账号继续协作</p>
+            <h3 className="font-semibold">{translate('连接对话')}</h3>
+            <p className="text-xs text-muted-foreground">{translate('使用你的 AgentTeams 账号继续协作')}</p>
           </div>
         </div>
 
         <div className="space-y-3">
           <details>
-            <summary className="cursor-pointer text-xs text-muted-foreground">高级连接设置</summary>
-            <label className="text-xs text-muted-foreground mb-1 mt-3 block">消息服务地址</label>
+            <summary className="cursor-pointer text-xs text-muted-foreground">{translate('高级连接设置')}</summary>
+            <label className="text-xs text-muted-foreground mb-1 mt-3 block">{translate('消息服务地址')}</label>
             <Input
               placeholder="http://agentteams-controller:6167"
               value={effectiveHomeserverUrl}
@@ -50,12 +52,12 @@ export function MatrixLoginForm({ onLoginSuccess }: { onLoginSuccess?: () => voi
             />
             {infrastructure?.matrix?.homeserver && (
               <p className="text-xs text-muted-foreground mt-1">
-                从基础设施自动获取: {infrastructure.matrix.homeserver}
+                {translate('从基础设施自动获取:')} {infrastructure.matrix.homeserver}
               </p>
             )}
           </details>
           <div>
-            <label className="text-xs text-muted-foreground mb-1 block">用户名</label>
+            <label className="text-xs text-muted-foreground mb-1 block">{translate('用户名')}</label>
             <Input
               placeholder="admin"
               value={username}
@@ -65,7 +67,7 @@ export function MatrixLoginForm({ onLoginSuccess }: { onLoginSuccess?: () => voi
             />
           </div>
           <div>
-            <label className="text-xs text-muted-foreground mb-1 block">密码</label>
+            <label className="text-xs text-muted-foreground mb-1 block">{translate('密码')}</label>
             <Input
               type="password"
               placeholder="••••••••"
@@ -78,7 +80,7 @@ export function MatrixLoginForm({ onLoginSuccess }: { onLoginSuccess?: () => voi
           {loginMutation.isError && (
             <div className="flex items-center gap-2 text-red-500 text-xs">
               <AlertCircle className="w-3 h-3 shrink-0" />
-              <span>{loginMutation.error?.message || '登录失败'}</span>
+              <span>{loginMutation.error?.message || translate('登录失败')}</span>
             </div>
           )}
           <Button
@@ -89,12 +91,12 @@ export function MatrixLoginForm({ onLoginSuccess }: { onLoginSuccess?: () => voi
             {loginMutation.isPending ? (
               <>
                 <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                登录中...
+                {translate('登录中...')}
               </>
             ) : (
               <>
                 <LogIn className="w-4 h-4 mr-2" />
-                登录
+                {translate('登录')}
               </>
             )}
           </Button>
@@ -102,7 +104,7 @@ export function MatrixLoginForm({ onLoginSuccess }: { onLoginSuccess?: () => voi
 
         <div className="mt-4 p-3 rounded-lg bg-muted/50">
           <p className="text-xs text-muted-foreground">
-            使用管理员提供的账号和密码。正常登录工作区后，对话会自动连接。
+            {translate('使用管理员提供的账号和密码。正常登录工作区后，对话会自动连接。')}
           </p>
         </div>
       </CardContent>

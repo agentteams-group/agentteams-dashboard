@@ -5,6 +5,7 @@
 // 注入 → LLM 二次生成 → 注入历史。契约对齐工作台插件 useMillforgeCore
 // （agentteams_connector/millforge_api.py），仪表盘侧只做 UI 适配。
 
+import { tr } from '@/lib/tr';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   agentteamsApi,
@@ -81,7 +82,7 @@ const EMPTY_SPEC: MillforgeTemplateSpec = {
  */
 export function millforgeErrorText(error: unknown): string {
   if (error instanceof ApiError && (error.status === 404 || error.status === 405)) {
-    return '控制器不支持该千锻端点（404/405）——需升级 Controller 后可用';
+    return tr('控制器不支持该千锻端点（404/405）——需升级 Controller 后可用');
   }
   return error instanceof Error ? error.message : String(error);
 }
@@ -102,7 +103,7 @@ export function formatCompileError(error: unknown): string {
       const stage = String(detail.stage || '');
       const message = String(detail.error || detail.detail || '');
       const tail = String(detail.stderr_tail || '').trim();
-      let out = `编译失败${stage ? `（${stage}）` : ''}${message ? `：${message}` : ''}`;
+      let out = tr('编译失败{1}{2}', { 1: String(stage ? `（${stage}）` : ''), 2: String(message ? `：${message}` : '') });
       if (tail) out += `\n${tail.slice(-600)}`;
       return out;
     } catch {
@@ -290,7 +291,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
       const data = await agentteamsApi.importMillforgePack(ref.trim() || 'main');
       setImportMsg({
         ok: true,
-        text: `导入成功：${data.pack}（${data.files} 个文件，commit ${String(data.commit || '').slice(0, 7)}${data.has_compiler ? '' : '，未含编译器'}）`,
+        text: tr('导入成功：{1}（{2} 个文件，commit {3}{4}）', { 1: String(data.pack), 2: String(data.files), 3: String(String(data.commit || '').slice(0, 7)), 4: String(data.has_compiler ? '' : tr('，未含编译器')) }),
       });
       await loadPacks();
       setPack(data.pack);
@@ -337,7 +338,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
         );
         if (!domains.every((domain) => belonging.has(domain))) {
           domains = [];
-          warning = '整队组合的领域不属于所选行业——已清空 domains（可手动补选）';
+          warning = tr('整队组合的领域不属于所选行业——已清空 domains（可手动补选）');
         }
       }
       setComboWarning(warning);
@@ -362,7 +363,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
 
   const compileWithTemplate = useCallback(
     async (targetTeam: string): Promise<MillforgeCompileOutcome> => {
-      if (!pack) return { build: null, error: '尚未导入模板包——先选择源并导入' };
+      if (!pack) return { build: null, error: tr('尚未导入模板包——先选择源并导入') };
       setCompiling(true);
       setCompileError('');
       try {
@@ -393,7 +394,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
 
   const compileWithTeamJson = useCallback(
     async (targetTeam: string, teamJson: Record<string, unknown>): Promise<MillforgeCompileOutcome> => {
-      if (!pack) return { build: null, error: '尚未导入模板包——先选择源并导入' };
+      if (!pack) return { build: null, error: tr('尚未导入模板包——先选择源并导入') };
       setCompiling(true);
       setCompileError('');
       try {
@@ -494,7 +495,7 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
           if (trimmed) selected[roleId] = trimmed;
         }
         if (Object.keys(selected).length === 0) {
-          setInjectError('至少选择 1 个现有 Worker（mapping）');
+          setInjectError(tr('至少选择 1 个现有 Worker（mapping）'));
           return null;
         }
         // 预检：现有 SOUL 与 build 不同时先让用户确认（不静默覆盖）。
@@ -535,13 +536,13 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
       }
       const rows = createRows.filter((row) => (row.name || '').trim());
       if (rows.length === 0) {
-        setInjectError('请填写至少 1 个新建 Worker 名（create_workers）');
+        setInjectError(tr('请填写至少 1 个新建 Worker 名（create_workers）'));
         return null;
       }
       const invalid = rows.filter((row) => !/^[a-z0-9][a-z0-9-]{0,63}$/.test(row.name.trim()));
       if (invalid.length > 0) {
         setInjectError(
-          `Worker 名须小写字母/数字/-（≤64 字符）：${invalid.map((row) => row.name.trim()).join('、')}`,
+          tr('Worker 名须小写字母/数字/-（≤64 字符）：{1}', { 1: String(invalid.map((row) => row.name.trim()).join('、')) }),
         );
         return null;
       }
@@ -603,11 +604,11 @@ export function useMillforgeCore({ team, workers, onInjected }: UseMillforgeCore
 
   const parseJson = useCallback(async () => {
     if (!pack) {
-      setCustom((state) => ({ ...state, parseError: '尚未导入模板包——先选择源并导入' }));
+      setCustom((state) => ({ ...state, parseError: tr('尚未导入模板包——先选择源并导入') }));
       return;
     }
     if (!(custom.jsonText || '').trim()) {
-      setCustom((state) => ({ ...state, parseError: '先粘贴 LLM 返回的 JSON 文本' }));
+      setCustom((state) => ({ ...state, parseError: tr('先粘贴 LLM 返回的 JSON 文本') }));
       return;
     }
     setCustom((state) => ({ ...state, parseBusy: true, parseError: '', parseResult: null }));

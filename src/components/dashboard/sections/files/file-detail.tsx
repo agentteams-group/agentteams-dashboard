@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import {
   Download,
@@ -80,6 +82,7 @@ export function PreviewDialog({
   entry: HumanFileEntry | null;
   path: string;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [state, setState] = useState<PreviewState>({ kind: 'idle' });
 
   useEffect(() => {
@@ -98,7 +101,7 @@ export function PreviewDialog({
           objectUrl = URL.createObjectURL(blob);
           setState({ kind: 'image', url: objectUrl });
         } catch (err) {
-          if (!cancelled) setState({ kind: 'error', message: err instanceof Error ? err.message : '预览失败' });
+          if (!cancelled) setState({ kind: 'error', message: err instanceof Error ? err.message : tr('预览失败') });
         }
         return;
       }
@@ -109,7 +112,7 @@ export function PreviewDialog({
           const r = await humanFilesApi.readText(humanName, path);
           if (!cancelled) setState({ kind: 'text', text: r.text });
         } catch (err) {
-          if (!cancelled) setState({ kind: 'error', message: err instanceof Error ? err.message : '预览失败' });
+          if (!cancelled) setState({ kind: 'error', message: err instanceof Error ? err.message : tr('预览失败') });
         }
         return;
       }
@@ -138,7 +141,7 @@ export function PreviewDialog({
         <div className="min-h-0 flex-1 overflow-auto rounded-lg border bg-muted/20 p-2">
           {state.kind === 'loading' && (
             <p className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> 加载中…
+              <Loader2 className="size-4 animate-spin" /> {translate('加载中…')}
             </p>
           )}
           {state.kind === 'image' && (
@@ -149,7 +152,7 @@ export function PreviewDialog({
           )}
           {state.kind === 'unsupported' && (
             <p className="py-8 text-center text-xs text-muted-foreground" role="status">
-              该类型不支持内联预览，请下载查看。
+              {translate('该类型不支持内联预览，请下载查看。')}
             </p>
           )}
           {state.kind === 'error' && (
@@ -196,6 +199,7 @@ export function FileDetailCard({
   onDelete,
   onOpenDir,
 }: FileDetailProps) {
+  const { t: translate } = useDashboardLocale();
   const [previewOpen, setPreviewOpen] = useState(false);
   if (!entry) return null;
   const isDir = entry.type === 'directory';
@@ -215,23 +219,23 @@ export function FileDetailCard({
             {entry.name}
           </p>
           <p className="truncate text-xs text-muted-foreground" title={path || dirPath}>
-            {path || dirPath || '根目录'}
+            {path || dirPath || translate('根目录')}
           </p>
         </div>
-        <Button variant="ghost" size="icon" className="size-11 shrink-0 sm:size-8" aria-label="关闭详情" onClick={onClose}>
+        <Button variant="ghost" size="icon" className="size-11 shrink-0 sm:size-8" aria-label={translate('关闭详情')} onClick={onClose}>
           <X className="size-4" />
         </Button>
       </div>
 
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto text-xs">
         <dl className="grid grid-cols-[72px_minmax(0,1fr)] gap-y-1.5">
-          <dt className="text-muted-foreground">类型</dt>
+          <dt className="text-muted-foreground">{translate('类型')}</dt>
           <dd>{fileTypeLabel(entry)}</dd>
-          <dt className="text-muted-foreground">大小</dt>
-          <dd>{isDir ? `${childCount ?? 0} 项（已加载）` : fmtBytes(entry.size)}</dd>
-          <dt className="text-muted-foreground">修改</dt>
+          <dt className="text-muted-foreground">{translate('大小')}</dt>
+          <dd>{isDir ? translate('{1} 项（已加载）', { 1: String(childCount ?? 0) }) : fmtBytes(entry.size)}</dd>
+          <dt className="text-muted-foreground">{translate('修改')}</dt>
           <dd>{fmtTs(entry.updatedAt) || '—'}</dd>
-          <dt className="text-muted-foreground">路径</dt>
+          <dt className="text-muted-foreground">{translate('路径')}</dt>
           <dd className="break-all font-mono">{path || '/'}</dd>
           {!isDir && (
             <>
@@ -242,8 +246,8 @@ export function FileDetailCard({
         </dl>
         {!canAdmin && (
           <p className="text-xs text-muted-foreground">
-            <Badge variant="outline" className="mr-1 text-xs">只读提示</Badge>
-            无权限的写操作会由服务端拒绝。
+            <Badge variant="outline" className="mr-1 text-xs">{translate('只读提示')}</Badge>
+            {translate('无权限的写操作会由服务端拒绝。')}
           </p>
         )}
       </div>
@@ -251,12 +255,12 @@ export function FileDetailCard({
       <div className="grid grid-cols-2 gap-2">
         {isDir ? (
           <Button className="col-span-2 h-11" variant="outline" onClick={() => onOpenDir(entry)}>
-            <FolderOpen className="size-4" /> 打开文件夹
+            <FolderOpen className="size-4" /> {translate('打开文件夹')}
           </Button>
         ) : (
           <>
             <Button className="h-11" variant="outline" onClick={() => onDownload(entry)}>
-              <Download className="size-4" /> 下载
+              <Download className="size-4" /> {translate('下载')}
             </Button>
             <Button
               className="h-11"
@@ -264,19 +268,19 @@ export function FileDetailCard({
               disabled={!previewable}
               onClick={() => setPreviewOpen(true)}
             >
-              <Eye className="size-4" /> 预览
+              <Eye className="size-4" /> {translate('预览')}
             </Button>
           </>
         )}
         <Button className="h-11" variant="outline" onClick={() => onRename(entry)}>
-          <Pencil className="size-4" /> 重命名
+          <Pencil className="size-4" /> {translate('重命名')}
         </Button>
         <Button className="h-11" variant="outline" onClick={() => onMove(entry)}>
-          <FolderOpen className="size-4" /> 移动
+          <FolderOpen className="size-4" /> {translate('移动')}
         </Button>
         {!isDir && editable && (
           <Button className="col-span-2 h-11" variant="outline" onClick={() => onEdit(entry)}>
-            <Pencil className="size-4" /> 在线编辑
+            <Pencil className="size-4" /> {translate('在线编辑')}
           </Button>
         )}
         <Button
@@ -285,7 +289,7 @@ export function FileDetailCard({
           disabled={isDir}
           onClick={() => onDelete(entry)}
         >
-          <Trash2 className="size-4" /> {isDir ? '暂不支持删除文件夹' : '删除'}
+          <Trash2 className="size-4" /> {isDir ? translate('暂不支持删除文件夹') : translate('删除')}
         </Button>
       </div>
 
@@ -310,21 +314,22 @@ export function DetailPlaceholder({
   loading: boolean;
   empty: boolean;
 }) {
+  const { t: translate } = useDashboardLocale();
   if (loading) {
     return (
       <div className="flex h-full items-center justify-center rounded-xl border bg-card p-3 text-xs text-muted-foreground">
-        <Loader2 className="mr-2 size-4 animate-spin" /> 加载中…
+        <Loader2 className="mr-2 size-4 animate-spin" /> {translate('加载中…')}
       </div>
     );
   }
   return (
     <div className="flex h-full flex-col items-center justify-center gap-2 rounded-xl border bg-card p-4 text-center">
       <FolderOpen className="size-8 text-muted-foreground" aria-hidden="true" />
-      <p className="text-sm font-medium">{empty ? '此目录为空' : '选择一个文件查看详情'}</p>
+      <p className="text-sm font-medium">{empty ? translate('此目录为空') : translate('选择一个文件查看详情')}</p>
       <p className="text-xs text-muted-foreground">
         {mode === 'empty-dir'
-          ? '使用上方工具条上传文件或新建文件夹'
-          : '单击行设为焦点，Ctrl/Shift 或「多选」进入批量选择'}
+          ? translate('使用上方工具条上传文件或新建文件夹')
+          : translate('单击行设为焦点，Ctrl/Shift 或「多选」进入批量选择')}
       </p>
     </div>
   );

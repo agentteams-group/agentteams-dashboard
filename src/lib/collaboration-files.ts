@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import type { StorageObject, TeamResponse } from './agentteams-api';
 import { apiUrl, requestJson } from './api-base';
 
@@ -30,6 +31,6 @@ export async function uploadCollaborationFile(team: string, file: File, prefix: 
   form.append('file', file);
   const res = await fetch(collaborationFilesUrl({ team }, { prefix }), { method: 'POST', body: form });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || `文件上传失败（${res.status}）`);
+  if (!res.ok) throw new Error(data.error || tr('文件上传失败（{1}）', { 1: String(res.status) }));
   return data as { key: string };
 }

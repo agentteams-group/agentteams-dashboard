@@ -1,6 +1,7 @@
 // RBAC Engine — Role-Based Access Control
 // Evaluates permissions for Human users against Workers/Teams
 
+import { tr } from '@/lib/tr';
 import type { HumanResponse } from '@/lib/agentteams-api';
 
 export type Permission = 'view' | 'create' | 'update' | 'delete' | 'wake' | 'sleep' | 'ensure-ready' | 'manage';
@@ -78,10 +79,10 @@ export function checkPermission(
     if (!rule.actions.includes(action)) continue;
 
     if (rule.effect === 'deny') {
-      return { allowed: false, reason: `被规则 "${rule.id}" 显式拒绝` };
+      return { allowed: false, reason: tr('被规则 "{1}" 显式拒绝', { 1: String(rule.id) }) };
     }
     if (rule.effect === 'allow') {
-      return { allowed: true, reason: `被规则 "${rule.id}" 显式允许` };
+      return { allowed: true, reason: tr('被规则 "{1}" 显式允许', { 1: String(rule.id) }) };
     }
   }
 
@@ -90,24 +91,24 @@ export function checkPermission(
   if (!levelPerms.includes(action)) {
     return {
       allowed: false,
-      reason: `权限等级 ${human.permissionLevel ?? 1} 不允许 "${action}" 操作`,
+      reason: tr('权限等级 {1} 不允许 "{2}" 操作', { 1: String(human.permissionLevel ?? 1), 2: String(action) }),
     };
   }
 
   // Check resource scoping (accessibleTeams/accessibleWorkers)
   if (resourceType === 'team' && human.accessibleTeams && human.accessibleTeams.length > 0) {
     if (!human.accessibleTeams.includes(resourceName)) {
-      return { allowed: false, reason: `用户无权访问团队 "${resourceName}"` };
+      return { allowed: false, reason: tr('用户无权访问团队 "{1}"', { 1: String(resourceName) }) };
     }
   }
 
   if (resourceType === 'worker' && human.accessibleWorkers && human.accessibleWorkers.length > 0) {
     if (!human.accessibleWorkers.includes(resourceName)) {
-      return { allowed: false, reason: `用户无权访问 Worker "${resourceName}"` };
+      return { allowed: false, reason: tr('用户无权访问 Worker "{1}"', { 1: String(resourceName) }) };
     }
   }
 
-  return { allowed: true, reason: '通过权限等级检查' };
+  return { allowed: true, reason: tr('通过权限等级检查') };
 }
 
 /**
@@ -122,21 +123,21 @@ export function getAccessSummary(human: HumanResponse): {
 } {
   // Session-scale names (see LEVEL_PERMISSIONS header): 3 = 管理员级.
   const levelNames: Record<number, string> = {
-    1: '观察者',
-    2: '操作者',
-    3: '管理员',
+    1: tr('观察者'),
+    2: tr('操作者'),
+    3: tr('管理员'),
   };
 
   const level = human.permissionLevel ?? 1;
   return {
-    level: levelNames[level] || '未知',
+    level: levelNames[level] || tr('未知'),
     levelNumber: level,
     permissions: getLevelPermissions(level),
     teamScope: human.accessibleTeams && human.accessibleTeams.length > 0
       ? human.accessibleTeams.join(', ')
-      : '所有团队',
+      : tr('所有团队'),
     workerScope: human.accessibleWorkers && human.accessibleWorkers.length > 0
       ? human.accessibleWorkers.join(', ')
-      : '所有 Worker',
+      : tr('所有 Worker'),
   };
 }

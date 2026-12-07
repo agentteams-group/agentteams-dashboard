@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import type { ThemeDefinition } from './types';
 
 /**
@@ -14,28 +15,28 @@ export const BUILTIN_THEMES: ThemeDefinition[] = [
   {
     id: 'light',
     name: 'Light',
-    nameZh: '冷灰白',
+    get nameZh() { return tr('冷灰白'); },
     base: 'light',
     builtin: true,
   },
   {
     id: 'dark',
     name: 'Dark',
-    nameZh: '深石墨',
+    get nameZh() { return tr('深石墨'); },
     base: 'dark',
     builtin: true,
   },
   {
     id: 'high-contrast',
     name: 'High Contrast',
-    nameZh: '高对比度',
+    get nameZh() { return tr('高对比度'); },
     base: 'dark',
     builtin: true,
   },
   {
     id: 'warm',
     name: 'Warm White',
-    nameZh: '暖白',
+    get nameZh() { return tr('暖白'); },
     base: 'light',
     builtin: true,
   },

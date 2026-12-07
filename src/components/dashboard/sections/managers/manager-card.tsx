@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { Crown, Eye, Pencil, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Card, CardContent } from '@/components/ui/card';
@@ -31,6 +32,7 @@ export function ManagerCard({
   onUpgradeToQwenPaw?: (_manager: ManagerResponse) => void;
   onDelete: (_name: string) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -51,44 +53,44 @@ export function ManagerCard({
 
           <div className="space-y-1.5 text-sm">
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">模型</span>
+              <span className="text-muted-foreground">{translate('模型')}</span>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span className="font-mono text-xs font-semibold truncate ml-2 cursor-help text-foreground">
                     {manager.model || '-'}
                   </span>
                 </TooltipTrigger>
-                <TooltipContent>完整模型名: {manager.model || '未设置'}</TooltipContent>
+                <TooltipContent>{translate('完整模型名:')} {manager.model || translate('未设置')}</TooltipContent>
               </Tooltip>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">运行时</span>
+              <span className="text-muted-foreground">{translate('运行时')}</span>
               <RuntimeBadge runtime={manager.runtime || ''} />
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">欢迎消息</span>
+              <span className="text-muted-foreground">{translate('欢迎消息')}</span>
               {manager.welcomeSent ? (
                 <div className="flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 text-green-500" aria-hidden="true" />
-                  <span className="text-xs text-green-600 dark:text-green-400">已发送</span>
+                  <span className="text-xs text-green-600 dark:text-green-400">{translate('已发送')}</span>
                 </div>
               ) : (
                 <div className="flex items-center gap-1">
                   <XCircle className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
-                  <span className="text-xs text-muted-foreground">未发送</span>
+                  <span className="text-xs text-muted-foreground">{translate('未发送')}</span>
                 </div>
               )}
             </div>
             {manager.matrixUserID && (
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Matrix ID</span>
-                <TruncatedId value={manager.matrixUserID} label="Matrix 用户 ID" />
+                <TruncatedId value={manager.matrixUserID} label={translate('Matrix 用户 ID')} />
               </div>
             )}
             {manager.roomID && (
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">房间 ID</span>
-                <TruncatedId value={manager.roomID} label="房间 ID" />
+                <span className="text-muted-foreground">{translate('房间 ID')}</span>
+                <TruncatedId value={manager.roomID} label={translate('房间 ID')} />
               </div>
             )}
           </div>
@@ -101,7 +103,7 @@ export function ManagerCard({
               onClick={() => onView(manager)}
             >
               <Eye className="w-3 h-3 mr-1" aria-hidden="true" />
-              详情
+              {translate('详情')}
             </Button>
             {isLegacyCopaw(manager.runtime) && onUpgradeToQwenPaw && (
               <Button
@@ -109,10 +111,10 @@ export function ManagerCard({
                 size="sm"
                 className="h-7 text-xs"
                 onClick={() => onUpgradeToQwenPaw(manager)}
-                aria-label={`升级 ${manager.name} 到 QwenPaw`}
-                title="升级到 QwenPaw"
+                aria-label={translate('升级 {1} 到 QwenPaw', { 1: String(manager.name) })}
+                title={translate('升级到 QwenPaw')}
               >
-                升级
+                {translate('升级')}
               </Button>
             )}
             <Button
@@ -120,8 +122,8 @@ export function ManagerCard({
               size="sm"
               className="h-7 text-xs"
               onClick={() => onEdit(manager)}
-              aria-label={`编辑 ${manager.name}`}
-              title="编辑"
+              aria-label={translate('编辑 {1}', { 1: String(manager.name) })}
+              title={translate('编辑')}
             >
               <Pencil className="w-3 h-3" aria-hidden="true" />
             </Button>
@@ -130,8 +132,8 @@ export function ManagerCard({
               size="sm"
               className="h-7 text-xs text-destructive hover:text-destructive"
               onClick={() => onDelete(manager.name)}
-              aria-label={`删除 ${manager.name}`}
-              title="删除"
+              aria-label={translate('删除 {1}', { 1: String(manager.name) })}
+              title={translate('删除')}
             >
               <Trash2 className="w-3 h-3" aria-hidden="true" />
             </Button>

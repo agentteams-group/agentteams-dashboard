@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -12,9 +14,9 @@ import { configureManagerModel } from '@/lib/configure-manager-model';
 import { hashForSection, resolveHash } from '@/lib/nav-hash';
 
 const PRESETS = {
-  tokenplan: { label: '通义 Token 套餐', url: 'https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1', model: 'qwen3.6-plus' },
-  bailian: { label: '阿里云百炼', url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen3.6-plus' },
-  custom: { label: '其他 OpenAI 兼容服务', url: '', model: '' },
+  tokenplan: { get label() { return tr('通义 Token 套餐'); }, url: 'https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1', model: 'qwen3.6-plus' },
+  bailian: { get label() { return tr('阿里云百炼'); }, url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen3.6-plus' },
+  custom: { get label() { return tr('其他 OpenAI 兼容服务'); }, url: '', model: '' },
 };
 
 function subscribeHash(callback: () => void) {
@@ -30,6 +32,7 @@ export function ManagerModelSetup() {
 }
 
 function SetupForm({ manager, returnTo }: { manager: string; returnTo: string }) {
+  const { t: translate } = useDashboardLocale();
   const queryClient = useQueryClient();
   const selection = useModelSelection();
   const [preset, setPreset] = useState('tokenplan');
@@ -55,40 +58,40 @@ function SetupForm({ manager, returnTo }: { manager: string; returnTo: string })
       ]);
       finish();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : '配置失败，请重试。');
+      setError(failure instanceof Error ? failure.message : tr('配置失败，请重试。'));
     } finally {
       setPending(false);
     }
   };
   return <Card>
-    <CardHeader><CardTitle className="text-base">为 Manager 配置模型</CardTitle></CardHeader>
+    <CardHeader><CardTitle className="text-base">{translate('为 Manager 配置模型')}</CardTitle></CardHeader>
     <CardContent className="space-y-4">
-      <p className="text-sm text-muted-foreground">保存并验证后返回对话，已输入的草稿会保留。</p>
+      <p className="text-sm text-muted-foreground">{translate('保存并验证后返回对话，已输入的草稿会保留。')}</p>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2"><Label htmlFor="setup-provider">模型服务</Label>
+        <div className="space-y-2"><Label htmlFor="setup-provider">{translate('模型服务')}</Label>
           <NativeSelect id="setup-provider" className="h-10 w-full rounded-md border bg-background px-3 text-sm" disabled={pending} value={preset} onChange={(event) => {
             const next = event.target.value;
             setPreset(next);
             if (next === 'existing') setModel(selection.options.find((option) => option.binding?.available)?.alias ?? '');
             else { const selected = PRESETS[next as keyof typeof PRESETS]; setBaseUrl(selected.url); setModel(selected.model); }
           }}>
-            {Object.entries(PRESETS).map(([value, item]) => <option key={value} value={value}>{item.label}</option>)}
-            {selection.options.some((option) => option.binding?.available) && <option value="existing">使用已配置的模型</option>}
+            {Object.entries(PRESETS).map(([value, item]) => <option key={value} value={value}>{translate(item.label)}</option>)}
+            {selection.options.some((option) => option.binding?.available) && <option value="existing">{translate('使用已配置的模型')}</option>}
           </NativeSelect>
         </div>
-        <div className="space-y-2"><Label htmlFor="setup-model">模型名称</Label>
+        <div className="space-y-2"><Label htmlFor="setup-model">{translate('模型名称')}</Label>
           {existing ? <NativeSelect id="setup-model" className="h-10 w-full rounded-md border bg-background px-3 text-sm" disabled={pending} value={model} onChange={(event) => setModel(event.target.value)}>
             {selection.options.filter((option) => option.binding?.available).map((option) => <option key={option.alias} value={option.alias}>{option.alias}</option>)}
           </NativeSelect> : <Input id="setup-model" value={model} disabled={pending} onChange={(event) => setModel(event.target.value)} />}
         </div>
         {!existing && <>
           <div className="space-y-2"><Label htmlFor="setup-api-key">API Key</Label><Input id="setup-api-key" type="password" autoComplete="off" value={apiKey} disabled={pending} onChange={(event) => setApiKey(event.target.value)} /></div>
-          {preset === 'custom' && <div className="space-y-2"><Label htmlFor="setup-base-url">服务地址（Base URL）</Label><Input id="setup-base-url" placeholder="https://example.com/v1" value={baseUrl} disabled={pending} onChange={(event) => setBaseUrl(event.target.value)} /></div>}
+          {preset === 'custom' && <div className="space-y-2"><Label htmlFor="setup-base-url">{translate('服务地址（Base URL）')}</Label><Input id="setup-base-url" placeholder="https://example.com/v1" value={baseUrl} disabled={pending} onChange={(event) => setBaseUrl(event.target.value)} /></div>}
         </>}
       </div>
-      {pending && <p role="status" className="text-sm text-muted-foreground">{progress}</p>}
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <div className="flex gap-2"><Button disabled={pending || !model.trim() || (!existing && (!baseUrl.trim() || !apiKey.trim()))} onClick={submit}>{pending ? '配置中…' : '保存并开始对话'}</Button><Button variant="outline" disabled={pending} onClick={finish}>返回对话</Button></div>
+      {pending && <p role="status" className="text-sm text-muted-foreground">{translate(progress)}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{translate(error)}</p>}
+      <div className="flex gap-2"><Button disabled={pending || !model.trim() || (!existing && (!baseUrl.trim() || !apiKey.trim()))} onClick={submit}>{pending ? translate('配置中…') : translate('保存并开始对话')}</Button><Button variant="outline" disabled={pending} onClick={finish}>{translate('返回对话')}</Button></div>
     </CardContent>
   </Card>;
 }

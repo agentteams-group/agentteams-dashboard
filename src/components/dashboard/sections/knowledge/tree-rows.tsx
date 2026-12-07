@@ -2,6 +2,7 @@
 
 // 知识库左侧文件树行组件（自 knowledge-section.tsx 拆分，A5 纯重构）。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { FileText, Folder, FolderOpen, Loader2 } from 'lucide-react';
 import type { TreeEntry } from './types';
 
@@ -29,11 +30,12 @@ export function FileRow({ entry, onFile }: { entry: TreeEntry; onFile: (_p: stri
 
 /** 顶层目录：只列不展开（插件同款——展开仅限 memory/** 与 digest/**）。 */
 export function DirRowReadOnly({ entry }: { entry: TreeEntry }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <div
       className="flex w-full items-center gap-1.5 rounded px-1.5 py-0.5 text-xs text-muted-foreground"
       style={{ paddingLeft: '22px' }}
-      title="顶层目录只列不展开"
+      title={translate('顶层目录只列不展开')}
     >
       <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span className="truncate">{entry.name}/</span>

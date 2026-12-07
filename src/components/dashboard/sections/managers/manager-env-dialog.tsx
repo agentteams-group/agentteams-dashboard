@@ -5,6 +5,7 @@
 //
 // 入口以 Controller 返回的 envEditable 为准；保存后由详情面板回读确认。
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -34,6 +35,7 @@ export function ManagerEnvDialog({
   onSubmit: (_env: Record<string, string>) => void;
   error?: string | null;
 }) {
+  const { t: translate } = useDashboardLocale();
   const [draft, setDraft] = useState<Record<string, string>>(value);
   const [valid, setValid] = useState(true);
   const [initMarker, setInitMarker] = useState(managerName);
@@ -55,9 +57,9 @@ export function ManagerEnvDialog({
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
       <DialogContent className="max-w-[95vw] sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>环境变量 - {managerName}</DialogTitle>
+          <DialogTitle>{translate('环境变量 -')} {managerName}</DialogTitle>
           <DialogDescription>
-            每行一个环境变量；保存为整表替换（清空全部 = 保存空表）。
+            {translate('每行一个环境变量；保存为整表替换（清空全部 = 保存空表）。')}
           </DialogDescription>
         </DialogHeader>
 
@@ -69,10 +71,10 @@ export function ManagerEnvDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={onCancel}>
-            取消
+            {translate('取消')}
           </Button>
           <Button disabled={saving || !valid} onClick={() => onSubmit(draft)}>
-            {saving ? '保存中…' : '保存'}
+            {saving ? translate('保存中…') : translate('保存')}
           </Button>
         </DialogFooter>
       </DialogContent>

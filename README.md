@@ -99,6 +99,10 @@ One-click install from the skill/MCP catalog and the governance story above make
 
 Worker polling supports slim list projections and private ETag revalidation, with full-detail reads before editing and a fallback for older Controllers. See [Worker list compatibility](docs/worker-list-compatibility.md) for the supported combinations and cache boundaries.
 
+## Dashboard language
+
+Choose **English** from the language selector on the sign-in or setup screen, or open **Settings → Management → Language**. The Dashboard saves your selection in the current browser. The language preference applies to Dashboard interface text. Messages, user-defined names, and third-party plugin content are shown as supplied.
+
 ## 📦 Quick Start
 
 ### Install as an AgentTeams component (recommended)

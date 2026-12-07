@@ -4,6 +4,9 @@
 // 保留文件是为后续把「协调团队 / Workers / 任务」只读面板接回抽屉时复用其中
 // 的选择器与任务聚合逻辑——请勿再把它当详情入口。
 
+import { tr } from '@/lib/tr';
+import { LocalizedCopy } from '@/components/dashboard/localized-copy';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo } from 'react';
 import { useShallow } from 'zustand/shallow';
 import { Crown, ListTodo, Loader2, CircleCheck, CircleX } from 'lucide-react';
@@ -25,7 +28,7 @@ const DETAIL_FIELDS: Array<[string, (_m: ManagerResponse) => string]> = [
   ['运行时', (m) => RUNTIME_LABELS[m.runtime] || m.runtime || '-'],
   ['镜像', (m) => m.image || '-'],
   ['版本', (m) => m.version || '-'],
-  ['欢迎消息', (m) => (m.welcomeSent ? '已发送' : '未发送')],
+  ['欢迎消息', (m) => (m.welcomeSent ? tr('已发送') : tr('未发送'))],
   ['消息', (m) => m.message || '-'],
 ];
 
@@ -73,7 +76,7 @@ function renderTaskRow(
       <span className="text-muted-foreground text-xs">
         {new Date(task.updatedAt).toLocaleTimeString()}
       </span>
-      {running && <Badge variant="outline" className="text-xs px-1 py-0">进行中</Badge>}
+      {running && <Badge variant="outline" className="text-xs px-1 py-0"><LocalizedCopy message={tr('进行中')} /></Badge>}
     </div>
   );
 }
@@ -89,6 +92,7 @@ export function ManagerDetailDialog({
   teams: TeamResponse[];
   onOpenChange: (_open: boolean) => void;
 }) {
+  const { t: translate } = useDashboardLocale();
   const skills = manager ? getManagerSkills(manager) : [];
   const managedTeams = manager ? getManagedTeams(teams, manager.name) : [];
   const managedWorkers = manager ? getManagedWorkers(workers, teams, manager.name) : [];
@@ -128,7 +132,7 @@ export function ManagerDetailDialog({
     <Dialog open={!!manager} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-w-[95vw] max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Manager 详情 - {manager?.name}</DialogTitle>
+          <DialogTitle>{translate('Manager 详情 -')} {manager?.name}</DialogTitle>
         </DialogHeader>
         {manager && (
           <div className="space-y-3 py-4 text-sm">
@@ -141,17 +145,17 @@ export function ManagerDetailDialog({
               <DetailRow key={label} label={label} value={read(manager)} />
             ))}
             <DetailRow
-              label="Matrix 用户"
+              label={translate('Matrix 用户')}
               value={manager.matrixUserID || '-'}
               copy={manager.matrixUserID || undefined}
             />
             <DetailRow
-              label="房间 ID"
+              label={translate('房间 ID')}
               value={manager.roomID || '-'}
               copy={manager.roomID || undefined}
             />
             <div className="pt-2">
-              <p className="text-muted-foreground mb-2">技能</p>
+              <p className="text-muted-foreground mb-2">{translate('技能')}</p>
               <div className="flex flex-wrap gap-1">
                 {skills.map((skill) => (
                   <Badge key={skill} variant="outline" className="text-xs">
@@ -161,7 +165,7 @@ export function ManagerDetailDialog({
               </div>
             </div>
             <div className="pt-2">
-              <p className="text-muted-foreground mb-2">协调的团队</p>
+              <p className="text-muted-foreground mb-2">{translate('协调的团队')}</p>
               <div className="flex flex-wrap gap-1">
                 {managedTeams.length > 0 ? (
                   managedTeams.map((t) => (
@@ -178,7 +182,7 @@ export function ManagerDetailDialog({
               </div>
             </div>
             <div className="pt-2">
-              <p className="text-muted-foreground mb-2">协调的 Workers</p>
+              <p className="text-muted-foreground mb-2">{translate('协调的 Workers')}</p>
               <div className="flex flex-wrap gap-1">
                 {managedWorkers.length > 0 ? (
                   managedWorkers.map((w) => (
@@ -199,7 +203,7 @@ export function ManagerDetailDialog({
               <div className="flex items-center justify-between mb-2">
                 <p className="text-muted-foreground flex items-center gap-1.5">
                   <Crown className="h-3.5 w-3.5" />
-                  Manager 全局任务
+                  {translate('Manager 全局任务')}
                 </p>
                 <div className="flex items-center gap-2 text-xs">
                   {globalCounts.running > 0 && (
@@ -223,7 +227,7 @@ export function ManagerDetailDialog({
                 </div>
               </div>
               {globalTasks.length === 0 ? (
-                <p className="text-xs text-muted-foreground">该 Manager 暂无 sender 任务</p>
+                <p className="text-xs text-muted-foreground">{translate('该 Manager 暂无 sender 任务')}</p>
               ) : (
                 <div className="space-y-1.5">
                   {globalTasks.map((task) => renderTaskRow(task, 'global'))}
@@ -234,9 +238,9 @@ export function ManagerDetailDialog({
               <div className="flex items-center justify-between mb-2">
                 <p className="text-muted-foreground flex items-center gap-1.5">
                   <ListTodo className="h-3.5 w-3.5" />
-                  Leader 团队任务
+                  {translate('Leader 团队任务')}
                   <span className="text-xs text-muted-foreground/70">
-                    ({managedTeams.length} 个团队)
+                    ({managedTeams.length} {translate('个团队)')}
                   </span>
                 </p>
                 <div className="flex items-center gap-2 text-xs">
@@ -263,8 +267,8 @@ export function ManagerDetailDialog({
               {leaderTasks.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
                   {managedTeams.length > 0
-                    ? '这些团队房间内暂无 workflow 任务'
-                    : '该 Manager 当前不是任何 Team 的 leader'}
+                    ? translate('这些团队房间内暂无 workflow 任务')
+                    : translate('该 Manager 当前不是任何 Team 的 leader')}
                 </p>
               ) : (
                 <div className="space-y-1.5">

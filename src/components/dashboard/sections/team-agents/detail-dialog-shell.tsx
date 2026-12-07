@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import * as React from 'react';
 import { X } from 'lucide-react';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -40,6 +41,7 @@ export function DetailDialogShell({
   bodyClassName?: string;
   contentClassName?: string;
 }) {
+  const { t: translate } = useDashboardLocale();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -55,7 +57,7 @@ export function DetailDialogShell({
           <DialogTitle className="min-w-0 flex-1 truncate text-base leading-none">{title}</DialogTitle>
           <DialogDescription className="sr-only">{description ?? title}</DialogDescription>
           <DialogClose
-            aria-label="关闭"
+            aria-label={translate('关闭')}
             className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <X className="size-5" aria-hidden="true" />

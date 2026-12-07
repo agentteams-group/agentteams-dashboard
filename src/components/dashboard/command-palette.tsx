@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState, useEffect, useRef, type RefObject } from 'react';
 import { ArrowRight, AlertTriangle } from 'lucide-react';
 import type { WorkerResponse, TeamResponse, ManagerResponse, HumanResponse } from '@/lib/agentteams-api';
@@ -53,20 +55,20 @@ export interface SearchResult {
 }
 
 const ENTITY_LABELS = {
-  task: '任务',
-  project: '项目',
-  loop: '自动化',
-  skill: '技能',
-  tool: '工具',
+  get task() { return tr('任务'); },
+  get project() { return tr('项目'); },
+  get loop() { return tr('自动化'); },
+  get skill() { return tr('技能'); },
+  get tool() { return tr('工具'); },
   worker: 'Agent',
   team: '团队',
   manager: 'Agent',
-  human: '用户',
-  room: '房间',
-  message: '消息',
-  'message-notice': '消息检索',
-  'audit-event': '审计事件',
-  section: '页面',
+  get human() { return tr('用户'); },
+  get room() { return tr('房间'); },
+  get message() { return tr('消息'); },
+  get 'message-notice'() { return tr('消息检索'); },
+  get 'audit-event'() { return tr('审计事件'); },
+  get section() { return tr('页面'); },
 } as const;
 
 /** 同等匹配度时，优先展示页面，再展示资源。 */
@@ -114,6 +116,7 @@ export function useGlobalSearch(
   humans?: HumanResponse[],
   options: { enabled?: boolean; mode?: DeploymentMode | null } = {}
 ): SearchResult[] {
+  const { locale, t: translate } = useDashboardLocale();
   const roomMeta = useRoomMetaStore((s) => s.meta);
   const userLevel = useAgentTeamsStore(state => state.userLevel);
   const taskBoardVisible = useAgentTeamsStore(state => state.taskBoardVisible);
@@ -122,15 +125,15 @@ export function useGlobalSearch(
   const sections = useMemo(() => sectionItems.flatMap(item => {
     const nav = navItems.find(nav => nav.id === item.id);
     if (nav && !isNavItemVisible(nav, mode, taskBoardVisible, userLevel)) return [];
-    const group = workspaceMenuFor(item.id)?.label ?? '设置';
+    const group = translate(workspaceMenuFor(item.id)?.label ?? '设置');
     return [{
       entity: 'section' as const,
-      name: item.id === 'chat' ? 'AgentTeams助手' : item.label,
+      name: translate(item.id === 'chat' ? 'AgentTeams助手' : item.label),
       subtitle: group,
       phase: group,
       section: item.id,
     }];
-  }), [mode, taskBoardVisible, userLevel]);
+  }), [mode, taskBoardVisible, userLevel, translate]);
   // 四类新实体（方案 v3 C-2）：只在面板开着时拉，并且关掉轮询——
   // 顶栏不该为搜索常驻一个 8s/15s 的后台拉取（看板与审计页自己会拉，
   // 共同一个 queryKey，面板只是提前读一眼缓存）。
@@ -152,7 +155,7 @@ export function useGlobalSearch(
 
     sections.forEach(hit => {
       if (hit.name.toLowerCase().includes(q)
-        || workspaceMenus.some(menu => menu.id === hit.section && menu.label.toLowerCase().includes(q))
+        || workspaceMenus.some(menu => menu.id === hit.section && translate(menu.label).toLowerCase().includes(q))
         || (hit.section === 'chat' && 'at助手'.includes(q))
         || (hit.section === 'skills' && '技能管理'.includes(q))
         || (hit.section === 'tools' && 'mcp 工具'.includes(q))) results.push(hit);
@@ -177,7 +180,7 @@ export function useGlobalSearch(
           entity: 'room',
           name,
           subtitle: meta.lastMessagePreview || roomId,
-          phase: meta.unreadCount ? `${meta.unreadCount} 未读` : '房间',
+          phase: meta.unreadCount ? translate('{count} 未读', { count: meta.unreadCount }) : translate('房间'),
           section: 'chat',
           roomId,
         });
@@ -199,7 +202,7 @@ export function useGlobalSearch(
         entity: 'message',
         name: snippet ? `${snippet.before}${snippet.match}${snippet.after}` : body,
         subtitle: `${meta?.roomName || roomId} · ${shortUserId(hit.event.sender)}`,
-        phase: '消息',
+        phase: translate('消息'),
         section: 'chat',
         roomId,
         // 深链到那个会话并带上词（D）：会话侧读到 q 就自动开搜索条并预填。
@@ -210,9 +213,11 @@ export function useGlobalSearch(
     // 降级必须可见（B-1 硬要求）：服务端没有全文索引、或者请求挂了，都要把
     // 「搜不了」明写出来——这种情况下绝不能只渲染成「没有匹配的消息」。
     if (messages.data?.unsupported === true) {
-      results.push(messageNotice(`该服务端不支持内容检索${messages.data.reason ? `（${messages.data.reason}）` : ''}`));
+      results.push(messageNotice(messages.data.reason
+        ? translate('该服务端不支持内容检索（{reason}）', { reason: messages.data.reason })
+        : translate('该服务端不支持内容检索')));
     } else if (messages.isError) {
-      results.push(messageNotice('消息检索失败'));
+      results.push(messageNotice(translate('消息检索失败')));
     }
 
     const indexedTasks = taskBoardVisible ? mergeMainTaskIndex(board.tasks, taskIndex.data?.tasks ?? []) : [];
@@ -225,7 +230,7 @@ export function useGlobalSearch(
         results.push({
           entity: 'task',
           name: t.title,
-          subtitle: `${t.runId} · 负责 ${t.assignedTo || '未分配'}`,
+          subtitle: `${t.runId} · ${translate('负责 {assignee}', { assignee: t.assignedTo || translate('未分配') })}`,
           phase: t.status,
           section: 'tasks',
           hash: `${tasksHash()}?${new URLSearchParams({ task: t.runId, ...(t.teamId ? { team: t.teamId } : {}) })}`,
@@ -239,7 +244,7 @@ export function useGlobalSearch(
         results.push({
           entity: 'project',
           name: p.name,
-          subtitle: `${p.runId}${p.leader ? ` · 队长 ${p.leader}` : ''}`,
+          subtitle: `${p.runId}${p.leader ? ` · ${translate('队长 {leader}', { leader: p.leader })}` : ''}`,
           phase: p.status,
           section: 'tasks',
           hash: tasksHash(p.runId),
@@ -257,8 +262,8 @@ export function useGlobalSearch(
         results.push({
           entity: 'loop',
           name: draft.name,
-          subtitle: `${draft.definition.nodes.length} 个节点 · ${draft.id}`,
-          phase: status === 'published' ? '已发布' : status === 'archived' ? '已归档' : '草稿',
+          subtitle: `${translate('{count} 个节点', { count: draft.definition.nodes.length })} · ${draft.id}`,
+          phase: translate(status === 'published' ? '已发布' : status === 'archived' ? '已归档' : '草稿'),
           section: 'loops',
           hash: loopHash(draft.id),
         });
@@ -275,8 +280,8 @@ export function useGlobalSearch(
         results.push({
           entity: 'audit-event',
           name: `${event.action} · ${event.entity_name}`,
-          subtitle: `${event.actor ?? '系统'} · ${new Date(event.timestamp).toLocaleString('zh-CN', { hour12: false })}`,
-          phase: event.severity === 'error' ? '错误' : event.severity === 'warning' ? '警告' : '记录',
+          subtitle: `${event.actor ?? translate('系统')} · ${new Date(event.timestamp).toLocaleString(locale, { hour12: false })}`,
+          phase: translate(event.severity === 'error' ? '错误' : event.severity === 'warning' ? '警告' : '记录'),
           section: 'audit',
           hash: auditHash(event.entity_type),
         });
@@ -294,7 +299,7 @@ export function useGlobalSearch(
         results.push({
           entity: 'worker',
           name: w.name,
-          subtitle: `${w.runtime} · ${w.model || '无模型'}`,
+          subtitle: `${w.runtime} · ${w.model || translate('无模型')}`,
           phase: w.phase,
           section: 'workers',
           hash: `#${hashForSection('workers')}?agent=${encodeURIComponent(w.name)}`,
@@ -324,13 +329,13 @@ export function useGlobalSearch(
     (userLevel >= 3 ? managers : [])?.forEach((m) => {
       if (
         m.name.toLowerCase().includes(q) ||
-        (m.name === 'default' && 'agentteams助手 at助手'.includes(q)) ||
+        (m.name === 'default' && (translate('AgentTeams助手').toLowerCase().includes(q) || 'agentteams助手 at助手'.includes(q))) ||
         m.model?.toLowerCase().includes(q) ||
         m.runtime?.toLowerCase().includes(q)
       ) {
         results.push({
           entity: 'manager',
-          name: m.name === 'default' ? 'AgentTeams助手' : m.name,
+          name: m.name === 'default' ? translate('AgentTeams助手') : m.name,
           subtitle: `${m.runtime || '-'} · ${m.model || '-'}`,
           phase: m.phase,
           section: 'platform-assistant-settings',
@@ -376,7 +381,7 @@ export function useGlobalSearch(
       return true;
     });
     return capped.slice(0, 24);
-  }, [query, q, sections, taskBoardVisible, userLevel, workers, teams, managers, humans, roomMeta, board.tasks, board.projects, taskIndex.data, skills.data, tools.data, audit.data, loopDrafts, messages.data, messages.isError]);
+  }, [query, q, sections, taskBoardVisible, userLevel, workers, teams, managers, humans, roomMeta, board.tasks, board.projects, taskIndex.data, skills.data, tools.data, audit.data, loopDrafts, messages.data, messages.isError, locale, translate]);
 }
 
 export function CommandPalette({ results, onSelect, onClose, inputRef, query = '', loading = false }: {
@@ -387,6 +392,7 @@ export function CommandPalette({ results, onSelect, onClose, inputRef, query = '
   query?: string;
   loading?: boolean;
 }) {
+  const { t } = useDashboardLocale();
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [keyboardSelection, setKeyboardSelection] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
@@ -422,14 +428,14 @@ export function CommandPalette({ results, onSelect, onClose, inputRef, query = '
   }, [activeIndex, keyboardSelection]);
 
   return (
-    <div ref={listRef} role="region" aria-label={query ? '工作区搜索结果' : '常用页面'}
+    <div ref={listRef} role="region" aria-label={query ? t('工作区搜索结果') : t('常用页面')}
       className="absolute inset-x-0 top-full z-50 mt-1.5 max-h-[min(24rem,60dvh)] overflow-y-auto rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl custom-scrollbar">
-      {!results.length && <p role="status" className="px-3 py-3 text-sm text-muted-foreground">{loading ? '正在搜索…' : '没有找到匹配结果'}</p>}
+      {!results.length && <p role="status" className="px-3 py-3 text-sm text-muted-foreground">{loading ? t('正在搜索…') : t('没有找到匹配结果')}</p>}
       {selectable.map((result, index) => (
         <button
           key={`${result.entity}-${index}-${result.name}`}
           type="button"
-          aria-label={result.entity === 'section' || result.entity === 'message' ? undefined : `${result.name} ${ENTITY_LABELS[result.entity]}`}
+          aria-label={result.entity === 'section' || result.entity === 'message' ? undefined : `${result.name} ${t(ENTITY_LABELS[result.entity])}`}
           data-search-index={index}
           data-highlighted={(!!query || keyboardSelection) && index === activeIndex}
           className="flex min-h-9 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent data-[highlighted=true]:bg-accent"
@@ -443,7 +449,7 @@ export function CommandPalette({ results, onSelect, onClose, inputRef, query = '
           </span>
           {result.entity === 'section'
             ? <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
-            : <span className="shrink-0 text-xs text-muted-foreground">{ENTITY_LABELS[result.entity]}</span>}
+            : <span className="shrink-0 text-xs text-muted-foreground">{t(ENTITY_LABELS[result.entity])}</span>}
         </button>
       ))}
       {notices.map(result => <p key={result.name} role="status" className="flex items-start gap-2 px-3 py-2 text-xs text-status-waiting">

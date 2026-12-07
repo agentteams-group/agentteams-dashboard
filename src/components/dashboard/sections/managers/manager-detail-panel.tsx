@@ -18,6 +18,8 @@
 // 旧版只映射标量列，详情响应可能不带 soul/agents/skills/mcpServers/config——
 // 摘要显示「未配置」，保存后回读不一致时明示「未确认/未生效」，不假装成功。
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Brain,
@@ -156,6 +158,7 @@ export function ManagerDetailPanel({
   initialTab,
   chrome = 'full',
 }: ManagerDetailPanelProps) {
+  const { t: translate } = useDashboardLocale();
   const managerName = manager.name;
   const canWrite = userLevel >= 3;
   const updateManager = useUpdateManager();
@@ -240,7 +243,7 @@ export function ManagerDetailPanel({
     setActionError(null);
     try {
       await agentteamsApi.restartManager(managerName);
-      toast.success('已发送重启');
+      toast.success(translate('已发送重启'));
       finishSave();
       void refresh();
     } catch (err) {
@@ -248,7 +251,7 @@ export function ManagerDetailPanel({
     } finally {
       setActing(null);
     }
-  }, [finishSave, managerName, refresh]);
+  }, [finishSave, managerName, refresh, translate]);
 
   // ── 模型 ─────────────────────────────────────────────────────────────
   const handleModelSave = useCallback(
@@ -257,7 +260,7 @@ export function ManagerDetailPanel({
       setActionError(null);
       try {
         await updateManager.mutateAsync({ name: managerName, data: { model, ...(provider ? { modelProvider: provider } : {}), runtime, image, approvalMode } });
-        toast.success('已保存');
+        toast.success(translate('已保存'));
         setModelOpen(false);
         finishSave();
         void refresh();
@@ -267,7 +270,7 @@ export function ManagerDetailPanel({
         setSaving(null);
       }
     },
-    [finishSave, managerName, refresh, updateManager],
+    [finishSave, managerName, refresh, updateManager, translate],
   );
 
   // ── 文档 ─────────────────────────────────────────────────────────────
@@ -287,7 +290,7 @@ export function ManagerDetailPanel({
         finishSave();
         const next = await refresh();
         if (next && next[docKind] === undefined) {
-          setNotice(`${MANAGER_DOC_META[docKind].file} 已提交，但 Controller 未回显该字段，无法确认已生效`);
+          setNotice(tr('{1} 已提交，但 Controller 未回显该字段，无法确认已生效', { 1: String(MANAGER_DOC_META[docKind].file) }));
         }
       } catch (err) {
         setActionError(managerActionErrorText(err));
@@ -347,11 +350,11 @@ export function ManagerDetailPanel({
         finishSave();
         const next = await refresh();
         if (!next || !managerEnvApplied(env, next.env)) {
-          setActionError('环境变量未能回读确认，请刷新后重试。');
+          setActionError(tr('环境变量未能回读确认，请刷新后重试。'));
           return;
         }
         setEnvOpen(false);
-        setNotice('环境变量已保存，Controller 将重建助手容器以应用配置。');
+        setNotice(tr('环境变量已保存，Controller 将重建助手容器以应用配置。'));
       } catch (err) {
         setActionError(managerActionErrorText(err));
       } finally {
@@ -371,7 +374,7 @@ export function ManagerDetailPanel({
       finishSave();
       const next = await refresh();
       if (next && !managerConfigApplied(payload, next.config)) {
-        setNotice('配置未回读确认：Controller 详情响应未回显 config');
+        setNotice(tr('配置未回读确认：Controller 详情响应未回显 config'));
       } else {
         setNotice(null);
       }
@@ -395,8 +398,8 @@ export function ManagerDetailPanel({
   const mcpServers = detail?.mcpServers ?? [];
   const env = detail?.env ?? {};
   const envKeys = Object.keys(env);
-  const loadingText = '加载中…';
-  const emptyText = specReadable ? '未配置' : 'Controller 未回显';
+  const loadingText = tr('加载中…');
+  const emptyText = specReadable ? tr('未配置') : tr('Controller 未回显');
   const cfgDirty = managerConfigDirty(cfg, detail?.config);
 
   return (
@@ -412,7 +415,7 @@ export function ManagerDetailPanel({
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           <RuntimeBadge runtime={view.runtime || ''} />
           {view.model && <span className="font-mono text-muted-foreground">{view.model}</span>}
-          <span className="text-muted-foreground" title={view.image || view.version}>版本 {managerVersionLabel(view.image, view.version)}</span>
+          <span className="text-muted-foreground" title={view.image || view.version}>{translate('版本')} {managerVersionLabel(view.image, view.version)}</span>
         </div>
       </div>
 
@@ -434,7 +437,7 @@ export function ManagerDetailPanel({
               ) : (
                 <Moon className="mr-1 size-3.5" aria-hidden="true" />
               )}
-              {asleep ? '唤醒' : '休眠'}
+              {asleep ? translate('唤醒') : translate('休眠')}
             </Button>
           ) : null}
           {canWrite ? (
@@ -449,7 +452,7 @@ export function ManagerDetailPanel({
                 className={`mr-1 size-3.5 ${acting === 'restart' ? 'animate-spin' : ''}`}
                 aria-hidden="true"
               />
-              重启
+              {translate('重启')}
             </Button>
           ) : null}
           {onEdit ? (
@@ -460,21 +463,20 @@ export function ManagerDetailPanel({
               onClick={() => onEdit(view)}
             >
               <Pencil className="mr-1 size-3.5" aria-hidden="true" />
-              编辑
+              {translate('编辑')}
             </Button>
           ) : null}
           {dm ? (
             <Button size="sm" variant="outline" className="h-9 text-xs" onClick={openDm}>
               <MessageSquare className="mr-1 size-3.5" aria-hidden="true" />
-              私聊
+              {translate('私聊')}
             </Button>
           ) : null}
         </div>
 
         {!canWrite ? (
           <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-2.5 text-xs text-amber-700 dark:text-amber-400">
-            只读：编辑 Manager 配置需要 L1 管理员权限（Controller 管理员 token）。
-            当前会话仅可查看状态与摘要。
+            {translate('只读：编辑 Manager 配置需要 L1 管理员权限（Controller 管理员 token）。 当前会话仅可查看状态与摘要。')}
           </p>
         ) : null}
 
@@ -492,21 +494,21 @@ export function ManagerDetailPanel({
 
         {detailError ? (
           <p role="alert" className="rounded-lg border border-destructive/40 p-2.5 text-xs text-destructive">
-            读取 Manager 详情失败：{detailError}
+            {translate('读取 Manager 详情失败：')}{detailError}
           </p>
         ) : null}
 
       </div>
 
       </>}
-      <ResourceDetailTabs key={managerName} label="平台助手配置" initialTab={initialTab} chrome={chrome} items={[
-        { id: 'basic', title: '基础配置', render: () => <section className="space-y-4" aria-label="连接信息">
-          <Row label="运行时"><RuntimeBadge runtime={view.runtime || ''} /></Row>
-          <Row label="模型 ID">{view.model || '未设置'}</Row>
-          <Row label="模型连接">{view.modelProvider || '未设置'}</Row>
-          <Row label="镜像">{view.image || '默认镜像'}</Row>
-          <Button size="sm" variant="outline" disabled={!canWrite} onClick={() => setModelOpen(true)}>编辑基础配置</Button>
-          <Row label="Matrix 账号">
+      <ResourceDetailTabs key={managerName} label={translate('平台助手配置')} initialTab={initialTab} chrome={chrome} items={[
+        { id: 'basic', title: tr('基础配置'), render: () => <section className="space-y-4" aria-label={translate('连接信息')}>
+          <Row label={translate('运行时')}><RuntimeBadge runtime={view.runtime || ''} /></Row>
+          <Row label={translate('模型 ID')}>{view.model || translate('未设置')}</Row>
+          <Row label={translate('模型连接')}>{view.modelProvider || translate('未设置')}</Row>
+          <Row label={translate('镜像')}>{view.image || translate('默认镜像')}</Row>
+          <Button size="sm" variant="outline" disabled={!canWrite} onClick={() => setModelOpen(true)}>{translate('编辑基础配置')}</Button>
+          <Row label={translate('Matrix 账号')}>
             {view.matrixUserID ? (
               <span className="flex min-w-0 items-center gap-1">
                 <code className="truncate font-mono text-xs">{view.matrixUserID}</code>
@@ -516,7 +518,7 @@ export function ManagerDetailPanel({
               '—'
             )}
           </Row>
-          <Row label="管理员会话">
+          <Row label={translate('管理员会话')}>
             {view.roomID ? (
               <span className="flex min-w-0 items-center gap-1">
                 <code className="truncate font-mono text-xs">{view.roomID}</code>
@@ -526,16 +528,16 @@ export function ManagerDetailPanel({
               '—'
             )}
           </Row>
-          <p className="text-xs leading-5 text-muted-foreground">该会话由安装时的管理员与助手创建，不代表当前登录账号的专属私聊。<InfoTip label="管理员会话说明">其他 L1 不会自动拥有独立的助手会话；只有已加入该会话的账号可以访问。</InfoTip></p>
+          <p className="text-xs leading-5 text-muted-foreground">{translate('该会话由安装时的管理员与助手创建，不代表当前登录账号的专属私聊。')}<InfoTip label={translate('管理员会话说明')}>{translate('其他 L1 不会自动拥有独立的助手会话；只有已加入该会话的账号可以访问。')}</InfoTip></p>
           {view.message && view.phase !== 'Running' && <p className="text-sm text-muted-foreground">{view.message}</p>}
         </section> },
-        { id: 'prompts', title: '提示词', render: () => <div className="space-y-3">
+        { id: 'prompts', title: tr('提示词'), render: () => <div className="space-y-3">
         <ConfigCard
           icon={Brain}
           title="SOUL.md"
           summary={
             detail?.soul !== undefined
-              ? `${detail.soul.length} 字符`
+              ? tr('{1} 字符', { 1: String(detail.soul.length) })
               : detail
                 ? emptyText
                 : loadingText
@@ -548,7 +550,7 @@ export function ManagerDetailPanel({
           title="AGENTS.md"
           summary={
             detail?.agents !== undefined
-              ? `${detail.agents.length} 字符`
+              ? tr('{1} 字符', { 1: String(detail.agents.length) })
               : detail
                 ? emptyText
                 : loadingText
@@ -557,7 +559,7 @@ export function ManagerDetailPanel({
           onClick={() => setDocKind('agents')}
         />
         </div> },
-        { id: 'skills', title: '技能', render: () =>
+        { id: 'skills', title: tr('技能'), render: () =>
         <ConfigCard
           icon={Tags}
           title="Skills"
@@ -587,32 +589,32 @@ export function ManagerDetailPanel({
           onClick={() => setMcpOpen(true)}
         />
         },
-        { id: 'env', title: '环境变量与参数', render: () => <div className="space-y-3">
-          {!detail?.envEditable && <p role="status" className="rounded-lg border bg-muted/20 p-3 text-sm text-muted-foreground">当前 Controller 不支持编辑助手环境变量，请升级 Controller 后再配置。</p>}
+        { id: 'env', title: tr('环境变量与参数'), render: () => <div className="space-y-3">
+          {!detail?.envEditable && <p role="status" className="rounded-lg border bg-muted/20 p-3 text-sm text-muted-foreground">{translate('当前 Controller 不支持编辑助手环境变量，请升级 Controller 后再配置。')}</p>}
           <ConfigCard
           icon={Package}
-          title="环境变量"
+          title={translate('环境变量')}
           summary={
             envKeys.length > 0
-              ? `${envKeys.length} 项`
+              ? tr('{1} 项', { 1: String(envKeys.length) })
               : detail
-                ? detail.envEditable ? '未配置' : emptyText
+                ? detail.envEditable ? tr('未配置') : emptyText
                 : loadingText
           }
           disabled={!canWrite || !detail?.envEditable}
           onClick={() => setEnvOpen(true)}
         />
         </div> },
-        { id: 'config', title: '运行参数', render: () =>
-        <section className="space-y-2.5 rounded-lg border p-2.5" aria-label="Manager 配置">
+        { id: 'config', title: tr('运行参数'), render: () =>
+        <section className="space-y-2.5 rounded-lg border p-2.5" aria-label={translate('Manager 配置')}>
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="text-xs font-semibold">Manager 配置</span>
+            <span className="text-xs font-semibold">{translate('Manager 配置')}</span>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="min-w-0 space-y-1">
               <Label htmlFor="manager-config-heartbeat" className="text-xs">
-                心跳间隔
+                {translate('心跳间隔')}
               </Label>
               <Input
                 id="manager-config-heartbeat"
@@ -624,11 +626,11 @@ export function ManagerDetailPanel({
                   setCfg((current) => ({ ...current, heartbeatInterval: event.target.value }))
                 }
               />
-              <p className="text-xs text-muted-foreground">留空 = 默认 15m</p>
+              <p className="text-xs text-muted-foreground">{translate('留空 = 默认 15m')}</p>
             </div>
             <div className="min-w-0 space-y-1">
               <Label htmlFor="manager-config-idle" className="text-xs">
-                Worker 空闲超时
+                {translate('Worker 空闲超时')}
               </Label>
               <Input
                 id="manager-config-idle"
@@ -640,11 +642,11 @@ export function ManagerDetailPanel({
                   setCfg((current) => ({ ...current, workerIdleTimeout: event.target.value }))
                 }
               />
-              <p className="text-xs text-muted-foreground">留空 = 默认 720m</p>
+              <p className="text-xs text-muted-foreground">{translate('留空 = 默认 720m')}</p>
             </div>
             <div className="min-w-0 space-y-1">
               <Label htmlFor="manager-config-channel" className="text-xs">
-                通知频道
+                {translate('通知频道')}
               </Label>
               <Input
                 id="manager-config-channel"
@@ -656,7 +658,7 @@ export function ManagerDetailPanel({
                   setCfg((current) => ({ ...current, notifyChannel: event.target.value }))
                 }
               />
-              <p className="text-xs text-muted-foreground">留空 = 默认 admin-dm</p>
+              <p className="text-xs text-muted-foreground">{translate('留空 = 默认 admin-dm')}</p>
             </div>
           </div>
           {canWrite ? (
@@ -666,32 +668,32 @@ export function ManagerDetailPanel({
               disabled={!cfgDirty || saving === 'config'}
               onClick={() => void handleConfigSave()}
             >
-              {saving === 'config' ? '保存中…' : '保存配置'}
+              {saving === 'config' ? translate('保存中…') : translate('保存配置')}
             </Button>
           ) : null}
         </section>
         },
-        { id: 'advanced', title: '高级配置', render: () => <div className="space-y-3">
-          <p className="text-sm">当前策略：{view.approvalMode === 'allow' ? '自动通过' : view.approvalMode === 'ask' ? '请求审批' : '尚未设置'}</p>
-          <Button size="sm" variant="outline" disabled={!canWrite} onClick={() => setModelOpen(true)}>编辑工具审批</Button>
+        { id: 'advanced', title: tr('高级配置'), render: () => <div className="space-y-3">
+          <p className="text-sm">{translate('当前策略：')}{view.approvalMode === 'allow' ? translate('自动通过') : view.approvalMode === 'ask' ? translate('请求审批') : translate('尚未设置')}</p>
+          <Button size="sm" variant="outline" disabled={!canWrite} onClick={() => setModelOpen(true)}>{translate('编辑工具审批')}</Button>
 
         </div> },
-        { id: 'logs', title: '日志', render: () => <ManagerLogsCard managerName={managerName} enabled={canWrite} /> },
+        { id: 'logs', title: tr('日志'), render: () => <ManagerLogsCard managerName={managerName} enabled={canWrite} /> },
       ]} />
 
       {/* 重启确认 */}
       <AlertDialog open={restartOpen} onOpenChange={setRestartOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>重启 Manager {managerName}？</AlertDialogTitle>
+            <AlertDialogTitle>{translate('重启 Manager')} {managerName}？</AlertDialogTitle>
             <AlertDialogDescription>
-              停止并重新启动容器：运行中的进程重新读配置；进行中的任务会被中断。
+              {translate('停止并重新启动容器：运行中的进程重新读配置；进行中的任务会被中断。')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={acting === 'restart'}>取消</AlertDialogCancel>
+            <AlertDialogCancel disabled={acting === 'restart'}>{translate('取消')}</AlertDialogCancel>
             <AlertDialogAction disabled={acting === 'restart'} onClick={() => void handleRestart()}>
-              重启
+              {translate('重启')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

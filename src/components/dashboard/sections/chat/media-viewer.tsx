@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useEffect, useState } from 'react';
 import { X, Download, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -18,6 +19,7 @@ interface MediaViewerProps {
  * Rendered via a portal-free fixed overlay; keyboard handling is local.
  */
 export function MediaViewer({ src, filename, onClose }: MediaViewerProps) {
+  const { t: translate } = useDashboardLocale();
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
 
@@ -47,7 +49,7 @@ export function MediaViewer({ src, filename, onClose }: MediaViewerProps) {
       className="fixed inset-0 z-[100] flex flex-col bg-black/85 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label={`图片预览 ${filename}`}
+      aria-label={translate('图片预览 {1}', { 1: String(filename) })}
       onClick={onClose}
     >
       {/* Header: filename + actions. stopPropagation keeps clicks from closing. */}
@@ -62,17 +64,17 @@ export function MediaViewer({ src, filename, onClose }: MediaViewerProps) {
           rel="noopener noreferrer"
           download
           className="inline-flex items-center gap-1.5 rounded-md px-2.5 h-8 text-xs bg-white/10 hover:bg-white/20 transition-colors"
-          title="下载图片"
+          title={translate('下载图片')}
         >
           <Download className="w-3.5 h-3.5" />
-          下载
+          {translate('下载')}
         </a>
         <Button
           variant="ghost"
           size="sm"
           className="h-8 w-8 p-0 text-white/80 hover:text-white hover:bg-white/20"
           onClick={onClose}
-          title="关闭 (Esc)"
+          title={translate('关闭 (Esc)')}
         >
           <X className="w-4 h-4" />
         </Button>
@@ -83,7 +85,7 @@ export function MediaViewer({ src, filename, onClose }: MediaViewerProps) {
           <Loader2 className="w-8 h-8 text-white/70 animate-spin" />
         )}
         {failed && (
-          <p className="text-sm text-white/70">图片加载失败，请尝试下载查看</p>
+          <p className="text-sm text-white/70">{translate('图片加载失败，请尝试下载查看')}</p>
         )}
         <img
           src={src}

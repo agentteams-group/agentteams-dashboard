@@ -1,5 +1,7 @@
 'use client';
 
+import { tr } from '@/lib/tr';
+import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClipboardCheck, ChevronDown, ChevronRight, Send, Zap } from 'lucide-react';
@@ -24,14 +26,14 @@ import { useMatrixStore } from '@/lib/matrix-store';
 import { useRoomMetaStore } from '@/hooks/use-matrix';
 
 const VERDICT_META: Record<ReviewVerdict, { label: string; className: string }> = {
-  pass: { label: '审查通过', className: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' },
-  revision_needed: { label: '需修订', className: 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-400' },
-  blocked: { label: '阻塞', className: 'border-red-500/40 bg-red-500/15 text-red-700 dark:text-red-400' },
+  pass: { get label() { return tr('审查通过'); }, className: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' },
+  revision_needed: { get label() { return tr('需修订'); }, className: 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-400' },
+  blocked: { get label() { return tr('阻塞'); }, className: 'border-red-500/40 bg-red-500/15 text-red-700 dark:text-red-400' },
 };
 
 const SEVERITY_LABELS: Record<RuntimeReviewIssue['severity'], string> = {
-  blocker: '阻断',
-  suggestion: '建议',
+  get blocker() { return tr('阻断'); },
+  get suggestion() { return tr('建议'); },
 };
 
 const SEVERITY_STYLES: Record<RuntimeReviewIssue['severity'], string> = {
@@ -60,6 +62,7 @@ interface ReviewReportCardProps {
  *   放行入口（同一轮次幂等）。
  */
 export function ReviewReportCard({ payload, eventId, onSend }: ReviewReportCardProps) {
+  const { t: translate } = useDashboardLocale();
   // 报告卡所在房间 = 当前活跃房间（聊天面板内渲染；话题面板同房间）。
   const roomId = useRoomMetaStore((s) => s.activeRoomId) ?? undefined;
   const userLevel = useAgentTeamsStore((s) => s.userLevel);
@@ -147,9 +150,9 @@ export function ReviewReportCard({ payload, eventId, onSend }: ReviewReportCardP
         <div className="flex items-center justify-between gap-3">
           <CardTitle className="flex items-center gap-2 text-sm">
             <ClipboardCheck className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-            {payload.title || '审查报告'}
+            {payload.title || translate('审查报告')}
             <Badge variant="outline" className="text-xs">
-              第 {payload.round} 轮
+              {translate('第')} {payload.round} {translate('轮')}
             </Badge>
           </CardTitle>
           <div className="flex items-center gap-1.5">
@@ -160,7 +163,7 @@ export function ReviewReportCard({ payload, eventId, onSend }: ReviewReportCardP
               type="button"
               onClick={() => setExpanded((v) => !v)}
               className="text-muted-foreground hover:text-foreground transition-colors"
-              title={expanded ? '折叠为摘要' : '展开全部问题'}
+              title={expanded ? translate('折叠为摘要') : translate('展开全部问题')}
               aria-expanded={expanded}
             >
               {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
@@ -169,7 +172,7 @@ export function ReviewReportCard({ payload, eventId, onSend }: ReviewReportCardP
         </div>
         {/* 摘要行（折叠态可见） */}
         <p className="text-xs text-muted-foreground">
-          {blockers.length} 阻断 · {suggestions.length} 建议
+          {blockers.length} {translate('阻断 ·')} {suggestions.length} {translate('建议')}
           {payload.summary ? ` · ${payload.summary}` : ''}
         </p>
       </CardHeader>
@@ -190,7 +193,7 @@ export function ReviewReportCard({ payload, eventId, onSend }: ReviewReportCardP
                   checked={checkedIssue}
                   onChange={() => toggleIssue(issue.id)}
                   className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-sky-600"
-                  aria-label={`勾选问题 ${issue.anchor ?? issue.id}`}
+                  aria-label={translate('勾选问题 {1}', { 1: String(issue.anchor ?? issue.id) })}
                 />
                 <span className="min-w-0 flex-1 space-y-0.5">
                   <span className="flex items-center gap-1.5 flex-wrap">
@@ -200,11 +203,11 @@ export function ReviewReportCard({ payload, eventId, onSend }: ReviewReportCardP
                     <span className="font-medium">{issue.anchor ?? issue.id}</span>
                   </span>
                   {issue.repro && (
-                    <span className="block text-xs text-muted-foreground">复现：{issue.repro}</span>
+                    <span className="block text-xs text-muted-foreground">{translate('复现：')}{issue.repro}</span>
                   )}
                   {issue.owner_node && (
                     <span className="block text-xs text-muted-foreground">
-                      责任节点：<span className="font-mono">{issue.owner_node}</span>
+                      {translate('责任节点：')}<span className="font-mono">{issue.owner_node}</span>
                     </span>
                   )}
                 </span>
@@ -219,16 +222,16 @@ export function ReviewReportCard({ payload, eventId, onSend }: ReviewReportCardP
               className="h-7 gap-1 px-3 text-xs"
               onClick={dispatchFix}
               disabled={checked.size === 0 || !onSend}
-              title="勾选问题项生成修复派单消息（由 Manager 消费）"
+              title={translate('勾选问题项生成修复派单消息（由 Manager 消费）')}
             >
               <Send className="h-3 w-3" aria-hidden="true" />
-              派发修复{checked.size > 0 ? `（${checked.size}）` : ''}
+              {translate('派发修复')}{checked.size > 0 ? `（${checked.size}）` : ''}
             </Button>
 
             {roomId && userLevel >= 2 && (
               releasedThisRound ? (
                 <Badge variant="outline" className="text-xs border-emerald-500/40 text-emerald-600 dark:text-emerald-400">
-                  本轮已放行
+                  {translate('本轮已放行')}
                 </Badge>
               ) : (
                 payload.verdict === 'pass' && (
@@ -238,9 +241,9 @@ export function ReviewReportCard({ payload, eventId, onSend }: ReviewReportCardP
                     className="h-7 gap-1 px-3 text-xs"
                     onClick={() => writeState.mutate('release')}
                     disabled={writeState.isPending}
-                    title="人工放行（写入房间状态事件并落审计）"
+                    title={translate('人工放行（写入房间状态事件并落审计）')}
                   >
-                    放行
+                    {translate('放行')}
                   </Button>
                 )
               )
@@ -249,12 +252,12 @@ export function ReviewReportCard({ payload, eventId, onSend }: ReviewReportCardP
             {roomId && userLevel >= 3 && (
               <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Zap className="h-3 w-3" aria-hidden="true" />
-                自动放行
+                {translate('自动放行')}
                 <Switch
                   checked={autoRelease}
                   onCheckedChange={() => writeState.mutate('toggle-auto')}
                   disabled={writeState.isPending}
-                  aria-label="自动放行（按空间，管理员）"
+                  aria-label={translate('自动放行（按空间，管理员）')}
                 />
               </span>
             )}
@@ -262,13 +265,13 @@ export function ReviewReportCard({ payload, eventId, onSend }: ReviewReportCardP
 
           {writeState.isError && (
             <p role="alert" className="text-xs text-red-600 dark:text-red-400">
-              {writeState.error instanceof Error ? writeState.error.message : '写入失败'}
+              {writeState.error instanceof Error ? writeState.error.message : translate('写入失败')}
             </p>
           )}
 
           {autoReleaseHint && userLevel >= 2 && (
             <p className="rounded bg-emerald-500/10 px-2 py-1.5 text-xs text-emerald-700 dark:text-emerald-400">
-              自动放行已开启且本轮审查通过 —— 点击上方「放行」确认（同一轮次幂等，不会重复放行）。
+              {translate('自动放行已开启且本轮审查通过 —— 点击上方「放行」确认（同一轮次幂等，不会重复放行）。')}
             </p>
           )}
         </CardContent>

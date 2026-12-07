@@ -1,3 +1,4 @@
+import { tr } from '@/lib/tr';
 import type { RoomInfo } from './room-info';
 
 /** Resource visibility alone does not grant access to a Matrix conversation. */
@@ -6,10 +7,10 @@ export function canOpenConversation(room: RoomInfo): boolean {
 }
 
 export const LEADER_ACCESS_LABELS = {
-  checking: '正在核验私聊权限',
-  'not-joined': '尚未加入私聊，请联系团队管理员',
-  error: '私聊权限暂时无法核验',
-  disconnected: '连接对话后核验私聊权限',
+  get checking() { return tr('正在核验私聊权限'); },
+  get 'not-joined'() { return tr('尚未加入私聊，请联系团队管理员'); },
+  get error() { return tr('私聊权限暂时无法核验'); },
+  get disconnected() { return tr('连接对话后核验私聊权限'); },
 };
 
 export function withLeaderAccess(rooms: RoomInfo[], joinedRooms: string[] | undefined, state: NonNullable<RoomInfo['access']>): RoomInfo[] {

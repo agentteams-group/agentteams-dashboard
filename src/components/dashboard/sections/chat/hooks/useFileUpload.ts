@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useCallback, useState } from 'react';
 import type { ChatSystemNotice, LocalOutboundMessage } from '../structures/MessageList';
 
@@ -103,7 +104,7 @@ export function useFileUpload(input: UseFileUploadInput): UseFileUploadResult {
       } catch (err) {
         input.patchLocal(cid, {
           status: 'error',
-          error: err instanceof Error ? err.message : '上传失败',
+          error: err instanceof Error ? err.message : tr('上传失败'),
         });
         const next = noticeCounter + 1;
         setNoticeCounter(next);
