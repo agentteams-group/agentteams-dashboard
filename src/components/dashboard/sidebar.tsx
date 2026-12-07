@@ -1,6 +1,7 @@
 'use client';
 
 import { useDashboardLocale } from '@/lib/dashboard-locale';
+import type { Ref } from 'react';
 import Image from 'next/image';
 import { PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ import type { DeploymentMode } from './nav-items';
 import type { RoomInfo } from './sections/chat/room-info';
 
 interface SidebarProps {
+  conversationListRef?: Ref<HTMLDivElement>;
   agentRooms?: RoomInfo[];
   activeSection: string;
   countMap: Record<string, number>;
@@ -20,7 +22,7 @@ interface SidebarProps {
   mode?: DeploymentMode | null;
 }
 
-export function Sidebar({ agentRooms, activeSection, countMap, sectionsWithNotifications, collapsed, onNavClick, onToggleCollapse, mode }: SidebarProps) {
+export function Sidebar({ agentRooms, activeSection, countMap, sectionsWithNotifications, collapsed, onNavClick, onToggleCollapse, mode, conversationListRef }: SidebarProps) {
   const { t } = useDashboardLocale();
   const userLevel = useAgentTeamsStore(state => state.userLevel);
   const openSettings = useAgentTeamsStore(state => state.openSettings);
@@ -34,7 +36,7 @@ export function Sidebar({ agentRooms, activeSection, countMap, sectionsWithNotif
         </div>}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
-        <WorkspaceNavigation mode={mode} onExpandSidebar={onToggleCollapse} agentRooms={agentRooms} activeSection={activeSection} countMap={countMap} sectionsWithNotifications={sectionsWithNotifications} collapsed={collapsed} onNavClick={onNavClick} />
+        <WorkspaceNavigation mode={mode} conversationListRef={conversationListRef} onExpandSidebar={onToggleCollapse} agentRooms={agentRooms} activeSection={activeSection} countMap={countMap} sectionsWithNotifications={sectionsWithNotifications} collapsed={collapsed} onNavClick={onNavClick} />
       </div>
       <div className="space-y-1 border-t border-border p-3">
         <Button variant="ghost" className={`h-9 min-h-9 w-full gap-2.5 ${collapsed ? 'justify-center px-0' : 'justify-start px-3'}`} onClick={openSettings} aria-label={t('设置')} title={collapsed ? t('设置') : undefined}>

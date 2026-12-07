@@ -9,6 +9,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '@/components/theme/theme-provider';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import {
+  ArrowUpRight,
+  Cloud,
   Search,
   X,
   Zap,
@@ -241,6 +243,19 @@ export function DashboardHeader({
       </div>
 
       <div className="ml-auto flex items-center gap-1 sm:gap-2">
+        <Button asChild variant="ghost" size="sm" className="h-9 gap-1.5 px-2 text-muted-foreground sm:min-w-9">
+          <a
+            href="https://www.aliyun.com/product/agentcore"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="AgentCore 商业版（新窗口打开）"
+            title="AgentCore 商业版（新窗口打开）"
+          >
+            <Cloud className="size-4" aria-hidden="true" />
+            <span className="hidden xl:inline">AgentCore 商业版</span>
+            <ArrowUpRight className="hidden size-3.5 xl:block" aria-hidden="true" />
+          </a>
+        </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="sm" className="h-9 gap-1.5 text-sm" aria-label={t('创建')}>

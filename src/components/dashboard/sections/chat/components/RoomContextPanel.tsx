@@ -11,11 +11,13 @@ import { ThreadPanel } from '../structures/ThreadPanel';
 import { FilesBrowserPanel } from '../views/worker-files-panel';
 import { MembersPanel } from './MembersSidebar';
 import { RoomTasksPanel, type RoomTaskData } from './RoomTasksPanel';
-import { RoomContextTabs } from './RoomContextTabs';
+import { RoomContextTabs, roomContextLabels } from './RoomContextTabs';
 
 export type RoomContextTab = 'tasks' | 'members' | 'files' | 'thread';
 
 interface RoomContextPanelProps {
+  docked?: boolean;
+  taskSidebar?: boolean;
   showCloseButton?: boolean;
   canSend?: boolean;
   showMembers?: boolean;
@@ -45,6 +47,8 @@ interface RoomContextPanelProps {
  * <lg 统一收成右侧抽屉 —— 不再出现宽度 208/320/256~600 三套侧栏。
  */
 export function RoomContextPanel({
+  docked = false,
+  taskSidebar = false,
   canSend = true,
   roomId,
   roomTaskData,
@@ -68,20 +72,21 @@ export function RoomContextPanel({
   showCloseButton = true,
 }: RoomContextPanelProps) {
   const { t: translate } = useDashboardLocale();
+  const closeButton = <Button variant="ghost" size="sm" className="ml-auto h-6 w-6 shrink-0 p-0" onClick={onClose} title={translate('关闭面板')} aria-label={translate('关闭上下文面板')}>
+    <PanelRightClose className="h-3.5 w-3.5" />
+  </Button>;
   return (
-    <aside aria-label={translate('会话上下文面板')} className="pointer-events-auto absolute inset-y-0 right-0 z-40 flex w-80 max-w-[85%] flex-col overflow-hidden border-l border-border bg-card shadow-xl max-lg:fixed max-lg:max-w-[85vw]">
-      <RoomContextTabs activeTab={activeTab} showMembers={showMembers} showTasks={showTasks} onTabChange={tab => { if (tab) onTabChange(tab); }} memberCount={roomMembers.length} threadCount={threadRoots.length}>
-        {showCloseButton ? <Button
-          variant="ghost"
-          size="sm"
-          className="ml-auto h-6 w-6 shrink-0 p-0"
-          onClick={onClose}
-          title={translate('关闭面板')}
-          aria-label={translate('关闭上下文面板')}
-        >
-          <PanelRightClose className="h-3.5 w-3.5" />
-        </Button> : <span className="ml-auto w-6 shrink-0" />}
-      </RoomContextTabs>
+    <aside aria-label={translate('会话上下文面板')} className={`pointer-events-auto z-40 flex shrink-0 flex-col overflow-hidden border-l border-border bg-card ${taskSidebar
+      ? 'w-[clamp(14rem,24vw,18rem)]'
+      : docked
+      ? 'w-72 max-lg:fixed max-lg:inset-y-0 max-lg:right-11 max-lg:max-w-[calc(100vw-3rem)] max-lg:shadow-xl'
+      : 'absolute inset-y-0 right-0 w-80 max-w-[85%] shadow-xl max-lg:fixed max-lg:max-w-[85vw]'}`}>
+      {(docked || taskSidebar) ? <div className="flex min-h-14 shrink-0 items-center gap-2 border-b border-border px-4">
+        {taskSidebar && <span className="h-4 w-0.5 rounded-full bg-status-done" aria-hidden="true" />}
+        <h3 className="text-sm font-semibold">{roomContextLabels[activeTab]}</h3>{closeButton}
+      </div> : <RoomContextTabs activeTab={activeTab} showMembers={showMembers} showTasks={showTasks} onTabChange={tab => { if (tab) onTabChange(tab); }} memberCount={roomMembers.length} threadCount={threadRoots.length}>
+        {showCloseButton ? closeButton : <span className="ml-auto w-6 shrink-0" />}
+      </RoomContextTabs>}
 
       <div className="min-h-0 flex-1 overflow-hidden">
         {activeTab === 'tasks' && <RoomTasksPanel roomId={roomId} data={roomTaskData} />}
@@ -91,7 +96,7 @@ export function RoomContextPanel({
         )}
 
         {activeTab === 'files' && (
-          fileScope ? <FilesBrowserPanel key={'team' in fileScope ? fileScope.team : fileScope.room} scope={fileScope} />
+          fileScope ? <FilesBrowserPanel key={'team' in fileScope ? fileScope.team : fileScope.room} scope={fileScope} compact={docked} />
             : roomAttachments
         )}
 

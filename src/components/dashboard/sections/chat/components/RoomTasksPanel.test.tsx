@@ -56,14 +56,13 @@ describe('RoomTasksPanel（房间任务 tab · 底座接线）', () => {
     renderPanel();
     expect(screen.queryByRole('group', { name: '项目任务分工与依赖' })).toBeNull();
     expect(screen.getByText('子任务 1/2 已完成')).toBeInTheDocument();
+    expect(screen.getByText(/^已用时 /)).toBeVisible();
+    expect(screen.getByText(/^创建 /)).toBeVisible();
+    expect(screen.queryByText(/^当前阶段/)).not.toBeInTheDocument();
     expect(screen.queryByText('其他任务')).toBeNull();
-    const trigger = screen.getByRole('button', { name: '查看详情' });
-    fireEvent.click(trigger);
-    const detail = within(screen.getByRole('dialog', { name: '主任务' }));
-    const topology = within(detail.getByRole('group', { name: '项目任务分工与依赖' }));
-    fireEvent.click(topology.getByRole('button', { name: '验证 · leader' }));
-    expect(detail.getByText('所选任务：验证')).toBeInTheDocument();
-    expect(useSectionStore.getState().activeSection).toBe('chat');
+    expect(screen.getByRole('link', { name: '查看详情' }))
+      .toHaveAttribute('href', '#workbench/tasks?task=main&team=team');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
   it('adds newly polled tasks ahead of completed tasks without replacing the conversation', () => {
     const base = { assignedTo: 'leader', dependsOn: [], roomId: '!room:test', createdAt: 1, outcome: null, source: 'controller', teamId: 'team' } as const;
@@ -178,7 +177,7 @@ describe('RoomTasksPanel（房间任务 tab · 底座接线）', () => {
 
     expect(screen.queryByText('别的空间任务')).toBeNull();
     expect(await screen.findByText('产品介绍页生产线（正源）')).toBeInTheDocument();
-    expect(screen.getByText('1/2 完成')).toBeInTheDocument();
+    expect(screen.getByText('子任务 1/2 已完成')).toBeInTheDocument();
     expect(screen.getByText('已同步')).toBeInTheDocument();
     expect(getProjectWorkflow).toHaveBeenCalledWith('proj-1', { includeTasks: true });
   });

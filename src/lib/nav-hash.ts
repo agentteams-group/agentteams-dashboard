@@ -141,6 +141,14 @@ export function tasksHash(projectRunId?: string): string {
   return projectRunId ? `${base}?project=${encodeURIComponent(projectRunId)}` : base;
 }
 
+export function taskDetailHash(taskId: string, teamId?: string, params?: URLSearchParams): string {
+  const query = new URLSearchParams(params);
+  query.set('task', taskId);
+  if (teamId) query.set('team', teamId);
+  else query.delete('team');
+  return `${tasksHash()}?${query}`;
+}
+
 export function taskCollaborationHash(taskId: string, roomId: string): string {
   return `#workbench/tasks/${encodeURIComponent(taskId)}/collaboration?room=${encodeURIComponent(roomId)}`;
 }

@@ -6,25 +6,20 @@ import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { ChevronDown, ChevronRight, FileCode2, FileSearch, FolderTree, HelpCircle, Search, Terminal, Wrench } from 'lucide-react';
+import { ChevronDown, ChevronRight, FileCode2, FileSearch, FolderTree, HelpCircle, Info, Search, SquareTerminal, Wrench } from 'lucide-react';
 import { EventDebugInfo } from '@/components/dashboard/event-debug-info';
 import type { ToolCallPayload } from './index';
+import { taskToolPresentation } from './task-tool';
 
-export interface ToolCallCardProps {
-  payload: ToolCallPayload;
+export interface ToolCallCardProps extends ToolRendererProps {
   icon: typeof Wrench;
   title: string;
   accent: string;
   detailLabel?: string;
   detail?: unknown;
-  /** Runtime that produced this tool call (drives the corner badge). */
-  runtime?: string | null;
-  /** Root Matrix event id, available via the debug affordance (AC-C7). */
-  eventId?: string;
-  /** Number of m.replace revisions merged into the message. */
-  revisionCount?: number;
-  /** Rendered as a step inside the run-process disclosure. */
-  embedded?: boolean;
+  successLabel?: string;
+  failureReason?: string;
+  showEmbeddedIcon?: boolean;
 }
 
 function parseArguments(payload: ToolCallPayload): Record<string, unknown> {
@@ -48,10 +43,14 @@ function displayValue(value: unknown): string {
   }
 }
 
+export function isSuccessfulToolStatus(status?: string) {
+  return status === 'success' || status === 'succeeded' || status === 'completed';
+}
+
 function statusLabel(status?: string) {
   // `succeeded` is the v1 runtime protocol spelling; the legacy spellings are
   // kept for heuristic cards.
-  if (status === 'success' || status === 'succeeded' || status === 'completed') return tr('已完成');
+  if (isSuccessfulToolStatus(status)) return tr('已完成');
   if (status === 'error' || status === 'failed') return tr('失败');
   if (status === 'running' || status === 'in_progress') return tr('进行中');
   return status || tr('等待中');
@@ -66,22 +65,22 @@ function isRunningStatus(status?: string) {
 }
 
 /** First error line of a tool result/note, truncated for the collapsed summary. */
-function errorSummaryOf(payload: ToolCallPayload): string | null {
-  const raw = typeof payload.result === 'string'
+function errorSummaryOf(payload: ToolCallPayload, reason?: string): string | null {
+  const raw = reason ?? (typeof payload.result === 'string'
     ? payload.result
     : typeof payload.note === 'string'
       ? payload.note
-      : null;
+      : null);
   if (!raw) return null;
   const firstLine = raw.split('\n').map((line) => line.trim()).find(Boolean);
   if (!firstLine) return null;
   return firstLine.length > 120 ? `${firstLine.slice(0, 119)}…` : firstLine;
 }
 
-function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail, eventId, revisionCount, embedded }: ToolCallCardProps) {
+function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail, successLabel, failureReason, eventId, revisionCount, embedded, reasoning, showEmbeddedIcon }: ToolCallCardProps) {
   const { t: translate } = useDashboardLocale();
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
-  const open = userOpen ?? (isRunningStatus(payload.status) || payload.isStreaming);
+  const open = userOpen ?? (!embedded && (isRunningStatus(payload.status) || payload.isStreaming));
   const args = parseArguments(payload);
   const hasArguments = Object.keys(args).length > 0;
   const hasResult = payload.result !== undefined;
@@ -89,49 +88,69 @@ function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail,
   const lowConfidence = payload.confidence === 'low';
   const isError = isErrorStatus(payload.status);
   const isRunning = isRunningStatus(payload.status) || !!payload.isStreaming;
-  const errorSummary = isError ? errorSummaryOf(payload) : null;
+  const errorSummary = isError ? errorSummaryOf(payload, failureReason) : null;
+  const isTerminal = Icon === SquareTerminal;
+  const iconClass = isTerminal
+    ? 'size-4 [&>rect]:fill-foreground [&>rect]:stroke-foreground [&>path]:stroke-background'
+    : `size-3.5 ${embedded ? 'text-muted-foreground' : ''}`;
 
   return (
     <section
       className={
         embedded
-          ? `w-full overflow-hidden rounded-sm border-l-2 ${accent}`
+          ? 'min-w-0 w-full rounded-md hover:bg-muted/35'
           : `my-2 w-full overflow-hidden rounded-lg border border-l-4 ${accent}`
       }
     >
-      <Button
-        variant="ghost"
-        size="sm"
-        className={`h-auto w-full justify-between hover:bg-muted/50 ${embedded ? 'px-2.5 py-1.5' : 'px-3 py-2'}`}
-        onClick={() => setUserOpen((previous) => !(previous ?? open))}
-        aria-expanded={open}
-      >
-        <span className="flex min-w-0 items-center gap-2 text-xs font-medium">
-          <span className="relative shrink-0">
-            <Icon className={`h-3.5 w-3.5 ${isRunning ? 'animate-pulse' : ''}`} aria-hidden="true" />
-            {isError && (
-              <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden="true" />
+      <div className="flex min-w-0 items-center">
+        <Button
+          variant="ghost"
+          size="sm"
+          className={`h-auto min-w-0 flex-1 justify-between hover:bg-muted/50 ${embedded ? 'px-1.5 py-1' : 'px-3 py-2'}`}
+          onClick={() => setUserOpen((previous) => !(previous ?? open))}
+          aria-expanded={open}
+        >
+          <span className="flex min-w-0 items-center gap-2 text-xs font-medium">
+            {(!embedded || showEmbeddedIcon) && <span className="relative shrink-0">
+              <Icon className={`${iconClass} ${isRunning ? 'animate-pulse' : ''}`} aria-hidden="true" />
+              {!embedded && isError && (
+                <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden="true" />
+              )}
+            </span>}
+            {isTerminal && <span className="sr-only">执行命令</span>}
+            {title && <span className="truncate">{title}</span>}
+            <Badge variant={isError ? 'destructive' : isRunning ? 'default' : 'secondary'}>
+              {successLabel && isSuccessfulToolStatus(payload.status) ? successLabel : statusLabel(payload.status)}
+            </Badge>
+            {lowConfidence && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex" aria-label={translate('识别置信度低')}>
+                    <HelpCircle className="h-3 w-3 text-muted-foreground/70" aria-hidden="true" />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p className="text-xs">{translate('运行时未提供结构化协议，按通用模式识别')}</p>
+                </TooltipContent>
+              </Tooltip>
             )}
           </span>
-          <span className="truncate">{title}</span>
-          <Badge variant={isError ? 'destructive' : isRunning ? 'default' : 'secondary'}>
-            {statusLabel(payload.status)}
-          </Badge>
-          {lowConfidence && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="inline-flex" aria-label={translate('识别置信度低')}>
-                  <HelpCircle className="h-3 w-3 text-muted-foreground/70" aria-hidden="true" />
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p className="text-xs">{translate('运行时未提供结构化协议，按通用模式识别')}</p>
-              </TooltipContent>
-            </Tooltip>
-          )}
-        </span>
-        {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-      </Button>
+          {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+        </Button>
+        {reasoning && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button type="button" variant="ghost" size="icon" aria-label="查看思考过程" className="mr-0.5 sm:size-7 text-muted-foreground">
+                <Info aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="left" sideOffset={6} hideArrow className="w-96 max-w-[calc(100vw-2rem)] border border-border bg-popover p-3 text-left text-popover-foreground shadow-md">
+              <p className="mb-1 font-medium">{translate('思考过程')}</p>
+              <p className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words leading-5 text-muted-foreground">{reasoning}</p>
+            </TooltipContent>
+          </Tooltip>
+        )}
+      </div>
       {isError && errorSummary && !open && (
         <p
           className={`max-w-full overflow-hidden text-ellipsis whitespace-nowrap border-t border-red-500/10 bg-red-500/5 text-xs text-red-600 ${embedded ? 'px-2.5 py-1.5' : 'px-3 py-1.5'}`}
@@ -191,43 +210,47 @@ export interface ToolRendererProps {
   revisionCount?: number;
   /** Rendered as a step inside the run-process disclosure. */
   embedded?: boolean;
+  /** Thinking immediately preceding this call in the same run. */
+  reasoning?: string;
 }
 
-export function ReadFileToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
-  const { t: translate } = useDashboardLocale();
-  return <ToolCallCard payload={payload} icon={FileSearch} title={translate('读取文件{1}', { 1: String(pathFrom(payload) ? ` · ${pathFrom(payload)}` : '') })} accent="border-l-emerald-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+export function ReadFileToolCall(props: ToolRendererProps) {
+  return <ToolCallCard {...props} icon={FileSearch} title={`读取文件${pathFrom(props.payload) ? ` · ${pathFrom(props.payload)}` : ''}`} accent="border-l-emerald-500" />;
 }
 
-export function WriteFileToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
-  const { t: translate } = useDashboardLocale();
-  return <ToolCallCard payload={payload} icon={FileCode2} title={translate('写入文件{1}', { 1: String(pathFrom(payload) ? ` · ${pathFrom(payload)}` : '') })} accent="border-l-amber-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+export function WriteFileToolCall(props: ToolRendererProps) {
+  return <ToolCallCard {...props} icon={FileCode2} title={`写入文件${pathFrom(props.payload) ? ` · ${pathFrom(props.payload)}` : ''}`} accent="border-l-amber-500" />;
 }
 
-export function ApplyPatchToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
-  const { t: translate } = useDashboardLocale();
-  const args = parseArguments(payload);
-  return <ToolCallCard payload={payload} icon={FileCode2} title={translate('应用补丁')} accent="border-l-violet-500" detailLabel={tr('补丁')} detail={args.patch || args.patchText} runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+export function ApplyPatchToolCall(props: ToolRendererProps) {
+  const args = parseArguments(props.payload);
+  return <ToolCallCard {...props} icon={FileCode2} title={tr('应用补丁')} accent="border-l-violet-500" detailLabel="补丁" detail={args.patch || args.patchText} />;
 }
 
-export function WebSearchToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
-  const { t: translate } = useDashboardLocale();
-  const args = parseArguments(payload);
-  return <ToolCallCard payload={payload} icon={Search} title={translate('网页搜索{1}', { 1: String(args.query ? ` · ${args.query}` : '') })} accent="border-l-sky-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+export function WebSearchToolCall(props: ToolRendererProps) {
+  const args = parseArguments(props.payload);
+  return <ToolCallCard {...props} icon={Search} title={`网页搜索${args.query ? ` · ${args.query}` : ''}`} accent="border-l-sky-500" />;
 }
 
-export function ExecuteCommandToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
-  const { t: translate } = useDashboardLocale();
-  const args = parseArguments(payload);
-  return <ToolCallCard payload={payload} icon={Terminal} title={translate('执行命令{1}', { 1: String(args.command ? ` · ${args.command}` : '') })} accent="border-l-orange-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+export function ExecuteCommandToolCall(props: ToolRendererProps) {
+  const args = parseArguments(props.payload);
+  const command = args.command ?? args.value;
+  return <ToolCallCard {...props} icon={SquareTerminal} showEmbeddedIcon title={typeof command === 'string' ? command : ''} accent="border-l-orange-500" />;
 }
 
-export function ListDirectoryToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
-  const { t: translate } = useDashboardLocale();
-  const args = parseArguments(payload);
-  return <ToolCallCard payload={payload} icon={FolderTree} title={translate('列出目录{1}', { 1: String(args.path ? ` · ${args.path}` : '') })} accent="border-l-cyan-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+export function ListDirectoryToolCall(props: ToolRendererProps) {
+  const args = parseArguments(props.payload);
+  return <ToolCallCard {...props} icon={FolderTree} title={`列出目录${args.path ? ` · ${args.path}` : ''}`} accent="border-l-cyan-500" />;
 }
 
-export function FallbackToolCall({ payload, runtime, eventId, revisionCount, embedded }: ToolRendererProps) {
-  const { t: translate } = useDashboardLocale();
-  return <ToolCallCard payload={payload} icon={Wrench} title={payload.tool_name || translate('工具调用')} accent="border-l-blue-500" runtime={runtime} eventId={eventId} revisionCount={revisionCount} embedded={embedded} />;
+export function TaskToolCall(props: ToolRendererProps) {
+  const task = taskToolPresentation(props.payload);
+  const payload = task.failed ? { ...props.payload, status: 'failed', isStreaming: false } : props.payload;
+  return <ToolCallCard {...props} payload={payload} icon={Wrench} showEmbeddedIcon title={task.title} accent="border-l-blue-500" successLabel={task.success} failureReason={task.failureReason} />;
+}
+
+export function FallbackToolCall(props: ToolRendererProps) {
+  const name = props.payload.tool_name;
+  const isNamespacedTool = name?.includes('.') || name?.toLowerCase().startsWith('mcp__');
+  return <ToolCallCard {...props} icon={Wrench} showEmbeddedIcon={isNamespacedTool} title={name || tr('工具调用')} accent="border-l-blue-500" />;
 }

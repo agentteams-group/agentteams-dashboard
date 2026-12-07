@@ -6,6 +6,7 @@ import { isReplayId, replayDir } from '../../api/agentteams/replay/export/route'
 import { parseReplayJsonl } from '@/lib/replay/parse-replay';
 import { parseAuditRef } from '@/lib/replay/audit-ref';
 import { listAuditEvents, type AuditEventRecord } from '@/lib/audit-log';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { ReplayTimeline } from './replay-timeline';
 import type { MatrixEvent } from '@/lib/matrix-api';
 
@@ -96,11 +97,13 @@ export default async function ReplayPage({
       </header>
 
       <main>
-        <ReplayTimeline
-          events={allEvents}
-          auditEvents={auditEvents}
-          highlightEventId={highlightEventId}
-        />
+        <TooltipProvider delayDuration={300}>
+          <ReplayTimeline
+            events={allEvents}
+            auditEvents={auditEvents}
+            highlightEventId={highlightEventId}
+          />
+        </TooltipProvider>
       </main>
     </div>
   );

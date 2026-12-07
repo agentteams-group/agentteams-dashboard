@@ -775,6 +775,8 @@ export interface DisplayMessage {
   turnId?: string;
   /** How ChatIR judges the turn at render time (display only, never membership). */
   turnState?: ChatTurnState;
+  /** Observed start and final-response timestamps of the agent turn. */
+  turnTiming?: { startedAt: number; endedAt?: number };
   /** Reply anchor: the root event a thread participates in (or own event). */
   canonicalEventId?: string;
   /** Latest raw Matrix event of this turn (edit revisions included) — m.fully_read. */

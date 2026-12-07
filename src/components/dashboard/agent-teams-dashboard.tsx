@@ -137,6 +137,8 @@ export function AgentTeamsDashboard() {
   const { mode, isLoading: modeLoading } = useDeploymentMode();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [desktopConversationList, setDesktopConversationList] = useState<HTMLDivElement | null>(null);
+  const [mobileConversationList, setMobileConversationList] = useState<HTMLDivElement | null>(null);
   const [isRefreshingAll, setIsRefreshingAll] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   // FUNC-06: subscribe per-field. Matrix sync bumps isSyncing/lastSyncedAt
@@ -370,6 +372,7 @@ export function AgentTeamsDashboard() {
       <div className={`${styles.workspace} h-dvh overflow-hidden flex flex-col bg-background`}>
         <div className="flex flex-1 min-h-0">
           <Sidebar
+            conversationListRef={setDesktopConversationList}
             agentRooms={agentRooms}
             activeSection={navigationSection}
             countMap={countMap}
@@ -381,12 +384,13 @@ export function AgentTeamsDashboard() {
           />
 
           <MobileSidebar
+            conversationListRef={setMobileConversationList}
             agentRooms={agentRooms}
             open={mobileMenuOpen}
             activeSection={navigationSection}
             countMap={countMap}
             sectionsWithNotifications={sectionsWithNotifications}
-            onNavClick={handleNavClick}
+            onNavClick={section => section === 'chat' || section === 'my-teams' ? setActiveSection(section) : handleNavClick(section)}
             onClose={() => setMobileMenuOpen(false)}
             mode={mode}
           />
@@ -443,7 +447,9 @@ export function AgentTeamsDashboard() {
                 <div className="flex-1 flex flex-col min-h-0">
                   <SectionErrorBoundary sectionName={activeLabel}>
                     <Suspense fallback={<SectionSkeleton />}>
-                      <ChatSection key={activeSection} view={taskCollaboration ? 'all' : activeSection === 'my-teams' ? 'teams' : 'assistants'} />
+                      <ChatSection key={activeSection} view={taskCollaboration ? 'all' : activeSection === 'my-teams' ? 'teams' : 'assistants'}
+                        desktopConversationList={desktopConversationList} mobileConversationList={mobileConversationList}
+                        onMobileConversationSelect={() => setMobileMenuOpen(false)} />
                     </Suspense>
                   </SectionErrorBoundary>
                 </div>

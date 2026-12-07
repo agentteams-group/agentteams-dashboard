@@ -36,7 +36,7 @@ it('renders the completed planning tool and downstream handoff without empty or 
   </QueryClientProvider>);
   expect(screen.getAllByTestId('run-process')).toHaveLength(1);
   expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'closed');
-  expect(screen.getByText('工具 1')).toBeVisible();
+  expect(screen.getByText('1 步 · 1 次工具调用')).toBeVisible();
   expect(screen.getByText('@developer 请开始实现')).toBeVisible();
   expect(screen.queryByText('本轮未生成最终答复')).toBeNull();
   expect(screen.queryByText('已处理（无回复）')).toBeNull();

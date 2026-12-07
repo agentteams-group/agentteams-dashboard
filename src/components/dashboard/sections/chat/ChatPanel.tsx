@@ -22,8 +22,8 @@ export type { ChatContextPanel } from './ChatRoom';
 interface ChatPanelProps {
   room: RoomInfo;
   taskId?: string;
-  contextPanel: ChatContextPanel;
-  onContextPanelChange: (_panel: ChatContextPanel) => void;
+  contextPanel?: ChatContextPanel;
+  onContextPanelChange?: (_panel: ChatContextPanel) => void;
   canSend?: boolean;
   onSendMessage?: (_content: string, _options?: { html?: boolean }, _mentions?: MentionEntry[]) => void;
   className?: string;
@@ -52,6 +52,7 @@ export function ChatPanel({
   const userLevel = useAgentTeamsStore(state => state.userLevel);
   const archiveStatus = useRoomArchiveStatus(room.id);
   const roomTaskData = useRoomTaskData(room.id, taskBoard);
+  const taskRoom = !!taskId || archiveStatus.data?.is_task_room === true;
   const workerId = room.type === 'worker' ? room.workerName : undefined;
   const topic = [
     workerId && `ID ${workerId}`,
@@ -61,11 +62,11 @@ export function ChatPanel({
     <div className={`${styles.conversation} relative flex h-full min-w-0 ${className}`}>
       <div className="flex-1 min-w-0">
         <ChatRoom
-          taskRoom={!!taskId || archiveStatus.data?.is_task_room === true}
+          taskRoom={taskRoom}
           taskId={taskId}
           headerLeading={headerLeading}
           headerTitle={headerTitle}
-          integratedSidebar={!!room.agentRole || room.type === 'team'}
+          integratedSidebar={!!taskBoard || !!room.agentRole || room.type === 'team'}
           roomId={room.id}
           roomName={room.name}
           roomWorkerName={room.workerName}
@@ -79,10 +80,10 @@ export function ChatPanel({
           roomRuntime={room.runtime}
           topic={topic || undefined}
           headerActions={<>
-            {headerActions}
-            {room.agentRole && <AssistantReminderSettings roomId={room.id} team={room.agentRole === 'leader' ? room.parentTeam : undefined} manager={managerName} />}
+            {!taskRoom && headerActions}
+            {!taskRoom && room.agentRole && <AssistantReminderSettings roomId={room.id} team={room.agentRole === 'leader' ? room.parentTeam : undefined} manager={managerName} />}
             <RoomArchiveAction room={room} />
-            {room.agentRole === 'operations' && managerName && userLevel >= 3 && <Button size="sm" variant="ghost" aria-label={translate('平台助手设置')} title={translate('平台助手设置')}
+            {!taskRoom && room.agentRole === 'operations' && managerName && userLevel >= 3 && <Button size="sm" variant="ghost" aria-label={translate('平台助手设置')} title={translate('平台助手设置')}
               onClick={() => { window.location.hash = platformAssistantSettingsHash(managerName); }}><Settings className="size-4" /><span className="hidden lg:inline">{translate('设置')}</span></Button>}
           </>}
           contextPanel={contextPanel}

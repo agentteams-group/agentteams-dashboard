@@ -2,7 +2,7 @@
 
 import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from 'react';
 import { useChatStore } from './ChatStore';
 import { MessageList, type MessageListHandle } from './structures/MessageList';
 import { usePersistedDraft } from './hooks/usePersistedDraft';
@@ -18,7 +18,7 @@ import type { RoomTaskData } from './components/RoomTasksPanel';
 import { getReplyRecipient, indexRoomReplies } from './room-replies';
 import { RoomAttachments } from './components/RoomAttachments';
 import { AttachmentPreviewContext, AttachmentPreviewPanel, type PreviewAttachment } from './attachment-preview';
-import { TaskTopologyPopover } from './components/TaskTopologyPopover';
+import { RoomTaskDetailsLink } from './components/RoomTaskDetailsLink';
 import { DragDropOverlay } from './components/DragDropOverlay';
 import { useMatrixStore } from '@/lib/matrix-store';
 import { useSectionStore } from '@/lib/section-store';
@@ -78,6 +78,18 @@ import { chatQueueKey, sendQueuedMessage, useChatMessageQueue } from '@/lib/chat
 const EDIT_WINDOW_MS = 30 * 60 * 1000;
 
 export type ChatContextPanel = RoomContextTab | 'attachment-preview' | null;
+
+const TASK_SIDEBAR_MEDIA = '(min-width: 64rem)';
+
+function subscribeTaskSidebarWidth(listener: () => void) {
+  const media = window.matchMedia?.(TASK_SIDEBAR_MEDIA);
+  media?.addEventListener?.('change', listener);
+  return () => media?.removeEventListener?.('change', listener);
+}
+
+function readTaskSidebarWidth() {
+  return window.matchMedia?.(TASK_SIDEBAR_MEDIA)?.matches ?? false;
+}
 
 /**
  * 命令面板命中跳房间消息时写的是 `#workbench/space/<roomId>?q=<词>`（方案 v3 B-1 延伸），
@@ -187,8 +199,13 @@ export function ChatRoom({
   const pendingFocus = pendingMention || Boolean(pendingReminder);
   const [newMessagesCount, setNewMessagesCount] = useState(0);
   const [tasksInFlight, setTasksInFlight] = useState(0);
-  const [internalContextPanel, setInternalContextPanel] = useState<ChatContextPanel>(null);
-  const contextPanel = controlledContextPanel === undefined ? internalContextPanel : controlledContextPanel;
+  const wide = useSyncExternalStore(subscribeTaskSidebarWidth, readTaskSidebarWidth, () => false);
+  const taskSidebar = integratedSidebar && !taskRoom && !!roomTaskData && wide;
+  const [internalContextPanel, setInternalContextPanel] = useState<ChatContextPanel>();
+  const contextPanel = controlledContextPanel !== undefined ? controlledContextPanel
+    : internalContextPanel !== undefined ? internalContextPanel : taskSidebar ? 'tasks' : null;
+  const dockedTasks = taskSidebar && contextPanel === 'tasks';
+  const hoverSidebar = integratedSidebar && !taskRoom && !taskSidebar;
   const setContextPanel = useCallback((panel: ChatContextPanel) => {
     setInternalContextPanel(panel);
     onContextPanelChange?.(panel);
@@ -220,11 +237,11 @@ export function ChatRoom({
     if (contextPanel && contextPanel !== 'attachment-preview') lastContextTab.current = contextPanel;
   }, [contextPanel]);
   const toggleContextPanel = () => setContextPanel(contextPanel ? null : lastContextTab.current);
-  const [previewAttachment, setPreviewAttachment] = useState<{ file: PreviewAttachment; returnTo: 'files' | null } | null>(null);
+  const [previewAttachment, setPreviewAttachment] = useState<{ file: PreviewAttachment; returnTo: 'files' | 'tasks' | null } | null>(null);
   const openAttachmentPreview = useCallback((file: PreviewAttachment) => {
-    setPreviewAttachment({ file, returnTo: contextPanel === 'files' ? 'files' : null });
+    setPreviewAttachment({ file, returnTo: dockedTasks ? 'tasks' : contextPanel === 'files' ? 'files' : null });
     setContextPanel('attachment-preview');
-  }, [contextPanel, setContextPanel]);
+  }, [contextPanel, dockedTasks, setContextPanel]);
   const [replyTo, setReplyTo] = useState<DisplayMessage | null>(null);
   const [activeThread, setActiveThread] = useState<DisplayMessage | null>(null);
   const [threadMention, setThreadMention] = useState<DisplayMessage | null>(null);
@@ -913,11 +930,11 @@ export function ChatRoom({
         description={translate('支持多文件，发送到 {1}', { 1: String(roomName) })}
       />
       {/* Main chat area */}
-      <div data-chat-main className={`flex-1 flex flex-col min-w-0 min-h-0 ${integratedSidebar ? 'pr-10' : ''}`}>
+      <div data-chat-main className={`flex-1 flex flex-col min-w-0 min-h-0 ${integratedSidebar && !taskRoom && !dockedTasks ? 'pr-10' : ''}`}>
         <ChatRoomHeader
           workerName={roomWorkerName}
-          taskAction={taskRoom ? <TaskTopologyPopover key={roomId} roomId={roomId} taskId={taskId} roomTaskData={roomTaskData} /> : undefined}
-          compact={integratedSidebar}
+          taskAction={taskRoom ? <RoomTaskDetailsLink roomId={roomId} taskId={taskId} roomTaskData={roomTaskData} /> : undefined}
+          compact={integratedSidebar || taskRoom}
           headerActions={headerActions}
           headerLeading={headerLeading}
           headerTitle={headerTitle}
@@ -1107,11 +1124,11 @@ export function ChatRoom({
         <AttachmentPreviewPanel file={previewAttachment.file} onClose={() => setContextPanel(previewAttachment.returnTo)} />
       )}
       <div
-        className="pointer-events-none absolute inset-0 z-40"
-        onPointerEnter={integratedSidebar ? enterContextRegion : undefined}
-        onPointerLeave={integratedSidebar ? leaveContextRegion : undefined}
+        className={taskRoom || dockedTasks ? 'contents' : 'pointer-events-none absolute inset-0 z-40'}
+        onPointerEnter={hoverSidebar ? enterContextRegion : undefined}
+        onPointerLeave={hoverSidebar ? leaveContextRegion : undefined}
       >
-        {integratedSidebar && contextPanel !== 'attachment-preview' && <Button
+        {integratedSidebar && !taskRoom && !dockedTasks && contextPanel !== 'attachment-preview' && <Button
           variant="ghost" size="sm"
           className="pointer-events-auto absolute right-2 top-1.5 z-50 h-6 w-6 p-0"
           data-context-toggle
@@ -1123,13 +1140,15 @@ export function ChatRoom({
             hoverOpenedFromToggle.current = false;
           }}
         >{contextPanel ? <PanelRightClose className="size-3.5" /> : <PanelRightOpen className="size-3.5" />}</Button>}
-        {integratedSidebar && contextPanel === null && (
+        {integratedSidebar && !taskRoom && contextPanel === null && (
           <div className="pointer-events-auto absolute inset-y-0 right-0 w-10 border-l border-border bg-card pt-9">
             <RoomContextTabs activeTab={null} vertical showMembers={!agentRole} taskCount={roomTaskData && Math.max(0, roomTaskData.count - tasksInFlight)} onTabChange={setContextPanel} />
           </div>
         )}
         {contextPanel !== null && contextPanel !== 'attachment-preview' && (
           <RoomContextPanel
+            docked={taskRoom}
+            taskSidebar={dockedTasks}
             showCloseButton={!integratedSidebar}
             showTasks
             canSend={canSend}
@@ -1165,6 +1184,10 @@ export function ChatRoom({
           />
         )}
       </div>
+      {taskRoom && <div className="relative z-40 w-11 shrink-0 border-l border-border bg-card">
+        <RoomContextTabs vertical showTasks={false} activeTab={contextPanel === 'attachment-preview' ? null : contextPanel}
+          memberCount={roomMembers.length} threadCount={threadRoots.length} onTabChange={tab => { if (tab) handleTogglePanel(tab); }} />
+      </div>}
       {agentRole && roomTaskData && (
         <RoomTaskActivity
           key={roomId}

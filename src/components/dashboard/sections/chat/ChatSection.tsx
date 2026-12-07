@@ -3,6 +3,7 @@
 import { tr } from '@/lib/tr';
 import { useDashboardLocale } from '@/lib/dashboard-locale';
 import { useState, useMemo, useCallback, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useWorkers } from '@/hooks/use-agentteams-workers';
 import { useTeams } from '@/hooks/use-agentteams-teams';
 import { belongsToTeam } from '@/lib/collaboration-files';
@@ -16,7 +17,7 @@ import { WelcomeSteps } from '../welcome-steps';
 import { openChatRoom } from '@/lib/open-chat-room';
 import { useRoomMetaStore } from '@/hooks/use-matrix';
 import { ApiErrorState } from '@/components/dashboard/api-error-state';
-import { AlertTriangle, ArrowLeft, Bot, ChevronDown, Users } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ChevronDown, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api-error';
 import { buildRooms, sortRoomsByRecency, type RoomMetaByRoomId } from './room-builders';
@@ -26,7 +27,7 @@ import { MatrixLoginForm } from './matrix-login-form';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ChatRoomSidebar, InviteInbox } from './chat-room-sidebar';
 import { ChatEmptyState } from './chat-empty-state';
-import { ChatPanel, type ChatContextPanel } from './ChatPanel';
+import { ChatPanel } from './ChatPanel';
 import { MatrixStatusBanner } from './matrix-status-banner';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { ChatProvider } from './ChatStore';
@@ -56,7 +57,12 @@ function projectionHint(label: string, err: unknown): string {
   return tr('{1} 投影失败：{2}', { 1: String(label), 2: String(detail) });
 }
 
-export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 'teams' } = {}) {
+export function ChatSection({ view = 'all', desktopConversationList, mobileConversationList, onMobileConversationSelect }: {
+  view?: 'all' | 'assistants' | 'teams';
+  desktopConversationList?: HTMLElement | null;
+  mobileConversationList?: HTMLElement | null;
+  onMobileConversationSelect?: () => void;
+} = {}) {
   const { t } = useDashboardLocale();
   const {
     data: workers,
@@ -100,7 +106,6 @@ export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 't
   const selectedRoomId = taskCollaboration?.roomId ?? (selection.scope === selectionKey ? selection.id : null);
   const pendingChatRoomId = useHitlInboxStore((state) => state.pendingChatRoomId);
   const [showLoginDialog, setShowLoginDialog] = useState(false);
-  const [contextPanel, setContextPanel] = useState<ChatContextPanel>(null);
   const [roomNotice, setRoomNotice] = useState<string | null>(null);
 
   const isLoading = workersLoading || teamsLoading || managersLoading || humansLoading;
@@ -207,7 +212,6 @@ export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 't
     }
     useRoomMetaStore.getState().setActiveRoomId(roomId);
     setSelection({ scope: selectionKey, id: roomId });
-    setContextPanel(null);
     setRoomPickerOpen(false);
   }, [availableRooms, selectionKey, view, isTeamViewRoom, taskIdForRoom, setRoomPickerOpen]);
 
@@ -331,28 +335,40 @@ export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 't
     return <ApiErrorState />;
   }
 
-  const pickerLabel = view === 'assistants' ? t('切换助手') : view === 'teams' ? t('切换团队') : t('切换团队及任务房间');
-  const roomSelector = (
+  const pickerLabel = t('切换团队及任务房间');
+  const roomSelector = view === 'all' && (
     <Popover open={roomPicker.open} onOpenChange={roomPicker.setOpen}>
       <PopoverTrigger asChild>
         <Button variant="outline" size="sm" {...roomPicker.triggerProps} aria-label={pickerLabel} className="max-w-full gap-2 rounded-lg">
-          {view === 'assistants' ? <Bot className="size-4 shrink-0" /> : <Users className="size-4 shrink-0" />}
-          <span className="min-w-0 truncate">{selectedRoom?.type === 'team' ? selectedRoom.team?.teamName || selectedRoom.parentTeam || selectedRoom.name : (selectedRoom && displayRoomName(selectedRoom, t)) || (view === 'assistants' ? t('选择助手') : view === 'teams' ? t('选择团队') : t('选择团队及任务房间'))}</span>
-          {view !== 'assistants' && selectedRoom?.teamRole && <span className="text-xs text-muted-foreground">{selectedRoom.teamRole === 'admin' ? t('管理员') : t('成员')}</span>}
+          <Users className="size-4 shrink-0" />
+          <span className="min-w-0 truncate">{selectedRoom?.type === 'team' ? selectedRoom.team?.teamName || selectedRoom.parentTeam || selectedRoom.name : (selectedRoom && displayRoomName(selectedRoom, t)) || t('选择团队及任务房间')}</span>
+          {selectedRoom?.teamRole && <span className="text-xs text-muted-foreground">{selectedRoom.teamRole === 'admin' ? t('管理员') : t('成员')}</span>}
           <ChevronDown className="size-3.5 shrink-0" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent aria-label={pickerLabel} align="start" className={`${view === 'all' ? 'h-[min(520px,70dvh)]' : ''} w-[min(360px,calc(100vw-24px))] overflow-hidden rounded-xl p-0`} {...roomPicker.contentProps} onOpenAutoFocus={roomPicker.preserveFocus} onCloseAutoFocus={roomPicker.preserveFocus}>
-        {view === 'assistants'
-          ? <AssistantRoomList rooms={rooms} selectedRoomId={selectedRoomId} onSelectRoom={handleSelectRoom} />
-          : view === 'teams' ? <TeamRoomList rooms={rooms} selectedRoomId={selectedRoomId} onSelectRoom={handleSelectRoom} isLoading={isLoading} attention={attention} attentionPending={attentionPending} />
-          : <ChatRoomSidebar embedded rooms={rooms} title={t('团队及任务房间')} showInvites={false} selectedRoomId={selectedRoomId} onSelectRoom={handleSelectRoom} isLoggedIn={isLoggedIn} userId={userId} isLoading={isLoading} onCollapse={() => roomPicker.setOpen(false)} attention={attention} attentionPending={attentionPending} />}
+      <PopoverContent aria-label={pickerLabel} align="start" className="h-[min(520px,70dvh)] w-[min(360px,calc(100vw-24px))] overflow-hidden rounded-xl p-0" {...roomPicker.contentProps} onOpenAutoFocus={roomPicker.preserveFocus} onCloseAutoFocus={roomPicker.preserveFocus}>
+        <ChatRoomSidebar embedded rooms={rooms} title={t('团队及任务房间')} showInvites={false} selectedRoomId={selectedRoomId} onSelectRoom={handleSelectRoom} isLoggedIn={isLoggedIn} userId={userId} isLoading={isLoading} onCollapse={() => roomPicker.setOpen(false)} attention={attention} attentionPending={attentionPending} />
       </PopoverContent>
     </Popover>
   );
 
+  const renderConversationList = (onSelectRoom: (_roomId: string) => void) => {
+    if (view === 'assistants') return <AssistantRoomList rooms={rooms} selectedRoomId={selectedRoomId} onSelectRoom={onSelectRoom} />;
+    if (view === 'teams') return <TeamRoomList rooms={rooms} selectedRoomId={selectedRoomId} onSelectRoom={onSelectRoom} isLoading={isLoading} attention={attention} attentionPending={attentionPending} />;
+    return null;
+  };
+
   return (
     <ChatProvider>
+      {view !== 'all' && desktopConversationList && createPortal(
+        renderConversationList(handleSelectRoom), desktopConversationList,
+      )}
+      {view !== 'all' && mobileConversationList && createPortal(
+        renderConversationList(roomId => {
+          handleSelectRoom(roomId);
+          onMobileConversationSelect?.();
+        }), mobileConversationList,
+      )}
       <RuntimeMapProvider map={runtimeMap} humanUserIds={humans?.map(human => human.matrixUserID)}
         humanNames={Object.fromEntries((humans ?? []).filter(human => human.matrixUserID).map(human => [human.matrixUserID, human.name]))}>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -369,7 +385,7 @@ export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 't
             <span aria-current="page">{t('协作')}</span>
           </nav>
         )}
-        {!selectedRoom && (
+        {!selectedRoom && roomSelector && (
         <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-1 sm:px-6">
           <div className="min-w-0 flex-1">{roomSelector}</div>
         </div>
@@ -420,10 +436,8 @@ export function ChatSection({ view = 'all' }: { view?: 'all' | 'assistants' | 't
                 room={selectedRoom}
                 taskId={taskCollaboration?.roomId === selectedRoom.id ? taskCollaboration.taskId : undefined}
                 managerName={selectedRoom.agentRole === 'operations' ? managers?.find((manager) => manager.roomID === selectedRoom.id)?.name : undefined}
-                contextPanel={contextPanel}
-                onContextPanelChange={setContextPanel}
                 taskBoard={taskBoard}
-                headerTitle={taskCollaboration ? <span className="truncate font-semibold">{selectedRoom.name}</span> : roomSelector}
+                headerTitle={taskCollaboration || view !== 'all' ? <span className="block truncate font-semibold" title={selectedRoom.name}>{view === 'teams' ? selectedRoom.team?.teamName || selectedRoom.parentTeam || selectedRoom.name : selectedRoom.name}</span> : roomSelector}
                 headerActions={<RelatedConversationButton rooms={availableRooms.filter(room => !room.archived && canOpenConversation(room))} selectedRoomId={selectedRoomId} onSelectRoom={handleSelectRoom} />}
 
               />

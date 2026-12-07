@@ -164,13 +164,13 @@ export function ChatRoomHeader({
         )}
       </div>
       <div className={`flex ${compact ? 'w-auto' : 'w-full sm:w-auto'} shrink-0 flex-wrap items-center justify-end gap-1 max-sm:gap-0.5 sm:flex-nowrap`}>
-        {!compact && <>
-        {taskAction ?? <ContextChip
+        {taskAction ?? (!compact && <ContextChip
           active={activePanel === 'tasks'}
           icon={ListTodo}
           label={translate('任务')}
           onClick={() => onTogglePanel('tasks')}
-        />}
+        />)}
+        {!compact && <>
         {!agentRole && <ContextChip
           active={activePanel === 'members'}
           icon={Users}

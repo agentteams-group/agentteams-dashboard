@@ -178,6 +178,18 @@ describe('compact workspace navigation', () => {
     expect(useHitlInboxStore.getState().pendingChatRoomId).toBeNull();
   });
 
+  it('places the assistant list under its navigation item and expands a collapsed sidebar', () => {
+    const conversationListRef = vi.fn();
+    const onToggleCollapse = vi.fn();
+    const sidebar = render(<Sidebar {...props} activeSection="chat" conversationListRef={conversationListRef} collapsed onToggleCollapse={onToggleCollapse} />);
+    fireEvent.click(screen.getByRole('button', { name: '助手' }));
+    expect(onToggleCollapse).toHaveBeenCalledOnce();
+    sidebar.rerender(<Sidebar {...props} activeSection="chat" conversationListRef={conversationListRef} collapsed={false} onToggleCollapse={onToggleCollapse} />);
+    const list = screen.getByRole('group', { name: '助手列表' });
+    expect(conversationListRef).toHaveBeenCalledWith(list);
+    expect(screen.getByRole('button', { name: '助手' })).toHaveAttribute('aria-controls', list.id);
+  });
+
   it('leaves the remembered selection to ChatSection instead of forcing a default DM', () => {
     useHitlInboxStore.setState({ pendingChatRoomId: null });
     useRoomMetaStore.setState({ activeRoomId: null });

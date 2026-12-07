@@ -46,6 +46,8 @@ export interface ParsedA2uiBlock {
   text?: string;
   /** Whether this block is still streaming (incomplete) */
   isStreaming?: boolean;
+  /** Server time of an individually recorded chat process step. */
+  processTimestamp?: number;
   /**
    * Narration text ChatIR moved into the run's process fold (qwenpaw thread
    * commentary, earlier steps of a multi-step answer). Rendered inside the

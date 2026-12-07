@@ -26,6 +26,17 @@ function render(ui: ReactElement) {
   return renderWithReact(ui, { wrapper: QueryProvider });
 }
 
+it('provides the commercial AgentCore entry in the Dashboard header', () => {
+  render(<TooltipProvider>
+    <DashboardHeader isConnected workerCount={0} teamCount={0} managerCount={0} versionString={undefined} isRefreshingAll={false} searchQuery="" onSearchChange={vi.fn()} onNavClick={vi.fn()} onRefreshAll={vi.fn()} onOpenMobileMenu={vi.fn()} onOpenSettings={vi.fn()} />
+  </TooltipProvider>);
+  const link = screen.getByRole('link', { name: /AgentCore 商业版/ });
+  expect(link.closest('header')).not.toBeNull();
+  expect(link).toHaveAttribute('href', 'https://www.aliyun.com/product/agentcore');
+  expect(link).toHaveAttribute('target', '_blank');
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+});
+
 it('opens the shared search field from the mobile bar and forwards the query', async () => {
   const searchRef = createRef<HTMLInputElement>();
   const onSearchChange = vi.fn();

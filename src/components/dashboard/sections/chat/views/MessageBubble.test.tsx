@@ -5,6 +5,7 @@ import '@testing-library/jest-dom/vitest';
 import { MessageBubble } from './MessageBubble';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { RuntimeMapProvider } from '../runtime-map-context';
+import { TooltipProvider } from '@/components/ui/tooltip';
 
 it('shows a decision activity instead of exposing its transport command', () => {
   renderWithProvider(<MessageBubble message={{ id: '$decision', sender: '@me:test', senderShort: 'me', content: '/approve 0 thread:turn', timestamp: 0, type: 'm.text', isMe: true, rawContent: { 'com.agentteams.answer': { confirmation_id: '0', answer: 'approved' } } }} showSender isContinuation={false} />);
@@ -15,12 +16,12 @@ it('shows a decision activity instead of exposing its transport command', () => 
 // WorkflowCard（v11 live overlay）内含 useQuery → 渲染需 QueryClientProvider。
 function renderWithProvider(ui: Parameters<typeof render>[0]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><TooltipProvider>{ui}</TooltipProvider></QueryClientProvider>);
 }
 
 /** Finished runs start folded; open the process disclosure before inner assertions. */
 function expandProcess() {
-  fireEvent.click(screen.getByRole('button', { name: /^过程/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
 }
 
 const markdownMock = vi.fn(({ content }: { content: string }) => <div>{content}</div>);
@@ -295,7 +296,7 @@ describe('MessageBubble', () => {
       />
     );
 
-    expect(screen.getAllByRole('button', { name: /^过程/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^执行过程/ })).toHaveLength(1);
     expect(screen.getByText('全部对上了。')).toBeInTheDocument();
   });
 
@@ -771,7 +772,8 @@ Type /approve to approve, or send any message to deny.`,
 
     // Tool step is running → the fold auto-opens so progress stays visible.
     expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'open');
-    expect(screen.getByText(/思考过程/)).toBeInTheDocument();
+    expect(screen.queryByText('正在分析请求')).toBeNull();
+    expect(screen.getByRole('button', { name: '查看思考过程' })).toBeVisible();
     expect(screen.getByRole('button', { name: /读取文件/ })).toBeInTheDocument();
     expect(screen.getByText('最终答案')).toBeInTheDocument();
   });
@@ -804,7 +806,7 @@ Type /approve to approve, or send any message to deny.`,
 
     const process = screen.getByTestId('run-process');
     expect(process).toHaveAttribute('data-state', 'closed');
-    expect(process).toHaveTextContent('思考 1 · 工具 1');
+    expect(process).toHaveTextContent('1 步 · 1 次工具调用');
     // Nothing inside the fold leaks out; the result text stays visible.
     expect(screen.queryByText('正在分析请求')).toBeNull();
     expect(screen.queryByRole('button', { name: /读取文件/ })).toBeNull();
@@ -812,7 +814,8 @@ Type /approve to approve, or send any message to deny.`,
 
     expandProcess();
     expect(process).toHaveAttribute('data-state', 'open');
-    expect(screen.getByText('正在分析请求')).toBeInTheDocument();
+    expect(screen.queryByText('正在分析请求')).toBeNull();
+    expect(screen.getByRole('button', { name: '查看思考过程' })).toBeVisible();
     expect(screen.getByRole('button', { name: /读取文件/ })).toBeInTheDocument();
   });
 
@@ -846,8 +849,8 @@ Type /approve to approve, or send any message to deny.`,
 
     const process = screen.getByTestId('run-process');
     expect(process).toHaveAttribute('data-state', 'closed');
-    expect(process).toHaveTextContent('工具 1');
-    expect(process).toHaveTextContent('失败 1');
+    expect(process).toHaveTextContent('1 次工具调用');
+    expect(process).toHaveTextContent('1 次失败');
     expect(screen.getByText('执行失败，换个方式')).toBeInTheDocument();
   });
 

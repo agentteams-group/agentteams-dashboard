@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import type { DisplayMessage } from '@/hooks/use-matrix';
 import { isMessageReadByOthers, type ReadReceiptEntry } from '@/hooks/use-matrix';
 import { MarkdownMessage } from '../markdown-message';
+import { ProgressiveMarkdownMessage } from '../progressive-markdown-message';
 import { ConfirmationCard, toConfirmationCardPayload } from '../confirmation-card';
 import { InterventionCard } from '../intervention-card';
 import { ReviewReportCard } from '../review-report-card';
@@ -45,6 +46,7 @@ import { WorkerSessionCornerDot } from '@/components/worker-session-dot';
 import { AgentPresenceCard } from '../agent-presence-card';
 import { parseWorkflowNotice, type WorkflowNotice } from '@/lib/chat-workflow-notice';
 import { formatMessageTime } from '../format';
+import { formatElapsedDuration } from '@/lib/assistant-task-notes';
 import { TaskAssignmentCard } from '../task-assignment-card';
 import { useHumanNames, useRuntimeMap } from '../runtime-map-context';
 
@@ -132,6 +134,22 @@ function MessageTime({ timestamp }: { timestamp: number }) {
   return (
     <span className="whitespace-nowrap text-xs text-muted-foreground/60 select-none">
       {formatMessageTime(timestamp)}
+    </span>
+  );
+}
+
+function TurnElapsed({ startedAt, endedAt }: NonNullable<DisplayMessage['turnTiming']>) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (endedAt !== undefined) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [endedAt, startedAt]);
+
+  const elapsed = formatElapsedDuration(Math.max(0, (endedAt ?? now) - startedAt));
+  return (
+    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums" data-chat-turn-elapsed>
+      <span aria-hidden="true">·</span> {endedAt === undefined ? '已用时' : tr('耗时')} {elapsed}
     </span>
   );
 }
@@ -355,6 +373,12 @@ export function MessageBubble({
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
+  const [observedLiveTurn, setObservedLiveTurn] = useState<{ id: string; nativeStreaming: boolean }>();
+  const liveTurn = !message.isMe && (message.turnState === 'pending' || message.turnState === 'running' || message.isStreaming);
+  if (liveTurn && (observedLiveTurn?.id !== message.id || (message.isStreaming && !observedLiveTurn.nativeStreaming))) {
+    setObservedLiveTurn({ id: message.id, nativeStreaming: Boolean(message.isStreaming) });
+  }
+  const animateAnswer = message.turnState === 'finalized' && observedLiveTurn?.id === message.id && !observedLiveTurn.nativeStreaming;
 
   const showAvatar = !isContinuation && showSender;
 
@@ -496,6 +520,9 @@ export function MessageBubble({
   }
 
   const activity = interactionActivity(message.content, message.rawContent, message.isMe);
+  const visibleTurnTiming = !message.isMe && message.turnTiming
+    && (message.turnTiming.endedAt !== undefined || message.turnState === 'pending' || message.turnState === 'running')
+    ? message.turnTiming : undefined;
   if (activity) {
     return <div role="status" className="flex items-center gap-2 py-2 pl-11 text-xs text-muted-foreground"><Check className="size-3.5 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{message.isMe ? translate('你') : senderLabel} · {activity}</span><MessageTime timestamp={message.timestamp} />{message.status === 'sending' && <span>{translate('发送中…')}</span>}{message.status === 'error' && <Button size="sm" variant="ghost" className="h-6 text-xs text-destructive" onClick={() => onResend?.(message)}>{translate('发送失败，重试')}</Button>}</div>;
   }
@@ -549,7 +576,7 @@ export function MessageBubble({
       </div>
 
       <div className={`flex min-w-0 flex-1 flex-col ${message.isMe ? 'items-end' : 'items-start'}`} onMouseLeave={() => setIsHovered(false)}>
-        {showAvatar && (
+        {(showAvatar || visibleTurnTiming) && (
           <div data-chat-message-meta className={`mb-1 flex w-full min-w-0 items-baseline gap-2 ${message.isMe ? 'justify-end' : ''}`}>
             <span className={`min-w-0 truncate text-sm font-semibold ${message.isMe ? 'text-primary' : senderColor}`} title={senderLabel}>
               {senderLabel}
@@ -575,6 +602,7 @@ export function MessageBubble({
             {/* Keep the timestamp and receipt next to the sender on either side. */}
             <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
               <MessageTime timestamp={message.timestamp} />
+              {visibleTurnTiming && <TurnElapsed {...visibleTurnTiming} />}
               {message.isMe && message.status === 'sending' && (
                 <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" aria-label={translate('发送中')} />
               )}
@@ -636,6 +664,7 @@ export function MessageBubble({
                         blocks={processRun}
                         isStreaming={!!message.isStreaming}
                         active={message.turnState ? message.turnState === 'pending' || message.turnState === 'running' : undefined}
+                        startedAt={message.turnTiming?.startedAt}
                         runtime={message.runtime ?? null}
                         eventId={message.eventId}
                         revisionCount={message.revisionCount}
@@ -808,8 +837,9 @@ export function MessageBubble({
                       || (message.content === QWENPAW_RUN_ERROR_NOTICE && block.text === message.formattedContent));
                   return (
                     <div key={idx} data-chat-bubble className={bubbleClasses}>
-                      <MarkdownMessage
+                      <ProgressiveMarkdownMessage
                         content={isRuntimeError ? translate(QWENPAW_RUN_ERROR_NOTICE) : block.text}
+                        animate={Boolean(animateAnswer && idx === firstTextIndex)}
                         mentionedUserIds={idx === firstTextIndex ? mentionedUserIds : undefined}
                         formattedContent={message.formattedContent && !isRuntimeError ? block.text : undefined}
                         msgType={message.type}

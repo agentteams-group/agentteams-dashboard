@@ -1,14 +1,97 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { RunProcessDisclosure } from './run-process-disclosure';
 import type { ParsedA2uiBlock } from '@/lib/a2ui/parser';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const thinking = (content: string): ParsedA2uiBlock[] => [{ type: 'thinking', content }];
 
 describe('live process preview', () => {
+  it('shows measured tool duration and marks event offsets separately', () => {
+    const startedAt = 1_700_000_000_000;
+    const blocks: ParsedA2uiBlock[] = [
+      { type: 'tool_call', processTimestamp: startedAt + 4_000, payload: { tool_name: 'read_file', status: 'succeeded', started_at: startedAt + 3_600, finished_at: startedAt + 4_000 } },
+      { type: 'tool_call', processTimestamp: startedAt + 7_000, payload: { tool_name: 'write_file', status: 'succeeded' } },
+      { type: 'tool_call', payload: { tool_name: 'apply_patch', status: 'succeeded', started_at: startedAt + 9_000, finished_at: startedAt + 8_000 } },
+    ];
+    render(<RunProcessDisclosure blocks={blocks} active={false} startedAt={startedAt} />);
+    fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
+    const [measured, observed, unknown] = screen.getAllByRole('listitem');
+    expect(measured).toHaveTextContent('耗时 400 毫秒');
+    expect(observed).toHaveTextContent('+7 秒');
+    expect(unknown).not.toHaveTextContent(/耗时|\+/);
+  });
+
+  it('updates the elapsed time of a running tool with a recorded start', () => {
+    vi.useFakeTimers();
+    const startedAt = Date.now() - 2_000;
+    const blocks: ParsedA2uiBlock[] = [
+      { type: 'tool_call', payload: { tool_name: 'read_file', status: 'running', started_at: startedAt } },
+    ];
+    render(<RunProcessDisclosure blocks={blocks} active />);
+    expect(screen.getByText('已用时 2 秒')).toBeVisible();
+    act(() => { vi.advanceTimersByTime(1_000); });
+    expect(screen.getByText('已用时 3 秒')).toBeVisible();
+  });
+
+  it('puts consecutive thinking and its following tool in one expandable step', () => {
+    const blocks: ParsedA2uiBlock[] = [
+      ...thinking('先核对输入'), ...thinking('再确认接口约定'),
+      { type: 'tool_call', payload: { tool_name: 'read_file', status: 'succeeded', arguments: { path: 'docs/api.md' }, result: '契约已读取' } },
+      ...thinking('最后整理答复'),
+    ];
+    render(<TooltipProvider><RunProcessDisclosure blocks={blocks} active={false} /></TooltipProvider>);
+    fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByText('最后整理答复')).toBeVisible();
+    const tool = screen.getByRole('button', { name: /读取文件/ });
+    const info = screen.getByRole('button', { name: '查看思考过程' });
+    expect(tool).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText(/先核对输入.*再确认接口约定/)).toBeNull();
+    expect(screen.queryByText('契约已读取')).toBeNull();
+    fireEvent.focus(info);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/先核对输入.*再确认接口约定/);
+    expect(tool).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.blur(info);
+    fireEvent.click(tool);
+    expect(screen.queryByText(/先核对输入.*再确认接口约定/)).toBeNull();
+    expect(screen.getByText('参数')).toBeVisible();
+    expect(screen.getByText('契约已读取')).toBeVisible();
+  });
+
+  it('reveals the latest received thinking text only while its process is live and open', () => {
+    vi.useFakeTimers();
+    const blocks = [...thinking('较早的思考'), ...thinking('逐字展示收到的文字')];
+    const { container, rerender } = render(<RunProcessDisclosure blocks={blocks} active />);
+    expect(screen.getByText('较早的思考')).toBeVisible();
+    expect(container.querySelector('[data-chat-revealing]')).toHaveTextContent('');
+    act(() => { vi.advanceTimersByTime(24); });
+    expect(container.querySelector('[data-chat-revealing]')).toHaveTextContent('逐');
+    const toggle = () => fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
+    toggle();
+    expect(container.querySelector('[data-chat-revealing]')).toBeNull();
+    rerender(<RunProcessDisclosure blocks={blocks} active={false} />);
+    toggle();
+    expect(screen.getByText('逐字展示收到的文字')).toBeVisible();
+    expect(container.querySelector('[data-chat-revealing]')).toBeNull();
+  });
+
+  it('marks a successful tool done before moving the running indicator to the following step', () => {
+    const tool = (status: string): ParsedA2uiBlock => ({ type: 'tool_call', payload: { tool_call_id: 'read', tool_name: 'read_file', status } });
+    const { rerender } = render(<RunProcessDisclosure blocks={[tool('running')]} active />);
+    expect(screen.getByRole('listitem')).toHaveAttribute('data-step-state', 'running');
+    rerender(<RunProcessDisclosure blocks={[tool('succeeded'), ...thinking('核对读取结果')]} active />);
+    expect(screen.getAllByRole('listitem').map(step => step.getAttribute('data-step-state'))).toEqual(['completed', 'running']);
+    rerender(<RunProcessDisclosure blocks={[tool('failed'), ...thinking('核对读取结果')]} active />);
+    expect(screen.getAllByRole('listitem').map(step => step.getAttribute('data-step-state'))).toEqual(['failed', 'running']);
+  });
+
   it('bounds live content and collapses when the turn finishes despite a stale tool status', () => {
     const blocks: ParsedA2uiBlock[] = [{ type: 'tool_call', payload: { tool_name: 'execute_shell_command', status: 'running' } }];
     const { rerender } = render(<RunProcessDisclosure blocks={blocks} active />);
@@ -16,14 +99,14 @@ describe('live process preview', () => {
     rerender(<RunProcessDisclosure blocks={blocks} active={false} />);
     expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'closed');
     expect(screen.queryByText('正在处理')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /^过程/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
     expect(screen.getByText('结果未确认')).toBeVisible();
     expect(screen.queryByText('进行中')).not.toBeInTheDocument();
   });
 
   it('resets a manual expansion on completion and lets the user reopen the history', () => {
     const { rerender } = render(<RunProcessDisclosure blocks={thinking('执行中')} active />);
-    const toggle = () => fireEvent.click(screen.getByRole('button', { name: /^过程/ }));
+    const toggle = () => fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
     toggle();
     toggle();
     rerender(<RunProcessDisclosure blocks={thinking('已完成')} active={false} />);

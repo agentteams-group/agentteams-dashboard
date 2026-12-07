@@ -10,6 +10,7 @@ export function belongsToTeam(team: TeamResponse, user: string | null): boolean 
 }
 
 export const CHAT_ATTACHMENT_DIRECTORY = '聊天附件/';
+export const TASK_SAVED_FILES_DIRECTORY = '任务文件/';
 
 export function collaborationFilesUrl(scope: CollaborationFileScope, params: Record<string, string> = {}): string {
   const query = new URLSearchParams(params);
