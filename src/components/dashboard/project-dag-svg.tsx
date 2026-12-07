@@ -208,7 +208,7 @@ export function ProjectDagSvg({
               {selected && <circle cx={p.x + W - 18} cy={p.y + 10} r={3.5}
                 fill="var(--foreground)" stroke="var(--card)" strokeWidth={2} aria-hidden="true" />}
             </> : <>
-            <title>{stuck ? `${n.title}（卡住 — 点击定位责任 Agent）` : n.title}</title>
+            <title>{stuck ? translate('{1}（卡住 — 点击定位责任 Agent）', { 1: n.title }) : n.title}</title>
             {!neutral && n.id === currentNodeId && <rect x={p.x - 4} y={p.y - 4} width={W + 8} height={H + (assignee ? 12 : 0) + 8} rx={10} fill="none" stroke="currentColor" strokeDasharray="4 3" opacity={0.6} />}
             <rect
               x={p.x}
@@ -260,7 +260,7 @@ export function ProjectDagSvg({
             <p className="break-words font-semibold">{n.title}</p>
             <div className="flex flex-wrap gap-x-3 gap-y-1 break-all text-muted-foreground">
               <span>{presentation}</span>
-              <span>执行 Agent · {n.assignee || translate('待分配')}</span>
+              <span>{translate('执行 Agent')} · {n.assignee || translate('待分配')}</span>
             </div>
             {details?.description && <p className="line-clamp-6 whitespace-pre-wrap [overflow-wrap:anywhere]">{details.description}</p>}
           </TooltipContent>

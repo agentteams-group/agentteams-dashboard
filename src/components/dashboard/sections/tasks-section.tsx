@@ -282,7 +282,7 @@ function TaskCard({
     <PopoverContent side="right" align="start" sideOffset={10} collisionPadding={16} className="w-72 max-w-[calc(100vw-32px)] rounded-lg p-3 shadow-md" aria-labelledby={previewTitle}
       onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
       onPointerEnter={clearTimer} onPointerLeave={() => schedulePreview(false)} onFocus={clearTimer} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) schedulePreview(false); }}>
-      <span id={previewTitle} className="sr-only">任务预览：{task.title}</span>
+      <span id={previewTitle} className="sr-only">{tr('任务预览：')}{task.title}</span>
       {previewOpen && <TaskPreview task={task} tasks={tasks} team={workerTeam} onOpenDetails={openDetails} />}
     </PopoverContent>
     </Popover>

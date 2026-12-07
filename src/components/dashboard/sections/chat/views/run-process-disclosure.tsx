@@ -83,7 +83,7 @@ function stepElapsedLabel(tool: ToolCallPayload | null, running: boolean, now: n
   const end = tool?.finished_at ?? (running ? now : undefined);
   if (typeof end !== 'number' || !Number.isFinite(end) || end < start) return null;
   const elapsed = end - start;
-  const label = elapsed < 1_000 ? `${Math.round(elapsed)} 毫秒` : formatElapsedDuration(elapsed);
+  const label = elapsed < 1_000 ? tr('{1} 毫秒', { 1: Math.round(elapsed) }) : formatElapsedDuration(elapsed);
   return `${tool?.finished_at === undefined ? tr('已用时') : tr('耗时')} ${label}`;
 }
 
@@ -157,9 +157,9 @@ export function RunProcessDisclosure({
     return () => observer.disconnect();
   }, [blocks, live, open]);
 
-  const parts = [`${steps.length} 步`];
-  if (toolCount > 0) parts.push(`${toolCount} 次工具调用`);
-  if (failedCount > 0) parts.push(`${failedCount} 次失败`);
+  const parts = [translate('{1} 步', { 1: steps.length })];
+  if (toolCount > 0) parts.push(translate('{1} 次工具调用', { 1: toolCount }));
+  if (failedCount > 0) parts.push(translate('{1} 次失败', { 1: failedCount }));
   const detail = live ? translate('正在处理') : parts.join(' · ');
 
   return (

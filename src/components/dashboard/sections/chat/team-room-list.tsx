@@ -36,7 +36,7 @@ export function TeamRoomList({ rooms, selectedRoomId, onSelectRoom, isLoading, a
                 : <Users className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
               <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
               <span className="shrink-0 text-xs font-normal text-muted-foreground">{room.teamRole === 'admin' ? translate('管理员') : room.teamRole === 'member' ? translate('成员') : ''}</span>
-              {!!room.unreadCount && <span aria-label={`${room.unreadCount} 条未读消息`} className="shrink-0 rounded-full bg-muted px-1.5 text-xs">{room.unreadCount}</span>}
+              {!!room.unreadCount && <span aria-label={translate('{1} 条未读消息', { 1: room.unreadCount })} className="shrink-0 rounded-full bg-muted px-1.5 text-xs">{room.unreadCount}</span>}
             </span>
             <TaskAttention counts={attention[room.id]} />
           </Button></li>;

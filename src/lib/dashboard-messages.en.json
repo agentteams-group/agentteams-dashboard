@@ -726,7 +726,7 @@
   "在任意消息上使用「回复」开启话题，集中讨论同一项工作。": "\"Reactions\" are used to start the topic on any news and to focus on the same work.",
   "条回复": "Responses",
   "会话资料": "Conversation details",
-  "子任务": "Submission",
+  "子任务": "Subtasks",
   "任务节点": "Task Node",
   "尚未同步到任务节点，等待 Agent 回执。": "Waiting for the agent to confirm that the task is synced.",
   "已同步": "Synchronized",
@@ -740,7 +740,7 @@
   "子任务已完成，等待 Leader 复核交付": "The sub-mission was completed, awaiting Leader's review and delivery.",
   "任务已验收，交付结果可在会话中查看": "Task accepted, delivery results are available in session",
   "负责人：{1}": "Responsible: {1}",
-  "总耗时": "Total time consuming",
+  "总耗时": "Total time",
   "读取中…": "Reading...",
   "暂无记录": "There is no record.",
   "查看详情": "View Details",
@@ -922,7 +922,7 @@
   "发送中": "Sending",
   "会话导航": "Session Navigator",
   "点击定位": "Click to locate",
-  " · 此处包含 {1} 条": "• Article {1} is included here",
+  " · 此处包含 {1} 条": " · {1} messages here",
   "任务已分配": "Tasks assigned",
   "任务执行阶段": "Mandate implementation phase",
   "派发时的通知，当前执行状态暂未同步。": "Notifications sent at the time are not synchronized for the time being.",
@@ -5550,5 +5550,16 @@
   "调用任务工具": "Call task tool",
   "åç§°ä¸è½åå« / æ \\": "Name cannot contain / or \\",
   "åç§°éæ³ï¼ä¸è½åå« / æ \\ï¼ä¸è½æ¯ä¿çåï¼": "Invalid name (cannot contain / or \\, and cannot be a reserved name)",
-  "Nacos è¯·æ±å¤±è´¥: HTTP {1}\næ¨¡å¼: {2}\nç»å½: {3}\nURL: {4}\nååº: {5}": "Nacos request failed: HTTP {1}\nMode: {2}\nLogin: {3}\nURL: {4}\nResponse: {5}"
+  "Nacos è¯·æ±å¤±è´¥: HTTP {1}\næ¨¡å¼: {2}\nç»å½: {3}\nURL: {4}\nååº: {5}": "Nacos request failed: HTTP {1}\nMode: {2}\nLogin: {3}\nURL: {4}\nResponse: {5}",
+  "创建 {1}": "Created {1}",
+  "房间消息和关联的任务文件将永久删除。需要保留的文件可以先保存到个人或团队文件区。": "Room messages and associated task files will be permanently deleted. Save any files you need to your personal or team file area first.",
+  "执行 Agent": "Execution Agent",
+  "{1} 步": "{1} steps",
+  "{1} 次工具调用": "{1} tool calls",
+  "{1} 次失败": "{1} failures",
+  "读取文件": "Read file",
+  "写入文件": "Write file",
+  "网页搜索": "Web search",
+  "列出目录": "List directory",
+  "{1} 毫秒": "{1} ms"
 }

@@ -215,21 +215,21 @@ export interface ToolRendererProps {
 }
 
 export function ReadFileToolCall(props: ToolRendererProps) {
-  return <ToolCallCard {...props} icon={FileSearch} title={`读取文件${pathFrom(props.payload) ? ` · ${pathFrom(props.payload)}` : ''}`} accent="border-l-emerald-500" />;
+  return <ToolCallCard {...props} icon={FileSearch} title={`${tr('读取文件')}${pathFrom(props.payload) ? ` · ${pathFrom(props.payload)}` : ''}`} accent="border-l-emerald-500" />;
 }
 
 export function WriteFileToolCall(props: ToolRendererProps) {
-  return <ToolCallCard {...props} icon={FileCode2} title={`写入文件${pathFrom(props.payload) ? ` · ${pathFrom(props.payload)}` : ''}`} accent="border-l-amber-500" />;
+  return <ToolCallCard {...props} icon={FileCode2} title={`${tr('写入文件')}${pathFrom(props.payload) ? ` · ${pathFrom(props.payload)}` : ''}`} accent="border-l-amber-500" />;
 }
 
 export function ApplyPatchToolCall(props: ToolRendererProps) {
   const args = parseArguments(props.payload);
-  return <ToolCallCard {...props} icon={FileCode2} title={tr('应用补丁')} accent="border-l-violet-500" detailLabel="补丁" detail={args.patch || args.patchText} />;
+  return <ToolCallCard {...props} icon={FileCode2} title={tr('应用补丁')} accent="border-l-violet-500" detailLabel={tr('补丁')} detail={args.patch || args.patchText} />;
 }
 
 export function WebSearchToolCall(props: ToolRendererProps) {
   const args = parseArguments(props.payload);
-  return <ToolCallCard {...props} icon={Search} title={`网页搜索${args.query ? ` · ${args.query}` : ''}`} accent="border-l-sky-500" />;
+  return <ToolCallCard {...props} icon={Search} title={`${tr('网页搜索')}${args.query ? ` · ${args.query}` : ''}`} accent="border-l-sky-500" />;
 }
 
 export function ExecuteCommandToolCall(props: ToolRendererProps) {
@@ -240,7 +240,7 @@ export function ExecuteCommandToolCall(props: ToolRendererProps) {
 
 export function ListDirectoryToolCall(props: ToolRendererProps) {
   const args = parseArguments(props.payload);
-  return <ToolCallCard {...props} icon={FolderTree} title={`列出目录${args.path ? ` · ${args.path}` : ''}`} accent="border-l-cyan-500" />;
+  return <ToolCallCard {...props} icon={FolderTree} title={`${tr('列出目录')}${args.path ? ` · ${args.path}` : ''}`} accent="border-l-cyan-500" />;
 }
 
 export function TaskToolCall(props: ToolRendererProps) {
