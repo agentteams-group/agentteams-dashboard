@@ -59,6 +59,7 @@ function renderCard(
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllEnvs();
 });
 
 describe('WorkerCard', () => {
@@ -67,6 +68,13 @@ describe('WorkerCard', () => {
     expect(screen.getByText('worker-a')).toBeInTheDocument();
     expect(screen.getAllByText('QwenPaw')).toHaveLength(1);
     expect(screen.getByText('team-alpha')).toBeInTheDocument();
+  });
+
+  it.each(['', '/dashboard'])('loads the bundled runtime logo with base path %j', basePath => {
+    vi.stubEnv('NEXT_PUBLIC_BASE_PATH', basePath);
+    renderCard(makeWorker({ runtime: 'codex' }));
+    const logo = screen.getByText('Codex').parentElement?.querySelector('img');
+    expect(logo).toHaveAttribute('src', `${basePath}/runtime-logos/codex.svg`);
   });
 
   it('keeps secondary actions in the menu', () => {

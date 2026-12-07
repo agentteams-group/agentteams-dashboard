@@ -9,7 +9,7 @@ import { isWorkflowPayload } from '@/lib/a2ui/workflow';
 import { matrixApi } from '@/lib/matrix-api';
 import type { MatrixEvent } from '@/lib/matrix-api';
 import { useInviteStore } from '@/lib/matrix-invite-store';
-import { SESSION_RECEIPT_TYPE, sessionReceiptTarget, messageReadStatusKey } from '@/lib/message-read-status';
+import { GROUP_CONTROL_ACK, SESSION_RECEIPT_TYPE, sessionReceiptTarget, messageReadStatusKey } from '@/lib/message-read-status';
 import {
   mergeTimelineEvents,
   useReceiptStore,
@@ -284,7 +284,7 @@ export function useGlobalMatrixSync(): void {
       const assistantRuns = assistantControlRunIds(timelineEvents, rid);
       let lastEvent: (typeof timelineEvents)[number] | undefined;
       for (const event of timelineEvents) {
-        if (event.type === SESSION_RECEIPT_TYPE) continue;
+        if (event.type === SESSION_RECEIPT_TYPE || event.type === GROUP_CONTROL_ACK) continue;
         if (isAssistantControlEvent(event) || isAssistantProgressEvent(event, assistantRuns)) continue;
         if (typeof event.origin_server_ts !== 'number') continue;
         if (!lastEvent || event.origin_server_ts >= (lastEvent.origin_server_ts ?? 0)) {

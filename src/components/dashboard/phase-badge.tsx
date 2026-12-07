@@ -61,10 +61,11 @@ export function RuntimeBadge({ runtime, className, size = 'default', withTooltip
   const meta = getRuntimeMeta(runtime);
   const label = RUNTIME_LABELS[runtime] || runtime;
   const sizeClass = size === 'sm' ? 'text-xs px-1.5 py-0 gap-0.5' : 'text-xs';
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
   const badge = (
     <Badge variant="outline" className={`gap-1.5 border-border bg-background text-foreground ${sizeClass} ${className ?? ''}`.trim()}>
-      {meta?.logo && <Image src={meta.logo} alt="" aria-hidden="true" width={runtime === 'copaw' ? 64 : 16} height={16} unoptimized className={`h-4 shrink-0 object-contain ${runtime === 'copaw' ? 'w-16 rounded-sm bg-white' : 'w-4'} ${['codex', 'openhuman'].includes(runtime) ? 'dark:invert' : ''}`} />}
+      {meta?.logo && <Image src={`${basePath}${meta.logo}`} alt="" aria-hidden="true" width={runtime === 'copaw' ? 64 : 16} height={16} unoptimized className={`h-4 shrink-0 object-contain ${runtime === 'copaw' ? 'w-16 rounded-sm bg-white' : 'w-4'} ${['codex', 'openhuman'].includes(runtime) ? 'dark:invert' : ''}`} />}
       <span className={runtime === 'copaw' ? 'sr-only' : undefined}>{label}</span>
     </Badge>
   );

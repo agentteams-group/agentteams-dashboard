@@ -70,6 +70,28 @@ describe('per-message read members', () => {
       .map((m) => [m.userId, m.state])).toEqual([['@bob:hs', 'read'], ['@carol:hs', 'unread']]);
   });
 
+  it('shows an accepted supplement as read only for its matching agent and run', () => {
+    const supplement = { ...message, rawContent: {
+      ...message.rawContent,
+      version: 1, action: 'steer', targets: [{ agent_id: '@alice:hs', run_id: 'current-run' }],
+      'm.mentions': { user_ids: ['@alice:hs'] },
+    } };
+    const ack: MatrixEvent = {
+      event_id: '$ack', type: 'com.agentteams.group_control_ack', sender: '@alice:hs', origin_server_ts: 350,
+      content: { version: 1, status: 'accepted', request_event_id: '$m', run_id: 'current-run' },
+    };
+    expect(messageReadMembers(supplement, [ack], {})).toEqual([
+      { userId: '@alice:hs', displayName: 'Alice', state: 'read', kind: 'agent' },
+    ]);
+    expect(messageReadMembers(supplement, [
+      { ...ack, sender: '@bob:hs' },
+      { ...ack, content: { ...ack.content, status: 'rejected' } },
+      { ...ack, content: { ...ack.content, request_event_id: '$other' } },
+      { ...ack, content: { ...ack.content, run_id: 'old-run' } },
+    ], {})).toEqual([]);
+    expect(messageReadMembers({ ...message, rawContent: { ...message.rawContent, 'm.mentions': { user_ids: ['@alice:hs'] } } }, [ack], {})).toEqual([]);
+  });
+
   it('uses resolved event positions for humans, never receipt send time', () => {
     expect(messageReadMembers(message, [], { '@carol:hs': { eventId: '$older', ts: 9999 } })[0].state).toBe('unread');
     expect(messageReadMembers(message, [], { '@carol:hs': { eventId: '$m', ts: 0 } })[0].state).toBe('read');

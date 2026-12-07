@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MatrixEvent } from '@/lib/matrix-api';
-import { getDirectExecution, EXECUTION_KEY, markStoppedMessages } from '@/lib/direct-execution';
+import { CONTROL_KEY, getDirectExecution, EXECUTION_KEY, markStoppedMessages } from '@/lib/direct-execution';
 import type { DisplayMessage } from '@/hooks/use-matrix';
 
 const human = '@me:test', agent = '@agent:test';
@@ -24,6 +24,23 @@ describe('direct execution controls', () => {
   it('shows a standalone acknowledgement when the response is not loaded and ignores forged acknowledgements', () => {
     expect(markStoppedMessages([], [status('a', 'stopped', 3)], [agent])[0]).toMatchObject({ turnState: 'stopped', sender: agent });
     expect(markStoppedMessages([], [status('a', 'stopped', 3, human)], [agent])).toEqual([]);
+  });
+  it('folds a confirmed stop request into the stopped response and retains other messages', () => {
+    const response: DisplayMessage = { id: 'response', sender: agent, senderShort: 'agent',
+      content: 'partial response', type: 'm.text', timestamp: 1, isMe: false, isStreaming: true };
+    const request: DisplayMessage = { id: 'request', sender: human, senderShort: 'me',
+      content: '停止当前执行', type: 'm.text', timestamp: 2, isMe: true,
+      rawContent: { [CONTROL_KEY]: { action: 'stop', agent_id: agent, run_id: 'a' } } };
+    const otherRun = { ...request, id: 'other-run', rawContent: { [CONTROL_KEY]: { action: 'stop', agent_id: agent, run_id: 'b' } } };
+    const typed = { ...request, id: 'typed', rawContent: undefined };
+    const messages = [response, request, otherRun, typed];
+    const acknowledged = status('a', 'stopped', 3);
+    (acknowledged.content[EXECUTION_KEY] as Record<string, unknown>).message_id = 'response';
+
+    expect(markStoppedMessages(messages, [status('a', 'stopping', 2)], [agent])).toEqual(messages);
+    expect(markStoppedMessages(messages, [acknowledged], [agent])).toEqual([
+      { ...response, turnState: 'stopped', isStreaming: false }, otherRun, typed,
+    ]);
   });
   it('requires a known Agent, two joined members, and advertised capabilities', () => {
     expect(derive([status('a', 'running', 1)])).toMatchObject({ runId: 'a', status: 'running', agentId: agent });

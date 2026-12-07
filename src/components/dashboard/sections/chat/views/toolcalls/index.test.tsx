@@ -42,6 +42,9 @@ it('shows the shell command with a screen-reader-only label', () => {
   const button = screen.getByRole('button', { name: /执行命令\s*pwd/ });
   expect(button.querySelector('.truncate')).toHaveTextContent(/^pwd$/);
   expect(screen.getByText('执行命令')).toHaveClass('sr-only');
+  const terminalIcon = button.querySelector('svg.lucide-square-terminal');
+  expect(terminalIcon).toHaveAttribute('fill', 'none');
+  expect(terminalIcon).not.toHaveClass('[&>rect]:fill-foreground');
 });
 
 describe('task tool presentation', () => {

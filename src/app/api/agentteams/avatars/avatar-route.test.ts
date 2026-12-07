@@ -114,3 +114,17 @@ it('saves and serves each model girl portrait offered to Workers', async () => {
     expect(await sharp(data).metadata()).toMatchObject({ format: 'png', width: 256, height: 256 });
   }
 });
+
+it('saves and serves all 24 cartoon portraits offered to human accounts', async () => {
+  const { presets } = await catalog('human');
+  const choices = presets.filter(item => item.series === 'open-peeps');
+  expect(choices.map(({ id }) => id)).toEqual(Array.from({ length: 24 }, (_, index) => `open-peeps-${index + 1}`));
+  for (const { id } of choices) {
+    const saved = await PUT(request('alice', 2, JSON.stringify({ preset: id })), human);
+    expect(saved.status).toBe(204);
+    const avatar = await GET(request('alice', 2), human);
+    const data = Buffer.from(await avatar.arrayBuffer());
+    expect(data.equals(await readFile(join(process.cwd(), 'public/avatars', `${id}.png`)))).toBe(true);
+    expect(await sharp(data).metadata()).toMatchObject({ format: 'png', width: 256, height: 256 });
+  }
+});

@@ -12,7 +12,7 @@ import { create } from 'zustand';
 import { consumeBufferedEvents } from '@/lib/matrix-sync-buffer';
 import { recordSearchProbe } from '@/lib/matrix-capabilities';
 import { useRuntimeMap, useHumanMatrixIds } from '@/components/dashboard/sections/chat/runtime-map-context';
-import { READ_AUDIENCE_KEY, SESSION_RECEIPT_TYPE } from '@/lib/message-read-status';
+import { READ_AUDIENCE_KEY, SESSION_RECEIPT_TYPE, groupReadReceiptTarget } from '@/lib/message-read-status';
 import { assistantControlRunIds, isAssistantControlEvent, isAssistantProgressEvent } from '@/lib/assistant-control';
 import { isGroupSteerEvent } from '@/lib/group-execution';
 
@@ -660,9 +660,7 @@ export function mergeTimelineEvents(
   currentUserId: string
 ): void {
   for (const event of events) {
-    if (event.type !== 'm.room.message' && !isGroupSteerEvent(event)) continue;
-    const formatted = formatMatrixEvent(event, currentUserId);
-    if (!formatted) continue;
+    if (!groupReadReceiptTarget(event) && !formatMatrixEvent(event, currentUserId)) continue;
 
     const relation = event.content['m.relates_to'] as {
       rel_type?: string;

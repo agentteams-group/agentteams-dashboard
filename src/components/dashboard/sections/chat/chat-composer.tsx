@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState, useCallback, useMemo, useEffect } from 'react';
-import { RefreshCw, Send, Paperclip, FolderOpen, HelpCircle, Trash2, Users, Hash, Pencil, X, Drama, PersonStanding, ListPlus } from 'lucide-react';
+import { RefreshCw, Send, Paperclip, FolderOpen, HelpCircle, Trash2, Users, Hash, Pencil, X, Drama, PersonStanding, ListPlus, MessageSquarePlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarColor } from './format';
@@ -64,8 +64,8 @@ interface ChatComposerProps {
   /** Sends the message; receives the currently attached file references (#87). */
   onSend: (_refs?: FileRef[]) => void;
   onQueue?: (_refs?: FileRef[]) => void;
+  onSteer?: (_refs?: FileRef[]) => void;
   replyEnterAction?: ReplyEnterAction;
-  interruptsOnSend?: boolean;
   queue?: ChatMessageQueue;
   onSendQueued?: (_id: string) => void;
   onRemoveQueued?: (_id: string) => void;
@@ -99,8 +99,8 @@ export function ChatComposer({
   onChange,
   onSend,
   onQueue,
+  onSteer,
   replyEnterAction = 'send',
-  interruptsOnSend = false,
   queue,
   onSendQueued,
   onRemoveQueued,
@@ -238,11 +238,13 @@ export function ChatComposer({
     return () => document.removeEventListener('mousedown', handleClick);
   }, [menuType]);
 
-  const handleSend = (enqueue = false) => {
-    if (isSending || voiceBusy) return;
+  const handleSend = (mode: 'send' | 'queue' | 'steer' = 'send') => {
+    if (disabled || isSending || voiceBusy) return;
     if (!value.trim() && fileRefs.length === 0) return;
-    if (enqueue) onQueue?.(fileRefs);
-    else onSend(fileRefs);
+    if (mode === 'steer' && value.trimStart().startsWith('/')) return;
+    const send = mode === 'queue' ? onQueue : mode === 'steer' ? onSteer : onSend;
+    if (!send) return;
+    send(fileRefs);
     // The parent owns `value` and clears it through onChange; refs are local
     // state so they are cleared here once handed to the parent.
     setFileRefs([]);
@@ -306,7 +308,7 @@ export function ChatComposer({
 
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSend(enterQueues);
+      handleSend(enterQueues ? 'queue' : 'send');
     }
   };
 
@@ -542,8 +544,7 @@ export function ChatComposer({
         <div className="mb-2 flex min-w-0 items-center justify-between gap-2 px-1">
         {execution && <p role="status" className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
           <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${working ? 'bg-amber-500' : 'bg-muted-foreground/50'}`} />
-          <span className="truncate">{working && interruptsOnSend ? '发送会打断当前会话'
-            : execution.status === 'running' ? '排队将在当前回复结束后自动发送。'
+          <span className="truncate">{execution.status === 'running' ? '排队将在当前回复结束后自动发送。'
             : execution.status === 'stopping' ? '正在停止执行，等待当前工具清理完成…'
               : execution.status === 'stopped' ? '已停止。对话和已完成的结果会保留，可以继续补充。'
                 : execution.status === 'unavailable' ? '目标执行已结束或不可用，可以继续对话。'
@@ -660,9 +661,15 @@ export function ChatComposer({
             ) : (
               <div className="flex items-center gap-1.5">
               {working && onQueue && <Button variant="ghost" size="sm" className="h-7 shrink-0 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground"
-                aria-label="加入消息队列" title="排队，当前回复结束后发送" onClick={() => handleSend(true)}
+                aria-label="加入消息队列" title="排队，当前回复结束后发送" onClick={() => handleSend('queue')}
                 disabled={disabled || (!value.trim() && fileRefs.length === 0) || isSending || voiceBusy}>
                 <ListPlus className="h-3.5 w-3.5" aria-hidden="true" />排队
+              </Button>}
+              {onSteer && <Button variant="ghost" size="sm" className="h-7 shrink-0 gap-1.5 rounded-md px-2 text-xs text-muted-foreground"
+                aria-label="补充当前执行" title="补充当前执行" onClick={() => handleSend('steer')}
+                disabled={disabled || (!value.trim() && fileRefs.length === 0) || (!execution && fileRefs.length > 0)
+                  || value.trimStart().startsWith('/') || isSending || voiceBusy}>
+                <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" /><span className="hidden sm:inline">补充</span>
               </Button>}
               <Button
                 size="sm"
@@ -670,8 +677,8 @@ export function ChatComposer({
                 aria-label="发送消息"
                 className="h-7 shrink-0 gap-1.5 px-2.5 text-xs"
                 onClick={() => handleSend()}
-                disabled={(!value.trim() && fileRefs.length === 0) || isSending || voiceBusy}
-                title={working && interruptsOnSend ? '发送会打断当前会话' : enterQueues ? '立即发送' : '发送 (Enter)'}
+                disabled={disabled || (!value.trim() && fileRefs.length === 0) || isSending || voiceBusy}
+                title={enterQueues ? '立即发送' : '发送 (Enter)'}
               >
                 {isSending ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
                 <span>发送</span>

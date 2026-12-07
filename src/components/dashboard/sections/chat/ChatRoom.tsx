@@ -68,7 +68,8 @@ import {
 import { useRuntimeMap } from './runtime-map-context';
 import type { TeamResponse } from '@/lib/agentteams-api';
 import type { RoomInfo } from './room-info';
-import { MessageReadRoomContext } from './message-read-status';
+import { GroupReadReceiptsContext, MessageReadRoomContext } from './message-read-status';
+import { groupReadReceipts } from '@/lib/message-read-status';
 import { ingestHitlTimelineEvents } from '@/lib/hitl-inbox';
 import { chatQueueKey, sendQueuedMessage, useChatMessageQueue } from '@/lib/chat-message-queue';
 
@@ -321,6 +322,7 @@ export function ChatRoom({
     }
     return events;
   }, [messagesQuery.data]);
+  const groupReceipts = useMemo(() => groupReadReceipts(allEvents), [allEvents]);
 
   useEffect(() => {
     if (currentUserId) ingestHitlTimelineEvents(roomId, allEvents, currentUserId);
@@ -429,8 +431,11 @@ export function ChatRoom({
     canRedirect ? [] : allEvents, userId ?? '',
     (workerMatrixUserIds ?? []).filter(id => roomMembers.some(member => member.userId === id)),
   ), [allEvents, canRedirect, roomMembers, userId, workerMatrixUserIds]);
+  const leaderDirectRoom = agentRole === 'leader' && !taskRoom;
+  const leaderSteerTargets = useMemo(() => leaderDirectRoom
+    ? groupSteerTargets(groupExecutions, workerMatrixUserIds ?? [])
+    : undefined, [groupExecutions, leaderDirectRoom, workerMatrixUserIds]);
   const replyEnterAction = useAgentTeamsStore(state => state.replyEnterAction);
-  const peerRuntime = roomRuntime ?? (directExecution ? runtimeMap[directExecution.agentId]?.runtime : undefined);
 
   // m.fully_read account-data marker → anchor for the "unread" divider line.
   const readEventId = readMarkerQuery.data?.event_id ?? null;
@@ -539,7 +544,7 @@ export function ChatRoom({
     buildSystemNotice: buildSystemNoticeFromError,
   });
 
-  const handleSend = useCallback((content: string, _options?: { html?: boolean }, mentions?: MentionEntry[], fileRefs?: FileRef[], enqueue = false) => {
+  const handleSend = useCallback((content: string, _options?: { html?: boolean }, mentions?: MentionEntry[], fileRefs?: FileRef[], mode: 'send' | 'queue' | 'steer' = 'send') => {
     if (!canSend || membershipDenied) return;
     const typed = content.trim();
     // A message may carry only file references (#87); it then falls back to a
@@ -557,7 +562,7 @@ export function ChatRoom({
       ? buildConfirmationReply(trimmed, workerMatrixUserIds?.[0], workerMatrixUserIds)
       : { content: trimmed, mentions };
 
-    if (enqueue && directExecution && isLoggedIn && !onSendMessage) {
+    if (mode === 'queue' && directExecution && isLoggedIn && !onSendMessage) {
       useChatMessageQueue.getState().enqueue({ homeserver, userId, roomId, agentId: directExecution.agentId },
         buildOutboundRequest(roomId, { content: addressed.content, options: _options, mentions: addressed.mentions, replyTo, msgtype, fileRefs }));
     } else if (onSendMessage) {
@@ -570,12 +575,13 @@ export function ChatRoom({
         .filter(mention => addressed.content.includes(mention.placeholder))
         .map(mention => mention.userId);
       const replyTarget = replyTo && groupMessageTarget(groupExecutions, replyTo, 'steer');
-      const requestedTargets = mentionedAgents.length
-        ? groupSteerTargets(groupExecutions, mentionedAgents)
-        : replyTarget ? [replyTarget] : undefined;
+      const requestedTargets = leaderDirectRoom
+        ? mode === 'steer' ? leaderSteerTargets : undefined
+        : mentionedAgents.length ? groupSteerTargets(groupExecutions, mentionedAgents)
+          : replyTarget ? [replyTarget] : undefined;
       const targets = !parsed && !fileRefs?.length && !trimmed.startsWith('/') ? requestedTargets : undefined;
       sendOutbound({ content: addressed.content, options: _options, mentions: addressed.mentions, replyTo, msgtype, fileRefs,
-        control: canRedirect && directExecution && !trimmed.startsWith('/') ? executionControl(directExecution, 'steer')
+        control: mode === 'steer' && directExecution?.status === 'running' && !trimmed.startsWith('/') ? executionControl(directExecution, 'steer')
           : targets ? groupControl('steer', targets) : undefined });
     }
     // Sending a message immediately ends the typing state, otherwise other
@@ -584,7 +590,7 @@ export function ChatRoom({
     clearDraft();
     setMentions([]);
     setReplyTo(null);
-  }, [onSendMessage, roomId, isLoggedIn, homeserver, userId, sendOutbound, stopTyping, replyTo, clearDraft, membershipDenied, agentRole, workerMatrixUserIds, canRedirect, directExecution, canSend, groupExecutions]);
+  }, [onSendMessage, roomId, isLoggedIn, homeserver, userId, sendOutbound, stopTyping, replyTo, clearDraft, membershipDenied, agentRole, workerMatrixUserIds, directExecution, canSend, groupExecutions, leaderDirectRoom, leaderSteerTargets]);
 
   const handleStopExecution = useCallback(() => {
     if (!directExecution || !canRedirect || !canSend || membershipDenied) return;
@@ -908,6 +914,7 @@ export function ChatRoom({
 
   return (
     <MessageReadRoomContext.Provider value={roomId}>
+    <GroupReadReceiptsContext.Provider value={groupReceipts}>
     <AttachmentPreviewContext.Provider value={openAttachmentPreview}>
     <div
       ref={chatLayoutRef}
@@ -1074,7 +1081,6 @@ export function ChatRoom({
           <ChatComposer
             execution={directExecution}
             replyEnterAction={replyEnterAction}
-            interruptsOnSend={peerRuntime === 'qwenpaw' || peerRuntime === 'copaw'}
             replyTo={replyTo}
             onCancelReply={() => setReplyTo(null)}
             onStop={handleStopExecution}
@@ -1082,7 +1088,8 @@ export function ChatRoom({
             value={inputValue}
             onChange={handleInputChange}
             onSend={(refs) => handleSend(inputValue, undefined, mentions, refs)}
-            onQueue={directExecution && !onSendMessage ? (refs) => handleSend(inputValue, undefined, mentions, refs, true) : undefined}
+            onQueue={directExecution && !onSendMessage ? (refs) => handleSend(inputValue, undefined, mentions, refs, 'queue') : undefined}
+            onSteer={(directExecution?.status === 'running' || leaderSteerTargets) && !onSendMessage ? (refs) => handleSend(inputValue, undefined, mentions, refs, 'steer') : undefined}
             queue={queue}
             onSendQueued={id => {
               if (directExecution && canSend && isLoggedIn && !membershipDenied) void sendQueuedMessage(queueKey, id, directExecution, sendMutation.mutateAsync);
@@ -1199,6 +1206,7 @@ export function ChatRoom({
       )}
     </div>
     </AttachmentPreviewContext.Provider>
+    </GroupReadReceiptsContext.Provider>
     </MessageReadRoomContext.Provider>
   );
 }

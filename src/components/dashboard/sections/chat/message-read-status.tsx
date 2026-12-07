@@ -10,6 +10,7 @@ import { messageReadMembers, messageReadStatusKey, SESSION_RECEIPT_TYPE } from '
 import { useHumanMatrixIds, useRuntimeMap } from './runtime-map-context';
 
 export const MessageReadRoomContext = createContext('');
+export const GroupReadReceiptsContext = createContext<ReadonlyMap<string, MatrixEvent[]>>(new Map());
 
 export function MessageReadStatus({ message }: { message: DisplayMessage }) {
   const [open, setOpen] = useState(false);
@@ -30,6 +31,7 @@ export function MessageReadStatus({ message }: { message: DisplayMessage }) {
   const humanUserIds = useHumanMatrixIds();
   const runtimeMap = useRuntimeMap();
   const eventId = message.latestEventId || message.eventId || '';
+  const groupReceipts = useContext(GroupReadReceiptsContext).get(eventId);
   const key = messageReadStatusKey(homeserver, userId, roomId, eventId);
   const { data = [] } = useQuery({
     queryKey: key,
@@ -48,7 +50,7 @@ export function MessageReadStatus({ message }: { message: DisplayMessage }) {
       return events;
     },
   });
-  const members = messageReadMembers(message, data, positions, humanUserIds, Object.keys(runtimeMap));
+  const members = messageReadMembers(message, groupReceipts ? [...data, ...groupReceipts] : data, positions, humanUserIds, Object.keys(runtimeMap));
   if (members.length === 0) return null;
   const read = members.filter((m) => m.state === 'read');
   const unread = members.filter((m) => m.state === 'unread');

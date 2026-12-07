@@ -105,6 +105,27 @@ describe('useGlobalMatrixSync', () => {
     expect(queryClient.getQueryData<{ pages: Array<{ chunk: MatrixEvent[] }> }>(['matrix-messages', rid])?.pages[0].chunk.map((event) => event.event_id)).toEqual(['$message']);
     unmount();
   });
+  it('keeps live supplement receipts available without moving the room in the sidebar', async () => {
+    const rid = '!supplement:test';
+    const queryClient = getQueryClientMock();
+    const supplement: MatrixEvent = {
+      ...msgEvent('$supplement', 100),
+      type: 'com.agentteams.group_control', sender: '@user:test',
+      content: { version: 1, action: 'steer', targets: [{ agent_id: '@agent:test', run_id: 'current' }] },
+    };
+    const receipt: MatrixEvent = {
+      event_id: '$ack', sender: '@agent:test', type: 'com.agentteams.group_control_ack', origin_server_ts: 9999,
+      content: { version: 1, status: 'accepted', request_event_id: '$supplement', run_id: 'current' },
+    };
+    setRoomCache(queryClient, rid, [supplement]);
+    useRoomMetaStore.getState().setRoomMeta(rid, { lastMessageTs: 100 });
+    vi.mocked(matrixApi.sync).mockResolvedValueOnce(syncWith({ [rid]: joinedRoom({ timeline: { events: [receipt], limited: false, prev_batch: 'p' } }) }));
+    const { unmount } = renderHook(() => useGlobalMatrixSync(), { wrapper: wrapWithQueryClient(queryClient) });
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    expect(queryClient.getQueryData(['matrix-messages', rid])).toMatchObject({ pages: [{ chunk: [receipt, supplement] }] });
+    expect(useRoomMetaStore.getState().meta[rid].lastMessageTs).toBe(100);
+    unmount();
+  });
   it('refreshes resource projections on a new join, without refreshing on every message', async () => {
     vi.useFakeTimers();
     resetStores();

@@ -75,10 +75,10 @@ export function TaskEventTimeline({ task, meta, nodeTasks, rootLoading, rootRetr
   const events = [
     ...taskEvents(task, meta),
     ...nodes.flatMap((node, index) => taskEvents(node, queries[index].data)),
-  ].sort((a, b) => a.time - b.time
+  ].sort((a, b) => b.time - a.time
     || Number(a.task.runId !== task.runId) - Number(b.task.runId !== task.runId)
     || a.task.runId.localeCompare(b.task.runId)
-    || a.order - b.order);
+    || b.order - a.order);
   const loading = rootLoading || queries.some(query => query.isPending);
   const failed = queries.filter(query => query.isError && !(query.error instanceof ApiError && query.error.status === 404));
 

@@ -318,7 +318,7 @@ describe('ChatRoom read-position dual-write', () => {
     expect(mocks.sendReceiptMutate).not.toHaveBeenCalled();
     expect(screen.queryByText('@ 提到了你')).not.toBeInTheDocument();
   });
-  it('targets Stop and supplementary input at the advertised execution', () => {
+  it('keeps ordinary sends independent and targets explicit supplements at the active execution', () => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
     mocks.roomMembersChunk.push(...['@me:test', '@peer:test'].map(id => ({
       type: 'm.room.member', state_key: id, content: { membership: 'join' },
@@ -326,12 +326,19 @@ describe('ChatRoom read-position dual-write', () => {
     mocks.roomMessagesChunk.push({ event_id: '$status', sender: '@peer:test', type: 'm.room.message', origin_server_ts: 3000,
       content: { msgtype: 'm.notice', body: '正在工作', 'com.agentteams.execution': { run_id: '$run', status: 'running', capabilities: ['stop', 'steer'] } } });
     renderChatRoom({ workerMatrixUserIds: ['@peer:test'], roomRuntime: 'qwenpaw' });
-    expect(screen.getByText('发送会打断当前会话')).toBeInTheDocument();
     expect(screen.queryByText('正在工作')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '停止执行' }));
     expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.control']).toEqual({ action: 'stop', run_id: '$run', agent_id: '@peer:test' });
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '只看杭州' } });
     fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0]).toMatchObject({ body: '只看杭州' });
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.control']).toBeUndefined();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '另外查南京' } });
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0]).toMatchObject({ body: '另外查南京' });
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.control']).toBeUndefined();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '范围改成华东' } });
+    fireEvent.click(screen.getByRole('button', { name: '补充当前执行' }));
     expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.control']).toEqual({ action: 'steer', run_id: '$run', agent_id: '@peer:test' });
   });
   it('acts on an advertised Task room execution', () => {
@@ -359,6 +366,30 @@ describe('ChatRoom read-position dual-write', () => {
       action: 'steer', targets: [{ agent_id: '@peer:test', run_id: 'task-control' }],
     });
   });
+
+  it('sends a Leader DM independently unless the user explicitly supplements the current turn', () => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    mocks.roomMembersChunk.push(...['@me:test', '@peer:test'].map(id => ({
+      type: 'm.room.member', state_key: id, content: { membership: 'join' },
+    })));
+    mocks.roomMessagesChunk.push({
+      event_id: '$dm-status', sender: '@peer:test', type: 'm.room.message', origin_server_ts: 3000,
+      content: { msgtype: 'm.notice', body: 'Working', 'org.agentteams.progress_only': true,
+        'com.agentteams.execution': { run_id: 'leader-run', message_run_id: '$old', status: 'running',
+          capabilities: ['group_stop', 'group_steer'], controllers: ['@me:test'] } },
+    });
+    renderChatRoom({ agentRole: 'leader', workerMatrixUserIds: ['@peer:test'] });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '也调研 AgentTeams' } });
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0]).toMatchObject({ body: '@peer 也调研 AgentTeams' });
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.group_control']).toBeUndefined();
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '同时给一份简短总结' } });
+    fireEvent.click(screen.getByRole('button', { name: '补充当前执行' }));
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.group_control']).toMatchObject({
+      action: 'steer', targets: [{ agent_id: '@peer:test', run_id: 'leader-run' }],
+    });
+  });
   it('uses the saved Enter preference to queue input in the actual room composer', () => {
     useAgentTeamsStore.setState({ replyEnterAction: 'queue' });
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
@@ -374,7 +405,7 @@ describe('ChatRoom read-position dual-write', () => {
     expect(screen.getByRole('button', { name: '1 条排队中' })).toBeInTheDocument();
     expect(mocks.sendMutate).not.toHaveBeenCalled();
   });
-  it('keeps queued input out of Matrix until selected and steers the currently advertised run', async () => {
+  it('keeps queued input out of Matrix until selected and sends it as an independent message', async () => {
     useMatrixStore.setState({ userId: '@me:test', homeserver: 'https://queue.test', isLoggedIn: true });
     mocks.roomMembersChunk.push(...['@me:test', '@peer:test'].map(id => ({
       type: 'm.room.member', state_key: id, content: { membership: 'join' },
@@ -395,9 +426,8 @@ describe('ChatRoom read-position dual-write', () => {
       content: { 'com.agentteams.execution': { run_id: '$new-run', status: 'running', capabilities: ['stop', 'steer'] } } });
     view.rerender(<ChatProvider><ChatRoom roomId="!room:test" roomName="测试房间" workerMatrixUserIds={['@peer:test']} /></ChatProvider>);
     fireEvent.click(screen.getByRole('button', { name: '发送第 2 条排队消息' }));
-    await waitFor(() => expect(mocks.sendMutateAsync).toHaveBeenCalledWith(expect.objectContaining({
-      body: '改查杭州', extra: { 'com.agentteams.control': { action: 'steer', run_id: '$new-run', agent_id: '@peer:test' } },
-    })));
+    await waitFor(() => expect(mocks.sendMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ body: '改查杭州' })));
+    expect(mocks.sendMutateAsync.mock.calls.at(-1)?.[0].extra['com.agentteams.control']).toBeUndefined();
     await waitFor(() => expect(screen.getByRole('button', { name: '1 条排队中' })).toBeInTheDocument());
   });
   afterEach(() => {
