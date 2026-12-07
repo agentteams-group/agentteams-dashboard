@@ -40,18 +40,26 @@ export async function callControllerGateway(
 ): Promise<{ response: Response; body: unknown }> {
   const asset = /^\/assets\/(models|mcps)$/.test(path);
   if (!asset && !/^\/v1\/ai\/(providers|routes)(\/[^/]+)?$/.test(path)) throw new Error('Unsupported gateway operation');
+  const providerSave = /^\/v1\/ai\/providers(\/[^/]+)?$/.test(path) && ['POST', 'PUT'].includes(options.method ?? '');
+  const descriptionRequested = providerSave && isRecord(options.body) && 'description' in options.body;
+  const descriptionUnsupported = () => {
+    const body = { error: '当前 Controller 不支持模型连接描述，请先升级 Controller。' };
+    return { response: Response.json(body, { status: 501 }), body };
+  };
   // External Console-only installations have no Human/Controller login chain.
   if (process.env.AGENTTEAMS_HIGRESS_ADAPTER_MODE === 'external') {
+    if (descriptionRequested) return descriptionUnsupported();
     if (asset) return { response: Response.json({ error: 'Controller asset management unavailable' }, { status: 501 }), body: null };
     return callConsoleGateway(request, path, options);
   }
   // Provider save and managed-route synchronization are one Controller
   // operation. Older Controllers retain their existing UI/Console path.
-  if (/^\/v1\/ai\/providers(\/[^/]+)?$/.test(path) && ['POST', 'PUT'].includes(options.method ?? '') && isRecord(options.body)) {
-    const managed = await callControllerAsset(request, 'models', { action: 'save', input: options.body, update: options.method === 'PUT' });
+  if (providerSave && isRecord(options.body)) {
+    const managed = await callControllerAsset(request, 'models', { action: descriptionRequested ? 'save-with-description' : 'save', input: options.body, update: options.method === 'PUT' });
     if (managed) return managed.response.ok
       ? { response: managed.response, body: { data: { ...options.body, ...(isRecord(managed.body) ? managed.body : {}), gatewayManaged: true } } }
       : managed;
+    if (descriptionRequested) return descriptionUnsupported();
   }
   const session = getSessionFromRequest(request);
   const token = isStatelessAuthMode()

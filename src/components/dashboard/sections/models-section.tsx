@@ -112,6 +112,7 @@ function providerToForm(provider: LlmProviderResponse): ProviderForm {
   }
   return {
     name: provider.name,
+    description: provider.description,
     type: modelProviderType(provider),
     protocol: provider.protocol === 'original' ? 'original' : 'openai/v1',
     tokens: [],
@@ -302,9 +303,16 @@ function ProviderDialog({ open, provider, onOpenChange }: { open: boolean; provi
       onOpenChange(false);
       if (!result.gatewayManaged) autoWireProviderRoute(next.name, next.modelMappings);
     };
-    if (provider) update.mutate({ name: provider.name, data: serializeProviderForm(next, true) }, { onSuccess, onError: (error) => setErrors([error.message]) });
-    else {
-      const payload = serializeProviderForm(next) as Parameters<typeof create.mutate>[0];
+    const description = next.description?.trim() ?? '';
+    if (provider) {
+      const payload = serializeProviderForm(next, true);
+      const descriptionChanged = description !== (provider.description ?? '');
+      const descriptionOnly = descriptionChanged &&
+        JSON.stringify(payload) === JSON.stringify(serializeProviderForm(providerToForm(provider), true));
+      const data = descriptionOnly ? { description } : { ...payload, ...(descriptionChanged ? { description } : {}) };
+      update.mutate({ name: provider.name, data }, { onSuccess, onError: (error) => setErrors([error.message]) });
+    } else {
+      const payload = { ...serializeProviderForm(next), ...(description ? { description } : {}) } as Parameters<typeof create.mutate>[0];
       create.mutate(payload, { onSuccess, onError: (error) => setErrors([error.message]) });
     }
   };
@@ -329,8 +337,13 @@ function ProviderDialog({ open, provider, onOpenChange }: { open: boolean; provi
       <fieldset disabled={pending || testing} className="min-w-0 space-y-4 py-2">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="connection-name">连接名称 *</Label>
+            <Label htmlFor="connection-name">连接标识 *</Label>
             <Input id="connection-name" disabled={editing} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="例如 my-minimax" />
+            {!editing && <p className="text-xs text-muted-foreground">仅限小写英文、数字和短横线，创建后不可修改。</p>}
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="connection-description">描述（可选）</Label>
+            <Input id="connection-description" value={form.description ?? ''} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="例如：生产环境通用模型" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="provider-type">厂商／平台 *</Label>
@@ -591,7 +604,7 @@ function ModelsSessionFallback({ reason, isLoading }: { reason?: string; isLoadi
 
 function ResourceError({ error }: { error: Error | null }) { return error ? <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">加载失败：{error.message}</p> : null; }
 
-function ProviderTable({ loading, providers, pending, onEdit, onTest, onDelete }: { loading: boolean; providers: LlmProviderResponse[]; pending: boolean; onEdit: (_provider: LlmProviderResponse) => void; onTest: (_provider: LlmProviderResponse) => void; onDelete: (_name: string) => void }) { return <Table className="min-w-[800px] table-fixed"><TableHeader><TableRow><TableHead>名称</TableHead><TableHead>类型</TableHead><TableHead>协议</TableHead><TableHead>API Key 数量</TableHead><TableHead className="text-right">操作</TableHead></TableRow></TableHeader><TableBody>{loading ? <LoadingRow /> : providers.length === 0 ? <EmptyRow icon={<Server className="mx-auto mb-2 size-8 text-muted-foreground/50" />} text="暂无 AI 模型连接配置" /> : providers.map((provider) => <TableRow key={provider.name}><TableCell className="font-medium"><div className="flex items-center gap-2"><Server className="size-3.5 shrink-0 text-muted-foreground" /><OverflowText text={provider.name} /></div></TableCell><TableCell><Badge variant="outline" className="text-xs">{PROVIDER_TYPES.find((type) => type.value === modelProviderType(provider))?.label || provider.type}</Badge></TableCell><TableCell className="font-mono text-xs text-muted-foreground">{provider.protocol || 'openai/v1'}</TableCell><TableCell><span className="flex items-center gap-1 text-xs"><Key className="size-3 text-muted-foreground" />{provider.tokenCount} 个</span></TableCell><TableCell className="text-right"><Button variant="outline" size="sm" className="mr-1" title="测试连接" aria-label={`测试连接 ${provider.name}`} disabled={pending || provider.tokenCount === 0} onClick={() => onTest(provider)}><Play className="mr-1 size-3.5" />测试</Button><Button variant="ghost" size="icon" title="编辑模型连接" aria-label={`编辑 ${provider.name}`} disabled={pending} onClick={() => onEdit(provider)}><Pencil className="size-4" /></Button><Button variant="ghost" size="icon" title="删除模型连接" aria-label={`删除 ${provider.name}`} disabled={pending} onClick={() => onDelete(provider.name)}><Trash2 className="size-4 text-destructive" /></Button></TableCell></TableRow>)}</TableBody></Table>; }
+function ProviderTable({ loading, providers, pending, onEdit, onTest, onDelete }: { loading: boolean; providers: LlmProviderResponse[]; pending: boolean; onEdit: (_provider: LlmProviderResponse) => void; onTest: (_provider: LlmProviderResponse) => void; onDelete: (_name: string) => void }) { return <Table className="min-w-[800px] table-fixed"><TableHeader><TableRow><TableHead>名称</TableHead><TableHead>类型</TableHead><TableHead>协议</TableHead><TableHead>API Key 数量</TableHead><TableHead className="text-right">操作</TableHead></TableRow></TableHeader><TableBody>{loading ? <LoadingRow /> : providers.length === 0 ? <EmptyRow icon={<Server className="mx-auto mb-2 size-8 text-muted-foreground/50" />} text="暂无 AI 模型连接配置" /> : providers.map((provider) => <TableRow key={provider.name}><TableCell className="font-medium"><div className="flex items-center gap-2"><Server className="size-3.5 shrink-0 text-muted-foreground" /><OverflowText text={provider.name} /></div>{provider.description && <div className="mt-1 text-xs text-muted-foreground"><OverflowText text={provider.description} /></div>}</TableCell><TableCell><Badge variant="outline" className="text-xs">{PROVIDER_TYPES.find((type) => type.value === modelProviderType(provider))?.label || provider.type}</Badge></TableCell><TableCell className="font-mono text-xs text-muted-foreground">{provider.protocol || 'openai/v1'}</TableCell><TableCell><span className="flex items-center gap-1 text-xs"><Key className="size-3 text-muted-foreground" />{provider.tokenCount} 个</span></TableCell><TableCell className="text-right"><Button variant="outline" size="sm" className="mr-1" title="测试连接" aria-label={`测试连接 ${provider.name}`} disabled={pending || provider.tokenCount === 0} onClick={() => onTest(provider)}><Play className="mr-1 size-3.5" />测试</Button><Button variant="ghost" size="icon" title="编辑模型连接" aria-label={`编辑 ${provider.name}`} disabled={pending} onClick={() => onEdit(provider)}><Pencil className="size-4" /></Button><Button variant="ghost" size="icon" title="删除模型连接" aria-label={`删除 ${provider.name}`} disabled={pending} onClick={() => onDelete(provider.name)}><Trash2 className="size-4 text-destructive" /></Button></TableCell></TableRow>)}</TableBody></Table>; }
 
 function RouteTable({ loading, routes, pending, onEdit, onSwitch, onDelete }: { loading: boolean; routes: AiRoute[]; pending: boolean; onEdit: (_route: AiRoute) => void; onSwitch: (_route: AiRoute) => void; onDelete: (_name: string) => void }) { return <Table className="min-w-[800px] table-fixed"><TableHeader><TableRow><TableHead>名称</TableHead><TableHead>路径</TableHead><TableHead>上游模型连接</TableHead><TableHead>认证 / 授权 Consumer</TableHead><TableHead className="text-right">操作</TableHead></TableRow></TableHeader><TableBody>{loading ? <LoadingRow /> : routes.length === 0 ? <EmptyRow icon={<Route className="mx-auto mb-2 size-8 text-muted-foreground/50" />} text="暂无 AI 路由" /> : routes.map((route) => <TableRow key={route.name}><TableCell className="font-medium"><div className="flex items-center gap-2"><Route className="size-3.5 shrink-0 text-muted-foreground" /><OverflowText text={route.name} /></div></TableCell><TableCell className="font-mono text-xs text-muted-foreground"><OverflowText text={route.pathPredicate.matchValue} /></TableCell><TableCell><OverflowText text={route.upstreams.map((upstream) => `${upstream.provider} (${upstream.weight}%)`).join('、')} className="text-xs" /></TableCell><TableCell>{route.authConfig?.enabled ? <div className="flex min-w-0 items-center gap-1"><Badge variant="outline" className="text-xs">已启用</Badge><OverflowText text={(route.authConfig?.allowedConsumers ?? []).join('、')} className="text-xs" />{(route.authConfig?.allowedConsumers ?? []).length === 0 && <span className="text-xs text-muted-foreground">未限定 Consumer</span>}</div> : <span className="text-xs text-muted-foreground">未启用</span>}</TableCell><TableCell className="text-right"><Button variant="ghost" size="icon" title="切换模型连接" aria-label={`切换 ${route.name} 模型连接`} disabled={pending} onClick={() => onSwitch(route)}><ArrowLeftRight className="size-4 text-muted-foreground" /></Button><Button variant="ghost" size="icon" title="编辑路由" aria-label={`编辑 ${route.name}`} disabled={pending} onClick={() => onEdit(route)}><Pencil className="size-4" /></Button><Button variant="ghost" size="icon" title="删除路由" aria-label={`删除 ${route.name}`} disabled={pending} onClick={() => onDelete(route.name)}><Trash2 className="size-4 text-destructive" /></Button></TableCell></TableRow>)}</TableBody></Table>; }
 

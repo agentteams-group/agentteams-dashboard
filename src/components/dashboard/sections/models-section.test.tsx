@@ -141,6 +141,35 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
     }
   });
 
+  it('displays the connection description and can change it without rewriting the provider', () => {
+    Object.assign(providers[0], { description: '生产模型' });
+    try {
+      renderSection('providers');
+      expect(screen.getByText('生产模型')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: '编辑 openai' }));
+      fireEvent.change(screen.getByLabelText('描述（可选）'), { target: { value: '团队模型' } });
+      fireEvent.click(screen.getByRole('button', { name: '保存修改' }));
+      expect(mutations.updateProvider).toHaveBeenCalledWith({ name: 'openai', data: { description: '团队模型' } }, expect.any(Object));
+    } finally {
+      Reflect.deleteProperty(providers[0], 'description');
+    }
+  });
+
+  it('requires an ASCII connection ID but accepts a Chinese description', () => {
+    renderSection('providers');
+    fireEvent.click(screen.getByRole('button', { name: '添加连接' }));
+    const name = screen.getByLabelText('连接标识 *');
+    fireEvent.change(name, { target: { value: '生产模型' } });
+    fireEvent.change(screen.getByLabelText('描述（可选）'), { target: { value: '生产模型' } });
+    fireEvent.change(screen.getByLabelText('API Key *'), { target: { value: 'test-key' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建连接' }));
+    expect(screen.getByText(/连接标识须为/)).toBeTruthy();
+    expect(mutations.createProvider).not.toHaveBeenCalled();
+    fireEvent.change(name, { target: { value: 'qwen-prod' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建连接' }));
+    expect(mutations.createProvider).toHaveBeenCalledWith(expect.objectContaining({ name: 'qwen-prod', description: '生产模型' }), expect.any(Object));
+  });
+
   it('focuses the edit dialog title without opening the provider choices', async () => {
     renderSection();
     fireEvent.click(screen.getByRole('button', { name: '编辑 openai' }));
@@ -160,7 +189,7 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
     expect(screen.queryByText(/AI 路由按/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '添加连接' }));
 
-    const name = screen.getByLabelText('连接名称 *');
+    const name = screen.getByLabelText('连接标识 *');
     fireEvent.change(name, { target: { value: 'new-provider' } });
     fireEvent.click(screen.getByRole('button', { name: '创建连接' }));
 
@@ -233,7 +262,7 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
   it('saves model IDs without requiring aliases and persists compatible reasoning and output overrides', () => {
     renderSection('providers');
     fireEvent.click(screen.getByRole('button', { name: '添加连接' }));
-    fireEvent.change(screen.getByLabelText('连接名称 *'), { target: { value: 'my-glm' } });
+    fireEvent.change(screen.getByLabelText('连接标识 *'), { target: { value: 'my-glm' } });
     fireEvent.change(screen.getByLabelText('API Key *'), { target: { value: 'test-key' } });
     fireEvent.focus(screen.getByRole('combobox', { name: '厂商／平台' }));
     fireEvent.click(screen.getByRole('option', { name: '智谱 AI (GLM)' }));
@@ -421,7 +450,7 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
   it('does not save the untouched empty model row as an invalid mapping', () => {
     renderSection();
     fireEvent.click(screen.getByRole('button', { name: '添加连接' }));
-    fireEvent.change(screen.getByLabelText('连接名称 *'), { target: { value: 'connection-only' } });
+    fireEvent.change(screen.getByLabelText('连接标识 *'), { target: { value: 'connection-only' } });
     fireEvent.change(screen.getByLabelText('API Key *'), { target: { value: 'test-key' } });
     fireEvent.click(screen.getByRole('button', { name: '创建连接' }));
     expect(mutations.createProvider).toHaveBeenCalledWith(expect.objectContaining({ name: 'connection-only' }), expect.any(Object));
@@ -453,7 +482,7 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
     vi.stubGlobal('fetch', fetchMock); renderSection();
     if (mode === 'draft') {
       fireEvent.click(screen.getByRole('button', { name: '添加连接' }));
-      fireEvent.change(screen.getByLabelText('连接名称 *'), { target: { value: 'unsaved-connection' } });
+      fireEvent.change(screen.getByLabelText('连接标识 *'), { target: { value: 'unsaved-connection' } });
       fireEvent.change(screen.getByLabelText('API Key *'), { target: { value: 'draft-key' } });
       fireEvent.change(screen.getByRole('combobox', { name: '模型 ID' }), { target: { value: 'private-model' } });
       fireEvent.click(screen.getByRole('button', { name: '测试模型 private-model' }));
@@ -469,7 +498,7 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
     const probes = fetchMock.mock.calls.filter(([url]) => !String(url).includes('probe-policy'));
     expect(probes).toHaveLength(2); expect(probes[0][1]?.body).toBe(probes[1][1]?.body);
     if (mode === 'draft') {
-      expect((screen.getByLabelText('连接名称 *') as HTMLInputElement).value).toBe('unsaved-connection');
+      expect((screen.getByLabelText('连接标识 *') as HTMLInputElement).value).toBe('unsaved-connection');
       expect((screen.getByLabelText('API Key *') as HTMLInputElement).value).toBe('draft-key');
     } else expect(JSON.parse(String(probes[1][1]?.body))).toEqual({ providerName: 'openai', model: 'private-model' });
   });
