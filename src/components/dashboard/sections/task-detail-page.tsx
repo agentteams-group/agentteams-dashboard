@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { useQuery } from '@tanstack/react-query';
@@ -60,19 +61,19 @@ function TaskGraph({ dag, nodeDetails, selected, onSelect }: {
   const fit = viewport.width ? Math.min(1, (viewport.width - 24) / graph.width, (viewport.height - 24) / graph.height) : 1;
   const scale = zoom ?? Math.max(.35, fit);
   const change = (delta: number) => setZoom(Math.min(2, Math.max(.35, Math.round((scale + delta) * 100) / 100)));
-  return <section aria-label="任务拓扑" className="relative min-w-0 rounded-xl border border-border/80 bg-card bg-[radial-gradient(circle,var(--border)_0.65px,transparent_0.65px)] bg-size-[16px_16px]">
+  return <section aria-label={tr('任务拓扑')} className="relative min-w-0 rounded-xl border border-border/80 bg-card bg-[radial-gradient(circle,var(--border)_0.65px,transparent_0.65px)] bg-size-[16px_16px]">
     <div className="absolute right-3 top-3 z-10 flex flex-wrap justify-end gap-2">
-      <Button size="sm" variant="outline" className="h-8" onClick={() => { setZoom(null); scroll.current?.scrollTo?.(0, 0); }}><Maximize className="size-3.5" />适配</Button>
+      <Button size="sm" variant="outline" className="h-8" onClick={() => { setZoom(null); scroll.current?.scrollTo?.(0, 0); }}><Maximize className="size-3.5" />{tr('适配')}</Button>
       <div className="flex h-8 items-center rounded-md border border-border bg-background">
-        <Button size="icon" variant="ghost" className="size-8" aria-label="缩小拓扑" disabled={scale <= .35} onClick={() => change(-.15)}><Minus className="size-4" /></Button>
+        <Button size="icon" variant="ghost" className="size-8" aria-label={tr('缩小拓扑')} disabled={scale <= .35} onClick={() => change(-.15)}><Minus className="size-4" /></Button>
         <span aria-live="polite" className="w-11 text-center text-xs tabular-nums text-muted-foreground">{Math.round(scale * 100)}%</span>
-        <Button size="icon" variant="ghost" className="size-8" aria-label="放大拓扑" disabled={scale >= 2} onClick={() => change(.15)}><Plus className="size-4" /></Button>
+        <Button size="icon" variant="ghost" className="size-8" aria-label={tr('放大拓扑')} disabled={scale >= 2} onClick={() => change(.15)}><Plus className="size-4" /></Button>
       </div>
     </div>
     <div ref={scroll} className="mt-12 h-56 overflow-auto rounded-b-xl sm:h-64 xl:h-[17.25rem]">
       <div className="grid min-h-full min-w-full place-items-center p-3" style={{ width: graph.width * scale + 24 }}>
         <ProjectDagSvg dag={dag} nodeColors={DAG_NODE_FILL} horizontalDetails={nodeDetails} nodeWidth={nodeWidth} nodeHeight={nodeHeight}
-          gapY={rowGap} neutral selectedNodeId={selected ?? undefined} scale={scale} onNodeClick={onSelect} title="任务依赖图" />
+          gapY={rowGap} neutral selectedNodeId={selected ?? undefined} scale={scale} onNodeClick={onSelect} title={tr('任务依赖图')} />
       </div>
     </div>
   </section>;
@@ -90,19 +91,19 @@ function TaskSummary({ task, tasks, meta }: { task: BoardTask; tasks: BoardTask[
   const result = meta?.result_summary || meta?.result_path;
   return <>
     <dl className="grid grid-cols-[5rem_minmax(0,1fr)] gap-2 text-sm">
-      <dt className="text-muted-foreground">任务编号</dt><dd className="break-all font-mono text-xs">{task.runId}</dd>
-      <dt className="text-muted-foreground">负责人</dt><dd>{task.assignedTo || (subtasksOf(task, tasks).length ? '团队 Leader 协调' : '未分配')}</dd>
-      {duration && <><dt className="text-muted-foreground">总耗时</dt><dd>{duration}</dd></>}
-      {!!task.dependsOn.length && <><dt className="text-muted-foreground">前置依赖</dt><dd className="break-words">{task.dependsOn.map(id => tasks.find(node => node.runId === id && node.teamId === task.teamId)?.title ?? id).join('、')}</dd></>}
+      <dt className="text-muted-foreground">{tr('任务编号')}</dt><dd className="break-all font-mono text-xs">{task.runId}</dd>
+      <dt className="text-muted-foreground">{tr('负责人')}</dt><dd>{task.assignedTo || (subtasksOf(task, tasks).length ? tr('团队 Leader 协调') : tr('未分配'))}</dd>
+      {duration && <><dt className="text-muted-foreground">{tr('总耗时')}</dt><dd>{duration}</dd></>}
+      {!!task.dependsOn.length && <><dt className="text-muted-foreground">{tr('前置依赖')}</dt><dd className="break-words">{task.dependsOn.map(id => tasks.find(node => node.runId === id && node.teamId === task.teamId)?.title ?? id).join('、')}</dd></>}
     </dl>
-    {statement && <section className="space-y-2"><h2 className="text-sm font-semibold">任务说明</h2><p className="whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">{statement}</p></section>}
-    {result && <section className="space-y-2"><h2 className="text-sm font-semibold">执行结果</h2><p className="whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">{result}</p></section>}
+    {statement && <section className="space-y-2"><h2 className="text-sm font-semibold">{tr('任务说明')}</h2><p className="whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">{statement}</p></section>}
+    {result && <section className="space-y-2"><h2 className="text-sm font-semibold">{tr('执行结果')}</h2><p className="whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">{result}</p></section>}
   </>;
 }
 
 function NodeOverview({ node, nodes, statusLabel }: { node: BoardTask; nodes: BoardTask[]; statusLabel?: string }) {
   const detail = useQuery({ ...taskMetaQuery(node.runId, node.teamId), enabled: hasTaskMeta(node) });
-  return <section aria-label="所选节点" className="space-y-4 rounded-xl border border-border/70 bg-card p-4">
+  return <section aria-label={tr('所选节点')} className="space-y-4 rounded-xl border border-border/70 bg-card p-4">
     <div className="flex flex-wrap items-center gap-2">
       <h2 className="min-w-0 break-words font-semibold">{node.title}</h2>
       {node.status === 'pending' && statusLabel && statusLabel !== '待办'
@@ -110,8 +111,8 @@ function NodeOverview({ node, nodes, statusLabel }: { node: BoardTask; nodes: Bo
         : <StatusBadge status={node.status} />}
     </div>
     <TaskSummary task={node} tasks={nodes} meta={detail.data} />
-    {detail.isLoading && <p role="status" className="text-sm text-muted-foreground">正在加载子任务概要…</p>}
-    {detail.isError && <p role="alert" className="text-sm text-muted-foreground">子任务详情暂时无法读取。<Button variant="ghost" size="sm" onClick={() => void detail.refetch()}>重试</Button></p>}
+    {detail.isLoading && <p role="status" className="text-sm text-muted-foreground">{tr('正在加载子任务概要…')}</p>}
+    {detail.isError && <p role="alert" className="text-sm text-muted-foreground">{tr('子任务详情暂时无法读取。')}<Button variant="ghost" size="sm" onClick={() => void detail.refetch()}>{tr('重试')}</Button></p>}
   </section>;
 }
 
@@ -149,10 +150,10 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
     const descriptions = new Map(graphNodes.map(node => [node.runId, node.spec?.trim()]));
     return new Map(dag.nodes.map(node => {
       const status = node.status === 'pending' && dag.edges.some(edge => edge.target === node.id) && !node.ready
-        ? '等待上游验收'
+        ? tr('等待上游验收')
         : node.status === 'pending' && reworked.has(node.id)
-          ? '待返工'
-          : TASK_STATUS_COLUMNS.find(column => column.key === node.status)?.label ?? '状态未知';
+          ? tr('待返工')
+          : TASK_STATUS_COLUMNS.find(column => column.key === node.status)?.label ?? tr('状态未知');
       const description = (node.id === task.runId ? meta?.description || meta?.spec || meta?.summary : undefined)
         || descriptions.get(node.id) || '';
       const summary = taskSummaryText(node.id === task.runId ? meta?.summary || description : description);
@@ -167,8 +168,8 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
 
   return <section aria-labelledby="task-page-title" className="min-w-0 space-y-4">
     {collaborationHref
-      ? <Button asChild size="sm" variant="outline"><a href={collaborationHref}><ArrowLeft className="size-4" />返回协作房间</a></Button>
-      : <Button size="sm" variant="outline" onClick={onClose}><ArrowLeft className="size-4" />返回看板</Button>}
+      ? <Button asChild size="sm" variant="outline"><a href={collaborationHref}><ArrowLeft className="size-4" />{tr('返回协作房间')}</a></Button>
+      : <Button size="sm" variant="outline" onClick={onClose}><ArrowLeft className="size-4" />{tr('返回看板')}</Button>}
     <header className="space-y-2.5">
       <div className="flex min-w-0 items-center gap-3">
         <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#d8ee75]/40 dark:bg-[#d8ee75]/15"><Layers className="size-5" aria-hidden="true" /></div>
@@ -183,31 +184,31 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
     <Tabs.Root defaultValue="overview" activationMode="manual" onValueChange={value => {
       if (value === 'topology') setKeepTopology(true);
     }}>
-      <Tabs.List aria-label="任务详情视图" className="mb-3 flex gap-6 border-b border-border">
-        <Tabs.Trigger value="overview" className={tabClass}>任务概要</Tabs.Trigger>
-        <Tabs.Trigger value="topology" className={tabClass}>拓扑图</Tabs.Trigger>
-        <Tabs.Trigger value="events" className={tabClass}>任务事件</Tabs.Trigger>
+      <Tabs.List aria-label={tr('任务详情视图')} className="mb-3 flex gap-6 border-b border-border">
+        <Tabs.Trigger value="overview" className={tabClass}>{tr('任务概要')}</Tabs.Trigger>
+        <Tabs.Trigger value="topology" className={tabClass}>{tr('拓扑图')}</Tabs.Trigger>
+        <Tabs.Trigger value="events" className={tabClass}>{tr('任务事件')}</Tabs.Trigger>
       </Tabs.List>
       <Tabs.Content value="overview" className="max-w-4xl space-y-5 py-3">
         <div className="flex flex-wrap items-center gap-3">
           <TaskRoomActions task={task} tasks={detailsTasks} />
           <TaskTraceLink task={task} teamId={task.teamId ?? teamId} />
           {task.outcome && <OutcomeBadge outcome={task.outcome} />}
-          {parent && onOpenTask && <Button variant="outline" size="sm" onClick={() => onOpenTask(parent)}>返回主任务</Button>}
-          {onOpenProject && <Button variant="outline" size="sm" onClick={onOpenProject}>查看项目详情</Button>}
+          {parent && onOpenTask && <Button variant="outline" size="sm" onClick={() => onOpenTask(parent)}>{tr('返回主任务')}</Button>}
+          {onOpenProject && <Button variant="outline" size="sm" onClick={onOpenProject}>{tr('查看项目详情')}</Button>}
         </div>
         <TaskSummary task={task} tasks={detailsTasks} meta={meta} />
-        {detail.isLoading && <p role="status" className="text-sm text-muted-foreground">正在加载任务概要…</p>}
-        {detail.isError && <p role="alert" className="text-sm text-muted-foreground">任务概要暂时无法加载。<Button variant="ghost" size="sm" onClick={() => void detail.refetch()}>重试</Button></p>}
-        {!!children.length && onOpenTask && <section className="space-y-2"><h2 className="text-sm font-semibold">子任务</h2><ul className="divide-y divide-border rounded-lg border border-border">
+        {detail.isLoading && <p role="status" className="text-sm text-muted-foreground">{tr('正在加载任务概要…')}</p>}
+        {detail.isError && <p role="alert" className="text-sm text-muted-foreground">{tr('任务概要暂时无法加载。')}<Button variant="ghost" size="sm" onClick={() => void detail.refetch()}>{tr('重试')}</Button></p>}
+        {!!children.length && onOpenTask && <section className="space-y-2"><h2 className="text-sm font-semibold">{tr('子任务')}</h2><ul className="divide-y divide-border rounded-lg border border-border">
           {children.map(child => <li key={child.runId}>
             {linkable.has(child.runId) ? <button type="button" onClick={() => onOpenTask(child)} className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-muted">
               <span className="min-w-0 break-words">{child.title}</span><StatusBadge status={child.status} />
             </button> : <div className="flex items-center justify-between gap-2 px-3 py-2 text-sm"><span>{child.title}</span><StatusBadge status={child.status} /></div>}
           </li>)}
         </ul></section>}
-        {!!meta?.deliverables?.length && <section className="space-y-2"><h2 className="text-sm font-semibold">交付记录</h2><ul className="space-y-1 break-words text-sm text-muted-foreground">
-          {meta.deliverables.map((file, index) => <li key={index}>{typeof file === 'string' ? file : file.name || file.path || file.description || '交付文件'}</li>)}
+        {!!meta?.deliverables?.length && <section className="space-y-2"><h2 className="text-sm font-semibold">{tr('交付记录')}</h2><ul className="space-y-1 break-words text-sm text-muted-foreground">
+          {meta.deliverables.map((file, index) => <li key={index}>{typeof file === 'string' ? file : file.name || file.path || file.description || tr('交付文件')}</li>)}
         </ul></section>}
       </Tabs.Content>
       <Tabs.Content value="topology" forceMount={keepTopology ? true : undefined} className="space-y-3 data-[state=inactive]:hidden">
@@ -216,14 +217,14 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
           setNodeTab('overview');
         }} />}
         <Tabs.Root value={nodeTab} onValueChange={setNodeTab} activationMode="manual">
-          <Tabs.List aria-label="拓扑节点详情" className="mb-3 flex gap-5 border-b border-border">
-            <Tabs.Trigger value="overview" className={tabClass}>子任务概要</Tabs.Trigger>
-            <Tabs.Trigger value="artifacts" className={tabClass}>节点产物</Tabs.Trigger>
+          <Tabs.List aria-label={tr('拓扑节点详情')} className="mb-3 flex gap-5 border-b border-border">
+            <Tabs.Trigger value="overview" className={tabClass}>{tr('子任务概要')}</Tabs.Trigger>
+            <Tabs.Trigger value="artifacts" className={tabClass}>{tr('节点产物')}</Tabs.Trigger>
           </Tabs.List>
           <Tabs.Content value="overview">
             {selectedNode && dag.nodes.some(node => node.id === selectedNode.runId)
               ? <NodeOverview node={selectedNode} nodes={filesNodes} statusLabel={nodeDetails.get(selectedNode.runId)?.status} />
-              : <p className="rounded-xl border border-border/70 bg-card p-4 text-sm text-muted-foreground">选择拓扑节点查看子任务概要。</p>}
+              : <p className="rounded-xl border border-border/70 bg-card p-4 text-sm text-muted-foreground">{tr('选择拓扑节点查看子任务概要。')}</p>}
           </Tabs.Content>
           <Tabs.Content value="artifacts">
             <TaskNodeArtifacts task={task} nodes={filesNodes} scope={activeScope} onScope={setScope} />

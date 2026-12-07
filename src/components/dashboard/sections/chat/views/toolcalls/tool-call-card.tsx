@@ -117,7 +117,7 @@ function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail,
                 <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden="true" />
               )}
             </span>}
-            {isTerminal && <span className="sr-only">执行命令</span>}
+            {isTerminal && <span className="sr-only">{translate('执行命令')}</span>}
             {title && <span className="truncate">{title}</span>}
             <Badge variant={isError ? 'destructive' : isRunning ? 'default' : 'secondary'}>
               {successLabel && isSuccessfulToolStatus(payload.status) ? successLabel : statusLabel(payload.status)}
@@ -140,7 +140,7 @@ function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail,
         {reasoning && (
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button type="button" variant="ghost" size="icon" aria-label="查看思考过程" className="mr-0.5 sm:size-7 text-muted-foreground">
+              <Button type="button" variant="ghost" size="icon" aria-label={translate('查看思考过程')} className="mr-0.5 sm:size-7 text-muted-foreground">
                 <Info aria-hidden="true" />
               </Button>
             </TooltipTrigger>

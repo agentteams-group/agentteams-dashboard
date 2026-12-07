@@ -103,7 +103,7 @@ export function TaskArchiveAction({ title, active = false, resolveRooms }: { tit
     <RoomActionConfirm
       trigger={<Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" aria-label={translate('归档任务 {1}', { 1: String(title) })} title={translate('归档任务，保留历史消息和产物')} disabled={busy}><Archive className="size-3.5" />{busy ? translate('归档中…') : translate('归档')}</Button>}
       title={translate('归档任务？')}
-      description={translate('{1}历史消息和产物会保留，所有成员将停止同步该任务的协作房间。', { 1: String(active ? '任务仍在进行。' : '') })}
+      description={translate('{1}历史消息和产物会保留，所有成员将停止同步该任务的协作房间。', { 1: String(active ? translate('任务仍在进行。') : '') })}
       action={tr('确认归档')}
       onConfirm={() => void archive()}
     />

@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useEffect, useState } from 'react';
 import { NativeSelect } from '@/components/ui/native-select';
 import { apiUrl } from '@/lib/api-base';
@@ -22,28 +23,28 @@ export function SpeechInputPreferences({ className = 'space-y-3 rounded-lg borde
   }, []);
 
   return (
-    <section className={className} aria-label="语音输入偏好">
-      <h3 className="text-sm font-medium">语音输入</h3>
+    <section className={className} aria-label={tr('语音输入偏好')}>
+      <h3 className="text-sm font-medium">{tr('语音输入')}</h3>
       <label className="flex items-center justify-between gap-3">
-        <span>语音识别方式</span>
-        <NativeSelect aria-label="语音识别方式" value={provider} onChange={event => setProvider(event.target.value as SpeechRecognitionProvider)}
+        <span>{tr('语音识别方式')}</span>
+        <NativeSelect aria-label={tr('语音识别方式')} value={provider} onChange={event => setProvider(event.target.value as SpeechRecognitionProvider)}
           className="min-w-0 w-52 rounded-md border bg-background p-2 text-sm">
-          <option value="local">本地免费（音频不上传）</option>
-          <option value="dashscope" disabled={dashscopeAvailable !== true}>百炼（按量付费）</option>
+          <option value="local">{tr('本地免费（音频不上传）')}</option>
+          <option value="dashscope" disabled={dashscopeAvailable !== true}>{tr('百炼（按量付费）')}</option>
         </NativeSelect>
       </label>
       <label className="flex items-center justify-between gap-3">
-        <span>识别语言</span>
-        <NativeSelect aria-label="识别语言" value={language} onChange={event => setLanguage(event.target.value as SpeechRecognitionLanguage)}
+        <span>{tr('识别语言')}</span>
+        <NativeSelect aria-label={tr('识别语言')} value={language} onChange={event => setLanguage(event.target.value as SpeechRecognitionLanguage)}
           className="min-w-0 w-52 rounded-md border bg-background p-2 text-sm">
-          <option value="zh">中文（简体）</option>
+          <option value="zh">{tr('中文（简体）')}</option>
           <option value="en">English</option>
-          <option value="auto">自动识别</option>
+          <option value="auto">{tr('自动识别')}</option>
         </NativeSelect>
       </label>
-      <p className="text-xs text-muted-foreground">当前浏览器内的所有会话共用此设置。每次最多录制 60 秒，转写后可编辑再发送。</p>
-      {dashscopeAvailable === false && <p className="text-xs text-muted-foreground">请管理员在「设置 → 后端 → 语音识别」配置百炼 API Key 后启用。</p>}
-      {provider === 'dashscope' && <p className="text-xs text-muted-foreground">录音将发送至百炼，按管理员配置的服务计费。</p>}
+      <p className="text-xs text-muted-foreground">{tr('当前浏览器内的所有会话共用此设置。每次最多录制 60 秒，转写后可编辑再发送。')}</p>
+      {dashscopeAvailable === false && <p className="text-xs text-muted-foreground">{tr('请管理员在「设置 → 后端 → 语音识别」配置百炼 API Key 后启用。')}</p>}
+      {provider === 'dashscope' && <p className="text-xs text-muted-foreground">{tr('录音将发送至百炼，按管理员配置的服务计费。')}</p>}
     </section>
   );
 }

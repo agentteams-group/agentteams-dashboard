@@ -1,5 +1,6 @@
 'use client';
 
+import { tr } from '@/lib/tr';
 import { useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { useQueries, useQuery } from '@tanstack/react-query';
@@ -75,26 +76,26 @@ function TaskFilePreview({ file, task, expanded, onExpand }: {
   const height = expanded ? 'h-[72dvh]' : 'h-[clamp(16rem,45vh,30rem)]';
   const failed = preview.isError && preview.error instanceof ApiError && preview.error.status === 415;
   const text = preview.data?.text ?? '';
-  return <section aria-label="文件预览" className="min-w-0 rounded-xl border border-border/70 bg-card p-3 sm:p-4">
+  return <section aria-label={tr('文件预览')} className="min-w-0 rounded-xl border border-border/70 bg-card p-3 sm:p-4">
     <div className="mb-3 flex flex-wrap items-center gap-2">
       <FileText aria-hidden="true" className="size-4 shrink-0" />
       <h3 title={file.name} className="min-w-0 flex-1 truncate text-sm font-semibold">{file.name}</h3>
       {canExpand && <Button size="sm" variant="outline" aria-expanded={expanded} onClick={onExpand}>
-        {expanded ? <Minimize className="size-3.5" /> : <Maximize className="size-3.5" />}{expanded ? '还原预览' : '放大预览'}
+        {expanded ? <Minimize className="size-3.5" /> : <Maximize className="size-3.5" />}{expanded ? tr('还原预览') : tr('放大预览')}
       </Button>}
-      <Button asChild size="sm" variant="outline"><a href={url} download={file.name}><Download className="size-3.5" />下载</a></Button>
+      <Button asChild size="sm" variant="outline"><a href={url} download={file.name}><Download className="size-3.5" />{tr('下载')}</a></Button>
     </div>
     <div className="mb-3"><SaveTaskFile filename={file.name} url={url} team={task.teamId} /></div>
     {document ? <div className={`${height} overflow-hidden rounded-lg border border-border/70`}><DocumentPreview filename={file.name} url={url} /></div>
       : image ? <div className={`${height} flex items-center justify-center rounded-lg bg-muted/45 p-3`}>
         <img src={url} alt={file.name} className="max-h-full max-w-full object-contain" /></div>
-      : preview.isPending ? <p role="status" className="p-3 text-sm text-muted-foreground">正在加载预览…</p>
-      : failed ? <p className="p-3 text-sm text-muted-foreground">此文件可下载查看。</p>
-      : preview.isError ? <p role="alert" className="p-3 text-sm text-muted-foreground">预览加载失败。<Button size="sm" variant="ghost" onClick={() => void preview.refetch()}>重试</Button></p>
+      : preview.isPending ? <p role="status" className="p-3 text-sm text-muted-foreground">{tr('正在加载预览…')}</p>
+      : failed ? <p className="p-3 text-sm text-muted-foreground">{tr('此文件可下载查看。')}</p>
+      : preview.isError ? <p role="alert" className="p-3 text-sm text-muted-foreground">{tr('预览加载失败。')}<Button size="sm" variant="ghost" onClick={() => void preview.refetch()}>{tr('重试')}</Button></p>
       : hasTextPreview ? <Tabs.Root defaultValue="preview" activationMode="manual">
-        <Tabs.List aria-label="文件查看方式" className="mb-2 flex gap-3 border-b border-border">
-          <Tabs.Trigger value="preview" className={previewTabClass}>预览</Tabs.Trigger>
-          <Tabs.Trigger value="source" className={previewTabClass}>源码</Tabs.Trigger>
+        <Tabs.List aria-label={tr('文件查看方式')} className="mb-2 flex gap-3 border-b border-border">
+          <Tabs.Trigger value="preview" className={previewTabClass}>{tr('预览')}</Tabs.Trigger>
+          <Tabs.Trigger value="source" className={previewTabClass}>{tr('源码')}</Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="preview" className={`${height} overflow-auto rounded-lg border border-border/70`}>
           {html ? <HtmlPreview html={text} title={file.name} interactive={false} className="h-full w-full bg-white" />
@@ -103,7 +104,7 @@ function TaskFilePreview({ file, task, expanded, onExpand }: {
         </Tabs.Content>
         <Tabs.Content value="source" className={`${height} overflow-hidden rounded-lg`}><FileSource text={text} /></Tabs.Content>
       </Tabs.Root> : <div className={`${height} overflow-hidden rounded-lg`}><FileSource text={text} sql={/\.sql$/i.test(file.name)} /></div>}
-    {preview.data?.truncated && <p className="mt-2 text-xs text-muted-foreground">仅预览文件开头，下载可查看完整内容。</p>}
+    {preview.data?.truncated && <p className="mt-2 text-xs text-muted-foreground">{tr('仅预览文件开头，下载可查看完整内容。')}</p>}
   </section>;
 }
 
@@ -144,19 +145,19 @@ export function TaskNodeArtifacts({ task, nodes, scope, onScope }: {
   const isLoading = queries.some(query => query.isPending);
   const failed = queries.filter(query => query.isError);
   return <div className={`grid min-w-0 items-stretch gap-3 ${expanded ? '' : 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3.2fr)]'}`}>
-    <section aria-label="节点产物" hidden={expanded} className="min-w-0 rounded-xl border border-border/70 bg-card p-3 sm:p-4">
-      <h2 className="mb-3 text-sm font-semibold">节点产物</h2>
+    <section aria-label={tr('节点产物')} hidden={expanded} className="min-w-0 rounded-xl border border-border/70 bg-card p-3 sm:p-4">
+      <h2 className="mb-3 text-sm font-semibold">{tr('节点产物')}</h2>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Select value={scope ? `task:${scope}` : 'all'} onValueChange={value => onScope(value === 'all' ? null : value.slice(5))}>
-          <SelectTrigger aria-label="产物所属节点" className="min-w-0 max-w-full flex-1"><Layers aria-hidden="true" className="size-4 shrink-0" /><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value="all">全部节点</SelectItem>{nodes.map(node => <SelectItem key={node.runId} value={`task:${node.runId}`}>{node.runId === task.runId ? '当前任务' : node.title}</SelectItem>)}</SelectContent>
+          <SelectTrigger aria-label={tr('产物所属节点')} className="min-w-0 max-w-full flex-1"><Layers aria-hidden="true" className="size-4 shrink-0" /><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="all">{tr('全部节点')}</SelectItem>{nodes.map(node => <SelectItem key={node.runId} value={`task:${node.runId}`}>{node.runId === task.runId ? tr('当前任务') : node.title}</SelectItem>)}</SelectContent>
         </Select>
         {!isLoading && <span className="text-xs tabular-nums text-muted-foreground">{files.length} 个文件</span>}
-        {scope !== null && nodes.length > 1 && <Button size="sm" variant="ghost" className="h-8 text-status-done" onClick={() => onScope(null)}>查看全部</Button>}
+        {scope !== null && nodes.length > 1 && <Button size="sm" variant="ghost" className="h-8 text-status-done" onClick={() => onScope(null)}>{tr('查看全部')}</Button>}
       </div>
-      {isLoading && <p role="status" className="py-2 text-sm text-muted-foreground">正在加载产物…</p>}
-      {!!failed.length && <p role="alert" className="py-2 text-sm text-muted-foreground">产物暂时无法读取。<Button size="sm" variant="ghost" onClick={() => failed.forEach(query => void query.refetch())}>重试</Button></p>}
-      {!isLoading && !files.length && !failed.length && <p className="py-2 text-sm text-muted-foreground">暂无产物</p>}
+      {isLoading && <p role="status" className="py-2 text-sm text-muted-foreground">{tr('正在加载产物…')}</p>}
+      {!!failed.length && <p role="alert" className="py-2 text-sm text-muted-foreground">{tr('产物暂时无法读取。')}<Button size="sm" variant="ghost" onClick={() => failed.forEach(query => void query.refetch())}>{tr('重试')}</Button></p>}
+      {!isLoading && !files.length && !failed.length && <p className="py-2 text-sm text-muted-foreground">{tr('暂无产物')}</p>}
       <ul className="max-h-72 overflow-auto">
         {files.map(entry => <li key={entry.key} className="border-b border-border/60 last:border-0">
           <button type="button" aria-pressed={entry.key === selected?.key} title={entry.file.name}
@@ -171,6 +172,6 @@ export function TaskNodeArtifacts({ task, nodes, scope, onScope }: {
     </section>
     {selected ? <TaskFilePreview key={selected.key} file={selected.file} task={selected.task} expanded={expanded}
       onExpand={() => setExpandedFileKey(expanded ? null : selected.key)} />
-      : <section aria-label="文件预览" className="flex min-h-40 items-center justify-center rounded-xl border border-border/70 bg-card p-4 text-sm text-muted-foreground">选择文件后可在此预览</section>}
+      : <section aria-label={tr('文件预览')} className="flex min-h-40 items-center justify-center rounded-xl border border-border/70 bg-card p-4 text-sm text-muted-foreground">{tr('选择文件后可在此预览')}</section>}
   </div>;
 }

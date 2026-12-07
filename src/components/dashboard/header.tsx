@@ -248,11 +248,11 @@ export function DashboardHeader({
             href="https://www.aliyun.com/product/agentcore"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="AgentCore 商业版（新窗口打开）"
-            title="AgentCore 商业版（新窗口打开）"
+            aria-label={t('AgentCore 商业版（新窗口打开）')}
+            title={t('AgentCore 商业版（新窗口打开）')}
           >
             <Cloud className="size-4" aria-hidden="true" />
-            <span className="hidden xl:inline">AgentCore 商业版</span>
+            <span className="hidden xl:inline">{t('AgentCore 商业版')}</span>
             <ArrowUpRight className="hidden size-3.5 xl:block" aria-hidden="true" />
           </a>
         </Button>

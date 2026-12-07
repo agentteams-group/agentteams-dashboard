@@ -100,7 +100,7 @@ export function WorkspaceNavigation({ activeSection, countMap, sectionsWithNotif
               {(grouped || conversationList) && !collapsed && <ChevronDown aria-hidden="true" className={`ml-auto size-4 shrink-0 transition-transform ${(grouped ? expanded : showConversationList) ? '' : '-rotate-90'}`} />}
             </button>
             {showConversationList && (
-              <div id={`${id}-${menu.id}`} role="group" aria-label={menu.id === 'chat' ? '助手列表' : t('团队列表')} ref={conversationListRef} className="ml-4 mt-1 max-h-[min(20rem,45dvh)] overflow-y-auto border-l border-border pl-2 custom-scrollbar" />
+              <div id={`${id}-${menu.id}`} role="group" aria-label={menu.id === 'chat' ? t('助手列表') : t('团队列表')} ref={conversationListRef} className="ml-4 mt-1 max-h-[min(20rem,45dvh)] overflow-y-auto border-l border-border pl-2 custom-scrollbar" />
             )}
             {grouped && !collapsed && (
               <div id={`${id}-${menu.id}`} role="group" aria-label={locale === 'en' ? `${label} pages` : t('{1}分类', { 1: String(label) })} hidden={!expanded} className="ml-5 mt-0.5 space-y-0.5 pl-3">

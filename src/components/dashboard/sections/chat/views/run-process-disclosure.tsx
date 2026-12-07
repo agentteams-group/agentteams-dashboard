@@ -84,7 +84,7 @@ function stepElapsedLabel(tool: ToolCallPayload | null, running: boolean, now: n
   if (typeof end !== 'number' || !Number.isFinite(end) || end < start) return null;
   const elapsed = end - start;
   const label = elapsed < 1_000 ? `${Math.round(elapsed)} 毫秒` : formatElapsedDuration(elapsed);
-  return `${tool?.finished_at === undefined ? '已用时' : tr('耗时')} ${label}`;
+  return `${tool?.finished_at === undefined ? tr('已用时') : tr('耗时')} ${label}`;
 }
 
 function groupSteps(blocks: ParsedA2uiBlock[]) {
@@ -184,7 +184,7 @@ export function RunProcessDisclosure({
         ) : (
           <ListTree className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         )}
-        <span className="shrink-0 font-medium text-foreground/80">执行过程</span>
+        <span className="shrink-0 font-medium text-foreground/80">{translate('执行过程')}</span>
         <span className="min-w-0 truncate">{detail}</span>
         {open ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
           : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}
@@ -280,7 +280,7 @@ export function RunProcessDisclosure({
                   <StatusIcon className={`size-[15px] ${statusColor}`} aria-hidden="true" />
                 </span>
                 {(elapsed || eventTime) && (
-                  <span className="mt-1 shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums" title={elapsed ? undefined : '事件发生时间（相对本轮开始）'}>
+                  <span className="mt-1 shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums" title={elapsed ? undefined : translate('事件发生时间（相对本轮开始）')}>
                     {elapsed ?? eventTime}
                   </span>
                 )}
