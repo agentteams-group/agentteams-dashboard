@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   restartManager: vi.fn(),
   updateManagerModel: vi.fn(),
   getManagerLogs: vi.fn(),
+  getAgentPrompt: vi.fn(),
   fetchManagerFull: vi.fn(),
   invalidateManagerDetail: vi.fn(),
 }));
@@ -27,6 +28,7 @@ vi.mock('@/lib/agentteams-api', () => ({
     restartManager: mocks.restartManager,
     updateManagerModel: mocks.updateManagerModel,
     getManagerLogs: mocks.getManagerLogs,
+    getAgentPrompt: mocks.getAgentPrompt,
   },
 }));
 
@@ -118,6 +120,7 @@ beforeEach(() => {
   mocks.restartManager.mockResolvedValue({ success: true });
   mocks.updateManagerModel.mockResolvedValue({});
   mocks.getManagerLogs.mockResolvedValue([]);
+  mocks.getAgentPrompt.mockRejectedValue(new ApiError('workspace prompt unavailable', 404, 'prompt'));
   mocks.fetchManagerFull.mockResolvedValue(
     managerWith({
       soul: 'old soul',

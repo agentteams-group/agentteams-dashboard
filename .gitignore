@@ -55,6 +55,8 @@ dev.log
 dev.out.log
 test
 prompt
+!src/app/api/agentteams/workers/\[name\]/prompt/
+!src/app/api/agentteams/managers/\[name\]/prompt/
 # The Next.js API route directory named `test` (POST /setup/backends/test)
 # is source, not test artifacts — the bare `test` pattern above would
 # keep swallowing it (route.ts was force-added back in F1a/F1c).

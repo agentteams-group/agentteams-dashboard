@@ -372,6 +372,24 @@ describe('TeamDrawer · 分区与骨架', () => {
 });
 
 describe('TeamDrawer · 基本信息 / LLM 调优', () => {
+  it('allows an administrator to configure Leader delegation and keeps the default off', async () => {
+    mocks.updateTeamAsync.mockResolvedValue({ ...teamFixture, allowLeaderPromptEdit: true });
+    renderDrawer(3);
+    const toggle = screen.getByRole('switch', { name: '允许通过 Leader 修改提示词' });
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toBeEnabled();
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByTestId('basic-save'));
+    await waitFor(() => expect(mocks.updateTeamAsync).toHaveBeenCalledWith({
+      name: 'alpha', data: { allowLeaderPromptEdit: true },
+    }));
+  });
+
+  it('does not let a non-admin change the Team delegation setting', () => {
+    renderDrawer(2);
+    expect(screen.getByRole('switch', { name: '允许通过 Leader 修改提示词' })).toBeDisabled();
+  });
+
   it('uses three tabs and preserves drafts when switching between them', () => {
     renderDrawer();
     expect(screen.getAllByRole('tab')).toHaveLength(3);
