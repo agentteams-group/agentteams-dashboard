@@ -11,6 +11,7 @@ import { DetailDialogShell } from './detail-dialog-shell';
  */
 const WORKER_SECTION_TITLES: Record<string, string> = {
   basic: '基础配置',
+  prompts: '提示词',
   mcp: 'MCP',
   skills: '技能',
   runtime: '高级配置',

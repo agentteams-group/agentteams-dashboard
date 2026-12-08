@@ -199,6 +199,9 @@ export function TeamSettingsPanel({
       if (data.leaderResponsibilities !== undefined && (updated?.leaderResponsibilities ?? '') !== data.leaderResponsibilities) {
         nextNotices.push('Leader 职责与关注事项未保存，请检查控制器版本。');
       }
+      if (data.allowLeaderPromptEdit !== undefined && (updated?.allowLeaderPromptEdit ?? false) !== data.allowLeaderPromptEdit) {
+        nextNotices.push('Leader 提示词编辑权限未生效，请检查控制器版本。');
+      }
       if (data.teamName && (updated?.teamName ?? '') !== data.teamName) {
         nextNotices.push('团队名称未生效：请检查后端返回');
       }
@@ -221,6 +224,7 @@ export function TeamSettingsPanel({
       ...(team.description ? { description: team.description } : {}),
       ...(team.githubRepository ? { githubRepository: team.githubRepository } : {}),
       ...(team.leaderResponsibilities ? { leaderResponsibilities: team.leaderResponsibilities } : {}),
+      ...(team.allowLeaderPromptEdit !== undefined ? { allowLeaderPromptEdit: team.allowLeaderPromptEdit } : {}),
       ...(team.leaderName ? { leader: { name: team.leaderName } } : {}),
       workerNames: (team.workerNames ?? []).filter(Boolean),
       ...(team.heartbeatEvery ? { heartbeatEvery: team.heartbeatEvery } : {}),
@@ -347,6 +351,24 @@ export function TeamSettingsPanel({
               />
               <p id="team-drawer-leader-responsibilities-hint" className="text-xs text-muted-foreground">
                 选填。Leader 每轮提醒都会检查这里的事项，也会结合近期任务和对话判断其他值得提醒的变化。
+              </p>
+            </div>
+
+            <div className="space-y-2 rounded-md border p-2.5">
+              <div className="flex min-h-9 items-center justify-between gap-2">
+                <Label htmlFor="team-drawer-leader-prompt-edit" className="text-xs">
+                  允许通过 Leader 修改提示词
+                </Label>
+                <Switch
+                  id="team-drawer-leader-prompt-edit"
+                  checked={basic.allowLeaderPromptEdit}
+                  disabled={saving || userLevel < 3}
+                  onCheckedChange={(checked) => setBasic({ ...basic, allowLeaderPromptEdit: checked })}
+                  aria-describedby="team-drawer-leader-prompt-edit-hint"
+                />
+              </div>
+              <p id="team-drawer-leader-prompt-edit-hint" className="text-xs text-muted-foreground">
+                默认关闭。开启后，系统管理员、L1 用户或本团队 TeamAdmin 可以在 Matrix 团队房间请 Leader 修改它自己或本团队 Worker 的提示词。
               </p>
             </div>
 

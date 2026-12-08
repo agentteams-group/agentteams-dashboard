@@ -54,6 +54,7 @@ import { WorkerChatsPanel } from './worker-chats-panel';
 import { WorkerSkillAssign } from './worker-skill-assign';
 import { WorkerSkillUploadDialog } from './worker-skill-upload-dialog';
 import { WorkerWorkspaceFilesPanel } from './worker-workspace-files-panel';
+import { AgentPromptEditor } from '../shared/agent-prompt-editor';
 import { FilesBrowserPanel } from '../chat/views/worker-files-panel';
 import { useNowTick } from '@/hooks/use-now-tick';
 import {
@@ -429,7 +430,11 @@ export function WorkerDetailPanel({
       invalidateWorkerDetail(view.name); void refreshDetail(true); onChanged?.();
     }} />,
   });
-  const tabIds = ['mcp', 'skills', 'environment', 'runtime', 'workspace-files', 'chats'];
+  resourceCards.push({
+    id: 'prompts', title: '提示词', desc: 'AGENTS.md',
+    render: () => <AgentPromptEditor key={view.name} kind="workers" name={view.name} />,
+  });
+  const tabIds = ['prompts', 'mcp', 'skills', 'environment', 'runtime', 'workspace-files', 'chats'];
   const tabCards = tabIds.flatMap((id) => resourceCards.filter((card) => card.id === id));
   const advancedCards = resourceCards.filter((card) => !tabIds.includes(card.id));
 

@@ -76,6 +76,7 @@ import {
   type ManagerConfigDraft,
 } from './manager-drawer-logic';
 import { ManagerDocDialog, MANAGER_DOC_META, type ManagerDocKind } from './manager-doc-dialog';
+import { AgentPromptEditor } from '../shared/agent-prompt-editor';
 import { ManagerEnvDialog } from './manager-env-dialog';
 import { ManagerLogsCard } from './manager-logs-card';
 import { ManagerMcpDialog } from './manager-mcp-dialog';
@@ -529,7 +530,7 @@ export function ManagerDetailPanel({
           <p className="text-xs leading-5 text-muted-foreground">该会话由安装时的管理员与助手创建，不代表当前登录账号的专属私聊。<InfoTip label="管理员会话说明">其他 L1 不会自动拥有独立的助手会话；只有已加入该会话的账号可以访问。</InfoTip></p>
           {view.message && view.phase !== 'Running' && <p className="text-sm text-muted-foreground">{view.message}</p>}
         </section> },
-        { id: 'prompts', title: '提示词', render: () => <div className="space-y-3">
+        { id: 'prompts', title: '提示词', render: () => <AgentPromptEditor key={managerName} kind="managers" name={managerName} legacy={<div className="space-y-3">
         <ConfigCard
           icon={Brain}
           title="SOUL.md"
@@ -556,7 +557,7 @@ export function ManagerDetailPanel({
           disabled={!canWrite}
           onClick={() => setDocKind('agents')}
         />
-        </div> },
+        </div>} /> },
         { id: 'skills', title: '技能', render: () =>
         <ConfigCard
           icon={Tags}

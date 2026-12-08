@@ -76,6 +76,7 @@ interface SectionEntry {
 /** Agent 分区 = WorkerDetailPanel 的 tab（同 id，弹窗可直达）。 */
 const WORKER_SECTIONS: SectionEntry[] = [
   { id: 'basic', title: '基础配置' },
+  { id: 'prompts', title: '提示词' },
   { id: 'mcp', title: 'MCP' },
   { id: 'skills', title: '技能' },
   { id: 'runtime', title: '高级配置' },

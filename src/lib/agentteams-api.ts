@@ -129,6 +129,8 @@ export interface TeamResponse extends LlmTuningFields {
   description: string;
   githubRepository?: string;
   leaderResponsibilities?: string;
+  /** Authorized human requests to edit the Leader or a team Worker's prompt. Defaults to false. */
+  allowLeaderPromptEdit?: boolean;
   admin: { name: string; matrixUserId?: string } | null;
   humanMembers: (TeamHumanMember | string)[];
   leaderName: string;
@@ -747,6 +749,7 @@ export interface CreateTeamRequest extends LlmTuningFields {
   description?: string;
   githubRepository?: string;
   leaderResponsibilities?: string;
+  allowLeaderPromptEdit?: boolean;
   leader?: { name: string };
   admin?: { name: string };
   workerNames?: string[];
@@ -767,6 +770,7 @@ export interface UpdateTeamRequest extends LlmTuningFields {
   teamName?: string;
   description?: string;
   leaderResponsibilities?: string;
+  allowLeaderPromptEdit?: boolean;
   leader?: { name: string } | null;
   admin?: { name: string } | null;
   workerNames?: string[];
@@ -1023,6 +1027,12 @@ export interface LogLine {
   level: string;
   component: string;
   message: string;
+}
+
+export interface AgentPrompt {
+  content: string;
+  etag: string;
+  canEdit: boolean;
 }
 
 // ============ Proxy Request Helper ============
@@ -1403,6 +1413,12 @@ export const agentteamsApi = {
   },
 
   getWorker: (name: string) => proxyRequest<WorkerResponse>(`/workers/${encodeURIComponent(name)}`),
+
+  getAgentPrompt: (kind: 'workers' | 'managers', name: string) =>
+    proxyRequest<AgentPrompt>(`/${kind}/${encodeURIComponent(name)}/prompt`, { cache: 'no-store' }),
+
+  saveAgentPrompt: (kind: 'workers' | 'managers', name: string, content: string, etag: string) =>
+    proxyRequest<void>(`/${kind}/${encodeURIComponent(name)}/prompt`, { method: 'PUT', body: JSON.stringify({ content, etag }) }),
 
   createWorker: (data: CreateWorkerRequest) =>
     proxyRequest<WorkerResponse>('/workers', { method: 'POST', body: JSON.stringify(data) }),

@@ -137,6 +137,18 @@ describe('team-drawer-logic · members', () => {
 });
 
 describe('team-drawer-logic · basic info + LLM', () => {
+  it('defaults Leader prompt delegation off and sends explicit changes in both directions', () => {
+    const current = team();
+    const draft = buildBasicDraft(current);
+    expect(draft.allowLeaderPromptEdit).toBe(false);
+    expect(buildBasicUpdate(current, draft, pickLlmTuning(current))).toEqual({});
+    expect(buildBasicUpdate(current, { ...draft, allowLeaderPromptEdit: true }, pickLlmTuning(current)))
+      .toEqual({ allowLeaderPromptEdit: true });
+    const enabled = team({ allowLeaderPromptEdit: true });
+    expect(buildBasicDraft(enabled).allowLeaderPromptEdit).toBe(true);
+    expect(buildBasicUpdate(enabled, { ...buildBasicDraft(enabled), allowLeaderPromptEdit: false }, pickLlmTuning(enabled)))
+      .toEqual({ allowLeaderPromptEdit: false });
+  });
   it('sends only changed fields, including empty description (explicit clear)', () => {
     const current = team({ description: '原描述' });
     const draft = buildBasicDraft(current);
