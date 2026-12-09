@@ -3,9 +3,11 @@
 
   # AgentTeams Dashboard
 
-  **多智能体团队的 Mission Control —— 按「工作进展」与「管理工具」两级工作区督导 Workers、Teams、Humans 与 Managers：任务看板与人工干预、产物与编码执行、资产中心、成员与团队、观测与治理，以及具备运行时感知渲染的 Matrix 聊天与 AI 诊断。**
+  **多智能体团队的 Mission Control —— 在一个控制台里督导 Workers、Teams、Humans 与 Managers：工作区首页、助手会话、带人工干预的任务看板、产物与编码执行、资产中心、成员与团队、观测与治理，以及具备运行时感知渲染的 Matrix 聊天与 AI 诊断。**
 
   [English](./README.md) | [简体中文](./README.zh-CN.md)
+
+  [官网 Dashboard 介绍](https://agentteams.cloud/#dashboard) · [快速开始](https://agentteams.cloud/quickstart/) · [AgentTeams 主仓](https://github.com/agentscope-ai/AgentTeams)
 
   [![Build Dashboard Image](https://github.com/agentteams-group/agentteams-dashboard/actions/workflows/build.yml/badge.svg)](https://github.com/agentteams-group/agentteams-dashboard/actions/workflows/build.yml)
   [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org/)
@@ -17,54 +19,71 @@
 
 ---
 
-聊天语音输入：点击麦克风录音，转写填入草稿后可编辑再发送。默认本地免费识别，可配置服务端 API Key 启用百炼付费识别。详见[语音输入配置](docs/voice-input.md)。
-
-<!-- TODO(录制)：以下三张占位图替换为真实截图/动图——录制清单见
-     docs/images/README.md（overview 拓扑 / 任务看板 HITL 干预 / Chat 回放）。 -->
-
 <p align="center">
-  <img alt="Task board with HITL interventions" width="85%" src="https://github.com/user-attachments/assets/e923d71c-b992-4174-8c14-be98afd95aef" />
-</p>
-<p align="center">
-  <img src="docs/images/demo-chat.gif" alt="Matrix 聊天运行时感知渲染" width="85%" />
+  <a href="https://agentteams.cloud/#dashboard">
+    <img alt="工作区首页：任务进展、协作团队与工作区资产" width="85%" src="https://agentteams.cloud/images/dashboard-tour/overview-two-lines-hd.webp" />
+  </a>
 </p>
 
 ## ✨ 简介
 
-AgentTeams Dashboard 是 [AgentTeams](https://github.com/agentscope-ai/AgentTeams) 的 **Mission Control**——基于 **Next.js** 的操作台，让操作者在一个控制台端到端督导多智能体团队。界面按「工作进展」与「管理工具」两级组织：前者承载日常协作（助手、我的团队、任务看板、产物、编码执行、自动化），后者承载平台治理（资产中心、成员与团队、观测与治理）。两者共享具备运行时感知渲染的 Matrix 聊天、HITL 人工干预、RBAC/审计治理、Tracing 链路追踪与 AI 诊断助手。既可以独立部署，也可以通过一行脚本嵌入到已有的 AgentTeams 安装中。
+AgentTeams Dashboard 是 [AgentTeams](https://github.com/agentscope-ai/AgentTeams) 的 **Mission Control**——基于 **Next.js** 的操作台，让操作者实时督导多智能体团队。侧栏共七个一级入口（`workspace-navigation.tsx`）：**首页 / 助手 / 我的团队 / 工作台 / 资产中心 / 成员与团队 / 观测与治理**，每个入口下再展开二级页面。所有协作与治理都收敛在同一个控制台：运行时感知渲染的 Matrix 聊天、HITL 人工干预、RBAC/审计治理、Tracing 链路追踪与 AI 诊断助手。既可以独立部署，也可以通过一行脚本嵌入到已有的 AgentTeams 安装中。
+
+## 🖼 界面速览
+
+以下为当前界面的真实截图，与[官网](https://agentteams.cloud/#dashboard)同步。
+
+| | |
+|---|---|
+| ![工作区首页](https://agentteams.cloud/images/dashboard-tour/overview-two-lines-hd.webp) | ![任务看板](https://agentteams.cloud/images/dashboard-tour/tasks-hd.webp) |
+| **首页** —— 顶部 hero 与 AT 助手对话入口、焦点任务卡、四项指标、今日推荐、正在推进与工作区资产 | **任务看板** —— 待办 / 已派发 / 进行中 / 待验收 / 已完成任务流程列，以及阻塞 / 需修订 / 失败的「需要关注」区 |
+| ![助手](https://agentteams.cloud/images/dashboard-tour/assistant-hd.webp) | ![成员与团队](https://agentteams.cloud/images/dashboard-tour/teams-hd.webp) |
+| **助手** —— AT 助手或团队助手私聊，右侧任务 / 文件 / 话题面板，支持附件与语音输入 | **成员与团队** —— 团队卡片与拓扑视图、Agent 成员与角色、人类成员、团队助手与团队文件 |
+| ![技能](https://agentteams.cloud/images/dashboard-tour/skills-hd.webp) | |
+| **技能** —— 技能清单、来源筛选、Nacos 配置、上传与分发 | |
 
 ## 🚀 功能模块
 
-侧栏与工作区信息架构一致——六个一级入口（`workspace-navigation.tsx`），各自带二级页面。标注 L1/L2 的入口受仪表盘等级门控（L1 = 管理员）。
+标注 L1/L2 的入口在 UI 层受仪表盘等级门控（L1 = 管理员）；真实边界由 Controller 强制。
+
+| 侧栏入口 | 二级页面 | 覆盖内容 |
+|------|------|------|
+| **首页** | — | 工作区首页：hero（一站式 AI 工作台 + 时钟 + 直达 AT 助手会话的指令框）、焦点任务卡、四项指标（协作团队 / Agent / 任务 / 模型、技能和工具）、今日推荐与快捷指令、正在推进、工作区资产（模型管理 / 技能管理 / MCP 工具） |
+| **助手** | AT 助手会话、平台助手设置（L1） | 平台 Manager 或团队 Leader 私聊：团队跳转、草稿持久化、`@` 提及、文件引用、消息操作、线程、附件、语音输入，以及任务 / 文件 / 话题侧栏面板 |
+| **我的团队** | — | 当前账号已加入的团队工作群，标注 **管理员** / **成员**，Team Admin 可返回自己的 Leader 助手 |
+| **工作台** | 任务看板、产物、编码执行 | 任务看板（看板 / 项目视图、任务流程列、需要关注区、搜索、归档任务；任务详情含事件时间线、Trace 面板、节点产物，以及取消任务与协作房间操作）、产物（项目 → 任务 → 产物文件树 + 预览/下载）、编码执行（只读的编码 CLI 执行记录与原始日志） |
+| **资产中心** | 模型、工具、技能、知识库、文件 | 模型（别名路由、可用性、连接描述、LLM 调优、内部白名单与探测）、工具（MCP 注册表、连接测试、受管接入）、技能（内置 / 自定义 / Nacos、上传、分发）、知识库（Worker 工作区文件 + wikilink 图谱）、文件（Human 文件区：上传、编辑、回收站、配额，L2+） |
+| **成员与团队** | 团队总览、Agent、用户（L1）、团队 | Agent（Worker）生命周期与详情面板（唤醒/休眠/确保就绪/删除、运行时配置、coding CLI、技能、遥测、环境变量编辑与网关验证）、团队（卡片 / 拓扑视图、成员、团队助手、团队文件、Leader 提示词委派开关）、用户（L1） |
+| **观测与治理** | 监控面板（插件）、Tracing、操作审计（L2+） | 运行时监控插件、Tracing（Langfuse 或阿里云 AgentLoop 查询后端）、操作审计（可搜索、过滤、分页的事件列表 + 详情面板） |
+
+设置弹窗页签：**管理**（跳转观测与治理、自动化、插件入口）· **连接** · **聊天**（聊天输入 + 语音输入偏好）· **客户端**（仅无状态模式）· **后端** · **外观**（主题编辑器）· **插件** · **更新**（自更新）。
+
+顶栏另有 **AgentCore 商业版** 入口，管理员可在用户菜单中 **修改管理员密码**。
+
+内置两个插件，与 URL 插件走同一套 manifest / 激活流程：**监控面板**（集群运行状态监控）与 **问天诊断**（WenTian —— 侧边栏入口、独立诊断页含健康快照与 AI 日志分析、概览组件、日志收集配置与离线 ZIP 导出）。
+
+其他能力：
 
 | 区域 | 覆盖内容 |
 |------|------|
-| **首页** | WORKSPACE 基线总览：焦点任务卡与跳转、指标条（进行中 / 本周完成 / 协作成员 / 工作区资产）、HITL 待决策、命令编排器（一句指令直达 AT 助手会话）、今日焦点与插件卡片插槽 |
-| **助手** | 平台 Manager 或当前账号所属团队的 Leader 私聊：团队跳转、草稿持久化、`@` 提及、文件引用、消息操作、线程与运行时感知渲染 |
-| **我的团队** | 当前账号已加入的团队工作群，标注 **管理员** / **成员**，Team Admin 可返回自己的 Leader 助手 |
-| **工作台** | 任务看板（DAG/loop 视图、attention/HITL 收件箱、暂停/恢复/重规划）、产物（项目 → 任务 → 产物文件树 + 预览/下载）、编码执行（只读的编码 CLI 执行记录与原始日志）、自动化（循环定义画布、模板、试运行、发布/回滚） |
-| **资产中心** | 模型（别名路由、可用性、LLM 调优）、工具（MCP 注册表、连接测试、受管接入）、技能（custom / Nacos / builtin）、知识库（Worker 工作区文件 + 2D/3D wikilink 图谱）、文件（Human 文件区：上传、编辑、回收站、配额） |
-| **成员与团队** | Agent（Worker）生命周期与详情面板（唤醒/休眠/确保就绪/删除、运行时配置、coding CLI、技能、遥测）、团队、用户。Manager / 平台助手设置位于「助手」菜单，UI 层 L1 可见；真实边界由 Controller 强制 |
-| **观测与治理** | 运行时监控插件、Tracing（Langfuse 或阿里云 AgentLoop 查询后端）、操作审计（L2 自审 / L3 全审，可搜索分页事件列表 + 详情面板） |
-| **总览 / 问天（设置 → 管理）** | 总览：集群资源计数、Worker 状态、Controller 版本、基础设施健康度。问天（WenTian）：基于日志、会话与 Matrix 消息的 AI 诊断——根因分析、影响评估、修复步骤——日志分析带 SSE 进度条，内置 AgentTeams SRE 专家 Prompt 模板 |
-| **Debug Log** | 一键收集调试日志：容器诊断、Agent 会话、Matrix 消息打包成 ZIP 下载，默认 PII 脱敏 |
 | **语音输入** | 点击麦克风录音，转写填入草稿后可编辑再发送。默认本地 Whisper 免费识别；可选百炼付费识别（服务端 API Key）。详见 [docs/voice-input.md](docs/voice-input.md) |
 | **主题** | 内置亮色 / 暗色 / 高对比度主题，自定义主题编辑器（30+ 参数）支持 JSON 导入/导出，企业 `theme.config.json` 注入 |
 | **插件** | 运行时插件系统：5 类扩展点、动态加载、插件级错误隔离、开发热更新、`create-dashboard-plugin` 脚手架 CLI |
+| **Debug Log** | 一键收集调试日志：容器诊断、Agent 会话、Matrix 消息打包成 ZIP 下载，默认 PII 脱敏。入口在「问天诊断」插件，收集 API 位于 `src/app/api/agentteams/debug-log/` |
 
 ## 🛠 技术栈
 
 - **框架**：Next.js 16 + React 19 + TypeScript 5
 - **样式**：Tailwind CSS v4 + shadcn/ui
 - **状态管理**：Zustand + TanStack Query
-- **运行时**：Node.js 22+
+- **运行时**：Node.js 22（CI 与 `node:22-alpine` 镜像）
 - **部署**：Docker，Next.js standalone 输出
 
-## Matrix 聊天
+## 💬 Matrix 聊天
 
 聊天工作区提供 Matrix 房间的虚拟化历史消息、未读感知滚动、消息操作、已读回执与按需加载的线程面板。根消息保留在主时间线；`m.thread` 回复会计入根消息，并在对应线程面板中加载。
 
-运行时消息支持 A2UI 标记、AgentScope runtime `Message` repr 正文、`agentteams.workflow`、Tool Guard 确认消息、HITL 收件箱协议和 legacy 卡片格式。界面可呈现 Markdown、可折叠思考、工具调用、工作流、确认和 A2UI 块。`org.agentteams.run` 作为 runtime adapter 的可选兼容载荷；Dashboard 同时通过标准 Matrix `m.replace` 修订事件处理流式更新。Tool Guard / HITL 确认以可操作卡片呈现，决定以普通 Matrix 回复回写；首页的 HITL 收件箱会跨房间聚合待审批项。
+运行时消息支持 A2UI 标记、AgentScope runtime `Message` repr 正文、`agentteams.workflow`、Tool Guard 确认消息、HITL 收件箱协议和 legacy 卡片格式。界面可呈现 Markdown、可折叠思考、工具调用、工作流、确认和 A2UI 块。`org.agentteams.run` 作为 runtime adapter 的可选兼容载荷；Dashboard 同时通过标准 Matrix `m.replace` 修订事件处理流式更新。Tool Guard / HITL 确认以可操作卡片呈现，决定以普通 Matrix 回复回写；所有「等我」事项（待处理干预、审批与 `@` 提醒）汇总在顶栏通知面板，移动端快捷栏对应「待处理」入口。
 
 本控制台不实现也不承诺端到端加密：聊天正文经服务端代理明文转发，开启加密的房间在这里会显示为没有新消息。哪几跳是明文、凭据在谁手里、运营者需要确认什么，见 [docs/trust-boundary.md](docs/trust-boundary.md)。
 
@@ -96,11 +115,21 @@ MCP 服务器在 Dashboard 里是治理面，不只是清单：
 
 技能/MCP 目录一键安装 + 上述治理语义，让 Dashboard 成为「每个智能体能触达什么」的控制点。线协议见 [docs/INTERFACES.md](docs/INTERFACES.md)。
 
+Worker 轮询支持精简列表投影与私有 ETag 复验，编辑前读取完整详情，并为旧版 Controller 提供降级路径。支持的组合与缓存边界见 [Worker 列表兼容性](docs/worker-list-compatibility.md)。
+
 ## 📦 快速开始
 
-### 作为 AgentTeams 组件安装（推荐）
+### 随 AgentTeams 一起安装（推荐）
 
-Dashboard 已集成到 [AgentTeams](https://github.com/agentscope-ai/AgentTeams) 安装脚本中（通过补丁方式）。应用补丁后，安装向导会自动询问是否安装 Dashboard，容器会随 Controller/Manager 一起启动。
+```bash
+# macOS / Linux
+curl -fsSL https://agentteams.cloud/install.sh | bash
+
+# Windows · PowerShell
+iwr -UseBasicParsing https://agentteams.cloud/install.ps1 | iex
+```
+
+[AgentTeams](https://github.com/agentscope-ai/AgentTeams) 安装器默认随 Controller/Manager 一起启动 Dashboard。本地默认流程会打开 Dashboard 并把登录密码复制到剪贴板，在登录页粘贴即可（用户名已预填 `admin`）。安装时的模型 API Key 可留空：未配置时 Manager 会话会给出模型管理入口。安装器改动已贡献到 AgentTeams 仓库，`install/patches/` 下的补丁流程已退役。
 
 - **Dashboard 目标发布标签**：`v1.4.4`（应用版本以 `package.json` 的 `version` 为准：`1.4.4`）
 - **安装器默认版本**：`v1.4.4`；设置 `AGENTTEAMS_DASHBOARD_VERSION` 可覆盖
@@ -109,20 +138,25 @@ Dashboard 已集成到 [AgentTeams](https://github.com/agentscope-ai/AgentTeams)
 - **集成 PR**：https://github.com/agentscope-ai/AgentTeams/pull/1075
 - **平台支持**：Linux/macOS（Bash 安装器）与 Windows（PowerShell 安装器，经 CI 验证）。
 
-你也可以在已运行的 AgentTeams 集群上独立安装：
+### 只安装 Dashboard
+
+适用于本机已运行 AgentTeams、尚未安装 Dashboard 的环境。需要 Docker 或 Podman 可用，且已存在 `agentteams-net` 网络；脚本会自动检测 Controller 与 Matrix 配置。
 
 ```bash
-# Linux / macOS — 独立安装
+# macOS / Linux —— 官网入口
+curl -fsSL https://agentteams.cloud/agentteams-dashboard.sh | bash
+
+# 或直接运行仓库内脚本
 bash install/agentteams-dashboard.sh
 
-# Windows — PowerShell 安装
+# Windows —— PowerShell 安装
 install/agentteams-dashboard.ps1
 
 # 卸载
 bash install/agentteams-dashboard.sh uninstall
 ```
 
-安装后访问 `http://127.0.0.1:13000/`。
+安装后访问 `http://127.0.0.1:13000/`。官网入口当前发布稳定版 `v1.4.3` 镜像；本仓库与 AgentTeams 安装器默认为 `v1.4.4`。
 
 #### 集成环境变量
 
@@ -149,7 +183,7 @@ AGENTTEAMS_DASHBOARD=1 AGENTTEAMS_PORT_DASHBOARD=13000 AGENTTEAMS_DASHBOARD_VERS
   AGENTTEAMS_NON_INTERACTIVE=1 bash agentteams-install.sh
 ```
 
-详细集成说明见 [`install/AGENTTEAMS_PATCH.md`](install/AGENTTEAMS_PATCH.md)（含补丁内容、Makefile 目标、验证方法和路线图）。
+详细集成说明见 [`install/AGENTTEAMS_PATCH.md`](install/AGENTTEAMS_PATCH.md)（含验证方法与路线图）。
 
 ### 独立运行
 
@@ -169,7 +203,7 @@ npm run build
 npm start
 ```
 
-### Docker 构建
+### Docker
 
 同一个镜像服务所有部署形态，形态由 `docker run` 时的 env 决定。
 
@@ -199,7 +233,7 @@ docker run -d -p 13000:3000 \
 - 网关 Console 功能（模型管理、共享登录）另需
   `-e AGENTTEAMS_AI_GATEWAY_ADMIN_ALLOWED_HOSTS=<console-host>`
   （Console 主机名白名单，防 SSRF）。**安装脚本会自动把交互输入的
-  自定义 Console 地址主机名并入该白名单**（保留已有项，不覆盖）；
+  自定义 Console 地址主机名并入该白名单**（保留已有项，不覆盖）;
   直接 `docker run` 手配自定义 Console URL 时需自行追加该主机名，
   否则管理员登录会被拒绝（页面提示部署配置错误而非权限错误）。
 
@@ -232,9 +266,11 @@ docker build -t agentteams-dashboard:local .
 | 变量 | 说明 | 默认值 |
 |------|------|--------|
 | `AGENTTEAMS_CONTROLLER_URL` | AgentTeams Controller 地址（服务端代理用） | `http://agentteams-controller:8090` |
+| `AGENTTEAMS_RESOURCE_PREFIX` | 访问 Worker 工作区文件时的 Docker 资源前缀；需与 Controller 配置一致（含结尾连字符） | `agentteams-` |
 | `NEXT_PUBLIC_AGENTTEAMS_CONTROLLER_URL` | 浏览器端 Controller URL（可选） | — |
 | `NEXT_PUBLIC_MATRIX_API_URL` | Matrix Homeserver 地址 | — |
-| `MATRIX_HOMESERVER_ALLOWLIST` | Matrix 代理允许的 homeserver 主机名（逗号分隔，设置后排他生效）。**私网/LAN 部署必设**——默认 SSRF 防护会拒绝私有网段（如 `192.168.*`）的 homeserver URL，未声明会导致登录与全部 Matrix 流量不可用 | — |
+| `MATRIX_HOMESERVER_ALLOWLIST` | Matrix 代理允许的 homeserver 主机名（逗号分隔，设置后排他生效）。**私网/LAN 部署必设**——默认 SSRF 防护会拒绝私有网段（如 `192.168.*`）的 homeserver URL，未声明会导致登录与全部 Matrix 流量不可用。**无状态模式（`DASHBOARD_STATELESS=1`）下强制必填**：未配置时静态登录与设备吊销直接返回 403（`allowlist-not-configured`），凭据只会转发给名单内的主机 | — |
+| `DASHBOARD_STATELESS` | `1` = 无状态部署模式：服务端不保存用户会话，浏览器自行持有 Matrix/Controller bearer token（localStorage）并按请求携带。安全模型见下文「无状态部署模式」 | 未设（有状态） |
 | `AGENTTEAMS_AUTH_TOKEN` | Controller 认证 Token——启用 L1 admin 密码登录路径；`DASHBOARD_SHARED_MODE=1` 时是唯一的 admin 凭据来源 | — |
 | `AGENTTEAMS_AUTH_TOKEN_FILE` | Token 文件路径（支持轮转） | — |
 | `DASHBOARD_SESSION_SECRET` | 会话 cookie HMAC 密钥——登录**必填** | — |
@@ -245,9 +281,13 @@ docker build -t agentteams-dashboard:local .
 | `DASHBOARD_ALLOWED_HOSTS` | setup「测试连接」探针的严格白名单（探针已 token/会话门控；metadata 哨兵 169.254.169.254 全模式拒绝） | 未设（对 session/token 持有者放行） |
 | `NEXT_PUBLIC_BASE_PATH` | URL 基础路径（嵌入部署时用） | `/dashboard` |
 
+网关、存储、语音与 Tracing 等其余变量见 [`.env.example`](.env.example)。
+
 ### 可选的 Worker 链路追踪
 
-AT 与 Dashboard 不依赖 Langfuse 也能启动。管理员在「控制台 → 治理 → Tracing」打开「可观测配置」，填写 Langfuse 项目查询凭据与已有的 OTLP/HTTP Collector 地址，测试连接、保存并应用到选定的托管 Worker。Collector 需已把数据导出到同一个 Langfuse 项目，且 Worker 能访问它。Collector 侧请使用仅具备写入权限的凭据，项目查询凭据只留在 Dashboard 服务端。
+AT 与 Dashboard 不依赖 Langfuse 也能启动。管理员在「观测与治理 → Tracing」打开「可观测配置」，填写 Langfuse 项目查询凭据与已有的 OTLP/HTTP Collector 地址，测试连接、保存并应用到选定的托管 Worker。Collector 需已把数据导出到同一个 Langfuse 项目，且 Worker 能访问它。Collector 侧请使用仅具备写入权限的凭据，项目查询凭据只留在 Dashboard 服务端。
+
+「观测与治理」还包含已启用的运行时监控插件与操作审计。运行时监控回报资源计数、Worker 状态与 Controller 版本；审计展示最近 200 条事件，支持搜索、资源过滤、分页与详情面板，覆盖范围取决于 Controller 的事件生产者。问天诊断以内置插件形式提供，拥有独立的侧边栏入口与页面；其健康检查与日志 ZIP 导出不依赖 AI 分析，AI 分析需要服务端模型凭据。
 
 保存后无需重启 Dashboard。自 Worker 链路追踪改造起，可观测配置由 **Controller** 持有：保存在 Controller 命名空间的 `agentteams-observability` Secret（`data["config.json"]`），通过 `PUT /api/agentteams/observability` → `/api/v1/observability/config` 使用调用方自身凭据写入。Dashboard 会剥除客户端提交的 `controllerUrl`，不再读取本地 `observability.json`，也不再读取 `LANGFUSE_*` 环境变量。升级前保存过配置的部署需要管理员在页面重新保存一次；旧文件既不迁移也不删除。密钥字段在 API 投影中只写不读（`secretKeyConfigured` / `collectorHeadersConfigured`），留空表示保留已存值，`revision` 过期返回 `409`。
 
@@ -266,6 +306,28 @@ Collector 需配置目标 Workspace 的 OTLP/HTTP 地址和采集鉴权头，也
 查询逐页确认完整性，不完整页重试但不前进，超出 100000 行、32 MiB 或约 60 秒预算时明确报错，不返回伪完整会话。Session 查询不套最近 24 小时限制，仅覆盖实际保留的数据。列表不返回内容，详情/导出继续校验当前账号的 Worker/Team 权限；未知费用显示未计价。
 
 实现依据[官方 AgentLoop 查询契约](https://help.aliyun.com/zh/agentloop/use-cases/agentloop-data-query-api-usage-guide)和[原始 Trace 格式](https://help.aliyun.com/zh/sls/raw-source-data-format-association-and-minimum-requirements)。已完成本机签名查询、OTLP 和页面夹具验收，云上入库及 AgentLoop 控制台识别留待提供测试端点后验证。
+
+### 无状态部署模式（`DASHBOARD_STATELESS=1`）
+
+适用于不希望服务端保存用户状态的现场/LAN 部署。浏览器自行持有凭据——Matrix
+access token（或 L1 视图可选的 Controller admin token）保存在 `localStorage`——
+并在每次请求中以 bearer token 提交；服务端据此解析身份，由 Controller 执行
+原生的按 token RBAC。登录走 `POST /api/matrix/static-login`（把
+m.login.password 代理到运维批准的 homeserver）。
+
+安全模型——启用前请先读：
+
+- **XSS = 账号接管。** access token 存放在 `localStorage`，任何注入到
+  dashboard 源的脚本都能把它带走。这与 AgentTeams workbench 插件（浏览器
+  持有凭据）是同一套信任模型；只在可控的网络与镜像上启用无状态模式，并保持
+  镜像更新。
+- **`MATRIX_HOMESERVER_ALLOWLIST` 必填。** 未配置时静态登录与设备吊销返回
+  403（`allowlist-not-configured`）——在运维固定受信任 homeserver 主机之前
+  无法登录。该名单排他生效：凭据只会转发给名单内的主机。
+- 公开端点 `GET /api/agentteams/mode` 返回 `authMode` 与服务端 homeserver
+  候选列表（部署常量，不含密钥）。
+- 有状态模式的会话/审计语义（服务端会话 cookie、服务端对代理写操作的审计）
+  对 L1 admin 密码路径依然生效；无状态 L2 流量由 Controller 自身鉴权。
 
 ## 🏗 核心设计
 
@@ -308,6 +370,7 @@ Collector 需配置目标 Workspace 的 OTLP/HTTP 地址和采集鉴权头，也
 │   │   ├── auth/             # 登录组件
 │   │   ├── setup/            # 首启配置向导
 │   │   └── theme/            # 主题系统
+│   ├── plugins/              # 内置插件（monitor-panel、wen-tian）
 │   ├── hooks/                # TanStack Query Hooks
 │   ├── lib/                  # API 客户端、Store、协议解析、RBAC/审计、插件运行时
 │   ├── middleware.ts         # 会话门控、身份/等级请求头注入
@@ -330,7 +393,7 @@ Collector 需配置目标 Workspace 的 OTLP/HTTP 地址和采集鉴权头，也
 
 | 脚本 | 说明 |
 |------|------|
-| `npm run dev` | 准备语音资源后启动开发服务器（端口 3000，日志镜像到 `dev.log`） |
+| `npm run dev` | 拷贝文档预览资源、准备语音资源后启动开发服务器（端口 3000，日志镜像到 `dev.log`） |
 | `npm run prepare:speech` | 下载固定版本 Whisper tiny 模型 + WASM 到 `public/speech/` |
 | `npm run build` | 准备语音资源、构建 standalone 产物、拷贝 standalone 资源 |
 | `npm start` | 启动生产服务器（日志镜像到 `server.log`） |
@@ -347,7 +410,7 @@ Collector 需配置目标 Workspace 的 OTLP/HTTP 地址和采集鉴权头，也
 
 ## 🧪 质量保障
 
-- **单元测试**：vitest + Testing Library（470+ 个测试文件共 4000+ 个用例，`npm test`）
+- **单元测试**：vitest + Testing Library（520+ 个测试文件共 4300+ 个用例，`npm test`）
 - **代码规范**：ESLint 零问题（`npm run lint`）
 - **类型安全**：strict TypeScript（`npm run typecheck`）
 - **可复现构建**：`npm ci` + lockfile，多架构 Docker 镜像（`make help`）
@@ -355,7 +418,48 @@ Collector 需配置目标 Workspace 的 OTLP/HTTP 地址和采集鉴权头，也
 ## 🤝 相关仓库
 
 - [AgentTeams](https://github.com/agentscope-ai/AgentTeams) — 多智能体协作运行时（Controller 位于 [`agentteams-controller/`](https://github.com/agentscope-ai/AgentTeams/tree/main/agentteams-controller) 目录）
+- [agentteams.cloud](https://agentteams.cloud/) — 官网，含 [Dashboard 介绍](https://agentteams.cloud/#dashboard)
 
 ## 📄 许可证
 
 本项目采用 Apache License 2.0 许可协议，完整文本见仓库根目录的 [LICENSE](LICENSE) 文件。
+
+### Worker 环境变量与网关验证
+
+在支持 `envEditable` 与 `POST /api/v1/workers/{name}/gateway-probe` 的
+Controller 上，管理员可在 Worker 编辑弹窗中编辑运行时环境变量，并验证已保存的
+模型/MCP 配置。未变更的变量不会出现在更新中；清空全部变量会提交空 map。托管容器
+在变更后会被重建，可能中断进行中的任务；非托管 Worker 需手动重启以应用新环境。
+变量值是字面字符串，系统自有键不可覆盖。低权限 Dashboard 会话既不能读取也不能
+更新这些值。旧版 Controller 会提示环境编辑器不可用。
+
+管理员可通过 MCP 页面经 Higress 开通原生 MCP 代理、以工具形式暴露的 HTTP API，
+以及数据库 MCP 服务。配置流程会填写后端凭据与请求参数、发现工具，并为选定
+Worker 授权同时保存其 MCP 绑定。数据库 MCP 需要部署侧支持。既有的仅端点注册在
+导入受管配置前只是元数据。AI 路由的 Consumer 白名单可在模型管理中编辑。配置任
+一服务后请验证 Worker 的实际访问。
+
+验证使用已保存 Worker 在 Controller 内的 Consumer 凭据。模型验证只发送一次小
+推理请求（最多请求 8 个输出 token）；MCP 验证会初始化 Streamable HTTP 会话并
+列出工具，但不执行工具。仅接受已配置网关上的已保存 MCP 端点，探测不支持特定
+厂商网关与旧版 SSE 端点。验证通过只说明 Controller 能以 Worker 身份访问网关，
+不代表 Worker 容器自身可达，也不代表任务能完成。
+
+**模型 → 测试** 按钮单独测试上游模型服务。使用 **模型 → 内部白名单** 管理允许
+探测的内部模型服务主机：每行一个主机名或 IP，或用逗号分隔，不带协议、端口、
+路径与通配符。保存后对后续探测立即生效（含删除项），无需重启 Controller。
+Controller 将该策略持久化在其命名空间的 `agentteams-model-probe-policy`
+ConfigMap 中，重启后仍然有效。仅管理员可读写，冲突保存需要重新加载当前版本。
+
+内部模型测试被拒绝时，确认框会显示实际被拦截的主机。**添加并重试** 会把该主机
+追加到当前策略并保存后重跑同一次模型测试；取消则不改动策略。新建连接的草稿与
+已选模型保持不变。内部白名单页签在进入时刷新并保留未保存草稿，遇到策略冲突时
+要求重新加载，而不是覆盖更新的设置。
+
+在策略保存之前，Controller 读取 `MODEL_PROBE_ALLOW_HOSTS` 与
+`MODEL_PROBE_ALLOW_PRIVATE_NETWORK` 作为部署默认值。已保存的策略会完全覆盖这些
+默认值，包括空主机列表或关闭宽泛私网访问。高级私网开关为确有需要的部署保留
+既有的全私网模式。审批通过只代表允许探测；模型凭据、网络可达性与服务可用性仍
+需自行满足。旧版 Controller 会提示升级，而不是保存仅存在于浏览器的策略。未提供
+模型资产管理能力的 Controller 保留 Dashboard 内的旧版直连探测，并沿用其环境
+策略；受支持的 Controller 拒绝时不会触发直连探测。
