@@ -67,9 +67,10 @@ export function SkillDistributeToWorkerDialog({
    * here would clobber skills added by another tab.
    */
   const fetchLatestSpecSkills = useCallback(
-    async (workerName: string): Promise<string[]> => {
+    async (workerName: string): Promise<{ skills: string[]; skillHotReload: boolean }> => {
       const latest = await agentteamsApi.getWorker(workerName);
-      return Array.isArray(latest.skills) ? latest.skills : [];
+      return { skills: Array.isArray(latest.skills) ? latest.skills : [],
+        skillHotReload: latest.skillHotReload === true };
     },
     [],
   );
@@ -106,6 +107,7 @@ export function SkillDistributeToWorkerDialog({
       fileNote: string;
       specUpdated: boolean;
       specError?: string;
+      skillHotReload?: boolean;
     };
 
     const perWorker: Record<string, PerWorkerResult> = {};
@@ -148,7 +150,8 @@ export function SkillDistributeToWorkerDialog({
       // concurrent dashboard session cannot have its new skills clobbered.
       if (perWorker[workerName].uploaded && resolvedName) {
         try {
-          const currentSkills = await fetchLatestSpecSkills(workerName);
+          const { skills: currentSkills, skillHotReload } = await fetchLatestSpecSkills(workerName);
+          perWorker[workerName].skillHotReload = skillHotReload;
           if (currentSkills.includes(resolvedName)) {
             perWorker[workerName].specUpdated = true;
             setWorkerStates((prev) =>
@@ -208,7 +211,14 @@ export function SkillDistributeToWorkerDialog({
     const restartable: string[] = [];
     for (const workerName of selectedWorkers) {
       const r = perWorker[workerName];
-      if (r.uploaded && r.specUpdated) restartable.push(workerName);
+      if (!r.uploaded || !r.specUpdated) continue;
+      if (perWorker[workerName].skillHotReload) {
+        setWorkerStates((prev) => prev.map((state) =>
+          state.name === workerName ? { ...state, status: 'done', note: '已分发，等待运行时同步' } : state,
+        ));
+      } else {
+        restartable.push(workerName);
+      }
     }
     for (const workerName of restartable) {
       setWorkerStates((prev) =>
@@ -326,7 +336,7 @@ export function SkillDistributeToWorkerDialog({
                 stepKey="uploading"
               />
               <StepItem
-                label="重启 Worker"
+                label="应用技能"
                 activeStep={step}
                 stepKey="restarting"
               />
@@ -390,7 +400,7 @@ export function SkillDistributeToWorkerDialog({
               {isRunning ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {step === 'downloading' ? '下载中...' : step === 'uploading' ? '上传中...' : '重启中...'}
+                  {step === 'downloading' ? '下载中...' : step === 'uploading' ? '上传中...' : '应用中...'}
                 </>
               ) : (
                 `分发到 ${selectedWorkers.length || ''} 个 Worker`
@@ -412,7 +422,7 @@ function workerStateLabel(status: WorkerStatus): string {
     case 'uploading-done':
       return '已上传';
     case 'restarting':
-      return '重启中';
+      return '应用中';
     case 'done':
       return '完成';
     case 'spec-failed':

@@ -9,6 +9,10 @@ import type { WorkerResponse } from '@/lib/agentteams-api';
 const mocks = vi.hoisted(() => ({
   updateWorker: vi.fn(),
   restartWorker: vi.fn(),
+  listWorkerSkills: vi.fn(),
+  downloadSkill: vi.fn(),
+  downloadNacosSkill: vi.fn(),
+  uploadWorkerSkill: vi.fn(),
   state: {
     catalog: null as { skills: unknown[]; total: number } | null,
   },
@@ -27,7 +31,15 @@ vi.mock('@/lib/agentteams-api', () => ({
   agentteamsApi: {
     updateWorker: (...args: unknown[]) => mocks.updateWorker(...args),
     restartWorker: (...args: unknown[]) => mocks.restartWorker(...args),
+    listWorkerSkills: (...args: unknown[]) => mocks.listWorkerSkills(...args),
+    downloadSkill: (...args: unknown[]) => mocks.downloadSkill(...args),
+    downloadNacosSkill: (...args: unknown[]) => mocks.downloadNacosSkill(...args),
+    uploadWorkerSkill: (...args: unknown[]) => mocks.uploadWorkerSkill(...args),
   },
+}));
+
+vi.mock('@/hooks/use-agentteams-workers', () => ({
+  useWorkers: () => ({ data: [{ name: 'w1', runtime: 'qwenpaw' }] }),
 }));
 
 vi.mock('@/hooks/use-skill-center', () => ({
@@ -43,7 +55,7 @@ function makeWorker(skills: string[]): WorkerResponse {
   } as unknown as WorkerResponse;
 }
 
-function renderAssign(skills: string[], onSaved?: () => void) {
+function renderAssign(skills: string[], onSaved?: () => void, runtime: WorkerResponse['runtime'] = 'qwenpaw') {
   const qc = new QueryClient({
     defaultOptions: {
       queries: { throwOnError: false, retry: false },
@@ -52,7 +64,7 @@ function renderAssign(skills: string[], onSaved?: () => void) {
   });
   return render(
     <QueryClientProvider client={qc}>
-      <WorkerSkillAssign worker={makeWorker(skills)} onSaved={onSaved} />
+      <WorkerSkillAssign worker={{ ...makeWorker(skills), runtime, skillHotReload: runtime === 'codex' }} onSaved={onSaved} />
     </QueryClientProvider>,
   );
 }
@@ -62,6 +74,13 @@ describe('WorkerSkillAssign', () => {
     vi.clearAllMocks();
     mocks.state.catalog = CATALOG;
     mocks.updateWorker.mockResolvedValue({});
+    mocks.listWorkerSkills.mockResolvedValue({ skills: ['skill-a', 'skill-b', 'skill-c'] });
+    mocks.downloadSkill.mockImplementation(async (name: string) => new File([], name + '.zip'));
+    mocks.downloadNacosSkill.mockImplementation(async (name: string) => new File([], name + '.zip'));
+    mocks.uploadWorkerSkill.mockImplementation(async (_worker: string, file: File) => ({
+      success: true,
+      skillName: file.name.replace(/\.zip$/, ''),
+    }));
     mocks.restartWorker.mockResolvedValue({ success: true, note: '' });
   });
   afterEach(() => {
@@ -76,11 +95,39 @@ describe('WorkerSkillAssign', () => {
     expect(screen.getByRole('button', { name: '保存分配' })).toBeDisabled();
   });
 
-  it('矩阵旁注明双数据源（此处改动不影响上方磁盘文件列表）', () => {
+  it('can repair a checked catalog skill when its files are missing', async () => {
+    mocks.listWorkerSkills.mockResolvedValueOnce({ skills: [] }).mockResolvedValueOnce({ skills: [] });
     renderAssign(['skill-a']);
-    expect(
-      screen.getByText(/此处改动不影响上方「已分发技能（磁盘文件）」列表/),
-    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/^skill-a/)).toBeChecked();
+    expect(await screen.findByText('未分发')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '保存分配' }));
+    await waitFor(() => expect(mocks.restartWorker).toHaveBeenCalledWith('w1'));
+    expect(mocks.downloadSkill).toHaveBeenCalledWith('skill-a');
+    expect(mocks.uploadWorkerSkill).toHaveBeenCalledWith('w1', expect.any(File), 'qwenpaw', { restart: false });
+    expect(mocks.updateWorker).not.toHaveBeenCalled();
+  });
+
+  it('distributes and updates an assignment on a Worker that advertises hot reload', async () => {
+    mocks.listWorkerSkills.mockResolvedValue({ skills: [] });
+    renderAssign([], undefined, 'codex');
+    fireEvent.click(screen.getByLabelText(/^skill-a/));
+    fireEvent.click(screen.getByRole('button', { name: '保存分配' }));
+    expect(await screen.findByText('已保存（1 个技能）')).toBeInTheDocument();
+    expect(mocks.uploadWorkerSkill).toHaveBeenCalledWith('w1', expect.any(File), 'codex', { restart: false });
+    expect(mocks.updateWorker).toHaveBeenCalledWith('w1', { skills: ['skill-a'] });
+    expect(mocks.restartWorker).not.toHaveBeenCalled();
+  });
+
+  it('keeps the assignment unchanged when distributing files fails', async () => {
+    mocks.listWorkerSkills.mockResolvedValue({ skills: ['skill-a'] });
+    mocks.uploadWorkerSkill.mockRejectedValue(new Error('存储不可用'));
+    renderAssign(['skill-a']);
+    fireEvent.click(screen.getByLabelText(/^skill-b/));
+    fireEvent.click(screen.getByRole('button', { name: '保存分配' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('存储不可用');
+    expect(mocks.downloadNacosSkill).toHaveBeenCalledWith('skill-b');
+    expect(mocks.updateWorker).not.toHaveBeenCalled();
+    expect(mocks.restartWorker).not.toHaveBeenCalled();
   });
 
   it('勾选新技能保存 = 全量替换（提交勾选全集）+ onSaved 回调', async () => {
@@ -118,11 +165,10 @@ describe('WorkerSkillAssign', () => {
     expect(screen.getByRole('button', { name: '保存分配' })).toBeDisabled();
   });
 
-  it('目录为空且无存量技能 → 提示先上传 + 双源提示语（空态也可见）', () => {
+  it('目录为空且无存量技能 → 提示先上传', () => {
     mocks.state.catalog = { skills: [], total: 0 };
     renderAssign([]);
     expect(screen.getByText(/技能目录为空/)).toBeInTheDocument();
-    expect(screen.getByText(/此处改动不影响上方「已分发技能（磁盘文件）」列表/)).toBeInTheDocument();
   });
 
   it('保存成功后基线归零：保存禁用 + 已保存徽章 + restartWorker 被调用', async () => {

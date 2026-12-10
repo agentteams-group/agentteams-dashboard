@@ -64,6 +64,7 @@ export interface LlmTuningFields {
 }
 
 export interface WorkerResponse extends LlmTuningFields {
+  skillHotReload?: boolean;
   approvalMode?: 'ask' | 'allow';
   identity?: string;
   /** Present only when the Controller supports OpenClaw autonomous checks. */
