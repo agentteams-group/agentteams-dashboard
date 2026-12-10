@@ -10,6 +10,10 @@ import { canOpenConversation } from './agent-conversations';
 import { TaskAttention, type ConversationAttention } from './conversation-switcher';
 import type { RoomInfo } from './room-info';
 
+function uniqueNames(names: (string | undefined)[]) {
+  return [...new Set(names.filter((name): name is string => Boolean(name)))];
+}
+
 export function TeamRoomList({ rooms, selectedRoomId, onSelectRoom, isLoading, attention, attentionPending }: {
   rooms: RoomInfo[];
   selectedRoomId: string | null;
@@ -24,15 +28,15 @@ export function TeamRoomList({ rooms, selectedRoomId, onSelectRoom, isLoading, a
       : choices.length ? <ul aria-label="我的团队" className="space-y-0.5">
         {choices.map(room => {
           const name = room.team?.teamName || room.parentTeam || room.name;
-          const agents = new Set([room.team?.leaderName, ...(room.team?.workerNames ?? [])]);
-          const humans = room.team ? [...new Set([
+          const agents = uniqueNames([room.team?.leaderName, ...(room.team?.workerNames ?? [])]);
+          const humans = room.team ? uniqueNames([
             room.team.admin?.name,
             ...teamHumanMembers(room.team).map(member => member.name),
-          ])] : [];
+          ]) : [];
           const members = [
-            ...[...agents].map(name => ({ kind: 'agent' as const, name })),
+            ...agents.map(name => ({ kind: 'agent' as const, name })),
             ...humans.map(name => ({ kind: 'human' as const, name })),
-          ].filter(member => member.name !== undefined && member.name !== '');
+          ];
           return <li key={room.id}><Button variant={room.id === selectedRoomId ? 'secondary' : 'ghost'}
             aria-pressed={room.id === selectedRoomId} disabled={!canOpenConversation(room)} title={name}
             className="h-auto min-h-10 w-full flex-col items-stretch justify-start gap-1 rounded-lg px-2 py-2 text-left"
