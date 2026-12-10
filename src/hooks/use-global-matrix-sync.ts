@@ -361,6 +361,7 @@ export function useGlobalMatrixSync(): void {
         return;
       }
       busy = true;
+      let nextPollDelay = 50;
       try {
         const resp = await matrixApi.sync(
           homeserver,
@@ -487,12 +488,13 @@ export function useGlobalMatrixSync(): void {
         } else {
           retryDelay = Math.min(retryDelay * 2, 5000);
         }
+        nextPollDelay = retryDelay;
       } finally {
         busy = false;
       }
 
       if (!cancelled && !isStale()) {
-        timeoutId = setTimeout(poll, retryDelay);
+        timeoutId = setTimeout(poll, nextPollDelay);
       }
     };
 
