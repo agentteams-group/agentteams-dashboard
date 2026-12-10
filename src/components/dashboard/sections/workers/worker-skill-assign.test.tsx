@@ -7,6 +7,7 @@ import type { WorkerResponse } from '@/lib/agentteams-api';
 
 // vi.mock 工厂会被提升到 import 之前，闭包只能引用 vi.hoisted 作用域
 const mocks = vi.hoisted(() => ({
+  getWorker: vi.fn(),
   updateWorker: vi.fn(),
   restartWorker: vi.fn(),
   listWorkerSkills: vi.fn(),
@@ -29,6 +30,7 @@ const CATALOG = {
 
 vi.mock('@/lib/agentteams-api', () => ({
   agentteamsApi: {
+    getWorker: (...args: unknown[]) => mocks.getWorker(...args),
     updateWorker: (...args: unknown[]) => mocks.updateWorker(...args),
     restartWorker: (...args: unknown[]) => mocks.restartWorker(...args),
     listWorkerSkills: (...args: unknown[]) => mocks.listWorkerSkills(...args),
@@ -56,6 +58,7 @@ function makeWorker(skills: string[]): WorkerResponse {
 }
 
 function renderAssign(skills: string[], onSaved?: () => void, runtime: WorkerResponse['runtime'] = 'qwenpaw') {
+  mocks.getWorker.mockResolvedValue({ ...makeWorker(skills), runtime, skillHotReload: runtime === 'codex' });
   const qc = new QueryClient({
     defaultOptions: {
       queries: { throwOnError: false, retry: false },
@@ -115,6 +118,16 @@ describe('WorkerSkillAssign', () => {
     expect(await screen.findByText('已保存（1 个技能）')).toBeInTheDocument();
     expect(mocks.uploadWorkerSkill).toHaveBeenCalledWith('w1', expect.any(File), 'codex', { restart: false });
     expect(mocks.updateWorker).toHaveBeenCalledWith('w1', { skills: ['skill-a'] });
+    expect(mocks.restartWorker).not.toHaveBeenCalled();
+  });
+
+  it('uses the running Worker capability when the page snapshot is stale', async () => {
+    renderAssign(['skill-a']);
+    mocks.getWorker.mockResolvedValue({ ...makeWorker(['skill-a']), skillHotReload: true });
+    fireEvent.click(screen.getByRole('checkbox', { name: /^skill-a/ }));
+    fireEvent.click(screen.getByRole('button', { name: '保存分配' }));
+    expect(await screen.findByText('已保存（0 个技能）')).toBeInTheDocument();
+    expect(mocks.updateWorker).toHaveBeenCalledWith('w1', { skills: [] });
     expect(mocks.restartWorker).not.toHaveBeenCalled();
   });
 

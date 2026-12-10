@@ -102,10 +102,11 @@ export function WorkerSkillAssign({
         );
         if (!dirty && toDistribute.length === 0) return;
       }
+      const latest = await agentteamsApi.getWorker(worker.name);
       if (dirty) await updateWorker.mutateAsync({ name: worker.name, data: { skills } });
 
       let note: string | null = null;
-      if (!hotReload) {
+      if (latest.skillHotReload !== true) {
         try {
           const reload = await agentteamsApi.restartWorker(worker.name);
           if (reload?.success === false) note = reload?.note || 'Worker 重启未确认';
