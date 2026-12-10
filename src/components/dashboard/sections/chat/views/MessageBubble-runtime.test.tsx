@@ -47,7 +47,7 @@ function expandProcess() {
 }
 
 describe('MessageBubble runtime chrome (AC-C7)', () => {
-  it('titles a qwenpaw thinking step without a runtime badge', () => {
+  it('shows the thinking preview without a visible heading or runtime badge', () => {
     renderBubble(
       makeMessage({
         content: 'Thinking:\n\n先拆解需求',
@@ -57,15 +57,16 @@ describe('MessageBubble runtime chrome (AC-C7)', () => {
     );
     expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'closed');
     expandProcess();
-    expect(screen.getByText('思考过程')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '思考过程' })).toHaveTextContent('先拆解需求');
+    expect(screen.queryByText('思考过程')).toBeNull();
     // Runtime badges were removed from the chat timeline (visual noise).
     expect(screen.queryByText('QwenPaw')).toBeNull();
   });
 
-  it('keeps the plain title when runtime is unknown', () => {
+  it('keeps the thinking preview accessible when runtime is unknown', () => {
     renderBubble(makeMessage({ content: 'Thinking:\n\n先拆解需求', rawContent: { msgtype: 'm.notice' } }));
     expandProcess();
-    expect(screen.getByText('思考过程')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '思考过程' })).toHaveTextContent('先拆解需求');
     expect(screen.queryByText('QwenPaw')).toBeNull();
   });
 
@@ -127,7 +128,8 @@ describe('MessageBubble live run progress', () => {
     expect(process).toHaveAttribute('data-state', 'closed');
     expect(screen.getByText('审批回归通过')).toBeVisible();
     expandProcess();
-    expect(within(process).getByText('+5 秒')).toBeVisible();
+    expect(within(process).getByText('核对回归结果')).toBeVisible();
+    expect(within(process).queryByText('+5 秒')).toBeNull();
     expect(within(process).queryByText('审批回归通过')).toBeNull();
   });
   it('opens the process fold while the turn is still pending', () => {
@@ -204,7 +206,7 @@ describe('MessageBubble live run progress', () => {
       }),
     );
     expandProcess();
-    expect(screen.getByTestId('run-process-preview')).toHaveClass('max-h-60', 'overflow-y-auto');
+    expect(screen.getByTestId('run-process-preview')).toHaveClass('max-h-32', 'overflow-y-auto');
   });
 
   it('keeps the sender row free of runtime and status chips', () => {

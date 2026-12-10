@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { ChatRoomSidebar } from './chat-room-sidebar';
+import { TeamRoomList } from './team-room-list';
 import { useRoomMetaStore } from '@/hooks/use-matrix';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import type { RoomInfo } from './room-info';
@@ -30,6 +31,22 @@ const rooms: RoomInfo[] = [
   room({ id: '!unread:test', name: 'Unread Room', lastMessageTs: 2000, unreadCount: 3 }),
   room({ id: '!old:test', name: 'Oldest', lastMessageTs: 1000, type: 'worker', runtime: 'qwenpaw' }),
 ];
+
+it('shows at most three distinct team member avatars in the workspace navigation', () => {
+  const onSelectRoom = vi.fn();
+  render(<TeamRoomList rooms={[
+    room({ name: '设计团队', teamRole: 'admin', unreadCount: 2, team: {
+      teamName: '设计团队', leaderName: 'design-leader', workerNames: ['design-worker', 'design-leader'],
+      admin: { name: 'alice' }, humanMembers: ['alice', 'bob'],
+    } as RoomInfo['team'] }),
+  ]} selectedRoomId={null} onSelectRoom={onSelectRoom} isLoading={false} attention={{}} />);
+  const team = within(screen.getByRole('button', { name: /设计团队/ }));
+  for (const name of ['design-leader', 'design-worker', 'alice']) expect(team.getByTitle(name)).toBeVisible();
+  expect(team.queryByTitle('bob')).toBeNull();
+  expect(team.getByText('…')).toBeVisible();
+  expect(team.getByLabelText('2 条未读消息')).toBeVisible();
+  expect(team.queryByText('管理员')).toBeNull();
+});
 
 const renderSidebar = (props: Partial<Parameters<typeof ChatRoomSidebar>[0]> = {}) =>
   render(

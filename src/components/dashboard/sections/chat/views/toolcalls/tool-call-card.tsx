@@ -101,7 +101,7 @@ function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail,
         <Button
           variant="ghost"
           size="sm"
-          className={`h-auto min-w-0 flex-1 justify-between hover:bg-muted/50 ${embedded ? 'px-1.5 py-1' : 'px-3 py-2'}`}
+          className={`min-w-0 flex-1 justify-between hover:bg-muted/50 ${embedded ? 'h-8 px-1 py-0' : 'h-auto px-3 py-2'}`}
           onClick={() => setUserOpen((previous) => !(previous ?? open))}
           aria-expanded={open}
         >
@@ -114,9 +114,11 @@ function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail,
             </span>}
             {isTerminal && <span className="sr-only">执行命令</span>}
             {title && <span className="truncate">{title}</span>}
-            <Badge variant={isError ? 'destructive' : isRunning ? 'default' : 'secondary'}>
-              {successLabel && isSuccessfulToolStatus(payload.status) ? successLabel : statusLabel(payload.status)}
-            </Badge>
+            {(!embedded || isError || (!isRunning && (!isSuccessfulToolStatus(payload.status) || successLabel))) && (
+              <Badge variant={isError ? 'destructive' : isRunning ? 'default' : 'secondary'}>
+                {successLabel && isSuccessfulToolStatus(payload.status) ? successLabel : statusLabel(payload.status)}
+              </Badge>
+            )}
             {lowConfidence && (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -135,7 +137,7 @@ function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail,
         {reasoning && (
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button type="button" variant="ghost" size="icon" aria-label="查看思考过程" className="mr-0.5 sm:size-7 text-muted-foreground">
+              <Button type="button" variant="ghost" size="icon" aria-label="查看思考过程" className="mr-0.5 size-7 text-muted-foreground">
                 <Info aria-hidden="true" />
               </Button>
             </TooltipTrigger>

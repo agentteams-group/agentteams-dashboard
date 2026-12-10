@@ -5,9 +5,14 @@ import { Button } from '@/components/ui/button';
 import { AccountAvatar } from '@/components/dashboard/account-avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRoomMetaStore } from '@/hooks/use-matrix';
+import { teamHumanMembers } from '@/lib/agentteams-api';
 import { canOpenConversation } from './agent-conversations';
 import { TaskAttention, type ConversationAttention } from './conversation-switcher';
 import type { RoomInfo } from './room-info';
+
+function uniqueNames(names: (string | undefined)[]) {
+  return [...new Set(names.filter((name): name is string => Boolean(name)))];
+}
 
 export function TeamRoomList({ rooms, selectedRoomId, onSelectRoom, isLoading, attention, attentionPending }: {
   rooms: RoomInfo[];
@@ -23,17 +28,30 @@ export function TeamRoomList({ rooms, selectedRoomId, onSelectRoom, isLoading, a
       : choices.length ? <ul aria-label="我的团队" className="space-y-0.5">
         {choices.map(room => {
           const name = room.team?.teamName || room.parentTeam || room.name;
-          const leader = room.team?.leaderName;
+          const agents = uniqueNames([room.team?.leaderName, ...(room.team?.workerNames ?? [])]);
+          const humans = room.team ? uniqueNames([
+            room.team.admin?.name,
+            ...teamHumanMembers(room.team).map(member => member.name),
+          ]) : [];
+          const members = [
+            ...agents.map(name => ({ kind: 'agent' as const, name })),
+            ...humans.map(name => ({ kind: 'human' as const, name })),
+          ];
           return <li key={room.id}><Button variant={room.id === selectedRoomId ? 'secondary' : 'ghost'}
             aria-pressed={room.id === selectedRoomId} disabled={!canOpenConversation(room)} title={name}
             className="h-auto min-h-10 w-full flex-col items-stretch justify-start gap-1 rounded-lg px-2 py-2 text-left"
             onClick={() => { if (room.unreadCount) useRoomMetaStore.getState().clearUnread(room.id); onSelectRoom(room.id); }}>
             <span className="flex min-w-0 items-center gap-1.5">
-              {leader
-                ? <span aria-hidden="true" className="shrink-0"><AccountAvatar kind="agent" name={leader} className="size-4" fallbackClassName="text-xs" /></span>
-                : <Users className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+              {members.length === 0 && <Users className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
               <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
-              <span className="shrink-0 text-xs font-normal text-muted-foreground">{room.teamRole === 'admin' ? '管理员' : room.teamRole === 'member' ? '成员' : ''}</span>
+              {members.length > 0 && <span className="flex shrink-0 items-center gap-1" aria-hidden="true">
+                <span className="flex -space-x-1">
+                  {members.slice(0, 3).map(({ kind, name }) => (
+                    <AccountAvatar key={`${kind}:${name}`} kind={kind} name={name} className="size-4 ring-1 ring-background" />
+                  ))}
+                </span>
+                {members.length > 3 && <span className="text-xs text-muted-foreground">…</span>}
+              </span>}
               {!!room.unreadCount && <span aria-label={`${room.unreadCount} 条未读消息`} className="shrink-0 rounded-full bg-muted px-1.5 text-xs">{room.unreadCount}</span>}
             </span>
             <TaskAttention counts={attention[room.id]} />

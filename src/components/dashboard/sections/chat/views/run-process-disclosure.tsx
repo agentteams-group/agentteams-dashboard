@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Circle, CircleAlert, CircleCheck, ListTree, Loader2, TriangleAlert } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronsDown, Circle, CircleAlert, CircleCheck, ListTree, Loader2, TriangleAlert } from 'lucide-react';
 import type { AttachmentPayload, ParsedA2uiBlock } from '@/lib/a2ui/parser';
 import { formatElapsedDuration } from '@/lib/assistant-task-notes';
 import { AttachmentCard } from '../attachment-card';
@@ -19,7 +19,6 @@ interface RunProcessDisclosureProps {
   isStreaming?: boolean;
   /** Turn is still open (pending/running): keep progress visible. */
   active?: boolean;
-  startedAt?: number;
   runtime?: string | null;
   eventId?: string;
   revisionCount?: number;
@@ -107,13 +106,13 @@ export function RunProcessDisclosure({
   blocks,
   isStreaming,
   active,
-  startedAt,
   runtime,
   eventId,
   revisionCount,
 }: RunProcessDisclosureProps) {
   const [userOpen, setUserOpen] = useState<{ live: boolean; open: boolean } | null>(null);
   const [now, setNow] = useState(Date.now);
+  const [showJump, setShowJump] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLOListElement>(null);
   const followLatest = useRef(true);
@@ -163,7 +162,7 @@ export function RunProcessDisclosure({
 
   return (
     <section
-      className="my-1.5 w-full min-w-0"
+      className="relative my-1.5 w-full min-w-0 max-w-4xl"
       data-testid="run-process"
       data-state={open ? 'open' : 'closed'}
       data-steps={steps.length}
@@ -175,6 +174,7 @@ export function RunProcessDisclosure({
         aria-controls={open ? panelId : undefined}
         onClick={() => {
           followLatest.current = true;
+          setShowJump(false);
           setUserOpen({ live, open: !open });
         }}
       >
@@ -197,13 +197,14 @@ export function RunProcessDisclosure({
           id={panelId}
           ref={previewRef}
           data-testid="run-process-preview"
-          className="custom-scrollbar max-h-60 overflow-y-auto overscroll-contain px-2 py-2"
+          className="custom-scrollbar mt-1 max-h-32 overflow-y-auto overscroll-contain px-1"
           onScroll={(event) => {
             const panel = event.currentTarget;
-            followLatest.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 32;
+            followLatest.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 4;
+            setShowJump(!followLatest.current);
           }}
         >
-          <ol ref={contentRef} aria-label="执行步骤" className="relative space-y-1.5 before:absolute before:inset-y-3 before:left-[7px] before:w-px before:bg-border">
+          <ol ref={contentRef} aria-label="执行步骤" className="relative before:absolute before:inset-y-4 before:left-[7px] before:w-px before:bg-border">
           {steps.map(({ block, index, reasoning }, idx) => {
             const tool = toolPayloadOf(block);
             const currentStep = live && idx === steps.length - 1;
@@ -214,15 +215,9 @@ export function RunProcessDisclosure({
               : tool && !isSuccessfulToolStatus(tool.status) ? 'unknown' : 'completed';
             const stateLabel = { failed: '失败', running: '进行中', unknown: '结果未确认', completed: '已完成' }[state];
             const StatusIcon = { failed: CircleAlert, running: Loader2, unknown: Circle, completed: CircleCheck }[state];
-            const statusColor = { failed: 'text-destructive', running: 'text-emerald-600 motion-safe:animate-spin', unknown: 'text-muted-foreground', completed: 'text-emerald-600 dark:text-emerald-400' }[state];
+            const statusColor = { failed: 'text-destructive', running: 'text-emerald-600 motion-safe:animate-spin', unknown: 'text-muted-foreground', completed: 'text-foreground' }[state];
             const elapsed = stepElapsedLabel(tool, stepRunning, now);
-            const offset = startedAt !== undefined && block.processTimestamp !== undefined
-              ? block.processTimestamp - startedAt : null;
-            const eventTime = offset !== null && Number.isFinite(offset) && offset >= 0
-              ? `+${formatElapsedDuration(offset)}` : null;
-            const timeTitle = elapsed
-              ? (tool?.timing_estimated ? '按开始和结束事件估算' : undefined)
-              : '事件发生时间（相对本轮开始）';
+            const timeTitle = elapsed && tool?.timing_estimated ? '按开始和结束事件估算' : undefined;
             const payload = active === false && tool
               ? {
                   ...tool,
@@ -277,21 +272,36 @@ export function RunProcessDisclosure({
             }
             if (!body) return null;
             return (
-              <li key={`${block.type}-${index}`} data-step-state={state} className="relative flex min-w-0 items-start gap-2 rounded-sm py-0.5">
-                <span className="mt-1 inline-flex shrink-0 rounded-full bg-background" role="img" aria-label={stateLabel}>
+              <li key={`${block.type}-${index}`} data-step-state={state} className="relative flex min-h-8 min-w-0 items-start gap-1.5 rounded-sm">
+                <span className="mt-2 inline-flex shrink-0 rounded-full bg-background" role="img" aria-label={stateLabel}>
                   <StatusIcon className={`size-[15px] ${statusColor}`} aria-hidden="true" />
                 </span>
-                {(elapsed || eventTime) && (
-                  <span className="mt-1 shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums" title={timeTitle}>
-                    {elapsed ?? eventTime}
-                  </span>
-                )}
+                <span className="mt-2 w-20 shrink-0 truncate whitespace-nowrap text-xs text-muted-foreground tabular-nums" title={timeTitle}>
+                  {elapsed}
+                </span>
                 <div className="min-w-0 flex-1">{body}</div>
               </li>
             );
           })}
           </ol>
         </div>
+      )}
+      {open && showJump && (
+        <button
+          type="button"
+          aria-label="跳到最新步骤"
+          title="跳到最新步骤"
+          className="absolute right-4 bottom-1 inline-flex size-7 items-center justify-center rounded-full border bg-background shadow-sm hover:bg-muted"
+          onClick={() => {
+            const panel = previewRef.current;
+            if (!panel) return;
+            followLatest.current = true;
+            panel.scrollTop = panel.scrollHeight;
+            setShowJump(false);
+          }}
+        >
+          <ChevronsDown className="size-4" aria-hidden="true" />
+        </button>
       )}
     </section>
   );

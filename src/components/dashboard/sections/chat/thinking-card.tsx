@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Lightbulb, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { EventDebugInfo } from '@/components/dashboard/event-debug-info';
@@ -34,20 +34,26 @@ export function ThinkingCard({
   const open = userOpen ?? Boolean(isStreaming);
   const resolvedTitle = title ?? '思考过程';
   const visibleContent = useProgressiveChatText(content, animate);
+  const preview = useRef<HTMLSpanElement>(null);
+  const previewLive = embedded && !userOpen && (animate || isStreaming);
+
+  useEffect(() => {
+    if (previewLive && preview.current) preview.current.scrollLeft = preview.current.scrollWidth;
+  }, [previewLive, visibleContent]);
 
   if (embedded) {
-    const expanded = userOpen ?? (animate || isStreaming === true);
+    const expanded = userOpen === true;
     return (
-      <div className="px-1 py-0.5">
+      <div className="min-w-0">
         <button type="button" onClick={() => setUserOpen(!expanded)} aria-expanded={expanded}
-          className="flex w-full items-center justify-between gap-2 rounded px-0.5 text-left text-xs font-medium text-foreground hover:bg-muted/50">
-          <span className="truncate">{resolvedTitle}</span>
-          {expanded ? <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />}
+          aria-label={resolvedTitle}
+          className="flex min-h-8 w-full min-w-0 items-center justify-between gap-2 rounded px-1 text-left text-xs text-muted-foreground hover:bg-muted/50">
+          <span ref={preview} className={`min-w-0 ${expanded ? 'break-words whitespace-pre-wrap' : previewLive ? 'overflow-hidden whitespace-nowrap' : 'truncate'}`}
+            data-chat-revealing={!expanded && visibleContent !== content || undefined}>
+            {expanded ? content : visibleContent || (isStreaming && !content ? '正在思考…' : '')}
+          </span>
+          {expanded ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" /> : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}
         </button>
-        <p className={`mt-0.5 whitespace-pre-wrap break-words text-xs leading-5 text-muted-foreground ${expanded ? '' : 'line-clamp-2'}`}
-          data-chat-revealing={visibleContent !== content || undefined}>
-          {visibleContent || (isStreaming && !content ? '正在思考...' : '')}
-        </p>
         {expanded && eventId && (
           <div className="mt-2">
             <EventDebugInfo eventId={eventId} revisionCount={revisionCount} />
