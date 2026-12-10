@@ -110,22 +110,23 @@ export function AgentCoreEntry() {
             AgentCore 是 AgentTeams 的商业化版本，提供企业账号接入、细粒度权限管控、Agent 云端托管与自动扩缩容等企业级能力。
           </p>
           <div className="mt-4 overflow-hidden rounded-lg border">
-            <table className="w-full table-fixed text-sm">
+            {/* Keep the header preview compact inside the workspace's global table styles. */}
+            <table className="w-full table-fixed text-sm [&_td]:py-1.5! [&_th]:bg-transparent! [&_th]:py-1.5!">
               <thead className="bg-muted/60">
                 <tr>
-                  <th scope="col" className="w-[46%] px-2 py-2 text-left sm:px-3">功能</th>
-                  <th scope="col" className="px-2 py-2 text-left">AgentTeams 开源版</th>
-                  <th scope="col" className="px-2 py-2 text-left">AgentCore 商业版</th>
+                  <th scope="col" className="w-[46%] px-2 text-left sm:px-3">功能</th>
+                  <th scope="col" className="px-2 text-left">AgentTeams 开源版</th>
+                  <th scope="col" className="px-2 text-left">AgentCore 商业版</th>
                 </tr>
               </thead>
               {comparison.map(({ title, openSource, rows }) => (
                 <tbody key={title}>
                   <tr className="bg-[color-mix(in_srgb,var(--action-primary)_20%,var(--popover))]">
-                    <th scope="rowgroup" colSpan={3} className="px-2 py-1.5 text-left sm:px-3">{title}</th>
+                    <th scope="rowgroup" colSpan={3} className="px-2 text-left sm:px-3">{title}</th>
                   </tr>
                   {rows.map(({ label, detail }) => (
                     <tr key={label} className="border-t">
-                      <th scope="row" className="px-2 py-1.5 text-left font-medium sm:px-3">
+                      <th scope="row" className="px-2 text-left font-medium sm:px-3">
                         {detail ? (
                           <details className="group">
                             <summary className="block cursor-pointer [&::marker]:content-none">
@@ -135,8 +136,8 @@ export function AgentCoreEntry() {
                           </details>
                         ) : label}
                       </th>
-                      <td className="border-l px-2 py-1.5 align-top">{openSource ? supportedStatus : unsupportedStatus}</td>
-                      <td className={openSource ? 'border-l px-2 py-1.5 align-top' : 'border-l bg-[color-mix(in_srgb,var(--action-primary)_12%,var(--popover))] px-2 py-1.5 align-top'}>{supportedStatus}</td>
+                      <td className="border-l px-2 align-top">{openSource ? supportedStatus : unsupportedStatus}</td>
+                      <td className={openSource ? 'border-l px-2 align-top' : 'border-l bg-[color-mix(in_srgb,var(--action-primary)_12%,var(--popover))] px-2 align-top'}>{supportedStatus}</td>
                     </tr>
                   ))}
                 </tbody>
