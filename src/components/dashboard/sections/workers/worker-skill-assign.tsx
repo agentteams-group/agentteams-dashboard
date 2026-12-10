@@ -1,26 +1,12 @@
 'use client';
 
-// 技能分配（worker × skill 矩阵）：Worker 详情内 spec.skills 勾选。
-// 语义 = 全量覆盖（以本页为准）：PUT /workers skills 非 nil 即整表替换
-// （controller resource_handler.go `if req.Skills != nil { worker.Spec.Skills = req.Skills }`），
-// 保存提交勾选全集，取消勾选 = 移除该技能。保存前不做重读合并：本组件是
-// spec.skills 的全量管理面，期间其他入口（上传/分发）写入的技能会被覆盖——
-// 文案已注明「以本页为准」。
-// 目录 = GET /skills（技能中心同源，MinIO skills bucket）；勾选基线 =
-// 最近一次保存成功的集合（本地基线 savedBase），初始 = worker.skills
-// （CR spec.skills）。不在目录中的存量条目单列（琥珀标记）——真实
-// 场景 = 目录里的技能条目被删除/改名后 spec.skills 的残留（目录技能名
-// 是纯 SkillEntry.name；nacos:// 在仓库里只作注册中心 URL，不是技能名
-// 形态）。全量覆盖会清掉残留，必须让用户看得见。
-// 保存成功后显式 restartWorker：controller 的 spec hash 不含 skills，
-// reconcile 不会重建容器，reconcileMemberSkills 只补文件不重启——与
-// useUploadWorkerSkill 同款：restart 失败 = 软失败（spec 已持久化）。
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useSkills } from '@/hooks/use-skill-center';
+import { useWorkerSkills } from '@/hooks/use-agentteams-worker-skills';
 import { useUpdateWorker } from '@/hooks/use-agentteams-mutations';
 import { agentteamsApi } from '@/lib/agentteams-api';
 import type { WorkerResponse } from '@/lib/agentteams-api';
@@ -36,6 +22,7 @@ export function WorkerSkillAssign({
   // 超过 200 条的技能会全部落进 strays 被标「不在目录」，全量覆盖语义下
   // 可能被用户误判清掉——skills route 无硬上限（内存 slice），传大值一次取全。
   const { data: catalog = { skills: [], total: 0 } } = useSkills(undefined, undefined, 1, 10000);
+  const { data: distributedSkills } = useWorkerSkills(worker.name);
   const qc = useQueryClient();
   // 仓库既有 worker 更新单一入口：统一失效集合（workers / worker-detail /
   // cluster-status）+ toast + 通知，不再自建 useMutation。
@@ -50,7 +37,8 @@ export function WorkerSkillAssign({
   // 直接渲染 [...checked].length 会把「未保存的当前勾选集」当已保存数。
   const [savedCount, setSavedCount] = useState<number | null>(null);
   const [restartNote, setRestartNote] = useState<string | null>(null);
-  const [restarting, setRestarting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // 勾选基线 = CR spec.skills。React 官方「reset state to respond to props
   // changes」模式：渲染期间按 name 重置（换 Worker / 重开详情时生效；保存
@@ -81,46 +69,67 @@ export function WorkerSkillAssign({
     return false;
   }, [checked, baseSkills, inited, worker.name]);
 
-  const saving = updateWorker.isPending || restarting;
+  const missingFiles = new Set(distributedSkills === undefined ? [] : catalog.skills
+    .filter((skill) => checked.has(skill.name) && !distributedSkills.includes(skill.name))
+    .map((skill) => skill.name));
+
+  const hotReload = worker.skillHotReload === true;
 
   const handleSave = async () => {
     const skills = [...checked];
+    const selectedCatalogSkills = catalog.skills.filter((skill) => checked.has(skill.name));
+    const filesQueryKey = ['agentteams-worker-skills', worker.name];
+    setSaving(true);
+    setSaveError(null);
     setSavedCount(null);
     setRestartNote(null);
     try {
-      // PUT /workers skills 非 nil = 全表替换（controller 语义）
-      await updateWorker.mutateAsync({ name: worker.name, data: { skills } });
-    } catch {
-      // 失败 toast 已由 useUpdateWorker.onSuccess 之外的 onError 统一给出
-      return;
-    }
-    // spec.skills 变更不触发 controller 重建容器（qwenpaw spec hash 不含
-    // skills），必须显式 restart 才能让运行中的 Worker 加载新技能集合。
-    // restart 失败 = 软失败：spec 已持久化，下次重启/重建即生效
-    // （同 useUploadWorkerSkill 的软失败处理）。
-    setRestarting(true);
-    let note: string | null = null;
-    try {
-      const reload = await agentteamsApi.restartWorker(worker.name);
-      if (reload?.success === false) note = reload?.note || 'Worker 重启未确认';
+      if (selectedCatalogSkills.length > 0) {
+        const installed = await agentteamsApi.listWorkerSkills(worker.name, worker.runtime);
+        const toDistribute = selectedCatalogSkills.filter((skill) => !installed.skills.includes(skill.name));
+        for (const skill of toDistribute) {
+          const file = await (skill.source === 'nacos'
+            ? agentteamsApi.downloadNacosSkill(skill.name)
+            : agentteamsApi.downloadSkill(skill.name));
+          const uploaded = await agentteamsApi.uploadWorkerSkill(worker.name, file, worker.runtime, { restart: false });
+          if (!uploaded.success || uploaded.skillName !== skill.name) {
+            throw new Error(`未能分发技能 ${skill.name}`);
+          }
+        }
+        qc.setQueriesData<string[]>(
+          { queryKey: filesQueryKey },
+          [...new Set([...installed.skills, ...toDistribute.map((skill) => skill.name)])],
+        );
+        if (!dirty && toDistribute.length === 0) return;
+      }
+      const latest = await agentteamsApi.getWorker(worker.name);
+      if (dirty) await updateWorker.mutateAsync({ name: worker.name, data: { skills } });
+
+      let note: string | null = null;
+      if (latest.skillHotReload !== true) {
+        try {
+          const reload = await agentteamsApi.restartWorker(worker.name);
+          if (reload?.success === false) note = reload?.note || 'Worker 重启未确认';
+        } catch (err) {
+          note = err instanceof Error ? err.message : 'Worker 重启失败';
+        }
+      }
+      setSavedBase(skills);
+      setSavedCount(skills.length);
+      setRestartNote(note);
+      onSaved?.();
     } catch (err) {
-      note = err instanceof Error ? err.message : 'Worker 重启失败';
+      setSaveError(err instanceof Error ? err.message : '保存分配失败');
     } finally {
-      setRestarting(false);
+      setSaving(false);
+      void qc.invalidateQueries({ queryKey: filesQueryKey });
     }
-    // 基线切到刚提交的集合 → dirty 归零，「已保存」徽章在继续改选时
-    // 随 setSavedCount(null) 消失
-    setSavedBase(skills);
-    setSavedCount(skills.length);
-    setRestartNote(note);
-    // chips（磁盘已分发文件）同步失效——useUpdateWorker 的失效集合不含此查询
-    qc.invalidateQueries({ queryKey: ['agentteams-worker-skills', worker.name] });
-    onSaved?.();
   };
 
   const clearSavedBadge = () => {
     setSavedCount(null);
     setRestartNote(null);
+    setSaveError(null);
   };
 
   const toggle = (name: string) => {
@@ -143,10 +152,7 @@ export function WorkerSkillAssign({
       <div className="pt-2">
         <p className="text-muted-foreground mb-1">技能分配</p>
         <p className="text-xs text-muted-foreground">
-          技能目录为空——先在「资源中心 → 技能」上传技能包，或直接在上方上传。
-        </p>
-        <p className="text-xs text-muted-foreground">
-          此处改动不影响上方「已分发技能（磁盘文件）」列表。
+          技能目录为空。请先到资产中心上传技能包。
         </p>
       </div>
     );
@@ -155,12 +161,13 @@ export function WorkerSkillAssign({
   return (
     <div className="pt-2">
       <div className="flex items-center justify-between mb-1">
-        <p className="text-muted-foreground">技能分配（保存 = 以本页为准全量覆盖）</p>
+        <p className="text-muted-foreground">技能分配</p>
         <div className="flex gap-1">
           <Button
             variant="ghost"
             size="sm"
             className="h-6 px-2 text-xs"
+            disabled={saving}
             onClick={() => { setChecked(new Set(allNames)); clearSavedBadge(); }}
           >
             全选
@@ -169,6 +176,7 @@ export function WorkerSkillAssign({
             variant="ghost"
             size="sm"
             className="h-6 px-2 text-xs"
+            disabled={saving}
             onClick={() => { setChecked(new Set()); clearSavedBadge(); }}
           >
             清空
@@ -176,9 +184,9 @@ export function WorkerSkillAssign({
         </div>
       </div>
       <p className="text-xs text-muted-foreground mb-2">
-        勾选要分配给该 Worker 的技能；取消勾选即移除。保存将按勾选全集覆盖
-        spec.skills 并重启 Worker——期间由其他入口（上传/分发）写入的技能会被覆盖。
-        此处改动不影响上方「已分发技能（磁盘文件）」列表。
+        {hotReload
+          ? '保存会分发缺失的技能文件，并自动同步当前分配。'
+          : '保存会分发缺失的技能文件，按当前勾选更新分配并重启 Worker。'}
         {strays.length > 0 && (
           <span className="text-amber-600 dark:text-amber-400">
             有 {strays.length} 个已分配技能不在目录中，保存前请确认是否保留。
@@ -193,11 +201,13 @@ export function WorkerSkillAssign({
           >
             <input
               type="checkbox"
+              disabled={saving}
               className="accent-primary"
               checked={checked.has(s.name)}
               onChange={() => toggle(s.name)}
             />
             <span className="font-mono">{s.name}</span>
+            {missingFiles.has(s.name) && <span className="text-amber-600 dark:text-amber-400">未分发</span>}
             {s.source === 'nacos' && (
               <Badge variant="secondary" className="text-xs px-1 h-4">
                 nacos
@@ -217,6 +227,7 @@ export function WorkerSkillAssign({
           >
             <input
               type="checkbox"
+              disabled={saving}
               className="accent-amber-500"
               checked={checked.has(s)}
               onChange={() => toggle(s)}
@@ -228,10 +239,11 @@ export function WorkerSkillAssign({
           </label>
         ))}
       </div>
+      {saveError && <p role="alert" className="mt-2 text-xs text-destructive">{saveError}</p>}
       <div className="flex items-center gap-2 mt-2">
         <Button
           size="sm"
-          disabled={!dirty || saving}
+          disabled={saving || (!dirty && missingFiles.size === 0)}
           onClick={handleSave}
         >
           {saving ? (

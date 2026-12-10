@@ -91,8 +91,10 @@ export function useUploadWorkerSkill() {
       //    concurrent dashboard sessions safe.
       let specUpdated = false;
       let specError: string | undefined;
+      let hotReload = false;
       try {
         const latest = await agentteamsApi.getWorker(workerName);
+        hotReload = latest.skillHotReload === true;
         const currentSkills = Array.isArray(latest.skills) ? latest.skills : [];
         if (!currentSkills.includes(upload.skillName)) {
           await agentteamsApi.updateWorker(workerName, {
@@ -108,7 +110,7 @@ export function useUploadWorkerSkill() {
       //    the controller to reload the worker. A failed reload is a soft
       //    failure — files and spec are already consistent and the next
       //    reconcile tick will pick the skill up.
-      const shouldReload = options?.reloadAfterSpec !== false;
+      const shouldReload = !hotReload && options?.reloadAfterSpec !== false;
       let reloadOk = true;
       let reloadError: string | undefined;
       if (specUpdated && shouldReload) {
