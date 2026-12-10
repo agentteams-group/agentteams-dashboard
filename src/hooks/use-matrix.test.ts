@@ -36,6 +36,40 @@ it('keeps assistant background control out of the conversation while retaining r
 });
 
 describe('formatMatrixEvents', () => {
+  it('recovers missing tool durations from matching start and completion events', () => {
+    const run = (status: string, toolId: string, startedAt: number, finishedAt?: number) => ({
+      'org.agentteams.run': { version: '1', run_id: 'run', blocks: [{
+        type: 'tool_call', tool_name: 'execute_command', tool_call_id: toolId,
+        status, started_at: startedAt, finished_at: finishedAt,
+      }] },
+    });
+    const events = [
+      message('tool-1', 'running', 100, run('running', 'call-1', 96)),
+      message('tool-2', 'running', 200, run('running', 'call-2', 196)),
+      message('tool-3', 'running', 300, run('running', 'call-3', 296)),
+      message('tool-1-end', 'done', 105, {
+        'm.relates_to': { rel_type: 'm.replace', event_id: 'tool-1' },
+        'm.new_content': run('succeeded', 'call-1', 96, 96),
+      }),
+      message('tool-2-end', 'done', 207, {
+        'm.relates_to': { rel_type: 'm.replace', event_id: 'tool-2' },
+        'm.new_content': run('succeeded', 'call-2', 196, 199),
+      }),
+      message('tool-3-end', 'done', 309, {
+        'm.relates_to': { rel_type: 'm.replace', event_id: 'tool-3' },
+        'm.new_content': run('failed', 'another-call', 296),
+      }),
+    ];
+
+    const [recovered, measured, unmatched] = formatMatrixEvents(events.reverse(), '@human:example.test');
+    expect(recovered.agentBlocks?.[0].payload).toMatchObject({
+      started_at: 100, finished_at: 105, timing_estimated: true,
+    });
+    expect(measured.agentBlocks?.[0].payload).toMatchObject({ started_at: 196, finished_at: 199 });
+    expect(measured.agentBlocks?.[0].payload).not.toHaveProperty('timing_estimated');
+    expect(unmatched.agentBlocks?.[0].payload).not.toHaveProperty('finished_at');
+  });
+
   it('sorts an agent revision at the edit time so the final answer follows later messages', () => {
     const events = [
       message('root', '处理中...', 100),

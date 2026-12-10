@@ -53,6 +53,7 @@ export interface RuntimeToolCallBlock {
     tool_call_id?: string;
     started_at?: number;
     finished_at?: number;
+    timing_estimated?: boolean;
   };
 }
 
@@ -207,6 +208,7 @@ export function normalizeToolCallPayload(raw: unknown): RuntimeToolCallBlock | u
   }
   if (typeof source.started_at === 'number') payload.started_at = source.started_at;
   if (typeof source.finished_at === 'number') payload.finished_at = source.finished_at;
+  if (source.timing_estimated === true) payload.timing_estimated = true;
   if ('result' in source) payload.result = source.result;
   return { type: 'tool_call', payload };
 }
