@@ -660,13 +660,16 @@ export function mergeTimelineEvents(
   currentUserId: string
 ): void {
   for (const event of events) {
-    if (!groupReadReceiptTarget(event) && !formatMatrixEvent(event, currentUserId)) continue;
+    const formatted = formatMatrixEvent(event, currentUserId);
+    if (!groupReadReceiptTarget(event) && !formatted) continue;
 
     const relation = event.content['m.relates_to'] as {
       rel_type?: string;
       event_id?: string;
     } | undefined;
     const rootId = relation?.rel_type === 'm.replace' ? relation.event_id : undefined;
+    // Tool completion edits may need the original start event for timing.
+    const keepRoot = formatted?.agentBlocks?.some((block) => block.type === 'tool_call');
 
     // Update the cache with the latest version of this message
     const cacheKey = ['matrix-messages', roomId];
@@ -680,7 +683,7 @@ export function mergeTimelineEvents(
     const updatedPages = existing.pages.map((page) => {
       const existingEventIds = new Set(page.chunk.map((e) => e.event_id));
       if (existingEventIds.has(event.event_id) || (rootId && existingEventIds.has(rootId))) {
-        return { ...page, chunk: [...page.chunk.filter((e) => e.event_id !== event.event_id && e.event_id !== rootId), event] };
+        return { ...page, chunk: [...page.chunk.filter((e) => e.event_id !== event.event_id && (keepRoot || e.event_id !== rootId)), event] };
       }
       return page;
     });
@@ -923,6 +926,43 @@ function isMatrixStreaming(content: MatrixEvent['content']): boolean {
     || status === 'in_progress';
 }
 
+function recoverToolTiming(previous: DisplayMessage, revision: DisplayMessage): DisplayMessage {
+  const content = revision.rawContent;
+  const run = content?.['org.agentteams.run'] as { blocks?: Record<string, unknown>[] } | undefined;
+  if (!Array.isArray(run?.blocks) || !previous.agentBlocks || previous.sender !== revision.sender
+    || previous.runId !== revision.runId || revision.timestamp <= previous.timestamp) return revision;
+
+  let recovered = false;
+  const blocks = run.blocks.map((block) => {
+    if (block?.type !== 'tool_call' || !block.tool_call_id
+      || (block.status !== 'succeeded' && block.status !== 'failed')) return block;
+    const start = block.started_at;
+    const end = block.finished_at;
+    if (typeof start === 'number' && typeof end === 'number' && end > start) return block;
+
+    const prior = previous.agentBlocks?.find((entry) =>
+      entry.type === 'tool_call' && entry.payload?.tool_call_id === block.tool_call_id)?.payload;
+    if (!prior) return block;
+    const priorStart = prior.started_at;
+    const priorEnd = prior.finished_at;
+    if (typeof priorStart === 'number' && typeof priorEnd === 'number' && priorEnd > priorStart) {
+      recovered = true;
+      return { ...block, started_at: priorStart, finished_at: priorEnd, timing_estimated: prior.timing_estimated };
+    }
+    if (prior.status !== 'running' && prior.status !== 'pending') return block;
+    recovered = true;
+    return { ...block, started_at: previous.timestamp, finished_at: revision.timestamp, timing_estimated: true };
+  });
+  if (!recovered) return revision;
+
+  const timedRun = { ...run, blocks };
+  return {
+    ...revision,
+    rawContent: { ...content, 'org.agentteams.run': timedRun },
+    agentBlocks: parseAgentRunBlocks(timedRun, revision.isStreaming),
+  };
+}
+
 /** Agent run status badge value, e.g. `streaming`, `in_progress`, `success`, `failed`. */
 export function isMatrixAgentStatus(content: MatrixEvent['content']): string | undefined {
   const status = content['org.agentteams.status'] ?? content.status;
@@ -1067,10 +1107,11 @@ export function formatMatrixEvents(
         // m.fully_read must point at the edit, otherwise the server still
         // considers the replacement unread.
         const editIds = [...(root.sourceEventIds ?? [root.eventId ?? rootId]), event.event_id];
+        const revision = recoverToolTiming(root, formatted);
         messages.set(rootId, {
-          ...formatted,
+          ...revision,
           id: rootId,
-          rawContent: { ...formatted.rawContent, [READ_AUDIENCE_KEY]: root.rawContent?.[READ_AUDIENCE_KEY] },
+          rawContent: { ...revision.rawContent, [READ_AUDIENCE_KEY]: root.rawContent?.[READ_AUDIENCE_KEY] },
           eventId: rootId,
           replyToEventId: root.replyToEventId,
           canonicalEventId: rootId,
