@@ -81,7 +81,9 @@ function stepElapsedLabel(tool: ToolCallPayload | null, running: boolean, now: n
   const end = tool?.finished_at ?? (running ? now : undefined);
   if (typeof end !== 'number' || !Number.isFinite(end) || end < start) return null;
   const elapsed = end - start;
-  const label = elapsed < 1_000 ? `${Math.round(elapsed)} 毫秒` : formatElapsedDuration(elapsed);
+  const label = elapsed < 100
+    ? (elapsed > 0 && elapsed < 1 ? '<1 毫秒' : `${Math.floor(elapsed)} 毫秒`)
+    : elapsed < 1_000 ? `${Math.round(elapsed / 100) / 10} 秒` : formatElapsedDuration(elapsed);
   return `${tool?.finished_at === undefined ? '已用时' : '耗时'} ${label}`;
 }
 
