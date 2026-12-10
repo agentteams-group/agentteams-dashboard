@@ -13,18 +13,18 @@ afterEach(() => {
 const thinking = (content: string): ParsedA2uiBlock[] => [{ type: 'thinking', content }];
 
 describe('live process preview', () => {
-  it('shows measured tool duration and marks event offsets separately', () => {
+  it('shows individual step durations without using the turn offset as a duration', () => {
     const startedAt = 1_700_000_000_000;
     const blocks: ParsedA2uiBlock[] = [
       { type: 'tool_call', processTimestamp: startedAt + 4_000, payload: { tool_name: 'read_file', status: 'succeeded', started_at: startedAt + 3_600, finished_at: startedAt + 4_000 } },
       { type: 'tool_call', processTimestamp: startedAt + 7_000, payload: { tool_name: 'write_file', status: 'succeeded' } },
       { type: 'tool_call', payload: { tool_name: 'apply_patch', status: 'succeeded', started_at: startedAt + 9_000, finished_at: startedAt + 8_000 } },
     ];
-    render(<RunProcessDisclosure blocks={blocks} active={false} startedAt={startedAt} />);
+    render(<RunProcessDisclosure blocks={blocks} active={false} />);
     fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
     const [measured, observed, unknown] = screen.getAllByRole('listitem');
     expect(measured).toHaveTextContent('耗时 0.4 秒');
-    expect(observed).toHaveTextContent('+7 秒');
+    expect(observed).not.toHaveTextContent(/耗时|\+/);
     expect(unknown).not.toHaveTextContent(/耗时|\+/);
   });
 
@@ -102,8 +102,12 @@ describe('live process preview', () => {
     const tool = (status: string): ParsedA2uiBlock => ({ type: 'tool_call', payload: { tool_call_id: 'read', tool_name: 'read_file', status } });
     const { rerender } = render(<RunProcessDisclosure blocks={[tool('running')]} active />);
     expect(screen.getByRole('listitem')).toHaveAttribute('data-step-state', 'running');
+    expect(screen.getByRole('img', { name: '进行中' }).firstChild).toHaveClass('text-emerald-600');
+    expect(screen.queryByText('进行中')).toBeNull();
     rerender(<RunProcessDisclosure blocks={[tool('succeeded'), ...thinking('核对读取结果')]} active />);
     expect(screen.getAllByRole('listitem').map(step => step.getAttribute('data-step-state'))).toEqual(['completed', 'running']);
+    expect(screen.getByRole('img', { name: '已完成' }).firstChild).toHaveClass('text-foreground');
+    expect(screen.queryByText('已完成')).toBeNull();
     rerender(<RunProcessDisclosure blocks={[tool('failed'), ...thinking('核对读取结果')]} active />);
     expect(screen.getAllByRole('listitem').map(step => step.getAttribute('data-step-state'))).toEqual(['failed', 'running']);
   });
@@ -111,7 +115,7 @@ describe('live process preview', () => {
   it('bounds live content and collapses when the turn finishes despite a stale tool status', () => {
     const blocks: ParsedA2uiBlock[] = [{ type: 'tool_call', payload: { tool_name: 'execute_shell_command', status: 'running' } }];
     const { rerender } = render(<RunProcessDisclosure blocks={blocks} active />);
-    expect(screen.getByTestId('run-process-preview')).toHaveClass('max-h-60', 'overflow-y-auto');
+    expect(screen.getByTestId('run-process-preview')).toHaveClass('max-h-32', 'overflow-y-auto');
     rerender(<RunProcessDisclosure blocks={blocks} active={false} />);
     expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'closed');
     expect(screen.queryByText('正在处理')).not.toBeInTheDocument();
@@ -141,8 +145,9 @@ describe('live process preview', () => {
     fireEvent.scroll(preview);
     rerender(<RunProcessDisclosure blocks={thinking('第三步')} active />);
     expect(preview.scrollTop).toBe(100);
-    preview.scrollTop = 360;
-    fireEvent.scroll(preview);
+    fireEvent.click(screen.getByRole('button', { name: '跳到最新步骤' }));
+    expect(preview.scrollTop).toBe(600);
+    expect(screen.queryByRole('button', { name: '跳到最新步骤' })).toBeNull();
     Object.defineProperty(preview, 'scrollHeight', { value: 800 });
     rerender(<RunProcessDisclosure blocks={thinking('第四步')} active />);
     expect(preview.scrollTop).toBe(800);

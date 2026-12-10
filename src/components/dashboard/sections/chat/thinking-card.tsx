@@ -36,18 +36,18 @@ export function ThinkingCard({
   const visibleContent = useProgressiveChatText(content, animate);
 
   if (embedded) {
-    const expanded = userOpen ?? (animate || isStreaming === true);
+    const expanded = userOpen === true;
     return (
-      <div className="px-1 py-0.5">
+      <div className="min-w-0">
         <button type="button" onClick={() => setUserOpen(!expanded)} aria-expanded={expanded}
-          className="flex w-full items-center justify-between gap-2 rounded px-0.5 text-left text-xs font-medium text-foreground hover:bg-muted/50">
-          <span className="truncate">{resolvedTitle}</span>
-          {expanded ? <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />}
+          aria-label={resolvedTitle}
+          className="flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded px-1 text-left text-xs text-muted-foreground hover:bg-muted/50">
+          <span className="min-w-0 truncate" data-chat-revealing={visibleContent !== content || undefined}>
+            {expanded ? content : visibleContent || (isStreaming && !content ? '正在思考…' : '')}
+          </span>
+          {expanded ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" /> : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}
         </button>
-        <p className={`mt-0.5 whitespace-pre-wrap break-words text-xs leading-5 text-muted-foreground ${expanded ? '' : 'line-clamp-2'}`}
-          data-chat-revealing={visibleContent !== content || undefined}>
-          {visibleContent || (isStreaming && !content ? '正在思考...' : '')}
-        </p>
+        {expanded && <p className="px-1 whitespace-pre-wrap break-words text-xs leading-5 text-muted-foreground">{content}</p>}
         {expanded && eventId && (
           <div className="mt-2">
             <EventDebugInfo eventId={eventId} revisionCount={revisionCount} />

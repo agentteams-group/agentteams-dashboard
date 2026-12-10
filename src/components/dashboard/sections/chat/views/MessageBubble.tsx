@@ -656,7 +656,6 @@ export function MessageBubble({
                         blocks={processRun}
                         isStreaming={!!message.isStreaming}
                         active={message.turnState ? message.turnState === 'pending' || message.turnState === 'running' : undefined}
-                        startedAt={message.turnTiming?.startedAt}
                         runtime={message.runtime ?? null}
                         eventId={message.eventId}
                         revisionCount={message.revisionCount}
