@@ -47,7 +47,7 @@ export function TeamRoomList({ rooms, selectedRoomId, onSelectRoom, isLoading, a
               {members.length > 0 && <span className="flex shrink-0 items-center gap-1" aria-hidden="true">
                 <span className="flex -space-x-1">
                   {members.slice(0, 3).map(({ kind, name }) => (
-                    <AccountAvatar key={`${kind}:${name}`} kind={kind} name={name} className="size-4 ring-1 ring-background" fallbackClassName="text-[8px]" />
+                    <AccountAvatar key={`${kind}:${name}`} kind={kind} name={name} className="size-4 ring-1 ring-background" />
                   ))}
                 </span>
                 {members.length > 3 && <span className="text-xs text-muted-foreground">…</span>}

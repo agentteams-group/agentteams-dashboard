@@ -473,14 +473,16 @@ describe('separate assistants and my teams with mixed roles', () => {
     expect(useHitlInboxStore.getState().pendingChatRoomId).toBe('!group-a:test');
   });
 
-  it('shows every joined team, identifies each role, and opens ordinary member groups', async () => {
+  it('shows every joined team with a bounded roster and opens ordinary member groups', async () => {
     renderWithQueryClient('teams');
     const sidebar = within(screen.getByRole('navigation', { name: '左侧导航' }));
     expect(sidebar.getAllByRole('button', { name: /Team [A-D]/ })).toHaveLength(4);
     const selected = sidebar.getByRole('button', { name: /Team A/ });
     expect(selected).toHaveAttribute('aria-pressed', 'true');
     expect(within(selected).getByTitle('lead-a')).toHaveClass('size-4');
-    for (const name of ['reviewer-a', 'builder-a', 'tester-a']) expect(within(selected).queryByTitle(name)).toBeNull();
+    for (const name of ['reviewer-a', 'builder-a']) expect(within(selected).getByTitle(name)).toHaveClass('size-4');
+    expect(within(selected).queryByTitle('tester-a')).toBeNull();
+    expect(within(selected).getByText('…')).toBeVisible();
     fireEvent.click(sidebar.getByRole('button', { name: /Team C/ }));
     await waitFor(() => expect(screen.getByTestId('chat-panel-stub')).toHaveTextContent('!group-c:test'));
     expect(sidebar.getByRole('button', { name: /Team C/ })).toHaveAttribute('aria-pressed', 'true');
