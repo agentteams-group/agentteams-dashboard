@@ -380,6 +380,27 @@ describe('useGlobalMatrixSync', () => {
     unmount();
   });
 
+  it('waits 50 ms after success and backs off after a failed sync', async () => {
+    const sync = vi.mocked(matrixApi.sync);
+    sync.mockResolvedValueOnce(syncWith({}))
+      .mockRejectedValueOnce(new Error('disconnected'))
+      .mockResolvedValueOnce(syncWith({}));
+    const { unmount } = renderHook(() => useGlobalMatrixSync(), {
+      wrapper: wrapWithQueryClient(getQueryClientMock()),
+    });
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(549); });
+    expect(sync).toHaveBeenCalledTimes(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(sync).toHaveBeenCalledTimes(2);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1999); });
+    expect(sync).toHaveBeenCalledTimes(2);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(sync).toHaveBeenCalledTimes(3);
+
+    unmount();
+  });
+
   it('keeps using the same sync token across polls (no reset on room switch)', async () => {
     (matrixApi.sync as ReturnType<typeof vi.fn>).mockResolvedValue(
       syncWith({
