@@ -32,13 +32,13 @@ describe('live process preview', () => {
     vi.useFakeTimers();
     const now = Date.now();
     const blocks: ParsedA2uiBlock[] = [
-      { type: 'tool_call', payload: { tool_name: 'bash', status: 'succeeded', started_at: now - 99, finished_at: now } },
+      { type: 'tool_call', payload: { tool_name: 'bash', status: 'succeeded', started_at: now - 99, finished_at: now, timing_estimated: true } },
       { type: 'tool_call', payload: { tool_name: 'bash', status: 'succeeded', started_at: now - 100, finished_at: now } },
       { type: 'tool_call', payload: { tool_name: 'bash', status: 'running', started_at: now - 99 } },
       { type: 'tool_call', payload: { tool_name: 'bash', status: 'running', started_at: now - 100 } },
     ];
     render(<RunProcessDisclosure blocks={blocks} active />);
-    expect(screen.getByText('耗时 99 毫秒')).toBeVisible();
+    expect(screen.getByText('耗时 99 毫秒')).toHaveAttribute('title', '按开始和结束事件估算');
     expect(screen.getByText('耗时 0.1 秒')).toBeVisible();
     expect(screen.getByText('已用时 99 毫秒')).toBeVisible();
     expect(screen.getByText('已用时 0.1 秒')).toBeVisible();

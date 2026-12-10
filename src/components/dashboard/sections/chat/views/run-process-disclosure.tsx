@@ -79,10 +79,10 @@ function stepElapsedLabel(tool: ToolCallPayload | null, running: boolean, now: n
   const start = tool?.started_at;
   if (typeof start !== 'number' || !Number.isFinite(start)) return null;
   const end = tool?.finished_at ?? (running ? now : undefined);
-  if (typeof end !== 'number' || !Number.isFinite(end) || end < start) return null;
+  if (typeof end !== 'number' || !Number.isFinite(end) || end <= start) return null;
   const elapsed = end - start;
   const label = elapsed < 100
-    ? (elapsed > 0 && elapsed < 1 ? '<1 毫秒' : `${Math.floor(elapsed)} 毫秒`)
+    ? (elapsed < 1 ? '<1 毫秒' : `${Math.floor(elapsed)} 毫秒`)
     : elapsed < 1_000 ? `${Math.round(elapsed / 100) / 10} 秒` : formatElapsedDuration(elapsed);
   return `${tool?.finished_at === undefined ? '已用时' : '耗时'} ${label}`;
 }
@@ -220,6 +220,9 @@ export function RunProcessDisclosure({
               ? block.processTimestamp - startedAt : null;
             const eventTime = offset !== null && Number.isFinite(offset) && offset >= 0
               ? `+${formatElapsedDuration(offset)}` : null;
+            const timeTitle = elapsed
+              ? (tool?.timing_estimated ? '按开始和结束事件估算' : undefined)
+              : '事件发生时间（相对本轮开始）';
             const payload = active === false && tool
               ? {
                   ...tool,
@@ -279,7 +282,7 @@ export function RunProcessDisclosure({
                   <StatusIcon className={`size-[15px] ${statusColor}`} aria-hidden="true" />
                 </span>
                 {(elapsed || eventTime) && (
-                  <span className="mt-1 shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums" title={elapsed ? undefined : '事件发生时间（相对本轮开始）'}>
+                  <span className="mt-1 shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums" title={timeTitle}>
                     {elapsed ?? eventTime}
                   </span>
                 )}
