@@ -760,8 +760,10 @@ export function ChatRoom({
   }, [pendingFocus, pendingReminder, messagesReady, hasOlderMessages, fetchingOlderMessages, fetchOlderMessages, allEvents, userId, roomId, homeserver, accessToken, handleAutoScrollChange, setContextPanel]);
 
   const handleReply = useCallback((message: DisplayMessage) => {
-    if (message.status || !message.eventId?.startsWith('$')) return;
-    setReplyTo(message);
+    if (message.status) return;
+    const eventId = [message.eventId, message.id, ...(message.sourceEventIds ?? [])]
+      .find(id => id?.startsWith('$'));
+    if (eventId) setReplyTo({ ...message, eventId });
   }, []);
 
   const { copy: copyToClipboard } = useCopyToClipboard({ resetMs: 1600 });
