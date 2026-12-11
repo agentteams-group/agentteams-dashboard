@@ -183,7 +183,7 @@ export function WorkerDetailPanel({
     if (!view?.roomID) return;
     let alive = true;
     fetch(
-      `/api/agentteams/workers/${encodeURIComponent(workerName)}/loops/status?session_id=${encodeURIComponent(`matrix:${view.roomID}`)}`,
+      apiUrl(`/api/agentteams/workers/${encodeURIComponent(workerName)}/loops/status?session_id=${encodeURIComponent(`matrix:${view.roomID}`)}`),
       { cache: 'no-store' },
     )
       .then(async (res) => {

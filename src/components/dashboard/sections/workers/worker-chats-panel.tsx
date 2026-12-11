@@ -10,6 +10,7 @@
 //   · status 端点仅 QwenPaw ≥2.2.1：旧 runtime 404 → 隐藏状态灯（版本无关门）
 //   · 只读：无发送/编辑面（上游端点只读，本层不造写路径）
 
+import { apiUrl } from '@/lib/api-base';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, ChevronDown, ChevronRight, Loader2, MessageSquare, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -218,7 +219,7 @@ export function WorkerChatsPanel({
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(base, { cache: 'no-store' });
+      const res = await fetch(apiUrl(base), { cache: 'no-store' });
       // 404: unknown worker / L2 boundary / older Controller without #1295.
       // 403: known worker but the caller lacks read access (Controller
       //      RBAC returns 403 for workers outside the L2 user's scope).
@@ -265,7 +266,7 @@ export function WorkerChatsPanel({
   const loadStatus = useCallback(
     async (chatId: string) => {
       try {
-        const res = await fetch(`${base}/${encodeURIComponent(chatId)}/status`, {
+        const res = await fetch(apiUrl(`${base}/${encodeURIComponent(chatId)}/status`), {
           cache: 'no-store',
         });
         // 旧 runtime（<2.2.1）无 /status → 404 = 隐藏状态灯（版本无关门）
@@ -291,7 +292,7 @@ export function WorkerChatsPanel({
       setChatStatus('');
       void loadStatus(chatId);
       try {
-        const res = await fetch(`${base}/${encodeURIComponent(chatId)}`, { cache: 'no-store' });
+        const res = await fetch(apiUrl(`${base}/${encodeURIComponent(chatId)}`), { cache: 'no-store' });
         if (!res.ok) {
           let detail = `HTTP ${res.status}`;
           try {

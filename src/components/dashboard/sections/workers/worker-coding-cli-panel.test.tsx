@@ -72,7 +72,7 @@ describe('B7 WorkerCodingCliPanel（#1360 消费）', () => {
     expect(screen.getByText('0.25.0')).toBeInTheDocument();
     expect(screen.getByText('1.2.3')).toBeInTheDocument();
     expect(screen.getByText('未安装')).toBeInTheDocument();
-    expect(calls[0].url).toBe('/api/agentteams/workers/w1/coding-cli');
+    expect(calls[0].url).toBe('/api/agentteams/workers/w1/coding-cli/');
   });
 
   it('Controller 嵌套 auth.configured → 显示 Qoder PAT 已配置', async () => {
@@ -153,7 +153,7 @@ describe('B7 WorkerCodingCliPanel（#1360 消费）', () => {
     expect(await screen.findByText('Qoder 任务完成', {}, { timeout: 4000 })).toBeInTheDocument();
     expect(await screen.findByText('1.1.71')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '编辑 Qoder 配置' })).toBeEnabled();
-    expect(calls.filter((c) => c.url.endsWith('/install/qoder-install'))).toHaveLength(2);
+    expect(calls.filter((c) => c.url.endsWith('/install/qoder-install/'))).toHaveLength(2);
   });
 
   it('Controller state failed → 显示 stderr_tail 并允许重试', async () => {
@@ -216,11 +216,11 @@ describe('B7 WorkerCodingCliPanel（#1360 消费）', () => {
     render(<WorkerCodingCliPanel workerName="w1" />);
     fireEvent.click(await screen.findByRole('button', { name: '安装 Qwen Code' }));
     expect(await screen.findByText(/任务完成/)).toBeInTheDocument();
-    expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/qwen-code/install'))).toBe(
+    expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/qwen-code/install/'))).toBe(
       true,
     );
-    expect(calls.some((c) => c.url.endsWith('/qwen-code/install/t1'))).toBe(true);
-    expect(calls.filter((c) => c.method === 'GET' && c.url.endsWith('/coding-cli')).length).toBeGreaterThanOrEqual(
+    expect(calls.some((c) => c.url.endsWith('/qwen-code/install/t1/'))).toBe(true);
+    expect(calls.filter((c) => c.method === 'GET' && c.url.endsWith('/coding-cli/')).length).toBeGreaterThanOrEqual(
       2,
     );
   });
@@ -412,7 +412,7 @@ describe('B7 WorkerCodingCliPanel（#1360 消费）', () => {
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);
     fireEvent.click(await screen.findByRole('button', { name: '确认卸载' }));
     expect(await screen.findByText(/任务完成/)).toBeInTheDocument();
-    expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/qwen-code/install'))).toBe(
+    expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/qwen-code/install/'))).toBe(
       true,
     );
   });
@@ -463,7 +463,7 @@ describe('B7 WorkerCodingCliPanel（#1360 消费）', () => {
         const method = (init?.method ?? 'GET').toUpperCase();
         const body = typeof init?.body === 'string' ? init.body : undefined;
         calls.push({ url, method, body });
-        if (url.endsWith('/coding-cli')) {
+        if (url.endsWith('/coding-cli/')) {
           return { ok: true, status: 200, json: async () => both } as Response;
         }
         if (url.includes('qwen-code/settings')) {

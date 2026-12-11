@@ -1,5 +1,6 @@
 'use client';
 
+import { apiUrl } from '@/lib/api-base';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -51,8 +52,8 @@ export function WorkerCheckpointsCard({ workerName }: { workerName: string }) {
     const base = `/api/agentteams/workers/${encodeURIComponent(workerName)}/checkpoints`;
     try {
       const [statusRes, graphRes] = await Promise.all([
-        fetch(`${base}/status`, { cache: 'no-store' }),
-        fetch(`${base}/graph?limit=20`, { cache: 'no-store' }),
+        fetch(apiUrl(`${base}/status`), { cache: 'no-store' }),
+        fetch(apiUrl(`${base}/graph?limit=20`), { cache: 'no-store' }),
       ]);
       if ([statusRes.status, graphRes.status].some((s) => s === 403 || s === 404 || s === 405)) {
         setState({ kind: 'unsupported' });

@@ -6,6 +6,7 @@
 //   · 502 容器不可达 / 503 非 embedded → 错误横幅
 //   · 403 写拒绝 → 整面板只读
 
+import { apiUrl } from '@/lib/api-base';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Check, Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -248,7 +249,7 @@ export function WorkerCodingCliPanel({
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(base, { cache: 'no-store' });
+      const res = await fetch(apiUrl(base), { cache: 'no-store' });
       if (cancelledRef.current) return;
       if (res.status === 404) {
         setState('unavailable');
@@ -285,7 +286,7 @@ export function WorkerCodingCliPanel({
       setSecrets({});
       setJsonPatch('');
       try {
-        const res = await fetch(`${base}/${encodeURIComponent(cli)}/settings`, { cache: 'no-store' });
+        const res = await fetch(apiUrl(`${base}/${encodeURIComponent(cli)}/settings`), { cache: 'no-store' });
         if (cancelledRef.current || reqId !== settingsReqRef.current) return;
         if (res.status === 404) {
           setState('unavailable');
@@ -370,7 +371,7 @@ export function WorkerCodingCliPanel({
     setBusy(true);
     setMsg(null);
     try {
-      const res = await fetch(`${base}/${encodeURIComponent(selected)}/settings`, {
+      const res = await fetch(apiUrl(`${base}/${encodeURIComponent(selected)}/settings`), {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(diff),
@@ -398,8 +399,7 @@ export function WorkerCodingCliPanel({
       const tick = async (): Promise<'stop' | 'continue'> => {
         if (cancelledRef.current) return 'stop';
         try {
-          const res = await fetch(
-            `${base}/${encodeURIComponent(cli)}/install/${encodeURIComponent(taskId)}`,
+          const res = await fetch(apiUrl(`${base}/${encodeURIComponent(cli)}/install/${encodeURIComponent(taskId)}`),
             { cache: 'no-store' },
           );
           if (cancelledRef.current) return 'stop';
@@ -476,7 +476,7 @@ export function WorkerCodingCliPanel({
         const body: { action: 'install' | 'uninstall'; version?: string } = { action };
         const tag = versionTag.trim();
         if (action === 'install' && tag) body.version = tag;
-        const res = await fetch(`${base}/${encodeURIComponent(cli)}/install`, {
+        const res = await fetch(apiUrl(`${base}/${encodeURIComponent(cli)}/install`), {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(body),
@@ -525,7 +525,7 @@ export function WorkerCodingCliPanel({
       setBusy(true);
       setMsg(null);
       try {
-        const res = await fetch(`${base}/${encodeURIComponent(selected)}/settings`, {
+        const res = await fetch(apiUrl(`${base}/${encodeURIComponent(selected)}/settings`), {
           method: 'PUT',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(patch),

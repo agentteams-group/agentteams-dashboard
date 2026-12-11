@@ -10,6 +10,7 @@
 //   · PATCH 403（团队 Leader 只读 / L2 越权写）→ 整面板转只读
 //     （authorizer 是权威，前端锁定只是 UX）
 
+import { apiUrl } from '@/lib/api-base';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Check, Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -48,7 +49,7 @@ export function WorkerToolsPanel({
   const load = useCallback(async () => {
     // 初值即 'loading'；重试期间沿用旧错误横幅直到响应回来（同 B5 惯例）
     try {
-      const res = await fetch(listUrl, { cache: 'no-store' });
+      const res = await fetch(apiUrl(listUrl), { cache: 'no-store' });
       if (res.status === 404) {
         setState('unavailable');
         return;
@@ -91,7 +92,7 @@ export function WorkerToolsPanel({
       // 乐观更新 + 失败回滚
       setTools((prev) => prev.map((t) => (t.name === tool ? { ...t, [field]: value } : t)));
       try {
-        const res = await fetch(`${listUrl}/${encodeURIComponent(tool)}`, {
+        const res = await fetch(apiUrl(`${listUrl}/${encodeURIComponent(tool)}`), {
           method: 'PATCH',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ [field]: value }),
