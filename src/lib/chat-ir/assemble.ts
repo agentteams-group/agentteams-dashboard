@@ -245,8 +245,21 @@ function textOfBlocks(blocks: ParsedA2uiBlock[]): string {
     .trim();
 }
 
+function supplementOf(message: DisplayMessage) {
+  const run = message.rawContent?.['org.agentteams.run'] as {
+    supplement_event_id?: unknown;
+    supplement_ack?: unknown;
+  } | undefined;
+  if (typeof run?.supplement_event_id === 'string' && run.supplement_event_id.startsWith('$')) {
+    return { id: run.supplement_event_id, ack: run.supplement_ack === true };
+  }
+}
+
 function laneOf(message: DisplayMessage): string {
-  if (message.runId) return `run:${message.runId}`;
+  if (message.runId) {
+    const supplement = supplementOf(message);
+    return supplement ? `run:${message.runId}:supplement:${supplement.id}` : `run:${message.runId}`;
+  }
   if (message.detached) return `thread:${message.id}`;
   if (message.isThreadReply && message.threadId) return `thread:${message.threadId}`;
   return `thread:${message.canonicalEventId ?? message.eventId ?? message.id}`;
@@ -374,7 +387,7 @@ function isAnswerEntry(
   entry: Entry,
   detached: boolean,
 ): boolean {
-  if (!entry.text || entry.repr || entry.narration) return false;
+  if (!entry.text || entry.repr || entry.narration || supplementOf(entry.message)?.ack) return false;
   if (isExplicitAnswer(entry.message)) return true;
   if (detached) return true;
   if (profile === 'qwenpaw') {
@@ -436,7 +449,7 @@ function chooseAnswer(
   entries: Entry[],
   detached: boolean,
 ): Entry | null {
-  const withText = entries.filter((entry) => entry.text);
+  const withText = entries.filter((entry) => entry.text && !supplementOf(entry.message)?.ack);
   if (withText.length === 0) return null;
   if (detached) return withText[withText.length - 1];
 
@@ -446,7 +459,7 @@ function chooseAnswer(
   if (answerable.length === 0) {
     return withText.filter((entry) => !entry.narration).at(-1) ?? null;
   }
-  const root = entries.find((entry) => !entry.message.isThreadReply) ?? null;
+  const root = entries.find((entry) => !entry.message.isThreadReply && !supplementOf(entry.message)?.ack) ?? null;
   // A declared final body survives native root edits and runtime switches;
   // legacy profile rules are only a fallback when that declaration is absent.
   const declaredFinal = answerable.findLast(entry => isExplicitAnswer(entry.message));
@@ -613,9 +626,19 @@ export function assembleChatTimeline(
   // Workflow notifications can split a QwenPaw turn into several tiles.
   // A final root edit or persisted quoted reply closes its process tiles.
   const answeredQwenPawLanes = new Set<string>();
+  const latestSupplement = new Map<string, { id: string; timestamp: number }>();
   for (const placement of placements) {
     if (placement.kind !== 'turn') continue;
     const turn = placement.turn;
+    const message = turn.entries[0].message;
+    const supplement = supplementOf(message);
+    if (message.runId && supplement) {
+      const run = senderLaneKey(turn.sender, message.runId);
+      const timestamp = index.byId.get(supplement.id)?.ts ?? turn.startedAt;
+      if ((latestSupplement.get(run)?.timestamp ?? -Infinity) <= timestamp) {
+        latestSupplement.set(run, { id: supplement.id, timestamp });
+      }
+    }
     if (turn.profile === 'qwenpaw' && !turn.detached && turn.entries.some(entry =>
       (entry.message.isEdited || isPersistedQuotedReply(entry.message) || isStructuredRunAnswer(entry.message))
       && !entry.message.isStreaming && isAnswerEntry(turn.profile, entry, false)
@@ -627,8 +650,13 @@ export function assembleChatTimeline(
       projected.push(enrichStandalone(placement.message, index));
       continue;
     }
-    const lane = senderLaneKey(placement.turn.sender, placement.turn.key);
-    const turn = projectTurn(placement.turn, index, pauses, now, index.latestTopLevelEventId, answeredQwenPawLanes.has(lane));
+    const working = placement.turn;
+    const message = working.entries[0].message;
+    const lane = senderLaneKey(working.sender, working.key);
+    const latest = message.runId ? latestSupplement.get(senderLaneKey(working.sender, message.runId)) : undefined;
+    const superseded = latest !== undefined && latest.id !== supplementOf(message)?.id;
+    const turn = projectTurn(working, index, pauses, now, index.latestTopLevelEventId,
+      answeredQwenPawLanes.has(lane) || superseded, superseded);
     if (turn.message) projected.push(turn.message);
     if (turn.turn) turns.push(turn.turn);
   }
@@ -723,6 +751,7 @@ function projectTurn(
   now: number,
   latestTopLevelEventId: string | null,
   laneFinalized: boolean,
+  superseded: boolean,
 ): ProjectedTurn {
   const entries = open.entries;
   const answer = chooseAnswer(open.profile, entries, open.detached);
@@ -730,7 +759,10 @@ function projectTurn(
   const latestEnding = entries.flatMap(entry => entry.blocks).filter(isRunEnding).at(-1);
 
   const processBlocks: ParsedA2uiBlock[] = [];
+  const acknowledgement = entries.find(entry => supplementOf(entry.message)?.ack);
+  if (acknowledgement?.text) processBlocks.push({ type: 'text', text: acknowledgement.text });
   for (const entry of entries) {
+    if (entry === acknowledgement) continue;
     const processTimestamp = entry.blocks.length === 1 ? entry.message.timestamp : undefined;
     for (const block of entry.blocks) {
       // A recovered attempt supersedes the old ending, not its tool history.
@@ -761,7 +793,7 @@ function projectTurn(
   }
 
   const rootEntry =
-    entries.find((entry) => !entry.message.isThreadReply && !entry.message.detached)
+    acknowledgement ?? entries.find((entry) => !entry.message.isThreadReply && !entry.message.detached)
     ?? null;
   const rootMessage = (rootEntry ?? entries[0]).message;
   const detached = open.detached;
@@ -797,7 +829,7 @@ function projectTurn(
     const original = index.byId.get(message.canonicalEventId ?? message.eventId ?? message.id);
     return Math.min(earliest, original?.ts ?? message.timestamp);
   }, startedAt);
-  const endedAt = answer?.message.timestamp;
+  const endedAt = answer?.message.timestamp ?? (superseded ? lastEventAt : undefined);
   const hasTiming = !detached && Number.isFinite(observedStart) && observedStart > 0
     && !(rootMessage.revisionCount && !index.byId.has(canonicalEventId));
   const hasEndTime = state === 'finalized' && endedAt !== undefined && Number.isFinite(endedAt) && endedAt > observedStart;
@@ -823,7 +855,7 @@ function projectTurn(
     detached,
     content: answerText,
     formattedContent: undefined,
-    timestamp: answer?.message.timestamp ?? lastEventAt,
+    timestamp: superseded || supplementOf(rootMessage) ? observedStart : answer?.message.timestamp ?? lastEventAt,
     type: 'm.text',
     isStreaming: streaming,
     isEdited: lastEntry.message.isEdited ?? rootMessage.isEdited,
