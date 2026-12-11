@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, ChevronsDown, Circle, CircleAlert, CircleCheck, ListTree, Loader2, TriangleAlert } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight, ChevronsDown, Circle, CircleAlert, CircleCheck, Clock3, ListTree, Loader2, TriangleAlert } from 'lucide-react';
 import type { AttachmentPayload, ParsedA2uiBlock } from '@/lib/a2ui/parser';
 import { formatElapsedDuration } from '@/lib/assistant-task-notes';
 import { AttachmentCard } from '../attachment-card';
@@ -80,10 +80,9 @@ function stepElapsedLabel(tool: ToolCallPayload | null, running: boolean, now: n
   const end = tool?.finished_at ?? (running ? now : undefined);
   if (typeof end !== 'number' || !Number.isFinite(end) || end <= start) return null;
   const elapsed = end - start;
-  const label = elapsed < 100
-    ? (elapsed < 1 ? '<1 毫秒' : `${Math.floor(elapsed)} 毫秒`)
-    : elapsed < 1_000 ? `${Math.round(elapsed / 100) / 10} 秒` : formatElapsedDuration(elapsed);
-  return `${tool?.finished_at === undefined ? '已用时' : '耗时'} ${label}`;
+  if (elapsed < 100) return elapsed < 1 ? '<1毫秒' : `${Math.floor(elapsed)}毫秒`;
+  if (elapsed < 1_000) return `${Math.round(elapsed / 100) / 10}秒`;
+  return formatElapsedDuration(elapsed).replaceAll(' ', '');
 }
 
 function groupSteps(blocks: ParsedA2uiBlock[]) {
@@ -142,14 +141,14 @@ export function RunProcessDisclosure({
     return () => window.clearInterval(timer);
   }, [trackElapsed]);
 
-  useEffect(() => {
-    if (!open || !live) return;
+  useLayoutEffect(() => {
+    if (!open) return;
     const follow = () => {
       const preview = previewRef.current;
       if (preview && followLatest.current) preview.scrollTop = preview.scrollHeight;
     };
     follow();
-    if (!contentRef.current || typeof ResizeObserver === 'undefined') return;
+    if (!live || !contentRef.current || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(follow);
     observer.observe(contentRef.current);
     return () => observer.disconnect();
@@ -162,7 +161,7 @@ export function RunProcessDisclosure({
 
   return (
     <section
-      className="relative my-1.5 w-full min-w-0 max-w-4xl"
+      className="relative my-1.5 w-full min-w-0 max-w-2xl"
       data-testid="run-process"
       data-state={open ? 'open' : 'closed'}
       data-steps={steps.length}
@@ -197,7 +196,7 @@ export function RunProcessDisclosure({
           id={panelId}
           ref={previewRef}
           data-testid="run-process-preview"
-          className="custom-scrollbar mt-1 max-h-32 overflow-y-auto overscroll-contain px-1"
+          className="custom-scrollbar mt-1 max-h-32 overflow-y-auto overscroll-contain pr-1"
           onScroll={(event) => {
             const panel = event.currentTarget;
             followLatest.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 4;
@@ -217,7 +216,10 @@ export function RunProcessDisclosure({
             const StatusIcon = { failed: CircleAlert, running: Loader2, unknown: Circle, completed: CircleCheck }[state];
             const statusColor = { failed: 'text-destructive', running: 'text-emerald-600 motion-safe:animate-spin', unknown: 'text-muted-foreground', completed: 'text-foreground' }[state];
             const elapsed = stepElapsedLabel(tool, stepRunning, now);
-            const timeTitle = elapsed && tool?.timing_estimated ? '按开始和结束事件估算' : undefined;
+            const finished = tool?.finished_at !== undefined;
+            const timeTitle = elapsed
+              ? `${finished ? '工具耗时' : '工具已运行'} ${elapsed}${tool?.timing_estimated ? '（按开始和结束事件估算）' : ''}`
+              : undefined;
             const payload = active === false && tool
               ? {
                   ...tool,
@@ -272,14 +274,15 @@ export function RunProcessDisclosure({
             }
             if (!body) return null;
             return (
-              <li key={`${block.type}-${index}`} data-step-state={state} className="relative flex min-h-8 min-w-0 items-start gap-1.5 rounded-sm">
-                <span className="mt-2 inline-flex shrink-0 rounded-full bg-background" role="img" aria-label={stateLabel}>
-                  <StatusIcon className={`size-[15px] ${statusColor}`} aria-hidden="true" />
+              <li key={`${block.type}-${index}`} data-step-state={state} className="relative grid min-h-8 min-w-0 grid-cols-[15px_3.75rem_minmax(0,1fr)] items-start gap-x-1">
+                <span className="flex h-8 items-center" role="img" aria-label={stateLabel}>
+                  <StatusIcon className={`size-[15px] rounded-full bg-background ${statusColor}`} aria-hidden="true" />
                 </span>
-                <span className="mt-2 w-20 shrink-0 truncate whitespace-nowrap text-xs text-muted-foreground tabular-nums" title={timeTitle}>
-                  {elapsed}
+                <span className="flex h-8 min-w-0 items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                  {elapsed && finished && <Clock3 className="size-3 shrink-0" aria-hidden="true" />}
+                  <span className="truncate whitespace-nowrap" title={timeTitle}>{elapsed}</span>
                 </span>
-                <div className="min-w-0 flex-1">{body}</div>
+                <div className="min-w-0">{body}</div>
               </li>
             );
           })}
