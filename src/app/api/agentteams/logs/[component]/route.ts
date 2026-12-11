@@ -1,3 +1,4 @@
+import { dockerApiFetch } from '@/lib/docker-api-fetch';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthToken, getControllerUrl } from '../../proxy-helper';
 import { enforceLevelOnlyRbac } from '@/lib/server-auth';
@@ -97,7 +98,7 @@ export async function GET(
       controllerUrl
     ).toString();
 
-    const res = await fetch(target, {
+    const res = await dockerApiFetch(target, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
 

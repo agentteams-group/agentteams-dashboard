@@ -1,3 +1,4 @@
+import { dockerApiFetch } from '@/lib/docker-api-fetch';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthToken, getControllerUrl } from '../../../proxy-helper';
 import { enforceLevelOnlyRbac } from '@/lib/server-auth';
@@ -48,7 +49,7 @@ export async function GET(
     const timer = setTimeout(() => controller.abort(), DOCKER_TIMEOUT_MS);
     let res: Response;
     try {
-      res = await fetch(target, {
+      res = await dockerApiFetch(target, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         signal: controller.signal,
       });
