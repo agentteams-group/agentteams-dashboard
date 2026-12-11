@@ -6,7 +6,7 @@ import type { DocumentSlidesProps } from './document-preview';
 
 setWasmSource(`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/document-preview/pptx_wasm_bg.wasm`);
 
-export default function PowerPointSlides({ data, page, onLoad, onError }: DocumentSlidesProps) {
+export default function PowerPointSlides({ data, page, thumbnail, onLoad, onError }: DocumentSlidesProps) {
   return (
     <ReactPptxViewer
       source={data}
@@ -21,7 +21,7 @@ export default function PowerPointSlides({ data, page, onLoad, onError }: Docume
       onError={(error) => onError(error.message)}
       renderLoading={() => null}
       style={{ border: 0, background: 'transparent' }}
-      viewportStyle={{ padding: 16, background: 'var(--muted)', display: 'grid', placeItems: 'center' }}
+      viewportStyle={{ padding: thumbnail ? 0 : 16, background: 'var(--muted)', display: 'grid', placeItems: 'center' }}
       className="h-full min-h-0"
     />
   );

@@ -21,6 +21,7 @@ export type ChatExecutionControl = DirectControl | GroupControl;
 interface GroupExecution extends GroupTarget {
   messageRunId: string;
   steer: boolean;
+  steerMedia?: boolean;
   stop: boolean;
   ts: number;
 }
@@ -43,7 +44,8 @@ export function getGroupExecutions(events: MatrixEvent[], user: string, agents: 
     }
     if (raw.status === 'running' && (active.get(event.sender)?.ts ?? -1) <= event.origin_server_ts) {
       active.set(event.sender, { agent_id: event.sender, run_id: raw.run_id,
-        messageRunId: raw.message_run_id, steer, stop, ts: event.origin_server_ts });
+        messageRunId: raw.message_run_id, steer, stop, ts: event.origin_server_ts,
+        ...(raw.capabilities.includes('group_steer_media') && { steerMedia: true }) });
     }
   }
   for (const [agent, turn] of active) {

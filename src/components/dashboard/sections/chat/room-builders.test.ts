@@ -118,6 +118,12 @@ describe('buildRooms', () => {
     expect(rooms[0].parentTeam).toBe('alpha');
   });
 
+  it('includes a separately registered Leader as a group execution target', () => {
+    const workers = [worker(), worker({ name: 'lead', roomID: '!lead:test', matrixUserID: '@lead:test' })];
+    const rooms = buildRooms(workers, [team({ leaderName: 'lead', workerNames: ['w1'] })], undefined);
+    expect(rooms.find((room) => room.type === 'team')?.workerMatrixUserIds).toEqual(['@w1:matrix', '@lead:test']);
+  });
+
   it('skips teams without teamRoomID', () => {
     const rooms = buildRooms(undefined, [team({ teamRoomID: '' })], undefined);
     expect(rooms).toEqual([]);

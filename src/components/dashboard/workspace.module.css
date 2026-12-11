@@ -46,7 +46,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .workspace :global(input:not([type='checkbox']):not([type='radio']):not([type='range']):hover),
-  .workspace :global(textarea:hover),
+  .workspace :global(textarea:not([data-chat-composer-frame] textarea):hover),
   .workspace :global([data-slot='select-trigger']:hover) {
     border-color: #d9ded8;
     box-shadow: 0 0 5px 2px rgb(60 60 60 / 8%);
@@ -54,7 +54,7 @@
 }
 
 .workspace :global(input:focus-visible),
-.workspace :global(textarea:focus-visible),
+.workspace :global(textarea:not([data-chat-composer-frame] textarea):focus-visible),
 .workspace :global([data-slot='select-trigger']:focus-visible) {
   outline: 1px solid color-mix(in srgb, var(--ring) 65%, transparent);
   outline-offset: -1px;

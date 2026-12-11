@@ -36,8 +36,11 @@ export async function PUT(
     }
 
     const group = body[GROUP_CONTROL_EVENT];
-    if (group !== undefined && (!isGroupControl(group) || control || answer || msgtype !== 'm.text'
-      || typeof messageBody !== 'string' || !messageBody.trim() || mediaUrl || fileRefs || newContent || longMessage || artifactComment)) {
+    const groupMedia = group?.action === 'steer' && ['m.image', 'm.file'].includes(msgtype)
+      && typeof mediaUrl === 'string' && /^mxc:\/\/[^/\s]+\/[^/\s]+$/.test(mediaUrl);
+    if (group !== undefined && (!isGroupControl(group) || control || answer
+      || (!groupMedia && (msgtype !== 'm.text' || mediaUrl)) || (fileRefs && group.action !== 'steer')
+      || typeof messageBody !== 'string' || !messageBody.trim() || newContent || longMessage || artifactComment)) {
       return NextResponse.json({ error: 'Invalid group execution control' }, { status: 400 });
     }
     const txnId = group ? `agentteams_group_${group.transaction_id}` : `agentteams_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;

@@ -553,3 +553,27 @@ html[data-surface-transparency]:not([data-surface-transparency="1"]) [class*="bg
     @apply bg-background text-foreground;
   }
 }
+
+
+.chat-composer-frame {
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 3%), 0 4px 12px rgb(0 0 0 / 3%);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.chat-composer-frame:focus-within {
+  border-color: color-mix(in oklab, var(--border) 90%, var(--muted-foreground));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 6px 20px rgb(0 0 0 / 6%);
+}
+
+.chat-composer-frame textarea:focus {
+  outline: 0;
+  box-shadow: none;
+}
+
+@media (forced-colors: active) {
+  .chat-composer-frame:has(textarea:focus-visible) {
+    outline: 1px solid Highlight;
+    outline-offset: 2px;
+  }
+}

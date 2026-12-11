@@ -83,7 +83,10 @@ describe('DocumentPreview', () => {
     now.mockReturnValue(1500);
     fireEvent.wheel(stage, { deltaY: -120 });
     expect(screen.getByText('页面内容 1')).toBeInTheDocument();
-    fireEvent.mouseEnter(screen.getByRole('button', { name: '第 3 页' }));
+    const thirdPage = screen.getByRole('button', { name: '第 3 页' });
+    fireEvent.mouseEnter(thirdPage);
+    expect(screen.getByText('页面内容 1')).toBeInTheDocument();
+    fireEvent.click(thirdPage);
     expect(screen.getByText('页面内容 3')).toBeInTheDocument();
   });
 

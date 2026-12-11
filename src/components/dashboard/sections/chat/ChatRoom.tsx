@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useChatStore } from './ChatStore';
 import { MessageList, type MessageListHandle } from './structures/MessageList';
 import { usePersistedDraft } from './hooks/usePersistedDraft';
-import { useFileUpload } from './hooks/useFileUpload';
+import { fileMessage, useFileUpload } from './hooks/useFileUpload';
+import type { DraftAttachment } from './draft-attachment';
 import { useFileDropZone } from './hooks/useFileDropZone';
 import { buildOutboundRequest, useOutboundMessages } from './hooks/useOutboundMessages';
 import type { CollaborationFileScope } from '@/lib/collaboration-files';
@@ -42,7 +43,6 @@ import { useMatrixReadReceipts, useRoomMetaStore } from '@/hooks/use-matrix';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { WorkerChatsPanel } from '@/components/dashboard/sections/workers/worker-chats-panel';
 import { PanelRightClose, PanelRightOpen, ArrowDown } from 'lucide-react';
-import { isDesktopHover } from '@/lib/desktop-interactions';
 import { Button } from '@/components/ui/button';
 import { ChatComposer, type MentionEntry } from './chat-composer';
 import { getDirectExecution, executionControl, EXECUTION_KEY, markStoppedMessages } from '@/lib/direct-execution';
@@ -203,34 +203,11 @@ export function ChatRoom({
   const contextPanel = controlledContextPanel !== undefined ? controlledContextPanel
     : internalContextPanel !== undefined ? internalContextPanel : taskSidebar ? 'tasks' : null;
   const dockedTasks = taskSidebar && contextPanel === 'tasks';
-  const hoverSidebar = integratedSidebar && !taskRoom && !taskSidebar;
   const setContextPanel = useCallback((panel: ChatContextPanel) => {
     setInternalContextPanel(panel);
     onContextPanelChange?.(panel);
   }, [onContextPanelChange]);
   const lastContextTab = useRef<RoomContextTab>('tasks');
-  const hoverOpenedFromToggle = useRef(false);
-  const contextCloseTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(contextCloseTimer.current), []);
-
-  const enterContextRegion = (event: PointerEvent<HTMLDivElement>) => {
-    if (!isDesktopHover(event) || !(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return;
-    clearTimeout(contextCloseTimer.current);
-    if (contextPanel !== null) return;
-    const tab = event.target.closest<HTMLElement>('[data-context-tab]')?.dataset.contextTab as RoomContextTab | undefined;
-    hoverOpenedFromToggle.current = !!event.target.closest('[data-context-toggle]');
-    setContextPanel(tab ?? lastContextTab.current);
-  };
-
-  const leaveContextRegion = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== 'mouse' || contextPanel === 'attachment-preview') return;
-    hoverOpenedFromToggle.current = false;
-    if (event.relatedTarget instanceof Element && event.relatedTarget.closest('[role="dialog"], [role="menu"], [role="listbox"]')) return;
-    clearTimeout(contextCloseTimer.current);
-    contextCloseTimer.current = setTimeout(() => {
-      if (!document.querySelector('[data-slot="dialog-content"][data-state="open"], [data-slot="sheet-content"][data-state="open"], [role="menu"][data-state="open"], [role="listbox"][data-state="open"]')) setContextPanel(null);
-    }, 120);
-  };
   useEffect(() => {
     if (contextPanel && contextPanel !== 'attachment-preview') lastContextTab.current = contextPanel;
   }, [contextPanel]);
@@ -257,6 +234,11 @@ export function ChatRoom({
   const { userId, isLoggedIn, homeserver, accessToken } = useMatrixStore();
   const queueKey = chatQueueKey({ homeserver, userId, roomId });
   const queue = useChatMessageQueue(state => state.queues[queueKey]);
+  const [attachmentDraft, setAttachmentDraft] = useState<{ scope: string; files: DraftAttachment[] }>();
+  const [sendingAttachments, setSendingAttachments] = useState(false);
+  const attachmentSequence = useRef(0);
+  const attachmentSendLock = useRef(false);
+  const draftAttachments = attachmentDraft?.scope === queueKey ? attachmentDraft.files : [];
   const sendMutation = useMatrixSendMessage();
   const uploadMutation = useMatrixUploadMedia();
   const editMutation = useMatrixEditMessage();
@@ -431,10 +413,8 @@ export function ChatRoom({
     canRedirect ? [] : allEvents, userId ?? '',
     (workerMatrixUserIds ?? []).filter(id => roomMembers.some(member => member.userId === id)),
   ), [allEvents, canRedirect, roomMembers, userId, workerMatrixUserIds]);
-  const leaderDirectRoom = agentRole === 'leader' && !taskRoom;
-  const leaderSteerTargets = useMemo(() => leaderDirectRoom
-    ? groupSteerTargets(groupExecutions, workerMatrixUserIds ?? [])
-    : undefined, [groupExecutions, leaderDirectRoom, workerMatrixUserIds]);
+  const singleExecutionRoom = taskRoom || agentRole === 'leader'
+    || (roomMembers.length === 2 && roomMembers.some(member => member.userId === userId));
   const replyEnterAction = useAgentTeamsStore(state => state.replyEnterAction);
 
   // m.fully_read account-data marker → anchor for the "unread" divider line.
@@ -529,12 +509,18 @@ export function ChatRoom({
     buildSystemNotice: buildSystemNoticeFromError,
   } = useOutboundMessages({ roomId, isLoggedIn, userId, sendMutation, markAllRead });
 
-  // Upload a file to the Matrix homeserver, then send it as an m.image /
-  // m.file message so it appears in the room timeline like any other message.
+  const directMediaControl = directExecution?.status === 'running' && directExecution.steerMedia
+    ? executionControl(directExecution, 'steer') : undefined;
+  const groupMediaTarget = replyTo ? groupMessageTarget(groupExecutions, replyTo, 'steer')
+    : singleExecutionRoom && groupExecutions.size === 1
+      ? groupSteerTargets(groupExecutions, [...groupExecutions.keys()])?.[0] : undefined;
+  const mediaTarget = groupMediaTarget && groupExecutions.get(groupMediaTarget.agent_id)?.steerMedia
+    ? groupMediaTarget : undefined;
   const { isUploading, upload: handleFileUpload } = useFileUpload({
     roomId,
     isLoggedIn,
     userId,
+    control: directMediaControl ?? mediaTarget,
     upload: (input) => uploadMutation.mutateAsync(input),
     send: (args, callbacks) => sendMutation.mutate(args, callbacks),
     pushLocal,
@@ -544,12 +530,12 @@ export function ChatRoom({
     buildSystemNotice: buildSystemNoticeFromError,
   });
 
-  const handleSend = useCallback((content: string, _options?: { html?: boolean }, mentions?: MentionEntry[], fileRefs?: FileRef[], mode: 'send' | 'queue' | 'steer' = 'send') => {
+  const handleSend = useCallback((content: string, _options?: { html?: boolean }, mentions?: MentionEntry[], fileRefs?: FileRef[], mode: 'send' | 'queue' = 'send', queuedFiles?: ReturnType<typeof fileMessage>[]) => {
     if (!canSend || membershipDenied) return;
     const typed = content.trim();
     // A message may carry only file references (#87); it then falls back to a
     // short body so the send route's non-empty body contract still holds.
-    if (!typed && !fileRefs?.length) return;
+    if (!typed && !fileRefs?.length && !queuedFiles?.length) return;
     let trimmed = withFileReferences(typed || `引用 ${fileRefs?.length ?? 0} 个工作空间文件`, fileRefs);
     // element-style outbound commands: /me (m.emote) and /shrug
     const parsed = parseOutboundCommand(trimmed);
@@ -563,25 +549,31 @@ export function ChatRoom({
       : { content: trimmed, mentions };
 
     if (mode === 'queue' && directExecution && isLoggedIn && !onSendMessage) {
+      const requests = queuedFiles?.slice() ?? [];
+      const request = typed || fileRefs?.length
+        ? buildOutboundRequest(roomId, { content: addressed.content, options: _options, mentions: addressed.mentions, replyTo, msgtype, fileRefs })
+        : requests.pop();
+      if (!request) return;
       useChatMessageQueue.getState().enqueue({ homeserver, userId, roomId, agentId: directExecution.agentId },
-        buildOutboundRequest(roomId, { content: addressed.content, options: _options, mentions: addressed.mentions, replyTo, msgtype, fileRefs }));
+        request, requests);
     } else if (onSendMessage) {
       onSendMessage(addressed.content, _options, addressed.mentions);
       clearDraft();
       return;
     } else {
       if (!roomId || !isLoggedIn) return;
-      const mentionedAgents = (addressed.mentions ?? [])
-        .filter(mention => addressed.content.includes(mention.placeholder))
+      const mentionedAgents = (mentions ?? [])
+        .filter(mention => typed.includes(mention.placeholder))
         .map(mention => mention.userId);
-      const replyTarget = replyTo && groupMessageTarget(groupExecutions, replyTo, 'steer');
-      const requestedTargets = leaderDirectRoom
-        ? mode === 'steer' ? leaderSteerTargets : undefined
-        : mentionedAgents.length ? groupSteerTargets(groupExecutions, mentionedAgents)
-          : replyTarget ? [replyTarget] : undefined;
-      const targets = !parsed && !fileRefs?.length && !trimmed.startsWith('/') ? requestedTargets : undefined;
+      const canSteer = !msgtype && (parsed !== null || !typed.startsWith('/'));
+      const replyTarget = canSteer && !mentionedAgents.length && replyTo
+        && groupMessageTarget(groupExecutions, replyTo, 'steer');
+      const singleTarget = !replyTo && singleExecutionRoom && groupExecutions.size === 1
+        ? [...groupExecutions.keys()] : [];
+      const targets = canSteer && (replyTarget ? [replyTarget]
+        : groupSteerTargets(groupExecutions, mentionedAgents.length ? mentionedAgents : singleTarget));
       sendOutbound({ content: addressed.content, options: _options, mentions: addressed.mentions, replyTo, msgtype, fileRefs,
-        control: mode === 'steer' && directExecution?.status === 'running' && !trimmed.startsWith('/') ? executionControl(directExecution, 'steer')
+        control: canSteer && directExecution?.status === 'running' ? executionControl(directExecution, 'steer')
           : targets ? groupControl('steer', targets) : undefined });
     }
     // Sending a message immediately ends the typing state, otherwise other
@@ -590,7 +582,46 @@ export function ChatRoom({
     clearDraft();
     setMentions([]);
     setReplyTo(null);
-  }, [onSendMessage, roomId, isLoggedIn, homeserver, userId, sendOutbound, stopTyping, replyTo, clearDraft, membershipDenied, agentRole, workerMatrixUserIds, directExecution, canSend, groupExecutions, leaderDirectRoom, leaderSteerTargets]);
+  }, [onSendMessage, roomId, isLoggedIn, homeserver, userId, sendOutbound, stopTyping, replyTo, clearDraft, membershipDenied, agentRole, workerMatrixUserIds, directExecution, canSend, groupExecutions, singleExecutionRoom]);
+
+  const attachFiles = (files: File[]) => {
+    if (!canSend || !isLoggedIn || membershipDenied || editSession) return;
+    const added = files.map(file => ({ file, id: ++attachmentSequence.current }));
+    setAttachmentDraft(prev => ({ scope: queueKey, files: [...(prev?.scope === queueKey ? prev.files : []), ...added] }));
+  };
+
+  const sendComposer = async (refs?: FileRef[], mode: 'send' | 'queue' = 'send') => {
+    if (!canSend || !isLoggedIn || membershipDenied || attachmentSendLock.current) return false;
+    if (!draftAttachments.length) {
+      handleSend(inputValue, undefined, mentions, refs, mode);
+      return true;
+    }
+    attachmentSendLock.current = true;
+    setSendingAttachments(true);
+    try {
+      if (mode === 'queue') {
+        const files = await Promise.all(draftAttachments.map(async ({ file }) => {
+          const { content_uri } = await uploadMutation.mutateAsync({ roomId, file });
+          return fileMessage(roomId, file, content_uri);
+        }));
+        handleSend(inputValue, undefined, mentions, refs, mode, files);
+      } else {
+        for (const { file } of draftAttachments) await handleFileUpload(file);
+        handleSend(inputValue, undefined, mentions, refs);
+        if (!inputValue.trim() && !refs?.length) setReplyTo(null);
+      }
+      setAttachmentDraft(prev => prev?.scope === queueKey
+        ? { ...prev, files: prev.files.filter(file => !draftAttachments.includes(file)) }
+        : prev);
+      return true;
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : '上传失败');
+      return false;
+    } finally {
+      attachmentSendLock.current = false;
+      setSendingAttachments(false);
+    }
+  };
 
   const handleStopExecution = useCallback(() => {
     if (!directExecution || !canRedirect || !canSend || membershipDenied) return;
@@ -666,13 +697,7 @@ export function ChatRoom({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ---- Drag-and-drop file upload (overlay on the whole room area) ----
-  const { dragActive, dropZoneProps } = useFileDropZone({
-    onFiles: (files) => {
-      if (!canSend || membershipDenied) return;
-      for (const file of files) handleFileUpload(file);
-    },
-  });
+  const { dragActive, dropZoneProps } = useFileDropZone({ onFiles: attachFiles });
 
   const handleAutoScrollChange = useCallback((auto: boolean) => {
     setAutoScrollLocal(auto);
@@ -930,7 +955,7 @@ export function ChatRoom({
       {/* Drag-and-drop upload overlay */}
       <DragDropOverlay
         active={canSend && !membershipDenied && dragActive}
-        label="松开以上传文件"
+        label="松开以添加附件"
         description={`支持多文件，发送到 ${roomName}`}
       />
       {/* Main chat area */}
@@ -1087,9 +1112,8 @@ export function ChatRoom({
             roomId={roomId}
             value={inputValue}
             onChange={handleInputChange}
-            onSend={(refs) => handleSend(inputValue, undefined, mentions, refs)}
-            onQueue={directExecution && !onSendMessage ? (refs) => handleSend(inputValue, undefined, mentions, refs, 'queue') : undefined}
-            onSteer={(directExecution?.status === 'running' || leaderSteerTargets) && !onSendMessage ? (refs) => handleSend(inputValue, undefined, mentions, refs, 'steer') : undefined}
+            onSend={sendComposer}
+            onQueue={directExecution && !onSendMessage ? (refs) => sendComposer(refs, 'queue') : undefined}
             queue={queue}
             onSendQueued={id => {
               if (directExecution && canSend && isLoggedIn && !membershipDenied) void sendQueuedMessage(queueKey, id, directExecution, sendMutation.mutateAsync);
@@ -1101,8 +1125,11 @@ export function ChatRoom({
             disabled={!canSend || !isLoggedIn || membershipDenied}
             members={roomMembers.map(m => ({ userId: m.userId, displayName: m.displayName }))}
             fileRefTarget={fileRefTarget}
-            onFileUpload={handleFileUpload}
-            isUploading={isUploading}
+            attachments={draftAttachments}
+            onAttachFiles={attachFiles}
+            onRemoveAttachment={id => setAttachmentDraft(prev => prev?.scope === queueKey
+              ? { ...prev, files: prev.files.filter(item => item.id !== id) } : prev)}
+            isUploading={isUploading || sendingAttachments}
             onSlashCommand={(cmd) => {
               if (cmd === 'members') handleTogglePanel('members');
             }}
@@ -1129,8 +1156,6 @@ export function ChatRoom({
       )}
       <div
         className={taskRoom || dockedTasks ? 'contents' : 'pointer-events-none absolute inset-0 z-40'}
-        onPointerEnter={hoverSidebar ? enterContextRegion : undefined}
-        onPointerLeave={hoverSidebar ? leaveContextRegion : undefined}
       >
         {integratedSidebar && !taskRoom && !dockedTasks && contextPanel !== 'attachment-preview' && <Button
           variant="ghost" size="sm"
@@ -1139,10 +1164,7 @@ export function ChatRoom({
           aria-label={contextPanel ? '收起上下文面板' : '展开上下文面板'}
           title={contextPanel ? '收起面板' : '展开面板'}
           aria-expanded={contextPanel !== null}
-          onClick={event => {
-            if (event.detail === 0 || !hoverOpenedFromToggle.current) toggleContextPanel();
-            hoverOpenedFromToggle.current = false;
-          }}
+          onClick={toggleContextPanel}
         >{contextPanel ? <PanelRightClose className="size-3.5" /> : <PanelRightOpen className="size-3.5" />}</Button>}
         {integratedSidebar && !taskRoom && contextPanel === null && (
           <div className="pointer-events-auto absolute inset-y-0 right-0 w-10 border-l border-border bg-card pt-9">
