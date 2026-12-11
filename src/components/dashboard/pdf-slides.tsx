@@ -6,7 +6,7 @@ import type { DocumentSlidesProps } from './document-preview';
 
 GlobalWorkerOptions.workerSrc = `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/document-preview/pdf.worker.min.mjs`;
 
-export default function PdfSlides({ data, page, onLoad, onError }: DocumentSlidesProps) {
+export default function PdfSlides({ data, page, thumbnail, onLoad, onError }: DocumentSlidesProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
@@ -66,5 +66,5 @@ export default function PdfSlides({ data, page, onLoad, onError }: DocumentSlide
     return () => { cancelled = true; renderTask?.cancel(); };
   }, [document, page, size, onError]);
 
-  return <div ref={hostRef} className="flex h-full w-full items-center justify-center p-3"><canvas ref={canvasRef} aria-label={`第 ${page + 1} 页`} className="bg-white shadow-sm" /></div>;
+  return <div ref={hostRef} className={`flex h-full w-full items-center justify-center ${thumbnail ? '' : 'p-3'}`}><canvas ref={canvasRef} aria-label={`第 ${page + 1} 页`} className="bg-white shadow-sm" /></div>;
 }

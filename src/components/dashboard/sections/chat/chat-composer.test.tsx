@@ -26,6 +26,13 @@ it('keeps supplementary input enabled and exposes Stop during a direct execution
   expect(onSend).toHaveBeenCalledOnce();
 });
 
+it('omits the completion hint after a successful execution', () => {
+  render(<ChatComposer value="" onChange={vi.fn()} onSend={vi.fn()}
+    isSending={false} sendError={null} placeholder="消息" disabled={false}
+    execution={{ runId: '$run', agentId: '@agent:test', status: 'completed' }} />);
+  expect(screen.queryByText('本轮已完成，可以继续对话。')).toBeNull();
+});
+
 it('does not show Stop for ordinary chats', () => {
   render(<ChatComposer value="" onChange={vi.fn()} onSend={vi.fn()}
     isSending={false} sendError={null} placeholder="消息" disabled={false} />);
@@ -85,20 +92,6 @@ describe('ChatComposer keyboard submission', () => {
     expect(onQueue).not.toHaveBeenCalled();
   });
 
-  it('sends a supplement only through its explicit control', () => {
-    const onSend = vi.fn();
-    const onSteer = vi.fn();
-    render(<ChatComposer value="检查退款" onChange={vi.fn()} onSend={onSend} onSteer={onSteer}
-      isSending={false} sendError={null} placeholder="消息" disabled={false}
-      execution={{ runId: '$run', agentId: '@agent:test', status: 'running' }} />);
-    fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
-    expect(onSend).toHaveBeenCalledOnce();
-    expect(onSteer).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: '补充当前执行' }));
-    expect(onSteer).toHaveBeenCalledOnce();
-    expect(onSend).toHaveBeenCalledOnce();
-  });
-
   it('does not send when composition ends before the confirming Enter', () => {
     const onSend = vi.fn();
     render(<ChatComposer value="你好啊hhh" onChange={vi.fn()} onSend={onSend}
@@ -142,8 +135,8 @@ describe('ChatComposer keyboard submission', () => {
 
 it('opens personal files without a Worker workspace and forwards the attachment', () => {
   const upload = vi.fn();
-  render(<ChatComposer value="" onChange={vi.fn()} onSend={vi.fn()} isSending={false} sendError={null} placeholder="消息" disabled={false} onFileUpload={upload} />);
+  render(<ChatComposer value="" onChange={vi.fn()} onSend={vi.fn()} isSending={false} sendError={null} placeholder="消息" disabled={false} onAttachFiles={upload} />);
   fireEvent.click(screen.getByTitle('选择文件（我的文件或工作空间）'));
   fireEvent.click(screen.getByRole('button', { name: '发送我的文件' }));
-  expect(upload).toHaveBeenCalledWith(expect.objectContaining({ name: 'mine.txt', size: 5 }));
+  expect(upload).toHaveBeenCalledWith([expect.objectContaining({ name: 'mine.txt', size: 5 })]);
 });

@@ -87,9 +87,9 @@ export function buildRooms(
     workerMxidByTeam.get(worker.team)!.set(worker.name, worker.matrixUserID);
   });
   teams?.forEach((team) => {
+    const leader = workers?.find((worker) => worker.name === team.leaderName)
+      ?? managers?.find((manager) => manager.name === team.leaderName);
     if (team.leaderDMRoomID) {
-      const leader = workers?.find((worker) => worker.name === team.leaderName)
-        ?? managers?.find((manager) => manager.name === team.leaderName);
       pushRoom({
         id: team.leaderDMRoomID,
         name: `${team.teamName || team.name}助手`,
@@ -109,14 +109,16 @@ export function buildRooms(
     }
     if (team.teamRoomID) {
       const teamWorkers = workerMxidByTeam.get(team.name);
+      const workerMatrixUserIds = new Set((team.workerNames || [])
+        .map((name) => teamWorkers?.get(name))
+        .filter((id): id is string => Boolean(id)));
+      if (leader?.matrixUserID) workerMatrixUserIds.add(leader.matrixUserID);
       pushRoom({
         id: team.teamRoomID,
         name: lookup[team.teamRoomID]?.roomName || `${team.name} 团队房间`,
         type: 'team',
         members: team.workerNames || [],
-        workerMatrixUserIds: (team.workerNames || [])
-          .map((name) => teamWorkers?.get(name))
-          .filter((id): id is string => Boolean(id)),
+        workerMatrixUserIds: [...workerMatrixUserIds],
         parentTeam: team.name,
         phase: team.phase,
         team,

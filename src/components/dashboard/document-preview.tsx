@@ -9,6 +9,7 @@ import { DOCUMENT_PREVIEW_MAX_BYTES } from '@/lib/document-preview';
 export interface DocumentSlidesProps {
   data: ArrayBuffer;
   page: number;
+  thumbnail?: boolean;
   onLoad: (_count: number) => void;
   onError: (_message: string) => void;
 }
@@ -117,7 +118,7 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype }: Docume
                 title={`第 ${index + 1} 页`}
                 aria-current={page === index ? 'page' : undefined}
                 onClick={() => setPage(index)}
-                onMouseEnter={() => setPage(index)}
+
                 className="flex h-6 w-8 shrink-0 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <span className={`h-1.5 w-1.5 rounded-full transition-[background-color,transform] ${page === index ? 'scale-150 bg-primary' : 'bg-muted-foreground/35'}`} />

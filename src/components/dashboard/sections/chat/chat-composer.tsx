@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState, useCallback, useMemo, useEffect } from 'react';
-import { RefreshCw, Send, Paperclip, FolderOpen, HelpCircle, Trash2, Users, Hash, Pencil, X, Drama, PersonStanding, ListPlus, MessageSquarePlus } from 'lucide-react';
+import { RefreshCw, Send, Paperclip, FolderOpen, HelpCircle, Trash2, Users, Hash, Pencil, X, Drama, PersonStanding, ListPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarColor } from './format';
@@ -17,6 +17,7 @@ import { ComposerReply } from './views/ReplyQuote';
 import { MessageQueuePanel } from './components/MessageQueuePanel';
 import type { ChatMessageQueue } from '@/lib/chat-message-queue';
 import type { ReplyEnterAction } from '@/lib/agentteams-store';
+import { DraftAttachmentCard, type DraftAttachment } from './draft-attachment';
 
 /** A single @mention that was inserted into the input */
 export interface MentionEntry {
@@ -62,9 +63,8 @@ interface ChatComposerProps {
   value: string;
   onChange: (_value: string) => void;
   /** Sends the message; receives the currently attached file references (#87). */
-  onSend: (_refs?: FileRef[]) => void;
-  onQueue?: (_refs?: FileRef[]) => void;
-  onSteer?: (_refs?: FileRef[]) => void;
+  onSend: (_refs?: FileRef[]) => void | Promise<boolean>;
+  onQueue?: (_refs?: FileRef[]) => void | Promise<boolean>;
   replyEnterAction?: ReplyEnterAction;
   queue?: ChatMessageQueue;
   onSendQueued?: (_id: string) => void;
@@ -76,7 +76,9 @@ interface ChatComposerProps {
   members?: Member[];
   /** Optional workspace space for references; personal files remain available through uploads. */
   fileRefTarget?: { kind: 'worker' | 'team'; ownerName: string };
-  onFileUpload?: (_file: File) => void | Promise<void>;
+  attachments?: DraftAttachment[];
+  onAttachFiles?: (_files: File[]) => void;
+  onRemoveAttachment?: (_id: number) => void;
   isUploading?: boolean;
   onSlashCommand?: (_command: string, _args: string) => void;
   /** Called when mentions list changes (for the parent to build m.mentions on send) */
@@ -99,7 +101,6 @@ export function ChatComposer({
   onChange,
   onSend,
   onQueue,
-  onSteer,
   replyEnterAction = 'send',
   queue,
   onSendQueued,
@@ -110,7 +111,9 @@ export function ChatComposer({
   disabled,
   members = [],
   fileRefTarget,
-  onFileUpload,
+  attachments = [],
+  onAttachFiles,
+  onRemoveAttachment,
   isUploading = false,
   onSlashCommand,
   onMentionsChange,
@@ -238,16 +241,16 @@ export function ChatComposer({
     return () => document.removeEventListener('mousedown', handleClick);
   }, [menuType]);
 
-  const handleSend = (mode: 'send' | 'queue' | 'steer' = 'send') => {
-    if (disabled || isSending || voiceBusy) return;
-    if (!value.trim() && fileRefs.length === 0) return;
-    if (mode === 'steer' && value.trimStart().startsWith('/')) return;
-    const send = mode === 'queue' ? onQueue : mode === 'steer' ? onSteer : onSend;
+  const handleSend = (mode: 'send' | 'queue' = 'send') => {
+    if (disabled || isSending || isUploading || voiceBusy) return;
+    if (!value.trim() && fileRefs.length === 0 && attachments.length === 0) return;
+    const send = mode === 'queue' ? onQueue : onSend;
     if (!send) return;
-    send(fileRefs);
-    // The parent owns `value` and clears it through onChange; refs are local
-    // state so they are cleared here once handed to the parent.
-    setFileRefs([]);
+    const sent = send(fileRefs);
+    if (sent) void sent.then(accepted => {
+      if (accepted) setFileRefs(prev => prev.filter(ref => !fileRefs.includes(ref)));
+    });
+    else setFileRefs([]);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -312,12 +315,11 @@ export function ChatComposer({
     }
   };
 
-  // Paste images/files straight to upload (AI-chat convention)
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const files = Array.from(e.clipboardData?.files ?? []);
-    if (files.length > 0 && onFileUpload && !disabled) {
+    if (files.length > 0 && onAttachFiles && !disabled && !editSession) {
       e.preventDefault();
-      for (const file of files) onFileUpload(file);
+      onAttachFiles(files);
     }
   };
 
@@ -412,9 +414,7 @@ export function ChatComposer({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
-    if (files.length > 0 && onFileUpload) {
-      for (const file of files) onFileUpload(file);
-    }
+    if (files.length > 0 && !editSession) onAttachFiles?.(files);
     // Reset input so the same files can be selected again
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -461,7 +461,7 @@ export function ChatComposer({
                     e.preventDefault();
                     insertMention(member);
                   }}
-                  onMouseEnter={() => setMenuSelectedIdx(idx)}
+
                 >
                   <Avatar className="w-5 h-5 shrink-0">
                     <AvatarFallback className={`text-xs ${color}`}>
@@ -486,7 +486,7 @@ export function ChatComposer({
                   e.preventDefault();
                   insertEmoji(entry.char);
                 }}
-                onMouseEnter={() => setMenuSelectedIdx(idx)}
+
               >
                 <span className="text-base leading-none shrink-0 w-6 text-center">{entry.char}</span>
                 <div className="min-w-0">
@@ -506,7 +506,7 @@ export function ChatComposer({
                   e.preventDefault();
                   selectCommand(cmd);
                 }}
-                onMouseEnter={() => setMenuSelectedIdx(idx)}
+
               >
                 <span className="text-muted-foreground shrink-0">{cmd.icon}</span>
                 <div className="min-w-0">
@@ -540,15 +540,15 @@ export function ChatComposer({
         </div>
       )}
 
-      {!editSession && (execution || queue?.messages.length) && (
+      {!editSession && ((execution && execution.status !== 'completed') || queue?.messages.length) && (
         <div className="mb-2 flex min-w-0 items-center justify-between gap-2 px-1">
-        {execution && <p role="status" className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+        {execution && execution.status !== 'completed' && <p role="status" className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
           <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${working ? 'bg-amber-500' : 'bg-muted-foreground/50'}`} />
-          <span className="truncate">{execution.status === 'running' ? '排队将在当前回复结束后自动发送。'
+          <span className="truncate">{execution.status === 'running' ? '发送会补充到当前执行。'
             : execution.status === 'stopping' ? '正在停止执行，等待当前工具清理完成…'
               : execution.status === 'stopped' ? '已停止。对话和已完成的结果会保留，可以继续补充。'
                 : execution.status === 'unavailable' ? '目标执行已结束或不可用，可以继续对话。'
-                  : execution.status === 'failed' ? '本轮执行已结束，请查看对话中的处理结果。' : '本轮已完成，可以继续对话。'}</span>
+                  : '本轮执行已结束，请查看对话中的处理结果。'}</span>
         </p>}
         {queue && onSendQueued && onRemoveQueued && <MessageQueuePanel messages={queue.messages} sendingId={queue.sendingId}
           disabled={disabled || isSending || !execution} onSend={onSendQueued} onRemove={onRemoveQueued} />}
@@ -557,16 +557,23 @@ export function ChatComposer({
 
       {/* Input area: bordered rounded container with an inline toolbar, as in
           the workbench prototype (text area on top, actions on the row below). */}
-      <div data-chat-composer-frame className="rounded-xl border border-border bg-background/60 transition-colors focus-within:border-ring">
+      <div data-chat-composer-frame className="chat-composer-frame rounded-xl bg-background">
         {replyTo && onCancelReply && !editSession && <ComposerReply target={replyTo}
           memberMap={Object.fromEntries(members.map(member => [member.userId, member.displayName]))} onCancel={onCancelReply} />}
+        {!editSession && attachments.length > 0 && (
+          <div aria-label="待发送附件" className="flex gap-2 overflow-x-auto px-3.5 pt-2.5">
+            {attachments.map(({ file, id }) => (
+              <DraftAttachmentCard key={id} file={file} onRemove={() => onRemoveAttachment?.(id)} />
+            ))}
+          </div>
+        )}
         <input
           ref={fileInputRef}
           type="file"
           className="hidden"
           onChange={handleFileChange}
           multiple
-          accept="image/*,.pdf,.doc,.docx,.txt,.zip,.json,.csv"
+          accept="image/*,.pdf,.ppt,.pptx,.doc,.docx,.txt,.md,.zip,.json,.csv,.tsv,.log"
         />
         <textarea
           ref={inputRef}
@@ -605,7 +612,7 @@ export function ChatComposer({
             )}
           </Button>
 
-          {(fileRefTarget || onFileUpload) && (
+          {(fileRefTarget || onAttachFiles) && (
             <Button
               variant="ghost"
               size="sm"
@@ -662,14 +669,8 @@ export function ChatComposer({
               <div className="flex items-center gap-1.5">
               {working && onQueue && <Button variant="ghost" size="sm" className="h-7 shrink-0 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground"
                 aria-label="加入消息队列" title="排队，当前回复结束后发送" onClick={() => handleSend('queue')}
-                disabled={disabled || (!value.trim() && fileRefs.length === 0) || isSending || voiceBusy}>
+                disabled={disabled || (!value.trim() && fileRefs.length === 0 && attachments.length === 0) || isSending || isUploading || voiceBusy}>
                 <ListPlus className="h-3.5 w-3.5" aria-hidden="true" />排队
-              </Button>}
-              {onSteer && <Button variant="ghost" size="sm" className="h-7 shrink-0 gap-1.5 rounded-md px-2 text-xs text-muted-foreground"
-                aria-label="补充当前执行" title="补充当前执行" onClick={() => handleSend('steer')}
-                disabled={disabled || (!value.trim() && fileRefs.length === 0) || (!execution && fileRefs.length > 0)
-                  || value.trimStart().startsWith('/') || isSending || voiceBusy}>
-                <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" /><span className="hidden sm:inline">补充</span>
               </Button>}
               <Button
                 size="sm"
@@ -677,7 +678,7 @@ export function ChatComposer({
                 aria-label="发送消息"
                 className="h-7 shrink-0 gap-1.5 px-2.5 text-xs"
                 onClick={() => handleSend()}
-                disabled={disabled || (!value.trim() && fileRefs.length === 0) || isSending || voiceBusy}
+                disabled={disabled || (!value.trim() && fileRefs.length === 0 && attachments.length === 0) || isSending || isUploading || voiceBusy}
                 title={enterQueues ? '立即发送' : '发送 (Enter)'}
               >
                 {isSending ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
@@ -693,13 +694,13 @@ export function ChatComposer({
       )}
       </div>
 
-      {pickerOpen && (fileRefTarget || onFileUpload) && (
+      {pickerOpen && (fileRefTarget || onAttachFiles) && (
         <FileRefPickerDialog
           open={pickerOpen}
           onOpenChange={setPickerOpen}
           kind={fileRefTarget?.kind ?? 'worker'}
           ownerName={fileRefTarget?.ownerName ?? ''}
-          onSendPersonalFile={onFileUpload}
+          onSendPersonalFile={onAttachFiles ? file => onAttachFiles([file]) : undefined}
           onConfirm={(refs) => setFileRefs(prev => [...prev, ...refs.filter(r => !prev.some(p => p.key === r.key))])}
         />
       )}

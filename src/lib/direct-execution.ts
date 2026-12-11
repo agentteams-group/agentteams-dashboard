@@ -8,6 +8,7 @@ export interface DirectExecution {
   runId: string;
   agentId: string;
   status: ExecutionStatus;
+  steerMedia?: boolean;
 }
 export interface DirectControl {
   action: 'stop' | 'steer';
@@ -33,7 +34,7 @@ export function getDirectExecution(
     if (typeof data.run_id !== 'string' || !data.run_id || typeof data.status !== 'string'
       || !Object.hasOwn(phases, data.status) || !Array.isArray(data.capabilities)
       || !data.capabilities.includes('stop') || !data.capabilities.includes('steer')) return [];
-    return [{ runId: data.run_id, status: data.status as ExecutionStatus, ts: event.origin_server_ts }];
+    return [{ runId: data.run_id, status: data.status as ExecutionStatus, ts: event.origin_server_ts, steerMedia: data.capabilities.includes('steer_media') }];
   });
   // A late terminal event from an older run cannot replace the newer owner.
   const starts = updates.filter(update => update.status === 'running');
@@ -44,7 +45,7 @@ export function getDirectExecution(
   const state = updates.filter(update => update.runId === latest.runId).reduce(
     (current, update) => phases[update.status] > phases[current.status] ? update : current, latest,
   );
-  return { runId: state.runId, status: state.status, agentId };
+  return { runId: state.runId, status: state.status, agentId, ...(state.steerMedia && { steerMedia: true }) };
 }
 
 export function executionControl(execution: DirectExecution, action: DirectControl['action']): DirectControl {

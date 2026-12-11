@@ -14,6 +14,7 @@ export interface ChatQueueScope {
 export interface QueuedChatMessage {
   id: string;
   request: QueuedMessageRequest;
+  attachments?: QueuedMessageRequest[];
   error?: string;
 }
 export interface ChatMessageQueue extends ChatQueueScope {
@@ -28,7 +29,7 @@ export function chatQueueKey(scope: Pick<ChatQueueScope, 'homeserver' | 'userId'
 
 interface QueueStore {
   queues: Record<string, ChatMessageQueue>;
-  enqueue: (_scope: ChatQueueScope, _request: QueuedMessageRequest) => string;
+  enqueue: (_scope: ChatQueueScope, _request: QueuedMessageRequest, _attachments?: QueuedMessageRequest[]) => string;
   remove: (_key: string, _id: string) => void;
 }
 
@@ -36,12 +37,12 @@ interface QueueStore {
 // account and homeserver. No credentials or unsent input is stored on disk.
 export const useChatMessageQueue = create<QueueStore>((set) => ({
   queues: {},
-  enqueue: (scope, request) => {
+  enqueue: (scope, request, attachments) => {
     const id = crypto.randomUUID();
     const key = chatQueueKey(scope);
     set(({ queues }) => ({ queues: { ...queues, [key]: {
       ...(queues[key] ?? { ...scope, messages: [] }),
-      messages: [...(queues[key]?.messages ?? []), { id, request }],
+      messages: [...(queues[key]?.messages ?? []), { id, request, ...(attachments?.length ? { attachments } : {}) }],
     } } }));
     return id;
   },
@@ -76,6 +77,17 @@ export async function sendQueuedMessage(
     lastReleasedRunId: execution.status === 'completed' ? execution.runId : queue.lastReleasedRunId,
   } } }));
   try {
+    const attachments = message.attachments?.slice() ?? [];
+    while (attachments.length) {
+      await send(attachments[0]);
+      attachments.shift();
+      useChatMessageQueue.setState(({ queues }) => {
+        const current = queues[key];
+        if (!current) return {};
+        return { queues: { ...queues, [key]: { ...current, messages: current.messages.map(item =>
+          item.id === id ? { ...item, attachments: attachments.slice() } : item) } } };
+      });
+    }
     await send(message.request);
     useChatMessageQueue.setState(({ queues }) => {
       const current = queues[key];

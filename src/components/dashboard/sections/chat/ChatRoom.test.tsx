@@ -318,28 +318,60 @@ describe('ChatRoom read-position dual-write', () => {
     expect(mocks.sendReceiptMutate).not.toHaveBeenCalled();
     expect(screen.queryByText('@ 提到了你')).not.toBeInTheDocument();
   });
-  it('keeps ordinary sends independent and targets explicit supplements at the active execution', () => {
+  it.each([
+    ['image/png', 'm.image', ['stop', 'steer', 'steer_media'], true],
+    ['application/pdf', 'm.file', ['stop', 'steer', 'steer_media'], true],
+    ['image/png', 'm.image', ['stop', 'steer'], false],
+  ] as const)('binds %s uploads only to an execution that accepts media', async (mime, msgtype, capabilities, controlled) => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    mocks.roomMembersChunk.push(...['@me:test', '@peer:test'].map(id => ({
+      type: 'm.room.member', state_key: id, content: { membership: 'join' },
+    })));
+    mocks.roomMessagesChunk.push({ event_id: '$status', sender: '@peer:test', type: 'm.room.message', origin_server_ts: 3000,
+      content: { msgtype: 'm.notice', body: '正在工作', 'com.agentteams.execution': { run_id: '$run', status: 'running', capabilities: [...capabilities] } } });
+
+    renderChatRoom({ agentRole: 'operations', workerMatrixUserIds: ['@peer:test'], roomRuntime: 'codex' });
+    const file = new File(['attachment'], 'attachment', { type: mime });
+    fireEvent.paste(screen.getByRole('textbox'), { clipboardData: { files: [file], items: [], getData: () => '' } });
+    expect(screen.getByRole('button', { name: '移除 attachment' })).toBeInTheDocument();
+    expect(mocks.uploadMutateAsync).not.toHaveBeenCalled();
+    expect(mocks.sendMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
+
+    await waitFor(() => expect(mocks.sendMutate).toHaveBeenCalled());
+    const { extra } = mocks.sendMutate.mock.calls.at(-1)?.[0];
+    expect(extra).toMatchObject({ msgtype, url: 'mxc://hs.test/file' });
+    expect(extra['com.agentteams.control']).toEqual(controlled
+      ? { action: 'steer', run_id: '$run', agent_id: '@peer:test' } : undefined);
+  });
+
+  it.each(['operations', undefined] as const)('sends into the running direct execution (%s)', agentRole => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
     mocks.roomMembersChunk.push(...['@me:test', '@peer:test'].map(id => ({
       type: 'm.room.member', state_key: id, content: { membership: 'join' },
     })));
     mocks.roomMessagesChunk.push({ event_id: '$status', sender: '@peer:test', type: 'm.room.message', origin_server_ts: 3000,
       content: { msgtype: 'm.notice', body: '正在工作', 'com.agentteams.execution': { run_id: '$run', status: 'running', capabilities: ['stop', 'steer'] } } });
-    renderChatRoom({ workerMatrixUserIds: ['@peer:test'], roomRuntime: 'qwenpaw' });
+    const props = { agentRole, workerMatrixUserIds: ['@peer:test'], roomRuntime: 'codex' as const };
+    const view = renderChatRoom(props);
     expect(screen.queryByText('正在工作')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '停止执行' }));
     expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.control']).toEqual({ action: 'stop', run_id: '$run', agent_id: '@peer:test' });
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '只看杭州' } });
     fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
     expect(mocks.sendMutate.mock.calls.at(-1)?.[0]).toMatchObject({ body: '只看杭州' });
-    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.control']).toBeUndefined();
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.control']).toEqual({ action: 'steer', run_id: '$run', agent_id: '@peer:test' });
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '另外查南京' } });
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
     expect(mocks.sendMutate.mock.calls.at(-1)?.[0]).toMatchObject({ body: '另外查南京' });
-    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.control']).toBeUndefined();
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: '范围改成华东' } });
-    fireEvent.click(screen.getByRole('button', { name: '补充当前执行' }));
     expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.control']).toEqual({ action: 'steer', run_id: '$run', agent_id: '@peer:test' });
+    expect(screen.queryByRole('button', { name: '补充当前执行' })).toBeNull();
+    mocks.roomMessagesChunk.push({ event_id: '$done', sender: '@peer:test', type: 'm.room.message', origin_server_ts: 4000,
+      content: { msgtype: 'm.notice', body: '执行完成', 'com.agentteams.execution': { run_id: '$run', status: 'completed', capabilities: ['stop', 'steer'] } } });
+    view.rerender(<ChatProvider><ChatRoom roomId="!room:test" roomName="测试房间" {...props} /></ChatProvider>);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '另开一个任务' } });
+    fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.control']).toBeUndefined();
   });
   it('acts on an advertised Task room execution', () => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
@@ -359,6 +391,11 @@ describe('ChatRoom read-position dual-write', () => {
     expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.group_control']).toMatchObject({
       action: 'stop', targets: [{ agent_id: '@peer:test', run_id: 'task-control' }],
     });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '注意验收条件' } });
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.group_control']).toMatchObject({
+      action: 'steer', targets: [{ agent_id: '@peer:test', run_id: 'task-control' }],
+    });
     fireEvent.click(within(turn).getByRole('button', { name: '回复' }));
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '继续核对' } });
     fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
@@ -367,7 +404,7 @@ describe('ChatRoom read-position dual-write', () => {
     });
   });
 
-  it('sends a Leader DM independently unless the user explicitly supplements the current turn', () => {
+  it('sends a Leader DM into the active turn advertised on the group protocol', () => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
     mocks.roomMembersChunk.push(...['@me:test', '@peer:test'].map(id => ({
       type: 'm.room.member', state_key: id, content: { membership: 'join' },
@@ -382,13 +419,30 @@ describe('ChatRoom read-position dual-write', () => {
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '也调研 AgentTeams' } });
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
     expect(mocks.sendMutate.mock.calls.at(-1)?.[0]).toMatchObject({ body: '@peer 也调研 AgentTeams' });
-    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.group_control']).toBeUndefined();
-
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: '同时给一份简短总结' } });
-    fireEvent.click(screen.getByRole('button', { name: '补充当前执行' }));
     expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.group_control']).toMatchObject({
       action: 'steer', targets: [{ agent_id: '@peer:test', run_id: 'leader-run' }],
     });
+  });
+
+  it.each([false, true])('keeps a message without a clear execution target in the room (taskRoom=%s)', taskRoom => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    const agents = taskRoom ? ['@peer:test', '@other:test'] : ['@peer:test'];
+    mocks.roomMembersChunk.push(...['@me:test', '@peer:test', '@other:test'].map(id => ({
+      type: 'm.room.member', state_key: id, content: { membership: 'join' },
+    })));
+    mocks.roomMessagesChunk.push(...agents.map((sender, index) => ({
+      event_id: `$status-${index}`, sender, type: 'm.room.message', origin_server_ts: 3000 + index,
+      content: { msgtype: 'm.notice', body: 'Working', 'com.agentteams.execution': {
+        run_id: `run-${index}`, message_run_id: `message-${index}`, status: 'running',
+        capabilities: ['group_steer'], controllers: ['@me:test'],
+      } },
+    })));
+    renderChatRoom({ taskRoom, workerMatrixUserIds: agents });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '下午再讨论这个' } });
+    fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
+    const request = mocks.sendMutate.mock.calls.at(-1)?.[0];
+    expect(request).toMatchObject({ body: '下午再讨论这个' });
+    expect(request.extra['com.agentteams.group_control']).toBeUndefined();
   });
   it('uses the saved Enter preference to queue input in the actual room composer', () => {
     useAgentTeamsStore.setState({ replyEnterAction: 'queue' });
@@ -482,6 +536,9 @@ describe('ChatRoom read-position dual-write', () => {
     expect(mocks.uploadMutateAsync).not.toHaveBeenCalled();
     view.rerender(<ChatProvider><ChatRoom roomId="!room:test" roomName="测试房间" canSend /></ChatProvider>);
     await act(async () => { fireEvent.drop(view.container.firstElementChild!, { dataTransfer }); });
+    expect(screen.getByRole('button', { name: '移除 result.txt' })).toBeInTheDocument();
+    expect(mocks.uploadMutateAsync).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '发送消息' })); });
     expect(mocks.uploadMutateAsync).toHaveBeenCalledOnce();
   });
 
@@ -614,43 +671,24 @@ describe('ChatRoom read-position dual-write', () => {
     expect(rail.getByRole('button', { name: '文件' })).toBeVisible();
   });
 
-  it('opens the floating panel on mouse entry and closes only after leaving the whole panel', async () => {
-    vi.stubGlobal('PointerEvent', MouseEvent);
-    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: query.startsWith('(hover:') } as MediaQueryList)));
-    try {
-      renderChatRoom({ integratedSidebar: true, roomTaskData: { board: { tasks: [] }, roots: [], snapshots: [], count: 0 } });
-      const toggle = screen.getByRole('button', { name: '展开上下文面板' });
-      const composer = screen.getByRole('textbox', { name: '消息' });
-      const timeline = screen.getByTestId('virtuoso');
-      fireEvent.change(composer, { target: { value: '保留草稿和滚动位置' } });
-      expect(screen.getByRole('button', { name: '任务 0' })).toBeInTheDocument();
+  it('toggles the floating panel by click and keeps the draft when the pointer moves away', () => {
+    renderChatRoom({ integratedSidebar: true, roomTaskData: { board: { tasks: [] }, roots: [], snapshots: [], count: 0 } });
+    const toggle = screen.getByRole('button', { name: '展开上下文面板' });
+    const composer = screen.getByRole('textbox', { name: '消息' });
+    const timeline = screen.getByTestId('virtuoso');
+    fireEvent.change(composer, { target: { value: '保留草稿和滚动位置' } });
 
-      const pointer = (type: string, target: HTMLElement, relatedTarget?: HTMLElement) => {
-        const event = new MouseEvent(type, { bubbles: true, relatedTarget });
-        Object.defineProperty(event, 'pointerType', { value: 'mouse' });
-        fireEvent(target, event);
-      };
-      pointer('pointerover', toggle);
-      const panel = screen.getByRole('complementary', { name: '会话上下文面板' });
-      expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      expect(screen.getByRole('button', { name: '收起上下文面板' })).toBe(toggle);
-      pointer('pointerout', toggle, panel);
-      pointer('pointerover', panel, toggle);
-      expect(panel).toBeInTheDocument();
-      pointer('pointerout', panel, composer);
-      await waitFor(() => expect(panel).not.toBeInTheDocument());
-      expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      expect(screen.getByTestId('virtuoso')).toBe(timeline);
-      expect(screen.getByRole('textbox', { name: '消息' })).toBe(composer);
-      expect(composer).toHaveValue('保留草稿和滚动位置');
-
-      fireEvent.click(toggle, { detail: 0 });
-      expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      fireEvent.click(toggle, { detail: 0 });
-      expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    fireEvent.pointerEnter(toggle, { pointerType: 'mouse' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    const panel = screen.getByRole('complementary', { name: '会话上下文面板' });
+    fireEvent.pointerLeave(panel, { pointerType: 'mouse' });
+    expect(panel).toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(panel).not.toBeInTheDocument();
+    expect(screen.getByTestId('virtuoso')).toBe(timeline);
+    expect(screen.getByRole('textbox', { name: '消息' })).toBe(composer);
+    expect(composer).toHaveValue('保留草稿和滚动位置');
   });
 
   it('docks the task panel by default on desktop and keeps it collapsed after a click', () => {

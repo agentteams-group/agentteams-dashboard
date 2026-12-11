@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { CONTROL_KEY, type DirectControl } from '@/lib/direct-execution';
+import { GROUP_CONTROL_EVENT, groupControl, type GroupTarget } from '@/lib/group-execution';
 import type { ChatSystemNotice, LocalOutboundMessage } from '../structures/MessageList';
 
 /**
@@ -23,6 +25,7 @@ export interface UseFileUploadInput {
   roomId: string;
   isLoggedIn: boolean;
   userId: string | null;
+  control?: DirectControl | GroupTarget;
   /** Async resolver for the upload step — typically `useMatrixUploadMedia`. */
   upload: (_input: { roomId: string; file: File }) => Promise<{ content_uri: string }>;
   /** Fires the final send. `onSuccess`/`onError` let the caller mutate local
@@ -58,6 +61,20 @@ export interface UseFileUploadResult {
   upload: (_file: File) => Promise<void>;
 }
 
+export function fileMessage(roomId: string, file: File, uri: string, control?: DirectControl | GroupTarget) {
+  return {
+    roomId, body: file.name,
+    extra: {
+      msgtype: file.type.startsWith('image/') ? 'm.image' : 'm.file',
+      ...(control && ('action' in control
+        ? { [CONTROL_KEY]: control }
+        : { [GROUP_CONTROL_EVENT]: groupControl('steer', [control]) })),
+      url: uri,
+      info: { mimetype: file.type || 'application/octet-stream', size: file.size },
+    },
+  };
+}
+
 export function useFileUpload(input: UseFileUploadInput): UseFileUploadResult {
   const [isUploading, setIsUploading] = useState(false);
   const [noticeCounter, setNoticeCounter] = useState(0);
@@ -67,7 +84,6 @@ export function useFileUpload(input: UseFileUploadInput): UseFileUploadResult {
       if (!input.roomId || !input.isLoggedIn || !input.userId) return;
       setIsUploading(true);
       const cid = `local-${Date.now()}-${noticeCounter}`;
-      const isImage = file.type.startsWith('image/');
       input.pushLocal({
         clientId: cid,
         sender: input.userId,
@@ -80,16 +96,8 @@ export function useFileUpload(input: UseFileUploadInput): UseFileUploadResult {
       });
       try {
         const { content_uri } = await input.upload({ roomId: input.roomId, file });
-        const extra: Record<string, unknown> = {
-          msgtype: isImage ? 'm.image' : 'm.file',
-          url: content_uri,
-          info: {
-            mimetype: file.type || 'application/octet-stream',
-            size: file.size,
-          },
-        };
         input.send(
-          { roomId: input.roomId, body: file.name, extra },
+          fileMessage(input.roomId, file, content_uri, input.control),
           {
             onSuccess: () => input.removeLocal(cid),
             onError: (err) => {
