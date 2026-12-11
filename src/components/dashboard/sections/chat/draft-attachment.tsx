@@ -44,10 +44,9 @@ export function DraftAttachmentCard({ file, onRemove }: { file: File; onRemove: 
       <div className="pointer-events-none flex h-16 items-center justify-center overflow-hidden" aria-hidden="true">
         {failed || !preview ? <FileText className="size-5 text-muted-foreground" />
           : image && typeof preview === 'string' ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img src={preview} alt="" className="h-full w-full object-contain" onError={fallback} />
           ) : typeof preview === 'string' ? (
-            <pre className="h-full w-full whitespace-pre-wrap break-words bg-background p-1.5 font-mono text-[7px] leading-[1.25] text-muted-foreground">{preview}</pre>
+            <pre className="h-full w-full whitespace-pre-wrap break-words bg-background p-1.5 font-mono text-xs leading-[1.25] text-muted-foreground">{preview}</pre>
           ) : <div inert className="h-full w-full"><Slides data={preview} page={0} thumbnail onLoad={loaded} onError={fallback} /></div>}
       </div>
       <p className="truncate border-t border-border/60 px-1.5 py-1 text-xs">{file.name}</p>
