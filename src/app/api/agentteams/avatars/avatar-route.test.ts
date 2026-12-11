@@ -33,6 +33,15 @@ function request(user: string, level: number, body?: string | Uint8Array<ArrayBu
 const human = { params: Promise.resolve({ kind: 'human', name: 'alice' }) };
 const agent = { params: Promise.resolve({ kind: 'agent', name: 'worker' }) };
 
+it('defaults the system assistant to the AgentTeams brand and keeps a saved avatar', async () => {
+  const assistant = { params: Promise.resolve({ kind: 'agent', name: 'default' }) };
+  const logo = await GET(request('admin', 3), assistant);
+  expect(Buffer.from(await logo.arrayBuffer())).toEqual(await readFile(join(process.cwd(), 'public/avatars/agentteams.png')));
+  expect((await PUT(request('admin', 3, JSON.stringify({ preset: 'pixelbot-2' })), assistant)).status).toBe(204);
+  const saved = await GET(request('admin', 3), assistant);
+  expect(Buffer.from(await saved.arrayBuffer())).toEqual(await readFile(join(process.cwd(), 'public/avatars/pixelbot-2.png')));
+});
+
 it('assigns a stable preset and allows a member to save another for their own account', async () => {
   const first = await GET(request('alice', 2), human);
   const defaultImage = Buffer.from(await first.arrayBuffer());

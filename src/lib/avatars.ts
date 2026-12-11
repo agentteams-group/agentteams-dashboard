@@ -43,6 +43,7 @@ export const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 export const AVATAR_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 
 export function defaultAvatarPreset(kind: AvatarKind, name: string) {
+  if (kind === 'agent' && name === 'default') return 'agentteams';
   const series = defaultAvatarSeries(kind);
   // Preserve deterministic assignments for existing accounts with no saved avatar.
   const count = kind === 'agent' ? ANIMAL_NAMES.length : 6;
