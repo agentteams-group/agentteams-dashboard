@@ -231,7 +231,7 @@ export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }
             <span className="min-w-0 flex-1 truncate font-mono">{selected.path}</span>
             <a
               className="inline-flex items-center gap-1 text-xs underline underline-offset-2"
-              href={`${base}/file-content?path=${encodeURIComponent(selected.path)}&raw=1`}
+              href={apiUrl(`${base}/file-content?path=${encodeURIComponent(selected.path)}&raw=1`)}
             >
               <Download className="h-3 w-3" aria-hidden="true" />
               下载

@@ -16,13 +16,21 @@ afterEach(() => {
 describe('WorkerWorkspaceFilesPanel', () => {
   it('loads workspace files under the configured base path', async () => {
     vi.stubEnv('NEXT_PUBLIC_BASE_PATH', '/dashboard');
-    const fetchMock = vi.fn(async () => json(200, { entries: [] }));
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes('/tree')
+        ? json(200, { entries: [{ kind: 'file', name: 'My notes.md', path: 'My notes.md' }] })
+        : json(200, { content: 'hello' }),
+    );
     vi.stubGlobal('fetch', fetchMock);
     render(<WorkerWorkspaceFilesPanel workerName="worker one" />);
-    await screen.findByText(/工作区/);
+    fireEvent.click(await screen.findByRole('button', { name: 'My notes.md' }));
     expect(fetchMock).toHaveBeenCalledWith(
       '/dashboard/api/agentteams/workers/worker%20one/workspace-files/tree/?path=',
       { cache: 'no-store' },
+    );
+    expect(screen.getByRole('link', { name: '下载' })).toHaveAttribute(
+      'href',
+      '/dashboard/api/agentteams/workers/worker%20one/workspace-files/file-content/?path=My%20notes.md&raw=1',
     );
   });
   it('degrades to 不支持 on 404 / 403', async () => {
