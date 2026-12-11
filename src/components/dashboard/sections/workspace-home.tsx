@@ -8,6 +8,9 @@ import { useSkills } from '@/hooks/use-skill-center';
 import { useMcpServers } from '@/hooks/use-agentteams-mcps';
 import { useSectionStore } from '@/lib/section-store';
 import { openChatRoom } from '@/lib/open-chat-room';
+import { useMatrixStore } from '@/lib/matrix-store';
+import { openNotificationTarget } from '@/lib/notification-nav';
+import { useNotificationStore } from '@/lib/notification-store';
 import { mainTasks, subtaskProgress } from '@/lib/task-hierarchy';
 import { taskStatus } from '@/lib/task-status';
 import { selectConfirmationList, useHitlInboxStore } from '@/lib/hitl-inbox';
@@ -63,6 +66,11 @@ export function WorkspaceHome({ teams, managers, workerCount, tasks, loading, de
 }) {
   const assistant = useHomeAssistant(managers, teams);
   const confirmations = useHitlInboxStore(state => state.confirmations);
+  const recipient = useMatrixStore(state => state.isLoggedIn ? state.userId : null);
+  const notifications = useNotificationStore(state => state.notifications);
+  const unreadReminders = recipient
+    ? notifications.filter(item => item.kind === 'assistant' && item.recipientId === recipient && !item.read)
+    : [];
   const models = useModels();
   const skills = useSkills();
   const tools = useMcpServers();
@@ -127,6 +135,32 @@ export function WorkspaceHome({ teams, managers, workerCount, tasks, loading, de
         <Button variant="link" className="h-auto p-0 text-sm" onClick={() => openTasks(featured)}>查看任务<ArrowUpRight className="size-4" /></Button>
       </div>}
     </section>
+    {unreadReminders.length > 0 && (
+      <section aria-labelledby="workspace-assistant-reminders">
+        <div className={styles.sectionTitle}>
+          <div className="flex items-baseline gap-2">
+            <h2 id="workspace-assistant-reminders">助手提醒</h2>
+            <span className="text-xs text-muted-foreground">{unreadReminders.length} 条未读</span>
+          </div>
+          {unreadReminders.length > 3 && <Button variant="link" onClick={() => useSectionStore.getState().setNotificationsOpen(true)}>查看全部通知<ArrowRight className="size-3.5" /></Button>}
+        </div>
+        <div className={styles.list}>
+          {unreadReminders.slice(0, 3).map(reminder => (
+            <button key={reminder.id} type="button" aria-label={`查看${reminder.title}`}
+              className={`${styles.row} w-full text-left hover:text-primary`}
+              onClick={() => {
+                if (openNotificationTarget(reminder)) useNotificationStore.getState().markAsRead(reminder.id);
+              }}>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{reminder.title}</span>
+                {reminder.message && <span className="mt-1 block truncate text-xs text-muted-foreground">{reminder.message}</span>}
+              </span>
+              <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </section>
+    )}
     <div className={styles.metrics} aria-label="工作区摘要">
       {metrics.map(metric => <button key={metric.section} type="button" onClick={() => navigate(metric.section)}><strong>{metric.count === undefined ? '—' : String(metric.count).padStart(2, '0')}</strong><span>{metric.label}</span></button>)}
     </div>
