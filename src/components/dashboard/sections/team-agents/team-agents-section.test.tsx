@@ -382,11 +382,9 @@ describe('Team and Agent resource cards', () => {
       renderSection();
       expect(screen.queryByRole('button', { name: '查看 extra-29 的主页' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: '查看 member-29 的主页' })).not.toBeInTheDocument();
-      fireEvent.mouseEnter(screen.getByRole('button', { name: '展开Alpha的 Agent' }));
+      fireEvent.click(screen.getByRole('button', { name: '展开Alpha的 Agent' }));
       const list = await screen.findByRole('dialog', { name: 'Alpha的 Agent 资料卡' });
       expect(within(list).getByRole('heading', { name: 'Agent · 32' })).toBeInTheDocument();
-      fireEvent.focus(screen.getByRole('button', { name: '展开Alpha的 Agent' }));
-      fireEvent.click(screen.getByRole('button', { name: '展开Alpha的 Agent' }));
       expect(list).toBeInTheDocument();
       fireEvent.click(within(list).getByRole('button', { name: '查看 extra-29 的主页' }));
       expect(screen.getByText('agent-profile:extra-29')).toBeInTheDocument();
@@ -397,10 +395,12 @@ describe('Team and Agent resource cards', () => {
     }
   });
 
-  it('opens an interactive Agent card on hover and keeps it open while entering the card', async () => {
+  it('opens an interactive Agent card on click', async () => {
     renderSection();
-    const member = screen.getByRole('button', { name: '查看 w1 的主页' });
+    const member = screen.getByRole('button', { name: '查看 w1 的资料卡' });
     fireEvent.mouseEnter(member);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(member);
     const preview = await screen.findByRole('dialog', { name: 'w1 资料卡' });
     expect(within(preview).getByText('w1-model')).toBeInTheDocument();
     expect(within(preview).getByText('QwenPaw')).toBeInTheDocument();
@@ -413,9 +413,9 @@ describe('Team and Agent resource cards', () => {
     expect(screen.getByText('agent-profile:w1')).toBeInTheDocument();
   });
 
-  it('shows a human profile card on focus and closes it with Escape', async () => {
+  it('shows a human profile card on click and closes it with Escape', async () => {
     renderSection();
-    fireEvent.focus(screen.getByRole('button', { name: '查看 reviewer 的主页' }));
+    fireEvent.click(screen.getByRole('button', { name: '查看 reviewer 的资料卡' }));
     const preview = await screen.findByRole('dialog', { name: '评审成员 资料卡' });
     expect(within(preview).getByRole('heading', { name: '评审成员' })).toBeInTheDocument();
     expect(within(preview).getByText('团队成员')).toBeInTheDocument();

@@ -1,12 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, act } from '@testing-library/react';
-import { isComposing, useCompositionTracking, useHoverOpen } from './desktop-interactions';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { isComposing, useCompositionTracking } from './desktop-interactions';
 
 function Harness() {
   useCompositionTracking();
-  const hover = useHoverOpen({});
-  return <><input aria-label="first" /><textarea aria-label="second" /><input aria-label="readonly" readOnly />
-    <button {...hover.triggerProps}>选择</button>{hover.open && <div {...hover.contentProps}><button>选项</button></div>}</>;
+  return <><input aria-label="first" /><textarea aria-label="second" /><input aria-label="readonly" readOnly /></>;
 }
 
 function mouseOver(element: HTMLElement) {
@@ -51,19 +49,4 @@ describe('desktop interactions', () => {
     expect(document.activeElement).not.toBe(screen.getByLabelText('first'));
   });
 
-  it('opens on mouse hover and keeps trigger and popup in one region', () => {
-    vi.useFakeTimers();
-    vi.stubGlobal('matchMedia', () => ({ matches: true }));
-    render(<Harness />);
-    const trigger = screen.getByRole('button', { name: '选择' });
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' });
-    expect(screen.getByRole('button', { name: '选项' })).toBeTruthy();
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' });
-    fireEvent.pointerEnter(screen.getByRole('button', { name: '选项' }).parentElement!, { pointerType: 'mouse' });
-    act(() => vi.advanceTimersByTime(150));
-    expect(screen.getByRole('button', { name: '选项' })).toBeTruthy();
-    fireEvent.pointerLeave(screen.getByRole('button', { name: '选项' }).parentElement!, { pointerType: 'mouse' });
-    act(() => vi.advanceTimersByTime(150));
-    expect(screen.queryByRole('button', { name: '选项' })).toBeNull();
-  });
 });

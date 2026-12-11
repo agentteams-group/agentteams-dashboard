@@ -532,9 +532,7 @@ export function MessageBubble({
           C (#1295): worker senders' avatars are clickable → read-only
           QwenPaw sessions of that worker ("补头": the headless worker's
           sessions, viewable from the room).
-          C-5: AgentPresenceCard 只在这一处包一层 hover/焦点悬浮卡。它包的是
-          按钮外面（不是替按钮做 trigger），所以上面那句“可点”与 disabled
-          规则一点没动；没 workerName 的人类发送者由卡片自己原样透出 children。 */}
+          AgentPresenceCard adds a separate control for Worker status. */}
       <div data-chat-avatar className="w-[30px] shrink-0">
         {showAvatar && (
           <AgentPresenceCard
@@ -868,21 +866,23 @@ export function MessageBubble({
           </div>
         )}
 
-        {message.isMe && !!message.rawContent?.[READ_AUDIENCE_KEY] && !message.status && <MessageReadStatus message={message} />}
-
-        {message.replyCount && message.replyCount > 0 && onOpenThread && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenThread(message);
-            }}
-            className="mt-1 inline-flex items-center gap-1 rounded-full border border-border/60 bg-card px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:text-primary"
-            title="查看话题"
-          >
-            <span>↩</span>
-            {message.replyCount} 条回复
-          </button>
-        )}
+        <div className="mt-1 flex max-w-full items-center gap-2 empty:hidden">
+          {(message.replyCount ?? 0) > 0 && onOpenThread && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenThread(message);
+              }}
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border/60 bg-card px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:text-primary"
+              title="查看话题"
+            >
+              <span>↩</span>
+              {message.replyCount} 条回复
+            </button>
+          )}
+          {message.isMe && !!message.rawContent?.[READ_AUDIENCE_KEY] && !message.status && <MessageReadStatus message={message} />}
+        </div>
 
           <div
             role="group"

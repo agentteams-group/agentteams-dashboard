@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState, type PointerEvent } from 'react';
+import { useEffect } from 'react';
 
 let composingElement: EventTarget | null = null;
 
@@ -27,47 +27,4 @@ export function useCompositionTracking() {
       document.removeEventListener('compositionend', end, true);
     };
   }, []);
-}
-
-export function useHoverOpen({ open, defaultOpen = false, onOpenChange }: {
-  open?: boolean;
-  defaultOpen?: boolean;
-  onOpenChange?: (_open: boolean) => void;
-}) {
-  const [localOpen, setLocalOpen] = useState(defaultOpen);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hovered = useRef(false);
-  const id = useId();
-  const setOpen = useCallback((value: boolean) => {
-    if (open === undefined) setLocalOpen(value);
-    onOpenChange?.(value);
-  }, [open, onOpenChange]);
-  const cancelClose = () => { if (timer.current) clearTimeout(timer.current); };
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  const enter = (event: PointerEvent<HTMLElement>) => {
-    if (!isDesktopHover(event)) return;
-    cancelClose();
-    hovered.current = true;
-    if (!(open ?? localOpen)) setOpen(true);
-  };
-  const leave = (event: PointerEvent<HTMLElement>) => {
-    if (event.pointerType !== 'mouse') return;
-    if (event.relatedTarget instanceof Element && event.relatedTarget.closest(`[data-hover-region="${id}"]`)) return;
-    cancelClose();
-    timer.current = setTimeout(() => { if (!isComposing()) setOpen(false); }, 100);
-  };
-  const preserveFocus = (event: Event) => { if (hovered.current) event.preventDefault(); };
-  return {
-    open: open ?? localOpen,
-    setOpen,
-    triggerProps: {
-      'data-hover-region': id,
-      onPointerEnter: enter,
-      onPointerLeave: leave,
-      onPointerDown: () => { hovered.current = false; },
-      onKeyDown: () => { hovered.current = false; },
-    },
-    contentProps: { 'data-hover-region': id, onPointerEnter: enter, onPointerLeave: leave },
-    preserveFocus,
-  };
 }

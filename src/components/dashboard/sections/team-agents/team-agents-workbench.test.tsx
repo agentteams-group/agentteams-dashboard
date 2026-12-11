@@ -370,13 +370,15 @@ describe('TeamAgentsWorkbench · A2 dual 真 Sheet 抽屉（R3）', () => {
     setWidth(1024); renderSection(); await layoutIs('dual'); clickTopologyMember('w1'); await screen.findByTestId('inspector-drawer'); clickListButton(listRegion(), 'beta'); await waitFor(() => expect(screen.queryByTestId('inspector-drawer')).toBeNull()); expect(within(topologyHeader()).getByRole('heading', { name: 'Beta' })).toBeInTheDocument(); expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('鼠标悬停预览团队，不打开抽屉；键盘焦点不改变预览', async () => {
+  it('鼠标悬停不切换团队，点击后才更新中间团队', async () => {
     setWidth(1024);
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     renderSection();
     await layoutIs('dual');
     const beta = within(listRegion()).getByText('beta').closest('button')!;
     fireEvent.pointerEnter(beta, { pointerType: 'mouse' });
+    expect(within(topologyHeader()).getByRole('heading', { name: 'Alpha' })).toBeInTheDocument();
+    fireEvent.click(beta);
     await waitFor(() => expect(within(topologyHeader()).getByRole('heading', { name: 'Beta' })).toBeInTheDocument());
     expect(screen.queryByTestId('inspector-drawer')).toBeNull();
     const alpha = within(listRegion()).getByText('alpha').closest('button')!;

@@ -14,7 +14,7 @@ function pointerOver(element: Element, pointerType: string) {
   fireEvent(element, event);
 }
 
-it('previews the comparison on desktop hover and keeps both product links as native links', () => {
+it('opens the comparison explicitly and keeps both product links as native links', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   render(<AgentCoreEntry />);
   const link = screen.getByRole('link', { name: /AgentCore 商业版/ });
@@ -23,6 +23,10 @@ it('previews the comparison on desktop hover and keeps both product links as nat
   expect(screen.queryByRole('table')).toBeNull();
 
   pointerOver(link, 'mouse');
+  const trigger = screen.getByRole('button', { name: '查看开源版与商业版能力对比' });
+  pointerOver(trigger, 'mouse');
+  expect(screen.queryByRole('table')).toBeNull();
+  fireEvent.click(trigger);
   const panel = screen.getByRole('region', { name: '开源版与商业版能力对比' });
   expect(within(panel).getAllByRole('row')).toHaveLength(14);
   expect(within(panel).getByRole('link', { name: '了解 AgentCore' })).toHaveAttribute('href', link.getAttribute('href'));
@@ -34,14 +38,15 @@ it('previews the comparison on desktop hover and keeps both product links as nat
   expect(screen.queryByRole('table')).toBeNull();
 });
 
-it('shows the preview on keyboard focus and returns focus to the link on Escape', () => {
+it('returns focus to the comparison trigger on Escape', () => {
   render(<AgentCoreEntry />);
-  const link = screen.getByRole('link', { name: /AgentCore 商业版/ });
-  vi.spyOn(link, 'matches').mockReturnValue(true);
-  act(() => link.focus());
+  const trigger = screen.getByRole('button', { name: '查看开源版与商业版能力对比' });
+  act(() => trigger.focus());
+  expect(screen.queryByRole('table')).toBeNull();
+  fireEvent.click(trigger);
   const learnMore = screen.getByRole('link', { name: '了解 AgentCore' });
   act(() => learnMore.focus());
   fireEvent.keyDown(learnMore, { key: 'Escape' });
   expect(screen.queryByRole('table')).toBeNull();
-  expect(link).toHaveFocus();
+  expect(trigger).toHaveFocus();
 });

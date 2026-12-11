@@ -251,7 +251,7 @@ export function Combobox({
                     portal && 'sm:min-h-8',
                     index === activeIndex && 'bg-accent text-accent-foreground',
                   )}
-                  onMouseEnter={() => setActive(index)}
+
                   onMouseDown={(event) => {
                     event.preventDefault();
                     choose(item);

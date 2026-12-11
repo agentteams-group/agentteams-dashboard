@@ -2,10 +2,11 @@
 
 import { awaitsLeaderReview, taskStatus } from '@/lib/task-status';
 
-import { useState, useMemo, useCallback, useEffect, useRef, useId } from 'react';
+import { useState, useMemo, useCallback, useEffect, useId } from 'react';
 import { useShallow } from 'zustand/shallow';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
+  Eye,
   ListTodo,
   Search,
   Loader2,
@@ -27,7 +28,7 @@ import { SectionEmptyState } from '@/components/dashboard/section-empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Progress } from '@/components/ui/progress';
 import {
   Select,
@@ -209,28 +210,19 @@ function TaskCard({
   const progress = subtaskProgress(task, tasks);
   const reviewing = awaitsLeaderReview(task.status, progress);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previewTitle = useId();
-  const clearTimer = () => { if (timer.current) clearTimeout(timer.current); };
-  const changePreview = (open: boolean) => { clearTimer(); setPreviewOpen(open); };
-  const schedulePreview = (open: boolean) => { clearTimer(); timer.current = setTimeout(() => setPreviewOpen(open), open ? 250 : 200); };
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  const openDetails = () => { changePreview(false); onClick?.(); };
+  const openDetails = () => { setPreviewOpen(false); onClick?.(); };
   return (
-    <Popover open={previewOpen} onOpenChange={changePreview}>
+    <Popover open={previewOpen} onOpenChange={setPreviewOpen}>
     <PopoverAnchor asChild>
     <Card
-      onPointerEnter={event => { if (event.pointerType !== 'touch') schedulePreview(true); }}
-      onPointerLeave={() => schedulePreview(false)}
-      onFocus={event => { if (event.target === event.currentTarget) changePreview(true); }}
-      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) schedulePreview(false); }}
       {...(onClick
         ? {
             role: 'button',
             tabIndex: 0,
             'aria-pressed': expanded,
             onClick: openDetails,
-            onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => { if (event.key === 'Escape') changePreview(false); else handleActivate(openDetails)(event); },
+            onKeyDown: handleActivate(openDetails),
           }
         : {})}
       className={`gap-0 rounded-lg border bg-card py-0 shadow-none ${onClick ? INTERACTIVE_CARD_CLASS : 'transition-colors hover:border-foreground/20'} ${expanded ? 'border-primary/35' : 'border-border'}`}
@@ -238,6 +230,13 @@ function TaskCard({
       <CardContent className="space-y-3 p-4">
         <div className="flex items-start gap-2">
           <OverflowText text={task.title} multiline className="min-w-0 flex-1 text-sm font-medium leading-6" />
+          <PopoverTrigger asChild>
+            <Button type="button" variant="ghost" size="icon" className="size-7 shrink-0"
+              aria-label={`预览任务 ${task.title}`} onClick={event => event.stopPropagation()}
+              onKeyDown={event => event.stopPropagation()}>
+              <Eye className="size-3.5" aria-hidden="true" />
+            </Button>
+          </PopoverTrigger>
           {task.kind === 'project-summary' && <Badge variant="outline">项目</Badge>}
           {!showStatus && (reviewing ? <StatusBadge status={task.status} progress={progress} /> : task.status === 'in_progress' && <Loader2 aria-label="任务正在执行" className="mt-1 size-3.5 shrink-0 text-status-running motion-safe:animate-spin" />)}
         </div>
@@ -274,9 +273,7 @@ function TaskCard({
       </CardContent>
     </Card>
     </PopoverAnchor>
-    <PopoverContent side="right" align="start" sideOffset={10} collisionPadding={16} className="w-72 max-w-[calc(100vw-32px)] rounded-lg p-3 shadow-md" aria-labelledby={previewTitle}
-      onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
-      onPointerEnter={clearTimer} onPointerLeave={() => schedulePreview(false)} onFocus={clearTimer} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) schedulePreview(false); }}>
+    <PopoverContent side="right" align="start" sideOffset={10} collisionPadding={16} className="w-72 max-w-[calc(100vw-32px)] rounded-lg p-3 shadow-md" aria-labelledby={previewTitle}>
       <span id={previewTitle} className="sr-only">任务预览：{task.title}</span>
       {previewOpen && <TaskPreview task={task} tasks={tasks} team={workerTeam} onOpenDetails={openDetails} />}
     </PopoverContent>

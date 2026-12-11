@@ -6,6 +6,8 @@ import { MessageBubble } from './MessageBubble';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { RuntimeMapProvider } from '../runtime-map-context';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { GroupReadReceiptsContext } from '../message-read-status';
+import { READ_AUDIENCE_KEY, SESSION_RECEIPT_TYPE } from '@/lib/message-read-status';
 
 it('shows a decision activity instead of exposing its transport command', () => {
   renderWithProvider(<MessageBubble message={{ id: '$decision', sender: '@me:test', senderShort: 'me', content: '/approve 0 thread:turn', timestamp: 0, type: 'm.text', isMe: true, rawContent: { 'com.agentteams.answer': { confirmation_id: '0', answer: 'approved' } } }} showSender isContinuation={false} />);
@@ -23,6 +25,31 @@ function renderWithProvider(ui: Parameters<typeof render>[0]) {
 function expandProcess() {
   fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
 }
+
+it('keeps the reply count to the left of the read status in the same row', () => {
+  const message = {
+    id: '$message', eventId: '$message', sender: '@me:test', senderShort: 'me',
+    content: '你好', timestamp: 100, type: 'm.text' as const, isMe: true, replyCount: 1,
+    rawContent: { [READ_AUDIENCE_KEY]: { version: 1, members: [
+      { user_id: '@assistant:test', display_name: '助手', kind: 'agent' },
+    ] } },
+  };
+  const receipts = new Map([[message.eventId, [{
+    event_id: '$receipt', sender: '@assistant:test', type: SESSION_RECEIPT_TYPE, origin_server_ts: 200,
+    content: { version: 1, status: 'read', 'm.relates_to': { rel_type: SESSION_RECEIPT_TYPE, event_id: message.eventId } },
+  }]]]);
+  const onOpenThread = vi.fn();
+  renderWithProvider(
+    <GroupReadReceiptsContext.Provider value={receipts}>
+      <MessageBubble message={message} showSender isContinuation={false} onOpenThread={onOpenThread} />
+    </GroupReadReceiptsContext.Provider>,
+  );
+  const replies = screen.getByRole('button', { name: /1 条回复/ });
+  const read = screen.getByRole('button', { name: '消息阅读状态：已读' });
+  expect(replies.nextElementSibling).toBe(read);
+  fireEvent.click(replies);
+  expect(onOpenThread).toHaveBeenCalledWith(message);
+});
 
 const markdownMock = vi.fn(({ content }: { content: string }) => <div>{content}</div>);
 vi.mock('../markdown-message', () => ({

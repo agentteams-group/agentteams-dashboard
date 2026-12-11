@@ -3,7 +3,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Check, ChevronDown, Cloud, Minus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { isDesktopHover } from '@/lib/desktop-interactions';
 
 const productUrl = 'https://www.aliyun.com/product/agentcore';
 const comparison: { title: string; openSource: boolean; rows: { label: string; detail?: string }[] }[] = [
@@ -39,7 +38,7 @@ export function AgentCoreEntry() {
   const [open, setOpen] = useState(false);
   const headingId = useId();
   const entryRef = useRef<HTMLDivElement>(null);
-  const linkRef = useRef<HTMLAnchorElement>(null);
+  const comparisonTrigger = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -59,7 +58,7 @@ export function AgentCoreEntry() {
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return;
-      if (panel.contains(document.activeElement)) linkRef.current?.focus();
+      if (panel.contains(document.activeElement)) comparisonTrigger.current?.focus();
       setOpen(false);
     };
 
@@ -77,35 +76,31 @@ export function AgentCoreEntry() {
   return (
     <div
       ref={entryRef}
-      className="relative"
-      onPointerEnter={(event) => { if (isDesktopHover(event)) setOpen(true); }}
-      onPointerLeave={(event) => {
-        if (event.pointerType === 'mouse' && !event.currentTarget.querySelector(':focus-visible')) setOpen(false);
-      }}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget) && !event.currentTarget.matches(':hover')) setOpen(false);
-      }}
+      className="relative flex items-center"
     >
       <Button asChild variant="ghost" size="sm" className="h-9 gap-1.5 px-2 text-muted-foreground sm:min-w-9">
         <a
-          ref={linkRef}
           href={productUrl}
           target="_blank"
           rel="noopener noreferrer"
           aria-label="AgentCore 商业版（新窗口打开）"
-          onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) setOpen(true); }}
         >
           <Cloud className="size-4" aria-hidden="true" />
           <span className="hidden xl:inline">AgentCore 商业版</span>
           <ArrowUpRight className="hidden size-3.5 xl:block" aria-hidden="true" />
         </a>
       </Button>
+      <Button ref={comparisonTrigger} variant="ghost" size="icon" type="button"
+        aria-label="查看开源版与商业版能力对比" aria-expanded={open} aria-controls={headingId}
+        onClick={() => setOpen(value => !value)} className="size-7 px-0 text-muted-foreground">
+        <ChevronDown className="size-3.5" aria-hidden="true" />
+      </Button>
       <div ref={panelRef} hidden={!open} className="absolute top-full z-50 w-[min(40rem,calc(100vw-1.5rem))] pt-2">
         <section
-          aria-labelledby={headingId}
+          id={headingId} aria-labelledby={headingId + "-title"}
           className="max-h-[inherit] overflow-y-auto rounded-xl border bg-popover p-4 text-popover-foreground shadow-lg sm:p-5"
         >
-          <h2 id={headingId} className="text-xl font-semibold">开源版与商业版能力对比</h2>
+          <h2 id={headingId + "-title"} className="text-xl font-semibold">开源版与商业版能力对比</h2>
           <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
             AgentCore 是 AgentTeams 的商业化版本，提供企业账号接入、细粒度权限管控、Agent 云端托管与自动扩缩容等企业级能力。
           </p>

@@ -32,11 +32,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('message read interaction', () => {
-  it('shows a plain footer and opens a concise member list on hover', () => {
+  it('shows a plain footer and opens a concise member list on click', () => {
     show();
     const trigger = screen.getByRole('button', { name: '消息阅读状态：已读 1 · 未读 1' });
     expect(trigger.querySelector('svg')).toBeNull();
     fireEvent.mouseEnter(trigger);
+    expect(screen.queryByRole('list', { name: '阅读成员' })).not.toBeInTheDocument();
     fireEvent.click(trigger);
     const list = screen.getByRole('list', { name: '阅读成员' });
     const rows = screen.getAllByRole('listitem');
