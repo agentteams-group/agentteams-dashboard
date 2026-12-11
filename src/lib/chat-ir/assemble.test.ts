@@ -65,6 +65,46 @@ function assemble(
 }
 
 describe('ChatIR turn assembly', () => {
+  it('keeps the original tool before the supplement and starts the continuation with its acknowledgement', () => {
+    const worker = '@w:server';
+    const progress = (blocks: Record<string, unknown>[], continuation = false, ack = false) => ({
+      'org.agentteams.progress_only': true,
+      'org.agentteams.run': { version: '1', run_id: 'same-run', blocks,
+        ...(continuation && { supplement_event_id: '$more' }),
+        ...(ack && { supplement_ack: true }) },
+    });
+    const tool = (id: string, status: string) => ({ type: 'tool_call', tool_name: 'terminal', tool_call_id: id, status });
+    const replyTo = (id: string) => ({ 'm.relates_to': { 'm.in_reply_to': { event_id: id } } });
+    const events = [
+      ev('$request', ME, 'Start', 10),
+      ev('$first', worker, 'First', 20, progress([tool('first', 'running')])),
+      ev('$more', ME, 'Use the new value', 30),
+      notice('$ack', worker, 'Received', 40, {
+        ...progress([{ type: 'text', text: 'Received' }], true, true), ...replyTo('$more'),
+      }),
+      ev('$first-end', worker, '* First', 50, {
+        'm.relates_to': { rel_type: 'm.replace', event_id: '$first' },
+        'm.new_content': { msgtype: 'm.text', body: 'First', ...progress([tool('first', 'succeeded')]) },
+      }),
+      ev('$second', worker, 'Second', 60, progress([tool('second', 'running')], true)),
+    ];
+    const active = assemble(events, 'codex').messages;
+    expect(active.map(message => message.id)).toEqual(['$request', '$first', '$more', '$ack']);
+    expect(active[1]).toMatchObject({ runId: 'same-run', turnState: 'finalized',
+      precomputedBlocks: [expect.objectContaining({ type: 'tool_call',
+        payload: expect.objectContaining({ tool_call_id: 'first', status: 'succeeded' }) })] });
+    expect(active[3]).toMatchObject({ runId: 'same-run', turnState: 'pending', replyToEventId: '$more',
+      precomputedBlocks: [expect.objectContaining({ type: 'text', text: 'Received' }),
+        expect.objectContaining({ type: 'tool_call', payload: expect.objectContaining({ tool_call_id: 'second' }) })] });
+    const final = ev('$done', worker, 'Finished with the new value', 70, {
+      'org.agentteams.run': { version: '1', run_id: 'same-run', supplement_event_id: '$more' },
+      ...replyTo('$more'),
+    });
+    expect(assemble([...events, final], 'codex').messages.at(-1)).toMatchObject({
+      id: '$ack', turnState: 'finalized', content: 'Finished with the new value',
+    });
+  });
+
   it('keeps an explicitly final edited answer after an earlier standalone process tile', () => {
     const run = { 'org.agentteams.run_id': 'native-run' };
     const events = [
