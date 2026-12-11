@@ -23,7 +23,8 @@ describe('live process preview', () => {
     render(<RunProcessDisclosure blocks={blocks} active={false} />);
     fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
     const [measured, observed, unknown] = screen.getAllByRole('listitem');
-    expect(measured).toHaveTextContent('耗时 0.4 秒');
+    expect(measured).toHaveTextContent('0.4秒');
+    expect(measured).not.toHaveTextContent('耗时');
     expect(observed).not.toHaveTextContent(/耗时|\+/);
     expect(unknown).not.toHaveTextContent(/耗时|\+/);
   });
@@ -38,10 +39,11 @@ describe('live process preview', () => {
       { type: 'tool_call', payload: { tool_name: 'bash', status: 'running', started_at: now - 100 } },
     ];
     render(<RunProcessDisclosure blocks={blocks} active />);
-    expect(screen.getByText('耗时 99 毫秒')).toHaveAttribute('title', '按开始和结束事件估算');
-    expect(screen.getByText('耗时 0.1 秒')).toBeVisible();
-    expect(screen.getByText('已用时 99 毫秒')).toBeVisible();
-    expect(screen.getByText('已用时 0.1 秒')).toBeVisible();
+    const completed = screen.getByText('99毫秒', { selector: '[title="工具耗时 99毫秒（按开始和结束事件估算）"]' });
+    expect(completed.parentElement?.querySelector('svg.lucide-clock-3')).toBeInTheDocument();
+    expect(screen.getByText('0.1秒', { selector: '[title="工具耗时 0.1秒"]' })).toBeVisible();
+    expect(screen.getByText('99毫秒', { selector: '[title="工具已运行 99毫秒"]' })).toBeVisible();
+    expect(screen.getByText('0.1秒', { selector: '[title="工具已运行 0.1秒"]' })).toBeVisible();
   });
 
   it('updates the elapsed time of a running tool with a recorded start', () => {
@@ -51,9 +53,9 @@ describe('live process preview', () => {
       { type: 'tool_call', payload: { tool_name: 'read_file', status: 'running', started_at: startedAt } },
     ];
     render(<RunProcessDisclosure blocks={blocks} active />);
-    expect(screen.getByText('已用时 2 秒')).toBeVisible();
+    expect(screen.getByText('2秒')).toBeVisible();
     act(() => { vi.advanceTimersByTime(1_000); });
-    expect(screen.getByText('已用时 3 秒')).toBeVisible();
+    expect(screen.getByText('3秒')).toBeVisible();
   });
 
   it('puts consecutive thinking and its following tool in one expandable step', () => {
@@ -151,5 +153,23 @@ describe('live process preview', () => {
     Object.defineProperty(preview, 'scrollHeight', { value: 800 });
     rerender(<RunProcessDisclosure blocks={thinking('第四步')} active />);
     expect(preview.scrollTop).toBe(800);
+  });
+
+  it('opens completed runs at the newest steps and allows going back to them after reading history', () => {
+    const scrollHeight = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(224);
+    try {
+      const blocks = Array.from({ length: 7 }, (_, index) => ({ type: 'thinking' as const, content: `步骤 ${index + 1}` }));
+      render(<RunProcessDisclosure blocks={blocks} active={false} />);
+      fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
+      const preview = screen.getByTestId('run-process-preview');
+      expect(preview.scrollTop).toBe(224);
+      Object.defineProperty(preview, 'clientHeight', { value: 128 });
+      preview.scrollTop = 0;
+      fireEvent.scroll(preview);
+      fireEvent.click(screen.getByRole('button', { name: '跳到最新步骤' }));
+      expect(preview.scrollTop).toBe(224);
+    } finally {
+      scrollHeight.mockRestore();
+    }
   });
 });
