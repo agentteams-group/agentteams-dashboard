@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { useExtensionStore } from '@/lib/plugins/extension-store';
+import { makePluginRecord, usePluginRegistry } from '@/lib/plugins/registry';
+import { manifest as wenTianManifest } from '@/plugins/wen-tian/manifest';
 import { Sidebar } from './sidebar';
 import { MobileSidebar } from './mobile-sidebar';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
@@ -17,11 +19,37 @@ beforeEach(() => {
   vi.clearAllMocks();
   useAgentTeamsStore.setState({ userLevel: 3, taskBoardVisible: true, classicNavigation: false, settingsOpen: false });
   useExtensionStore.getState().clear();
+  usePluginRegistry.setState({ records: {} });
   useExtensionStore.getState().add('menuItems', 'monitor', { id: 'dashboard', label: '监控面板', target: { type: 'plugin-route', routeId: 'dashboard' } });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('compact workspace navigation', () => {
+  it.each(['desktop', 'collapsed', 'mobile'] as const)('opens an installed plugin from the %s sidebar and removes its entry on deactivation', (layout) => {
+    const id = 'workbench-monitor';
+    const label = '工作台监控';
+    const section = 'plugin-route:workbench-monitor/home';
+    usePluginRegistry.getState().upsertRecord(makePluginRecord(
+      { id, name: label, version: '1.0.0', entry: { dashboard: 'index.js' } },
+      { kind: 'url', manifestUrl: '/plugins/workbench-monitor/plugin.json' },
+      'active',
+    ));
+    useExtensionStore.getState().add('menuItems', id, { id: 'open', label, target: { type: 'plugin-route', routeId: 'home' } });
+
+    render(<TooltipProvider>{layout === 'mobile'
+      ? <MobileSidebar {...props} activeSection={section} open onClose={vi.fn()} />
+      : <Sidebar {...props} activeSection={section} collapsed={layout === 'collapsed'} onToggleCollapse={vi.fn()} />
+    }</TooltipProvider>);
+    const nav = within(screen.getByRole('navigation', { name: '主要功能' }));
+    const button = nav.getByRole('button', { name: label });
+    expect(button).toHaveAttribute('aria-current', 'page');
+    fireEvent.click(button);
+    expect(props.onNavClick).toHaveBeenCalledWith(section);
+
+    act(() => useExtensionStore.getState().removePlugin(id));
+    expect(nav.queryByRole('button', { name: label })).toBeNull();
+  });
+
   it('keeps automation out of the sidebar workbench group', () => {
     render(<Sidebar {...props} activeSection="tasks" collapsed={false} onToggleCollapse={vi.fn()} />);
     expect(screen.queryByRole('button', { name: '自动化' })).toBeNull();
@@ -90,6 +118,7 @@ describe('compact workspace navigation', () => {
   });
 
   it('groups only active operations plugins and highlights their existing deep links', () => {
+    usePluginRegistry.getState().upsertRecord(makePluginRecord(wenTianManifest, { kind: 'bundled' }, 'active'));
     useExtensionStore.getState().add('menuItems', 'wen-tian', { id: 'wen-tian-diagnose', label: '问天诊断', target: { type: 'plugin-route', routeId: 'diagnose' } });
     useExtensionStore.getState().add('menuItems', 'monitor-panel', { id: 'monitor', label: '监控面板', target: { type: 'plugin-route', routeId: 'monitor' } });
     render(<Sidebar {...props} activeSection="plugin-route:monitor-panel/monitor" collapsed={false} onToggleCollapse={vi.fn()} />);

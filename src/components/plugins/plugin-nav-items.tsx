@@ -1,7 +1,8 @@
 'use client';
 
 import { usePluginMenuItems } from '@/lib/plugins/extension-store';
-import { pluginSectionId, type MenuItemContribution } from '@/lib/plugins/types';
+import { usePluginRegistry } from '@/lib/plugins/registry';
+import { pluginSectionId, type MenuItemContribution, type PluginSourceKind } from '@/lib/plugins/types';
 import { resolvePluginIcon } from './plugin-icons';
 import {
   Tooltip,
@@ -19,6 +20,7 @@ export interface PluginNavItemsProps {
   collapsed: boolean;
   onNavClick: (_sectionId: string) => void;
   excludePluginIds?: readonly string[];
+  sourceKind?: PluginSourceKind;
 }
 
 function targetSectionId(pluginId: string, item: MenuItemContribution): string | null {
@@ -31,8 +33,11 @@ function targetSectionId(pluginId: string, item: MenuItemContribution): string |
   return null;
 }
 
-export function PluginNavItems({ activeSection, collapsed, onNavClick, excludePluginIds }: PluginNavItemsProps) {
-  const items = usePluginMenuItems().filter(({ pluginId }) => !excludePluginIds?.includes(pluginId));
+export function PluginNavItems({ activeSection, collapsed, onNavClick, excludePluginIds, sourceKind }: PluginNavItemsProps) {
+  const records = usePluginRegistry(state => state.records);
+  const items = usePluginMenuItems().filter(({ pluginId }) =>
+    !excludePluginIds?.includes(pluginId) && (!sourceKind || records[pluginId]?.source.kind === sourceKind)
+  );
 
   if (items.length === 0) return null;
 
@@ -58,6 +63,7 @@ export function PluginNavItems({ activeSection, collapsed, onNavClick, excludePl
               if (sectionTarget) onNavClick(sectionTarget);
             }}
             data-nav-section={sectionTarget ?? undefined}
+            aria-current={isActive ? 'page' : undefined}
             data-plugin-menu-item={`${pluginId}:${contribution.id}`}
             className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm transition-all duration-200 relative ${
               isActive

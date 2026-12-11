@@ -105,6 +105,14 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   basePath,
   trailingSlash: true,
+  async rewrites() {
+    // Installed packages can change after Next has indexed the public directory.
+    return {
+      beforeFiles: [{ source: '/plugins/:asset+', destination: '/api/plugin-assets/:asset+' }],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   allowedDevOrigins: [...devOrigins],
   generateBuildId: () => dashboardBuildId,
   ...(turbopackRoot ? { turbopack: { root: turbopackRoot } } : {}),
