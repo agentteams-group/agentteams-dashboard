@@ -10,6 +10,7 @@ import { useMatrixStore } from '@/lib/matrix-store';
 import { WorkspaceHome } from './workspace-home';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { useSectionStore } from '@/lib/section-store';
+import { useNotificationStore, type Notification } from '@/lib/notification-store';
 import type { BoardTask } from '@/hooks/use-task-board';
 import type { ManagerResponse, TeamResponse } from '@/lib/agentteams-api';
 
@@ -87,11 +88,43 @@ beforeEach(() => {
   vi.spyOn(matrixApi, 'sendMessage').mockResolvedValue({ event_id: '$sent' });
   env.models.isSuccess = true;
   useHitlInboxStore.setState({ confirmations: {}, resolutions: {}, pendingChatRoomId: null, pendingProjectKey: null });
-  useSectionStore.setState({ activeSection: 'overview', taskCollaboration: null, mentionRoomId: null, notificationsOpen: false });
+  useSectionStore.setState({ activeSection: 'overview', taskCollaboration: null, mentionRoomId: null, reminderTarget: null, notificationsOpen: false });
+  useNotificationStore.setState({ notifications: [], seenAssistantReminders: {} });
   localStorage.clear();
   window.location.hash = '';
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+describe('WorkspaceHome — unread assistant reminders', () => {
+  const reminder = (id: string, overrides: Partial<Notification> = {}): Notification => ({
+    id, sourceEventId: '$' + id, roomId: '!assistant:test', recipientId: '@human:test',
+    type: 'info', kind: 'assistant', title: '助手提醒 ' + id, message: '动态摘要',
+    timestamp: 100, read: false, ...overrides,
+  });
+
+  it('shows only the signed-in recipient’s unread reminders and opens the original message', () => {
+    useNotificationStore.setState({ notifications: [
+      reminder('other', { recipientId: '@other:test' }),
+      reminder('read', { read: true }),
+      reminder('system', { kind: undefined }),
+      ...['1', '2', '3', '4'].map(id => reminder(id)),
+    ] });
+    renderHome({ degraded: true });
+    const section = screen.getByRole('region', { name: '助手提醒' });
+    expect(within(section).getByText('4 条未读')).toBeVisible();
+    expect(within(section).queryByText(/助手提醒 (other|read|system|4)/)).toBeNull();
+    fireEvent.click(within(section).getByRole('button', { name: '查看助手提醒 1' }));
+    expect(useSectionStore.getState().reminderTarget).toEqual({ roomId: '!assistant:test', eventId: '$1' });
+    expect(useNotificationStore.getState().notifications.find(item => item.id === '1')?.read).toBe(true);
+    expect(within(section).getByText('助手提醒 4')).toBeVisible();
+  });
+
+  it('hides the section when the current recipient has no unread reminders', () => {
+    useNotificationStore.setState({ notifications: [reminder('read', { read: true })] });
+    renderHome();
+    expect(screen.queryByRole('region', { name: '助手提醒' })).toBeNull();
+  });
+});
 
 describe('WorkspaceHome — classic layout', () => {
   it('stacks recommendations above the board beside the assets column', () => {
