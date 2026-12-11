@@ -218,7 +218,7 @@ export function validateAiRoutePayload(value: unknown, isUpdate = false): string
   if (!isRecord(value)) return ['请求体必须是 JSON 对象'];
 
   const errors: string[] = [];
-  if (!isUpdate && (typeof value.name !== 'string' || !CONNECTION_ID.test(value.name))) errors.push(CONNECTION_ID_ERROR);
+  if (!isUpdate && (typeof value.name !== 'string' || !value.name.trim())) errors.push('name 不能为空');
   if (value.description !== undefined && (typeof value.description !== 'string' || Array.from(value.description).length > 256)) errors.push(DESCRIPTION_ERROR);
   if (!isUpdate && !isRecord(value.pathPredicate)) errors.push('pathPredicate 必须是对象');
   if (value.pathPredicate !== undefined && (!isRecord(value.pathPredicate) || typeof value.pathPredicate.matchType !== 'string' || value.pathPredicate.matchType !== 'PRE' || typeof value.pathPredicate.matchValue !== 'string' || !value.pathPredicate.matchValue.trim())) errors.push('pathPredicate 必须使用 PRE 前缀匹配');

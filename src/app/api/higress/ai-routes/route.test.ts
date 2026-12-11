@@ -67,6 +67,31 @@ describe('AI route collection route', () => {
     expect(mockCallHigressConsole).not.toHaveBeenCalled();
   });
 
+  it('forwards the generated route for a 40-character model connection ID', async () => {
+    const provider = 'a'.repeat(40);
+    const route = {
+      name: `agentteams-${provider}`,
+      pathPredicate: { matchType: 'PRE', matchValue: '/v1' },
+      upstreams: [{ provider, weight: 100 }],
+      modelPredicates: [{ matchType: 'EQUAL', matchValue: 'team-chat' }],
+    };
+    mockCallHigressConsole.mockResolvedValue({
+      response: new Response(null, { status: 201 }),
+      body: route,
+    });
+
+    const response = await POST(new NextRequest('http://dashboard.test/api/higress/ai-routes', {
+      method: 'POST',
+      body: JSON.stringify(route),
+    }));
+
+    expect(response.status).toBe(201);
+    expect(mockCallHigressConsole).toHaveBeenCalledWith(expect.any(NextRequest), '/v1/ai/routes', {
+      method: 'POST',
+      body: route,
+    });
+  });
+
   it('prepares valid routes before forwarding them to the Console', async () => {
     const route = {
       name: 'team-chat',
