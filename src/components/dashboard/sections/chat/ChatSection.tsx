@@ -36,7 +36,6 @@ import { useAssistantTaskFeed } from '@/hooks/use-assistant-task-feed';
 import { assistantTaskNotes, attentionCounts } from '@/lib/assistant-task-notes';
 import { RelatedConversationButton } from './conversation-switcher';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useHoverOpen } from '@/lib/desktop-interactions';
 import { useApiTaskBoard } from '@/hooks/use-projects';
 import { isTeamAdmin } from '@/lib/team-access';
 import { AssistantRoomList } from './assistant-room-list';
@@ -94,8 +93,7 @@ export function ChatSection({ view = 'all', desktopConversationList, mobileConve
   const selectionKey = accountKey && view !== 'all' ? `${accountKey}:${view}` : accountKey;
   const roomAccess = useChatRoomAccess();
   const archivedRooms = useArchivedRooms();
-  const roomPicker = useHoverOpen({});
-  const setRoomPickerOpen = roomPicker.setOpen;
+  const [roomPickerOpen, setRoomPickerOpen] = useState(false);
 
   const [selection, setSelection] = useState<{ scope: string | null; id: string | null }>({ scope: null, id: null });
   const taskCollaboration = useSectionStore((state) => state.taskCollaboration);
@@ -333,17 +331,17 @@ export function ChatSection({ view = 'all', desktopConversationList, mobileConve
 
   const pickerLabel = '切换团队及任务房间';
   const roomSelector = view === 'all' && (
-    <Popover open={roomPicker.open} onOpenChange={roomPicker.setOpen}>
+    <Popover open={roomPickerOpen} onOpenChange={setRoomPickerOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" {...roomPicker.triggerProps} aria-label={pickerLabel} className="max-w-full gap-2 rounded-lg">
+        <Button variant="outline" size="sm" aria-label={pickerLabel} className="max-w-full gap-2 rounded-lg">
           <Users className="size-4 shrink-0" />
           <span className="min-w-0 truncate">{selectedRoom?.type === 'team' ? selectedRoom.team?.teamName || selectedRoom.parentTeam || selectedRoom.name : selectedRoom?.name || '选择团队及任务房间'}</span>
           {selectedRoom?.teamRole && <span className="text-xs text-muted-foreground">{selectedRoom.teamRole === 'admin' ? '管理员' : '成员'}</span>}
           <ChevronDown className="size-3.5 shrink-0" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent aria-label={pickerLabel} align="start" className="h-[min(520px,70dvh)] w-[min(360px,calc(100vw-24px))] overflow-hidden rounded-xl p-0" {...roomPicker.contentProps} onOpenAutoFocus={roomPicker.preserveFocus} onCloseAutoFocus={roomPicker.preserveFocus}>
-        <ChatRoomSidebar embedded rooms={rooms} title="团队及任务房间" showInvites={false} selectedRoomId={selectedRoomId} onSelectRoom={handleSelectRoom} isLoggedIn={isLoggedIn} userId={userId} isLoading={isLoading} onCollapse={() => roomPicker.setOpen(false)} attention={attention} attentionPending={attentionPending} />
+      <PopoverContent aria-label={pickerLabel} align="start" className="h-[min(520px,70dvh)] w-[min(360px,calc(100vw-24px))] overflow-hidden rounded-xl p-0">
+        <ChatRoomSidebar embedded rooms={rooms} title="团队及任务房间" showInvites={false} selectedRoomId={selectedRoomId} onSelectRoom={handleSelectRoom} isLoggedIn={isLoggedIn} userId={userId} isLoading={isLoading} onCollapse={() => setRoomPickerOpen(false)} attention={attention} attentionPending={attentionPending} />
       </PopoverContent>
     </Popover>
   );

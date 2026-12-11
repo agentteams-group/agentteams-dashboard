@@ -129,9 +129,8 @@ function seedPendingConfirmation(overrides: Record<string, unknown> = {}) {
   });
 }
 
-/** hover 打开卡片：卡包的正是头像外面那一层 div（不挂卡时它是普通容器）。 */
-function openCardByHover(triggerEl: HTMLElement) {
-  fireEvent.mouseEnter(triggerEl.parentElement as HTMLElement);
+function openCard() {
+  fireEvent.click(screen.getByRole('button', { name: '查看 设计 Agent 的运行状态' }));
 }
 
 function renderPresenceCard(overrides: Partial<AgentPresenceCardProps> = {}) {
@@ -187,7 +186,9 @@ describe('AgentPresenceCard（C-5 此刻在做什么）', () => {
     mockGetProjectWorkflow.mockResolvedValue(projectFixture());
 
     const { avatar } = renderPresenceCard();
-    openCardByHover(avatar);
+    fireEvent.mouseEnter(avatar);
+    expect(card()).toBeNull();
+    openCard();
 
     // 节点行来自项目正源（overlay 里叫「页面设计」，消息快照里只有一条「信息架构」）。
     expect(await screen.findByText('当前节点')).toBeInTheDocument();
@@ -214,8 +215,8 @@ describe('AgentPresenceCard（C-5 此刻在做什么）', () => {
   it('只有状态表没有任务：不出节点行，也不加当前空间的链接', async () => {
     seedHeartbeat({ agentStatus: 'running', runningTaskCount: 1 });
 
-    const { avatar } = renderPresenceCard();
-    openCardByHover(avatar);
+    renderPresenceCard();
+    openCard();
 
     expect(await screen.findByText('运行时')).toBeInTheDocument();
     expect(screen.getByText('运行中 · 1 个任务在跑')).toBeInTheDocument();
@@ -228,8 +229,8 @@ describe('AgentPresenceCard（C-5 此刻在做什么）', () => {
   it('四项全缺：只剩一句「服务端未回报」，不猜数据也不叠推断 chip', async () => {
     mocks.activeRoomId = null;
 
-    const { avatar } = renderPresenceCard({ senderStatus: null });
-    openCardByHover(avatar);
+    renderPresenceCard({ senderStatus: null });
+    openCard();
 
     expect(await screen.findByText('这个服务端没有回报该 Agent 的运行状态')).toBeInTheDocument();
     expect(card()).not.toBeNull();
@@ -243,7 +244,7 @@ describe('AgentPresenceCard（C-5 此刻在做什么）', () => {
 
   it('人类发送者不挂卡：children 原样透出，hover 也不会有卡', () => {
     const { avatar } = renderPresenceCard({ workerName: undefined });
-    openCardByHover(avatar);
+    expect(screen.queryByRole('button', { name: '查看 设计 Agent 的运行状态' })).not.toBeInTheDocument();
 
     expect(avatar).toBeInTheDocument();
     expect(card()).toBeNull();
@@ -288,8 +289,8 @@ describe('AgentPresenceCard（C-5 此刻在做什么）', () => {
       steps: [{ id: 'w', name: '写周报', status: 'in_progress', assignedTo: 'writer' }],
     });
 
-    const { avatar } = renderPresenceCard();
-    openCardByHover(avatar);
+    renderPresenceCard();
+    openCard();
 
     expect(await screen.findByText('本房间当前')).toBeInTheDocument();
     expect(screen.getByText('周报生成')).toBeInTheDocument();

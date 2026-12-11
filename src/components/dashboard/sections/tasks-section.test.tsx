@@ -344,7 +344,7 @@ describe('task collaboration room entry', () => {
     const fetch = vi.fn(async (_url: string) => Response.json({ files: [] }));
     vi.stubGlobal('fetch', fetch);
     renderSection();
-    fireEvent.focus(taskCard(/执行分析/));
+    fireEvent.click(within(taskCard(/执行分析/)).getByRole('button', { name: '预览任务 执行分析' }));
     const preview = await screen.findByRole('dialog', { name: '任务预览：执行分析' });
     expect(fetch).not.toHaveBeenCalled();
     fireEvent.click(within(preview).getByRole('button', { name: '查看完整详情' }));
@@ -516,27 +516,23 @@ describe('task collaboration room entry', () => {
     expect(await screen.findByText('协作房间尚未创建')).toBeInTheDocument();
     expect(roomNavigation.open).not.toHaveBeenCalled();
   });
-  it('waits for hover intent, stays open when entering the panel, and dismisses with Escape', async () => {
+  it('opens a task preview explicitly and dismisses it with Escape', async () => {
     task();
-    const fetch = vi.fn().mockImplementation(() => Promise.resolve(new Response('{"summary":"正在核对"}', { status: 200 })));
+    const fetch = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
     vi.stubGlobal('fetch', fetch);
     renderSection();
     const card = taskCard(/执行分析/);
     fireEvent.pointerEnter(card, { pointerType: 'mouse' });
-    fireEvent.pointerLeave(card);
-    await new Promise(resolve => setTimeout(resolve, 280));
-    expect(fetch).not.toHaveBeenCalled();
-    fireEvent.pointerEnter(card, { pointerType: 'mouse' });
+    expect(screen.queryByRole('dialog', { name: '任务预览：执行分析' })).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: '预览任务 执行分析' }));
     const preview = await screen.findByRole('dialog', { name: '任务预览：执行分析' });
-    fireEvent.pointerLeave(card);
-    fireEvent.pointerEnter(preview, { pointerType: 'mouse' });
+    fireEvent.pointerLeave(preview);
     expect(within(preview).getByRole('button', { name: '查看完整详情' })).toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
-    await new Promise(resolve => setTimeout(resolve, 230));
-    expect(preview).toBeInTheDocument();
     fireEvent.keyDown(preview, { key: 'Escape' });
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
+
   it('opens a workflow execution room directly and isolates keyboard activation from the card', async () => {
     task();
     viewPreference.tasks[0].executionRoomId = '!execution:test';

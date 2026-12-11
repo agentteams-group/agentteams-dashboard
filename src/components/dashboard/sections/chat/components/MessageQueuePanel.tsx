@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Send, ChevronUp, ListOrdered, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { isDesktopHover, useHoverOpen } from '@/lib/desktop-interactions';
 import type { QueuedChatMessage } from '@/lib/chat-message-queue';
 
 interface MessageQueuePanelProps {
@@ -17,21 +16,21 @@ interface MessageQueuePanelProps {
 
 export function MessageQueuePanel({ messages, sendingId, disabled, onSend, onRemove }: MessageQueuePanelProps) {
   const [previewId, setPreviewId] = useState<string | null>(null);
-  const hover = useHoverOpen({ onOpenChange: open => { if (!open) setPreviewId(null); } });
+  const [open, setOpen] = useState(false);
   const preview = messages.find(message => message.id === previewId);
   if (!messages.length) return null;
 
   return (
-    <Popover open={hover.open} onOpenChange={hover.setOpen}>
-      <PopoverTrigger asChild {...hover.triggerProps}>
+    <Popover open={open} onOpenChange={nextOpen => { setOpen(nextOpen); if (!nextOpen) setPreviewId(null); }}>
+      <PopoverTrigger asChild>
         <button type="button" className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           aria-label={`${messages.length} 条排队中`}>
           <ListOrdered className="h-3.5 w-3.5" aria-hidden="true" />
           <span><span className="font-medium tabular-nums text-foreground">{messages.length}</span> 条排队中</span>
-          <ChevronUp className={`h-3 w-3 transition-transform ${hover.open ? '' : 'rotate-180'}`} aria-hidden="true" />
+          <ChevronUp className={`h-3 w-3 transition-transform ${open ? '' : 'rotate-180'}`} aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent {...hover.contentProps} onOpenAutoFocus={hover.preserveFocus} onCloseAutoFocus={hover.preserveFocus}
+      <PopoverContent
         side="top" align="end" sideOffset={8} aria-label="待发送消息队列"
         className="w-[min(30rem,calc(100vw-2rem))] rounded-xl p-0 shadow-lg">
         <Popover open={Boolean(preview)} onOpenChange={open => { if (!open) setPreviewId(null); }}>
@@ -43,11 +42,10 @@ export function MessageQueuePanel({ messages, sendingId, disabled, onSend, onRem
               </div>
               <ol className="max-h-[min(19rem,40dvh)] overflow-y-auto overscroll-contain p-1.5">
                 {messages.map((message, index) => (
-                  <li key={message.id} className={`group flex items-start gap-2 rounded-lg p-2 transition-colors hover:bg-muted/60 ${previewId === message.id ? 'bg-muted/60' : ''}`}
-                    onPointerEnter={event => { if (isDesktopHover(event)) setPreviewId(message.id); }}>
+                  <li key={message.id} className={`group flex items-start gap-2 rounded-lg p-2 transition-colors hover:bg-muted/60 ${previewId === message.id ? 'bg-muted/60' : ''}`}>
                     <span className="w-5 shrink-0 pt-1 font-mono text-xs tabular-nums text-muted-foreground/70">{String(index + 1).padStart(2, '0')}</span>
                     <button type="button" className="min-w-0 flex-1 rounded py-0.5 text-left focus-visible:outline-2 focus-visible:outline-ring"
-                      aria-label={`查看第 ${index + 1} 条排队消息全文`} onFocus={() => setPreviewId(message.id)} onClick={() => setPreviewId(message.id)}>
+                      aria-label={`查看第 ${index + 1} 条排队消息全文`} onClick={() => setPreviewId(message.id)}>
                       <span className="line-clamp-2 break-words text-sm leading-6">{message.request.body}</span>
                       {message.error && <span className="mt-1 block text-xs leading-5 text-destructive">发送失败，内容已保留：{message.error}</span>}
                       {sendingId === message.id && <span className="mt-1 block text-xs text-muted-foreground">正在发送…</span>}
@@ -67,7 +65,7 @@ export function MessageQueuePanel({ messages, sendingId, disabled, onSend, onRem
               </ol>
             </div>
           </PopoverAnchor>
-          <PopoverContent {...hover.contentProps} side="top" align="end" sideOffset={8} aria-label="排队消息全文"
+          <PopoverContent side="top" align="end" sideOffset={8} aria-label="排队消息全文"
             onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
             onInteractOutside={event => {
               if (event.target instanceof Element && event.target.closest('[data-message-queue-panel]')) event.preventDefault();

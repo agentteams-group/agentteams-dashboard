@@ -22,18 +22,15 @@
  * `steps[].assignedTo`（WorkflowItem）；对不上就退回房间级任务，并在标签上
  * 明写「本房间当前」，不假装那是这个 Agent 的节点。
  *
- * 交互：hover 或键盘聚焦头像打开，Esc / 移出 / 点到别处关闭。卡挂在
- * `PopoverAnchor` 上而不是 `PopoverTrigger` 上 —— Trigger 会在按钮的 click 上
- * 叠一层「开合卡片」，触屏下点头像就得两下才生效；Anchor 只负责定位，头像
- * 原有的「打开该 Worker 的只读会话」这一点没动。
+ * 资料卡与头像的会话按钮独立，通过状态按钮打开。
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode, RefObject } from 'react';
+import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Bot, ExternalLink } from 'lucide-react';
+import { Bot, ExternalLink, Info } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useRoomMetaStore } from '@/hooks/use-matrix';
 import { useSessionTick, useWorkerAgentStatusMap } from '@/hooks/use-worker-session-state';
 import type { WorkerAgentStatusInfo, WorkerSessionState } from '@/lib/worker-session-state';
@@ -47,8 +44,6 @@ import { PHASE_STATUS_TOKEN, statusBadgeClass } from '@/lib/status-tokens';
 import type { StatusToken } from '@/lib/status-tokens';
 import { tasksHash } from '@/lib/nav-hash';
 
-/** 指针从头像移到卡片之间留一点余量，否则鼠标一走到卡上就关了。 */
-const HOVER_CLOSE_GRACE_MS = 150;
 
 /** 卡片里的一行（标签 + 已组好中文措辞的值）；没有数据的行不会进数组。 */
 export interface PresenceRow {
@@ -279,87 +274,20 @@ interface HostProps extends Required<Pick<AgentPresenceCardProps, 'sender' | 'wo
  */
 function PresenceCardHost({ sender, workerName, senderLabel, senderStatus, children }: HostProps) {
   const [open, setOpen] = useState(false);
-  /**
-   * 打开来源：键盘打开才把焦点送进卡片，hover 打开时抢焦点会很吵。
-   * 用 state 不用 ref——它直接决定卡片渲染时的 autoFocus，而渲染期读 ref
-   * 是 react-hooks/refs 的 error（本仓该规则不容豁免）。
-   */
-  const [openedBy, setOpenedBy] = useState<'pointer' | 'keyboard'>('pointer');
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const contentRef = useRef<HTMLDivElement | null>(null);
-
-  const cancelClose = useCallback(() => {
-    if (closeTimer.current !== null) {
-      clearTimeout(closeTimer.current);
-      closeTimer.current = null;
-    }
-  }, []);
-
-  const scheduleClose = useCallback(() => {
-    cancelClose();
-    closeTimer.current = setTimeout(() => setOpen(false), HOVER_CLOSE_GRACE_MS);
-  }, [cancelClose]);
-
-  const closeNow = useCallback(() => {
-    cancelClose();
-    setOpen(false);
-  }, [cancelClose]);
-
-  const openBy = useCallback(
-    (source: 'pointer' | 'keyboard') => {
-      cancelClose();
-      setOpenedBy(source);
-      setOpen(true);
-    },
-    [cancelClose],
-  );
-
-  // 外壳可能在计时器还挂着时被卸载（切房间、消息被 m.replace 重排）。
-  useEffect(() => cancelClose, [cancelClose]);
-
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        if (next) {
-          cancelClose();
-          setOpen(true);
-          return;
-        }
-        closeNow();
-      }}
-    >
-      <PopoverAnchor asChild>
-        <div
-          onMouseEnter={() => openBy('pointer')}
-          onMouseLeave={scheduleClose}
-          onFocus={() => openBy('keyboard')}
-          onBlur={(event) => {
-            // 键盘打开后 Radix 把焦点交给卡片里的链接，头像的 blur 不算「离开」。
-            const next = event.relatedTarget as Node | null;
-            if (next && contentRef.current?.contains(next)) return;
-            scheduleClose();
-          }}
-          // 触屏/鼠标点头像仍是原来那一下（打开该 Worker 的只读会话）：
-          // 卡片跟着叠在上面只会挡住面板，所以点下去就把卡关掉。
-          onClick={closeNow}
-        >
-          {children}
-        </div>
-      </PopoverAnchor>
-      {open && (
-        <PresenceCard
-          sender={sender}
-          workerName={workerName}
-          senderLabel={senderLabel}
-          senderStatus={senderStatus}
-          autoFocusLink={openedBy === 'keyboard'}
-          contentRef={contentRef}
-          onArrive={cancelClose}
-          onDepart={scheduleClose}
-          onClose={closeNow}
-        />
-      )}
+    <Popover open={open} onOpenChange={setOpen}>
+      <div className="group/presence relative">
+        {children}
+        <PopoverTrigger asChild>
+          <button type="button" aria-label={`查看 ${senderLabel} 的运行状态`}
+            className="absolute -bottom-1 -left-1 grid size-4 place-items-center rounded-full bg-card text-muted-foreground shadow-sm focus-visible:outline-2 focus-visible:outline-ring [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/presence:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100"
+            onClick={event => event.stopPropagation()}>
+            <Info className="size-3" aria-hidden="true" />
+          </button>
+        </PopoverTrigger>
+      </div>
+      {open && <PresenceCard sender={sender} workerName={workerName}
+        senderLabel={senderLabel} senderStatus={senderStatus} onClose={() => setOpen(false)} />}
     </Popover>
   );
 }
@@ -369,13 +297,6 @@ interface PresenceCardContentProps {
   workerName: string;
   senderLabel: string;
   senderStatus?: AgentPresenceCardProps['senderStatus'];
-  /** 键盘打开时把焦点交给卡内链接，鼠标 hover 不抢焦点。 */
-  autoFocusLink: boolean;
-  contentRef: RefObject<HTMLDivElement | null>;
-  /** 指针移进卡片：取消待关闭计时。 */
-  onArrive: () => void;
-  /** 指针移出 / 焦点离开卡片：延后关闭（留出从头像走到卡上的余量）。 */
-  onDepart: () => void;
   onClose: () => void;
 }
 
@@ -416,10 +337,6 @@ function PresenceCard({
   workerName,
   senderLabel,
   senderStatus,
-  autoFocusLink,
-  contentRef,
-  onArrive,
-  onDepart,
   onClose,
 }: PresenceCardContentProps) {
   // 共享 60s 时钟（与状态点同一口径）：时长/「X 分钟前」随它一起走，
@@ -489,17 +406,10 @@ function PresenceCard({
 
   return (
     <PopoverContent
-      ref={contentRef}
       side="right"
       align="start"
       sideOffset={8}
       collisionPadding={12}
-      onMouseEnter={onArrive}
-      onMouseLeave={onDepart}
-      onBlur={onDepart}
-      // 焦点交给卡内链接由 autoFocusLink 决定（见 CardProps），不让 Radix
-      // 在 hover 打开时抢走焦点——那会让每条消息的鼠标悬停都在跳焦点。
-      onOpenAutoFocus={(event) => event.preventDefault()}
       className="w-72 max-w-[85vw] p-3"
       data-presence-card={workerName}
     >
@@ -555,7 +465,6 @@ function PresenceCard({
                 window.location.hash = boardHash;
                 onClose();
               }}
-              autoFocus={autoFocusLink}
               className="mt-2.5 inline-flex items-center gap-1.5 self-start rounded-md border border-border/60 px-2 py-1 text-xs text-muted-foreground transition-colors hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             >
               <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

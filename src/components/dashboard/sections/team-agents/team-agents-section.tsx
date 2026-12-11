@@ -32,7 +32,6 @@ import { filterTeamRows, teamMemberWorkers, teamAgentsInitialIntentFromHash } fr
 import { MemberPreview } from './member-preview';
 import { AgentSummaryCard, HumanSummaryCard, ResourceIdentity } from './resource-summary-card';
 import { TeamAgentsWorkbench } from './team-agents-workbench';
-import { isDesktopHover } from '@/lib/desktop-interactions';
 import { workerDisplayName } from '@/lib/worker-display-name';
 import { openChatRoom } from '@/lib/open-chat-room';
 
@@ -166,8 +165,8 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
         <Input className="h-9 w-72 max-w-full" aria-label="搜索团队或 Agent" placeholder={location.tab === 'teams' ? '搜索团队或成员…' : '搜索名称、模型或运行时…'} value={search} onChange={(event) => setSearch(event.target.value)} />
         {view === 'teams' && (
           <div role="group" aria-label="团队视图" className="inline-flex shrink-0 rounded-lg border p-0.5">
-            <Button size="sm" variant={teamView === 'cards' ? 'secondary' : 'ghost'} aria-pressed={teamView === 'cards'} onPointerEnter={event => { if (isDesktopHover(event)) switchView('cards'); }} onClick={() => switchView('cards')}>卡片</Button>
-            <Button size="sm" variant={teamView === 'topology' ? 'secondary' : 'ghost'} aria-pressed={teamView === 'topology'} onPointerEnter={event => { if (isDesktopHover(event)) switchView('topology'); }} onClick={() => switchView('topology')}>拓扑</Button>
+            <Button size="sm" variant={teamView === 'cards' ? 'secondary' : 'ghost'} aria-pressed={teamView === 'cards'} onClick={() => switchView('cards')}>卡片</Button>
+            <Button size="sm" variant={teamView === 'topology' ? 'secondary' : 'ghost'} aria-pressed={teamView === 'topology'} onClick={() => switchView('topology')}>拓扑</Button>
           </div>
         )}
       </div>;

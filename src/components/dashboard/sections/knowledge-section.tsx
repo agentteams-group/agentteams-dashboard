@@ -1,6 +1,5 @@
 'use client';
 
-import { isDesktopHover } from '@/lib/desktop-interactions';
 
 // 知识库 v3（9/17 装验定案「照插件做」三件：3D / 预览与图谱分离 /
 // 团队聚合图谱 + v4 2D 簇块布局——workbench 插件 KnowledgeBase.tsx 同款结构）。
@@ -644,7 +643,6 @@ export function KnowledgeSection() {
                         size="sm"
                         className="h-6 px-2 text-xs"
                         onClick={() => setViewMode('3d')}
-                        onPointerEnter={event => { if (isDesktopHover(event)) setViewMode('3d'); }}
                       >
                         3D
                       </Button>
@@ -653,7 +651,6 @@ export function KnowledgeSection() {
                         size="sm"
                         className="h-6 px-2 text-xs"
                         onClick={() => setViewMode('2d')}
-                        onPointerEnter={event => { if (isDesktopHover(event)) setViewMode('2d'); }}
                       >
                         2D
                       </Button>

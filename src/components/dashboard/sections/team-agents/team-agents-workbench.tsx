@@ -32,7 +32,6 @@ import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { useSearch } from '@/lib/search-context';
 import { currentHashParams, hashForSection } from '@/lib/nav-hash';
 import { agentteamsApi, teamHumanMembers } from '@/lib/agentteams-api';
-import { isDesktopHover, isComposing } from '@/lib/desktop-interactions';
 import type {
   CreateTeamRequest,
   CreateWorkerRequest,
@@ -215,37 +214,24 @@ function TeamListRow({
   humanCount,
   selected,
   onSelect,
-  onPreview,
 }: {
   row: TeamAgentRow;
   workers: WorkerResponse[] | undefined;
   humanCount: number;
   selected: boolean;
   onSelect: (_team: TeamResponse) => void;
-  onPreview?: (_team: TeamResponse) => void;
 }) {
   const { team, matchedMembers } = row;
   const members = useMemo(() => teamMembers(team, workers), [team, workers]);
   const counts = useMemo(() => teamAgentCounts(members), [members]);
   const leader = useMemo(() => leaderWorker(team, workers), [team, workers]);
   const attentionCount = useTeamAttentionCount(team.name);
-  const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cancelPreview = () => { if (previewTimer.current) clearTimeout(previewTimer.current); };
-  useEffect(() => () => { if (previewTimer.current) clearTimeout(previewTimer.current); }, []);
-
   return (
     <li className="min-w-0">
       <button
         type="button"
         aria-current={selected ? 'true' : undefined}
-        onPointerEnter={event => {
-          if (!onPreview || !isDesktopHover(event)) return;
-          cancelPreview();
-          previewTimer.current = setTimeout(() => { if (!isComposing()) onPreview(team); }, 140);
-        }}
-        onPointerLeave={cancelPreview}
-        onPointerDown={cancelPreview}
-        onClick={() => { cancelPreview(); onSelect(team); }}
+        onClick={() => onSelect(team)}
         className={`flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
           selected ? 'bg-primary/10' : 'hover:bg-muted/50'
         }`}
@@ -1010,7 +996,6 @@ export function TeamAgentsWorkbench({ toolbar, extraActions, search = '' }: { to
                     workers={workers}
                     selected={selection?.kind === 'team' && selection.name === row.team.name}
                     onSelect={handleSelectTeam}
-                    onPreview={narrow || detailOpen ? undefined : handleSelectTeam}
                   />
                 ))}
               </ul>

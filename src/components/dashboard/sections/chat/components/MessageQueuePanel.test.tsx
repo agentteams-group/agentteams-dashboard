@@ -9,12 +9,18 @@ it('shows ordered summaries, full text, and per-message insert/delete actions', 
     id: String(index), request: { roomId: '!room:test', body },
   }));
   render(<MessageQueuePanel messages={messages} onSend={onSend} onRemove={onRemove} />);
-  fireEvent.click(screen.getByRole('button', { name: '3 条排队中' }));
+  const trigger = screen.getByRole('button', { name: '3 条排队中' });
+  fireEvent.pointerEnter(trigger, { pointerType: 'mouse' });
+  expect(screen.queryByRole('dialog', { name: '待发送消息队列' })).toBeNull();
+  fireEvent.click(trigger);
   const queue = screen.getByRole('dialog', { name: '待发送消息队列' });
   expect(within(queue).getAllByRole('listitem').map(item => item.textContent)).toEqual([
     expect.stringContaining('先整理订单数据'), expect.stringContaining('只保留杭州的数据'), expect.stringContaining('最后输出 CSV'),
   ]);
-  fireEvent.focus(screen.getByRole('button', { name: '查看第 2 条排队消息全文' }));
+  const preview = screen.getByRole('button', { name: '查看第 2 条排队消息全文' });
+  fireEvent.focus(preview);
+  expect(screen.queryByRole('dialog', { name: '排队消息全文' })).toBeNull();
+  fireEvent.click(preview);
   expect((await screen.findByRole('dialog', { name: '排队消息全文' })).textContent).toContain(messages[1].request.body);
   fireEvent.click(screen.getByRole('button', { name: '发送第 2 条排队消息' }));
   expect(onSend).toHaveBeenCalledWith('1');
