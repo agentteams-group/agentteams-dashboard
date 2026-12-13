@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { MessageBubble } from './MessageBubble';
+import { ImplicitRecipientContext, MessageBubble } from './MessageBubble';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { RuntimeMapProvider } from '../runtime-map-context';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -45,6 +45,8 @@ it('keeps the reply count to the left of the read status in the same row', () =>
     </GroupReadReceiptsContext.Provider>,
   );
   const replies = screen.getByRole('button', { name: /1 条回复/ });
+  expect(replies).toHaveTextContent('↩1');
+  expect(replies).not.toHaveTextContent('条回复');
   const read = screen.getByRole('button', { name: '消息阅读状态：已读' });
   expect(replies.nextElementSibling).toBe(read);
   fireEvent.click(replies);
@@ -87,11 +89,26 @@ it('passes structured recipients into the body renderer', () => {
   expect(markdownMock.mock.calls.some(([props]) => (props as { mentionedUserIds?: string[] }).mentionedUserIds?.includes('@admin:test'))).toBe(true);
 });
 
-it('puts recipients on the visible answer after folded process text', () => {
+it('places the completed thinking icon beside the reply quote', () => {
+  renderWithProvider(<MessageBubble message={{
+    id: '$answer', sender: '@agent:test', senderShort: 'agent', content: '答复。', timestamp: 100,
+    type: 'm.text', isMe: false, turnState: 'finalized',
+    precomputedBlocks: [{ type: 'thinking', content: '核对消息' }, { type: 'text', text: '答复。' }],
+  }} showSender isContinuation={false} replyQuote={<button>引用消息</button>} />);
+  expect(screen.queryByRole('button', { name: /^执行过程/ })).not.toBeInTheDocument();
+  const icon = screen.getByRole('button', { name: '思考过程' });
+  expect(screen.getByRole('button', { name: '引用消息' }).nextElementSibling).toBe(icon);
+  expect(icon).not.toHaveTextContent(/\S/);
+  expect(screen.queryByText('核对消息')).not.toBeInTheDocument();
+  fireEvent.click(icon);
+  expect(screen.getByText('核对消息')).toBeVisible();
+});
+
+it('puts recipients on the final answer after visible intermediate text', () => {
   markdownMock.mockClear();
   renderWithProvider(<MessageBubble message={{ id: '$turn-mention', sender: '@leader:test', senderShort: 'leader', content: '任务已完成。', timestamp: 0, type: 'm.text', isMe: false,
     rawContent: { 'm.mentions': { user_ids: ['@admin:test'] } },
-    precomputedBlocks: [{ type: 'text', text: '检查执行结果', inProcess: true }, { type: 'text', text: '任务已完成。' }] }} showSender isContinuation={false} />);
+    precomputedBlocks: [{ type: 'text', text: '检查执行结果', isIntermediate: true }, { type: 'text', text: '任务已完成。' }] }} showSender isContinuation={false} />);
   const answer = markdownMock.mock.calls.find(([props]) => props.content === '任务已完成。');
   expect((answer?.[0] as { mentionedUserIds?: string[] }).mentionedUserIds).toEqual(['@admin:test']);
 });
@@ -173,6 +190,21 @@ describe('消息复制反馈与已编辑徽标（方案 v3 B-4）', () => {
 });
 
 describe('MessageBubble', () => {
+  it('shows only mentions written in the body for the implicit recipient of a direct message', () => {
+    const renderMessage = (content: string) => (
+      <ImplicitRecipientContext.Provider value="@leader:test">
+        <MessageBubble message={{
+          id: '$dm', sender: '@me:test', senderShort: 'me', content, timestamp: 0, type: 'm.text', isMe: true,
+          rawContent: { 'm.mentions': { user_ids: ['@leader:test'] } },
+        }} showSender isContinuation={false} />
+      </ImplicitRecipientContext.Provider>
+    );
+    const { container, rerender } = render(renderMessage('你好'));
+    expect(container.querySelector('[data-chat-bubble]')).toHaveTextContent(/^你好$/);
+    rerender(renderMessage('@leader 你好'));
+    expect(container.querySelector('[data-chat-bubble]')).toHaveTextContent(/^@leader 你好$/);
+  });
+
   it.each([false, true])('shows actions below the body without an overlay (isMe=%s)', (isMe) => {
     const { container } = renderWithProvider(
       <MessageBubble
@@ -195,7 +227,7 @@ describe('MessageBubble', () => {
     expect(actions).toBeInTheDocument();
   });
 
-  it.each([false, true])('keeps sender and time in reading order (isMe=%s)', (isMe) => {
+  it.each([false, true])('shows sender above incoming messages and only time and receipt below my own (isMe=%s)', (isMe) => {
     const timestamp = new Date(2026, 10, 7, 9, 30).getTime();
     const { container } = renderWithProvider(
       <MessageBubble
@@ -205,12 +237,21 @@ describe('MessageBubble', () => {
       />
     );
     const meta = container.querySelector('[data-chat-message-meta]')!;
-    const sender = screen.getByText('reviewer');
     const time = screen.getByText(/(?:^| )09:30$/);
+    expect(screen.getAllByText(/(?:^| )09:30$/)).toHaveLength(1);
+    if (isMe) {
+      expect(meta).toBeNull();
+      expect(screen.queryByText('reviewer')).toBeNull();
+      const footer = container.querySelector('[data-chat-message-footer]')!;
+      expect(footer).toContainElement(time);
+      expect(footer).toContainElement(screen.getByLabelText('已发送'));
+      expect(footer.previousElementSibling).toContainElement(screen.getByText('hello'));
+      return;
+    }
+    const sender = screen.getByText('reviewer');
     expect(meta).toContainElement(sender);
     expect(meta).toContainElement(time);
     expect(sender.compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getAllByText(/(?:^| )09:30$/)).toHaveLength(1);
   });
 
   it.each([
@@ -934,7 +975,7 @@ Type /approve to approve, or send any message to deny.`,
   });
 });
 
-describe('MessageBubble — worker avatar → sessions (C / #1295)', () => {
+describe('MessageBubble — Agent avatar info', () => {
   const base = {
     id: '$worker-msg',
     sender: '@worker1:example.com',
@@ -945,43 +986,43 @@ describe('MessageBubble — worker avatar → sessions (C / #1295)', () => {
     isMe: false,
   };
 
-  it('worker 发送者头像可点 → onOpenWorkerChats(workerName)', () => {
-    const onOpenWorkerChats = vi.fn();
+  it('worker 发送者头像可点 → onOpenAgentInfo(workerName, sender)', () => {
+    const onOpenAgentInfo = vi.fn();
     renderWithProvider(
       <MessageBubble
         message={{ ...base, workerName: 'worker-1' }}
         showSender
         isContinuation={false}
-        onOpenWorkerChats={onOpenWorkerChats}
+        onOpenAgentInfo={onOpenAgentInfo}
       />
     );
-    const btn = screen.getByLabelText('查看 worker-1 的会话');
+    const btn = screen.getByLabelText('查看 worker-1 的基本信息');
     expect(btn).not.toHaveAttribute('disabled');
     fireEvent.click(btn);
-    expect(onOpenWorkerChats).toHaveBeenCalledTimes(1);
-    expect(onOpenWorkerChats).toHaveBeenCalledWith('worker-1');
+    expect(onOpenAgentInfo).toHaveBeenCalledTimes(1);
+    expect(onOpenAgentInfo).toHaveBeenCalledWith('worker-1', base.sender);
   });
 
   it('人类发送者（无 workerName）头像不可点、不回调', () => {
-    const onOpenWorkerChats = vi.fn();
+    const onOpenAgentInfo = vi.fn();
     renderWithProvider(
       <MessageBubble
         message={base}
         showSender
         isContinuation={false}
-        onOpenWorkerChats={onOpenWorkerChats}
+        onOpenAgentInfo={onOpenAgentInfo}
       />
     );
     const anyBtn = screen.queryByRole('button', { name: /的会话/ });
     if (anyBtn) expect(anyBtn).toBeDisabled();
-    expect(onOpenWorkerChats).not.toHaveBeenCalled();
+    expect(onOpenAgentInfo).not.toHaveBeenCalled();
   });
 
-  it('未接 onOpenWorkerChats（无回调方）时头像也不可点', () => {
+  it('未接 onOpenAgentInfo（无回调方）时头像也不可点', () => {
     renderWithProvider(
       <MessageBubble message={{ ...base, workerName: 'worker-1' }} showSender isContinuation={false} />
     );
-    const btn = screen.queryByLabelText('查看 worker-1 的会话');
+    const btn = screen.queryByLabelText('查看 worker-1 的基本信息');
     expect(btn).toBeNull();
   });
 });

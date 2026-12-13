@@ -48,12 +48,8 @@ export interface ParsedA2uiBlock {
   isStreaming?: boolean;
   /** Server time of an individually recorded chat process step. */
   processTimestamp?: number;
-  /**
-   * Narration text ChatIR moved into the run's process fold (qwenpaw thread
-   * commentary, earlier steps of a multi-step answer). Rendered inside the
-   * "过程" disclosure instead of the answer bubble.
-   */
-  inProcess?: boolean;
+  /** Output produced during the turn before its selected final answer. */
+  isIntermediate?: boolean;
   /** Runtime the block was attributed to (drives corner badges in Chat). */
   runtimeHint?: string;
 }
@@ -63,6 +59,18 @@ export interface AttachmentPayload {
   url: string;
   filename: string;
   mimetype: string;
+  taskFile?: { team: string; taskId: string; artifactId: string; version: string };
+}
+
+/** Flagged artifacts are task references. Never accept a download URL from the notice. */
+export function parseTaskFileWarning(value: unknown): AttachmentPayload | null {
+  if (!value || typeof value !== 'object') return null;
+  const { sensitive, team, taskId, artifactId, version, name } = value as Record<string, unknown>;
+  if (sensitive !== true || typeof name !== 'string' || !name || typeof team !== 'string' || !team ||
+      typeof taskId !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(taskId) ||
+      typeof artifactId !== 'string' || !/^[a-f0-9]{64}$/.test(artifactId) ||
+      typeof version !== 'string' || !/^[a-f0-9]{64}$/.test(version)) return null;
+  return { url: '', filename: name, mimetype: 'application/octet-stream', taskFile: { team, taskId, artifactId, version } };
 }
 
 export interface A2uiParseResult {

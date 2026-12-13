@@ -3,13 +3,14 @@
 import { useRef, useState, useCallback, useMemo, useEffect } from 'react';
 import { RefreshCw, Send, Paperclip, FolderOpen, HelpCircle, Trash2, Users, Hash, Pencil, X, Drama, PersonStanding, ListPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarColor } from './format';
 import { CHAT_COLUMN_CLASS } from './layout';
 import { filterEmoji } from './composer-commands';
 import { FileRefPickerDialog } from './components/FileRefPickerDialog';
 import type { FileRef } from '@/lib/file-refs';
-import { VoiceInput } from './voice-input';
+import { VoiceInput, type VoiceState } from './voice-input';
 import { useImeGuard } from './use-ime-guard';
 import type { DirectExecution } from '@/lib/direct-execution';
 import type { DisplayMessage } from '@/hooks/use-matrix';
@@ -56,14 +57,16 @@ const SLASH_COMMANDS: SlashCommand[] = [
 
 interface ChatComposerProps {
   replyTo?: DisplayMessage | null;
+  mentionReplyRecipient?: boolean;
   onCancelReply?: () => void;
   execution?: DirectExecution | null;
   onStop?: () => void;
+  groupStops?: { id: string; name: string; stop: () => void }[];
   roomId?: string;
   value: string;
   onChange: (_value: string) => void;
   /** Sends the message; receives the currently attached file references (#87). */
-  onSend: (_refs?: FileRef[]) => void | Promise<boolean>;
+  onSend: (_refs?: FileRef[], _text?: string) => void | Promise<boolean>;
   onQueue?: (_refs?: FileRef[]) => void | Promise<boolean>;
   replyEnterAction?: ReplyEnterAction;
   queue?: ChatMessageQueue;
@@ -93,9 +96,11 @@ interface ChatComposerProps {
 
 export function ChatComposer({
   replyTo,
+  mentionReplyRecipient,
   onCancelReply,
   execution,
   onStop,
+  groupStops = [],
   roomId,
   value,
   onChange,
@@ -123,8 +128,24 @@ export function ChatComposer({
   onRequestEditLast,
 }: ChatComposerProps) {
   const working = execution?.status === 'running' || execution?.status === 'stopping';
+  const executionStatus = execution?.status;
+  const stopOptions = working ? [] : groupStops;
+  const stop = working ? onStop : stopOptions.length === 1 ? stopOptions[0].stop : undefined;
+  const stopButton = (
+    <Button variant="ghost" size="sm" className="h-8 w-8 shrink-0 rounded-full p-0"
+      aria-label="停止执行" onClick={stop} disabled={disabled || isSending || executionStatus === 'stopping'}
+      title={executionStatus === 'stopping' ? '正在停止执行' : stopOptions.length === 1
+        ? `停止 ${stopOptions[0].name} 的本轮执行` : stopOptions.length ? '选择要停止的 Agent' : '停止执行'}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <circle cx="12" cy="12" r="9" />
+        <rect x="9" y="9" width="6" height="6" rx="0.5" fill="currentColor" stroke="none" />
+      </svg>
+    </Button>
+  );
+  const showExecutionNotice = executionStatus && executionStatus !== 'completed' && executionStatus !== 'running';
   const enterQueues = working && Boolean(onQueue) && replyEnterAction === 'queue';
-  const [voiceBusy, setVoiceBusy] = useState(false);
+  const [voice, setVoice] = useState<VoiceState>({ busy: false });
+  const voiceBusy = voice.busy;
   // Track @mentions that were inserted
   const [mentions, setMentions] = useState<MentionEntry[]>([]);
   // Expose mentions to parent whenever they change
@@ -241,12 +262,16 @@ export function ChatComposer({
     return () => document.removeEventListener('mousedown', handleClick);
   }, [menuType]);
 
-  const handleSend = (mode: 'send' | 'queue' = 'send') => {
-    if (disabled || isSending || isUploading || voiceBusy) return;
-    if (!value.trim() && fileRefs.length === 0 && attachments.length === 0) return;
+  const handleSend = (mode: 'send' | 'queue' = 'send', transcript?: string) => {
+    if (disabled || isSending || isUploading) return;
+    if (voiceBusy && transcript === undefined) {
+      if (mode === 'send') voice.finishAndSend?.();
+      return;
+    }
+    if (!(transcript ?? value).trim() && fileRefs.length === 0 && attachments.length === 0) return;
     const send = mode === 'queue' ? onQueue : onSend;
     if (!send) return;
-    const sent = send(fileRefs);
+    const sent = transcript === undefined ? send(fileRefs) : onSend(fileRefs, transcript);
     if (sent) void sent.then(accepted => {
       if (accepted) setFileRefs(prev => prev.filter(ref => !fileRefs.includes(ref)));
     });
@@ -540,14 +565,13 @@ export function ChatComposer({
         </div>
       )}
 
-      {!editSession && ((execution && execution.status !== 'completed') || queue?.messages.length) && (
+      {!editSession && (showExecutionNotice || Boolean(queue?.messages.length)) && (
         <div className="mb-2 flex min-w-0 items-center justify-between gap-2 px-1">
-        {execution && execution.status !== 'completed' && <p role="status" className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+        {showExecutionNotice && <p role="status" className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
           <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${working ? 'bg-amber-500' : 'bg-muted-foreground/50'}`} />
-          <span className="truncate">{execution.status === 'running' ? '发送会补充到当前执行。'
-            : execution.status === 'stopping' ? '正在停止执行，等待当前工具清理完成…'
-              : execution.status === 'stopped' ? '已停止。对话和已完成的结果会保留，可以继续补充。'
-                : execution.status === 'unavailable' ? '目标执行已结束或不可用，可以继续对话。'
+          <span className="truncate">{executionStatus === 'stopping' ? '正在停止执行，等待当前工具清理完成…'
+              : executionStatus === 'stopped' ? '已停止。对话和已完成的结果会保留，可以继续补充。'
+                : executionStatus === 'unavailable' ? '目标执行已结束或不可用，可以继续对话。'
                   : '本轮执行已结束，请查看对话中的处理结果。'}</span>
         </p>}
         {queue && onSendQueued && onRemoveQueued && <MessageQueuePanel messages={queue.messages} sendingId={queue.sendingId}
@@ -558,7 +582,7 @@ export function ChatComposer({
       {/* Input area: bordered rounded container with an inline toolbar, as in
           the workbench prototype (text area on top, actions on the row below). */}
       <div data-chat-composer-frame className="chat-composer-frame rounded-xl bg-background">
-        {replyTo && onCancelReply && !editSession && <ComposerReply target={replyTo}
+        {replyTo && onCancelReply && !editSession && <ComposerReply target={replyTo} mentionRecipient={mentionReplyRecipient}
           memberMap={Object.fromEntries(members.map(member => [member.userId, member.displayName]))} onCancel={onCancelReply} />}
         {!editSession && attachments.length > 0 && (
           <div aria-label="待发送附件" className="flex gap-2 overflow-x-auto px-3.5 pt-2.5">
@@ -633,9 +657,14 @@ export function ChatComposer({
             <VoiceInput
               key={`${roomId ?? ''}:${editSession?.eventId ?? 'draft'}`}
               disabled={disabled || isSending || Boolean(editSession)}
-              onBusyChange={setVoiceBusy}
-              onTranscript={text => {
-                onChange(`${value}${value && !/\s$/.test(value) ? ' ' : ''}${text}`);
+              onStateChange={setVoice}
+              onTranscript={(text, send) => {
+                const draft = `${value}${value && !/\s$/.test(value) ? ' ' : ''}${text}`;
+                onChange(draft);
+                if (send) {
+                  handleSend('send', draft);
+                  return;
+                }
                 requestAnimationFrame(() => {
                   const input = inputRef.current;
                   input?.focus();
@@ -644,16 +673,18 @@ export function ChatComposer({
               }}
             />
 
-            {working && onStop && !editSession && (
-              <Button variant="ghost" size="sm" className="h-8 w-8 shrink-0 rounded-full p-0"
-                aria-label="停止执行" title={execution?.status === 'stopping' ? '正在停止执行' : '停止执行'} onClick={onStop}
-                disabled={disabled || isSending || execution?.status === 'stopping'}>
-                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
-                  <circle cx="12" cy="12" r="9" />
-                  <rect x="9" y="9" width="6" height="6" rx="0.5" fill="currentColor" stroke="none" />
-                </svg>
-              </Button>
-            )}
+            {!editSession && (stopOptions.length > 1 ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>{stopButton}</DropdownMenuTrigger>
+                <DropdownMenuContent side="top" align="end">
+                  {stopOptions.map(option => (
+                    <DropdownMenuItem key={option.id} title={option.id} onSelect={option.stop}>
+                      停止 {option.name} 的本轮执行
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : stop && stopButton)}
             {editSession ? (
               <Button
                 size="sm"
@@ -678,8 +709,9 @@ export function ChatComposer({
                 aria-label="发送消息"
                 className="h-7 shrink-0 gap-1.5 px-2.5 text-xs"
                 onClick={() => handleSend()}
-                disabled={disabled || (!value.trim() && fileRefs.length === 0 && attachments.length === 0) || isSending || isUploading || voiceBusy}
-                title={enterQueues ? '立即发送' : '发送 (Enter)'}
+                disabled={disabled || isSending || isUploading || (voiceBusy ? !voice.finishAndSend
+                  : !value.trim() && fileRefs.length === 0 && attachments.length === 0)}
+                title={voice.finishAndSend ? '结束录音并发送' : enterQueues ? '立即发送' : '发送 (Enter)'}
               >
                 {isSending ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
                 <span>发送</span>

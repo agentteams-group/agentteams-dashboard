@@ -38,6 +38,8 @@
 }
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant focus-visible (&:focus-visible:where(html:not([data-pointer-focus]) *));
+@custom-variant keyboard-focus-within (&:focus-within:where(html:not([data-pointer-focus]) *));
 
 @theme inline {
   --color-background: var(--background);
@@ -266,12 +268,16 @@
   --tw-ring-offset-shadow: 0 0 #0000;
 }
 
-:where(button, a, input, textarea, select, summary, [tabindex]):focus-visible {
+:where(html[data-pointer-focus]) :focus {
+  outline: none;
+}
+
+:where(html:not([data-pointer-focus])) :where(button, a, input, textarea, select, summary, [tabindex]):focus-visible {
   outline: 1px solid color-mix(in srgb, var(--ring) 65%, transparent);
   outline-offset: -1px;
 }
 
-.high-contrast *:focus-visible {
+:where(html:not([data-pointer-focus])).high-contrast *:focus-visible {
   outline: 3px solid #ffd60a;
   outline-offset: 2px;
 }
@@ -554,14 +560,13 @@ html[data-surface-transparency]:not([data-surface-transparency="1"]) [class*="bg
   }
 }
 
-
 .chat-composer-frame {
   border: 1px solid var(--border);
   box-shadow: 0 1px 2px rgb(0 0 0 / 3%), 0 4px 12px rgb(0 0 0 / 3%);
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.chat-composer-frame:focus-within {
+:where(html:not([data-pointer-focus])) .chat-composer-frame:focus-within {
   border-color: color-mix(in oklab, var(--border) 90%, var(--muted-foreground));
   box-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 6px 20px rgb(0 0 0 / 6%);
 }
@@ -571,8 +576,36 @@ html[data-surface-transparency]:not([data-surface-transparency="1"]) [class*="bg
   box-shadow: none;
 }
 
+[data-chat-timeline-item] :is([data-chat-bubble], [data-chat-message-body]:not(:has([data-chat-bubble]))) {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-chat-timeline-item] :is([data-chat-bubble], [data-chat-message-body]:not(:has([data-chat-bubble])))::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -3px -7px;
+  border-radius: 7px;
+  background-color: rgb(96 165 250 / 19%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 450ms ease-out;
+}
+
+[data-chat-jump-highlight] :is([data-chat-bubble], [data-chat-message-body]:not(:has([data-chat-bubble])))::before {
+  opacity: 1;
+  transition-duration: 120ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-chat-timeline-item] :is([data-chat-bubble], [data-chat-message-body]:not(:has([data-chat-bubble])))::before {
+    transition: none;
+  }
+}
+
 @media (forced-colors: active) {
-  .chat-composer-frame:has(textarea:focus-visible) {
+  :where(html:not([data-pointer-focus])) .chat-composer-frame:has(textarea:focus-visible) {
     outline: 1px solid Highlight;
     outline-offset: 2px;
   }

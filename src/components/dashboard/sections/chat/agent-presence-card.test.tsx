@@ -266,7 +266,7 @@ describe('AgentPresenceCard（C-5 此刻在做什么）', () => {
             }}
             showSender
             isContinuation={false}
-            onOpenWorkerChats={vi.fn()}
+            onOpenAgentInfo={vi.fn()}
           />
         </QueryClientProvider>
       </TooltipProvider>,

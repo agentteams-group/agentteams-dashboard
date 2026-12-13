@@ -56,6 +56,7 @@ export interface MatrixEvent {
     name?: string;
     topic?: string;
     url?: string;
+    filename?: string;
     info?: { mimetype?: string; size?: number; w?: number; h?: number };
     user_ids?: string[];
   } & Record<string, unknown>;
@@ -68,6 +69,12 @@ export interface MatrixEvent {
   room_id?: string;
   state_key?: string;
   unsigned?: Record<string, unknown>;
+}
+
+export interface MatrixImage {
+  url: string;
+  filename: string;
+  info?: MatrixEvent['content']['info'];
 }
 
 export interface MatrixJoinedRoom {
@@ -496,7 +503,7 @@ export const matrixApi = {
     accessToken: string,
     roomId: string,
     body: string,
-    options: { 'com.agentteams.answer'?: ConfirmationAnswerField; [CONTROL_KEY]?: DirectControl; [GROUP_CONTROL_EVENT]?: GroupControl; [FILE_REFS_CONTENT_KEY]?: FileRefsPayload; msgtype?: string; format?: string; formattedBody?: string; url?: string; info?: Record<string, unknown>; mentions?: { user_ids: string[] }; relatesTo?: { rel_type?: string; event_id?: string; 'm.in_reply_to'?: { event_id: string } }; newContent?: Record<string, unknown>; trackReadStatus?: boolean; agentUserIds?: string[]; humanUserIds?: string[] } = {}
+    options: { 'com.agentteams.answer'?: ConfirmationAnswerField; [CONTROL_KEY]?: DirectControl; [GROUP_CONTROL_EVENT]?: GroupControl; [FILE_REFS_CONTENT_KEY]?: FileRefsPayload; msgtype?: string; format?: string; formattedBody?: string; url?: string; filename?: string; info?: Record<string, unknown>; mentions?: { user_ids: string[] }; relatesTo?: { rel_type?: string; event_id?: string; 'm.in_reply_to'?: { event_id: string } }; newContent?: Record<string, unknown>; trackReadStatus?: boolean; agentUserIds?: string[]; humanUserIds?: string[] } = {}
   ): Promise<{ event_id: string }> => {
     const url = buildMatrixUrl(`/api/matrix/rooms/${encodeURIComponent(roomId)}/send`, { homeserver });
     const messageBody: Record<string, unknown> = {
@@ -511,6 +518,7 @@ export const matrixApi = {
     if (options.format) messageBody.format = options.format;
     if (options.formattedBody) messageBody.formatted_body = options.formattedBody;
     if (options.url) messageBody.url = options.url;
+    if (options.filename) messageBody.filename = options.filename;
     if (options.info) messageBody.info = options.info;
     if (options[CONTROL_KEY]) messageBody[CONTROL_KEY] = options[CONTROL_KEY];
     if (options[GROUP_CONTROL_EVENT]) messageBody[GROUP_CONTROL_EVENT] = options[GROUP_CONTROL_EVENT];
@@ -541,15 +549,16 @@ export const matrixApi = {
     roomId: string,
     eventId: string,
     body: string,
-    options: { msgtype?: string; format?: string; formattedBody?: string; mentions?: { user_ids: string[] } } = {}
+    options: { msgtype?: string; image?: MatrixImage; format?: string; formattedBody?: string; mentions?: { user_ids: string[] } } = {}
   ): Promise<{ event_id: string }> => {
-    const { msgtype = 'm.text', format = 'org.matrix.custom.html', formattedBody, mentions } = options;
-    const newContent: Record<string, unknown> = { msgtype, body };
+    const { image, msgtype = image ? 'm.image' : 'm.text', format = 'org.matrix.custom.html', formattedBody, mentions } = options;
+    const newContent: Record<string, unknown> = { ...image, msgtype, body };
     if (formattedBody) {
       newContent.format = format;
       newContent.formatted_body = formattedBody;
     }
     return matrixApi.sendMessage(homeserver, accessToken, roomId, `* ${body}`, {
+      ...image,
       msgtype,
       format: formattedBody ? format : undefined,
       formattedBody,

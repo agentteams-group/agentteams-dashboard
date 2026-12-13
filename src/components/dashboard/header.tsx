@@ -2,6 +2,7 @@
 
 import { useRef, useEffect, useState, useMemo } from 'react';
 import Image from 'next/image';
+import { createPortal } from 'react-dom';
 import type { RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '@/components/theme/theme-provider';
@@ -52,6 +53,9 @@ import { AdminPasswordDialog, type AdminPasswordStatus } from './admin-password-
 import type { WorkerResponse, TeamResponse, ManagerResponse, HumanResponse } from '@/lib/agentteams-api';
 
 interface DashboardHeaderProps {
+  collapsed?: boolean;
+  accountControlsTarget?: HTMLElement | null;
+  onRevealSearch?: () => void;
   pageLabel?: string;
   groupLabel?: string;
   isConnected: boolean;
@@ -76,6 +80,9 @@ interface DashboardHeaderProps {
 }
 
 export function DashboardHeader({
+  collapsed = false,
+  accountControlsTarget,
+  onRevealSearch,
   pageLabel = '首页',
   groupLabel,
   isConnected,
@@ -158,7 +165,12 @@ export function DashboardHeader({
       const isCmdOrCtrl = e.metaKey || e.ctrlKey;
       if (isCmdOrCtrl && e.key === 'k') {
         e.preventDefault();
-        input?.focus();
+        if (onRevealSearch && !input?.getClientRects().length) {
+          onRevealSearch();
+          requestAnimationFrame(() => searchInputRef.current?.focus());
+        } else {
+          input?.focus();
+        }
       }
       if (e.key === 'Escape') {
         if (document.activeElement === input) {
@@ -168,10 +180,69 @@ export function DashboardHeader({
     };
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [searchInputRef]);
+  }, [onRevealSearch, searchInputRef]);
+
+  const accountControls = (compact = false) => <>
+    {sessionUser && (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size={compact ? 'icon' : 'sm'}
+            className={compact ? 'size-6' : 'h-8 gap-1.5 px-1.5 text-sm'} aria-label={sessionUser}>
+            <AccountAvatar kind="human" name={sessionUser} className={compact ? 'size-[18px]' : 'size-5'} />
+            {!compact && <span className="hidden max-w-[120px] truncate sm:inline">{sessionUser}</span>}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuLabel>当前账号</DropdownMenuLabel>
+          <div className="px-2 py-1.5 text-xs text-muted-foreground">
+            {sessionUser} · {levelLabel}
+          </div>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => setAvatarOpen(true)}>
+            <ImageIcon className="mr-2 h-4 w-4" />
+            更换我的头像
+          </DropdownMenuItem>
+          {userLevel === 3 && adminPassword.data?.available && adminPassword.data.username === sessionUser &&
+            <DropdownMenuItem onSelect={() => setPasswordOpen(true)}>
+              <KeyRound className="mr-2 h-4 w-4" aria-hidden="true" />
+              修改管理员密码
+            </DropdownMenuItem>}
+          <DropdownMenuItem onClick={handleLogout} className="text-red-600 dark:text-red-400 focus:text-red-600 dark:focus:text-red-400">
+            <LogOut className="mr-2 h-4 w-4" />
+            退出登录
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    )}
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={cycleTheme}
+          disabled={themeLocked}
+          className={compact ? 'size-6 [&_svg]:size-3.5' : 'size-8'}
+          aria-label="切换主题"
+        >
+          {resolvedTheme.id === 'high-contrast' ? (
+            <Contrast className="h-4 w-4" />
+          ) : resolvedTheme.base === 'dark' ? (
+            <Moon className="h-4 w-4" />
+          ) : (
+            <Sun className="h-4 w-4" />
+          )}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>切换主题（当前：{themeLabel}）</TooltipContent>
+    </Tooltip>
+
+    <Button variant="ghost" size="icon" onClick={onOpenSettings} className={compact ? 'size-6 [&_svg]:size-3.5' : 'size-8'} aria-label="打开设置">
+      <Settings className="w-4 h-4" aria-hidden="true" />
+    </Button>
+  </>;
 
   return (
-    <header className="workspace-header min-h-14 shrink-0 border-b border-border bg-background flex flex-wrap items-center gap-2 py-2 sticky top-0 z-30">
+    <header id="workspace-topbar" className={`workspace-header min-h-11 shrink-0 border-b border-[color:var(--workspace-divider,var(--border))] bg-background flex flex-wrap items-center gap-2 py-1 sticky top-0 z-30 ${collapsed ? 'md:hidden' : ''}`}>
       <div className="workspace-header-main flex min-w-0 flex-wrap items-center gap-3">
       <Button
         variant="ghost"
@@ -205,7 +276,7 @@ export function DashboardHeader({
           onChange={event => { setQuery(event.target.value); setPaletteOpen(true); }}
           onFocus={() => setPaletteOpen(true)}
           onClick={() => setPaletteOpen(true)}
-          className="h-9 rounded-full border-border bg-background pl-9 pr-8 shadow-none"
+          className="h-8 rounded-full border-border bg-background pl-9 pr-8 shadow-none"
         />
         {query && <button type="button" aria-label="清除搜索" title="清除搜索"
           className="absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -238,11 +309,11 @@ export function DashboardHeader({
       </div>
       </div>
 
-      <div className="ml-auto flex items-center gap-1 sm:gap-2">
+      <div className="ml-auto flex items-center gap-0.5">
         <AgentCoreEntry />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="h-9 gap-1.5 text-sm" aria-label="创建">
+          <Button variant="outline" size="sm" className="h-8 gap-1.5 border-[color:var(--workspace-control-border,var(--input))] text-sm" aria-label="创建">
             <Zap className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">创建</span>
           </Button>
@@ -275,7 +346,7 @@ export function DashboardHeader({
             <Button
               variant="ghost"
               size="icon"
-              className="h-9 w-9"
+              className="size-8"
               onClick={onRefreshAll}
               disabled={isRefreshingAll}
               aria-label="刷新所有数据"
@@ -293,36 +364,7 @@ export function DashboardHeader({
 
         <NotificationPopover />
 
-        {sessionUser && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="h-9 gap-2 px-2 text-sm" aria-label={sessionUser}>
-                <AccountAvatar kind="human" name={sessionUser} className="size-6" />
-                <span className="hidden sm:inline max-w-[120px] truncate">{sessionUser}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuLabel>当前账号</DropdownMenuLabel>
-              <div className="px-2 py-1.5 text-xs text-muted-foreground">
-                {sessionUser} · {levelLabel}
-              </div>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => setAvatarOpen(true)}>
-                <ImageIcon className="mr-2 h-4 w-4" />
-                更换我的头像
-              </DropdownMenuItem>
-              {userLevel === 3 && adminPassword.data?.available && adminPassword.data.username === sessionUser &&
-                <DropdownMenuItem onSelect={() => setPasswordOpen(true)}>
-                  <KeyRound className="mr-2 h-4 w-4" aria-hidden="true" />
-                  修改管理员密码
-                </DropdownMenuItem>}
-              <DropdownMenuItem onClick={handleLogout} className="text-red-600 dark:text-red-400 focus:text-red-600 dark:focus:text-red-400">
-                <LogOut className="mr-2 h-4 w-4" />
-                退出登录
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+        {accountControls()}
         {passwordOpen && <AdminPasswordDialog resume={adminPassword.data?.pending} managerRestartRequired={adminPassword.data?.managerRestartRequired ?? true} onClose={() => {
           setPasswordOpen(false);
           void adminPassword.refetch();
@@ -331,32 +373,8 @@ export function DashboardHeader({
           handleLogout();
         }} />}
 
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={cycleTheme}
-              disabled={themeLocked}
-              className="h-9 w-9"
-              aria-label="切换主题"
-            >
-              {resolvedTheme.id === 'high-contrast' ? (
-                <Contrast className="h-4 w-4" />
-              ) : resolvedTheme.base === 'dark' ? (
-                <Moon className="h-4 w-4" />
-              ) : (
-                <Sun className="h-4 w-4" />
-              )}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>切换主题（当前：{themeLabel}）</TooltipContent>
-        </Tooltip>
-
-        <Button variant="ghost" size="icon" onClick={onOpenSettings} className="h-9 w-9" aria-label="打开设置">
-          <Settings className="w-4 h-4" aria-hidden="true" />
-        </Button>
       </div>
+      {collapsed && accountControlsTarget && createPortal(accountControls(true), accountControlsTarget)}
       {avatarOpen && sessionUser && <AvatarEditor key={sessionUser} kind="human" name={sessionUser} onClose={() => setAvatarOpen(false)} />}
     </header>
   );

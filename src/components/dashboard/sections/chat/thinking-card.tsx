@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Lightbulb, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { EventDebugInfo } from '@/components/dashboard/event-debug-info';
 import { useProgressiveChatText } from './use-progressive-chat-text';
 
@@ -18,7 +19,9 @@ interface ThinkingCardProps {
   revisionCount?: number;
   /** Rendered as a compact step inside the run-process disclosure. */
   embedded?: boolean;
+  compact?: boolean;
   animate?: boolean;
+  live?: boolean;
 }
 
 export function ThinkingCard({
@@ -28,18 +31,38 @@ export function ThinkingCard({
   eventId,
   revisionCount,
   embedded,
+  compact,
   animate = false,
+  live = false,
 }: ThinkingCardProps) {
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
   const open = userOpen ?? Boolean(isStreaming);
   const resolvedTitle = title ?? '思考过程';
-  const visibleContent = useProgressiveChatText(content, animate);
+  const visibleContent = useProgressiveChatText(content, animate, live);
   const preview = useRef<HTMLSpanElement>(null);
   const previewLive = embedded && !userOpen && (animate || isStreaming);
 
   useEffect(() => {
-    if (previewLive && preview.current) preview.current.scrollLeft = preview.current.scrollWidth;
+    if (preview.current) preview.current.scrollLeft = previewLive ? preview.current.scrollWidth : 0;
   }, [previewLive, visibleContent]);
+
+  if (compact) {
+    return (
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button type="button" variant="ghost" size="icon" aria-label={resolvedTitle} title={resolvedTitle}
+            onClick={event => event.stopPropagation()} className="size-6 shrink-0 self-center text-muted-foreground">
+            <Lightbulb className="size-3" aria-hidden="true" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" aria-label={resolvedTitle}
+          onClick={event => event.stopPropagation()}
+          className="max-h-[40dvh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto whitespace-pre-wrap break-words text-xs text-muted-foreground">
+          {content}
+        </PopoverContent>
+      </Popover>
+    );
+  }
 
   if (embedded) {
     const expanded = userOpen === true;
@@ -48,9 +71,10 @@ export function ThinkingCard({
         <button type="button" onClick={() => setUserOpen(!expanded)} aria-expanded={expanded}
           aria-label={resolvedTitle}
           className="flex min-h-8 w-full min-w-0 items-center justify-between gap-2 rounded px-1 text-left text-xs text-muted-foreground hover:bg-muted/50">
-          <span ref={preview} className={`min-w-0 ${expanded ? 'break-words whitespace-pre-wrap' : previewLive ? 'overflow-hidden whitespace-nowrap' : 'truncate'}`}
-            data-chat-revealing={!expanded && visibleContent !== content || undefined}>
-            {expanded ? content : visibleContent || (isStreaming && !content ? '正在思考…' : '')}
+          <span ref={preview} className={`min-w-0 ${expanded ? 'break-words whitespace-pre-wrap'
+            : previewLive ? 'overflow-hidden whitespace-nowrap' : 'truncate'}`}
+            data-chat-revealing={visibleContent !== content || undefined}>
+            {visibleContent || (isStreaming && !content ? '正在思考…' : '')}
           </span>
           {expanded ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" /> : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}
         </button>

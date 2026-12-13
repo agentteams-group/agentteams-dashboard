@@ -228,13 +228,15 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
     expect((model as HTMLInputElement).value).toBe('my-private-model');
   });
 
-  it('offers the production Qwen 4 model and no retired preview preset', () => {
+  it('offers active Qwen and DeepSeek models for a Bailian connection', () => {
     renderSection('providers');
     fireEvent.click(screen.getByRole('button', { name: '添加连接' }));
     fireEvent.focus(screen.getByRole('combobox', { name: '厂商／平台' }));
     fireEvent.click(screen.getByRole('option', { name: '通义千问 (Qwen)' }));
     fireEvent.focus(screen.getByRole('combobox', { name: '模型 ID' }));
     expect(screen.queryByRole('option', { name: 'qwen4-max-preview' })).toBeNull();
+    expect(screen.getByRole('option', { name: 'deepseek-v4-pro' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'deepseek-v4.1-flash' })).toBeTruthy();
     fireEvent.click(screen.getByRole('option', { name: 'qwen4-max' }));
     expect(screen.getByText(/非思考 131,072 Token，思考 262,144 Token/)).toBeTruthy();
   });

@@ -98,7 +98,7 @@ describe('Navigation with groups (Workbench IA)', () => {
 
   it('maps every navigation entry to a section', () => {
     expect(navItems.map((item) => item.id).every((id) => sectionMap[id])).toBe(true);
-    expect(Object.keys(sectionMap).every(id => pageDescriptions[id]?.trim())).toBe(true);
+    expect(Object.keys(sectionMap).filter(id => !pageDescriptions[id]?.trim())).toEqual(['chat']);
   });
 });
 

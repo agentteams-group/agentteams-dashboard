@@ -28,6 +28,7 @@ export const PROVIDER_MODEL_PRESETS: Readonly<Record<string, readonly string[]>>
 
 export function providerModelPresets(type: string): readonly string[] {
   if (type === 'tokenplan') return [...(PROVIDER_MODEL_PRESETS.qwen ?? []), 'glm-5.3', 'glm-5.2', 'deepseek-v4-pro'];
+  if (type === 'qwen') return [...PROVIDER_MODEL_PRESETS.qwen, 'deepseek-v4-pro', 'deepseek-v4.1-flash'];
   return PROVIDER_MODEL_PRESETS[type === 'azure' ? 'openai' : type] ?? [];
 }
 

@@ -1,4 +1,11 @@
-.home { display: grid; gap: 16px; }
+.home { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 16px; }
+:global(.dark) .home,
+:global(.high-contrast) .home {
+  --home-divider: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --home-control-edge: color-mix(in srgb, var(--foreground) 25%, var(--card));
+  --home-input-focus: var(--ring);
+}
+:global(.high-contrast) .home { --home-control-edge: #858585; }
 .hero { position: relative; isolation: isolate; overflow: hidden; min-height: 390px; border: 1px solid var(--border); border-radius: 25px; padding: 34px clamp(18px, 2.6vw, 36px); display: flex; align-items: center; background: var(--background); }
 .hero::before { content: ''; position: absolute; z-index: -1; inset: 10px 10px 10px auto; width: 51%; border-radius: 20px; background: url('../../../../public/images/workspace-night.webp') 82% 57% / cover; }
 .copy { width: 47%; container-type: inline-size; }
@@ -23,12 +30,12 @@
 .composerInput { flex: 1; min-width: 0; padding-bottom: 8px; border: 0; border-bottom: 1px solid var(--border); outline: 0; background: transparent; color: var(--foreground); font-size: 15px; }
 /* 卡片不画边框：hover/focus 只控制输入框底边线。workspace 全局 input:hover 特异性 0,5,1、input:focus-visible 为 0,2,1，需用组件内限定 + :not 链（0,6,1）压过，否则仍会画出整框柔环与灰色描边。 */
 .composer .composerInput:not([type='checkbox']):not([type='radio']):not([type='range']):hover,
-.composer .composerInput:not([type='checkbox']):not([type='radio']):not([type='range']):focus-visible {
+:global(:where(html:not([data-pointer-focus]))) .composer .composerInput:not([type='checkbox']):not([type='radio']):not([type='range']):focus-visible {
   border-color: var(--border);
   box-shadow: none;
   outline: 0;
 }
-.composer .composerInput:not([type='checkbox']):not([type='radio']):not([type='range']):focus-visible {
+:global(:where(html:not([data-pointer-focus]))) .composer .composerInput:not([type='checkbox']):not([type='radio']):not([type='range']):focus-visible {
   border-bottom-color: var(--action-primary);
 }
 .composerInput::placeholder { color: var(--muted-foreground); }
@@ -38,6 +45,40 @@
 .composerSend:disabled { cursor: not-allowed; opacity: .5; }
 .recommend .quick { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .empty { padding: 20px 0; color: var(--muted-foreground); font-size: 14px; }
+
+:global(.dark) .home .hero,
+:global(.high-contrast) .home .hero,
+:global(.dark) .home .list,
+:global(.high-contrast) .home .list {
+  border-color: transparent;
+  background: var(--card);
+}
+
+:global(.dark) .home .hero::before,
+:global(.high-contrast) .home .hero::before {
+  inset: 0 0 0 auto;
+  border-radius: 0;
+  mask-image: linear-gradient(to right, transparent, black 12%);
+}
+
+:global(.dark) .home .metrics,
+:global(.high-contrast) .home .metrics { border-bottom-color: transparent; }
+
+:global(.dark) .home .metrics button,
+:global(.high-contrast) .home .metrics button { border-left-color: transparent; }
+
+:global(.dark) .home .composer,
+:global(.high-contrast) .home .composer { background: transparent; }
+
+.home .row + .row { border-color: var(--home-divider, var(--border)); }
+.home .chip { border-color: var(--home-control-edge, var(--border)); }
+.home .composer .composerInput:not([type='checkbox']):not([type='radio']):not([type='range']) {
+  border-bottom-color: var(--home-control-edge, var(--border));
+}
+:global(:where(html:not([data-pointer-focus]))) .home .composer .composerInput:not([type='checkbox']):not([type='radio']):not([type='range']):focus-visible {
+  border-bottom-color: var(--home-input-focus, var(--action-primary));
+}
+
 @media (max-width: 1023px) {
   .hero { min-height: 350px; }
   .feature { width: 32%; }

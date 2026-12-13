@@ -169,6 +169,83 @@ describe('voice input in the composer', () => {
     expect(screen.getByRole('textbox')).toHaveValue('@worker 原有草稿');
   });
 
+  it.each(['local', 'dashscope'] as const)('shows microphone amplitude without recording copy for %s', async provider => {
+    vi.useFakeTimers();
+    useAgentTeamsStore.setState({ speechRecognitionProvider: provider });
+    let volume = 0;
+    const close = vi.fn();
+    vi.stubGlobal('AudioContext', class {
+      createMediaStreamSource = () => ({ connect: vi.fn() });
+      createAnalyser = () => ({
+        getFloatTimeDomainData: (samples: Float32Array) => samples.fill(volume),
+      });
+      close = close;
+    });
+    const view = render(<Composer />);
+    expect(screen.getByRole('button', { name: '开始录音' })).toHaveAttribute('title', '开始录音');
+    startRecording();
+    await act(async () => {});
+    const wave = screen.getByRole('img', { name: '录音波形' });
+    expect(view.container).not.toHaveTextContent(/录音中|本地免费|百炼付费|\d+s/);
+    const silence = wave.innerHTML;
+    volume = 0.1;
+    act(() => vi.advanceTimersByTime(150));
+    expect(wave.innerHTML).not.toBe(silence);
+    volume = 0;
+    act(() => vi.advanceTimersByTime(3000));
+    expect(wave.innerHTML).toBe(silence);
+    fireEvent.click(screen.getByRole('button', { name: '取消语音输入' }));
+    expect(wave).not.toBeInTheDocument();
+    expect(close).toHaveBeenCalledOnce();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it.each(['', '@worker 原有草稿'])('stops and sends the transcript once with draft "%s"', async draft => {
+    render(<Composer />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: draft } });
+    startRecording();
+    await screen.findByRole('button', { name: '完成录音' });
+    const send = screen.getByRole('button', { name: '发送消息' });
+    expect(send).toBeEnabled();
+    fireEvent.click(send);
+    expect(FakeRecorder.instances[0].state).toBe('inactive');
+    expect(send).toBeDisabled();
+    fireEvent.click(send);
+    await waitFor(() => expect(FakeWorker.instances[0]?.postMessage).toHaveBeenCalledOnce());
+    expect(onSend).not.toHaveBeenCalled();
+    await act(async () => FakeWorker.instances[0].onmessage?.({ data: { type: 'result', text: '檢查日誌。' } }));
+    await waitFor(() => expect(onSend).toHaveBeenCalledOnce());
+    expect(onSend).toHaveBeenCalledWith([], [draft, '检查日志。'].filter(Boolean).join(' '));
+  });
+
+  it('discards a pending voice send on cancellation or room change', async () => {
+    const view = render(<Composer />);
+    for (const action of ['cancel', 'switch']) {
+      startRecording();
+      await screen.findByRole('button', { name: '完成录音' });
+      fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
+      await waitFor(() => expect(FakeWorker.instances.at(-1)?.postMessage).toHaveBeenCalledOnce());
+      const worker = FakeWorker.instances.at(-1)!;
+      if (action === 'cancel') fireEvent.click(screen.getByRole('button', { name: '取消语音输入' }));
+      else view.rerender(<Composer roomId="room-b" />);
+      await act(async () => worker.onmessage?.({ data: { type: 'result', text: '过期结果' } }));
+      expect(onSend).not.toHaveBeenCalled();
+      expect(screen.getByRole('textbox')).toHaveValue('@worker 原有草稿');
+    }
+  });
+
+  it('does not send the existing draft when a requested voice send has no speech', async () => {
+    useAgentTeamsStore.setState({ speechRecognitionProvider: 'dashscope' });
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ text: '  ' }));
+    render(<Composer />);
+    startRecording();
+    await screen.findByRole('button', { name: '完成录音' });
+    fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('未识别到语音');
+    expect(screen.getByRole('textbox')).toHaveValue('@worker 原有草稿');
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
   it('stops an active microphone when cancelled without starting recognition', async () => {
     render(<Composer />);
     startRecording();

@@ -13,23 +13,45 @@ function originalText(message: DisplayMessage) {
   return message.content.trim() || (message.mediaUrl ? '附件' : '消息');
 }
 
-function QuoteLine({ sender, text, onClick }: {
+function replyPreview(text: string, message: DisplayMessage, memberMap?: Record<string, string>, replyingUserId?: string) {
+  const mentions = (message.rawContent?.['m.mentions'] as { user_ids?: unknown } | undefined)?.user_ids;
+  const candidates = Array.isArray(mentions) ? mentions.filter((id): id is string => typeof id === 'string') : [];
+  if (replyingUserId) candidates.push(replyingUserId);
+  const aliases = candidates.flatMap(id => {
+    const displayName = memberMap?.[id];
+    return [id, id.split(':')[0], ...(displayName ? [`@${displayName}`] : [])];
+  }).filter(alias => alias.length > 1 && alias.startsWith('@')).sort((a, b) => b.length - a.length);
+  let preview = text;
+  for (let prefix = aliases.find(matches); prefix; prefix = aliases.find(matches)) {
+    preview = preview.slice(prefix.length).replace(/^[\s,，：]+|^:\s+/, '');
+  }
+  return preview;
+
+  function matches(alias: string) {
+    if (!preview.startsWith(alias)) return false;
+    const rest = preview.slice(alias.length);
+    return !rest || /^[\s,，：]|^:\s/.test(rest);
+  }
+}
+
+function QuoteLine({ sender, text, preview = text, onClick }: {
   sender?: string;
   text: string;
+  preview?: string;
   onClick?: MouseEventHandler<HTMLButtonElement>;
 }) {
-  const letters = Array.from(text.split(/\r?\n/, 1)[0].replace(/\s+/g, ' '));
-  const short = letters.slice(0, 18).join('') + (letters.length > 18 || text.includes('\n') ? '…' : '');
+  const letters = Array.from(preview.split(/\r?\n/, 1)[0].replace(/\s+/g, ' '));
+  const short = letters.slice(0, 18).join('') + (letters.length > 18 || preview.includes('\n') ? '…' : '');
   const className = 'inline-flex w-fit min-w-0 max-w-[min(100%,22rem)] items-center gap-1.5 rounded-md bg-muted/60 px-2 py-1 text-left text-xs text-muted-foreground';
   const label = <>
     <CornerUpLeft className="size-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-    <span className="max-w-[48%] shrink-0 truncate font-medium text-foreground">{sender ? `回复给：${sender}` : '回复了一条消息'}</span>
-    <span className="min-w-0 truncate">{short}</span>
+    {sender && <span className="max-w-[48%] shrink-0 truncate font-medium text-foreground">{sender}</span>}
+    {short && <span className="min-w-0 truncate">{short}</span>}
   </>;
   return <Tooltip>
     <TooltipTrigger asChild>
       {onClick
-        ? <button type="button" className={`${className} hover:bg-muted`} onClick={onClick}>{label}</button>
+        ? <button type="button" className={`${className} hover:bg-muted`} aria-label={sender ? `回复给：${sender} ${short}` : short} onClick={onClick}>{label}</button>
         : <span tabIndex={0} className={className}>{label}</span>}
     </TooltipTrigger>
     <TooltipContent side="top" sideOffset={6} className="max-h-[min(20rem,50vh)] max-w-[min(24rem,85vw)] overflow-auto whitespace-pre-wrap break-words text-left text-pretty">
@@ -38,25 +60,27 @@ function QuoteLine({ sender, text, onClick }: {
   </Tooltip>;
 }
 
-export function ComposerReply({ target, memberMap, onCancel }: {
+export function ComposerReply({ target, memberMap, onCancel, mentionRecipient = true }: {
   target: DisplayMessage;
   memberMap?: Record<string, string>;
   onCancel: () => void;
+  mentionRecipient?: boolean;
 }) {
   const sender = memberMap?.[target.sender] || target.senderShort;
   return <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-1">
-    <QuoteLine sender={getReplyRecipient(target) ? `@${sender}` : sender} text={originalText(target)} />
+    <QuoteLine sender={mentionRecipient && getReplyRecipient(target) ? `@${sender}` : sender} text={originalText(target)} />
     <button type="button" aria-label="取消引用回复" className="shrink-0 rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={onCancel}>
       <X className="size-4" aria-hidden="true" />
     </button>
   </div>;
 }
 
-export function ReplyQuote({ roomId, eventId, target, memberMap, onJump }: {
+export function ReplyQuote({ roomId, eventId, target, memberMap, replyingUserId, onJump }: {
   roomId?: string;
   eventId: string;
   target?: DisplayMessage | null;
   memberMap?: Record<string, string>;
+  replyingUserId?: string;
   onJump?: () => void;
 }) {
   const { homeserver, accessToken, userId, isLoggedIn } = useMatrixStore();
@@ -70,6 +94,6 @@ export function ReplyQuote({ roomId, eventId, target, memberMap, onJump }: {
   const original = target ?? (query.data ? formatMatrixEvent(query.data, userId) : null);
   const sender = original ? memberMap?.[original.sender] || original.senderShort : '';
   const text = original ? originalText(original) : query.isFetching ? '正在载入原消息…' : '原消息不可用';
-  return <QuoteLine sender={sender} text={text}
+  return <QuoteLine sender={sender} text={text} preview={original ? replyPreview(text, original, memberMap, replyingUserId) : text}
     onClick={onJump && target ? (event) => { event.stopPropagation(); onJump(); } : undefined} />;
 }

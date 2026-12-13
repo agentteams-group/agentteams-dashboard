@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext } from 'react';
+import { createContext, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -107,7 +107,17 @@ function PreviewHeader({ file, onClose, modal }: { file: PreviewAttachment; onCl
 }
 
 export function AttachmentPreviewPanel({ file, onClose }: { file: PreviewAttachment; onClose: () => void }) {
-  return <aside aria-label="文件预览" className="absolute inset-y-0 right-0 z-40 flex w-[min(42vw,36rem)] flex-col overflow-hidden border-l border-border bg-background shadow-xl max-lg:fixed max-lg:w-[min(36rem,92vw)]">
+  const panelRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const dismissOutside = (event: MouseEvent) => {
+      const panel = panelRef.current;
+      if (panel && !event.composedPath().includes(panel)) onClose();
+    };
+    document.addEventListener('click', dismissOutside, true);
+    return () => document.removeEventListener('click', dismissOutside, true);
+  }, [onClose]);
+
+  return <aside ref={panelRef} aria-label="文件预览" className="absolute inset-y-0 right-0 z-40 flex w-[min(42vw,36rem)] flex-col overflow-hidden border-l border-border bg-background shadow-xl max-lg:fixed max-lg:w-[min(36rem,92vw)]">
     <PreviewHeader file={file} onClose={onClose} />
     <div className="min-h-0 flex-1"><PreviewContent file={file} /></div>
   </aside>;

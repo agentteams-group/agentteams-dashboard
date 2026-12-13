@@ -43,10 +43,10 @@ export function NotificationPopover() {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-9 w-9 relative" aria-label={`通知（${count} 条未读）${pending ? `，${pending} 条待处理` : ''}`}>
+        <Button variant="ghost" size="icon" className="relative size-8" aria-label={`通知（${count} 条未读）${pending ? `，${pending} 条待处理` : ''}`}>
           <Bell className="w-4 h-4" aria-hidden="true" />
           {(count > 0 || pending > 0) && (
-            <span className="absolute -right-1 -top-1 rounded-full bg-primary px-1 text-xs text-primary-foreground" aria-hidden="true">{pending > 0 ? pending > 99 ? '99+' : pending : '•'}</span>
+            <span className="absolute -right-0.5 -top-0.5 rounded-full bg-primary px-1 text-xs text-primary-foreground" aria-hidden="true">{pending > 0 ? pending > 99 ? '99+' : pending : '•'}</span>
           )}
         </Button>
       </SheetTrigger>

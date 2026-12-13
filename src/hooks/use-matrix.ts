@@ -1,7 +1,7 @@
 // React Query hooks for Matrix Client-Server API
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
-import { matrixApi, MatrixEvent } from '@/lib/matrix-api';
+import { matrixApi, MatrixEvent, type MatrixImage } from '@/lib/matrix-api';
 import { useMatrixStore } from '@/lib/matrix-store';
 import { isWorkflowPayload, type WorkflowPayload } from '@/lib/a2ui/workflow';
 import type { FileRef } from '@/lib/file-refs';
@@ -14,6 +14,7 @@ import { recordSearchProbe } from '@/lib/matrix-capabilities';
 import { useRuntimeMap, useHumanMatrixIds } from '@/components/dashboard/sections/chat/runtime-map-context';
 import { READ_AUDIENCE_KEY, SESSION_RECEIPT_TYPE, groupReadReceiptTarget } from '@/lib/message-read-status';
 import { assistantControlRunIds, isAssistantControlEvent, isAssistantProgressEvent } from '@/lib/assistant-control';
+import { EXECUTION_KEY } from '@/lib/direct-execution';
 import { isGroupSteerEvent } from '@/lib/group-execution';
 
 // Helper to get Matrix connection params
@@ -27,6 +28,7 @@ function useMatrixParams() {
 interface TypingUser {
   userId: string;
   displayName: string;
+  startedAt?: number;
 }
 
 interface TypingStore {
@@ -40,10 +42,18 @@ export const useTypingStore = create<TypingStore>()((set, get) => ({
   typingUsers: {},
   expiryMap: {},
   setTypingUsers: (roomId: string, users: TypingUser[]) => {
-    set((state) => ({
-      typingUsers: { ...state.typingUsers, [roomId]: users },
-      expiryMap: { ...state.expiryMap, [roomId]: Date.now() + 15000 }, // Expire after 15s
-    }));
+    const now = Date.now();
+    set((state) => {
+      const previous = (state.expiryMap[roomId] ?? 0) > now ? state.typingUsers[roomId] : undefined;
+      const next = users.map(user => ({
+        ...user,
+        startedAt: previous?.find(item => item.userId === user.userId)?.startedAt ?? now,
+      }));
+      return {
+        typingUsers: { ...state.typingUsers, [roomId]: next },
+        expiryMap: { ...state.expiryMap, [roomId]: now + 15000 },
+      };
+    });
   },
   clearExpired: () => {
     const now = Date.now();
@@ -379,6 +389,41 @@ export function useMatrixRoomMessages(roomId: string | null) {
   });
 }
 
+// A long run can push its control notice off the loaded timeline. Look up
+// only the matching notices, without changing scroll position or read markers.
+export function useEarlierExecutionNotices(roomId: string, before: string | undefined, runs: [string, string][]) {
+  const { homeserver, accessToken, isLoggedIn, userId } = useMatrixParams();
+  return useQuery({
+    queryKey: ['matrix-execution-notices', homeserver, userId, roomId, before, runs],
+    enabled: !!(before && runs.length && isLoggedIn && homeserver && accessToken),
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const notices: MatrixEvent[] = [];
+      const missing = new Map(runs);
+      let from = before;
+      while (from && missing.size && !signal.aborted) {
+        const page = await matrixApi.getRoomMessages(homeserver, accessToken, roomId, { dir: 'b', limit: 200, from });
+        for (const event of page.chunk) {
+          const runId = missing.get(event.sender);
+          if (!runId || event.type !== 'm.room.message') continue;
+          const notice = event.content[EXECUTION_KEY] as { message_run_id?: string } | undefined;
+          if (notice?.message_run_id === runId) {
+            notices.push(event);
+            missing.delete(event.sender);
+          }
+          // A previous turn from the same Agent bounds the search.
+          const previous = readAgentRunId(event.content);
+          if (previous && previous !== runId) missing.delete(event.sender);
+        }
+        if (page.end === from) break;
+        from = page.end;
+      }
+      return notices;
+    },
+  }).data;
+}
+
 // ============ Room Members ============
 
 export function useMatrixRoomMembers(roomId: string | null) {
@@ -525,9 +570,9 @@ export function useMatrixEditMessage() {
   const { homeserver, accessToken } = useMatrixParams();
 
   return useMutation({
-    mutationFn: async ({ roomId, eventId, body, msgtype }: { roomId: string; eventId: string; body: string; msgtype?: string }) => {
+    mutationFn: async ({ roomId, eventId, body, msgtype, image }: { roomId: string; eventId: string; body: string; msgtype?: string; image?: MatrixImage }) => {
       if (!homeserver || !accessToken) throw new Error('Not logged in to Matrix');
-      return matrixApi.editMessage(homeserver, accessToken, roomId, eventId, body, { msgtype });
+      return matrixApi.editMessage(homeserver, accessToken, roomId, eventId, body, { msgtype, image });
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['matrix-messages', variables.roomId] });
@@ -778,6 +823,10 @@ export interface DisplayMessage {
   turnState?: ChatTurnState;
   /** Observed start and final-response timestamps of the agent turn. */
   turnTiming?: { startedAt: number; endedAt?: number };
+  /** Stable row key shared by a run's execution notice and first visible output. */
+  executionStartId?: string;
+  /** The turn has an answer preview sent in periodic Matrix edits. */
+  hasAnswerPreview?: boolean;
   /** Reply anchor: the root event a thread participates in (or own event). */
   canonicalEventId?: string;
   /** Latest raw Matrix event of this turn (edit revisions included) — m.fully_read. */

@@ -3,7 +3,8 @@ import type { ParsedA2uiBlock } from '@/lib/a2ui/parser';
 import { parseWorkerLifecycleNotice } from '@/lib/chat-lifecycle-notice';
 import { parseWorkflowNotice } from '@/lib/chat-workflow-notice';
 import type { DisplayMessage } from '@/hooks/use-matrix';
-import { interactionActivity } from '../confirmation-reply';
+import { parseRuntimeApproval, RUNTIME_APPROVAL_KEY } from '@/lib/runtime-approval';
+import { ANSWER_CONTENT_KEY, interactionActivity, type ConfirmationAnswerField } from '../confirmation-reply';
 
 /**
  * Workers (Hermes/QwenPaw especially) stream a single turn as many Matrix
@@ -168,12 +169,36 @@ function buildTurnMessage(entries: TurnEntry[], topic: boolean): DisplayMessage 
 
 export function coalesceWorkerTurns(messages: DisplayMessage[], { topic = false } = {}): DisplayMessage[] {
   const result: DisplayMessage[] = [];
+  const approvals = new Map<string, number>();
   let index = 0;
 
   while (index < messages.length) {
     const anchor = messages[index];
     const anchorBlocks = turnBlocksOf(anchor);
     if (!anchorBlocks) {
+      // Only fold protocol activity when its card is loaded in this timeline.
+      // Preserve the event IDs for read markers and jumps to a receipt.
+      const approval = parseRuntimeApproval(anchor.rawContent?.[RUNTIME_APPROVAL_KEY]);
+      const answer = anchor.rawContent?.[ANSWER_CONTENT_KEY] as ConfirmationAnswerField | undefined;
+      const key = approval && !anchor.isMe
+        ? JSON.stringify([anchor.sender, approval.request_id, approval.context_id])
+        : answer?.kind === 'tool_approval' && answer.agent_id && ['approved', 'rejected', 'cancelled'].includes(answer.answer)
+          ? JSON.stringify([answer.agent_id, answer.confirmation_id, answer.context_id])
+          : undefined;
+      if (key && approval?.status === 'pending') {
+        approvals.set(key, result.length);
+      } else if (key && anchor.status !== 'error' && anchor.status !== 'sending') {
+        const position = approvals.get(key);
+        if (position !== undefined) {
+          const card = result[position];
+          result[position] = {
+            ...card,
+            sourceEventIds: [...(card.sourceEventIds ?? [card.eventId ?? card.id]), anchor.eventId ?? anchor.id],
+          };
+          index += 1;
+          continue;
+        }
+      }
       result.push(anchor);
       index += 1;
       continue;

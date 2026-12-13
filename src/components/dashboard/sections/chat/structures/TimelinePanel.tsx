@@ -8,12 +8,14 @@ import type { GroupedMessage } from '../grouper/MainGrouper';
 
 export type TimelineItem =
   | { kind: 'message'; gm: GroupedMessage }
-  | { kind: 'read-marker'; key: string; unreadCount: number };
+  | { kind: 'read-marker'; key: string; unreadCount: number }
+  | { kind: 'pending-reply'; key: string };
 
 export interface TimelinePanelProps {
   items: GroupedMessage[];
   /** Message id the read marker should be anchored after. */
   readEventId?: string | null;
+  pendingReply?: ReactNode;
   itemContent: (_index: number, _item: GroupedMessage) => ReactNode;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
@@ -67,6 +69,7 @@ export const TimelinePanel = forwardRef<ScrollPanelHandle, TimelinePanelProps>(f
   {
     items,
     readEventId,
+    pendingReply,
     itemContent,
     hasNextPage,
     isFetchingNextPage,
@@ -78,7 +81,12 @@ export const TimelinePanel = forwardRef<ScrollPanelHandle, TimelinePanelProps>(f
   },
   ref
 ) {
-  const timelineItems = useMemo(() => buildTimelineItems(items, readEventId), [items, readEventId]);
+  const hasPendingReply = Boolean(pendingReply);
+  const timelineItems = useMemo(() => {
+    const entries = buildTimelineItems(items, readEventId);
+    if (hasPendingReply) entries.push({ kind: 'pending-reply', key: 'pending-reply' });
+    return entries;
+  }, [items, readEventId, hasPendingReply]);
 
   const scrollItemContent = useCallback(
     (_index: number, _item: GroupedMessage) => {
@@ -86,9 +94,10 @@ export const TimelinePanel = forwardRef<ScrollPanelHandle, TimelinePanelProps>(f
       if (item.kind === 'read-marker') {
         return <ReadMarker key={item.key} unreadCount={item.unreadCount} />;
       }
+      if (item.kind === 'pending-reply') return pendingReply;
       return itemContent(_index, item.gm);
     },
-    [itemContent]
+    [itemContent, pendingReply]
   );
 
   return (

@@ -78,6 +78,16 @@ it('opens the current search field with the global shortcut and closes it with E
   expect(input).toHaveFocus();
 });
 
+it('reveals the collapsed header when opening workspace search', async () => {
+  const onRevealSearch = vi.fn();
+  render(<TooltipProvider><DashboardHeader collapsed onRevealSearch={onRevealSearch} isConnected workerCount={0} teamCount={0} managerCount={0} versionString={undefined} isRefreshingAll={false} searchQuery="" onSearchChange={vi.fn()} onNavClick={vi.fn()} onRefreshAll={vi.fn()} onOpenMobileMenu={vi.fn()} onOpenSettings={vi.fn()} /></TooltipProvider>);
+  const input = screen.getByRole('textbox', { name: '搜索工作区' });
+  expect(input.closest('header')).toHaveClass('md:hidden');
+  fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+  expect(onRevealSearch).toHaveBeenCalledOnce();
+  await waitFor(() => expect(input).toHaveFocus());
+});
+
 it('keeps search open through the results and closes after the mouse leaves both', () => {
   render(<TooltipProvider><DashboardHeader isConnected workerCount={0} teamCount={0} managerCount={0} versionString={undefined} isRefreshingAll={false} searchQuery="" onSearchChange={vi.fn()} onNavClick={vi.fn()} onRefreshAll={vi.fn()} onOpenMobileMenu={vi.fn()} onOpenSettings={vi.fn()} /></TooltipProvider>);
   const input = screen.getByRole('textbox', { name: '搜索工作区' });

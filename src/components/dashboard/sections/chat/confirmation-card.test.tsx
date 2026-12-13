@@ -106,6 +106,66 @@ describe('toConfirmationCardPayload（蛇形 v1 → 卡片契约）', () => {
 });
 
 describe('ConfirmationCard（#235 审批交互）', () => {
+  const description = 'Create a new branch in a GitHub repository';
+  const branch = { owner: 'example', repo: 'demo', from_branch: 'main', branch: 'fix/history' };
+  function mcp(tool: string, params: object, summary = description, server = 'github-team') {
+    return {
+      toolName: 'mcp', runtimeApproval: true, requestId: 'r1', approveReply: '批准请求 r1', rejectReply: '拒绝请求 r1',
+      parameters: JSON.stringify({
+        serverName: server, message: `Allow the ${server} MCP server to run tool "${tool}"?`,
+        _meta: { tool_description: summary, tool_params: params, tool_params_display: [] },
+      }),
+    };
+  }
+
+  it('shows the purpose and exact GitHub targets while keeping the original payload in details', () => {
+    const payload = mcp('create_branch', branch);
+    renderCard(payload);
+    expect(screen.getByText('创建 GitHub 分支').parentElement?.querySelector('.lucide-git-branch')).toBeInTheDocument();
+    expect(screen.getByText('example/demo').querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    for (const text of ['创建 GitHub 分支', description, 'example/demo', '来源分支', 'main', '新分支', 'fix/history']) {
+      expect(screen.getByText(text)).toBeVisible();
+    }
+    expect(screen.getByText(payload.parameters)).not.toBeVisible();
+    fireEvent.click(screen.getByText('请求详情'));
+    expect(screen.getByText(payload.parameters)).toBeVisible();
+    expect(screen.getByRole('button', { name: '批准本次' })).toBeEnabled();
+  });
+
+  it('keeps one status on the completed card without a second confirmation footer', () => {
+    useHitlInboxStore.getState().resolveConfirmation('r1', '@agent:test', 'approved');
+    renderCard(mcp('create_branch', branch));
+    expect(screen.getByRole('status')).toHaveTextContent('已批准');
+    expect(screen.getByText('fix/history')).toBeVisible();
+    expect(screen.getByText('example/demo').querySelector('svg')).toBeInTheDocument();
+    expect(screen.queryByText(/已允许本次操作/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('shows a generic MCP description and real inputs, even when a tool has the same name', () => {
+    const payload = mcp('create_branch', { project: 'demo' }, 'Create a project branch', 'gitlab');
+    renderCard(payload);
+    expect(screen.getByText('Create a project branch')).toBeVisible();
+    expect(screen.getByText('demo').querySelector('svg')).toBeNull();
+    expect(screen.getByText('demo')).toBeVisible();
+    expect(screen.queryByText('创建 GitHub 分支')).not.toBeInTheDocument();
+    expect(screen.getByText(payload.parameters)).not.toBeVisible();
+  });
+
+  it('shows the PR direction and draft status without dumping the body', () => {
+    const payload = mcp('create_pull_request', { owner: 'org', repo: 'repo', head: 'fix', base: 'main', title: 'Fix search', draft: true, body: 'long body' }, 'Create a pull request');
+    renderCard(payload);
+    for (const text of ['创建 GitHub 草稿 PR', 'org/repo', 'Fix search', 'fix', 'main']) expect(screen.getByText(text)).toBeVisible();
+    expect(screen.getByText(payload.parameters)).not.toBeVisible();
+  });
+
+  it('summarises pushes by branch, message and affected paths', () => {
+    const payload = mcp('push_files', { ...branch, message: 'Fix search', files: [{ path: 'src/index.ts', content: 'source code' }] }, 'Push files');
+    renderCard(payload);
+    for (const text of ['推送文件到 GitHub', 'Fix search', 'src/index.ts']) expect(screen.getByText(text)).toBeVisible();
+    expect(screen.getByText(payload.parameters)).not.toBeVisible();
+  });
+
   it('renders the severity badge, risk details and request id', () => {
     renderCard(boundPayload);
     expect(screen.getAllByText('CRITICAL').length).toBeGreaterThan(0);

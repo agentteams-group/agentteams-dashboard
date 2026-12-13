@@ -15,7 +15,7 @@ export async function PUT(
     const accessToken = getAccessToken(request);
 
     const body = await request.json();
-    const { msgtype = 'm.text', body: messageBody, format, formatted_body: formattedBody, url: mediaUrl, info, 'm.mentions': mentions, 'm.relates_to': relatesTo, 'm.new_content': newContent, 'com.agentteams.long_message': longMessage, 'com.agentteams.file_refs': fileRefs, 'com.agentteams.artifact_comment': artifactComment } = body;
+    const { msgtype = 'm.text', body: messageBody, format, formatted_body: formattedBody, url: mediaUrl, filename, info, 'm.mentions': mentions, 'm.relates_to': relatesTo, 'm.new_content': newContent, 'com.agentteams.long_message': longMessage, 'com.agentteams.file_refs': fileRefs, 'com.agentteams.artifact_comment': artifactComment } = body;
 
     if (!messageBody) {
       return NextResponse.json({ error: 'Missing message body' }, { status: 400 });
@@ -118,6 +118,9 @@ export async function PUT(
     }
     if (mediaUrl) {
       messageContent.url = mediaUrl;
+    }
+    if (typeof filename === 'string' && filename && msgtype === 'm.image') {
+      messageContent.filename = filename;
     }
     if (info) {
       messageContent.info = info;

@@ -11,6 +11,17 @@ function status(runId: string, state: string, ts: number, sender = agent): Matri
 const derive = (events: MatrixEvent[], members = [human, agent]) => getDirectExecution(events, human, members, [agent]);
 
 describe('direct execution controls', () => {
+  it('ignores a private digest even when a previous runtime advertised it as steerable', () => {
+    const wake: MatrixEvent = { event_id: '$wake', sender: agent, type: 'm.room.message', origin_server_ts: 3,
+      content: { msgtype: 'm.notice', body: 'reminder', 'org.agentteams.coordination': { channel_meta: {
+        sender_id: agent, agent_matrix_user_id: agent, teamharness_coordination: { kind: 'assistant_digest' },
+      } } } };
+    const running = status('$wake', 'running', 4);
+    expect(derive([running, wake])).toBeNull();
+    expect(derive([status('chat', 'running', 1), wake, running])?.runId).toBe('chat');
+    expect(derive([{ ...wake, sender: human }, running])?.runId).toBe('$wake');
+  });
+
   it('marks only the confirmed stopped response, retaining its partial content', () => {
     const messages: DisplayMessage[] = ['old', 'new'].map(id => ({ id, sender: agent, senderShort: 'agent',
       content: `partial ${id}`, type: 'm.text', timestamp: 1, isMe: false, isStreaming: true }));

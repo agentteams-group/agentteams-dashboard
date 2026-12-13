@@ -16,11 +16,13 @@ export type RoomContextTab = 'tasks' | 'members' | 'files' | 'thread';
 
 interface RoomContextPanelProps {
   docked?: boolean;
-  taskSidebar?: boolean;
+  workspaceSidebar?: boolean;
   showCloseButton?: boolean;
   canSend?: boolean;
   showMembers?: boolean;
   showTasks?: boolean;
+  accountControlsSlot?: ReactNode;
+  implicitRecipientId?: string;
   roomId: string;
   roomTaskData?: RoomTaskData;
   fileScope?: CollaborationFileScope;
@@ -47,7 +49,7 @@ interface RoomContextPanelProps {
  */
 export function RoomContextPanel({
   docked = false,
-  taskSidebar = false,
+  workspaceSidebar = false,
   canSend = true,
   roomId,
   roomTaskData,
@@ -69,22 +71,33 @@ export function RoomContextPanel({
   showMembers = true,
   showTasks = true,
   showCloseButton = true,
+  accountControlsSlot,
+  implicitRecipientId,
 }: RoomContextPanelProps) {
   const closeButton = <Button variant="ghost" size="sm" className="ml-auto h-6 w-6 shrink-0 p-0" onClick={onClose} title="关闭面板" aria-label="关闭上下文面板">
     <PanelRightClose className="h-3.5 w-3.5" />
   </Button>;
+  const accountControls = (activeTab === 'tasks' || activeTab === 'files') && accountControlsSlot;
+  const accountHeader = workspaceSidebar && accountControls;
   return (
-    <aside aria-label="会话上下文面板" className={`pointer-events-auto z-40 flex shrink-0 flex-col overflow-hidden border-l border-border bg-card ${taskSidebar
+    <aside aria-label="会话上下文面板" className={`pointer-events-auto z-40 flex shrink-0 flex-col overflow-hidden border-l border-border bg-card ${workspaceSidebar
       ? 'w-[clamp(14rem,24vw,18rem)]'
       : docked
       ? 'w-72 max-lg:fixed max-lg:inset-y-0 max-lg:right-11 max-lg:max-w-[calc(100vw-3rem)] max-lg:shadow-xl'
       : 'absolute inset-y-0 right-0 w-80 max-w-[85%] shadow-xl max-lg:fixed max-lg:max-w-[85vw]'}`}>
-      {(docked || taskSidebar) ? <div className="flex min-h-14 shrink-0 items-center gap-2 border-b border-border px-4">
-        {taskSidebar && <span className="h-4 w-0.5 rounded-full bg-status-done" aria-hidden="true" />}
+      {accountHeader && <div data-context-account-header className="flex min-h-14 shrink-0 items-center justify-end gap-1 border-b border-border px-2">
+        {accountControls}
+        {showCloseButton && <div className="flex shrink-0">{closeButton}</div>}
+      </div>}
+      {docked ? <div className="flex min-h-14 shrink-0 items-center gap-2 border-b border-border px-4">
         <h3 className="text-sm font-semibold">{roomContextLabels[activeTab]}</h3>{closeButton}
-      </div> : <RoomContextTabs activeTab={activeTab} showMembers={showMembers} showTasks={showTasks} onTabChange={tab => { if (tab) onTabChange(tab); }} memberCount={roomMembers.length} threadCount={threadRoots.length}>
-        {showCloseButton ? closeButton : <span className="ml-auto w-6 shrink-0" />}
-      </RoomContextTabs>}
+      </div> : <div data-context-tabs-row className={`flex shrink-0 items-center gap-1 border-b border-border px-2 ${workspaceSidebar && !accountHeader ? 'min-h-14' : 'min-h-9'}`}>
+        <RoomContextTabs inline activeTab={activeTab} showMembers={showMembers} showTasks={showTasks} onTabChange={tab => { if (tab) onTabChange(tab); }} memberCount={roomMembers.length} threadCount={threadRoots.length} />
+        {!accountHeader && <div className="ml-auto flex shrink-0 items-center gap-1">
+          {accountControls}
+          {showCloseButton ? closeButton : <span className="w-6 shrink-0" />}
+        </div>}
+      </div>}
 
       <div className="min-h-0 flex-1 overflow-hidden">
         {activeTab === 'tasks' && <RoomTasksPanel roomId={roomId} data={roomTaskData} />}
@@ -110,6 +123,7 @@ export function RoomContextPanel({
               onBack={onBackToThreads}
               memberMap={memberMap}
               workerMatrixUserIds={workerMatrixUserIds}
+              implicitRecipientId={implicitRecipientId}
             />
           ) : (
             <ThreadList roots={threadRoots} memberMap={memberMap} onOpen={onOpenThread} />

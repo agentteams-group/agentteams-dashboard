@@ -77,11 +77,11 @@ function messageForRail(message: DisplayMessage): DisplayMessage | null {
     runtime: message.runtime,
   });
   const content = blocks.flatMap(block => (
-    block.type === 'text' && !block.inProcess && !block.isStreaming
+    block.type === 'text' && !block.isIntermediate && !block.isStreaming
       && block.text?.trim() && !isAgentPlaceholderBody(block.text) ? [block.text] : []
   )).join('\n\n');
   if (content) return content === message.content ? message : { ...message, content };
-  if (blocks.some(block => !block.inProcess && (block.type === 'attachment' || block.type === 'file_refs'))) return message;
+  if (blocks.some(block => !block.isIntermediate && (block.type === 'attachment' || block.type === 'file_refs'))) return message;
   return null;
 }
 
@@ -126,6 +126,7 @@ export const TimelineRail = forwardRef<TimelineRailHandle, TimelineRailProps>(fu
   // Keep the original indices so filtering the rail never retargets a jump.
   const entries = useMemo(() => items.flatMap((item, index): RailEntry[] => {
     if ('kind' in item && item.kind === 'read-marker') return [{ index, message: null }];
+    if ('kind' in item && item.kind === 'pending-reply') return [];
     const message = messageForRail('kind' in item ? item.gm.message : item.message);
     return message ? [{ index, message }] : [];
   }), [items]);

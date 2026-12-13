@@ -93,7 +93,7 @@ function orderedOptions(question: RuntimeConfirmationQuestion) {
 function optionTitle(label: string) {
   if (label.length <= 36) return label;
   const lead = label.split(/[：:。；;\n]/, 1)[0].trim();
-  return lead.length >= 2 && lead.length <= 24 ? lead : `${label.slice(0, 36)}…`;
+  return lead.length >= 2 && lead.length <= 24 ? lead : label;
 }
 
 /**
@@ -233,7 +233,7 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
 
   if (submitted && !expired) {
     return (
-      <div role="status" className="my-2 w-full max-w-2xl rounded-xl border bg-card px-4 py-3 text-sm">
+      <div role="status" className="my-2 w-full max-w-2xl rounded-xl border border-foreground/10 bg-muted/25 px-3 py-2.5 text-sm">
         <h3 className="mb-2 text-sm font-medium">{questions[0].question}</h3>
         <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
           <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -318,38 +318,39 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
   };
 
   return (
-    // Codex 风格（交互选项卡 · 2026-10 反馈）：白底圆角大卡 + 充足留白 +
-    // 序号键提示 + 底部自由输入与深色提交按钮；交互逻辑（推荐默认选中/
-    // 快捷键/互斥/分页/权限/超时/审计）不变。
     <div
       role="group"
       aria-label="干预请求"
       tabIndex={0}
       onKeyDown={handleKeyDown}
-      className={`my-2 w-full max-w-2xl overflow-hidden rounded-xl border bg-card shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${
+      className={`my-2 w-full min-w-0 max-w-2xl rounded-xl border border-foreground/10 bg-muted/25 p-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${
         locked ? 'opacity-60' : ''
       }`}
     >
-      <p className="flex items-center gap-2 px-4 pt-4 text-xs text-muted-foreground"><MessageSquare className="size-3.5" aria-hidden="true" />需要你的选择</p>
-      <div className="px-4 pt-2 pb-3 flex items-start justify-between gap-3">
-        <h3 className="text-sm font-normal leading-6">{question.question}</h3>
-        <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
-          {expired && (
+      <div className="flex items-start gap-2 px-1 pb-1.5">
+        <MessageSquare className="mt-1 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <h3 className="min-w-0 flex-1 text-sm font-medium leading-5.5 [overflow-wrap:anywhere]">{question.question}</h3>
+        <div className="flex shrink-0 items-center gap-2 text-xs leading-5 text-muted-foreground">
+          {questions.length > 1 && <span className="tabular-nums">{page + 1} / {questions.length}</span>}
+          {expired ? (
             <Badge variant="outline" className="text-xs gap-1 border-red-500/40 text-red-600 dark:text-red-400">
               <AlertTriangle className="h-2.5 w-2.5" aria-hidden="true" />
               已超时
             </Badge>
+          ) : (
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-status-waiting/65" />待确认
+            </span>
           )}
         </div>
       </div>
 
-      <div className="px-4 pb-4 space-y-3">
+      <div className="space-y-1.5">
         {payload.tool_name === 'select_team_admin' ? (
-          <label className="block space-y-3 text-sm">
-            <span>{question.question}</span>
+          <label className="block space-y-1 text-sm">
             <NativeSelect
               aria-label="Team Admin"
-              className="w-full rounded-md border bg-background p-3"
+              className="w-full rounded-md border bg-background px-2 py-1.5"
               value={selected[0] ?? ''}
               disabled={locked || forbidden}
               onChange={(event) => toggleOption(page, event.target.value)}
@@ -361,7 +362,7 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
               <span className="block text-xs text-muted-foreground">{list.find((option) => option.id === selected[0])?.description}</span>
             )}
           </label>
-        ) : <div className="space-y-3" role={question.multi_select ? 'group' : 'radiogroup'} aria-label={question.question}>
+        ) : <div className="space-y-0.5" role={question.multi_select ? 'group' : 'radiogroup'} aria-label={question.question}>
           {list.map((option, index) => {
             const checked = selected.includes(option.id);
             return (
@@ -370,39 +371,38 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
                 type="button"
                 role={question.multi_select ? 'checkbox' : 'radio'}
                 aria-label={option.label}
+                title={displayTitles[index] !== option.label ? option.label : undefined}
                 aria-checked={checked}
                 disabled={locked || forbidden}
                 onClick={() => toggleOption(page, option.id)}
-                className={`w-full flex items-center gap-3 rounded-lg border p-3 text-left transition-colors ${
+                className={`flex min-h-9 w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors focus-visible:outline-ring sm:min-h-8 ${
                   checked
-                    ? 'border-foreground/60 bg-muted/70'
-                    : 'border-border hover:border-foreground/30 hover:bg-accent/40'
+                    ? 'bg-muted'
+                    : 'hover:bg-muted/60'
                 } ${locked || forbidden ? 'cursor-not-allowed opacity-60' : ''}`}
               >
                 {/* 单选圆钮 / 多选方钮 */}
                 <span
-                  className={`flex h-4 w-4 shrink-0 items-center justify-center ${question.multi_select ? 'rounded' : 'rounded-full'} border transition-colors ${
-                    checked ? 'border-foreground bg-foreground text-background' : 'border-zinc-300 dark:border-zinc-600'
+                  className={`mt-[3px] flex size-3.5 shrink-0 items-center justify-center ${question.multi_select ? 'rounded' : 'rounded-full'} border transition-colors ${
+                    checked ? 'border-foreground bg-foreground text-background' : 'border-muted-foreground/50'
                   }`}
                   aria-hidden="true"
                 >
                   {checked && <Check className="size-3" />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-normal leading-6">
+                  <span className="block text-[0.8125rem] font-normal leading-5 [overflow-wrap:anywhere]">
                     {displayTitles[index]}
                     {option.recommended && (
-                      <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">推荐</span>
+                      <span className="ml-1.5 inline-block rounded bg-status-done/10 px-1.5 text-xs font-normal text-status-done">推荐</span>
                     )}
                   </span>
                 </span>
-                {/* 序号快捷键提示（Codex 同款右侧方块） */}
-                <span
-                  className="hidden sm:flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border text-xs text-muted-foreground"
-                  aria-hidden="true"
-                >
-                  {index + 1}
-                </span>
+                {index < 9 && (
+                  <kbd className="hidden size-5 shrink-0 items-center justify-center rounded bg-muted font-sans text-xs text-muted-foreground sm:flex" aria-hidden="true">
+                    {index + 1}
+                  </kbd>
+                )}
               </button>
             );
           })}
@@ -412,10 +412,10 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
           <details
             key={`${page}:${selected.join(',')}`}
             open={detailOptions.some((option) => selected.includes(option.id))}
-            className="rounded-lg bg-muted/40 px-3 py-2 text-sm"
+            className="px-1 text-[0.8125rem] leading-5 [overflow-wrap:anywhere]"
           >
-            <summary className="cursor-pointer text-xs text-muted-foreground">选项说明</summary>
-            <ol className="mt-3 space-y-3 text-sm font-normal leading-6">
+            <summary className="w-fit cursor-pointer text-xs leading-5 text-muted-foreground hover:text-foreground">选项说明</summary>
+            <ol className="mt-1 space-y-1 rounded-lg bg-muted/40 px-2 py-1.5">
               {detailOptions.map((option) => (
                 <li key={option.id}>
                   <p>{list.indexOf(option) + 1}. {option.label}</p>
@@ -425,20 +425,6 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
             </ol>
           </details>
         )}
-
-        {payload.tool_name !== 'select_team_admin' && <div className="space-y-3 border-t border-border/60 pt-3">
-          <label className="block text-xs font-normal" htmlFor={`intervention-free-${payload.confirmation_id}`}>补充说明</label>
-          <textarea
-            id={`intervention-free-${payload.confirmation_id}`}
-            aria-label="自由输入"
-            value={answers.freeText[page] ?? ''}
-            disabled={locked || forbidden}
-            onChange={(e) => setFreeText(page, e.target.value)}
-            rows={2}
-            className="block w-full rounded-lg border border-border/60 bg-background p-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60 resize-none"
-            placeholder="也可以直接输入你的想法…"
-          />
-        </div>}
 
         {forbidden ? (
           <p className="text-xs text-muted-foreground">该提问指定由 {payload.requested_of} 答复（管理员可代答）。</p>
@@ -451,12 +437,18 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
           </p>
         )}
 
-        <div className="flex items-center gap-3">
-          {/* 左下：分页指示（Codex 同款「1 / 1」） */}
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {page + 1} / {questions.length}
-          </span>
-          <span className="flex-1" aria-hidden="true" />
+        <div className="flex flex-wrap items-end justify-end gap-2 border-t border-foreground/[0.06] pt-2">
+          {payload.tool_name !== 'select_team_admin' && (
+            <textarea
+              aria-label="自由输入"
+              value={answers.freeText[page] ?? ''}
+              disabled={locked || forbidden}
+              onChange={(e) => setFreeText(page, e.target.value)}
+              rows={1}
+              className="field-sizing-content min-h-8 max-h-32 min-w-0 flex-[1_1_9rem] resize-none rounded-md bg-muted/50 px-2.5 py-1.5 text-[0.8125rem] leading-5 placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60"
+              placeholder={list.length ? '或输入其他回答…' : '输入回答…'}
+            />
+          )}
           {questions.length > 1 && page > 0 && (
             <Button variant="ghost" size="sm" className="h-8 px-3 text-xs" onClick={() => setPage((p) => p - 1)} disabled={locked}>
               上一题
@@ -474,24 +466,22 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
           ) : (
             <Button
               size="sm"
-              className="h-8 px-4 text-xs bg-zinc-900 text-zinc-50 hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
+              className="h-8 px-3 text-xs"
               onClick={submit}
               disabled={locked || forbidden || !canSubmitPage || submitting}
               title={canSubmitPage ? '答案将以一条消息发回房间' : '请先选择选项或输入答复'}
             >
-              {submitting ? '提交中…' : '提交选择 ⏎'}
+              {submitting ? '提交中…' : '提交选择'}
             </Button>
           )}
         </div>
 
-        {/* 能力徽标（§7.4 降级可见）：降级说明收进页脚小字，保持卡面干净 */}
         {sendFailed && (
           <p className="flex items-center gap-1 text-xs text-status-failed" role="alert">
             <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
             答复未写入房间，请重试（发送失败详见房间底部提示）
           </p>
         )}
-        <p className="text-xs text-muted-foreground/70">提交后可在对话中查看 Agent 的后续回复。</p>
       </div>
     </div>
   );

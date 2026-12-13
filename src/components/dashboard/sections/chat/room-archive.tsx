@@ -24,25 +24,91 @@ export function ArchivedRoomsDialog({ onSelectRoom }: { onSelectRoom: (_id: stri
   const [role, setRole] = useState<'all' | 'team_admin' | 'human_member'>('all');
   const [account, setAccount] = useState('');
   const [filters, setFilters] = useState<ArchivedRoomFilters>({});
+  const [selected, setSelected] = useState<string[]>([]);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const list = useArchivedRooms(filters, open);
-  return <Dialog open={open} onOpenChange={setOpen}>
+  const remove = useDeleteArchivedRoom();
+  const rooms = list.data?.rooms ?? [];
+  const deletable = rooms.filter(room => room.can_delete).map(room => room.room_id);
+  const selectedIds = deletable.filter(id => selected.includes(id));
+  const allSelected = deletable.length > 0 && selectedIds.length === deletable.length;
+  const changeOpen = (next: boolean) => {
+    if (deleting) return;
+    setOpen(next);
+    if (!next) {
+      setSelected([]);
+      setDeleteError('');
+    }
+  };
+  const deleteSelected = async () => {
+    setDeleting(true);
+    setDeleteError('');
+    const failed: string[] = [];
+    let reason = '';
+    for (const id of selectedIds) {
+      try {
+        await remove.mutateAsync(id);
+      } catch (error) {
+        failed.push(id);
+        reason ||= archiveError(error);
+      }
+    }
+    setSelected(failed);
+    setDeleting(false);
+    if (failed.length) setDeleteError(`${failed.length} 个任务房间删除失败。 ${reason}`);
+  };
+  return <Dialog open={open} onOpenChange={changeOpen}>
     <Button variant="outline" size="sm" onClick={() => setOpen(true)}><Archive className="size-4" />归档任务</Button>
     <DialogContent className="max-h-[80dvh] overflow-y-auto">
       <DialogTitle>归档任务</DialogTitle>
       <DialogDescription>保留历史消息和附件。取消归档后可继续协作。</DialogDescription>
-      <form className="flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); setFilters(role === 'all' ? {} : { [role]: account.trim() || userId || '' }); }}>
-        <NativeSelect aria-label="按账号角色查询" value={role} onChange={event => setRole(event.target.value as typeof role)} className="h-9 rounded-md border border-input bg-background px-2 text-sm">
+      <form className="flex flex-wrap gap-2" onSubmit={event => {
+        event.preventDefault();
+        if (deleting) return;
+        setSelected([]);
+        setDeleteError('');
+        setFilters(role === 'all' ? {} : { [role]: account.trim() || userId || '' });
+      }}>
+        <NativeSelect aria-label="按账号角色查询" value={role} disabled={deleting} onChange={event => setRole(event.target.value as typeof role)} className="h-9 rounded-md border border-input bg-background px-2 text-sm">
           <option value="all">我可访问的全部</option><option value="team_admin">团队管理员</option><option value="human_member">人类成员</option>
         </NativeSelect>
-        {role !== 'all' && <Input className="min-w-0 flex-1 basis-40" aria-label="Matrix 账号" placeholder={userId ?? '@账号:服务器'} value={account} onChange={event => setAccount(event.target.value)} />}
-        <Button type="submit" variant="secondary" size="sm" className="h-9">查询</Button>
+        {role !== 'all' && <Input className="min-w-0 flex-1 basis-40" aria-label="Matrix 账号" placeholder={userId ?? '@账号:服务器'} value={account} disabled={deleting} onChange={event => setAccount(event.target.value)} />}
+        <Button type="submit" variant="secondary" size="sm" className="h-9" disabled={deleting}>查询</Button>
       </form>
       {list.isLoading && <p role="status">正在加载归档任务…</p>}
       {list.isError && <div role="alert">{archiveError(list.error)}<Button variant="ghost" size="sm" onClick={() => { void list.refetch(); }}>重试</Button></div>}
       {list.isSuccess && !list.data.rooms.length && <p className="text-sm text-muted-foreground">没有符合条件的归档任务</p>}
-      <div className="space-y-1">{list.data?.rooms.map(room => <Button key={room.room_id} variant="ghost" className="h-auto w-full justify-start py-3 text-left" onClick={() => { setOpen(false); onSelectRoom(room.room_id); }}>
-        <Archive className="size-4 shrink-0" /><span className="min-w-0"><span className="block truncate">{room.name || '任务房间'}</span><span className="block truncate text-xs text-muted-foreground">{room.room_meta?.teamName || room.room_id}</span></span>
-      </Button>)}</div>
+      {deletable.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" aria-label="全选可删除任务" checked={allSelected} disabled={deleting} className="size-4 accent-primary"
+            ref={input => { if (input) input.indeterminate = !allSelected && selectedIds.length > 0; }}
+            onChange={event => setSelected(event.target.checked ? deletable : [])} />
+          全选
+        </label>
+        <RoomActionConfirm
+          trigger={<Button variant="outline" size="sm" className="text-destructive" disabled={deleting || !selectedIds.length}>
+            <Trash2 className="size-4" />{deleting ? '删除中…' : `批量删除（${selectedIds.length}）`}
+          </Button>}
+          title={`永久删除 ${selectedIds.length} 个任务房间？`}
+          description="所选房间的消息和关联任务文件将永久删除。"
+          action="永久删除"
+          destructive
+          onConfirm={() => void deleteSelected()}
+        />
+      </div>}
+      {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
+      <div className="space-y-1">{rooms.map(room => {
+        const name = room.name || '任务房间';
+        return <div key={room.room_id} className="flex items-center">
+          {room.can_delete && <input type="checkbox" aria-label={`选择 ${name}`} checked={selectedIds.includes(room.room_id)}
+            className="size-4 shrink-0 accent-primary" disabled={deleting}
+            onChange={event => setSelected(event.target.checked ? [...selected, room.room_id] : selected.filter(id => id !== room.room_id))} />}
+          <Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start py-3 text-left" disabled={deleting} onClick={() => { changeOpen(false); onSelectRoom(room.room_id); }}>
+            <Archive className="size-4 shrink-0" /><span className="min-w-0"><span className="block truncate">{name}</span><span className="block truncate text-xs text-muted-foreground">{room.room_meta?.teamName || room.room_id}</span></span>
+          </Button>
+        </div>;
+      })}</div>
     </DialogContent>
   </Dialog>;
 }

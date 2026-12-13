@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Rocket } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -23,7 +22,6 @@ import type { CreateTeamRequest, CreateWorkerRequest } from '@/lib/agentteams-ap
 import { teamHumanMembers } from '@/lib/agentteams-api';
 import { TeamCreateDialog } from '../teams/team-create-dialog';
 import { TeamDeleteDialog } from '../teams/team-delete-dialog';
-import { DevelopmentSquadDialog } from '../teams/development-squad-dialog';
 import { TeamSettingsPanel } from '../teams/team-settings-panel';
 import { MillforgeDialog } from '../teams/millforge/millforge-dialog';
 import { WorkerCreateDialog } from '../workers/worker-create-dialog';
@@ -33,7 +31,6 @@ import { MemberPreview } from './member-preview';
 import { AgentSummaryCard, HumanSummaryCard, ResourceIdentity } from './resource-summary-card';
 import { TeamAgentsWorkbench } from './team-agents-workbench';
 import { workerDisplayName } from '@/lib/worker-display-name';
-import { openChatRoom } from '@/lib/open-chat-room';
 
 const RESOURCE_CARD_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] items-start gap-5';
 
@@ -72,7 +69,6 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
   const [teamView, setTeamView] = useState<'cards' | 'topology'>('cards');
   const [createTeamOpen, setCreateTeamOpen] = useState(false);
   const [deleteTeamName, setDeleteTeamName] = useState<string | null>(null);
-  const [developmentSquadOpen, setDevelopmentSquadOpen] = useState(false);
   const [createWorkerOpen, setCreateWorkerOpen] = useState(false);
   const [newTeam, setNewTeam] = useState<CreateTeamRequest>(EMPTY_TEAM);
   const [newWorker, setNewWorker] = useState<CreateWorkerRequest>(EMPTY_WORKER);
@@ -157,7 +153,6 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
   if ((teamsQuery.isError || workersQuery.isError) && !isConnected) return <ApiErrorState />;
 
   const isTopology = view === 'teams' && teamView === 'topology';
-  const deploySquadAction = location.tab === 'teams' && (<Button size="sm" variant="outline" disabled={!isConnected} onClick={() => setDevelopmentSquadOpen(true)}><Rocket className="mr-1 size-4" aria-hidden="true" />部署开发小队</Button>);
   const controls = <div className="flex min-w-0 flex-wrap items-center gap-3">{!view && <Tabs value={location.tab} onValueChange={(value) => navigate(value as TeamAgentsTab)}><TabsList aria-label="资源分类">
         <TabsTrigger value="teams">团队 <span className="text-muted-foreground tabular-nums">{teams.length}</span></TabsTrigger>
         <TabsTrigger value="agents">Agent <span className="text-muted-foreground tabular-nums">{workers.length}</span></TabsTrigger>
@@ -175,12 +170,9 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
     {!isTopology && <SectionHeader title={view === 'agents' ? 'Agent' : view === 'teams' ? '团队' : '团队与 Agent'} onRefresh={refresh} isRefreshing={teamsQuery.isRefetching}
       meta={!isDetail && controls}
       actions={isDetail ? <Button size="sm" variant="outline" onClick={() => navigate(location.tab)}>返回列表</Button> :
-        <div className="flex gap-2">
-          {deploySquadAction}
-          <Button size="sm" onClick={() => location.tab === 'teams' ? setCreateTeamOpen(true) : setCreateWorkerOpen(true)}>{location.tab === 'teams' ? '创建团队' : '创建 Agent'}</Button>
-        </div>} />}
+        <Button size="sm" onClick={() => location.tab === 'teams' ? setCreateTeamOpen(true) : setCreateWorkerOpen(true)}>{location.tab === 'teams' ? '创建团队' : '创建 Agent'}</Button>} />}
 
-    {isTopology ? <TeamAgentsWorkbench toolbar={controls} extraActions={deploySquadAction} search={search} /> : isDetail ? <div className="flex h-[calc(100dvh-15rem)] min-h-[420px] flex-col rounded-xl border bg-card">
+    {isTopology ? <TeamAgentsWorkbench toolbar={controls} search={search} /> : isDetail ? <div className="flex h-[calc(100dvh-15rem)] min-h-[420px] flex-col rounded-xl border bg-card">
       {!selectedWorker && <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
         <h2 className="min-w-0 font-medium"><OverflowText text={`${location.edit ? '编辑' : '主页'} · ${selectedTeam?.teamName || location.team || location.agent}`} /></h2>
         {selectedTeam && <Button size="sm" variant="outline" onClick={() => setMillforgeTeam(selectedTeam.name)}>千锻 · 团队配置</Button>}
@@ -230,11 +222,6 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
       onCancel={() => setDeleteTeamName(null)}
       onConfirm={() => deleteTeam.mutate(deleteTeamName, { onSuccess: () => setDeleteTeamName(null) })}
     />}
-
-    <DevelopmentSquadDialog open={developmentSquadOpen} onOpenChange={setDevelopmentSquadOpen} onRequested={result => {
-      setDevelopmentSquadOpen(false);
-      openChatRoom(result.roomId);
-    }} />
 
     <TeamCreateDialog open={createTeamOpen} onOpenChange={setCreateTeamOpen} value={newTeam} onChange={setNewTeam} isPending={createTeam.isPending} workers={workers} modelOptions={modelOptions} sessionIssue={sessionIssue} onWorkerCreated={refresh}
       onSubmit={() => createTeam.mutate(newTeam, { onSuccess: (created) => { setCreateTeamOpen(false); setNewTeam(EMPTY_TEAM); if (created?.name) navigate('teams', 'team', created.name); } })} />

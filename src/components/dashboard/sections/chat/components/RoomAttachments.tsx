@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import type { MatrixEvent } from '@/lib/matrix-api';
+import { parseTaskFileWarning } from '@/lib/a2ui/parser';
 import { AttachmentCard } from '../attachment-card';
 
 const ATTACHMENT_TYPES = new Set(['m.file', 'm.image', 'm.audio', 'm.video']);
@@ -23,10 +24,12 @@ export function RoomAttachments({ events, homeserver, isLoading, hasError, hasOl
   const attachments = [...events].sort((a, b) => b.origin_server_ts - a.origin_server_ts).flatMap(event => {
     const content = event.content;
     const relation = content['m.relates_to'] as { rel_type?: string } | undefined;
-    if (event.type !== 'm.room.message' || !ATTACHMENT_TYPES.has(content.msgtype ?? '') ||
-        typeof content.url !== 'string' || !content.url || relation?.rel_type === 'm.replace' ||
+    if (event.type !== 'm.room.message' || relation?.rel_type === 'm.replace' ||
         seen.has(event.event_id) || redacted.has(event.event_id) || event.unsigned?.redacted_because) return [];
     seen.add(event.event_id);
+    const warning = parseTaskFileWarning(content['org.agentteams.task_artifact']);
+    if (warning) return [{ id: event.event_id, payload: warning }];
+    if (!ATTACHMENT_TYPES.has(content.msgtype ?? '') || typeof content.url !== 'string' || !content.url) return [];
     const filename = typeof content.filename === 'string' ? content.filename : content.body;
     return [{
       id: event.event_id,

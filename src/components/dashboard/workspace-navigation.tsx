@@ -26,8 +26,10 @@ export function workspaceMenuFor(section: string) {
   return workspaceMenus.find(menu => menu.sections.includes(section));
 }
 
+export type ConversationListRefs = Record<'chat' | 'my-teams', Ref<HTMLDivElement>>;
+
 interface WorkspaceNavigationProps {
-  conversationListRef?: Ref<HTMLDivElement>;
+  conversationListRefs?: ConversationListRefs;
   activeSection: string;
   countMap: Record<string, number>;
   sectionsWithNotifications: Set<string>;
@@ -38,7 +40,7 @@ interface WorkspaceNavigationProps {
   agentRooms?: RoomInfo[];
 }
 
-export function WorkspaceNavigation({ activeSection, countMap, sectionsWithNotifications, onNavClick, collapsed, mode, onExpandSidebar, conversationListRef }: WorkspaceNavigationProps) {
+export function WorkspaceNavigation({ activeSection, countMap, sectionsWithNotifications, onNavClick, collapsed, mode, onExpandSidebar, conversationListRefs }: WorkspaceNavigationProps) {
   const userLevel = useAgentTeamsStore(state => state.userLevel);
   const taskBoardVisible = useAgentTeamsStore(state => state.taskBoardVisible);
   const pluginMenus = usePluginMenuItems();
@@ -62,10 +64,10 @@ export function WorkspaceNavigation({ activeSection, countMap, sectionsWithNotif
           const plugin = pluginMenus.find(({ pluginId, contribution }) => contribution.target.type === 'plugin-route' && pluginSectionId(pluginId, contribution.target.routeId) === section);
           return plugin ? [{ id: section, label: plugin.contribution.label }] : [];
         });
-        const conversationList = !!conversationListRef && (menu.id === 'chat' || menu.id === 'my-teams');
+        const conversationListRef = menu.id === 'chat' || menu.id === 'my-teams' ? conversationListRefs?.[menu.id] : undefined;
         const grouped = menu.id !== 'chat' && menu.id !== 'my-teams' && menu.id !== 'overview';
         const expanded = !collapsed && (expandedMenus[menu.id] ?? active);
-        const showConversationList = conversationList && activeSection === menu.id && expanded;
+        const showConversationList = !!conversationListRef && expanded;
         const count = ['chat', 'my-teams'].includes(menu.id) ? countMap[menu.id] ?? 0 : 0;
         const notification = menu.sections.some(section => sectionsWithNotifications.has(section));
         const Icon = menu.icon;
@@ -73,18 +75,13 @@ export function WorkspaceNavigation({ activeSection, countMap, sectionsWithNotif
           <div key={menu.id}>
             <button type="button" aria-label={menu.label} title={menu.label}
               aria-current={active ? (collapsed || !grouped ? 'page' : 'true') : undefined}
-              aria-expanded={conversationList ? showConversationList : grouped ? expanded : undefined} aria-controls={showConversationList || grouped && !collapsed ? `${id}-${menu.id}` : undefined}
+              aria-expanded={conversationListRef || grouped ? expanded : undefined} aria-controls={showConversationList || grouped && !collapsed ? `${id}-${menu.id}` : undefined}
               data-nav-section={menu.id} data-nav-group={menu.id}
               onClick={() => {
-                if (grouped) {
+                if (grouped || conversationListRef) {
                   setExpandedMenus(previous => ({ ...previous, [menu.id]: collapsed || !expanded }));
                   if (collapsed) onExpandSidebar?.();
                   return;
-                }
-                if (conversationList) {
-                  setExpandedMenus(previous => ({ ...previous, [menu.id]: collapsed || activeSection !== menu.id || !expanded }));
-                  if (collapsed) onExpandSidebar?.();
-                  if (activeSection === menu.id && !collapsed) return;
                 }
                 onNavClick(menu.id);
               }}
@@ -93,7 +90,7 @@ export function WorkspaceNavigation({ activeSection, countMap, sectionsWithNotif
               {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{menu.label}</span>}
               {count > 0 && <span className={`rounded-full bg-primary/10 px-1.5 text-xs text-primary ${collapsed ? 'absolute right-0 top-0' : 'ml-auto'}`}>{count > 99 ? '99+' : count}</span>}
               {notification && !active && count === 0 && <span aria-label="有新动态" className="ml-auto size-2 rounded-full bg-primary" />}
-              {(grouped || conversationList) && !collapsed && <ChevronDown aria-hidden="true" className={`ml-auto size-4 shrink-0 transition-transform ${(grouped ? expanded : showConversationList) ? '' : '-rotate-90'}`} />}
+              {(grouped || conversationListRef) && !collapsed && <ChevronDown aria-hidden="true" className={`ml-auto size-4 shrink-0 transition-transform ${expanded ? '' : '-rotate-90'}`} />}
             </button>
             {showConversationList && (
               <div id={`${id}-${menu.id}`} role="group" aria-label={menu.id === 'chat' ? '助手列表' : '团队列表'} ref={conversationListRef} className="ml-4 mt-1 max-h-[min(20rem,45dvh)] overflow-y-auto border-l border-border pl-2 custom-scrollbar" />

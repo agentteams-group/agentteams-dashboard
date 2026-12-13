@@ -1,7 +1,9 @@
 'use client';
 
 import { useContext, useState } from 'react';
-import { Download, FileText } from 'lucide-react';
+import { AlertTriangle, Download, FileText } from 'lucide-react';
+import { apiUrl } from '@/lib/api-base';
+import type { AttachmentPayload } from '@/lib/a2ui/parser';
 import { Button } from '@/components/ui/button';
 import { mxcToDownloadUrl } from '@/lib/matrix-media';
 import { useMatrixStore } from '@/lib/matrix-store';
@@ -10,7 +12,7 @@ import { AttachmentPreviewContext, AttachmentPreviewDrawer, attachmentPreviewKin
 import { cn } from '@/lib/utils';
 
 interface AttachmentCardProps {
-  payload: { url: string; filename: string; mimetype: string; size?: number };
+  payload: AttachmentPayload & { size?: number };
   homeserver?: string;
   compact?: boolean;
 }
@@ -28,6 +30,19 @@ export function AttachmentCard({ payload, homeserver, compact }: AttachmentCardP
   const { homeserver: storeHomeserver } = useMatrixStore();
   const openPreview = useContext(AttachmentPreviewContext);
   const [standalonePreview, setStandalonePreview] = useState(false);
+  if (payload.taskFile) {
+    const { team, taskId, artifactId, version } = payload.taskFile;
+    const query = new URLSearchParams({ team, artifactId, version });
+    const href = apiUrl(`/api/agentteams/tasks/${encodeURIComponent(taskId)}/files?${query}`);
+    return <div className="my-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3">
+      <AlertTriangle aria-hidden="true" className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+      <div className="min-w-0 flex-1 basis-44">
+        <p className="text-sm font-medium [overflow-wrap:anywhere]">{payload.filename}</p>
+        <p className="text-xs text-muted-foreground">可能含有敏感信息，请确认后下载。</p>
+      </div>
+      <Button asChild size="sm" variant="outline"><a href={href} download={payload.filename}>确认下载</a></Button>
+    </div>;
+  }
   const file = { ...payload, homeserver: homeserver || storeHomeserver };
   const download = mxcToDownloadUrl(file.url, file.homeserver, { download: true });
   const kind = attachmentPreviewKind(file);

@@ -16,6 +16,7 @@ import { MessageBubble } from '../views/MessageBubble';
 import { useImeGuard } from '../use-ime-guard';
 import { buildAnswerContent, buildConfirmationReply, type ConfirmationAnswerField } from '../confirmation-reply';
 import { ComposerReply, ReplyQuote } from '../views/ReplyQuote';
+import { getReplyQuoteId } from '../room-replies';
 import { coalesceWorkerTurns } from '../grouper/AgentTurnGrouper';
 import { useRuntimeMap } from '../runtime-map-context';
 import { isManagerSender } from '@/lib/chat-lifecycle-notice';
@@ -30,6 +31,7 @@ interface ThreadPanelProps {
   onBack: () => void;
   memberMap?: Record<string, string>;
   workerMatrixUserIds?: string[];
+  implicitRecipientId?: string;
 }
 
 /** 话题 body（无面板外框）：根消息 + Matrix m.thread 回复 + 回复框。 */
@@ -42,6 +44,7 @@ export function ThreadPanel({
   onBack,
   memberMap,
   workerMatrixUserIds,
+  implicitRecipientId,
 }: ThreadPanelProps) {
   const { userId, isLoggedIn } = useMatrixStore();
   const runtimeMap = useRuntimeMap();
@@ -108,17 +111,17 @@ export function ThreadPanel({
     setReplyTo(message);
     inputRef.current?.focus({ preventScroll: true });
   };
-  const replyQuote = (message: DisplayMessage) => {
-    const eventId = message.replyToEventId;
+  const replyQuote = (message: DisplayMessage, previous?: DisplayMessage) => {
+    const eventId = getReplyQuoteId(message, previous);
     if (!eventId) return null;
     const target = [rootMessage, ...replies].find(item => item.id === eventId || item.eventId === eventId || item.sourceEventIds?.includes(eventId));
-    return <ReplyQuote roomId={roomId} eventId={eventId} target={target} memberMap={memberMap} />;
+    return <ReplyQuote roomId={roomId} eventId={eventId} target={target} memberMap={memberMap} replyingUserId={message.sender} />;
   };
 
   const handleSend = useCallback(() => {
     const trimmed = inputValue.trim();
     if (!canSend || !trimmed || !isLoggedIn || sendMutation.isPending) return;
-    const request = buildOutboundRequest(roomId, { content: trimmed, replyTo });
+    const request = buildOutboundRequest(roomId, { content: trimmed, replyTo, implicitRecipientId });
     sendMutation.mutate({
       ...request,
       relatesTo: {
@@ -127,7 +130,7 @@ export function ThreadPanel({
       },
     }, { onSuccess: () => setReplyTo(null) });
     setInputValue('');
-  }, [inputValue, isLoggedIn, sendMutation, roomId, rootMessage.id, canSend, replyTo]);
+  }, [inputValue, isLoggedIn, sendMutation, roomId, rootMessage.id, canSend, replyTo, implicitRecipientId]);
 
   const handleSendConfirmation = useCallback((content: string, sender?: string, _eventId?: string, answer?: ConfirmationAnswerField): Promise<boolean> => {
     if (!isLoggedIn || sendMutation.isPending) return Promise.resolve(false);
@@ -215,7 +218,7 @@ export function ThreadPanel({
                 message={reply}
                 showSender={!isContinuation}
                 isContinuation={isContinuation}
-                replyQuote={replyQuote(reply)}
+                replyQuote={replyQuote(reply, prev ?? rootMessage)}
                 onReply={canSend && isLoggedIn ? selectReply : undefined}
                 onEdit={canSend ? handleEdit : undefined}
                 onDelete={canSend ? handleDelete : undefined}
@@ -232,7 +235,7 @@ export function ThreadPanel({
 
       {/* Composer */}
       <div className="border-t border-border px-3 py-2 shrink-0 bg-card/20">
-        {replyTo && <ComposerReply target={replyTo} memberMap={memberMap} onCancel={() => setReplyTo(null)} />}
+        {replyTo && <ComposerReply target={replyTo} memberMap={memberMap} mentionRecipient={!implicitRecipientId} onCancel={() => setReplyTo(null)} />}
         <textarea
           ref={inputRef}
           value={inputValue}
@@ -243,7 +246,7 @@ export function ThreadPanel({
           placeholder={isLoggedIn ? '回复此话题... (Enter 发送, Shift+Enter 换行)' : '请先登录后再回复'}
           disabled={!canSend || !isLoggedIn}
           rows={1}
-          className="w-full resize-none rounded-lg border border-border bg-background/50 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring min-h-[36px] max-h-[120px] placeholder:text-muted-foreground/50 disabled:opacity-50"
+          className="w-full resize-none rounded-lg border border-border bg-background/50 px-3 py-2 text-sm focus:outline-none focus-visible:ring-1 focus-visible:ring-ring min-h-[36px] max-h-[120px] placeholder:text-muted-foreground/50 disabled:opacity-50"
         />
         <div className="flex items-center justify-between mt-1.5">
           <span className="text-xs text-muted-foreground">{replies.length} 条回复</span>

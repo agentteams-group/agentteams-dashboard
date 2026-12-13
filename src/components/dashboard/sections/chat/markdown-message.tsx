@@ -24,6 +24,7 @@ import {
 } from './format';
 import { unwrapFencedTables, convertFencedTablesInHtml } from './fenced-table';
 import { AttachmentCard } from './attachment-card';
+import { SaveToHumanFiles } from './save-to-human-files';
 import { parseObservabilityLink } from '@/lib/observability-links';
 import { markdownUrl } from '@/lib/markdown-url';
 
@@ -32,6 +33,9 @@ interface MarkdownMessageProps {
   formattedContent?: string | null;
   msgType?: string;
   mediaUrl?: string;
+  mediaFilename?: string;
+  saveImage?: boolean;
+  outgoingImage?: boolean;
   mediaInfo?: { mimetype?: string; size?: number; w?: number; h?: number };
   homeserver?: string;
   memberMap?: Record<string, string>;
@@ -192,7 +196,7 @@ function hasEvidenceLink(node: unknown): boolean {
   return Boolean(parseObservabilityLink(element.properties?.href)) || Boolean(element.children?.some(hasEvidenceLink));
 }
 
-export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, mediaInfo, homeserver, memberMap, mentionedUserIds, isStreaming }: MarkdownMessageProps) {
+export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, mediaFilename, saveImage, outgoingImage, mediaInfo, homeserver, memberMap, mentionedUserIds, isStreaming }: MarkdownMessageProps) {
   // Prop takes precedence; fall back to the logged-in homeserver from the
   // store so media URLs resolve even when the caller omits the prop.
   const { homeserver: storeHomeserver } = useMatrixStore();
@@ -245,37 +249,60 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
 
   // Render media messages (m.image, m.video, m.audio, m.file)
   if (msgType === 'm.image' && resolvedMediaUrl) {
-    return (
-      <div className="matrix-message-content">
-        <button
-          type="button"
-          className="block max-w-full rounded-lg cursor-zoom-in focus:outline-none focus:ring-1 focus:ring-ring"
-          onClick={() => setViewerOpen(true)}
-          title="点击查看大图"
+    const filename = mediaFilename || content;
+    const caption = Boolean(mediaFilename && content && content !== mediaFilename);
+    const thumbnail = (
+      <button
+        type="button"
+        className="block max-w-full rounded-xl cursor-zoom-in focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={() => setViewerOpen(true)}
+        title={outgoingImage ? `${filename} · 点击查看大图` : '点击查看大图'}
+      >
+        <img
+          src={resolvedMediaUrl}
+          alt={filename}
+          className={outgoingImage ? 'max-w-22 max-h-22 rounded-xl object-contain' : 'max-w-full max-h-64 rounded-lg object-contain'}
+          loading="lazy"
+        />
+      </button>
+    );
+    const actions = (
+      <div className={outgoingImage ? 'flex items-center gap-0.5' : 'mt-1 flex flex-wrap items-center gap-x-3 gap-y-1'}>
+        {!outgoingImage && filename && <p className="text-xs text-muted-foreground truncate">{filename}</p>}
+        <a
+          href={mxcToDownloadUrl(mediaUrl ?? '', resolvedHomeserver, { download: true })}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="下载图片"
+          aria-label={outgoingImage ? '下载图片' : undefined}
+          className={outgoingImage
+            ? 'inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground [@media(hover:hover)]:opacity-0 group-hover/attachment:opacity-100 group-focus-within/attachment:opacity-100'
+            : 'inline-flex items-center gap-1 text-xs text-primary underline underline-offset-2 shrink-0'}
         >
-          <img
-            src={resolvedMediaUrl}
-            alt={content}
-            className="max-w-full max-h-64 rounded-lg object-contain"
-            loading="lazy"
-          />
-        </button>
-        <div className="flex items-center gap-2 mt-1">
-          {content && <p className="text-xs text-muted-foreground truncate">{content}</p>}
-          <a
-            href={mxcToDownloadUrl(mediaUrl ?? '', resolvedHomeserver, { download: true })}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs text-primary underline underline-offset-2 shrink-0"
-          >
-            <Download className="w-3 h-3" />
-            下载
-          </a>
-        </div>
+          <Download className={outgoingImage ? 'size-4' : 'size-3'} />
+          {!outgoingImage && '下载'}
+        </a>
+        {saveImage && mediaUrl?.startsWith('mxc://') && (
+          <SaveToHumanFiles key={mediaUrl} filename={filename || '图片'} mediaUrl={mediaUrl} homeserver={resolvedHomeserver} iconsOnly={outgoingImage} />
+        )}
+      </div>
+    );
+    return (
+      <div className={outgoingImage ? 'matrix-message-content flex min-w-0 flex-col items-end gap-1.5' : 'matrix-message-content'}>
+        {outgoingImage ? (
+          <div className="group/attachment flex max-w-full flex-row-reverse flex-wrap items-center gap-2">
+            {thumbnail}
+            {actions}
+          </div>
+        ) : thumbnail}
+        {caption && <div data-chat-text className={outgoingImage ? 'max-w-full break-words' : 'mt-2 break-words'}>
+          <MarkdownMessage content={content} formattedContent={formattedContent} memberMap={memberMap} mentionedUserIds={mentionedUserIds} />
+        </div>}
+        {!outgoingImage && actions}
         {viewerOpen && (
           <MediaViewer
             src={resolvedMediaUrl}
-            filename={content || '图片'}
+            filename={filename || '图片'}
             onClose={() => setViewerOpen(false)}
           />
         )}

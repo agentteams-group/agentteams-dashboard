@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { DirectAssistantContext, ImplicitRecipientContext } from './views/MessageBubble';
 import { useChatStore } from './ChatStore';
 import { MessageList, type MessageListHandle } from './structures/MessageList';
 import { usePersistedDraft } from './hooks/usePersistedDraft';
@@ -24,6 +25,7 @@ import { useSectionStore } from '@/lib/section-store';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import {
   useMatrixRoomMessages,
+  useEarlierExecutionNotices,
   useMatrixRoomMembers,
   useMatrixRoomState,
   useMatrixSendMessage,
@@ -37,21 +39,20 @@ import {
   type DisplayMessage,
   type RoomMember,
 } from '@/hooks/use-matrix';
-import { matrixApi, MatrixRequestError, type MatrixEvent } from '@/lib/matrix-api';
+import { matrixApi, MatrixRequestError, type MatrixEvent, type MatrixImage } from '@/lib/matrix-api';
 import { assembleChatTimeline } from '@/lib/chat-ir/assemble';
 import { useMatrixReadReceipts, useRoomMetaStore } from '@/hooks/use-matrix';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { WorkerChatsPanel } from '@/components/dashboard/sections/workers/worker-chats-panel';
+import { AgentInfoDialog } from './agent-info-dialog';
 import { PanelRightClose, PanelRightOpen, ArrowDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ChatComposer, type MentionEntry } from './chat-composer';
 import { getDirectExecution, executionControl, EXECUTION_KEY, markStoppedMessages } from '@/lib/direct-execution';
-import { getGroupExecutions, groupControl, groupSteerTargets, groupMessageTarget, GROUP_CONTROL_EVENT } from '@/lib/group-execution';
+import { getGroupExecutions, groupControl, groupSteerTargets, groupMessageTarget, GROUP_CONTROL_EVENT, type GroupTarget } from '@/lib/group-execution';
 import { withFileReferences, type FileRef } from '@/lib/file-refs';
 import { parseOutboundCommand } from './composer-commands';
 import { useCopyToClipboard } from '@/lib/use-copy-to-clipboard';
 import { buildConfirmationReply, type ConfirmationAnswerField } from './confirmation-reply';
-import { TypingIndicator } from './typing-indicator';
+import { AgentThinkingIndicator, TypingIndicator } from './typing-indicator';
 import { AgentActivityTrack } from './agent-activity-track';
 import { RoomSearchBar } from './room-search-bar';
 import { currentHashParams, hashForSection } from '@/lib/nav-hash';
@@ -77,6 +78,12 @@ import { chatQueueKey, sendQueuedMessage, useChatMessageQueue } from '@/lib/chat
 const EDIT_WINDOW_MS = 30 * 60 * 1000;
 
 export type ChatContextPanel = RoomContextTab | 'attachment-preview' | null;
+
+function imageOf(message: DisplayMessage): MatrixImage | undefined {
+  const filename = message.rawContent?.filename;
+  if (message.type !== 'm.image' || !message.mediaUrl || typeof filename !== 'string' || !filename) return;
+  return { url: message.mediaUrl, filename, info: message.mediaInfo };
+}
 
 const TASK_SIDEBAR_MEDIA = '(min-width: 64rem)';
 
@@ -152,11 +159,13 @@ interface ChatRoomProps {
   canSend?: boolean;
   onSendMessage?: (_content: string, _options?: { html?: boolean }, _mentions?: MentionEntry[]) => void;
   contextPanel?: ChatContextPanel;
+  defaultContextPanel?: 'tasks' | 'files' | null;
   integratedSidebar?: boolean;
   roomTaskData?: RoomTaskData;
   managedTeam?: string;
   managedTeamLabel?: string;
   headerActions?: ReactNode;
+  accountControlsSlot?: ReactNode;
   headerLeading?: ReactNode;
   headerTitle?: ReactNode;
   onContextPanelChange?: (_panel: ChatContextPanel) => void;
@@ -180,11 +189,13 @@ export function ChatRoom({
   canSend = true,
   onSendMessage,
   contextPanel: controlledContextPanel,
+  defaultContextPanel,
   integratedSidebar = false,
   roomTaskData,
   managedTeam,
   managedTeamLabel,
   headerActions,
+  accountControlsSlot,
   headerLeading,
   headerTitle,
   onContextPanelChange,
@@ -201,8 +212,9 @@ export function ChatRoom({
   const taskSidebar = integratedSidebar && !taskRoom && !!roomTaskData && wide;
   const [internalContextPanel, setInternalContextPanel] = useState<ChatContextPanel>();
   const contextPanel = controlledContextPanel !== undefined ? controlledContextPanel
-    : internalContextPanel !== undefined ? internalContextPanel : taskSidebar ? 'tasks' : null;
-  const dockedTasks = taskSidebar && contextPanel === 'tasks';
+    : internalContextPanel !== undefined ? internalContextPanel
+    : defaultContextPanel !== undefined ? defaultContextPanel : taskSidebar ? 'tasks' : null;
+  const dockedContext = taskSidebar && contextPanel !== null && contextPanel !== 'attachment-preview';
   const setContextPanel = useCallback((panel: ChatContextPanel) => {
     setInternalContextPanel(panel);
     onContextPanelChange?.(panel);
@@ -214,9 +226,9 @@ export function ChatRoom({
   const toggleContextPanel = () => setContextPanel(contextPanel ? null : lastContextTab.current);
   const [previewAttachment, setPreviewAttachment] = useState<{ file: PreviewAttachment; returnTo: 'files' | 'tasks' | null } | null>(null);
   const openAttachmentPreview = useCallback((file: PreviewAttachment) => {
-    setPreviewAttachment({ file, returnTo: dockedTasks ? 'tasks' : contextPanel === 'files' ? 'files' : null });
+    setPreviewAttachment({ file, returnTo: contextPanel === 'files' || (dockedContext && contextPanel === 'tasks') ? contextPanel : null });
     setContextPanel('attachment-preview');
-  }, [contextPanel, dockedTasks, setContextPanel]);
+  }, [contextPanel, dockedContext, setContextPanel]);
   const [replyTo, setReplyTo] = useState<DisplayMessage | null>(null);
   const [activeThread, setActiveThread] = useState<DisplayMessage | null>(null);
   const [threadMention, setThreadMention] = useState<DisplayMessage | null>(null);
@@ -224,11 +236,10 @@ export function ChatRoom({
   const [mentions, setMentions] = useState<MentionEntry[]>([]);
   const { value: inputValue, setValue: setInputValue, setValueLocal: setInputValueLocal, clear: clearDraft } = usePersistedDraft(roomId);
   // Composer edit session (ArrowUp on empty input → edit my latest message)
-  const [editSession, setEditSession] = useState<{ eventId: string; initialText: string } | null>(null);
+  const [editSession, setEditSession] = useState<{ eventId: string; initialText: string; image?: MatrixImage } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  // C (#1295): worker avatar click → read-only QwenPaw sessions dialog.
-  const [chatsWorkerName, setChatsWorkerName] = useState<string | null>(null);
-  const handleOpenWorkerChats = useCallback((name: string) => setChatsWorkerName(name), []);
+  const [selectedAgent, setSelectedAgent] = useState<{ name: string; sender: string }>();
+  const handleOpenAgentInfo = useCallback((name: string, sender: string) => setSelectedAgent({ name, sender }), []);
   const chatLayoutRef = useRef<HTMLDivElement>(null);
 
   const { userId, isLoggedIn, homeserver, accessToken } = useMatrixStore();
@@ -377,7 +388,7 @@ export function ChatRoom({
 
   const loadMore = useCallback(async () => {
     if (!messagesQuery.hasNextPage || messagesQuery.isFetchingNextPage) return;
-    await messagesQuery.fetchNextPage();
+    await messagesQuery.fetchNextPage({ cancelRefetch: false });
   }, [messagesQuery]);
 
   const roomMembers = useMemo<RoomMember[]>(() => {
@@ -413,8 +424,40 @@ export function ChatRoom({
     canRedirect ? [] : allEvents, userId ?? '',
     (workerMatrixUserIds ?? []).filter(id => roomMembers.some(member => member.userId === id)),
   ), [allEvents, canRedirect, roomMembers, userId, workerMatrixUserIds]);
+  // Stop targets come from the room itself. Keep the roster gate for routing
+  // user text (steer) independent from stopping a specific advertised run.
+  const stopPeers = useMemo(() => canRedirect || !canSend || !isLoggedIn || !userId || membershipDenied || onSendMessage
+    ? [] : roomMembers.map(member => member.userId).filter(id => id && id !== userId),
+  [canRedirect, canSend, isLoggedIn, userId, membershipDenied, onSendMessage, roomMembers]);
+  const missingRuns = useMemo(() => {
+    const runs = new Map<string, string>();
+    for (const message of matrixMessages) {
+      if (!message.runId || !stopPeers.includes(message.sender)) continue;
+      if (message.isStreaming || message.rawContent?.['org.agentteams.progress_only'] === true) {
+        runs.set(message.sender, message.runId);
+      } else if (runs.get(message.sender) === message.runId) {
+        runs.delete(message.sender);
+      }
+    }
+    for (const event of allEvents) {
+      const notice = event.content[EXECUTION_KEY] as { message_run_id?: string } | undefined;
+      if (notice?.message_run_id && notice.message_run_id === runs.get(event.sender)) runs.delete(event.sender);
+    }
+    return [...runs];
+  }, [allEvents, matrixMessages, stopPeers]);
+  const olderNotices = useEarlierExecutionNotices(roomId, messagesQuery.data?.pages.at(-1)?.end, missingRuns);
+  const stoppableExecutions = useMemo(() => getGroupExecutions(
+    olderNotices ? [...allEvents, ...olderNotices] : allEvents, userId ?? '', stopPeers,
+  ), [allEvents, olderNotices, userId, stopPeers]);
   const singleExecutionRoom = taskRoom || agentRole === 'leader'
     || (roomMembers.length === 2 && roomMembers.some(member => member.userId === userId));
+  const oneToOne = roomMembers.length === 2
+    && roomMembers.some(member => member.userId === userId)
+    && roomMembers.some(member => member.userId === workerMatrixUserIds?.[0] && member.userId !== userId);
+  const leaderDM = agentRole === 'leader' && oneToOne;
+  const directAssistantId = oneToOne && !taskRoom && (agentRole || (roomWorkerName && !team))
+    ? workerMatrixUserIds?.[0] : undefined;
+  const implicitRecipientId = leaderDM ? workerMatrixUserIds?.[0] : undefined;
   const replyEnterAction = useAgentTeamsStore(state => state.replyEnterAction);
 
   // m.fully_read account-data marker → anchor for the "unread" divider line.
@@ -453,13 +496,14 @@ export function ChatRoom({
   // the bottom, otherwise accumulate a "new messages" counter for the badge.
   useEffect(() => {
     const lastId = formattedMessages.length > 0 ? formattedMessages[formattedMessages.length - 1].id : null;
+    const messageCount = formattedMessages.filter(message => message.id !== message.executionStartId).length;
     const lastChanged = lastId !== prevMsgLastIdRef.current;
-    const countChanged = formattedMessages.length !== prevMsgCountRef.current;
+    const countChanged = messageCount !== prevMsgCountRef.current;
 
     if (lastChanged) {
-      const added = Math.max(0, formattedMessages.length - prevMsgCountRef.current);
+      const added = Math.max(0, messageCount - prevMsgCountRef.current);
       if (autoScroll && atBottomRef.current && !pendingFocus) {
-        // followOutput already pins the list; this nudge covers media/resize.
+        // Keep the initial append pinned while the virtual list measures it.
         // scrollToBottom reports "at bottom", which is the read-advance trigger.
         scrollRef.current?.scrollToBottom({ smooth: false });
       } else if (added > 0) {
@@ -469,7 +513,7 @@ export function ChatRoom({
       // Only older pages were prepended; keep the badge untouched.
     }
 
-    prevMsgCountRef.current = formattedMessages.length;
+    prevMsgCountRef.current = messageCount;
     prevMsgLastIdRef.current = lastId;
   }, [formattedMessages, autoScroll, pendingFocus]);
 
@@ -530,7 +574,7 @@ export function ChatRoom({
     buildSystemNotice: buildSystemNoticeFromError,
   });
 
-  const handleSend = useCallback((content: string, _options?: { html?: boolean }, mentions?: MentionEntry[], fileRefs?: FileRef[], mode: 'send' | 'queue' = 'send', queuedFiles?: ReturnType<typeof fileMessage>[]) => {
+  const handleSend = useCallback((content: string, _options?: { html?: boolean }, mentions?: MentionEntry[], fileRefs?: FileRef[], mode: 'send' | 'queue' = 'send', queuedFiles?: ReturnType<typeof fileMessage>[], image?: MatrixImage) => {
     if (!canSend || membershipDenied) return;
     const typed = content.trim();
     // A message may carry only file references (#87); it then falls back to a
@@ -538,20 +582,17 @@ export function ChatRoom({
     if (!typed && !fileRefs?.length && !queuedFiles?.length) return;
     let trimmed = withFileReferences(typed || `引用 ${fileRefs?.length ?? 0} 个工作空间文件`, fileRefs);
     // element-style outbound commands: /me (m.emote) and /shrug
-    const parsed = parseOutboundCommand(trimmed);
+    const parsed = image ? null : parseOutboundCommand(trimmed);
     if (parsed) trimmed = parsed.body;
     const msgtype = parsed?.msgtype;
-    // Matrix runtimes may classify a two-party Leader room as a group until
-    // m.direct account data converges. Address the assistant explicitly so
-    // a normal chat message also works with requireMention enabled.
-    const addressed = agentRole === 'leader' && !mentions?.length && !getReplyRecipient(replyTo)
+    const addressed = agentRole === 'leader' && !leaderDM && !mentions?.length && !getReplyRecipient(replyTo)
       ? buildConfirmationReply(trimmed, workerMatrixUserIds?.[0], workerMatrixUserIds)
       : { content: trimmed, mentions };
 
     if (mode === 'queue' && directExecution && isLoggedIn && !onSendMessage) {
       const requests = queuedFiles?.slice() ?? [];
       const request = typed || fileRefs?.length
-        ? buildOutboundRequest(roomId, { content: addressed.content, options: _options, mentions: addressed.mentions, replyTo, msgtype, fileRefs })
+        ? buildOutboundRequest(roomId, { content: addressed.content, options: _options, mentions: addressed.mentions, replyTo, implicitRecipientId, msgtype, fileRefs, image })
         : requests.pop();
       if (!request) return;
       useChatMessageQueue.getState().enqueue({ homeserver, userId, roomId, agentId: directExecution.agentId },
@@ -565,16 +606,19 @@ export function ChatRoom({
       const mentionedAgents = (mentions ?? [])
         .filter(mention => typed.includes(mention.placeholder))
         .map(mention => mention.userId);
-      const canSteer = !msgtype && (parsed !== null || !typed.startsWith('/'));
+      const canSteer = image || (!msgtype && (parsed !== null || !typed.startsWith('/')));
       const replyTarget = canSteer && !mentionedAgents.length && replyTo
         && groupMessageTarget(groupExecutions, replyTo, 'steer');
       const singleTarget = !replyTo && singleExecutionRoom && groupExecutions.size === 1
         ? [...groupExecutions.keys()] : [];
-      const targets = canSteer && (replyTarget ? [replyTarget]
-        : groupSteerTargets(groupExecutions, mentionedAgents.length ? mentionedAgents : singleTarget));
-      sendOutbound({ content: addressed.content, options: _options, mentions: addressed.mentions, replyTo, msgtype, fileRefs,
-        control: canSteer && directExecution?.status === 'running' ? executionControl(directExecution, 'steer')
-          : targets ? groupControl('steer', targets) : undefined });
+      const targets = canSteer ? (replyTarget ? [replyTarget]
+        : groupSteerTargets(groupExecutions, mentionedAgents.length ? mentionedAgents : singleTarget)) : undefined;
+      const steerTargets = image && (targets?.length !== 1 || !groupExecutions.get(targets[0].agent_id)?.steerMedia)
+        ? undefined : targets;
+      const directControl = image ? directMediaControl
+        : canSteer && directExecution?.status === 'running' ? executionControl(directExecution, 'steer') : undefined;
+      sendOutbound({ content: addressed.content, options: _options, mentions: addressed.mentions, replyTo, implicitRecipientId, msgtype, fileRefs, image,
+        control: directControl ?? (steerTargets ? groupControl('steer', steerTargets) : undefined) });
     }
     // Sending a message immediately ends the typing state, otherwise other
     // members keep seeing "typing" for up to the full timeout window.
@@ -582,7 +626,7 @@ export function ChatRoom({
     clearDraft();
     setMentions([]);
     setReplyTo(null);
-  }, [onSendMessage, roomId, isLoggedIn, homeserver, userId, sendOutbound, stopTyping, replyTo, clearDraft, membershipDenied, agentRole, workerMatrixUserIds, directExecution, canSend, groupExecutions, singleExecutionRoom]);
+  }, [onSendMessage, roomId, isLoggedIn, homeserver, userId, sendOutbound, stopTyping, replyTo, clearDraft, membershipDenied, agentRole, leaderDM, implicitRecipientId, workerMatrixUserIds, directExecution, directMediaControl, canSend, groupExecutions, singleExecutionRoom]);
 
   const attachFiles = (files: File[]) => {
     if (!canSend || !isLoggedIn || membershipDenied || editSession) return;
@@ -590,25 +634,33 @@ export function ChatRoom({
     setAttachmentDraft(prev => ({ scope: queueKey, files: [...(prev?.scope === queueKey ? prev.files : []), ...added] }));
   };
 
-  const sendComposer = async (refs?: FileRef[], mode: 'send' | 'queue' = 'send') => {
+  const sendComposer = async (refs?: FileRef[], mode: 'send' | 'queue' = 'send', text = inputValue) => {
     if (!canSend || !isLoggedIn || membershipDenied || attachmentSendLock.current) return false;
     if (!draftAttachments.length) {
-      handleSend(inputValue, undefined, mentions, refs, mode);
+      handleSend(text, undefined, mentions, refs, mode);
       return true;
     }
     attachmentSendLock.current = true;
     setSendingAttachments(true);
     try {
-      if (mode === 'queue') {
+      const singleFile = draftAttachments.length === 1 ? draftAttachments[0].file : undefined;
+      if (!onSendMessage && singleFile?.type.startsWith('image/') && text.trim()) {
+        const { content_uri } = await uploadMutation.mutateAsync({ roomId, file: singleFile });
+        handleSend(text, undefined, mentions, refs, mode, undefined, {
+          url: content_uri,
+          filename: singleFile.name,
+          info: { mimetype: singleFile.type, size: singleFile.size },
+        });
+      } else if (mode === 'queue') {
         const files = await Promise.all(draftAttachments.map(async ({ file }) => {
           const { content_uri } = await uploadMutation.mutateAsync({ roomId, file });
           return fileMessage(roomId, file, content_uri);
         }));
-        handleSend(inputValue, undefined, mentions, refs, mode, files);
+        handleSend(text, undefined, mentions, refs, mode, files);
       } else {
         for (const { file } of draftAttachments) await handleFileUpload(file);
-        handleSend(inputValue, undefined, mentions, refs);
-        if (!inputValue.trim() && !refs?.length) setReplyTo(null);
+        handleSend(text, undefined, mentions, refs);
+        if (!text.trim() && !refs?.length) setReplyTo(null);
       }
       setAttachmentDraft(prev => prev?.scope === queueKey
         ? { ...prev, files: prev.files.filter(file => !draftAttachments.includes(file)) }
@@ -628,18 +680,24 @@ export function ChatRoom({
     void sendOutbound({ content: '停止当前执行', control: executionControl(directExecution, 'stop') });
   }, [directExecution, canRedirect, canSend, membershipDenied, sendOutbound]);
 
-  const groupStopAction = useCallback((message: DisplayMessage) => {
-    if (!canSend || !isLoggedIn || membershipDenied || onSendMessage) return undefined;
-    const target = groupMessageTarget(groupExecutions, message, 'stop');
-    if (!target) return undefined;
-    return () => sendMutation.mutate({ roomId, body: '终止本轮执行',
+  const stopGroupRun = useCallback((target: GroupTarget) => {
+    sendMutation.mutate({ roomId, body: '终止本轮执行',
       extra: { [GROUP_CONTROL_EVENT]: groupControl('stop', [target]) } }, {
       onError: error => {
         const now = Date.now();
         pushSystemNotice({ id: now, kind: 'error', message: `终止请求发送失败：${error.message}`, createdAt: now, autoRetry: false });
       },
     });
-  }, [canSend, groupExecutions, isLoggedIn, membershipDenied, onSendMessage, roomId, sendMutation, pushSystemNotice]);
+  }, [roomId, sendMutation, pushSystemNotice]);
+  const groupStopAction = useCallback((message: DisplayMessage) => {
+    const target = groupMessageTarget(stoppableExecutions, message, 'stop');
+    return target ? () => stopGroupRun(target) : undefined;
+  }, [stoppableExecutions, stopGroupRun]);
+  const groupStops = [...stoppableExecutions.values()].filter(run => run.stop).map(({ agent_id, run_id }) => ({
+    id: agent_id,
+    name: roomMembers.find(member => member.userId === agent_id)?.displayName || agent_id,
+    stop: () => stopGroupRun({ agent_id, run_id }),
+  }));
 
   const handleInputChange = useCallback((content: string) => {
     if (!canSend) return;
@@ -662,7 +720,7 @@ export function ChatRoom({
         m.content?.trim() &&
         Date.now() - m.timestamp < EDIT_WINDOW_MS
       ) {
-        setEditSession({ eventId: m.eventId, initialText: m.content });
+        setEditSession({ eventId: m.eventId, initialText: m.content, image: imageOf(m) });
         setInputValueLocal(m.content);
         return;
       }
@@ -681,6 +739,7 @@ export function ChatRoom({
         roomId,
         eventId: editSession.eventId,
         body: trimmed,
+        ...(editSession.image ? { image: editSession.image } : {}),
       });
       setEditSession(null);
       clearDraft();
@@ -854,10 +913,12 @@ export function ChatRoom({
   const handleEditSubmit = useCallback(async (message: DisplayMessage, newContent: string) => {
     if (!message.isMe) return;
     setActionError(null);
+    const image = imageOf(message);
     await editMutation.mutateAsync({
       roomId,
       eventId: message.eventId || message.id,
       body: newContent,
+      ...(image ? { image } : {}),
     });
   }, [roomId, editMutation]);
 
@@ -886,8 +947,11 @@ export function ChatRoom({
       options: local.formattedContent ? { html: true } : undefined,
       mentions: local.mentions,
       replyTo: local.replyTo,
+      implicitRecipientId: local.implicitRecipientId,
       clientId: local.clientId,
       control: local.control,
+      image: local.image,
+      fileRefs: local.fileRefs,
       answer: local.answer,
       referenceEventId: local.referenceEventId,
     });
@@ -916,6 +980,28 @@ export function ChatRoom({
     () => Object.fromEntries(roomMembers.map(m => [m.userId, m.displayName])),
     [roomMembers]
   );
+  const thinking = new Map<string, number>();
+  const typingPeople = typingUsers.filter(user => {
+    if (!runtimeMap[user.userId] && !workerMatrixUserIds?.includes(user.userId)) return true;
+    thinking.set(user.userId, user.startedAt ?? Infinity);
+    return false;
+  });
+  // Codex can advertise a running turn before writing to the timeline,
+  // even when it does not send Matrix typing notifications.
+  if (directExecution?.status === 'running') {
+    const start = allEvents.find(event => {
+      const execution = event.content[EXECUTION_KEY] as Record<string, unknown> | undefined;
+      return event.sender === directExecution.agentId && execution?.run_id === directExecution.runId
+        && execution.status === 'running';
+    });
+    if (start) thinking.set(start.sender, Math.min(thinking.get(start.sender) ?? Infinity, start.origin_server_ts));
+  }
+  for (const [agentId, execution] of groupExecutions) {
+    thinking.set(agentId, Math.min(thinking.get(agentId) ?? Infinity, execution.ts));
+  }
+  const thinkingAgents = [...thinking].filter(([userId, since]) => !formattedMessages.some(
+    message => message.sender === userId && message.timestamp >= since
+  ));
 
   const fileScope: CollaborationFileScope | undefined = taskRoom
     ? { room: roomId, taskId: taskId ?? roomName.match(/^TASK[：:]\s*(.+)$/i)?.[1] }
@@ -940,12 +1026,15 @@ export function ChatRoom({
   }, [contextPanel, setContextPanel]);
 
   return (
+    <ImplicitRecipientContext.Provider value={implicitRecipientId}>
+    <DirectAssistantContext.Provider value={directAssistantId}>
     <MessageReadRoomContext.Provider value={roomId}>
     <GroupReadReceiptsContext.Provider value={groupReceipts}>
     <AttachmentPreviewContext.Provider value={openAttachmentPreview}>
     <div
       ref={chatLayoutRef}
       data-chat-layout
+      data-assistant-dm={!!directAssistantId || undefined}
       data-mention-event={focusedMentionId ?? threadMention?.id ?? undefined}
       data-mention-pending={pendingMention || undefined}
       className={`flex h-full relative ${className}`}
@@ -961,9 +1050,11 @@ export function ChatRoom({
         description={`支持多文件，发送到 ${roomName}`}
       />
       {/* Main chat area */}
-      <div data-chat-main className={`flex-1 flex flex-col min-w-0 min-h-0 ${integratedSidebar && !taskRoom && !dockedTasks ? 'pr-10' : ''}`}>
+      <div data-chat-main className={`flex-1 flex flex-col min-w-0 min-h-0 ${integratedSidebar && !taskRoom && !dockedContext ? 'pr-10' : ''}`}>
         <ChatRoomHeader
           workerName={roomWorkerName}
+          directAssistantId={directAssistantId}
+          onOpenAgentInfo={handleOpenAgentInfo}
           taskAction={taskRoom ? <RoomTaskDetailsLink roomId={roomId} taskId={taskId} roomTaskData={roomTaskData} /> : undefined}
           compact={integratedSidebar || taskRoom}
           headerActions={headerActions}
@@ -1043,10 +1134,16 @@ export function ChatRoom({
             onRevealReply={handleRevealEvent}
             messages={messagesWithReplyCounts}
             localMessages={localMessages}
+            pendingReply={thinkingAgents.length > 0 || typingPeople.length > 0 ? <>
+              {thinkingAgents.map(([agentId]) => <AgentThinkingIndicator key={agentId}
+                name={agentId === directAssistantId ? undefined : runtimeMap[agentId]?.workerName || memberMap[agentId] || agentId.split(':')[0].replace(/^@/, '')} />)}
+              {typingPeople.length > 0 && <TypingIndicator users={typingPeople} />}
+            </> : undefined}
             readEventId={unreadAnchor}
             focusedMentionId={focusedMentionId}
             hasNextPage={messagesQuery.hasNextPage || false}
             isFetchingNextPage={messagesQuery.isFetchingNextPage}
+            isFetchNextPageError={messagesQuery.isFetchNextPageError}
             onLoadMore={loadMore}
             loading={messagesQuery.isLoading}
             _canSend={canSend && isLoggedIn && !membershipDenied}
@@ -1069,27 +1166,10 @@ export function ChatRoom({
             readReceipts={readReceipts}
             currentUserId={currentUserId}
             senderStatusMap={senderStatusMap}
-            onOpenWorkerChats={handleOpenWorkerChats}
+            onOpenAgentInfo={handleOpenAgentInfo}
             className="flex-1 min-h-0"
           />
-          {/* C (#1295): worker 会话只读面板——头像点击开（「补头」入口；
-              内容 = 会话列表 → agent 上下文详情；404 版本门占位） */}
-          <Dialog
-            open={chatsWorkerName !== null}
-            onOpenChange={(o) => {
-              if (!o) setChatsWorkerName(null);
-            }}
-          >
-            <DialogContent className="w-full max-w-[min(100%-2rem,72rem)]">
-              <DialogHeader>
-                <DialogTitle>Worker 会话 — {chatsWorkerName}</DialogTitle>
-                <DialogDescription>
-                  只读：该 Worker 的 QwenPaw 会话（Agent 上下文，可能含压缩历史与未发送的工具输出）。
-                </DialogDescription>
-              </DialogHeader>
-              {chatsWorkerName && <WorkerChatsPanel workerName={chatsWorkerName} />}
-            </DialogContent>
-          </Dialog>
+          {selectedAgent && <AgentInfoDialog {...selectedAgent} team={team} onClose={() => setSelectedAgent(undefined)} />}
           {/* Floating "new messages" badge, element-web style jump-to-latest */}
           {newMessagesCount > 0 && (
             <div className="relative shrink-0">
@@ -1103,18 +1183,19 @@ export function ChatRoom({
             </div>
           )}
           <AgentActivityTrack roomId={roomId} />
-          <TypingIndicator users={typingUsers} />
           {membershipDenied && <p role="status" className="px-5 py-2 text-sm text-muted-foreground">你尚未加入此房间。请让团队管理员将你添加为团队成员后再聊天。</p>}
           <ChatComposer
             execution={directExecution}
             replyEnterAction={replyEnterAction}
             replyTo={replyTo}
+            mentionReplyRecipient={!leaderDM}
             onCancelReply={() => setReplyTo(null)}
             onStop={handleStopExecution}
+            groupStops={groupStops}
             roomId={roomId}
             value={inputValue}
             onChange={handleInputChange}
-            onSend={sendComposer}
+            onSend={(refs, text) => sendComposer(refs, 'send', text)}
             onQueue={directExecution && !onSendMessage ? (refs) => sendComposer(refs, 'queue') : undefined}
             queue={queue}
             onSendQueued={id => {
@@ -1149,7 +1230,7 @@ export function ChatRoom({
           type="button"
           aria-label="关闭上下文遮罩"
           className="fixed inset-0 z-30 bg-background/70 lg:hidden"
-          onClick={() => setContextPanel(null)}
+          onClick={() => setContextPanel(contextPanel === 'attachment-preview' ? previewAttachment?.returnTo ?? null : null)}
         />
       )}
 
@@ -1157,9 +1238,9 @@ export function ChatRoom({
         <AttachmentPreviewPanel file={previewAttachment.file} onClose={() => setContextPanel(previewAttachment.returnTo)} />
       )}
       <div
-        className={taskRoom || dockedTasks ? 'contents' : 'pointer-events-none absolute inset-0 z-40'}
+        className={taskRoom || dockedContext ? 'contents' : 'pointer-events-none absolute inset-0 z-40'}
       >
-        {integratedSidebar && !taskRoom && !dockedTasks && contextPanel !== 'attachment-preview' && <Button
+        {integratedSidebar && !taskRoom && !dockedContext && contextPanel !== 'attachment-preview' && <Button
           variant="ghost" size="sm"
           className="pointer-events-auto absolute right-2 top-1.5 z-50 h-6 w-6 p-0"
           data-context-toggle
@@ -1176,9 +1257,11 @@ export function ChatRoom({
         {contextPanel !== null && contextPanel !== 'attachment-preview' && (
           <RoomContextPanel
             docked={taskRoom}
-            taskSidebar={dockedTasks}
-            showCloseButton={!integratedSidebar}
+            workspaceSidebar={dockedContext}
+            showCloseButton={dockedContext || !integratedSidebar}
             showTasks
+            accountControlsSlot={accountControlsSlot}
+            implicitRecipientId={implicitRecipientId}
             canSend={canSend}
             showMembers={!agentRole}
             roomId={roomId}
@@ -1232,5 +1315,7 @@ export function ChatRoom({
     </AttachmentPreviewContext.Provider>
     </GroupReadReceiptsContext.Provider>
     </MessageReadRoomContext.Provider>
+    </DirectAssistantContext.Provider>
+    </ImplicitRecipientContext.Provider>
   );
 }
