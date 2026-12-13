@@ -119,6 +119,25 @@ describe('WorkspaceHome — unread assistant reminders', () => {
     expect(within(section).getByText('助手提醒 4')).toBeVisible();
   });
 
+  it('pages compact reminder previews and opens the original event on the last page', () => {
+    useNotificationStore.setState({ notifications: [
+      reminder('1', { message: '## 本周动态' }), reminder('2'), reminder('3'),
+      reminder('4', { message: '**最新进度**：查看 `PR #186`' }),
+    ] });
+    renderHome();
+    const cards = within(sectionByTitle('助手提醒'));
+    expect(cards.getByText('本周动态')).toBeVisible();
+    expect(cards.getByRole('button', { name: '上一页提醒' })).toBeDisabled();
+    fireEvent.click(cards.getByRole('button', { name: '下一页提醒' }));
+    expect(cards.queryByText('本周动态')).toBeNull();
+    expect(cards.getByText('最新进度：查看 PR #186')).toBeVisible();
+    expect(cards.getByRole('button', { name: '下一页提醒' })).toBeDisabled();
+    fireEvent.click(cards.getByRole('button', { name: '查看助手提醒 4' }));
+    expect(useSectionStore.getState().reminderTarget?.eventId).toBe('$4');
+    expect(cards.getByText('本周动态')).toBeVisible();
+    expect(cards.queryByRole('button', { name: '下一页提醒' })).toBeNull();
+  });
+
   it('hides the section when the current recipient has no unread reminders', () => {
     useNotificationStore.setState({ notifications: [reminder('read', { read: true })] });
     renderHome();

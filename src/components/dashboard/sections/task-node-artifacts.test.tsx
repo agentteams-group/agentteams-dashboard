@@ -40,6 +40,27 @@ function renderFiles(files: Record<string, string>) {
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+it('waits for confirmation per flagged file, including older text previews', async () => {
+  const read = vi.fn(async (input: string) => {
+    const name = new URL(input, 'http://dashboard.test').searchParams.get('name');
+    return Response.json(name
+      ? { text: `# 内容 ${name}`, sensitive: true, truncated: false }
+      : { files: [{ name: 'a.md', version: 'v1', sensitive: true }, { name: 'b.md', version: 'v2' }] });
+  });
+  vi.stubGlobal('fetch', read);
+  render(<QueryClientProvider client={new QueryClient()}>
+    <TaskNodeArtifacts task={task} nodes={[task]} scope={task.runId} onScope={vi.fn()} />
+  </QueryClientProvider>);
+  const confirm = await screen.findByRole('button', { name: '确认查看' });
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('link', { name: '下载' })).toBeNull();
+  fireEvent.click(confirm);
+  expect(await screen.findByRole('heading', { name: '内容 a.md' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'b.md' }));
+  expect(await screen.findByRole('button', { name: '确认查看' })).toBeVisible();
+  expect(screen.queryByText('内容 b.md')).toBeNull();
+});
+
 it('renders Markdown by default and switches to the unchanged source', async () => {
   renderFiles({ '报告.md': '# 验收报告' });
   await screen.findByRole('heading', { name: '报告.md' });

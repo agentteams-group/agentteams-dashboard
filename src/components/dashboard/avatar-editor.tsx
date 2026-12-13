@@ -96,7 +96,7 @@ export function AvatarEditor({ kind, name, onClose }: {
             const available = choices.filter(item => item.id !== preset);
             choosePreset(available[Math.floor(Math.random() * available.length)].id);
           }}><Shuffle aria-hidden="true" />随机换一个</Button>
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-xs hover:bg-muted focus-within:ring-2 focus-within:ring-ring">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-xs hover:bg-muted keyboard-focus-within:ring-2 keyboard-focus-within:ring-ring">
             <Upload className="size-4" aria-hidden="true" />上传图片
             <input type="file" aria-label="上传图片" className="sr-only" accept={AVATAR_IMAGE_TYPES.join(',')} disabled={pending}
               onChange={event => {

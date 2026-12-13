@@ -1,6 +1,13 @@
 import type { DisplayMessage } from '@/hooks/use-matrix';
 import type { MatrixEvent } from '@/lib/matrix-api';
 
+/** Suppress only the visual quote when the Agent's exact target is already directly above. */
+export function getReplyQuoteId(message: DisplayMessage, previous?: DisplayMessage | null) {
+  const id = message.replyToEventId;
+  if (!id || !previous || message.isMe || !(message.workerName || message.runtime)) return id;
+  return previous.id === id || previous.eventId === id || previous.sourceEventIds?.includes(id) ? undefined : id;
+}
+
 export function getReplyRecipient(target?: DisplayMessage | null) {
   if (!target || target.isMe || !target.sender.startsWith('@')) return;
   return { userId: target.sender, displayName: target.senderShort };

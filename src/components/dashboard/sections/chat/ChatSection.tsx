@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useWorkers } from '@/hooks/use-agentteams-workers';
 import { useTeams } from '@/hooks/use-agentteams-teams';
@@ -15,7 +15,7 @@ import { WelcomeSteps } from '../welcome-steps';
 import { openChatRoom } from '@/lib/open-chat-room';
 import { useRoomMetaStore } from '@/hooks/use-matrix';
 import { ApiErrorState } from '@/components/dashboard/api-error-state';
-import { AlertTriangle, ArrowLeft, ChevronDown, Users } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ChevronDown, Rocket, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api-error';
 import { buildRooms, sortRoomsByRecency, type RoomMetaByRoomId } from './room-builders';
@@ -24,7 +24,7 @@ import { MatrixLoginForm } from './matrix-login-form';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ChatRoomSidebar, InviteInbox } from './chat-room-sidebar';
 import { ChatEmptyState } from './chat-empty-state';
-import { ChatPanel } from './ChatPanel';
+import { ChatPanel, type ChatContextPanel } from './ChatPanel';
 import { MatrixStatusBanner } from './matrix-status-banner';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { ChatProvider } from './ChatStore';
@@ -40,6 +40,7 @@ import { useApiTaskBoard } from '@/hooks/use-projects';
 import { isTeamAdmin } from '@/lib/team-access';
 import { AssistantRoomList } from './assistant-room-list';
 import { TeamRoomList } from './team-room-list';
+import { DevelopmentSquadDialog } from '../teams/development-squad-dialog';
 
 function projectionHint(label: string, err: unknown): string {
   const status = err instanceof ApiError ? err.status : undefined;
@@ -53,10 +54,14 @@ function projectionHint(label: string, err: unknown): string {
   return `${label} 投影失败：${detail}`;
 }
 
-export function ChatSection({ view = 'all', desktopConversationList, mobileConversationList, onMobileConversationSelect }: {
+type ConversationLists = { assistants: HTMLElement | null; teams: HTMLElement | null };
+
+export function ChatSection({ view = 'all', desktopConversationLists, mobileConversationLists, workspaceHeaderToggle, accountControlsSlot, onMobileConversationSelect }: {
   view?: 'all' | 'assistants' | 'teams';
-  desktopConversationList?: HTMLElement | null;
-  mobileConversationList?: HTMLElement | null;
+  desktopConversationLists?: ConversationLists;
+  mobileConversationLists?: ConversationLists;
+  workspaceHeaderToggle?: ReactNode;
+  accountControlsSlot?: ReactNode;
   onMobileConversationSelect?: () => void;
 } = {}) {
   const {
@@ -94,12 +99,17 @@ export function ChatSection({ view = 'all', desktopConversationList, mobileConve
   const roomAccess = useChatRoomAccess();
   const archivedRooms = useArchivedRooms();
   const [roomPickerOpen, setRoomPickerOpen] = useState(false);
+  const [assistantPanel, setAssistantPanel] = useState<'tasks' | 'files' | null>();
+  const rememberAssistantPanel = useCallback((panel: ChatContextPanel) => {
+    if (panel === 'tasks' || panel === 'files' || panel === null) setAssistantPanel(panel);
+  }, []);
 
   const [selection, setSelection] = useState<{ scope: string | null; id: string | null }>({ scope: null, id: null });
   const taskCollaboration = useSectionStore((state) => state.taskCollaboration);
   const selectedRoomId = taskCollaboration?.roomId ?? (selection.scope === selectionKey ? selection.id : null);
   const pendingChatRoomId = useHitlInboxStore((state) => state.pendingChatRoomId);
   const [showLoginDialog, setShowLoginDialog] = useState(false);
+  const [developmentSquadOpen, setDevelopmentSquadOpen] = useState(false);
   const [roomNotice, setRoomNotice] = useState<string | null>(null);
 
   const isLoading = workersLoading || teamsLoading || managersLoading || humansLoading;
@@ -166,11 +176,13 @@ export function ChatSection({ view = 'all', desktopConversationList, mobileConve
   );
   // Project deep links still open here; the sidebar lists joined teams only.
   const isTeamViewRoom = useCallback((room: RoomInfo) => room.type === 'team' || room.type === 'project' || room.type === 'unknown' && /^TASK[：:]/i.test(room.name), []);
-  const rooms = useMemo(() => availableRooms.filter(room => !room.archived && (view === 'assistants'
-    ? !!room.agentRole
-    : canOpenConversation(room) && (view === 'all' || isTeamViewRoom(room)))), [availableRooms, view, isTeamViewRoom]);
+  const assistantRooms = useMemo(() => availableRooms.filter(room => !room.archived && room.agentRole), [availableRooms]);
+  const joinedRooms = useMemo(() => availableRooms.filter(room => !room.archived && canOpenConversation(room)), [availableRooms]);
+  const teamRooms = useMemo(() => joinedRooms.filter(isTeamViewRoom), [joinedRooms, isTeamViewRoom]);
+  const rooms = view === 'assistants' ? assistantRooms : view === 'teams' ? teamRooms : joinedRooms;
+  const attentionRooms = view === 'all' ? joinedRooms : teamRooms;
   const confirmations = useHitlInboxStore(state => state.confirmations);
-  const attention = useMemo(() => Object.fromEntries(rooms.filter(room => room.agentRole || room.type === 'team').map(room => [room.id, attentionCounts(assistantTaskNotes(room, rooms, taskFeed.workflows, confirmations))])), [rooms, taskFeed.workflows, confirmations]);
+  const attention = useMemo(() => Object.fromEntries(attentionRooms.filter(room => room.agentRole || room.type === 'team').map(room => [room.id, attentionCounts(assistantTaskNotes(room, attentionRooms, taskFeed.workflows, confirmations))])), [attentionRooms, taskFeed.workflows, confirmations]);
   const attentionPending = taskFeed.degraded || taskFeed.partialError ? '任务数据待更新' : taskFeed.loading ? '任务同步中…' : undefined;
   const taskIdForRoom = useCallback((room: RoomInfo) => {
     if (room.type !== 'project' && room.type !== 'unknown') return undefined;
@@ -346,23 +358,25 @@ export function ChatSection({ view = 'all', desktopConversationList, mobileConve
     </Popover>
   );
 
-  const renderConversationList = (onSelectRoom: (_roomId: string) => void) => {
-    if (view === 'assistants') return <AssistantRoomList rooms={rooms} selectedRoomId={selectedRoomId} onSelectRoom={onSelectRoom} />;
-    if (view === 'teams') return <TeamRoomList rooms={rooms} selectedRoomId={selectedRoomId} onSelectRoom={onSelectRoom} isLoading={isLoading} attention={attention} attentionPending={attentionPending} />;
-    return null;
+  const renderConversationLists = (targets: ConversationLists | undefined, onSelectRoom: (_roomId: string) => void) => {
+    if (view === 'all' || !targets) return null;
+    return <>
+      {targets.assistants && createPortal(
+        <AssistantRoomList rooms={assistantRooms} selectedRoomId={selectedRoomId} onSelectRoom={onSelectRoom} />, targets.assistants,
+      )}
+      {targets.teams && createPortal(
+        <TeamRoomList rooms={teamRooms} selectedRoomId={selectedRoomId} onSelectRoom={onSelectRoom} isLoading={isLoading} attention={attention} attentionPending={attentionPending} />, targets.teams,
+      )}
+    </>;
   };
 
   return (
     <ChatProvider>
-      {view !== 'all' && desktopConversationList && createPortal(
-        renderConversationList(handleSelectRoom), desktopConversationList,
-      )}
-      {view !== 'all' && mobileConversationList && createPortal(
-        renderConversationList(roomId => {
-          handleSelectRoom(roomId);
-          onMobileConversationSelect?.();
-        }), mobileConversationList,
-      )}
+      {renderConversationLists(desktopConversationLists, handleSelectRoom)}
+      {renderConversationLists(mobileConversationLists, roomId => {
+        handleSelectRoom(roomId);
+        onMobileConversationSelect?.();
+      })}
       <RuntimeMapProvider map={runtimeMap} humanUserIds={humans?.map(human => human.matrixUserID)}
         humanNames={Object.fromEntries((humans ?? []).filter(human => human.matrixUserID).map(human => [human.matrixUserID, human.name]))}>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -379,9 +393,10 @@ export function ChatSection({ view = 'all', desktopConversationList, mobileConve
             <span aria-current="page">协作</span>
           </nav>
         )}
-        {!selectedRoom && roomSelector && (
-        <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-1 sm:px-6">
+        {!selectedRoom && (roomSelector || workspaceHeaderToggle) && (
+        <div className={`shrink-0 items-center justify-between gap-3 px-4 py-1 sm:px-6 ${roomSelector ? 'flex' : 'hidden md:flex'}`}>
           <div className="min-w-0 flex-1">{roomSelector}</div>
+          {workspaceHeaderToggle}
         </div>
         )}
         {projectionNotices.map((notice) => (
@@ -431,8 +446,20 @@ export function ChatSection({ view = 'all', desktopConversationList, mobileConve
                 taskId={taskCollaboration?.roomId === selectedRoom.id ? taskCollaboration.taskId : undefined}
                 managerName={selectedRoom.agentRole === 'operations' ? managers?.find((manager) => manager.roomID === selectedRoom.id)?.name : undefined}
                 taskBoard={taskBoard}
+                accountControlsSlot={accountControlsSlot}
+                defaultContextPanel={view === 'assistants' ? assistantPanel : undefined}
+                onContextPanelChange={view === 'assistants' ? rememberAssistantPanel : undefined}
                 headerTitle={taskCollaboration || view !== 'all' ? <span className="block truncate font-semibold" title={selectedRoom.name}>{view === 'teams' ? selectedRoom.team?.teamName || selectedRoom.parentTeam || selectedRoom.name : selectedRoom.name}</span> : roomSelector}
-                headerActions={<RelatedConversationButton rooms={availableRooms.filter(room => !room.archived && canOpenConversation(room))} selectedRoomId={selectedRoomId} onSelectRoom={handleSelectRoom} />}
+                headerActions={<>
+                  {view === 'assistants' && selectedRoom.agentRole === 'operations' &&
+                    <Button size="sm" variant="ghost" className="h-8 gap-1.5 px-2" disabled={!isConnected}
+                      aria-label="部署开发小队" title="部署开发小队" onClick={() => setDevelopmentSquadOpen(true)}>
+                      <Rocket className="size-4" aria-hidden="true" />
+                      <span className="hidden sm:inline">部署开发小队</span>
+                    </Button>}
+                  <RelatedConversationButton rooms={availableRooms.filter(room => !room.archived && canOpenConversation(room))} selectedRoomId={selectedRoomId} onSelectRoom={handleSelectRoom} />
+                  {workspaceHeaderToggle}
+                </>}
 
               />
               </AttachmentTeamsContext.Provider>
@@ -447,6 +474,10 @@ export function ChatSection({ view = 'all', desktopConversationList, mobileConve
         </div>
       </div>
       </RuntimeMapProvider>
+      <DevelopmentSquadDialog open={developmentSquadOpen} onOpenChange={setDevelopmentSquadOpen} onRequested={result => {
+        setDevelopmentSquadOpen(false);
+        openChatRoom(result.roomId);
+      }} />
     </ChatProvider>
   );
 }

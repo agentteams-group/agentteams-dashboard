@@ -5,6 +5,7 @@ import "./globals.css";
 import { buildThemeInitScript } from "@/lib/theme/init-script";
 import { THEME_STORAGE_KEY } from "@/lib/theme/types";
 import { ClientAuthInstaller } from "@/components/client-auth-installer";
+import { FocusModality } from "@/components/focus-modality";
 
 const geistSans = GeistSans;
 const geistMono = GeistMono;
@@ -35,6 +36,7 @@ export default function RootLayout({
         className="antialiased"
       >
         <ClientAuthInstaller />
+        <FocusModality />
         {children}
       </body>
     </html>

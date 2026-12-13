@@ -21,6 +21,7 @@ interface ChatPanelProps {
   room: RoomInfo;
   taskId?: string;
   contextPanel?: ChatContextPanel;
+  defaultContextPanel?: 'tasks' | 'files' | null;
   onContextPanelChange?: (_panel: ChatContextPanel) => void;
   canSend?: boolean;
   onSendMessage?: (_content: string, _options?: { html?: boolean }, _mentions?: MentionEntry[]) => void;
@@ -29,6 +30,7 @@ interface ChatPanelProps {
   headerLeading?: ReactNode;
   headerTitle?: ReactNode;
   headerActions?: ReactNode;
+  accountControlsSlot?: ReactNode;
   managerName?: string;
 }
 
@@ -36,6 +38,7 @@ export function ChatPanel({
   room,
   taskId,
   contextPanel,
+  defaultContextPanel,
   onContextPanelChange,
   canSend = true,
   onSendMessage,
@@ -44,6 +47,7 @@ export function ChatPanel({
   headerLeading,
   headerTitle,
   headerActions,
+  accountControlsSlot,
   managerName,
 }: ChatPanelProps) {
   const userLevel = useAgentTeamsStore(state => state.userLevel);
@@ -63,6 +67,7 @@ export function ChatPanel({
           taskId={taskId}
           headerLeading={headerLeading}
           headerTitle={headerTitle}
+          accountControlsSlot={accountControlsSlot}
           integratedSidebar={!!taskBoard || !!room.agentRole || room.type === 'team'}
           roomId={room.id}
           roomName={room.name}
@@ -84,6 +89,7 @@ export function ChatPanel({
               onClick={() => { window.location.hash = platformAssistantSettingsHash(managerName); }}><Settings className="size-4" /><span className="hidden lg:inline">设置</span></Button>}
           </>}
           contextPanel={contextPanel}
+          defaultContextPanel={defaultContextPanel}
           onContextPanelChange={onContextPanelChange}
           canSend={canSend && configured && !(archiveStatus.data?.archived ?? room.archived)}
           onSendMessage={onSendMessage}

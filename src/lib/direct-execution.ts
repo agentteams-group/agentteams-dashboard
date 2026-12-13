@@ -1,3 +1,4 @@
+import { isAssistantControlEvent } from './assistant-control';
 import type { MatrixEvent } from './matrix-api';
 import type { DisplayMessage } from '@/hooks/use-matrix';
 
@@ -26,12 +27,15 @@ export function getDirectExecution(
   if (!userId || members.size !== 2 || !members.has(userId)) return null;
   const agentId = agentIds.find(id => id !== userId && members.has(id));
   if (!agentId) return null;
+  // Older Codex builds advertised background reminder IDs as steerable runs.
+  const reminders = new Set(events.filter(event => event.sender === agentId && isAssistantControlEvent(event))
+    .map(event => event.event_id));
   const updates = events.flatMap(event => {
     if (event.sender !== agentId || event.type !== 'm.room.message') return [];
     const value = event.content[EXECUTION_KEY];
     if (!value || typeof value !== 'object') return [];
     const data = value as Record<string, unknown>;
-    if (typeof data.run_id !== 'string' || !data.run_id || typeof data.status !== 'string'
+    if (typeof data.run_id !== 'string' || !data.run_id || reminders.has(data.run_id) || typeof data.status !== 'string'
       || !Object.hasOwn(phases, data.status) || !Array.isArray(data.capabilities)
       || !data.capabilities.includes('stop') || !data.capabilities.includes('steer')) return [];
     return [{ runId: data.run_id, status: data.status as ExecutionStatus, ts: event.origin_server_ts, steerMedia: data.capabilities.includes('steer_media') }];

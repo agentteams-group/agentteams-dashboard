@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef, useCallback, useMemo, Suspense, lazy } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
+import { PanelTopClose, PanelTopOpen } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import {
   TooltipProvider,
 } from '@/components/ui/tooltip';
@@ -101,7 +103,6 @@ export const sectionMap: Record<string, React.ComponentType> = {
 
 export const pageDescriptions: Record<string, string> = {
   overview: '查看工作区的任务进展、团队和资源概况。',
-  chat: '与 AgentTeams助手或你管理团队的团队助手私聊，交代目标并跟进进展。',
   'my-teams': '在已加入的团队群聊中查看协作记录并参与讨论。',
   tasks: '按状态跟进任务，查看子任务、依赖和协作房间。',
   artifacts: '浏览、预览和下载项目任务的交付文件。',
@@ -128,13 +129,19 @@ export function AgentTeamsDashboard() {
   const queryClient = useQueryClient();
   const { activeSection, setActiveSection } = useActiveSection();
   const isConversationSection = activeSection === 'chat' || activeSection === 'my-teams';
+  const [chatHeaderCollapsed, setChatHeaderCollapsed] = useState(true);
+  const collapseWorkspaceHeader = isConversationSection && chatHeaderCollapsed;
   const taskCollaboration = useSectionStore((s) => s.taskCollaboration);
   const navigationSection = activeSection === 'chat' && taskCollaboration ? 'tasks' : activeSection;
   const { mode, isLoading: modeLoading } = useDeploymentMode();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [desktopConversationList, setDesktopConversationList] = useState<HTMLDivElement | null>(null);
-  const [mobileConversationList, setMobileConversationList] = useState<HTMLDivElement | null>(null);
+  const [desktopAssistants, setDesktopAssistants] = useState<HTMLDivElement | null>(null);
+  const [desktopTeams, setDesktopTeams] = useState<HTMLDivElement | null>(null);
+  const [mobileAssistants, setMobileAssistants] = useState<HTMLDivElement | null>(null);
+  const [mobileTeams, setMobileTeams] = useState<HTMLDivElement | null>(null);
+  const [accountControlsTarget, setAccountControlsTarget] = useState<HTMLDivElement | null>(null);
+  const showConversationLists = isConversationSection && !taskCollaboration;
   const [isRefreshingAll, setIsRefreshingAll] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   // FUNC-06: subscribe per-field. Matrix sync bumps isSyncing/lastSyncedAt
@@ -287,8 +294,8 @@ export function AgentTeamsDashboard() {
     ? activePluginRoute?.contribution.title ?? '插件页面'
     : activeItem?.label || '总览';
   const activeMenu = workspaceMenuFor(activeSection);
-  const pageDescription = taskCollaboration && activeSection === 'chat'
-    ? '跟进任务协作、执行进展与交付内容。'
+  const pageDescription = activeSection === 'chat'
+    ? (taskCollaboration ? '跟进任务协作、执行进展与交付内容。' : null)
     : pageDescriptions[activeSection] ?? (isPluginSection
       ? (activePluginRoute?.contribution.description?.trim() || '此页面由已启用的工作区插件提供。')
       : pageDescriptions.overview);
@@ -360,13 +367,23 @@ export function AgentTeamsDashboard() {
     }
   }, [queryClient]);
 
+  const revealWorkspaceHeader = useCallback(() => setChatHeaderCollapsed(false), []);
+  const headerToggleLabel = collapseWorkspaceHeader ? '展开工作区顶栏' : '收起工作区顶栏';
+  const workspaceHeaderToggle = (
+    <Button type="button" variant="ghost" size="icon" className="hidden size-8 text-muted-foreground md:inline-flex"
+      aria-label={headerToggleLabel} title={headerToggleLabel} aria-expanded={!collapseWorkspaceHeader}
+      aria-controls="workspace-topbar" onClick={() => setChatHeaderCollapsed(value => !value)}>
+      {collapseWorkspaceHeader ? <PanelTopOpen aria-hidden="true" /> : <PanelTopClose aria-hidden="true" />}
+    </Button>
+  );
+
   return (
     <TooltipProvider delayDuration={300}>
       <QueuedMessagesRunner />
       <div className={`${styles.workspace} h-dvh overflow-hidden flex flex-col bg-background`}>
         <div className="flex flex-1 min-h-0">
           <Sidebar
-            conversationListRef={setDesktopConversationList}
+            conversationListRefs={showConversationLists ? { chat: setDesktopAssistants, 'my-teams': setDesktopTeams } : undefined}
             agentRooms={agentRooms}
             activeSection={navigationSection}
             countMap={countMap}
@@ -378,7 +395,7 @@ export function AgentTeamsDashboard() {
           />
 
           <MobileSidebar
-            conversationListRef={setMobileConversationList}
+            conversationListRefs={showConversationLists ? { chat: setMobileAssistants, 'my-teams': setMobileTeams } : undefined}
             agentRooms={agentRooms}
             open={mobileMenuOpen}
             activeSection={navigationSection}
@@ -395,6 +412,9 @@ export function AgentTeamsDashboard() {
 
           <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-background pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
             <DashboardHeader
+              collapsed={collapseWorkspaceHeader}
+              accountControlsTarget={accountControlsTarget}
+              onRevealSearch={collapseWorkspaceHeader ? revealWorkspaceHeader : undefined}
               pageLabel={activeLabel}
               groupLabel={activeMenu?.label}
               isConnected={isConnected}
@@ -419,9 +439,9 @@ export function AgentTeamsDashboard() {
             />
 
             <ConnectionBanner />
-            <p data-slot="page-description" className="workspace-content shrink-0 py-3 text-xs leading-5 text-muted-foreground">
+            {pageDescription && <p data-slot="page-description" className="workspace-content shrink-0 py-3 text-xs leading-5 text-muted-foreground">
               {pageDescription}
-            </p>
+            </p>}
 
             {/*
               Single tree for every section. The chat layout only differs in
@@ -442,7 +462,10 @@ export function AgentTeamsDashboard() {
                   <SectionErrorBoundary sectionName={activeLabel}>
                     <Suspense fallback={<SectionSkeleton />}>
                       <ChatSection key={activeSection} view={taskCollaboration ? 'all' : activeSection === 'my-teams' ? 'teams' : 'assistants'}
-                        desktopConversationList={desktopConversationList} mobileConversationList={mobileConversationList}
+                        desktopConversationLists={{ assistants: desktopAssistants, teams: desktopTeams }}
+                        mobileConversationLists={{ assistants: mobileAssistants, teams: mobileTeams }}
+                        workspaceHeaderToggle={workspaceHeaderToggle}
+                        accountControlsSlot={collapseWorkspaceHeader ? <div ref={setAccountControlsTarget} aria-label="账号与设置" role="group" className="hidden shrink-0 items-center gap-0.5 md:flex" /> : undefined}
                         onMobileConversationSelect={() => setMobileMenuOpen(false)} />
                     </Suspense>
                   </SectionErrorBoundary>

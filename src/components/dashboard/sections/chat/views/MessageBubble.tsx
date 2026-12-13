@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useImeGuard } from '../use-ime-guard';
 import { AccountAvatar } from '@/components/dashboard/account-avatar';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
@@ -20,11 +20,12 @@ import {
 } from '@/lib/chat-lifecycle-notice';
 import { StreamingCard } from '../streaming-card';
 import { ThinkingCard } from '../thinking-card';
+import { ThinkingStatus } from '../typing-indicator';
 import { A2uiMessage } from '../a2ui-message';
 import { RunEndingNote, type RunEndingPayload } from '../run-ending-note';
 import { WorkflowCard } from './workflow-card';
 import { ToolCallView, type ToolCallPayload } from './toolcalls';
-import { RunProcessDisclosure, isProcessBlock } from './run-process-disclosure';
+import { ProcessingLabel, RunProcessDisclosure, isProcessBlock } from './run-process-disclosure';
 import { normalizeToBlocks } from '@/lib/a2ui/normalize';
 import {
   heuristicToInterventionPayload,
@@ -33,6 +34,7 @@ import {
 import type { ParsedA2uiBlock, AttachmentPayload } from '@/lib/a2ui/parser';
 import { AttachmentCard } from '../attachment-card';
 import { FileRefChips } from './file-ref-chips';
+import { fileReferenceDisplayBody, parseFileRefs, FILE_REFS_CONTENT_KEY } from '@/lib/file-refs';
 import { recordToolCalls } from '@/lib/tool-call-counter';
 import { Check, CircleSlash, Copy, Link2, Loader2, PauseCircle, PlayCircle, ListChecks, Paperclip, AlertTriangle, CircleStop } from 'lucide-react';
 import type { WorkerSessionState } from '@/lib/worker-session-state';
@@ -68,7 +70,7 @@ interface MessageBubbleProps {
    * Opens the owning worker's read-only QwenPaw sessions (C / #1295).
    * Only worker senders get a clickable avatar; humans do not.
    */
-  onOpenWorkerChats?: (_workerName: string) => void;
+  onOpenAgentInfo?: (_workerName: string, _sender: string) => void;
   senderShort?: string;
   memberMap?: Record<string, string>;
   /** Latest m.read receipts of every user in the room (for ✓✓ read indicator). */
@@ -236,7 +238,7 @@ function senderPalette(sender: string) {
 // `WorkerSessionCornerDot` so message avatars and the member list use the
 // exact same dot (one source of truth — 9/19 member-list addition).
 
-function ActionIcon({ path, size = 12, label }: { path: string; size?: number; label: string }) {
+function ActionIcon({ path, size = 11, label }: { path: string; size?: number; label: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-label={label}>
       <path d={path} />
@@ -272,7 +274,7 @@ function ActionButton({
   return (
     <button
       onClick={onClick}
-      className={`group/action relative p-1 text-muted-foreground hover:text-foreground transition-colors ${tone ?? ''}`}
+      className={`group/action relative grid size-6 place-items-center text-muted-foreground hover:text-foreground transition-colors ${tone ?? ''}`}
       aria-label={title}
     >
       {iconNode ?? (icon ? <ActionIcon path={icon} label={title} /> : null)}
@@ -319,9 +321,9 @@ function MessageCopyAction({
       tone={state === 'failed' ? 'text-status-failed' : undefined}
       iconNode={
         state === 'copied' ? (
-          <Check className="w-3 h-3 text-status-done" aria-hidden="true" />
+          <Check className="size-[11px] text-status-done" aria-hidden="true" />
         ) : (
-          <Copy className="w-3 h-3" aria-hidden="true" />
+          <Copy className="size-[11px]" aria-hidden="true" />
         )
       }
       onClick={() => {
@@ -336,6 +338,9 @@ function MessageCopyAction({
     />
   );
 }
+
+export const DirectAssistantContext = createContext<string | undefined>(undefined);
+export const ImplicitRecipientContext = createContext<string | undefined>(undefined);
 
 export function MessageBubble({
   message,
@@ -352,7 +357,7 @@ export function MessageBubble({
   onCancel,
   onSendConfirmation,
   onOpenRoomFiles,
-  onOpenWorkerChats,
+  onOpenAgentInfo,
   senderShort,
   memberMap,
   readReceipts,
@@ -366,12 +371,17 @@ export function MessageBubble({
   const [editValue, setEditValue] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
   const [observedLiveTurn, setObservedLiveTurn] = useState<{ id: string; nativeStreaming: boolean }>();
+  const rowId = message.executionStartId ?? message.id;
   const liveTurn = !message.isMe && (message.turnState === 'pending' || message.turnState === 'running' || message.isStreaming);
-  if (liveTurn && (observedLiveTurn?.id !== message.id || (message.isStreaming && !observedLiveTurn.nativeStreaming))) {
-    setObservedLiveTurn({ id: message.id, nativeStreaming: Boolean(message.isStreaming) });
+  if (liveTurn && (observedLiveTurn?.id !== rowId || (message.isStreaming && !observedLiveTurn.nativeStreaming))) {
+    setObservedLiveTurn({ id: rowId, nativeStreaming: Boolean(message.isStreaming) });
   }
-  const animateAnswer = message.turnState === 'finalized' && observedLiveTurn?.id === message.id && !observedLiveTurn.nativeStreaming;
+  const animateAnswer = message.turnState === 'finalized' && observedLiveTurn?.id === rowId && !observedLiveTurn.nativeStreaming;
+  const smoothAnswer = message.hasAnswerPreview && observedLiveTurn?.id === rowId;
+  const awaitingOutput = message.id === message.executionStartId;
 
+  const directAssistantId = useContext(DirectAssistantContext);
+  const isDirectAssistant = !message.isMe && message.sender === directAssistantId;
   const showAvatar = !isContinuation && showSender;
 
   // Sender identity, resolved with priority: owning worker name → room member
@@ -402,7 +412,14 @@ export function MessageBubble({
       : null;
   }, [message.isMe, message.isStreaming, message.workerName, message.sender, message.content, memberMap, senderLabel]);
 
+  const mediaFilename = message.type === 'm.image' && typeof message.rawContent?.filename === 'string'
+    ? message.rawContent.filename : undefined;
   const parsedBlocks = useMemo<ParsedA2uiBlock[]>(() => {
+    if (mediaFilename && message.mediaUrl) {
+      const refs = message.fileRefs ?? parseFileRefs(message.rawContent?.[FILE_REFS_CONTENT_KEY]);
+      const text = fileReferenceDisplayBody(message.content, refs) || mediaFilename;
+      return [{ type: 'text', text }, ...(refs.length ? [{ type: 'file_refs', refs } as const] : [])];
+    }
     // Turn-coalesced messages carry blocks already normalized from their
     // constituent Matrix events (placeholder + process notices + answer).
     if (message.precomputedBlocks) return message.precomputedBlocks;
@@ -416,27 +433,56 @@ export function MessageBubble({
       isMine: message.isMe,
       runtime: message.runtime ?? null,
     });
-  }, [message.precomputedBlocks, message.content, message.formattedContent, message.rawContent, message.fileRefs, message.isStreaming, message.isMe, message.runtime]);
-  const firstTextIndex = parsedBlocks.findIndex(block => block.type === 'text' && block.text && !isProcessBlock(block));
+  }, [mediaFilename, message.mediaUrl, message.precomputedBlocks, message.content, message.formattedContent, message.rawContent, message.fileRefs, message.isStreaming, message.isMe, message.runtime]);
+  // A supplement acknowledgement can precede the answer. Keep the preview keyed
+  // to the actual answer as tools are inserted between those two text blocks.
+  const answerIndex = message.hasAnswerPreview
+    ? parsedBlocks.findLastIndex(block => block.type === 'text' && block.text === message.content)
+    : parsedBlocks.findIndex(block => block.type === 'text' && block.text && !block.isIntermediate);
+  const implicitRecipientId = useContext(ImplicitRecipientContext);
   const mentionedUserIds = (message.rawContent?.['m.mentions'] as { user_ids?: string[] } | undefined)?.user_ids;
+  const completedWithAnswer = message.turnState === 'finalized' && !message.isStreaming
+    && typeof message.content === 'string' && !!message.content.trim();
 
-  // Keep one process disclosure per turn, including steps separated by file cards.
-  // Business conclusions and attachments remain visible outside the disclosure.
   const processSegments = useMemo(() => {
     const runs = new Map<number, ParsedA2uiBlock[]>();
     const folded = new Set<number>();
-    if (message.isMe) return { runs, folded };
-    const process: ParsedA2uiBlock[] = [];
+    let historyEnd = completedWithAnswer ? parsedBlocks.length : 0;
+    if (message.isMe) return { runs, folded, historyEnd };
+    // Keep the latest narration and its following steps live. Adjacent text
+    // blocks can be chunks of the same narration.
+    if (liveTurn) {
+      parsedBlocks.forEach((block, index) => {
+        if (block.type === 'text' && block.text?.trim() && parsedBlocks[index - 1]?.type !== 'text') {
+          historyEnd = index;
+        }
+      });
+    }
+    let process: ParsedA2uiBlock[] | undefined;
     parsedBlocks.forEach((block, index) => {
-      if (isProcessBlock(block)) {
+      const historical = index < historyEnd;
+      if (index === historyEnd) process = undefined;
+      const intermediateText = historical && block.isIntermediate && block.type === 'text';
+      if (!isProcessBlock(block) && !intermediateText) {
+        if (!historical) process = undefined;
+      } else if (process) {
         folded.add(index);
         process.push(block);
+      } else {
+        process = [block];
+        runs.set(index, process);
       }
     });
-    const first = folded.values().next().value;
-    if (first !== undefined) runs.set(first, process);
-    return { runs, folded };
-  }, [parsedBlocks, message.isMe]);
+    return { runs, folded, historyEnd };
+  }, [parsedBlocks, completedWithAnswer, liveTurn, message.isMe]);
+  const [firstRun] = processSegments.runs.values();
+  const livePreview = !message.isMe && !awaitingOutput && message.hasAnswerPreview && message.turnState === 'running';
+  const latestPreviewRun = livePreview ? Array.from(processSegments.runs.values()).at(-1) : undefined;
+  const singleThought = message.turnState === 'finalized' && !message.isStreaming && processSegments.runs.size === 1
+    && firstRun?.length === 1 && firstRun[0].type === 'thinking' ? firstRun[0] : undefined;
+  const thoughtIcon = singleThought && (
+    <ThinkingCard content={singleThought.content ?? ''} title={message.runtime === 'codex' ? '推理摘要' : undefined} compact />
+  );
 
   // Feed the Worker card vitals strip: count this message's tool_call blocks
   // once it is final (delta-guarded per event id, so revisions don't double
@@ -495,7 +541,6 @@ export function MessageBubble({
     }
   }, [editValue, message, onEdit]);
 
-  // 文本保持贴合内容的阅读宽度，不加底色、边框或阴影。
   const isTextBubble = message.type === 'm.text' && !message.mediaUrl;
   const bubbleClasses = [
     'break-words text-sm leading-relaxed text-foreground',
@@ -515,6 +560,29 @@ export function MessageBubble({
   const visibleTurnTiming = !message.isMe && message.turnTiming
     && (message.turnTiming.endedAt !== undefined || message.turnState === 'pending' || message.turnState === 'running')
     ? message.turnTiming : undefined;
+  const statusBadges = (
+    <>
+      {message.isEdited && !isAgentMessage && (
+        <span
+          className="shrink-0 text-xs text-muted-foreground italic"
+          title={
+            message.revisionCount
+              ? `已编辑 ${message.revisionCount} 次`
+              : '已编辑（服务端未回报编辑次数）'
+          }
+        >
+          已编辑
+        </span>
+      )}
+      {message.status === 'sending' && (
+        <span className="shrink-0 text-xs text-muted-foreground italic">发送中...</span>
+      )}
+      {message.status === 'error' && (
+        <span className="shrink-0 text-xs text-status-failed italic">发送失败</span>
+      )}
+    </>
+  );
+  const showMessageMeta = !message.isMe && !isDirectAssistant && (showAvatar || visibleTurnTiming);
   if (activity) {
     return <div role="status" className="flex items-center gap-2 py-2 pl-11 text-xs text-muted-foreground"><Check className="size-3.5 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{message.isMe ? '你' : senderLabel} · {activity}</span><MessageTime timestamp={message.timestamp} />{message.status === 'sending' && <span>发送中…</span>}{message.status === 'error' && <Button size="sm" variant="ghost" className="h-6 text-xs text-destructive" onClick={() => onResend?.(message)}>发送失败，重试</Button>}</div>;
   }
@@ -522,91 +590,61 @@ export function MessageBubble({
   return (
     <div
       data-chat-message={message.isMe ? 'user' : 'agent'}
-      className={`group/message relative flex gap-3 py-0.5 ${!isContinuation ? 'mt-3' : ''} ${message.isMe ? 'flex-row-reverse' : ''}`}
+      className={`group/message relative flex gap-3 py-0.5 ${!isContinuation ? 'mt-1.5' : ''} ${message.isMe ? 'flex-row-reverse' : ''}`}
       onClick={() => {
         // Mobile: tap the message to toggle the action bar (desktop uses hover).
         if (window.matchMedia?.('(hover: none)').matches) setShowActions(v => !v);
       }}
     >
       {/* Avatar column: mirrors the bubble side (own messages on the right).
-          C (#1295): worker senders' avatars are clickable → read-only
-          QwenPaw sessions of that worker ("补头": the headless worker's
-          sessions, viewable from the room).
+          Agent avatars open the basic information dialog.
           AgentPresenceCard adds a separate control for Worker status. */}
-      <div data-chat-avatar className="w-[30px] shrink-0">
-        {showAvatar && (
-          <AgentPresenceCard
-            sender={message.sender}
-            workerName={message.workerName}
-            senderLabel={senderLabel}
-            senderStatus={senderStatus}
-          >
-            <button
-              type="button"
-              disabled={!message.workerName || !onOpenWorkerChats}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (message.workerName && onOpenWorkerChats) onOpenWorkerChats(message.workerName);
-              }}
-              title={message.workerName && onOpenWorkerChats ? `查看 ${senderLabel} 的会话` : undefined}
-              aria-label={message.workerName && onOpenWorkerChats ? `查看 ${senderLabel} 的会话` : undefined}
-              className={
-                message.workerName && onOpenWorkerChats
-                  ? 'relative h-[30px] w-[30px] cursor-pointer rounded-[9px] transition-opacity hover:opacity-80 focus:outline-none focus:ring-2 focus:ring-primary/50'
-                  : 'relative h-[30px] w-[30px]'
-              }
+      {!isDirectAssistant && (
+        <div data-chat-avatar className="w-[30px] shrink-0">
+          {showAvatar && (
+            <AgentPresenceCard
+              sender={message.sender}
+              workerName={message.workerName}
+              senderLabel={senderLabel}
+              senderStatus={senderStatus}
             >
-              <AccountAvatar kind={avatarWorker ? 'agent' : 'human'} name={avatarWorker || ownAccount || humanName || message.senderShort}
-                label={senderLabel} className="size-[30px] rounded-[9px]"
-                fallbackClassName={`rounded-[9px] text-xs font-semibold ${message.isMe ? 'bg-primary/15 text-primary' : senderPalette(message.sender).avatar}`} />
-              {senderStatus && !message.isMe && <WorkerSessionCornerDot state={senderStatus} />}
-            </button>
-          </AgentPresenceCard>
-        )}
-      </div>
-
-      <div className={`flex min-w-0 flex-1 flex-col ${message.isMe ? 'items-end' : 'items-start'}`} onMouseLeave={() => setIsHovered(false)}>
-        {(showAvatar || visibleTurnTiming) && (
-          <div data-chat-message-meta className={`mb-1 flex w-full min-w-0 items-baseline gap-2 ${message.isMe ? 'justify-end' : ''}`}>
-            <span className={`min-w-0 truncate text-sm font-semibold ${message.isMe ? 'text-primary' : senderColor}`} title={senderLabel}>
-              {senderLabel}
-            </span>
-            {message.isEdited && !isAgentMessage && (
-              <span
-                className="shrink-0 text-xs text-muted-foreground italic"
-                title={
-                  message.revisionCount
-                    ? `已编辑 ${message.revisionCount} 次`
-                    : '已编辑（服务端未回报编辑次数）'
+              <button
+                type="button"
+                disabled={!avatarWorker || !onOpenAgentInfo}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (avatarWorker && onOpenAgentInfo) onOpenAgentInfo(avatarWorker, message.sender);
+                }}
+                title={avatarWorker && onOpenAgentInfo ? `查看 ${senderLabel} 的基本信息` : undefined}
+                aria-label={avatarWorker && onOpenAgentInfo ? `查看 ${senderLabel} 的基本信息` : undefined}
+                className={
+                  avatarWorker && onOpenAgentInfo
+                    ? 'relative h-[30px] w-[30px] cursor-pointer rounded-[9px] transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
+                    : 'relative h-[30px] w-[30px]'
                 }
               >
-                已编辑
-              </span>
-            )}
-            {message.status === 'sending' && (
-              <span className="shrink-0 text-xs text-muted-foreground italic">发送中...</span>
-            )}
-            {message.status === 'error' && (
-              <span className="shrink-0 text-xs text-status-failed italic">发送失败</span>
-            )}
-            {/* Keep the timestamp and receipt next to the sender on either side. */}
+                <AccountAvatar kind={avatarWorker ? 'agent' : 'human'} name={avatarWorker || ownAccount || humanName || message.senderShort}
+                  label={senderLabel} className="size-[30px] rounded-[9px]"
+                  fallbackClassName={`rounded-[9px] text-xs font-semibold ${message.isMe ? 'bg-primary/15 text-primary' : senderPalette(message.sender).avatar}`} />
+                {senderStatus && !message.isMe && <WorkerSessionCornerDot state={senderStatus} />}
+              </button>
+            </AgentPresenceCard>
+          )}
+        </div>
+      )}
+
+      <div className={`flex min-w-0 flex-1 flex-col ${message.isMe ? 'items-end' : 'items-start'}`} onMouseLeave={() => setIsHovered(false)}>
+        {showMessageMeta && (
+          <div data-chat-message-meta className="mb-0.5 flex w-full min-w-0 items-baseline gap-2">
+            <span className={`min-w-0 truncate text-sm font-semibold ${senderColor}`} title={senderLabel}>
+              {senderLabel}
+            </span>
+            {statusBadges}
             <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
               <MessageTime timestamp={message.timestamp} />
               {visibleTurnTiming && <TurnElapsed {...visibleTurnTiming} />}
-              {message.isMe && message.status === 'sending' && (
-                <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" aria-label="发送中" />
-              )}
-              {message.isMe && message.status === 'error' && (
-                <span className="text-red-500 font-medium" title="发送失败">!</span>
-              )}
-              {message.isMe && !message.status && (
-                isReadByOthers ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-500" aria-label="已读" />
-                ) : (
-                  <Check className="w-3.5 h-3.5 text-muted-foreground" aria-label="已发送" />
-                )
-              )}
             </span>
+            {!replyQuote && thoughtIcon}
           </div>
         )}
 
@@ -628,7 +666,7 @@ export function MessageBubble({
                 onCompositionStart={ime.onCompositionStart}
                 onCompositionEnd={ime.onCompositionEnd}
                 rows={2}
-                className="w-full min-w-[280px] resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                className="w-full min-w-[280px] resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               />
               {editError && (
                 <span className="text-xs text-red-500">{editError}</span>
@@ -643,17 +681,22 @@ export function MessageBubble({
               </div>
             </div>
           ) : (
-            <div className={`flex w-full min-w-0 flex-col gap-1.5 ${message.isMe ? 'items-end' : 'items-start'}`}>
-              {replyQuote}
+            <div className={`flex w-full min-w-0 flex-col gap-1 ${message.isMe ? 'items-end' : 'items-start'}`}>
+              {replyQuote && thoughtIcon ? <div className="flex max-w-full min-w-0 items-center gap-1">{replyQuote}{thoughtIcon}</div> : replyQuote}
+              {awaitingOutput && <div data-chat-thinking role="status"><ThinkingStatus /></div>}
               {parsedBlocks.map((block, idx) => {
                 const processRun = processSegments.runs.get(idx);
                 if (processRun) {
+                  if (singleThought && processRun[0] === singleThought) return null;
+                  const historical = idx < processSegments.historyEnd;
                   return (
                     <div key={idx} className="w-full">
                       <RunProcessDisclosure
                         blocks={processRun}
                         isStreaming={!!message.isStreaming}
-                        active={message.turnState ? message.turnState === 'pending' || message.turnState === 'running' : undefined}
+                        active={livePreview ? processRun === latestPreviewRun : historical ? false : message.turnState
+                          ? (message.turnState === 'pending' || message.turnState === 'running') && idx + processRun.length === parsedBlocks.length
+                          : undefined}
                         runtime={message.runtime ?? null}
                         eventId={message.eventId}
                         revisionCount={message.revisionCount}
@@ -780,7 +823,7 @@ export function MessageBubble({
                   // 整条消息判定后同一张卡在多个块上重复出现。block.text
                   // 可能是 formatted_body 的 HTML 片段，解析器内部会先剥标签。
                   const heuristic =
-                    !message.isMe && !message.isStreaming
+                    !mediaFilename && !message.isMe && !message.isStreaming && !block.isIntermediate
                       ? parseInterventionHeuristic(block.text)
                       : null;
                   if (heuristic && onSendConfirmation) {
@@ -821,52 +864,64 @@ export function MessageBubble({
                     );
                   }
                   return (
-                    <div key={idx} data-chat-bubble className={bubbleClasses}>
+                    <div key={idx === answerIndex ? 'answer' : idx} data-chat-bubble data-chat-text={isTextBubble || undefined} className={bubbleClasses}>
                       <ProgressiveMarkdownMessage
                         content={block.text}
-                        animate={Boolean(animateAnswer && idx === firstTextIndex)}
-                        mentionedUserIds={idx === firstTextIndex ? mentionedUserIds : undefined}
-                        formattedContent={message.formattedContent ? block.text : undefined}
+                        animate={Boolean((animateAnswer || smoothAnswer) && idx === answerIndex)}
+                        live={smoothAnswer}
+                        mentionedUserIds={idx === answerIndex
+                          ? message.isMe && implicitRecipientId ? mentionedUserIds?.filter(id => id !== implicitRecipientId) : mentionedUserIds
+                          : undefined}
+                        formattedContent={mediaFilename ? message.formattedContent : message.formattedContent ? block.text : undefined}
                         msgType={message.type}
                         mediaUrl={message.mediaUrl}
+                        mediaFilename={mediaFilename}
+                        outgoingImage={message.isMe && message.type === 'm.image'}
+                        saveImage={!message.status}
                         mediaInfo={message.mediaInfo}
                         memberMap={memberMap}
-                        isStreaming={message.isStreaming}
+                        isStreaming={message.isStreaming && !message.hasAnswerPreview}
                       />
                     </div>
                   );
                 }
                 return null;
               })}
+              {livePreview && !latestPreviewRun && (
+                <div role="status" className="mt-1 flex w-full max-w-2xl items-center gap-2 rounded-md bg-muted/55 px-3 py-1.5 text-xs">
+                  <ProcessingLabel />
+                </div>
+              )}
               {message.turnState === 'stopped' && <TurnStateNote state="stopped" hasBlocks={parsedBlocks.length > 0} />}
             </div>
           )}
 
-          {message.turnState !== 'stopped' && <TurnStateNote state={message.turnState} hasBlocks={parsedBlocks.length > 0} />}
+          {!awaitingOutput && message.turnState !== 'stopped' && <TurnStateNote state={message.turnState} hasBlocks={parsedBlocks.length > 0} />}
         </div>
 
-        {/* Continuations keep metadata below the content, including on touch screens. */}
-        {!showAvatar && (
-          <div data-chat-message-footer className="mt-1 flex items-center gap-1 text-xs">
-            <MessageTime timestamp={message.timestamp} />
-            {/* element-web style delivery ticks for my own messages */}
-            {message.isMe && message.status === 'sending' && (
-              <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" aria-label="发送中" />
-            )}
-            {message.isMe && message.status === 'error' && (
-              <span className="text-red-500 font-medium" title="发送失败">!</span>
-            )}
-            {message.isMe && !message.status && (
-              isReadByOthers ? (
-                <Check className="w-3.5 h-3.5 text-emerald-500" aria-label="已读" />
-              ) : (
-                <Check className="w-3.5 h-3.5 text-muted-foreground" aria-label="已发送" />
-              )
-            )}
-          </div>
-        )}
-
-        <div className="mt-1 flex max-w-full items-center gap-2 empty:hidden">
+        <div data-chat-message-footer={!showMessageMeta || undefined} className="mt-1 flex max-w-full flex-wrap items-center gap-2 empty:hidden">
+          {!showMessageMeta && (
+            <div className="flex items-center gap-1 text-xs">
+              {statusBadges}
+              <MessageTime timestamp={message.timestamp} />
+              {visibleTurnTiming && <TurnElapsed {...visibleTurnTiming} />}
+              {!replyQuote && thoughtIcon}
+              {/* element-web style delivery ticks for my own messages */}
+              {message.isMe && message.status === 'sending' && (
+                <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" aria-label="发送中" />
+              )}
+              {message.isMe && message.status === 'error' && (
+                <span className="text-red-500 font-medium" title="发送失败">!</span>
+              )}
+              {message.isMe && !message.status && (
+                isReadByOthers ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-500" aria-label="已读" />
+                ) : (
+                  <Check className="w-3.5 h-3.5 text-muted-foreground" aria-label="已发送" />
+                )
+              )}
+            </div>
+          )}
           {(message.replyCount ?? 0) > 0 && onOpenThread && (
             <button
               type="button"
@@ -875,10 +930,11 @@ export function MessageBubble({
                 onOpenThread(message);
               }}
               className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border/60 bg-card px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:text-primary"
-              title="查看话题"
+              aria-label={`${message.replyCount} 条回复`}
+              title={`查看 ${message.replyCount} 条回复`}
             >
-              <span>↩</span>
-              {message.replyCount} 条回复
+              <span aria-hidden="true">↩</span>
+              <span>{message.replyCount}</span>
             </button>
           )}
           {message.isMe && !!message.rawContent?.[READ_AUDIENCE_KEY] && !message.status && <MessageReadStatus message={message} />}
@@ -887,7 +943,7 @@ export function MessageBubble({
           <div
             role="group"
             aria-label="消息操作"
-            className={`mt-1 flex min-h-7 items-center gap-1 text-muted-foreground ${actionsVisible ? '' : 'pointer-events-none opacity-0 focus-within:pointer-events-auto focus-within:opacity-100'} ${message.isMe ? 'self-end' : 'self-start'}`}
+            className={`flex items-center text-muted-foreground empty:hidden ${actionsVisible ? '' : 'pointer-events-none opacity-0 focus-within:pointer-events-auto focus-within:opacity-100'} ${message.isMe ? 'self-end' : 'self-start'}`}
             onMouseEnter={() => setIsHovered(true)}
             onClick={(e) => e.stopPropagation()}
           >

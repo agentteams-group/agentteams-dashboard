@@ -1,6 +1,16 @@
 .workspace {
   isolation: isolate;
   --workspace-gutter: clamp(12px, 1.55vw, 24px);
+  --workspace-divider: var(--border);
+}
+
+:global(.dark) .workspace,
+:global(.high-contrast) .workspace {
+  --workspace-divider: color-mix(in srgb, var(--foreground) 10%, var(--background));
+}
+
+:global(.high-contrast) .workspace :global(.workspace-header) {
+  --workspace-control-border: #858585;
 }
 
 .workspace :global(.workspace-header),
@@ -25,6 +35,12 @@
   color: #22252a;
 }
 
+:global(.dark) .workspace :global([data-nav-section][aria-current='page']),
+:global(.high-contrast) .workspace :global([data-nav-section][aria-current='page']) {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
 .workspace :global([data-nav-section][aria-current='page'])::before {
   content: '';
   position: absolute;
@@ -40,7 +56,7 @@
 .workspace :global(input:not([type='checkbox']):not([type='radio']):not([type='range'])),
 .workspace :global(textarea),
 .workspace :global([data-slot='select-trigger']) {
-  border-color: var(--border);
+  border-color: var(--workspace-control-border, var(--border));
   box-shadow: none;
 }
 
@@ -48,17 +64,17 @@
   .workspace :global(input:not([type='checkbox']):not([type='radio']):not([type='range']):hover),
   .workspace :global(textarea:not([data-chat-composer-frame] textarea):hover),
   .workspace :global([data-slot='select-trigger']:hover) {
-    border-color: #d9ded8;
+    border-color: var(--workspace-control-border, #d9ded8);
     box-shadow: 0 0 5px 2px rgb(60 60 60 / 8%);
   }
 }
 
-.workspace :global(input:focus-visible),
-.workspace :global(textarea:not([data-chat-composer-frame] textarea):focus-visible),
-.workspace :global([data-slot='select-trigger']:focus-visible) {
+:global(:where(html:not([data-pointer-focus]))) .workspace :global(input:focus-visible),
+:global(:where(html:not([data-pointer-focus]))) .workspace :global(textarea:not([data-chat-composer-frame] textarea):focus-visible),
+:global(:where(html:not([data-pointer-focus]))) .workspace :global([data-slot='select-trigger']:focus-visible) {
   outline: 1px solid color-mix(in srgb, var(--ring) 65%, transparent);
   outline-offset: -1px;
-  border-color: var(--border);
+  border-color: var(--workspace-control-border, var(--border));
   box-shadow: 0 0 5px 2px rgb(60 60 60 / 8%);
 }
 
@@ -75,8 +91,8 @@
   flex-basis: 310px;
 }
 
-.workspace :global(.workspace-search[data-open='true'] input) {
-  border-color: color-mix(in srgb, var(--foreground) 20%, var(--border));
+:global(:where(html:not([data-pointer-focus]))) .workspace :global(.workspace-search[data-open='true'] input) {
+  border-color: color-mix(in srgb, var(--foreground) 20%, var(--workspace-control-border, var(--border)));
   box-shadow: 0 2px 10px rgb(0 0 0 / 10%);
 }
 

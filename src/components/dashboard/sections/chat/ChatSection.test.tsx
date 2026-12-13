@@ -130,10 +130,11 @@ function ChatWithNavigation({ view, onMobileConversationSelect }: {
   onMobileConversationSelect?: () => void;
 }) {
   const [assistantList, setAssistantList] = useState<HTMLDivElement | null>(null);
+  const targets = { assistants: view === 'assistants' ? assistantList : null, teams: view === 'teams' ? assistantList : null };
   return <>
     {view !== 'all' && <nav aria-label="左侧导航"><div ref={setAssistantList} /></nav>}
-    <ChatSection view={view} desktopConversationList={onMobileConversationSelect ? undefined : assistantList}
-      mobileConversationList={onMobileConversationSelect ? assistantList : undefined} onMobileConversationSelect={onMobileConversationSelect} />
+    <ChatSection view={view} desktopConversationLists={onMobileConversationSelect ? undefined : targets}
+      mobileConversationLists={onMobileConversationSelect ? targets : undefined} onMobileConversationSelect={onMobileConversationSelect} />
   </>;
 }
 
@@ -277,9 +278,13 @@ describe('role-based assistant landing', () => {
 
   it('opens the platform assistant for an admin', () => {
     hooksMock.useManagers.mockReturnValue({ data: [{ name: 'default', roomID: '!ops:test', matrixUserID: '@manager:test' }], isLoading: false });
-    renderWithQueryClient();
+    renderWithQueryClient('assistants');
     expect(screen.getByTestId('chat-panel-stub')).toHaveTextContent('!ops:test');
     expect(useRoomMetaStore.getState().activeRoomId).toBe('!ops:test');
+    fireEvent.click(within(screen.getByTestId('chat-panel-stub')).getByRole('button', { name: '部署开发小队' }));
+    const dialog = screen.getByRole('dialog', { name: '部署开发小队' });
+    expect(within(dialog).getByLabelText('负责仓库')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: '一键部署' })).toBeDisabled();
   });
 
   it('does not show a team chat merely because a global admin can list its resource', () => {
@@ -427,6 +432,7 @@ describe('separate assistants and my teams with mixed roles', () => {
     expect(screen.queryByTestId('sidebar-stub')).not.toBeInTheDocument();
     fireEvent.click(choices.getByRole('button', { name: 'Team B助手' }));
     await waitFor(() => expect(screen.getByTestId('chat-panel-stub')).toHaveTextContent('!dm-b:test'));
+    expect(screen.queryByRole('button', { name: '部署开发小队' })).not.toBeInTheDocument();
     expect(choices.getByRole('button', { name: 'Team B助手' })).toHaveAttribute('aria-pressed', 'true');
     expect(localStorage.getItem(`${conversationStorageKey('https://test', sessionMock.userId)}:assistants`)).toBe('!dm-b:test');
   });

@@ -2,7 +2,11 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render as renderUI, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
+import { ProgressiveMarkdownMessage } from './progressive-markdown-message';
 import { MarkdownMessage } from './markdown-message';
+import { AttachmentTeamsContext } from './save-to-human-files';
+import { useMatrixStore } from '@/lib/matrix-store';
+import type { TeamResponse } from '@/lib/agentteams-api';
 
 function render(ui: Parameters<typeof renderUI>[0]) {
   const client = new QueryClient();
@@ -107,6 +111,43 @@ describe('MarkdownMessage', () => {
 
     expect([...container.querySelectorAll('code')].map(node => node.textContent))
       .toEqual(['shared/tasks/demo/result.txt', '95']);
+  });
+
+  it('keeps a fully revealed preview visible between edits and animates only the appended text', () => {
+    vi.useFakeTimers();
+    const first = '甲'.repeat(50);
+    const next = first + '乙'.repeat(286);
+    const preview = (content: string, isStreaming = true) => (
+      <ProgressiveMarkdownMessage content={content} animate live isStreaming={isStreaming} />
+    );
+    const { container, rerender } = render(preview(first));
+    const tick = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+    tick(32);
+    expect(container.textContent).toBe('甲'.repeat(4));
+    tick(468);
+    expect(container.textContent).toBe(first);
+    tick(1500);
+    expect(container.textContent).toBe(first);
+    rerender(preview(next));
+    expect(container.textContent).toBe(first);
+    tick(32);
+    expect(container.textContent).toBe(first + '乙'.repeat(7));
+    tick(1468);
+    expect(container.textContent).toBe(next);
+    rerender(preview(next, false));
+    expect(container.textContent).toBe(next);
+  });
+
+  it('keeps rendered Markdown visible when the next edit starts', () => {
+    vi.useFakeTimers();
+    const preview = (content: string) => <ProgressiveMarkdownMessage content={content} animate live isStreaming />;
+    const { container, rerender } = render(preview('**结果**'));
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(container.querySelector('strong')).toHaveTextContent('结果');
+    rerender(preview('**结果**已确认'));
+    expect(container.querySelector('strong')).toHaveTextContent('结果');
+    act(() => { vi.advanceTimersByTime(32); });
+    expect(container.textContent).toBe('结果已');
   });
 
   it('streaming + plain text uses the lightweight pre path with a cursor', () => {
@@ -274,6 +315,57 @@ describe('MarkdownMessage', () => {
     // A forced-download link is offered next to the caption.
     const links = Array.from(container.querySelectorAll('a'));
     expect(links.some((a) => a.getAttribute('href')?.endsWith('download=true'))).toBe(true);
+  });
+
+  it('renders the complete caption below the image and keeps the original filename', () => {
+    const { getByRole, getByText } = render(
+      <MarkdownMessage content={'检查标红按钮。\n\n第二行说明。'} msgType="m.image"
+        mediaUrl="mxc://example.org/abc123" mediaFilename="screenshot.png" homeserver="https://hs.example.org" />
+    );
+    const image = getByRole('img', { name: 'screenshot.png' });
+    const caption = getByText('第二行说明。');
+    expect(image.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(caption).toBeVisible();
+    expect(getByText('screenshot.png')).toBeVisible();
+  });
+
+  it.each(['检查右上角的按钮', '截图.png'])('keeps my photo compact and its caption separate from image controls (%s)', (content) => {
+    const previous = useMatrixStore.getState().userId;
+    useMatrixStore.setState({ userId: '@alice:test' });
+    try {
+      render(<AttachmentTeamsContext.Provider value={{ teams: [{ name: 'dev-team' } as TeamResponse] }}>
+        <MarkdownMessage content={content} msgType="m.image" outgoingImage mediaFilename="截图.png"
+          mediaUrl="mxc://example.org/abc123" homeserver="https://hs.example.org" saveImage />
+      </AttachmentTeamsContext.Provider>);
+      const image = screen.getByRole('img', { name: '截图.png' });
+      expect(image).toHaveClass('max-h-22');
+      expect(screen.queryByText('截图.png')).toBeNull();
+      if (content !== '截图.png') expect(screen.getByText(content).closest('[data-chat-text]')).toBeVisible();
+      expect(screen.getByRole('link', { name: '下载图片' })).toHaveAttribute('href', expect.stringContaining('download=true'));
+      expect(screen.getByRole('button', { name: '保存到我的文件' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '保存到团队文件区' })).toBeInTheDocument();
+      fireEvent.click(image);
+      expect(screen.getByRole('dialog', { name: '图片预览 截图.png' })).toBeVisible();
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      useMatrixStore.setState({ userId: previous });
+    }
+  });
+
+  it('offers personal and team file actions for an existing chat image', () => {
+    const previous = useMatrixStore.getState().userId;
+    useMatrixStore.setState({ userId: '@alice:test' });
+    try {
+      render(<AttachmentTeamsContext.Provider value={{ teams: [{ name: 'dev-team' } as TeamResponse] }}>
+        <MarkdownMessage content="截图.png" msgType="m.image" mediaUrl="mxc://example.org/abc123"
+          homeserver="https://hs.example.org" saveImage />
+      </AttachmentTeamsContext.Provider>);
+      expect(screen.getByRole('button', { name: '保存到我的文件' })).toBeVisible();
+      expect(screen.getByRole('button', { name: '保存到团队文件区' })).toBeVisible();
+    } finally {
+      useMatrixStore.setState({ userId: previous });
+    }
   });
 
   it('opens the full-screen viewer when the thumbnail is clicked', async () => {

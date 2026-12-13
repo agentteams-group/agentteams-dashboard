@@ -5,7 +5,7 @@ import {
   useMatrixSendMessage,
   type DisplayMessage,
 } from '@/hooks/use-matrix';
-import { MatrixRequestError, getRateLimitRetryDelay } from '@/lib/matrix-api';
+import { MatrixRequestError, getRateLimitRetryDelay, type MatrixImage } from '@/lib/matrix-api';
 import { FILE_REFS_CONTENT_KEY, type FileRef } from '@/lib/file-refs';
 import { buildAnswerContent, type ConfirmationAnswerField } from '../confirmation-reply';
 import { type LocalOutboundMessage, type ChatSystemNotice } from '../structures/MessageList';
@@ -17,11 +17,13 @@ import { escapeHtml } from '@/lib/utils';
 import { getReplyRecipient } from '../room-replies';
 
 export interface OutboundMessageParams {
+  image?: MatrixImage;
   control?: ChatExecutionControl;
   content: string;
   options?: { html?: boolean };
   mentions?: MentionEntry[];
   replyTo?: DisplayMessage | null;
+  implicitRecipientId?: string;
   clientId?: string;
   msgtype?: string;
   fileRefs?: FileRef[];
@@ -82,7 +84,7 @@ export function useOutboundMessages({
     // 所以未登录 / 没有房间时也必须是明确的 false，而不是 undefined。
     if (!roomId || !isLoggedIn || !userId) return Promise.resolve(false);
     const {
-      content, options, mentions, replyTo, clientId, fileRefs, referenceEventId, answer, control,
+      content, options, mentions, replyTo, implicitRecipientId, clientId, fileRefs, referenceEventId, answer, control, image,
     } = params;
 
     const request = buildOutboundRequest(roomId, params);
@@ -100,10 +102,12 @@ export function useOutboundMessages({
         formattedContent: formattedBody ?? (options?.html ? content : undefined),
         mentions,
         replyTo,
+        implicitRecipientId,
         fileRefs,
         control,
         answer,
         referenceEventId,
+        image,
         timestamp: Date.now(),
         status: 'sending' as const,
       }]);
@@ -121,7 +125,7 @@ export function useOutboundMessages({
         },
         onError: (err) => {
           patchLocal(cid, { status: 'error', error: err.message });
-          pushSystemNotice(buildSystemNoticeFromError(err, { content, mentions, replyTo, referenceEventId, answer, control }, ++noticeCounterRef.current));
+          pushSystemNotice(buildSystemNoticeFromError(err, { content, mentions, replyTo, implicitRecipientId, referenceEventId, answer, control, image, fileRefs }, ++noticeCounterRef.current));
           // 失败不 reject：调用方都是 fire-and-forget，reject 会变成未处理的
           // Promise rejection；用 false 让干预卡能显示「未写入房间」并允许重试。
           resolve(false);
@@ -139,7 +143,7 @@ export function useOutboundMessages({
     const payload = notice.retryPayload;
     setSystemNotices(prev => prev.filter(n => n.id !== notice.id));
     if (payload && roomId && isLoggedIn && userId) {
-      sendOutbound({ content: payload.content, mentions: payload.mentions, replyTo: payload.replyTo, referenceEventId: payload.referenceEventId, answer: payload.answer, control: payload.control });
+      sendOutbound(payload);
     }
   }, [sendOutbound, roomId, isLoggedIn, userId]);
 
@@ -163,10 +167,13 @@ function mentionLink(userId: string, displayName: string) {
 
 /** Capture the same body, references and reply target for immediate and queued sends. */
 export function buildOutboundRequest(roomId: string, params: OutboundMessageParams): QueuedMessageRequest {
-  const { content, options, mentions, replyTo, msgtype, fileRefs, referenceEventId, answer, control } = params;
+  const { content, options, mentions, replyTo, implicitRecipientId, msgtype, fileRefs, referenceEventId, answer, control, image } = params;
   const activeMentions = (mentions ?? []).filter(mention => content.includes(mention.placeholder));
   const userIds = new Set(activeMentions.map(mention => mention.userId));
-  const recipient = getReplyRecipient(replyTo);
+  // The Leader can be projected as a group member by older transports.
+  // Route the event without adding a mention to the visible body.
+  if (implicitRecipientId) userIds.add(implicitRecipientId);
+  const recipient = implicitRecipientId ? null : getReplyRecipient(replyTo);
   let body = content;
   let formattedBody = options?.html ? content : undefined;
   if (activeMentions.length) {
@@ -185,6 +192,7 @@ export function buildOutboundRequest(roomId: string, params: OutboundMessagePara
     extra: {
       ...(userIds.size ? { 'm.mentions': { user_ids: [...userIds] } } : {}),
       ...(msgtype ? { msgtype } : {}),
+      ...(image ? { ...image, msgtype: 'm.image' } : {}),
       ...(fileRefs?.length ? { [FILE_REFS_CONTENT_KEY]: { refs: fileRefs } } : {}),
       ...buildAnswerContent(answer),
       ...(control ? ('targets' in control ? { [GROUP_CONTROL_EVENT]: control } : { [CONTROL_KEY]: control }) : {}),
@@ -196,7 +204,7 @@ export function buildOutboundRequest(roomId: string, params: OutboundMessagePara
 
 function buildSystemNoticeFromError(
   err: unknown,
-  payload: { content: string; mentions?: MentionEntry[]; replyTo?: DisplayMessage | null; referenceEventId?: string; answer?: ConfirmationAnswerField; control?: ChatExecutionControl },
+  payload: NonNullable<ChatSystemNotice['retryPayload']>,
   id: number
 ): ChatSystemNotice {
   const retryAfterMs = getRateLimitRetryDelay(err);

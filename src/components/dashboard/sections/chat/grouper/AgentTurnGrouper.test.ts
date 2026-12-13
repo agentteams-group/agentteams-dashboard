@@ -29,6 +29,24 @@ function notice(id: string, content: string, timestamp: number, threadId?: strin
 }
 
 describe('coalesceWorkerTurns', () => {
+  it('folds approval submission and receipt into the matching card, retaining jump targets', () => {
+    const scope = { version: 1, runtime: 'codex', context_id: 'thread:turn', request_id: '1' };
+    const card = workerMessage({ id: '$card', timestamp: 1, content: 'Request',
+      rawContent: { 'org.agentteams.approval': { ...scope, status: 'pending', tool_name: 'mcp' } } });
+    const answer = workerMessage({ id: '$submit', timestamp: 2, content: '批准请求 1', isMe: true, sender: '@me:test',
+      rawContent: { 'com.agentteams.answer': { kind: 'tool_approval', confirmation_id: '1', context_id: scope.context_id, agent_id: card.sender, answer: 'approved' } } });
+    const receipt = workerMessage({ id: '$receipt', timestamp: 4, content: 'Accepted',
+      rawContent: { 'org.agentteams.approval': { ...scope, status: 'approved' } } });
+    const other = { ...receipt, sender: '@other:test', id: '$other', eventId: '$other' };
+    const question = { ...answer, id: '$question', rawContent: { 'com.agentteams.answer': { kind: 'ask_user', answer: 'approved', confirmation_id: '1' } } };
+    const result = coalesceWorkerTurns([card, answer, question, other, receipt]);
+    expect(result.map(m => m.id)).toEqual(['$card', '$question', '$other']);
+    expect(result[0].sourceEventIds).toEqual(expect.arrayContaining(['$submit', '$receipt']));
+    expect(card.sourceEventIds).toBeUndefined();
+    expect(coalesceWorkerTurns([answer, receipt])).toEqual([answer, receipt]);
+    expect(coalesceWorkerTurns([card, { ...answer, status: 'error' }])).toHaveLength(2);
+  });
+
   it('leaves workflow notifications outside the ordinary answer', () => {
     const result = coalesceWorkerTurns([
       workerMessage({ id: 'answer', content: '项目已启动', timestamp: 1 }),

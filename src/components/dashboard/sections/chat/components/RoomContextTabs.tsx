@@ -13,19 +13,20 @@ const tabs = [
   { id: 'thread', icon: MessagesSquare },
 ] as const;
 
-export function RoomContextTabs({ activeTab, onTabChange, showMembers = true, showTasks = true, vertical = false, memberCount = 0, threadCount = 0, taskCount, children }: {
+export function RoomContextTabs({ activeTab, onTabChange, showMembers = true, showTasks = true, vertical = false, inline = false, memberCount = 0, threadCount = 0, taskCount, children }: {
   activeTab: RoomContextTab | null;
   onTabChange: (_tab: RoomContextTab | null) => void;
   showMembers?: boolean;
   showTasks?: boolean;
   vertical?: boolean;
+  inline?: boolean;
   memberCount?: number;
   threadCount?: number;
   taskCount?: number;
   children?: ReactNode;
 }) {
   const entries = tabs.filter(tab => (showMembers || tab.id !== 'members') && (showTasks || tab.id !== 'tasks'));
-  return <nav aria-label="会话资料" className={vertical ? 'flex w-full flex-col items-center gap-2 py-2' : 'flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border px-2 py-1.5 custom-scrollbar'}>
+  return <nav aria-label="会话资料" className={vertical ? 'flex w-full flex-col items-center gap-2 py-2' : `flex items-center gap-0.5 overflow-x-auto custom-scrollbar ${inline ? 'min-w-0' : 'shrink-0 border-b border-border px-2 py-1.5'}`}>
     {entries.map(tab => {
       const Icon = tab.icon;
       const label = roomContextLabels[tab.id];

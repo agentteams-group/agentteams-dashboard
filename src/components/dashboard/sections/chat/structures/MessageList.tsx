@@ -1,6 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, forwardRef, useImperativeHandle } from 'react';
+import type { MatrixImage } from '@/lib/matrix-api';
+
+import { useCallback, useEffect, useMemo, useRef, useState, forwardRef, useImperativeHandle, type ReactNode } from 'react';
 import { TimelinePanel, buildTimelineItems } from './TimelinePanel';
 import type { ScrollPanelHandle } from './ScrollPanel';
 import { buildGroupedMessages, type GroupedMessage } from '../grouper/MainGrouper';
@@ -30,7 +32,7 @@ export interface ChatSystemNotice {
   /** Rate limits: when an auto-retry is scheduled to fire. */
   retryAfterMs?: number;
   autoRetry: boolean;
-  retryPayload?: { content: string; mentions?: MentionEntry[]; replyTo?: DisplayMessage | null; referenceEventId?: string; answer?: ConfirmationAnswerField; control?: ChatExecutionControl };
+  retryPayload?: { content: string; mentions?: MentionEntry[]; replyTo?: DisplayMessage | null; implicitRecipientId?: string; referenceEventId?: string; answer?: ConfirmationAnswerField; control?: ChatExecutionControl; image?: MatrixImage; fileRefs?: FileRef[] };
 }
 
 function SystemNoticeItem({
@@ -115,6 +117,7 @@ function SystemNoticeItem({
  * grouping of the server-backed messages.
  */
 export interface LocalOutboundMessage {
+  image?: MatrixImage;
   control?: ChatExecutionControl;
   answer?: ConfirmationAnswerField;
   referenceEventId?: string;
@@ -130,6 +133,7 @@ export interface LocalOutboundMessage {
   mentions?: import('../chat-composer').MentionEntry[];
   /** Retained so a failed reply can be replayed with its m.in_reply_to target. */
   replyTo?: DisplayMessage | null;
+  implicitRecipientId?: string;
   /** Workspace file references attached to this message (#87). */
   fileRefs?: FileRef[];
 }
@@ -142,11 +146,13 @@ export function toLocalDisplayMessage(local: LocalOutboundMessage): DisplayMessa
     content: local.content,
     formattedContent: local.formattedContent,
     timestamp: local.timestamp,
-    type: 'm.text',
+    type: local.image ? 'm.image' : 'm.text',
+    mediaUrl: local.image?.url,
+    mediaInfo: local.image?.info,
     isMe: true,
     status: local.status,
     fileRefs: local.fileRefs,
-    rawContent: buildAnswerContent(local.answer),
+    rawContent: { ...buildAnswerContent(local.answer), ...(local.image ? { filename: local.image.filename } : {}) },
   };
 }
 
@@ -157,10 +163,12 @@ interface MessageListProps {
   messages: DisplayMessage[];
   /** Locally tracked outbound messages (sending/failed) shown above the composer. */
   localMessages?: LocalOutboundMessage[];
+  pendingReply?: ReactNode;
   /** Id of the last read message; a read marker line is rendered after it. */
   readEventId?: string | null;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
+  isFetchNextPageError?: boolean;
   onLoadMore: () => void;
   loading: boolean;
   className?: string;
@@ -192,8 +200,8 @@ interface MessageListProps {
    * have entries; humans / unknown senders render no dot.
    */
   senderStatusMap?: Record<string, WorkerSessionState>;
-  /** Opens a worker's read-only QwenPaw sessions (worker avatar click, C). */
-  onOpenWorkerChats?: (_workerName: string) => void;
+  /** Opens the named Agent's basic information from its avatar. */
+  onOpenAgentInfo?: (_workerName: string, _sender: string) => void;
 }
 
 /**
@@ -214,9 +222,11 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
     roomId,
     onRevealReply,
     localMessages = [],
+    pendingReply,
     readEventId,
     hasNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
     onLoadMore,
     loading,
     className,
@@ -239,7 +249,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
     readReceipts,
     currentUserId,
     senderStatusMap,
-    onOpenWorkerChats,
+    onOpenAgentInfo,
   },
   ref
 ) {
@@ -267,21 +277,22 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
 
   const itemContent = useCallback((_index: number, gm: GroupedMessage) => {
     if (!gm) return null;
-    const replyToId = gm.message.replyToEventId;
+    const replyToId = gm.replyQuoteId;
     const replyTarget = replyToId ? messagesByEventId.get(replyToId) : undefined;
+    const awaitingOutput = gm.message.id === gm.message.executionStartId;
     const focused = Boolean(focusedMentionId && (gm.message.id === focusedMentionId || gm.message.eventId === focusedMentionId || gm.message.sourceEventIds?.includes(focusedMentionId)));
     return (
-      <div key={gm.message.id} className={focused ? 'rounded-lg border border-blue-500/30 bg-blue-500/5 px-2' : undefined}>
+      <div key={gm.message.executionStartId ?? gm.message.id} className={focused ? 'rounded-lg border border-blue-500/30 bg-blue-500/5 px-2' : undefined}>
         <EventTile
         _message={gm.message}
         showSender={gm.showSender}
         isContinuation={gm.isContinuation}
-        replyQuote={replyToId && <ReplyQuote roomId={roomId} eventId={replyToId} target={replyTarget} memberMap={memberMap}
+        replyQuote={replyToId && <ReplyQuote roomId={roomId} eventId={replyToId} target={replyTarget} memberMap={memberMap} replyingUserId={gm.message.sender}
           onJump={replyTarget && onRevealReply ? () => onRevealReply(replyTarget.eventId || replyTarget.id) : undefined} />}
-        onReply={onReply}
+        onReply={awaitingOutput ? undefined : onReply}
         onStopExecution={stopAction?.(gm.message)}
-        onCopy={onCopy}
-        onOpenThread={onOpenThread}
+        onCopy={awaitingOutput ? undefined : onCopy}
+        onOpenThread={awaitingOutput ? undefined : onOpenThread}
         onEdit={onEdit}
         onDelete={onDelete}
         onResend={onResend}
@@ -292,44 +303,32 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
         readReceipts={readReceipts}
         currentUserId={currentUserId}
         senderStatus={senderStatusMap?.[gm.message.sender] ?? null}
-        onOpenWorkerChats={onOpenWorkerChats}
+        onOpenAgentInfo={onOpenAgentInfo}
         />
       </div>
     );
-  }, [onReply, stopAction, onCopy, onOpenThread, onEdit, onDelete, onResend, onCancel, onSendConfirmation, onOpenRoomFiles, onOpenWorkerChats, memberMap, readReceipts, currentUserId, senderStatusMap, focusedMentionId, messagesByEventId, onRevealReply, roomId]);
+  }, [onReply, stopAction, onCopy, onOpenThread, onEdit, onDelete, onResend, onCancel, onSendConfirmation, onOpenRoomFiles, onOpenAgentInfo, memberMap, readReceipts, currentUserId, senderStatusMap, focusedMentionId, messagesByEventId, onRevealReply, roomId]);
 
-  // Top-edge pagination status: older messages are prepended at the top, so
-  // the spinner/button lives at the top instead of the footer (where it would
-  // fight with the latest messages at the bottom).
+  // Loading and retry hints sit above the timeline without moving its viewport.
   const header = useMemo(() => {
-    if (isFetchingNextPage) {
+    if (isFetchingNextPage || isFetchNextPageError) {
       return (
-        <div className={`mx-auto flex w-full ${CHAT_COLUMN_CLASS} justify-center px-4 py-2`}>
-          <span className="text-xs text-muted-foreground animate-pulse">正在加载更早的消息...</span>
+        <div role="status" className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center py-2">
+          <span className="rounded bg-background px-2 py-0.5 text-xs text-muted-foreground">
+            {isFetchingNextPage ? '正在加载更早的消息…' : '历史消息加载失败，向上滚动重试'}
+          </span>
         </div>
       );
     }
-    if (hasNextPage) {
-      return (
-        <div className={`mx-auto flex w-full ${CHAT_COLUMN_CLASS} justify-center px-4 py-2`}>
-          <button
-            onClick={onLoadMore}
-            className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-          >
-            加载更早消息
-          </button>
-        </div>
-      );
-    }
-    if (grouped.length > 0) {
+    if (!hasNextPage && grouped.length > 0) {
       return (
         <div className={`mx-auto flex w-full ${CHAT_COLUMN_CLASS} justify-center px-4 py-2`}>
           <span className="text-xs text-muted-foreground/60">已经到最早的消息了</span>
         </div>
       );
     }
-    return <div />;
-  }, [isFetchingNextPage, hasNextPage, grouped.length, onLoadMore]);
+    return null;
+  }, [isFetchingNextPage, isFetchNextPageError, hasNextPage, grouped.length]);
 
   // f5-1: self-held inner ref + useImperativeHandle — forwards every
   // ScrollPanelHandle method and adds scrollToEvent over the timeline items.
@@ -357,12 +356,13 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
   );
 
   return (
-    <div className={`flex flex-col h-full ${className}`}>
+    <div className={`relative flex flex-col h-full ${className}`}>
       {header}
       <TimelinePanel
         ref={timelineRef}
         items={grouped}
         readEventId={readEventId}
+        pendingReply={pendingReply}
         itemContent={itemContent}
         hasNextPage={hasNextPage}
         isFetchingNextPage={isFetchingNextPage}

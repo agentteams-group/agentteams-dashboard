@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { ChevronDown, Loader2, Mic, Square, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -13,15 +13,62 @@ import { useAgentTeamsStore } from '@/lib/agentteams-store';
 
 type Phase = 'idle' | 'requesting' | 'recording' | 'transcribing';
 
-interface VoiceInputProps {
-  disabled: boolean;
-  onTranscript: (_text: string) => void;
-  onBusyChange: (_busy: boolean) => void;
+function RecordingWaveform({ stream }: { stream: RefObject<MediaStream | null> }) {
+  const [bars, setBars] = useState(() => Array<number>(40).fill(2));
+
+  useEffect(() => {
+    if (!stream.current || !globalThis.AudioContext) return;
+    let context: AudioContext | undefined;
+    try {
+      context = new AudioContext();
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 2048;
+      context.createMediaStreamSource(stream.current).connect(analyser);
+      const samples = new Float32Array(analyser.fftSize);
+      const timer = setInterval(() => {
+        analyser.getFloatTimeDomainData(samples);
+        let energy = 0;
+        for (const sample of samples) energy += sample * sample;
+        const rms = Math.sqrt(energy / samples.length);
+        const height = 2 + 20 * Math.sqrt(Math.min(1, Math.max(0, rms - 0.004) * 8));
+        setBars(previous => [...previous.slice(1), height]);
+      }, 50);
+      return () => {
+        clearInterval(timer);
+        void context?.close();
+      };
+    } catch {
+      // Recording can continue even if the browser cannot analyse the stream.
+      void context?.close();
+    }
+  }, [stream]);
+
+  return (
+    <svg role="img" aria-label="录音波形" viewBox="0 0 200 24" preserveAspectRatio="none"
+      className="mx-1 h-6 w-28 min-w-0 fill-current text-muted-foreground/50 sm:w-52">
+      {bars.map((height, i) => (
+        <rect key={i} x={i * 5 + 1.5} y={(24 - height) / 2} width="2" height={height} rx="1" />
+      ))}
+    </svg>
+  );
 }
 
-export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputProps) {
+export interface VoiceState {
+  busy: boolean;
+  finishAndSend?: () => void;
+}
+
+interface VoiceInputProps {
+  disabled: boolean;
+  onTranscript: (_text: string, _send: boolean) => void;
+  onStateChange: (_state: VoiceState) => void;
+}
+
+export function VoiceInput({ disabled, onTranscript, onStateChange }: VoiceInputProps) {
   const [phase, setPhase] = useState<Phase>('idle');
-  const [seconds, setSeconds] = useState(0);
+  const sendAfterRecording = useRef(false);
+  const transcriptHandler = useRef(onTranscript);
+  useLayoutEffect(() => { transcriptHandler.current = onTranscript; }, [onTranscript]);
   const [progress, setProgress] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -31,12 +78,12 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
   const generation = useRef(0);
   const stream = useRef<MediaStream | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const worker = useRef<Worker | null>(null);
   const request = useRef<AbortController | null>(null);
 
   const releaseMicrophone = useCallback(() => {
-    if (timer.current) clearInterval(timer.current);
+    if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     stream.current?.getTracks().forEach(track => track.stop());
     stream.current = null;
@@ -58,17 +105,20 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
 
   useEffect(() => () => {
     dispose();
-    onBusyChange(false);
-  }, [dispose, onBusyChange]);
+    onStateChange({ busy: false });
+  }, [dispose, onStateChange]);
 
   const cancel = () => {
     dispose();
     setPhase('idle');
     setError(null);
-    onBusyChange(false);
+    onStateChange({ busy: false });
   };
 
-  const finishRecording = () => {
+  const finishRecording = (send = false) => {
+    if (recorder.current?.state !== 'recording') return;
+    sendAfterRecording.current = send;
+    onStateChange({ busy: true });
     setPhase('transcribing');
     setProgress('正在处理录音…');
     recorder.current?.stop();
@@ -88,15 +138,16 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
       return;
     }
     const current = ++generation.current;
+    sendAfterRecording.current = false;
     setPhase('requesting');
-    onBusyChange(true);
+    onStateChange({ busy: true });
 
     const fail = (message: string) => {
       if (current !== generation.current) return;
       dispose();
       setPhase('idle');
       setError(message);
-      onBusyChange(false);
+      onStateChange({ busy: false });
     };
     const accept = async (text: string) => {
       if (current !== generation.current) return;
@@ -104,9 +155,10 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
       try {
         const normalized = await normalizeSpeechTranscript(text, language);
         if (current !== generation.current) return;
-        onTranscript(normalized);
+        transcriptHandler.current(normalized, sendAfterRecording.current);
+        generation.current++;
         setPhase('idle');
-        onBusyChange(false);
+        onStateChange({ busy: false });
       } catch {
         fail('语音文字转换失败，请重试');
       }
@@ -130,7 +182,7 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
           const audio = await decodeSpeechRecording(new Blob(chunks, { type: capture.mimeType }));
           if (current !== generation.current) return;
           if (provider === 'dashscope') {
-            setProgress('百炼正在识别…');
+            setProgress('正在识别语音…');
             const controller = new AbortController();
             request.current = controller;
             const timeout = setTimeout(() => controller.abort(), 65000);
@@ -165,14 +217,9 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
         }
       };
       capture.start();
-      setSeconds(0);
       setPhase('recording');
-      const started = Date.now();
-      timer.current = setInterval(() => {
-        const elapsed = Math.floor((Date.now() - started) / 1000);
-        setSeconds(Math.min(elapsed, MAX_SPEECH_SECONDS));
-        if (elapsed >= MAX_SPEECH_SECONDS && capture.state === 'recording') finishRecording();
-      }, 250);
+      onStateChange({ busy: true, finishAndSend: () => finishRecording(true) });
+      timer.current = setTimeout(() => finishRecording(), MAX_SPEECH_SECONDS * 1000);
     } catch (cause) {
       fail(cause instanceof DOMException && cause.name === 'NotAllowedError'
         ? '麦克风权限未开启，请允许录音后重试'
@@ -204,21 +251,23 @@ export function VoiceInput({ disabled, onTranscript, onBusyChange }: VoiceInputP
         </Popover>
       ) : (
         <>
-          <span role="status" className="min-w-0 max-w-36 truncate text-xs text-muted-foreground" title={phase === 'transcribing' ? progress : undefined}>
-            {recording ? <>录音中<span aria-hidden="true"> · {seconds}s</span> · {provider === 'local' ? '本地免费' : '百炼付费'}</>
-              : phase === 'requesting' ? '等待麦克风权限…' : progress}
-          </span>
+          {!recording && (
+            <span role="status" className="min-w-0 max-w-36 truncate text-xs text-muted-foreground" title={phase === 'transcribing' ? progress : undefined}>
+              {phase === 'requesting' ? '等待麦克风权限…' : progress}
+            </span>
+          )}
           <Button variant="ghost" size="sm" className="h-7 w-7 shrink-0 p-0" onClick={cancel} aria-label="取消语音输入" title="取消语音输入">
             <X className="h-4 w-4" />
           </Button>
+          {recording && <RecordingWaveform stream={stream} />}
         </>
       )}
       {error && <span role="alert" className="min-w-0 max-w-60 text-xs text-destructive">{error}</span>}
       <Button ref={voiceTrigger} type="button" variant="ghost" size="sm"
         className={`h-8 w-8 shrink-0 p-0 ${recording ? 'rounded-full bg-neutral-200 text-black hover:bg-neutral-300 hover:text-black dark:hover:bg-neutral-300' : 'text-muted-foreground'}`}
         disabled={phase === 'idle' && disabled} aria-disabled={processing || undefined} aria-busy={processing || undefined}
-        aria-label={actionLabel} title={phase === 'idle' ? `开始录音（${provider === 'local' ? '本地免费' : '百炼付费'}）` : actionLabel}
-        onClick={recording ? finishRecording : start}>
+        aria-label={actionLabel} title={actionLabel}
+        onClick={recording ? () => finishRecording() : start}>
         {recording ? <Square className="size-3 fill-current" aria-hidden="true" />
           : processing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           : <Mic className="h-4 w-4" aria-hidden="true" />}

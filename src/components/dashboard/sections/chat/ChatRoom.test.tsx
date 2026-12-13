@@ -13,7 +13,7 @@ import {
   takeRoomSearchDeepLink,
 } from './ChatRoom';
 import { roomHash } from '@/lib/nav-hash';
-import { useRoomMetaStore } from '@/hooks/use-matrix';
+import { useRoomMetaStore, useTypingStore } from '@/hooks/use-matrix';
 import { useMatrixStore } from '@/lib/matrix-store';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { useSectionStore } from '@/lib/section-store';
@@ -99,6 +99,7 @@ vi.mock('@/hooks/use-matrix', async (importOriginal) => {
         pages: [
           {
             chunk: mocks.roomMessagesChunk,
+            end: mocks.olderMessages.hasNextPage ? 'before' : '',
           },
         ],
       },
@@ -119,7 +120,6 @@ vi.mock('@/hooks/use-matrix', async (importOriginal) => {
     useMatrixRedactMessage: () => ({ mutate: vi.fn() }),
     useMatrixUploadMedia: () => ({ mutate: vi.fn(), mutateAsync: mocks.uploadMutateAsync, isPending: false }),
     useTypingNotification: () => ({ notifyTyping: vi.fn(), stopTyping: vi.fn() }),
-    useMatrixTypingUsers: () => [],
   };
 });
 
@@ -132,7 +132,10 @@ vi.mock('@/hooks/use-worker-session-state', () => ({
 }));
 
 vi.mock('framer-motion', () => ({
-  motion: { div: forwardRef((props: Record<string, unknown>, ref: ForwardedRef<HTMLDivElement>) => <div ref={ref} {...props} />) },
+  motion: {
+    div: forwardRef(({ initial: _initial, animate: _animate, exit: _exit, ...props }: Record<string, unknown>, ref: ForwardedRef<HTMLDivElement>) => <div ref={ref} {...props} />),
+    span: ({ animate: _animate, transition: _transition, ...props }: Record<string, unknown>) => <span {...props} />,
+  },
   AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
@@ -151,6 +154,114 @@ function renderChatRoom(props: Partial<Parameters<typeof ChatRoom>[0]> = {}, run
 }
 
 describe('ChatRoom read-position dual-write', () => {
+  it.each([
+    { role: 'operations' as const, direct: true },
+    { role: 'leader' as const, direct: true },
+    { role: 'leader' as const, third: true, direct: false },
+    { role: undefined, task: true, direct: false },
+    { role: undefined, direct: false },
+  ])('only uses the header identity for a private assistant ($role, third=$third, task=$task)', ({ role, third, task, direct }) => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    const members = ['@me:test', '@peer:test', ...(third ? ['@other:test'] : [])];
+    mocks.roomMembersChunk.push(...members.map(id => ({
+      type: 'm.room.member', state_key: id, content: { membership: 'join' },
+    })));
+    mocks.roomMessagesChunk.push({ event_id: '$mine', sender: '@me:test', type: 'm.room.message',
+      origin_server_ts: 3000, content: { msgtype: 'm.text', body: '我发的' } });
+    const { container } = renderChatRoom({
+      agentRole: role, taskRoom: task, roomWorkerName: role ? 'peer' : undefined, workerMatrixUserIds: ['@peer:test'],
+    }, { '@peer:test': { runtime: 'codex', workerName: 'peer' } });
+    const peer = container.querySelector('[data-chat-message="agent"]')!;
+    const mine = container.querySelector('[data-chat-message="user"]')!;
+    expect(!!peer.querySelector('[data-chat-avatar]')).toBe(!direct);
+    expect(!!peer.querySelector('[data-chat-message-meta]')).toBe(!direct);
+    expect(mine.querySelector('[data-chat-avatar]')).toBeInTheDocument();
+    expect(mine.querySelector('[data-chat-message-meta]')).toBeNull();
+    act(() => useTypingStore.getState().setTypingUsers('!room:test', [{ userId: '@peer:test', displayName: 'peer' }]));
+    const thinking = screen.getByText('思考中…').closest('[data-chat-thinking]')!;
+    if (direct) {
+      expect(container.querySelector('[data-chat-room-header] [title="测试房间"]')).toBeInTheDocument();
+      expect(container.querySelector('[data-chat-message="agent"] [data-chat-avatar]')).toBeNull();
+      expect(thinking).toHaveTextContent(/^思考中…$/);
+    } else {
+      expect(thinking).toHaveTextContent('peer');
+    }
+  });
+
+  it.each(['codex', 'qwenpaw'] as const)('hides only adjacent Agent quotes and retains the topic for %s', (runtime) => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    const reply = (id: string, sender: string, timestamp: number, body: string, target: string) => ({
+      event_id: id, sender, type: 'm.room.message', origin_server_ts: timestamp,
+      content: { msgtype: 'm.text', body, 'm.relates_to': { 'm.in_reply_to': { event_id: target } } },
+    });
+    mocks.roomMessagesChunk.push(
+      reply('$direct', '@agent:test', 3000, '直接答复', '$new'),
+      reply('$mine', '@me:test', 4000, '手动引用', '$direct'),
+      reply('$earlier', '@agent:test', 5000, '回到原问题', '$new'),
+    );
+    renderChatRoom({}, { '@agent:test': { runtime, workerName: 'agent' } });
+    const row = (text: string) => within(screen.getByText(text, { selector: 'div' }).closest<HTMLElement>('[data-chat-message]')!);
+    expect(row('直接答复').queryByRole('button', { name: /回复给/ })).toBeNull();
+    expect(row('手动引用').getByRole('button', { name: /回复给：agent/ })).toBeVisible();
+    expect(row('回到原问题').getByRole('button', { name: /回复给：peer.*第二条/ })).toBeVisible();
+    fireEvent.click(row('第二条').getByRole('button', { name: /3 条回复/ }));
+    const topic = within(screen.getByRole('complementary'));
+    expect(topic.getByText('直接答复', { selector: 'div' })).toBeVisible();
+    expect(topic.getAllByText('第二条', { selector: 'span' })).toHaveLength(1);
+  });
+
+  it('omits a leading mention in a quote preview and keeps the complete source in the tooltip', async () => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    const original = '@dev-team-leader 你负责哪个仓库？请同步给 @reviewer';
+    mocks.roomMessagesChunk.push(
+      { event_id: '$repo-question', sender: '@admin:test', type: 'm.room.message', origin_server_ts: 3000,
+        content: { msgtype: 'm.text', body: original } },
+      { event_id: '$repo-answer', sender: '@dev-team-leader:test', type: 'm.room.message', origin_server_ts: 4000,
+        content: { msgtype: 'm.text', body: '负责团队仓库。', 'm.relates_to': { 'm.in_reply_to': { event_id: '$repo-question' } } } },
+    );
+    vi.stubGlobal('ResizeObserver', class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    try {
+      renderChatRoom();
+      const quote = screen.getByRole('button', { name: /回复给：admin.*你负责哪个仓库/ });
+      expect(quote).not.toHaveTextContent('@dev-team-leader');
+      expect(quote).not.toHaveTextContent('回复给');
+      fireEvent.focus(quote);
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(original);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('shows thinking on the timeline for a typing Agent and clears it when the reply appears', () => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    const props = { workerMatrixUserIds: ['@agent:test'] };
+    const view = renderChatRoom(props, { '@agent:test': { runtime: 'codex', workerName: 'dev-team-leader' } });
+    const typing = [{ userId: '@agent:test', displayName: 'agent' }, { userId: '@human:test', displayName: '同事' }];
+    expect(screen.queryByText('思考中…')).not.toBeInTheDocument();
+    act(() => useTypingStore.getState().setTypingUsers('!room:test', typing));
+    const pending = within(screen.getByTestId('virtuoso')).getByText('思考中…').closest('[data-chat-thinking]');
+    expect(pending).toHaveTextContent('dev-team-leader思考中…');
+    expect(screen.getByText('正在输入').closest('[data-chat-typing]')).toHaveTextContent('同事');
+    expect(screen.getByTestId('virtuoso')).toContainElement(screen.getByText('正在输入'));
+    expect(screen.getByText('正在输入').closest('[data-chat-typing]')).not.toHaveTextContent('agent');
+    const startedAt = useTypingStore.getState().typingUsers['!room:test'][0].startedAt!;
+    mocks.roomMessagesChunk.push({
+      event_id: '$agent-reply', sender: '@agent:test', type: 'm.room.message', origin_server_ts: startedAt + 1,
+      content: { msgtype: 'm.text', body: '配置已经核对。' },
+    });
+    view.rerender(<ChatProvider><ChatRoom roomId="!room:test" roomName="测试房间" {...props} /></ChatProvider>);
+    expect(screen.getByText('配置已经核对。')).toBeVisible();
+    expect(screen.queryByText('思考中…')).not.toBeInTheDocument();
+    act(() => useTypingStore.getState().setTypingUsers('!room:test', typing.slice(0, 1)));
+    expect(useTypingStore.getState().typingUsers['!room:test'][0].startedAt).toBe(startedAt);
+    expect(screen.queryByText('思考中…')).not.toBeInTheDocument();
+    expect(screen.queryByText('正在输入')).not.toBeInTheDocument();
+  });
+
   it('quotes and mentions the sender of a specific message without changing the draft', () => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
     renderChatRoom();
@@ -159,10 +270,10 @@ describe('ChatRoom read-position dual-write', () => {
     fireEvent.change(input, { target: { value: '针对第一条的回复' } });
     fireEvent.mouseEnter(original.querySelector('[data-chat-message-body]')!);
     fireEvent.click(within(original).getByRole('button', { name: '回复' }));
-    expect(screen.getByText('回复给：@peer')).toBeInTheDocument();
+    expect(screen.getByText('@peer')).toBeInTheDocument();
     expect(input).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: '取消引用回复' }));
-    expect(screen.queryByText('回复给：@peer')).not.toBeInTheDocument();
+    expect(screen.queryByText('@peer')).not.toBeInTheDocument();
     expect(input).toHaveValue('针对第一条的回复');
     fireEvent.click(within(original).getByRole('button', { name: '回复' }));
     fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
@@ -172,7 +283,26 @@ describe('ChatRoom read-position dual-write', () => {
       formattedBody: '<a href="https://matrix.to/#/%40peer%3Atest">peer</a> 针对第一条的回复',
       relatesTo: { 'm.in_reply_to': { event_id: '$old' } },
     }), expect.anything());
-    expect(screen.getByText('回复给：peer')).toBeInTheDocument();
+    expect(screen.getAllByText('peer').some(label => label.closest('[data-chat-message="user"]'))).toBe(true);
+  });
+
+  it('keeps the reply relation without automatically mentioning the Leader in a direct conversation', () => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    mocks.roomMembersChunk.push(...['@me:test', '@peer:test'].map(id => ({
+      type: 'm.room.member', state_key: id, content: { membership: 'join' },
+    })));
+    renderChatRoom({ agentRole: 'leader', workerMatrixUserIds: ['@peer:test'] });
+    const original = screen.getByText('第一条').closest<HTMLElement>('[data-chat-message]')!;
+    fireEvent.click(within(original).getByRole('button', { name: '回复' }));
+    expect(screen.queryByText('@peer')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '这条消息' } });
+    fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      body: '这条消息',
+      extra: {},
+      relatesTo: { 'm.in_reply_to': { event_id: '$old' } },
+    });
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['m.mentions']).toEqual({ user_ids: ['@peer:test'] });
   });
 
   it('keeps the thread root while mentioning the author of a quoted message in that thread', () => {
@@ -189,7 +319,7 @@ describe('ChatRoom read-position dual-write', () => {
     const message = panel.getByText('需要复核').closest<HTMLElement>('[data-chat-message]')!;
     fireEvent.mouseEnter(message.querySelector('[data-chat-message-body]')!);
     fireEvent.click(within(message).getByRole('button', { name: '回复' }));
-    expect(panel.getByText('回复给：@reviewer')).toBeInTheDocument();
+    expect(panel.getByText('@reviewer')).toBeInTheDocument();
     fireEvent.change(panel.getByRole('textbox'), { target: { value: '已复核' } });
     fireEvent.click(panel.getByRole('button', { name: '发送' }));
     expect(mocks.sendMutate).toHaveBeenCalledWith(expect.objectContaining({
@@ -345,6 +475,22 @@ describe('ChatRoom read-position dual-write', () => {
       ? { action: 'steer', run_id: '$run', agent_id: '@peer:test' } : undefined);
   });
 
+  it('sends a single Matrix image containing the typed caption', async () => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    renderChatRoom();
+    const composer = screen.getByRole('textbox');
+    const photo = new File(['attachment'], 'screenshot.png', { type: 'image/png' });
+    fireEvent.paste(composer, { clipboardData: { files: [photo], items: [], getData: () => '' } });
+    fireEvent.change(composer, { target: { value: '请检查图片里标红的按钮' } });
+    fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
+    await waitFor(() => expect(mocks.sendMutate).toHaveBeenCalledTimes(1));
+    expect(mocks.uploadMutateAsync).toHaveBeenCalledTimes(1);
+    expect(mocks.sendMutate.mock.calls[0][0]).toMatchObject({
+      body: '请检查图片里标红的按钮',
+      extra: { msgtype: 'm.image', filename: photo.name, url: 'mxc://hs.test/file' },
+    });
+  });
+
   it.each(['operations', undefined] as const)('sends into the running direct execution (%s)', agentRole => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
     mocks.roomMembersChunk.push(...['@me:test', '@peer:test'].map(id => ({
@@ -355,6 +501,8 @@ describe('ChatRoom read-position dual-write', () => {
     const props = { agentRole, workerMatrixUserIds: ['@peer:test'], roomRuntime: 'codex' as const };
     const view = renderChatRoom(props);
     expect(screen.queryByText('正在工作')).toBeNull();
+    expect(screen.queryByText('发送会补充到当前执行。')).toBeNull();
+    expect(screen.getByText('思考中…')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: '停止执行' }));
     expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.control']).toEqual({ action: 'stop', run_id: '$run', agent_id: '@peer:test' });
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '只看杭州' } });
@@ -373,6 +521,81 @@ describe('ChatRoom read-position dual-write', () => {
     fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
     expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.control']).toBeUndefined();
   });
+  function groupNotice(sender: string, run: string, status = 'running', user = '@me:test'): MatrixEvent {
+    return {
+      event_id: '$' + run + status, sender, type: 'm.room.message', origin_server_ts: 3000,
+      content: { msgtype: 'm.notice', body: status, 'org.agentteams.progress_only': true,
+        'com.agentteams.execution': { run_id: run, message_run_id: 'message-' + run, status,
+          capabilities: ['group_stop', 'group_steer'], controllers: [user] } },
+    };
+  }
+
+  function joinGroup() {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true, homeserver: 'https://hs.test', accessToken: 'tok' });
+    mocks.roomMembersChunk.push(...['@me:test', '@peer:test', '@other:test'].map(id => ({
+      type: 'm.room.member', state_key: id, content: { membership: 'join' },
+    })));
+  }
+
+  it.each([true, false])('stops a joined Agent without a platform roster (task=%s)', taskRoom => {
+    joinGroup();
+    mocks.roomMessagesChunk.push(groupNotice('@peer:test', 'r1'));
+    renderChatRoom({ taskRoom });
+    expect(screen.queryByText('running')).toBeNull();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '保留草稿' } });
+    fireEvent.click(screen.getByRole('button', { name: '停止执行' }));
+    const request = mocks.sendMutate.mock.calls.at(-1)?.[0];
+    expect(request.roomId).toBe('!room:test');
+    expect(request.extra['com.agentteams.group_control']).toMatchObject({
+      action: 'stop', targets: [{ agent_id: '@peer:test', run_id: 'r1' }],
+    });
+    expect(screen.getByRole('textbox')).toHaveValue('保留草稿');
+  });
+
+  it('only stops the selected group execution when multiple Agents are running', async () => {
+    joinGroup();
+    mocks.roomMessagesChunk.push(groupNotice('@peer:test', 'r1'), groupNotice('@other:test', 'r2'));
+    renderChatRoom({ taskRoom: true });
+    fireEvent.keyDown(screen.getByRole('button', { name: '停止执行' }), { key: 'Enter' });
+    expect(mocks.sendMutate).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('menuitem', { name: /other/ }));
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.group_control'].targets)
+      .toEqual([{ agent_id: '@other:test', run_id: 'r2' }]);
+  });
+
+  it('excludes ended, unauthorized and non-member executions', () => {
+    joinGroup();
+    mocks.roomMessagesChunk.push(groupNotice('@peer:test', 'r1'), groupNotice('@peer:test', 'r1', 'stopped'),
+      groupNotice('@other:test', 'r2', 'running', '@admin:test'), groupNotice('@left:test', 'r3'));
+    renderChatRoom({ taskRoom: true });
+    expect(screen.queryByRole('button', { name: '停止执行' })).toBeNull();
+  });
+
+  it.each([true, false])('recovers a long run without loading older chat (known runtime=%s)', async knownRuntime => {
+    joinGroup();
+    mocks.olderMessages.hasNextPage = true;
+    mocks.roomMessagesChunk.push({ event_id: '$progress', sender: '@peer:test', type: 'm.room.message',
+      origin_server_ts: Date.now(), content: { msgtype: 'm.notice', body: '正在测试', 'org.agentteams.progress_only': true,
+        'org.agentteams.run': { version: '1', run_id: 'message-r1', blocks: [
+          { type: 'tool_call', tool_call_id: 'tool', tool_name: 'test', status: 'running' },
+        ] } } });
+    const older = vi.spyOn(matrixApi, 'getRoomMessages')
+      .mockResolvedValueOnce({ start: 'before', end: 'older', chunk: [] })
+      .mockResolvedValueOnce({ start: 'older', end: '', chunk: [
+        groupNotice('@other:test', 'r1'), groupNotice('@peer:test', 'r1'),
+      ] });
+    try {
+      renderChatRoom({ taskRoom: true }, knownRuntime ? { '@peer:test': { runtime: 'codex', workerName: 'peer' } } : {});
+      fireEvent.click(await screen.findByRole('button', { name: '停止执行' }));
+      expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.group_control'].targets)
+        .toEqual([{ agent_id: '@peer:test', run_id: 'r1' }]);
+      expect(older).toHaveBeenCalledTimes(2);
+      expect(mocks.olderMessages.fetchNextPage).not.toHaveBeenCalled();
+    } finally {
+      older.mockRestore();
+    }
+  });
+
   it('acts on an advertised Task room execution', () => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
     mocks.roomMembersChunk.push(...['@me:test', '@peer:test', '@other:test'].map(id => ({
@@ -418,7 +641,9 @@ describe('ChatRoom read-position dual-write', () => {
     renderChatRoom({ agentRole: 'leader', workerMatrixUserIds: ['@peer:test'] });
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '也调研 AgentTeams' } });
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
-    expect(mocks.sendMutate.mock.calls.at(-1)?.[0]).toMatchObject({ body: '@peer 也调研 AgentTeams' });
+    const request = mocks.sendMutate.mock.calls.at(-1)?.[0];
+    expect(request).toMatchObject({ body: '也调研 AgentTeams' });
+    expect(request.extra['m.mentions']).toEqual({ user_ids: ['@peer:test'] });
     expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.group_control']).toMatchObject({
       action: 'steer', targets: [{ agent_id: '@peer:test', run_id: 'leader-run' }],
     });
@@ -494,6 +719,7 @@ describe('ChatRoom read-position dual-write', () => {
     mocks.olderMessages.hasNextPage = false;
     mocks.setAgentStatusMap({});
     useSectionStore.setState({ mentionRoomId: null });
+    useTypingStore.setState({ typingUsers: {}, expiryMap: {} });
     useChatMessageQueue.setState({ queues: {} });
     useAgentTeamsStore.setState({ replyEnterAction: 'send', autoReconnect: false });
   });
@@ -506,13 +732,17 @@ describe('ChatRoom read-position dual-write', () => {
     expect(screen.getByRole('textbox')).toBeDisabled();
   });
 
-  it('addresses the Leader when a user sends an ordinary assistant message', () => {
+  it.each([false, true])('only skips the automatic Leader mention for a verified two-member room (private=%s)', (privateRoom) => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    mocks.roomMembersChunk.push(...(privateRoom ? ['@me:test', '@leader:test'] : ['@me:test', '@leader:test', '@other:test']).map(id => ({
+      type: 'm.room.member', state_key: id, content: { membership: 'join' },
+    })));
     const onSendMessage = vi.fn();
     renderChatRoom({ agentRole: 'leader', workerMatrixUserIds: ['@leader:test'], onSendMessage });
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '你好' } });
     fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
-    expect(onSendMessage).toHaveBeenCalledWith('@leader 你好', undefined, [expect.objectContaining({ userId: '@leader:test' })]);
+    if (privateRoom) expect(onSendMessage).toHaveBeenCalledWith('你好', undefined, []);
+    else expect(onSendMessage).toHaveBeenCalledWith('@leader 你好', undefined, [expect.objectContaining({ userId: '@leader:test' })]);
   });
 
   it('keeps history readable while a room is read only, then restores its composer', () => {
@@ -691,20 +921,40 @@ describe('ChatRoom read-position dual-write', () => {
     expect(composer).toHaveValue('保留草稿和滚动位置');
   });
 
-  it('docks the task panel by default on desktop and keeps it collapsed after a click', () => {
+  it.each(['operations', 'leader'] as const)('docks tasks and files consistently for the %s assistant', (agentRole) => {
     vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: true, media: query } as MediaQueryList)));
     try {
-      renderChatRoom({ integratedSidebar: true, roomTaskData: { board: { tasks: [] }, roots: [], snapshots: [], count: 0 } });
+      renderChatRoom({ agentRole, integratedSidebar: true, roomTaskData: { board: { tasks: [] }, roots: [], snapshots: [], count: 0 } });
       const panel = screen.getByRole('complementary', { name: '会话上下文面板' });
-      expect(within(panel).getByRole('heading', { name: '任务' })).toBeVisible();
+      expect(within(panel).getByRole('button', { name: '任务' })).toHaveAttribute('aria-pressed', 'true');
       expect(panel).not.toHaveClass('absolute');
+      fireEvent.click(within(panel).getByRole('button', { name: '文件' }));
+      expect(panel).not.toHaveClass('absolute');
+      expect(within(panel).getByRole('button', { name: '文件' })).toHaveAttribute('aria-pressed', 'true');
       fireEvent.click(within(panel).getByRole('button', { name: '关闭上下文面板' }));
       expect(panel).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: '任务 0' }));
-      expect(screen.getByRole('heading', { name: '任务' })).toBeVisible();
+      expect(screen.getByRole('button', { name: '任务' })).toHaveAttribute('aria-pressed', 'true');
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it.each([true, false])('shows all sent files in the timeline (task=%s)', taskRoom => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    const event = { event_id: '$result', type: 'm.room.message', sender: '@peer:test', origin_server_ts: 3000 };
+    const file = { msgtype: 'm.file', body: 'evidence.log', url: 'mxc://hs.test/log',
+      'm.relates_to': { rel_type: 'com.agentteams.attachment', event_id: '$result' },
+      'org.agentteams.task_artifact': { taskId: 't1', artifactId: 'ref' } };
+    mocks.roomMessagesChunk.push(
+      { ...event, content: { msgtype: 'm.text', body: '阶段验证完成' } },
+      { ...event, event_id: '$auto', content: file },
+      { ...event, event_id: '$older', content: { ...file, body: 'test.py', 'm.relates_to': { rel_type: 'com.agentteams.attachment', event_id: '$old' } } },
+      { ...event, event_id: '$manual', content: { msgtype: 'm.file', body: 'manual.md', url: 'mxc://hs.test/manual' } },
+    );
+    renderChatRoom({ taskRoom });
+    expect(screen.getByText('阶段验证完成')).toBeVisible();
+    for (const name of ['manual.md', 'test.py', 'evidence.log']) expect(screen.getByText(name)).toBeVisible();
   });
 
   it('lists room attachments, skips redacted files, and returns to the list after preview', () => {
@@ -716,6 +966,8 @@ describe('ChatRoom read-position dual-write', () => {
     };
     mocks.roomMessagesChunk.push(
       event, event,
+      { ...event, event_id: '$warning', content: { msgtype: 'm.notice', body: '请确认后查看',
+        'org.agentteams.task_artifact': { sensitive: true, name: 'log.txt', team: 'demo', taskId: 't1', artifactId: 'a'.repeat(64), version: 'b'.repeat(64) } } },
       { ...event, event_id: '$removed', content: { ...event.content, body: 'deleted.md' } },
       { event_id: '$redaction', type: 'm.room.redaction', sender: '@peer:test', origin_server_ts: 4000, content: { redacts: '$removed' } },
       { ...event, event_id: '$thread-file', content: { ...event.content, body: 'thread.html', 'm.relates_to': { rel_type: 'm.thread', event_id: '$new' } } },
@@ -724,15 +976,18 @@ describe('ChatRoom read-position dual-write', () => {
     fireEvent.click(screen.getByTitle('显示文件'));
     const files = within(screen.getByRole('region', { name: '会话附件' }));
     expect(files.getByRole('link', { name: '下载 report.md' })).toBeInTheDocument();
+    expect(files.getByRole('link', { name: '确认下载' })).toHaveAttribute('download', 'log.txt');
     expect(files.getByRole('button', { name: '查看 thread.html' })).toBeInTheDocument();
     expect(files.queryByText('deleted.md')).toBeNull();
     fireEvent.click(files.getByRole('button', { name: '加载更早附件' }));
     expect(mocks.olderMessages.fetchNextPage).toHaveBeenCalledTimes(1);
 
     fireEvent.click(files.getByRole('button', { name: '查看 report.md' }));
-    const preview = within(screen.getByRole('complementary', { name: '文件预览' }));
-    expect(preview.getByRole('heading', { name: 'report.md' })).toBeInTheDocument();
-    fireEvent.click(preview.getByRole('button', { name: '关闭文件预览' }));
+    const preview = screen.getByRole('complementary', { name: '文件预览' });
+    fireEvent.click(within(preview).getByRole('heading', { name: 'report.md' }));
+    expect(preview).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('textbox'));
+    expect(preview).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: '会话附件' })).toBeInTheDocument();
   });
 

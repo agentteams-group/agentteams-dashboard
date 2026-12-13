@@ -23,7 +23,7 @@ export function ConnectionStatus({ isConnected, versionString, mode }: { isConne
 
   return <Tooltip open={open} onOpenChange={setOpen}>
     <TooltipTrigger asChild>
-      <button type="button" aria-label="连接状态" className="inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+      <button type="button" aria-label="连接状态" className="inline-flex h-8 items-center gap-1 rounded-md px-1.5 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
         <span aria-hidden="true" className={`size-1.5 rounded-full ${isConnected ? 'bg-status-done' : 'bg-status-waiting'}`} />
         <span className="hidden sm:inline">{isConnected ? '已连接' : '未连接'}</span>
       </button>

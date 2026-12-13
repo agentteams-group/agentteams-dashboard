@@ -65,6 +65,146 @@ function assemble(
 }
 
 describe('ChatIR turn assembly', () => {
+  it('uses edited Codex answer previews until a durable reply replaces them', () => {
+    const worker = '@w:server';
+    const runId = 'codex:message:preview';
+    const preview = (body: string) => ({
+      msgtype: 'm.notice', body, 'org.agentteams.answer_preview': true,
+      'org.agentteams.streaming': true, 'org.agentteams.progress_only': true,
+      'org.agentteams.run': { version: '1', run_id: runId, blocks: [{ type: 'text', text: body }] },
+    });
+    const start = notice('$preview', worker, '预览', 10, preview('预览'));
+    const edit = notice('$edit', worker, '* 预览已更新', 20, {
+      'm.relates_to': { rel_type: 'm.replace', event_id: '$preview' },
+      'm.new_content': preview('预览已更新'),
+    });
+    expect(assemble([start, edit], 'codex').messages).toMatchObject([
+      { id: '$preview', content: '预览已更新', turnState: 'running', isStreaming: true },
+    ]);
+    const reply = ev('$durable', worker, '最后结果。', 30, { 'org.agentteams.run_id': runId });
+    const step = notice('$create', worker, '创建任务', 25, {
+      'org.agentteams.progress_only': true,
+      'org.agentteams.run': { version: '1', run_id: runId, blocks: [
+        { type: 'tool_call', tool_call_id: 'create', tool_name: 'teamharness.task', status: 'failed' },
+      ] },
+    });
+    const live = assemble([start, edit, step], 'codex').messages;
+    expect(live).toMatchObject([{ id: '$preview', precomputedBlocks: [
+      { type: 'text', text: '预览已更新' }, { type: 'tool_call' },
+    ] }]);
+    expect(assemble([start, edit, step, reply], 'codex').messages).toMatchObject([
+      { executionStartId: '$preview', content: '最后结果。', turnState: 'finalized' },
+    ]);
+    const final = assemble([start, edit, reply], 'codex').messages;
+    expect(final).toMatchObject([{ id: '$durable', content: '最后结果。', turnState: 'finalized', isStreaming: false }]);
+    expect(final[0].precomputedBlocks).toEqual([{ type: 'text', text: '最后结果。', isStreaming: undefined }]);
+  });
+
+  it('keeps completed answer segments across tools without repeating temporary progress or the final answer', () => {
+    const worker = '@w:server';
+    const runId = 'codex:message:segments';
+    const preview = (body: string, segment = true) => ({
+      msgtype: 'm.notice', body, 'org.agentteams.answer_preview': true,
+      'org.agentteams.answer_segment': segment, 'org.agentteams.streaming': true, 'org.agentteams.progress_only': true,
+      'org.agentteams.run': { version: '1', run_id: runId, blocks: [{ type: 'text', text: body }] },
+    });
+    const events = [
+      notice('$ack', worker, '', 5, preview('我来核对。', false)),
+      notice('$a', worker, '', 10, preview('先看')),
+      notice('$edit', worker, '', 12, {
+        'm.relates_to': { rel_type: 'm.replace', event_id: '$a' },
+        'm.new_content': preview('先看一下。\n\n'),
+      }),
+      notice('$tool', worker, '查询', 20, {
+        'org.agentteams.progress_only': true,
+        'org.agentteams.run': { version: '1', run_id: runId, blocks: [
+          { type: 'tool_call', tool_call_id: 'call', tool_name: 'lookup', status: 'succeeded' },
+        ] },
+      }),
+      notice('$b', worker, '', 30, preview('结论')),
+    ];
+    const body = '先看一下。\n\n\n结论';
+    expect(assemble(events, 'codex').messages).toMatchObject([{ content: body, turnState: 'running',
+      precomputedBlocks: [{ type: 'tool_call' }, { type: 'text', text: body }] }]);
+    const edit = notice('$last', worker, '', 35, {
+      'm.relates_to': { rel_type: 'm.replace', event_id: '$b' },
+      'm.new_content': preview('结论如下。'),
+    });
+    const reply = ev('$result', worker, body + '如下。', 40, { 'org.agentteams.run_id': runId });
+    expect(assemble([edit, ...events], 'codex').messages).toMatchObject([{ content: body + '如下。' }]);
+    expect(assemble([...events, edit, reply], 'codex').messages).toMatchObject([
+      { content: body + '如下。', turnState: 'finalized',
+        precomputedBlocks: [{ type: 'tool_call' }, { type: 'text', text: body + '如下。' }] },
+    ]);
+  });
+
+  it('shows a Codex run on its start notice and keeps the same row through progress and reply', () => {
+    const worker = '@w:server';
+    const runId = 'codex:message:request';
+    const control = (status: string, ts: number) => notice(`$${status}`, worker, status, ts, {
+      'org.agentteams.progress_only': true,
+      'com.agentteams.execution': { status, run_id: 'control-id', message_run_id: runId, controllers: [ME] },
+    });
+    const request = ev('$request', ME, '请检查', 10);
+    const start = control('running', 20);
+    const step = notice('$step', worker, '', 1000, {
+      'org.agentteams.progress_only': true,
+      'org.agentteams.run': { version: '1', run_id: runId, blocks: [{ type: 'thinking', content: '核对配置' }] },
+    });
+    const reply = ev('$reply', worker, '核对完毕。', 2000, {
+      'org.agentteams.run_id': runId,
+      'm.relates_to': { 'm.in_reply_to': { event_id: '$request' } },
+    });
+    expect(assemble([request, start], 'codex').messages).toMatchObject([
+      { id: '$request' },
+      { executionStartId: '$running', turnState: 'pending', content: '', turnTiming: { startedAt: BASE_TS + 20 } },
+    ]);
+    expect(assemble([start, step, request], 'codex').messages.at(-1)).toMatchObject({
+      id: '$step', executionStartId: '$running', turnState: 'pending', turnTiming: { startedAt: BASE_TS + 20 },
+    });
+    expect(assemble([request, start, step, control('completed', 1500), reply], 'codex').messages.at(-1)).toMatchObject({
+      id: '$step', executionStartId: '$running', turnState: 'finalized', replyToEventId: '$request',
+      turnTiming: { startedAt: BASE_TS + 20, endedAt: BASE_TS + 2000 },
+    });
+    expect(assemble([request, start, control('stopped', 30)], 'codex').messages.map(message => message.id))
+      .toEqual(['$request']);
+    expect(assemble([request, start], 'codex', worker, BASE_TS + 20 + NO_ANSWER_STALE_MS + 1).messages.map(message => message.id))
+      .toEqual(['$request']);
+    expect(assemble([request, start], 'codex', '@other:server').messages.some(message => message.executionStartId)).toBe(false);
+  });
+
+  it('keeps a pre-steer answer segment once and retires its temporary acknowledgement', () => {
+    const worker = '@w:server';
+    const run = { version: '1', run_id: 'same-run' };
+    const continuation = { ...run, supplement_event_id: '$more' };
+    const preview = (id: string, text: string, ts: number, supplement?: string) => notice(id, worker, text, ts, {
+      'org.agentteams.progress_only': true, 'org.agentteams.answer_preview': true,
+      'org.agentteams.streaming': true, 'org.agentteams.answer_segment': true,
+      'org.agentteams.run': { ...run, supplement_event_id: supplement, blocks: [{ type: 'text', text }] },
+    });
+    const earlier = preview('$first', 'First step.', 10);
+    const more = ev('$more', ME, 'Correction', 20);
+    const ack = notice('$ack', worker, 'Checking correction.', 30, {
+      'org.agentteams.progress_only': true,
+      'org.agentteams.run': { ...continuation, supplement_ack: true, blocks: [{ type: 'text', text: 'Checking correction.' }] },
+    });
+    const done = (text: string) => ev('$final', worker, text, 40, { 'org.agentteams.run': continuation });
+    const full = done('First step.\nFinal result.');
+    const timeline = (rows: MatrixEvent[]) => assemble(rows, 'codex').messages.filter(m => m.sender === worker);
+    expect(timeline([earlier, more, ack]).at(-1)?.precomputedBlocks).toMatchObject([{ text: 'Checking correction.' }]);
+    const final = timeline([earlier, more, ack, full]);
+    expect(final.map(m => m.content)).toEqual(['First step.', 'Final result.']);
+    expect(final.at(-1)?.precomputedBlocks).toMatchObject([{ text: 'Final result.' }]);
+    expect(timeline([more, ack, full]).at(-1)?.content).toBe('First step.\nFinal result.');
+    expect(timeline([earlier, more, ack, done('First step. Other detail')]).at(-1)?.content).toBe('First step. Other detail');
+    const second = ev('$again', ME, 'One more correction', 34);
+    const result = ev('$done', worker, 'First step.\n\n\nNext step.\n\nFinal result.', 40, {
+      'org.agentteams.run': { ...run, supplement_event_id: '$again' },
+    });
+    expect(timeline([preview('$first', 'First step.\n\n', 10), more, preview('$next', 'Next step.\n', 30, '$more'),
+      second, result]).map(m => m.content)).toEqual(['First step.', 'Next step.', 'Final result.']);
+  });
+
   it('keeps the original tool before the supplement and starts the continuation with its acknowledgement', () => {
     const worker = '@w:server';
     const progress = (blocks: Record<string, unknown>[], continuation = false, ack = false) => ({
@@ -248,6 +388,20 @@ describe('ChatIR turn assembly', () => {
 
   it('does not create an empty receipt bubble for a quiet turn with no process', () => {
     expect(assemble([notice('$quiet', '@w:server', '已处理', 0)], 'qwenpaw').messages).toEqual([]);
+  });
+
+  it('hides Codex quiet completion notices sent in the nested error format', () => {
+    const worker = '@w:server';
+    const run = { version: '1', run_id: 'legacy-codex' };
+    const events = [
+      notice('$thinking', worker, '核对', 10, { 'org.agentteams.run': { ...run, blocks: [{ type: 'thinking', content: '核对' }] } }),
+      notice('$end', worker, '本轮已结束', 20, {
+        'org.agentteams.progress_only': true,
+        'org.agentteams.run': { ...run, blocks: [{ type: 'error', payload: { kind: 'quiet' }, message: '本轮已结束' }] },
+      }),
+      ev('$final', worker, '完成。', 30, { 'org.agentteams.run_id': run.run_id }),
+    ];
+    expect(assemble(events, 'codex').messages[0].precomputedBlocks?.map(block => block.type)).toEqual(['thinking', 'text']);
   });
 
   for (const runtime of ['codex', 'qwenpaw', 'hermes', 'deepseek-harness', 'claudecode']) {
@@ -438,7 +592,7 @@ describe('ChatIR turn assembly', () => {
     expect(messages[1].sourceEventIds).toEqual(expect.arrayContaining(['root', 'step', 'answer']));
   });
 
-  it('keeps qwenpaw thread narration inside the process fold', () => {
+  it('keeps qwenpaw thread narration as intermediate conversation text', () => {
     const events = [
       notice('root', '@w:server', '处理中...', 0),
       ev('say', '@w:server', '先分析一下仓库结构', 1_000, threadOf('root')),
@@ -451,7 +605,7 @@ describe('ChatIR turn assembly', () => {
     expect(messages[0].content).toBe('答案在这里');
     expect(messages[0].precomputedBlocks?.[0]).toMatchObject({
       type: 'text',
-      inProcess: true,
+      isIntermediate: true,
       text: '先分析一下仓库结构',
     });
   });
@@ -475,11 +629,11 @@ describe('ChatIR turn assembly', () => {
     ];
 
     expect(assemble(events.slice(0, 2), 'qwenpaw').messages[0].precomputedBlocks)
-      .toContainEqual(expect.objectContaining({ text: draft, inProcess: true }));
+      .toContainEqual(expect.objectContaining({ text: draft, isIntermediate: true }));
     const { messages } = assemble(events, 'qwenpaw');
     expect(messages).toHaveLength(1);
     expect(messages[0].precomputedBlocks).toEqual([
-      expect.objectContaining({ text: otherReport, inProcess: true }),
+      expect.objectContaining({ text: otherReport, isIntermediate: true }),
       expect.objectContaining({ type: 'tool_call' }),
       expect.objectContaining({ type: 'text', text: final }),
     ]);
@@ -621,7 +775,7 @@ describe('ChatIR turn assembly', () => {
     expect(turns[0]).toMatchObject({ turnId: 'missing-root', detached: true });
   });
 
-  it('folds a qwenpaw long-message narration into its run without duplicating the file', () => {
+  it('keeps a qwenpaw long message and its file in the turn without duplicating the file', () => {
     const events = [
       notice('root', '@w:server', '处理中...', 0),
       notice('long', '@w:server', '正文过长，已转为附件', 1_000, {
@@ -650,10 +804,10 @@ describe('ChatIR turn assembly', () => {
     expect(messages[0]).toMatchObject({ turnState: 'finalized', content: '已完成' });
     const blocks = messages[0].precomputedBlocks ?? [];
     expect(blocks.map((block) => block.type)).toEqual(['text', 'attachment', 'text']);
-    expect(blocks[0]).toMatchObject({ type: 'text', text: '正文过长，已转为附件', inProcess: true });
+    expect(blocks[0]).toMatchObject({ type: 'text', text: '正文过长，已转为附件', isIntermediate: true });
     expect(blocks[1]).toMatchObject({
       type: 'attachment',
-      inProcess: true,
+      isIntermediate: true,
       payload: { url: 'mxc://server/full-log' },
     });
   });
@@ -678,6 +832,22 @@ describe('ChatIR turn assembly', () => {
     expect(messages[1].precomputedBlocks).toContainEqual(expect.objectContaining({
       type: 'attachment', payload: expect.objectContaining({ url: 'mxc://server/page' }),
     }));
+  });
+
+  it('attaches a sensitive file notice to its report without accepting a supplied URL', () => {
+    const taskFile = { team: 'alpha', taskId: 't1', artifactId: 'a'.repeat(64), version: 'b'.repeat(64) };
+    const warning = notice('warn', '@w:server', '请确认后查看', 2100, {
+      'org.agentteams.progress_only': true,
+      'org.agentteams.task_artifact': { ...taskFile, name: 'report.md', sensitive: true, url: 'https://example.com' },
+      'm.relates_to': { rel_type: 'com.agentteams.attachment', event_id: 'report' },
+    });
+    for (const events of [[ev('report', '@w:server', '验收通过', 2000), warning], [warning]]) {
+      const { messages } = assemble(events, 'codex');
+      expect(messages).toHaveLength(1);
+      expect(messages[0].precomputedBlocks).toContainEqual(expect.objectContaining({
+        type: 'attachment', payload: expect.objectContaining({ filename: 'report.md', url: '', taskFile }),
+      }));
+    }
   });
 
   it('does not treat a long-message narration as the run answer', () => {
@@ -720,7 +890,7 @@ describe('ChatIR turn assembly', () => {
     expect(messages[0]).toMatchObject({ turnState: 'detached', content: '一段很长的过程叙述' });
     const blocks = messages[0].precomputedBlocks ?? [];
     expect(blocks.map((block) => block.type)).toEqual(['attachment', 'text']);
-    expect(blocks[0]).toMatchObject({ inProcess: true, payload: { url: 'mxc://server/detached' } });
+    expect(blocks[0]).toMatchObject({ isIntermediate: true, payload: { url: 'mxc://server/detached' } });
   });
 
   it('pulls an A2UI surface inside a long message into its turn, outside the fold', () => {
@@ -742,7 +912,7 @@ describe('ChatIR turn assembly', () => {
     const blocks = messages[0].precomputedBlocks ?? [];
     expect(blocks.map((block) => block.type)).toEqual(['a2ui', 'text', 'attachment']);
     // Interactive surfaces are process output but must stay visible (unfolded).
-    expect(blocks[0].inProcess).toBeUndefined();
+    expect(blocks[0].isIntermediate).toBeUndefined();
   });
 
   it('is invariant to raw event arrival order', () => {

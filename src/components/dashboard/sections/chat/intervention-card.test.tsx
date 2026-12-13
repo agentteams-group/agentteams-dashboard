@@ -96,10 +96,35 @@ describe('composeAnswerText（降级自然语言回写）', () => {
 });
 
 describe('InterventionCard（F2.1 交互契约）', () => {
+  it('keeps one question compact and shows a counter only when paging', () => {
+    const { unmount } = render(<InterventionCard payload={basePayload} onAnswer={mockOnAnswer} />);
+    expect(screen.getAllByText(basePayload.question!)).toHaveLength(1);
+    expect(screen.getByText('待确认').closest('[aria-label="干预请求"]')).toHaveClass('border');
+    expect(screen.queryByText('需要你的选择')).toBeNull();
+    expect(screen.queryByText('1 / 1')).toBeNull();
+    expect(screen.getByRole('textbox', { name: '自由输入' })).toHaveAttribute('rows', '1');
+    unmount();
+    const questions = ['选择仓库', '选择分支'].map(question => ({ question, options: basePayload.options }));
+    render(<InterventionCard payload={{ ...basePayload, questions }} onAnswer={mockOnAnswer} />);
+    expect(screen.getByText('1 / 2')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '下一题' }));
+    expect(screen.getByText('2 / 2')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '上一题' }));
+    expect(screen.getByText('选择仓库')).toBeVisible();
+  });
+
+  it('wraps the complete choice when there is no distinct short title', () => {
+    const label = '合并两个项目（中优先级，包含把失效的契约测试接入 test-controller.yml）';
+    render(<InterventionCard payload={{ ...basePayload, options: [{ id: 'merge', label }] }} onAnswer={mockOnAnswer} />);
+    expect(screen.getByRole('radio', { name: label })).toHaveTextContent(label);
+    expect(screen.queryByText('选项说明')).toBeNull();
+  });
+
   it('expires a submitted native question that has no owner receipt', () => {
     useHitlInboxStore.setState({ confirmations: {}, resolutions: { 'iv-test-1': { id: 'iv-test-1', status: 'submitted', timestamp: Date.now(), answer: 'A' } } });
     render(<InterventionCard payload={{ ...basePayload, reply_format: 'com.agentteams.answer', expires_at: Date.now() - 1000 }} onAnswer={mockOnAnswer} />);
     expect(screen.getByText('已超时')).toBeInTheDocument();
+    expect(screen.queryByText('待确认')).toBeNull();
     expect(screen.getByRole('button', { name: /提交选择/ })).toBeDisabled();
     expect(useHitlInboxStore.getState().resolutions['iv-test-1'].status).toBe('submitted');
   });

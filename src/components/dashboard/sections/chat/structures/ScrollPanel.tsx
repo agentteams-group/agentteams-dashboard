@@ -32,6 +32,7 @@ interface ScrollPanelProps {
  * further up pauses the auto-follow (matching the v1.2.0 behavior).
  */
 const BOTTOM_THRESHOLD = 100;
+const HISTORY_THRESHOLD = 24;
 
 /**
  * Virtualized lists identify items by number, not by React key. When a page
@@ -51,9 +52,8 @@ const JUMP_FOLLOW_WINDOW_MS = 900;
 
 function keyOf(item: GroupedMessage, index: number): string {
   const timelineItem = item as unknown as { key?: string; gm?: GroupedMessage };
-  return String(
-    timelineItem.key ?? timelineItem.gm?.message.id ?? item.message?.id ?? index
-  );
+  const message = timelineItem.gm?.message ?? item.message;
+  return String(timelineItem.key ?? message?.executionStartId ?? message?.id ?? index);
 }
 
 /**
@@ -78,6 +78,9 @@ export const ScrollPanel = React.forwardRef<ScrollPanelHandle, ScrollPanelProps>
   const virtuosoRef = useRef<VirtuosoHandle>(null);
   const railRef = useRef<TimelineRailHandle>(null);
   const atBottomRef = useRef(true);
+  const followLatestRef = useRef(true);
+  const followFrameRef = useRef<number | null>(null);
+  const previousScrollTop = useRef(0);
   const initialMountRef = useRef(true);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const jumpWindowUntilRef = useRef(0);
@@ -122,6 +125,19 @@ export const ScrollPanel = React.forwardRef<ScrollPanelHandle, ScrollPanelProps>
     }
   }, [onAtBottomChange]);
 
+  const requestEarlier = () => {
+    if (hasNextPage && !isFetchingNextPage) {
+      followLatestRef.current = false;
+      onLoadMore();
+    }
+  };
+  const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+    // An upward wheel gesture at the edge may not change scrollTop.
+    if (!event.ctrlKey && event.deltaY < 0 && event.currentTarget.scrollTop <= HISTORY_THRESHOLD) {
+      requestEarlier();
+    }
+  };
+
   // A freshly opened room should land on the unread divider when one exists
   // (read position behind the latest message) and otherwise on the latest
   // message. Landing on the divider must NOT push the read position forward,
@@ -135,6 +151,7 @@ export const ScrollPanel = React.forwardRef<ScrollPanelHandle, ScrollPanelProps>
     if (markerIndex >= 0) {
       virtuosoRef.current?.scrollToIndex({ index: markerIndex, align: 'start' });
       atBottomRef.current = false;
+      followLatestRef.current = false;
     } else {
       virtuosoRef.current?.scrollToIndex({ index: items.length - 1, align: 'end' });
       atBottomRef.current = true;
@@ -144,8 +161,22 @@ export const ScrollPanel = React.forwardRef<ScrollPanelHandle, ScrollPanelProps>
   useEffect(() => {
     return () => {
       if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+      if (followFrameRef.current !== null) cancelAnimationFrame(followFrameRef.current);
     };
   }, []);
+
+  const isFollowingLatest = () =>
+    followLatestRef.current && Date.now() >= jumpWindowUntilRef.current;
+
+  const followGrowingMessage = () => {
+    if (initialMountRef.current || !isFollowingLatest() || followFrameRef.current !== null) return;
+    followFrameRef.current = requestAnimationFrame(() => {
+      followFrameRef.current = null;
+      if (isFollowingLatest()) {
+        virtuosoRef.current?.scrollToIndex({ index: 'LAST', align: 'end', behavior: 'auto' });
+      }
+    });
+  };
 
   const highlightIndex = useCallback((index: number) => {
     if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
@@ -175,6 +206,7 @@ export const ScrollPanel = React.forwardRef<ScrollPanelHandle, ScrollPanelProps>
       // Leaving the bottom is an explicit user intent: report it before the
       // animation starts, while the list still measures itself at the bottom.
       handleAtBottomChange(false);
+      followLatestRef.current = false;
       jumpWindowUntilRef.current = Date.now() + JUMP_FOLLOW_WINDOW_MS;
       virtuosoRef.current?.scrollToIndex({ index, align: 'center', behavior: options?.smooth === false ? 'auto' : 'smooth' });
       highlightIndex(index);
@@ -191,6 +223,7 @@ export const ScrollPanel = React.forwardRef<ScrollPanelHandle, ScrollPanelProps>
         behavior: _options.smooth ? 'smooth' : 'auto',
       });
       atBottomRef.current = true;
+      followLatestRef.current = true;
       jumpWindowUntilRef.current = 0;
       onAtBottomChange?.(true);
     },
@@ -226,7 +259,7 @@ export const ScrollPanel = React.forwardRef<ScrollPanelHandle, ScrollPanelProps>
 
   if (items.length === 0 && !loading) {
     return (
-      <div className="flex-1 overflow-y-auto flex items-center justify-center">
+      <div className="flex-1 overflow-y-auto flex items-center justify-center" onWheel={handleWheel}>
         {emptyContent || (
           <div className="text-center text-muted-foreground">
             <p>暂无消息</p>
@@ -256,9 +289,8 @@ export const ScrollPanel = React.forwardRef<ScrollPanelHandle, ScrollPanelProps>
             <div
               data-timeline-index={dataIndex}
               data-chat-timeline-item
-              className={`mx-auto w-full ${CHAT_COLUMN_CLASS} px-4 py-0.5 transition-[background-color,box-shadow] duration-300 ${
-                highlightedIndex === dataIndex ? 'rounded-md bg-primary/10 ring-1 ring-primary/40' : ''
-              }`}
+              data-chat-jump-highlight={highlightedIndex === dataIndex ? '' : undefined}
+              className={`mx-auto w-full ${CHAT_COLUMN_CLASS} px-4 py-0.5`}
             >
               {itemContent(dataIndex, item)}
             </div>
@@ -268,12 +300,17 @@ export const ScrollPanel = React.forwardRef<ScrollPanelHandle, ScrollPanelProps>
         atBottomThreshold={BOTTOM_THRESHOLD}
         atBottomStateChange={handleAtBottomChange}
         rangeChanged={handleRangeChanged}
-        followOutput={(isAtBottom) =>
-          isAtBottom && Date.now() >= jumpWindowUntilRef.current ? 'auto' : false
-        }
-        startReached={() => {
-          if (hasNextPage && !isFetchingNextPage) onLoadMore();
+        totalListHeightChanged={followGrowingMessage}
+        onScroll={(event) => {
+          const { scrollTop: top, scrollHeight, clientHeight } = event.currentTarget;
+          const movingUp = top < previousScrollTop.current;
+          const nearBottom = scrollHeight - clientHeight - top <= BOTTOM_THRESHOLD;
+          if (movingUp && !nearBottom) followLatestRef.current = false;
+          if (top > previousScrollTop.current && nearBottom) followLatestRef.current = true;
+          previousScrollTop.current = top;
+          if (movingUp && top <= HISTORY_THRESHOLD) requestEarlier();
         }}
+        onWheel={handleWheel}
       />
       <TimelineRail ref={railRef} items={items} onJump={jumpToIndex} />
     </div>

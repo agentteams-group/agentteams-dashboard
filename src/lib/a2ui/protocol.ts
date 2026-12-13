@@ -332,9 +332,13 @@ export function normalizeConfirmationPayload(raw: unknown): RuntimeConfirmationB
 export function normalizeErrorPayload(raw: unknown): RuntimeErrorBlock | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const source = raw as Record<string, unknown>;
-  if (source.kind !== 'cancelled' && source.kind !== 'failed' && source.kind !== 'quiet') return undefined;
-  if (typeof source.title !== 'string') return undefined;
-  return { type: 'error', payload: { kind: source.kind, title: source.title } };
+  // Codex sent kind inside payload and used message for the display title.
+  const nested = source.payload as { kind?: unknown } | undefined;
+  const kind = source.kind ?? nested?.kind;
+  const title = source.title ?? source.message;
+  if (kind !== 'cancelled' && kind !== 'failed' && kind !== 'quiet') return undefined;
+  if (typeof title !== 'string') return undefined;
+  return { type: 'error', payload: { kind, title } };
 }
 
 const REVIEW_VERDICTS: ReadonlySet<string> = new Set(['pass', 'revision_needed', 'blocked']);

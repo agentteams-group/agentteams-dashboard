@@ -22,7 +22,7 @@
  * `steps[].assignedTo`（WorkflowItem）；对不上就退回房间级任务，并在标签上
  * 明写「本房间当前」，不假装那是这个 Agent 的节点。
  *
- * 资料卡与头像的会话按钮独立，通过状态按钮打开。
+ * 资料卡通过状态按钮打开，与头像的基本信息入口独立。
  */
 
 import { useMemo, useState } from 'react';

@@ -260,7 +260,7 @@ describe('useGlobalMatrixSync', () => {
     });
 
     const users = useTypingStore.getState().typingUsers['!r1:test'];
-    expect(users).toEqual([{ userId: '@bob:test', displayName: 'bob' }]);
+    expect(users).toEqual([{ userId: '@bob:test', displayName: 'bob', startedAt: expect.any(Number) }]);
 
     unmount();
   });

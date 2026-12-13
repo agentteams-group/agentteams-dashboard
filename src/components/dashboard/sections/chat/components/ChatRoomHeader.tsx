@@ -18,6 +18,7 @@ import { RUNTIME_LABELS, TEAM_PHASE_LABELS } from '@/lib/phase-colors';
 import type { WorkerSessionState } from '@/lib/worker-session-state';
 import type { RoomContextTab } from './RoomContextPanel';
 import type { RoomInfo } from '../room-info';
+import { AgentPresenceCard } from '../agent-presence-card';
 
 interface ChatRoomHeaderProps {
   compact?: boolean;
@@ -28,6 +29,8 @@ interface ChatRoomHeaderProps {
   agentRole?: RoomInfo['agentRole'];
   roomName: string;
   workerName?: string;
+  directAssistantId?: string;
+  onOpenAgentInfo?: (name: string, sender: string) => void;
   /** Full AgentTeams team resource for team rooms (drives the header detail). */
   team?: TeamResponse;
   /** Worker phase shown in the conversation header. */
@@ -86,6 +89,8 @@ export function ChatRoomHeader({
   agentRole,
   roomName,
   workerName,
+  directAssistantId,
+  onOpenAgentInfo,
   team,
   topic,
   avatar,
@@ -100,11 +105,19 @@ export function ChatRoomHeader({
 }: ChatRoomHeaderProps) {
   const teamName = team ? team.teamName || team.name : '';
   const compactTeam = compact && !!team && !!headerTitle && !agentRole;
+  const compactHeader = compact && !!headerTitle && (!!team || !!agentRole);
   return (
-    <div data-chat-room-header className={`flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 sm:flex-nowrap sm:px-6 ${compactTeam ? 'min-h-14 py-2' : 'min-h-18 py-3'}`}>
+    <div data-chat-room-header className={`flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 sm:flex-nowrap sm:px-6 ${compactHeader ? 'min-h-14 py-2' : 'min-h-18 py-3'}`}>
       {headerLeading}
       <div className="relative shrink-0">
-      {workerName ? (
+      {workerName && directAssistantId && onOpenAgentInfo ? (
+        <AgentPresenceCard sender={directAssistantId} workerName={workerName} senderLabel={roomName} senderStatus={sessionDot.state}>
+          <button type="button" className="block rounded-lg" aria-label={`查看 ${roomName} 的基本信息`}
+            onClick={() => onOpenAgentInfo(workerName, directAssistantId)}>
+            <AccountAvatar kind="agent" name={workerName} label={roomName} className="size-8 rounded-lg" />
+          </button>
+        </AgentPresenceCard>
+      ) : workerName ? (
         <AccountAvatar kind="agent" name={workerName} label={roomName} className="size-8 rounded-lg" />
       ) : avatar ? (
         <Avatar className="w-8 h-8 shrink-0 rounded-lg">

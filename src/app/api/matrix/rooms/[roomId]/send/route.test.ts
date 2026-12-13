@@ -47,6 +47,22 @@ describe('Matrix room message send route', () => {
     expect(delivered?.['m.mentions']).toEqual({ user_ids: ['@worker:hs'] });
   });
 
+  it('passes a captioned Matrix image through the client and send proxy in one event', async () => {
+    const forwarded: unknown[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (String(url).includes('/api/matrix/')) {
+        return PUT(new NextRequest(new URL(String(url), 'http://dashboard.test'), {
+          method: init?.method, headers: init?.headers, body: String(init?.body),
+        }), { params: Promise.resolve({ roomId: '!room:test' }) });
+      }
+      forwarded.push(JSON.parse(String(init?.body)));
+      return Response.json({ event_id: '$image' });
+    });
+    const image = { msgtype: 'm.image', filename: 'screenshot.png', url: 'mxc://example.org/abc123' };
+    await matrixApi.sendMessage('http://127.0.0.1:6167', 'test-token', '!room:test', '检查标红按钮', image);
+    expect(forwarded).toEqual([{ ...image, body: '检查标红按钮' }]);
+  });
+
   it.each([
     { kind: 'tool_approval', confirmation_id: 'req-1', context_id: 'ctx-1', agent_id: '@worker:hs', answer: 'approved', actor: '@human:hs' },
     { kind: 'ask_user', confirmation_id: 'question-1', agent_id: '@worker:hs', answer: '选择 A', responses: [{ id: 'q1', selected: ['a'] }] },

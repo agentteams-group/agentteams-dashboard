@@ -31,6 +31,18 @@ function makePayload(overrides: Partial<{ url: string; filename: string; mimetyp
 }
 
 describe('AttachmentCard', () => {
+  it('offers a confirmed task download bound to the flagged file version without fetching it', () => {
+    const read = vi.fn();
+    vi.stubGlobal('fetch', read);
+    const taskFile = { team: 'alpha', taskId: 't1', artifactId: 'a'.repeat(64), version: 'b'.repeat(64) };
+    render(<AttachmentCard payload={{ ...makePayload(), taskFile }} />);
+    expect(screen.getByText(/可能含有敏感信息/)).toBeVisible();
+    expect(screen.getByRole('link', { name: '确认下载' })).toHaveAttribute('href',
+      `/api/agentteams/tasks/t1/files/?team=alpha&artifactId=${taskFile.artifactId}&version=${taskFile.version}`);
+    expect(screen.queryByRole('button', { name: /保存|查看/ })).toBeNull();
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it.each(['pdf', 'pptx', 'ppt'])('opens a %s file through the existing room preview', (extension) => {
     const open = vi.fn();
     render(<AttachmentPreviewContext.Provider value={open}><AttachmentCard payload={makePayload({ filename: `report.${extension}`, mimetype: 'application/octet-stream' })} compact /></AttachmentPreviewContext.Provider>);

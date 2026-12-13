@@ -1,4 +1,5 @@
 import type { DisplayMessage } from '@/hooks/use-matrix';
+import { getReplyQuoteId } from '../room-replies';
 
 /**
  * Group messages for display, determining continuation state.
@@ -9,6 +10,7 @@ import type { DisplayMessage } from '@/hooks/use-matrix';
  */
 export interface GroupedMessage {
   message: DisplayMessage;
+  replyQuoteId?: string;
   showSender: boolean;
   isContinuation: boolean;
 }
@@ -44,7 +46,7 @@ export function buildGroupedMessages(messages: DisplayMessage[]): GroupedMessage
       }
     }
 
-    result.push({ message: msg, showSender, isContinuation });
+    result.push({ message: msg, replyQuoteId: getReplyQuoteId(msg, prev), showSender, isContinuation });
   });
 
   return result;

@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import { ArchivedRoomsDialog, TaskArchiveAction, RoomArchiveAction } from './room-archive';
 import { MatrixRequestError } from '@/lib/matrix-api';
 const mocks = vi.hoisted(() => ({ list: vi.fn(), status: vi.fn(), change: vi.fn(), remove: vi.fn() }));
-vi.mock('@/hooks/use-room-archive', () => ({ useArchivedRooms: mocks.list, useRoomArchiveStatus: mocks.status, useSetRoomArchived: () => ({ mutate: mocks.change, mutateAsync: mocks.change }), useDeleteArchivedRoom: () => ({ mutate: mocks.remove }) }));
+vi.mock('@/hooks/use-room-archive', () => ({ useArchivedRooms: mocks.list, useRoomArchiveStatus: mocks.status, useSetRoomArchived: () => ({ mutate: mocks.change, mutateAsync: mocks.change }), useDeleteArchivedRoom: () => ({ mutate: mocks.remove, mutateAsync: mocks.remove }) }));
 vi.mock('@/lib/matrix-store', () => ({ useMatrixStore: (selector: (_state: { userId: string }) => unknown) => selector({ userId: '@me:test' }) }));
 const room = { id: '!task:test', name: '任务', type: 'project' as const, members: [] };
 function status(archived = false, canArchive = false, canDelete = false) {
@@ -73,6 +73,32 @@ describe('Controller-authorized task room controls', () => {
     fireEvent.change(screen.getByLabelText('按账号角色查询'), { target: { value: 'human_member' } });
     fireEvent.click(screen.getByRole('button', { name: '查询' }));
     expect(mocks.list).toHaveBeenLastCalledWith({ human_member: '@admin:test' }, true);
+  });
+  it('confirms bulk deletion only for authorized selections and retains failed rooms for retry', async () => {
+    mocks.list.mockReturnValue({ isSuccess: true, data: { rooms: [
+      { room_id: '!one:test', name: '任务一', can_delete: true },
+      { room_id: '!read:test', name: '只读任务', can_delete: false },
+      { room_id: '!two:test', name: '任务二', can_delete: true },
+    ] } });
+    mocks.remove.mockImplementation(async (roomId: string) => {
+      if (roomId === '!two:test') throw new Error('暂时无法删除');
+    });
+    const openRoom = vi.fn();
+    render(<ArchivedRoomsDialog onSelectRoom={openRoom} />);
+    fireEvent.click(screen.getByRole('button', { name: '归档任务' }));
+    expect(screen.queryByRole('checkbox', { name: '选择 只读任务' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: '全选可删除任务' }));
+    const trigger = screen.getByRole('button', { name: '批量删除（2）' });
+    fireEvent.click(trigger);
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '取消' }));
+    expect(mocks.remove).not.toHaveBeenCalled();
+    fireEvent.click(trigger);
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '永久删除' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('1 个任务房间删除失败');
+    expect(mocks.remove.mock.calls).toEqual([['!one:test'], ['!two:test']]);
+    expect(screen.getByRole('checkbox', { name: '选择 任务一' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: '选择 任务二' })).toBeChecked();
+    expect(openRoom).not.toHaveBeenCalled();
   });
   it('reports an unsupported deployment without pretending the list is empty', () => {
     mocks.list.mockReturnValue({ isError: true, error: new MatrixRequestError('not found', 'M_UNRECOGNIZED', 404) });

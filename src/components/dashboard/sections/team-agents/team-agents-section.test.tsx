@@ -210,16 +210,10 @@ function selectTab(name: RegExp) {
 beforeEach(() => { mockState.searchQuery = ''; mockState.userLevel = 3; deleteTeamMutation.mockReset(); localStorage.clear(); vi.stubGlobal('innerWidth', 1440); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it.each(['cards', 'topology'])('opens the development squad template from the %s teams view', (view) => {
+it.each(['cards', 'topology'])('omits the development squad action from the %s teams view', (view) => {
   renderSection('#console/resources/teams', 'teams');
   if (view === 'topology') fireEvent.click(screen.getByRole('button', { name: '拓扑' }));
-  fireEvent.click(screen.getByRole('button', { name: '部署开发小队' }));
-  const dialog = screen.getByRole('dialog');
-  expect(within(dialog).getByText('研发 Leader')).toBeInTheDocument();
-  expect(within(dialog).getByText('dev-squad-developer')).toBeInTheDocument();
-  expect(within(dialog).getByText('dev-squad-reviewer')).toBeInTheDocument();
-  expect(within(dialog).getByText('dev-squad-tester')).toBeInTheDocument();
-  expect(within(dialog).getByPlaceholderText('留空使用当前集群默认模型')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '部署开发小队' })).not.toBeInTheDocument();
 });
 
 it('deletes the selected team from its card only after confirming its identifier', async () => {

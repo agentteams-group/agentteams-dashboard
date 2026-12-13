@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { Download, FileText, Layers, Maximize, Minimize } from 'lucide-react';
+import { AlertTriangle, Download, FileText, Layers, Maximize, Minimize } from 'lucide-react';
 import { SaveTaskFile } from './chat/save-to-human-files';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -20,6 +20,7 @@ interface TaskFile {
   name: string;
   kind?: string;
   version: string;
+  sensitive?: boolean;
 }
 
 function fileUrl(task: BoardTask, file?: TaskFile, text = false) {
@@ -65,12 +66,23 @@ function TaskFilePreview({ file, task, expanded, onExpand }: {
   const markdown = /\.(md|markdown)$/i.test(file.name);
   const json = /\.json$/i.test(file.name);
   const hasTextPreview = html || markdown || json;
+  const [confirmed, setConfirmed] = useState(false);
   const preview = useQuery({
     queryKey: ['task-file-text', textUrl],
-    queryFn: ({ signal }) => requestJson<{ text: string; truncated: boolean }>(textUrl, signal),
-    enabled: !image && !document,
+    queryFn: ({ signal }) => requestJson<{ text: string; truncated: boolean; sensitive?: boolean }>(textUrl, signal),
+    enabled: !image && !document && (!file.sensitive || confirmed),
     retry: false,
   });
+  if (!confirmed && (file.sensitive || preview.data?.sensitive)) {
+    return <section aria-label="文件预览" className="min-w-0 space-y-2 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4">
+      <h3 className="text-sm font-semibold [overflow-wrap:anywhere]">{file.name}</h3>
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        <AlertTriangle aria-hidden="true" className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+        可能含有敏感信息，请确认后查看。
+      </p>
+      <Button size="sm" variant="outline" onClick={() => setConfirmed(true)}>确认查看</Button>
+    </section>;
+  }
   const canExpand = image || document || hasTextPreview && !!preview.data;
   const height = expanded ? 'h-[72dvh]' : 'h-[clamp(16rem,45vh,30rem)]';
   const failed = preview.isError && preview.error instanceof ApiError && preview.error.status === 415;
@@ -162,7 +174,9 @@ export function TaskNodeArtifacts({ task, nodes, scope, onScope }: {
           <button type="button" aria-pressed={entry.key === selected?.key} title={entry.file.name}
             className="flex w-full min-w-0 items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm leading-5 hover:bg-muted focus-visible:outline-ring aria-pressed:bg-[#d8ee75]/35 dark:aria-pressed:bg-[#d8ee75]/15"
             onClick={() => setSelectedFileKey(entry.key)}>
-            <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            {entry.file.sensitive
+              ? <AlertTriangle aria-label="可能含有敏感信息" className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              : <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}
             <span className="min-w-0 flex-1 truncate">{entry.file.name}</span>
             {scope === null && <span className="max-w-24 truncate text-xs text-muted-foreground">{entry.task.title}</span>}
           </button>

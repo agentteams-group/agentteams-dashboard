@@ -2,18 +2,16 @@
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ChevronsDown, Circle, CircleAlert, CircleCheck, Clock3, ListTree, Loader2, TriangleAlert } from 'lucide-react';
-import type { AttachmentPayload, ParsedA2uiBlock } from '@/lib/a2ui/parser';
+import type { ParsedA2uiBlock } from '@/lib/a2ui/parser';
 import { formatElapsedDuration } from '@/lib/assistant-task-notes';
-import { AttachmentCard } from '../attachment-card';
 import { ThinkingCard } from '../thinking-card';
-import { StreamingCard } from '../streaming-card';
-import { ProgressiveMarkdownMessage } from '../progressive-markdown-message';
+import { MarkdownMessage } from '../markdown-message';
 import { ToolCallView, type ToolCallPayload } from './toolcalls';
 import { isSuccessfulToolStatus } from './toolcalls/tool-call-card';
 import { taskToolFailed } from './toolcalls/task-tool';
 
 interface RunProcessDisclosureProps {
-  /** Contiguous thinking / tool-call blocks of one run segment. */
+  /** Execution steps in display order, including any earlier narration. */
   blocks: ParsedA2uiBlock[];
   /** Message-level streaming flag, used when a block carries no own flag. */
   isStreaming?: boolean;
@@ -38,17 +36,10 @@ function toolPayloadOf(block: ParsedA2uiBlock): ToolCallPayload | null {
 }
 
 /**
- * Process blocks are folded behind one disclosure per run segment. Interactive
- * output (confirmation cards, A2UI surfaces, final text) stays outside so a
- * collapsed process never hides something the human must act on.
+ * Thinking and tool calls belong in the disclosure alongside any narration
+ * that has moved into the turn history.
  */
 export function isProcessBlock(block: ParsedA2uiBlock): boolean {
-  // Narrated steps (ChatIR marks qwenpaw thread text / earlier answer steps as
-  // inProcess) belong inside the fold. Attachments stay outside so a
-  // step-scoped file card remains visible next to its fold, unless the step
-  // itself is a long-message narration (the attachment *is* its content).
-  if (block.type === 'text') return block.inProcess === true;
-  if (block.type === 'attachment') return block.inProcess === true;
   return block.type === 'thinking' || block.type === 'tool_call' || toolPayloadOf(block) !== null;
 }
 
@@ -85,11 +76,11 @@ function stepElapsedLabel(tool: ToolCallPayload | null, running: boolean, now: n
   return formatElapsedDuration(elapsed).replaceAll(' ', '');
 }
 
-function groupSteps(blocks: ParsedA2uiBlock[]) {
+function groupSteps(blocks: ParsedA2uiBlock[], inlineSummary: boolean) {
   const steps: { block: ParsedA2uiBlock; index: number; reasoning?: string }[] = [];
   blocks.forEach((block, index) => {
     let reasoning: string | undefined;
-    if (toolPayloadOf(block)) {
+    if (!inlineSummary && toolPayloadOf(block)) {
       let first = steps.length;
       while (first > 0 && steps[first - 1].block.type === 'thinking') first--;
       if (first < steps.length) {
@@ -99,6 +90,15 @@ function groupSteps(blocks: ParsedA2uiBlock[]) {
     steps.push({ block, index, reasoning });
   });
   return steps;
+}
+
+export function ProcessingLabel() {
+  return (
+    <>
+      <Loader2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 motion-safe:animate-spin" aria-hidden="true" />
+      <span className="font-medium text-foreground/80">处理中</span>
+    </>
+  );
 }
 
 export function RunProcessDisclosure({
@@ -117,13 +117,10 @@ export function RunProcessDisclosure({
   const followLatest = useRef(true);
   const panelId = useId();
 
-  const steps = useMemo(() => groupSteps(blocks), [blocks]);
+  const steps = useMemo(() => groupSteps(blocks, runtime === 'codex'), [blocks, runtime]);
   const toolCount = blocks.filter((block) => toolPayloadOf(block) !== null).length;
   const failedCount = blocks.filter(isBlockFailed).length;
   const running = blocks.some((block) => isBlockRunning(block, isStreaming === true));
-  // A live run that has only produced narration so far (qwenpaw answers by
-  // editing its root placeholder at the very end) has no running block and no
-  // answer. Without this it renders as a closed "过程" row and looks silent.
   // A finalized turn is authoritative even when a historical tool step still
   // carries `running`. Manual expansion belongs only to its current phase.
   const live = active ?? (running || isStreaming === true);
@@ -157,18 +154,18 @@ export function RunProcessDisclosure({
   const parts = [`${steps.length} 步`];
   if (toolCount > 0) parts.push(`${toolCount} 次工具调用`);
   if (failedCount > 0) parts.push(`${failedCount} 次失败`);
-  const detail = live ? '正在处理' : parts.join(' · ');
+  const detail = parts.join(' · ');
 
   return (
     <section
-      className="relative my-1.5 w-full min-w-0 max-w-2xl"
+      className="relative mt-1 w-full min-w-0 max-w-2xl"
       data-testid="run-process"
       data-state={open ? 'open' : 'closed'}
       data-steps={steps.length}
     >
       <button
         type="button"
-        className="flex w-full items-center gap-2 rounded-md bg-muted/55 px-3 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted"
+        className={`flex items-center gap-2 rounded-md bg-muted/55 px-3 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted ${open && showJump ? 'w-[calc(100%-2rem)]' : 'w-full'}`}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => {
@@ -178,16 +175,18 @@ export function RunProcessDisclosure({
         }}
       >
         {live ? (
-          <Loader2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 motion-safe:animate-spin" aria-hidden="true" />
+          <ProcessingLabel />
         ) : (
-          <ListTree className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        )}
-        <span className="shrink-0 font-medium text-foreground/80">执行过程</span>
-        <span className="min-w-0 truncate">{detail}</span>
-        {open ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
-          : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}
-        {failedCount > 0 && (
-          <TriangleAlert className="h-3 w-3 shrink-0 text-red-500" aria-hidden="true" />
+          <>
+            <ListTree className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="shrink-0 font-medium text-foreground/80">执行过程</span>
+            <span className="min-w-0 truncate">{detail}</span>
+            {open ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+              : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}
+            {failedCount > 0 && (
+              <TriangleAlert className="h-3 w-3 shrink-0 text-red-500" aria-hidden="true" />
+            )}
+          </>
         )}
       </button>
 
@@ -209,7 +208,7 @@ export function RunProcessDisclosure({
             const currentStep = live && idx === steps.length - 1;
             const animateStep = currentStep && !isStreaming && !block.isStreaming;
             const stepRunning = live && (tool ? isBlockRunning(block, isStreaming === true)
-              : currentStep && (block.type === 'thinking' || block.type === 'text') && block.isStreaming !== false);
+              : currentStep && block.type === 'thinking' && block.isStreaming !== false);
             const state = isBlockFailed(block) ? 'failed' : stepRunning ? 'running'
               : tool && !isSuccessfulToolStatus(tool.status) ? 'unknown' : 'completed';
             const stateLabel = { failed: '失败', running: '进行中', unknown: '结果未确认', completed: '已完成' }[state];
@@ -231,11 +230,13 @@ export function RunProcessDisclosure({
               : block.payload;
             let body = null;
             if (block.type === 'thinking') {
+              const smoothSummary = runtime === 'codex' && stepRunning && Boolean(isStreaming);
               body = (
                 <ThinkingCard
                   content={block.content || ''}
                   isStreaming={stepRunning}
-                  animate={animateStep}
+                  animate={animateStep || smoothSummary}
+                  live={smoothSummary}
                   runtime={block.runtimeHint ?? runtime}
                   eventId={eventId}
                   revisionCount={revisionCount}
@@ -253,23 +254,17 @@ export function RunProcessDisclosure({
                   embedded
                 />
               );
-            } else if (block.type === 'card') {
+            } else if (block.type === 'text' && block.text) {
               body = (
-                <div className="w-full [&>div]:my-0">
-                  <StreamingCard payload={payload as Record<string, unknown>} />
-                </div>
-              );
-            } else if (block.type === 'text') {
-              body = (
-                <div className="w-full px-1 py-0.5 text-xs leading-5">
-                  <ProgressiveMarkdownMessage content={block.text ?? ''} isStreaming={stepRunning} animate={animateStep} />
-                </div>
-              );
-            } else if (block.type === 'attachment' && block.payload) {
-              body = (
-                <div className="w-full">
-                  <AttachmentCard payload={block.payload as unknown as AttachmentPayload} compact />
-                </div>
+                <details className="group min-w-0">
+                  <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 rounded px-1 text-left text-xs text-muted-foreground hover:bg-muted/50 [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0 truncate">{block.text.trim().split(/\r?\n/, 1)[0]}</span>
+                    <ChevronRight className="size-3.5 shrink-0 group-open:rotate-90" aria-hidden="true" />
+                  </summary>
+                  <div data-chat-bubble className="min-w-0 break-words px-1 pb-1">
+                    <MarkdownMessage content={block.text} />
+                  </div>
+                </details>
               );
             }
             if (!body) return null;
@@ -294,7 +289,7 @@ export function RunProcessDisclosure({
           type="button"
           aria-label="跳到最新步骤"
           title="跳到最新步骤"
-          className="absolute right-4 bottom-1 inline-flex size-7 items-center justify-center rounded-full border bg-background shadow-sm hover:bg-muted"
+          className="absolute top-0 right-0 inline-flex size-7 items-center justify-center rounded-md bg-muted/55 text-muted-foreground hover:bg-muted"
           onClick={() => {
             const panel = previewRef.current;
             if (!panel) return;

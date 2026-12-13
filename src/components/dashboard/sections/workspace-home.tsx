@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, ArrowRight } from 'lucide-react';
+import { ArrowUpRight, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useListPagination } from '@/components/dashboard/list-pagination';
 import { Button } from '@/components/ui/button';
 import { useModels } from '@/hooks/use-agentteams-models';
 import { useSkills } from '@/hooks/use-skill-center';
@@ -71,6 +72,7 @@ export function WorkspaceHome({ teams, managers, workerCount, tasks, loading, de
   const unreadReminders = recipient
     ? notifications.filter(item => item.kind === 'assistant' && item.recipientId === recipient && !item.read)
     : [];
+  const reminders = useListPagination(unreadReminders, 3, recipient ?? '');
   const models = useModels();
   const skills = useSkills();
   const tools = useMcpServers();
@@ -137,25 +139,39 @@ export function WorkspaceHome({ teams, managers, workerCount, tasks, loading, de
     </section>
     {unreadReminders.length > 0 && (
       <section aria-labelledby="workspace-assistant-reminders">
-        <div className={styles.sectionTitle}>
+        <div className={`${styles.sectionTitle} flex-wrap`}>
           <div className="flex items-baseline gap-2">
             <h2 id="workspace-assistant-reminders">助手提醒</h2>
             <span className="text-xs text-muted-foreground">{unreadReminders.length} 条未读</span>
           </div>
-          {unreadReminders.length > 3 && <Button variant="link" onClick={() => useSectionStore.getState().setNotificationsOpen(true)}>查看全部通知<ArrowRight className="size-3.5" /></Button>}
+          {reminders.totalPages > 1 && (
+            <div className="flex items-center gap-1">
+              <Button variant="link" size="sm" className="hidden sm:inline-flex" onClick={() => useSectionStore.getState().setNotificationsOpen(true)}>查看全部通知<ArrowRight className="size-3.5" /></Button>
+              <Button variant="ghost" size="icon" className="size-8" aria-label="上一页提醒"
+                disabled={reminders.page === 1} onClick={() => reminders.onChange(reminders.page - 1)}><ChevronLeft /></Button>
+              <span aria-live="polite" className="text-xs tabular-nums text-muted-foreground">{reminders.page} / {reminders.totalPages}</span>
+              <Button variant="ghost" size="icon" className="size-8" aria-label="下一页提醒"
+                disabled={reminders.page === reminders.totalPages} onClick={() => reminders.onChange(reminders.page + 1)}><ChevronRight /></Button>
+            </div>
+          )}
         </div>
-        <div className={styles.list}>
-          {unreadReminders.slice(0, 3).map(reminder => (
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+          {reminders.items.map(reminder => (
             <button key={reminder.id} type="button" aria-label={`查看${reminder.title}`}
-              className={`${styles.row} w-full text-left hover:text-primary`}
+              className="group flex min-w-0 flex-col gap-2 rounded-2xl border bg-card p-4 text-left transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
               onClick={() => {
                 if (openNotificationTarget(reminder)) useNotificationStore.getState().markAsRead(reminder.id);
               }}>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{reminder.title}</span>
-                {reminder.message && <span className="mt-1 block truncate text-xs text-muted-foreground">{reminder.message}</span>}
+              <span className="flex w-full items-center gap-2">
+                <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
+                <span className="flex-1 truncate text-sm font-medium">{reminder.title.replace(/发来一条提醒$/, '')}</span>
+                <ArrowUpRight className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground" aria-hidden="true" />
               </span>
-              <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              {reminder.message && (
+                <span className="line-clamp-2 w-full text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]">
+                  {reminder.message.replace(/^#{1,6}\s+/, '').replace(/\*\*([\s\S]*?)\*\*|`([^`]+)`/g, '$1$2')}
+                </span>
+              )}
             </button>
           ))}
         </div>

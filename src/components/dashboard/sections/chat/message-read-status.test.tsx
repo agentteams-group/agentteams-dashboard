@@ -10,8 +10,8 @@ import { useReceiptStore, type DisplayMessage } from '@/hooks/use-matrix';
 const message: DisplayMessage = {
   id: '$m', eventId: '$m', sender: '@me:hs', senderShort: '我', content: '请检查结果', timestamp: 100, type: 'm.text', isMe: true,
   rawContent: { [READ_AUDIENCE_KEY]: { version: 1, members: [
-    { user_id: '@a:hs', display_name: 'Alice', kind: 'agent' },
     { user_id: '@b:hs', display_name: 'Bob', kind: 'agent' },
+    { user_id: '@a:hs', display_name: 'Alice', kind: 'agent' },
     { user_id: '@old:hs', display_name: '旧 Agent', kind: 'agent' },
   ] } },
 };
@@ -32,20 +32,19 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('message read interaction', () => {
-  it('shows a plain footer and opens a concise member list on click', () => {
+  it('only shows the read count and lists read members first on mouse hover', () => {
     show();
-    const trigger = screen.getByRole('button', { name: '消息阅读状态：已读 1 · 未读 1' });
+    const trigger = screen.getByRole('button', { name: '消息阅读状态：已读 1' });
+    expect(trigger.textContent).toBe('已读 1');
     expect(trigger.querySelector('svg')).toBeNull();
-    fireEvent.mouseEnter(trigger);
     expect(screen.queryByRole('list', { name: '阅读成员' })).not.toBeInTheDocument();
-    fireEvent.click(trigger);
+    fireEvent.pointerOver(trigger, { pointerType: 'mouse' });
     const list = screen.getByRole('list', { name: '阅读成员' });
     const rows = screen.getAllByRole('listitem');
     expect(rows.map((row) => row.textContent)).toEqual(['Alice已读', 'Bob未读']);
     expect(rows[0].lastElementChild).toHaveClass('text-muted-foreground');
     expect(rows[1].lastElementChild).toHaveClass('text-blue-600', 'dark:text-blue-400');
     expect(trigger.firstElementChild).toHaveClass('text-muted-foreground');
-    expect(trigger.lastElementChild).toHaveClass('text-blue-600', 'dark:text-blue-400');
     expect(list.closest('[data-slot="popover-content"]')).toHaveClass('w-max', 'border', 'border-border/50', 'shadow-none');
     expect(rows[0]).not.toHaveClass('justify-between');
     expect(list.closest('[data-slot="popover-content"]')).toHaveAttribute('data-side', 'bottom');
@@ -53,27 +52,36 @@ describe('message read interaction', () => {
     expect(screen.queryByText('Agent 加入会话后记为已读')).not.toBeInTheDocument();
     expect(screen.queryByText('旧 Agent')).not.toBeInTheDocument();
     expect(screen.queryByText('状态未知')).not.toBeInTheDocument();
+    const panel = list.closest('[data-slot="popover-content"]')!;
+    fireEvent.pointerOut(trigger, { pointerType: 'mouse', relatedTarget: panel });
+    expect(list).toBeVisible();
+    fireEvent.pointerOut(panel, { pointerType: 'mouse', relatedTarget: document.body });
+    expect(screen.queryByRole('list', { name: '阅读成员' })).not.toBeInTheDocument();
   });
 
   it('only shows mentioned members', () => {
     show({ ...message, rawContent: { ...message.rawContent, 'm.mentions': { user_ids: ['@b:hs'] } } });
-    const trigger = screen.getByRole('button', { name: '消息阅读状态：未读' });
-    expect(trigger.textContent).toBe('未读');
-    expect(trigger.firstElementChild).toHaveClass('text-blue-600', 'dark:text-blue-400');
+    const trigger = screen.getByRole('button', { name: '消息阅读状态：已读 0' });
+    expect(trigger.textContent).toBe('已读 0');
     fireEvent.click(trigger);
     expect(screen.queryByText('Alice')).not.toBeInTheDocument();
     expect(screen.getByText('Bob')).toBeInTheDocument();
   });
 
-  it('keeps a single read receipt short and muted, with the name in the details', () => {
-    show({ ...message, rawContent: { ...message.rawContent, 'm.mentions': { user_ids: ['@a:hs'] } } });
-    const trigger = screen.getByRole('button', { name: '消息阅读状态：已读' });
-    expect(trigger.textContent).toBe('已读');
-    expect(trigger.firstElementChild).toHaveClass('text-muted-foreground');
-    expect(screen.queryByText('Alice')).not.toBeInTheDocument();
-    fireEvent.click(trigger);
-    expect(screen.getByText('Alice')).toBeInTheDocument();
-  });
+  it.each([['Bob', '@b:hs', '未读'], ['Alice', '@a:hs', '已读']])(
+    'shows only a label in a two-person room with %s and keeps the details available on click',
+    (name, id, label) => {
+      show({ ...message, rawContent: { [READ_AUDIENCE_KEY]: { version: 1, members: [
+        { user_id: '@me:hs', display_name: '我', kind: 'human' },
+        { user_id: id, display_name: name, kind: 'agent' },
+      ] } } });
+      const trigger = screen.getByRole('button', { name: `消息阅读状态：${label}` });
+      expect(trigger.textContent).toBe(label);
+      expect(screen.queryByText(name)).not.toBeInTheDocument();
+      fireEvent.click(trigger);
+      expect(screen.getByText(name)).toBeInTheDocument();
+    },
+  );
 
   it('renders no status entry when no Agent supports confirmation', () => {
     const { container } = show(message, []);

@@ -6,13 +6,13 @@ import { TypingIndicator } from './typing-indicator';
 afterEach(cleanup);
 
 describe('typing status', () => {
-  it('keeps an empty status slot without inventing an active sender', () => {
+  it('renders a status only while someone is typing', () => {
     const { rerender } = render(<TypingIndicator users={[]} />);
-    const slot = screen.getByRole('status');
-    expect(slot).toHaveTextContent(/^$/);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     rerender(<TypingIndicator users={[{ userId: '@manager:test', displayName: 'Manager' }]} />);
-    expect(screen.getByRole('status')).toBe(slot);
-    expect(slot).toHaveTextContent('Manager 正在输入');
+    expect(screen.getByRole('status')).toHaveTextContent('Manager 正在输入');
+    rerender(<TypingIndicator users={[]} />);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it.each([

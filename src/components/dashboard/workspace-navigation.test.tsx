@@ -195,13 +195,34 @@ describe('compact workspace navigation', () => {
   it('places the assistant list under its navigation item and expands a collapsed sidebar', () => {
     const conversationListRef = vi.fn();
     const onToggleCollapse = vi.fn();
-    const sidebar = render(<Sidebar {...props} activeSection="chat" conversationListRef={conversationListRef} collapsed onToggleCollapse={onToggleCollapse} />);
+    const conversationListRefs = { chat: conversationListRef, 'my-teams': vi.fn() };
+    const sidebar = render(<Sidebar {...props} activeSection="chat" conversationListRefs={conversationListRefs} collapsed onToggleCollapse={onToggleCollapse} />);
     fireEvent.click(screen.getByRole('button', { name: '助手' }));
     expect(onToggleCollapse).toHaveBeenCalledOnce();
-    sidebar.rerender(<Sidebar {...props} activeSection="chat" conversationListRef={conversationListRef} collapsed={false} onToggleCollapse={onToggleCollapse} />);
+    sidebar.rerender(<Sidebar {...props} activeSection="chat" conversationListRefs={conversationListRefs} collapsed={false} onToggleCollapse={onToggleCollapse} />);
     const list = screen.getByRole('group', { name: '助手列表' });
     expect(conversationListRef).toHaveBeenCalledWith(list);
     expect(screen.getByRole('button', { name: '助手' })).toHaveAttribute('aria-controls', list.id);
+  });
+
+  it('toggles the team list without hiding the assistant list or navigating away', () => {
+    const conversationListRefs = { chat: vi.fn(), 'my-teams': vi.fn() };
+    const sidebarProps = { ...props, conversationListRefs, collapsed: false, onToggleCollapse: vi.fn() };
+    const sidebar = render(<Sidebar {...sidebarProps} activeSection="chat" />);
+    const assistantList = screen.getByRole('group', { name: '助手列表' });
+    const teams = screen.getByRole('button', { name: '我的团队' });
+
+    fireEvent.click(teams);
+    expect(teams).toHaveAttribute('aria-expanded', 'true');
+    expect(conversationListRefs['my-teams']).toHaveBeenCalledWith(screen.getByRole('group', { name: '团队列表' }));
+    expect(screen.getByRole('group', { name: '助手列表' })).toBe(assistantList);
+    expect(props.onNavClick).not.toHaveBeenCalled();
+
+    sidebar.rerender(<Sidebar {...sidebarProps} activeSection="my-teams" />);
+    expect(screen.getByRole('group', { name: '助手列表' })).toBe(assistantList);
+    fireEvent.click(teams);
+    expect(screen.queryByRole('group', { name: '团队列表' })).toBeNull();
+    expect(screen.getByRole('group', { name: '助手列表' })).toBe(assistantList);
   });
 
   it('leaves the remembered selection to ChatSection instead of forcing a default DM', () => {
