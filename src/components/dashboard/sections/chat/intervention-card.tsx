@@ -391,7 +391,7 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
                   {checked && <Check className="size-3" />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[0.8125rem] font-normal leading-5 [overflow-wrap:anywhere]">
+                  <span className="block text-sm font-normal leading-5 [overflow-wrap:anywhere]">
                     {displayTitles[index]}
                     {option.recommended && (
                       <span className="ml-1.5 inline-block rounded bg-status-done/10 px-1.5 text-xs font-normal text-status-done">推荐</span>
@@ -412,7 +412,7 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
           <details
             key={`${page}:${selected.join(',')}`}
             open={detailOptions.some((option) => selected.includes(option.id))}
-            className="px-1 text-[0.8125rem] leading-5 [overflow-wrap:anywhere]"
+            className="px-1 text-sm leading-5 [overflow-wrap:anywhere]"
           >
             <summary className="w-fit cursor-pointer text-xs leading-5 text-muted-foreground hover:text-foreground">选项说明</summary>
             <ol className="mt-1 space-y-1 rounded-lg bg-muted/40 px-2 py-1.5">
@@ -445,7 +445,7 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
               disabled={locked || forbidden}
               onChange={(e) => setFreeText(page, e.target.value)}
               rows={1}
-              className="field-sizing-content min-h-8 max-h-32 min-w-0 flex-[1_1_9rem] resize-none rounded-md bg-muted/50 px-2.5 py-1.5 text-[0.8125rem] leading-5 placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60"
+              className="field-sizing-content min-h-8 max-h-32 min-w-0 flex-[1_1_9rem] resize-none rounded-md bg-muted/50 px-2.5 py-1.5 text-sm leading-5 placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60"
               placeholder={list.length ? '或输入其他回答…' : '输入回答…'}
             />
           )}
