@@ -28,7 +28,7 @@ export function AgentThinkingIndicator({ name }: { name?: string }) {
 
 export function ThinkingStatus() {
   return (
-    <div className="flex items-center gap-2 text-[0.8125rem] text-muted-foreground">
+    <div className="flex items-center gap-2 text-xs text-muted-foreground">
       <span>思考中…</span>
       <span className="flex gap-0.5" aria-hidden="true">
         {[0, 150, 300].map(delay => (

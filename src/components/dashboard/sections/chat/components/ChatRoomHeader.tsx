@@ -30,7 +30,7 @@ interface ChatRoomHeaderProps {
   roomName: string;
   workerName?: string;
   directAssistantId?: string;
-  onOpenAgentInfo?: (name: string, sender: string) => void;
+  onOpenAgentInfo?: (_name: string, _sender: string) => void;
   /** Full AgentTeams team resource for team rooms (drives the header detail). */
   team?: TeamResponse;
   /** Worker phase shown in the conversation header. */
