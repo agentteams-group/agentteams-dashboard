@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, useCallback, useMemo, useEffect } from 'react';
+import { type ReactNode, useRef, useState, useCallback, useMemo, useEffect } from 'react';
 import { RefreshCw, Send, Paperclip, FolderOpen, HelpCircle, Trash2, Users, Hash, Pencil, X, Drama, PersonStanding, ListPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -56,6 +56,7 @@ const SLASH_COMMANDS: SlashCommand[] = [
 ];
 
 interface ChatComposerProps {
+  contextUsage?: ReactNode;
   replyTo?: DisplayMessage | null;
   mentionReplyRecipient?: boolean;
   onCancelReply?: () => void;
@@ -95,6 +96,7 @@ interface ChatComposerProps {
 }
 
 export function ChatComposer({
+  contextUsage,
   replyTo,
   mentionReplyRecipient,
   onCancelReply,
@@ -649,6 +651,7 @@ export function ChatComposer({
             </Button>
           )}
 
+          {contextUsage}
           <p className="ml-2 hidden min-w-0 truncate text-xs text-muted-foreground sm:block" title="↑ 编辑上一条 · @ 提及 · : 表情 · / 命令">
             Enter {editSession ? '保存' : enterQueues ? '排队' : '发送'} · Shift+Enter 换行
           </p>

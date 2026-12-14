@@ -71,7 +71,7 @@ function turnBlocksOf(message: DisplayMessage): ParsedA2uiBlock[] | null {
   if (interactionActivity(message.content, message.rawContent, message.isMe)) return null;
   // Lifecycle announcements render as a dedicated status row, not as a turn.
   if (parseWorkerLifecycleNotice(message.content)) return null;
-  if (parseWorkflowNotice(message.content, message.runtime)) return null;
+  if (parseWorkflowNotice(message.content, message.runtime, message.rawContent)) return null;
 
   const blocks = normalizeToBlocks({
     body: typeof message.content === 'string' ? message.content : '',

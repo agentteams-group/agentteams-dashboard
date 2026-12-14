@@ -220,6 +220,7 @@ export function TeamSettingsPanel({
     // 删除前快照（插件 doDeleteTeam）：撤销 = 按快照 createTeam 重建。
     const snapshot = {
       name: team.name,
+      admin: team.admin ?? undefined,
       ...(team.teamName ? { teamName: team.teamName } : {}),
       ...(team.description ? { description: team.description } : {}),
       ...(team.githubRepository ? { githubRepository: team.githubRepository } : {}),
@@ -237,7 +238,7 @@ export function TeamSettingsPanel({
       onDeleted?.();
       toast.warning(`团队 ${team.name} 已删除（房间历史与容器状态不随之恢复）`, {
         duration: 6000,
-        action: {
+        action: snapshot.admin?.name ? {
           label: '撤销（按快照重建）',
           onClick: () => {
             createTeam.mutate(snapshot, {
@@ -250,7 +251,7 @@ export function TeamSettingsPanel({
               },
             });
           },
-        },
+        } : undefined,
       });
     } catch (err) {
       toast.error(formatErrorMessage(err));

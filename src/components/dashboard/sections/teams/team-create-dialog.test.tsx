@@ -29,6 +29,10 @@ vi.mock('@/components/ui/dialog', () => ({
 }));
 
 // shadcn Select → 原生 select（value 可选：MemberPicker 不传 value）
+vi.mock('@/hooks/use-agentteams-humans', () => ({
+  useHumans: () => ({ data: [{ name: 'alice', displayName: 'Alice' }] }),
+}));
+
 vi.mock('@/components/ui/select', () => ({
   Select: ({
     value,
@@ -128,7 +132,7 @@ describe('TeamCreateDialog (plugin parity: members come from existing Workers on
       [worker('lead-1'), worker('real-w'), worker('real-w2')],
     );
     // DOM 顺序：Leader / Worker 名单
-    const workerPicker = container.querySelectorAll('select')[1] as HTMLSelectElement;
+    const workerPicker = container.querySelectorAll('select')[2] as HTMLSelectElement;
     expect(Array.from(workerPicker.options).map((o) => o.value)).toEqual(['real-w', 'real-w2']);
 
     // 受控 value：选中只断言 onChange 载荷（chip 渲染依赖父组件回灌 value）
@@ -148,8 +152,15 @@ describe('TeamCreateDialog (plugin parity: members come from existing Workers on
     expect(screen.getByRole('button', { name: '创建' })).toBeDisabled();
   });
 
-  it('name + leader set → create enabled', () => {
-    renderDialog({ name: 't', leader: { name: 'lead-1' } }, [worker('lead-1')]);
+  it('requires a registered Human separate from the Leader', () => {
+    const { container, onChange } = renderDialog({ name: 't', leader: { name: 'lead-1' } }, [worker('lead-1')]);
+    expect(screen.getByRole('button', { name: '创建' })).toBeDisabled();
+    fireEvent.change(container.querySelectorAll('select')[1], { target: { value: 'alice' } });
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ admin: { name: 'alice' } }));
+  });
+
+  it('name + leader + admin set → create enabled', () => {
+    renderDialog({ name: 't', leader: { name: 'lead-1' }, admin: { name: 'alice' } }, [worker('lead-1')]);
     expect(screen.getByRole('button', { name: '创建' })).toBeEnabled();
   });
 });

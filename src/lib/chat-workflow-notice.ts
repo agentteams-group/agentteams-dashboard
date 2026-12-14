@@ -1,6 +1,6 @@
 /** Presentation of the fixed TeamHarness notification formats, not prose. */
 export interface WorkflowNotice {
-  kind: 'project' | 'assigned' | 'submitted' | 'revision' | 'blocked' | 'interrupted' | 'requested' | 'artifact' | 'progress';
+  kind: 'project' | 'assigned' | 'submitted' | 'revision' | 'blocked' | 'interrupted' | 'requested' | 'artifact' | 'progress' | 'model-health';
   title: string;
   subject?: string;
   taskId?: string;
@@ -9,8 +9,15 @@ export interface WorkflowNotice {
   body: string;
 }
 
-export function parseWorkflowNotice(body: string | null | undefined, runtime?: string | null): WorkflowNotice | null {
+export function parseWorkflowNotice(body: string | null | undefined, runtime?: string | null, content?: Record<string, unknown>): WorkflowNotice | null {
   if (!body) return null;
+  if (content?.msgtype === 'm.notice' && !content['org.agentteams.run'] && !content['org.agentteams.progress_only']) {
+    const health = /^AgentTeams Harness model check failed \(([a-z_]+)\)\. Check the Harness model configuration and gateway connectivity\. Diagnostic status: model-health\.json\.$/.exec(body.trim());
+    if (health) {
+      const title = health[1] === 'upstream_unavailable' ? '模型连接检查失败' : '模型健康检查失败';
+      return { kind: 'model-health', title, attention: true, body };
+    }
+  }
   const codexProgress = runtime === 'codex' && /^Codex is working: (commandExecution|mcpToolCall|fileChange)\.$/.exec(body.trim());
   if (codexProgress) {
     const labels: Record<string, string> = { commandExecution: '正在执行命令', mcpToolCall: '正在调用工具', fileChange: '正在修改文件' };

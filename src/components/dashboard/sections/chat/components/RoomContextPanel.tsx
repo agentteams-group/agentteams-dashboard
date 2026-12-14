@@ -12,7 +12,7 @@ import { MembersPanel } from './MembersSidebar';
 import { RoomTasksPanel, type RoomTaskData } from './RoomTasksPanel';
 import { RoomContextTabs, roomContextLabels } from './RoomContextTabs';
 
-export type RoomContextTab = 'tasks' | 'members' | 'files' | 'thread';
+export type RoomContextTab = 'tasks' | 'members' | 'files' | 'thread' | 'web';
 
 interface RoomContextPanelProps {
   docked?: boolean;
@@ -27,6 +27,7 @@ interface RoomContextPanelProps {
   roomTaskData?: RoomTaskData;
   fileScope?: CollaborationFileScope;
   roomAttachments: ReactNode;
+  webPreview?: ReactNode;
   activeTab: RoomContextTab;
   onTabChange: (_tab: RoomContextTab) => void;
   onClose: () => void;
@@ -55,6 +56,7 @@ export function RoomContextPanel({
   roomTaskData,
   fileScope,
   roomAttachments,
+  webPreview,
   activeTab,
   onTabChange,
   onClose,
@@ -77,10 +79,13 @@ export function RoomContextPanel({
   const closeButton = <Button variant="ghost" size="sm" className="ml-auto h-6 w-6 shrink-0 p-0" onClick={onClose} title="关闭面板" aria-label="关闭上下文面板">
     <PanelRightClose className="h-3.5 w-3.5" />
   </Button>;
+  const web = activeTab === 'web';
   const accountControls = (activeTab === 'tasks' || activeTab === 'files') && accountControlsSlot;
   const accountHeader = workspaceSidebar && accountControls;
   return (
-    <aside aria-label="会话上下文面板" className={`pointer-events-auto z-40 flex shrink-0 flex-col overflow-hidden border-l border-border bg-card ${workspaceSidebar
+    <aside aria-label="会话上下文面板" className={`pointer-events-auto z-40 flex shrink-0 flex-col overflow-hidden border-l border-border bg-card ${web
+      ? `w-[clamp(22rem,36vw,39rem)] max-w-[92vw] max-lg:fixed max-lg:inset-y-0 max-lg:shadow-xl ${docked ? 'max-lg:right-11 max-lg:max-w-[calc(100vw-3rem)]' : workspaceSidebar ? 'max-lg:right-0' : 'absolute inset-y-0 right-0 shadow-xl'}`
+      : workspaceSidebar
       ? 'w-[clamp(14rem,24vw,18rem)]'
       : docked
       ? 'w-72 max-lg:fixed max-lg:inset-y-0 max-lg:right-11 max-lg:max-w-[calc(100vw-3rem)] max-lg:shadow-xl'
@@ -92,7 +97,7 @@ export function RoomContextPanel({
       {docked ? <div className="flex min-h-14 shrink-0 items-center gap-2 border-b border-border px-4">
         <h3 className="text-sm font-semibold">{roomContextLabels[activeTab]}</h3>{closeButton}
       </div> : <div data-context-tabs-row className={`flex shrink-0 items-center gap-1 border-b border-border px-2 ${workspaceSidebar && !accountHeader ? 'min-h-14' : 'min-h-9'}`}>
-        <RoomContextTabs inline activeTab={activeTab} showMembers={showMembers} showTasks={showTasks} onTabChange={tab => { if (tab) onTabChange(tab); }} memberCount={roomMembers.length} threadCount={threadRoots.length} />
+        <RoomContextTabs inline activeTab={activeTab} showWeb={!!webPreview} showMembers={showMembers} showTasks={showTasks} onTabChange={tab => { if (tab) onTabChange(tab); }} memberCount={roomMembers.length} threadCount={threadRoots.length} />
         {!accountHeader && <div className="ml-auto flex shrink-0 items-center gap-1">
           {accountControls}
           {showCloseButton ? closeButton : <span className="w-6 shrink-0" />}
@@ -100,6 +105,7 @@ export function RoomContextPanel({
       </div>}
 
       <div className="min-h-0 flex-1 overflow-hidden">
+        {web && webPreview}
         {activeTab === 'tasks' && <RoomTasksPanel roomId={roomId} data={roomTaskData} />}
 
         {activeTab === 'members' && (

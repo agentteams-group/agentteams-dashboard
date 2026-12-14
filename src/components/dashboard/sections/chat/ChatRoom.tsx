@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { ContextUsage } from './context-usage';
 import { SecureInputSender } from './secure-input-card';
 import { DirectAssistantContext, ImplicitRecipientContext } from './views/MessageBubble';
 import { useChatStore } from './ChatStore';
@@ -13,6 +14,7 @@ import { buildOutboundRequest, useOutboundMessages } from './hooks/useOutboundMe
 import type { CollaborationFileScope } from '@/lib/collaboration-files';
 import { ChatRoomHeader } from './components/ChatRoomHeader';
 import { RoomContextPanel, type RoomContextTab } from './components/RoomContextPanel';
+import { WebPreview, WebPreviewContext, type WebLink } from './components/WebPreview';
 import { RoomContextTabs } from './components/RoomContextTabs';
 import { RoomTaskActivity } from './components/RoomTaskActivity';
 import type { RoomTaskData } from './components/RoomTasksPanel';
@@ -225,6 +227,18 @@ export function ChatRoom({
     if (contextPanel && contextPanel !== 'attachment-preview') lastContextTab.current = contextPanel;
   }, [contextPanel]);
   const toggleContextPanel = () => setContextPanel(contextPanel ? null : lastContextTab.current);
+  const [webLink, setWebLink] = useState<WebLink | null>(null);
+  const beforeWeb = useRef<RoomContextTab | null>(null);
+  const openWeb = useCallback((link: WebLink) => {
+    if (contextPanel !== 'web') beforeWeb.current = contextPanel === 'attachment-preview' ? null : contextPanel;
+    setWebLink(link);
+    setContextPanel('web');
+  }, [contextPanel, setContextPanel]);
+  const closeWeb = () => {
+    setWebLink(null);
+    lastContextTab.current = beforeWeb.current ?? 'tasks';
+    setContextPanel(beforeWeb.current);
+  };
   const [previewAttachment, setPreviewAttachment] = useState<{ file: PreviewAttachment; returnTo: 'files' | 'tasks' | null } | null>(null);
   const openAttachmentPreview = useCallback((file: PreviewAttachment) => {
     setPreviewAttachment({ file, returnTo: contextPanel === 'files' || (dockedContext && contextPanel === 'tasks') ? contextPanel : null });
@@ -458,6 +472,19 @@ export function ChatRoom({
   const leaderDM = agentRole === 'leader' && oneToOne;
   const directAssistantId = oneToOne && !taskRoom && (agentRole || (roomWorkerName && !team))
     ? workerMatrixUserIds?.[0] : undefined;
+  const contextAgents = useMemo(() => {
+    const turns = new Map<string, string>();
+    for (const message of matrixMessages) {
+      if (!message.isStreaming && message.rawContent?.['org.agentteams.progress_only'] !== true) {
+        turns.set(message.sender, message.id);
+      }
+    }
+    return roomMembers.flatMap(({ userId: id, displayName }) => {
+      const name = runtimeMap[id]?.workerName;
+      if (!name || id === userId) return [];
+      return [{ id, name, label: id === directAssistantId ? roomName : displayName || name, turn: turns.get(id) }];
+    });
+  }, [matrixMessages, roomMembers, runtimeMap, userId, directAssistantId, roomName]);
   const implicitRecipientId = leaderDM ? workerMatrixUserIds?.[0] : undefined;
   const replyEnterAction = useAgentTeamsStore(state => state.replyEnterAction);
 
@@ -1032,6 +1059,7 @@ export function ChatRoom({
     <DirectAssistantContext.Provider value={directAssistantId}>
     <MessageReadRoomContext.Provider value={roomId}>
     <GroupReadReceiptsContext.Provider value={groupReceipts}>
+    <WebPreviewContext.Provider value={openWeb}>
     <AttachmentPreviewContext.Provider value={openAttachmentPreview}>
     <div
       ref={chatLayoutRef}
@@ -1187,6 +1215,10 @@ export function ChatRoom({
           <AgentActivityTrack roomId={roomId} />
           {membershipDenied && <p role="status" className="px-5 py-2 text-sm text-muted-foreground">你尚未加入此房间。请让团队管理员将你添加为团队成员后再聊天。</p>}
           <ChatComposer
+            contextUsage={isLoggedIn && !membershipDenied && userId && accessToken && contextAgents.length > 0 && (
+              <ContextUsage key={queueKey} room={roomId} user={userId} token={accessToken}
+                agents={contextAgents} group={!directAssistantId} />
+            )}
             execution={directExecution}
             replyEnterAction={replyEnterAction}
             replyTo={replyTo}
@@ -1253,11 +1285,12 @@ export function ChatRoom({
         >{contextPanel ? <PanelRightClose className="size-3.5" /> : <PanelRightOpen className="size-3.5" />}</Button>}
         {integratedSidebar && !taskRoom && contextPanel === null && (
           <div className="pointer-events-auto absolute inset-y-0 right-0 w-10 border-l border-border bg-card pt-9">
-            <RoomContextTabs activeTab={null} vertical showMembers={!agentRole} taskCount={roomTaskData && Math.max(0, roomTaskData.count - tasksInFlight)} onTabChange={setContextPanel} />
+            <RoomContextTabs showWeb={!!webLink} activeTab={null} vertical showMembers={!agentRole} taskCount={roomTaskData && Math.max(0, roomTaskData.count - tasksInFlight)} onTabChange={setContextPanel} />
           </div>
         )}
         {contextPanel !== null && contextPanel !== 'attachment-preview' && (
           <RoomContextPanel
+            webPreview={webLink && <WebPreview key={webLink.url.href} link={webLink} onClose={closeWeb} />}
             docked={taskRoom}
             workspaceSidebar={dockedContext}
             showCloseButton={dockedContext || !integratedSidebar}
@@ -1298,7 +1331,7 @@ export function ChatRoom({
         )}
       </div>
       {taskRoom && <div className="relative z-40 w-11 shrink-0 border-l border-border bg-card">
-        <RoomContextTabs vertical showTasks={false} activeTab={contextPanel === 'attachment-preview' ? null : contextPanel}
+        <RoomContextTabs vertical showWeb={!!webLink} showTasks={false} activeTab={contextPanel === 'attachment-preview' ? null : contextPanel}
           memberCount={roomMembers.length} threadCount={threadRoots.length} onTabChange={tab => { if (tab) handleTogglePanel(tab); }} />
       </div>}
       {agentRole && roomTaskData && (
@@ -1315,6 +1348,7 @@ export function ChatRoom({
       )}
     </div>
     </AttachmentPreviewContext.Provider>
+    </WebPreviewContext.Provider>
     </GroupReadReceiptsContext.Provider>
     </MessageReadRoomContext.Provider>
     </DirectAssistantContext.Provider>

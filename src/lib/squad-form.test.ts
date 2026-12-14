@@ -17,9 +17,10 @@ describe('squad template forms', () => {
     expect(manifest.form.fields.map(f => f.key)).toEqual(['model', 'name']);
     expect(manifest.agents.map(a => a.title)).toEqual(['主编', '撰稿人']);
     const prompt = developmentSquadPrompt({ manifest, name: 'docs', requestId: 'id', model: 'qwen3.6-plus' });
-    expect(prompt).toContain('docs-writer');
+    expect(prompt).toContain('| docs-writer | codex | [docs-writer](https://agentteams.cloud/skills/docs-squad/v1/docs-writer/SKILL.md) |');
+    expect(prompt).toContain('<summary>部署要求与验收步骤</summary>');
+    expect(prompt).not.toMatch(/主编|撰稿人/);
     expect(prompt).toContain('qwen3.6-plus');
-    expect(prompt).toContain('https://agentteams.cloud/skills/docs-squad/v1/docs-writer/SKILL.md');
     expect(prompt).not.toMatch(/GitHub|仓库|secure-input|写作模型|approvalMode: allow|四个/);
   });
   it.each([

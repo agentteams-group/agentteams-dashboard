@@ -1474,12 +1474,9 @@ export const agentteamsApi = {
   },
 
   createTeam: async (data: CreateTeamRequest) => {
-    // 兼容旧字段 admin：Controller 实际接收的是 leader.name（workerMembers 中的 team_leader）
+    if (!data.admin?.name.trim()) throw new Error('请选择团队管理员。');
     const { workerNames, leader, defaultWorkerModel, defaultWorkerRuntime, ...rest } = data;
     const payload: Record<string, unknown> = { ...rest };
-    if (payload.admin && !leader) {
-      payload.leader = payload.admin;
-    }
     const workerMembers = buildWorkerMembers(leader, workerNames);
     await ensureWorkersExist(workerMembers, {
       defaultModel: defaultWorkerModel,

@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { ListTodo, Users, FolderTree, MessagesSquare } from 'lucide-react';
+import { Globe, ListTodo, Users, FolderTree, MessagesSquare } from 'lucide-react';
 import type { RoomContextTab } from './RoomContextPanel';
 
 export const roomContextLabels: Record<RoomContextTab, string> = {
-  tasks: '任务', members: '成员', files: '文件', thread: '话题',
+  tasks: '任务', members: '成员', files: '文件', thread: '话题', web: '网页',
 };
 
 const tabs = [
@@ -11,13 +11,15 @@ const tabs = [
   { id: 'members', icon: Users },
   { id: 'files', icon: FolderTree },
   { id: 'thread', icon: MessagesSquare },
+  { id: 'web', icon: Globe },
 ] as const;
 
-export function RoomContextTabs({ activeTab, onTabChange, showMembers = true, showTasks = true, vertical = false, inline = false, memberCount = 0, threadCount = 0, taskCount, children }: {
+export function RoomContextTabs({ activeTab, onTabChange, showMembers = true, showTasks = true, showWeb = false, vertical = false, inline = false, memberCount = 0, threadCount = 0, taskCount, children }: {
   activeTab: RoomContextTab | null;
   onTabChange: (_tab: RoomContextTab | null) => void;
   showMembers?: boolean;
   showTasks?: boolean;
+  showWeb?: boolean;
   vertical?: boolean;
   inline?: boolean;
   memberCount?: number;
@@ -25,7 +27,7 @@ export function RoomContextTabs({ activeTab, onTabChange, showMembers = true, sh
   taskCount?: number;
   children?: ReactNode;
 }) {
-  const entries = tabs.filter(tab => (showMembers || tab.id !== 'members') && (showTasks || tab.id !== 'tasks'));
+  const entries = tabs.filter(tab => (showWeb || tab.id !== 'web') && (showMembers || tab.id !== 'members') && (showTasks || tab.id !== 'tasks'));
   return <nav aria-label="会话资料" className={vertical ? 'flex w-full flex-col items-center gap-2 py-2' : `flex items-center gap-0.5 overflow-x-auto custom-scrollbar ${inline ? 'min-w-0' : 'shrink-0 border-b border-border px-2 py-1.5'}`}>
     {entries.map(tab => {
       const Icon = tab.icon;

@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState, useEffect, useRef, type ReactNode } from 'react';
+import { useContext, useMemo, useState, useEffect, useRef, type ReactNode } from 'react';
+import { WebPreviewContext } from './components/WebPreview';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -27,6 +28,15 @@ import { AttachmentCard } from './attachment-card';
 import { SaveToHumanFiles } from './save-to-human-files';
 import { parseObservabilityLink } from '@/lib/observability-links';
 import { markdownUrl } from '@/lib/markdown-url';
+
+// Stable renderers preserve native disclosure state and focus across chat updates.
+function MarkdownDetails({ children }: { children?: ReactNode }) {
+  return <details className="my-2 overflow-hidden rounded-lg border border-border/50 px-3 open:pb-2">{children}</details>;
+}
+
+function MarkdownSummary({ children }: { children?: ReactNode }) {
+  return <summary className="-mx-3 cursor-pointer px-3 py-2 text-sm font-medium transition-colors hover:bg-accent/50">{children}</summary>;
+}
 
 interface MarkdownMessageProps {
   content: string;
@@ -197,6 +207,7 @@ function hasEvidenceLink(node: unknown): boolean {
 }
 
 export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, mediaFilename, saveImage, outgoingImage, mediaInfo, homeserver, memberMap, mentionedUserIds, isStreaming }: MarkdownMessageProps) {
+  const openWeb = useContext(WebPreviewContext);
   // Prop takes precedence; fall back to the logged-in homeserver from the
   // store so media URLs resolve even when the caller omits the prop.
   const { homeserver: storeHomeserver } = useMatrixStore();
@@ -486,6 +497,14 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
             return (
               <a
                 href={href}
+                onClick={event => {
+                  if (!openWeb || evidenceLink || !href || event.defaultPrevented || event.button !== 0 ||
+                      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !/^https?:\/\//i.test(href)) return;
+                  const url = URL.parse(href);
+                  if (!url || url.origin === window.location.origin || url.hostname === 'matrix.to' || url.username || url.password) return;
+                  event.preventDefault();
+                  openWeb({ url, label: event.currentTarget.textContent?.trim() || url.hostname });
+                }}
                 target={evidenceLink ? undefined : '_blank'}
                 rel={evidenceLink ? undefined : 'noopener noreferrer'}
                 className={evidenceLink ? 'mr-2 mt-1 inline-flex min-h-8 items-center rounded-md border bg-background px-3 py-1 text-xs font-medium text-foreground no-underline hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring' : 'text-primary underline underline-offset-2'}
@@ -528,20 +547,8 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
               />
             );
           },
-          details({ children }) {
-            return (
-              <details className="my-2 rounded-lg border border-border/50 overflow-hidden">
-                {children}
-              </details>
-            );
-          },
-          summary({ children }) {
-            return (
-              <summary className="px-3 py-2 cursor-pointer hover:bg-accent/50 transition-colors text-sm font-medium">
-                {children}
-              </summary>
-            );
-          },
+          details: MarkdownDetails,
+          summary: MarkdownSummary,
           input({ type, checked, ...props }) {
             if (type === 'checkbox') {
               return (
