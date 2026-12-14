@@ -402,7 +402,7 @@ export function MessageBubble({
   const isAgentMessage = !message.isMe && Boolean(senderOwner || message.workerName || message.runtime || message.agentStatus || message.isStreaming);
   const workflowNotice = !message.isMe && !message.isStreaming && !message.mediaUrl
     && (message.workerName || message.runtime || isManagerSender(message.sender, senderLabel))
-    ? parseWorkflowNotice(message.content, message.runtime) : null;
+    ? parseWorkflowNotice(message.content, message.runtime, message.rawContent) : null;
 
   // The manager bot's container lifecycle lines are rendered as a status
   // notice rather than a conversation bubble.
@@ -552,6 +552,16 @@ export function MessageBubble({
 
   if (lifecycleNotice) {
     return <LifecycleNoticeRow notice={lifecycleNotice} timestamp={message.timestamp} />;
+  }
+  if (workflowNotice?.kind === 'model-health') {
+    return (
+      <div role="note" aria-label={workflowNotice.title} title={workflowNotice.body}
+        className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
+        <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0 text-status-waiting" />
+        <span>{senderLabel} · {workflowNotice.title}</span>
+        <MessageTime timestamp={message.timestamp} />
+      </div>
+    );
   }
   if (workflowNotice && parsedBlocks.every(block => block.type === 'text')) {
     if (workflowNotice.kind === 'assigned') return <TaskAssignmentCard notice={workflowNotice} sender={senderLabel} timestamp={message.timestamp} onOpenFiles={onOpenRoomFiles} />;

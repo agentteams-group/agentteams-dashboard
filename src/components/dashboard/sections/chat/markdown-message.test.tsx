@@ -24,6 +24,14 @@ afterEach(() => {
 });
 
 describe('MarkdownMessage', () => {
+  it('keeps expanded instructions open when the conversation rerenders', () => {
+    const content = '<details>\n<summary>查看步骤</summary>\n\n- 第一步\n\n</details>';
+    const { container, rerender } = render(<MarkdownMessage content={content} />);
+    fireEvent.click(screen.getByText('查看步骤'));
+    rerender(<MarkdownMessage content={content} memberMap={{}} />);
+    expect(container.querySelector('details')?.open).toBe(true);
+  });
+
   it.each([undefined, '<p>任务已完成，结果已通知 requester（admin）。</p>'])('integrates structured mentions into the message paragraph (HTML=%s)', formattedContent => {
     const { container } = render(<MarkdownMessage content="任务已完成，结果已通知 requester（admin）。" formattedContent={formattedContent} mentionedUserIds={['@admin:hs.test']} memberMap={{ '@admin:hs.test': '管理员' }} />);
     const mention = container.querySelector('.matrix-mention');

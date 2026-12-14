@@ -239,7 +239,7 @@ function turnBlocksOf(message: DisplayMessage): ParsedA2uiBlock[] | null {
   if (message.fileRefs && message.fileRefs.length > 0) return null;
   if (message.type !== 'm.text' && message.type !== 'm.notice') return null;
   if (parseWorkerLifecycleNotice(message.content)) return null;
-  if (parseWorkflowNotice(message.content, message.runtime)) return null;
+  if (parseWorkflowNotice(message.content, message.runtime, message.rawContent)) return null;
   const blocks = normalizeToBlocks(blockInput(message));
   if (blocks.length === 0) return null;
   return blocks.every((block) => FOLDABLE_BLOCK_TYPES.has(block.type) || isRunEnding(block)) ? blocks : null;

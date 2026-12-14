@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DevelopmentSquadDialog, SquadLauncher } from './development-squad-dialog';
-import { deployDevelopmentSquad } from '@/lib/development-squad';
+import { MarkdownMessage } from '../chat/markdown-message';
+import { deployDevelopmentSquad, developmentSquadPrompt } from '@/lib/development-squad';
 import { DEVELOPMENT_ROLES, loadSquadManifests, parseSquadManifest } from '@/lib/development-squad-template';
 vi.mock('@/lib/development-squad', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/development-squad')>(), deployDevelopmentSquad: vi.fn(),
@@ -17,6 +18,22 @@ const template = parseSquadManifest({ version: '1.2.2',
 
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 describe('development squad request dialog', () => {
+  it('renders a compact request with linked skills and expandable Manager instructions', () => {
+    const content = developmentSquadPrompt({ manifest: template, name: 'dev-team', repository: 'owner/demo', requestId: 'request-1' });
+    const { container } = render(<QueryClientProvider client={new QueryClient()}>
+      <MarkdownMessage content={content} mentionedUserIds={['@manager:test']} />
+    </QueryClientProvider>);
+    expect(container.querySelector('p')).toHaveTextContent('@manager 请部署开发小队 dev-team');
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(4);
+    expect(screen.getByRole('link', { name: 'dev-squad-tester' })).toHaveAttribute('href',
+      'https://agentteams.cloud/skills/development-squad/v1/dev-squad-tester/SKILL.md');
+    const details = container.querySelector('details')!;
+    expect(details.open).toBe(false);
+    expect(details).toHaveTextContent('request-1');
+    expect(details).toHaveTextContent('agt gateway secure-input github github-dev-team');
+    fireEvent.click(details.querySelector('summary')!);
+    expect(details.open).toBe(true);
+  });
   it('shows four Codex roles and requires a repository before sending', async () => {
     render(<DevelopmentSquadDialog manifest={template} open onOpenChange={() => {}} onRequested={() => {}} />);
     await screen.findByDisplayValue('dev-team');

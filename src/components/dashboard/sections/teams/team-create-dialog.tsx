@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useHumans } from '@/hooks/use-agentteams-humans';
 import { Loader2 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -84,6 +85,8 @@ export function TeamCreateDialog({
   /** 内联新建 Worker 成功后回调（上层刷新 workers 查询，新名字进选择列表）。 */
   onWorkerCreated?: (_name: string) => void;
 }) {
+  const { data: humans = [], isLoading, isError } = useHumans();
+  const hasAdmin = humans.some((human) => human.name === value.admin?.name);
   const workerNames = value.workerNames ?? [];
   // 内联新建 Worker 走 POST /workers（CreateWorkerRequest 支持 modelProvider），
   // 因此与 Worker 创建页共用 provider-first 的 ModelPicker。
@@ -208,6 +211,25 @@ export function TeamCreateDialog({
                 暂无 Worker，先在下方「新建 Worker」创建（可创建后直接设为 Leader），或到 Worker 列表创建后再建团队
               </p>
             )}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="team-admin">团队管理员 *</Label>
+            <Select
+              value={hasAdmin ? value.admin?.name : ''}
+              onValueChange={(name) => onChange({ ...value, admin: { name } })}
+              disabled={!humans.length}
+            >
+              <SelectTrigger id="team-admin" className="w-full min-w-0" aria-required="true">
+                <SelectValue placeholder={isLoading ? '正在加载用户…' : isError ? '用户加载失败，请重试' : humans.length ? '选择团队管理员' : '请先创建用户'} />
+              </SelectTrigger>
+              <SelectContent>
+                {humans.map((human) => (
+                  <SelectItem key={human.name} value={human.name}>
+                    {human.displayName ? `${human.displayName}（${human.name}）` : human.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2">
             <Label>团队名称</Label>
@@ -380,7 +402,7 @@ export function TeamCreateDialog({
           </Button>
           <Button
             onClick={onSubmit}
-            disabled={!value.name || !value.leader?.name || isPending}
+            disabled={!value.name || !value.leader?.name || !hasAdmin || isPending}
           >
             {isPending ? '创建中...' : '创建'}
           </Button>

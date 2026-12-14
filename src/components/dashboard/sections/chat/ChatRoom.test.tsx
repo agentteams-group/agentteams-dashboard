@@ -140,7 +140,7 @@ vi.mock('framer-motion', () => ({
 }));
 
 vi.mock('@/components/dashboard/sections/chat/markdown-message', () => ({
-  MarkdownMessage: ({ content }: { content: string }) => <div>{content}</div>,
+  MarkdownMessage: vi.fn(({ content }: { content: string }) => <div>{content}</div>),
 }));
 
 function renderChatRoom(props: Partial<Parameters<typeof ChatRoom>[0]> = {}, runtimeMap?: Parameters<typeof RuntimeMapProvider>[0]['map']) {
@@ -154,6 +154,37 @@ function renderChatRoom(props: Partial<Parameters<typeof ChatRoom>[0]> = {}, run
 }
 
 describe('ChatRoom read-position dual-write', () => {
+  it('previews external message links in the room and returns to the previous panel', async () => {
+    const { MarkdownMessage } = await import('./markdown-message');
+    const original = await vi.importActual<typeof import('./markdown-message')>('./markdown-message');
+    await vi.mocked(MarkdownMessage).withImplementation(original.MarkdownMessage, async () => {
+      mocks.roomMessagesChunk.push({ event_id: '$links', sender: '@peer:test', type: 'm.room.message',
+        origin_server_ts: 3000, content: { msgtype: 'm.text', body: '[资料](https://example.org/read) [论文](https://doi.org/10.1234/sample)' } });
+      renderChatRoom({ defaultContextPanel: 'tasks' });
+      const link = screen.getByRole('link', { name: '资料' });
+      fireEvent.click(link, { metaKey: true });
+      expect(screen.queryByTitle('网页预览')).toBeNull();
+      fireEvent.click(link);
+      expect(screen.getByRole('button', { name: '网页' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByTitle('网页预览')).toHaveAttribute('src', 'https://example.org/read');
+      expect(screen.getByTitle('网页预览')).toHaveAttribute('sandbox', 'allow-scripts');
+      const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({
+        message: { title: ['Learning'], abstract: '<jats:p>Study summary</jats:p>' },
+      }));
+      try {
+        fireEvent.click(screen.getByRole('link', { name: '论文' }));
+        expect(await screen.findByText('Study summary')).toBeVisible();
+        expect(screen.queryByTitle('网页预览')).toBeNull();
+        expect(screen.getByRole('link', { name: '打开原文' })).toHaveAttribute('href', 'https://doi.org/10.1234/sample');
+        fireEvent.click(screen.getByRole('button', { name: '关闭网页' }));
+        expect(screen.getByRole('button', { name: '任务' })).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.queryByRole('button', { name: '网页' })).toBeNull();
+      } finally {
+        request.mockRestore();
+      }
+    });
+  });
+
   it.each([
     { role: 'operations' as const, direct: true },
     { role: 'leader' as const, direct: true },

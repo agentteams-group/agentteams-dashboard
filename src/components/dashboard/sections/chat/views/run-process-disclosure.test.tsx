@@ -226,3 +226,17 @@ describe('live process preview', () => {
     }
   });
 });
+
+it('tracks native context optimization as a run step, not a tool invocation', () => {
+  const step = (status: string) => <RunProcessDisclosure blocks={[
+    { type: 'tool_call', payload: { tool_name: 'context_compaction', status } },
+  ]} active={status === 'running'} />;
+  const { rerender } = render(step('running'));
+  expect(screen.getByText('正在优化上下文…')).toBeVisible();
+  rerender(step('succeeded'));
+  fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
+  expect(screen.getByText('上下文已优化')).toBeVisible();
+  expect(screen.queryByText(/次工具调用/)).not.toBeInTheDocument();
+  rerender(step('failed'));
+  expect(screen.getByText('上下文优化失败')).toBeVisible();
+});

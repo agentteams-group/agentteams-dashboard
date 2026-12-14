@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { ChevronDown, ChevronRight, ChevronsDown, Circle, CircleAlert, CircleCheck, Clock3, ListTree, Loader2, TriangleAlert } from 'lucide-react';
 import type { ParsedA2uiBlock } from '@/lib/a2ui/parser';
 import { formatElapsedDuration } from '@/lib/assistant-task-notes';
+import { ContextWand } from '../context-wand';
 import { ThinkingCard } from '../thinking-card';
 import { MarkdownMessage } from '../markdown-message';
 import { ToolCallView, type ToolCallPayload } from './toolcalls';
@@ -118,7 +119,10 @@ export function RunProcessDisclosure({
   const panelId = useId();
 
   const steps = useMemo(() => groupSteps(blocks, runtime === 'codex'), [blocks, runtime]);
-  const toolCount = blocks.filter((block) => toolPayloadOf(block) !== null).length;
+  const toolCount = blocks.filter(block => {
+    const tool = toolPayloadOf(block);
+    return tool && tool.tool_name !== 'context_compaction';
+  }).length;
   const failedCount = blocks.filter(isBlockFailed).length;
   const running = blocks.some((block) => isBlockRunning(block, isStreaming === true));
   // A finalized turn is authoritative even when a historical tool step still
@@ -243,6 +247,9 @@ export function RunProcessDisclosure({
                   embedded
                 />
               );
+            } else if (tool?.tool_name === 'context_compaction') {
+              const label = { running: '正在优化上下文…', failed: '上下文优化失败', completed: '上下文已优化', unknown: '上下文优化结果未确认' };
+              body = <span className="flex h-8 items-center gap-2 px-1 text-xs"><ContextWand />{label[state]}</span>;
             } else if (tool) {
               body = (
                 <ToolCallView

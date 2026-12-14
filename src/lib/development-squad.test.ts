@@ -37,15 +37,13 @@ describe('Manager-owned development squad provisioning', () => {
     expect(prompt).toContain('稳定 ID 的主 Task');
     expect(prompt).toContain('request-1');
     expect(prompt).toContain('https://github.com/owner/demo');
-    expect(prompt).toContain('https://agentteams.cloud/skills/development-squad/manifest.json，版本 1.3.0');
+    expect(prompt).toContain('[官网清单 v1.3.0](https://agentteams.cloud/skills/development-squad/manifest.json)');
     expect(prompt).toContain('https://agentteams.cloud/skills/development-squad/v2/dev-squad-tester/SKILL.md');
     expect(prompt).toContain('不依赖额外安装名为 development-squad 的 Skill');
     expect(prompt).toContain('spec 中设置 approvalMode: allow');
     expect(prompt).toContain('先发布四份角色 Skill 到「资产中心 → 技能」');
     expect(prompt).toContain('agt skill publish -f <技能名>.zip');
     expect(prompt).toContain('scope=deployment');
-    expect(prompt).toContain('/agents/global/skills/<技能名>/SKILL.md');
-    expect(prompt).toContain('push-worker-skills.sh --worker <Worker 名称> --add-skill <技能名>');
     expect(prompt).toContain('四份均通过读回才报告 Skill 部署完成');
     expect(prompt).toContain('agt gateway mcps list');
     expect(prompt).toContain("agt gateway secure-input github github-dev-team --recipient '<发送者完整MatrixID>'");
@@ -66,7 +64,7 @@ describe('Manager-owned development squad provisioning', () => {
   it('keeps the repository in deployment context without requiring a Team field', () => {
     const prompt = developmentSquadPrompt(request);
     expect(prompt).not.toMatch(/githubRepository/i);
-    expect(prompt).toContain('负责仓库：https://github.com/owner/demo');
+    expect(prompt).toContain('负责仓库：[owner/demo](https://github.com/owner/demo)');
     expect(prompt).toContain('确认 owner/demo 可读');
     expect(prompt).not.toContain('仓库绑定');
     expect(prompt).toContain('不把缺少该字段列为异常或待确认项');
@@ -78,6 +76,20 @@ describe('Manager-owned development squad provisioning', () => {
     expect(prompt).not.toContain('spec.agents');
     expect(prompt).not.toContain('agt assistant remember-business');
   });
+  it('requires the saved model connection and a completed probe for every squad member', () => {
+    for (const template of [manifest, { ...manifest, id: 'debate-squad', provider: undefined }]) {
+      const prompt = developmentSquadPrompt({ ...request, manifest: template });
+      expect(prompt).toContain('agt get humans -o json');
+      expect(prompt).toContain('agt create team --admin');
+      expect(prompt).toContain('agt skill list');
+      expect(prompt).toContain('skillWarnings');
+      expect(prompt).not.toMatch(/mc stat|push-worker-skills/);
+      expect(prompt).toContain('modelProvider');
+      expect(prompt).toContain('agt gateway models verify --worker');
+      expect(prompt).toContain('pending');
+      expect(prompt).toContain('status=ok');
+    }
+  });
   it('preserves an explicit model and requires verification without silently changing it', () => {
     const prompt = developmentSquadPrompt({ ...request, model: 'qwen3.8-plus' });
     expect(prompt).toContain('统一指定模型：qwen3.8-plus');
@@ -86,7 +98,7 @@ describe('Manager-owned development squad provisioning', () => {
   it('normalizes the pasted GitHub URL before handing it to Manager', async () => {
     await deployDevelopmentSquad({ ...request, repository: 'https://github.com/owner/demo/' });
     expect(matrixApi.sendMessage).toHaveBeenCalledWith('https://matrix.test', 'test-only', '!manager:test',
-      expect.stringContaining('负责仓库：https://github.com/owner/demo\n'), expect.anything());
+      expect.stringContaining('负责仓库：[owner/demo](https://github.com/owner/demo)\n'), expect.anything());
   });
   it('rejects invalid names, repositories or model text before sending', async () => {
     await expect(deployDevelopmentSquad({ ...request, repository: 'https://evil.test/repo' })).rejects.toThrow('owner/repository');
