@@ -1,6 +1,10 @@
 'use client';
 
 import { apiUrl } from '@/lib/api-base';
+import {
+  isKnowledgeBaseWritablePath,
+  KB_WRITE_SCOPE_LABEL,
+} from '@/lib/workspace-files-policy';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Download, FileText, Folder, Loader2, RefreshCw, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -37,9 +41,11 @@ function formatSize(size: number | null | undefined): string {
 }
 
 /**
- * 工作区文件（知识库）只读浏览 + 文本编辑。
+ * 工作区文件（知识库）浏览 + 文本编辑。
  * 读：Controller Docker 代理（dashboard 既有 workspace-files route，老 Controller 亦可用）。
  * 写：Controller PUT workspace-files/file-content（QwenPaw ≥ 2.1；404/403 → 只读降级）。
+ * 编辑范围与 Controller 的 KB allowlist 对齐：仅 MEMORY.md、memory/**、digest/**
+ * 可写；其余文件只读预览 + 下载，不再提供保存入口。
  */
 export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }) {
   const [dir, setDir] = useState('');
@@ -176,6 +182,8 @@ export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }
   }
 
   const textFile = selected ? isTextKind(selected.preview_kind, selected.name) : false;
+  const kbWritable = selected ? isKnowledgeBaseWritablePath(selected.path) : false;
+  const canEdit = textFile && kbWritable && editable;
 
   return (
     <div className="space-y-2 text-xs">
@@ -185,6 +193,9 @@ export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }
         </button>
         {dir && <span>/ {dir}</span>}
       </div>
+      <p className="text-muted-foreground">
+        在线编辑仅限知识库文件（{KB_WRITE_SCOPE_LABEL}）；其他文件只读，可下载后离线修改。
+      </p>
 
       {entries.length === 0 ? (
         <p className="text-muted-foreground">工作区为空。</p>
@@ -250,29 +261,35 @@ export function WorkerWorkspaceFilesPanel({ workerName }: { workerName: string }
             textFile ? (
               <>
                 <Textarea
-                  aria-label={`编辑 ${selected.path}`}
+                  aria-label={`${canEdit ? '编辑' : '预览'} ${selected.path}`}
                   value={draft}
                   onChange={(event) => { setDraft(event.target.value); setSaveMessage(null); }}
                   className="min-h-40 font-mono text-xs"
-                  readOnly={!editable}
+                  readOnly={!canEdit}
                 />
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button size="sm" className="h-7 text-xs" onClick={() => void save()} disabled={saving || !editable || draft === file.content}>
-                    {saving ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Save className="mr-1 h-3 w-3" />}
-                    保存
-                  </Button>
-                  <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setDraft(file.content)} disabled={saving || draft === file.content}>
-                    还原
-                  </Button>
-                  {saveMessage && (
-                    <span
-                      role={saveMessage.kind === 'err' ? 'alert' : undefined}
-                      className={saveMessage.kind === 'ok' ? 'text-emerald-600' : saveMessage.kind === 'warn' ? 'text-amber-600' : 'text-destructive'}
-                    >
-                      {saveMessage.text}
-                    </span>
-                  )}
-                </div>
+                {kbWritable ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button size="sm" className="h-7 text-xs" onClick={() => void save()} disabled={saving || !editable || draft === file.content}>
+                      {saving ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Save className="mr-1 h-3 w-3" />}
+                      保存
+                    </Button>
+                    <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setDraft(file.content)} disabled={saving || draft === file.content}>
+                      还原
+                    </Button>
+                    {saveMessage && (
+                      <span
+                        role={saveMessage.kind === 'err' ? 'alert' : undefined}
+                        className={saveMessage.kind === 'ok' ? 'text-emerald-600' : saveMessage.kind === 'warn' ? 'text-amber-600' : 'text-destructive'}
+                      >
+                        {saveMessage.text}
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground">
+                    该路径不在知识库可写范围（{KB_WRITE_SCOPE_LABEL}）内，仅支持只读预览与下载。
+                  </p>
+                )}
               </>
             ) : (
               <p className="text-muted-foreground">二进制/不可预览文件仅支持下载。</p>

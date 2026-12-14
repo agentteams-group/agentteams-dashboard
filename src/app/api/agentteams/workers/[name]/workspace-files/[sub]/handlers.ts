@@ -6,6 +6,7 @@ import { getSessionFromRequest } from '@/lib/dashboard-session';
 import { isValidNameSegment } from '@/lib/skill-package';
 import { isSensitiveFileName } from '@/lib/sensitive-files';
 import { enforceServerSideRbac } from '@/lib/server-auth';
+import { validateKnowledgeBaseWritePath } from '@/lib/workspace-files-policy';
 
 // 知识库 v2（workbench 插件同款数据面：Controller Docker 代理只读）。
 // 9/16 装验定案：「知识库照插件做」——插件 KB 不依赖 #1208 端点，走
@@ -473,8 +474,13 @@ export async function PUT(
     return jsonError('仅 file-content 支持写入', 400);
   }
   const path = request.nextUrl.searchParams.get('path') ?? '';
-  if (!path || path.includes('..') || path.startsWith('/')) {
-    return jsonError('非法路径', 400);
+  // Same allowlist as the Controller's validateKbPath(path, true): only
+  // MEMORY.md, memory/** and digest/** are writable. Reject here first so
+  // read-only workspace files never reach the Controller (and never fail
+  // there with 400 "path is not in the knowledge base allowlist").
+  const pathError = validateKnowledgeBaseWritePath(path);
+  if (pathError) {
+    return jsonError(pathError, 400);
   }
   const denied = await enforceServerSideRbac(request, 'update', 'worker', name);
   if (denied) return denied;
@@ -531,4 +537,3 @@ export async function PUT(
     return jsonError(err instanceof Error ? err.message : '工作区文件写入失败', 502);
   }
 }
-

@@ -72,6 +72,36 @@ describe('WorkerWorkspaceFilesPanel', () => {
     expect(put?.url).toContain('/file-content/?path=MEMORY.md');
   });
 
+  it('keeps top-level workspace files read-only with no save affordance', async () => {
+    const calls: Array<{ url: string; method: string }> = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      calls.push({ url, method });
+      if (url.includes('/tree')) {
+        return json(200, {
+          entries: [
+            { kind: 'file', name: 'SOUL.md', path: 'SOUL.md', size: 5, preview_kind: 'markdown' },
+          ],
+        });
+      }
+      if (method === 'GET' && url.includes('/file-content')) {
+        return json(200, { content: 'soul', etag: 'e1', preview_kind: 'markdown' });
+      }
+      return json(404, {});
+    }));
+
+    render(<WorkerWorkspaceFilesPanel workerName="w1" />);
+    fireEvent.click(await screen.findByRole('button', { name: /SOUL\.md/ }));
+    const preview = await screen.findByLabelText('预览 SOUL.md');
+
+    expect(preview).toHaveAttribute('readonly');
+    expect(screen.queryByRole('button', { name: /保存/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/该路径不在知识库可写范围/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '下载' })).toBeInTheDocument();
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false);
+  });
+
   it('degrades to read-only when PUT returns 404', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
