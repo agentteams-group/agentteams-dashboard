@@ -15,7 +15,7 @@ import { WelcomeSteps } from '../welcome-steps';
 import { openChatRoom } from '@/lib/open-chat-room';
 import { useRoomMetaStore } from '@/hooks/use-matrix';
 import { ApiErrorState } from '@/components/dashboard/api-error-state';
-import { AlertTriangle, ArrowLeft, ChevronDown, Rocket, Users } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ChevronDown, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api-error';
 import { buildRooms, sortRoomsByRecency, type RoomMetaByRoomId } from './room-builders';
@@ -40,7 +40,7 @@ import { useApiTaskBoard } from '@/hooks/use-projects';
 import { isTeamAdmin } from '@/lib/team-access';
 import { AssistantRoomList } from './assistant-room-list';
 import { TeamRoomList } from './team-room-list';
-import { DevelopmentSquadDialog } from '../teams/development-squad-dialog';
+import { SquadLauncher } from '../teams/development-squad-dialog';
 
 function projectionHint(label: string, err: unknown): string {
   const status = err instanceof ApiError ? err.status : undefined;
@@ -109,7 +109,6 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
   const selectedRoomId = taskCollaboration?.roomId ?? (selection.scope === selectionKey ? selection.id : null);
   const pendingChatRoomId = useHitlInboxStore((state) => state.pendingChatRoomId);
   const [showLoginDialog, setShowLoginDialog] = useState(false);
-  const [developmentSquadOpen, setDevelopmentSquadOpen] = useState(false);
   const [roomNotice, setRoomNotice] = useState<string | null>(null);
 
   const isLoading = workersLoading || teamsLoading || managersLoading || humansLoading;
@@ -452,11 +451,7 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
                 headerTitle={taskCollaboration || view !== 'all' ? <span className="block truncate font-semibold" title={selectedRoom.name}>{view === 'teams' ? selectedRoom.team?.teamName || selectedRoom.parentTeam || selectedRoom.name : selectedRoom.name}</span> : roomSelector}
                 headerActions={<>
                   {view === 'assistants' && selectedRoom.agentRole === 'operations' &&
-                    <Button size="sm" variant="ghost" className="h-8 gap-1.5 px-2" disabled={!isConnected}
-                      aria-label="部署开发小队" title="部署开发小队" onClick={() => setDevelopmentSquadOpen(true)}>
-                      <Rocket className="size-4" aria-hidden="true" />
-                      <span className="hidden sm:inline">部署开发小队</span>
-                    </Button>}
+                    <SquadLauncher key={selectedRoom.id} disabled={!isConnected} onRequested={result => openChatRoom(result.roomId)} />}
                   <RelatedConversationButton rooms={availableRooms.filter(room => !room.archived && canOpenConversation(room))} selectedRoomId={selectedRoomId} onSelectRoom={handleSelectRoom} />
                   {workspaceHeaderToggle}
                 </>}
@@ -474,10 +469,6 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
         </div>
       </div>
       </RuntimeMapProvider>
-      <DevelopmentSquadDialog open={developmentSquadOpen} onOpenChange={setDevelopmentSquadOpen} onRequested={result => {
-        setDevelopmentSquadOpen(false);
-        openChatRoom(result.roomId);
-      }} />
     </ChatProvider>
   );
 }

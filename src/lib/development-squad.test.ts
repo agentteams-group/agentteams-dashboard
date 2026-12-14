@@ -2,12 +2,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { agentteamsApi, type ManagerResponse } from './agentteams-api';
 import { matrixApi } from './matrix-api';
 import { useMatrixStore } from './matrix-store';
+import { DEVELOPMENT_ROLES, parseSquadManifest } from './development-squad-template';
 import { deployDevelopmentSquad, developmentSquadPrompt } from './development-squad';
 
 vi.mock('./agentteams-api', () => ({ agentteamsApi: { listManagers: vi.fn(), createWorker: vi.fn(), createTeam: vi.fn(), createSkill: vi.fn() } }));
 vi.mock('./matrix-api', () => ({ matrixApi: { getJoinedRooms: vi.fn(), sendMessage: vi.fn() } }));
 vi.mock('./matrix-store', () => ({ useMatrixStore: { getState: vi.fn() } }));
-const request = { name: 'dev-team', repository: 'owner/demo', requestId: 'request-1' };
+const manifest = parseSquadManifest({
+  version: '1.3.0', team: { name: 'dev-team' },
+  agents: DEVELOPMENT_ROLES.map(r => ({ role: r.id, runtime: 'codex' })),
+  mcps: [{ name: 'github', secureInput: { provider: 'github' } }],
+  skills: DEVELOPMENT_ROLES.map(r => ({ role: r.id, name: r.skillName, path: `v2/${r.skillName}/SKILL.md` })),
+});
+const request = { manifest, name: 'dev-team', repository: 'owner/demo', requestId: 'request-1' };
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(useMatrixStore.getState).mockReturnValue({ isLoggedIn: true, homeserver: 'https://matrix.test', accessToken: 'test-only' } as ReturnType<typeof useMatrixStore.getState>);
@@ -30,8 +37,8 @@ describe('Manager-owned development squad provisioning', () => {
     expect(prompt).toContain('稳定 ID 的主 Task');
     expect(prompt).toContain('request-1');
     expect(prompt).toContain('https://github.com/owner/demo');
-    expect(prompt).toContain('curl -fsSL --connect-timeout 10 --max-time 30 https://agentteams.cloud/skills/development-squad/manifest.json');
-    expect(prompt).toContain('清单和角色 Skill 文件都固定用 curl 下载原文');
+    expect(prompt).toContain('https://agentteams.cloud/skills/development-squad/manifest.json，版本 1.3.0');
+    expect(prompt).toContain('https://agentteams.cloud/skills/development-squad/v2/dev-squad-tester/SKILL.md');
     expect(prompt).toContain('不依赖额外安装名为 development-squad 的 Skill');
     expect(prompt).toContain('spec 中设置 approvalMode: allow');
     expect(prompt).toContain('先发布四份角色 Skill 到「资产中心 → 技能」');
@@ -40,7 +47,13 @@ describe('Manager-owned development squad provisioning', () => {
     expect(prompt).toContain('/agents/global/skills/<技能名>/SKILL.md');
     expect(prompt).toContain('push-worker-skills.sh --worker <Worker 名称> --add-skill <技能名>');
     expect(prompt).toContain('四份均通过读回才报告 Skill 部署完成');
-    expect(prompt).toContain('配置 GitHub 授权后');
+    expect(prompt).toContain('agt gateway mcps list');
+    expect(prompt).toContain("agt gateway secure-input github github-dev-team --recipient '<发送者完整MatrixID>'");
+    expect(prompt).toContain('单独一条纯文本消息');
+    expect(prompt).toContain('续接同一请求');
+    expect(prompt).toContain('失败时停止绑定和巡检');
+    expect(prompt.indexOf('agt gateway mcps call')).toBeLessThan(prompt.indexOf('agt gateway mcps bind'));
+    expect(prompt).not.toContain('回到团队页');
     expect(prompt).toContain('验证通过后再开始仓库巡检');
   });
   it('plans development and test design in parallel before testing and marking the PR ready', () => {

@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { SecureInputCard, SecureInputSender, secureInputId } from '../secure-input-card';
 import { useImeGuard } from '../use-ime-guard';
 import { AccountAvatar } from '@/components/dashboard/account-avatar';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
@@ -381,6 +382,7 @@ export function MessageBubble({
   const awaitingOutput = message.id === message.executionStartId;
 
   const directAssistantId = useContext(DirectAssistantContext);
+  const secureSender = useContext(SecureInputSender);
   const isDirectAssistant = !message.isMe && message.sender === directAssistantId;
   const showAvatar = !isContinuation && showSender;
 
@@ -685,6 +687,16 @@ export function MessageBubble({
               {replyQuote && thoughtIcon ? <div className="flex max-w-full min-w-0 items-center gap-1">{replyQuote}{thoughtIcon}</div> : replyQuote}
               {awaitingOutput && <div data-chat-thinking role="status"><ThinkingStatus /></div>}
               {parsedBlocks.map((block, idx) => {
+                if (block.type === 'text' && secureSender && message.sender === secureSender &&
+                    !message.isMe && !message.isStreaming && onSendConfirmation) {
+                  // Some runtimes append onboarding copy after the marker.
+                  const [first, ...rest] = (block.text ?? '').trim().split('\n');
+                  const id = secureInputId(first);
+                  if (id) return <div key={id} className="max-w-full space-y-2">
+                    <SecureInputCard id={id} onReply={handleConfirmationApprove} />
+                    {rest.length > 0 && <MarkdownMessage content={rest.join('\n').trim()} memberMap={memberMap} />}
+                  </div>;
+                }
                 const processRun = processSegments.runs.get(idx);
                 if (processRun) {
                   if (singleThought && processRun[0] === singleThought) return null;

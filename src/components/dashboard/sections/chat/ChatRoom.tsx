@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { SecureInputSender } from './secure-input-card';
 import { DirectAssistantContext, ImplicitRecipientContext } from './views/MessageBubble';
 import { useChatStore } from './ChatStore';
 import { MessageList, type MessageListHandle } from './structures/MessageList';
@@ -1027,6 +1028,7 @@ export function ChatRoom({
 
   return (
     <ImplicitRecipientContext.Provider value={implicitRecipientId}>
+    <SecureInputSender.Provider value={agentRole === 'operations' ? directAssistantId : undefined}>
     <DirectAssistantContext.Provider value={directAssistantId}>
     <MessageReadRoomContext.Provider value={roomId}>
     <GroupReadReceiptsContext.Provider value={groupReceipts}>
@@ -1316,6 +1318,7 @@ export function ChatRoom({
     </GroupReadReceiptsContext.Provider>
     </MessageReadRoomContext.Provider>
     </DirectAssistantContext.Provider>
+    </SecureInputSender.Provider>
     </ImplicitRecipientContext.Provider>
   );
 }
