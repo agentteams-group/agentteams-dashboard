@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { SecureInputSender } from '../secure-input-card';
 import { ImplicitRecipientContext, MessageBubble } from './MessageBubble';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { RuntimeMapProvider } from '../runtime-map-context';
@@ -1304,4 +1305,18 @@ it('renders an optimistic reference once as a file card while keeping the user c
   expect(screen.getAllByText('演示.pptx')).toHaveLength(1);
   expect(screen.queryByText(/不要重新选择文件/)).toBeNull();
   expect(screen.getByText('查看路径').closest('details')).not.toHaveAttribute('open');
+});
+
+
+it('only turns a standalone private Manager request into a credential card', () => {
+  const message = {
+    id: '$card', sender: '@manager:test', senderShort: 'manager', isMe: false,
+    type: 'm.text' as const, content: '[secure_input:' + '1'.repeat(32) + ']', timestamp: 100,
+  };
+  const card = <MessageBubble message={message} showSender isContinuation={false} onSendConfirmation={vi.fn()} />;
+  const other = renderWithProvider(<SecureInputSender.Provider value="@other:test">{card}</SecureInputSender.Provider>);
+  expect(screen.queryByText('请先登录会话。')).toBeNull();
+  other.unmount();
+  renderWithProvider(<SecureInputSender.Provider value={message.sender}>{card}</SecureInputSender.Provider>);
+  expect(screen.getByText('请先登录会话。')).toBeInTheDocument();
 });

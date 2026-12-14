@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { SecureInputCard, SecureInputSender, secureInputId } from '../secure-input-card';
 import { useImeGuard } from '../use-ime-guard';
 import { AccountAvatar } from '@/components/dashboard/account-avatar';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
@@ -381,6 +382,7 @@ export function MessageBubble({
   const awaitingOutput = message.id === message.executionStartId;
 
   const directAssistantId = useContext(DirectAssistantContext);
+  const secureSender = useContext(SecureInputSender);
   const isDirectAssistant = !message.isMe && message.sender === directAssistantId;
   const showAvatar = !isContinuation && showSender;
 
@@ -685,6 +687,11 @@ export function MessageBubble({
               {replyQuote && thoughtIcon ? <div className="flex max-w-full min-w-0 items-center gap-1">{replyQuote}{thoughtIcon}</div> : replyQuote}
               {awaitingOutput && <div data-chat-thinking role="status"><ThinkingStatus /></div>}
               {parsedBlocks.map((block, idx) => {
+                if (block.type === 'text' && secureSender && message.sender === secureSender &&
+                    !message.isMe && !message.isStreaming && onSendConfirmation) {
+                  const id = secureInputId(block.text ?? '');
+                  if (id) return <SecureInputCard key={id} id={id} onReply={handleConfirmationApprove} />;
+                }
                 const processRun = processSegments.runs.get(idx);
                 if (processRun) {
                   if (singleThought && processRun[0] === singleThought) return null;
