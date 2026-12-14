@@ -15,15 +15,16 @@ export function secureInputId(text: string) {
 }
 
 type Card = {
-  id: string; recipient: string; name: string; provider: 'github' | 'openai' | 'bailian';
-  model?: string; endpoint: string; publicKey?: string;
+  id: string; recipient: string; name: string; target?: string; endpoint: string; publicKey?: string;
+  display?: {
+    title?: string; description?: string; label?: string; placeholder?: string; submitLabel?: string;
+  };
   status: 'pending' | 'processing' | 'saved' | 'failed' | 'conflict' | 'cancelled';
 };
 
-const providers = { github: 'GitHub MCP', openai: 'OpenAI', bailian: '阿里云百炼' };
 const results = {
   saved: '已保存，待验证', cancelled: '已取消', processing: '正在保存…',
-  failed: '保存未完成，请先检查连接状态', conflict: '同名连接已存在，未覆盖',
+  failed: '未完成，请检查处理结果', conflict: '同名资源已存在，未覆盖',
 };
 
 function base64(bytes: ArrayBuffer | Uint8Array) {
@@ -58,7 +59,7 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
     if (res.status === 403) throw new Error('当前账号无权填写。');
     if (!res.ok) throw new Error('暂时无法读取安全申请，请检查登录和服务版本。');
     const data: Card = await res.json();
-    if (data.id !== id || data.recipient !== user || !Object.hasOwn(providers, data.provider)) {
+    if (data.id !== id || data.recipient !== user || !data.endpoint || !data.name) {
       throw new Error('当前账号无权填写。');
     }
     return data;
@@ -76,7 +77,7 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
       const body = action === 'submit' ? JSON.stringify(await seal(id, data.publicKey, secret)) : '{}';
       const result = await request('/' + action, body);
       client.setQueryData(queryKey, result);
-      const receipt = '安全输入 · ' + providers[result.provider] + ' · ' + result.name + ' · ' +
+      const receipt = '安全输入 · ' + result.name + ' · ' +
         (result.status === 'saved' ? '已保存，请验证连接。' : result.status === 'cancelled' ? '已取消。' : '未完成，请检查配置。');
       if (await Promise.resolve(onReply(receipt)).catch(() => false) !== true) {
         setNotice('未能通知平台助手，请在会话中告知处理结果。');
@@ -93,13 +94,17 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
   if (error) return <div className="text-xs text-muted-foreground" role="status">{error.message}
     <button className="ml-2 underline" onClick={() => void refetch()}>刷新</button></div>;
   if (!data) return <span role="status">正在读取安全申请…</span>;
-  const label = data.provider === 'github' ? 'GitHub Token' : 'API Key';
-  return <section className="w-fit max-w-full rounded-xl border bg-background px-3 py-2 text-sm">
-    <div className="flex flex-wrap items-center gap-2 font-medium">
-      <LockKeyhole className="size-4" aria-hidden />{providers[data.provider]} · {data.name}
+  const display = data.display;
+  const label = display?.label || '凭证';
+  return <section className="w-fit max-w-full rounded-xl border bg-background px-3 py-2 text-sm wrap-anywhere">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+      <span className="flex min-w-0 items-center gap-1.5">
+        <LockKeyhole className="size-4 shrink-0" aria-hidden />
+        <bdi>{display?.title || '安全输入'}</bdi>
+      </span>
       {data.status !== 'pending' && <span role="status" className="text-xs text-muted-foreground">{results[data.status]}</span>}
     </div>
-    {data.status === 'pending' && <form className="mt-2 w-[min(340px,100%)] space-y-2"
+    {data.status === 'pending' && <form className="mt-2 w-80 max-w-full space-y-2"
       onSubmit={event => {
         event.preventDefault();
         const form = event.currentTarget;
@@ -107,15 +112,25 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
         form.reset();
         if (secret) void finish('submit', secret);
       }}>
-      <div className="break-all text-xs text-muted-foreground">{data.endpoint}{data.model && <div>模型 · {data.model}</div>}</div>
+      {display?.description && <p className="text-xs"><bdi>{display.description}</bdi></p>}
+      <div className="text-xs text-muted-foreground">
+        <div>目标 · <bdi>{data.target || data.name}</bdi></div>
+        <div dir="ltr" className="break-all">{data.endpoint}</div>
+      </div>
       {globalThis.crypto?.subtle && data.publicKey ?
-        <Input aria-label={label} type="password" name="credential" placeholder={label} autoComplete="off"
-          required maxLength={4096} disabled={busy} className="h-8" /> :
+        <label className="flex flex-col gap-1 text-xs">
+          <bdi>{label}</bdi>
+          <Input type="password" name="credential" placeholder={display?.placeholder || '请输入凭证'} autoComplete="off"
+            required maxLength={4096} disabled={busy} className="h-8" />
+        </label> :
         <p role="alert">请使用 HTTPS 或本机地址打开。</p>}
-      <p className="text-xs text-muted-foreground">凭证将用于新建连接，不会发送到聊天。</p>
-      <div className="flex justify-end gap-2">
+      <div className="flex items-center justify-end gap-2">
+        <span className="mr-auto min-w-0 text-xs text-muted-foreground">加密提交，不写入会话</span>
         <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void finish('cancel')}>取消</Button>
-        <Button size="sm" type="submit" disabled={busy || !globalThis.crypto?.subtle || !data.publicKey}>保存连接</Button>
+        <Button size="sm" type="submit" disabled={busy || !globalThis.crypto?.subtle || !data.publicKey}
+          className="h-auto max-w-[45%] whitespace-normal py-1.5 sm:min-h-8">
+          <bdi>{display?.submitLabel || '确认提交'}</bdi>
+        </Button>
       </div>
     </form>}
     {notice && <p role="status" className="mt-1 text-xs">{notice}</p>}

@@ -8,7 +8,7 @@ import { SecureInputCard, secureInputId } from './secure-input-card';
 const id = 'a'.repeat(32);
 const marker = '[secure_input:' + id + ']';
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-const info = { id, provider: 'bailian', name: 'demo', model: 'demo-model', recipient: '@admin:test',
+const info = { id, display: { title: '添加推理服务', description: '用于研发团队的模型调用', label: 'API Key', placeholder: '粘贴密钥', submitLabel: '保存连接' }, provider: 'bailian', name: 'demo', model: 'demo-model', recipient: '@admin:test',
   endpoint: 'https://dashscope.aliyuncs.com/compatible-mode/v1', status: 'pending',
   publicKey: publicKey.export({ type: 'spki', format: 'der' }).toString('base64') };
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); useMatrixStore.setState({ accessToken: '', userId: '' }); });
@@ -33,11 +33,15 @@ it('encrypts the credential for this request and sends only a receipt to chat', 
   vi.stubGlobal('fetch', fetchMock);
   const reply = mount();
   const input = await screen.findByLabelText('API Key');
+  expect(screen.getByText('添加推理服务')).toBeTruthy();
+  expect(screen.getByText('用于研发团队的模型调用')).toBeTruthy();
+  expect(screen.getByPlaceholderText('粘贴密钥')).toBe(input);
   const secret = 'test-secret-' + 'k'.repeat(240);
   fireEvent.change(input, { target: { value: secret } });
   fireEvent.click(screen.getByRole('button', { name: '保存连接' }));
   await waitFor(() => expect(reply).toHaveBeenCalledTimes(1));
   expect(JSON.stringify(reply.mock.calls)).not.toContain(secret);
+  expect(JSON.stringify(reply.mock.calls)).not.toContain('添加推理服务');
   const [path,init] = fetchMock.mock.calls[1];
   expect(path).toContain(id + '/submit');
   expect(init.body).not.toContain(secret);
@@ -60,7 +64,7 @@ it('does not accept a card for another account', async () => {
 
 it('cancels a GitHub request without sending the typed token', async () => {
   vi.stubGlobal('crypto', webcrypto);
-  const github = { ...info, provider: 'github', endpoint: 'https://api.githubcopilot.com/mcp/', model: undefined };
+  const github = { ...info, provider: 'github', display: { label: 'GitHub Token' }, endpoint: 'https://api.githubcopilot.com/mcp/', model: undefined };
   const requests = vi.fn().mockResolvedValueOnce(Response.json(github))
     .mockResolvedValueOnce(Response.json({ ...github, status: 'cancelled', publicKey: undefined }));
   vi.stubGlobal('fetch', requests);
@@ -78,4 +82,25 @@ it('makes expired cards read only', async () => {
   mount();
   await screen.findByText(/申请已过期/);
   expect(screen.queryByRole('button', { name: '保存连接' })).toBeNull();
+});
+
+it('renders a new purpose without a provider-specific UI or executable markup', async () => {
+  vi.stubGlobal('crypto', webcrypto);
+  const display = { title: '授权文档同步', label: '访问令牌', description: '<b>仅用于文档</b>', submitLabel: '授权同步' };
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ ...info, provider: 'other', display })));
+  mount();
+  expect((await screen.findByLabelText('访问令牌')).getAttribute('type')).toBe('password');
+  expect(screen.getByText('授权文档同步')).toBeTruthy();
+  expect(screen.getByText('<b>仅用于文档</b>')).toBeTruthy();
+  expect(screen.getByText(info.endpoint)).toBeTruthy();
+  expect(screen.getByRole('button', {name: '授权同步'})).toBeTruthy();
+});
+
+it('uses generic defaults when the Manager omits display metadata', async () => {
+  vi.stubGlobal('crypto', webcrypto);
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ ...info, display: undefined })));
+  mount();
+  expect(await screen.findByLabelText('凭证')).toBeTruthy();
+  expect(screen.getByText('安全输入')).toBeTruthy();
+  expect(screen.getByRole('button', { name: '确认提交' })).toBeTruthy();
 });
