@@ -32,7 +32,7 @@ ${request.model?.trim() ? `四个 Agent 统一指定模型：${request.model.tri
 1. 对清单中的每个角色，用 mc stat 检查 \${AGENTTEAMS_STORAGE_PREFIX}/agents/global/skills/<技能名>/SKILL.md。已有资产直接复用，保留已有编辑；只有明确不存在时才从官网下载并打成 ZIP，顶层为 <技能名>/，目录内保留 SKILL.md 和清单中列出的配套文件。逐个执行 agt skill publish -f <技能名>.zip，核对返回的 name 与 scope=deployment，再用 mc stat 读回发布文件。只有下载到 Manager 或复制到 Worker 工作区，不算发布到资产中心。
 2. 对每个 Worker 复用已发布的对应 Skill。仅对缺少分配或文件的 Worker，将已发布的 Skill 备好到 Manager 的 worker-skills 目录，用 worker-management 提供的 push-worker-skills.sh --worker <Worker 名称> --add-skill <技能名> 分发和登记。用 agt get workers <Worker 名称> 核对 skills，确认 \${AGENTTEAMS_STORAGE_PREFIX}/agents/<Worker 名称>/skills/<技能名>/SKILL.md 已落盘。已有正确分配和文件不重复推送。
 3. 逐个报告每份 Skill 的资产发布与 Worker 分发结果；四份均通过读回才报告 Skill 部署完成。遇到权限、发布或分发失败，保留已完成的步骤，报告具体阻塞；续接时只补缺项，不覆盖无关同名资源。
-创建 Team 时用 agt apply -f 在 Team YAML 中保存 spec.githubRepository: ${request.repository}，作为系统提供给 Leader 的仓库上下文。续接时先读取团队配置，补齐缺失的仓库。已有不同的仓库时报告冲突并保留现有配置。用 agt get teams ${request.name} -o json 读回 githubRepository，MCP 待授权时也要保存该值。
+仓库仅记录在本次部署请求中，供 GitHub MCP 验证和 Leader 巡检使用，不写入或读回 Team 的仓库字段。续接时沿用原请求的仓库，如有冲突则停止并报告。
 
 GitHub 授权（使用 gateway-management）：
 1. 小队就绪后，用 agt gateway mcps list 和 get 依次检查 ${connection}、github、mcp-github。仅复用已授权本队、受管且指向 https://api.githubcopilot.com/mcp/ 的连接。查询失败、同名冲突或权限不明时报告阻塞，禁止覆盖、扩大授权或重复索取凭证。
