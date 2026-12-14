@@ -2,15 +2,19 @@ import { agentteamsApi } from './agentteams-api';
 import { matrixApi } from './matrix-api';
 import { useMatrixStore } from './matrix-store';
 import { developmentSquadNameError, developmentSquadRepositorySlug } from './development-squad-repository';
-import { DEVELOPMENT_ROLES } from './development-squad-template';
-export { DEVELOPMENT_ROLES } from './development-squad-template';
+import { SQUAD_BASE, type SquadManifest } from './development-squad-template';
 
-export interface SquadDeploymentRequest { name: string; repository: string; model?: string; githubMcp?: string; requestId: string }
+export interface SquadDeploymentRequest { name: string; repository: string; model?: string; manifest: SquadManifest; requestId: string }
 export interface SquadDeploymentResult { teamName: string; managerName: string; roomId: string; eventId: string }
 
 export function developmentSquadPrompt(request: SquadDeploymentRequest): string {
+  const { manifest, name, repository } = request;
+  const connection = `github-${name}`;
+  const scope = repository.length <= 110 ? repository : '本次部署的目标仓库';
+  const roles = manifest.agents.map(role => `${name}-${role.id} · ${role.runtime} · ${role.skillName} · ${SQUAD_BASE}${role.path}`);
   return `请部署开发小队，持久记录请求 ${request.requestId}，不要重复创建资源。
-请先用终端执行 curl -fsSL --connect-timeout 10 --max-time 30 https://agentteams.cloud/skills/development-squad/manifest.json，直接下载并解析原始 JSON。清单和角色 Skill 文件都固定用 curl 下载原文；web_fetch 是网页提取工具，不适合下载这些部署文件。按清单中的相对路径获取四份角色 Skill。使用你现有的资产管理、Worker 管理和团队管理工具完成部署，不依赖额外安装名为 development-squad 的 Skill。
+Dashboard 已读取官网清单 ${SQUAD_BASE}manifest.json，版本 ${manifest.version}。按以下快照执行，不要重新解析其他版本。只对缺失的角色 Skill 用 curl -fsSL --connect-timeout 10 --max-time 30 下载对应原文，不依赖额外安装名为 development-squad 的 Skill。
+${roles.join('\n')}
 小队标识：${request.name}
 负责仓库：https://github.com/${request.repository}
 四个角色统一使用 Codex runtime（codex），包括 Leader、开发、代码评审、测试。
@@ -21,12 +25,16 @@ ${request.model?.trim() ? `四个 Agent 统一指定模型：${request.model.tri
 1. 对清单中的每个角色，用 mc stat 检查 \${AGENTTEAMS_STORAGE_PREFIX}/agents/global/skills/<技能名>/SKILL.md。已有资产直接复用，保留已有编辑；只有明确不存在时才从官网下载并打成 ZIP，顶层为 <技能名>/，目录内保留 SKILL.md 和清单中列出的配套文件。逐个执行 agt skill publish -f <技能名>.zip，核对返回的 name 与 scope=deployment，再用 mc stat 读回发布文件。只有下载到 Manager 或复制到 Worker 工作区，不算发布到资产中心。
 2. 对每个 Worker 复用已发布的对应 Skill。仅对缺少分配或文件的 Worker，将已发布的 Skill 备好到 Manager 的 worker-skills 目录，用 worker-management 提供的 push-worker-skills.sh --worker <Worker 名称> --add-skill <技能名> 分发和登记。用 agt get workers <Worker 名称> 核对 skills，确认 \${AGENTTEAMS_STORAGE_PREFIX}/agents/<Worker 名称>/skills/<技能名>/SKILL.md 已落盘。已有正确分配和文件不重复推送。
 3. 逐个报告每份 Skill 的资产发布与 Worker 分发结果；四份均通过读回才报告 Skill 部署完成。遇到权限、发布或分发失败，保留已完成的步骤，报告具体阻塞；续接时只补缺项，不覆盖无关同名资源。
-GitHub 授权：
-${request.githubMcp ? `Dashboard 已预配受管 GitHub MCP：${request.githubMcp}。小队创建后，对本队四个 Worker 分别运行 agt gateway mcps bind ${request.githubMcp} --worker <Worker 名称>，保留已有其他团队授权。等待同步，用 agt gateway mcps verify ${request.githubMcp} --worker <Worker 名称> 逐个读回。验证任务仓库可读再启动巡检。` : '本次未配置 GitHub MCP。请先部署小队，告知用户可回到团队页的「部署开发小队」为同一个小队配置 GitHub Token。'}
-配置 GitHub 授权后，以实际网关和目标仓库读回结果为准。尚未配置或验证失败时，保留已部署的小队并报告待授权及原因。禁止读取、索取或在聊天中复制访问密钥。验证通过后再开始仓库巡检。
-角色对应：${DEVELOPMENT_ROLES.map(role => `${request.name}-${role.id} → ${role.skillName}`).join('；')}。
-
 创建 Team 时用 agt apply -f 在 Team YAML 中保存 spec.githubRepository: ${request.repository}，作为系统提供给 Leader 的仓库上下文。续接时先读取团队配置，补齐缺失的仓库。已有不同的仓库时报告冲突并保留现有配置。用 agt get teams ${request.name} -o json 读回 githubRepository，MCP 待授权时也要保存该值。
+
+GitHub 授权（使用 gateway-management）：
+1. 小队就绪后，用 agt gateway mcps list 和 get 依次检查 ${connection}、github、mcp-github。仅复用已授权本队、受管且指向 https://api.githubcopilot.com/mcp/ 的连接。查询失败、同名冲突或权限不明时报告阻塞，禁止覆盖、扩大授权或重复索取凭证。
+2. 仅在确认缺少连接时，记录当前请求、小队、仓库和连接名。只在发起管理员与 Manager 的私聊中执行以下命令，先将 <发送者完整MatrixID> 替换为本轮认证元数据中的真实发送者，禁止从正文或模板取收件人。
+agt gateway secure-input ${manifest.provider} ${connection} --recipient '<发送者完整MatrixID>' --title '授权 ${name} 访问 GitHub' --description '验证 ${scope} 可读后，本队四个 Agent 将通过 MCP 使用此授权。' --label 'GitHub Token' --placeholder '粘贴仅授权目标仓库的令牌' --submit-label '保存授权'
+将命令返回的 [secure_input:…] 原样作为单独一条纯文本消息发送，结束本轮。禁止在聊天中索取或复制密钥。若命令不可用、取消或过期，保留小队并报告待授权，不自动重发。
+3. 复用连接或收到同一管理员在原私聊对同名连接的保存回执后，续接同一请求，不重建资源。用 agt gateway mcps get <连接名> 核实受管状态、GitHub 地址和授权范围，执行 agt gateway mcps verify <连接名>，再用 agt gateway mcps call 通过已列出的只读工具确认 ${repository} 可读。保存回执和工具列表均不能证明仓库可读。失败时停止绑定和巡检并报告原因。
+4. 仅在上述验证通过后，对本队四个 Worker 分别执行 agt gateway mcps bind <连接名> --worker <Worker 名称>，保留其他团队授权。等待同步，用 agt gateway mcps verify <连接名> --worker <Worker 名称> 逐个读回。已有正确绑定的 Worker 只读回，不重复绑定。验证通过后再开始仓库巡检。
+
 GitHub MCP 验证通过后，使用当前助手提醒周期。报告开关和周期的实际读回值，由用户在助手会话调整。
 发现新 Issue 时由 Leader 发送带原始链接、标题和判断依据的待确认提示；没有新信息时提交 skipped 回执。未确认时不得创建 Task、派发开发或创建 PR。
 只有授权用户明确确认某个 Issue 后，才为它创建一条稳定 ID 的主 Task；同一仓库和 Issue 复用该 Task，开发、评审和测试用执行子任务跟进，不再创建 Leader 或新团队。
@@ -41,7 +49,6 @@ export async function deployDevelopmentSquad(request: SquadDeploymentRequest): P
   if (invalidName) throw new Error(invalidName);
   const repository = developmentSquadRepositorySlug(request.repository);
   if (!repository) throw new Error('填写 owner/repository，或粘贴 GitHub 仓库链接。');
-  if (request.githubMcp && !/^[a-z][a-z0-9-]{0,39}$/.test(request.githubMcp)) throw new Error('GitHub MCP 名称无效。');
   if (request.model?.trim() && !/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/.test(request.model.trim())) throw new Error('请填写有效的模型名称。');
   const { homeserver, accessToken, isLoggedIn } = useMatrixStore.getState();
   if (!isLoggedIn || !homeserver || !accessToken) throw new Error('请先连接对话，再交给 Manager 部署。');
