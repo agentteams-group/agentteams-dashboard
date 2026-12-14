@@ -63,10 +63,11 @@ describe('Manager-owned development squad provisioning', () => {
     expect(prompt).toContain('独立测试依赖开发和测试设计两个节点');
     expect(prompt).toContain('最后一个节点由同一开发 Worker 负责，依赖独立测试节点');
   });
-  it('stores the deployment repository as structured team context for generic reminders', () => {
+  it('keeps the repository in deployment context without requiring a Team field', () => {
     const prompt = developmentSquadPrompt(request);
-    expect(prompt).toContain('spec.githubRepository: owner/demo');
-    expect(prompt).toContain('agt get teams dev-team -o json');
+    expect(prompt).not.toMatch(/githubRepository/i);
+    expect(prompt).toContain('负责仓库：https://github.com/owner/demo');
+    expect(prompt).toContain('确认 owner/demo 可读');
     expect(prompt).toContain('使用当前助手提醒周期');
     expect(prompt).not.toContain('每 30 分钟');
     expect(prompt).not.toContain('spec.leaderResponsibilities');
