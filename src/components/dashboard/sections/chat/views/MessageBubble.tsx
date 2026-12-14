@@ -689,8 +689,13 @@ export function MessageBubble({
               {parsedBlocks.map((block, idx) => {
                 if (block.type === 'text' && secureSender && message.sender === secureSender &&
                     !message.isMe && !message.isStreaming && onSendConfirmation) {
-                  const id = secureInputId(block.text ?? '');
-                  if (id) return <SecureInputCard key={id} id={id} onReply={handleConfirmationApprove} />;
+                  // Some runtimes append onboarding copy after the marker.
+                  const [first, ...rest] = (block.text ?? '').trim().split('\n');
+                  const id = secureInputId(first);
+                  if (id) return <div key={id} className="max-w-full space-y-2">
+                    <SecureInputCard id={id} onReply={handleConfirmationApprove} />
+                    {rest.length > 0 && <MarkdownMessage content={rest.join('\n').trim()} memberMap={memberMap} />}
+                  </div>;
                 }
                 const processRun = processSegments.runs.get(idx);
                 if (processRun) {

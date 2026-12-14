@@ -1320,3 +1320,14 @@ it('only turns a standalone private Manager request into a credential card', () 
   renderWithProvider(<SecureInputSender.Provider value={message.sender}>{card}</SecureInputSender.Provider>);
   expect(screen.getByText('请先登录会话。')).toBeInTheDocument();
 });
+
+it('preserves the welcome text Hermes appends after a private card on its own line', () => {
+  const message = { id: '$hermes', sender: '@manager:test', senderShort: 'manager', isMe: false,
+    type: 'm.text' as const, content: '[secure_input:' + 'a'.repeat(32) + ']\n\n欢迎使用助手', timestamp: 101 };
+  renderWithProvider(<SecureInputSender.Provider value={message.sender}>
+    <MessageBubble message={message} showSender isContinuation={false} onSendConfirmation={vi.fn()} />
+  </SecureInputSender.Provider>);
+  expect(screen.getByText('请先登录会话。')).toBeInTheDocument();
+  expect(screen.getByText('欢迎使用助手')).toBeInTheDocument();
+  expect(screen.queryByText(/secure_input/)).toBeNull();
+});

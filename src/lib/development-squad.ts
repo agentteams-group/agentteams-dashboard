@@ -2,18 +2,25 @@ import { agentteamsApi } from './agentteams-api';
 import { matrixApi } from './matrix-api';
 import { useMatrixStore } from './matrix-store';
 import { developmentSquadNameError, developmentSquadRepositorySlug } from './development-squad-repository';
-import { SQUAD_BASE, type SquadManifest } from './development-squad-template';
+import { SQUAD_ROOT, type SquadManifest } from './development-squad-template';
 
-export interface SquadDeploymentRequest { name: string; repository: string; model?: string; manifest: SquadManifest; requestId: string }
+export interface SquadDeploymentRequest { name: string; repository?: string; model?: string; manifest: SquadManifest; requestId: string }
 export interface SquadDeploymentResult { teamName: string; managerName: string; roomId: string; eventId: string }
 
 export function developmentSquadPrompt(request: SquadDeploymentRequest): string {
-  const { manifest, name, repository } = request;
+  const { manifest, name, repository = '' } = request;
+  const base = SQUAD_ROOT + manifest.id + '/';
+  const roles = manifest.agents.map(role => `${name}-${role.id} · ${role.runtime} · ${role.skillName} · ${base}${role.path}`);
+  if (!manifest.provider) {
+    return `请部署小队 ${name}，记录请求 ${request.requestId}。按官网清单 ${base}manifest.json 版本 ${manifest.version} 的以下快照执行。
+${roles.join('\n')}
+统一模型用 ${request.model?.trim() || '当前集群默认模型'}。先核对现有资源，仅补齐缺失项。若有同名冲突，保留原配置并报告。
+按清单路径下载各角色技能，发布到部署级资产目录。创建角色并分发对应技能，组建团队，以 ${name}-leader 为负责人。核对各角色就绪状态与技能分配并报告结果。不得扩大审批权限或修改默认模型。`;
+  }
   const connection = `github-${name}`;
   const scope = repository.length <= 110 ? repository : '本次部署的目标仓库';
-  const roles = manifest.agents.map(role => `${name}-${role.id} · ${role.runtime} · ${role.skillName} · ${SQUAD_BASE}${role.path}`);
   return `请部署开发小队，持久记录请求 ${request.requestId}，不要重复创建资源。
-Dashboard 已读取官网清单 ${SQUAD_BASE}manifest.json，版本 ${manifest.version}。按以下快照执行，不要重新解析其他版本。只对缺失的角色 Skill 用 curl -fsSL --connect-timeout 10 --max-time 30 下载对应原文，不依赖额外安装名为 development-squad 的 Skill。
+Dashboard 已读取官网清单 ${base}manifest.json，版本 ${manifest.version}。按以下快照执行，不要重新解析其他版本。只对缺失的角色 Skill 用 curl -fsSL --connect-timeout 10 --max-time 30 下载对应原文，不依赖额外安装名为 development-squad 的 Skill。
 ${roles.join('\n')}
 小队标识：${request.name}
 负责仓库：https://github.com/${request.repository}
@@ -47,9 +54,11 @@ GitHub MCP 验证通过后，使用当前助手提醒周期。报告开关和周
 export async function deployDevelopmentSquad(request: SquadDeploymentRequest): Promise<SquadDeploymentResult> {
   const invalidName = developmentSquadNameError(request.name);
   if (invalidName) throw new Error(invalidName);
-  const repository = developmentSquadRepositorySlug(request.repository);
-  if (!repository) throw new Error('填写 owner/repository，或粘贴 GitHub 仓库链接。');
+  const repository = developmentSquadRepositorySlug(request.repository ?? '') ?? undefined;
+  if (request.manifest.provider && !repository) throw new Error('填写 owner/repository，或粘贴 GitHub 仓库链接。');
   if (request.model?.trim() && !/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/.test(request.model.trim())) throw new Error('请填写有效的模型名称。');
+  const options = request.manifest.form.fields.find(field => field.key === 'model')?.options;
+  if (request.model && options && !options.includes(request.model)) throw new Error('请选择清单中的模型。');
   const { homeserver, accessToken, isLoggedIn } = useMatrixStore.getState();
   if (!isLoggedIn || !homeserver || !accessToken) throw new Error('请先连接对话，再交给 Manager 部署。');
   const manager = (await agentteamsApi.listManagers()).find(item => item.name === 'default');

@@ -1,45 +1,59 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { ExternalLink, Loader2, Rocket } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ExternalLink, Loader2, Rocket, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { developmentSquadNameError, developmentSquadRepositorySlug } from '@/lib/development-squad-repository';
-import { loadSquadManifest, type SquadManifest } from '@/lib/development-squad-template';
+import { loadSquadManifests, type SquadManifest } from '@/lib/development-squad-template';
 import { deployDevelopmentSquad, type SquadDeploymentResult } from '@/lib/development-squad';
 
+import { useQuery } from '@tanstack/react-query';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+
 type DialogProps = {
+  manifest: SquadManifest;
   open: boolean;
   onOpenChange: (_open: boolean) => void;
   onRequested: (_result: SquadDeploymentResult) => void;
 };
 
-export function DevelopmentSquadDialog(props: DialogProps) {
-  return props.open ? <SquadForm {...props} /> : null;
+export function SquadLauncher({ disabled, onRequested }: Pick<DialogProps, 'onRequested'> & { disabled: boolean }) {
+  const [selected, select] = useState<SquadManifest>();
+  const { data = [] } = useQuery({
+    queryKey: ['squad-catalog'], queryFn: ({ signal }) => loadSquadManifests(signal),
+    staleTime: 60_000, retry: false,
+  });
+  const multiple = data.length > 1;
+  const title = multiple ? '部署小队' : data[0]?.form.title;
+  const button = title && <Button size="sm" variant="ghost" className="h-8 gap-1.5 px-2" disabled={disabled}
+    aria-label={title} title={title} onClick={multiple ? undefined : () => select(data[0])}>
+    <Rocket className="size-4" aria-hidden="true" />
+    <span className="hidden max-w-40 truncate sm:inline">{title}</span>
+    {multiple && <ChevronDown className="size-3" aria-hidden="true" />}
+  </Button>;
+  return <>
+    {multiple ? <DropdownMenu>
+      <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {data.map(item => <DropdownMenuItem key={item.id} onSelect={() => select(item)}>
+          {item.form.title}
+        </DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu> : button}
+    {selected && <DevelopmentSquadDialog manifest={selected} open onOpenChange={() => select(undefined)}
+      onRequested={result => { select(undefined); onRequested(result); }} />}
+  </>;
 }
 
-function SquadForm({ open, onOpenChange, onRequested }: DialogProps) {
+export function DevelopmentSquadDialog({ manifest, open, onOpenChange, onRequested }: DialogProps) {
   const busy = useRef(false);
   const previous = useRef<{ inputs: string; id: string } | null>(null);
-  const [name, setName] = useState('');
+  const [name, setName] = useState(manifest.team.name);
   const [repository, setRepository] = useState('');
   const [model, setModel] = useState('');
-  const [manifest, setManifest] = useState<SquadManifest>();
-  const [loadError, setLoadError] = useState(false);
-  const [attempt, retry] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    loadSquadManifest(controller.signal).then(data => {
-      if (controller.signal.aborted) return;
-      setManifest(data);
-      setName(data.team.name);
-    }).catch(() => {
-      if (!controller.signal.aborted) setLoadError(true);
-    });
-    return () => controller.abort();
-  }, [attempt]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const nameError = developmentSquadNameError(name.trim());
@@ -50,14 +64,15 @@ function SquadForm({ open, onOpenChange, onRequested }: DialogProps) {
     issues: 'read', contents: 'write', pull_requests: 'write',
   })}`;
 
+  const invalid = !!nameError || (!!manifest.provider && !repositorySlug);
   const deploy = async () => {
-    if (busy.current || !manifest || nameError || !repositorySlug) return;
+    if (busy.current || invalid) return;
     busy.current = true; setPending(true); setError(null);
     try {
       const team = name.trim();
       const inputs = JSON.stringify([team, repositorySlug, model.trim()]);
       if (previous.current?.inputs !== inputs) previous.current = { inputs, id: crypto.randomUUID() };
-      const receipt = await deployDevelopmentSquad({ name: team, repository: repositorySlug,
+      const receipt = await deployDevelopmentSquad({ name: team, repository: repositorySlug ?? undefined,
         model: model.trim() || undefined, manifest, requestId: previous.current.id });
       onRequested(receipt);
     } catch (cause) {
@@ -72,40 +87,36 @@ function SquadForm({ open, onOpenChange, onRequested }: DialogProps) {
       <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Rocket className="size-4" aria-hidden="true" />部署开发小队
+            <Rocket className="size-4" aria-hidden="true" />{manifest.form.title}
           </DialogTitle>
           <DialogDescription>
-            {manifest && `清单 v${manifest.version} · `}Manager 将创建四个 Codex Agent、分发技能并组建团队。
+            清单 v{manifest.version} · {manifest.form.description}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          {loadError ? <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
-            清单不可用或格式不兼容，未发送请求。
-            <Button variant="outline" size="sm" onClick={() => { setLoadError(false); retry(attempt + 1); }}>重新加载</Button>
-          </div> : !manifest && <p role="status" className="text-sm text-muted-foreground">正在读取官网清单…</p>}
-          <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
-            <div className="space-y-2">
-              <Label htmlFor="development-squad-name">小队标识</Label>
-              <Input id="development-squad-name" value={name} maxLength={10} disabled={pending || !manifest}
-                onChange={event => setName(event.target.value)} aria-invalid={!!manifest && !!nameError} aria-describedby="development-squad-name-hint" />
-              <p id="development-squad-name-hint" className="text-xs text-muted-foreground">{(manifest && nameError) || '用作 Agent 名称前缀。'}</p>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="development-squad-repository">负责仓库</Label>
-              <Input id="development-squad-repository" value={repository} placeholder="https://github.com/owner/repository" disabled={pending}
-                aria-invalid={repositoryInvalid} aria-describedby="development-squad-repository-hint" onChange={event => setRepository(event.target.value)} />
-              <p id="development-squad-repository-hint" className={`text-xs ${repositoryInvalid ? 'text-destructive' : 'text-muted-foreground'}`}>
-                {repositoryInvalid ? '填写 owner/repository，或粘贴 GitHub 仓库链接。' : '支持仓库链接或 owner/repository。'}
-              </p>
-            </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {manifest.form.fields.map(({ key, label, options }) => {
+              const id = 'squad-' + key;
+              return <div className={key === 'model' ? 'space-y-2 sm:col-span-2' : 'space-y-2'} key={key}>
+                <Label htmlFor={id}>{label}</Label>
+                {key === 'name' ? <>
+                  <Input id={id} value={name} maxLength={10} disabled={pending} onChange={event => setName(event.target.value)} aria-invalid={!!nameError} />
+                  <p className="text-xs text-muted-foreground">{nameError || '用作 Agent 名称前缀。'}</p>
+                </> : key === 'repository' ? <>
+                  <Input id={id} value={repository} placeholder="https://github.com/owner/repository" disabled={pending}
+                    aria-invalid={repositoryInvalid} onChange={event => setRepository(event.target.value)} />
+                  <p className="text-xs text-muted-foreground">{repositoryInvalid ? '填写 owner/repository，或粘贴 GitHub 仓库链接。' : '支持仓库链接或 owner/repository。'}</p>
+                </> : options ? <select id={id} className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+                  disabled={pending} value={model} onChange={event => setModel(event.target.value)}>
+                  <option value="">使用当前集群默认模型</option>
+                  {options.map(value => <option key={value}>{value}</option>)}
+                </select> : <Input id={id} value={model} placeholder="留空使用当前集群默认模型" disabled={pending} onChange={event => setModel(event.target.value)} />}
+              </div>;
+            })}
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="development-squad-model">统一模型（选填）</Label>
-            <Input id="development-squad-model" value={model} placeholder="留空使用当前集群默认模型" disabled={pending} onChange={event => setModel(event.target.value)} />
-            <p className="text-xs text-muted-foreground">四个角色统一使用 Codex，工具审批默认自动通过。</p>
-          </div>
+          {manifest.provider && <p className="text-xs text-muted-foreground">四个角色统一使用 Codex，工具审批默认自动通过。</p>}
           <ul className="grid gap-2 sm:grid-cols-2">
-            {manifest?.agents.map(role => (
+            {manifest.agents.map(role => (
               <li key={role.id} className="rounded-lg border px-3 py-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-1">
                   <p className="text-sm font-medium">{role.title}</p>
@@ -115,7 +126,7 @@ function SquadForm({ open, onOpenChange, onRequested }: DialogProps) {
               </li>
             ))}
           </ul>
-          <div className="space-y-1 rounded-lg bg-muted/50 px-3 py-2 text-xs leading-5 text-muted-foreground">
+          {manifest.provider && <><div className="space-y-1 rounded-lg bg-muted/50 px-3 py-2 text-xs leading-5 text-muted-foreground">
             <p className="font-medium text-foreground">GitHub 授权</p>
             <p>优先复用已有授权。缺少授权时，请在 Manager 私聊的安全输入卡片中填写令牌。</p>
             {repositorySlug && <details>
@@ -126,7 +137,7 @@ function SquadForm({ open, onOpenChange, onRequested }: DialogProps) {
               </a>
             </details>}
           </div>
-          <p className="text-xs text-muted-foreground">按当前助手提醒周期检查新 Issue，等你确认后再创建任务。</p>
+          <p className="text-xs text-muted-foreground">按当前助手提醒周期检查新 Issue，等你确认后再创建任务。</p></>}
           {pending && <p role="status" className="text-sm text-muted-foreground">正在发送部署请求…</p>}
           {error && <div role="alert" className="text-sm text-destructive">
             <p>{error}</p><p className="text-xs">发送结果不明确时，请先查看 Manager 会话，再决定是否重试。</p>
@@ -134,9 +145,9 @@ function SquadForm({ open, onOpenChange, onRequested }: DialogProps) {
         </div>
         <DialogFooter>
           <Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>取消</Button>
-          <Button disabled={pending || !manifest || !!nameError || !repositorySlug} onClick={() => void deploy()}>
+          <Button disabled={pending || invalid} onClick={() => void deploy()}>
             {pending && <Loader2 className="mr-1 size-4 animate-spin" aria-hidden="true" />}
-            一键部署
+            {manifest.form.submitLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

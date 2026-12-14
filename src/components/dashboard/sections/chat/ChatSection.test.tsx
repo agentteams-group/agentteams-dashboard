@@ -5,11 +5,16 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { loadSquadManifests, parseSquadManifest, DEVELOPMENT_ROLES } from '@/lib/development-squad-template';
 import { ApiError } from '@/lib/api-error';
 import type { RuntimeMap } from './runtime-map-context';
 import { assembleChatTimeline } from '@/lib/chat-ir/assemble';
 import { formatMatrixEvents } from '@/hooks/use-matrix';
 import type { MatrixEvent } from '@/lib/matrix-api';
+
+vi.mock('@/lib/development-squad-template', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/development-squad-template')>(), loadSquadManifests: vi.fn(async () => []),
+}));
 
 // --- Query hooks: controllable loading state -------------------------------
 const hooksMock = vi.hoisted(() => ({
@@ -276,12 +281,15 @@ describe('role-based assistant landing', () => {
     expect(chatPanelSpy.runtimeMap['@w1:test']).toMatchObject({ workerName: 'w1' });
   });
 
-  it('opens the platform assistant for an admin', () => {
+  it('opens the platform assistant for an admin', async () => {
+    vi.mocked(loadSquadManifests).mockResolvedValueOnce([parseSquadManifest({ version: '1.2.2',
+      skills: DEVELOPMENT_ROLES.map(r => ({ role: r.id, name: r.skillName, path: `v1/${r.skillName}/SKILL.md` })),
+    })]);
     hooksMock.useManagers.mockReturnValue({ data: [{ name: 'default', roomID: '!ops:test', matrixUserID: '@manager:test' }], isLoading: false });
     renderWithQueryClient('assistants');
     expect(screen.getByTestId('chat-panel-stub')).toHaveTextContent('!ops:test');
     expect(useRoomMetaStore.getState().activeRoomId).toBe('!ops:test');
-    fireEvent.click(within(screen.getByTestId('chat-panel-stub')).getByRole('button', { name: '部署开发小队' }));
+    fireEvent.click(await within(screen.getByTestId('chat-panel-stub')).findByRole('button', { name: '部署开发小队' }));
     const dialog = screen.getByRole('dialog', { name: '部署开发小队' });
     expect(within(dialog).getByLabelText('负责仓库')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: '一键部署' })).toBeDisabled();
