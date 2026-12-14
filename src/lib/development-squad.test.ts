@@ -68,6 +68,10 @@ describe('Manager-owned development squad provisioning', () => {
     expect(prompt).not.toMatch(/githubRepository/i);
     expect(prompt).toContain('负责仓库：https://github.com/owner/demo');
     expect(prompt).toContain('确认 owner/demo 可读');
+    expect(prompt).not.toContain('仓库绑定');
+    expect(prompt).toContain('不把缺少该字段列为异常或待确认项');
+    expect(prompt).toContain('目标仓库的只读验证结果');
+    expect(prompt).toContain('逐一报告四个 Worker 的 GitHub MCP 授权验证结果');
     expect(prompt).toContain('使用当前助手提醒周期');
     expect(prompt).not.toContain('每 30 分钟');
     expect(prompt).not.toContain('spec.leaderResponsibilities');
