@@ -505,6 +505,23 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
     } else expect(JSON.parse(String(probes[1][1]?.body))).toEqual({ providerName: 'openai', model: 'private-model' });
   });
 
+  it.each([
+    [401, { message: 'invalid or missing bearer token' }, /Dashboard.*401.*重新登录/],
+    [401, null, /Dashboard.*401.*重新登录/],
+    [401, { error: 'Login required' }, /Dashboard.*401.*重新登录/],
+    [401, { success: false, scope: 'upstream', message: 'model upstream returned HTTP 401' }, /model upstream returned HTTP 401/],
+    [200, { success: false, scope: 'upstream', message: 'model upstream returned HTTP 401' }, /model upstream returned HTTP 401/],
+  ] as const)('distinguishes probe authentication from an upstream rejection (%s, %j)', async (status, body, expected) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(body ? Response.json(body, { status }) : new Response('Unauthorized', { status })));
+    renderSection();
+    fireEvent.click(screen.getByRole('button', { name: '添加连接' }));
+    fireEvent.change(screen.getByLabelText('API Key *'), { target: { value: 'draft-key' } });
+    fireEvent.change(screen.getByRole('combobox', { name: '模型 ID' }), { target: { value: 'deepseek-chat' } });
+    fireEvent.click(screen.getByRole('button', { name: '测试模型 deepseek-chat' }));
+    await screen.findByText('连接测试失败');
+    expect(screen.getByRole('status').textContent).toMatch(expected);
+  });
+
   it('tests a saved connection without asking for or sending its stored key', async () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json({ success: false, message: '模型访问被拒绝，请检查权限或额度', model: 'private-model', latencyMs: 12 }));
     vi.stubGlobal('fetch', fetchMock);
