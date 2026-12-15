@@ -152,8 +152,15 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
         const roomName = roomMeta[id]?.roomName;
         const name = !roomName || roomName === `TASK：${task.runId}` || roomName === `TASK：${displayTask.runId}` ? displayTask.title : roomName;
         const existing = projected.find(room => room.id === id);
-        if (existing) existing.name = name;
-        else projected.push({ id, name, type: 'project', members: [], parentTeam: task.teamId, teamId: task.teamId, projectId: task.projectId });
+        const workerMatrixUserIds = task.teamId
+          ? projected.find(room => room.type === 'team' && room.parentTeam === task.teamId)?.workerMatrixUserIds
+          : undefined;
+        if (existing) {
+          existing.name = name;
+          if (existing.type === 'unknown' || existing.type === 'project') {
+            existing.workerMatrixUserIds ??= workerMatrixUserIds;
+          }
+        } else projected.push({ id, name, type: 'project', members: [], parentTeam: task.teamId, teamId: task.teamId, projectId: task.projectId, workerMatrixUserIds });
       }
       for (const archived of archivedRooms.data?.rooms ?? []) {
         const existing = projected.find(room => room.id === archived.room_id);
