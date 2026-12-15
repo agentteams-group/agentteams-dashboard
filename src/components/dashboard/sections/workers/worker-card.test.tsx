@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { WorkerCard } from './worker-card';
@@ -60,6 +60,7 @@ function renderCard(
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 describe('WorkerCard', () => {
@@ -140,4 +141,26 @@ describe('WorkerCard', () => {
     expect(screen.getByRole('button', { name: '选择' })).toBeDisabled();
   });
 
+});
+
+it('identifies external Workers and disables managed lifecycle actions', async () => {
+  renderCard(makeWorker({ containerManaged: false }));
+  await waitFor(() => expect(screen.getByText('外部管理')).toBeVisible());
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'worker-a 更多操作' }), { button: 0, ctrlKey: false });
+  for (const name of ['重启', '休眠']) expect(screen.getByRole('menuitem', { name })).toHaveAttribute('data-disabled');
+});
+
+it('shows an update failure alongside the running instance without leaking daemon output', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  renderCard(makeWorker({ updating: true, retrying: true, message: 'docker image pull example/worker:v2 failed (status 404): SECRET=private' }));
+  await waitFor(() => expect(screen.getByText('运行中')).toBeVisible());
+  const details = screen.getByRole('button', { name: /更新失败.*镜像拉取失败.*重试中/ });
+  fireEvent.click(details);
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(/example\/worker:v2.*404/);
+  expect(document.body.textContent).not.toContain('private');
+});
+
+it('shows starting until the managed worker is running', async () => {
+  renderCard(makeWorker({ phase: 'Pending', containerState: 'starting' }));
+  await waitFor(() => expect(screen.getByText('启动中')).toBeVisible());
 });

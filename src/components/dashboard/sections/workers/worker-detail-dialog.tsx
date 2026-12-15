@@ -6,13 +6,13 @@ import { PhaseBadge, RuntimeBadge } from '@/components/dashboard/phase-badge';
 import { RUNTIME_LABELS } from '@/lib/phase-colors';
 import { getRuntimeMeta } from '@/lib/runtime-meta';
 import { countToolCalls24h } from '@/lib/tool-call-counter';
-import { formatAgoZh, formatDurationZh } from '@/lib/worker-activity';
+import { formatAgoZh, formatDurationZh, workerStatusMessage } from '@/lib/worker-activity';
 import { useNowTick } from '@/hooks/use-now-tick';
 import type { WorkerResponse } from '@/lib/agentteams-api';
 
 const DETAIL_FIELDS: Array<[string, (_w: WorkerResponse) => string]> = [
   ['名称', (w) => w.name],
-  ['状态', (w) => w.state],
+  ['期望状态', (w) => w.state],
   ['运行时', (w) => RUNTIME_LABELS[w.runtime] || w.runtime],
   ['运行时说明', (w) => getRuntimeMeta(w.runtime)?.description || '-'],
   ['模型', (w) => w.model || '-'],
@@ -24,7 +24,7 @@ const DETAIL_FIELDS: Array<[string, (_w: WorkerResponse) => string]> = [
   ['房间 ID', (w) => w.roomID || '-'],
   ['容器管理', (w) => (w.containerManaged ? '是' : '否')],
   ['容器状态', (w) => w.containerState || '-'],
-  ['消息', (w) => w.message || '-'],
+  ['消息', (w) => workerStatusMessage(w) || '-'],
   ['最近任务', (w) => w.lastTaskSummary || '-'],
 ];
 

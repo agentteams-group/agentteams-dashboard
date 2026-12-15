@@ -57,6 +57,19 @@ export function healthTierLabel(score: number, phase: WorkerResponse['phase']): 
   return '频繁出错';
 }
 
+// Reconstruct pull diagnostics from known fields. The rest of a registry
+// response can include credentials or environment values.
+export function imagePullFailure(message: string | undefined): string | null {
+  const pull = message?.match(/(?:docker image pull|failed to pull image) ([\w./:-]+)(?= |$)(?: failed \(status (\d{3})\))?/);
+  if (!pull) return null;
+  return `镜像拉取失败 · ${pull[1]}${pull[2] ? ' · HTTP ' + pull[2] : ''}`;
+}
+
+export function workerStatusMessage(worker: WorkerResponse): string {
+  return imagePullFailure(worker.message) ??
+    (worker.retrying || worker.containerState === 'create_failed' ? '未上报可展示的错误详情' : worker.message);
+}
+
 /** First line of a failure message, stack traces stripped, hard-capped. */
 export function failureSummary(message: string | undefined): string | null {
   if (!message) return null;
@@ -71,9 +84,14 @@ export function failureSummary(message: string | undefined): string | null {
  * so the same field backs both "运行了 X" and "空闲 X" readings.
  */
 export function buildStatusNarrative(worker: WorkerResponse, now: number): string {
+  if (worker.retrying || worker.containerState === 'create_failed') return workerStatusMessage(worker);
   switch (worker.phase) {
+    case 'Starting':
+      return '启动中';
+    case 'Stopping':
+      return '停止中';
     case 'Running': {
-      const task = worker.lastTaskSummary || worker.message || '';
+      const task = worker.lastTaskSummary || workerStatusMessage(worker) || '';
       if (task) {
         return worker.team ? `正在帮 ${worker.team} 处理 ${task}` : `正在处理 ${task}`;
       }
@@ -90,7 +108,7 @@ export function buildStatusNarrative(worker: WorkerResponse, now: number): strin
     case 'Stopped':
       return '已停机';
     case 'Failed': {
-      const summary = failureSummary(worker.message);
+      const summary = failureSummary(workerStatusMessage(worker));
       return summary ? `最近失败：${summary}` : '失败，暂无错误摘要';
     }
     case 'Updating':

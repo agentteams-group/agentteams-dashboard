@@ -24,10 +24,12 @@ const ACTION_LABEL: Record<BulkAction, string> = {
 
 export function WorkerBulkBar({
   count,
+  hasExternal,
   onTrigger,
   onClear,
 }: {
   count: number;
+  hasExternal: boolean;
   onTrigger: (_action: BulkAction) => void;
   onClear: () => void;
 }) {
@@ -41,11 +43,11 @@ export function WorkerBulkBar({
           className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 glass-card px-4 py-3 rounded-xl border border-border shadow-lg flex items-center gap-3"
         >
           <span className="text-sm font-medium">已选择 {count} 个 Worker</span>
-          <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => onTrigger('wake')}>
+          <Button variant="ghost" size="sm" className="h-7 text-xs" disabled={hasExternal} onClick={() => onTrigger('wake')}>
             <SunMedium className="w-3 h-3 mr-1" aria-hidden="true" />
             批量唤醒
           </Button>
-          <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => onTrigger('sleep')}>
+          <Button variant="ghost" size="sm" className="h-7 text-xs" disabled={hasExternal} onClick={() => onTrigger('sleep')}>
             <MoonStar className="w-3 h-3 mr-1" aria-hidden="true" />
             批量休眠
           </Button>

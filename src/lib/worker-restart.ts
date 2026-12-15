@@ -50,28 +50,28 @@ async function postWorkerAction(
 async function getWorkerPhase(workerName: string, request?: NextRequest): Promise<string | null> {
   const baseUrl = await getControllerBaseUrl();
   const headers = await controllerHeaders();
-  const url = `${baseUrl}/api/v1/workers/${encodeURIComponent(workerName)}`;
+  const url = `${baseUrl}/api/v1/workers/${encodeURIComponent(workerName)}/status`;
 
   try {
     const res = request
-      ? await proxyToAgentTeams(request, getControllerUrl(request), `/api/v1/workers/${encodeURIComponent(workerName)}`, { method: 'GET', forwardBody: false })
+      ? await proxyToAgentTeams(request, getControllerUrl(request), `/api/v1/workers/${encodeURIComponent(workerName)}/status`, { method: 'GET', forwardBody: false })
       : await fetch(url, {
       method: 'GET',
       headers,
       signal: AbortSignal.timeout(10000),
     });
     if (!res.ok) return null;
-    const body = (await res.json().catch(() => null)) as { phase?: string; state?: string } | null;
-    return body?.phase ?? body?.state ?? null;
+    const body = (await res.json().catch(() => null)) as { phase?: string } | null;
+    return body?.phase ?? null;
   } catch {
     return null;
   }
 }
 
-function isAwakePhase(phase: string | null | undefined): boolean {
+function isReadyPhase(phase: string | null | undefined): boolean {
   if (!phase) return false;
   const normalized = phase.toLowerCase();
-  return normalized === 'running' || normalized === 'ready' || normalized === 'pending' || normalized === 'updating';
+  return normalized === 'ready';
 }
 
 export interface RestartWorkerOptions {
@@ -105,7 +105,8 @@ export async function restartWorkerForSkillReload(
     ...options,
   };
 
-  await postWorkerAction(workerName, 'sleep', 15000, request);
+  const sleep = await postWorkerAction(workerName, 'sleep', 15000, request);
+  if (!sleep.ok) return { ok: false, error: sleep.error };
 
   await wait(settleMs);
 
@@ -136,7 +137,7 @@ export async function restartWorkerForSkillReload(
   let phase: string | null = null;
   while (Date.now() < deadline) {
     phase = await getWorkerPhase(workerName, request);
-    if (isAwakePhase(phase)) {
+    if (isReadyPhase(phase)) {
       return { ok: true, phase };
     }
     if (phase && phase.toLowerCase() === 'sleeping') {
@@ -147,7 +148,7 @@ export async function restartWorkerForSkillReload(
   }
 
   phase = await getWorkerPhase(workerName, request);
-  if (isAwakePhase(phase)) {
+  if (isReadyPhase(phase)) {
     return { ok: true, phase };
   }
 

@@ -100,3 +100,22 @@ describe('WorkerTable', () => {
     expect(onUpgradeToQwenPaw).toHaveBeenCalledTimes(1);
   });
 });
+
+it('follows observed update, failure and recovery without treating desired Running as success', () => {
+  const table = (worker: WorkerResponse) => (
+    <TooltipProvider>
+      <WorkerTable workers={[worker]} selectedWorkers={new Set()} onToggleSelect={noop}
+        onView={noop} onEdit={noop} onWake={noop} onSleep={noop} onEnsureReady={noop}
+        onDelete={noop} isActionPending={false} deletingWorkerNames={new Set()} />
+    </TooltipProvider>
+  );
+  const view = render(table(makeWorker({ updating: true })));
+  expect(screen.getByText('更新中')).toBeInTheDocument();
+  view.rerender(table(makeWorker({ phase: 'Failed', containerState: 'create_failed', retrying: true,
+    message: 'create container: docker image pull example/worker:v2 failed (status 404)' })));
+  expect(screen.getByText(/启动失败.*镜像拉取失败.*重试中/)).toBeInTheDocument();
+  expect(screen.queryByText('运行中')).not.toBeInTheDocument();
+  view.rerender(table(makeWorker()));
+  expect(screen.getByText('运行中')).toBeInTheDocument();
+  expect(screen.queryByText(/重试中/)).not.toBeInTheDocument();
+});

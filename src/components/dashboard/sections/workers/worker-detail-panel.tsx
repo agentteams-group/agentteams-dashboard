@@ -42,7 +42,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { StatusDot } from '@/components/dashboard/status-dot';
-import { PhaseBadge, RuntimeBadge } from '@/components/dashboard/phase-badge';
+import { WorkerPhaseSummary } from './worker-phase-summary';
+import { RuntimeBadge } from '@/components/dashboard/phase-badge';
 import { WorkerCheckpointsCard } from './worker-checkpoints-card';
 import { WorkerCodingCliPanel } from './worker-coding-cli-panel';
 import { WorkerEnvCard } from './worker-env-card';
@@ -176,7 +177,7 @@ export function WorkerDetailPanel({
     return () => {
       alive = false;
     };
-  }, [workerName, worker.phase, worker.runtime, worker.state]);
+  }, [workerName, worker.phase, worker.runtime, worker.state, worker.containerManaged, worker.retrying, worker.updating, worker.message]);
 
   // loop 预算：按 1:1 Worker 房间 session 查激活 loop；404/失败 → 整行不显。
   useEffect(() => {
@@ -454,7 +455,7 @@ export function WorkerDetailPanel({
             <p className="truncate font-mono text-xs text-muted-foreground" title={view.name}>ID {view.name}</p>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
               <StatusDot phase={view.phase} />
-              <PhaseBadge kind="worker" phase={view.phase} />
+              <WorkerPhaseSummary worker={view} />
               <RuntimeBadge runtime={view.runtime} />
               <span className="truncate font-mono text-muted-foreground">{view.model || '未设置模型'}</span>
             </div>
@@ -476,13 +477,13 @@ export function WorkerDetailPanel({
             size="sm"
             variant="outline"
             className="text-xs"
-            disabled={actionPending}
+            disabled={view.containerManaged === false || actionPending}
             onClick={() => (sleeping ? wakeWorker.mutate(view.name) : sleepWorker.mutate(view.name))}
           >
             {sleeping ? <Sun className="mr-1 h-3 w-3" /> : <Moon className="mr-1 h-3 w-3" />}
             {sleeping ? '唤醒' : '休眠'}
           </Button>
-          <Button size="sm" variant="outline" className="text-xs" disabled={restarting} onClick={() => void handleRestart()}>
+          <Button size="sm" variant="outline" className="text-xs" disabled={view.containerManaged === false || restarting} onClick={() => void handleRestart()}>
             <RefreshCw className={`mr-1 h-3 w-3 ${restarting ? 'animate-spin' : ''}`} />
             重启
           </Button>
@@ -491,7 +492,7 @@ export function WorkerDetailPanel({
               size="sm"
               variant="outline"
               className="text-xs"
-              disabled={actionPending}
+              disabled={view.containerManaged === false || actionPending}
               onClick={() => {
                 ensureReadyWorker.mutate(view.name, {
                   onError: (err) => {
