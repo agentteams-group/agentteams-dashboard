@@ -535,6 +535,20 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
     expect(screen.queryByPlaceholderText('输入 API Key')).toBeNull();
   });
 
+  it('offers an explicit edit path when the gateway cannot probe with the saved credential', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ error: 'valid model endpoint and credential are required' }, { status: 400 }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderSection();
+    fireEvent.click(screen.getByRole('button', { name: '测试连接 openai' }));
+    fireEvent.change(screen.getByRole('combobox', { name: '测试模型 ID' }), { target: { value: 'private-model' } });
+    fireEvent.click(screen.getByRole('button', { name: '开始测试' }));
+    await screen.findByText(/临时输入 API Key/);
+    fireEvent.click(screen.getByRole('button', { name: '在编辑页测试' }));
+    expect(screen.getByRole('button', { name: '添加模型' })).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ providerName: 'openai', model: 'private-model' });
+  });
+
   it('requires a new key or saving first when the endpoint of a saved connection changes', () => {
     renderSection();
     fireEvent.click(screen.getByRole('button', { name: '编辑 openai' }));
