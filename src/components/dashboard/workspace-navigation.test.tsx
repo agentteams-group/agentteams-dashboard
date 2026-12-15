@@ -25,6 +25,16 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('compact workspace navigation', () => {
+  it('uses the desktop and mobile logos in their respective sidebars', () => {
+    render(<>
+      <Sidebar {...props} collapsed={false} onToggleCollapse={vi.fn()} />
+      <MobileSidebar {...props} open onClose={vi.fn()} />
+    </>);
+    const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+    expect(screen.getByRole('complementary', { name: '主导航' }).querySelector('img')).toHaveAttribute('src', `${basePath}/agentteams-logo.svg`);
+    expect(screen.getByRole('complementary', { name: '移动导航' }).querySelector('img')).toHaveAttribute('src', `${basePath}/agentteams-logo-mobile.svg`);
+  });
+
   it.each(['desktop', 'collapsed', 'mobile'] as const)('opens an installed plugin from the %s sidebar and removes its entry on deactivation', (layout) => {
     const id = 'workbench-monitor';
     const label = '工作台监控';

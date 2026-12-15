@@ -255,7 +255,9 @@ export function DashboardHeader({
       </Button>
 
       <nav aria-label="面包屑" className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-        <span className="hidden sm:inline">AgentTeams</span><Image src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/agentteams-logo.svg`} alt="AgentTeams" width={20} height={20} className="shrink-0 sm:hidden" /><ChevronRight className="size-3 shrink-0" aria-hidden />
+        <Image src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/agentteams-logo-mobile.svg`} alt="" width={20} height={20} className="shrink-0 md:hidden" />
+        <span className="sr-only sm:not-sr-only">AgentTeams</span>
+        <ChevronRight className="size-3 shrink-0" aria-hidden />
         {groupLabel && groupLabel !== pageLabel && <><span className="hidden sm:inline">{groupLabel}</span><ChevronRight className="hidden size-3 shrink-0 sm:block" aria-hidden /></>}
         <span aria-current="page" title={pageLabel} className="truncate font-semibold text-foreground">{pageLabel}</span>
       </nav>

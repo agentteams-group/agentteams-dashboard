@@ -1,7 +1,8 @@
 'use client';
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, ChevronDown, Cloud, Minus } from 'lucide-react';
+import Image from 'next/image';
+import { ArrowUpRight, Check, ChevronDown, Minus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 const productUrl = 'https://www.aliyun.com/product/agentcore';
@@ -85,7 +86,7 @@ export function AgentCoreEntry() {
           rel="noopener noreferrer"
           aria-label="AgentCore 商业版（新窗口打开）"
         >
-          <Cloud className="size-4" aria-hidden="true" />
+          <Image src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/agentcore-logo.svg`} alt="" width={16} height={16} className="shrink-0 object-contain" />
           <span className="hidden xl:inline">AgentCore 商业版</span>
           <ArrowUpRight className="hidden size-3.5 xl:block" aria-hidden="true" />
         </a>

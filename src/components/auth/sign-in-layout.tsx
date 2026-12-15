@@ -4,10 +4,14 @@ import { Card } from '@/components/ui/card';
 import styles from './sign-in-layout.module.css';
 
 export function SignInLayout({ children }: { children: ReactNode }) {
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
   return (
     <div className={`${styles.surface} flex min-h-dvh flex-col px-5 sm:px-10 lg:px-14`}>
       <header className="mx-auto flex w-full max-w-7xl items-center gap-3 border-b border-white/10 py-5 sm:py-6">
-        <Image src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/agentteams-logo.svg`} alt="" width={32} height={32} />
+        <picture>
+          <source media="(max-width: 767px)" srcSet={`${basePath}/agentteams-logo-mobile.svg`} />
+          <Image src={`${basePath}/agentteams-logo.svg`} alt="" width={32} height={32} />
+        </picture>
         <span className="text-lg font-semibold tracking-tight">AgentTeams</span>
       </header>
       <div className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 py-8 lg:grid-cols-[minmax(0,35rem)_minmax(0,28rem)] lg:justify-center lg:py-14 xl:gap-16">
