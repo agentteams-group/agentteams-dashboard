@@ -203,6 +203,9 @@ async function probeModelConnection(input: ModelProbeInput): Promise<ModelProbeR
     if (response.status === 401 && result?.scope !== 'upstream') {
       return { success: false, message: 'Dashboard 模型测试接口认证失败（HTTP 401）。请重新登录后重试。若仍失败，请检查 Dashboard 连接 Controller 的凭据。此错误无法判断模型 API Key 是否有效。' };
     }
+    if (input.providerName && response.status === 400 && result?.error === 'valid model endpoint and credential are required') {
+      return { success: false, code: 'saved_probe_unavailable', message: '无法使用已保存的地址或密钥直连测试。请在编辑页核对 API 地址，临时输入 API Key 后点击模型旁的测试按钮，无需保存。本次未请求模型服务。' };
+    }
     return result && typeof result.success === 'boolean' && typeof result.message === 'string'
       ? result : { success: false, message: typeof result?.error === 'string' ? result.error : `连接测试失败（HTTP ${response.status}）` };
   } catch {
@@ -218,7 +221,7 @@ function ModelProbeStatus({ result, onRetry }: { result: ModelProbeResult | null
   </div> : null;
 }
 
-function ConnectionTestDialog({ provider, onClose }: { provider: LlmProviderResponse; onClose: () => void }) {
+function ConnectionTestDialog({ provider, onClose, onEdit }: { provider: LlmProviderResponse; onClose: () => void; onEdit: () => void }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const models = [...new Set(mappingRules(provider.rawConfigs?.modelMapping).map((mapping) => mapping.targetModel).filter(Boolean))];
   const [model, setModel] = useState(models[0] ?? '');
@@ -229,6 +232,7 @@ function ConnectionTestDialog({ provider, onClose }: { provider: LlmProviderResp
     <div className="min-w-0 space-y-3 py-2"><Label htmlFor="saved-probe-model">模型 ID</Label><Combobox id="saved-probe-model" portal ariaLabel="测试模型 ID" value={model} options={models} disabled={testing} placeholder="选择或输入要测试的模型 ID" onChange={(next) => { setModel(next); setResult(null); }} />
       <p className="text-xs leading-5 text-muted-foreground">测试输出预算最多 256 Token，可能产生少量费用；不验证 Agent 授权或工具调用能力。</p>
       {testing ? <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" />正在调用模型，最长等待 30 秒…</p> : <ModelProbeStatus result={result} onRetry={handleTest} />}
+      {result?.code === 'saved_probe_unavailable' && <Button variant="outline" onClick={onEdit}>在编辑页测试</Button>}
     </div><DialogFooter><Button variant="outline" onClick={onClose}>关闭</Button><Button disabled={testing || !model.trim()} onClick={() => void handleTest()}>{testing ? <Loader2 className="mr-1 size-3.5 animate-spin" /> : <Play className="mr-1 size-3.5" />}{testing ? '测试中…' : '开始测试'}</Button></DialogFooter>
   </DialogContent></Dialog>;
 }
@@ -583,7 +587,7 @@ export function ModelsSection() {
       <TabsContent value="limits" className="space-y-4"><RateLimitSection routes={routes} /><HigressReferencePanel /></TabsContent>
     </Tabs>
     <ProviderDialog key={`provider-${providerDialog?.name ?? 'new'}-${providerDialog !== undefined}`} open={providerDialog !== undefined} provider={providerDialog ?? null} onOpenChange={(open) => !open && setProviderDialog(undefined)} /><RouteDialog key={`route-${routeDialog?.name ?? 'new'}-${routeDialog !== undefined}`} open={routeDialog !== undefined} route={routeDialog ?? null} providerNames={providerNames} fallbackConfigWritable={routes.some((item) => item.fallbackConfigWritable)} onOpenChange={(open) => !open && setRouteDialog(undefined)} /><RouteProviderSwitchDialog key={`switch-${switchRoute?.name ?? 'none'}`} open={switchRoute !== null} route={switchRoute} providers={providers} onOpenChange={(open) => !open && setSwitchRoute(null)} />
-    {testProvider ? <ConnectionTestDialog key={testProvider.name} provider={testProvider} onClose={() => setTestProvider(null)} /> : null}
+    {testProvider ? <ConnectionTestDialog key={testProvider.name} provider={testProvider} onClose={() => setTestProvider(null)} onEdit={() => { setTestProvider(null); setProviderDialog(testProvider); }} /> : null}
     <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && !deleting && setDeleteTarget(null)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>确认删除{deleteTarget?.type === 'provider' ? '模型连接' : '路由'}</AlertDialogTitle><AlertDialogDescription>{deleteTarget?.type === 'provider' && providerInUse.length > 0 ? `以下路由仍引用该模型连接：${providerInUse.join('、')}。删除后这些路由将失效。` : `将删除 ${deleteTarget?.name ?? ''}，此操作无法撤销。`}</AlertDialogDescription>{(deleteProvider.isError || deleteRoute.isError) && <p className="text-sm text-destructive">{(deleteProvider.error ?? deleteRoute.error)?.message}</p>}</AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel><AlertDialogAction disabled={deleting} onClick={confirmDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">{deleting && <Loader2 className="mr-1 inline size-4 animate-spin" />}删除</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;
 }
