@@ -17,7 +17,6 @@ import {
   Contrast,
   Settings,
   Menu,
-  Ellipsis,
   ImageIcon,
   KeyRound,
   LogOut,
@@ -110,7 +109,6 @@ export function DashboardHeader({
   const [debouncedQuery, setDebouncedQuery] = useState(searchQuery);
   const waitingForQuery = !!query.trim() && query !== debouncedQuery;
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [mobileActionsOpen, setMobileActionsOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
 
@@ -257,9 +255,7 @@ export function DashboardHeader({
       </Button>
 
       <nav aria-label="面包屑" className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-        <Image src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/agentteams-logo.svg`} alt="" width={30} height={30} className="shrink-0 md:hidden" />
-        <span className="sr-only sm:not-sr-only">AgentTeams</span>
-        <ChevronRight className="size-3 shrink-0" aria-hidden />
+        <span className="hidden sm:inline">AgentTeams</span><Image src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/agentteams-logo.svg`} alt="AgentTeams" width={20} height={20} className="shrink-0 sm:hidden" /><ChevronRight className="size-3 shrink-0" aria-hidden />
         {groupLabel && groupLabel !== pageLabel && <><span className="hidden sm:inline">{groupLabel}</span><ChevronRight className="hidden size-3 shrink-0 sm:block" aria-hidden /></>}
         <span aria-current="page" title={pageLabel} className="truncate font-semibold text-foreground">{pageLabel}</span>
       </nav>
@@ -311,24 +307,9 @@ export function DashboardHeader({
           onClose={() => setPaletteOpen(false)}
         />}
       </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="aria-expanded:bg-accent md:hidden"
-        aria-label="更多操作"
-        aria-expanded={mobileActionsOpen}
-        aria-controls="workspace-header-actions"
-        onClick={() => setMobileActionsOpen(open => !open)}
-      >
-        <Ellipsis className="size-5" aria-hidden="true" />
-      </Button>
       </div>
 
-      <div
-        id="workspace-header-actions"
-        className={`workspace-header-actions ml-auto items-center gap-0.5 ${mobileActionsOpen ? 'flex' : 'hidden md:flex'}`}
-      >
+      <div className="ml-auto flex items-center gap-0.5">
         <AgentCoreEntry />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
