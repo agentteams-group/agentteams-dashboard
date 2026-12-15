@@ -17,6 +17,7 @@ import {
   Contrast,
   Settings,
   Menu,
+  Ellipsis,
   ImageIcon,
   KeyRound,
   LogOut,
@@ -109,6 +110,7 @@ export function DashboardHeader({
   const [debouncedQuery, setDebouncedQuery] = useState(searchQuery);
   const waitingForQuery = !!query.trim() && query !== debouncedQuery;
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [mobileActionsOpen, setMobileActionsOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
 
@@ -309,9 +311,24 @@ export function DashboardHeader({
           onClose={() => setPaletteOpen(false)}
         />}
       </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="aria-expanded:bg-accent md:hidden"
+        aria-label="更多操作"
+        aria-expanded={mobileActionsOpen}
+        aria-controls="workspace-header-actions"
+        onClick={() => setMobileActionsOpen(open => !open)}
+      >
+        <Ellipsis className="size-5" aria-hidden="true" />
+      </Button>
       </div>
 
-      <div className="ml-auto flex items-center gap-0.5">
+      <div
+        id="workspace-header-actions"
+        className={`workspace-header-actions ml-auto items-center gap-0.5 ${mobileActionsOpen ? 'flex' : 'hidden md:flex'}`}
+      >
         <AgentCoreEntry />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

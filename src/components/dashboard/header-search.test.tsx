@@ -58,6 +58,23 @@ it('opens the shared search field from the mobile bar and forwards the query', a
   await waitFor(() => expect(onSearchChange).toHaveBeenLastCalledWith('团队'));
 });
 
+it('keeps the header actions collapsed on mobile until the more button is activated', () => {
+  render(<TooltipProvider><DashboardHeader isConnected workerCount={0} teamCount={0} managerCount={0} versionString={undefined} isRefreshingAll={false} searchQuery="" onSearchChange={vi.fn()} onNavClick={vi.fn()} onRefreshAll={vi.fn()} onOpenMobileMenu={vi.fn()} onOpenSettings={vi.fn()} /></TooltipProvider>);
+  const more = screen.getByRole('button', { name: '更多操作' });
+  const actions = document.getElementById(more.getAttribute('aria-controls')!);
+  expect(more).toHaveAttribute('aria-expanded', 'false');
+  expect(actions).toHaveClass('hidden', 'md:flex');
+
+  fireEvent.click(more);
+  expect(more).toHaveAttribute('aria-expanded', 'true');
+  expect(actions).not.toHaveClass('hidden');
+  expect(actions).toContainElement(screen.getByRole('button', { name: '刷新所有数据' }));
+
+  fireEvent.click(more);
+  expect(more).toHaveAttribute('aria-expanded', 'false');
+  expect(actions).toHaveClass('hidden', 'md:flex');
+});
+
 it('shows shortcuts on focus, an empty result after typing, and restores shortcuts on clear', async () => {
   render(<TooltipProvider><DashboardHeader isConnected workerCount={0} teamCount={0} managerCount={0} versionString={undefined} isRefreshingAll={false} searchQuery="" onSearchChange={vi.fn()} onNavClick={vi.fn()} onRefreshAll={vi.fn()} onOpenMobileMenu={vi.fn()} onOpenSettings={vi.fn()} /></TooltipProvider>);
   const input = screen.getByRole('textbox', { name: '搜索工作区' });
