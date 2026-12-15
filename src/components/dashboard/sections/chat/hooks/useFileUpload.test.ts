@@ -52,9 +52,8 @@ describe('useFileUpload', () => {
         body: 'pic.png',
         extra: expect.objectContaining({ msgtype: 'm.image', url: 'mxc://example/abc' }),
       }),
-      expect.objectContaining({ onSuccess: expect.any(Function), onError: expect.any(Function) }),
     );
-    expect(h.pushLocal).toHaveBeenCalled();
+    expect(h.removeLocal).toHaveBeenCalledWith(h.pushLocal.mock.calls[0][0].clientId);
     expect(result.current.isUploading).toBe(false);
   });
 
@@ -85,19 +84,16 @@ describe('useFileUpload', () => {
     expect(h.send).not.toHaveBeenCalled();
   });
 
-  it('flags an error when send.onError fires', () => {
+  it('flags an error when sending the file fails', async () => {
     const h = makeHarness();
+    h.send.mockRejectedValueOnce(new Error('rate limit'));
     const { result } = renderHook(() => useFileUpload(h.input));
-    const sendCallbacks = vi.fn();
-    h.send.mockImplementation((_args, cbs) => sendCallbacks(cbs));
-
-    return act(async () => {
+    await act(async () => {
       await result.current.upload(new File(['x'], 'a.png', { type: 'image/png' }));
-      const captured = sendCallbacks.mock.calls[0][0];
-      captured.onError(new Error('rate limit'));
-      expect(h.patchLocal).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ status: 'error' }));
-      expect(h.pushSystemNotice).toHaveBeenCalled();
     });
+    expect(h.patchLocal).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ status: 'error' }));
+    expect(h.removeLocal).not.toHaveBeenCalled();
+    expect(h.pushSystemNotice).toHaveBeenCalledTimes(1);
   });
 
   it('does nothing when not logged in', async () => {

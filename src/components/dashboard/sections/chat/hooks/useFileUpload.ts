@@ -28,15 +28,7 @@ export interface UseFileUploadInput {
   control?: DirectControl | GroupTarget;
   /** Async resolver for the upload step — typically `useMatrixUploadMedia`. */
   upload: (_input: { roomId: string; file: File }) => Promise<{ content_uri: string }>;
-  /** Fires the final send. `onSuccess`/`onError` let the caller mutate local
-   *  message state and propagate errors to the user. */
-  send: (
-    _args: { roomId: string; body: string; extra: Record<string, unknown> },
-    _callbacks: {
-      onSuccess: () => void;
-      onError: (_err: Error) => void;
-    },
-  ) => void;
+  send: (_args: { roomId: string; body: string; extra: Record<string, unknown> }) => Promise<unknown>;
   /** Push / patch / remove optimistic local messages. */
   pushLocal: (_message: LocalOutboundMessage) => void;
   patchLocal: (_clientId: string, _patch: Partial<LocalOutboundMessage>) => void;
@@ -96,18 +88,8 @@ export function useFileUpload(input: UseFileUploadInput): UseFileUploadResult {
       });
       try {
         const { content_uri } = await input.upload({ roomId: input.roomId, file });
-        input.send(
-          fileMessage(input.roomId, file, content_uri, input.control),
-          {
-            onSuccess: () => input.removeLocal(cid),
-            onError: (err) => {
-              input.patchLocal(cid, { status: 'error', error: err.message });
-              const next = noticeCounter + 1;
-              setNoticeCounter(next);
-              input.pushSystemNotice(input.buildSystemNotice(err, { content: file.name }, next));
-            },
-          },
-        );
+        await input.send(fileMessage(input.roomId, file, content_uri, input.control));
+        input.removeLocal(cid);
       } catch (err) {
         input.patchLocal(cid, {
           status: 'error',
