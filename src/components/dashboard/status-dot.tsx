@@ -33,6 +33,8 @@ function toneForPhase(phase: StatusPhase): ToneSpec {
       return TONES.green;
     case 'Sleeping':
       return TONES.amberSlow; // 4s gentle pulse
+    case 'Starting':
+    case 'Stopping':
     case 'Pending':
     case 'Updating':
       return TONES.amberFast; // 1s fast pulse — transitional state

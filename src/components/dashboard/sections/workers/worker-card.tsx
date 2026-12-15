@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { ResourceListMenu } from '@/components/dashboard/resource-list-menu';
 import { StatusDot } from '@/components/dashboard/status-dot';
 import { WorkerSessionName } from './worker-session-name';
-import { PhaseBadge, RuntimeBadge } from '@/components/dashboard/phase-badge';
+import { WorkerPhaseSummary } from './worker-phase-summary';
+import { RuntimeBadge } from '@/components/dashboard/phase-badge';
 import type { WorkerResponse } from '@/lib/agentteams-api';
 
 function canSleep(worker: WorkerResponse): boolean {
@@ -119,8 +120,8 @@ export function WorkerCard({
               <StatusDot phase={worker.phase} />
               <WorkerSessionName worker={worker} />
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <PhaseBadge kind="worker" phase={worker.phase} />
+            <div className="min-w-0">
+              <WorkerPhaseSummary worker={worker} />
             </div>
           </div>
 
@@ -132,7 +133,7 @@ export function WorkerCard({
           {worker.lastTaskSummary && (
             <p className="mb-3 truncate text-xs" title={worker.lastTaskSummary}>{worker.lastTaskSummary}</p>
           )}
-          {worker.message && (
+          {worker.message && !worker.retrying && worker.phase !== 'Failed' && worker.containerState !== 'create_failed' && (
             <p className="mb-3 text-xs text-amber-600 dark:text-amber-400">有运行提示，查看详情</p>
           )}
 
@@ -150,9 +151,9 @@ export function WorkerCard({
               详情
             </Button>
             <ResourceListMenu label={`${worker.name} 更多操作`} disabled={isDeleting} items={[
-              { label: '重启', onSelect: onRestart, disabled: isActionPending || isRestarting },
+              { label: '重启', onSelect: onRestart, disabled: worker.containerManaged === false || isActionPending || isRestarting },
               { label: sleeping ? '唤醒' : '休眠', onSelect: sleeping ? onWake : onSleep,
-                disabled: isActionPending || (!sleeping && !canSleep(worker)) },
+                disabled: worker.containerManaged === false || isActionPending || (!sleeping && !canSleep(worker)) },
             ]} />
           </div>
         </CardContent>

@@ -250,8 +250,9 @@ export function WorkersSection() {
     return remaining;
   }, [clearWorkerDeleting, refetch]);
 
+  const hasExternal = workers?.some((w) => selectedWorkers.has(w.name) && w.containerManaged === false) ?? false;
   const handleBulkAction = useCallback(() => {
-    if (!bulkAction || selectedWorkers.size === 0) return;
+    if (!bulkAction || selectedWorkers.size === 0 || (hasExternal && bulkAction !== 'delete')) return;
     const names = Array.from(selectedWorkers).filter((name) => !deletingWorkerNames.has(name));
     if (names.length === 0) return;
     if (bulkAction === 'sleep') {
@@ -301,6 +302,7 @@ export function WorkersSection() {
     setBulkAction(null);
   }, [
     bulkAction,
+    hasExternal,
     selectedWorkers,
     deletingWorkerNames,
     sleepWorker,
@@ -718,6 +720,7 @@ export function WorkersSection() {
       />
 
       <WorkerBulkBar
+        hasExternal={hasExternal}
         count={selectedWorkers.size}
         onTrigger={setBulkAction}
         onClear={deselectAll}

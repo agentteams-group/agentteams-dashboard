@@ -27,16 +27,17 @@ describe('restartWorkerForSkillReload', () => {
   });
 
   it('uses the current authenticated request for every restart step', async () => {
-    proxy.mockImplementation(() => jsonResponse({phase:'Running'}));
+    proxy.mockImplementation(() => jsonResponse({phase:'Ready'}));
     const request=new NextRequest('http://dashboard.test/api/agentteams/workers/worker-1/restart',{method:'POST'});
     const result=await restartWorkerForSkillReload('worker-1',fast,request);
     expect(result.ok).toBe(true);
     expect(proxy).toHaveBeenCalledTimes(4);
+    expect(proxy).toHaveBeenLastCalledWith(request, 'http://user-controller:8090', '/api/v1/workers/worker-1/status', expect.objectContaining({ method: 'GET' }));
     for(const call of proxy.mock.calls) expect(call[0]).toBe(request);
     expect(proxy).toHaveBeenCalledWith(request,'http://user-controller:8090','/api/v1/workers/worker-1/wake',expect.objectContaining({method:'POST'}));
   });
 
-  it('returns ok when wake succeeds and phase becomes Running', async () => {
+  it('returns ok when wake succeeds and the runtime confirms Ready', async () => {
     const calls: string[] = [];
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
@@ -44,12 +45,12 @@ describe('restartWorkerForSkillReload', () => {
       if (url.endsWith('/sleep') || url.endsWith('/wake') || url.endsWith('/ensure-ready')) {
         return jsonResponse({ phase: 'Running' });
       }
-      return jsonResponse({ phase: 'Running', state: 'Running' });
+      return jsonResponse({ phase: 'Ready', state: 'Running' });
     }) as typeof fetch;
 
     const result = await restartWorkerForSkillReload('worker-1', fast);
     expect(result.ok).toBe(true);
-    expect(result.phase).toBe('Running');
+    expect(result.phase).toBe('Ready');
     expect(calls.some((u) => u.endsWith('/sleep'))).toBe(true);
     expect(calls.some((u) => u.endsWith('/wake'))).toBe(true);
   });
@@ -64,8 +65,8 @@ describe('restartWorkerForSkillReload', () => {
         return jsonResponse({});
       }
       detailCalls += 1;
-      // Sleeping on first two detail polls, then Running.
-      return jsonResponse({ phase: detailCalls <= 2 ? 'Sleeping' : 'Running' });
+      // Sleeping on first two runtime polls, then Ready.
+      return jsonResponse({ phase: detailCalls <= 2 ? 'Sleeping' : 'Ready' });
     }) as typeof fetch;
 
     const result = await restartWorkerForSkillReload('worker-1', {
@@ -73,7 +74,7 @@ describe('restartWorkerForSkillReload', () => {
       pollTimeoutMs: 2000,
     });
     expect(result.ok).toBe(true);
-    expect(result.phase).toBe('Running');
+    expect(result.phase).toBe('Ready');
     expect(detailCalls).toBeGreaterThanOrEqual(3);
   });
 
@@ -103,5 +104,23 @@ describe('restartWorkerForSkillReload', () => {
     const result = await restartWorkerForSkillReload('worker-1', fast);
     expect(result.ok).toBe(false);
     expect(result.error).toContain('重启后未能唤醒');
+  });
+});
+
+describe('restart confirmation', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('stops immediately when lifecycle operations are rejected', async () => {
+    const fetchMock = vi.fn(() => jsonResponse({}, 409));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await restartWorkerForSkillReload('external', fast);
+    expect(result.ok).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['Pending', 'Updating', 'Running', undefined])('does not report %s as runtime ready', async (phase) => {
+    vi.stubGlobal('fetch', vi.fn(() => jsonResponse({ phase, state: 'Running' })));
+    const result = await restartWorkerForSkillReload('worker', { ...fast, pollTimeoutMs: 1 });
+    expect(result.ok).toBe(false);
   });
 });

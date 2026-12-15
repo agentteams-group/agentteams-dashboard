@@ -50,3 +50,18 @@ it('updates the detail status and runtime when the polled Worker changes', async
   await waitFor(() => expect(screen.getByRole('img', { name: 'Running' })).toBeInTheDocument());
   expect(screen.getByTitle('QwenPaw')).toBeInTheDocument();
 });
+
+it('keeps external lifecycle controls disabled when detail loads', async () => {
+  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+  const worker: WorkerResponse = { name: 'external', phase: 'Pending', state: 'Running', runtime: 'codex',
+    model: 'test', containerState: 'not_found', containerManaged: false, image: '',
+    matrixUserID: '', roomID: '', message: '', team: '', role: 'worker' };
+  vi.mocked(fetchWorkerDetail).mockResolvedValue(worker);
+  render(<QueryProvider><TooltipProvider>
+    <WorkerDetailPanel worker={worker} modelOptions={[]} userLevel={1} />
+  </TooltipProvider></QueryProvider>);
+  expect(await screen.findByText('外部管理')).toBeInTheDocument();
+  for (const name of ['休眠', '重启', 'Ensure Ready']) {
+    expect(screen.getByRole('button', { name })).toBeDisabled();
+  }
+});

@@ -17,6 +17,8 @@ export const WORKER_PHASE_COLORS: Record<string, string> = {
   Ready: 'var(--status-done)',
   Sleeping: 'var(--status-info)',
   Failed: 'var(--status-failed)',
+  Starting: 'var(--status-waiting)',
+  Stopping: 'var(--status-waiting)',
   Pending: 'var(--status-waiting)',
   Stopped: 'var(--status-blocked)',
   Updating: 'var(--status-info)',
@@ -30,6 +32,8 @@ export const WORKER_PHASE_LABELS: Record<string, string> = {
   Ready: '就绪',
   Sleeping: '休眠中',
   Failed: '失败',
+  Starting: '启动中',
+  Stopping: '停止中',
   Pending: '等待中',
   Stopped: '已停止',
   Updating: '更新中',
@@ -70,6 +74,8 @@ export const RUNTIME_LABELS: Record<string, string> = {
 const ACTIVE_RESOURCE_BADGE = 'bg-[var(--action-primary)] text-[var(--action-primary-foreground)] border-transparent';
 
 export const WORKER_PHASE_BADGE_CLASSES: Record<string, string> = {
+  Starting: 'bg-status-waiting/15 text-status-waiting border-status-waiting/30',
+  Stopping: 'bg-status-waiting/15 text-status-waiting border-status-waiting/30',
   Pending: 'bg-status-waiting/15 text-status-waiting border-status-waiting/30',
   Running: ACTIVE_RESOURCE_BADGE,
   Sleeping: 'bg-status-info/15 text-status-info border-status-info/30',

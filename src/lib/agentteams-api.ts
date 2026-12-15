@@ -26,7 +26,7 @@ export type { MetaReadResult } from '@/lib/meta-api';
 
 // ============ Response Types ============
 
-export type WorkerPhase = 'Pending' | 'Running' | 'Sleeping' | 'Updating' | 'Stopped' | 'Failed' | 'Ready';
+export type WorkerPhase = 'Pending' | 'Starting' | 'Stopping' | 'Running' | 'Sleeping' | 'Updating' | 'Stopped' | 'Failed' | 'Ready';
 export type WorkerState = 'Running' | 'Sleeping' | 'Stopped';
 export interface WorkerMcpServer {
   name: string;
@@ -76,6 +76,8 @@ export interface WorkerResponse extends LlmTuningFields {
   envEditable?: boolean;
   name: string;
   phase: WorkerPhase;
+  updating?: boolean;
+  retrying?: boolean;
   state: WorkerState;
   containerManaged: boolean;
   model: RequestModelAlias;

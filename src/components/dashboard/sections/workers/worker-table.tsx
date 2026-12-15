@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { ResourceListMenu } from '@/components/dashboard/resource-list-menu';
 import { StatusDot } from '@/components/dashboard/status-dot';
 import { WorkerSessionName } from './worker-session-name';
-import { PhaseBadge, RuntimeBadge } from '@/components/dashboard/phase-badge';
+import { WorkerPhaseSummary } from './worker-phase-summary';
+import { RuntimeBadge } from '@/components/dashboard/phase-badge';
 import {
   Table,
   TableBody,
@@ -98,7 +99,7 @@ export function WorkerTable({
                 </div>
               </TableCell>
               <TableCell>
-                <PhaseBadge kind="worker" phase={worker.phase} />
+                <WorkerPhaseSummary worker={worker} />
                 {isDeleting && <span role="status" className="ml-2 text-xs text-amber-600">删除中</span>}
               </TableCell>
               <TableCell>
@@ -135,9 +136,9 @@ export function WorkerTable({
                   </Button>
                   <ResourceListMenu label={`${worker.name} 更多操作`} disabled={isDeleting} items={[
                     { label: '编辑', onSelect: () => onEdit(worker) },
-                    ...(worker.state === 'Sleeping' ? [{ label: '唤醒', onSelect: () => onWake(worker.name), disabled: isActionPending }] : []),
-                    ...(worker.state === 'Running' ? [{ label: '休眠', onSelect: () => onSleep(worker.name), disabled: isActionPending }] : []),
-                    ...(['Pending', 'Stopped'].includes(worker.phase) ? [{ label: 'Ensure Ready', onSelect: () => onEnsureReady(worker.name), disabled: isActionPending }] : []),
+                    ...(worker.state === 'Sleeping' ? [{ label: '唤醒', onSelect: () => onWake(worker.name), disabled: worker.containerManaged === false || isActionPending }] : []),
+                    ...(worker.state === 'Running' ? [{ label: '休眠', onSelect: () => onSleep(worker.name), disabled: worker.containerManaged === false || isActionPending }] : []),
+                    ...(['Pending', 'Stopped'].includes(worker.phase) ? [{ label: 'Ensure Ready', onSelect: () => onEnsureReady(worker.name), disabled: worker.containerManaged === false || isActionPending }] : []),
                     ...(isLegacyCopaw(worker.runtime) && onUpgradeToQwenPaw ? [{ label: '升级到 QwenPaw', onSelect: () => onUpgradeToQwenPaw(worker), disabled: isActionPending }] : []),
                     { label: '删除', onSelect: () => onDelete(worker.name), disabled: isActionPending, destructive: true },
                   ]} />
