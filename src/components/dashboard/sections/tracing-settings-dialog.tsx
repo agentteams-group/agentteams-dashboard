@@ -16,7 +16,7 @@ async function configuration<T>(method = 'GET', body?: unknown): Promise<T> {
   const response = await fetch(apiUrl('/api/agentteams/observability'), { method,
     headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? '可观测操作失败');
+  if (!response.ok) throw new Error(data.error || data.message || '可观测操作失败');
   return data as T;
 }
 
@@ -53,9 +53,9 @@ function ConfigurationForm({ value, scope, onSave }: { value: ObservabilityView;
     setBusy(true); setError(''); setNotice(''); setResults([]);
     try {
       if (action === 'test') {
-        const result = await configuration<{ projectId: string; projectName: string; message: string }>('POST', { action, settings: draft });
+        const result = await configuration<{ projectId: string; projectName?: string; message: string }>('POST', { action, settings: draft });
         if (draft.backend === 'langfuse' && !draft.projectId) update({ projectId: result.projectId });
-        setNotice(`${result.projectName}：${result.message}`);
+        setNotice(result.projectName ? `${result.projectName}：${result.message}` : result.message);
       } else if (action === 'save') {
         const result = await configuration<ObservabilityView>('PUT', draft);
         onSave(result);
