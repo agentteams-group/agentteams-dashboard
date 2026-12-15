@@ -58,11 +58,12 @@ vi.mock('@/hooks/use-matrix', async () => {
 });
 
 // --- Heavy children: stub, but capture the selection ------------------------
-const chatPanelSpy = vi.hoisted(() => ({ lastRoomId: null as string | null, lastRoomName: null as string | null, runtimeMap: {} as RuntimeMap }));
+const chatPanelSpy = vi.hoisted(() => ({ lastRoomId: null as string | null, roster: undefined as string[] | undefined, lastRoomName: null as string | null, runtimeMap: {} as RuntimeMap }));
 
 vi.mock('./ChatPanel', () => ({
-  ChatPanel: ({ room, headerTitle, headerLeading, headerActions }: { room: { id: string; name: string }; headerTitle?: ReactNode; headerLeading?: ReactNode; headerActions?: ReactNode }) => {
+  ChatPanel: ({ room, headerTitle, headerLeading, headerActions }: { room: { id: string; name: string; workerMatrixUserIds?: string[] }; headerTitle?: ReactNode; headerLeading?: ReactNode; headerActions?: ReactNode }) => {
     chatPanelSpy.lastRoomId = room.id;
+    chatPanelSpy.roster = room.workerMatrixUserIds;
     chatPanelSpy.lastRoomName = room.name;
     return <div data-testid="chat-panel-stub">{headerLeading}{headerTitle}{headerActions}{room.id}</div>;
   },
@@ -173,6 +174,32 @@ describe('ChatSection deep-link consumption (FUNC-04)', () => {
     fireEvent.click(screen.getByRole('button', { name: '返回任务看板' }));
     expect(useSectionStore.getState().activeSection).toBe('tasks');
   });
+  it.each([
+    ['design', true, ['@writer-design:test']],
+    ['设计组', false, ['@writer-design:test']],
+    ['重复名称', true, undefined],
+    ['missing', false, undefined],
+  ] as const)('scopes task room supplements to an unambiguous team (%s)', async (teamId, synced, roster) => {
+    loaded();
+    hooksMock.useWorkers.mockReturnValue({ data: ['design', 'other'].map(team => ({
+      name: 'writer', team, matrixUserID: `@writer-${team}:test`,
+    })) });
+    hooksMock.useTeams.mockReturnValue({ data: ['design', 'other'].map(name => ({
+      name, teamName: teamId === '重复名称' ? teamId : name === 'design' ? '设计组' : 'other',
+      teamRoomID: `!${name}:test`, workerNames: ['writer'],
+    })) });
+    taskFeedMock.workflows = [];
+    taskBoardMock.tasks = [{ runId: 'task-123', title: '生成文件', status: 'in_progress', teamId,
+      executionRoomId: '!task:test', roomId: '!leader:test', assignedTo: 'leader', dependsOn: [],
+      createdAt: 0, source: 'controller', outcome: null }];
+    useRoomMetaStore.setState({ meta: synced ? { '!task:test': { roomName: '协作', updatedAt: 0 } } : {} });
+    hooksMock.useRoomAccess.mockReturnValue({ joinedRooms: ['!task:test'], state: 'joined', refetch: vi.fn() });
+    useSectionStore.setState({ activeSection: 'chat', taskCollaboration: { taskId: 'task-123', roomId: '!task:test' } });
+    renderWithQueryClient();
+    await waitFor(() => expect(chatPanelSpy.lastRoomId).toBe('!task:test'));
+    expect(chatPanelSpy.roster).toEqual(roster);
+  });
+
   it.each(['TASK：task-123', '用户自定义房间名'])('shows the task title while preserving a custom room name: %s', async roomName => {
     loaded();
     taskFeedMock.workflows = [];
