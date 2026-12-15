@@ -31,7 +31,7 @@ export function MobileSidebar({ agentRooms, open, activeSection, countMap, secti
           aria-label="移动导航" className="fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-border bg-card md:hidden">
           <div className="flex h-16 shrink-0 items-center justify-between px-4">
             <div className="flex items-center gap-2">
-              <Image src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/agentteams-logo-mobile.svg`} alt="" width={32} height={32} />
+              <Image src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/agentteams-logo.svg`} alt="" width={36} height={36} className="shrink-0" />
               <span className="text-base font-semibold">AgentTeams</span>
             </div>
             <Button variant="ghost" size="icon" aria-label="关闭导航" onClick={onClose}><X className="size-5" /></Button>

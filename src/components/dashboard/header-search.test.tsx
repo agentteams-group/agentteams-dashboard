@@ -37,7 +37,9 @@ it('provides the commercial AgentCore entry in the Dashboard header', () => {
   expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   expect(link.querySelector('img')).toHaveAttribute('src', expect.stringMatching(/\/agentcore-logo\.svg$/));
   const breadcrumb = screen.getByRole('navigation', { name: '面包屑' });
-  expect(breadcrumb.querySelector('img')).toHaveAttribute('src', expect.stringMatching(/\/agentteams-logo-mobile\.svg$/));
+  const logo = breadcrumb.querySelector('img');
+  expect(logo).toHaveAttribute('src', expect.stringMatching(/\/agentteams-logo\.svg$/));
+  expect(logo).toHaveAttribute('width', '30');
 });
 
 it('opens the shared search field from the mobile bar and forwards the query', async () => {
