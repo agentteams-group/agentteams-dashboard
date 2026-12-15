@@ -203,6 +203,7 @@ export interface TaskMetaDetail {
   completed_at?: string | number;
   history?: TaskTransition[];
   room_id?: string;
+  cancel_reason?: string;
   status?: string;
   summary?: string;
   description?: string;

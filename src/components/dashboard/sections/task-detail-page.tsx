@@ -92,6 +92,7 @@ function TaskSummary({ task, tasks, meta }: { task: BoardTask; tasks: BoardTask[
     <dl className="grid grid-cols-[5rem_minmax(0,1fr)] gap-2 text-sm">
       <dt className="text-muted-foreground">任务编号</dt><dd className="break-all font-mono text-xs">{task.runId}</dd>
       <dt className="text-muted-foreground">负责人</dt><dd>{task.assignedTo || (subtasksOf(task, tasks).length ? '团队 Leader 协调' : '未分配')}</dd>
+      {task.status === 'cancelled' && meta?.cancel_reason && <><dt className="text-muted-foreground">取消原因</dt><dd className="whitespace-pre-wrap break-words">{meta.cancel_reason}</dd></>}
       {duration && <><dt className="text-muted-foreground">总耗时</dt><dd>{duration}</dd></>}
       {!!task.dependsOn.length && <><dt className="text-muted-foreground">前置依赖</dt><dd className="break-words">{task.dependsOn.map(id => tasks.find(node => node.runId === id && node.teamId === task.teamId)?.title ?? id).join('、')}</dd></>}
     </dl>
