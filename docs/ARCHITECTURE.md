@@ -154,7 +154,7 @@ HITL 收件箱从 Matrix 时间线提取待审批的 Tool Guard / v1 `org.agentt
 
 位置：`src/app/api/agentteams/workers/[name]/workspace-files/`、`humans/[name]/files/`、`teams/[name]/files/`、`src/components/dashboard/sections/knowledge-section.tsx`、`files-section.tsx`
 
-知识库读取 QwenPaw 工作区布局（MEMORY.md / memory/** / digest/**），按团队聚合各 Worker 的 Markdown 建图；图谱默认 3D（`knowledge-graph3d.tsx`，按需分包，WebGL 失败降级 2D），预览与图谱双卡并存。
+知识库读取 QwenPaw 工作区布局（MEMORY.md / memory/** / digest/**），按团队聚合各 Worker 的 Markdown 建图；图谱默认 3D（`knowledge-graph3d.tsx`，按需分包，WebGL 失败降级 2D），预览与图谱双卡并存。写入与 Controller 的知识库 allowlist 对齐：仅 MEMORY.md、memory/**、digest/** 可在 Dashboard 编辑，其余工作区文件只读 + 下载；策略镜像在 `src/lib/workspace-files-policy.ts`，面板与 PUT 路由共用。
 
 文件区覆盖 Human 私有空间（列表/树/网格、上传、编辑、回收站、配额）与 Team 共享空间（上传/下载），聊天侧的文件引用（`com.agentteams.file_refs`）与之共用选择器。
 

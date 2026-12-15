@@ -498,4 +498,34 @@ describe('/workers/[name]/workspace-files/[sub] PUT（Controller 写回）', () 
     expect((await callPut('MEMORY.md', 'hello', 'tree')).status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('rejects workspace files outside the KB allowlist without touching the controller', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    for (const path of ['SOUL.md', '.qwenpaw/agent.json', 'memory/../SOUL.md', 'memory/a/b/c/d.md', 'memory/.hidden']) {
+      const res = await callPut(path, 'hello');
+      expect(res.status).toBe(400);
+      const body = (await res.json()) as { error: string };
+      expect(body.error).toBeTruthy();
+    }
+    const res = await callPut('SOUL.md', 'hello');
+    expect(((await res.json()) as { error: string }).error).toContain('knowledge base allowlist');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('forwards writes under memory/** and digest/**', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      urls.push(String(input));
+      if ((init?.method ?? 'GET').toUpperCase() === 'GET') {
+        return new Response(JSON.stringify({ content: 'old', etag: 'etag-1' }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ etag: 'etag-2' }), { status: 200 });
+    }));
+
+    expect((await callPut('memory/2026-12-14.md', 'hello')).status).toBe(200);
+    expect((await callPut('digest/wiki/index.md', 'hello')).status).toBe(200);
+    expect(urls.some((url) => url.includes('path=memory%2F2026-12-14.md'))).toBe(true);
+    expect(urls.some((url) => url.includes('path=digest%2Fwiki%2Findex.md'))).toBe(true);
+  });
 });
