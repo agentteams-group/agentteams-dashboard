@@ -594,7 +594,7 @@ export function ChatRoom({
     userId,
     control: directMediaControl ?? mediaTarget,
     upload: (input) => uploadMutation.mutateAsync(input),
-    send: (args, callbacks) => sendMutation.mutate(args, callbacks),
+    send: (args) => sendMutation.mutateAsync(args),
     pushLocal,
     patchLocal,
     removeLocal,

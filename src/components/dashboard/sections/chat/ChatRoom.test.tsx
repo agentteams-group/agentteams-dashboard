@@ -496,14 +496,31 @@ describe('ChatRoom read-position dual-write', () => {
     fireEvent.paste(screen.getByRole('textbox'), { clipboardData: { files: [file], items: [], getData: () => '' } });
     expect(screen.getByRole('button', { name: '移除 attachment' })).toBeInTheDocument();
     expect(mocks.uploadMutateAsync).not.toHaveBeenCalled();
-    expect(mocks.sendMutate).not.toHaveBeenCalled();
+    expect(mocks.sendMutateAsync).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
 
-    await waitFor(() => expect(mocks.sendMutate).toHaveBeenCalled());
-    const { extra } = mocks.sendMutate.mock.calls.at(-1)?.[0];
+    await waitFor(() => expect(mocks.sendMutateAsync).toHaveBeenCalled());
+    const { extra } = mocks.sendMutateAsync.mock.calls.at(-1)?.[0];
     expect(extra).toMatchObject({ msgtype, url: 'mxc://hs.test/file' });
     expect(extra['com.agentteams.control']).toEqual(controlled
       ? { action: 'steer', run_id: '$run', agent_id: '@peer:test' } : undefined);
+  });
+
+  it('waits for the file event before sending its text and removes the optimistic attachment', async () => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    let finish!: () => void;
+    mocks.sendMutateAsync.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve({ event_id: '$file' }); }));
+    renderChatRoom();
+    const composer = screen.getByRole('textbox');
+    const file = new File(['proof'], 'proof.txt', { type: 'text/plain' });
+    fireEvent.paste(composer, { clipboardData: { files: [file], items: [], getData: () => '' } });
+    fireEvent.change(composer, { target: { value: '核对附件' } });
+    fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
+    await waitFor(() => expect(mocks.sendMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ body: file.name })));
+    expect(mocks.sendMutate).not.toHaveBeenCalled();
+    finish();
+    await waitFor(() => expect(mocks.sendMutate).toHaveBeenCalledWith(expect.objectContaining({ body: '核对附件' }), expect.anything()));
+    expect(screen.queryByText(file.name)).toBeNull();
   });
 
   it('sends a single Matrix image containing the typed caption', async () => {
