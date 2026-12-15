@@ -256,6 +256,19 @@ it('separates lifecycle columns from attention states and places submitted tasks
   viewPreference.tasks = [];
 });
 
+it('shows the recorded cancellation reason in the task overview', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ status: 'cancelled', cancel_reason: '停止重复执行' })));
+  viewPreference.value = 'kanban';
+  viewPreference.tasks = [{ runId: 'cancel-1', title: '取消验证', status: 'cancelled', assignedTo: '成员', roomId: '', dependsOn: [], createdAt: 0, outcome: null, source: 'api' }];
+  renderSection();
+  fireEvent.click(taskCard(/取消验证/));
+  expect(await screen.findByText('停止重复执行')).toBeInTheDocument();
+  expect(screen.getByText('取消原因')).toBeInTheDocument();
+  vi.unstubAllGlobals();
+  viewPreference.tasks = [];
+  viewPreference.value = 'projects';
+});
+
 it('keeps cancelled tasks out of the attention queue', () => {
   viewPreference.value = 'kanban';
   viewPreference.tasks = [{ runId: 'cancelled-task', title: '已取消的旧验收', status: 'cancelled', assignedTo: '成员', projectId: 'proj-1', roomId: '', dependsOn: [], createdAt: 0, outcome: null, source: 'api' }];
