@@ -30,6 +30,12 @@ it('saves late configuration, clears the secret field and applies only the selec
   fireEvent.change(screen.getByLabelText('Public Key'), { target: { value: 'pk-project' } });
   fireEvent.change(screen.getByLabelText('Secret Key'), { target: { value: 'private-project-secret' } });
   fireEvent.change(screen.getByLabelText('Collector OTLP/HTTP 地址'), { target: { value: 'http://collector:4318' } });
+  fetcher.mockResolvedValueOnce(Response.json({ message: 'Collector unreachable' }, { status: 502 }));
+  fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
+  expect((await screen.findByRole('alert')).textContent).toBe('Collector unreachable');
+  fetcher.mockResolvedValueOnce(Response.json({ projectId: 'project', source: 'controller', message: 'Collector verified' }));
+  fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
+  expect((await screen.findByRole('status')).textContent).toBe('Collector verified');
   fireEvent.click(screen.getByRole('button', { name: '保存配置' }));
   await screen.findByText('配置已保存');
   expect((screen.getByLabelText('Secret Key') as HTMLInputElement).value).toBe('');
