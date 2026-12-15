@@ -199,6 +199,10 @@ async function probeModelConnection(input: ModelProbeInput): Promise<ModelProbeR
   try {
     const response = await fetch(apiUrl('/api/agentteams/models/probe'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
     const result = await response.json().catch(() => null);
+    // Provider rejections arrive as completed probes with success=false.
+    if (response.status === 401 && result?.scope !== 'upstream') {
+      return { success: false, message: 'Dashboard 模型测试接口认证失败（HTTP 401）。请重新登录后重试。若仍失败，请检查 Dashboard 连接 Controller 的凭据。此错误无法判断模型 API Key 是否有效。' };
+    }
     return result && typeof result.success === 'boolean' && typeof result.message === 'string'
       ? result : { success: false, message: typeof result?.error === 'string' ? result.error : `连接测试失败（HTTP ${response.status}）` };
   } catch {
