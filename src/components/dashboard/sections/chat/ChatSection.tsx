@@ -152,9 +152,11 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
         const roomName = roomMeta[id]?.roomName;
         const name = !roomName || roomName === `TASK：${task.runId}` || roomName === `TASK：${displayTask.runId}` ? displayTask.title : roomName;
         const existing = projected.find(room => room.id === id);
-        const workerMatrixUserIds = task.teamId
-          ? projected.find(room => room.type === 'team' && room.parentTeam === task.teamId)?.workerMatrixUserIds
-          : undefined;
+        // Tasks can identify their team by resource name or display name.
+        // Never route a supplement based on an ambiguous name.
+        const owners = task.teamId ? projected.filter(room => room.type === 'team'
+          && (room.parentTeam === task.teamId || room.team?.teamName === task.teamId)) : [];
+        const workerMatrixUserIds = owners.length === 1 ? owners[0].workerMatrixUserIds : undefined;
         if (existing) {
           existing.name = name;
           if (existing.type === 'unknown' || existing.type === 'project') {

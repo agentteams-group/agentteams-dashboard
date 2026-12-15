@@ -174,16 +174,22 @@ describe('ChatSection deep-link consumption (FUNC-04)', () => {
     fireEvent.click(screen.getByRole('button', { name: '返回任务看板' }));
     expect(useSectionStore.getState().activeSection).toBe('tasks');
   });
-  it.each([true, false])('carries only the owning team roster into task rooms (already synced=%s)', async synced => {
+  it.each([
+    ['design', true, ['@writer-design:test']],
+    ['设计组', false, ['@writer-design:test']],
+    ['重复名称', true, undefined],
+    ['missing', false, undefined],
+  ] as const)('scopes task room supplements to an unambiguous team (%s)', async (teamId, synced, roster) => {
     loaded();
     hooksMock.useWorkers.mockReturnValue({ data: ['design', 'other'].map(team => ({
       name: 'writer', team, matrixUserID: `@writer-${team}:test`,
     })) });
     hooksMock.useTeams.mockReturnValue({ data: ['design', 'other'].map(name => ({
-      name, teamRoomID: `!${name}:test`, workerNames: ['writer'],
+      name, teamName: teamId === '重复名称' ? teamId : name === 'design' ? '设计组' : 'other',
+      teamRoomID: `!${name}:test`, workerNames: ['writer'],
     })) });
     taskFeedMock.workflows = [];
-    taskBoardMock.tasks = [{ runId: 'task-123', title: '生成文件', status: 'in_progress', teamId: 'design',
+    taskBoardMock.tasks = [{ runId: 'task-123', title: '生成文件', status: 'in_progress', teamId,
       executionRoomId: '!task:test', roomId: '!leader:test', assignedTo: 'leader', dependsOn: [],
       createdAt: 0, source: 'controller', outcome: null }];
     useRoomMetaStore.setState({ meta: synced ? { '!task:test': { roomName: '协作', updatedAt: 0 } } : {} });
@@ -191,7 +197,7 @@ describe('ChatSection deep-link consumption (FUNC-04)', () => {
     useSectionStore.setState({ activeSection: 'chat', taskCollaboration: { taskId: 'task-123', roomId: '!task:test' } });
     renderWithQueryClient();
     await waitFor(() => expect(chatPanelSpy.lastRoomId).toBe('!task:test'));
-    expect(chatPanelSpy.roster).toEqual(['@writer-design:test']);
+    expect(chatPanelSpy.roster).toEqual(roster);
   });
 
   it.each(['TASK：task-123', '用户自定义房间名'])('shows the task title while preserving a custom room name: %s', async roomName => {
