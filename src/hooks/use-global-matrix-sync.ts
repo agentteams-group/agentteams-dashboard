@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMatrixStore } from '@/lib/matrix-store';
 import { useTaskStore, markEventSeen } from '@/lib/task-store';
-import { ingestHitlTimelineEvents, useHitlInboxStore } from '@/lib/hitl-inbox';
+import { expireRoomConfirmations, ingestHitlTimelineEvents, useHitlInboxStore } from '@/lib/hitl-inbox';
 import { isWorkflowPayload } from '@/lib/a2ui/workflow';
 import { matrixApi } from '@/lib/matrix-api';
 import type { MatrixEvent } from '@/lib/matrix-api';
@@ -184,8 +184,11 @@ export function useGlobalMatrixSync(): void {
     const loadHistorical = async () => {
       if (cancelled) return;
       try {
+        const previousRooms = new Set(Object.values(useHitlInboxStore.getState().confirmations).map((item) => item.roomId));
         const roomsResp = await matrixApi.getJoinedRooms(homeserver, accessToken);
         if (cancelled) return;
+        for (const id of roomsResp.joined_rooms) previousRooms.delete(id);
+        if (previousRooms.size) expireRoomConfirmations(previousRooms);
         // Limit to 10 most recent rooms to keep startup snappy
         const rooms = roomsResp.joined_rooms.slice(0, 10);
         await Promise.all(
@@ -467,6 +470,7 @@ export function useGlobalMatrixSync(): void {
         // re-drop invites for those here.
         const leftKeys = Object.keys(resp.rooms?.leave ?? {});
         if (leftKeys.length > 0) {
+          expireRoomConfirmations(new Set(leftKeys));
           const inviteState = useInviteStore.getState();
           for (const rid of leftKeys) {
             seenJoinedRooms.delete(rid);
