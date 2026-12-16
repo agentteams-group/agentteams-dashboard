@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { apiUrl } from '@/lib/api-base';
+import { EntryCertificate } from "./settings/entry-certificate";
 import {
   Dialog,
   DialogContent,
@@ -210,6 +211,7 @@ export function SettingsDialog() {
 
           <TabsContent value="connection" className="space-y-5 py-4">
             <ChatConnectionSettings />
+            {isL1 && <EntryCertificate />}
             {/* Controller URL — L1 only (F1b): the per-request ?controllerUrl=
                 override is ignored server-side for non-admin sessions, so the
                 field is hidden for them instead of silently mis-tested. */}
