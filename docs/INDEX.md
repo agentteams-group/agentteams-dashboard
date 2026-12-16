@@ -1,63 +1,64 @@
-# 文档索引
+# 文档导航
 
-本文档索引 AgentTeams Dashboard 项目文档。
+按读者和任务选择入口。当前功能与默认值以代码、安装器和配置为准，设计评估与历史 Spec 不代表已经交付的能力。
 
-## 架构文档
+## 快速开始
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) - 系统整体架构与数据流
-- [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) - 开发者入门指南
-- [INTERFACES.md](INTERFACES.md) - API 接口与契约
-- [A2UI_CATALOG.md](A2UI_CATALOG.md) - 8 类 A2UI 与运行时块目录、降级行为与新增块流程（F-1）
-- [AI_GATEWAY_GUIDE.md](AI_GATEWAY_GUIDE.md) - AI 网关多服务商路由配置
-- [runtime-capabilities.md](runtime-capabilities.md) - Worker 运行时能力对照表（流式协议 / 模型接入 / 知识库数据面）
-- [trust-boundary.md](trust-boundary.md) - 信任边界与端到端加密决断：哪几跳是明文、凭据在谁手里、加密房间为什么在本控制台读不出来、运营者要确认什么
-- [external-runtime-integration-assessment.md](external-runtime-integration-assessment.md) - 外部 coding agent runtime 接入评估（B6）
+| 任务 | 文档 |
+|---|---|
+| 了解项目与安装入口 | [English README](../README.md)、[中文 README](../README.zh-CN.md) |
+| 选择 root/unified、单机/共享/无状态并部署 | [部署与运维](OPERATIONS.md) |
+| 配置模型与 Worker/Manager 请求别名 | [模型配置教程](../MODEL_SETUP_GUIDE.md)、[网关配置](AI_GATEWAY_GUIDE.md) |
+| 定位失败、提交可复现工单 | [故障排查](TROUBLESHOOTING.md)、[支持指南](../SUPPORT.md) |
+| 了解风险、私密报告漏洞 | [安全说明](../SECURITY.md)、[信任边界](trust-boundary.md) |
 
-## 主题文档
+## 使用指南
 
-- [theme-customization.md](theme-customization.md) / [theme-customization.zh-CN.md](theme-customization.zh-CN.md) - 主题定制参数说明
+- [工作区与团队协作](superagent-workspace.md)：首页、助手、我的团队、工作台、资产与治理。
+- [项目功能](项目.md)：用户视角的项目操作。
+- [聊天消息排队](chat-message-queue.md)：直聊排队、回复中输入与摘要预览。
+- [运行时审批](runtime-approval.md)：Runtime 工具审批协议与用户决策。
+- [语音输入](voice-input.md)：本地 Whisper 与可选百炼服务。
+- [调试日志收集](debug-log-collection.md)：诊断导出，公开前仍需检查敏感内容。
+- 主题定制：[English](theme-customization.md) / [中文](theme-customization.zh-CN.md)。
 
-## 功能文档
+## 部署、维护与发布
 
-- [debug-log-collection.md](debug-log-collection.md) - 一键调试日志收集功能
-- [voice-input.md](voice-input.md) - 聊天语音输入（本地 Whisper 免费识别 / 百炼付费识别）配置与边界
-- [chat-message-queue.md](chat-message-queue.md) - 直聊消息排队：发送/排队语义、回复中按 Enter 偏好、排队摘要悬停预览
-- [runtime-approval.md](runtime-approval.md) - Runtime 工具审批协议（`org.agentteams.approval`，QwenPaw 与 Codex Harness）
-- [worker-list-compatibility.md](worker-list-compatibility.md) - Worker 列表投影与条件读：Controller 各代能力组合下的 Dashboard 行为
-- [superagent-workspace.md](superagent-workspace.md) - 工作区信息架构（助手 / 我的团队 / 工作台 / 资产中心 / 成员与团队 / 观测与治理）
-- [plugin-development.md](plugin-development.md) / [plugin-development.zh-CN.md](plugin-development.zh-CN.md) - 插件开发指南
-- [plugin-system-design.md](plugin-system-design.md) - 插件系统设计
-- [项目.md](项目.md) - 项目（Projects）功能使用指南（用户视角）
-- [项目开发.md](项目开发.md) - 项目（Projects）开发指南（组件结构、API 客户端、缓存策略）
-- [RELEASE.md](RELEASE.md) - 发版规范：版本三方一致、常规发版序列、热补丁通道、坑清单
+- [部署与运维](OPERATIONS.md)：网络/服务前提、入口、验证、持久化、备份、升级与回滚。
+- [故障排查](TROUBLESHOOTING.md)：登录、资源路径、模型、聊天、插件与开发校验。
+- [环境变量参考](../.env.example)：配置起点，生产凭据必须单独安全管理。
+- [安装集成说明](../install/AGENTTEAMS_PATCH.md)：Dashboard 与 AgentTeams 的集成边界。
+- [Coolify 部署](../deploy/coolify/README.md)：特定平台部署说明，另核对自己的入口与网络。
+- [发布规范](RELEASE.md)：版本、root/unified 镜像、热补丁限制与不可变标签。
+- [历史变更记录](../CHANGELOG.md)：已记录版本的历史，不是当前能力/验收清单。
 
-## 设计与评估文档
+## 开发与扩展
 
-- [design/mcp-onboarding.md](design/mcp-onboarding.md) - MCP 受管接入设计
-- [external-runtime-integration-assessment.md](external-runtime-integration-assessment.md) - 外部 coding agent runtime 接入评估
-- [at-bot-feasibility-assessment.md](at-bot-feasibility-assessment.md) - AT Bot（三端 bot）可行性评估
-- [code-review-issues.md](code-review-issues.md) - 代码审查问题跟踪
-- [release-notes-mission-control-draft.md](release-notes-mission-control-draft.md) - Mission Control 定位语发布稿草稿（待随下一次对外发布使用）
-- [images/README.md](images/README.md) - README 配图录制清单
+- [贡献指南](../CONTRIBUTING.md)：开发门禁、评审和协作规范。
+- [开发指南](DEVELOPER_GUIDE.md)：环境、源码导览、测试与模块开发。
+- [架构](ARCHITECTURE.md)：服务边界、数据流、认证、存储与插件。
+- [接口参考](INTERFACES.md)：代理、网关、Controller 契约与兼容边界。
+- [A2UI 目录](A2UI_CATALOG.md)：块类型、降级行为与扩展流程。
+- [项目开发](项目开发.md)：组件、API 客户端与缓存。
+- 插件开发：[English](plugin-development.md) / [中文](plugin-development.zh-CN.md)；[系统设计](plugin-system-design.md)。
+- [文档维护规范](DOCUMENTATION.md)：结构、事实来源、双语一致性、链接与验收。
+- [PR 模板](../PULL_REQUEST_TEMPLATE.md)、[Apache-2.0 许可证](../LICENSE)。
 
-## 概念文档
+## 概念与兼容性参考
 
-### 专有概念
-- [技能中心.md](专有概念/技能中心.md)
-- [模型别名绑定.md](专有概念/模型别名绑定.md)
-- [部署模式.md](专有概念/部署模式.md)
+- [运行时能力](runtime-capabilities.md)、[Worker 列表兼容性](worker-list-compatibility.md)。
+- 专有概念：[技能中心](专有概念/技能中心.md)、[模型别名绑定](专有概念/模型别名绑定.md)、[部署模式](专有概念/部署模式.md)。
+- 模块：[Dashboard](模块/Dashboard.md)、[技能中心](模块/技能中心.md)、[服务端 API](模块/服务端API.md)、[部署与交付](模块/部署与交付.md)。
 
-### 模块
-- [Dashboard.md](模块/Dashboard.md)
-- [技能中心.md](模块/技能中心.md)
-- [服务端API.md](模块/服务端API.md)
-- [部署与交付.md](模块/部署与交付.md)
+## 设计、评估与历史资料
 
-## 历史 Spec
+以下是特定时期的设计/评估，不应当作为即用操作教程或当前发布承诺：
 
-`.monkeycode/specs/` 目录包含已完成的功能规范文档（任务书 requirements/design/tasklist 归档地），目录内容以实际为准；其中 `dashboard-optimization/` 是当前推进中的优化总计划（含任务列表与归档设计稿）。
+- [MCP 接入设计](design/mcp-onboarding.md)。
+- [外部 Runtime 接入评估](external-runtime-integration-assessment.md)。
+- [AT Bot 可行性评估](at-bot-feasibility-assessment.md)。
+- [代码审查问题记录](code-review-issues.md)。
+- [Mission Control 发布稿草稿](release-notes-mission-control-draft.md)。
+- [README 配图说明](images/README.md)：素材与历史录制信息。
 
-## 注意事项
-
-- `.monkeycode/docs/` 目录保留作为 Agent 内部知识源，实际使用文档请查看 `docs/` 目录
-- `plans/` 目录已归档至 `.monkeycode/specs/`
+`.monkeycode/specs/` 保存历史需求、设计与验收记录；`.monkeycode/docs/` 保留内部知识镜像。现行公开说明在根目录和 `docs/`，不承诺内部任务目录的状态或归档结论适用于当前版本。

@@ -133,7 +133,7 @@ iwr -UseBasicParsing https://agentteams.cloud/install.ps1 | iex
 
 - **Dashboard 目标发布标签**：`v1.4.4`（应用版本以 `package.json` 的 `version` 为准：`1.4.4`）
 - **安装器默认版本**：`v1.4.4`；设置 `AGENTTEAMS_DASHBOARD_VERSION` 可覆盖
-- **默认端口**：`13000`，绑定 `127.0.0.1`（设置 `AGENTTEAMS_LOCAL_ONLY=0` 可暴露到 `0.0.0.0`）
+- **访问入口**：Core 1.2.8+ 新建嵌入部署默认网关 `/dashboard/`（`AGENTTEAMS_UNIFIED_ENTRY=1`）；升级保留已保存/显式选择。根入口默认端口 `13000`，绑定 `127.0.0.1`；对外开放前阅读[运维指南](docs/OPERATIONS.md)。
 - **可用版本**：https://github.com/agentteams-group/agentteams-dashboard/tags
 - **集成 PR**：https://github.com/agentscope-ai/AgentTeams/pull/1075
 - **平台支持**：Linux/macOS（Bash 安装器）与 Windows（PowerShell 安装器，经 CI 验证）。
@@ -156,7 +156,9 @@ install/agentteams-dashboard.ps1
 bash install/agentteams-dashboard.sh uninstall
 ```
 
-安装后访问 `http://127.0.0.1:13000/`。官网入口当前发布稳定版 `v1.4.3` 镜像；本仓库与 AgentTeams 安装器默认为 `v1.4.4`。
+以安装器打印的访问地址为准：根入口使用 `http://127.0.0.1:13000/`，统一入口使用
+网关的 `/dashboard/`。远程入口脚本可能独立于本次检出演进，请检查下载脚本与实际
+镜像 tag，不假定官网脚本版本始终与本仓一致。
 
 #### 集成环境变量
 
@@ -192,8 +194,8 @@ AGENTTEAMS_DASHBOARD=1 AGENTTEAMS_PORT_DASHBOARD=13000 AGENTTEAMS_DASHBOARD_VERS
 npm ci --no-audit --no-fund --legacy-peer-deps
 
 # 配置环境变量
-cp .env.example .env
-# 编辑 .env 设置 AGENTTEAMS_CONTROLLER_URL 和 NEXT_PUBLIC_MATRIX_API_URL
+cp .env.example .env.local
+# 编辑 .env.local 设置后端地址；根入口将 NEXT_PUBLIC_BASE_PATH 留空
 
 # 开发模式
 npm run dev
@@ -205,7 +207,9 @@ npm start
 
 ### Docker
 
-同一个镜像服务所有部署形态，形态由 `docker run` 时的 env 决定。
+按访问入口选择镜像：根路径镜像服务 `/`，`-unified` 镜像在构建时配置
+`/dashboard/`。`NEXT_PUBLIC_BASE_PATH` 是构建期参数，不能通过修改容器运行时
+环境把两种镜像互相转换。前置条件、部署验证、备份与回滚见[部署与运维指南](docs/OPERATIONS.md)。
 
 **单机单用户（默认）**：`docker run` 后打开 URL → 首启页填后端地址
 （Controller / Matrix / MinIO / Higress / SGLang，各内网+外网）→ 保存 →
@@ -213,43 +217,48 @@ npm start
 token、零管理凭据。
 
 ```bash
-docker run -d -p 13000:3000 \
+docker run -d -p 127.0.0.1:13000:3000 \
   --name agentteams-dashboard \
   --restart unless-stopped \
   -v agentteams-dashboard-data:/data/agentteams-dashboard \
-  -e DASHBOARD_SESSION_SECRET="$(openssl rand -hex 32)" \
-  -e DASHBOARD_SETUP_TOKEN_ENFORCE=0 \
-  ghcr.io/agentteams-group/agentteams-dashboard:<tag>
+  higress-registry.cn-hangzhou.cr.aliyuncs.com/agentteams/agentteams-dashboard:v1.4.4
 ```
 
-- `DASHBOARD_SESSION_SECRET` **必填**——缺失时登录 fail closed。生成一次，
-  容器重建时保持稳定。
+- 单机启动未提供密钥时，会在后端配置旁生成并持久化会话密钥，请保留数据卷。
+  共享模式**必须显式设置** `DASHBOARD_SESSION_SECRET`（至少 64 字符，可用
+  `openssl rand -hex 32` 生成）。会话记录本身在进程内存，重启后需重新登录；
+  相同密钥不代表副本之间共享会话。
+- 示例仅绑定回环地址并保留 setup token 门禁。在本机通过
+  `docker logs agentteams-dashboard` 查看 setup token，日志不可直接公开。
 - `DASHBOARD_SETUP_TOKEN_ENFORCE=0` = 安装者免 pre-login setup token（限
   可信 LAN；启动日志记录开放状态）；不设置则保留登录前 token 门——同一
   token 可重复用于 `?setup=1` 重配，直到数据卷重置（首启保存不会消费
   它）。
-- 团队管理员（L1）登录时多一步验证：admin 密码（需下面的
-  `AGENTTEAMS_AUTH_TOKEN`）或在登录表单粘贴 controller token。
-- 网关 Console 功能（模型管理、共享登录）另需
+- 现代 Controller 通过 `/api/v1/me` 授权 Human 账号，管理员（L1）也使用自己的
+  Matrix 凭据。旧 Controller 可能要求额外的 Console 管理员验证；显式
+  Controller token 登录是独立的管理员路径。
+- 旧版或 external 模式的 Console 管理与登录另需
   `-e AGENTTEAMS_AI_GATEWAY_ADMIN_ALLOWED_HOSTS=<console-host>`
   （Console 主机名白名单，防 SSRF）。**安装脚本会自动把交互输入的
   自定义 Console 地址主机名并入该白名单**（保留已有项，不覆盖）;
   直接 `docker run` 手配自定义 Console URL 时需自行追加该主机名，
-  否则管理员登录会被拒绝（页面提示部署配置错误而非权限错误）。
+  否则依赖 Console 的登录/管理可能被拒绝并提示部署配置错误。
+  现代 Controller 的 Human 登录不要求 Console 会话。
 
 **共享多用户（一台容器多人用）**，追加：
 
 ```bash
   -e DASHBOARD_SHARED_MODE=1 \
-  -e DASHBOARD_SETUP_TOKEN="$(openssl rand -hex 16)" \
-  -e AGENTTEAMS_AUTH_TOKEN=<controller cli-token>
+  -e DASHBOARD_SESSION_SECRET="${DASHBOARD_SESSION_SECRET:?请先设置持久密钥}" \
+  -e DASHBOARD_SETUP_TOKEN="${DASHBOARD_SETUP_TOKEN:?请先设置持久setup-token}"
 ```
 
 效果：仅 L1 会话可保存后端配置（L2 保存返回 403）；setup token 只从 env
 读取、永不落卷——缺 env token 时登录前配置路径关闭（fail-closed，
 `?setup=1` 逃生口不可用；需要逃生口就设它）；每次配置写审计
-actor+级别+变更字段。`AGENTTEAMS_AUTH_TOKEN`
-启用 L1 admin 密码登录；不配则 L1 每次登录粘 controller token。
+actor+级别+变更字段。`AGENTTEAMS_AUTH_TOKEN` 用于旧版管理员密码验证；
+现代 Controller 的 Human 登录使用调用者自己的 Matrix 身份，显式
+Controller token 登录不要求部署级管理员令牌。
 
 **嵌入部署**（`install/agentteams-install.sh` 安装）：地址来自 AgentTeams
 拓扑 env；未配置时才出现首启页。
@@ -269,23 +278,23 @@ docker build -t agentteams-dashboard:local .
 | `AGENTTEAMS_RESOURCE_PREFIX` | 访问 Worker 工作区文件时的 Docker 资源前缀；需与 Controller 配置一致（含结尾连字符） | `agentteams-` |
 | `NEXT_PUBLIC_AGENTTEAMS_CONTROLLER_URL` | 浏览器端 Controller URL（可选） | — |
 | `NEXT_PUBLIC_MATRIX_API_URL` | Matrix Homeserver 地址 | — |
-| `MATRIX_HOMESERVER_ALLOWLIST` | Matrix 代理允许的 homeserver 主机名（逗号分隔，设置后排他生效）。**私网/LAN 部署必设**——默认 SSRF 防护会拒绝私有网段（如 `192.168.*`）的 homeserver URL，未声明会导致登录与全部 Matrix 流量不可用。**无状态模式（`DASHBOARD_STATELESS=1`）下强制必填**：未配置时静态登录与设备吊销直接返回 403（`allowlist-not-configured`），凭据只会转发给名单内的主机 | — |
+| `MATRIX_HOMESERVER_ALLOWLIST` | 逗号分隔的精确主机名，自定义 LAN 主机请显式列出。无状态登录/设备吊销必填（缺失返回 `403 allowlist-not-configured`）。Token 转发路由通常排他校验，但 `MATRIX_ALLOW_PRIVATE_NETWORK=1` 会跳过主机名限制，服务端账号登录也使用私网许可；不能将名单视为无例外的网络边界，见[安全说明](SECURITY.md) | 有状态代理使用内置主机列表 |
 | `DASHBOARD_STATELESS` | `1` = 无状态部署模式：服务端不保存用户会话，浏览器自行持有 Matrix/Controller bearer token（localStorage）并按请求携带。安全模型见下文「无状态部署模式」 | 未设（有状态） |
-| `AGENTTEAMS_AUTH_TOKEN` | Controller 认证 Token——启用 L1 admin 密码登录路径；`DASHBOARD_SHARED_MODE=1` 时是唯一的 admin 凭据来源 | — |
+| `AGENTTEAMS_AUTH_TOKEN` | 部署服务令牌，用于旧版管理员密码验证与服务凭据代理路径；现代 Human 会话使用调用者自己的凭据 | — |
 | `AGENTTEAMS_AUTH_TOKEN_FILE` | Token 文件路径（支持轮转） | — |
-| `DASHBOARD_SESSION_SECRET` | 会话 cookie HMAC 密钥——登录**必填** | — |
+| `DASHBOARD_SESSION_SECRET` | Cookie HMAC 密钥（至少 64 字符）；共享模式必须显式提供，单机启动时自动生成/持久化 | 单机自动初始化 |
 | `DASHBOARD_CONFIG_FILE` | 首启 setup 页写入的后端配置文件（文件优先于 `AGENTTEAMS_*_URL` env） | `/data/agentteams-dashboard/config.json` |
 | `DASHBOARD_SETUP_TOKEN` | Pre-login setup token。未设=自动生成并打一次日志（单机）；共享模式下 env 是唯一来源（缺=登录前路径关闭，fail-closed） | — |
 | `DASHBOARD_SETUP_TOKEN_ENFORCE` | `0` = pre-login 保存配置免 token（限可信 LAN） | 未设（门生效） |
 | `DASHBOARD_SHARED_MODE` | `1` = 多用户共享本实例（配置保存仅 L1、写操作审计） | 未设（一人一实例） |
 | `DASHBOARD_ALLOWED_HOSTS` | setup「测试连接」探针的严格白名单（探针已 token/会话门控；metadata 哨兵 169.254.169.254 全模式拒绝） | 未设（对 session/token 持有者放行） |
-| `NEXT_PUBLIC_BASE_PATH` | URL 基础路径（嵌入部署时用） | `/dashboard` |
+| `NEXT_PUBLIC_BASE_PATH` | 构建期 URL 基础路径；根镜像为空，unified 镜像为 `/dashboard` | 代码默认空 |
 
 网关、存储、语音与 Tracing 等其余变量见 [`.env.example`](.env.example)。
 
 ### 可选的 Worker 链路追踪
 
-AT 与 Dashboard 不依赖 Langfuse 也能启动。管理员在「观测与治理 → Tracing」打开「可观测配置」，填写 Langfuse 项目查询凭据与已有的 OTLP/HTTP Collector 地址，测试连接、保存并应用到选定的托管 Worker。Collector 需已把数据导出到同一个 Langfuse 项目，且 Worker 能访问它。Collector 侧请使用仅具备写入权限的凭据，项目查询凭据只留在 Dashboard 服务端。
+AT 与 Dashboard 不依赖 Langfuse 也能启动。管理员在「观测与治理 → Tracing」打开「可观测配置」，填写 Langfuse 项目查询凭据与已有的 OTLP/HTTP Collector 地址，测试连接、保存并应用到选定的托管 Worker。Collector 需已把数据导出到同一个 Langfuse 项目，且 Worker 能访问它。Collector 侧请使用仅具备写入权限的凭据，项目查询凭据只保存在 Controller 管理的服务端配置中。
 
 「观测与治理」还包含已启用的运行时监控插件与操作审计。运行时监控回报资源计数、Worker 状态与 Controller 版本；审计展示最近 200 条事件，支持搜索、资源过滤、分页与详情面板，覆盖范围取决于 Controller 的事件生产者。问天诊断以内置插件形式提供，拥有独立的侧边栏入口与页面；其健康检查与日志 ZIP 导出不依赖 AI 分析，AI 分析需要服务端模型凭据。
 
@@ -323,7 +332,9 @@ m.login.password 代理到运维批准的 homeserver）。
   镜像更新。
 - **`MATRIX_HOMESERVER_ALLOWLIST` 必填。** 未配置时静态登录与设备吊销返回
   403（`allowlist-not-configured`）——在运维固定受信任 homeserver 主机之前
-  无法登录。该名单排他生效：凭据只会转发给名单内的主机。
+  无法登录。这些路由通常执行排他校验，但 `MATRIX_ALLOW_PRIVATE_NETWORK=1`
+  会跳过主机名限制（IPv4 metadata 范围仍拒绝）；共享部署请保持未设置，
+  并独立限制服务端出站网络。
 - 公开端点 `GET /api/agentteams/mode` 返回 `authMode` 与服务端 homeserver
   候选列表（部署常量，不含密钥）。
 - 有状态模式的会话/审计语义（服务端会话 cookie、服务端对代理写操作的审计）
@@ -347,8 +358,11 @@ m.login.password 代理到运维批准的 homeserver）。
 ```
 
 - `proxy-helper.ts` 负责请求转发、认证头注入、超时与错误处理。
-- **认证**：Dashboard 在 k3s 中通过 projected ServiceAccount Token 访问 Controller；Token 每次请求时重新读取，支持短时效 Token 自动轮转。
-- **安全**：Matrix 访问 Token 由前端传入；homeserver 代理执行严格的主机名白名单，并拦截内网地址（SSRF 防护）。
+- **认证**：Controller 代理优先使用登录用户的服务端会话凭据，无状态请求携带
+  浏览器 bearer token；仅旧版服务账号路径使用服务端 Token/文件并按请求重读以支持
+  轮转。UI 的 L1 对应内部 RBAC 等级 3。
+- **安全**：即使 Controller 使用有状态会话，Matrix 聊天 Token 仍由浏览器持有。
+  Homeserver 校验有私网许可例外，详见[信任边界](docs/trust-boundary.md)，不能理解为完整 SSRF 隔离。
 
 ## 📁 项目结构
 
@@ -404,16 +418,25 @@ m.login.password 代理到运维批准的 homeserver）。
 | `npm test` | 运行 vitest 单元/组件测试 |
 | `npm run test:watch` | Vitest watch 模式 |
 | `npm run test:coverage` | Vitest 覆盖率 |
-| `npm run test:integration` | 集成测试（需要真实后端 / 3000 端口） |
+| `npx vitest run --config vitest.integration.config.ts` | 显式选择存储集成测试配置，需先配置真实依赖（见开发指南） |
 
 文档门禁不在 `package.json` 中：`bash scripts/check-docs-consistency.sh`（README/docs 陈旧字符串、安装器版本、链接检查）与 `bash install/agentteams-dashboard-tests.sh`（安装器断言）。
 
 ## 🧪 质量保障
 
-- **单元测试**：vitest + Testing Library（520+ 个测试文件共 4300+ 个用例，`npm test`）
+- **单元与组件测试**：Vitest + Testing Library（`npm test`，用例数量以当前检出为准）
 - **代码规范**：ESLint 零问题（`npm run lint`）
 - **类型安全**：strict TypeScript（`npm run typecheck`）
 - **可复现构建**：`npm ci` + lockfile，多架构 Docker 镜像（`make help`）
+
+## 文档与社区
+
+- [文档导航](docs/INDEX.md)：按读者与任务组织的入口
+- [部署与运维](docs/OPERATIONS.md) · [故障排查](docs/TROUBLESHOOTING.md)
+- [模型配置](MODEL_SETUP_GUIDE.md) · [开发指南](docs/DEVELOPER_GUIDE.md)
+- [参与贡献](CONTRIBUTING.md) · [支持与缺陷反馈](SUPPORT.md)
+- [安全与私密披露](SECURITY.md) · [信任边界](docs/trust-boundary.md)
+- [发布流程](docs/RELEASE.md) · [历史变更记录](CHANGELOG.md)
 
 ## 🤝 相关仓库
 
@@ -439,11 +462,12 @@ Worker 授权同时保存其 MCP 绑定。数据库 MCP 需要部署侧支持。
 导入受管配置前只是元数据。AI 路由的 Consumer 白名单可在模型管理中编辑。配置任
 一服务后请验证 Worker 的实际访问。
 
-验证使用已保存 Worker 在 Controller 内的 Consumer 凭据。模型验证只发送一次小
-推理请求（最多请求 8 个输出 token）；MCP 验证会初始化 Streamable HTTP 会话并
-列出工具，但不执行工具。仅接受已配置网关上的已保存 MCP 端点，探测不支持特定
-厂商网关与旧版 SSE 端点。验证通过只说明 Controller 能以 Worker 身份访问网关，
-不代表 Worker 容器自身可达，也不代表任务能完成。
+验证使用已保存 Worker 在 Controller 内的 Consumer 凭据。模型验证可能返回 Harness
+待处理请求，页面等待同一请求 ID 对应的健康结果；旧版 Controller 可能同步返回。
+MCP 验证会初始化 Streamable HTTP 会话并列出工具，但不执行工具。仅接受已配置网关上的已保存 MCP 端点，探测不支持特定
+厂商网关与旧版 SSE 端点。验证结果针对本次保存配置与
+Worker 身份，Harness 模型探测的执行位置取决于部署的运行时；探测成功或排队成功
+均不代表任务能完成。
 
 **模型 → 测试** 按钮单独测试上游模型服务。使用 **模型 → 内部白名单** 管理允许
 探测的内部模型服务主机：每行一个主机名或 IP，或用逗号分隔，不带协议、端口、

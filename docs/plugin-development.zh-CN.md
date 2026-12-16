@@ -20,6 +20,10 @@
 
 ---
 
+插件在 Dashboard 浏览器上下文执行可信 JavaScript；错误/状态隔离不是安全沙箱，
+声明的 `permissions` 不执行强制权限隔离。仅加载经过审查的可信插件，尤其是在浏览器
+持有 Matrix 或无状态 Token 时。详见[安全说明](../SECURITY.md)。
+
 ## 核心概念
 
 - **插件（Plugin）**：一个包含 `plugin.json` 清单和一个 ES 模块入口的独立项目。入口模块导出 `activate(api)`（以及可选的 `deactivate()`）。

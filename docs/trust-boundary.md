@@ -4,11 +4,11 @@
 
 ## 1. 决断
 
-**本控制台不提供也不承诺端到端加密。**
+**当前版本的控制台不提供端到端加密。**
 
 原因一句话：Matrix 侧是手写 REST 代理——`src/app/api/matrix/**` 下的全部路由加一个客户端封装（`src/lib/matrix-api.ts`），把浏览器请求原样转发给 homeserver，`package.json` 里没有 olm / libolm / matrix-js-sdk 任何依赖。事件 `content` 从 homeserver 到浏览器全程是明文 JSON，中间的服务端代理进程同样读得到。补 E2EE 等于引入完整 SDK + 设备信任校验 + megolm 密钥备份与恢复，不是「加个开关」的量级。
 
-这个取舍在优化方案里定案：`out/agentteams-dashboard-optimization-plan-v3.md` B-5（P1），省下的预算换给房间内容检索（B-1，已落地）与通知跳转（C-1）。会话侧的能力弹层已把这条写成用户看得见的一句话（`src/lib/matrix-capabilities.ts` 的 `encryption` 项），措辞与本文一致。
+会话侧的能力弹层说明当前版本不支持加密房间（`src/lib/matrix-capabilities.ts` 的 `encryption` 项）。本文描述当前实现，不代表未来版本的路线图承诺；部署加固与漏洞报告见 [安全说明](../SECURITY.md)。
 
 ## 2. 信任边界表
 
@@ -22,11 +22,11 @@
 
 | 环节 | 这一跳承载什么 | 谁能读到 | 凭据在哪 | 代码 |
 | --- | --- | --- | --- | --- |
-| 浏览器 → 控制台服务端（聊天面） | 明文消息正文（`m.room.message` 的 `body` / `formatted_body`）、发送者 MXID、房间 ID、检索关键词，以及 `Authorization: Bearer <matrix token>` | 本机浏览器进程，以及同机上任何能读 localStorage 的人；本机网络栈；若走 http，则是路径上所有能看到流量的人 | Matrix access token 由浏览器持有并每次带上，服务端不保存它 | `src/lib/matrix-store.ts`（zustand persist 到 localStorage）、`src/app/api/matrix/proxy-helper.ts`（`getAccessToken` 只认 Authorization 头，不接受 query 传 token） |
-| 控制台服务端 → homeserver | 同一份明文，原样透传 | 跑 dashboard 的那个 Node 进程（请求体和响应体都读得到）；服务端主机上的 root，或任何能读该进程内存的人；反向代理与网关日志（记不记 body 见 §7） | 默认透传调用方那个 token；若该 homeserver 地址在后台配置了按地址凭据（插件 `headers_with_auth` 语义，公网网关 Basic / API key 门场景），`Authorization` 会被**整体替换**为该凭据，调用方 token 不再上游。目标 homeserver 必须过允许列表，所以 token 不会被中继到运维未批准的主机（SEC-05） | `src/app/api/matrix/proxy-helper.ts`（`proxyToMatrix`、`backendAuthHeader`）、`src/lib/homeserver-allowlist.ts` |
+| 浏览器 → 控制台服务端（聊天面） | 明文消息正文（`m.room.message` 的 `body` / `formatted_body`）、发送者 MXID、房间 ID、检索关键词，以及 `Authorization: Bearer <matrix token>` | 本机浏览器进程，以及同机上任何能读 localStorage 的人；本机网络栈；若走 http，则是路径上所有能看到流量的人 | Matrix access token 由浏览器持有并每次带上；部分登录路径还将同一令牌保存在服务端会话中 | `src/lib/matrix-store.ts`（zustand persist 到 localStorage）、`src/app/api/matrix/proxy-helper.ts`（`getAccessToken` 只认 Authorization 头，不接受 query 传 token） |
+| 控制台服务端 → homeserver | 同一份明文，原样透传 | 跑 dashboard 的那个 Node 进程（请求体和响应体都读得到）；服务端主机上的 root，或任何能读该进程内存的人；反向代理与网关日志（记不记 body 见 §7） | 默认透传调用方那个 token；若该 homeserver 地址在后台配置了按地址凭据（插件 `headers_with_auth` 语义，公网网关 Basic / API key 门场景），`Authorization` 会被**整体替换**为该凭据，调用方 token 不再上游。普通代理路径执行主机列表校验，但启用 `MATRIX_ALLOW_PRIVATE_NETWORK` 会提前放行 HTTP(S) 目标（IPv4 metadata 范围仍拒绝）；服务端账号登录还显式使用私网许可。不能承诺凭据永远只流向列表内主机，需独立限制出站网络 | `src/app/api/matrix/proxy-helper.ts`（`proxyToMatrix`、`backendAuthHeader`）、`src/lib/homeserver-allowlist.ts` |
 | homeserver（Synapse / Tuwunel） | 该服务器可见的全部房间的全部事件明文，含历史；开了索引时另有一份全文索引（§4） | homeserver 管理员，以及数据库与文件系统权限范围内的任何人。拿到库就等于拿到全部聊天原文——E2EE 是唯一能挡住这一层的机制，本产品不用它，所以这一层对本控制台的使用者是敞开的 | homeserver 自身的账号库与事件库 | 不在本仓 |
 | 加密房间里的 `m.encrypted` 事件 | 密文与 `algorithm` / `sender_key` / `session_id` | 读不出内容：homeserver 存密文，本控制台不识别也不解密（§5） | 无——没有密钥管理 | 无相关代码（§5 给出核实方式） |
-| 浏览器 → 控制台服务端 → AgentTeams Controller（治理面） | Worker / Team / Human CR、任务、干预与配置变更 | Controller 按其自身权限处理；中间的控制台服务端读得到请求体 | **Shared 模式**：Controller 凭据（admin SA token，或 L2 用户自己的 Matrix token）只存在服务端内存会话表，浏览器只拿到签名 HttpOnly cookie，里面只有 sid 与用户名；**Stateless 模式**（`DASHBOARD_STATELESS=1`）相反，浏览器的 bearer 就是凭据 | `src/lib/dashboard-session.ts`、`src/app/api/agentteams/proxy-helper.ts`（注释写明「有服务端凭据时绝不信任浏览器传来的 Authorization 头」）、`src/middleware.ts` |
+| 浏览器 → 控制台服务端 → AgentTeams Controller（治理面） | Worker / Team / Human CR、任务、干预与配置变更 | Controller 按其自身权限处理；中间的控制台服务端读得到请求体 | **有状态模式**：代理优先使用服务端会话中的调用者 Matrix 或显式 Controller token，旧兼容路径才使用部署服务凭据；浏览器 cookie 只引用会话且不含下游令牌，但聊天路径仍将 Matrix token 交给浏览器。会话不落盘、不跨副本共享。**Stateless 模式**（`DASHBOARD_STATELESS=1`）使用浏览器 bearer | `src/lib/dashboard-session.ts`、`src/app/api/agentteams/proxy-helper.ts`、`src/middleware.ts` |
 | 服务端磁盘上的审计日志 | 治理动作与 HITL 生命周期事件（字段见 §6） | 能读 `logs/audit.log.jsonl` 的人（路径可用 `AGENTTEAMS_AUDIT_LOG_PATH` 覆盖） | 不涉及 | `src/lib/audit-log.ts`、`src/app/api/agentteams/hitl/audit/route.ts` |
 | 媒体文件 | 图片与文件正文，经 `/api/matrix/media/**` 转发 homeserver 的 media repo | 拿到该 media URL 的任何人 | token 可选：`<img>` / `<video>` 发不出 Authorization 头，这条路由依赖 media ID 不可猜（Matrix 的 capability-URL 模型） | `src/app/api/matrix/media/[...path]/route.ts` |
 
@@ -77,8 +77,8 @@
 
 | 控制 | 它挡住什么 | 代码 |
 | --- | --- | --- |
-| homeserver 允许列表（SEC-05） | token 与消息被中继到运维未批准的主机 | `src/lib/homeserver-allowlist.ts`；无状态部署下没配 `MATRIX_HOMESERVER_ALLOWLIST` 时登录直接被拒（`src/app/api/matrix/static-login/route.ts`） |
-| Controller 凭据留在服务端（Shared 模式） | 治理面凭据落进浏览器 | `src/lib/dashboard-session.ts`、`src/app/api/agentteams/proxy-helper.ts` |
+| homeserver 允许列表 | 普通代理路径限制目标主机；私网许可会绕过名单，不替代出站网络策略 | `src/lib/homeserver-allowlist.ts`；无状态部署下没配 `MATRIX_HOMESERVER_ALLOWLIST` 时登录直接被拒（`src/app/api/matrix/static-login/route.ts`） |
+| 有状态 Controller 会话留在服务端 | 限制治理面凭据的直接暴露；聊天和无状态仍由浏览器持有令牌 | `src/lib/dashboard-session.ts`、`src/app/api/agentteams/proxy-helper.ts` |
 | RBAC 拦截 + 审计落盘 | 「谁在什么时候动了什么」事后可查 | `src/lib/audit-log.ts`（字段 `actor,actor_level,entity_type,entity_name,action,details,severity,id,timestamp`，路径 `AGENTTEAMS_AUDIT_LOG_PATH`，10MB 轮转）、`logs/audit.log.jsonl` |
 | HITL 干预留痕 | 人的每次回答有据可查 | `src/app/api/agentteams/hitl/audit/route.ts`（`details` 存 question / answer 原文）、`src/lib/hitl-audit.ts` |
 | 导出面脱敏 | 对外导出诊断与回放时少带一次 PII | `src/app/api/agentteams/debug-log/redact.ts`（`redactPii` / `redactJsonStrings`），调用方仅 debug-log 与 `src/app/api/agentteams/replay/export/route.ts` |
@@ -87,13 +87,13 @@
 
 1. **干预问答原文入库且不过脱敏**——磁盘上那份 `audit.log.jsonl` 是明文，里面可能有密钥、内部地址、用户输入。文件权限按此设置。
 2. **写入是 fire-and-forget**：客户端发审计失败不阻塞业务，所以审计日志不是全量记录，不能当合规账本用。
-3. **`actor` 在会话不可用时会兜底取调用方自报值**（`hitl/audit/route.ts`：`actor === 'unknown' && body.actor`），无状态部署下这一列只是线索，不是可信身份。
+3. **`actor` 优先使用会话或 middleware 注入的可信身份**：无状态请求也会先解析 Bearer 身份；只有会话与可信头都不可用的兼容路径才兜底取 `body.actor`。这一兜底值不能当作可信身份（`src/app/api/agentteams/hitl/audit/route.ts`）。
 
 ## 7. 不承诺什么
 
 逐条写死，避免被理解成「配置一下就有了」：
 
-- **端到端加密**：没有，也不计划做（§1）。
+- **端到端加密**：当前版本不提供（§1）。
 - **前向保密与密钥撤销**：没有 megolm 会话轮转的概念，也没有撤销机制——历史消息一旦上游可读就永远可读。
 - **设备信任与交叉签名**：控制台不处理 device keys，无法校验「这个 MXID 真的是那台设备」。
 - **密钥备份与恢复**：不适用，因为不持有密钥体系。
@@ -110,6 +110,6 @@
 - [ ] 删除消息后，事件库与全文索引的实际留存期（本控制台不控制这一点）。
 - [ ] 反向代理 / 网关是否记录请求体与 `Authorization` 头；记了就是聊天原文与 token 的第二份明文副本。
 - [ ] 浏览器 ↔ 控制台、控制台 ↔ homeserver、控制台 ↔ Controller 三跳是否都是 HTTPS；`DASHBOARD_COOKIE_SECURE` 是否需要显式设为 `0`（http 局域网部署）。
-- [ ] `MATRIX_HOMESERVER_ALLOWLIST` 的实际内容，以及是否允许使用者自行填入任意 homeserver。
+- [ ] `MATRIX_HOMESERVER_ALLOWLIST` 的实际内容、`MATRIX_ALLOW_PRIVATE_NETWORK` 是否未设置，以及出站网络策略是否限制目标；服务端登录的私网许可不能靠名单消除。
 - [ ] `logs/audit.log.jsonl`（或 `AGENTTEAMS_AUDIT_LOG_PATH` 指向的位置）的文件权限与留存策略。
 - [ ] §5 的两个做法选哪个，并把结论写进团队自己的协作规范。
