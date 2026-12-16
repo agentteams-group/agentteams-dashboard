@@ -211,21 +211,17 @@
 
 ---
 
-### 2.8 运行收尾哨兵 (`type: 'error'`)
+### 2.8 执行结束 (`type: 'end'`)
 
-表示当前 Agent Run 的异常结束状态，阻止时间线进入未完结的悬挂动画。
+在同一 `run_id` 下发送仅用于展示的结束块。以下为 Matrix 消息中的原始格式。
 
 ```json
-{
-  "type": "error",
-  "payload": {
-    "kind": "failed",
-    "title": "Worker 容器异常崩溃退出"
-  }
-}
+{ "type": "end", "kind": "completed", "title": "已完成" }
 ```
 
-- **`kind` 枚举**：`'cancelled'`（主动取消） | `'failed'`（失败） | `'quiet'`（静默收尾）。
+- `completed` 沿用原回复并收起执行过程，`quiet` 静默结束。两者都不增加消息气泡。
+- `cancelled` 显示已停止，`failed` 显示失败原因。单个工具的失败记录独立保留。
+- 兼容旧版 `error` 的 `quiet`、`cancelled` 和 `failed`。解析后将 `kind` 和 `title` 放入 `payload`。
 
 ---
 

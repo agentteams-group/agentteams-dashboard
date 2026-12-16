@@ -390,6 +390,31 @@ describe('ChatIR turn assembly', () => {
     expect(assemble([notice('$quiet', '@w:server', '已处理', 0)], 'qwenpaw').messages).toEqual([]);
   });
 
+  it('ends a streaming thought without waiting for a missing edit', () => {
+    const wire = (block: Record<string, unknown>) => ({
+      'org.agentteams.progress_only': true,
+      'org.agentteams.run': { version: '1', run_id: 'stream', blocks: [block] },
+    });
+    const { messages } = assemble([
+      notice('$thought', '@w:server', '思考', 100, wire({ type: 'thinking', content: '检查', isStreaming: true })),
+      notice('$end', '@w:server', '执行过程', 200, wire({ type: 'end', kind: 'completed', title: '已完成' })),
+    ], 'hermes');
+    expect(messages).toMatchObject([{ turnState: 'finalized', runCompleted: true, isStreaming: false,
+      precomputedBlocks: [{ type: 'thinking', isStreaming: false }] }]);
+  });
+
+  it.each(['completed', 'quiet'])('folds end/%s without adding a second Hermes bubble', kind => {
+    const run = { version: '1', run_id: '$prompt' };
+    const ending = notice('$end', '@w:server', '执行过程', 2000, {
+      'org.agentteams.progress_only': true,
+      'org.agentteams.run': { ...run, blocks: [{ type: 'end', kind, title: '已结束' }] },
+    });
+    expect(assemble([ending], 'hermes').messages).toEqual([]);
+    const reply = ev('$reply', '@w:server', '你好', 1000, { 'org.agentteams.run_id': '$prompt' });
+    const { messages } = assemble([reply, ending], 'hermes');
+    expect(messages).toMatchObject([{ content: '你好', turnState: 'finalized' }]);
+  });
+
   it('hides Codex quiet completion notices sent in the nested error format', () => {
     const worker = '@w:server';
     const run = { version: '1', run_id: 'legacy-codex' };
@@ -428,7 +453,7 @@ describe('ChatIR turn assembly', () => {
   }
 
   for (const runtime of ['codex', 'qwenpaw', 'hermes', 'deepseek-harness', 'claudecode']) {
-    for (const kind of ['quiet', 'failed', 'cancelled']) {
+    for (const kind of ['completed', 'quiet', 'failed', 'cancelled']) {
       it(`${runtime}: uses the latest ending after a recovered attempt (${kind})`, () => {
         const wire = (block: Record<string, unknown>) => ({
           'org.agentteams.progress_only': true,
@@ -437,12 +462,12 @@ describe('ChatIR turn assembly', () => {
         const events = [
           notice('$tool', '@w:server', '工具执行失败', 0, wire({ type: 'tool_call', tool_call_id: 'call-1', tool_name: 'terminal', status: 'failed' })),
           notice('$failed', '@w:server', '执行失败', 100, wire({ type: 'error', kind: 'failed', title: '旧失败' })),
-          notice('$latest', '@w:server', '运行已结束', 200, wire({ type: 'error', kind, title: '最新状态' })),
+          notice('$latest', '@w:server', '运行已结束', 200, wire({ type: 'end', kind, title: '最新状态' })),
         ];
         for (const ordered of [events, [...events].reverse()]) {
           const { messages } = assemble(ordered, runtime);
           const blocks = messages.flatMap(message => message.precomputedBlocks ?? []);
-          expect(blocks.filter(block => block.type === 'error')).toEqual(kind === 'quiet' ? [] : [expect.objectContaining({ payload: { kind, title: '最新状态' } })]);
+          expect(blocks.filter(block => block.type === 'error' || block.type === 'end')).toEqual(kind === 'quiet' || kind === 'completed' ? [] : [expect.objectContaining({ payload: { kind, title: '最新状态' } })]);
           expect(blocks).toContainEqual(expect.objectContaining({ type: 'tool_call', payload: expect.objectContaining({ status: 'failed' }) }));
         }
       });

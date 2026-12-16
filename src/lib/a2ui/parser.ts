@@ -22,7 +22,7 @@ import { tryParseAgentReprBlocks } from './agent-repr';
 import type { FileRef } from '../file-refs';
 import {
   normalizeConfirmationPayload,
-  normalizeErrorPayload,
+  normalizeRunEndingPayload,
   normalizeReviewReportPayload,
   normalizeToolCallPayload,
   resolveProtocolVersion,
@@ -33,7 +33,7 @@ import type { WorkflowPayload } from './workflow';
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 export interface ParsedA2uiBlock {
-  type: 'a2ui' | 'thinking' | 'tool_call' | 'confirmation' | 'workflow' | 'card' | 'text' | 'attachment' | 'file_refs' | 'error' | 'review.report';
+  type: 'a2ui' | 'thinking' | 'tool_call' | 'confirmation' | 'workflow' | 'card' | 'text' | 'attachment' | 'file_refs' | 'end' | 'error' | 'review.report';
   /** Raw A2UI protocol messages (for 'a2ui' type) */
   messages?: A2uiMessage[];
   /** Content for thinking blocks */
@@ -91,7 +91,7 @@ const AGENT_RUN_BLOCK_TYPES = new Set<ParsedA2uiBlock['type']>([
  *
  * - "1" (or future versions): field-normalised shapes produced by
  *   `normalizeToolCallPayload` / `normalizeConfirmationPayload` /
- *   `normalizeErrorPayload`. Invalid blocks are dropped (not silently coerced
+ *   `normalizeRunEndingPayload`. Invalid blocks are dropped (not silently coerced
  *   into text) so consumers can see the gap.
  * - "0" / undefined: pass-through parser that maps every recognised block
  *   type with its declared fields. Kept so existing opt-in producers do not
@@ -156,10 +156,11 @@ function parseV1RunBlocks(source: Record<string, unknown>, isStreaming: boolean)
         blocks.push({ type: 'confirmation', payload: normalised.payload as unknown as Record<string, unknown> });
         break;
       }
+      case 'end':
       case 'error': {
-        const normalised = normalizeErrorPayload(candidate);
+        const normalised = normalizeRunEndingPayload(candidate);
         if (!normalised) continue;
-        blocks.push({ type: 'error', payload: normalised.payload as unknown as Record<string, unknown> });
+        blocks.push({ type, payload: normalised.payload as unknown as Record<string, unknown> });
         break;
       }
       case 'review.report': {

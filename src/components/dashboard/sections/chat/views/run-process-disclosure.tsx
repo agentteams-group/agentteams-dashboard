@@ -18,6 +18,7 @@ interface RunProcessDisclosureProps {
   isStreaming?: boolean;
   /** Turn is still open (pending/running): keep progress visible. */
   active?: boolean;
+  completed?: boolean;
   runtime?: string | null;
   eventId?: string;
   revisionCount?: number;
@@ -106,6 +107,7 @@ export function RunProcessDisclosure({
   blocks,
   isStreaming,
   active,
+  completed,
   runtime,
   eventId,
   revisionCount,
@@ -182,7 +184,9 @@ export function RunProcessDisclosure({
           <ProcessingLabel />
         ) : (
           <>
-            <ListTree className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {completed && !failedCount
+              ? <CircleCheck className="size-3.5 shrink-0 text-emerald-600" aria-label="执行已完成" />
+              : <ListTree className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
             <span className="shrink-0 font-medium text-foreground/80">执行过程</span>
             <span className="min-w-0 truncate">{detail}</span>
             {open ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />

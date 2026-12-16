@@ -378,6 +378,26 @@ describe('MessageBubble live run progress', () => {
 });
 
 describe('MessageBubble run-ending states (AC-C6)', () => {
+  it('marks a completed process once and retains the reply', () => {
+    renderBubble(makeMessage({
+      content: '已回复', turnState: 'finalized', runCompleted: true,
+      precomputedBlocks: [
+        { type: 'tool_call', payload: { tool_name: 'read', status: 'succeeded' } },
+        { type: 'text', text: '已回复' },
+      ],
+    }));
+    expect(screen.getByLabelText('执行已完成')).toBeInTheDocument();
+    expect(screen.getByText('已回复')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each(['failed', 'cancelled'])('renders the end/%s title', kind => {
+    renderBubble(makeMessage({
+      turnState: 'finalized', precomputedBlocks: [{ type: 'end', payload: { kind, title: '结束原因' } }],
+    }));
+    expect(screen.getByTestId(`run-ending-${kind}`)).toHaveTextContent('结束原因');
+  });
+
   it('shows confirmed stopped status while preserving the partial response', () => {
     renderBubble(makeMessage({ content: '已经完成第一步', turnState: 'stopped', isStreaming: false }));
     expect(screen.getByText('已经完成第一步')).toBeInTheDocument();
