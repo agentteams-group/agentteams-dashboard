@@ -246,7 +246,7 @@ function turnBlocksOf(message: DisplayMessage): ParsedA2uiBlock[] | null {
 }
 
 function isRunEnding(block: ParsedA2uiBlock): boolean {
-  return block.type === 'error' && ['quiet', 'failed', 'cancelled'].includes(String(block.payload?.kind));
+  return block.type === 'end' || (block.type === 'error' && ['quiet', 'failed', 'cancelled'].includes(String(block.payload?.kind)));
 }
 
 function allBlocksOf(message: DisplayMessage): ParsedA2uiBlock[] {
@@ -830,9 +830,10 @@ function projectTurn(
 ): ProjectedTurn {
   const entries = open.entries;
   const latestEnding = entries.flatMap(entry => entry.blocks).filter(isRunEnding).at(-1);
+  const showEnding = latestEnding?.payload?.kind === 'failed' || latestEnding?.payload?.kind === 'cancelled';
   const candidate = chooseAnswer(open.profile, entries, open.detached);
   const answer = candidate && isAnswerPreview(candidate.message)
-    && latestEnding && latestEnding.payload?.kind !== 'quiet' ? null : candidate;
+    && showEnding ? null : candidate;
   // Matrix edits already resolve to one entry per segment. Match the native
   // final answer's separator and keep newlines at the boundaries of segments.
   let answerText = answer && isAnswerSegment(answer.message)
@@ -862,7 +863,7 @@ function projectTurn(
     const processTimestamp = entry.blocks.length === 1 ? entry.message.timestamp : undefined;
     for (const block of entry.blocks) {
       // A recovered attempt supersedes the old ending, not its tool history.
-      if (isRunEnding(block) && (block !== latestEnding || block.payload?.kind === 'quiet')) continue;
+      if (isRunEnding(block) && (block !== latestEnding || !showEnding)) continue;
       if (block.type === 'text') {
         if (!block.text?.trim() || isAgentPlaceholderBody(block.text)) continue;
         if (entry === answer) continue;
@@ -878,13 +879,12 @@ function projectTurn(
     }
     processBlocks.push(...entry.attachments);
   }
-  if (!answerText && !processBlocks.length && entries.some(entry => entry.blocks.some(block =>
-    isRunEnding(block) && block.payload?.kind === 'quiet'))) return { message: null, turn: null };
+  if (!answerText && !processBlocks.length && latestEnding && !showEnding) return { message: null, turn: null };
   if (answerText) {
     processBlocks.splice(previewPosition ?? processBlocks.length, 0, {
       type: 'text',
       text: answerText,
-      isStreaming: answer?.message.isStreaming || undefined,
+      isStreaming: (!latestEnding && answer?.message.isStreaming) || undefined,
     });
   }
 
@@ -912,12 +912,12 @@ function projectTurn(
   const pausedAt = pauses.get(open.workerName);
   const paused = pausedAt !== undefined && pausedAt >= startedAt && lastEventAt <= pausedAt;
   const expired = paused || now - lastEventAt > NO_ANSWER_STALE_MS;
-  const streaming = !laneFinalized && !paused && entries.some((entry) => entry.message.isStreaming
-    && (!isAnswerPreview(entry.message) || (entry === answer && !latestEnding)));
+  const streaming = !latestEnding && !laneFinalized && !paused && entries.some((entry) => entry.message.isStreaming
+    && (!isAnswerPreview(entry.message) || entry === answer));
   let state: ChatTurnState;
   if (detached) state = 'detached';
   else if (streaming) state = 'running';
-  else if (answerText || laneFinalized || entries.some(entry => entry.blocks.some(isRunEnding))) state = 'finalized';
+  else if (answerText || laneFinalized || latestEnding) state = 'finalized';
   else if (expired) state = 'interrupted';
   else state = 'pending';
 
@@ -949,6 +949,7 @@ function projectTurn(
     sourceEventIds,
     turnId,
     turnState: state,
+    runCompleted: latestEnding?.payload?.kind === 'completed',
     turnTiming,
     detached,
     content: answerText,
@@ -960,7 +961,7 @@ function projectTurn(
     isEdited: lastEntry.message.isEdited ?? rootMessage.isEdited,
     revisionCount: rootMessage.revisionCount ?? lastEntry.message.revisionCount,
     agentStatus: [...entries].reverse().find((entry) => entry.message.agentStatus)?.message.agentStatus,
-    precomputedBlocks: !streaming && (expired || laneFinalized)
+    precomputedBlocks: !streaming && (expired || laneFinalized || latestEnding)
       ? processBlocks.map(block => block.isStreaming ? { ...block, isStreaming: false } : block)
       : processBlocks,
     replyCount: rootMessage.replyCount,

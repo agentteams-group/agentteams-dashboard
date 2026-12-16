@@ -820,6 +820,7 @@ export interface DisplayMessage {
   turnId?: string;
   /** How ChatIR judges the turn at render time (display only, never membership). */
   turnState?: ChatTurnState;
+  runCompleted?: boolean;
   /** Observed start and final-response timestamps of the agent turn. */
   turnTiming?: { startedAt: number; endedAt?: number };
   /** Stable row key shared by a run's execution notice and first visible output. */

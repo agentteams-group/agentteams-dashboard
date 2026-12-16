@@ -2,6 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { parseAgentRunBlocks, parseEmbeddedAgentReprBlocks, parseHermesToolCalls } from './parser';
 
 describe('parseAgentRunBlocks v1', () => {
+  it('accepts four end kinds and keeps legacy error validation narrow', () => {
+    const kinds = ['completed', 'quiet', 'failed', 'cancelled'];
+    const blocks = [...kinds, 'unknown'].map(kind => ({ type: 'end', kind, title: kind }));
+    blocks.push({ type: 'error', kind: 'completed', title: 'invalid' });
+    expect(parseAgentRunBlocks({ version: '1', blocks })).toEqual(
+      kinds.map(kind => ({ type: 'end', payload: { kind, title: kind } })),
+    );
+  });
+
   it('parses a v1 envelope with text + thinking blocks', () => {
     const blocks = parseAgentRunBlocks({
       version: '1',
