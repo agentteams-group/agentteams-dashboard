@@ -44,7 +44,7 @@ install/               独立安装脚本与 AgentTeams 集成补丁
 
 负责导航、资源管理界面、基础设施状态和模型管理。各 section 通过 hooks 获取数据。
 
-Dashboard 导航分两层：侧栏一级入口由 `workspace-navigation.tsx` 的 `workspaceMenus` 定义（助手 / 我的团队 / 工作台 / 资产中心 / 成员与团队 / 观测与治理），各入口的二级项来自 `nav-items.ts`（含 `area`、`group`、`minLevel`、`hiddenByFlag`）。深链接唯一映射层是 `src/lib/nav-hash.ts`：section id 保持扁平，`hashForSection` 输出分层哈希（`#workbench/space`、`#console/resources/workers`），旧扁平哈希首次解析时经 `history.replaceState` 归一化，带 roomId/params 的分层哈希不归一化。`use-active-section.ts` 把当前节持久化到 localStorage；总览、问天、插件、主题、更新等管理面入口收敛到左下角设置弹窗（`settings/management-tab.tsx`）。
+Dashboard 导航分两层：侧栏一级入口由 `workspace-navigation.tsx` 的 `workspaceMenus` 定义（助手 / 我的团队 / 工作台 / 资产中心 / 成员与团队 / 观测与治理），各入口的二级项来自 `nav-items.ts`（含 `area`、`group`、`minLevel`、`hiddenByFlag`）。深链接唯一映射层是 `src/lib/nav-hash.ts`：section id 保持扁平，`hashForSection` 输出分层哈希（`#workbench/space`、`#console/resources/workers`），旧扁平哈希首次解析时经 `history.replaceState` 归一化，带 roomId/params 的分层哈希不归一化。`use-active-section.ts` 把当前节持久化到 localStorage。自动化和问天诊断位于设置中的「实验性」（`settings/experimental-tab.tsx`）。
 
 ### AgentTeams 代理
 

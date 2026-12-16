@@ -21,9 +21,6 @@ function agoLabel(ts: number, now: number): string {
  *  - `断开`   = consecutive /sync failures (auth, homeserver, network) with
  *               the last error in the tooltip;
  *  - `连接中` = no batch yet since page load.
- * The logged-in account itself is visible in the ChatAuthBadge next door —
- * together they answer "is the dashboard even logged in as the account that
- * is a member of these rooms?".
  */
 export function SyncStatusChip() {
   const d = useSyncDiagnostics();

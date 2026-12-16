@@ -12,7 +12,7 @@ interface PublicSpeechConfig {
   apiKeyConfigured: boolean;
 }
 
-export function SpeechSettings({ canManage }: { canManage: boolean }) {
+export function SpeechSettings({ canManage, onSaved }: { canManage: boolean; onSaved?: () => void }) {
   const [config, setConfig] = useState<PublicSpeechConfig | null>(null);
   const [baseUrl, setBaseUrl] = useState('');
   const [model, setModel] = useState('');
@@ -66,6 +66,7 @@ export function SpeechSettings({ canManage }: { canManage: boolean }) {
       if (!response.ok) throw new Error(await extractErrorDetail(response, '语音配置保存失败'));
       applyConfig(await response.json());
       setSaved(true);
+      onSaved?.();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '语音配置保存失败');
     } finally {
@@ -75,7 +76,7 @@ export function SpeechSettings({ canManage }: { canManage: boolean }) {
 
   return (
     <section className="space-y-3 rounded-lg border p-4" aria-label="语音识别配置">
-      <h3 className="text-sm font-medium">语音识别</h3>
+      <h3 className="text-sm font-medium">百炼语音配置</h3>
       <p className="text-xs text-muted-foreground">默认使用本地免费识别。配置百炼后，可在对话框的语音面板中选择付费识别。</p>
       {!canManage ? <p className="text-xs text-muted-foreground">请联系管理员配置百炼语音服务。</p> : loading ? (
         <p className="text-xs text-muted-foreground">加载语音配置…</p>

@@ -42,7 +42,7 @@ export function SpeechInputPreferences({ className = 'space-y-3 rounded-lg borde
         </NativeSelect>
       </label>
       <p className="text-xs text-muted-foreground">当前浏览器内的所有会话共用此设置。每次最多录制 60 秒，转写后可编辑再发送。</p>
-      {dashscopeAvailable === false && <p className="text-xs text-muted-foreground">请管理员在「设置 → 后端 → 语音识别」配置百炼 API Key 后启用。</p>}
+      {dashscopeAvailable === false && <p className="text-xs text-muted-foreground">请管理员在「设置 → 聊天 → 百炼语音配置」配置 API Key 后启用。</p>}
       {provider === 'dashscope' && <p className="text-xs text-muted-foreground">录音将发送至百炼，按管理员配置的服务计费。</p>}
     </section>
   );

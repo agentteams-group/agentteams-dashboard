@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, ChevronsDown, Circle, CircleAlert, CircleCheck, Clock3, ListTree, Loader2, TriangleAlert } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronsDown, Circle, CircleAlert, CircleCheck, ListTree, Loader2, TriangleAlert } from 'lucide-react';
 import type { ParsedA2uiBlock } from '@/lib/a2ui/parser';
-import { formatElapsedDuration } from '@/lib/assistant-task-notes';
 import { ContextWand } from '../context-wand';
 import { ThinkingCard } from '../thinking-card';
 import { MarkdownMessage } from '../markdown-message';
@@ -66,15 +65,18 @@ function isBlockFailed(block: ParsedA2uiBlock): boolean {
   return status === 'error' || status === 'failed' || (payload !== null && taskToolFailed(payload));
 }
 
-function stepElapsedLabel(tool: ToolCallPayload | null, running: boolean, now: number): string | null {
+function stepElapsedMilliseconds(tool: ToolCallPayload | null, running: boolean, now: number): number | null {
   const start = tool?.started_at;
   if (typeof start !== 'number' || !Number.isFinite(start)) return null;
   const end = tool?.finished_at ?? (running ? now : undefined);
   if (typeof end !== 'number' || !Number.isFinite(end) || end <= start) return null;
-  const elapsed = end - start;
-  if (elapsed < 100) return elapsed < 1 ? '<1毫秒' : `${Math.floor(elapsed)}毫秒`;
-  if (elapsed < 1_000) return `${Math.round(elapsed / 100) / 10}秒`;
-  return formatElapsedDuration(elapsed).replaceAll(' ', '');
+  return end - start;
+}
+
+function formatStepElapsed(elapsed: number): string {
+  if (elapsed < 1) return '<1ms';
+  if (elapsed < 100) return `${Math.floor(elapsed)}ms`;
+  return `${Math.round(elapsed / 100) / 10}s`;
 }
 
 function groupSteps(blocks: ParsedA2uiBlock[], inlineSummary: boolean) {
@@ -218,10 +220,10 @@ export function RunProcessDisclosure({
             const stateLabel = { failed: '失败', running: '进行中', unknown: '结果未确认', completed: '已完成' }[state];
             const StatusIcon = { failed: CircleAlert, running: Loader2, unknown: Circle, completed: CircleCheck }[state];
             const statusColor = { failed: 'text-destructive', running: 'text-emerald-600 motion-safe:animate-spin', unknown: 'text-muted-foreground', completed: 'text-foreground' }[state];
-            const elapsed = stepElapsedLabel(tool, stepRunning, now);
+            const elapsed = stepElapsedMilliseconds(tool, stepRunning, now);
             const finished = tool?.finished_at !== undefined;
-            const timeTitle = elapsed
-              ? `${finished ? '工具耗时' : '工具已运行'} ${elapsed}${tool?.timing_estimated ? '（按开始和结束事件估算）' : ''}`
+            const timeTitle = elapsed !== null
+              ? `${finished ? '工具耗时' : '工具已运行'} ${elapsed}ms${tool?.timing_estimated ? '（按开始和结束事件估算）' : ''}`
               : undefined;
             const payload = active === false && tool
               ? {
@@ -276,13 +278,12 @@ export function RunProcessDisclosure({
             }
             if (!body) return null;
             return (
-              <li key={`${block.type}-${index}`} data-step-state={state} className="relative grid min-h-8 min-w-0 grid-cols-[15px_3.75rem_minmax(0,1fr)] items-start gap-x-1">
+              <li key={`${block.type}-${index}`} data-step-state={state} className="relative grid min-h-8 min-w-0 grid-cols-[15px_2.5rem_minmax(0,1fr)] items-start gap-x-1">
                 <span className="flex h-8 items-center" role="img" aria-label={stateLabel}>
                   <StatusIcon className={`size-[15px] rounded-full bg-background ${statusColor}`} aria-hidden="true" />
                 </span>
-                <span className="flex h-8 min-w-0 items-center gap-1 text-xs text-muted-foreground tabular-nums">
-                  {elapsed && finished && <Clock3 className="size-3 shrink-0" aria-hidden="true" />}
-                  <span className="truncate whitespace-nowrap" title={timeTitle}>{elapsed}</span>
+                <span className="flex h-8 min-w-0 items-center text-left text-xs text-muted-foreground tabular-nums">
+                  <span className="truncate" title={timeTitle}>{elapsed === null ? null : formatStepElapsed(elapsed)}</span>
                 </span>
                 <div className="min-w-0">{body}</div>
               </li>
