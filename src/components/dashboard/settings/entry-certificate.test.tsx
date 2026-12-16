@@ -23,6 +23,8 @@ function openSettings(generated: boolean, ips = ['192.168.1.20'], secure = true)
 it('compares the current IP and only reissues on confirmation', async () => {
   const request = openSettings(true);
   expect(await screen.findByText(/未覆盖 192.168.1.35/)).toBeVisible();
+  expect(screen.getByRole('heading', { name: '局域网连接' })).toBeVisible();
+  expect(screen.getByText(/部署 AgentTeams 的主机/)).toBeVisible();
   expect(request).toHaveBeenCalledTimes(1);
   const button = screen.getByRole('button', { name: '重新自签并启用' });
   vi.stubGlobal('confirm', () => false);
@@ -38,7 +40,7 @@ it('compares the current IP and only reissues on confirmation', async () => {
 it('checks all uploaded IP SANs and suggests replacing an uncovered upload', async () => {
   openSettings(false, ['192.168.1.20', '192.168.1.35']);
   expect(await screen.findByText(/已覆盖 192.168.1.35/)).toBeVisible();
-  fireEvent.change(screen.getByLabelText('局域网 IP'), { target: { value: '192.168.1.36' } });
+  fireEvent.change(screen.getByLabelText('本机局域网 IP'), { target: { value: '192.168.1.36' } });
   expect(screen.getByText(/未覆盖 192.168.1.36/)).toHaveTextContent('上传');
   expect(screen.queryByRole('button', { name: '重新自签并启用' })).toBeNull();
 });
@@ -46,5 +48,5 @@ it('checks all uploaded IP SANs and suggests replacing an uncovered upload', asy
 it('keeps the check read-only on a remote HTTP origin', async () => {
   openSettings(true, undefined, false);
   expect(await screen.findByText(/未覆盖 192.168.1.35/)).toBeVisible();
-  expect(screen.queryByLabelText('局域网 IP')).toBeNull();
+  expect(screen.queryByLabelText('本机局域网 IP')).toBeNull();
 });
