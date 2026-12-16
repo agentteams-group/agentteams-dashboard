@@ -140,3 +140,14 @@ it.each(['compacting', 'failed', 'unavailable', 'queued'])('does not claim cance
   await waitFor(() => expect(screen.getByRole('button', { name: '刷新用量' })).toBeEnabled());
   expect(screen.queryByText('已取消排队')).not.toBeInTheDocument();
 });
+
+it('shows no usage for an idle agent and rechecks only the completed turn once', async () => {
+  const request = vi.fn(async (url: string) =>
+    url.includes('dev') && request.mock.calls.length > 2 ? reply(31) : reply(0, 'unavailable'));
+  vi.stubGlobal('fetch', request);
+  render(view(new QueryClient(), [agent, { ...other, turn: '' }]));
+  fireEvent.click(await screen.findByRole('button', { name: /上下文用量/ }));
+  expect(await screen.findAllByText('暂无用量')).toHaveLength(2);
+  await waitFor(() => expect(screen.getByRole('img', { name: /31%/ })).toBeInTheDocument(), { timeout: 2500 });
+  expect(request).toHaveBeenCalledTimes(3);
+});

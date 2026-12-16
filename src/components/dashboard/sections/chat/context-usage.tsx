@@ -76,9 +76,11 @@ export function ContextUsage({ room, user, token, group, agents }: {
   const queries = useQueries({ queries: agents.map((a, i) => ({
     queryKey: keys[i], queryFn: ({ signal }: { signal: AbortSignal }) => request(a.id, undefined, signal),
     retry: false, gcTime: 0, refetchOnWindowFocus: false,
-    refetchInterval: (query: { state: { data?: Usage; error: unknown } }) => {
+    refetchInterval: (query: { state: { data?: Usage; error: unknown; dataUpdateCount: number } }) => {
       const { data, error } = query.state;
       if (error) return false;
+      // The reply can arrive just before the worker saves its usage snapshot.
+      if (a.turn && data?.status === 'unavailable' && query.state.dataUpdateCount === 1) return 1000;
       return data?.status === 'compacting' ? 2000 : data?.status === 'queued' ? 5000 : false;
     },
   })) });
@@ -178,7 +180,8 @@ export function ContextUsage({ room, user, token, group, agents }: {
                 : row.data?.read_only ? <span className="text-muted-foreground">只读</span>
                 : status === 'queued' ? <button type="button" disabled={sending} onClick={() => void submit(row, 'cancel')}>取消排队</button>
                 : row.query.isPending ? <Loader2 className="size-4 motion-safe:animate-spin" />
-                : !status || status === 'unavailable' ? <button type="button" disabled={row.query.isFetching} onClick={() => void row.query.refetch()}>暂不可用 · 重试</button>
+                : status === 'unavailable' && !row.query.isError ? <span className="text-muted-foreground">暂无用量</span>
+                : !status || row.query.isError ? <button type="button" disabled={row.query.isFetching} onClick={() => void row.query.refetch()}>暂不可用 · 重试</button>
                 : <button type="button" className={iconButton} title={label} aria-label={row.label + ' · ' + label}
                   disabled={sending} onClick={() => { setTarget(row.id); setNotice(''); }}><ContextWand /></button>}
             </div>;
