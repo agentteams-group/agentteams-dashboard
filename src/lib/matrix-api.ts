@@ -2,6 +2,7 @@
 // All requests go through Next.js API proxy routes to the Matrix homeserver
 
 import { FILE_REFS_CONTENT_KEY, type FileRefsPayload } from '@/lib/file-refs';
+import { SESSION_RECEIPT_TYPE } from './message-read-status';
 import { apiUrl } from '@/lib/api-base';
 import { CONTROL_KEY, type DirectControl } from './direct-execution';
 import { GROUP_CONTROL_EVENT, type GroupControl } from './group-execution';
@@ -312,13 +313,28 @@ export const matrixApi = {
     roomId: string,
     options: { dir?: string; limit?: number; from?: string } = {}
   ): Promise<MatrixMessagesResponse> => {
-    const url = buildMatrixUrl(
-      `/api/matrix/rooms/${encodeURIComponent(roomId)}/messages`,
-      { homeserver, dir: options.dir || 'b', limit: options.limit || 50, from: options.from }
-    );
-    const res = await fetch(url, { headers: buildHeaders(accessToken) });
-    await throwIfNotOk(res, 'Failed to get messages');
-    return res.json();
+    // Keep receipt evidence for read status, but never stop on a receipt-only page.
+    const seen = new Set<string>();
+    const chunk: MatrixEvent[] = [];
+    let from = options.from;
+    let start: string | undefined;
+    for (;;) {
+      if (from) seen.add(from);
+      const url = buildMatrixUrl(
+        `/api/matrix/rooms/${encodeURIComponent(roomId)}/messages`,
+        { homeserver, dir: options.dir || 'b', limit: options.limit || 50, from }
+      );
+      const res = await fetch(url, { headers: buildHeaders(accessToken) });
+      await throwIfNotOk(res, 'Failed to get messages');
+      const page: MatrixMessagesResponse = await res.json();
+      start ??= page.start;
+      chunk.push(...page.chunk);
+      if (!page.end || seen.has(page.end) || !page.chunk.length
+        || page.chunk.some(event => event.type !== SESSION_RECEIPT_TYPE)) {
+        return { ...page, chunk, start, end: seen.has(page.end) ? '' : page.end };
+      }
+      from = page.end;
+    }
   },
 
   /**

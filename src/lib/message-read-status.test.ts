@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { READ_AUDIENCE_KEY, SESSION_RECEIPT_TYPE, messageReadMembers } from './message-read-status';
+import { groupReadReceipts, READ_AUDIENCE_KEY, SESSION_RECEIPT_TYPE, messageReadMembers } from './message-read-status';
 import type { MatrixEvent } from './matrix-api';
 
 const audience = {
@@ -108,4 +108,9 @@ describe('per-message read members', () => {
   it('does not count another thread as a human read of this message', () => {
     expect(messageReadMembers({ ...message, threadId: '$thread-a' }, [], { '@carol:hs': { eventId: '$m', ts: 9999, threadId: '$thread-b' } })[0].state).toBe('unread');
   });
+});
+
+it('indexes historical session receipts by the message they acknowledge', () => {
+  const event = receipt('@alice:hs', 'read');
+  expect(groupReadReceipts([event]).get('$m')).toEqual([event]);
 });

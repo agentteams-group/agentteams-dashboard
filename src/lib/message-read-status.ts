@@ -44,7 +44,7 @@ export function groupReadReceiptTarget(event: MatrixEvent): string | null {
 export function groupReadReceipts(events: MatrixEvent[]) {
   const receipts = new Map<string, MatrixEvent[]>();
   for (const event of events) {
-    const target = groupReadReceiptTarget(event);
+    const target = groupReadReceiptTarget(event) ?? sessionReceiptTarget(event);
     if (!target) continue;
     const matches = receipts.get(target) ?? [];
     matches.push(event);
