@@ -26,6 +26,16 @@ function mount() {
   return reply;
 }
 
+function openEnvelope(body: string) {
+  const envelope = JSON.parse(body);
+  const dek = privateDecrypt({key: privateKey, oaepHash: 'sha256'}, Buffer.from(envelope.wrappedKey, 'base64'));
+  const gcm = createDecipheriv('aes-256-gcm', dek, Buffer.from(envelope.iv, 'base64'));
+  const ct = Buffer.from(envelope.ciphertext, 'base64');
+  gcm.setAuthTag(ct.subarray(-16));
+  gcm.setAAD(Buffer.from(id));
+  return Buffer.concat([gcm.update(ct.subarray(0, -16)), gcm.final()]).toString();
+}
+
 it('encrypts the credential for this request and sends only a receipt to chat', async () => {
   vi.stubGlobal('crypto', webcrypto);
   const fetchMock = vi.fn().mockResolvedValueOnce(Response.json(info))
@@ -35,6 +45,9 @@ it('encrypts the credential for this request and sends only a receipt to chat', 
   const input = await screen.findByLabelText('API Key');
   expect(screen.getByText('添加推理服务')).toBeTruthy();
   expect(screen.getByText('用于研发团队的模型调用')).toBeTruthy();
+  const privacyNote = screen.getByText('凭证加密提交，不会发到聊天，也不会作为模型输入。');
+  expect(input.getAttribute('aria-describedby')).toBe(privacyNote.id);
+  expect(input.compareDocumentPosition(privacyNote) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByPlaceholderText('粘贴密钥')).toBe(input);
   const secret = 'test-secret-' + 'k'.repeat(240);
   fireEvent.change(input, { target: { value: secret } });
@@ -45,14 +58,30 @@ it('encrypts the credential for this request and sends only a receipt to chat', 
   const [path,init] = fetchMock.mock.calls[1];
   expect(path).toContain(id + '/submit');
   expect(init.body).not.toContain(secret);
-  const envelope = JSON.parse(init.body);
-  const dek = privateDecrypt({key: privateKey, oaepHash: 'sha256'}, Buffer.from(envelope.wrappedKey, 'base64'));
-  const gcm = createDecipheriv('aes-256-gcm', dek, Buffer.from(envelope.iv, 'base64'));
-  const ct = Buffer.from(envelope.ciphertext, 'base64');
-  gcm.setAuthTag(ct.subarray(-16));
-  gcm.setAAD(Buffer.from(id));
-  expect(Buffer.concat([gcm.update(ct.subarray(0,-16)), gcm.final()]).toString()).toBe(secret);
+  expect(openEnvelope(init.body)).toBe(secret);
   expect(screen.queryByLabelText('API Key')).toBeNull();
+});
+
+it('shows the registered MCP target and preserves a Basic Auth password exactly', async () => {
+  vi.stubGlobal('crypto', webcrypto);
+  const mcp = {
+    ...info, provider: 'mcp', model: undefined, credentialType: 'basic',
+    endpoint: 'https://docs.example.test/mcp', display: { label: '密码' },
+  };
+  const fetchMock = vi.fn().mockResolvedValueOnce(Response.json(mcp))
+    .mockResolvedValueOnce(Response.json({ ...mcp, status: 'conflict', publicKey: undefined }));
+  vi.stubGlobal('fetch', fetchMock);
+  const reply = mount();
+  const password = ' 测试 密码 ';
+  const input = await screen.findByLabelText('密码');
+  expect(screen.getByText(mcp.endpoint)).toBeTruthy();
+  fireEvent.change(input, { target: { value: password } });
+  fireEvent.click(screen.getByRole('button', { name: '确认提交' }));
+  await waitFor(() => expect(reply).toHaveBeenCalledTimes(1));
+  expect(openEnvelope(fetchMock.mock.calls[1][1].body)).toBe(password);
+  expect(screen.getByText('连接已变化，请重新发起。')).toBeTruthy();
+  expect(reply.mock.calls[0][0]).toContain('凭证未保存');
+  expect(reply.mock.calls[0][0]).not.toContain(password);
 });
 
 it('does not accept a card for another account', async () => {
@@ -69,7 +98,9 @@ it('cancels a GitHub request without sending the typed token', async () => {
     .mockResolvedValueOnce(Response.json({ ...github, status: 'cancelled', publicKey: undefined }));
   vi.stubGlobal('fetch', requests);
   const reply = mount();
-  fireEvent.change(await screen.findByLabelText('GitHub Token'), { target: { value: 'discard-test-value' } });
+  const input = await screen.findByLabelText('GitHub Token');
+  expect(screen.getByText('用于授权 GitHub 连接。')).toBeTruthy();
+  fireEvent.change(input, { target: { value: 'discard-test-value' } });
   fireEvent.click(screen.getByRole('button', { name: '取消' }));
   await screen.findByText('已取消');
   expect(requests.mock.calls[1][0]).toContain(id + '/cancel');
@@ -102,5 +133,6 @@ it('uses generic defaults when the Manager omits display metadata', async () => 
   mount();
   expect(await screen.findByLabelText('凭证')).toBeTruthy();
   expect(screen.getByText('安全输入')).toBeTruthy();
+  expect(screen.getByText('用于配置模型连接。')).toBeTruthy();
   expect(screen.getByRole('button', { name: '确认提交' })).toBeTruthy();
 });
