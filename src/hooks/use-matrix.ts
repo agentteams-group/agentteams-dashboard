@@ -12,7 +12,7 @@ import { create } from 'zustand';
 import { consumeBufferedEvents } from '@/lib/matrix-sync-buffer';
 import { recordSearchProbe } from '@/lib/matrix-capabilities';
 import { useRuntimeMap, useHumanMatrixIds } from '@/components/dashboard/sections/chat/runtime-map-context';
-import { READ_AUDIENCE_KEY, SESSION_RECEIPT_TYPE, groupReadReceiptTarget } from '@/lib/message-read-status';
+import { READ_AUDIENCE_KEY, groupReadReceiptTarget } from '@/lib/message-read-status';
 import { assistantControlRunIds, isAssistantControlEvent, isAssistantProgressEvent } from '@/lib/assistant-control';
 import { EXECUTION_KEY } from '@/lib/direct-execution';
 import { isGroupSteerEvent } from '@/lib/group-execution';
@@ -369,7 +369,6 @@ export function useMatrixRoomMessages(roomId: string | null) {
         limit: 50,
         from: pageParam as string | undefined,
       });
-      data.chunk = data.chunk.filter((event) => event.type !== SESSION_RECEIPT_TYPE);
       // Element-style realtime: replay the /sync events that arrived while
       // this room had no message cache (buffered by useGlobalMatrixSync).
       // Only the first page (latest events) participates — history pages
