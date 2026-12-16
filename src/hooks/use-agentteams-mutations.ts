@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { teamRoomIds } from '@/lib/task-actors';
 import { expireRoomConfirmations } from '@/lib/hitl-inbox';
 import { agentteamsApi } from '@/lib/agentteams-api';
 import type {
@@ -211,7 +212,7 @@ export function useDeleteTeam() {
     mutationFn: (name: string) => agentteamsApi.deleteTeam(name),
     onSuccess: (_, name) => {
       const deleted = queryClient.getQueryData<TeamResponse[]>(['agentteams-teams'])?.find((team) => team.name === name);
-      if (deleted?.teamRoomID) expireRoomConfirmations(new Set([deleted.teamRoomID]));
+      if (deleted) expireRoomConfirmations(teamRoomIds(deleted));
       // Optimistically drop the team so the table updates immediately even if
       // the follow-up refetch is slow or the controller is still converging.
       queryClient.setQueryData<TeamResponse[]>(['agentteams-teams'], (old) =>
