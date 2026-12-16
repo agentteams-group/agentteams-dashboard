@@ -192,10 +192,12 @@ export function SettingsDialog() {
 
           <TabsContent value="chat" className="space-y-4 py-4">
             <ChatInputSettings />
-            <SpeechInputPreferences key={speechConfigRevision} />
-            {isL1 && (
-              <SpeechSettings canManage onSaved={() => setSpeechConfigRevision(revision => revision + 1)} />
-            )}
+            <div className="space-y-3 rounded-lg border p-4">
+              <SpeechInputPreferences key={speechConfigRevision} className="space-y-3" />
+              {isL1 && (
+                <SpeechSettings canManage onSaved={() => setSpeechConfigRevision(revision => revision + 1)} />
+              )}
+            </div>
           </TabsContent>
 
           <TabsContent value="updates" className="py-4">

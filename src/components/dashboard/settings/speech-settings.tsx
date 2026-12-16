@@ -75,7 +75,7 @@ export function SpeechSettings({ canManage, onSaved }: { canManage: boolean; onS
   };
 
   return (
-    <section className="space-y-3 rounded-lg border p-4" aria-label="语音识别配置">
+    <section className="space-y-3 border-t pt-3" aria-label="语音识别配置">
       <h3 className="text-sm font-medium">百炼语音配置</h3>
       <p className="text-xs text-muted-foreground">默认使用本地免费识别。配置百炼后，可在对话框的语音面板中选择付费识别。</p>
       {!canManage ? <p className="text-xs text-muted-foreground">请联系管理员配置百炼语音服务。</p> : loading ? (
