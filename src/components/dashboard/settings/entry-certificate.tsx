@@ -7,7 +7,9 @@ import { Input } from '@/components/ui/input';
 
 interface Certificate {
   port: string;
-  domain?: string;
+  ip?: string;
+  generated?: boolean;
+  ips?: string[];
   expires?: string;
   certificate?: string;
   fingerprint?: string;
@@ -15,12 +17,28 @@ interface Certificate {
 
 const endpoint = apiUrl('/api/agentteams/admin/entry-tls');
 
+function literalIP(value: string) {
+  const ip = value.trim().replace(/^\[(.*)\]$/, '$1');
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip) && ip.split('.').every(n => String(Number(n)) === n && Number(n) < 256)) return ip;
+  if (ip.includes(':') && /^[a-f\d:.]+$/i.test(ip)) {
+    try { return new URL(`http://[${ip}]`).hostname.slice(1, -1); } catch { return ''; }
+  }
+  return '';
+}
+
 export function EntryCertificate() {
   const [active, setActive] = useState<Certificate>();
-  const [domain, setDomain] = useState('');
+  const [ip, setIP] = useState('');
   const [generate, setGenerate] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  const host = typeof window === 'undefined' ? '' : literalIP(window.location.hostname);
+  const accessIP = host === '::1' || host.startsWith('127.') ? '' : host;
+  const target = literalIP(ip);
+  const covered = active?.ips?.includes(target);
+  const uploadOnly = !!active?.ip && !active.generated && !covered;
+  const selfSign = generate && !uploadOnly;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -30,24 +48,25 @@ export function EntryCertificate() {
         if (!response.ok) throw new Error();
         const current: Certificate = await response.json();
         setActive(current);
-        setDomain(current.domain ?? '');
+        setIP(accessIP || current.ip || '');
+        setGenerate(!current.ip || !!current.generated);
       }).catch(() => {
         if (!controller.signal.aborted) setError('无法读取 HTTPS 入口配置');
       });
     return () => controller.abort();
-  }, []);
+  }, [accessIP]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || (active?.domain && !window.confirm('立即替换当前证书？使用旧证书建立的信任可能失效。'))) return;
+    if (!target || busy || (active?.ip && !window.confirm(`为 ${target} 替换当前证书？请在手机上更新访问地址并重新核对证书信任。`))) return;
     const form = event.currentTarget;
     const files = new FormData(form);
     setError('');
     setBusy(true);
     try {
-      const config = { domain: domain.trim().toLowerCase(), generate };
+      const config = { ip: target, generate: selfSign };
       let body;
-      if (generate) {
+      if (selfSign) {
         body = JSON.stringify(config);
       } else {
         const cert = files.get('certificate');
@@ -60,12 +79,12 @@ export function EntryCertificate() {
       }
       const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
       if (!response.ok) {
-        setError(response.status === 400 ? '请检查域名、有效期、PEM 证书链和匹配的私钥。' : '未能更新证书，请核对服务状态。');
+        setError(response.status === 400 ? '请检查 IP、有效期、PEM 证书链和匹配的私钥。' : '未能更新证书，请核对服务状态。');
         return;
       }
       const current: Certificate = await response.json();
       setActive(current);
-      setDomain(current.domain ?? '');
+      setIP(current.ip ?? '');
     } catch {
       setError('更新结果未确认，请重新打开设置核对证书指纹。');
     } finally {
@@ -76,27 +95,35 @@ export function EntryCertificate() {
 
   if (!active) return error ? <p role="alert">{error}</p> : null;
   return <form onSubmit={save} className="space-y-3 rounded-lg border p-4 text-sm">
-    <h3 className="font-medium">对外访问 · HTTPS</h3>
-    <p className="text-xs text-muted-foreground">请将域名解析到本机，确认端口 {active.port} 可达。原 HTTP 入口继续保留。</p>
-    {active.domain && active.expires && <div role="status" className="space-y-1 break-all rounded-md bg-muted p-3 text-xs">
-      <p>当前入口 https://{active.domain}:{active.port}</p>
+    <h3 className="font-medium">局域网 HTTPS</h3>
+    <p className="text-xs text-muted-foreground">请填写手机可访问的本机 IP，不含协议和端口。HTTPS 端口为 {active.port}。建议固定 IP，地址变更后需更新证书。原 HTTP 入口继续保留。</p>
+    {active.ip && active.expires && <div role="status" className="space-y-1 break-all rounded-md bg-muted p-3 text-xs">
+      <p>当前入口 https://{active.ip.includes(':') ? `[${active.ip}]` : active.ip}{active.port === '443' ? '' : `:${active.port}`}</p>
+      <p>证书来源 {active.generated ? '本地自签' : '上传证书'}</p>
       <p>到期日期 {new Date(active.expires).toLocaleDateString()}</p>
       <p>SHA-256 指纹 {active.fingerprint}</p>
-      {active.certificate && <a className="underline" download={active.domain + '.crt'}
+      {active.certificate && <a className="underline" download={active.ip + '.crt'}
         href={'data:application/x-pem-file;charset=utf-8,' + encodeURIComponent(active.certificate)}>下载公开证书</a>}
     </div>}
+    {active.ip && <div className="space-y-1 text-xs" aria-live="polite">
+      <p>{accessIP ? `当前访问 IP 为 ${accessIP}` : '当前使用本机地址或域名，请按电脑的局域网 IP 核对。'}</p>
+      {target && (covered ? <p>当前证书已覆盖 {target}</p> :
+        <p className="text-amber-700 dark:text-amber-400">当前证书未覆盖 {target}。{active.generated ? '请重新自签并核对新证书指纹。' : '请上传包含该 IP 的新证书。'}</p>)}
+    </div>}
     {window.isSecureContext ? <fieldset disabled={busy} className="space-y-3">
-      <label className="block">访问域名<Input required placeholder="teams.example.com" value={domain} onChange={event => setDomain(event.target.value)} /></label>
-      <div className="flex gap-4">
+      <label className="block">局域网 IP<Input required placeholder="192.168.1.20" value={ip} onChange={event => setIP(event.target.value)} /></label>
+      {ip && !target && <p role="alert">请填写单个 IP 地址，不含端口或网段。</p>}
+      {!uploadOnly && <div className="flex gap-4">
         <label><input type="radio" name="source" checked={generate} onChange={() => setGenerate(true)} /> 本地自签</label>
         <label><input type="radio" name="source" checked={!generate} onChange={() => setGenerate(false)} /> 上传证书</label>
-      </div>
-      {generate ? <p className="text-xs text-muted-foreground">自签证书有效期三个月。客户端需单独信任，Android 客户端仅信任系统根证书。跨设备使用建议上传受信任的证书。</p> :
+      </div>}
+      {selfSign ? <p className="text-xs text-muted-foreground">自签证书有效期三个月。客户端需单独信任，Android 客户端仅信任系统根证书。手机无法信任时，建议改用受信任的域名入口。</p> :
         <>
-          <label className="block">完整证书链（PEM）<Input required type="file" name="certificate" /></label>
+          <label className="block">完整证书链（PEM，须包含该 IP）<Input required type="file" name="certificate" /></label>
           <label className="block">未加密的私钥（PEM）<Input required type="file" name="key" /></label>
         </>}
-      <Button type="submit">{busy ? '正在保存…' : generate ? '生成并启用证书' : '上传并启用证书'}</Button>
+      <Button type="submit" disabled={!target}>{busy ? '正在保存…' : selfSign
+        ? (active.generated ? '重新自签并启用' : '生成并启用证书') : '上传并启用证书'}</Button>
     </fieldset> : <p>请通过本机地址或 HTTPS 管理证书。</p>}
     {error && <p role="alert" className="text-destructive">{error}</p>}
   </form>;

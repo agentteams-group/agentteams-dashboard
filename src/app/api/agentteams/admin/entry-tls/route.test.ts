@@ -23,7 +23,7 @@ function request(level: 1 | 2 | null, options: { post?: boolean; query?: string;
   return new NextRequest(`http://dashboard.test/api/agentteams/admin/entry-tls${query}`, {
     headers,
     method: post ? 'POST' : 'GET',
-    ...(post && { body: '{"domain":"teams.test","generate":true}' }),
+    ...(post && { body: '{"ip":"192.168.1.20","generate":true}' }),
   });
 }
 
