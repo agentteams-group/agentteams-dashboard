@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 function openSettings(generated: boolean, ips = ['192.168.1.20'], secure = true) {
-  const active = { port: '443', ip: ips[0], generated, ips, expires: '2027-01-01' };
+  const active = { port: '443', ip: ips[0], generated, ips, expires: '2099-01-01' };
   const request = vi.fn().mockResolvedValueOnce(Response.json(active))
     .mockResolvedValueOnce(Response.json({ ...active, ip: '192.168.1.35', ips: ['192.168.1.35'] }));
   vi.stubGlobal('fetch', request);
@@ -24,7 +24,13 @@ it('compares the current IP and only reissues on confirmation', async () => {
   const request = openSettings(true);
   expect(await screen.findByText(/未覆盖 192.168.1.35/)).toBeVisible();
   expect(screen.getByRole('heading', { name: '局域网连接' })).toBeVisible();
-  expect(screen.getByText(/部署 AgentTeams 的主机/)).toBeVisible();
+  expect(screen.getByText(/Web 和 App/)).toBeVisible();
+  for (const [name, id] of [['局域网', 'lan'], ['公网访问', 'tunnel'], ['Kubernetes', 'kubernetes']]) {
+    const link = screen.getByRole('link', { name });
+    expect(link).toHaveAttribute('href', 'https://agentteams.cloud/docs/network/#' + id);
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  }
+  expect(screen.getByRole('img', { name: '扫码填入 https://192.168.1.20' })).toBeVisible();
   expect(request).toHaveBeenCalledTimes(1);
   const button = screen.getByRole('button', { name: '重新自签并启用' });
   vi.stubGlobal('confirm', () => false);
@@ -35,6 +41,7 @@ it('compares the current IP and only reissues on confirmation', async () => {
   await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
   expect(JSON.parse(request.mock.calls[1][1].body)).toEqual({ ip: '192.168.1.35', generate: true });
   expect(await screen.findByText(/已覆盖 192.168.1.35/)).toBeVisible();
+  expect(screen.getByRole('img', { name: '扫码填入 https://192.168.1.35' })).toBeVisible();
 });
 
 it('checks all uploaded IP SANs and suggests replacing an uncovered upload', async () => {
@@ -49,4 +56,22 @@ it('keeps the check read-only on a remote HTTP origin', async () => {
   openSettings(true, undefined, false);
   expect(await screen.findByText(/未覆盖 192.168.1.35/)).toBeVisible();
   expect(screen.queryByLabelText('本机局域网 IP')).toBeNull();
+});
+
+it('keeps guide links available before a listener is enabled', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 404 })));
+  render(<EntryCertificate />);
+  expect(await screen.findByRole('link', { name: '公网访问' })).toBeVisible();
+  expect(screen.queryByRole('img')).toBeNull();
+  expect(screen.queryByLabelText('本机局域网 IP')).toBeNull();
+});
+
+it('encodes the saved IPv6 entry and custom port, never an unsaved edit', async () => {
+  vi.stubGlobal('isSecureContext', true);
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
+    port: '8443', ip: 'fd00::20', generated: true, ips: ['fd00::20'], expires: '2099-01-01',
+  })));
+  render(<EntryCertificate />);
+  fireEvent.change(await screen.findByLabelText('本机局域网 IP'), { target: { value: '192.168.1.55' } });
+  expect(screen.getByRole('img', { name: '扫码填入 https://[fd00::20]:8443' })).toBeVisible();
 });
