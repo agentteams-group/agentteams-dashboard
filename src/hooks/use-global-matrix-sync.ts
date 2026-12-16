@@ -90,6 +90,14 @@ export function useGlobalMatrixSync(): void {
     const seenJoinedRooms = new Set<string>();
     let nameProbeChain: Promise<void> = Promise.resolve();
 
+    // Team deletion renames both rooms but can leave the operator joined.
+    const expireDeletedRoom = (rid: string) => {
+      const name = useRoomMetaStore.getState().meta[rid]?.roomName;
+      if (name && /^(?:Team|Leader DM): .+ \[deleted\]$/.test(name)) {
+        expireRoomConfirmations(new Set([rid]));
+      }
+    };
+
     /** Fetch m.room.name + joined member count for one room (best effort). */
     const probeRoomName = async (rid: string) => {
       try {
@@ -108,6 +116,7 @@ export function useGlobalMatrixSync(): void {
         if (joined > 0) patch.memberCount = joined;
         if (Object.keys(patch).length > 0) {
           useRoomMetaStore.getState().setRoomMeta(rid, patch);
+          expireDeletedRoom(rid);
         }
       } catch {
         /* state may be restricted — skip; the room keeps its resource name */
@@ -199,6 +208,7 @@ export function useGlobalMatrixSync(): void {
               if (cancelled) return;
               ingestWorkflowEvents(rid, msgs.chunk as Parameters<typeof ingestWorkflowEvents>[1]);
               ingestHitlTimelineEvents(rid, msgs.chunk as MatrixEvent[], userId ?? '');
+              expireDeletedRoom(rid);
             } catch {
               /* room might be read-restricted or have no messages — skip */
             }
@@ -276,7 +286,7 @@ export function useGlobalMatrixSync(): void {
     const ingestRoomMeta = (
       rid: string,
       roomData: {
-        timeline?: { events: Array<{ origin_server_ts?: number; type?: string; content?: { body?: unknown; msgtype?: string } }> };
+        timeline?: { events: Array<{ origin_server_ts?: number; type?: string; content?: { body?: unknown; msgtype?: string; name?: unknown } }> };
         state?: { events?: Array<{ type?: string; content?: Record<string, unknown> }> };
         summary?: Record<string, unknown>;
         unread_notifications?: { notification_count: number; highlight_count: number };
@@ -310,16 +320,10 @@ export function useGlobalMatrixSync(): void {
       if (Number.isFinite(summaryCount) && summaryCount > 0) {
         metaPartial.memberCount = summaryCount;
       }
-      // 12.13：房间名采集（/sync state 段）——未归类房间（项目群等）
-      // 侧栏可见性的前提；增量 sync 只在改名时携带，老房间由
-      // loadHistorical 的 state 一次性补齐。
-      for (const se of roomData.state?.events || []) {
+      // /sync state precedes the timeline, which can include a later rename.
+      for (const se of [...(roomData.state?.events ?? []), ...timelineEvents]) {
         if (se.type === 'm.room.name' && typeof se.content?.name === 'string') {
-          const nm = se.content.name.trim();
-          if (nm) {
-            metaPartial.roomName = nm;
-            break;
-          }
+          metaPartial.roomName = se.content.name.trim();
         }
       }
       if (Object.keys(metaPartial).length > 0) {
@@ -411,6 +415,7 @@ export function useGlobalMatrixSync(): void {
               userId ?? '',
             );
             ingestRoomMeta(rid, roomData);
+            expireDeletedRoom(rid);
             // Backfill room name / member count for rooms the one-shot sweep
             // never saw (invite accepted this session, joined after the sweep).
             // probeRoomNames de-dupes per session, so this is a no-op for

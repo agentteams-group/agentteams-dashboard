@@ -445,6 +445,17 @@ Type /approve to approve, or send any message to deny.`;
 
     (matrixApi.sync as ReturnType<typeof vi.fn>).mockResolvedValue(
       syncWith({
+        '!gone:test': joinedRoom({
+          timeline: {
+            events: [
+              msgEvent('$oldApproval', 1000, { body }),
+              { ...msgEvent('$deleted', 2000), type: 'm.room.name', state_key: '',
+                content: { name: 'Leader DM: worker [deleted]' } },
+            ],
+            limited: false,
+            prev_batch: 'p',
+          },
+        }),
         '!r1:test': joinedRoom({
           timeline: {
             events: [msgEvent('$hitl1', 1000, { body })],
