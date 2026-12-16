@@ -4,6 +4,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest';
 import { EntryCertificate } from './entry-certificate';
 
+vi.mock('qrcode.react', () => ({
+  QRCodeSVG: (props: { value: string; 'aria-label': string }) =>
+    <svg role="img" aria-label={props['aria-label']} data-qr={props.value} />,
+}));
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -74,4 +79,31 @@ it('encodes the saved IPv6 entry and custom port, never an unsaved edit', async 
   render(<EntryCertificate />);
   fireEvent.change(await screen.findByLabelText('本机局域网 IP'), { target: { value: '192.168.1.55' } });
   expect(screen.getByRole('img', { name: '扫码填入 https://[fd00::20]:8443' })).toBeVisible();
+});
+
+it('offers the local root separately from the IP certificate on a trusted page', async () => {
+  vi.stubGlobal('isSecureContext', true);
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
+    port: '19443', ip: '192.168.1.35', generated: true, ips: ['192.168.1.35'],
+    certificate: 'SERVER', rootCertificate: 'LOCAL ROOT', rootFingerprint: '123ABC',
+  })));
+  render(<EntryCertificate />);
+  const link = await screen.findByRole('link', { name: '下载根证书' });
+  expect(link).toHaveAttribute('download', 'AgentTeams-Root-CA.crt');
+  expect(decodeURIComponent(link.getAttribute('href')!)).toContain('LOCAL ROOT');
+  expect(screen.getByText(/123ABC/)).toBeInTheDocument();
+});
+
+it.each([
+  [true, true, true], [false, true, false], [true, false, false],
+])('only pins a generated root on a trusted page (generated=%s secure=%s)', async (generated, secure, pinned) => {
+  vi.stubGlobal('isSecureContext', secure);
+  const entry = 'https://192.168.1.2:19443';
+  const rootFingerprint = '01AB'.repeat(16);
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
+    port: '19443', ip: '192.168.1.2', generated, expires: '2099-01-01', rootFingerprint,
+  })));
+  render(<EntryCertificate />);
+  const qr = await screen.findByRole('img', { name: '扫码填入 ' + entry });
+  expect(qr).toHaveAttribute('data-qr', pinned ? entry + '#at-ca-sha256=' + rootFingerprint : entry);
 });

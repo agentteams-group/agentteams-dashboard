@@ -33,7 +33,7 @@ function percentage(data?: Usage) {
 
 function Ring({ value, group, small, active }: { value: number | null; group?: boolean; small?: boolean; active?: boolean }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={small ? 'size-3.5' : 'size-[23px]'} fill="none"
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={small ? 'size-3.5' : 'size-4'} fill="none"
       strokeWidth={small ? 3 : 2.25} style={{ color: value == null ? undefined : colors[usageTone(value)] }}>
       <circle cx="12" cy="12" r="10.45" className="stroke-border" />
       {(active || !!value) && <g className={active ? 'origin-center motion-safe:animate-spin' : undefined}>

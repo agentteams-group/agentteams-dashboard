@@ -14,6 +14,8 @@ interface Certificate {
   expires?: string;
   certificate?: string;
   fingerprint?: string;
+  rootCertificate?: string;
+  rootFingerprint?: string;
 }
 
 const endpoint = apiUrl('/api/agentteams/admin/entry-tls');
@@ -68,7 +70,9 @@ export function EntryCertificate() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!target || busy || (active?.ip && !window.confirm(`为 ${target} 替换当前证书？请在各设备上重新核对地址和证书。`))) return;
+    const reminder = selfSign && active?.rootCertificate
+      ? '已信任本机根证书的设备只需更新连接地址。' : '请在各设备上重新核对地址和证书。';
+    if (!target || busy || (active?.ip && !window.confirm(`为 ${target} 替换当前证书？${reminder}`))) return;
     const form = event.currentTarget;
     const files = new FormData(form);
     setError('');
@@ -108,6 +112,8 @@ export function EntryCertificate() {
   const hostIP = active.ip && literalIP(active.ip);
   const entry = hostIP && 'https://' + (hostIP.includes(':') ? '[' + hostIP + ']' : hostIP)
     + (active.port === '443' ? '' : ':' + active.port);
+  const root = active.generated && window.isSecureContext && active.rootFingerprint;
+  const qrValue = root && /^[0-9A-F]{64}$/.test(root) ? entry + '#at-ca-sha256=' + root : entry || '';
   return <form onSubmit={save} className="space-y-3 rounded-lg border p-4 text-sm">
     <h3 className="font-medium">局域网连接</h3>
     <p className="text-xs leading-relaxed text-muted-foreground">同一局域网内，Web 和 App 可通过部署主机的 IP 连接 AgentTeams。自签或上传的证书须绑定该 IP。</p>
@@ -123,9 +129,18 @@ export function EntryCertificate() {
         </details>
       </div>
       {Date.parse(active.expires) > Date.now() && <figure className="text-center">
-        <QRCodeSVG value={entry} role="img" aria-label={'扫码填入 ' + entry} size={132} marginSize={4} level="M" />
-        <figcaption className="mt-1 text-muted-foreground">App 扫码填入地址</figcaption>
+        <QRCodeSVG value={qrValue} role="img" aria-label={'扫码填入 ' + entry} size={132} marginSize={4} level="M" />
+        <figcaption className="mt-1 text-muted-foreground">{qrValue === entry ? 'App 扫码填入地址' : 'App 扫码核对证书'}</figcaption>
       </figure>}
+    </div>}
+    {active.generated && active.rootCertificate && window.isSecureContext && <div className="space-y-1 text-xs">
+      <a className="font-medium text-primary underline" download="AgentTeams-Root-CA.crt"
+        href={'data:application/x-pem-file;charset=utf-8,' + encodeURIComponent(active.rootCertificate)}>下载根证书</a>
+      <details>
+        <summary className="cursor-pointer">核对根证书指纹</summary>
+        <p className="break-all">SHA-256 {active.rootFingerprint}</p>
+        <p>仅在可信设备上安装。请先与部署主机核对指纹，信任根证书会影响设备上的其他连接。</p>
+      </details>
     </div>}
     {active.ip && <div className="space-y-1 text-xs" aria-live="polite">
       {target && (covered ? <p>当前证书已覆盖 {target}</p> :
@@ -144,7 +159,7 @@ export function EntryCertificate() {
         <label><input type="radio" name="source" checked={generate} onChange={() => setGenerate(true)} /> 本地自签</label>
         <label><input type="radio" name="source" checked={!generate} onChange={() => setGenerate(false)} /> 上传证书</label>
       </div>}
-      {selfSign ? <p className="text-xs text-muted-foreground">自签有效期 3 个月。各设备需信任证书，Android App 仅信任系统根证书。</p> :
+      {selfSign ? <p className="text-xs text-muted-foreground">服务器证书有效期 3 个月。设备首次信任本机根证书后，换 IP 重新签发只需更新地址。</p> :
         <>
           <label className="block">完整证书链（PEM，须包含该 IP）<Input required type="file" name="certificate" /></label>
           <label className="block">未加密的私钥（PEM）<Input required type="file" name="key" /></label>

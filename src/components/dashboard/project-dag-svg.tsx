@@ -2,6 +2,7 @@
 
 import { Bot, CircleCheck, Clock, LoaderCircle, RotateCcw } from 'lucide-react';
 import { useId, useMemo } from 'react';
+import { AccountAvatar } from '@/components/dashboard/account-avatar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { criticalPathOf, layoutProjectDag, type ProjectDag } from '@/lib/project-dag';
 
@@ -159,7 +160,8 @@ export function ProjectDagSvg({
         // ~14 CJK glyphs at 11px fit inside the default 190px node width.
         const maxLabel = statusLabels ? Math.floor((W - 92) / 12) : neutral && n.status === 'completed' ? Math.floor((W - 52) / 12) : W === 190 ? 14 : Math.floor((W - 32) / 12);
         const label = n.title.length > maxLabel ? `${n.title.slice(0, maxLabel)}…` : n.title;
-        const assignee = n.assignee && n.assignee.length > 18 ? `${n.assignee.slice(0, 18)}…` : n.assignee;
+        const owner = n.assignee?.replace(/^@([^:]+):.*$/, '$1');
+        const assignee = owner && owner.length > 16 ? `${owner.slice(0, 16)}…` : owner;
         const details = horizontalDetails?.get(n.id);
         const presentation = details?.status;
         const selected = n.id === selectedNodeId;
@@ -197,10 +199,12 @@ export function ProjectDagSvg({
                       style={{ color: ink, backgroundColor: `color-mix(in srgb, ${accent} 14%, var(--card))` }}>{presentation}</span>}
                   </div>
                   {details?.summary && <p className="truncate pl-5 text-xs leading-3.5 text-muted-foreground">{details.summary}</p>}
-                  <p className="flex min-w-0 items-center gap-2 text-xs leading-3.5 text-muted-foreground">
-                    <Bot className="size-3 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{n.assignee || '待分配'}</span>
-                  </p>
+                  <div className="flex min-w-0 items-center gap-1.5 text-xs leading-3.5 text-muted-foreground">
+                    {owner
+                      ? <AccountAvatar kind="agent" name={owner} className="size-4 shrink-0 rounded-md" />
+                      : <Bot className="size-3 shrink-0" aria-hidden="true" />}
+                    <span className="truncate">{owner || '待分配'}</span>
+                  </div>
                 </div>
               </foreignObject>
               {selected && <circle cx={p.x + W - 18} cy={p.y + 10} r={3.5}
@@ -238,9 +242,14 @@ export function ProjectDagSvg({
             >
               {label}
             </text>
+            {owner && (
+              <foreignObject x={p.x + 18} y={p.y + H - 14} width={16} height={16}>
+                <AccountAvatar kind="agent" name={owner} className="size-4 rounded-md" />
+              </foreignObject>
+            )}
             {(assignee || statusLabels) && (
               <text
-                x={p.x + 18}
+                x={p.x + (owner ? 40 : 18)}
                 y={p.y + H - 2}
                 fontSize={statusLabels ? 9 : currentNodeId ? 12 : 9}
                 fill={currentNodeId ? 'currentColor' : 'rgba(113,113,122,0.9)'}
