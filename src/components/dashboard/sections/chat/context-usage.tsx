@@ -24,7 +24,7 @@ export function usageTone(percent: number) {
 }
 
 function percentage(data?: Usage) {
-  if (!data || data.status === 'unavailable' || data.status === 'unsupported') return null;
+  if (!data || data.status === 'unsupported') return null;
   const { used_tokens: used, window_tokens: limit } = data;
   if (typeof used !== 'number' || !Number.isSafeInteger(used) || used < 0 ||
       typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit <= 0) return null;
@@ -177,11 +177,12 @@ export function ContextUsage({ room, user, token, group, agents }: {
               </Tooltip>}
               {status === 'unsupported' ? <span className="text-muted-foreground">不支持优化</span>
                 : status === 'compacting' ? <span className="flex items-center gap-1"><Loader2 className="size-3 motion-safe:animate-spin" />优化中</span>
+                : status === 'unavailable' && row.value === 0 ? <span className="tabular-nums text-muted-foreground">0 / {row.data?.window_tokens?.toLocaleString('en-US')}</span>
                 : row.data?.read_only ? <span className="text-muted-foreground">只读</span>
                 : status === 'queued' ? <button type="button" disabled={sending} onClick={() => void submit(row, 'cancel')}>取消排队</button>
                 : row.query.isPending ? <Loader2 className="size-4 motion-safe:animate-spin" />
-                : status === 'unavailable' && !row.query.isError ? <span className="text-muted-foreground">暂无用量</span>
-                : !status || row.query.isError ? <button type="button" disabled={row.query.isFetching} onClick={() => void row.query.refetch()}>暂不可用 · 重试</button>
+                : status === 'unavailable' ? <span className="text-muted-foreground">暂无用量</span>
+                : !status ? <button type="button" disabled={row.query.isFetching} onClick={() => void row.query.refetch()}>暂不可用 · 重试</button>
                 : <button type="button" className={iconButton} title={label} aria-label={row.label + ' · ' + label}
                   disabled={sending} onClick={() => { setTarget(row.id); setNotice(''); }}><ContextWand /></button>}
             </div>;
