@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { MatrixEvent } from '@/lib/matrix-api';
 import {
+  expireRoomConfirmations,
   extractConfirmationFromEvent,
   hitlResolutionKind,
   ingestHitlTimelineEvents,
@@ -274,6 +275,18 @@ describe('useHitlInboxStore', () => {
       pendingChatRoomId: null,
       pendingProjectKey: null,
     });
+  });
+
+  it('expires only the deleted room and ignores a replayed approval', () => {
+    const store = useHitlInboxStore.getState();
+    const old = extractConfirmationFromEvent(msg('$a', '@agent:test', 1000, { body: TOOL_GUARD_BODY }), '!gone')!;
+    const live = { ...old, id: '$b', eventId: '$b', roomId: '!live' };
+    store.upsertConfirmation(old);
+    store.upsertConfirmation(live);
+    expireRoomConfirmations(new Set(['!gone']));
+    store.upsertConfirmation(old);
+    expect(useHitlInboxStore.getState().resolutions[old.id]?.status).toBe('expired');
+    expect(Object.values(useHitlInboxStore.getState().confirmations)).toEqual([live]);
   });
 
   it('upserts, lists newest first, and drops by event id', () => {

@@ -471,6 +471,13 @@ export function extractConfirmationFromEvent(
   };
 }
 
+export function expireRoomConfirmations(rooms: ReadonlySet<string>) {
+  const store = useHitlInboxStore.getState();
+  for (const item of Object.values(store.confirmations)) {
+    if (rooms.has(item.roomId)) store.expireConfirmation(item.id);
+  }
+}
+
 export function ingestHitlTimelineEvents(
   roomId: string,
   events: MatrixEvent[],
