@@ -201,7 +201,7 @@ export function ProjectDagSvg({
                   {details?.summary && <p className="truncate pl-5 text-xs leading-3.5 text-muted-foreground">{details.summary}</p>}
                   <div className="flex min-w-0 items-center gap-1.5 text-xs leading-3.5 text-muted-foreground">
                     {owner
-                      ? <AccountAvatar kind="agent" name={owner} className="size-4 shrink-0 rounded-md" fallbackClassName="text-[8px]" />
+                      ? <AccountAvatar kind="agent" name={owner} className="size-4 shrink-0 rounded-md" />
                       : <Bot className="size-3 shrink-0" aria-hidden="true" />}
                     <span className="truncate">{owner || '待分配'}</span>
                   </div>
@@ -244,7 +244,7 @@ export function ProjectDagSvg({
             </text>
             {owner && (
               <foreignObject x={p.x + 18} y={p.y + H - 14} width={16} height={16}>
-                <AccountAvatar kind="agent" name={owner} className="size-4 rounded-md" fallbackClassName="text-[8px]" />
+                <AccountAvatar kind="agent" name={owner} className="size-4 rounded-md" />
               </foreignObject>
             )}
             {(assignee || statusLabels) && (
