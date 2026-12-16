@@ -27,19 +27,14 @@ it('shows cached usage on hover and replaces the hint with the panel on click', 
   const request = vi.fn(async () => reply(21));
   vi.stubGlobal('fetch', request);
   render(view(new QueryClient()));
-  const trigger = await screen.findByRole('button', { name: /上下文用量 21%/ });
+  const trigger = await screen.findByRole('button', { name: /上下文用量.*21%/ });
   expect(trigger).not.toHaveAttribute('title');
   fireEvent.pointerMove(trigger, { pointerType: 'mouse' });
-  expect(await screen.findByRole('tooltip')).toHaveTextContent('上下文用量 21% · 21 / 100 Token');
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('上下文用量 21 / 100 · 21%');
   fireEvent.click(trigger);
   expect(await screen.findByRole('dialog')).toBeVisible();
   expect(screen.queryByRole('tooltip')).toBeNull();
-  const ring = screen.getByRole('img', { name: /21%/ });
-  expect(ring).not.toHaveAttribute('title');
-  fireEvent.pointerMove(ring, { pointerType: 'mouse' });
-  expect(await screen.findByRole('tooltip')).toHaveTextContent('21% · 21 / 100 Token');
-  fireEvent.pointerLeave(ring, { pointerType: 'mouse' });
-  expect(screen.queryByRole('tooltip')).toBeNull();
+  expect(screen.getByText('21 / 100 · 21%')).toBeVisible();
   expect(request).toHaveBeenCalledTimes(1);
 });
 
@@ -53,6 +48,8 @@ it('shows the largest usage without an inline number and targets only the confir
   expect(trigger.querySelector('g[fill]')).toBeTruthy();
   expect(fetch.mock.calls[0][1].headers).toMatchObject({ Authorization: 'Bearer token' });
   fireEvent.click(trigger);
+  expect(screen.getByText('24 / 100 · 24%')).toBeVisible();
+  expect(screen.getByText('84 / 100 · 84%')).toBeVisible();
   fireEvent.click(await screen.findByRole('button', { name: '测试助手 · 优化上下文' }));
   expect(fetch.mock.calls.some(([,init]) => init.method === 'POST')).toBe(false);
   expect(screen.getByText(/摘要可能省略/)).toBeVisible();
@@ -91,11 +88,12 @@ it('keeps unknown windows neutral and does not offer unsupported actions', async
 
 it('shows read-only usage and never offers a mutation', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({
-    status: 'ready', used_tokens: 70, window_tokens: 100, read_only: true,
+    status: 'ready', used_tokens: 21147, window_tokens: 1048576, read_only: true,
   })));
   render(view(new QueryClient()));
-  fireEvent.click(await screen.findByRole('button', { name: /上下文用量.*70%/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /上下文用量.*2%/ }));
   expect(await screen.findByText('只读')).toBeVisible();
+  expect(screen.getByText('21.1K / 1.05M · 2%')).toBeVisible();
   expect(screen.queryByRole('button', { name: /优化上下文/ })).not.toBeInTheDocument();
 });
 
@@ -148,14 +146,14 @@ it('shows no usage for an idle agent and rechecks only the completed turn once',
   render(view(new QueryClient(), [agent, { ...other, turn: '' }]));
   fireEvent.click(await screen.findByRole('button', { name: /上下文用量/ }));
   expect(await screen.findAllByText('暂无用量')).toHaveLength(2);
-  await waitFor(() => expect(screen.getByRole('img', { name: /31%/ })).toBeInTheDocument(), { timeout: 2500 });
+  expect(await screen.findByText('31 / 100 · 31%', {}, { timeout: 2500 })).toBeVisible();
   expect(request).toHaveBeenCalledTimes(3);
 });
 
 it('shows zero against the reported window without offering compaction', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ status: 'unavailable', used_tokens: 0, window_tokens: 258400 })));
   render(view(new QueryClient(), [{ ...agent, turn: '' }]));
-  fireEvent.click(await screen.findByRole('button', { name: /上下文用量 0%/ }));
-  expect(await screen.findByText('0 / 258,400')).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: /上下文用量.*0%/ }));
+  expect(await screen.findByText('0 / 258.4K · 0%')).toBeVisible();
   expect(screen.queryByRole('button', { name: /优化上下文/ })).toBeNull();
 });
