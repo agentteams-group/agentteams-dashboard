@@ -140,3 +140,22 @@ it.each(['compacting', 'failed', 'unavailable', 'queued'])('does not claim cance
   await waitFor(() => expect(screen.getByRole('button', { name: '刷新用量' })).toBeEnabled());
   expect(screen.queryByText('已取消排队')).not.toBeInTheDocument();
 });
+
+it('shows no usage for an idle agent and rechecks only the completed turn once', async () => {
+  const request = vi.fn(async (url: string) =>
+    url.includes('dev') && request.mock.calls.length > 2 ? reply(31) : Response.json({ status: 'unavailable' }));
+  vi.stubGlobal('fetch', request);
+  render(view(new QueryClient(), [agent, { ...other, turn: '' }]));
+  fireEvent.click(await screen.findByRole('button', { name: /上下文用量/ }));
+  expect(await screen.findAllByText('暂无用量')).toHaveLength(2);
+  await waitFor(() => expect(screen.getByRole('img', { name: /31%/ })).toBeInTheDocument(), { timeout: 2500 });
+  expect(request).toHaveBeenCalledTimes(3);
+});
+
+it('shows zero against the reported window without offering compaction', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ status: 'unavailable', used_tokens: 0, window_tokens: 258400 })));
+  render(view(new QueryClient(), [{ ...agent, turn: '' }]));
+  fireEvent.click(await screen.findByRole('button', { name: /上下文用量 0%/ }));
+  expect(await screen.findByText('0 / 258,400')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /优化上下文/ })).toBeNull();
+});
