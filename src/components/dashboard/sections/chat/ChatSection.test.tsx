@@ -472,6 +472,15 @@ describe('separate assistants and my teams with mixed roles', () => {
     expect(localStorage.getItem(`${conversationStorageKey('https://test', sessionMock.userId)}:assistants`)).toBe('!dm-b:test');
   });
 
+  it('returns to the team assistant opened from another section after visiting task details', () => {
+    useHitlInboxStore.getState().setPendingChatRoomId('!dm-b:test');
+    renderWithQueryClient('assistants');
+    expect(screen.getByTestId('chat-panel-stub')).toHaveTextContent('!dm-b:test');
+    cleanup();
+    renderWithQueryClient('assistants');
+    expect(screen.getByTestId('chat-panel-stub')).toHaveTextContent('!dm-b:test');
+  });
+
   it('selects the assistant from mobile navigation and closes it', async () => {
     const closeMenu = vi.fn();
     renderWithQueryClient('assistants', closeMenu);
