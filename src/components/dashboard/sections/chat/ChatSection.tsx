@@ -318,7 +318,7 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
       const target = availableRooms.find(room => room.id === pendingChatRoomId);
       if (target && canOpenConversation(target)) {
         useHitlInboxStore.getState().takePendingChatRoomId();
-        handleSelectRoom(pendingChatRoomId, false);
+        handleSelectRoom(pendingChatRoomId, view !== 'all' && (target.type === 'team' || !!target.agentRole));
       }
       return;
     }
