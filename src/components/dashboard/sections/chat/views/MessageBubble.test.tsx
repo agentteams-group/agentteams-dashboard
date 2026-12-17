@@ -1336,6 +1336,19 @@ it.each([
   expect(screen.queryByText(/secure_input/)).toBeNull();
 });
 
+it('checks the final Matrix answer rather than the leading progress event', () => {
+  const content = '部署完成。\n\n[secure_input:' + 'c'.repeat(32) + ']';
+  const message = { id: '$run', sender: '@manager:test', senderShort: 'manager', isMe: false,
+    type: 'm.text', content, timestamp: 103, turnState: 'finalized' as const, hasAnswerPreview: true,
+    rawContent: { 'org.agentteams.progress_only': true }, answerRawContent: { msgtype: 'm.text', body: content },
+    precomputedBlocks: [{ type: 'text' as const, text: content }] };
+  renderWithProvider(<SecureInputSender.Provider value={message.sender}>
+    <MessageBubble message={message} showSender isContinuation={false} onSendConfirmation={vi.fn()} />
+  </SecureInputSender.Provider>);
+  expect(screen.getByText('请先登录会话。')).toBeInTheDocument();
+  expect(screen.queryByText(/secure_input/)).toBeNull();
+});
+
 it('keeps an inline secure input example as text', () => {
   const content = 'Example: [secure_input:' + 'b'.repeat(32) + ']';
   const message = { id: '$example', sender: '@manager:test', senderShort: 'manager', isMe: false,

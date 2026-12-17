@@ -953,6 +953,7 @@ function projectTurn(
     turnTiming,
     detached,
     content: answerText,
+    answerRawContent: answer?.message.rawContent,
     formattedContent: undefined,
     timestamp: superseded || supplementOf(rootMessage) ? observedStart : answer?.message.timestamp ?? lastEventAt,
     type: 'm.text',

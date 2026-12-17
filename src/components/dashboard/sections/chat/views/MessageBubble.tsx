@@ -383,6 +383,7 @@ export function MessageBubble({
 
   const directAssistantId = useContext(DirectAssistantContext);
   const secureSender = useContext(SecureInputSender);
+  const answerContent = message.answerRawContent ?? message.rawContent;
   const isDirectAssistant = !message.isMe && message.sender === directAssistantId;
   const showAvatar = !isContinuation && showSender;
 
@@ -700,9 +701,9 @@ export function MessageBubble({
                 if (block.type === 'text' && secureSender && message.sender === secureSender &&
                     !message.isMe && !liveTurn && !block.isStreaming && !block.isIntermediate && onSendConfirmation &&
                     message.turnState !== 'stopped' && !message.mediaUrl && message.type === 'm.text' &&
-                    !message.rawContent?.['org.agentteams.answer_preview'] && !message.rawContent?.['org.agentteams.progress_only'] &&
-                    !message.rawContent?.['org.agentteams.approval'] && !message.formattedContent?.trimStart().startsWith('<mx-reply>') &&
-                    (message.rawContent?.['m.relates_to'] as { rel_type?: string } | undefined)?.rel_type !== 'm.thread') {
+                    !answerContent?.['org.agentteams.answer_preview'] && !answerContent?.['org.agentteams.progress_only'] &&
+                    !answerContent?.['org.agentteams.approval'] && !message.formattedContent?.trimStart().startsWith('<mx-reply>') &&
+                    !message.isThreadReply && (answerContent?.['m.relates_to'] as { rel_type?: string } | undefined)?.rel_type !== 'm.thread') {
                   const card = secureInputMessage(block.text ?? '');
                   if (card) return <div key={card.id} className="max-w-full space-y-2">
                     {card.before && <MarkdownMessage content={card.before} memberMap={memberMap} />}
