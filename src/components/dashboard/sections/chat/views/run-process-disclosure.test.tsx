@@ -20,8 +20,30 @@ describe('live process preview', () => {
         subagent_action: 'spawn_agent', subagent_target: '检查测试' },
     ] }) ?? [];
     render(<RunProcessDisclosure blocks={blocks} active />);
-    expect(screen.getByText('创建子智能体 · Laplace · 扫描目录')).toBeVisible();
-    expect(screen.getByText('创建子智能体 · 检查测试')).toBeVisible();
+    expect(screen.getByText('Laplace')).toBeVisible();
+    expect(screen.getByText('扫描目录')).toBeVisible();
+    expect(screen.getByText('检查测试')).toBeVisible();
+    expect(screen.getByText('创建中')).toBeVisible();
+  });
+
+  it('links a shared wait to both named children and keeps distinct statuses and avatars', () => {
+    const a = { id: 'child-1', name: 'Hubble', task: '核对湖畔厅', status: 'running' };
+    const b = { id: 'child-2', name: 'Bacon', task: '核对云杉厅', status: 'running' };
+    const blocks = parseAgentRunBlocks({ version: '1', run_id: 'venue', blocks: [
+      ...[a, b].map(child => ({ type: 'tool_call', tool_name: 'spawn_agent', status: 'succeeded', subagents: [child] })),
+      { type: 'tool_call', tool_name: 'wait_agent', status: 'succeeded', subagents: [{ ...a, status: 'completed' }, b] },
+    ] }) ?? [];
+    render(<RunProcessDisclosure blocks={blocks} active />);
+    const first = screen.getByText('Hubble').closest('details')!;
+    const second = screen.getByText('Bacon').closest('details')!;
+    expect(first).toHaveTextContent('已完成');
+    expect(second).toHaveTextContent('工作中');
+    expect(first.querySelector('img')?.src).not.toEqual(second.querySelector('img')?.src);
+    expect(first.querySelector('img')).toHaveAttribute('width', '20');
+    expect(first.querySelector('img')).toHaveAttribute('height', '20');
+    fireEvent.click(first.querySelector('summary')!);
+    expect(first).toHaveTextContent('等待子智能体');
+    expect(second.open).toBe(false);
   });
 
   it('shows individual step durations without using the turn offset as a duration', () => {
