@@ -152,7 +152,7 @@ export function EntryCertificate() {
           <label htmlFor="lan-entry-ip">本机局域网 IP</label>
           <span className="text-xs text-muted-foreground">HTTPS 端口 {active.port}</span>
         </div>
-        <Input id="lan-entry-ip" required placeholder="192.168.1.20" value={ip} onChange={event => setIP(event.target.value)} />
+        <Input id="lan-entry-ip" required placeholder="请输入部署主机的局域网 IP" value={ip} onChange={event => setIP(event.target.value)} />
       </div>
       {ip && !target && <p role="alert">请填写单个 IP 地址，不含端口或网段。</p>}
       {!uploadOnly && <div className="flex gap-4">
@@ -166,7 +166,11 @@ export function EntryCertificate() {
         </>}
       <Button type="submit" disabled={!target}>{busy ? '正在保存…' : selfSign
         ? (active.generated ? '重新自签并启用' : '生成并启用证书') : '上传并启用证书'}</Button>
-    </fieldset> : <p>请从部署主机的回环地址或可信 HTTPS 入口管理证书。</p>}
+    </fieldset> : <p className="break-all">
+      此 HTTP 页面只读。请在部署主机上打开 http://127.0.0.1{window.location.port && ':' + window.location.port}{apiUrl('/')}，
+      或使用可信 HTTPS 入口，进入「设置 → 连接」，填写部署主机的局域网 IP，
+      {active.generated ? '点击「重新自签并启用」。' : '在此管理证书。'}
+    </p>}
     {error && <p role="alert" className="text-destructive">{error}</p>}
     <NetworkGuide />
   </form>;
