@@ -67,7 +67,7 @@ npx vitest run --config vitest.integration.config.ts
 | 模块 | 位置 | 说明 |
 |---|---|---|
 | 工作区外壳与导航 | `src/components/dashboard/agent-teams-dashboard.tsx`、`workspace-navigation.tsx`、`nav-items.ts` | section 注册、菜单、创建动作、通知计数 |
-| 设置弹窗 | `src/components/dashboard/settings/` | 管理、连接、聊天、后端、外观、插件、更新；管理页提供自动化与诊断/插件入口，客户端页仅无状态部署出现 |
+| 设置弹窗 | `src/components/dashboard/settings/` | 连接（默认）、聊天、后端、外观、插件、更新、实验性；实验性页提供自动化与内置诊断/插件入口，客户端页仅无状态部署出现；语音偏好与管理员语音服务配置在聊天页 |
 | 任务看板 / 产物 / 编码执行 / 循环 | `src/components/dashboard/sections/{tasks,artifacts,coding-runs,loops}-section.tsx` | 项目干预、产物树、只读执行记录、循环定义 |
 | 聊天与运行时渲染 | `src/components/dashboard/sections/chat/`、`src/lib/a2ui/` | Matrix 事件归一化、A2UI/运行时块渲染、HITL 卡片 |
 | 资产中心 | `sections/{models,mcps,skills,knowledge,files}-section.tsx` | 模型别名与可用性、MCP 治理、技能中心、知识库、文件区 |

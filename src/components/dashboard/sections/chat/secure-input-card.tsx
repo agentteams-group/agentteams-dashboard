@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useState } from 'react';
+import { createContext, useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LockKeyhole } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,8 @@ export function secureInputId(text: string) {
 }
 
 type Card = {
-  id: string; recipient: string; name: string; target?: string; endpoint: string; publicKey?: string;
+  id: string; recipient: string; name: string; target?: string; endpoint: string; publicKey?: string; provider?: string;
+  credentialType?: 'bearer' | 'api-key' | 'basic';
   display?: {
     title?: string; description?: string; label?: string; placeholder?: string; submitLabel?: string;
   };
@@ -26,6 +27,13 @@ const results = {
   saved: '已保存，待验证', cancelled: '已取消', processing: '正在保存…',
   failed: '未完成，请检查处理结果', conflict: '同名资源已存在，未覆盖',
 };
+
+const defaultPurpose = new Map([
+  ['github', '用于授权 GitHub 连接。'],
+  ['openai', '用于配置模型连接。'],
+  ['bailian', '用于配置模型连接。'],
+  ['mcp', '用于更新此 MCP 连接的后端认证。'],
+]);
 
 function base64(bytes: ArrayBuffer | Uint8Array) {
   return btoa(String.fromCharCode(...new Uint8Array(bytes)));
@@ -47,6 +55,7 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
   const token = useMatrixStore(state => state.accessToken);
   const user = useMatrixStore(state => state.userId);
   const client = useQueryClient();
+  const privacyNoteId = useId();
   const queryKey = ['secure-input', user, id];
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -77,8 +86,10 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
       const body = action === 'submit' ? JSON.stringify(await seal(id, data.publicKey, secret)) : '{}';
       const result = await request('/' + action, body);
       client.setQueryData(queryKey, result);
+      const conflict = result.provider === 'mcp' ? '连接已变化，请重新发起。' : '同名连接已存在。';
       const receipt = '安全输入 · ' + result.name + ' · ' +
-        (result.status === 'saved' ? '已保存，请验证连接。' : result.status === 'cancelled' ? '已取消。' : '未完成，请检查配置。');
+        (result.status === 'saved' ? '已保存，请验证连接。' : result.status === 'cancelled' ? '已取消。' :
+          result.status === 'conflict' ? conflict + '凭证未保存。' : '未完成，请检查配置。');
       if (await Promise.resolve(onReply(receipt)).catch(() => false) !== true) {
         setNotice('未能通知平台助手，请在会话中告知处理结果。');
       }
@@ -96,36 +107,44 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
   if (!data) return <span role="status">正在读取安全申请…</span>;
   const display = data.display;
   const label = display?.label || '凭证';
+  const isMCPUpdate = data.provider === 'mcp';
+  const isPassword = isMCPUpdate && data.credentialType === 'basic';
+  const purpose = display?.description?.trim() || defaultPurpose.get(data.provider ?? '') || '用于授权此连接。';
   return <section className="w-fit max-w-full rounded-xl border bg-background px-3 py-2 text-sm wrap-anywhere">
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
       <span className="flex min-w-0 items-center gap-1.5">
         <LockKeyhole className="size-4 shrink-0" aria-hidden />
         <bdi>{display?.title || '安全输入'}</bdi>
       </span>
-      {data.status !== 'pending' && <span role="status" className="text-xs text-muted-foreground">{results[data.status]}</span>}
+      {data.status !== 'pending' && <span role="status" className="text-xs text-muted-foreground">
+        {isMCPUpdate && data.status === 'conflict' ? '连接已变化，请重新发起。' : results[data.status]}
+      </span>}
     </div>
     {data.status === 'pending' && <form className="mt-2 w-80 max-w-full space-y-2"
       onSubmit={event => {
         event.preventDefault();
         const form = event.currentTarget;
-        const secret = String(new FormData(form).get('credential') ?? '').trim();
+        const value = String(new FormData(form).get('credential') ?? '');
+        const secret = isPassword ? value : value.trim();
         form.reset();
         if (secret) void finish('submit', secret);
       }}>
-      {display?.description && <p className="text-xs"><bdi>{display.description}</bdi></p>}
+      <p><bdi>{purpose}</bdi></p>
       <div className="text-xs text-muted-foreground">
         <div>目标 · <bdi>{data.target || data.name}</bdi></div>
         <div dir="ltr" className="break-all">{data.endpoint}</div>
       </div>
       {globalThis.crypto?.subtle && data.publicKey ?
-        <label className="flex flex-col gap-1 text-xs">
-          <bdi>{label}</bdi>
-          <Input type="password" name="credential" placeholder={display?.placeholder || '请输入凭证'} autoComplete="off"
-            required maxLength={4096} disabled={busy} className="h-8" />
-        </label> :
+        <>
+          <label className="flex flex-col gap-1 text-xs">
+            <bdi>{label}</bdi>
+            <Input type="password" name="credential" placeholder={display?.placeholder || '请输入凭证'} autoComplete="off"
+              aria-describedby={privacyNoteId} required maxLength={4096} disabled={busy} className="h-8" />
+          </label>
+          <p id={privacyNoteId} className="text-xs text-muted-foreground">凭证加密提交，不会发到聊天，也不会作为模型输入。</p>
+        </> :
         <p role="alert">请使用 HTTPS 或本机地址打开。</p>}
       <div className="flex items-center justify-end gap-2">
-        <span className="mr-auto min-w-0 text-xs text-muted-foreground">加密提交，不写入会话</span>
         <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void finish('cancel')}>取消</Button>
         <Button size="sm" type="submit" disabled={busy || !globalThis.crypto?.subtle || !data.publicKey}
           className="h-auto max-w-[45%] whitespace-normal py-1.5 sm:min-h-8">

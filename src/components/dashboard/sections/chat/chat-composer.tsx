@@ -622,7 +622,7 @@ export function ChatComposer({
           rows={1}
           style={{ height: 'auto', overflow: 'hidden' }}
         />
-        <div className="flex flex-wrap items-center gap-1 px-2 pb-2 pt-0.5">
+        <div className="flex flex-wrap items-center gap-y-1 px-2 pb-2 pt-0.5">
           <Button
             variant="ghost"
             size="sm"
@@ -652,7 +652,7 @@ export function ChatComposer({
           )}
 
           {contextUsage}
-          <p className="ml-2 hidden min-w-0 truncate text-xs text-muted-foreground sm:block" title="↑ 编辑上一条 · @ 提及 · : 表情 · / 命令">
+          <p className="ml-1 hidden min-w-0 truncate text-xs text-muted-foreground sm:block" title="↑ 编辑上一条 · @ 提及 · : 表情 · / 命令">
             Enter {editSession ? '保存' : enterQueues ? '排队' : '发送'} · Shift+Enter 换行
           </p>
 

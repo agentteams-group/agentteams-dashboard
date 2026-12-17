@@ -189,12 +189,13 @@ Higress Console API 固定使用 `v1` 路径。`fallbackConfig` 接受 JSON 对�
 | `thinking` | `content: string`；`isStreaming?` | 思考片段（折叠卡片） |
 | `tool_call` | `payload.tool_name: string`、`payload.arguments: object`、`payload.status: 'pending'\|'running'\|'succeeded'\|'failed'`；可选 `result`、`tool_call_id`（跨修订/重放去重的稳定 id）、`started_at`/`finished_at`（epoch ms） | 工具调用卡 |
 | `confirmation` | `payload.tool_name: string`、`payload.confirmation_id: string`（必填）；可选 `question/questions`、`options`、`multi_select`、`requested_of`、`reply_format`、`status`、`parameters`、`external_files`、`expires_at` | Ask User 卡片与回执；兼容历史 Tool Guard 卡片 |
-| `error` | `payload.kind: 'cancelled'\|'failed'\|'quiet'`、`payload.title: string` | run 收尾哨兵（kind 之外的值被拒 → 回退文本启发式） |
+| `end` | `payload.kind` 为 `completed`、`quiet`、`cancelled` 或 `failed`，`payload.title: string` | 执行结束。发送时将 `kind` 和 `title` 放在块顶层 |
+| `error` | 旧版 `quiet`、`cancelled`、`failed` | 兼容历史消息，包括 Codex 的 `payload.kind` 和 `message` |
 
 **版本协商与回退语义**：
 
 1. `resolveProtocolVersion`：`"1"` → v1；缺省/`null`/`"0"` → legacy；其余 → 未知（解析器整体返回 `undefined`）。
-2. v1 归一化（`normalizeToolCallPayload` 等）：缺省可选字段补安全默认（如 `status` 缺省 `running`），未知字段剥除保证可序列化；`confirmation` 缺 `confirmation_id`、`error` 的 `kind` 非法 → 该块被拒，调用方回退 legacy 文本启发式（审批卡仍可见）。
+2. v1 归一化（`normalizeToolCallPayload` 等）：缺省可选字段补安全默认（如 `status` 缺省 `running`），未知字段剥除保证可序列化；`confirmation` 缺 `confirmation_id`、`end` 或旧版 `error` 的 `kind` 非法 → 该块被拒，调用方回退 legacy 文本启发式（审批卡仍可见）。
 3. 未知块类型静默跳过；未知**信封版本**整体回退——前向兼容承诺：新版本字段对旧 Dashboard 表现为纯文本启发式渲染，不炸、不丢。
 4. 回退链路有测试钉住：`parser-agent-run.test.ts`（解析层返回 `undefined`）+ `normalize.test.ts`「falls back to the body-text heuristics when the protocol version is unknown」（normalize 链路落到 legacy 块）。
 

@@ -16,7 +16,7 @@
 
 聊天区块位于 `src/components/dashboard/sections/chat/`。`ChatRoom` 组合房间侧栏、成员面板、`MessageList`、`ThreadPanel` 与输入框；`MessageBubble` 通过 `parseA2uiContent` 分发 A2UI、AgentScope runtime repr、`agentteams.workflow`、确认、思考、工具调用和 Markdown 块。`src/lib/a2ui/agent-repr.ts` 将 runtime `Message` repr 中的 reasoning、function call 和 function call output 映射为可折叠思考与工具调用卡片。`formatMatrixEvents` 合并 `m.replace` 修订，并将 `m.thread` 回复从主时间线收纳到由 `ThreadPanel` 按 relations API 加载的线程中。`org.agentteams.run` 是 runtime adapter 的可选兼容载荷（v1 字段见 [接口文档](../INTERFACES.md#运行时块协议orgagentteamsrun-v1)，审批与回执见 [运行时审批](../runtime-approval.md)）。
 
-设置对话框（`settings-dialog.tsx`）默认页签为管理、连接、聊天、后端、外观、插件、更新；**客户端仅在无状态部署时出现**，不再有 Beta 页签。管理页提供「打开观测与治理」、自动化和未归入侧栏的插件入口，首页已是一级项。聊天页承载输入与语音偏好，后端页承载服务地址和语音服务配置，外观页管理主题，更新页负责版本检查与热更新。可观测配置在 Tracing 页面通过 Controller Secret 管理，不应误写为所有配置都在后端页。
+设置对话框（`settings-dialog.tsx`）页签为连接、聊天、后端、外观、插件、更新、实验性，默认打开连接；**客户端仅在无状态部署时出现**，不再有管理或 Beta 页签。实验性页（`settings/experimental-tab.tsx`）提供自动化和内置插件入口（如问天诊断），排除已归入「观测与治理」的监控插件；URL 插件入口保留在侧栏，首页已是一级项。聊天页承载输入与语音偏好及管理员百炼语音服务配置，后端页承载服务地址配置，外观页管理主题，更新页负责版本检查与热更新。可观测配置在 Tracing 页面通过 Controller Secret 管理，不应误写为所有配置都在后端页。
 
 ## 状态和数据流
 
@@ -31,7 +31,7 @@ mutation 成功 -> 缓存失效或乐观更新 -> Toast / 通知 / 审计
 
 ## 内置插件
 
-`src/plugins/` 下的插件与普通业务代码共享渲染层，但通过插件运行时注册：运行时监控面板（`monitor-panel`）贡献「观测与治理」中的运行时监控区块，问天诊断（`wen-tian`）贡献设置 → 管理中的诊断页。问天页面顶部为集群健康概览，核心是「AI 日志分析诊断」卡片——症状描述、日志收集参数（时间范围/容器过滤/房间过滤/PII 脱敏）、诊断模型选择，点击后经 `POST /api/agentteams/wen-tian/logs`（SSE）实时采集容器日志、Agent 会话与 Matrix 消息并流式输出结构化诊断报告；「仅收集日志 ZIP」复用 `POST /api/agentteams/debug-log/` 离线打包下载（详见 [debug-log-collection.md](../debug-log-collection.md)）。
+`src/plugins/` 下的插件与普通业务代码共享渲染层，但通过插件运行时注册：运行时监控面板（`monitor-panel`）贡献「观测与治理」中的运行时监控区块，问天诊断（`wen-tian`）贡献设置 → 实验性中的诊断页。问天页面顶部为集群健康概览，核心是「AI 日志分析诊断」卡片——症状描述、日志收集参数（时间范围/容器过滤/房间过滤/PII 脱敏）、诊断模型选择，点击后经 `POST /api/agentteams/wen-tian/logs`（SSE）实时采集容器日志、Agent 会话与 Matrix 消息并流式输出结构化诊断报告；「仅收集日志 ZIP」复用 `POST /api/agentteams/debug-log/` 离线打包下载（详见 [debug-log-collection.md](../debug-log-collection.md)）。
 
 ## 测试
 

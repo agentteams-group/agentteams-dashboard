@@ -56,11 +56,11 @@ Entries marked L1/L2 are level-gated in the UI (L1 = admin); the Controller enfo
 | **成员与团队** | 团队总览, Agent, 用户 (L1), 团队 | Agent (Worker) lifecycle and detail panels (wake/sleep/ensure-ready/delete, runtime config, coding CLI, skills, telemetry, environment editor and gateway verification), teams (card / topology views, members, team assistant, team files, Leader prompt-delegation switch) and humans (L1) |
 | **观测与治理** | 监控面板 (plugin), Tracing, 操作审计 (L2+) | Runtime monitor plugin, Tracing (Langfuse or Alibaba Cloud AgentLoop query backend) and operation audit (searchable, filterable, paginated event list with detail panel) |
 
-Settings dialog tabs: **管理** (jump to observability & governance, automation, plugin entries) · **连接** · **聊天** (chat input + voice input preferences) · **客户端** (stateless mode only) · **后端** · **外观** (theme editor) · **插件** · **更新** (self-update).
+Settings dialog tabs: **连接** (default) · **聊天** (chat input, voice input preferences and administrator DashScope ASR configuration) · **客户端** (stateless mode only) · **后端** · **外观** (theme editor) · **插件** · **更新** (self-update) · **实验性** (automation and bundled plugin entries, including WenTian diagnostics).
 
 The header adds the **AgentCore 商业版** entry and, for administrators, **修改管理员密码**.
 
-Two plugins ship bundled and run through the same manifest/activation flow as URL plugins: **监控面板** (cluster runtime monitoring) and **问天诊断** (WenTian — sidebar entry, standalone diagnostics page with health snapshot and AI log analysis, overview widget, log-collection settings and offline ZIP export).
+Two plugins ship bundled and run through the same manifest/activation flow as URL plugins: **监控面板** (cluster runtime monitoring) and **问天诊断** (WenTian — Settings → 实验性 entry, standalone diagnostics page with health snapshot and AI log analysis, overview widget, log-collection settings and offline ZIP export).
 
 Other capabilities:
 
@@ -396,7 +396,7 @@ The browser never talks to the AgentTeams Controller or the Matrix Homeserver di
 │   ├── components/
 │   │   ├── dashboard/        # Shell, navigation and business components
 │   │   │   ├── sections/     # Feature sections (chat, tasks, artifacts, loops, files, knowledge, …)
-│   │   │   └── settings/     # Settings dialog tabs (backend, theme, plugins, update, speech, management)
+│   │   │   └── settings/     # Settings tabs (connection, chat, client, backend, appearance, plugins, update, experimental)
 │   │   ├── plugins/          # Plugin host components
 │   │   ├── ui/               # shadcn/ui primitives
 │   │   ├── auth/             # Login components

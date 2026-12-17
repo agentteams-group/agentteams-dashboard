@@ -19,6 +19,7 @@ it('uses neutral nodes and edges, marks only completed tasks with a green check,
   expect([...graph.querySelectorAll('path:not([data-completed])')].every(path => !['orange', '#f59e0b', '#22d3ee'].includes(path.getAttribute('stroke') ?? ''))).toBe(true);
   expect(screen.getByRole('button', { name: '任务0 · worker0' })).toHaveAttribute('data-current', 'true');
   expect(screen.getByRole('button', { name: '任务1 · worker1' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: '任务1 · worker1' }).querySelector('foreignObject [title="worker1"]')).toBeInTheDocument();
   expect(graph.querySelectorAll('rect[stroke-dasharray]')).toHaveLength(0);
   const root = screen.getByRole('button', { name: '任务0 · worker0' }).querySelector('rect')!;
   const left = screen.getByRole('button', { name: '任务1 · worker1' }).querySelector('rect')!;
@@ -42,7 +43,7 @@ it('uses white cards with a left status accent and animates only the running nod
     ['pending', '待返工', '#EE7D89'],
   ] as const;
   const tasks = nodes.map<BoardTask>(([status], index) => ({
-    runId: String(index), title: `任务${index}`, status, dependsOn: [], assignedTo: 'worker', createdAt: 0,
+    runId: String(index), title: `任务${index}`, status, dependsOn: [], assignedTo: index === 8 ? '' : '@worker:matrix.test', createdAt: 0,
     roomId: '', outcome: null, source: 'api',
   }));
   const horizontalDetails = new Map(nodes.map(([, status], index) => [String(index), { status, summary: '', description: '' }]));
@@ -64,6 +65,7 @@ it('uses white cards with a left status accent and animates only the running nod
     const icon = card.querySelector('foreignObject svg');
     expect(icon).toBeInTheDocument();
     expect(icon?.classList.contains('motion-safe:animate-spin')).toBe(status === 'in_progress');
+    expect(Boolean(card.querySelector('foreignObject [title="worker"]'))).toBe(index !== 8);
   });
   expect(cards[1]).toHaveAttribute('aria-pressed', 'true');
 });

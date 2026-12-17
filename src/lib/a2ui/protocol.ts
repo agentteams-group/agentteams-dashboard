@@ -27,8 +27,8 @@ export type RuntimeProtocolVersion = typeof RUNTIME_BLOCK_PROTOCOL_VERSION | typ
 /** Status of a single tool invocation, matching the existing Chat card states. */
 export type RuntimeToolCallStatus = 'pending' | 'running' | 'succeeded' | 'failed';
 
-/** Mirror of parser.RunEndingPayload, kept here so the protocol file is the source of truth. */
-export type RuntimeRunEndingKind = 'cancelled' | 'failed' | 'quiet';
+/** Structured v1 run endings. Legacy text notices omit completed. */
+export type RuntimeRunEndingKind = 'completed' | 'cancelled' | 'failed' | 'quiet';
 
 export interface RuntimeTextBlock {
   type: 'text';
@@ -54,6 +54,8 @@ export interface RuntimeToolCallBlock {
     started_at?: number;
     finished_at?: number;
     timing_estimated?: boolean;
+    subagent_action?: string;
+    subagent_target?: string;
   };
 }
 
@@ -110,8 +112,8 @@ export interface RuntimeConfirmationBlock {
   };
 }
 
-export interface RuntimeErrorBlock {
-  type: 'error';
+export interface RuntimeRunEndingBlock {
+  type: 'end' | 'error';
   payload: { kind: RuntimeRunEndingKind; title: string };
 }
 
@@ -156,7 +158,7 @@ export type RuntimeBlock =
   | RuntimeToolCallBlock
   | RuntimeConfirmationBlock
   | RuntimeReviewReportBlock
-  | RuntimeErrorBlock;
+  | RuntimeRunEndingBlock;
 
 export interface RuntimeBlockEnvelope {
   version: RuntimeProtocolVersion;
@@ -209,6 +211,8 @@ export function normalizeToolCallPayload(raw: unknown): RuntimeToolCallBlock | u
   if (typeof source.started_at === 'number') payload.started_at = source.started_at;
   if (typeof source.finished_at === 'number') payload.finished_at = source.finished_at;
   if (source.timing_estimated === true) payload.timing_estimated = true;
+  if (typeof source.subagent_action === 'string') payload.subagent_action = source.subagent_action;
+  if (typeof source.subagent_target === 'string') payload.subagent_target = source.subagent_target;
   if ('result' in source) payload.result = source.result;
   return { type: 'tool_call', payload };
 }
@@ -324,21 +328,20 @@ export function normalizeConfirmationPayload(raw: unknown): RuntimeConfirmationB
   return { type: 'confirmation', payload };
 }
 
-/**
- * Normalise a v1 error block. The runtime run-ending sentinels stay narrow
- * (cancelled / failed / quiet) — anything else is rejected so the caller can
- * fall through to the existing parseRunEnding text heuristic.
- */
-export function normalizeErrorPayload(raw: unknown): RuntimeErrorBlock | undefined {
+// Legacy v1 producers used error for all three original endings.
+export function normalizeRunEndingPayload(raw: unknown): RuntimeRunEndingBlock | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const source = raw as Record<string, unknown>;
   // Codex sent kind inside payload and used message for the display title.
-  const nested = source.payload as { kind?: unknown } | undefined;
+  const type = source.type;
+  if (type !== 'end' && type !== 'error') return undefined;
+  const nested = source.payload as { kind?: unknown; title?: unknown } | undefined;
   const kind = source.kind ?? nested?.kind;
-  const title = source.title ?? source.message;
-  if (kind !== 'cancelled' && kind !== 'failed' && kind !== 'quiet') return undefined;
+  const title = source.title ?? source.message ?? nested?.title;
+  if (kind !== 'cancelled' && kind !== 'failed' && kind !== 'quiet'
+    && !(type === 'end' && kind === 'completed')) return undefined;
   if (typeof title !== 'string') return undefined;
-  return { type: 'error', payload: { kind, title } };
+  return { type, payload: { kind, title } };
 }
 
 const REVIEW_VERDICTS: ReadonlySet<string> = new Set(['pass', 'revision_needed', 'blocked']);

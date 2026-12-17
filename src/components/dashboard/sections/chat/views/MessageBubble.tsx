@@ -715,6 +715,7 @@ export function MessageBubble({
                     <div key={idx} className="w-full">
                       <RunProcessDisclosure
                         blocks={processRun}
+                        completed={message.runCompleted}
                         isStreaming={!!message.isStreaming}
                         active={livePreview ? processRun === latestPreviewRun : historical ? false : message.turnState
                           ? (message.turnState === 'pending' || message.turnState === 'running') && idx + processRun.length === parsedBlocks.length
@@ -800,7 +801,8 @@ export function MessageBubble({
                     </div>
                   );
                 }
-                if (block.type === 'error' && block.payload) {
+                if ((block.type === 'end' || block.type === 'error') && block.payload) {
+                  if (block.type === 'end' && (block.payload.kind === 'completed' || block.payload.kind === 'quiet')) return null;
                   return (
                     <div key={idx} className="w-full">
                       <RunEndingNote payload={block.payload as unknown as RunEndingPayload} />

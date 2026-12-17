@@ -101,7 +101,7 @@ function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail,
         <Button
           variant="ghost"
           size="sm"
-          className={`min-w-0 flex-1 justify-between hover:bg-muted/50 ${embedded ? 'h-8 px-1 py-0' : 'h-auto px-3 py-2'}`}
+          className={`min-w-0 flex-1 justify-between hover:bg-muted/50 ${embedded ? 'h-8 px-1 py-0 has-[>svg]:px-1' : 'h-auto px-3 py-2'}`}
           onClick={() => setUserOpen((previous) => !(previous ?? open))}
           aria-expanded={open}
         >
@@ -248,6 +248,20 @@ export function TaskToolCall(props: ToolRendererProps) {
 
 export function FallbackToolCall(props: ToolRendererProps) {
   const name = props.payload.tool_name;
+  const args = parseArguments(props.payload);
+  const subagentLabels = new Map([
+    ['spawn_agent', '创建子智能体'], ['send_input', '向子智能体发送消息'],
+    ['resume_agent', '恢复子智能体'], ['wait_agent', '等待子智能体'],
+    ['close_agent', '关闭子智能体'], ['subagent', '子智能体操作'],
+  ]);
+  const subagent = (typeof props.payload.subagent_action === 'string' ? subagentLabels.get(props.payload.subagent_action) : undefined)
+    ?? subagentLabels.get(name ?? '');
+  if (subagent) {
+    const value = props.payload.subagent_target ?? args.target;
+    const target = typeof value === 'string' ? value.split('\n', 1)[0].trim().slice(0, 512) : '';
+    return <ToolCallCard {...props} icon={Wrench} showEmbeddedIcon title={target ? `${subagent} · ${target}` : subagent}
+      accent="border-l-blue-500" />;
+  }
   const isNamespacedTool = name?.includes('.') || name?.toLowerCase().startsWith('mcp__');
   return <ToolCallCard {...props} icon={Wrench} showEmbeddedIcon={isNamespacedTool} title={name || '工具调用'} accent="border-l-blue-500" />;
 }

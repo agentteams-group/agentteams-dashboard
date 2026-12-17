@@ -31,9 +31,15 @@ function percentage(data?: Usage) {
   return used * 100 / limit;
 }
 
+function compactTokens(tokens: number) {
+  if (tokens >= 1_000_000) return (tokens / 1_000_000).toLocaleString('en-US', { maximumFractionDigits: 2 }) + 'M';
+  if (tokens >= 1_000) return (tokens / 1_000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'K';
+  return String(tokens);
+}
+
 function Ring({ value, group, small, active }: { value: number | null; group?: boolean; small?: boolean; active?: boolean }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={small ? 'size-3.5' : 'size-[23px]'} fill="none"
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={small ? 'size-3.5' : 'size-4'} fill="none"
       strokeWidth={small ? 3 : 2.25} style={{ color: value == null ? undefined : colors[usageTone(value)] }}>
       <circle cx="12" cy="12" r="10.45" className="stroke-border" />
       {(active || !!value) && <g className={active ? 'origin-center motion-safe:animate-spin' : undefined}>
@@ -88,16 +94,18 @@ export function ContextUsage({ room, user, token, group, agents }: {
     const query = queries[i];
     const data = query.isError ? undefined : query.data;
     const value = percentage(data);
-    const hint = value === null ? '暂不可用' : Math.floor(value) + '% · ' +
-      data?.used_tokens?.toLocaleString() + ' / ' + data?.window_tokens?.toLocaleString() + ' Token';
-    return { ...a, data, query, key: keys[i], value, hint };
+    const percent = value === null ? '' : value > 0 && value < 0.1 ? '<0.1%' :
+      value.toLocaleString('en-US', { maximumFractionDigits: 1 }) + '%';
+    const summary = value !== null && data?.used_tokens !== undefined && data.window_tokens !== undefined ?
+      compactTokens(data.used_tokens) + ' / ' + compactTokens(data.window_tokens) + ' · ' + percent : null;
+    return { ...a, data, query, key: keys[i], value, summary };
   }).sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
   const top = rows[0];
   if (!top) return null;
   const active = rows.some(row => row.data?.status === 'compacting');
   const queued = rows.some(row => row.data?.status === 'queued');
   const tip = active ? '正在优化上下文' : queued ? '优化已排队' :
-    (group ? top.label + ' · ' : '') + '上下文用量 ' + top.hint;
+    (group ? top.label + ' · ' : '') + '上下文用量 ' + (top.summary ?? '暂不可用');
   const selected = rows.find(row => row.id === target && row.data && !row.data.read_only &&
     ['ready', 'busy', 'failed'].includes(row.data.status));
   const busy = selected?.data?.status === 'busy';
@@ -144,7 +152,10 @@ export function ContextUsage({ room, user, token, group, agents }: {
       </Tooltip>
       <PopoverContent align="start" side="top" collisionPadding={8} aria-label={title} className="w-[268px] max-w-[calc(100vw-16px)] rounded-xl p-2 text-xs shadow-lg">
         <div className="flex items-center text-muted-foreground">
-          <span className="mr-auto pl-1.5">{title}</span>
+          <div className="mr-auto space-y-0.5 py-1 pl-1.5">
+            <div className="font-medium text-foreground">{title}</div>
+            {!selected && <div>已用 / 总量 · 占用率</div>}
+          </div>
           {!selected && <button type="button" className={iconButton} aria-label="刷新用量" disabled={sending || refreshing}
             onClick={() => { setNotice(''); rows.forEach(row => void row.query.refetch()); }}>
             <RefreshCw className={'size-3.5 ' + (refreshing ? 'motion-safe:animate-spin' : '')} />
@@ -164,27 +175,27 @@ export function ContextUsage({ room, user, token, group, agents }: {
           {rows.map(row => {
             const status = row.data?.status;
             const label = status === 'failed' ? '重试优化' : status === 'busy' ? '排队优化' : '优化上下文';
-            return <div key={row.id} className="flex min-h-9 items-center gap-2 rounded-md px-1 hover:bg-muted/50">
-              <AccountAvatar kind="agent" name={row.name} label={row.label} className="size-5 rounded-md" />
-              <span className="min-w-0 flex-1 truncate" title={row.id}>{row.label}</span>
-              {status === 'failed' && <span className="text-destructive">优化失败</span>}
-              {status === 'busy' && <span className="text-muted-foreground">执行中</span>}
-              {row.value !== null && <Tooltip delayDuration={0} disableHoverableContent>
-                <TooltipTrigger asChild>
-                  <span role="img" tabIndex={0} aria-label={row.hint}><Ring value={row.value} small /></span>
-                </TooltipTrigger>
-                <TooltipContent sideOffset={6} hideArrow className="bg-foreground text-background duration-75">{row.hint}</TooltipContent>
-              </Tooltip>}
+            return <div key={row.id} className="flex min-h-10 items-center gap-2 rounded-md px-1 py-1 hover:bg-muted/50">
+              <AccountAvatar kind="agent" name={row.name} label={row.label} className="size-5 shrink-0 rounded-md" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate" title={row.id}>{row.label}</div>
+                {row.summary && <div className="flex items-center gap-1 text-muted-foreground tabular-nums">
+                  <span className="shrink-0"><Ring value={row.value} small /></span>{row.summary}
+                </div>}
+              </div>
+              {status === 'failed' && <span className="shrink-0 text-destructive">优化失败</span>}
+              {status === 'busy' && <span className="shrink-0 text-muted-foreground">执行中</span>}
               {status === 'unsupported' ? <span className="text-muted-foreground">不支持优化</span>
                 : status === 'compacting' ? <span className="flex items-center gap-1"><Loader2 className="size-3 motion-safe:animate-spin" />优化中</span>
-                : status === 'unavailable' && row.value === 0 ? <span className="tabular-nums text-muted-foreground">0 / {row.data?.window_tokens?.toLocaleString('en-US')}</span>
+                : status === 'unavailable' && row.summary === null ? <span className="text-muted-foreground">暂无用量</span>
                 : row.data?.read_only ? <span className="text-muted-foreground">只读</span>
                 : status === 'queued' ? <button type="button" disabled={sending} onClick={() => void submit(row, 'cancel')}>取消排队</button>
                 : row.query.isPending ? <Loader2 className="size-4 motion-safe:animate-spin" />
-                : status === 'unavailable' ? <span className="text-muted-foreground">暂无用量</span>
+                : status === 'unavailable' ? null
                 : !status ? <button type="button" disabled={row.query.isFetching} onClick={() => void row.query.refetch()}>暂不可用 · 重试</button>
-                : <button type="button" className={iconButton} title={label} aria-label={row.label + ' · ' + label}
-                  disabled={sending} onClick={() => { setTarget(row.id); setNotice(''); }}><ContextWand /></button>}
+                : <button type="button" className="flex h-7 shrink-0 items-center gap-1 rounded-md px-1 text-muted-foreground hover:bg-muted"
+                  title={label} aria-label={row.label + ' · ' + label}
+                  disabled={sending} onClick={() => { setTarget(row.id); setNotice(''); }}><ContextWand />优化</button>}
             </div>;
           })}
         </div>}
