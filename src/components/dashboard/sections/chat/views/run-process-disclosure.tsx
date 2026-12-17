@@ -164,7 +164,11 @@ export function RunProcessDisclosure({
   }, [blocks, live, open]);
 
   const parts = [`${steps.length} 步`];
-  if (toolCount > 0) parts.push(`${toolCount} 次工具调用`);
+  if (toolCount > 0) parts.push(`${toolCount} 次工具`);
+  const children = rows.filter(row => row.name);
+  const working = live ? children.filter(row => row.status === '工作中' || row.status === '创建中').length : 0;
+  if (working) parts.push(`${working} 个子智能体工作中`);
+  else if (children.length) parts.push(`${children.length} 个子智能体`);
   if (failedCount > 0) parts.push(`${failedCount} 次失败`);
   const detail = parts.join(' · ');
 
@@ -178,6 +182,7 @@ export function RunProcessDisclosure({
       <button
         type="button"
         className={`flex items-center gap-2 rounded-md bg-muted/55 px-3 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted ${open && showJump ? 'w-[calc(100%-2rem)]' : 'w-full'}`}
+        aria-label={live ? undefined : `执行过程，${detail}`}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => {
@@ -187,13 +192,15 @@ export function RunProcessDisclosure({
         }}
       >
         {live ? (
-          <ProcessingLabel />
+          <>
+            <ProcessingLabel />
+            {children.length > 0 && <span className="min-w-0 truncate">{detail}</span>}
+          </>
         ) : (
           <>
             {completed && !failedCount
               ? <CircleCheck className="size-3.5 shrink-0 text-emerald-600" aria-label="执行已完成" />
               : <ListTree className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-            <span className="shrink-0 font-medium text-foreground/80">执行过程</span>
             <span className="min-w-0 truncate">{detail}</span>
             {open ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
               : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}

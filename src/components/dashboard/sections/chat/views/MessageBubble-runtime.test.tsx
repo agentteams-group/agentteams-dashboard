@@ -302,7 +302,7 @@ describe('MessageBubble live run progress', () => {
     expect(first.compareDocumentPosition(update) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(update.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(first).toHaveAttribute('data-state', 'closed');
-    expect(first).toHaveTextContent('4 次工具调用');
+    expect(first).toHaveTextContent('4 次工具');
     expect(within(message).queryByText('收到，先核对四个文件。')).not.toBeInTheDocument();
     expect(within(message).getByText('正在读取当前设置。')).toBeVisible();
     expect(second).toHaveAttribute('data-state', 'open');

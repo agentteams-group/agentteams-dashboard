@@ -853,7 +853,7 @@ Type /approve to approve, or send any message to deny.`,
 
     const process = screen.getByTestId('run-process');
     expect(process).toHaveAttribute('data-state', 'closed');
-    expect(process).toHaveTextContent('1 步 · 1 次工具调用');
+    expect(process).toHaveTextContent('1 步 · 1 次工具');
     // Nothing inside the fold leaks out; the result text stays visible.
     expect(screen.queryByText('正在分析请求')).toBeNull();
     expect(screen.queryByRole('button', { name: /读取文件/ })).toBeNull();
@@ -896,7 +896,7 @@ Type /approve to approve, or send any message to deny.`,
 
     const process = screen.getByTestId('run-process');
     expect(process).toHaveAttribute('data-state', 'closed');
-    expect(process).toHaveTextContent('1 次工具调用');
+    expect(process).toHaveTextContent('1 次工具');
     expect(process).toHaveTextContent('1 次失败');
     expect(screen.getByText('执行失败，换个方式')).toBeInTheDocument();
   });
