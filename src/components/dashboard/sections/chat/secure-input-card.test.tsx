@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useMatrixStore } from '@/lib/matrix-store';
-import { SecureInputCard, secureInputId } from './secure-input-card';
+import { SecureInputCard, secureInputId, secureInputMessage } from './secure-input-card';
 
 const id = 'a'.repeat(32);
 const marker = '[secure_input:' + id + ']';
@@ -17,6 +17,13 @@ it('accepts only an exact standalone card reference', () => {
   expect(secureInputId(marker)).toBe(id);
   expect(secureInputId('echo ' + marker)).toBeUndefined();
   expect(secureInputId('[secure_input:../../secret]')).toBeUndefined();
+});
+
+it('ignores ambiguous, quoted, embedded and fenced references', () => {
+  for (const text of [marker + '\n\n' + marker, '> quote\n\n' + marker, '说明\n' + marker,
+    '说明\n\n    ' + marker, '~~~\n\n' + marker, '~~~\n\n' + marker + '\n\n~~~']) {
+    expect(secureInputMessage(text)).toBeUndefined();
+  }
 });
 
 function mount() {

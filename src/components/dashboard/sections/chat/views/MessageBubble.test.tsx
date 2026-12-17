@@ -853,7 +853,7 @@ Type /approve to approve, or send any message to deny.`,
 
     const process = screen.getByTestId('run-process');
     expect(process).toHaveAttribute('data-state', 'closed');
-    expect(process).toHaveTextContent('1 步 · 1 次工具调用');
+    expect(process).toHaveTextContent('1 步 · 1 次工具');
     // Nothing inside the fold leaks out; the result text stays visible.
     expect(screen.queryByText('正在分析请求')).toBeNull();
     expect(screen.queryByRole('button', { name: /读取文件/ })).toBeNull();
@@ -896,7 +896,7 @@ Type /approve to approve, or send any message to deny.`,
 
     const process = screen.getByTestId('run-process');
     expect(process).toHaveAttribute('data-state', 'closed');
-    expect(process).toHaveTextContent('1 次工具调用');
+    expect(process).toHaveTextContent('1 次工具');
     expect(process).toHaveTextContent('1 次失败');
     expect(screen.getByText('执行失败，换个方式')).toBeInTheDocument();
   });
@@ -1321,13 +1321,41 @@ it('only turns a standalone private Manager request into a credential card', () 
   expect(screen.getByText('请先登录会话。')).toBeInTheDocument();
 });
 
-it('preserves the welcome text Hermes appends after a private card on its own line', () => {
+it.each([
+  ['[secure_input:' + 'a'.repeat(32) + ']\n\n欢迎使用助手', '欢迎使用助手'],
+  ['小队就绪。\n\n[secure_input:' + 'b'.repeat(32) + ']', '小队就绪。'],
+  ['小队就绪。\r\n\r\n[secure_input:' + 'b'.repeat(32) + ']\r\n\r\n请确认。', '请确认。'],
+])('preserves Manager text alongside a private card: %s', (content, copy) => {
   const message = { id: '$hermes', sender: '@manager:test', senderShort: 'manager', isMe: false,
-    type: 'm.text' as const, content: '[secure_input:' + 'a'.repeat(32) + ']\n\n欢迎使用助手', timestamp: 101 };
+    type: 'm.text' as const, content, timestamp: 101 };
   renderWithProvider(<SecureInputSender.Provider value={message.sender}>
     <MessageBubble message={message} showSender isContinuation={false} onSendConfirmation={vi.fn()} />
   </SecureInputSender.Provider>);
   expect(screen.getByText('请先登录会话。')).toBeInTheDocument();
-  expect(screen.getByText('欢迎使用助手')).toBeInTheDocument();
+  expect(screen.getByText(copy)).toBeInTheDocument();
   expect(screen.queryByText(/secure_input/)).toBeNull();
+});
+
+it('checks the final Matrix answer rather than the leading progress event', () => {
+  const content = '部署完成。\n\n[secure_input:' + 'c'.repeat(32) + ']';
+  const message = { id: '$run', sender: '@manager:test', senderShort: 'manager', isMe: false,
+    type: 'm.text', content, timestamp: 103, turnState: 'finalized' as const, hasAnswerPreview: true,
+    rawContent: { 'org.agentteams.progress_only': true }, answerRawContent: { msgtype: 'm.text', body: content },
+    precomputedBlocks: [{ type: 'text' as const, text: content }] };
+  renderWithProvider(<SecureInputSender.Provider value={message.sender}>
+    <MessageBubble message={message} showSender isContinuation={false} onSendConfirmation={vi.fn()} />
+  </SecureInputSender.Provider>);
+  expect(screen.getByText('请先登录会话。')).toBeInTheDocument();
+  expect(screen.queryByText(/secure_input/)).toBeNull();
+});
+
+it('keeps an inline secure input example as text', () => {
+  const content = 'Example: [secure_input:' + 'b'.repeat(32) + ']';
+  const message = { id: '$example', sender: '@manager:test', senderShort: 'manager', isMe: false,
+    type: 'm.text' as const, content, timestamp: 102 };
+  renderWithProvider(<SecureInputSender.Provider value={message.sender}>
+    <MessageBubble message={message} showSender isContinuation={false} onSendConfirmation={vi.fn()} />
+  </SecureInputSender.Provider>);
+  expect(screen.getByText(content)).toBeInTheDocument();
+  expect(screen.queryByText('请先登录会话。')).toBeNull();
 });

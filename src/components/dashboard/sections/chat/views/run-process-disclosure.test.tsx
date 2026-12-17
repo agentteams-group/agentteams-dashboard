@@ -20,8 +20,35 @@ describe('live process preview', () => {
         subagent_action: 'spawn_agent', subagent_target: '检查测试' },
     ] }) ?? [];
     render(<RunProcessDisclosure blocks={blocks} active />);
-    expect(screen.getByText('创建子智能体 · Laplace · 扫描目录')).toBeVisible();
-    expect(screen.getByText('创建子智能体 · 检查测试')).toBeVisible();
+    expect(screen.getByText('Laplace')).toBeVisible();
+    expect(screen.getByText('扫描目录')).toBeVisible();
+    expect(screen.getByText('检查测试')).toBeVisible();
+    expect(screen.getByText('创建中')).toBeVisible();
+  });
+
+  it('links a shared wait to both named children and keeps distinct statuses and avatars', () => {
+    const a = { id: 'child-1', name: 'Hubble', task: '核对湖畔厅', status: 'running' };
+    const b = { id: 'child-2', name: 'Bacon', task: '核对云杉厅', status: 'running' };
+    const blocks = parseAgentRunBlocks({ version: '1', run_id: 'venue', blocks: [
+      ...[a, b].map(child => ({ type: 'tool_call', tool_name: 'spawn_agent', status: 'succeeded', subagents: [child] })),
+      { type: 'tool_call', tool_name: 'wait_agent', status: 'succeeded', subagents: [{ ...a, status: 'completed' }, b] },
+    ] }) ?? [];
+    const { rerender } = render(<RunProcessDisclosure blocks={blocks} active />);
+    expect(screen.getByText('3 步 · 3 次工具 · 1 个子智能体工作中')).toBeVisible();
+    const first = screen.getByText('Hubble').closest('details')!;
+    const second = screen.getByText('Bacon').closest('details')!;
+    expect(first.querySelector('summary')).toHaveClass('min-h-8');
+    expect(first.querySelector('summary')).not.toHaveClass('pointer-coarse:min-h-11');
+    expect(first).toHaveTextContent('已完成');
+    expect(second).toHaveTextContent('工作中');
+    expect(first.querySelector('img')?.src).not.toEqual(second.querySelector('img')?.src);
+    expect(first.querySelector('img')).toHaveAttribute('width', '20');
+    expect(first.querySelector('img')).toHaveAttribute('height', '20');
+    fireEvent.click(first.querySelector('summary')!);
+    expect(first).toHaveTextContent('等待子智能体');
+    expect(second.open).toBe(false);
+    rerender(<RunProcessDisclosure blocks={blocks} active={false} />);
+    expect(screen.getByRole('button', { name: /^执行过程/ })).toHaveTextContent(/^3 步 · 3 次工具 · 2 个子智能体$/);
   });
 
   it('shows individual step durations without using the turn offset as a duration', () => {
@@ -110,7 +137,7 @@ describe('live process preview', () => {
     rerender(<TooltipProvider><RunProcessDisclosure blocks={blocks} runtime="codex" active={false} /></TooltipProvider>);
     expect(screen.queryByText('核对原请求和补充条件')).toBeNull();
     const header = screen.getByRole('button', { name: /^执行过程/ });
-    expect(header).toHaveTextContent(/^执行过程2 步 · 1 次工具调用$/);
+    expect(header).toHaveTextContent(/^2 步 · 1 次工具$/);
     fireEvent.click(header);
     const preview = screen.getByText('核对原请求和补充条件');
     expect(preview).toHaveClass('truncate');
@@ -186,7 +213,7 @@ describe('live process preview', () => {
     expect(screen.getByTestId('run-process-preview')).toHaveClass('max-h-32', 'overflow-y-auto');
     rerender(<RunProcessDisclosure blocks={blocks} active={false} />);
     expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'closed');
-    expect(screen.getByText('1 步 · 1 次工具调用')).toBeVisible();
+    expect(screen.getByText('1 步 · 1 次工具')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
     expect(screen.getByText('结果未确认')).toBeVisible();
     expect(screen.queryByText('进行中')).not.toBeInTheDocument();
@@ -249,7 +276,7 @@ it('tracks native context optimization as a run step, not a tool invocation', ()
   rerender(step('succeeded'));
   fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
   expect(screen.getByText('上下文已优化')).toBeVisible();
-  expect(screen.queryByText(/次工具调用/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/次工具/)).not.toBeInTheDocument();
   rerender(step('failed'));
   expect(screen.getByText('上下文优化失败')).toBeVisible();
 });

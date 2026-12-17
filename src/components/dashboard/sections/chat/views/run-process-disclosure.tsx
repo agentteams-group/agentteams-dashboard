@@ -9,6 +9,9 @@ import { MarkdownMessage } from '../markdown-message';
 import { ToolCallView, type ToolCallPayload } from './toolcalls';
 import { isSuccessfulToolStatus } from './toolcalls/tool-call-card';
 import { taskToolFailed } from './toolcalls/task-tool';
+import { avatarAssetUrl } from '@/lib/avatars';
+import { subagentRows } from './subagent-rows';
+import Image from 'next/image';
 
 interface RunProcessDisclosureProps {
   /** Execution steps in display order, including any earlier narration. */
@@ -123,6 +126,7 @@ export function RunProcessDisclosure({
   const panelId = useId();
 
   const steps = useMemo(() => groupSteps(blocks, runtime === 'codex'), [blocks, runtime]);
+  const rows = useMemo(() => subagentRows(steps.map(step => toolPayloadOf(step.block))), [steps]);
   const toolCount = blocks.filter(block => {
     const tool = toolPayloadOf(block);
     return tool && tool.tool_name !== 'context_compaction';
@@ -160,7 +164,11 @@ export function RunProcessDisclosure({
   }, [blocks, live, open]);
 
   const parts = [`${steps.length} 步`];
-  if (toolCount > 0) parts.push(`${toolCount} 次工具调用`);
+  if (toolCount > 0) parts.push(`${toolCount} 次工具`);
+  const children = rows.filter(row => row.name);
+  const working = live ? children.filter(row => row.status === '工作中' || row.status === '创建中').length : 0;
+  if (working) parts.push(`${working} 个子智能体工作中`);
+  else if (children.length) parts.push(`${children.length} 个子智能体`);
   if (failedCount > 0) parts.push(`${failedCount} 次失败`);
   const detail = parts.join(' · ');
 
@@ -174,6 +182,7 @@ export function RunProcessDisclosure({
       <button
         type="button"
         className={`flex items-center gap-2 rounded-md bg-muted/55 px-3 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted ${open && showJump ? 'w-[calc(100%-2rem)]' : 'w-full'}`}
+        aria-label={live ? undefined : `执行过程，${detail}`}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => {
@@ -183,13 +192,15 @@ export function RunProcessDisclosure({
         }}
       >
         {live ? (
-          <ProcessingLabel />
+          <>
+            <ProcessingLabel />
+            {children.length > 0 && <span className="min-w-0 truncate">{detail}</span>}
+          </>
         ) : (
           <>
             {completed && !failedCount
               ? <CircleCheck className="size-3.5 shrink-0 text-emerald-600" aria-label="执行已完成" />
               : <ListTree className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-            <span className="shrink-0 font-medium text-foreground/80">执行过程</span>
             <span className="min-w-0 truncate">{detail}</span>
             {open ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
               : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}
@@ -213,7 +224,29 @@ export function RunProcessDisclosure({
           }}
         >
           <ol ref={contentRef} aria-label="执行步骤" className="relative before:absolute before:inset-y-4 before:left-[7px] before:w-px before:bg-border">
-          {steps.map(({ block, index, reasoning }, idx) => {
+          {rows.map(row => {
+            if (row.name) return (
+              <li key={row.key} className="relative min-w-0">
+                <details className="group/child">
+                  <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-md pr-1 text-xs hover:bg-muted/50 [&::-webkit-details-marker]:hidden">
+                    <Image src={avatarAssetUrl('childbot-' + row.avatar)} width={20} height={20} alt="" unoptimized className="shrink-0" />
+                    <span title={row.name} className="max-w-[35%] shrink-0 truncate font-medium">{row.name}</span>
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground group-open/child:whitespace-normal group-open/child:break-all">{row.task}</span>
+                    <span className={`shrink-0 ${row.status === '失败' ? 'text-destructive' : row.status === '已完成' ? 'text-emerald-600' : 'text-muted-foreground'}`}>{row.status}</span>
+                    <ChevronRight className="size-3.5 shrink-0 group-open/child:rotate-90" aria-hidden="true" />
+                  </summary>
+                  <div className="ml-4 border-l pl-2">
+                    {row.indices.map(i => {
+                      const step = steps[i];
+                      return <ToolCallView key={i} payload={toolPayloadOf(step.block)!} embedded reasoning={step.reasoning}
+                        runtime={step.block.runtimeHint ?? runtime} eventId={eventId} revisionCount={revisionCount} />;
+                    })}
+                  </div>
+                </details>
+              </li>
+            );
+            const idx = row.indices[0];
+            const { block, index, reasoning } = steps[idx];
             const tool = toolPayloadOf(block);
             const currentStep = live && idx === steps.length - 1;
             const animateStep = currentStep && !isStreaming && !block.isStreaming;

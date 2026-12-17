@@ -787,6 +787,8 @@ export interface DisplayMessage {
   sourceEventIds?: string[];
   /** Original event.content (after m.replace merge), for normalizeToBlocks. */
   rawContent?: Record<string, unknown>;
+  /** A grouped turn can start with a progress event and end with a different answer. */
+  answerRawContent?: Record<string, unknown>;
   /** Root event ID if this message is a reply in a thread. */
   threadId?: string;
   /** Whether this message is itself a thread reply (not the root). */

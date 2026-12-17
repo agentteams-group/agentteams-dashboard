@@ -439,7 +439,7 @@ describe('ChatRoom read-position dual-write', () => {
     const panel = within(screen.getByRole('complementary'));
     const first = panel.getByText('第一次处理已完成').closest<HTMLElement>('[data-chat-message]')!;
     const second = panel.getByText('第二次处理已完成').closest<HTMLElement>('[data-chat-message]')!;
-    expect(panel.getAllByText('执行过程', { exact: true })).toHaveLength(2);
+    expect(panel.getAllByRole('button', { name: /^执行过程/ })).toHaveLength(2);
     expect(first).not.toBe(second);
     expect(within(first).getByText('2 步')).toBeInTheDocument();
     expect(within(second).getByText('1 步')).toBeInTheDocument();
