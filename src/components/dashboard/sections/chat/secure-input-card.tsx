@@ -14,6 +14,18 @@ export function secureInputId(text: string) {
   return /^\[secure_input:([a-f0-9]{32})\]$/.exec(text.trim())?.[1];
 }
 
+// Runtimes can include progress before the reference and welcome copy after it.
+export function secureInputMessage(text: string) {
+  const lines = text.trim().split(/\r?\n/);
+  const indices = lines.flatMap((line, index) => line === line.trim() && secureInputId(line) ? [index] : []);
+  if (indices.length !== 1) return;
+  const index = indices[0];
+  const before = lines.slice(0, index).join('\n').trim();
+  if (index > 0 && (lines[index - 1].trim() || lines[index + 1]?.trim() ||
+      before.startsWith('>') || /^\s*(?:```|~~~)/m.test(before))) return;
+  return { id: secureInputId(lines[index])!, before, after: lines.slice(index + 1).join('\n').trim() };
+}
+
 type Card = {
   id: string; recipient: string; name: string; target?: string; endpoint: string; publicKey?: string; provider?: string;
   credentialType?: 'bearer' | 'api-key' | 'basic';

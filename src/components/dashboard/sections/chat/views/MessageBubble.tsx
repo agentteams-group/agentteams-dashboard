@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { SecureInputCard, SecureInputSender, secureInputId } from '../secure-input-card';
+import { SecureInputCard, SecureInputSender, secureInputMessage } from '../secure-input-card';
 import { useImeGuard } from '../use-ime-guard';
 import { AccountAvatar } from '@/components/dashboard/account-avatar';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
@@ -698,13 +698,16 @@ export function MessageBubble({
               {awaitingOutput && <div data-chat-thinking role="status"><ThinkingStatus /></div>}
               {parsedBlocks.map((block, idx) => {
                 if (block.type === 'text' && secureSender && message.sender === secureSender &&
-                    !message.isMe && !message.isStreaming && onSendConfirmation) {
-                  // Some runtimes append onboarding copy after the marker.
-                  const [first, ...rest] = (block.text ?? '').trim().split('\n');
-                  const id = secureInputId(first);
-                  if (id) return <div key={id} className="max-w-full space-y-2">
-                    <SecureInputCard id={id} onReply={handleConfirmationApprove} />
-                    {rest.length > 0 && <MarkdownMessage content={rest.join('\n').trim()} memberMap={memberMap} />}
+                    !message.isMe && !liveTurn && !block.isStreaming && !block.isIntermediate && onSendConfirmation &&
+                    message.turnState !== 'stopped' && !message.mediaUrl && message.type === 'm.text' &&
+                    !message.rawContent?.['org.agentteams.answer_preview'] && !message.rawContent?.['org.agentteams.progress_only'] &&
+                    !message.rawContent?.['org.agentteams.approval'] && !message.formattedContent?.trimStart().startsWith('<mx-reply>') &&
+                    (message.rawContent?.['m.relates_to'] as { rel_type?: string } | undefined)?.rel_type !== 'm.thread') {
+                  const card = secureInputMessage(block.text ?? '');
+                  if (card) return <div key={card.id} className="max-w-full space-y-2">
+                    {card.before && <MarkdownMessage content={card.before} memberMap={memberMap} />}
+                    <SecureInputCard id={card.id} onReply={handleConfirmationApprove} />
+                    {card.after && <MarkdownMessage content={card.after} memberMap={memberMap} />}
                   </div>;
                 }
                 const processRun = processSegments.runs.get(idx);
