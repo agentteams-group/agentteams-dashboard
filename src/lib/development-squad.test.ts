@@ -85,6 +85,7 @@ describe('Manager-owned development squad provisioning', () => {
       expect(prompt).toContain('agt create team --admin');
       expect(prompt).toContain('agt skill list');
       expect(prompt).toContain('skillWarnings');
+      expect(prompt).toContain('不得报告部署完成');
       expect(prompt).not.toMatch(/mc stat|push-worker-skills/);
       expect(prompt).toContain('modelProvider');
       expect(prompt).toContain('agt gateway models verify --worker');
