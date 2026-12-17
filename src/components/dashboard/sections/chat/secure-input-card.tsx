@@ -79,11 +79,15 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
   });
 
   async function finish(action: 'submit' | 'cancel', secret = '') {
-    if (!data?.publicKey || busy) return;
+    if (!data || busy) return;
     setBusy(true);
     setNotice('');
     try {
-      const body = action === 'submit' ? JSON.stringify(await seal(id, data.publicKey, secret)) : '{}';
+      let body = '{}';
+      if (action === 'submit') {
+        if (!data.publicKey || !globalThis.crypto?.subtle) return;
+        body = JSON.stringify(await seal(id, data.publicKey, secret));
+      }
       const result = await request('/' + action, body);
       client.setQueryData(queryKey, result);
       const conflict = result.provider === 'mcp' ? '连接已变化，请重新发起。' : '同名连接已存在。';
@@ -142,8 +146,12 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
               aria-describedby={privacyNoteId} required maxLength={4096} disabled={busy} className="h-8" />
           </label>
           <p id={privacyNoteId} className="text-xs text-muted-foreground">凭证加密提交，不会发到聊天，也不会作为模型输入。</p>
-        </> :
-        <p role="alert">请使用 HTTPS 或本机地址打开。</p>}
+        </> : <>
+          {!globalThis.crypto?.subtle && <p role="alert">{globalThis.isSecureContext === false
+            ? '当前连接不是安全上下文，请使用 HTTPS 或本机地址打开。'
+            : '当前浏览器不支持凭证加密，请使用支持 Web Crypto 的浏览器。'}</p>}
+          {!data.publicKey && <p role="alert">申请缺少加密公钥，请让平台助手重新发起。</p>}
+        </>}
       <div className="flex items-center justify-end gap-2">
         <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void finish('cancel')}>取消</Button>
         <Button size="sm" type="submit" disabled={busy || !globalThis.crypto?.subtle || !data.publicKey}

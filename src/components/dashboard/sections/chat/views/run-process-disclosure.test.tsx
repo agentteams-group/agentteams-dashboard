@@ -59,6 +59,22 @@ describe('live process preview', () => {
     expect(screen.getByTitle('工具已运行 100ms')).toHaveTextContent('0.1s');
   });
 
+  it.each([
+    [60_000, '1 分 00 秒'],
+    [3_600_000, '1 小时 0 分 00 秒'],
+    [86_400_000, '1 天 0 小时 0 分 00 秒'],
+  ])('preserves long-duration formatting at %i milliseconds for completed and running tools', (elapsed, label) => {
+    vi.useFakeTimers();
+    const now = Date.now();
+    const blocks: ParsedA2uiBlock[] = [
+      { type: 'tool_call', payload: { tool_name: 'bash', status: 'succeeded', started_at: now - elapsed, finished_at: now } },
+      { type: 'tool_call', payload: { tool_name: 'bash', status: 'running', started_at: now - elapsed } },
+    ];
+    render(<RunProcessDisclosure blocks={blocks} active />);
+    expect(screen.getByTitle(`工具耗时 ${elapsed}ms`)).toHaveTextContent(label);
+    expect(screen.getByTitle(`工具已运行 ${elapsed}ms`)).toHaveTextContent(label);
+  });
+
   it('updates the elapsed time of a running tool with a recorded start', () => {
     vi.useFakeTimers();
     const startedAt = Date.now() - 1_300;

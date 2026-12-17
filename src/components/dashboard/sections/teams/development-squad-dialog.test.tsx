@@ -1,3 +1,4 @@
+import { webcrypto } from 'node:crypto';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
@@ -16,7 +17,7 @@ const template = parseSquadManifest({ version: '1.2.2',
   skills: DEVELOPMENT_ROLES.map(r => ({ role: r.id, name: r.skillName, path: `v1/${r.skillName}/SKILL.md` })),
 });
 
-afterEach(() => { cleanup(); vi.resetAllMocks(); });
+afterEach(() => { cleanup(); vi.resetAllMocks(); vi.unstubAllGlobals(); });
 describe('development squad request dialog', () => {
   it('renders a compact request with linked skills and expandable Manager instructions', () => {
     const content = developmentSquadPrompt({ manifest: template, name: 'dev-team', repository: 'owner/demo', requestId: 'request-1' });
@@ -94,7 +95,8 @@ describe('development squad request dialog', () => {
     expect(screen.queryByText('GitHub 授权')).toBeNull();
     expect(screen.getByRole('button', { name: '开始' })).toBeEnabled();
   });
-  it('keeps uncertain delivery visible and reuses the request ID on a manual retry', async () => {
+  it('reuses the request ID on a manual retry without native randomUUID', async () => {
+    vi.stubGlobal('crypto', { getRandomValues: webcrypto.getRandomValues.bind(webcrypto) });
     vi.mocked(deployDevelopmentSquad).mockRejectedValue(new Error('delivery unknown'));
     render(<DevelopmentSquadDialog manifest={template} open onOpenChange={() => {}} onRequested={() => {}} />);
     await screen.findByDisplayValue('dev-team');
@@ -104,6 +106,11 @@ describe('development squad request dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: '一键部署' }));
     await waitFor(() => expect(deployDevelopmentSquad).toHaveBeenCalledTimes(2));
     const calls = vi.mocked(deployDevelopmentSquad).mock.calls;
+    expect(calls[0][0].requestId).toMatch(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i);
     expect(calls[0][0].requestId).toEqual(calls[1][0].requestId);
+    fireEvent.change(screen.getByLabelText('负责仓库'), { target: { value: 'owner/another' } });
+    fireEvent.click(screen.getByRole('button', { name: '一键部署' }));
+    await waitFor(() => expect(deployDevelopmentSquad).toHaveBeenCalledTimes(3));
+    expect(calls[2][0].requestId).not.toEqual(calls[0][0].requestId);
   });
 });
