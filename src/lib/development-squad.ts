@@ -64,6 +64,7 @@ ${checks}
 ### 部署顺序
 
 先发布四份角色 Skill 到「资产中心 → 技能」的部署级目录，再创建并分发到四个 Worker，最后创建 Team 并等待 Agent 就绪。
+不得跳过发布或复用检查。新成员的 \`spec.skills\` 只填写清单中该角色的技能名，不追加内置技能或沿用对话里的技能建议。已有成员保留原绑定。
 
 不要重新解析其他版本。只对缺失的角色 Skill 用 curl -fsSL --connect-timeout 10 --max-time 30 下载对应原文，不依赖额外安装名为 development-squad 的 Skill。
 
