@@ -1,3 +1,4 @@
+import { createSession, SESSION_COOKIE_NAME } from '@/lib/dashboard-session';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -20,6 +21,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   await rm(directory, { recursive: true, force: true });
 });
 
@@ -136,4 +138,41 @@ it('saves and serves all 24 cartoon portraits offered to human accounts', async 
     expect(data.equals(await readFile(join(process.cwd(), 'public/avatars', `${id}.png`)))).toBe(true);
     expect(await sharp(data).metadata()).toMatchObject({ format: 'png', width: 256, height: 256 });
   }
+});
+
+function matrixRequest(consoleLogin = false) {
+  vi.stubEnv('DASHBOARD_SESSION_SECRET', 'a'.repeat(64));
+  vi.stubEnv('AGENTTEAMS_MATRIX_URL', 'http://matrix:6167');
+  const { cookieValue } = createSession({ user: 'alice', crLevel: 2, credential: consoleLogin ? { kind: 'sa' } : { kind: 'matrix', token: 'own-token' } });
+  const req = request('alice', 2, JSON.stringify({ preset: 'open-peeps-2' }));
+  req.headers.set('authorization', consoleLogin ? 'Bearer own-token' : 'Bearer ignored');
+  req.headers.set('cookie', SESSION_COOKIE_NAME + '=' + cookieValue);
+  return req;
+}
+
+it.each([true, false])('updates only the signed-in Matrix profile (console login %s)', async consoleLogin => {
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ user_id: '@alice:matrix:6167' }))
+    .mockResolvedValueOnce(Response.json({ content_uri: 'mxc://matrix:6167/image' }))
+    .mockResolvedValueOnce(Response.json({}));
+  vi.stubGlobal('fetch', fetcher);
+  expect((await PUT(matrixRequest(consoleLogin), human)).status).toBe(204);
+  const [who, upload, profile] = fetcher.mock.calls;
+  expect(who[0]).toBe('http://matrix:6167/_matrix/client/v3/account/whoami');
+  expect(who[1].headers.Authorization).toBe('Bearer own-token');
+  expect(upload[1].method).toBe('POST');
+  expect(Buffer.from(upload[1].body)).toEqual(await readFile(join(process.cwd(), 'public/avatars/open-peeps-2.png')));
+  expect(decodeURIComponent(profile[0])).toBe('http://matrix:6167/_matrix/client/v3/profile/@alice:matrix:6167/avatar_url');
+  expect(profile[1].method).toBe('PUT');
+  expect(JSON.parse(profile[1].body)).toEqual({ avatar_url: 'mxc://matrix:6167/image' });
+  await PUT(request('admin', 3, JSON.stringify({ preset: 'animal-1' })), agent);
+  expect(fetcher).toHaveBeenCalledTimes(3);
+});
+
+it('reports a partial save and never uploads to a mismatched Matrix account', async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ user_id: '@alice2:matrix' }));
+  vi.stubGlobal('fetch', fetcher);
+  const response = await PUT(matrixRequest(), human);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ matrixSynced: false });
+  expect(fetcher).toHaveBeenCalledTimes(1);
 });

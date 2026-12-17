@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import sharp from 'sharp';
+import { getSessionFromRequest } from '@/lib/dashboard-session';
+import { serverHomeserverCandidates } from '@/lib/static-identity';
 import { readServerIdentity } from '@/lib/server-auth';
 import { AVATAR_IMAGE_TYPES, MAX_AVATAR_BYTES, type AvatarKind } from '@/lib/avatars';
 import { readAvatar, readAvatarCatalog, readAvatarPreset, writeAvatar } from '@/lib/avatar-storage';
@@ -24,6 +26,36 @@ export async function GET(request: NextRequest, { params }: Params) {
       'Vary': 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff',
     },
   });
+}
+
+// Matrix emits m.room.member updates when the user changes their profile.
+// Verify the chat account against the deployment server before sending any image.
+async function syncProfile(name: string, token: string, image: Buffer): Promise<boolean> {
+  try {
+    const server = serverHomeserverCandidates()[0];
+    if (!server) return false;
+    const root = server.replace(/\/$/, '') + '/_matrix';
+    const headers = { Authorization: 'Bearer ' + token };
+    const options = { headers, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(10000) } as const;
+    const who = await fetch(root + '/client/v3/account/whoami', options);
+    if (!who.ok) return false;
+    const { user_id } = await who.json();
+    if (typeof user_id !== 'string' || !user_id.startsWith('@' + name + ':')) return false;
+    const upload = await fetch(root + '/media/v3/upload', {
+      ...options, method: 'POST', body: new Uint8Array(image),
+      headers: { ...headers, 'Content-Type': image.toString('ascii', 0, 4) === 'RIFF' ? 'image/webp' : 'image/png' },
+    });
+    if (!upload.ok) return false;
+    const { content_uri } = await upload.json();
+    if (typeof content_uri !== 'string' || !content_uri.startsWith('mxc://')) return false;
+    const saved = await fetch(root + '/client/v3/profile/' + encodeURIComponent(user_id) + '/avatar_url', {
+      ...options, method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ avatar_url: content_uri }),
+    });
+    return saved.ok;
+  } catch {
+    return false;
+  }
 }
 
 export async function PUT(request: NextRequest, { params }: Params) {
@@ -85,5 +117,14 @@ export async function PUT(request: NextRequest, { params }: Params) {
     return NextResponse.json({ error: '无法读取所选头像，请换一张图片' }, { status: 400 });
   }
   await writeAvatar(kind, name, image);
+  if (kind === 'human') {
+    const session = getSessionFromRequest(request);
+    const token = session?.credential.kind === 'matrix' ? session.credential.token
+      : session?.credential.kind === 'sa' ? /^Bearer (\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1]
+      : undefined;
+    if (token && (session?.user !== name || !await syncProfile(name, token, image))) {
+      return NextResponse.json({ matrixSynced: false });
+    }
+  }
   return new NextResponse(null, { status: 204 });
 }
