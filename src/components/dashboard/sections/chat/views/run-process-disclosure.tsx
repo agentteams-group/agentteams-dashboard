@@ -83,13 +83,27 @@ function formatStepElapsed(elapsed: number): string {
   return `${Math.round(elapsed / 100) / 10}s`;
 }
 
+function thoughtInterval(blocks: ParsedA2uiBlock[], index: number): number | null {
+  const time = blocks[index].processTimestamp;
+  if (!index || !time || !Number.isFinite(time)) return null;
+  const previous = toolPayloadOf(blocks[index - 1]);
+  const start = previous?.started_at;
+  const end = previous?.finished_at;
+  if (typeof start !== 'number' || typeof end !== 'number' || !(start > 0 && end > start && time > end)) return null;
+  for (let i = 0; i < index - 1; i++) {
+    const other = toolPayloadOf(blocks[i]);
+    if (other && (isBlockRunning(blocks[i], false) || (typeof other.finished_at === 'number' && other.finished_at > start))) return null;
+  }
+  return time - end;
+}
+
 function groupSteps(blocks: ParsedA2uiBlock[], inlineSummary: boolean) {
   const steps: { block: ParsedA2uiBlock; index: number; reasoning?: string }[] = [];
   blocks.forEach((block, index) => {
     let reasoning: string | undefined;
     if (!inlineSummary && toolPayloadOf(block)) {
       let first = steps.length;
-      while (first > 0 && steps[first - 1].block.type === 'thinking') first--;
+      while (first > 0 && steps[first - 1].block.type === 'thinking' && !steps[first - 1].block.processTimestamp) first--;
       if (first < steps.length) {
         reasoning = steps.splice(first).map(({ block }) => block.content?.trim()).filter(Boolean).join('\n\n');
       }
@@ -231,7 +245,7 @@ export function RunProcessDisclosure({
                   <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-md pr-1 text-xs hover:bg-muted/50 [&::-webkit-details-marker]:hidden">
                     <Image src={avatarAssetUrl('childbot-' + row.avatar)} width={20} height={20} alt="" unoptimized className="shrink-0" />
                     <span title={row.name} className="max-w-[35%] shrink-0 truncate font-medium">{row.name}</span>
-                    <span className="min-w-0 flex-1 truncate text-muted-foreground group-open/child:whitespace-normal group-open/child:break-all">{row.task}</span>
+                    <span title={row.task} className="min-w-0 flex-1 truncate text-muted-foreground">{row.task}</span>
                     <span className={`shrink-0 ${row.status === '失败' ? 'text-destructive' : row.status === '已完成' ? 'text-emerald-600' : 'text-muted-foreground'}`}>{row.status}</span>
                     <ChevronRight className="size-3.5 shrink-0 group-open/child:rotate-90" aria-hidden="true" />
                   </summary>
@@ -257,9 +271,10 @@ export function RunProcessDisclosure({
             const stateLabel = { failed: '失败', running: '进行中', unknown: '结果未确认', completed: '已完成' }[state];
             const StatusIcon = { failed: CircleAlert, running: Loader2, unknown: Circle, completed: CircleCheck }[state];
             const statusColor = { failed: 'text-destructive', running: 'text-emerald-600 motion-safe:animate-spin', unknown: 'text-muted-foreground', completed: 'text-foreground' }[state];
-            const elapsed = stepElapsedMilliseconds(tool, stepRunning, now);
+            const interval = block.type === 'thinking' ? thoughtInterval(blocks, index) : null;
+            const elapsed = interval ?? stepElapsedMilliseconds(tool, stepRunning, now);
             const finished = tool?.finished_at !== undefined;
-            const timeTitle = elapsed !== null
+            const timeTitle = interval !== null ? `距上一步结束 ${interval} ms` : elapsed !== null
               ? `${finished ? '工具耗时' : '工具已运行'} ${elapsed}ms${tool?.timing_estimated ? '（按开始和结束事件估算）' : ''}`
               : undefined;
             const payload = active === false && tool

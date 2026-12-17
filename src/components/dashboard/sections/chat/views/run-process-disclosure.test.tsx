@@ -46,9 +46,23 @@ describe('live process preview', () => {
     expect(first.querySelector('img')).toHaveAttribute('height', '20');
     fireEvent.click(first.querySelector('summary')!);
     expect(first).toHaveTextContent('等待子智能体');
+    expect(first.querySelector('summary span[title="核对湖畔厅"]')).toHaveClass('truncate');
+    expect(first.querySelector('button span')).toHaveClass('group-open/child:font-normal');
     expect(second.open).toBe(false);
     rerender(<RunProcessDisclosure blocks={blocks} active={false} />);
     expect(screen.getByRole('button', { name: /^执行过程/ })).toHaveTextContent(/^3 步 · 3 次工具 · 2 个子智能体$/);
+  });
+
+  it('shows an adjacent thought gap separately from tool time, excluding overlaps and reversed clocks', () => {
+    const tool: ParsedA2uiBlock = { type:'tool_call', payload:{ tool_name:'bash', status:'succeeded', started_at:1000, finished_at:1083 } };
+    const thought: ParsedA2uiBlock = { type:'thinking', content:'检查状态', processTimestamp:2775 };
+    const { rerender } = render(<RunProcessDisclosure blocks={[tool,thought]} active />);
+    expect(screen.getByTitle('距上一步结束 1692 ms')).toHaveTextContent('1.7s');
+    expect(screen.getByTitle('工具耗时 83ms')).toHaveTextContent('83ms');
+    rerender(<RunProcessDisclosure blocks={[tool, { ...thought, processTimestamp:900 }]} active />);
+    expect(screen.queryByTitle(/距上一步/)).toBeNull();
+    rerender(<RunProcessDisclosure blocks={[{ type:'tool_call', payload:{tool_name:'bash',status:'running'} },tool,thought]} active />);
+    expect(screen.queryByTitle(/距上一步/)).toBeNull();
   });
 
   it('shows individual step durations without using the turn offset as a duration', () => {
