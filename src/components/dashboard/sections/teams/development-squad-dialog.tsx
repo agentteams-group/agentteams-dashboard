@@ -114,7 +114,7 @@ export function DevelopmentSquadDialog({ manifest, open, onOpenChange, onRequest
               </div>;
             })}
           </div>
-          {manifest.provider && <p className="text-xs text-muted-foreground">四个角色统一使用 Codex，工具审批默认自动通过。</p>}
+          {manifest.provider && <p className="text-xs text-muted-foreground">先发布或复用四份角色技能，再创建成员。四个角色统一使用 Codex，工具审批默认自动通过。</p>}
           <ul className="grid gap-2 sm:grid-cols-2">
             {manifest.agents.map(role => (
               <li key={role.id} className="rounded-lg border px-3 py-2">
