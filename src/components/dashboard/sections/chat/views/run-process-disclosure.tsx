@@ -131,7 +131,7 @@ export function RunProcessDisclosure({
   eventId,
   revisionCount,
 }: RunProcessDisclosureProps) {
-  const [userOpen, setUserOpen] = useState<{ live: boolean; open: boolean } | null>(null);
+  const [userOpen, setUserOpen] = useState<boolean | null>(null);
   const [now, setNow] = useState(Date.now);
   const [showJump, setShowJump] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -148,9 +148,9 @@ export function RunProcessDisclosure({
   const failedCount = blocks.filter(isBlockFailed).length;
   const running = blocks.some((block) => isBlockRunning(block, isStreaming === true));
   // A finalized turn is authoritative even when a historical tool step still
-  // carries `running`. Manual expansion belongs only to its current phase.
+  // carries `running`. Only untouched previews follow phase changes.
   const live = active ?? (running || isStreaming === true);
-  const open = userOpen?.live === live ? userOpen.open : live;
+  const open = userOpen ?? live;
   const trackElapsed = open && live && blocks.some((block) => {
     const tool = toolPayloadOf(block);
     return typeof tool?.started_at === 'number' && tool.finished_at === undefined && isBlockRunning(block, isStreaming === true);
@@ -202,7 +202,7 @@ export function RunProcessDisclosure({
         onClick={() => {
           followLatest.current = true;
           setShowJump(false);
-          setUserOpen({ live, open: !open });
+          setUserOpen(!open);
         }}
       >
         {live ? (
@@ -230,6 +230,9 @@ export function RunProcessDisclosure({
           id={panelId}
           ref={previewRef}
           data-testid="run-process-preview"
+          onClickCapture={(event) => {
+            if ((event.target as Element).closest('summary, button[aria-expanded]')) setUserOpen(true);
+          }}
           className="custom-scrollbar mt-1 max-h-32 overflow-y-auto overscroll-contain pr-1"
           onScroll={(event) => {
             const panel = event.currentTarget;

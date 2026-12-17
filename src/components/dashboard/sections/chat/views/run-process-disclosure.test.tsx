@@ -50,6 +50,8 @@ describe('live process preview', () => {
     expect(first.querySelector('button span')).toHaveClass('group-open/child:font-normal');
     expect(second.open).toBe(false);
     rerender(<RunProcessDisclosure blocks={blocks} active={false} />);
+    expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'open');
+    expect(first.open).toBe(true);
     expect(screen.getByRole('button', { name: /^执行过程/ })).toHaveTextContent(/^3 步 · 3 次工具 · 2 个子智能体$/);
   });
 
@@ -233,15 +235,17 @@ describe('live process preview', () => {
     expect(screen.queryByText('进行中')).not.toBeInTheDocument();
   });
 
-  it('resets a manual expansion on completion and lets the user reopen the history', () => {
+  it('preserves manual expansion through updates and completion until explicitly collapsed', () => {
     const { rerender } = render(<RunProcessDisclosure blocks={thinking('执行中')} active />);
     const toggle = () => fireEvent.click(screen.getByRole('button', { name: /^(处理中|执行过程)/ }));
     toggle();
     toggle();
+    rerender(<RunProcessDisclosure blocks={thinking('更新')} active />);
+    expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'open');
     rerender(<RunProcessDisclosure blocks={thinking('已完成')} active={false} />);
-    expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'closed');
-    toggle();
     expect(screen.getByText('已完成')).toBeVisible();
+    toggle();
+    expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'closed');
   });
 
   it('follows new content until the user scrolls up to inspect earlier steps', () => {
