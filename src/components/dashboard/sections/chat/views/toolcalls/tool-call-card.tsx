@@ -105,7 +105,7 @@ function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail,
           onClick={() => setUserOpen((previous) => !(previous ?? open))}
           aria-expanded={open}
         >
-          <span className="flex min-w-0 items-center gap-2 text-xs font-medium">
+          <span className="flex min-w-0 items-center gap-2 text-xs font-medium group-open/child:font-normal group-open/child:text-muted-foreground">
             {(!embedded || showEmbeddedIcon) && <span className="relative shrink-0">
               <Icon className={`${iconClass} ${isRunning ? 'animate-pulse' : ''}`} aria-hidden="true" />
               {!embedded && isError && (

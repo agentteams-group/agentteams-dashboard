@@ -88,6 +88,26 @@ const joinedRoom = (overrides: Partial<MatrixJoinedRoom> = {}): MatrixJoinedRoom
 });
 
 describe('useGlobalMatrixSync', () => {
+  it('refreshes task members on other users joining or leaving and lazy-loaded count changes', async () => {
+    const client = getQueryClientMock();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const member = { ...msgEvent('$join', 100), type: 'm.room.member', state_key: '@pro:test', content: { membership: 'join' } };
+    useRoomMetaStore.getState().setRoomMeta('!count:test', { memberCount: 2 });
+    vi.mocked(matrixApi.sync).mockResolvedValueOnce(syncWith({
+      '!task:test': joinedRoom({ timeline: { events: [member], limited: false, prev_batch: 'p' } }),
+      '!left:test': joinedRoom({ state: { events: [{ ...member, content: { membership: 'leave' } }] } }),
+      '!count:test': joinedRoom({ summary: { 'm.joined_member_count': 4 } }),
+      '!idle:test': joinedRoom(),
+    }));
+    const { unmount } = renderHook(() => useGlobalMatrixSync(), { wrapper: wrapWithQueryClient(client) });
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    for (const room of ['!task:test', '!left:test', '!count:test']) {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['matrix-members', room] });
+    }
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ['matrix-members', '!idle:test'] });
+    unmount();
+  });
+
   it('hydrates exact receipts without rendering them or reordering the room', async () => {
     const rid = '!receipt:test';
     const queryClient = getQueryClientMock();

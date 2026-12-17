@@ -3,12 +3,41 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { SecureInputSender } from '../secure-input-card';
-import { ImplicitRecipientContext, MessageBubble } from './MessageBubble';
+import { DirectAssistantContext, ImplicitRecipientContext, MessageBubble } from './MessageBubble';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { RuntimeMapProvider } from '../runtime-map-context';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { GroupReadReceiptsContext } from '../message-read-status';
 import { READ_AUDIENCE_KEY, SESSION_RECEIPT_TYPE } from '@/lib/message-read-status';
+
+it.each([
+  ['pending', '等待回复…'],
+  ['interrupted', '本轮未生成最终答复'],
+] as const)('keeps a restored %s turn in the same column as the assistant response', (turnState, label) => {
+  const message = { id: '$waiting', sender: '@manager:test', senderShort: 'manager', content: '',
+    timestamp: Date.now(), type: 'm.text' as const, isMe: false, turnState,
+    precomputedBlocks: [], turnTiming: { startedAt: Date.now() - 26000 } };
+  renderWithProvider(<DirectAssistantContext.Provider value={message.sender}>
+    <MessageBubble message={message} showSender isContinuation={false} />
+  </DirectAssistantContext.Provider>);
+  const note = screen.getByText(label);
+  expect(note.parentElement).toHaveClass('flex-col', 'items-start');
+  expect(note).toHaveClass('whitespace-nowrap');
+  expect(screen.getByText(turnState === "pending" ? /已用时/ : /^\d{2}:\d{2}$/)).toBeVisible();
+});
+
+it('collapses old indented mobile deployment instructions in the manager DM', () => {
+  const content = '            请部署小队 debate-cup，持久记录请求 00000000-0000-4000-8000-000000000001。按官网清单 https://agentteams.cloud/skills/debate-squad/manifest.json 版本 1.0.1 的以下快照执行。\n\n            - debate-cup-leader';
+  const message = { id: '$deploy', sender: '@me:test', senderShort: 'me', content, timestamp: 0, type: 'm.text' as const, isMe: true };
+  renderWithProvider(<SecureInputSender.Provider value="@manager:test">
+    <MessageBubble message={message} showSender isContinuation={false} />
+  </SecureInputSender.Provider>);
+  const summary = screen.getByText('部署小队 · debate-cup');
+  expect(summary.closest('details')).not.toHaveAttribute('open');
+  fireEvent.click(summary);
+  expect(summary.closest('details')).toHaveAttribute('open');
+  expect(summary.closest('details')).toHaveTextContent('debate-cup-leader');
+});
 
 it('shows a decision activity instead of exposing its transport command', () => {
   renderWithProvider(<MessageBubble message={{ id: '$decision', sender: '@me:test', senderShort: 'me', content: '/approve 0 thread:turn', timestamp: 0, type: 'm.text', isMe: true, rawContent: { 'com.agentteams.answer': { confirmation_id: '0', answer: 'approved' } } }} showSender isContinuation={false} />);

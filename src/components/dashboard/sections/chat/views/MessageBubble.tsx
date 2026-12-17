@@ -113,7 +113,7 @@ function TurnStateNote({
   }
   if (state === 'interrupted') {
     return (
-      <p className="flex items-center gap-1.5 text-xs text-status-waiting" data-turn-state="interrupted">
+      <p className="flex items-center gap-1.5 whitespace-nowrap text-xs text-status-waiting" data-turn-state="interrupted">
         <CircleSlash className="h-3 w-3 shrink-0" aria-hidden="true" />
         本轮未生成最终答复
       </p>
@@ -121,7 +121,7 @@ function TurnStateNote({
   }
   if (state === 'pending' && !hasBlocks) {
     return (
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground" data-turn-state="pending">
+      <p className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground" data-turn-state="pending">
         <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />
         等待回复…
       </p>
@@ -844,6 +844,16 @@ export function MessageBubble({
                   );
                 }
                 if (block.type === 'text' && block.text) {
+                  const deployment = message.isMe && secureSender && parsedBlocks.length === 1 &&
+                    /^请部署小队 ([a-z][a-z0-9-]{0,9})，持久记录请求 [0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}。按官网清单 https:\/\/agentteams\.cloud\/skills\/[a-z0-9-]+\/manifest\.json 版本 1\.\d+\.\d+ 的以下快照执行。\s*(?:\n|$)/.exec(message.content.trimStart());
+                  if (deployment) {
+                    return (
+                      <details key={idx} data-chat-bubble className={bubbleClasses}>
+                        <summary className="cursor-pointer">部署小队 · {deployment[1]}</summary>
+                        <div className="mt-2 whitespace-pre-wrap break-words">{message.content.replace(/^ +/gm, '')}</div>
+                      </details>
+                    );
+                  }
                   // F2.1 降级完整形态：上游未发 v2 块时，Agent 文本回复中的
                   // 「问句 + 编号选项」升格为选项式干预卡（提交转自然语言
                   // 消息回房间）。发卡片能力在 Dashboard 侧，不依赖上游。
@@ -920,11 +930,9 @@ export function MessageBubble({
                   <ProcessingLabel />
                 </div>
               )}
-              {message.turnState === 'stopped' && <TurnStateNote state="stopped" hasBlocks={parsedBlocks.length > 0} />}
+              {(!awaitingOutput || message.turnState === 'stopped') && <TurnStateNote state={message.turnState} hasBlocks={parsedBlocks.length > 0} />}
             </div>
           )}
-
-          {!awaitingOutput && message.turnState !== 'stopped' && <TurnStateNote state={message.turnState} hasBlocks={parsedBlocks.length > 0} />}
         </div>
 
         <div data-chat-message-footer={!showMessageMeta || undefined} className="mt-1 flex max-w-full flex-wrap items-center gap-2 empty:hidden">

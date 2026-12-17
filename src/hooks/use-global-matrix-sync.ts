@@ -400,6 +400,12 @@ export function useGlobalMatrixSync(): void {
               roomData.timeline = { ...roomData.timeline, events: receiptEvents.filter((event) => event.type !== SESSION_RECEIPT_TYPE) };
             }
             const stateEvents = [...(roomData.state?.events ?? []), ...(roomData.timeline?.events ?? [])];
+            // Lazy-loaded sync may report only the count when workers join a task room.
+            const joined = roomData.summary?.['m.joined_member_count'];
+            if (stateEvents.some(event => event.type === 'm.room.member') ||
+                (joined !== undefined && joined !== useRoomMetaStore.getState().meta[rid]?.memberCount)) {
+              void queryClient.invalidateQueries({ queryKey: ['matrix-members', rid] });
+            }
             if (stateEvents.some((event) => event.type === 'm.room.member' && event.state_key === userId)) {
               void queryClient.invalidateQueries({ queryKey: ['matrix-state', rid] });
             }
