@@ -1026,6 +1026,7 @@ function isPlainAgentText(message: DisplayMessage): boolean {
   if (message.workflow || (message.agentBlocks?.length ?? 0) > 0) return false;
   const content = message.rawContent ?? {};
   return !content['agentteams.workflow']
+    && !content['org.agentteams.assistant_reminder']
     && !content['org.agentteams.run']
     && !content['com.agentteams.long_message'];
 }

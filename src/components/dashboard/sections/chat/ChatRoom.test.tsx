@@ -1151,19 +1151,30 @@ describe('ChatRoom HITL reply correlation', () => {
     );
   });
 
-  it('shows analysis above a reminder choice card and sends the choice as a reply to the reminder', () => {
+  it.each(['standalone', 'after placeholder', 'after edit'])('sends a reminder choice as a reply to the reminder (%s)', (scenario) => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true, homeserver: 'https://hs.test', accessToken: 'tok' });
     const reminder = { title: '研发团队助手', recipient: '@me:test' };
     const analysis = 'Issue #42 的导出验收标准缺少空数据场景，可能导致回归。';
+    if (scenario !== 'standalone') {
+      mocks.roomMessagesChunk.push({
+        event_id: '$placeholder', sender: '@agent:test', type: 'm.room.message', origin_server_ts: Date.now() - 2000,
+        content: { msgtype: 'm.text', body: '', format: 'org.matrix.custom.html', formatted_body: '' },
+      });
+      if (scenario === 'after edit') mocks.roomMessagesChunk.push({
+        event_id: '$edit', sender: '@agent:test', type: 'm.room.message', origin_server_ts: Date.now() - 100,
+        content: { msgtype: 'm.text', body: '* done', 'm.new_content': { msgtype: 'm.text', body: 'done' },
+          'm.relates_to': { rel_type: 'm.replace', event_id: '$placeholder' } },
+      });
+    }
     mocks.roomMessagesChunk.push(
-      { event_id: '$reminder', sender: '@agent:test', type: 'm.room.message', origin_server_ts: Date.now(),
+      { event_id: '$reminder-' + scenario, sender: '@agent:test', type: 'm.room.message', origin_server_ts: Date.now(),
         content: { msgtype: 'm.text', body: `${analysis}\n\n下一步怎么处理？\n1. 为 Issue #42 创建跟进任务\n2. 先补齐验收标准\n3. 暂不跟进`,
           'org.agentteams.assistant_reminder': reminder } },
       { event_id: '$info', sender: '@agent:test', type: 'm.room.message', origin_server_ts: Date.now() + 1,
         content: { msgtype: 'm.text', body: 'PR #43 已通过回归并合并。', 'org.agentteams.assistant_reminder': reminder } },
     );
 
-    renderChatRoom();
+    renderChatRoom({}, { '@agent:test': { runtime: 'codex', workerName: 'dev-team-leader' } });
     const summary = screen.getByText(analysis);
     const card = screen.getByRole('group', { name: '干预请求' });
     expect(summary.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1173,7 +1184,7 @@ describe('ChatRoom HITL reply correlation', () => {
     expect(mocks.sendMutate).toHaveBeenCalledWith(
       expect.objectContaining({
         body: expect.stringContaining('为 Issue #42 创建跟进任务'),
-        relatesTo: { 'm.in_reply_to': { event_id: '$reminder' } },
+        relatesTo: { 'm.in_reply_to': { event_id: '$reminder-' + scenario } },
       }),
       expect.anything(),
     );
