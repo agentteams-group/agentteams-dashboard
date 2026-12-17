@@ -60,6 +60,8 @@ it('checks all uploaded IP SANs and suggests replacing an uncovered upload', asy
 it('keeps the check read-only on a remote HTTP origin', async () => {
   openSettings(true, undefined, false);
   expect(await screen.findByText(/未覆盖 192.168.1.35/)).toBeVisible();
+  expect(screen.getByText(/127\.0\.0\.1/)).toHaveTextContent('设置 → 连接');
+  expect(screen.getByText(/127\.0\.0\.1/)).toHaveTextContent('重新自签并启用');
   expect(screen.queryByLabelText('本机局域网 IP')).toBeNull();
 });
 
