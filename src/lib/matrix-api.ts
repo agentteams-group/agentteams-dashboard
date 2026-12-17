@@ -93,6 +93,7 @@ export interface MatrixJoinedRoom {
   summary: {
     heroes?: string[];
     joined_member_count?: number;
+    'm.joined_member_count'?: number;
     invited_member_count?: number;
   };
   unread_notifications?: {

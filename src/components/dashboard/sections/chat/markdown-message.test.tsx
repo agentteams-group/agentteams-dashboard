@@ -41,6 +41,15 @@ describe('MarkdownMessage', () => {
     expect(screen.queryByText('@ 提到了你')).not.toBeInTheDocument();
   });
 
+  it('resolves a task dispatch once when the worker joins after the message', () => {
+    const id = '@debate-cup-con:matrix-local.agentteams.io:18080';
+    const dispatch = { content: id + ' 请开始', mentionedUserIds: [id] };
+    const { container, rerender } = render(<MarkdownMessage {...dispatch} memberMap={{}} />);
+    rerender(<MarkdownMessage {...dispatch} memberMap={{ [id]: 'debate-cup-con' }} />);
+    expect(container.querySelectorAll('.matrix-mention')).toHaveLength(1);
+    expect(container.textContent).toBe('@debate-cup-con 请开始');
+  });
+
   it('does not repeat a mention already written in the body', () => {
     const { container } = render(<MarkdownMessage content="xxx @admin 这样处理" mentionedUserIds={['@admin:hs.test']} memberMap={{ '@admin:hs.test': 'admin' }} />);
     expect(container.querySelectorAll('.matrix-mention')).toHaveLength(1);
