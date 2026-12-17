@@ -8,7 +8,7 @@
 
 原因一句话：Matrix 侧是手写 REST 代理——`src/app/api/matrix/**` 下的全部路由加一个客户端封装（`src/lib/matrix-api.ts`），把浏览器请求原样转发给 homeserver，`package.json` 里没有 olm / libolm / matrix-js-sdk 任何依赖。事件 `content` 从 homeserver 到浏览器全程是明文 JSON，中间的服务端代理进程同样读得到。补 E2EE 等于引入完整 SDK + 设备信任校验 + megolm 密钥备份与恢复，不是「加个开关」的量级。
 
-这个取舍在优化方案里定案：`out/agentteams-dashboard-optimization-plan-v3.md` B-5（P1），省下的预算换给房间内容检索（B-1，已落地）与通知跳转（C-1）。会话侧的能力弹层已把这条写成用户看得见的一句话（`src/lib/matrix-capabilities.ts` 的 `encryption` 项），措辞与本文一致。
+这个取舍在优化方案里定案：`out/agentteams-dashboard-optimization-plan-v3.md` B-5（P1），省下的预算换给房间内容检索（B-1，已落地）与通知跳转（C-1）。
 
 ## 2. 信任边界表
 
@@ -60,11 +60,9 @@
 
 实现事实（都可自行复核）：
 
-- 全仓 `src/` 里搜 `m.room.encryption` / `m.encrypted` / `decryption` 没有任何命中；`olm` / `megolm` 只出现在 `src/lib/matrix-capabilities.ts` 的能力说明注释里（「无 olm/megolm，不解密」），与 E2EE 实现无关。`encryption` 字样另有一处是 `src/lib/channel-field-templates.ts` 里的渠道配置开关字段。
+- `src/lib/channel-field-templates.ts` 里的 `encryption` 字段用于渠道配置开关。
 - 消息时间线与装配只接受 `m.room.message`：`src/hooks/use-matrix.ts`（`/sync` 合并与单事件解析两处 `event.type !== 'm.room.message'` 就跳过）、`src/lib/chat-ir/assemble.ts`（两处同样的类型闸门）、`src/lib/matrix-search.ts` 的 `SEARCHABLE_TYPES`。
 - 所以 `m.encrypted` 事件被**静默丢弃**：不进消息流、不进检索、不产生任何提示。房间名与成员来自 state 事件，照常显示——这正是让人困惑的地方：房间是正常打开的，只是再也没有内容。
-
-这不是 homeserver 的兼容性问题，是本控制台没有解密能力（§1）。会话侧栏底部的能力弹层已把这条写给使用者看（`src/lib/matrix-capabilities.ts` 的 `encryption` 项），措辞与本文一致。
 
 运营者要在两个做法里选一个，本仓不替你拍板：
 
@@ -106,7 +104,7 @@
 
 这份文档能写到「实现事实」为止，下面几项取决于部署，只有你自己能确认：
 
-- [ ] homeserver 的 `search_indexing_enabled` 现状，以及关掉后本控制台的检索降级是否被使用者理解（会话侧栏「能力」弹层会显示实测结论）。
+- [ ] homeserver 的 `search_indexing_enabled` 现状，以及关掉后本控制台的检索降级是否被使用者理解。会话搜索栏会显示当前检索范围。
 - [ ] 删除消息后，事件库与全文索引的实际留存期（本控制台不控制这一点）。
 - [ ] 反向代理 / 网关是否记录请求体与 `Authorization` 头；记了就是聊天原文与 token 的第二份明文副本。
 - [ ] 浏览器 ↔ 控制台、控制台 ↔ homeserver、控制台 ↔ Controller 三跳是否都是 HTTPS；`DASHBOARD_COOKIE_SECURE` 是否需要显式设为 `0`（http 局域网部署）。

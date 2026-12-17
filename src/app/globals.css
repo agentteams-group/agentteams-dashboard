@@ -93,9 +93,9 @@
 }
 
 :root {
-  --action-primary: #daee7b;
-  --action-primary-hover: #cee36e;
-  --action-primary-foreground: #22252a;
+  --action-primary: #1bc67b;
+  --action-primary-hover: #6cdda8;
+  --action-primary-foreground: #092b20;
   --radius: 0.75rem;
   --background: #ffffff;
   --foreground: #22252a;

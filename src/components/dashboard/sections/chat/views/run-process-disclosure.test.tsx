@@ -34,7 +34,8 @@ describe('live process preview', () => {
     render(<RunProcessDisclosure blocks={blocks} active={false} />);
     fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
     const [measured, observed, unknown] = screen.getAllByRole('listitem');
-    expect(measured).toHaveTextContent('0.4秒');
+    expect(measured).toHaveTextContent('0.4s');
+    expect(screen.getByTitle('工具耗时 400ms')).toBeVisible();
     expect(measured).not.toHaveTextContent('耗时');
     expect(observed).not.toHaveTextContent(/耗时|\+/);
     expect(unknown).not.toHaveTextContent(/耗时|\+/);
@@ -50,23 +51,24 @@ describe('live process preview', () => {
       { type: 'tool_call', payload: { tool_name: 'bash', status: 'running', started_at: now - 100 } },
     ];
     render(<RunProcessDisclosure blocks={blocks} active />);
-    const completed = screen.getByText('99毫秒', { selector: '[title="工具耗时 99毫秒（按开始和结束事件估算）"]' });
-    expect(completed.parentElement?.querySelector('svg.lucide-clock-3')).toBeInTheDocument();
-    expect(screen.getByText('0.1秒', { selector: '[title="工具耗时 0.1秒"]' })).toBeVisible();
-    expect(screen.getByText('99毫秒', { selector: '[title="工具已运行 99毫秒"]' })).toBeVisible();
-    expect(screen.getByText('0.1秒', { selector: '[title="工具已运行 0.1秒"]' })).toBeVisible();
+    const completed = screen.getByTitle('工具耗时 99ms（按开始和结束事件估算）');
+    expect(completed).toHaveTextContent('99ms');
+    expect(completed.closest('li')?.querySelector('svg.lucide-clock-3')).not.toBeInTheDocument();
+    expect(screen.getByTitle('工具耗时 100ms')).toHaveTextContent('0.1s');
+    expect(screen.getByTitle('工具已运行 99ms')).toHaveTextContent('99ms');
+    expect(screen.getByTitle('工具已运行 100ms')).toHaveTextContent('0.1s');
   });
 
   it('updates the elapsed time of a running tool with a recorded start', () => {
     vi.useFakeTimers();
-    const startedAt = Date.now() - 2_000;
+    const startedAt = Date.now() - 1_300;
     const blocks: ParsedA2uiBlock[] = [
       { type: 'tool_call', payload: { tool_name: 'read_file', status: 'running', started_at: startedAt } },
     ];
     render(<RunProcessDisclosure blocks={blocks} active />);
-    expect(screen.getByText('2秒')).toBeVisible();
+    expect(screen.getByText('1.3s')).toBeVisible();
     act(() => { vi.advanceTimersByTime(1_000); });
-    expect(screen.getByText('3秒')).toBeVisible();
+    expect(screen.getByText('2.3s')).toBeVisible();
   });
 
   it('follows a streaming summary on one line until expanded, then resets when finished', () => {

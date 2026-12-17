@@ -101,7 +101,7 @@ function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail,
         <Button
           variant="ghost"
           size="sm"
-          className={`min-w-0 flex-1 justify-between hover:bg-muted/50 ${embedded ? 'h-8 px-1 py-0' : 'h-auto px-3 py-2'}`}
+          className={`min-w-0 flex-1 justify-between hover:bg-muted/50 ${embedded ? 'h-8 px-1 py-0 has-[>svg]:px-1' : 'h-auto px-3 py-2'}`}
           onClick={() => setUserOpen((previous) => !(previous ?? open))}
           aria-expanded={open}
         >

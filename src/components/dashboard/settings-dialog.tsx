@@ -40,11 +40,10 @@ import { PluginsTab } from './settings/plugins-tab';
 import { BackendTab } from './settings/backend-tab';
 import { SpeechSettings } from './settings/speech-settings';
 import { ClientConfigTab } from './settings/client-config-tab';
-import { ChatConnectionSettings } from './settings/chat-connection-settings';
 import { ChatInputSettings } from './settings/chat-input-settings';
 import { SpeechInputPreferences } from './settings/speech-input-preferences';
 import { UpdateTab } from './settings/update-tab';
-import { ManagementTab } from './settings/management-tab';
+import { ExperimentalTab } from './settings/experimental-tab';
 
 // Empty default means "use the server-side AGENTTEAMS_CONTROLLER_URL" so the same
 // image works in embedded (localhost) and Kubernetes (in-cluster) modes.
@@ -80,6 +79,7 @@ export function SettingsDialog() {
   const { data: infrastructure } = useInfrastructure();
 
   const [tempUrl, setTempUrl] = useState(controllerUrl);
+  const [speechConfigRevision, setSpeechConfigRevision] = useState(0);
   // F7: the "客户端" tab only exists in stateless deployments (the browser
   // credential surface — at_cfg + the Matrix account + device revoke). The
   // probe is the public mode endpoint (no session needed).
@@ -159,11 +159,10 @@ export function SettingsDialog() {
         </DialogHeader>
 
         <Tabs
-          defaultValue="management"
+          defaultValue="connection"
           className="min-h-0 w-full flex-1 overflow-hidden [&>[data-slot=tabs-content]]:min-h-0 [&>[data-slot=tabs-content]]:overflow-y-auto [&>[data-slot=tabs-content]]:overscroll-contain [&>[data-slot=tabs-content]]:[scrollbar-gutter:stable]"
         >
           <TabsList className="h-auto w-full shrink-0 flex-wrap justify-start gap-1 sm:h-auto [&_[data-slot=tabs-trigger]]:h-9">
-            <TabsTrigger value="management">管理</TabsTrigger>
             <TabsTrigger value="connection">连接</TabsTrigger>
             <TabsTrigger value="chat">聊天</TabsTrigger>
             {isStateless && (
@@ -188,15 +187,17 @@ export function SettingsDialog() {
               <History className="w-3.5 h-3.5 mr-1" />
               更新
             </TabsTrigger>
+            <TabsTrigger value="experimental">实验性</TabsTrigger>
           </TabsList>
-
-          <TabsContent value="management" className="py-4">
-            <ManagementTab />
-          </TabsContent>
 
           <TabsContent value="chat" className="space-y-4 py-4">
             <ChatInputSettings />
-            <SpeechInputPreferences />
+            <div className="space-y-3 rounded-lg border p-4">
+              <SpeechInputPreferences key={speechConfigRevision} className="space-y-3" />
+              {isL1 && (
+                <SpeechSettings canManage onSaved={() => setSpeechConfigRevision(revision => revision + 1)} />
+              )}
+            </div>
           </TabsContent>
 
           <TabsContent value="updates" className="py-4">
@@ -210,7 +211,6 @@ export function SettingsDialog() {
           )}
 
           <TabsContent value="connection" className="space-y-5 py-4">
-            <ChatConnectionSettings />
             {isL1 && <EntryCertificate />}
             {/* Controller URL — L1 only (F1b): the per-request ?controllerUrl=
                 override is ignored server-side for non-admin sessions, so the
@@ -371,7 +371,6 @@ export function SettingsDialog() {
 
           <TabsContent value="backends" className="space-y-6 py-4">
             <BackendTab />
-            <SpeechSettings canManage={isL1} />
           </TabsContent>
 
           <TabsContent value="theme" className="py-4">
@@ -382,6 +381,10 @@ export function SettingsDialog() {
             <div className="space-y-6">
               <PluginsTab />
             </div>
+          </TabsContent>
+
+          <TabsContent value="experimental" className="py-4">
+            <ExperimentalTab />
           </TabsContent>
         </Tabs>
 

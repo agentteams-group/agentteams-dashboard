@@ -10,7 +10,6 @@ import type { WorkerRuntime } from '@/lib/agentteams-api';
 import type { ChatTurnState } from '@/lib/chat-ir/types';
 import { create } from 'zustand';
 import { consumeBufferedEvents } from '@/lib/matrix-sync-buffer';
-import { recordSearchProbe } from '@/lib/matrix-capabilities';
 import { useRuntimeMap, useHumanMatrixIds } from '@/components/dashboard/sections/chat/runtime-map-context';
 import { READ_AUDIENCE_KEY, groupReadReceiptTarget } from '@/lib/message-read-status';
 import { assistantControlRunIds, isAssistantControlEvent, isAssistantProgressEvent } from '@/lib/assistant-control';
@@ -302,13 +301,9 @@ export function useMatrixRoomSearch(
     queryKey: ['matrix-room-search', roomId, trimmed],
     queryFn: async () => {
       if (!homeserver || !accessToken || !roomId) return { hits: [], unsupported: false };
-      const result = await matrixApi.searchRoomMessages(homeserver, accessToken, roomId, trimmed, {
+      return matrixApi.searchRoomMessages(homeserver, accessToken, roomId, trimmed, {
         limit: 100,
       });
-      // /search 关掉索引时返回的是错误码而不是空结果，所以只有真发过一次请求
-      // 才拿得到确定答案；记下来给能力弹层（B-6）显示「已实测」。
-      recordSearchProbe(result.unsupported, result.reason);
-      return result;
     },
     enabled:
       options.enabled !== false &&
@@ -336,15 +331,9 @@ export function useMatrixMessageSearch(term: string, options: { enabled?: boolea
   return useQuery({
     queryKey: ['matrix-message-search', trimmed],
     queryFn: () =>
-      matrixApi
-        .searchRoomMessages(homeserver ?? '', accessToken ?? '', null, trimmed, {
-          limit: 20,
-        })
-        // 与房间内检索同一个口径：跑过一次就记下实测结论（B-6）。
-        .then((result) => {
-          recordSearchProbe(result.unsupported, result.reason);
-          return result;
-        }),
+      matrixApi.searchRoomMessages(homeserver ?? '', accessToken ?? '', null, trimmed, {
+        limit: 20,
+      }),
     enabled:
       options.enabled !== false &&
       isLoggedIn &&
