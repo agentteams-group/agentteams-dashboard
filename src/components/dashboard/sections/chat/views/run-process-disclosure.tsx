@@ -221,7 +221,7 @@ export function RunProcessDisclosure({
             if (row.name) return (
               <li key={row.key} className="relative min-w-0">
                 <details className="group/child">
-                  <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-md pr-1 text-xs hover:bg-muted/50 pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+                  <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-md pr-1 text-xs hover:bg-muted/50 [&::-webkit-details-marker]:hidden">
                     <Image src={avatarAssetUrl('childbot-' + row.avatar)} width={20} height={20} alt="" unoptimized className="shrink-0" />
                     <span title={row.name} className="max-w-[35%] shrink-0 truncate font-medium">{row.name}</span>
                     <span className="min-w-0 flex-1 truncate text-muted-foreground group-open/child:whitespace-normal group-open/child:break-all">{row.task}</span>

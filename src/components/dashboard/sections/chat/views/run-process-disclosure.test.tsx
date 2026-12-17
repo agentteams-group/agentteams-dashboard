@@ -36,6 +36,8 @@ describe('live process preview', () => {
     render(<RunProcessDisclosure blocks={blocks} active />);
     const first = screen.getByText('Hubble').closest('details')!;
     const second = screen.getByText('Bacon').closest('details')!;
+    expect(first.querySelector('summary')).toHaveClass('min-h-8');
+    expect(first.querySelector('summary')).not.toHaveClass('pointer-coarse:min-h-11');
     expect(first).toHaveTextContent('已完成');
     expect(second).toHaveTextContent('工作中');
     expect(first.querySelector('img')?.src).not.toEqual(second.querySelector('img')?.src);
