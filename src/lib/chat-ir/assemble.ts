@@ -449,6 +449,8 @@ function canJoin(
   key: string,
   index: RawIndex,
 ): boolean {
+  // A reminder choice must reply to the reminder's own Matrix event.
+  if (message.rawContent?.['org.agentteams.assistant_reminder']) return false;
   if (open.detached !== !!message.detached) return false;
   if (key === open.key) return true;
   if (open.explicit || isExplicitLane(message)) return false;
