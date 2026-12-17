@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { RunProcessDisclosure } from './run-process-disclosure';
-import type { ParsedA2uiBlock } from '@/lib/a2ui/parser';
+import { parseAgentRunBlocks, type ParsedA2uiBlock } from '@/lib/a2ui/parser';
 
 afterEach(() => {
   cleanup();
@@ -13,6 +13,17 @@ afterEach(() => {
 const thinking = (content: string): ParsedA2uiBlock[] => [{ type: 'thinking', content }];
 
 describe('live process preview', () => {
+  it('shows subagent assignments from both native and normalized tool events', () => {
+    const blocks = parseAgentRunBlocks({ version: '1', run_id: 'delegation', blocks: [
+      { type: 'tool_call', tool_name: 'spawn_agent', status: 'succeeded', arguments: { target: 'Laplace · 扫描目录' } },
+      { type: 'tool_call', tool_name: 'delegate_task', status: 'running',
+        subagent_action: 'spawn_agent', subagent_target: '检查测试' },
+    ] }) ?? [];
+    render(<RunProcessDisclosure blocks={blocks} active />);
+    expect(screen.getByText('创建子智能体 · Laplace · 扫描目录')).toBeVisible();
+    expect(screen.getByText('创建子智能体 · 检查测试')).toBeVisible();
+  });
+
   it('shows individual step durations without using the turn offset as a duration', () => {
     const startedAt = 1_700_000_000_000;
     const blocks: ParsedA2uiBlock[] = [
