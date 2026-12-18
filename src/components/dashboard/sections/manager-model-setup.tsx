@@ -12,8 +12,8 @@ import { configureManagerModel } from '@/lib/configure-manager-model';
 import { hashForSection, resolveHash } from '@/lib/nav-hash';
 
 const PRESETS = {
-  tokenplan: { label: '通义 Token 套餐', url: 'https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1', model: 'qwen3.6-plus' },
-  bailian: { label: '阿里云百炼', url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen3.6-plus' },
+  tokenplan: { label: '通义 Token 套餐', url: 'https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1', model: 'qwen3.8-flash' },
+  bailian: { label: '阿里云百炼', url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen3.8-flash' },
   custom: { label: '其他 OpenAI 兼容服务', url: '', model: '' },
 };
 
