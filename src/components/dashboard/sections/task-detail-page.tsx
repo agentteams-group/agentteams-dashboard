@@ -12,6 +12,7 @@ import { subtasksOf, subtaskProgress } from '@/lib/task-hierarchy';
 import { DAG_NODE_FILL, OutcomeBadge, StatusBadge, TASK_STATUS_COLUMNS, TaskRoomActions, TaskTraceLink, completedTaskDuration, taskMetaQuery, taskSummaryText, type TaskMetaDetail } from './task-detail-sheet';
 import { TaskEventTimeline } from './task-event-timeline';
 import { TaskNodeArtifacts } from './task-node-artifacts';
+import { TaskHandoffRetry } from './task-handoff-retry';
 
 const taskStates = new Map<string, BoardTask['status']>(TASK_STATUS_COLUMNS.map(column => [column.key, column.key]));
 const nodeWidth = 252;
@@ -181,6 +182,8 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
         {!!progress.total && <span className="inline-flex items-center gap-1.5 tabular-nums" aria-label={`已完成 ${progress.completed} / ${progress.total} 个子任务`}><CircleCheck className="size-4" />{progress.completed} / {progress.total}</span>}
       </div>
     </header>
+    {task.kind === 'main' && task.status === 'pending' &&
+      <TaskHandoffRetry taskId={task.runId} teamId={task.teamId ?? teamId} />}
     <Tabs.Root defaultValue="overview" activationMode="manual" onValueChange={value => {
       if (value === 'topology') setKeepTopology(true);
     }}>
