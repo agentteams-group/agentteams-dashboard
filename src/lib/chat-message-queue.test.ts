@@ -1,4 +1,5 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { webcrypto } from 'node:crypto';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { chatQueueKey, sendQueuedMessage, useChatMessageQueue } from './chat-message-queue';
 import type { DirectExecution } from './direct-execution';
 
@@ -8,6 +9,15 @@ const execution: DirectExecution = { agentId: scope.agentId, runId: '$run', stat
 const enqueue = (body: string) => useChatMessageQueue.getState().enqueue(scope, { roomId: scope.roomId, body });
 const messages = () => useChatMessageQueue.getState().queues[key]?.messages ?? [];
 beforeEach(() => useChatMessageQueue.setState({ queues: {} }));
+afterEach(() => vi.unstubAllGlobals());
+
+it('queues messages with unique UUIDs when only getRandomValues is available', () => {
+  vi.stubGlobal('crypto', { getRandomValues: webcrypto.getRandomValues.bind(webcrypto) });
+  const ids = Array.from({ length: 10 }, (_, index) => enqueue(`message ${index}`));
+  expect(new Set(ids).size).toBe(10);
+  for (const id of ids) expect(id).toMatch(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i);
+  expect(messages()).toHaveLength(10);
+});
 
 it('releases exactly one FIFO input per completed run, including before the next run starts', async () => {
   const first = enqueue('first'); enqueue('second'); enqueue('third');

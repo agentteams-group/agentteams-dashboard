@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { v4 as uuidv4 } from 'uuid';
 import { ExternalLink, Loader2, Rocket, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -71,7 +72,7 @@ export function DevelopmentSquadDialog({ manifest, open, onOpenChange, onRequest
     try {
       const team = name.trim();
       const inputs = JSON.stringify([team, repositorySlug, model.trim()]);
-      if (previous.current?.inputs !== inputs) previous.current = { inputs, id: crypto.randomUUID() };
+      if (previous.current?.inputs !== inputs) previous.current = { inputs, id: uuidv4() };
       const receipt = await deployDevelopmentSquad({ name: team, repository: repositorySlug ?? undefined,
         model: model.trim() || undefined, manifest, requestId: previous.current.id });
       onRequested(receipt);

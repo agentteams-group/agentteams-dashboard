@@ -3,6 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ChevronsDown, Circle, CircleAlert, CircleCheck, ListTree, Loader2, TriangleAlert } from 'lucide-react';
 import type { ParsedA2uiBlock } from '@/lib/a2ui/parser';
+import { formatElapsedDuration } from '@/lib/assistant-task-notes';
 import { ContextWand } from '../context-wand';
 import { ThinkingCard } from '../thinking-card';
 import { MarkdownMessage } from '../markdown-message';
@@ -80,6 +81,7 @@ function stepElapsedMilliseconds(tool: ToolCallPayload | null, running: boolean,
 function formatStepElapsed(elapsed: number): string {
   if (elapsed < 1) return '<1ms';
   if (elapsed < 100) return `${Math.floor(elapsed)}ms`;
+  if (elapsed >= 60_000) return formatElapsedDuration(elapsed);
   return `${Math.round(elapsed / 100) / 10}s`;
 }
 
