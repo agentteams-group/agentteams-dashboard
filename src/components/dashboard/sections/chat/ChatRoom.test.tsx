@@ -446,8 +446,28 @@ describe('ChatRoom read-position dual-write', () => {
     expect(panel.getByText('2 条回复')).toBeInTheDocument();
   });
 
+  function observeMention() {
+    let visible: (() => void) | undefined;
+    vi.stubGlobal('IntersectionObserver', class {
+      private callback: IntersectionObserverCallback;
+      constructor(callback: IntersectionObserverCallback) { this.callback = callback; }
+      observe(target: Element) {
+        if (!target.hasAttribute('data-mention-target')) return;
+        visible = () => this.callback([{
+          target, isIntersecting: true, intersectionRect: { height: 80 }, boundingClientRect: { height: 80 },
+        } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+      }
+      disconnect() {}
+    });
+    return () => {
+      expect(visible).toBeDefined();
+      visible?.();
+    };
+  }
+
   it('opens and highlights the exact mentioned thread reply even when its root is outside loaded history', async () => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true, homeserver: 'https://hs.test', accessToken: 'test' });
+    const showTarget = observeMention();
     useSectionStore.setState({ mentionRoomId: '!room:test' });
     const getEvent = vi.spyOn(matrixApi, 'getRoomEvent').mockResolvedValue({
       event_id: '$root', sender: '@peer:test', type: 'm.room.message', origin_server_ts: 500,
@@ -461,13 +481,19 @@ describe('ChatRoom read-position dual-write', () => {
     renderChatRoom();
     await waitFor(() => expect(useSectionStore.getState().mentionRoomId).toBeNull());
     expect(getEvent).toHaveBeenCalledWith('https://hs.test', 'test', '!room:test', '$root');
-    expect(within(screen.getByRole('complementary')).getByText('Mentioned thread reply').closest('.ring-1')).toBeInTheDocument();
+    expect(within(screen.getByRole('complementary')).getByText('Mentioned thread reply').closest('.chat-thread-jump')).toBeInTheDocument();
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+    expect(mocks.sendReceiptMutate).not.toHaveBeenCalled();
+    showTarget();
+    await waitFor(() => expect(mocks.setReadMarkerMutate).toHaveBeenCalledWith(
+      { roomId: '!room:test', eventId: '$thread-mention' }, expect.anything(),
+    ));
     expect(mocks.sendReceiptMutate).not.toHaveBeenCalled();
     getEvent.mockRestore();
   });
   it('lands on an actual mention rather than the read marker or latest unrelated message', async () => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    const showTarget = observeMention();
     useSectionStore.setState({ mentionRoomId: '!room:test' });
     mocks.roomMessagesChunk.push(
       { event_id: '$mention', sender: '@peer:test', type: 'm.room.message', origin_server_ts: 3000, content: { msgtype: 'm.text', body: 'Please review this', 'm.mentions': { user_ids: ['@me:test'] } } },
@@ -478,6 +504,14 @@ describe('ChatRoom read-position dual-write', () => {
     expect(mocks.virtuoso.scrollToIndex).toHaveBeenLastCalledWith(expect.objectContaining({ index: 3, align: 'center' }));
     expect(mocks.sendReceiptMutate).not.toHaveBeenCalled();
     expect(screen.queryByText('@ 提到了你')).not.toBeInTheDocument();
+    useRoomMetaStore.getState().setRoomMeta('!room:test', {
+      unreadCount: 2, unreadHighlightCount: 1, lastMessageTs: 4000, lastMentionTs: 3000,
+    });
+    showTarget();
+    await waitFor(() => expect(mocks.sendReceiptMutate).toHaveBeenCalledWith({ roomId: '!room:test', eventId: '$mention' }));
+    expect(useRoomMetaStore.getState().meta['!room:test'].unreadHighlightCount).toBe(1);
+    act(() => mocks.setReadMarkerMutate.mock.calls.at(-1)?.[1].onSuccess());
+    expect(useRoomMetaStore.getState().meta['!room:test']).toMatchObject({ unreadCount: 2, unreadHighlightCount: 0 });
   });
   it.each([
     ['image/png', 'm.image', ['stop', 'steer', 'steer_media'], true],
@@ -759,6 +793,8 @@ describe('ChatRoom read-position dual-write', () => {
   });
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
+    useRoomMetaStore.setState({ meta: {} });
     vi.clearAllMocks();
     mocks.roomMembersChunk.length = 0;
     mocks.threadMessagesChunk.length = 0;
@@ -862,6 +898,20 @@ describe('ChatRoom read-position dual-write', () => {
       expect.objectContaining({ roomId: '!room:test', eventId: '$new' }),
       expect.anything()
     );
+  });
+
+  it('keeps a newer mention when an earlier bottom receipt succeeds late', () => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    const roomId = '!room:test';
+    const store = useRoomMetaStore.getState();
+    store.setRoomMeta(roomId, { unreadHighlightCount: 1, lastMentionTs: 2000 });
+    renderChatRoom();
+    const props = mocks.virtuoso.props as { atBottomStateChange: (_atBottom: boolean) => void };
+    act(() => props.atBottomStateChange(true));
+    expect(useRoomMetaStore.getState().meta[roomId].unreadHighlightCount).toBe(1);
+    act(() => store.setRoomMeta(roomId, { unreadHighlightCount: 1, lastMentionTs: 3000 }));
+    act(() => mocks.setReadMarkerMutate.mock.calls.at(-1)?.[1].onSuccess());
+    expect(useRoomMetaStore.getState().meta[roomId].unreadHighlightCount).toBe(1);
   });
 
   it('still writes m.fully_read when the m.read receipt fails', () => {

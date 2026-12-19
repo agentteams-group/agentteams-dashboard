@@ -108,6 +108,23 @@ describe('useGlobalMatrixSync', () => {
     unmount();
   });
 
+  it('applies a marker from another device even without a repeated timeline event', async () => {
+    const rid = '!remote:test';
+    const client = getQueryClientMock();
+    const mention = msgEvent('$ping', 100, { 'm.mentions': { user_ids: ['@user:test'] } });
+    useRoomMetaStore.getState().setRoomMeta(rid, { lastMentionTs: 100, unreadHighlightCount: 1 });
+    client.setQueryData(['matrix-event', 'https://matrix.test', '@user:test', rid, '$ping'], mention);
+    const marker = { ...msgEvent('$marker', 200), type: 'm.fully_read', content: { event_id: '$ping' } };
+    vi.mocked(matrixApi.sync).mockResolvedValueOnce(syncWith({ [rid]: joinedRoom({
+      account_data: { events: [marker] },
+      unread_notifications: { notification_count: 2, highlight_count: 1 },
+    }) }));
+    const { unmount } = renderHook(() => useGlobalMatrixSync(), { wrapper: wrapWithQueryClient(client) });
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    expect(useRoomMetaStore.getState().meta[rid]).toMatchObject({ unreadHighlightCount: 0, unreadCount: 2 });
+    unmount();
+  });
+
   it('hydrates exact receipts without rendering them or reordering the room', async () => {
     const rid = '!receipt:test';
     const queryClient = getQueryClientMock();

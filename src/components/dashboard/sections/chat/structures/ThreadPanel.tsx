@@ -213,7 +213,8 @@ export function ThreadPanel({
           const focused = !!focusedMessage && (reply.id === focusedMessage.id || reply.sourceEventIds?.includes(focusedMessage.id));
           return (
             <div key={reply.id} ref={focused ? focusedRef : undefined}
-              className={focused ? 'rounded-lg bg-blue-500/5 ring-1 ring-blue-500/30' : undefined}>
+              data-mention-target={focused ? focusedMessage?.id : undefined}
+              className={focused ? 'chat-thread-jump rounded-lg' : undefined}>
               <MessageBubble
                 message={reply}
                 showSender={!isContinuation}

@@ -181,7 +181,7 @@ export const ScrollPanel = React.forwardRef<ScrollPanelHandle, ScrollPanelProps>
   const highlightIndex = useCallback((index: number) => {
     if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
     setHighlightedIndex(index);
-    highlightTimerRef.current = setTimeout(() => setHighlightedIndex(null), 1800);
+    highlightTimerRef.current = setTimeout(() => setHighlightedIndex(null), 1300);
   }, []);
 
   // Virtuoso reports indices in the shifted space; the rail speaks data indices.

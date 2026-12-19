@@ -587,10 +587,10 @@ html[data-surface-transparency]:not([data-surface-transparency="1"]) [class*="bg
   z-index: -1;
   inset: -3px -7px;
   border-radius: 7px;
-  background-color: rgb(96 165 250 / 19%);
+  background-color: rgb(27 198 123 / 14%);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 450ms ease-out;
+  transition: opacity 550ms ease-out;
 }
 
 [data-chat-jump-highlight] :is([data-chat-bubble], [data-chat-message-body]:not(:has([data-chat-bubble])))::before {
@@ -598,7 +598,17 @@ html[data-surface-transparency]:not([data-surface-transparency="1"]) [class*="bg
   transition-duration: 120ms;
 }
 
+@keyframes chat-thread-jump {
+  from { background-color: rgb(27 198 123 / 14%); }
+  to { background-color: transparent; }
+}
+
+.chat-thread-jump {
+  animation: chat-thread-jump 550ms ease-out 1300ms backwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .chat-thread-jump { animation-duration: 1ms; }
   [data-chat-timeline-item] :is([data-chat-bubble], [data-chat-message-body]:not(:has([data-chat-bubble])))::before {
     transition: none;
   }

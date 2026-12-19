@@ -107,6 +107,8 @@ export interface RoomMeta {
   lastMessagePreview?: string;
   unreadCount?: number;
   unreadHighlightCount?: number;
+  lastMentionTs?: number;
+  mentionReadTs?: number;
   updatedAt: number;
   /**
    * Epoch ms at which the user last marked this room as read locally.
@@ -160,12 +162,23 @@ export const useRoomMetaStore = create<RoomMetaStore>()((set) => ({
       // incoming non-zero unread counts from /sync until the grace
       // period elapses. lastMessageTs still flows through so the sidebar
       // recency sort remains accurate.
-      if (prev.clearedAt && Date.now() - prev.clearedAt < UNREAD_GRACE_MS) {
-        if ((partial.unreadCount ?? 0) > 0) delete next.unreadCount;
-        if ((partial.unreadHighlightCount ?? 0) > 0) delete next.unreadHighlightCount;
+      const newerMention = (partial.lastMentionTs ?? 0) > (prev.lastMentionTs ?? 0);
+      if (prev.clearedAt && (newerMention || (partial.lastMessageTs ?? 0) > (prev.lastMessageTs ?? 0))) {
+        delete next.clearedAt;
+      } else if (prev.clearedAt && Date.now() - prev.clearedAt < UNREAD_GRACE_MS) {
+        if ((partial.unreadCount ?? 0) > 0) next.unreadCount = prev.unreadCount;
+        if ((partial.unreadHighlightCount ?? 0) > 0) next.unreadHighlightCount = prev.unreadHighlightCount;
+      }
+      if (prev.mentionReadTs !== undefined) next.mentionReadTs = Math.max(prev.mentionReadTs, next.mentionReadTs ?? 0);
+      if (prev.lastMentionTs !== undefined) next.lastMentionTs = Math.max(prev.lastMentionTs, next.lastMentionTs ?? 0);
+      if (next.lastMentionTs !== undefined && next.mentionReadTs !== undefined && next.lastMentionTs <= next.mentionReadTs) {
+        next.unreadHighlightCount = 0;
       }
 
       if (
+        prev.lastMentionTs === next.lastMentionTs &&
+        prev.mentionReadTs === next.mentionReadTs &&
+        prev.clearedAt === next.clearedAt &&
         prev.lastMessageTs === next.lastMessageTs &&
         prev.lastMessagePreview === next.lastMessagePreview &&
         prev.unreadCount === next.unreadCount &&
@@ -205,6 +218,7 @@ export const useRoomMetaStore = create<RoomMetaStore>()((set) => ({
           ...state.meta,
           [roomId]: {
             ...prev,
+            mentionReadTs: prev.lastMentionTs === undefined ? prev.mentionReadTs : Math.max(prev.mentionReadTs ?? 0, prev.lastMentionTs),
             unreadCount: 0,
             unreadHighlightCount: 0,
             clearedAt: Date.now(),
