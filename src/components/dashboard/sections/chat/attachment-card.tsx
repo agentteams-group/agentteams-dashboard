@@ -1,7 +1,7 @@
 'use client';
 
-import { useContext, useState } from 'react';
-import { AlertTriangle, Download, FileText } from 'lucide-react';
+import { useContext, useState, type ReactNode } from 'react';
+import { AlertTriangle, Download, Ellipsis, FileText } from 'lucide-react';
 import { apiUrl } from '@/lib/api-base';
 import type { AttachmentPayload } from '@/lib/a2ui/parser';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,23 @@ interface AttachmentCardProps {
   payload: AttachmentPayload & { size?: number };
   homeserver?: string;
   compact?: boolean;
+  chat?: boolean;
+}
+
+export function ChatAttachmentActions({ children, overlay = false }: { children: ReactNode; overlay?: boolean }) {
+  return (
+    <details className={cn('z-10', overlay ? 'absolute right-1 top-1' : 'relative')}>
+      <summary aria-label="文件操作"
+        className="grid size-10 cursor-pointer list-none place-items-center rounded-full marker:hidden focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        <span className={cn('grid size-7 place-items-center rounded-full', overlay ? 'bg-black/65 text-white' : 'text-muted-foreground')}>
+          <Ellipsis className="size-4" aria-hidden="true" />
+        </span>
+      </summary>
+      <div className="absolute right-1 top-full grid min-w-36 max-w-64 gap-1 rounded-lg border bg-background p-2 text-xs shadow-md">
+        {children}
+      </div>
+    </details>
+  );
 }
 
 function attachmentType(mimetype: string, kind: ReturnType<typeof attachmentPreviewKind>) {
@@ -26,7 +43,7 @@ function attachmentType(mimetype: string, kind: ReturnType<typeof attachmentPrev
   return '文件';
 }
 
-export function AttachmentCard({ payload, homeserver, compact }: AttachmentCardProps) {
+export function AttachmentCard({ payload, homeserver, compact, chat }: AttachmentCardProps) {
   const { homeserver: storeHomeserver } = useMatrixStore();
   const openPreview = useContext(AttachmentPreviewContext);
   const [standalonePreview, setStandalonePreview] = useState(false);
@@ -49,6 +66,40 @@ export function AttachmentCard({ payload, homeserver, compact }: AttachmentCardP
   const type = attachmentType(payload.mimetype, kind);
   const size = file.size ? (file.size >= 1_048_576 ? `${(file.size / 1_048_576).toFixed(1)} MB` : `${(file.size / 1024).toFixed(1)} KB`) : null;
 
+  function showPreview() {
+    if (openPreview) openPreview(file);
+    else setStandalonePreview(true);
+  }
+
+  if (chat) {
+    const title = (
+      <>
+        <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg text-xs font-semibold', type === 'PDF' ? 'bg-red-500/10 text-red-700 dark:text-red-300' : 'bg-muted text-muted-foreground')}>
+          {type === 'PDF' ? 'PDF' : <FileText className="size-4" aria-hidden="true" />}
+        </span>
+        <span className="min-w-0 text-left">
+          <span className="block truncate text-sm font-semibold" title={file.filename}>{file.filename}</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">{type}{size ? ` · ${size}` : ''}</span>
+        </span>
+      </>
+    );
+    return (
+      <div className="flex w-fit max-w-full items-center gap-1 rounded-xl border bg-card p-2">
+        {kind ? (
+          <button type="button" aria-label={`查看 ${file.filename}`} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg focus-visible:ring-2 focus-visible:ring-ring" onClick={showPreview}>
+            {title}
+          </button>
+        ) : <div className="flex min-w-0 flex-1 items-center gap-2">{title}</div>}
+        {download && <ChatAttachmentActions>
+          <SaveToHumanFiles filename={file.filename} mediaUrl={file.url} homeserver={file.homeserver} />
+          <a className="px-2 py-1 text-primary" href={download} download target="_blank" rel="noopener noreferrer"
+            aria-label={`下载 ${file.filename}`}>下载文件</a>
+        </ChatAttachmentActions>}
+        {standalonePreview && <AttachmentPreviewDrawer file={file} onClose={() => setStandalonePreview(false)} />}
+      </div>
+    );
+  }
+
   return (
     <div className={cn('group/attachment my-2 max-w-full rounded-xl border border-border/70 bg-card transition-colors hover:border-border focus-within:border-border', compact && 'my-1 rounded-lg')}>
       <div className={cn('flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 p-3', compact && 'gap-x-2 p-2')}>
@@ -68,7 +119,7 @@ export function AttachmentCard({ payload, homeserver, compact }: AttachmentCardP
           </Button>
           {kind && <Button variant="outline" size="sm" className="h-8 rounded-lg px-2.5"
             aria-label={`查看 ${file.filename}`}
-            onClick={event => { event.stopPropagation(); if (openPreview) openPreview(file); else setStandalonePreview(true); }}>
+            onClick={event => { event.stopPropagation(); showPreview(); }}>
             查看
           </Button>}
         </div>}

@@ -416,7 +416,7 @@ export function MessageBubble({
       : null;
   }, [message.isMe, message.isStreaming, message.workerName, message.sender, message.content, memberMap, senderLabel]);
 
-  const mediaFilename = (message.type === 'm.image' || message.type === 'm.video') && typeof message.rawContent?.filename === 'string'
+  const mediaFilename = ['m.image', 'm.video', 'm.file'].includes(message.type ?? '') && typeof message.rawContent?.filename === 'string'
     ? message.rawContent.filename : undefined;
   const parsedBlocks = useMemo<ParsedA2uiBlock[]>(() => {
     if (mediaFilename && message.mediaUrl) {

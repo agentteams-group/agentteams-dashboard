@@ -334,15 +334,17 @@ describe('MarkdownMessage', () => {
     expect(links.some((a) => a.getAttribute('href')?.endsWith('download=true'))).toBe(true);
   });
 
-  it('renders the complete caption below the image and keeps the original filename', () => {
+  it('renders the complete reply above the image and moves its name into the actions', () => {
     const { getByRole, getByText } = render(
       <MarkdownMessage content={'检查标红按钮。\n\n第二行说明。'} msgType="m.image"
         mediaUrl="mxc://example.org/abc123" mediaFilename="screenshot.png" homeserver="https://hs.example.org" />
     );
     const image = getByRole('img', { name: 'screenshot.png' });
     const caption = getByText('第二行说明。');
-    expect(image.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(caption.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(caption).toBeVisible();
+    expect(getByText('screenshot.png')).not.toBeVisible();
+    fireEvent.click(image.parentElement!.parentElement!.querySelector('summary')!);
     expect(getByText('screenshot.png')).toBeVisible();
   });
 
@@ -356,7 +358,8 @@ describe('MarkdownMessage', () => {
       </AttachmentTeamsContext.Provider>);
       const image = screen.getByRole('img', { name: '截图.png' });
       expect(image).toHaveClass('max-h-22');
-      expect(screen.queryByText('截图.png')).toBeNull();
+      expect(screen.getByText('截图.png')).not.toBeVisible();
+      fireEvent.click(image.parentElement!.parentElement!.querySelector('summary')!);
       if (content !== '截图.png') expect(screen.getByText(content).closest('[data-chat-text]')).toBeVisible();
       expect(screen.getByRole('link', { name: '下载图片' })).toHaveAttribute('href', expect.stringContaining('download=true'));
       expect(screen.getByRole('button', { name: '保存到我的文件' })).toBeInTheDocument();
@@ -378,6 +381,8 @@ describe('MarkdownMessage', () => {
         <MarkdownMessage content="截图.png" msgType="m.image" mediaUrl="mxc://example.org/abc123"
           homeserver="https://hs.example.org" saveImage />
       </AttachmentTeamsContext.Provider>);
+      const options = screen.getByLabelText('文件操作');
+      fireEvent.click(options);
       expect(screen.getByRole('button', { name: '保存到我的文件' })).toBeVisible();
       expect(screen.getByRole('button', { name: '保存到团队文件区' })).toBeVisible();
     } finally {
@@ -411,6 +416,8 @@ describe('MarkdownMessage', () => {
     const video = container.querySelector('video');
     expect(video).toHaveAttribute('controls');
     expect(caption.compareDocumentPosition(video!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByText('rain.mp4')).not.toBeVisible();
+    fireEvent.click(screen.getByLabelText('文件操作'));
     expect(screen.getByText('rain.mp4')).toBeVisible();
   });
 
@@ -432,6 +439,15 @@ describe('MarkdownMessage', () => {
     );
   });
 
+  it('shows the reply above a document card and retains the filename', () => {
+    render(<MarkdownMessage content="拍摄说明已经整理好了。" msgType="m.file"
+      mediaFilename="拍摄说明.pdf" mediaUrl="mxc://matrix.test/notes"
+      mediaInfo={{ mimetype: 'application/pdf', size: 8192 }} />);
+    const caption = screen.getByText('拍摄说明已经整理好了。');
+    const filename = screen.getByText('拍摄说明.pdf');
+    expect(caption.compareDocumentPosition(filename) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('plays historical video files inline and keeps a download link', () => {
     const { container } = render(
       <MarkdownMessage
@@ -445,6 +461,7 @@ describe('MarkdownMessage', () => {
 
     expect(container.querySelector('video')).toHaveAttribute('controls');
     expect(container.querySelector('video')).toHaveAttribute('playsinline');
+    fireEvent.click(screen.getByLabelText('文件操作'));
     expect(screen.getByRole('link', { name: '下载视频' })).toHaveAttribute(
       'href',
       '/api/matrix/media/v3/download/example.org/vid1/?homeserver=https%3A%2F%2Fhs.example.org&download=true'
