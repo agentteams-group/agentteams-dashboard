@@ -156,12 +156,6 @@ function linkifyMxcUris(text: string, homeserver?: string): string {
   });
 }
 
-function formatFileSize(size?: number): string {
-  if (!size) return '';
-  if (size > 1024 * 1024) return `(${(size / (1024 * 1024)).toFixed(1)} MB)`;
-  return `(${(size / 1024).toFixed(1)} KB)`;
-}
-
 /**
  * 引用块（回复时带进来的原消息）在气泡内的唯一一套版式（方案 v3 B-4）。
  *
@@ -327,7 +321,7 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
         {caption && <div data-chat-text className="mb-2 break-words">
           <MarkdownMessage content={caption} formattedContent={formattedContent} memberMap={memberMap} mentionedUserIds={mentionedUserIds} />
         </div>}
-        <div className="relative w-fit max-w-full">
+        <div className="group/video relative w-fit max-w-full">
           <video
             ref={videoElement}
             src={poster || resolvedMediaUrl.includes('#') ? resolvedMediaUrl : `${resolvedMediaUrl}#t=0.001`}
@@ -352,9 +346,12 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
               {durationLabel && <span className="absolute bottom-1.5 left-1.5 rounded bg-black/65 px-1.5 py-0.5 text-xs tabular-nums text-white">{durationLabel}</span>}
             </button>
           )}
+          {videoName && (
+            <div className="pointer-events-none absolute inset-x-2 top-2 mr-10 hidden group-focus-within/video:block group-hover/video:block">
+              <span className="block w-fit max-w-full truncate rounded bg-black/70 px-2 py-1 text-xs text-white">{videoName}</span>
+            </div>
+          )}
           <ChatAttachmentActions overlay>
-            {videoName && <p className="truncate text-muted-foreground" title={videoName}>{videoName}</p>}
-            {mediaInfo?.size != null && <span className="text-muted-foreground">{formatFileSize(mediaInfo.size)}</span>}
             <a
               href={mxcToDownloadUrl(mediaUrl ?? '', resolvedHomeserver, { download: true })}
               target="_blank"
@@ -363,6 +360,7 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
             >
               <Download className="size-3" aria-hidden="true" /> 下载视频
             </a>
+            {mediaUrl && <SaveToHumanFiles key={mediaUrl} filename={videoName || '视频'} mediaUrl={mediaUrl} homeserver={resolvedHomeserver} />}
           </ChatAttachmentActions>
         </div>
       </div>

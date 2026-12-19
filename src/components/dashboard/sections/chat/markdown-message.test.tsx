@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { act, cleanup, fireEvent, render as renderUI, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render as renderUI, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import { ProgressiveMarkdownMessage } from './progressive-markdown-message';
@@ -416,9 +416,14 @@ describe('MarkdownMessage', () => {
     const video = container.querySelector('video');
     expect(video).toBeInTheDocument();
     expect(caption.compareDocumentPosition(video!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(screen.getByText('rain.mp4')).not.toBeVisible();
-    fireEvent.click(screen.getByLabelText('文件操作'));
-    expect(screen.getByText('rain.mp4')).toBeVisible();
+    const actions = screen.getByLabelText('文件操作');
+    const filename = screen.getByText('rain.mp4');
+    expect(filename.closest('details')).toBeNull();
+    fireEvent.click(actions);
+    const menu = within(actions.closest('details')!);
+    expect(menu.getByRole('link', { name: '下载视频' })).toBeInTheDocument();
+    expect(menu.getByRole('button', { name: '保存到我的文件' })).toBeInTheDocument();
+    expect(menu.queryByText('rain.mp4')).not.toBeInTheDocument();
   });
 
   it('renders a video message with a native video element', () => {
