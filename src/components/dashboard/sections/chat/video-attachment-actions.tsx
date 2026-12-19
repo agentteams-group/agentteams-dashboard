@@ -8,6 +8,7 @@ import { ChatAttachmentActions } from './attachment-card';
 import { SaveToHumanFiles } from './save-to-human-files';
 
 const action = 'flex min-h-7 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring';
+const primaryAction = `${action} justify-center`;
 const icon = 'size-4 shrink-0';
 
 type SavePicker = (_options: { suggestedName: string }) => Promise<{
@@ -114,9 +115,9 @@ export function VideoAttachmentActions({ filename, mediaUrl, homeserver, mimetyp
 
   return <ChatAttachmentActions overlay onClose={closePanel} panelClassName={page ? 'min-w-40 gap-0.5 p-1.5' : 'min-w-28 gap-0.5 p-1'}>
     {!page ? <>
-      <a href={download} download={filename} className={action} onClick={saveDownload}><Download className={icon} aria-hidden="true" />下载</a>
-      <button type="button" className={action} onClick={() => { setStatus(''); setPage('save'); }}><Folder className={icon} aria-hidden="true" />保存</button>
-      <button type="button" className={action} onClick={openShare}><Share2 className={icon} aria-hidden="true" />分享</button>
+      <a href={download} download={filename} className={primaryAction} onClick={saveDownload}><Download className={icon} aria-hidden="true" />下载</a>
+      <button type="button" className={primaryAction} onClick={() => { setStatus(''); setPage('save'); }}><Folder className={icon} aria-hidden="true" />保存</button>
+      <button type="button" className={primaryAction} onClick={openShare}><Share2 className={icon} aria-hidden="true" />分享</button>
     </> : <>
       <button type="button" className={action} onClick={closePanel}><ArrowLeft className={icon} aria-hidden="true" />{page === 'save' ? '保存到' : '分享方式'}</button>
       {page === 'save' ? (
