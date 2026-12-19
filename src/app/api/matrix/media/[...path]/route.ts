@@ -21,6 +21,8 @@ const TIMEOUT_MS = 30000;
 const PASSTHROUGH_HEADERS = [
   'content-type',
   'content-length',
+  'content-range',
+  'accept-ranges',
   'content-disposition',
   'cache-control',
   'etag',
@@ -71,6 +73,10 @@ export async function GET(
     const headers: Record<string, string> = {};
     const auth = request.headers.get('Authorization');
     if (auth) headers.Authorization = auth;
+    const range = request.headers.get('Range');
+    const ifRange = request.headers.get('If-Range');
+    if (range) headers.Range = range;
+    if (ifRange) headers['If-Range'] = ifRange;
 
     const res = await fetch(targetUrl, { headers, signal: controller.signal });
 
@@ -81,6 +87,25 @@ export async function GET(
     }
 
     const data = await res.arrayBuffer();
+    // Some homeservers return the whole video even for a byte-range request.
+    // Safari needs a real partial response before it will load inline video.
+    const byteRange = range?.match(/^bytes=(\d*)-(\d*)$/i);
+    if (res.status === 200 && !ifRange && res.headers.get('Content-Type')?.startsWith('video/')
+      && byteRange && (byteRange[1] || byteRange[2])) {
+      const [, first, last] = byteRange;
+      const length = data.byteLength;
+      const start = first ? Number(first) : Math.max(length - Number(last), 0);
+      const end = first && last ? Math.min(Number(last), length - 1) : length - 1;
+      responseHeaders.set('Accept-Ranges', 'bytes');
+      if (start > end || start >= length) {
+        responseHeaders.set('Content-Range', `bytes */${length}`);
+        responseHeaders.set('Content-Length', '0');
+        return new NextResponse(null, { status: 416, headers: responseHeaders });
+      }
+      responseHeaders.set('Content-Range', `bytes ${start}-${end}/${length}`);
+      responseHeaders.set('Content-Length', String(end - start + 1));
+      return new NextResponse(data.slice(start, end + 1), { status: 206, headers: responseHeaders });
+    }
     return new NextResponse(data, { status: res.status, headers: responseHeaders });
   } catch {
     return NextResponse.json({ error: 'Matrix media request failed' }, { status: 502 });

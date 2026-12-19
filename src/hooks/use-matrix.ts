@@ -766,11 +766,13 @@ export interface DisplayMessage {
   isMe: boolean;
   status?: 'sending' | 'sent' | 'error';
   mediaUrl?: string;
-  mediaInfo?: { mimetype?: string; size?: number; w?: number; h?: number };
+  mediaInfo?: { mimetype?: string; size?: number; w?: number; h?: number; thumbnail_url?: string };
   /** Workspace file references attached to this message (optimistic local sends). */
   fileRefs?: FileRef[];
   /** Whether this message is still being streamed (AI response in progress) */
   isStreaming?: boolean;
+  /** An earlier segment still owns a live tool after a supplement. */
+  continuedToolActive?: boolean;
   /** Agent run status from org.agentteams.status / content.status (streaming, in_progress, success, failed...). */
   agentStatus?: string;
   /** Structured AgentTeams workflow data attached to this Matrix event. */
@@ -921,7 +923,7 @@ export function formatMatrixEvent(event: MatrixEvent, currentUserId: string): Di
     type: content.msgtype || 'm.text',
     isMe: event.sender === currentUserId,
     mediaUrl: content.url as string | undefined,
-    mediaInfo: content.info as { mimetype?: string; size?: number; w?: number; h?: number } | undefined,
+    mediaInfo: content.info as DisplayMessage['mediaInfo'],
     isStreaming,
     agentStatus: isMatrixAgentStatus(content),
     workflow: isWorkflowPayload(content['agentteams.workflow'])

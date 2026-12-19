@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { X, Download, Loader2 } from 'lucide-react';
+import { X, Download, Loader2, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface MediaViewerProps {
@@ -20,6 +20,7 @@ interface MediaViewerProps {
 export function MediaViewer({ src, filename, onClose }: MediaViewerProps) {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -56,6 +57,12 @@ export function MediaViewer({ src, filename, onClose }: MediaViewerProps) {
         onClick={(e) => e.stopPropagation()}
       >
         <p className="text-sm truncate flex-1">{filename}</p>
+        {!loading && !failed && (
+          <Button variant="ghost" size="icon" className="size-8 text-white hover:bg-white/20"
+            onClick={() => setZoomed(!zoomed)} aria-label={zoomed ? '还原图片' : '放大图片'}>
+            {zoomed ? <ZoomOut className="size-4" /> : <ZoomIn className="size-4" />}
+          </Button>
+        )}
         <a
           href={downloadHref}
           target="_blank"
@@ -78,7 +85,7 @@ export function MediaViewer({ src, filename, onClose }: MediaViewerProps) {
         </Button>
       </div>
       {/* Image stage */}
-      <div className="flex-1 min-h-0 flex items-center justify-center p-4" onClick={onClose}>
+      <div className={zoomed ? 'flex-1 min-h-0 overflow-auto p-4' : 'flex-1 min-h-0 flex items-center justify-center p-4'} onClick={onClose}>
         {loading && !failed && (
           <Loader2 className="w-8 h-8 text-white/70 animate-spin" />
         )}
@@ -91,7 +98,9 @@ export function MediaViewer({ src, filename, onClose }: MediaViewerProps) {
           className={
             loading || failed
               ? 'hidden'
-              : 'max-w-full max-h-full object-contain rounded-lg shadow-2xl'
+              : zoomed
+                ? 'block w-[160%] max-w-none rounded-lg shadow-2xl'
+                : 'max-w-full max-h-full object-contain rounded-lg shadow-2xl'
           }
           onLoad={() => setLoading(false)}
           onError={() => {
@@ -99,6 +108,7 @@ export function MediaViewer({ src, filename, onClose }: MediaViewerProps) {
             setFailed(true);
           }}
           onClick={(e) => e.stopPropagation()}
+          onDoubleClick={() => setZoomed(!zoomed)}
         />
       </div>
     </div>

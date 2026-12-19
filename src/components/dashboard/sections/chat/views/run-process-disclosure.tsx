@@ -21,6 +21,7 @@ interface RunProcessDisclosureProps {
   /** Turn is still open (pending/running): keep progress visible. */
   active?: boolean;
   completed?: boolean;
+  continuedToolActive?: boolean;
   runtime?: string | null;
   eventId?: string;
   revisionCount?: number;
@@ -127,6 +128,7 @@ export function RunProcessDisclosure({
   isStreaming,
   active,
   completed,
+  continuedToolActive,
   runtime,
   eventId,
   revisionCount,
@@ -151,7 +153,7 @@ export function RunProcessDisclosure({
   // carries `running`. Only untouched previews follow phase changes.
   const live = active ?? (running || isStreaming === true);
   const open = userOpen ?? live;
-  const trackElapsed = open && live && blocks.some((block) => {
+  const trackElapsed = open && (live || continuedToolActive) && blocks.some((block) => {
     const tool = toolPayloadOf(block);
     return typeof tool?.started_at === 'number' && tool.finished_at === undefined && isBlockRunning(block, isStreaming === true);
   });
@@ -267,8 +269,8 @@ export function RunProcessDisclosure({
             const tool = toolPayloadOf(block);
             const currentStep = live && idx === steps.length - 1;
             const animateStep = currentStep && !isStreaming && !block.isStreaming;
-            const stepRunning = live && (tool ? isBlockRunning(block, isStreaming === true)
-              : currentStep && block.type === 'thinking' && block.isStreaming !== false);
+            const stepRunning = tool ? (live || continuedToolActive === true) && isBlockRunning(block, isStreaming === true)
+              : currentStep && block.type === 'thinking' && block.isStreaming !== false;
             const state = isBlockFailed(block) ? 'failed' : stepRunning ? 'running'
               : tool && !isSuccessfulToolStatus(tool.status) ? 'unknown' : 'completed';
             const stateLabel = { failed: '失败', running: '进行中', unknown: '结果未确认', completed: '已完成' }[state];
@@ -292,7 +294,9 @@ export function RunProcessDisclosure({
             let body = null;
             if (block.type === 'thinking') {
               const smoothSummary = runtime === 'codex' && stepRunning && Boolean(isStreaming);
-              body = (
+              body = block.activityOnly
+                ? <span className="text-xs text-muted-foreground">{block.content}</span>
+                : (
                 <ThinkingCard
                   content={block.content || ''}
                   isStreaming={stepRunning}

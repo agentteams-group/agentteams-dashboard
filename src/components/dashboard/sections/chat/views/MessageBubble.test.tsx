@@ -774,6 +774,26 @@ Type /approve to approve, or send any message to deny.`,
     expect(row?.className).toContain('w-full');
   });
 
+  it('renders an attached MP4 as a player below the caption', () => {
+    renderWithProvider(
+      <MessageBubble message={{
+        id: 'report', sender: '@agent:example.com', senderShort: 'agent',
+        content: '纸船漂过雨后的水洼。', timestamp: 0, type: 'm.text', isMe: false,
+        precomputedBlocks: [
+          { type: 'text', text: '纸船漂过雨后的水洼。' },
+          { type: 'attachment', payload: { url: 'mxc://example.com/clip', filename: 'paper-boat.mp4', mimetype: 'video/mp4' } },
+        ],
+      }} showSender={false} isContinuation={false} />
+    );
+
+    const caption = screen.getByText('纸船漂过雨后的水洼。');
+    const video = screen.getByText('paper-boat.mp4');
+    expect(markdownMock).toHaveBeenCalledWith(expect.objectContaining({
+      content: 'paper-boat.mp4', mediaUrl: 'mxc://example.com/clip', msgType: 'm.video',
+    }));
+    expect(caption.compareDocumentPosition(video)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('uses the full message column for inline HTML file attachments', () => {
     renderWithProvider(
       <MessageBubble

@@ -40,8 +40,8 @@ import { recordToolCalls } from '@/lib/tool-call-counter';
 import { Check, CircleSlash, Copy, Link2, Loader2, PauseCircle, PlayCircle, ListChecks, Paperclip, AlertTriangle, CircleStop } from 'lucide-react';
 import type { WorkerSessionState } from '@/lib/worker-session-state';
 import type { AnswerSendResult, ConfirmationAnswerField } from '../confirmation-reply';
-import { MessageReadStatus } from '../message-read-status';
-import { READ_AUDIENCE_KEY } from '@/lib/message-read-status';
+import { GroupReadReceiptsContext, MessageReadStatus } from '../message-read-status';
+import { READ_AUDIENCE_KEY, supplementReceiptLabel } from '@/lib/message-read-status';
 import { interactionActivity } from '../confirmation-reply';
 import { WorkerSessionCornerDot } from '@/components/worker-session-dot';
 import { AgentPresenceCard } from '../agent-presence-card';
@@ -383,6 +383,7 @@ export function MessageBubble({
 
   const directAssistantId = useContext(DirectAssistantContext);
   const secureSender = useContext(SecureInputSender);
+  const supplementReceipts = useContext(GroupReadReceiptsContext);
   const answerContent = message.answerRawContent ?? message.rawContent;
   const isDirectAssistant = !message.isMe && message.sender === directAssistantId;
   const showAvatar = !isContinuation && showSender;
@@ -415,7 +416,7 @@ export function MessageBubble({
       : null;
   }, [message.isMe, message.isStreaming, message.workerName, message.sender, message.content, memberMap, senderLabel]);
 
-  const mediaFilename = message.type === 'm.image' && typeof message.rawContent?.filename === 'string'
+  const mediaFilename = ['m.image', 'm.video', 'm.file'].includes(message.type ?? '') && typeof message.rawContent?.filename === 'string'
     ? message.rawContent.filename : undefined;
   const parsedBlocks = useMemo<ParsedA2uiBlock[]>(() => {
     if (mediaFilename && message.mediaUrl) {
@@ -595,6 +596,8 @@ export function MessageBubble({
       )}
     </>
   );
+  const supplementStatus = message.isMe && message.status !== 'sending' && message.status !== 'error'
+    ? supplementReceiptLabel(message, supplementReceipts.get(message.eventId ?? '') ?? []) : null;
   const showMessageMeta = !message.isMe && !isDirectAssistant && (showAvatar || visibleTurnTiming);
   if (activity) {
     return <div role="status" className="flex items-center gap-2 py-2 pl-11 text-xs text-muted-foreground"><Check className="size-3.5 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{message.isMe ? '你' : senderLabel} · {activity}</span><MessageTime timestamp={message.timestamp} />{message.status === 'sending' && <span>发送中…</span>}{message.status === 'error' && <Button size="sm" variant="ghost" className="h-6 text-xs text-destructive" onClick={() => onResend?.(message)}>发送失败，重试</Button>}</div>;
@@ -720,6 +723,7 @@ export function MessageBubble({
                       <RunProcessDisclosure
                         blocks={processRun}
                         completed={message.runCompleted}
+                        continuedToolActive={message.continuedToolActive}
                         isStreaming={!!message.isStreaming}
                         active={livePreview ? processRun === latestPreviewRun : historical ? false : message.turnState
                           ? (message.turnState === 'pending' || message.turnState === 'running') && idx + processRun.length === parsedBlocks.length
@@ -830,9 +834,22 @@ export function MessageBubble({
                   return <div key={idx} className="w-full rounded-xl border border-border/60 bg-card/70 px-3 py-1 shadow-sm"><A2uiMessage messages={block.messages} /></div>;
                 }
                 if (block.type === 'attachment' && block.payload) {
+                  const attachment = block.payload as unknown as AttachmentPayload;
+                  if (!attachment.taskFile && attachment.mimetype.startsWith('video/')) {
+                    return (
+                      <div key={idx} className="w-full">
+                        <MarkdownMessage
+                          content={attachment.filename}
+                          msgType="m.video"
+                          mediaUrl={attachment.url}
+                          mediaInfo={{ mimetype: attachment.mimetype, size: attachment.size }}
+                        />
+                      </div>
+                    );
+                  }
                   return (
                     <div key={idx} className="w-full">
-                      <AttachmentCard payload={block.payload as unknown as AttachmentPayload} />
+                      <AttachmentCard payload={attachment} />
                     </div>
                   );
                 }
@@ -973,6 +990,7 @@ export function MessageBubble({
               <span>{message.replyCount}</span>
             </button>
           )}
+          {supplementStatus && <span className="text-xs text-muted-foreground">{supplementStatus}</span>}
           {message.isMe && !!message.rawContent?.[READ_AUDIENCE_KEY] && !message.status && <MessageReadStatus message={message} />}
         </div>
 
