@@ -20,6 +20,11 @@ This guide explains how to develop, debug, and publish plugins for the AgentTeam
 
 ---
 
+Plugins execute as trusted JavaScript in the Dashboard browser context; error/state
+isolation is not a security sandbox, and declared `permissions` are not enforced.
+Only load reviewed plugins, especially when browser-held Matrix or stateless tokens
+are present. See [Security](../SECURITY.md).
+
 ## Core Concepts
 
 - **Plugin**: a standalone project with a `plugin.json` manifest and an ES-module entry. The entry exports `activate(api)` (and optionally `deactivate()`).

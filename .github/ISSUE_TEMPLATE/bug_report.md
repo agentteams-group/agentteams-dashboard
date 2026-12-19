@@ -21,11 +21,15 @@ labels: bug
 ## 环境信息
 
 - Dashboard 版本（镜像 tag 或 commit）：
-- 部署模式：standalone / embedded / k8s
+- 部署环境：standalone / embedded / k8s；OS / 容器运行时：
+- 访问入口：root / unified（只填脱敏 URL 路径）：
+- 认证模式：单机 / 共享 / 无状态；账号权限等级：
 - 浏览器（前端问题时）：
 - Controller 版本：
+- 失败请求路径、状态码与发生时间：
+- 已执行的排查 / 校验及结果：
 
 ## 日志 / 截图
 
-<!-- 服务端日志可用「设置 → 日志收集」一键打包（自动 PII 脱敏）；
-     敏感信息请再自行检查一遍。 -->
+<!-- 可通过「问天诊断插件 → 日志收集」导出 ZIP；自动 PII 脱敏并非完全保证。
+     发布前删除 Token、Cookie、密码、内部地址与聊天正文；疑似漏洞按 SECURITY.md 私密报告。 -->

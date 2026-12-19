@@ -8,7 +8,7 @@ npm ci --no-audit --no-fund --legacy-peer-deps
 npm run dev
 ```
 
-要求 Node.js 22+。开发规范见 `docs/DEVELOPER_GUIDE.md`。
+使用 Node.js 22.13+（CI 与镜像使用 Node 22）和 npm；具体依赖版本以锁文件为准。先阅读[开发指南](docs/DEVELOPER_GUIDE.md)和[文档导航](docs/INDEX.md)，复制 `.env.example` 为本地配置，凭据不得提交。
 
 ## 每次改动必过「三门」
 
@@ -30,13 +30,13 @@ npm run dev
 npm run lint:tone
 ```
 
-门禁扫描 AI 常见的夸大/套话表达（`scripts/ai-tone-scan.mjs`）；命中项改写为平实陈述后再提交。
+脚本仅扫描 `src/` 中非测试 TS/TSX 的硬词，不能代替 README/docs 的人工语调审阅；将夸大、套话与无法证明的承诺改为平实陈述。
 
 ## 上游对齐流程（B3）
 
 本仓依赖上游 `agentscope-ai/AgentTeams`（安装器、Controller API 契约）。上游 minor 版本发布后：
 
-1. **过一遍 proxy 层端点**：`src/app/api/agentteams` 下的 `route.ts`（当前 84 个，其中 43 个经 `proxyToAgentTeams` 代理 `api/v1/*`）。提取方式：
+1. **过一遍 proxy 层端点**：检查 `src/app/api/agentteams` 下的 `route.ts` 及 `proxyToAgentTeams` 使用的 `api/v1/*` 契约；端点数量以当前代码为准。提取方式：
 
    ```bash
    grep -rn "api/v1/" src/app/api/agentteams --include="*.ts" | grep -v test | grep -oE "/api/v1/[^\`'\"]+"
@@ -54,4 +54,28 @@ npm run lint:tone
 
 - 每个独立改动一个 commit（任务式开发：一个任务点一个 commit）。
 - commit message 用 conventional 风格前缀（feat/fix/refactor/test/docs/chore + 作用域）。
-- 涉及上游语义的合入，把字段/语义对照清单存档到 `.monkeycode/specs/`（先例：`dashboard-optimization/b1-upstream-alignment.md`）。
+- 涉及上游语义的合入，更新 [接口契约](docs/INTERFACES.md) 并在 PR 写明 Controller 版本与复核证据；内部 Spec 可归档详细记录，但不能代替公开说明。
+
+## 提交与评审
+
+1. 缺陷先提供最小复现；较大功能先在仓库讨论范围，避免与进行中的工作重复。
+2. 从最新 `main` 创建主题分支，改动保持聚焦，补充与修复对应的测试。
+3. 使用 [PR 模板](PULL_REQUEST_TEMPLATE.md) 说明原因、行为变化、兼容边界与实际验证结果。界面改动附截图并在浏览器验证正常路径和边界场景。
+4. 三门、文档门禁与相关构建通过后请求评审；未经验证的外部服务场景须明确列为未验证，不能用静态测试代替部署验收。
+5. 不提交 `.env`、日志、会话、构建缓存、临时审查资料或真实凭据；不要强制覆写共享分支与已发布标签。
+
+## 文档维护
+
+公开入口为根目录 README、贡献/支持/安全文档及 `docs/`；内部知识镜像和历史 Spec 不作为现行用户指南。遵循[文档维护规范](docs/DOCUMENTATION.md)：更新用户操作、配置、接口和英文/中文 README 的相同事实，再更新索引。
+
+```bash
+bash scripts/check-docs-consistency.sh --self-test
+bash scripts/check-docs-consistency.sh
+npm run lint:tone
+```
+
+相对链接、标题锚点、版本与安装器默认值都需校验；示例必须标明前置条件和占位值。测试数量和部署验收结论不能作为不带日期的永久保证。
+
+## 协作与反馈
+
+讨论围绕事实与代码，尊重不同经验与观点，不公开他人的私人信息，不进行骚扰或人身攻击。一般求助和缺陷按[支持指南](SUPPORT.md)提交；疑似安全漏洞使用[私密报告流程](SECURITY.md)，不要在公开 Issue、PR 或日志附件中披露可利用细节。

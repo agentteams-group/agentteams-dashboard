@@ -3,9 +3,11 @@
 
   # AgentTeams Dashboard
 
-  **Mission Control for multi-agent teams — supervise Workers, Teams, Humans and Managers through a two-layer workspace (工作进展 / 管理工具): task board with human-in-the-loop interventions, artifacts and coding runs, asset center, members & teams, observability & governance, integrated Matrix chat with runtime-aware rendering, and AI-assisted diagnostics.**
+  **Mission Control for multi-agent teams — supervise Workers, Teams, Humans and Managers from a single console: workspace home, assistant chat, task board with human-in-the-loop interventions, artifacts and coding runs, asset center, members & teams, observability & governance, runtime-aware Matrix chat and AI-assisted diagnostics.**
 
   [English](./README.md) | [简体中文](./README.zh-CN.md)
+
+  [官网 Dashboard 介绍](https://agentteams.cloud/#dashboard) · [快速开始](https://agentteams.cloud/quickstart/) · [AgentTeams 主仓](https://github.com/agentscope-ai/AgentTeams)
 
   [![Build Dashboard Image](https://github.com/agentteams-group/agentteams-dashboard/actions/workflows/build.yml/badge.svg)](https://github.com/agentteams-group/agentteams-dashboard/actions/workflows/build.yml)
   [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org/)
@@ -17,61 +19,77 @@
 
 ---
 
-Chat voice input: click the microphone, review the transcription in your draft, then send. Local recognition is free by default; optional paid DashScope ASR uses a server-side API key. See [voice input setup](docs/voice-input.md).
-
-<!-- TODO(record): replace the three placeholders below with real captures —
-     see docs/images/README.md for the recording checklist (overview topology,
-     task-board HITL intervention, chat replay). -->
-
 <p align="center">
-  <img alt="Task board with HITL interventions" width="85%" src="https://github.com/user-attachments/assets/e923d71c-b992-4174-8c14-be98afd95aef" />
-</p>
-<p align="center">
-  <img src="docs/images/demo-chat.gif" alt="Matrix chat with runtime-aware rendering" width="85%" />
+  <a href="https://agentteams.cloud/#dashboard">
+    <img alt="Workspace home: task progress, collaborating teams and workspace assets" width="85%" src="https://agentteams.cloud/images/dashboard-tour/overview-two-lines-hd.webp" />
+  </a>
 </p>
 
 ## ✨ Overview
 
-AgentTeams Dashboard is the **Mission Control** for [AgentTeams](https://github.com/agentscope-ai/AgentTeams) — a **Next.js** console where operators supervise multi-agent teams in real time. The workspace is split into two layers: **工作进展** (Assistants, My teams, Task board, Artifacts, Coding runs, Automation) is the daily collaboration spine, while **管理工具** (Asset center, Members & teams, Observability & governance) holds platform administration. Everything is supervised through a single console with runtime-aware Matrix chat, human-in-the-loop interventions, RBAC/audit governance, tracing and an AI diagnostic assistant. It deploys standalone or embeds into an existing AgentTeams installation with a one-line script.
+AgentTeams Dashboard is the **Mission Control** for [AgentTeams](https://github.com/agentscope-ai/AgentTeams) — a **Next.js** console where operators supervise multi-agent teams in real time. The sidebar has seven first-level entries (`workspace-navigation.tsx`): **首页 / 助手 / 我的团队 / 工作台 / 资产中心 / 成员与团队 / 观测与治理**, each expanding into its own sub-pages. Everything is supervised through one console with runtime-aware Matrix chat, human-in-the-loop interventions, RBAC/audit governance, tracing and an AI diagnostic assistant. It deploys standalone or embeds into an existing AgentTeams installation with a one-line script.
+
+## 🖼 Screenshots
+
+Real captures of the current UI, published with the [official site](https://agentteams.cloud/#dashboard).
+
+| | |
+|---|---|
+| ![Workspace home](https://agentteams.cloud/images/dashboard-tour/overview-two-lines-hd.webp) | ![Task board](https://agentteams.cloud/images/dashboard-tour/tasks-hd.webp) |
+| **首页** — hero with the AT assistant composer, featured task card, four workspace metrics, today's recommendations, in-progress tasks and workspace assets | **任务看板** — 待办 / 已派发 / 进行中 / 待验收 / 已完成 flow columns, plus a 需要关注 lane for 阻塞 / 需修订 / 失败 |
+| ![Assistant](https://agentteams.cloud/images/dashboard-tour/assistant-hd.webp) | ![Members and teams](https://agentteams.cloud/images/dashboard-tour/teams-hd.webp) |
+| **助手** — AT assistant or team assistant DM with a task / file / topic side panel, attachments and voice input | **成员与团队** — team card and topology views, Agent members with roles, human members, team assistant and team files |
+| ![Skills](https://agentteams.cloud/images/dashboard-tour/skills-hd.webp) | |
+| **技能** — skill registry with source filter, Nacos configuration, upload and distribution | |
 
 ## 🚀 Features
 
-The sidebar mirrors the workspace IA — six first-level entries (`workspace-navigation.tsx`), each with its own sub-pages. Level-gated entries are marked L1/L2 (L1 = admin).
+Entries marked L1/L2 are level-gated in the UI (L1 = admin); the Controller enforces the real boundary.
+
+| Sidebar entry | Sub-pages | What it covers |
+|------|------|------|
+| **首页** | — | Workspace home: hero (一站式 AI 工作台 + clock + a composer that sends one prompt straight into the AT assistant chat), featured task card, four metrics (协作团队 / Agent / 任务 / 模型、技能和工具), 今日推荐 with quick-command chips, 正在推进 and 工作区资产 (模型管理 / 技能管理 / MCP 工具) |
+| **助手** | AT assistant conversation, 平台助手设置 (L1) | Platform Manager or team Leader DM: team jump links, draft persistence, `@` mentions, file references, message actions, threads, attachments, voice input and a task / file / topic side panel |
+| **我的团队** | — | Team work rooms the account belongs to, with an **Admin** / **Member** badge and access to the Leader DM when the account is a Team Admin |
+| **工作台** | 任务看板, 产物, 编码执行 | Task board (看板 / 项目 views, 任务流程 columns, 需要关注 lane, search, archived tasks, task detail with event timeline, trace panel and node artifacts, cancel and collaboration-room actions), artifacts (project → task → artifact tree with preview/download) and coding runs (read-only coding-CLI run records and raw logs) |
+| **资产中心** | 模型, 工具, 技能, 知识库, 文件 | Models (alias routing, availability, connection descriptions, LLM tuning, internal allowlist and probes), tools (MCP server registry, connection test, managed onboarding), skills (built-in / custom / Nacos, upload, distribution), knowledge base (Worker workspace files + wikilink graph) and files (Human file areas: upload, edit, trash, quota — L2+) |
+| **成员与团队** | 团队总览, Agent, 用户 (L1), 团队 | Agent (Worker) lifecycle and detail panels (wake/sleep/ensure-ready/delete, runtime config, coding CLI, skills, telemetry, environment editor and gateway verification), teams (card / topology views, members, team assistant, team files, Leader prompt-delegation switch) and humans (L1) |
+| **观测与治理** | 监控面板 (plugin), Tracing, 操作审计 (L2+) | Runtime monitor plugin, Tracing (Langfuse or Alibaba Cloud AgentLoop query backend) and operation audit (searchable, filterable, paginated event list with detail panel) |
+
+Settings dialog tabs: **连接** (default) · **聊天** (chat input, voice input preferences and administrator DashScope ASR configuration) · **客户端** (stateless mode only) · **后端** · **外观** (theme editor) · **插件** · **更新** (self-update) · **实验性** (automation and bundled plugin entries, including WenTian diagnostics).
+
+The header adds the **AgentCore 商业版** entry and, for administrators, **修改管理员密码**.
+
+Two plugins ship bundled and run through the same manifest/activation flow as URL plugins: **监控面板** (cluster runtime monitoring) and **问天诊断** (WenTian — Settings → 实验性 entry, standalone diagnostics page with health snapshot and AI log analysis, overview widget, log-collection settings and offline ZIP export).
+
+Other capabilities:
 
 | Area | What it covers |
 |------|----------------|
-| **首页** | WORKSPACE baseline overview: featured task card with jump link, metrics bar (in progress / completed this week / collaborators / workspace assets), HITL pending decisions, command composer (one prompt straight into the AT assistant chat), today's focus and plugin widget slots |
-| **助手** | Platform Manager or Leader DM conversation for the signed-in account: team jump links, draft persistence, `@` mentions, file references, message actions, threads and runtime-aware rendering |
-| **我的团队** | Team work rooms the account belongs to, with an **Admin** / **Member** badge and access to the Leader DM when the account is a Team Admin |
-| **工作台** | 任务看板 (task/project board with DAG + loop views, attention/HITL inbox, pause/resume/replan), 产物 (project → task → artifact tree with preview/download), 编码执行 (read-only coding-CLI run records and raw logs), 自动化 (loop definition canvas, templates, dry run, publish/rollback) |
-| **资产中心** | 模型 (alias routing, availability, LLM tuning), 工具 (MCP server registry, connection test, managed onboarding), 技能 (custom / Nacos / built-in skills), 知识库 (Worker workspace files + 2D/3D wikilink graph), 文件 (Human file areas: upload, edit, trash, quota) |
-| **成员与团队** | Agent (Worker) lifecycle and detail panels (wake/sleep/ensure-ready/delete, runtime config, coding CLI, skills, telemetry), teams and humans. Manager / platform-assistant setup lives under 助手 and is L1-only in the UI; the Controller enforces the real boundary |
-| **观测与治理** | Runtime monitor plugin, Tracing (Langfuse or Alibaba Cloud AgentLoop query backend) and 操作审计 (L2 self-scope, L3 all-scope, searchable/paginated event list with detail panel) |
-| **总览 / 问天 (Settings → 管理)** | 总览: cluster resource counts, Worker states, Controller version and infrastructure health. 问天 (WenTian): AI-assisted diagnosis from logs, sessions and Matrix messages — root-cause analysis, impact assessment and remediation steps — plus an SSE progress bar for log analysis, driven by the AgentTeams SRE expert prompt template |
-| **Debug Log** | One-click debug log collection: bundled ZIP with container diagnostics, agent sessions and Matrix messages, PII-redacted by default |
 | **Voice input** | Click the mic, review the transcription in the draft, then send. Local Whisper recognition is free by default; optional paid DashScope ASR uses a server-side API key. See [docs/voice-input.md](docs/voice-input.md) |
 | **Theming** | Built-in light / dark / high-contrast themes, a custom theme editor (30+ parameters) with JSON import/export, and enterprise `theme.config.json` injection |
 | **Plugins** | Runtime plugin system: 5 extension points, dynamic loading, per-plugin error isolation, dev hot-reload, and a `create-dashboard-plugin` scaffold CLI |
+| **Debug Log** | One-click debug log collection: bundled ZIP with container diagnostics, agent sessions and Matrix messages, PII-redacted by default. Reached through the 问天诊断 plugin; the collection API lives under `src/app/api/agentteams/debug-log/` |
 
 ## 🛠 Tech Stack
 
 - **Framework**: Next.js 16 + React 19 + TypeScript 5
 - **Styling**: Tailwind CSS v4 + shadcn/ui
 - **State**: Zustand + TanStack Query
-- **Runtime**: Node.js 22+
+- **Runtime**: Node.js 22 (CI and the `node:22-alpine` image)
 - **Deployment**: Docker, Next.js standalone output
 
-## Matrix Chat
+## 💬 Matrix Chat
 
 The chat workspace renders Matrix rooms with virtualized history, unread-aware scrolling, message actions, read receipts and on-demand thread panels. Root messages remain in the main timeline; `m.thread` replies are counted on their root and loaded in the thread panel.
 
-Runtime messages are parsed from A2UI markers, AgentScope runtime `Message` repr bodies, `agentteams.workflow`, Tool Guard confirmations, the HITL inbox protocol and legacy card formats. The UI renders Markdown, collapsible reasoning, tool-call, workflow, confirmation and A2UI blocks. Optional `org.agentteams.run` payloads are supported as a runtime-adapter compatibility format; the Dashboard also handles standard Matrix `m.replace` revisions for streaming updates. Tool Guard / HITL confirmations surface as actionable cards that post the decision back as a normal Matrix reply, and the home-page HITL inbox aggregates pending approvals across rooms.
+Runtime messages are parsed from A2UI markers, AgentScope runtime `Message` repr bodies, `agentteams.workflow`, Tool Guard confirmations, the HITL inbox protocol and legacy card formats. The UI renders Markdown, collapsible reasoning, tool-call, workflow, confirmation and A2UI blocks. Optional `org.agentteams.run` payloads are supported as a runtime-adapter compatibility format; the Dashboard also handles standard Matrix `m.replace` revisions for streaming updates. Tool Guard / HITL confirmations surface as actionable cards that post the decision back as a normal Matrix reply, and everything waiting on the signed-in account (pending interventions, approvals and `@` mentions) is aggregated in the header notification sheet — 待处理 on the mobile quick bar.
 
 The Dashboard does not implement or claim end-to-end encryption: chat content passes through the server-side proxy in plaintext, and encrypted rooms render as empty. Which layer can read what, and what operators must confirm for their deployment, is documented in [docs/trust-boundary.md](docs/trust-boundary.md).
 
 ## 🎨 Theming
 
-The Dashboard ships three built-in themes (light, dark, high-contrast), follows the system preference, and persists the choice across reloads. A theme editor in *Settings → Appearance* exposes 30+ visual parameters (colors, radius, font size) with live preview and JSON import/export. Operators can roll out an enterprise theme via `theme.config.json` or environment variables. See [docs/theme-customization.md](docs/theme-customization.md) (English) and [docs/theme-customization.zh-CN.md](docs/theme-customization.zh-CN.md) (中文).
+The Dashboard ships three built-in themes (light, dark, high-contrast), follows the system preference, and persists the choice across reloads. A theme editor in *Settings → 外观* exposes 30+ visual parameters (colors, radius, font size) with live preview and JSON import/export. Operators can roll out an enterprise theme via `theme.config.json` or environment variables. See [docs/theme-customization.md](docs/theme-customization.md) (English) and [docs/theme-customization.zh-CN.md](docs/theme-customization.zh-CN.md) (中文).
 
 ## 🧩 Plugins
 
@@ -80,7 +98,7 @@ Third parties can extend the Dashboard without forking it. The plugin system pro
 ```bash
 node tools/create-dashboard-plugin/bin/cli.js my-plugin
 cd my-plugin && npm install && npm run dev
-# then install http://localhost:5173/plugin.json via Settings → Plugins
+# then install http://localhost:5173/plugin.json via Settings → 插件
 ```
 
 See [docs/plugin-development.md](docs/plugin-development.md) (English), [docs/plugin-development.zh-CN.md](docs/plugin-development.zh-CN.md) (中文) and the design doc [docs/plugin-system-design.md](docs/plugin-system-design.md).
@@ -101,26 +119,34 @@ Worker polling supports slim list projections and private ETag revalidation, wit
 
 ## 📦 Quick Start
 
-### Install as an AgentTeams component (recommended)
+### Install with AgentTeams (recommended)
 
-<!-- TODO(record): 30-second install GIF placeholder - see docs/images/README.md. -->
-<p align="center">
-  <img src="docs/images/demo-install.gif" alt="30-second install" width="85%" />
-</p>
+```bash
+# macOS / Linux
+curl -fsSL https://agentteams.cloud/install.sh | bash
+
+# Windows · PowerShell
+iwr -UseBasicParsing https://agentteams.cloud/install.ps1 | iex
+```
 
 The [AgentTeams](https://github.com/agentscope-ai/AgentTeams) installer starts Dashboard by default alongside the Controller/Manager. The default local flow opens Dashboard and copies the login password to the clipboard; paste it into the login page with `admin` prefilled. A model API key is optional during installation: the Manager conversation links to model management when configuration is missing. Installer changes are contributed to the AgentTeams repository; the patch-based flow under `install/patches/` has been retired.
 
 - **Dashboard release target**: `v1.4.4`. The app version source of truth is `version` in `package.json` (`1.4.4`); the matching release tag is `v1.4.4`.
 - **Installer default**: `v1.4.4`; set `AGENTTEAMS_DASHBOARD_VERSION` to override
-- **Default port**: `13000`, bound to `127.0.0.1` (set `AGENTTEAMS_LOCAL_ONLY=0` to expose on `0.0.0.0`)
+- **Entry point**: Core 1.2.8+ new embedded installs default to gateway `/dashboard/` (`AGENTTEAMS_UNIFIED_ENTRY=1`); upgrades retain saved/explicit choices. Root entry uses port `13000`, bound to `127.0.0.1` by default. See [operations](docs/OPERATIONS.md) before exposing it.
 - **Available versions**: tagged at https://github.com/agentteams-group/agentteams-dashboard/tags
 - **Integration PR**: https://github.com/agentscope-ai/AgentTeams/pull/1075
 - **Platform**: Linux/macOS (Bash installer) and Windows (PowerShell installer, CI-verified).
 
-You can also install the Dashboard standalone against an already-running AgentTeams cluster:
+### Install Dashboard only
+
+For a host that already runs AgentTeams without Dashboard. Docker or Podman must be available and the `agentteams-net` network must exist; the script detects the Controller and Matrix configuration.
 
 ```bash
-# Linux / macOS — standalone install
+# macOS / Linux — official entry point
+curl -fsSL https://agentteams.cloud/agentteams-dashboard.sh | bash
+
+# or run the script from this repository
 bash install/agentteams-dashboard.sh
 
 # Windows — PowerShell install
@@ -130,7 +156,10 @@ install/agentteams-dashboard.ps1
 bash install/agentteams-dashboard.sh uninstall
 ```
 
-After installation visit `http://127.0.0.1:13000/`.
+Use the URL printed by the installer. Root entry uses `http://127.0.0.1:13000/`;
+unified entry uses the gateway's `/dashboard/` path. Remote entry scripts may change
+independently of this checkout; inspect the downloaded script and chosen image tag
+rather than assuming its release matches the repository.
 
 #### Integration environment variables
 
@@ -157,7 +186,7 @@ AGENTTEAMS_DASHBOARD=1 AGENTTEAMS_PORT_DASHBOARD=13000 AGENTTEAMS_DASHBOARD_VERS
   AGENTTEAMS_NON_INTERACTIVE=1 bash agentteams-install.sh
 ```
 
-See [`install/AGENTTEAMS_PATCH.md`](install/AGENTTEAMS_PATCH.md) for detailed integration notes (patch contents, Makefile targets, verification, and roadmap).
+See [`install/AGENTTEAMS_PATCH.md`](install/AGENTTEAMS_PATCH.md) for detailed integration notes (verification and roadmap).
 
 ### Run standalone
 
@@ -166,8 +195,8 @@ See [`install/AGENTTEAMS_PATCH.md`](install/AGENTTEAMS_PATCH.md) for detailed in
 npm ci --no-audit --no-fund --legacy-peer-deps
 
 # Configure environment
-cp .env.example .env
-# Edit .env: set AGENTTEAMS_CONTROLLER_URL and NEXT_PUBLIC_MATRIX_API_URL
+cp .env.example .env.local
+# Edit .env.local: set backend URLs; leave NEXT_PUBLIC_BASE_PATH empty for the root entry
 
 # Development
 npm run dev
@@ -179,8 +208,11 @@ npm start
 
 ### Docker
 
-The same image serves every deployment form; the form is chosen by env flags
-at `docker run` time.
+Choose the image for the URL entry point: the root image serves `/`, while the
+`-unified` image is built for `/dashboard/`. `NEXT_PUBLIC_BASE_PATH` is a build-time
+setting; changing container environment variables cannot convert one into the other.
+See [deployment and operations](docs/OPERATIONS.md) for prerequisites, verification,
+backup and rollback.
 
 **Standalone — one instance per user (default).** After `docker run`, open
 the URL: the first-launch page collects the backend addresses (Controller /
@@ -189,40 +221,44 @@ the login page appears. Team members (L2) then log in with **their own
 Matrix account and password only** — no tokens, no admin credentials.
 
 ```bash
-docker run -d -p 13000:3000 \
+docker run -d -p 127.0.0.1:13000:3000 \
   --name agentteams-dashboard \
   --restart unless-stopped \
   -v agentteams-dashboard-data:/data/agentteams-dashboard \
-  -e DASHBOARD_SESSION_SECRET="$(openssl rand -hex 32)" \
-  -e DASHBOARD_SETUP_TOKEN_ENFORCE=0 \
-  ghcr.io/agentteams-group/agentteams-dashboard:<tag>
+  higress-registry.cn-hangzhou.cr.aliyuncs.com/agentteams/agentteams-dashboard:v1.4.4
 ```
 
-- `DASHBOARD_SESSION_SECRET` is **required** — login fails closed without
-  it. Generate once and keep it stable across container rebuilds.
+- Standalone startup generates a session secret beside the backend configuration
+  when none is supplied; persist the data volume. Shared mode **requires** an explicit
+  `DASHBOARD_SESSION_SECRET` (at least 64 characters; generate with `openssl rand -hex 32`).
+  Sessions themselves live in process memory: restarts require login again, and a
+  shared secret does not share sessions across replicas.
+- This example binds to loopback and keeps the setup-token gate enabled. Read the
+  setup token from `docker logs agentteams-dashboard` locally; never publish the logs.
 - `DASHBOARD_SETUP_TOKEN_ENFORCE=0` lets the installer skip the pre-login
   setup token (trusted-LAN deployments only; the startup log records the
   open state). Omit it to keep the pre-login token gate — the same token
   stays the owner gate for `?setup=1` reconfiguration until the volume is
   reset (it is not consumed by the first save).
-- Team admins (L1) verify once more at login: the admin password (needs
-  `AGENTTEAMS_AUTH_TOKEN` below) or a controller token pasted in the login
-  form.
-- Gateway Console features (model management, shared login) additionally
+- Modern Controllers authorize Human accounts through `/api/v1/me`, including
+  admins (L1), using their own Matrix credentials. Older Controllers may require
+  the additional Console admin verification; an explicit Controller-token login
+  remains a separate administrator path.
+- Legacy or external Console-backed management and login additionally
   need `-e AGENTTEAMS_AI_GATEWAY_ADMIN_ALLOWED_HOSTS=<console-host>`
   (SSRF guard). **The installer auto-merges the hostname of a
   custom Console URL typed at the prompt into that allowlist** (union,
   never replacing operator entries); when configuring a custom Console
-  URL via raw `docker run`, append the hostname yourself or admin
-  login is rejected (the login page then reports a deployment
-  configuration error, not a permission error).
+  URL via raw `docker run`, append the hostname yourself or Console-backed
+  login/operations may be rejected as a deployment configuration error.
+  Modern Controller-only Human login does not require a Console session.
 
 **Shared — multiple users on one instance.** Add:
 
 ```bash
   -e DASHBOARD_SHARED_MODE=1 \
-  -e DASHBOARD_SETUP_TOKEN="$(openssl rand -hex 16)" \
-  -e AGENTTEAMS_AUTH_TOKEN=<controller cli-token>
+  -e DASHBOARD_SESSION_SECRET="${DASHBOARD_SESSION_SECRET:?set a persistent secret}" \
+  -e DASHBOARD_SETUP_TOKEN="${DASHBOARD_SETUP_TOKEN:?set a persistent setup token}"
 ```
 
 Effects: only admin (L1) sessions may save the backend config (L2 save
@@ -230,8 +266,9 @@ returns 403); the setup token is read from env only and never written to the
 volume — with no env token the pre-login setup path is closed (fail-closed;
 set it so the `?setup=1` escape hatch works); every config write is audited
 with actor + level + changed fields.
-`AGENTTEAMS_AUTH_TOKEN` enables the L1 admin-password login path — without
-it, L1 pastes the controller token at each login instead.
+`AGENTTEAMS_AUTH_TOKEN` enables the legacy admin-password verification path.
+Modern Controller Human login uses the user's Matrix identity; explicit
+Controller-token login does not require a deployment-wide admin token.
 
 **Embedded** (installed by `install/agentteams-install.sh`): addresses come
 from the surrounding AgentTeams topology; the first-launch page only appears
@@ -253,23 +290,25 @@ docker build -t agentteams-dashboard:local .
 | `AGENTTEAMS_RESOURCE_PREFIX` | Docker resource prefix for Worker workspace file access; match the Controller setting (including the trailing hyphen) | `agentteams-` |
 | `NEXT_PUBLIC_AGENTTEAMS_CONTROLLER_URL` | Browser-facing Controller URL (optional) | — |
 | `NEXT_PUBLIC_MATRIX_API_URL` | Matrix Homeserver endpoint | — |
-| `MATRIX_HOMESERVER_ALLOWLIST` | Comma-separated homeserver hostnames allowed through the Matrix proxy (exclusive once set). **Required for private-network / LAN deployments** — homeserver URLs on private ranges (e.g. `192.168.*`) are rejected by the SSRF guard by default and would break login and all Matrix traffic. **Mandatory in stateless mode** (`DASHBOARD_STATELESS=1`): static login and device revoke are rejected outright (403 `allowlist-not-configured`) when it is unset, and only operator-listed hosts ever receive credentials | — |
+| `MATRIX_HOMESERVER_ALLOWLIST` | Comma-separated exact homeserver hostnames; list custom LAN hosts explicitly. Mandatory for stateless login/device revoke (`403 allowlist-not-configured` if absent). Normally exclusive for token-forwarding routes, but `MATRIX_ALLOW_PRIVATE_NETWORK=1` bypasses hostname checks; server-side account login also uses a private-network allowance. Do not treat this list as an unconditional network boundary; see [security](SECURITY.md) | built-in hosts for stateful proxy |
 | `DASHBOARD_STATELESS` | `1` = stateless deployment mode: no server-side user sessions — the browser holds its own Matrix/Controller bearer token (localStorage) and presents it per request. See "Stateless deployment mode" below for the security model | unset (stateful) |
-| `AGENTTEAMS_AUTH_TOKEN` | Controller auth token — enables the L1 admin-password login path and (with `DASHBOARD_SHARED_MODE=1`) is the only admin credential source | — |
+| `AGENTTEAMS_AUTH_TOKEN` | Deployment service token for legacy admin-password verification and service-credential proxy paths; modern Human sessions use their own credentials | — |
 | `AGENTTEAMS_AUTH_TOKEN_FILE` | Token file path (supports rotation) | — |
-| `DASHBOARD_SESSION_SECRET` | HMAC secret for session cookies — **required** for login | — |
+| `DASHBOARD_SESSION_SECRET` | Cookie HMAC secret (at least 64 characters); required explicitly in shared mode, generated/persisted at standalone startup | standalone bootstrap |
 | `DASHBOARD_CONFIG_FILE` | Backend config file written by the first-launch setup page (file takes precedence over `AGENTTEAMS_*_URL` env) | `/data/agentteams-dashboard/config.json` |
 | `DASHBOARD_SETUP_TOKEN` | Pre-login setup token. Unset = auto-generated and printed once to the log (standalone); in shared mode the env is the only source (absent = pre-login path closed, fail-closed) | — |
 | `DASHBOARD_SETUP_TOKEN_ENFORCE` | `0` = pre-login config save needs no token (trusted LAN) | unset (gate enforced) |
 | `DASHBOARD_SHARED_MODE` | `1` = multiple users share this instance (L1-only config save, audited writes) | unset (one user per instance) |
 | `DASHBOARD_ALLOWED_HOSTS` | Strict allowlist for the setup "test connection" probe (it is token/session-gated; the metadata sentinel 169.254.169.254 is denied in all modes) | unset (allow for session/token holders) |
-| `NEXT_PUBLIC_BASE_PATH` | URL base path (embedded deployment) | `/dashboard` |
+| `NEXT_PUBLIC_BASE_PATH` | Build-time URL base path; root image uses empty, unified image uses `/dashboard` | empty in code |
+
+The full list, including gateway, storage, speech and tracing variables, is documented in [`.env.example`](.env.example).
 
 ### Optional Worker tracing
 
-AT and Dashboard can start without Langfuse. In **观测与治理 → Tracing**, an administrator can open **可观测配置**, enter the Langfuse project query credentials and an existing OTLP/HTTP Collector endpoint, test the connection, save, and apply to selected managed Workers. The Collector must already export to the same Langfuse project and be reachable from the Workers. Use ingestion-only Collector credentials; project query credentials stay on the Dashboard server.
+AT and Dashboard can start without Langfuse. In **观测与治理 → Tracing**, an administrator can open **可观测配置**, enter the Langfuse project query credentials and an existing OTLP/HTTP Collector endpoint, test the connection, save, and apply to selected managed Workers. The Collector must already export to the same Langfuse project and be reachable from the Workers. Use ingestion-only Collector credentials; project query credentials stay in Controller-managed server-side configuration.
 
-**观测与治理** also contains the enabled runtime-monitor plugin and operation audit. Runtime monitoring reports resource counts, Worker states and the Controller version. Audit displays up to 200 recent recorded events, with search, resource filters, pagination and a detail panel; coverage depends on the Controller's event producers. The system overview and WenTian diagnostics remain in Settings. WenTian's health checks and log ZIP export work independently of AI analysis, which requires its server-side model credentials.
+**观测与治理** also contains the enabled runtime-monitor plugin and operation audit. Runtime monitoring reports resource counts, Worker states and the Controller version. Audit displays up to 200 recent recorded events, with search, resource filters, pagination and a detail panel; coverage depends on the Controller's event producers. WenTian diagnostics ship as a bundled plugin with its own sidebar entry and page. WenTian's health checks and log ZIP export work independently of AI analysis, which requires its server-side model credentials.
 
 Saving takes effect without a Dashboard restart. Since the Worker-tracing rework, the observability configuration is owned by the **Controller**: it lives in the `agentteams-observability` Secret of the Controller namespace (`data["config.json"]`) and is written through `PUT /api/agentteams/observability` → `/api/v1/observability/config`, using the caller's own Controller credentials. The Dashboard strips any client-supplied `controllerUrl` and no longer reads a local `observability.json` or the `LANGFUSE_*` environment variables. Deployments that saved settings before the upgrade must re-save them from the UI; the old file is neither migrated nor deleted. Secret fields are write-only in the API projection (`secretKeyConfigured` / `collectorHeadersConfigured`), and blank secret inputs retain the stored values. A stale `revision` returns `409`.
 
@@ -309,7 +348,9 @@ Security model — read before enabling:
 - **`MATRIX_HOMESERVER_ALLOWLIST` is mandatory.** With it unset, static login
   and device revoke return 403 (`allowlist-not-configured`) — login is
   impossible until the operator pins the approved homeserver hosts. The list is
-  exclusive: credentials are only ever forwarded to hosts on it.
+  normally exclusive for these routes. `MATRIX_ALLOW_PRIVATE_NETWORK=1` bypasses
+  hostname enforcement (except the IPv4 metadata range), so keep it unset in shared
+  deployments and enforce outbound network restrictions independently.
 - The public `GET /api/agentteams/mode` endpoint reports `authMode` and the
   server-side homeserver candidate list (deploy constants, no secrets).
 - Session/audit semantics of the stateful mode (server session cookie, server
@@ -334,8 +375,12 @@ The browser never talks to the AgentTeams Controller or the Matrix Homeserver di
 ```
 
 - `proxy-helper.ts` handles request forwarding, auth header injection, timeouts and error normalization.
-- **Auth**: in k3s, the Dashboard accesses the Controller with a projected ServiceAccount token. The token is re-read on every request, so short-lived token rotation works out of the box.
-- **Security**: Matrix access tokens are passed from the frontend; the homeserver proxy enforces a strict hostname allowlist and blocks private-network targets (SSRF protection).
+- **Auth**: the Controller proxy prefers the signed-in user's server-side credential;
+  stateless requests carry a browser bearer token. Only legacy service-account paths
+  use the server token/file, re-read for rotation. UI L1 maps to internal RBAC level 3.
+- **Security**: Matrix chat tokens remain browser-held even with stateful Controller
+  sessions. Homeserver validation has private-network exceptions; see
+  [trust boundaries](docs/trust-boundary.md) rather than assuming complete SSRF isolation.
 
 ## 📁 Project Structure
 
@@ -351,12 +396,13 @@ The browser never talks to the AgentTeams Controller or the Matrix Homeserver di
 │   ├── components/
 │   │   ├── dashboard/        # Shell, navigation and business components
 │   │   │   ├── sections/     # Feature sections (chat, tasks, artifacts, loops, files, knowledge, …)
-│   │   │   └── settings/     # Settings dialog tabs (backend, theme, plugins, update, speech, management)
+│   │   │   └── settings/     # Settings tabs (connection, chat, client, backend, appearance, plugins, update, experimental)
 │   │   ├── plugins/          # Plugin host components
 │   │   ├── ui/               # shadcn/ui primitives
 │   │   ├── auth/             # Login components
 │   │   ├── setup/            # First-launch setup wizard
 │   │   └── theme/            # Theme system
+│   ├── plugins/              # Bundled plugins (monitor-panel, wen-tian)
 │   ├── hooks/                # TanStack Query hooks
 │   ├── lib/                  # API clients, stores, protocol parsers, RBAC/audit, plugin runtime
 │   ├── middleware.ts         # Session gate, identity/level header injection
@@ -379,7 +425,7 @@ The browser never talks to the AgentTeams Controller or the Matrix Homeserver di
 
 | Script | Description |
 |--------|-------------|
-| `npm run dev` | Prepare speech assets, then start the dev server (port 3000, log mirrored to `dev.log`) |
+| `npm run dev` | Copy document-preview assets, prepare speech assets, then start the dev server (port 3000, log mirrored to `dev.log`) |
 | `npm run prepare:speech` | Download the pinned Whisper tiny model + WASM into `public/speech/` |
 | `npm run build` | Prepare speech assets, build the standalone bundle, copy standalone assets |
 | `npm start` | Start the production server (log mirrored to `server.log`) |
@@ -390,7 +436,7 @@ The browser never talks to the AgentTeams Controller or the Matrix Homeserver di
 | `npm test` | Run the vitest unit/component suite |
 | `npm run test:watch` | Vitest watch mode |
 | `npm run test:coverage` | Vitest with coverage |
-| `npm run test:integration` | Integration tests (need live backends / port 3000) |
+| `npx vitest run --config vitest.integration.config.ts` | Opt-in storage integration tests; configure live dependencies first (see developer guide) |
 
 Documentation gates live outside `package.json`: `bash scripts/check-docs-consistency.sh`
 (README/docs stale-string, installer-version and link checks) and
@@ -398,14 +444,24 @@ Documentation gates live outside `package.json`: `bash scripts/check-docs-consis
 
 ## 🧪 Quality
 
-- **Unit tests** with vitest + Testing Library (4,000+ tests across 470+ files, `npm test`)
+- **Unit and component tests** with Vitest + Testing Library (`npm test`; counts depend on the checkout)
 - **Lint-clean** ESLint configuration (`npm run lint`)
 - **Type-safe** with strict TypeScript (`npm run typecheck`)
 - **Reproducible builds** via `npm ci` + lockfile and multi-arch Docker images (`make help`)
 
+## Documentation and community
+
+- [Documentation hub](docs/INDEX.md) — guides organized by reader and task
+- [Deployment and operations](docs/OPERATIONS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+- [Model setup](MODEL_SETUP_GUIDE.md) · [Developer guide](docs/DEVELOPER_GUIDE.md)
+- [Contributing](CONTRIBUTING.md) · [Support and bug reports](SUPPORT.md)
+- [Security and private disclosure](SECURITY.md) · [Trust boundaries](docs/trust-boundary.md)
+- [Release process](docs/RELEASE.md) · [Historical changelog](CHANGELOG.md)
+
 ## 🤝 Related Projects
 
 - [AgentTeams](https://github.com/agentscope-ai/AgentTeams) — multi-agent collaboration runtime (controller lives in [`agentteams-controller/`](https://github.com/agentscope-ai/AgentTeams/tree/main/agentteams-controller))
+- [agentteams.cloud](https://agentteams.cloud/) — official site, including the [Dashboard tour](https://agentteams.cloud/#dashboard)
 
 ## 📄 License
 
@@ -432,12 +488,14 @@ imported into managed configuration. AI route Consumer allowlists can be edited
 in model management. Verify saved Worker access after configuring either service.
 
 Verification uses the saved Worker's Consumer credential inside the Controller.
-Model verification sends one small inference request (up to 8 requested output
-tokens); MCP verification initializes a Streamable HTTP session and lists tools
-without executing them. Only saved MCP endpoints on the configured gateway are
+Model verification may return a pending Harness request; the UI waits for the
+health result matching that request ID. Older Controllers may return synchronously.
+MCP verification initializes a Streamable HTTP session and lists tools without
+executing them. Only saved MCP endpoints on the configured gateway are
 accepted. Provider-specific gateways and legacy SSE endpoints are not supported
-by this probe. A successful check verifies Controller-to-gateway access using the
-Worker identity, not connectivity from the Worker container or task completion.
+by this probe. Results apply to the saved configuration and
+Worker identity; where Harness executes the model probe depends on the deployed
+runtime. Neither a successful probe nor a pending response guarantees task completion.
 
 The **Models → Test** button separately tests the model provider upstream. Use
 **Models → Internal allowlist** to manage permitted internal

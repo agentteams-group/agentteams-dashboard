@@ -1,5 +1,14 @@
 # AgentTeams Dashboard 接口
 
+本页按当前 Dashboard 实现描述接口；上游版本表保留带日期的演进记录，不代表任意 Controller 版本均支持全部端点。部署与恢复见 [运维指南](OPERATIONS.md)，认证细节见 [服务端 API](模块/服务端API.md)，文档入口见 [INDEX](INDEX.md)。
+
+## 认证与代理契约
+
+- 默认有状态认证以 `at_dash_sess` 签名 HttpOnly Cookie 引用进程内会话，Cookie 不含下游令牌；会话中的 Matrix Human / 显式运维令牌优先用于 Controller 代理。现代 Controller 对 Human 的每次请求授权，管理员 Human 不统一改用服务凭据。
+- `DASHBOARD_STATELESS=1` 使用浏览器 Bearer，不创建 Dashboard 会话；代理不得用环境或已保存服务凭据替换调用者令牌。Controller 身份不可达与凭据无效分别处理，不把网络错误当成错误密码。
+- 旧 Console-only、旧 Controller 和本地兼容路径可能使用 `AGENTTEAMS_AUTH_TOKEN`、逐请求读取的 `AGENTTEAMS_AUTH_TOKEN_FILE` 或部署保存凭据。令牌文件不必是 Kubernetes projected ServiceAccount token，不应将所有代理请求统称为 SA 认证。
+- 单机可自动生成并保存 `.session-secret`；共享模式必须显式提供 `DASHBOARD_SESSION_SECRET`。共享密钥不共享会话，重启或跨进程请求不能自动恢复内存 Map。安全边界见 [安全说明](../SECURITY.md)。
+
 ## Manager 创建团队时选择管理员
 
 Manager 可在普通消息正文中输出 `team-admin` 围栏 JSON，使用已有确认卡回写通道，不要求运行时支持自定义 Matrix 消息字段。JSON 必须包含唯一 `confirmation_id`、`question` 和非空 `options`（每项有 `id`、`label`，可带 `description`）。`id` 为 Human 资源名，`label` 也应包含资源名，便于 Manager 从自然语言答复中准确识别。
@@ -45,7 +54,9 @@ AI 路由默认 `default-ai-route`，路径前缀 `/v1`，上游由 `AGENTTEAMS_
 
 ## Higress 控制面 Console API（参照）
 
-Dashboard 代理模型管理接口，并通过受管 MCP 流程调用所需的控制面接口；完整控制面口径如下（路径前缀 `/v1`，session-cookie 认证，`POST /system/init` 初始化 admin、`POST /session/login` 获取 cookie）：
+默认模型管理优先调用 Controller 的 `/api/v1/gateway/ai/{providers,routes}`；Provider 保存还会先尝试 Controller 资产管理能力，由其同步受管路由。仅在 Controller 返回能力缺失状态 404/405/501 时，才兼容调用下表的 Console API；401/403 与除 501 外的 5xx 不触发成功回退。Controller 资产接口若返回 `fallbackAllowed: false`，即使状态相同也保留该资源错误。`external` 适配模式则明确直连 Console，不代表所有部署都绕过 Controller。
+
+以下是 Console 侧参照契约（路径前缀 `/v1`，session-cookie 认证，`POST /system/init` 初始化 admin、`POST /session/login` 获取 cookie）；默认 Controller 路径检查当前调用者的管理员权限。Console 兼容代理可携带浏览器/服务端绑定 Cookie 和受保护配置的逐地址凭据；external 直连入口则要求有效浏览器 Console 会话。受管 MCP 接入见 [MCP 接入设计](design/mcp-onboarding.md)。
 
 | 端点 | 方法 | 用途 | Dashboard 是否代理 |
 |---|---|---|---|
@@ -61,7 +72,7 @@ Dashboard 代理模型管理接口，并通过受管 MCP 流程调用所需的�
 
 ### 技能来源与元数据
 
-`SkillEntry` 定义技能的核心属性：`name`、`description`、`source`（`custom`/`nacos`/`builtin`）、`sourceAlias`、`version`、`createdAt`、`updatedAt`、`fileCount`。MinIO `skills` bucket 中元数据结构为 `skills/{name}.json`，文件内容存储在 `{name}/` 前缀下。
+`SkillEntry` 定义技能的核心属性：`name`、`description`、`source`（`custom`/`nacos`/`builtin`）、`sourceAlias`、`version`、可选 `nacosVersion`、`createdAt`、`updatedAt`、`fileCount`。MinIO 专用 `skills` bucket 中元数据结构为 `skills/{name}.json`，解包后的文件内容存储在 `{name}/` 前缀下；上传/下载使用 ZIP，不代表存储层保存原始 ZIP。内置技能从主 bucket 的 `agents/global/skills/` 读取。
 
 ### 技能上传与覆盖
 
@@ -72,19 +83,23 @@ Dashboard 代理模型管理接口，并通过受管 MCP 流程调用所需的�
 - 技能已存在（`overwrite=true`）：删除旧文件后覆盖。Nacos 来源技能不可覆盖（返回 403）。
 - 覆盖时 `createdAt` 保留原始时间，`updatedAt` 更新为当前时间。
 
+### Nacos 配置存储
+
+`GET/PUT /api/agentteams/skills/nacos/config` 通过 `src/lib/skill-center-config.ts` 读写 MinIO **主 bucket**（`getMinioBucket()`）的 `skills/config/nacos.json`，不是本地文件，也不是专用技能 bucket。配置读取会把密码替换为占位符 `__nacos-saved__`；PUT 收到该占位符时保留原密码，不能将占位符作为新密码写入。存储访问控制与备份见 [运维指南](OPERATIONS.md)。
+
 ### Nacos 技能下载
 
-`GET /api/agentteams/skills/nacos/{name}/download` 专用于 Nacos 来源技能的下载，支持 MinIO 缓存策略：
+通用 `GET /api/agentteams/skills/{name}/download` 已支持 Nacos 来源；`GET /api/agentteams/skills/nacos/{name}/download` 是专用路径，要求已配置 Nacos 且技能来源为 `nacos`：
 
-1. 检查 MinIO 中是否已有该技能的文件内容（`{name}/` 前缀下），有则直接打包返回。
-2. 缓存未命中时，根据 Nacos 配置的 `mode` 从注册中心拉取：
-   - `skills` 模式：调用 `/v3/console/ai/skills/detail`，解析 base64 编码的 ZIP。
-   - `services` 模式：通过 `/v1/ns/catalog/services` 查找匹配服务，从 `homePageUrl` 下载 ZIP。
-3. 拉取成功后将文件缓存到 MinIO 以加速后续请求。
+1. 检查 MinIO 的 `{name}/` 文件缓存，命中后打包返回；通用端点还会识别旧 monorepo 缓存并尝试重新拉取。
+2. 缓存未命中时，由 `src/lib/nacos-fetcher.ts` 按模式拉取：
+   - `skills` 模式：从 `/v3/console/ai/skills/list` 查找元数据，优先按最新版本调用 `/v3/console/ai/skills/version/download`；不能取得时尝试元数据 `from` 指向的仓库归档并抽取目标技能，不依赖 detail 的 base64 内容接口。
+   - `services` 模式：通过配置前缀下的 `/v1/ns/catalog/services` 查找匹配服务，从 `homePageUrl` 下载 ZIP。
+3. 拉取内容解包后尽力缓存到 MinIO。元数据同步只更新登记信息，不保证已有文件缓存立即失效。
 
 ### Worker 技能安装
 
-Worker 创建或编辑时指定的 `skills` 数组为技能名称列表。Dashboard 的 `syncWorkerSkills` 函数逐一处理：调用通用 `downloadSkill`，403 时降级到 `downloadNacosSkill`，获取 ZIP 后通过 `POST /api/agentteams/workers/{name}/skills` 推送到 Worker。安装过程在 UI 中展示进度（每个技能显示加载中/成功/失败状态），失败技能不阻塞其他技能的安装。
+Worker 创建或编辑时指定的 `skills` 数组为技能名称列表。`syncWorkerSkills` 和分发对话框先调用通用 `downloadSkill`，失败时尝试 `downloadNacosSkill`（并非只在 403 时），再通过 `POST /api/agentteams/workers/{name}/skills` 上传 ZIP，先传 `restart: false`。上传完成后合并 Worker 最新 `spec.skills`；分发对话框按 `skillHotReload` 选择等待运行时同步或重启，创建/编辑的 `syncWorkerSkills` 则尝试一次重启。文件成功但 spec 更新失败属于部分成功，UI 会区分；单个技能/Worker 失败不等于其他项失败，上传完成也不保证运行时已生效。
 
 ## Higress matchType 契约
 
@@ -102,48 +117,60 @@ Higress SDK `RoutePredicateTypeEnum` 线上枚举值为 `EQUAL`/`PRE`/`REGULAR`�
 | `/api/agentteams/monitoring?page=&limit=&search=` | Controller `/api/v1/monitoring` | 管理员容器监控：按页读取 Worker、Manager、Controller、Dashboard 的 CPU、内存、运行状态、启动时间、重启/OOM；未知用量为 null，无独立内存限额为 null。当前 Docker embedded 可用，其他数据源显示暂不支持 |
 | `/api/agentteams/monitoring/{kind}/{name}/logs?tail=&since=` | Controller 同名路径 | 管理员按资源读取容器 stdout/stderr；tail 默认 300、最大 1000，since 为 RFC3339。最多 1 MiB，返回截断标志；常见凭据字段遮盖。资源来自 Controller，不能传任意宿主机容器名；无缓存 |
 | `/api/matrix/*` | Matrix Homeserver | 登录、房间、消息、成员、上传和同步 |
-| `/api/higress/ai-providers` | Higress Console | Provider 列表和创建 |
-| `/api/higress/ai-providers/[name]` | Higress Console | 单个 Provider 读取、更新和删除 |
-| `/api/higress/ai-routes` | Higress Console | AI Route 列表和创建 |
-| `/api/higress/ai-routes/[name]` | Higress Console | 单个 AI Route 读取、更新和删除 |
+| `/api/higress/ai-providers` | Controller 优先 / Console 兼容或 external 直连 | Provider 列表和创建 |
+| `/api/higress/ai-providers/[name]` | Controller 优先 / Console 兼容或 external 直连 | 单个 Provider 读取、更新和删除 |
+| `/api/higress/ai-routes` | Controller 优先 / Console 兼容或 external 直连 | AI Route 列表和创建 |
+| `/api/higress/ai-routes/[name]` | Controller 优先 / Console 兼容或 external 直连 | 单个 AI Route 读取、更新和删除 |
 | `/api/agentteams/skills` | MinIO | 技能列表（支持 source、search、分页）与上传（支持 overwrite 覆盖） |
 | `/api/agentteams/mcps`、`/api/agentteams/mcps/[name]` | MinIO | MCP 目录与旧版端点元数据；低权限会话仅返回受管服务概要 |
-| `/api/agentteams/mcps/manage` | Higress + MinIO + Controller | 管理员专用：能力查询、接入保存、工具发现和调用、Agent 授权、导入与删除；详见 `docs/design/mcp-onboarding.md` |
+| `/api/agentteams/mcps/manage` | Higress + MinIO + Controller | 管理员专用：能力查询、接入保存、工具发现和调用、Agent 授权、导入与删除；详见 [MCP 接入设计](design/mcp-onboarding.md) |
 | `/api/agentteams/skills/[name]` | MinIO | 单个技能元数据读取、更新与删除 |
 | `/api/agentteams/skills/[name]/download` | MinIO | 下载技能 ZIP 包 |
-| `/api/agentteams/skills/nacos/config` | 本地配置 | Nacos 注册中心配置的读取与写入 |
+| `/api/agentteams/skills/nacos/config` | MinIO 主 bucket | `skills/config/nacos.json` 中 Nacos 注册中心配置的读取与写入 |
 | `/api/agentteams/skills/nacos/sync` | Nacos + MinIO | 触发从 Nacos 同步技能元数据 |
 | `/api/agentteams/skills/nacos/[name]/download` | Nacos + MinIO | 从 Nacos 拉取技能内容（支持 MinIO 缓存） |
 | `/api/agentteams/workers/[name]/skills` | Controller | 向 Worker 推送技能包 |
 | `/api/agentteams/debug-log` | Controller + Matrix | 一键收集调试日志：容器诊断/日志、Agent 会话、Matrix 消息，脱敏后打包 ZIP 下载 |
-| `/api/auth/*` | 本地或 Higress 会话 | 登录与会话状态 |
+| `/api/agentteams/audit` | Controller 优先 / 本实例 JSONL 回退 | 审计来源与范围显式返回；独立 POST 写入仅管理员可用 |
+| `/api/auth/*` | Dashboard 内存会话 / 无状态身份 / 旧 Console 路径 | 登录、登出与会话状态 |
 
 ## 外部配置契约
 
 | 变量 | 作用 |
 |---|---|
-| `AGENTTEAMS_CONTROLLER_URL` | Dashboard 服务端访问 Controller 的地址 |
+| `AGENTTEAMS_CONTROLLER_URL` | Dashboard 服务端 Controller 地址；已保存配置及可用候选优先 |
 | `NEXT_PUBLIC_MATRIX_API_URL` | Matrix Homeserver 地址 |
 | `AGENTTEAMS_AI_GATEWAY_URL` | Higress Gateway 数据平面地址 |
 | `AGENTTEAMS_AI_GATEWAY_ADMIN_URL` | Higress Console 管理地址 |
 | `AGENTTEAMS_AI_GATEWAY_ADMIN_ALLOWED_HOSTS` | Console 允许主机集合 |
-| `AGENTTEAMS_HIGRESS_ADAPTER_MODE` | Higress 适配模式，规划值为 `direct` 或 `external` |
+| `AGENTTEAMS_HIGRESS_ADAPTER_MODE` | 当前适配模式：默认 `direct`（Controller 优先），或 `external`（Console-only 直连） |
+| `DASHBOARD_CONFIG_FILE` | Dashboard 本地后端配置文件，默认 `/data/agentteams-dashboard/config.json`；Nacos 配置不在其中 |
+| `DASHBOARD_STATELESS` | `1` 使用浏览器 Bearer，不创建 Dashboard 会话 |
+| `DASHBOARD_SHARED_MODE` | `1` 要求显式会话签名密钥，不提供共享会话存储 |
+| `DASHBOARD_SESSION_SECRET` | 会话签名密钥；单机可自动持久化，共享模式必须显式提供 |
+| `NEXT_PUBLIC_BASE_PATH` | 构建期访问前缀；root 为空，unified 为 `/dashboard` |
 
-`GET /api/agentteams/infrastructure` 的 `higress` 字段包含 `mode`、`gateway` 与 `console`。每个外部服务状态通过 `configured`、`endpoint`、`state`、可选的 `httpStatus` 和 `error` 表示；`state` 取值为 `unconfigured`、`reachable` 或 `unreachable`。Console 管理地址使用 5 秒 `GET /` 探测，任何 HTTP 响应都标记为 `reachable`。Gateway 数据平面则按 Higress 就绪口径探测 `POST /v1/chat/completions`：仅 `404`（路径未被 ai-proxy 代理）判为 `unreachable`，`200`/`401`/`403` 均证明数据面已在服务 AI 流量而判为 `reachable`；网络错误/超时为 `unreachable`。
+`GET /api/agentteams/infrastructure` 的 `higress` 字段包含 `mode`、`gateway` 与 `console`。服务状态通过 `configured`、`endpoint`、`state`、可选的 `httpStatus` 和 `error` 表示；`state` 为 `unconfigured`、`reachable` 或 `unreachable`。Console 使用 5 秒 `GET /` 探测，任何 HTTP 响应均标记为 `reachable`。Gateway 探测 `POST /v1/chat/completions`：仅 HTTP 404 判为 `unreachable`，其他 HTTP 状态（包括 401/403 和 5xx）均为 `reachable`；网络错误/超时为 `unreachable`。这是可达性口径，不是认证有效、模型调用成功或服务健康证明，必须同时查看 `httpStatus` 并做真实调用验收。
 
-`AGENTTEAMS_AI_GATEWAY_ADMIN_ALLOWED_HOSTS` 是逗号分隔的精确 Console 主机名集合。`external` 模式要求同时设置该变量和 `AGENTTEAMS_AI_GATEWAY_ADMIN_URL`；地址、协议或主机校验失败会阻止 Console 代理请求，并返回部署配置错误。
+`AGENTTEAMS_AI_GATEWAY_ADMIN_ALLOWED_HOSTS` 是逗号分隔的精确 Console 主机名集合。通过环境配置 external Console 时，需同时提供该允许列表和 `AGENTTEAMS_AI_GATEWAY_ADMIN_URL`；通过受保护后端设置保存的 Console 地址优先于环境，其主机作为部署可信配置使用，但仍校验 HTTP/HTTPS 与地址形状。地址、协议或主机校验失败阻止 Console 代理并返回部署配置错误。
 
 外部模式的首次页面加载仅请求基础设施状态，`POST /api/agentteams/setup/ensure-ai` 返回 `409` 且不创建 Consumer 或 AI Route。Manager、Worker 的创建和模型更新，以及 Worker 的唤醒和就绪操作，都会检查请求模型别名是否已绑定到具备 Token 的 Provider 和目标模型；不可用绑定返回 `409`。
 
-模型管理区在 Higress Console 已配置、连通且浏览器会话有效时才查询 Provider 和 AI Route。`POST`、`PUT`、`DELETE` `/api/higress/ai-providers/*` 与 `/api/higress/ai-routes/*` 同样验证部署配置和 Console 会话；配置错误返回 `503`，无有效会话返回 `401`。
+默认模式的 `/api/higress/ai-providers/*` 与 `/api/higress/ai-routes/*` 检查 Dashboard / 无状态调用者的管理员权限，再优先 Controller；不要求每个 Human 管理员都有 Console Cookie。external 直连要求有效 Console 会话；能力缺失回退 Console 时需满足下游认证与部署配置。有状态未登录和 external Console 会话无效为 401；默认模式非管理员、无状态身份未解析成功或非管理员为 403；Console 代理配置错误为 503。Controller 401/403 与除 501 外的 5xx 不改走成功回退。
 
 Higress Console API 固定使用 `v1` 路径。`fallbackConfig` 接受 JSON 对象；`enabled`、`maxRetries`、`retryOn`、`retryStatusCodes` 和 `fallbacks` 执行受限类型校验，Console 返回的未知字段会保留并以摘要形式展示。
 
-验证记录：`npm run lint`、`npm run typecheck` 与 `git diff --check` 已通过。完整 `npm test` 全量通过（58 个测试文件 445 个用例）。
+验证应以对应提交的 CI 或当次运行记录为准，不使用旧测试数量代表当前通过。常规质量门禁与独立存储集成回归的运行边界见 [开发指南](DEVELOPER_GUIDE.md)。
+
+### 审计查询的来源与错误
+
+`GET /api/agentteams/audit` 优先 Controller `/api/v1/audit`：Dashboard 等级 3 为全量，等级 2 为可访问团队；本地回退时等级 2 强制只看本人。响应含 `source: controller|local`、`scope`，回退还含 `note`。当前实现的本地回退条件包括 Controller 404、502、异常/无法解析响应或无法解析等级 2 团队；404 也可能是 Controller 隐藏越权团队，不能一概解释为能力缺失。
+
+其他错误（含 401/403 和除 502 外的 5xx）返回 `source: controller` 与 `upstreamStatus`，外层 HTTP 为 502，而不是成功的本地数据。因此审计与 Higress 的 404/405/501 能力回退规则不同。本实例 JSONL 不等于 Controller 跨入口持久审计；详情见 [服务端 API](模块/服务端API.md)。
 
 ## 运行时块协议（`org.agentteams.run` v1）
 
-> 契约源码：`src/lib/a2ui/protocol.ts`（union 与归一化）；解析分流：`src/lib/a2ui/parser.ts` `parseAgentRunBlocks`；叙述背景见 `docs/ARCHITECTURE.md`「运行时消息协议」。本节是字段规范（B4）。
+> 契约源码：`src/lib/a2ui/protocol.ts`（union 与归一化）；解析分流：`src/lib/a2ui/parser.ts` `parseAgentRunBlocks`；背景见 [架构说明](ARCHITECTURE.md)，当前审批与回执见 [运行时审批](runtime-approval.md)。本节说明块协议字段。
 
 **信封**：Matrix 消息 `content['org.agentteams.run']`（opt-in 通道；无该键时 Dashboard 走 body 文本启发式）。
 
@@ -174,17 +201,17 @@ Higress Console API 固定使用 `v1` 路径。`fallbackConfig` 接受 JSON 对�
 
 ## 上游版本对照记录
 
-> B3（2026-09-29 起）：Dashboard 依赖的 Controller 契约随上游 `agentscope-ai/AgentTeams` minor 版本演进。每条契约记录「Dashboard 依赖 → 上游落点 → 版本/PR」。上游 minor 发布后按 CONTRIBUTING 的流程过一遍 proxy 层端点；安装器漂移由 weekly cron（`.github/workflows/upstream-drift.yml`）告警。
+> 以下保留自 2026-09-29 起的版本/PR 对照，记录「Dashboard 依赖 → 上游落点 → 版本/PR」，不代表当前部署具备所有能力或本次验收通过。当前通用语义以本文认证、管理、审计各节及对应实现为准。上游 minor 发布后按 [贡献指南](../CONTRIBUTING.md) 复核代理端点；安装器漂移由 weekly cron（`.github/workflows/upstream-drift.yml`）告警。
 
 ### v1.2.4 口径（2026-09-29 落定）
 
 | 契约点 | Dashboard 依赖 | 上游落点 | 复核方式 |
 |---|---|---|---|
 | 项目事件流分页 | `GET /api/agentteams/projects/{id}/events` 透传 `limit`（1..200，控制器默认 50）与不透明 `cursor`，翻页直到 `next_cursor` 耗尽（单次打开封顶 10 页 × 200 = 2000 条） | `GET /api/v1/projects/{id}/events`，上游 PR #1233（任务状态转换引擎：table + history + events + progress） | `src/app/api/agentteams/projects/[id]/events/route.ts` 注释 + `project-events-panel.tsx` 游标循环 |
-| Worker env 编辑 | `PUT /api/v1/workers/{name}` 请求体新增 `env`（字面量 key/value，未变更整体省略）；响应含 `env` / `envEditable`，非管理员读响应被 Dashboard 剥除 | controller 侧 worker 配置接口（与 dashboard PR #135 同期的上游能力，见 `.monkeycode/specs/dashboard-optimization/b1-upstream-alignment.md` 复核要点） | `workers/environment-access.ts` + B1 对照清单 |
+| Worker env 编辑 | `PUT /api/v1/workers/{name}` 请求体可含 `env`（字面量 key/value，未变更整体省略）；响应含 `env` / `envEditable`，非管理员读响应被 Dashboard 剥除，携带 env 的写入也被拒绝 | Controller Worker 配置接口，与 Dashboard PR #135 同期引入；部署需核对实际 Controller 支持 | `src/app/api/agentteams/workers/environment-access.ts` + Worker 更新路由 |
 | gateway 身份探测 | `POST /api/agentteams/workers/{name}/gateway-probe` 纯透传至 `POST /api/v1/workers/{name}/gateway-probe`（RBAC `update` × `gateway.consumer`），错误语义原样返回 | 同上 | `workers/[name]/gateway-probe/route.ts` + route.test.ts |
 | Harness 模型探测 | Manager/Worker 的 `gateway-probe` 返回 `202 pending` 时，仅下发一次请求，读取对应 `GET /api/agentteams/{managers,workers}/{name}/health`，按 `request_id` 等待本次结果；过期、unknown、非本次成功均不能判为通过。兼容旧 Controller 同步结果；MCP 保留同步探测 | Core 的 `docs/design/harness-health.md` | `probe-harness-model.ts` + Manager 引导、Worker 验证及 health 代理测试 |
-| 审计字段 | Dashboard 自持 JSONL 审计日志（`AuditEventRecord`：id/timestamp/severity/actor/actor_level/entity_type/entity_name/action/details/source_ip），**不依赖** controller 审计端点 | 无上游契约（dashboard-owned） | `src/lib/audit-log.ts` |
+| 审计字段 | 当时记录本实例 JSONL 的 `AuditEventRecord` 字段；当前查询已优先 Controller，不能继续解释为不依赖 Controller | 当前为 `/api/v1/audit`，本地日志仅兼容回退；来源、范围与错误条件见本文「审计查询」 | `src/app/api/agentteams/audit/route.ts` + `src/lib/audit-log.ts` |
 | 请求模型别名 | Manager/Worker 的 `model` 字段语义 = 请求模型别名（经 AI 网关路由），非 Higress Provider 名；存量非空值原样重提交 | `install/AGENTTEAMS_PATCH.md`「Request Model Alias Migration」 | `external-model-binding-guard` 路由守卫 |
 | 安装器 dashboard 集成 | 本仓 `install/agentteams-install.sh` 为上游 `install/agentteams-install.sh` 的工作副本（PR #1075 已并入上游，后续 #1081/#1118/#1162/#1195） | `agentscope-ai/AgentTeams` main | weekly drift cron + `install/AGENTTEAMS_PATCH.md` |
 
@@ -217,7 +244,7 @@ Higress Console API 固定使用 `v1` 路径。`fallbackConfig` 接受 JSON 对�
 
 ### Worker 链路追踪（#1531；2026-11-11 Controller 配置与查询改造）
 
-配置统一保存在 Controller 命名空间的 `agentteams-observability` Secret（`data["config.json"]`）。Dashboard 使用调用方原有凭据代理到固定部署 Controller，剥除 `controllerUrl`；不再读取本地 `observability.json` 或 Langfuse 环境变量。升级前已有私有文件的部署需要管理员将配置重新保存到 Controller，旧文件不自动读取或删除。具体字段对照见 [.monkeycode/specs/controller-observability-config.md](../.monkeycode/specs/controller-observability-config.md)。
+配置统一保存在 Controller 命名空间的 `agentteams-observability` Secret（`data["config.json"]`）。Dashboard 使用调用方原有凭据代理到固定部署 Controller，剥除 `controllerUrl`；不再读取本地 `observability.json` 或 Langfuse 环境变量。升级前已有私有文件的部署需要管理员将配置重新保存到 Controller，旧文件不自动读取或删除。字段与错误契约见下表，操作与迁移见 [运维指南](OPERATIONS.md)，代理实现为 `src/lib/observability-controller.ts`。
 
 | 契约点 | Dashboard 依赖 | Controller 行为 / 复核方式 |
 |---|---|---|
@@ -241,10 +268,10 @@ Higress Console API 固定使用 `v1` 路径。`fallbackConfig` 接受 JSON 对�
 
 ## 安全边界
 
-- Controller API 使用 Dashboard 服务端代理与授权令牌。
-- Matrix 代理限制可访问的 homeserver 主机。
-- Higress Provider 响应不会向浏览器返回 Token 值。
-- Higress Console Cookie 仅由服务端代理转发。
+- Controller 代理优先使用调用者会话令牌或无状态浏览器 Bearer；旧服务凭据不应覆盖调用者身份。
+- Matrix 代理限制可访问的 homeserver 主机；Matrix 聊天客户端可能另持聊天令牌，不等于 Dashboard Cookie 内含令牌。
+- Higress Provider 响应移除 Token 值；默认管理优先 Controller，不能用 Console 成功掩盖认证/权限/上游错误。
+- Console-only 登录可使用浏览器 Console Cookie，兼容会话也可由服务端绑定 Console Cookie；二者不是 Dashboard 签名 Cookie。完整边界见 [安全说明](../SECURITY.md)。
 
 #### 通用 Trace 列表
 
