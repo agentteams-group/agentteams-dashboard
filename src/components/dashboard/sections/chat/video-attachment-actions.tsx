@@ -113,7 +113,7 @@ export function VideoAttachmentActions({ filename, mediaUrl, homeserver, mimetyp
     }
   }
 
-  return <ChatAttachmentActions overlay onClose={closePanel} panelClassName={page ? 'min-w-40 gap-0.5 p-1.5' : 'min-w-28 gap-0.5 p-1'}>
+  return <ChatAttachmentActions overlay onClose={closePanel} panelClassName={page ? 'min-w-40 gap-0.5 p-1.5' : 'w-max min-w-0 gap-0.5 p-1'}>
     {!page ? <>
       <a href={download} download={filename} className={primaryAction} onClick={saveDownload}><Download className={icon} aria-hidden="true" />下载</a>
       <button type="button" className={primaryAction} onClick={() => { setStatus(''); setPage('save'); }}><Folder className={icon} aria-hidden="true" />保存</button>
