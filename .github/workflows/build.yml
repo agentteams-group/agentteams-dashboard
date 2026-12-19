@@ -1,216 +1,70 @@
 name: Publish Dashboard Image
-
-on:
-  push:
-    tags:
-      - "v[0-9]+.[0-9]+.[0-9]+"
-      - "v[0-9]+.[0-9]+.[0-9]+-*"
-  workflow_dispatch:
-    inputs:
-      version:
-        description: "Image version (for example, v0.2.0)"
-        required: true
-        type: string
-
+on: workflow_dispatch
+permissions:
+  contents: read
 concurrency:
-  group: dashboard-image-${{ inputs.version || github.ref_name }}
+  group: dashboard-image-v1.4.5
   cancel-in-progress: false
-
 env:
   REGISTRY: higress-registry.cn-hangzhou.cr.aliyuncs.com
-  REPO: agentteams
-
 jobs:
-  version:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      value: ${{ steps.version.outputs.value }}
-      source_tree: ${{ steps.version.outputs.source_tree }}
-      ready: ${{ steps.existing.outputs.ready }}
-      unified_ready: ${{ steps.unified.outputs.ready }}
+  promote:
+    if: github.ref == 'refs/heads/codex/dashboard-405-promotion'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - name: Resolve version
-        id: version
-        env:
-          VERSION: ${{ inputs.version || github.ref_name }}
-        shell: bash
-        run: |
-          if ! [[ "${VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
-            echo "Invalid version: ${VERSION}" >&2
-            exit 1
-          fi
-
-          echo "value=${VERSION}" >> "${GITHUB_OUTPUT}"
-          echo "source_tree=$(git rev-parse 'HEAD^{tree}')" >> "${GITHUB_OUTPUT}"
-
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ secrets.REGISTRY_USERNAME }}
           password: ${{ secrets.REGISTRY_PASSWORD }}
-      - name: Check existing source and architectures
-        id: existing
-        env:
-          VERSION: ${{ steps.version.outputs.value }}
-          SOURCE_TREE: ${{ steps.version.outputs.source_tree }}
+      - name: Back up and switch both verified Dashboard indexes for PR 405
+        shell: python
         run: |
-          node scripts/check-published-image.mjs \
-            "$REGISTRY/$REPO/agentteams-dashboard:$VERSION" "$SOURCE_TREE"
-      - name: Reuse summary
-        if: steps.existing.outputs.ready == 'true'
-        run: echo 'Reused the existing amd64/arm64 image with the exact source tree; build and push skipped.' >> "$GITHUB_STEP_SUMMARY"
-      - name: Check existing unified-entry image
-        id: unified
-        env:
-          VERSION: ${{ steps.version.outputs.value }}
-          SOURCE_TREE: ${{ steps.version.outputs.source_tree }}
-        run: node scripts/check-published-image.mjs "$REGISTRY/$REPO/agentteams-dashboard:$VERSION-unified" "$SOURCE_TREE"
-
-  publish:
-    name: Build and push ${{ matrix.arch }} image
-    needs: version
-    if: needs.version.outputs.ready != 'true'
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-24.04
-          - arch: arm64
-            runner: ubuntu-24.04-arm
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Login to registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ secrets.REGISTRY_USERNAME }}
-          password: ${{ secrets.REGISTRY_PASSWORD }}
-
-      - name: Build and push
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: linux/${{ matrix.arch }}
-          push: true
-          tags: ${{ env.REGISTRY }}/${{ env.REPO }}/agentteams-dashboard:${{ needs.version.outputs.value }}-${{ matrix.arch }}
-          build-args: |
-            NEXT_PUBLIC_BASE_PATH=
-            DASHBOARD_BUILD_ID=${{ needs.version.outputs.value }}
-          cache-from: type=gha,scope=dashboard-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=dashboard-${{ matrix.arch }},ignore-error=true,timeout=2m
-
-  merge:
-    name: Publish multi-arch manifest
-    needs: [version, publish]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Login to registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ secrets.REGISTRY_USERNAME }}
-          password: ${{ secrets.REGISTRY_PASSWORD }}
-
-      - name: Merge platform images
-        run: |
-          publication=()
-          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
-            publication+=(PUSH_LATEST=)
-          fi
-          make push-manifest "${publication[@]}" \
-            SOURCE_TREE="${{ needs.version.outputs.source_tree }}" \
-            VERSION="${{ needs.version.outputs.value }}" \
-            REGISTRY="${{ env.REGISTRY }}" \
-            REPO="${{ env.REPO }}"
-
-      - name: Publish summary
-        env:
-          VERSION: ${{ needs.version.outputs.value }}
-        run: |
-          IMAGE="${{ env.REGISTRY }}/${{ env.REPO }}/agentteams-dashboard:${VERSION}"
-          echo "### Dashboard image published" >> "${GITHUB_STEP_SUMMARY}"
-          echo "" >> "${GITHUB_STEP_SUMMARY}"
-          echo "- Image: \`${IMAGE}\`" >> "${GITHUB_STEP_SUMMARY}"
-          echo "- Platforms: \`linux/amd64, linux/arm64\`" >> "${GITHUB_STEP_SUMMARY}"
-
-  publish-unified:
-    name: Build unified-entry ${{ matrix.arch }} image
-    needs: version
-    if: needs.version.outputs.unified_ready != 'true'
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-24.04
-          - arch: arm64
-            runner: ubuntu-24.04-arm
-    steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ secrets.REGISTRY_USERNAME }}
-          password: ${{ secrets.REGISTRY_PASSWORD }}
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: linux/${{ matrix.arch }}
-          push: true
-          tags: ${{ env.REGISTRY }}/${{ env.REPO }}/agentteams-dashboard:${{ needs.version.outputs.value }}-unified-${{ matrix.arch }}
-          build-args: |
-            NEXT_PUBLIC_BASE_PATH=/dashboard
-            DASHBOARD_BUILD_ID=${{ needs.version.outputs.value }}
-          cache-from: type=gha,scope=dashboard-unified-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=dashboard-unified-${{ matrix.arch }},ignore-error=true,timeout=2m
-
-  merge-unified:
-    name: Publish unified-entry multi-arch manifest
-    needs: [version, publish-unified]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ secrets.REGISTRY_USERNAME }}
-          password: ${{ secrets.REGISTRY_PASSWORD }}
-      - name: Merge unified-entry platform images
-        run: |
-          make push-manifest PUSH_LATEST= \
-            SOURCE_TREE="${{ needs.version.outputs.source_tree }}" \
-            VERSION="${{ needs.version.outputs.value }}-unified" \
-            REGISTRY="${{ env.REGISTRY }}" REPO="${{ env.REPO }}"
+          plan={'v1.4.5': ('sha256:5f06c40b055da1bda8769dfbe25d1775f1a84323f67fbf056e00da7313e28a1c', 'v1.4.5-hotfix-405-0b2af330', 'sha256:69ca5b99d9e245bbe0b78e72bd4797bbd06c59bb1bae1632edc4f7d4e60c3809'), 'v1.4.5-unified': ('sha256:bbdecf1a854907287a9e4d31839fa57bf0a77a4e7a2f72bbac32ecf9f573af1c', 'v1.4.5-hotfix-405-0b2af330-transfer-unified', 'sha256:8c133a463c51e2c0db4ad79554f50dcff18da84273005c6331ada729fda53011')}
+          import subprocess as sp, json, hashlib, time
+          image='higress-registry.cn-hangzhou.cr.aliyuncs.com/agentteams/agentteams-dashboard'
+          def inspect(tag,optional=False):
+              ref=image+('@' if tag.startswith('sha256:') else ':')+tag
+              for attempt in range(3):
+                  p=sp.run(['docker','buildx','imagetools','inspect',ref,'--raw'],timeout=50,capture_output=True)
+                  if p.returncode==0:
+                      indexes=json.loads(p.stdout)['manifests']
+                      assert sorted(m['platform']['architecture'] for m in indexes if m['platform']['os']=='linux')==['amd64','arm64']
+                      return 'sha256:'+hashlib.sha256(p.stdout).hexdigest()
+                  if optional and (b'not found' in p.stderr or b'manifest unknown' in p.stderr):return None
+                  time.sleep(2)
+              raise RuntimeError('Failed to inspect '+tag)
+          def copy(source,target,expected):
+              assert inspect(source)==source,source
+              assert inspect(target,expected is None)==expected,target
+              print('Promoting',source,'to',target,flush=True)
+              sp.run(['docker','buildx','imagetools','create','-t',image+':'+target,image+'@'+source],timeout=90,check=True)
+              assert inspect(target)==source,target
+          for stable,(before,candidate,after) in plan.items():
+              assert inspect(stable) in (before,after),stable
+              assert inspect(candidate)==after and inspect(after)==after,candidate
+              assert inspect(before)==before
+              assert inspect(stable+'-before-405',True) in (None,before)
+          for stable,(before,candidate,after) in plan.items():
+              backup=stable+'-before-405'
+              if inspect(backup,True) is None:copy(before,backup,None)
+              assert inspect(backup)==before,backup
+          touched=[]
+          try:
+              for stable,(before,candidate,after) in plan.items():
+                  if inspect(stable)==after:continue
+                  touched.append(stable)
+                  copy(after,stable,before)
+              for stable,(before,candidate,after) in plan.items():
+                  assert inspect(stable)==after and inspect(stable+'-before-405')==before
+                  print('Verified',stable,after)
+          except Exception:
+              for stable in reversed(touched):
+                  before,_,after=plan[stable]
+                  try:
+                      if inspect(stable)==after:copy(before,stable,after)
+                  except Exception:
+                      print('Check rollback for',stable,flush=True)
+              raise
