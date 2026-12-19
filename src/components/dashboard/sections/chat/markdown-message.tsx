@@ -27,6 +27,7 @@ import {
 import { unwrapFencedTables, convertFencedTablesInHtml } from './fenced-table';
 import { AttachmentCard, ChatAttachmentActions } from './attachment-card';
 import { SaveToHumanFiles } from './save-to-human-files';
+import { VideoAttachmentActions } from './video-attachment-actions';
 import { parseObservabilityLink } from '@/lib/observability-links';
 import { markdownUrl } from '@/lib/markdown-url';
 
@@ -154,12 +155,6 @@ function linkifyMxcUris(text: string, homeserver?: string): string {
     const url = mxcToDownloadUrl(match, homeserver, { download: true });
     return url ? `[${match}](${url})` : match;
   });
-}
-
-function formatFileSize(size?: number): string {
-  if (!size) return '';
-  if (size > 1024 * 1024) return `(${(size / (1024 * 1024)).toFixed(1)} MB)`;
-  return `(${(size / 1024).toFixed(1)} KB)`;
 }
 
 /**
@@ -327,7 +322,7 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
         {caption && <div data-chat-text className="mb-2 break-words">
           <MarkdownMessage content={caption} formattedContent={formattedContent} memberMap={memberMap} mentionedUserIds={mentionedUserIds} />
         </div>}
-        <div className="relative w-fit max-w-full">
+        <div className="group/video relative w-fit max-w-full">
           <video
             ref={videoElement}
             src={poster || resolvedMediaUrl.includes('#') ? resolvedMediaUrl : `${resolvedMediaUrl}#t=0.001`}
@@ -352,18 +347,13 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
               {durationLabel && <span className="absolute bottom-1.5 left-1.5 rounded bg-black/65 px-1.5 py-0.5 text-xs tabular-nums text-white">{durationLabel}</span>}
             </button>
           )}
-          <ChatAttachmentActions overlay>
-            {videoName && <p className="truncate text-muted-foreground" title={videoName}>{videoName}</p>}
-            {mediaInfo?.size != null && <span className="text-muted-foreground">{formatFileSize(mediaInfo.size)}</span>}
-            <a
-              href={mxcToDownloadUrl(mediaUrl ?? '', resolvedHomeserver, { download: true })}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-primary"
-            >
-              <Download className="size-3" aria-hidden="true" /> 下载视频
-            </a>
-          </ChatAttachmentActions>
+          {videoName && (
+            <div className="pointer-events-none absolute inset-x-2 top-2 mr-10 hidden group-focus-within/video:block group-hover/video:block">
+              <span className="block w-fit max-w-full truncate rounded bg-black/70 px-2 py-1 text-xs text-white">{videoName}</span>
+            </div>
+          )}
+          {mediaUrl && <VideoAttachmentActions key={mediaUrl} filename={videoName || '视频.mp4'} mediaUrl={mediaUrl}
+            homeserver={resolvedHomeserver} mimetype={mediaInfo?.mimetype} />}
         </div>
       </div>
     );

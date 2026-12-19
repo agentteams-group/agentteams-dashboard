@@ -33,7 +33,7 @@ function attachmentName(filename: string) {
 const ICON_ACTION = 'size-8 justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring';
 const ICON_ERROR = 'absolute right-0 top-full z-10 mt-1 w-48 rounded-md border bg-popover p-2 shadow';
 
-type SaveFileProps = { filename: string; mediaUrl: string; homeserver: string; iconsOnly?: boolean; destination?: string };
+type SaveFileProps = { filename: string; mediaUrl: string; homeserver: string; iconsOnly?: boolean; stacked?: boolean; destination?: string };
 
 export function SaveTaskFile({ filename, url, team }: { filename: string; url: string; team?: string }) {
   const sessionUser = useAgentTeamsStore(state => state.sessionUser);
@@ -45,7 +45,7 @@ export function SaveTaskFile({ filename, url, team }: { filename: string; url: s
   </AttachmentTeamsContext.Provider>;
 }
 
-export function SaveToHumanFiles({ filename, mediaUrl, homeserver, iconsOnly, destination = CHAT_ATTACHMENT_DIRECTORY }: SaveFileProps) {
+export function SaveToHumanFiles({ filename, mediaUrl, homeserver, iconsOnly, stacked, destination = CHAT_ATTACHMENT_DIRECTORY }: SaveFileProps) {
   const queryClient = useQueryClient();
   const sessionUser = useAgentTeamsStore(state => state.sessionUser);
   const userLevel = useAgentTeamsStore(state => state.userLevel);
@@ -82,21 +82,21 @@ export function SaveToHumanFiles({ filename, mediaUrl, homeserver, iconsOnly, de
 
   const label = saving ? '正在保存…' : savedPath ? '已保存到我的文件' : '保存到我的文件';
   return <div className={cn('relative text-xs', iconsOnly && 'transition-opacity motion-reduce:transition-none [@media(hover:hover)]:opacity-0 group-hover/attachment:opacity-100 group-focus-within/attachment:opacity-100')}>
-    <div className={cn('flex items-center', iconsOnly ? 'gap-0.5' : 'flex-wrap gap-x-3 gap-y-1')}>
+    <div className={cn('flex', stacked ? 'flex-col items-start gap-2 px-2 py-1' : 'items-center', iconsOnly ? 'gap-0.5' : 'flex-wrap gap-x-3 gap-y-1')}>
     <button type="button" onClick={event => { event.stopPropagation(); void save(); }} disabled={saving || !!savedPath || !sessionUser || !userId}
       aria-label={label} title={savedPath || '添加到个人文件区'}
       className={cn('inline-flex items-center gap-1.5 disabled:cursor-default', iconsOnly ? ICON_ACTION : 'text-primary hover:underline disabled:no-underline')}>
       {saving ? <Loader2 className="size-4 animate-spin" /> : savedPath ? <Check className="size-4 text-emerald-600" /> : <FolderPlus className="size-4" />}
       {!iconsOnly && label}
     </button>
-      <SaveToTeamFiles filename={filename} mediaUrl={mediaUrl} homeserver={homeserver} iconsOnly={iconsOnly} destination={destination} />
+      <SaveToTeamFiles filename={filename} mediaUrl={mediaUrl} homeserver={homeserver} iconsOnly={iconsOnly} chooseTeam={stacked} destination={destination} />
     </div>
     {savedPath && <p role="status" className={iconsOnly ? 'sr-only' : 'mt-1 break-all text-muted-foreground'}>{savedPath}</p>}
     {error && <p role="alert" className={cn('mt-1 text-status-failed', iconsOnly && ICON_ERROR)}>{error}</p>}
   </div>;
 }
 
-function SaveToTeamFiles({ filename, mediaUrl, homeserver, iconsOnly, destination = CHAT_ATTACHMENT_DIRECTORY }: SaveFileProps) {
+function SaveToTeamFiles({ filename, mediaUrl, homeserver, iconsOnly, chooseTeam, destination = CHAT_ATTACHMENT_DIRECTORY }: SaveFileProps & { chooseTeam?: boolean }) {
   const { teams, preferredTeam } = useContext(AttachmentTeamsContext);
   const { userId, accessToken } = useMatrixStore();
   const upload = useUploadCollaborationFile();
@@ -104,7 +104,7 @@ function SaveToTeamFiles({ filename, mediaUrl, homeserver, iconsOnly, destinatio
   const [saving, setSaving] = useState(false);
   const [savedTeam, setSavedTeam] = useState('');
   const [error, setError] = useState('');
-  const target = teams.find(team => team.name === preferredTeam) ?? (teams.length === 1 ? teams[0] : undefined);
+  const target = chooseTeam ? undefined : teams.find(team => team.name === preferredTeam) ?? (teams.length === 1 ? teams[0] : undefined);
   if (teams.length === 0 || !userId) return null;
 
   async function save(team: TeamResponse) {
