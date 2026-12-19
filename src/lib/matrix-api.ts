@@ -79,6 +79,7 @@ export interface MatrixImage {
 }
 
 export interface MatrixJoinedRoom {
+  account_data?: { events: MatrixEvent[] };
   timeline: {
     events: MatrixEvent[];
     limited: boolean;

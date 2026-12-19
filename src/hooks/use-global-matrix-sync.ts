@@ -7,7 +7,8 @@ import { useTaskStore, markEventSeen } from '@/lib/task-store';
 import { expireRoomConfirmations, ingestHitlTimelineEvents, useHitlInboxStore } from '@/lib/hitl-inbox';
 import { isWorkflowPayload } from '@/lib/a2ui/workflow';
 import { matrixApi } from '@/lib/matrix-api';
-import type { MatrixEvent } from '@/lib/matrix-api';
+import type { MatrixEvent, MatrixJoinedRoom } from '@/lib/matrix-api';
+import { mentionsUser } from '@/lib/room-mention';
 import { useInviteStore } from '@/lib/matrix-invite-store';
 import { GROUP_CONTROL_ACK, SESSION_RECEIPT_TYPE, sessionReceiptTarget, messageReadStatusKey } from '@/lib/message-read-status';
 import {
@@ -265,6 +266,9 @@ export function useGlobalMatrixSync(): void {
                 if (cancelled || isStale()) return;
                 const current = useReceiptStore.getState().receipts[rid] ?? {};
                 if (current[receiptKey]?.eventId !== eventId) return;
+                if (receiptKey === userId && Number.isFinite(target.origin_server_ts)) {
+                  useRoomMetaStore.getState().setRoomMeta(rid, { mentionReadTs: target.origin_server_ts });
+                }
                 useReceiptStore.getState().setRoomReceipts(rid, {
                   ...current,
                   [receiptKey]: { ...current[receiptKey], eventTimestamp: target.origin_server_ts },
@@ -285,12 +289,7 @@ export function useGlobalMatrixSync(): void {
     /** Update sidebar meta (last message ts/preview + unread counts) for one room. */
     const ingestRoomMeta = (
       rid: string,
-      roomData: {
-        timeline?: { events: Array<{ origin_server_ts?: number; type?: string; content?: { body?: unknown; msgtype?: string; name?: unknown } }> };
-        state?: { events?: Array<{ type?: string; content?: Record<string, unknown> }> };
-        summary?: Record<string, unknown>;
-        unread_notifications?: { notification_count: number; highlight_count: number };
-      },
+      roomData: MatrixJoinedRoom,
     ) => {
       const timelineEvents = roomData.timeline?.events || [];
       const unread = roomData.unread_notifications;
@@ -309,6 +308,32 @@ export function useGlobalMatrixSync(): void {
         metaPartial.lastMessageTs = lastEvent.origin_server_ts;
         const preview = extractMessagePreview(lastEvent);
         if (preview) metaPartial.lastMessagePreview = preview;
+      }
+      const marker = roomData.account_data?.events?.find(event => event.type === 'm.fully_read')?.content.event_id;
+      if (typeof marker === 'string' && marker) {
+        queryClient.setQueryData(['matrix-read-marker', rid], { event_id: marker });
+        // Other devices can advance the marker in an incremental sync without
+        // repeating the message. Resolve it only for rooms with outstanding alerts.
+        if ((unread?.highlight_count ?? useRoomMetaStore.getState().meta[rid]?.unreadHighlightCount ?? 0) > 0 &&
+            !timelineEvents.some(event => event.event_id === marker)) {
+          void queryClient.fetchQuery({
+            queryKey: ['matrix-event', homeserver, userId, rid, marker],
+            queryFn: () => matrixApi.getRoomEvent(homeserver, accessToken, rid, marker),
+            staleTime: Infinity,
+          }).then(target => {
+            if (cancelled || isStale() || !Number.isFinite(target.origin_server_ts)) return;
+            useRoomMetaStore.getState().setRoomMeta(rid, { mentionReadTs: target.origin_server_ts });
+          }).catch(() => { /* Keep the alert until we can confirm the position. */ });
+        }
+      }
+      const ownReceipt = userId ? useReceiptStore.getState().receipts[rid]?.[userId]?.eventId : undefined;
+      for (const event of timelineEvents) {
+        if (mentionsUser(event, userId ?? '')) {
+          metaPartial.lastMentionTs = Math.max(metaPartial.lastMentionTs ?? 0, event.origin_server_ts);
+        }
+        if (event.event_id && (event.event_id === marker || event.event_id === ownReceipt)) {
+          metaPartial.mentionReadTs = Math.max(metaPartial.mentionReadTs ?? 0, event.origin_server_ts);
+        }
       }
       if (unread) {
         metaPartial.unreadCount = unread.notification_count;

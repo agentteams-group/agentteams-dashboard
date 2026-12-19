@@ -613,6 +613,22 @@ describe('mergeRawEventsInto', () => {
 });
 
 describe('useRoomMetaStore.setRoomMeta (FUNC-02)', () => {
+  it('ignores stale highlights but keeps mentions arriving during the unread grace period', () => {
+    const { setRoomMeta, clearUnread } = useRoomMetaStore.getState();
+    const room = '!r:test';
+    const count = () => useRoomMetaStore.getState().meta[room].unreadHighlightCount;
+    setRoomMeta(room, { unreadHighlightCount: 1, lastMentionTs: 100 });
+    clearUnread(room);
+    setRoomMeta(room, { unreadHighlightCount: 1, lastMentionTs: 100 });
+    expect(count()).toBe(0);
+    setRoomMeta(room, { unreadHighlightCount: 1, lastMentionTs: 200 });
+    setRoomMeta(room, { mentionReadTs: 100, lastMentionTs: 100 });
+    expect(count()).toBe(1);
+    setRoomMeta(room, { mentionReadTs: 200 });
+    setRoomMeta(room, { unreadHighlightCount: 1 });
+    expect(count()).toBe(0);
+  });
+
   beforeEach(() => {
     useRoomMetaStore.setState({ meta: {}, activeRoomId: null });
   });

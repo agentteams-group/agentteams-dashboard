@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { ContextUsage } from './context-usage';
 import { SecureInputSender } from './secure-input-card';
 import { DirectAssistantContext, ImplicitRecipientContext } from './views/MessageBubble';
+import { mentionsUser } from '@/lib/room-mention';
+import { useMentionLanding } from './use-mention-landing';
 import { useChatStore } from './ChatStore';
 import { MessageList, type MessageListHandle } from './structures/MessageList';
 import { usePersistedDraft } from './hooks/usePersistedDraft';
@@ -247,6 +249,7 @@ export function ChatRoom({
   const [replyTo, setReplyTo] = useState<DisplayMessage | null>(null);
   const [activeThread, setActiveThread] = useState<DisplayMessage | null>(null);
   const [threadMention, setThreadMention] = useState<DisplayMessage | null>(null);
+  const [landing, setLanding] = useState<MatrixEvent | null>(null);
   const [focusedMentionId, setFocusedMentionId] = useState<string | null>(null);
   const [mentions, setMentions] = useState<MentionEntry[]>([]);
   const { value: inputValue, setValue: setInputValue, setValueLocal: setInputValueLocal, clear: clearDraft } = usePersistedDraft(roomId);
@@ -492,14 +495,69 @@ export function ChatRoom({
   const readEventId = readMarkerQuery.data?.event_id ?? null;
   const unreadAnchor = taskRoom ? null : readEventId;
 
+  const ownReceipt = userId ? readReceipts[userId] : undefined;
+  const syncedReadTs = useRoomMetaStore(state => state.meta[roomId]?.mentionReadTs);
+  const readThrough = Math.max(
+    syncedReadTs ?? 0,
+    ownReceipt?.eventTimestamp ?? 0,
+    allEvents.find(event => event.event_id === ownReceipt?.eventId)?.origin_server_ts ?? 0,
+    allEvents.find(event => event.event_id === readEventId)?.origin_server_ts ?? 0,
+  );
+
+  const handleAutoScrollChange = useCallback((auto: boolean) => {
+    setAutoScrollLocal(auto);
+    setAutoScroll(auto);
+  }, [setAutoScroll]);
+
+  const cancelLanding = useCallback(() => {
+    setLanding(null);
+    setFocusedMentionId(null);
+  }, []);
+  useEffect(() => {
+    if (landing && !focusedMentionId && (contextPanel !== 'thread' || threadMention?.id !== landing.event_id)) {
+      cancelLanding();
+    }
+  }, [landing, focusedMentionId, contextPanel, threadMention, cancelLanding]);
+
+  useMentionLanding(chatLayoutRef, landing, (event, row) => {
+    cancelLanding();
+    // A short room may not scroll at all, so Virtuoso sends no bottom-change notification.
+    const scroller = row.closest<HTMLElement>('[data-virtuoso-scroller]');
+    if (scroller && scroller.clientHeight && scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 1) {
+      atBottomRef.current = true;
+      handleAutoScrollChange(true);
+    }
+    if (readThrough >= event.origin_server_ts) {
+      useRoomMetaStore.getState().setRoomMeta(roomId, { lastMentionTs: event.origin_server_ts, mentionReadTs: readThrough });
+      return;
+    }
+    if (setReadMarkerMutation.isPending) return;
+    const relation = event.content['m.relates_to'] as { rel_type?: string } | undefined;
+    const position = { roomId, eventId: event.event_id };
+    // Thread receipts cannot be sent to the main room.
+    if (relation?.rel_type !== 'm.thread') sendReceiptMutation.mutate(position);
+    setReadMarkerMutation.mutate(position, {
+      onSuccess: () => {
+        if (useMatrixStore.getState().userId !== userId) return;
+        const meta = useRoomMetaStore.getState();
+        meta.setRoomMeta(roomId, { lastMentionTs: event.origin_server_ts, mentionReadTs: event.origin_server_ts });
+        const current = useRoomMetaStore.getState().meta[roomId];
+        if (chatIr.latestEventId === event.event_id &&
+            Math.max(current?.lastMessageTs ?? 0, current?.lastMentionTs ?? 0) <= event.origin_server_ts) {
+          meta.clearUnread(roomId);
+        }
+      },
+      onError: () => setActionError('已读状态未同步，请重新打开这条提醒。'),
+    });
+  });
+
   // Persist the read marker and send an m.read receipt whenever the user is
   // pinned to the bottom (on arrival of new messages or on scroll-back-down).
   // Dual-write: m.read makes the homeserver clear the unread counter and tells
   // other members where we read up to; m.fully_read records our private read
-  // position. Both are best-effort — the sidebar badge is cleared optimistically
-  // and UNREAD_GRACE_MS suppresses stale counters until the server confirms.
+  // position. UNREAD_GRACE_MS suppresses stale counters after a local read.
   const markAllRead = useCallback((targetOverride?: string) => {
-    if (pendingFocus) return;
+    if (pendingFocus || (!targetOverride && (landing || document.hidden || contextPanel === 'thread'))) return;
     // m.fully_read follows the latest raw event (including edit revisions);
     // m.read must stay on a top-level event so the homeserver clears the
     // room's unread counter. Folded turns no longer collapse these targets.
@@ -507,18 +565,26 @@ export function ChatRoom({
     if (!latest) return;
     const receiptTarget = targetOverride || chatIr.latestTopLevelEventId || latest;
     if (latest === readEventId || setReadMarkerMutation.isPending) return;
-    // Optimistically clear the sidebar badge so the UI feels snappy;
-    // the next /sync cycle will confirm the server-side reset.
-    useRoomMetaStore.getState().clearUnread(roomId);
+    // Keep outstanding mentions until the marker is acknowledged.
+    const before = useRoomMetaStore.getState().meta[roomId];
+    if (!before?.unreadHighlightCount) useRoomMetaStore.getState().clearUnread(roomId);
     sendReceiptMutation.mutate({ roomId, eventId: receiptTarget });
     setReadMarkerMutation.mutate({ roomId, eventId: latest }, {
+      onSuccess: () => {
+        if (!before?.unreadHighlightCount || useMatrixStore.getState().userId !== userId) return;
+        const store = useRoomMetaStore.getState();
+        const current = store.meta[roomId];
+        if (current && current.lastMessageTs === before.lastMessageTs && current.lastMentionTs === before.lastMentionTs) {
+          store.clearUnread(roomId);
+        }
+      },
       onError: (err) => {
         // m.fully_read may not be supported by all homeservers; silently ignore
         const code = (err as { errcode?: string })?.errcode;
         if (code !== 'M_BAD_JSON') console.warn('Failed to set read marker:', err);
       },
     });
-  }, [chatIr.latestEventId, chatIr.latestTopLevelEventId, readEventId, setReadMarkerMutation, sendReceiptMutation, roomId, pendingFocus]);
+  }, [chatIr.latestEventId, chatIr.latestTopLevelEventId, readEventId, setReadMarkerMutation, sendReceiptMutation, roomId, pendingFocus, landing, contextPanel, userId]);
 
   // Single watcher for newly appended messages: scroll down when pinned to
   // the bottom, otherwise accumulate a "new messages" counter for the badge.
@@ -534,7 +600,7 @@ export function ChatRoom({
         // Keep the initial append pinned while the virtual list measures it.
         // scrollToBottom reports "at bottom", which is the read-advance trigger.
         scrollRef.current?.scrollToBottom({ smooth: false });
-      } else if (added > 0) {
+      } else if (added > 0 && !pendingFocus) {
         setNewMessagesCount(c => c + added);
       }
     } else if (countChanged && !autoScroll) {
@@ -786,16 +852,16 @@ export function ChatRoom({
 
   const { dragActive, dropZoneProps } = useFileDropZone({ onFiles: attachFiles });
 
-  const handleAutoScrollChange = useCallback((auto: boolean) => {
-    setAutoScrollLocal(auto);
-    setAutoScroll(auto);
-  }, [setAutoScroll]);
-
   const handleJumpToNew = useCallback(() => {
+    cancelLanding();
     setNewMessagesCount(0);
     handleAutoScrollChange(true);
-    scrollRef.current?.scrollToBottom({ smooth: true });
-  }, [handleAutoScrollChange]);
+    if (landing) {
+      requestAnimationFrame(() => scrollRef.current?.scrollToBottom({ smooth: true }));
+    } else {
+      scrollRef.current?.scrollToBottom({ smooth: true });
+    }
+  }, [cancelLanding, landing, handleAutoScrollChange]);
 
   const handleAtBottomChange = useCallback((atBottom: boolean) => {
     atBottomRef.current = atBottom;
@@ -812,6 +878,7 @@ export function ChatRoom({
   const { isSuccess: messagesReady, hasNextPage: hasOlderMessages, isFetchingNextPage: fetchingOlderMessages, fetchNextPage: fetchOlderMessages } = messagesQuery;
   useEffect(() => {
     if (!pendingFocus || !messagesReady || !userId) return;
+    if (!pendingReminder && !readMarkerQuery.isSuccess && !readMarkerQuery.isError) return;
     didInitialScrollRef.current = true;
     const finish = () => useSectionStore.setState(state => {
       if (pendingReminder) return state.reminderTarget === pendingReminder ? { reminderTarget: null } : state;
@@ -819,10 +886,7 @@ export function ChatRoom({
     });
     const mentioned = allEvents.filter(event => {
       if (pendingReminder) return event.event_id === pendingReminder.eventId;
-      if (event.type !== 'm.room.message' || event.sender === userId) return false;
-      const content = (event.content['m.new_content'] ?? event.content) as Record<string, unknown>;
-      const mention = content['m.mentions'] as { user_ids?: string[]; room?: boolean } | undefined;
-      return mention?.user_ids?.includes(userId) || mention?.room === true;
+      return mentionsUser(event, userId) && event.origin_server_ts > readThrough;
     }).sort((a, b) => b.origin_server_ts - a.origin_server_ts)[0];
     if (mentioned) {
       const relation = mentioned.content['m.relates_to'] as { rel_type?: string; event_id?: string } | undefined;
@@ -838,10 +902,10 @@ export function ChatRoom({
             const root = formatMatrixEvent(rootEvent, userId);
             const reply = formatMatrixEvent(mentioned, userId);
             if (!root || !reply) throw new Error('Message unavailable');
-            handleAutoScrollChange(false);
-            atBottomRef.current = false;
+            setFocusedMentionId(null);
             setActiveThread(root);
             setThreadMention(reply);
+            if (!pendingReminder) setLanding(mentioned);
             setContextPanel('thread');
             finish();
           } catch {
@@ -855,10 +919,22 @@ export function ChatRoom({
       const frame = requestAnimationFrame(() => {
         handleAutoScrollChange(false);
         atBottomRef.current = false;
-        setFocusedMentionId(target);
-        if (scrollRef.current?.scrollToEvent(target, { smooth: false })) finish();
+        if (scrollRef.current?.scrollToEvent(target, { smooth: false })) {
+          if (!pendingReminder) {
+            setFocusedMentionId(target);
+            setLanding(mentioned);
+          }
+        } else {
+          setActionError('未能定位消息，请重新打开提醒。');
+        }
+        finish();
       });
       return () => cancelAnimationFrame(frame);
+    }
+    if (!pendingReminder && readThrough && allEvents.some(event => event.origin_server_ts <= readThrough && mentionsUser(event, userId))) {
+      useRoomMetaStore.getState().setRoomMeta(roomId, { lastMentionTs: readThrough, mentionReadTs: readThrough });
+      finish();
+      return;
     }
     if (hasOlderMessages) {
       if (!fetchingOlderMessages) void fetchOlderMessages().catch(() => {
@@ -869,7 +945,7 @@ export function ChatRoom({
       setActionError(pendingReminder ? '这条提醒已不可用。' : '未找到 @当前账号的消息，请刷新待办列表。');
       finish();
     }
-  }, [pendingFocus, pendingReminder, messagesReady, hasOlderMessages, fetchingOlderMessages, fetchOlderMessages, allEvents, userId, roomId, homeserver, accessToken, handleAutoScrollChange, setContextPanel]);
+  }, [pendingFocus, pendingReminder, readThrough, readMarkerQuery.isSuccess, readMarkerQuery.isError, messagesReady, hasOlderMessages, fetchingOlderMessages, fetchOlderMessages, allEvents, userId, roomId, homeserver, accessToken, handleAutoScrollChange, setContextPanel]);
 
   const handleReply = useCallback((message: DisplayMessage) => {
     if (message.status) return;
@@ -1201,14 +1277,14 @@ export function ChatRoom({
           />
           {selectedAgent && <AgentInfoDialog {...selectedAgent} team={team} onClose={() => setSelectedAgent(undefined)} />}
           {/* Floating "new messages" badge, element-web style jump-to-latest */}
-          {newMessagesCount > 0 && (
+          {!autoScroll && formattedMessages.length > 0 && !pendingFocus && (
             <div className="relative shrink-0">
               <button
                 onClick={handleJumpToNew}
                 className="absolute bottom-2 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-3 py-1.5 text-xs shadow-lg hover:bg-primary/90 transition-colors"
               >
                 <ArrowDown className="w-3 h-3" />
-                {newMessagesCount} 条新消息
+                {newMessagesCount > 0 ? `${newMessagesCount} 条新消息` : '回到最新'}
               </button>
             </div>
           )}
