@@ -205,6 +205,27 @@ describe('ChatIR turn assembly', () => {
       second, result]).map(m => m.content)).toEqual(['First step.', 'Next step.', 'Final result.']);
   });
 
+  it('keeps real summaries and drops historical and marked empty reasoning from a completed turn', () => {
+    const worker = '@w:server';
+    const run = { version: '1', run_id: 'codex:message:clip' };
+    const thinking = (id: string, offset: number, content: string, marker = false) =>
+      notice(id, worker, content, offset, {
+        'org.agentteams.progress_only': true,
+        'org.agentteams.run': { ...run, blocks: [{ type: 'thinking', content, ...(marker && { activity_only: true }) }] },
+      });
+    const result = assemble([
+      thinking('$legacy', 10, '推理已结束'),
+      thinking('$empty', 20, 'Processing finished', true),
+      thinking('$meaningful', 30, '已核实视频轨道'),
+      ev('$answer', worker, '完成', 40, { 'org.agentteams.run': run }),
+    ], 'codex').messages;
+    expect(result).toHaveLength(1);
+    expect(result[0].precomputedBlocks).toEqual([
+      expect.objectContaining({ type: 'thinking', content: '已核实视频轨道' }),
+      expect.objectContaining({ type: 'text', text: '完成' }),
+    ]);
+  });
+
   it('keeps the original tool before the supplement and starts the continuation with its acknowledgement', () => {
     const worker = '@w:server';
     const progress = (blocks: Record<string, unknown>[], continuation = false, ack = false) => ({
@@ -228,7 +249,10 @@ describe('ChatIR turn assembly', () => {
       }),
       ev('$second', worker, 'Second', 60, progress([tool('second', 'running')], true)),
     ];
+    const beforeToolSettled = assemble(events.filter(event => event.event_id !== '$first-end'), 'codex').messages;
+    expect(beforeToolSettled[1]).toMatchObject({ id: '$first', continuedToolActive: true, turnState: 'finalized' });
     const active = assemble(events, 'codex').messages;
+    expect(active[1].continuedToolActive).toBeUndefined();
     expect(active.map(message => message.id)).toEqual(['$request', '$first', '$more', '$ack']);
     expect(active[1]).toMatchObject({ runId: 'same-run', turnState: 'finalized',
       precomputedBlocks: [expect.objectContaining({ type: 'tool_call',
@@ -243,6 +267,16 @@ describe('ChatIR turn assembly', () => {
     expect(assemble([...events, final], 'codex').messages.at(-1)).toMatchObject({
       id: '$ack', turnState: 'finalized', content: 'Finished with the new value',
     });
+    const commentary = notice('$ack', worker, 'I will verify the new value.', 40, {
+      'org.agentteams.progress_only': true,
+      'org.agentteams.run': {
+        version: '1', run_id: 'same-run', supplement_event_id: '$more', supplement_ack: true, supplement_progress: true,
+        blocks: [{ type: 'text', text: 'I will verify the new value.' }],
+      },
+      ...replyTo('$more'),
+    });
+    const reloaded = assemble([...events.map(event => event.event_id === '$ack' ? commentary : event), final], 'codex').messages.at(-1);
+    expect(reloaded?.precomputedBlocks).toContainEqual({ type: 'text', text: 'I will verify the new value.' });
   });
 
   it('keeps an explicitly final edited answer after an earlier standalone process tile', () => {
@@ -857,6 +891,23 @@ describe('ChatIR turn assembly', () => {
     expect(messages[1].precomputedBlocks).toContainEqual(expect.objectContaining({
       type: 'attachment', payload: expect.objectContaining({ url: 'mxc://server/page' }),
     }));
+  });
+
+  it('places a delivered video under the answer in the same message', () => {
+    const events = [
+      notice('root', '@w:server', '处理中...', 1000),
+      ev('report', '@w:server', '纸船漂过雨后的水洼。', 2000, threadOf('root')),
+      ev('video', '@w:server', 'paper-boat.mp4', 2100, {
+        msgtype: 'm.file', url: 'mxc://server/clip', info: { mimetype: 'video/mp4', size: 4000 },
+        'm.relates_to': { rel_type: 'com.agentteams.attachment', event_id: 'report' },
+      }),
+    ];
+    const { messages } = assemble(events, 'codex');
+    expect(messages).toHaveLength(1);
+    expect(messages[0].precomputedBlocks?.map(block => block.type)).toEqual(['text', 'attachment']);
+    expect(messages[0].precomputedBlocks?.[1].payload).toMatchObject({
+      url: 'mxc://server/clip', mimetype: 'video/mp4', size: 4000,
+    });
   });
 
   it('attaches a sensitive file notice to its report without accepting a supplied URL', () => {

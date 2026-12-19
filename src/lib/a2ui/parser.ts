@@ -38,6 +38,8 @@ export interface ParsedA2uiBlock {
   messages?: A2uiMessage[];
   /** Content for thinking blocks */
   content?: string;
+  /** A reasoning activity marker without a public summary. */
+  activityOnly?: boolean;
   /** Payload for card/tool_call/error blocks */
   payload?: Record<string, unknown>;
   /** Referenced workspace files for 'file_refs' blocks */
@@ -59,6 +61,7 @@ export interface AttachmentPayload {
   url: string;
   filename: string;
   mimetype: string;
+  size?: number;
   taskFile?: { team: string; taskId: string; artifactId: string; version: string };
 }
 
@@ -136,6 +139,7 @@ function parseV1RunBlocks(source: Record<string, unknown>, isStreaming: boolean)
         blocks.push({
           type: 'thinking',
           content: candidate.content,
+          ...(candidate.activity_only === true && { activityOnly: true }),
           isStreaming: candidate.isStreaming === true || (isStreaming && !('isStreaming' in candidate)),
         });
         break;

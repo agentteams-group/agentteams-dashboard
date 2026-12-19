@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupReadReceipts, READ_AUDIENCE_KEY, SESSION_RECEIPT_TYPE, messageReadMembers } from './message-read-status';
+import { groupReadReceipts, READ_AUDIENCE_KEY, SESSION_RECEIPT_TYPE, messageReadMembers, supplementReceiptLabel } from './message-read-status';
 import type { MatrixEvent } from './matrix-api';
 
 const audience = {
@@ -80,6 +80,11 @@ describe('per-message read members', () => {
       event_id: '$ack', type: 'com.agentteams.group_control_ack', sender: '@alice:hs', origin_server_ts: 350,
       content: { version: 1, status: 'accepted', request_event_id: '$m', run_id: 'current-run' },
     };
+    expect(supplementReceiptLabel(supplement, [ack])).toBe("已加入当前执行");
+    expect(supplementReceiptLabel(supplement, [{ ...ack, sender: '@bob:hs' }])).toBe("补充待确认");
+    const rejected = { ...ack, content: { ...ack.content, status: 'rejected', reason: 'run_ended' } };
+    expect(supplementReceiptLabel(supplement, groupReadReceipts([rejected]).get('$m') ?? [])).toBe("本轮已结束，补充未加入");
+    expect(supplementReceiptLabel({ ...supplement, latestEventId: '$edit' }, [ack])).toBeNull();
     expect(messageReadMembers(supplement, [ack], {})).toEqual([
       { userId: '@alice:hs', displayName: 'Alice', state: 'read', kind: 'agent' },
     ]);

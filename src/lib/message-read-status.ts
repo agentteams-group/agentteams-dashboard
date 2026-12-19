@@ -34,17 +34,48 @@ export function sessionReceiptTarget(event: MatrixEvent): string | null {
     && (event.content.status === 'read' || event.content.status === 'received') ? relation.event_id : null;
 }
 
-export function groupReadReceiptTarget(event: MatrixEvent): string | null {
+function groupControlReceiptTarget(event: MatrixEvent): string | null {
   if (event.type !== GROUP_CONTROL_ACK || event.unsigned?.redacted_because) return null;
   const { request_event_id: target, version, status, run_id: run } = event.content;
-  return version === 1 && status === 'accepted' && typeof run === 'string' && run.length > 0
+  return version === 1 && (status === 'accepted' || status === 'rejected') && typeof run === 'string' && run.length > 0
     && typeof target === 'string' && target.startsWith('$') ? target : null;
+}
+
+export function groupReadReceiptTarget(event: MatrixEvent): string | null {
+  return event.content.status === 'accepted' ? groupControlReceiptTarget(event) : null;
+}
+
+export function supplementReceiptLabel(message: ReadMessage, evidence: readonly MatrixEvent[]): string | null {
+  const content = message.rawContent;
+  if (!message.eventId || content?.version !== 1 || content.action !== 'steer' || !Array.isArray(content.targets)
+    || content.targets.length === 0 || message.latestEventId && message.latestEventId !== message.eventId) return null;
+  const matching = evidence.filter(event => groupControlReceiptTarget(event) === message.eventId);
+  let accepted = 0;
+  let rejected = 0;
+  let ended = false;
+  for (const target of content.targets) {
+    const receipts = matching.filter(event => target?.agent_id === event.sender && target.run_id === event.content.run_id);
+    if (receipts.some(event => event.content.status === 'accepted')) accepted++;
+    else if (receipts.some(event => event.content.status === 'rejected')) {
+      rejected++;
+      ended ||= receipts.some(event => ['run_ended', 'run_ending'].includes(String(event.content.reason)));
+    }
+  }
+  if (content.targets.length === 1) {
+    if (accepted) return '已加入当前执行';
+    if (rejected) return ended ? '本轮已结束，补充未加入' : '补充被拒绝';
+    return '补充待确认';
+  }
+  return `已加入 ${accepted}/${content.targets.length}` + (rejected ? ` · 已拒绝 ${rejected}` : '');
 }
 
 export function groupReadReceipts(events: MatrixEvent[]) {
   const receipts = new Map<string, MatrixEvent[]>();
+  const redacted = new Set(events.filter(event => event.type === 'm.room.redaction')
+    .map(event => (event as MatrixEvent & { redacts?: string }).redacts ?? event.content.redacts));
   for (const event of events) {
-    const target = groupReadReceiptTarget(event) ?? sessionReceiptTarget(event);
+    if (redacted.has(event.event_id)) continue;
+    const target = groupControlReceiptTarget(event) ?? sessionReceiptTarget(event);
     if (!target) continue;
     const matches = receipts.get(target) ?? [];
     matches.push(event);

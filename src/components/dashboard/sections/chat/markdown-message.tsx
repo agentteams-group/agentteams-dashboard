@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { MermaidRenderer } from './mermaid-renderer';
 import { MediaViewer } from './media-viewer';
 import { mxcToDownloadUrl } from '@/lib/matrix-media';
+import type { DisplayMessage } from '@/hooks/use-matrix';
 import { useMatrixStore } from '@/lib/matrix-store';
 import {
   renderFormattedContent,
@@ -46,7 +47,7 @@ interface MarkdownMessageProps {
   mediaFilename?: string;
   saveImage?: boolean;
   outgoingImage?: boolean;
-  mediaInfo?: { mimetype?: string; size?: number; w?: number; h?: number };
+  mediaInfo?: DisplayMessage['mediaInfo'];
   homeserver?: string;
   memberMap?: Record<string, string>;
   mentionedUserIds?: string[];
@@ -321,19 +322,38 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
     );
   }
 
-  if (msgType === 'm.video' && resolvedMediaUrl) {
+  const isVideo = msgType === 'm.video' || (msgType === 'm.file' && mediaInfo?.mimetype?.startsWith('video/'));
+  if (isVideo && resolvedMediaUrl) {
+    const thumbnail = mediaInfo?.thumbnail_url;
+    const poster = typeof thumbnail === 'string' && thumbnail.startsWith('mxc://')
+      ? mxcToDownloadUrl(thumbnail, resolvedHomeserver)
+      : undefined;
+    const caption = mediaFilename && content.trim() !== mediaFilename ? content : '';
+    const videoName = mediaFilename || content;
     return (
       <div className="matrix-message-content">
+        {caption && <div data-chat-text className="mb-2 break-words">
+          <MarkdownMessage content={caption} formattedContent={formattedContent} memberMap={memberMap} mentionedUserIds={mentionedUserIds} />
+        </div>}
         <video
-          src={resolvedMediaUrl}
+          src={poster || resolvedMediaUrl.includes('#') ? resolvedMediaUrl : `${resolvedMediaUrl}#t=0.001`}
+          poster={poster}
           controls
+          playsInline
           preload="metadata"
           className="max-w-full max-h-72 rounded-lg"
         />
         <div className="flex items-center gap-2 mt-1">
           <Play className="w-3 h-3 text-muted-foreground shrink-0" />
-          {content && <p className="text-xs text-muted-foreground truncate">{content}</p>}
+          {videoName && <p className="text-xs text-muted-foreground truncate">{videoName}</p>}
           <span className="text-xs text-muted-foreground shrink-0">{formatFileSize(mediaInfo?.size)}</span>
+          <a
+            href={mxcToDownloadUrl(mediaUrl ?? '', resolvedHomeserver, { download: true })}
+            aria-label="下载视频"
+            className="inline-flex shrink-0 text-muted-foreground hover:text-foreground"
+          >
+            <Download className="size-3" />
+          </a>
         </div>
       </div>
     );

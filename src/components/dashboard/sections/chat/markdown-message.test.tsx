@@ -404,6 +404,16 @@ describe('MarkdownMessage', () => {
     expect(screen.getAllByText('架构图.png').length).toBeGreaterThan(0);
   });
 
+  it('shows the caption before the player for a single video message', () => {
+    const { container } = render(<MarkdownMessage content="雨滴滑过一面暖色的窗。"
+      msgType="m.video" mediaFilename="rain.mp4" mediaUrl="mxc://matrix.test/rain" />);
+    const caption = screen.getByText('雨滴滑过一面暖色的窗。');
+    const video = container.querySelector('video');
+    expect(video).toHaveAttribute('controls');
+    expect(caption.compareDocumentPosition(video!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByText('rain.mp4')).toBeVisible();
+  });
+
   it('renders a video message with a native video element', () => {
     const { container } = render(
       <MarkdownMessage
@@ -418,7 +428,38 @@ describe('MarkdownMessage', () => {
     expect(video).toBeInTheDocument();
     expect(video?.getAttribute('controls')).not.toBeNull();
     expect(video?.getAttribute('src')).toBe(
-      '/api/matrix/media/v3/download/example.org/vid1/?homeserver=https%3A%2F%2Fhs.example.org'
+      '/api/matrix/media/v3/download/example.org/vid1/?homeserver=https%3A%2F%2Fhs.example.org#t=0.001'
+    );
+  });
+
+  it('plays historical video files inline and keeps a download link', () => {
+    const { container } = render(
+      <MarkdownMessage
+        content="demo.mp4"
+        msgType="m.file"
+        mediaUrl="mxc://example.org/vid1"
+        mediaInfo={{ mimetype: 'video/mp4', size: 2048 }}
+        homeserver="https://hs.example.org"
+      />
+    );
+
+    expect(container.querySelector('video')).toHaveAttribute('controls');
+    expect(container.querySelector('video')).toHaveAttribute('playsinline');
+    expect(screen.getByRole('link', { name: '下载视频' })).toHaveAttribute(
+      'href',
+      '/api/matrix/media/v3/download/example.org/vid1/?homeserver=https%3A%2F%2Fhs.example.org&download=true'
+    );
+  });
+
+  it('uses the supplied Matrix video thumbnail as the poster', () => {
+    const { container } = render(
+      <MarkdownMessage content="demo.mp4" msgType="m.video" mediaUrl="mxc://example.org/vid1"
+        mediaInfo={{ thumbnail_url: 'mxc://example.org/preview' }} homeserver="https://hs.example.org" />
+    );
+
+    expect(container.querySelector('video')).toHaveAttribute(
+      'poster',
+      '/api/matrix/media/v3/download/example.org/preview/?homeserver=https%3A%2F%2Fhs.example.org'
     );
   });
 
