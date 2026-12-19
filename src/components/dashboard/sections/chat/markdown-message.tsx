@@ -27,6 +27,7 @@ import {
 import { unwrapFencedTables, convertFencedTablesInHtml } from './fenced-table';
 import { AttachmentCard, ChatAttachmentActions } from './attachment-card';
 import { SaveToHumanFiles } from './save-to-human-files';
+import { VideoAttachmentActions } from './video-attachment-actions';
 import { parseObservabilityLink } from '@/lib/observability-links';
 import { markdownUrl } from '@/lib/markdown-url';
 
@@ -351,17 +352,8 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
               <span className="block w-fit max-w-full truncate rounded bg-black/70 px-2 py-1 text-xs text-white">{videoName}</span>
             </div>
           )}
-          <ChatAttachmentActions overlay>
-            <a
-              href={mxcToDownloadUrl(mediaUrl ?? '', resolvedHomeserver, { download: true })}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-primary"
-            >
-              <Download className="size-3" aria-hidden="true" /> 下载视频
-            </a>
-            {mediaUrl && <SaveToHumanFiles key={mediaUrl} filename={videoName || '视频'} mediaUrl={mediaUrl} homeserver={resolvedHomeserver} />}
-          </ChatAttachmentActions>
+          {mediaUrl && <VideoAttachmentActions key={mediaUrl} filename={videoName || '视频.mp4'} mediaUrl={mediaUrl}
+            homeserver={resolvedHomeserver} mimetype={mediaInfo?.mimetype} />}
         </div>
       </div>
     );

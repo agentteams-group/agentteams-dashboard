@@ -421,9 +421,14 @@ describe('MarkdownMessage', () => {
     expect(filename.closest('details')).toBeNull();
     fireEvent.click(actions);
     const menu = within(actions.closest('details')!);
-    expect(menu.getByRole('link', { name: '下载视频' })).toBeInTheDocument();
-    expect(menu.getByRole('button', { name: '保存到我的文件' })).toBeInTheDocument();
+    expect(menu.getByRole('link', { name: '下载' })).toBeInTheDocument();
     expect(menu.queryByText('rain.mp4')).not.toBeInTheDocument();
+    expect(menu.queryByRole('button', { name: '保存到我的文件' })).not.toBeInTheDocument();
+    fireEvent.click(menu.getByRole('button', { name: '保存' }));
+    expect(menu.getByRole('button', { name: '保存到我的文件' })).toBeInTheDocument();
+    fireEvent.click(menu.getByRole('button', { name: '保存到' }));
+    fireEvent.click(menu.getByRole('button', { name: '分享' }));
+    expect(menu.getByRole('button', { name: '复制链接' })).toBeInTheDocument();
   });
 
   it('renders a video message with a native video element', () => {
@@ -474,7 +479,7 @@ describe('MarkdownMessage', () => {
     fireEvent.play(video!);
     expect(video).toHaveAttribute('controls');
     fireEvent.click(screen.getByLabelText('文件操作'));
-    expect(screen.getByRole('link', { name: '下载视频' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '下载' })).toHaveAttribute(
       'href',
       '/api/matrix/media/v3/download/example.org/vid1/?homeserver=https%3A%2F%2Fhs.example.org&download=true'
     );

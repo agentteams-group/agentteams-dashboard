@@ -18,16 +18,19 @@ interface AttachmentCardProps {
   chat?: boolean;
 }
 
-export function ChatAttachmentActions({ children, overlay = false }: { children: ReactNode; overlay?: boolean }) {
+export function ChatAttachmentActions({ children, overlay = false, onClose, panelClassName }: {
+  children: ReactNode; overlay?: boolean; onClose?: () => void; panelClassName?: string;
+}) {
   return (
-    <details className={cn('z-10', overlay ? 'absolute right-1 top-1' : 'relative')}>
+    <details className={cn('z-10', overlay ? 'absolute right-1 top-1' : 'relative')}
+      onToggle={event => { if (!event.currentTarget.open) onClose?.(); }}>
       <summary aria-label="文件操作"
         className="grid size-10 cursor-pointer list-none place-items-center rounded-full marker:hidden focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         <span className={cn('grid size-7 place-items-center rounded-full', overlay ? 'bg-black/65 text-white' : 'text-muted-foreground')}>
           <Ellipsis className="size-4" aria-hidden="true" />
         </span>
       </summary>
-      <div className="absolute right-1 top-full grid min-w-36 max-w-64 gap-1 rounded-lg border bg-background p-2 text-xs shadow-md">
+      <div className={cn('absolute right-1 top-full grid min-w-36 max-w-64 gap-1 rounded-lg border bg-background p-2 text-xs shadow-md', panelClassName)}>
         {children}
       </div>
     </details>
