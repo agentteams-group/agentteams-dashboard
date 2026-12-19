@@ -10,7 +10,7 @@ import { SaveToHumanFiles } from './save-to-human-files';
 const action = 'flex min-h-7 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring';
 const icon = 'size-4 shrink-0';
 
-type SavePicker = (options: { suggestedName: string }) => Promise<{
+type SavePicker = (_options: { suggestedName: string }) => Promise<{
   createWritable: () => Promise<WritableStream<Uint8Array>>;
 }>;
 
