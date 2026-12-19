@@ -332,7 +332,7 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
             ref={videoElement}
             src={poster || resolvedMediaUrl.includes('#') ? resolvedMediaUrl : `${resolvedMediaUrl}#t=0.001`}
             poster={poster}
-            controls
+            controls={!showCover}
             playsInline
             preload="metadata"
             onLoadedMetadata={event => {

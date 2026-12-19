@@ -414,7 +414,7 @@ describe('MarkdownMessage', () => {
       msgType="m.video" mediaFilename="rain.mp4" mediaUrl="mxc://matrix.test/rain" />);
     const caption = screen.getByText('雨滴滑过一面暖色的窗。');
     const video = container.querySelector('video');
-    expect(video).toHaveAttribute('controls');
+    expect(video).toBeInTheDocument();
     expect(caption.compareDocumentPosition(video!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(screen.getByText('rain.mp4')).not.toBeVisible();
     fireEvent.click(screen.getByLabelText('文件操作'));
@@ -433,7 +433,11 @@ describe('MarkdownMessage', () => {
 
     const video = container.querySelector('video');
     expect(video).toBeInTheDocument();
-    expect(video?.getAttribute('controls')).not.toBeNull();
+    expect(video).not.toHaveAttribute('controls');
+    expect(screen.getByRole('button', { name: '播放视频' })).toBeInTheDocument();
+    fireEvent.play(video!);
+    expect(video).toHaveAttribute('controls');
+    expect(screen.queryByRole('button', { name: '播放视频' })).not.toBeInTheDocument();
     expect(video?.getAttribute('src')).toBe(
       '/api/matrix/media/v3/download/example.org/vid1/?homeserver=https%3A%2F%2Fhs.example.org#t=0.001'
     );
@@ -459,8 +463,11 @@ describe('MarkdownMessage', () => {
       />
     );
 
-    expect(container.querySelector('video')).toHaveAttribute('controls');
-    expect(container.querySelector('video')).toHaveAttribute('playsinline');
+    const video = container.querySelector('video');
+    expect(video).not.toHaveAttribute('controls');
+    expect(video).toHaveAttribute('playsinline');
+    fireEvent.play(video!);
+    expect(video).toHaveAttribute('controls');
     fireEvent.click(screen.getByLabelText('文件操作'));
     expect(screen.getByRole('link', { name: '下载视频' })).toHaveAttribute(
       'href',
