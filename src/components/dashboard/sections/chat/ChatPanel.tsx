@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Settings } from 'lucide-react';
+import { Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { platformAssistantSettingsHash } from '@/lib/nav-hash';
@@ -29,7 +29,9 @@ interface ChatPanelProps {
   taskBoard?: RoomTaskBoard;
   headerLeading?: ReactNode;
   headerTitle?: ReactNode;
+  assistantOnline?: boolean;
   headerActions?: ReactNode;
+  squadLauncher?: ReactNode;
   accountControlsSlot?: ReactNode;
   managerName?: string;
 }
@@ -46,7 +48,9 @@ export function ChatPanel({
   taskBoard,
   headerLeading,
   headerTitle,
+  assistantOnline,
   headerActions,
+  squadLauncher,
   accountControlsSlot,
   managerName,
 }: ChatPanelProps) {
@@ -81,12 +85,21 @@ export function ChatPanel({
           roomPhase={room.phase}
           roomRuntime={room.runtime}
           topic={topic || undefined}
+          assistantOnline={assistantOnline}
+          avatarActions={!taskRoom && room.agentRole && <>
+            {squadLauncher && <div className="assistant-shortcut right-full">{squadLauncher}</div>}
+            <div className="assistant-shortcut left-full flex gap-1">
+              {room.agentRole === 'operations' && managerName && userLevel >= 3 &&
+                <Button size="icon" variant="ghost" className="size-8 rounded-full" aria-label="平台助手设置" title="平台助手设置"
+                  onClick={() => { window.location.hash = platformAssistantSettingsHash(managerName); }}>
+                  <Wrench className="size-4" aria-hidden="true" />
+                </Button>}
+              <AssistantReminderSettings roomId={room.id} team={room.agentRole === 'leader' ? room.parentTeam : undefined} manager={managerName} />
+            </div>
+          </>}
           headerActions={<>
             {!taskRoom && headerActions}
-            {!taskRoom && room.agentRole && <AssistantReminderSettings roomId={room.id} team={room.agentRole === 'leader' ? room.parentTeam : undefined} manager={managerName} />}
             <RoomArchiveAction room={room} />
-            {!taskRoom && room.agentRole === 'operations' && managerName && userLevel >= 3 && <Button size="sm" variant="ghost" aria-label="平台助手设置" title="平台助手设置"
-              onClick={() => { window.location.hash = platformAssistantSettingsHash(managerName); }}><Settings className="size-4" /><span className="hidden lg:inline">设置</span></Button>}
           </>}
           contextPanel={contextPanel}
           defaultContextPanel={defaultContextPanel}

@@ -12,7 +12,7 @@ import rehypeSanitize from 'rehype-sanitize';
 import type { Root, RootContent } from 'mdast';
 import { escapeHtml } from '@/lib/utils';
 import { chatMarkdownSchema } from './sanitize-schema';
-import { Copy, Check, Download, Play, Volume2 } from 'lucide-react';
+import { Copy, Check, Download, Play, Volume2, Pause, Maximize, Minimize, VolumeX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MermaidRenderer } from './mermaid-renderer';
 import { MediaViewer } from './media-viewer';
@@ -269,14 +269,14 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
         <div className="relative w-fit max-w-full">
           <button
             type="button"
-            className="block max-w-full cursor-zoom-in rounded-lg focus-visible:ring-2 focus-visible:ring-ring"
+            className="block max-w-full cursor-zoom-in rounded-xl focus-visible:ring-2 focus-visible:ring-ring"
             onClick={() => setViewerOpen(true)}
             title={outgoingImage ? `${filename} · 点击查看大图` : '点击查看大图'}
           >
             <img
               src={resolvedMediaUrl}
               alt={filename}
-              className={outgoingImage ? 'max-w-22 max-h-22 rounded-lg object-contain' : 'max-w-full max-h-64 rounded-lg object-contain'}
+              className={outgoingImage ? 'max-w-22 max-h-22 rounded-xl object-contain' : 'max-w-full max-h-64 rounded-xl object-contain'}
               loading="lazy"
             />
           </button>
@@ -322,12 +322,12 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
         {caption && <div data-chat-text className="mb-2 break-words">
           <MarkdownMessage content={caption} formattedContent={formattedContent} memberMap={memberMap} mentionedUserIds={mentionedUserIds} />
         </div>}
-        <div className="group/video relative w-fit max-w-full">
+        <div data-video-stage className="group/video relative w-fit max-w-full fullscreen:grid fullscreen:place-items-center fullscreen:bg-black">
           <video
             ref={videoElement}
             src={poster || resolvedMediaUrl.includes('#') ? resolvedMediaUrl : `${resolvedMediaUrl}#t=0.001`}
             poster={poster}
-            controls={!showCover}
+            onDoubleClick={event => event.currentTarget.closest('[data-video-stage]')?.querySelector<HTMLButtonElement>('[data-video-fullscreen]')?.click()}
             playsInline
             preload="metadata"
             onLoadedMetadata={event => {
@@ -335,12 +335,13 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
               if (Number.isFinite(value) && value > 0) setVideoDuration({ source: resolvedMediaUrl, seconds: value });
             }}
             onPlay={() => setPlayingSource(resolvedMediaUrl)}
-            className="block max-w-full max-h-72 rounded-lg bg-black"
+            className="block max-w-full max-h-72 rounded-xl bg-black group-[:fullscreen]/video:max-h-screen group-[:fullscreen]/video:w-screen group-[:fullscreen]/video:h-screen group-[:fullscreen]/video:object-contain"
           />
+          {!showCover && <VideoControls key={resolvedMediaUrl} videoRef={videoElement} />}
           {showCover && (
             <button type="button" aria-label="播放视频"
               onClick={() => { void videoElement.current?.play().catch(() => undefined); }}
-              className="absolute inset-0 grid place-items-center rounded-lg focus-visible:ring-2 focus-visible:ring-ring">
+              className="absolute inset-0 grid place-items-center rounded-xl focus-visible:ring-2 focus-visible:ring-ring">
               <span className="grid size-11 place-items-center rounded-full bg-black/65 text-white">
                 <Play className="size-5 fill-current" aria-hidden="true" />
               </span>
@@ -598,4 +599,86 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
       </ReactMarkdown>
     </div>
   );
+}
+
+function videoClock(seconds: number) {
+  return Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+}
+
+function VideoControls({ videoRef }: { videoRef: React.RefObject<HTMLVideoElement | null> }) {
+  const [playing, setPlaying] = useState(true);
+  const [muted, setMuted] = useState(false);
+  const [full, setFull] = useState(false);
+  const [position, setPosition] = useState(0);
+  const [duration, setDuration] = useState(0);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const stage = video.parentElement;
+    if (!stage) return;
+    const update = () => {
+      setPlaying(!video.paused);
+      setMuted(video.muted);
+      setDuration(Number.isFinite(video.duration) ? video.duration : 0);
+      setPosition(video.currentTime);
+      setFull(document.fullscreenElement === stage || stage.hasAttribute('popover'));
+    };
+    const events = ['play', 'pause', 'volumechange', 'durationchange', 'timeupdate', 'ended'];
+    events.forEach(event => video.addEventListener(event, update));
+    const onToggle = (event: Event) => {
+      if ((event as ToggleEvent).newState === 'closed') stage.removeAttribute('popover');
+      update();
+    };
+    stage.addEventListener('toggle', onToggle);
+    document.addEventListener('fullscreenchange', update);
+    update();
+    return () => {
+      events.forEach(event => video.removeEventListener(event, update));
+      stage.removeEventListener('toggle', onToggle);
+      stage.removeAttribute('popover');
+      document.removeEventListener('fullscreenchange', update);
+    };
+  }, [videoRef]);
+
+  async function toggleFullscreen() {
+    const video = videoRef.current;
+    if (!video?.parentElement) return;
+    const stage = video.parentElement;
+    if (stage.hasAttribute('popover')) return stage.hidePopover();
+    if (document.fullscreenElement === stage) return document.exitFullscreen();
+    try {
+      await stage.requestFullscreen();
+    } catch {
+      const native = video as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+      if (native.webkitEnterFullscreen) native.webkitEnterFullscreen();
+      else if (stage.isConnected && stage.showPopover) {
+        stage.setAttribute('popover', 'auto');
+        stage.showPopover();
+      }
+    }
+  }
+
+  return <div className="absolute inset-x-0 bottom-0 flex items-center gap-1 rounded-b-lg bg-gradient-to-t from-black/80 to-transparent px-2 pt-3 text-white [&_button]:grid [&_button]:size-9 [&_button]:shrink-0 [&_button]:place-items-center [&_svg]:size-4">
+    <button type="button" aria-label={playing ? '暂停' : '继续播放'} onClick={() => {
+      const video = videoRef.current;
+      if (video?.paused) void video.play().catch(() => setPlaying(false));
+      else video?.pause();
+    }}>{playing ? <Pause /> : <Play />}</button>
+    <span className="text-xs tabular-nums">{videoClock(position)} / {videoClock(duration)}</span>
+    <input aria-label="播放进度" type="range" min={0} max={duration} step={0.01} value={position}
+      className="chat-video-seek mx-1 h-11 min-w-0 flex-1 cursor-pointer appearance-none"
+      style={{ background: `linear-gradient(to right,white ${duration ? position / duration * 100 : 0}%, #ffffff59 0) center / 100% 2px no-repeat` }}
+      onChange={event => {
+        const time = event.currentTarget.valueAsNumber;
+        if (videoRef.current) videoRef.current.currentTime = time;
+        setPosition(time);
+      }} />
+    <button type="button" aria-label={muted ? '取消静音' : '静音'} onClick={() => {
+      if (videoRef.current) videoRef.current.muted = !muted;
+    }}>{muted ? <VolumeX /> : <Volume2 />}</button>
+    <button type="button" data-video-fullscreen aria-label={full ? '退出全屏' : '全屏播放'} onClick={toggleFullscreen}>
+      {full ? <Minimize /> : <Maximize />}
+    </button>
+  </div>;
 }

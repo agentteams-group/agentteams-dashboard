@@ -14,7 +14,14 @@
 import { useSyncExternalStore } from 'react';
 import type { MatrixEvent } from '@/lib/matrix-api';
 
-const BUFFER_CAP_PER_ROOM = 200;
+import { useMatrixStore } from '@/lib/matrix-store';
+
+// Keep the room prefix for invalidation. Never use a credential as a query key.
+export function matrixMessageKey(roomId: string | null, state = useMatrixStore.getState()) {
+  return ['matrix-messages', roomId, state.homeserver, state.userId, state.deviceId, state.syncGeneration] as const;
+}
+
+const BUFFER_CAP_PER_ROOM = 2000;
 const BUFFER_TTL_MS = 10 * 60 * 1000;
 
 interface PendingRoom {
@@ -27,13 +34,18 @@ const pending = new Map<string, PendingRoom>();
 /** Queue timeline events for a room whose message cache does not exist yet. */
 export function bufferSyncEvents(roomId: string, events: MatrixEvent[]): void {
   const now = Date.now();
-  const room = pending.get(roomId);
+  const key = JSON.stringify(matrixMessageKey(roomId));
+  const room = pending.get(key);
   const eventsWithTs = events.filter(
     (e) => typeof e.origin_server_ts === 'number' && e.origin_server_ts > now - BUFFER_TTL_MS,
   );
   if (!eventsWithTs.length) return;
-  const merged = room ? [...room.events, ...eventsWithTs] : eventsWithTs;
-  pending.set(roomId, {
+  const recent = room?.events.filter(e => (e.origin_server_ts ?? 0) > now - BUFFER_TTL_MS) ?? [];
+  const merged = [...new Map([...recent, ...eventsWithTs].map(event => [event.event_id, event])).values()];
+  for (const [id, entry] of pending) {
+    if (now - entry.updatedAt > BUFFER_TTL_MS) pending.delete(id);
+  }
+  pending.set(key, {
     events: merged.length > BUFFER_CAP_PER_ROOM ? merged.slice(-BUFFER_CAP_PER_ROOM) : merged,
     updatedAt: now,
   });
@@ -45,9 +57,11 @@ export function bufferSyncEvents(roomId: string, events: MatrixEvent[]): void {
  * event_id makes replay idempotent.
  */
 export function consumeBufferedEvents(roomId: string): MatrixEvent[] {
-  const room = pending.get(roomId);
+  const key = JSON.stringify(matrixMessageKey(roomId));
+  const room = pending.get(key);
   if (!room) return [];
-  pending.delete(roomId);
+  pending.delete(key);
+  if (Date.now() - room.updatedAt > BUFFER_TTL_MS) return [];
   return room.events;
 }
 

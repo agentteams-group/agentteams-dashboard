@@ -66,7 +66,13 @@ export function AttachmentCard({ payload, homeserver, compact, chat }: Attachmen
   const file = { ...payload, homeserver: homeserver || storeHomeserver };
   const download = mxcToDownloadUrl(file.url, file.homeserver, { download: true });
   const kind = attachmentPreviewKind(file);
-  const type = attachmentType(payload.mimetype, kind);
+  const ext = file.filename.split('.').pop()?.toUpperCase() ?? '';
+  const badge = /^(PPTX?|PDF|DOCX?|XLSX?|CSV)$/.test(ext) && file.filename.includes('.') ? ext : '';
+  const type = badge || attachmentType(payload.mimetype, kind);
+  const tone = type.startsWith('PPT') ? 'bg-orange-500/10 text-orange-700 dark:text-orange-300'
+    : type.startsWith('DOC') ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300'
+    : /^(XLSX?|CSV)$/.test(type) ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+    : type === 'PDF' ? 'bg-red-500/10 text-red-700 dark:text-red-300' : 'bg-muted text-muted-foreground';
   const size = file.size ? (file.size >= 1_048_576 ? `${(file.size / 1_048_576).toFixed(1)} MB` : `${(file.size / 1024).toFixed(1)} KB`) : null;
 
   function showPreview() {
@@ -77,17 +83,17 @@ export function AttachmentCard({ payload, homeserver, compact, chat }: Attachmen
   if (chat) {
     const title = (
       <>
-        <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg text-xs font-semibold', type === 'PDF' ? 'bg-red-500/10 text-red-700 dark:text-red-300' : 'bg-muted text-muted-foreground')}>
-          {type === 'PDF' ? 'PDF' : <FileText className="size-4" aria-hidden="true" />}
+        <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg text-xs font-semibold', tone)}>
+          {type === 'PDF' || badge ? type : <FileText className="size-4" aria-hidden="true" />}
         </span>
         <span className="min-w-0 text-left">
-          <span className="block truncate text-sm font-semibold" title={file.filename}>{file.filename}</span>
+          <span className="line-clamp-2 [overflow-wrap:anywhere] text-sm font-semibold" title={file.filename}>{file.filename}</span>
           <span className="mt-0.5 block text-xs text-muted-foreground">{type}{size ? ` · ${size}` : ''}</span>
         </span>
       </>
     );
     return (
-      <div className="flex w-fit max-w-full items-center gap-1 rounded-xl border bg-card p-2">
+      <div className="flex w-[min(100%,23rem)] max-w-full items-center gap-1 rounded-xl border bg-card p-2">
         {kind ? (
           <button type="button" aria-label={`查看 ${file.filename}`} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg focus-visible:ring-2 focus-visible:ring-ring" onClick={showPreview}>
             {title}

@@ -52,6 +52,12 @@ export function getDirectExecution(
   return { runId: state.runId, status: state.status, agentId, ...(state.steerMedia && { steerMedia: true }) };
 }
 
+// History retains terminal executions for receipts and queue release. Voice
+// commands can only target the current, controllable agent and run.
+export function voiceExecutionKey(execution: DirectExecution | null): string | undefined {
+  return execution?.status === 'running' ? JSON.stringify([execution.agentId, execution.runId]) : undefined;
+}
+
 export function executionControl(execution: DirectExecution, action: DirectControl['action']): DirectControl {
   return { action, run_id: execution.runId, agent_id: execution.agentId };
 }

@@ -1,9 +1,11 @@
+import { clearHistory, newHistorySession } from './matrix-history';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { matrixApi } from './matrix-api';
 import { formatErrorMessage } from './api-error';
 
 interface MatrixState {
+  historySession: string;
   // Connection
   homeserver: string;
   accessToken: string;
@@ -37,7 +39,8 @@ const PERSISTED_KEY = 'matrix-store';
 
 export const useMatrixStore = create<MatrixState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
+      historySession: newHistorySession(),
       homeserver: '',
       accessToken: '',
       userId: '',
@@ -53,7 +56,9 @@ export const useMatrixStore = create<MatrixState>()(
         set({ isLoggingIn: true, loginError: null });
         try {
           const result = await matrixApi.login(homeserver, username, password);
+          void clearHistory(get().historySession);
           set({
+            historySession: newHistorySession(),
             homeserver,
             accessToken: result.access_token,
             userId: result.user_id,
@@ -77,7 +82,9 @@ export const useMatrixStore = create<MatrixState>()(
 
       /** Set Matrix auth from server-side auto-login result (e.g. from /api/auth/login). */
       setMatrixAuth: (data: { accessToken: string; userId: string; deviceId: string; homeserver: string }) => {
+        void clearHistory(get().historySession);
         set({
+          historySession: newHistorySession(),
           homeserver: data.homeserver,
           accessToken: data.accessToken,
           userId: data.userId,
@@ -89,7 +96,9 @@ export const useMatrixStore = create<MatrixState>()(
       },
 
       logout: () => {
+        void clearHistory(get().historySession);
         set((state) => ({
+          historySession: '',
           accessToken: '',
           userId: '',
           deviceId: '',
@@ -110,6 +119,7 @@ export const useMatrixStore = create<MatrixState>()(
     {
       name: PERSISTED_KEY,
       partialize: (state) => ({
+        historySession: state.historySession,
         homeserver: state.homeserver,
         accessToken: state.accessToken,
         userId: state.userId,

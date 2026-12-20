@@ -41,8 +41,7 @@ export async function readAvatar(kind: AvatarKind, name: string) {
   }
 }
 
-export async function writeAvatar(kind: AvatarKind, name: string, image: Buffer) {
-  const target = avatarPath(kind, name);
+async function writeAvatarFile(target: string, image: Buffer) {
   const temp = `${target}.${randomUUID()}.tmp`;
   await mkdir(dirname(target), { recursive: true, mode: 0o700 });
   try {
@@ -51,6 +50,30 @@ export async function writeAvatar(kind: AvatarKind, name: string, image: Buffer)
   } finally {
     await rm(temp, { force: true });
   }
+}
+
+export function writeAvatar(kind: AvatarKind, name: string, image: Buffer) {
+  return writeAvatarFile(avatarPath(kind, name), image);
+}
+
+const sourceDigest = (image: Buffer) => createHash('sha256').update(image).digest();
+const motionPath = (name: string) => avatarPath('agent', name) + '.motion';
+
+/** An empty result records that this image should keep its static appearance. */
+export async function readAvatarMotion(name: string, source: Buffer) {
+  try {
+    const saved = await readFile(motionPath(name));
+    const digest = sourceDigest(source);
+    return digest.equals(saved.subarray(0, digest.length)) ? saved.subarray(digest.length) : null;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+export async function writeAvatarMotion(name: string, source: Buffer, result: Buffer) {
+  if (!(await readAvatar('agent', name)).equals(source)) return;
+  await writeAvatarFile(motionPath(name), Buffer.concat([sourceDigest(source), result]));
 }
 
 export async function assignRandomAvatar(kind: AvatarKind, name: string) {

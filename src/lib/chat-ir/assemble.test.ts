@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import quietTaskHandoff from './__fixtures__/quiet-task-handoff.json';
 import { formatMatrixEvents } from '@/hooks/use-matrix';
 import type { MatrixEvent } from '@/lib/matrix-api';
-import { assembleChatTimeline, NO_ANSWER_STALE_MS } from './assemble';
+import { assistantTimeline, assembleChatTimeline, NO_ANSWER_STALE_MS } from './assemble';
 
 const ME = '@me:server';
 const BASE_TS = 1_700_000_000_000;
@@ -123,7 +123,7 @@ describe('ChatIR turn assembly', () => {
       }),
       notice('$b', worker, '', 30, preview('结论')),
     ];
-    const body = '先看一下。\n\n\n结论';
+    const body = '先看一下。\n\n结论';
     expect(assemble(events, 'codex').messages).toMatchObject([{ content: body, turnState: 'running',
       precomputedBlocks: [{ type: 'tool_call' }, { type: 'text', text: body }] }]);
     const edit = notice('$last', worker, '', 35, {
@@ -252,6 +252,17 @@ describe('ChatIR turn assembly', () => {
     const beforeToolSettled = assemble(events.filter(event => event.event_id !== '$first-end'), 'codex').messages;
     expect(beforeToolSettled[1]).toMatchObject({ id: '$first', continuedToolActive: true, turnState: 'finalized' });
     const active = assemble(events, 'codex').messages;
+    const group = assistantTimeline(active.map(m => m.id === '$first'
+      ? { ...m, rawContent: { ...m.rawContent, 'org.agentteams.progress_only': true } } : m), true);
+    expect(group.map(m => m.id)).toEqual(['$request', '$more', '$ack']);
+    expect(group.at(-1)?.precomputedBlocks?.filter(b => b.type === "tool_call").map(b => b.payload?.tool_call_id)).toEqual(["first", "second"]);
+    expect(group.at(-1)?.precomputedBlocks).toContainEqual({ type: "text", text: "Received" });
+    expect(group.at(-1)?.sourceEventIds).toContain('$first');
+    const projected = assistantTimeline(active);
+    expect(projected.map(m => m.id)).toEqual(['$request', '$first', '$more', '$ack']);
+    expect(projected[1].precomputedBlocks?.map(b => b.payload?.tool_call_id)).toEqual(['first', 'second']);
+    expect(projected[1].turnState).toBe('pending');
+    expect(projected[3].precomputedBlocks).toEqual([{ type: 'text', text: 'Received' }]);
     expect(active[1].continuedToolActive).toBeUndefined();
     expect(active.map(message => message.id)).toEqual(['$request', '$first', '$more', '$ack']);
     expect(active[1]).toMatchObject({ runId: 'same-run', turnState: 'finalized',

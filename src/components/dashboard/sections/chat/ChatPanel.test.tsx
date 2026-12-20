@@ -11,13 +11,14 @@ import { useAgentTeamsStore } from '@/lib/agentteams-store';
 const api = vi.hoisted(() => ({ listProjects: vi.fn(), getProjectWorkflow: vi.fn() }));
 vi.mock('@/lib/agentteams-projects-api', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/agentteams-projects-api')>(), listProjects: api.listProjects, getProjectWorkflow: api.getProjectWorkflow }));
 vi.mock('./ChatRoom', () => ({
-  ChatRoom: ({ roomName, topic, integratedSidebar, headerActions }: {
+  ChatRoom: ({ roomName, topic, integratedSidebar, avatarActions, headerActions }: {
     roomName: string;
     topic?: string;
     integratedSidebar?: boolean;
     headerActions?: ReactNode;
+    avatarActions?: ReactNode;
   }) => <div data-integrated-sidebar={String(integratedSidebar)}>
-    {roomName}{topic && <p>{topic}</p>}{headerActions}
+    {roomName}{topic && <p>{topic}</p>}{avatarActions}{headerActions}
   </div>,
 }));
 vi.mock('./components/ConversationTaskTips', () => ({ ConversationTaskTips: () => <button type="button">当前对话的任务</button> }));

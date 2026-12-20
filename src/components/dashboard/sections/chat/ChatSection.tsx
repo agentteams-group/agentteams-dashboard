@@ -337,6 +337,14 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
     () => availableRooms.find((r) => r.id === selectedRoomId && canOpenConversation(r)) || null,
     [availableRooms, selectedRoomId],
   );
+  const manager = selectedRoom?.agentRole === 'operations'
+    ? managers?.find(item => item.roomID === selectedRoom.id) : undefined;
+  // Session activity (including idle) is independent of runtime availability.
+  const assistantOnline = selectedRoom?.agentRole === 'leader'
+    ? (teamsIsError ? undefined : selectedRoom.team?.leaderReady)
+    : manager?.phase && !managersIsError
+      ? manager.phase === 'Running' && manager.state !== 'Sleeping' && manager.state !== 'Stopped'
+      : undefined;
   const selectedTaskId = selectedRoom ? taskIdForRoom(selectedRoom) : undefined;
   useEffect(() => {
     if (!selectedRoom || !selectedTaskId) return;
@@ -452,15 +460,16 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
                 key={selectedRoom.id}
                 room={selectedRoom}
                 taskId={taskCollaboration?.roomId === selectedRoom.id ? taskCollaboration.taskId : undefined}
-                managerName={selectedRoom.agentRole === 'operations' ? managers?.find((manager) => manager.roomID === selectedRoom.id)?.name : undefined}
+                managerName={manager?.name}
+                assistantOnline={assistantOnline}
                 taskBoard={taskBoard}
                 accountControlsSlot={accountControlsSlot}
                 defaultContextPanel={view === 'assistants' ? assistantPanel : undefined}
                 onContextPanelChange={view === 'assistants' ? rememberAssistantPanel : undefined}
                 headerTitle={taskCollaboration || view !== 'all' ? <span className="block truncate font-semibold" title={selectedRoom.name}>{view === 'teams' ? selectedRoom.team?.teamName || selectedRoom.parentTeam || selectedRoom.name : selectedRoom.name}</span> : roomSelector}
+                squadLauncher={view === 'assistants' && selectedRoom.agentRole === 'operations' &&
+                  <SquadLauncher key={selectedRoom.id} disabled={!isConnected} onRequested={result => openChatRoom(result.roomId)} />}
                 headerActions={<>
-                  {view === 'assistants' && selectedRoom.agentRole === 'operations' &&
-                    <SquadLauncher key={selectedRoom.id} disabled={!isConnected} onRequested={result => openChatRoom(result.roomId)} />}
                   <RelatedConversationButton rooms={availableRooms.filter(room => !room.archived && canOpenConversation(room))} selectedRoomId={selectedRoomId} onSelectRoom={handleSelectRoom} />
                   {workspaceHeaderToggle}
                 </>}

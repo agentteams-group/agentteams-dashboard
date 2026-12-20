@@ -53,6 +53,7 @@ import { buildRooms } from './sections/chat/room-builders';
 import { withLeaderAccess } from './sections/chat/agent-conversations';
 import { isManagedHuman } from './sections/humans/human-selectors';
 import { useChatRoomAccess } from '@/hooks/use-chat-room-access';
+import { DashboardVoice } from './sections/chat/components/AssistantRail';
 import { useMatrixStore } from '@/lib/matrix-store';
 import { isTeamAdmin } from '@/lib/team-access';
 import styles from './workspace.module.css';
@@ -68,7 +69,9 @@ const PlatformAssistantSettingsSection = lazy(() => import('./sections/platform-
 const HumansSection = lazy(() => import('./sections/humans-section').then(m => ({ default: m.HumansSection })));
 const ModelsSection = lazy(() => import('./sections/models-section').then(m => ({ default: m.ModelsSection })));
 const ChatSection = lazy(() => import('./sections/chat/ChatSection').then(m => ({ default: m.ChatSection })));
-const TasksSection = lazy(() => import('./sections/tasks-section').then(m => ({ default: m.TasksSection })));
+const loadTasks = () => import('./sections/tasks-section');
+const TasksSection = lazy(() => loadTasks().then(m => ({ default: m.TasksSection })));
+
 const ArtifactsSection = lazy(() => import('./sections/artifacts-section').then(m => ({ default: m.ArtifactsSection })));
 const CodingRunsSection = lazy(() => import('./sections/coding-runs-section').then(m => ({ default: m.CodingRunsSection })));
 const LoopsSection = lazy(() => import('./sections/loops-section').then(m => ({ default: m.LoopsSection })));
@@ -153,6 +156,13 @@ export function AgentTeamsDashboard() {
   const taskBoardVisible = useAgentTeamsStore((s) => s.taskBoardVisible);
   const userLevel = useAgentTeamsStore((s) => s.userLevel);
   const sessionUser = useAgentTeamsStore((s) => s.sessionUser);
+  const voiceToken = useMatrixStore(s => s.accessToken);
+  // Resolve just the component before a voice jump so the first render needn't
+  // suspend on an already downloaded chunk. No task data is requested here.
+  const [voiceTasks, setVoiceTasks] = useState<React.ComponentType | null>(null);
+  const prepareVoiceTasks = useCallback(({ busy }: { busy: boolean }) => {
+    if (busy) void loadTasks().then(m => setVoiceTasks(() => m.TasksSection)).catch(() => {});
+  }, []);
   const matrixUserId = useMatrixStore((s) => s.userId);
   const notifications = useNotificationStore((s) => s.notifications);
   const { searchQuery, setSearchQuery } = useSearch();
@@ -280,7 +290,7 @@ export function AgentTeamsDashboard() {
   const activeItem = navItems.find((n) => n.id === activeSection);
   const ActiveSectionComponent = activeItem?.minLevel && userLevel < activeItem.minLevel
     ? AgentsSection
-    : sectionMap[activeSection] || OverviewSection;
+    : activeSection === 'tasks' && voiceTasks ? voiceTasks : sectionMap[activeSection] || OverviewSection;
   const activePluginRoute = useMemo(() => {
     const parsed = parsePluginSectionId(activeSection);
     if (!parsed) return null;
@@ -379,6 +389,7 @@ export function AgentTeamsDashboard() {
 
   return (
     <TooltipProvider delayDuration={300}>
+      <DashboardVoice token={voiceToken} section={activeSection} prepare={prepareVoiceTasks}>
       <QueuedMessagesRunner />
       <div className={`${styles.workspace} h-dvh overflow-hidden flex flex-col bg-background`}>
         <div className="flex flex-1 min-h-0">
@@ -502,6 +513,7 @@ export function AgentTeamsDashboard() {
 
         <SettingsDialog />
       </div>
+      </DashboardVoice>
     </TooltipProvider>
   );
 }

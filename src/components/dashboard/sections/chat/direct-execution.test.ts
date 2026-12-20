@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MatrixEvent } from '@/lib/matrix-api';
-import { CONTROL_KEY, getDirectExecution, EXECUTION_KEY, markStoppedMessages } from '@/lib/direct-execution';
+import { voiceExecutionKey, CONTROL_KEY, getDirectExecution, EXECUTION_KEY, markStoppedMessages } from '@/lib/direct-execution';
 import type { DisplayMessage } from '@/hooks/use-matrix';
 
 const human = '@me:test', agent = '@agent:test';
@@ -11,6 +11,15 @@ function status(runId: string, state: string, ts: number, sender = agent): Matri
 const derive = (events: MatrixEvent[], members = [human, agent]) => getDirectExecution(events, human, members, [agent]);
 
 describe('direct execution controls', () => {
+  it('releases the voice target after completion and distinguishes agents reusing the same run ID', () => {
+    const start = status('a', 'running', 1);
+    const active = derive([start])!;
+    expect(voiceExecutionKey(active)).toBeTruthy();
+    expect(voiceExecutionKey({ ...active, agentId: '@other:test' })).not.toBe(voiceExecutionKey(active));
+    for (const end of ['stopping','stopped','completed','failed','unavailable']) {
+      expect(voiceExecutionKey(derive([start, status('a', end, 2)]))).toBeUndefined();
+    }
+  });
   it('ignores a private digest even when a previous runtime advertised it as steerable', () => {
     const wake: MatrixEvent = { event_id: '$wake', sender: agent, type: 'm.room.message', origin_server_ts: 3,
       content: { msgtype: 'm.notice', body: 'reminder', 'org.agentteams.coordination': { channel_meta: {

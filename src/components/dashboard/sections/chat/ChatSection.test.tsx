@@ -61,11 +61,11 @@ vi.mock('@/hooks/use-matrix', async () => {
 const chatPanelSpy = vi.hoisted(() => ({ lastRoomId: null as string | null, roster: undefined as string[] | undefined, lastRoomName: null as string | null, runtimeMap: {} as RuntimeMap }));
 
 vi.mock('./ChatPanel', () => ({
-  ChatPanel: ({ room, headerTitle, headerLeading, headerActions }: { room: { id: string; name: string; workerMatrixUserIds?: string[] }; headerTitle?: ReactNode; headerLeading?: ReactNode; headerActions?: ReactNode }) => {
+  ChatPanel: ({ room, headerTitle, headerLeading, headerActions, squadLauncher }: { room: { id: string; name: string; workerMatrixUserIds?: string[] }; headerTitle?: ReactNode; headerLeading?: ReactNode; headerActions?: ReactNode; squadLauncher?: ReactNode }) => {
     chatPanelSpy.lastRoomId = room.id;
     chatPanelSpy.roster = room.workerMatrixUserIds;
     chatPanelSpy.lastRoomName = room.name;
-    return <div data-testid="chat-panel-stub">{headerLeading}{headerTitle}{headerActions}{room.id}</div>;
+    return <div data-testid="chat-panel-stub">{headerLeading}{headerTitle}{squadLauncher}{headerActions}{room.id}</div>;
   },
 }));
 

@@ -1,5 +1,6 @@
 import { queryOptions, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MatrixRequestError, matrixApi, type ArchivedRoomFilters } from '@/lib/matrix-api';
+import { historyKey, roomHistory } from '@/lib/matrix-history';
 import { useMatrixStore } from '@/lib/matrix-store';
 
 type RoomArchiveSession = Pick<ReturnType<typeof useMatrixStore.getState>, 'homeserver' | 'accessToken' | 'userId' | 'isLoggedIn' | 'syncGeneration'>;
@@ -65,11 +66,13 @@ export function useSetRoomArchived() {
 }
 
 export function useDeleteArchivedRoom() {
-  const { homeserver, accessToken } = useMatrixStore();
+  const session = useMatrixStore();
+  const { homeserver, accessToken } = session;
   const client = useQueryClient();
   return useMutation({
     mutationFn: (roomId: string) => matrixApi.deleteArchivedRoom(homeserver, accessToken, roomId),
     onSuccess: async (_data, roomId) => {
+      void roomHistory(historyKey(session, roomId), null);
       client.removeQueries({ queryKey: ['matrix-messages', roomId] });
       await Promise.all([
         client.invalidateQueries({ queryKey: ['archived-rooms'] }),

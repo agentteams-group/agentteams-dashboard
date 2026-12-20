@@ -31,6 +31,19 @@ function makePayload(overrides: Partial<{ url: string; filename: string; mimetyp
 }
 
 describe('AttachmentCard', () => {
+  it.each(['ppt', 'pptx', 'pdf'])('keeps a long %s filename available with its chat preview and download', extension => {
+    const open = vi.fn();
+    const filename = '项目周报'.repeat(22) + '.' + extension;
+    render(<AttachmentPreviewContext.Provider value={open}>
+      <AttachmentCard chat payload={makePayload({ filename, mimetype: 'application/octet-stream' })} />
+    </AttachmentPreviewContext.Provider>);
+    expect(screen.getByTitle(filename)).toHaveClass('line-clamp-2');
+    fireEvent.click(screen.getByRole('button', { name: '查看 ' + filename }));
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ filename }));
+    fireEvent.click(screen.getByLabelText('文件操作'));
+    expect(screen.getByLabelText('下载 ' + filename)).toBeInTheDocument();
+  });
+
   it('offers a confirmed task download bound to the flagged file version without fetching it', () => {
     const read = vi.fn();
     vi.stubGlobal('fetch', read);

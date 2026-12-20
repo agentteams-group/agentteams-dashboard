@@ -88,6 +88,24 @@ describe('ScrollPanel', () => {
     expect(screen.getByText('second').parentElement).not.toHaveAttribute('data-chat-jump-highlight');
   });
 
+  it('keeps the highlight on its target when an earlier page arrives during a jump', () => {
+    vi.useFakeTimers();
+    const ref = createRef<ScrollPanelHandle>();
+    const panel = (ids: string[]) => <ScrollPanel
+      ref={ref} items={ids.map(id => message(id))}
+      itemContent={(_index, item) => <span>{item.message.content}</span>}
+      hasNextPage={false} isFetchingNextPage={false} onLoadMore={() => {}}
+    />;
+    const { rerender } = render(panel(['first', 'mentioned']));
+    act(() => ref.current?.scrollToIndex(1));
+    rerender(panel(['older', 'first', 'mentioned']));
+    expect(screen.getByText('first').parentElement).not.toHaveAttribute('data-chat-jump-highlight');
+    expect(screen.getByText('mentioned').parentElement).toHaveAttribute('data-chat-jump-highlight');
+    expect(screen.getByText('已定位到第 3 条消息')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1300));
+    expect(screen.getByText('mentioned').parentElement).not.toHaveAttribute('data-chat-jump-highlight');
+  });
+
   it('keeps an in-flight jump from being re-pinned to the latest message', () => {
     vi.useFakeTimers();
     const onAtBottomChange = vi.fn();

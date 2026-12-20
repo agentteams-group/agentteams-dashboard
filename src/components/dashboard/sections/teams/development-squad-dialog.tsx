@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { ExternalLink, Loader2, Rocket, ChevronDown } from 'lucide-react';
+import { ExternalLink, Loader2, Rocket } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,11 +28,9 @@ export function SquadLauncher({ disabled, onRequested }: Pick<DialogProps, 'onRe
   });
   const multiple = data.length > 1;
   const title = multiple ? '部署小队' : data[0]?.form.title;
-  const button = title && <Button size="sm" variant="ghost" className="h-8 gap-1.5 px-2" disabled={disabled}
+  const button = title && <Button size="sm" variant="ghost" className="size-8 rounded-full" disabled={disabled}
     aria-label={title} title={title} onClick={multiple ? undefined : () => select(data[0])}>
     <Rocket className="size-4" aria-hidden="true" />
-    <span className="hidden max-w-40 truncate sm:inline">{title}</span>
-    {multiple && <ChevronDown className="size-3" aria-hidden="true" />}
   </Button>;
   return <>
     {multiple ? <DropdownMenu>
