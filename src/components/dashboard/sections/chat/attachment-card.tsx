@@ -1,5 +1,6 @@
 'use client';
 
+import { downloadOriginal } from '@/lib/chat-media-client';
 import { useContext, useState, type ReactNode } from 'react';
 import { AlertTriangle, Download, Ellipsis, FileText } from 'lucide-react';
 import { apiUrl } from '@/lib/api-base';
@@ -101,7 +102,7 @@ export function AttachmentCard({ payload, homeserver, compact, chat }: Attachmen
         ) : <div className="flex min-w-0 flex-1 items-center gap-2">{title}</div>}
         {download && <ChatAttachmentActions>
           <SaveToHumanFiles filename={file.filename} mediaUrl={file.url} homeserver={file.homeserver} />
-          <a className="px-2 py-1 text-primary" href={download} download target="_blank" rel="noopener noreferrer"
+          <a className="px-2 py-1 text-primary" href={download} onClick={event => downloadOriginal(event, file.filename)} download target="_blank" rel="noopener noreferrer"
             aria-label={`下载 ${file.filename}`}>下载文件</a>
         </ChatAttachmentActions>}
         {standalonePreview && <AttachmentPreviewDrawer file={file} onClose={() => setStandalonePreview(false)} />}
@@ -124,7 +125,7 @@ export function AttachmentCard({ payload, homeserver, compact, chat }: Attachmen
         {download && <div className="ml-auto flex shrink-0 items-center gap-1">
           <SaveToHumanFiles filename={file.filename} mediaUrl={file.url} homeserver={file.homeserver} iconsOnly />
           <Button asChild variant="ghost" size="icon" className="size-8 text-muted-foreground">
-            <a href={download} download target="_blank" rel="noopener noreferrer" aria-label={`下载 ${file.filename}`} title="下载"><Download className="size-4" /></a>
+            <a href={download} onClick={event => downloadOriginal(event, file.filename)} download target="_blank" rel="noopener noreferrer" aria-label={`下载 ${file.filename}`} title="下载"><Download className="size-4" /></a>
           </Button>
           {kind && <Button variant="outline" size="sm" className="h-8 rounded-lg px-2.5"
             aria-label={`查看 ${file.filename}`}

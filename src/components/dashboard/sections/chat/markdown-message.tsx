@@ -1,5 +1,6 @@
 'use client';
 
+import { downloadOriginal, useChatSource } from '@/lib/chat-media-client';
 import { useContext, useMemo, useState, useEffect, useRef, type ReactNode } from 'react';
 import { WebPreviewContext } from './components/WebPreview';
 import ReactMarkdown from 'react-markdown';
@@ -206,12 +207,17 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
   const openWeb = useContext(WebPreviewContext);
   // Prop takes precedence; fall back to the logged-in homeserver from the
   // store so media URLs resolve even when the caller omits the prop.
-  const { homeserver: storeHomeserver } = useMatrixStore();
+  const { homeserver: storeHomeserver, historySession } = useMatrixStore();
   const resolvedHomeserver = homeserver || storeHomeserver;
   // Resolve mxc:// URL to HTTP URL via Matrix media API
-  const resolvedMediaUrl = useMemo(() => {
+  const remote = useMemo(() => {
     return mxcToDownloadUrl(mediaUrl ?? '', resolvedHomeserver);
   }, [mediaUrl, resolvedHomeserver]);
+
+  const isVideo = msgType === 'm.video' || (msgType === 'm.file' && mediaInfo?.mimetype?.startsWith('video/'));
+  const inline = isVideo || msgType === 'm.image' || msgType === 'm.audio';
+  const { src, warm } = useChatSource(inline ? remote : undefined, historySession);
+  const resolvedMediaUrl = inline ? src : remote;
 
   const mentionPrefix = useMemo(() => {
     const tokens = new Set(content.match(/@[\p{L}\p{N}._:/-]+/gu) ?? []);
@@ -258,6 +264,7 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
   const [videoDuration, setVideoDuration] = useState<{ source: string; seconds: number } | null>(null);
 
   // Render media messages (m.image, m.video, m.audio, m.file)
+  if (inline && remote && !resolvedMediaUrl) return null;
   if (msgType === 'm.image' && resolvedMediaUrl) {
     const filename = mediaFilename || content;
     const caption = Boolean(mediaFilename && content && content !== mediaFilename);
@@ -277,12 +284,13 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
               src={resolvedMediaUrl}
               alt={filename}
               className={outgoingImage ? 'max-w-22 max-h-22 rounded-xl object-contain' : 'max-w-full max-h-64 rounded-xl object-contain'}
-              loading="lazy"
+              loading="lazy" onLoad={warm}
             />
           </button>
           <ChatAttachmentActions overlay>
             <p className="truncate text-muted-foreground" title={filename}>{filename}</p>
             <a
+              onClick={event => downloadOriginal(event, filename || "图片")}
               href={mxcToDownloadUrl(mediaUrl ?? '', resolvedHomeserver, { download: true })}
               target="_blank"
               rel="noopener noreferrer"
@@ -306,10 +314,10 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
     );
   }
 
-  const isVideo = msgType === 'm.video' || (msgType === 'm.file' && mediaInfo?.mimetype?.startsWith('video/'));
+
   if (isVideo && resolvedMediaUrl) {
     const thumbnail = mediaInfo?.thumbnail_url;
-    const poster = typeof thumbnail === 'string' && thumbnail.startsWith('mxc://')
+    const poster = !resolvedMediaUrl.startsWith('blob:') && typeof thumbnail === 'string' && thumbnail.startsWith('mxc://')
       ? mxcToDownloadUrl(thumbnail, resolvedHomeserver)
       : undefined;
     const caption = mediaFilename && content.trim() !== mediaFilename ? content : '';
@@ -334,7 +342,7 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
               const value = event.currentTarget.duration;
               if (Number.isFinite(value) && value > 0) setVideoDuration({ source: resolvedMediaUrl, seconds: value });
             }}
-            onPlay={() => setPlayingSource(resolvedMediaUrl)}
+            onPlay={() => { setPlayingSource(resolvedMediaUrl); warm(); }}
             className="block max-w-full max-h-72 rounded-xl bg-black group-[:fullscreen]/video:max-h-screen group-[:fullscreen]/video:w-screen group-[:fullscreen]/video:h-screen group-[:fullscreen]/video:object-contain"
           />
           {!showCover && <VideoControls key={resolvedMediaUrl} videoRef={videoElement} />}
@@ -363,7 +371,7 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
   if (msgType === 'm.audio' && resolvedMediaUrl) {
     return (
       <div className="matrix-message-content">
-        <audio src={resolvedMediaUrl} controls preload="metadata" className="max-w-full h-8" />
+        <audio onPlay={warm} src={resolvedMediaUrl} controls preload="metadata" className="max-w-full h-8" />
         <div className="flex items-center gap-2 mt-1">
           <Volume2 className="w-3 h-3 text-muted-foreground shrink-0" />
           {content && <p className="text-xs text-muted-foreground truncate">{content}</p>}

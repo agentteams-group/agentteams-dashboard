@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchOriginal } from '@/lib/chat-media-client';
 import { createContext, useContext, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { FolderPlus, Check, Loader2, Users } from 'lucide-react';
@@ -20,7 +21,7 @@ export const AttachmentTeamsContext = createContext<{ teams: TeamResponse[]; pre
 async function readAttachment(mediaUrl: string, homeserver: string, accessToken: string) {
   const url = mediaUrl.startsWith('/') && !mediaUrl.startsWith('//') ? mediaUrl : mxcToDownloadUrl(mediaUrl, homeserver);
   if (!url) throw new Error('附件地址无效');
-  const response = await fetch(url, { headers: mediaUrl.startsWith('mxc://') ? { Authorization: `Bearer ${accessToken}` } : {} });
+  const response = await fetchOriginal(url, { headers: mediaUrl.startsWith('mxc://') ? { Authorization: `Bearer ${accessToken}` } : {} });
   if (!response.ok) throw new Error(`附件读取失败（${response.status}）`);
   return response.blob();
 }

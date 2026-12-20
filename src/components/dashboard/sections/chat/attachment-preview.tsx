@@ -1,5 +1,6 @@
 'use client';
 
+import { downloadOriginal, fetchOriginal } from '@/lib/chat-media-client';
 import { createContext, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import ReactMarkdown from 'react-markdown';
@@ -39,7 +40,7 @@ function PreviewContent({ file }: { file: PreviewAttachment }) {
   const query = useQuery({
     queryKey: ['chat-attachment-preview', userId, url],
     queryFn: async ({ signal }) => {
-      const response = await fetch(url!, {
+      const response = await fetchOriginal(url!, {
         signal,
         headers: file.url.startsWith('mxc://') && accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
       });
@@ -99,7 +100,7 @@ function PreviewHeader({ file, onClose, modal }: { file: PreviewAttachment; onCl
         <Title className="truncate text-sm font-semibold" title={file.filename}>{file.filename}</Title>
       </div>
       {url && <Button asChild variant="ghost" size="icon" className="size-8">
-        <a href={url} download aria-label="下载预览文件" title="下载"><Download className="size-4" /></a>
+        <a href={url} onClick={event => downloadOriginal(event, file.filename)} download aria-label="下载预览文件" title="下载"><Download className="size-4" /></a>
       </Button>}
       <Button variant="ghost" size="icon" className="size-8" onClick={onClose} aria-label="关闭文件预览" title="关闭"><X className="size-4" /></Button>
     </div>
