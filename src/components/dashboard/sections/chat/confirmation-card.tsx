@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Shield, Check, X, Ban, AlertTriangle, Clock, Terminal, Loader2, Send, GitBranch, GitPullRequest, GitCommitHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { apiUrl } from '@/lib/api-base';
 import { buildApprovalFeedback } from '@/lib/approval-feedback';
 import { ApprovalSeverityBadge } from '@/components/dashboard/approval-severity-badge';
 import { useMatrixStore } from '@/lib/matrix-store';
@@ -30,6 +31,7 @@ export interface ConfirmationCardPayload {
    */
   requestId?: string;
   runtimeApproval?: boolean;
+  reviewTaskId?: string;
   structuredReply?: boolean;
   contextId?: string;
   resolutionKey?: string;
@@ -71,6 +73,8 @@ export function toConfirmationCardPayload(payload: Record<string, unknown>): Con
     findings: typeof payload.findings === 'number' ? payload.findings : undefined,
     requestId: confirmationId,
     ...(payload.runtimeApproval === true ? { runtimeApproval: true } : {}),
+    ...(payload.runtimeApproval === true && str(payload.reviewTaskId)
+      ? { reviewTaskId: str(payload.reviewTaskId), contextId: str(payload.contextId) } : {}),
     ...(payload.structuredReply === true ? { structuredReply: true, contextId: str(payload.contextId) } : {}),
     cancelReply: str(payload.cancelReply),
     expiresAt: typeof payload.expiresAt === 'number'
@@ -185,12 +189,27 @@ export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: Con
     // 都算未写入房间，卡片必须留在可重交状态。
     let delivered = false;
     try {
-      const result = kind === 'approve'
-        ? onApprove(reply, answer)
-        : kind === 'reject'
-          ? onReject(reply, answer)
-          : onCancel?.(reply, answer);
-      delivered = (await Promise.resolve(result)) === true;
+      if (payload.reviewTaskId || payload.requestId?.startsWith('task-review-v1:')) {
+        const task = payload.reviewTaskId;
+        if (task && /^[\w.-]+$/.test(task) && !['.', '..'].includes(task) && payload.requestId?.startsWith('task-review-v1:')
+          && payload.contextId && payload.sourceEventId && kind !== 'cancel') {
+          const result = await fetch(apiUrl(`/api/agentteams/tasks/${encodeURIComponent(task)}/review-decision`), {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              submissionId: payload.contextId, requestId: payload.requestId, eventId: payload.sourceEventId,
+              decision: kind === 'approve' ? 'approved' : 'rejected',
+            }),
+          });
+          delivered = result.ok && (await result.json()).status === 'submitted';
+        }
+      } else {
+        const result = kind === 'approve'
+          ? onApprove(reply, answer)
+          : kind === 'reject'
+            ? onReject(reply, answer)
+            : onCancel?.(reply, answer);
+        delivered = (await Promise.resolve(result)) === true;
+      }
     } catch {
       delivered = false;
     }
@@ -201,13 +220,13 @@ export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: Con
     }
     setDecision(kind);
     if (resolutionKey) {
-      const settle = awaitsReceipt
+      const settle = awaitsReceipt && !payload.reviewTaskId
         ? useHitlInboxStore.getState().submitConfirmation
         : useHitlInboxStore.getState().resolveConfirmation;
       settle(
         resolutionKey,
         currentUserId ?? undefined,
-        reply,
+        payload.reviewTaskId ? (kind === 'approve' ? 'approved' : 'rejected') : reply,
       );
     }
   };

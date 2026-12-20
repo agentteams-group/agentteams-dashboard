@@ -150,3 +150,23 @@ it('does not submit the current Codex card for a stale turn command', () => {
   useHitlInboxStore.getState().resolveRoomReply(room, '@me:test', '/approve req-1 old:turn', '@me:test');
   expect(useHitlInboxStore.getState().resolutions['$new']).toBeUndefined();
 });
+
+describe('task node approval', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it.each(['approved', 'rejected'])('records %s without a Matrix reply', async (decision) => {
+    const data = parseRuntimeApproval({ ...approval('task', 'task-review-v1:abc'), reply_format: 'task_review',
+      task_id: 'exec-1', context_id: 'sub-1' })!;
+    const input = event('$card', data);
+    ingestHitlTimelineEvents(room, [input], '@me:test');
+    const payload = { ...toConfirmationCardPayload(runtimeApprovalPayload(data)), sourceEventId: '$card', resolutionKey: '$card' };
+    const send = vi.fn();
+    const post = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: 'submitted' }) });
+    vi.stubGlobal('fetch', post);
+    render(<ConfirmationCard payload={payload} onApprove={send} onReject={send} />);
+    fireEvent.click(screen.getByRole('button', { name: decision === 'approved' ? /批准本次/ : /拒绝/ }));
+    await screen.findByText(decision === 'approved' ? '已批准' : '已拒绝');
+    expect(post.mock.calls[0][0]).toMatch(/\/api\/agentteams\/tasks\/exec-1\/review-decision\/?$/);
+    expect(JSON.parse(post.mock.calls[0][1].body)).toEqual({ submissionId: 'sub-1', requestId: data.request_id, eventId: '$card', decision });
+    expect(send).not.toHaveBeenCalled();
+  });
+});
