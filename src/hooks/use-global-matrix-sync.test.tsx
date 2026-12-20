@@ -7,7 +7,7 @@ import { useMatrixStore } from '@/lib/matrix-store';
 import { useReceiptStore, useRoomMetaStore, useTypingStore } from './use-matrix';
 import { useTaskStore } from '@/lib/task-store';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
-import { consumeBufferedEvents, resetSyncBufferForTests } from '@/lib/matrix-sync-buffer';
+import { bufferSyncEvents, consumeBufferedEvents, matrixMessageKey, resetSyncBufferForTests } from '@/lib/matrix-sync-buffer';
 import type { ReactNode } from 'react';
 
 vi.mock('@/lib/matrix-api', async () => {
@@ -39,7 +39,7 @@ function getQueryClientMock(): QueryClient {
 
 /** Seed the React Query cache for a room's message pages. */
 function setRoomCache(queryClient: QueryClient, roomId: string, chunk: MatrixEvent[]): void {
-  queryClient.setQueryData(['matrix-messages', roomId], {
+  queryClient.setQueryData(matrixMessageKey(roomId), {
     pages: [{ chunk }],
     pageParams: [undefined],
   });
@@ -139,7 +139,7 @@ describe('useGlobalMatrixSync', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(600); });
     expect(useRoomMetaStore.getState().meta[rid].lastMessageTs).toBe(100);
     expect(queryClient.getQueryData(['message-read-status', 'https://matrix.test', '@user:test', rid, '$message'])).toEqual([receipt]);
-    expect(queryClient.getQueryData<{ pages: Array<{ chunk: MatrixEvent[] }> }>(['matrix-messages', rid])?.pages[0].chunk.map((event) => event.event_id)).toEqual(['$message']);
+    expect(queryClient.getQueryData<{ pages: Array<{ chunk: MatrixEvent[] }> }>(matrixMessageKey(rid))?.pages[0].chunk.map((event) => event.event_id)).toEqual(['$message']);
     unmount();
   });
   it('keeps live supplement receipts available without moving the room in the sidebar', async () => {
@@ -159,7 +159,7 @@ describe('useGlobalMatrixSync', () => {
     vi.mocked(matrixApi.sync).mockResolvedValueOnce(syncWith({ [rid]: joinedRoom({ timeline: { events: [receipt], limited: false, prev_batch: 'p' } }) }));
     const { unmount } = renderHook(() => useGlobalMatrixSync(), { wrapper: wrapWithQueryClient(queryClient) });
     await act(async () => { await vi.advanceTimersByTimeAsync(600); });
-    expect(queryClient.getQueryData(['matrix-messages', rid])).toMatchObject({ pages: [{ chunk: [receipt, supplement] }] });
+    expect(queryClient.getQueryData(matrixMessageKey(rid))).toMatchObject({ pages: [{ chunk: [receipt, supplement] }] });
     expect(useRoomMetaStore.getState().meta[rid].lastMessageTs).toBe(100);
     unmount();
   });
@@ -338,6 +338,24 @@ describe('useGlobalMatrixSync', () => {
     unmount();
   });
 
+  it('isolates room history by login and replays at most 2000 distinct recent events', () => {
+    const room = '!shared:test';
+    const now = Date.now();
+    const events = Array.from({ length: 2001 }, (_, i) => msgEvent('$' + i, now - 3000 + i));
+    const key = matrixMessageKey(room);
+    bufferSyncEvents(room, events);
+    bufferSyncEvents(room, [events[2000]]);
+    useMatrixStore.setState({ userId: '@other:test' });
+    expect(matrixMessageKey(room)).not.toEqual(key);
+    expect(consumeBufferedEvents(room)).toEqual([]);
+    useMatrixStore.setState({ userId: '@user:test' });
+    expect(consumeBufferedEvents('!other:test')).toEqual([]);
+    expect(consumeBufferedEvents(room)).toEqual(events.slice(1));
+    bufferSyncEvents(room, events.slice(-1));
+    useMatrixStore.getState().logout();
+    expect(consumeBufferedEvents(room)).toEqual([]);
+  });
+
   it('merges timeline events into every cached room (buffers uncached rooms)', async () => {
     useRoomMetaStore.getState().setActiveRoomId('!r1:test');
     // Buffer replay TTL-filters events older than 10min — use now-relative
@@ -371,10 +389,10 @@ describe('useGlobalMatrixSync', () => {
       await vi.advanceTimersByTimeAsync(600);
     });
 
-    const r1 = queryClient.getQueryData(['matrix-messages', '!r1:test']) as {
+    const r1 = queryClient.getQueryData(matrixMessageKey('!r1:test')) as {
       pages: Array<{ chunk: MatrixEvent[] }>;
     };
-    const r2 = queryClient.getQueryData(['matrix-messages', '!r2:test']) as {
+    const r2 = queryClient.getQueryData(matrixMessageKey('!r2:test')) as {
       pages: Array<{ chunk: MatrixEvent[] }>;
     };
     expect(r1.pages[0].chunk.map((e) => e.event_id)).toContain('$new1');

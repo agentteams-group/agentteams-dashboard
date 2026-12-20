@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { historyKey, roomHistory } from '@/lib/matrix-history';
 import { useMatrixStore } from '@/lib/matrix-store';
 import { useTaskStore, markEventSeen } from '@/lib/task-store';
 import { expireRoomConfirmations, ingestHitlTimelineEvents, useHitlInboxStore } from '@/lib/hitl-inbox';
@@ -23,6 +24,7 @@ import { ingestAssistantReminders } from '@/lib/assistant-reminders';
 import { assistantControlRunIds, isAssistantControlEvent, isAssistantProgressEvent } from '@/lib/assistant-control';
 import {
   bufferSyncEvents,
+  matrixMessageKey,
   recordSyncFailure,
   recordSyncSuccess,
 } from '@/lib/matrix-sync-buffer';
@@ -65,7 +67,11 @@ export function useGlobalMatrixSync(): void {
     if (!isLoggedIn || !homeserver || !accessToken) return;
 
     const generation = useMatrixStore.getState().syncGeneration;
-    const isStale = () => useMatrixStore.getState().syncGeneration !== generation;
+    const isStale = () => {
+      const current = useMatrixStore.getState();
+      return current.syncGeneration !== generation || current.accessToken !== accessToken ||
+        current.homeserver !== homeserver || current.userId !== userId;
+    };
 
     // FUNC-01: the in-flight flag is per-effect (closure), NOT a hook-level
     // ref. A component ref survives effect re-creation (StrictMode double
@@ -474,7 +480,7 @@ export function useGlobalMatrixSync(): void {
                   maxEventTs = ev.origin_server_ts;
                 }
               }
-              if (queryClient.getQueryData(['matrix-messages', rid])) {
+              if (queryClient.getQueryData(matrixMessageKey(rid))) {
                 mergeTimelineEvents(queryClient, rid, timelineEvents, userId ?? '');
               } else {
                 bufferSyncEvents(rid, timelineEvents);
@@ -509,6 +515,7 @@ export function useGlobalMatrixSync(): void {
           expireRoomConfirmations(new Set(leftKeys));
           const inviteState = useInviteStore.getState();
           for (const rid of leftKeys) {
+            void roomHistory(historyKey(useMatrixStore.getState(), rid), null);
             seenJoinedRooms.delete(rid);
             void queryClient.invalidateQueries({ queryKey: ['matrix-state', rid] });
             // The cache hit is gated on the room not being a join we just

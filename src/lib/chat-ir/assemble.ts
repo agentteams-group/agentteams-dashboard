@@ -275,6 +275,56 @@ function supplementOf(message: DisplayMessage) {
   }
 }
 
+// Keep receipts, answers and media in Matrix order. Only execution steps
+// move for explicitly linked supplements. A group can interleave other
+// speakers, so relocate a progress-only disclosure to the new activity.
+export function assistantTimeline(messages: DisplayMessage[], group = false): DisplayMessage[] {
+  const moved = new Set<DisplayMessage>();
+  const result: DisplayMessage[] = [];
+  const origins = new Map<string, DisplayMessage>();
+  const step = (block: ParsedA2uiBlock) => block.type === 'thinking' || block.type === 'tool_call'
+    || (block.type === 'text' && block.isIntermediate);
+  for (const message of messages) {
+    const blocks = message.precomputedBlocks;
+    if (!message.runId || message.isMe || message.detached || !blocks) {
+      result.push(message);
+      continue;
+    }
+    const key = JSON.stringify([message.sender, message.threadId, message.runId]);
+    const origin = origins.get(key);
+    if (!origin || !supplementOf(message)) {
+      const copy = { ...message };
+      if (blocks.some(step)) origins.set(key, copy);
+      result.push(copy);
+      continue;
+    }
+    const prior = origin.precomputedBlocks ?? [];
+    if (group && blocks.some(step) && prior.every(step) && !origin.mediaUrl &&
+        origin.rawContent?.['org.agentteams.progress_only'] === true) {
+      const next = {
+        ...message,
+        precomputedBlocks: [...prior, ...blocks],
+        sourceEventIds: [...new Set([...(origin.sourceEventIds ?? []), origin.id, ...(message.sourceEventIds ?? [])])],
+      };
+      moved.add(origin);
+      origins.set(key, next);
+      result.push(next);
+      continue;
+    }
+    origin.precomputedBlocks = [...prior.filter(step), ...blocks.filter(step), ...prior.filter(b => !step(b))];
+    origin.turnState = message.turnState;
+    origin.runCompleted = message.runCompleted;
+    origin.continuedToolActive = message.continuedToolActive;
+    const body = blocks.filter(b => !step(b));
+    if (body.length || message.content || message.mediaUrl) {
+      result.push({ ...message, precomputedBlocks: body });
+    } else {
+      origin.sourceEventIds = [...new Set([...(origin.sourceEventIds ?? []), ...(message.sourceEventIds ?? []), message.id])];
+    }
+  }
+  return moved.size ? result.filter(message => !moved.has(message)) : result;
+}
+
 function laneOf(message: DisplayMessage): string {
   if (message.runId) {
     const supplement = supplementOf(message);
@@ -315,6 +365,20 @@ function isExplicitAnswer(message: DisplayMessage): boolean {
 
 function isAnswerPreview(message: DisplayMessage): boolean {
   return message.isStreaming === true && message.rawContent?.['org.agentteams.answer_preview'] === true;
+}
+
+// Normalize only joins. Markdown within a segment, including code, stays verbatim.
+function previewText(parts: string[]): string {
+  let text = '';
+  for (const part of parts) {
+    if (!part) continue;
+    if (text) {
+      const paragraph = /[\r\n]$/.test(text) || /^[\r\n]/.test(part);
+      text = text.replace(/[\r\n]+$/, '') + (paragraph ? '\n\n' : '\n');
+    }
+    text += part.replace(/^[\r\n]+/, '');
+  }
+  return text.replace(/[\r\n]+$/, '');
 }
 
 function isAnswerSegment(message: DisplayMessage): boolean {
@@ -711,7 +775,7 @@ export function assembleChatTimeline(
     if (run && superseded && turn.message?.content) {
       const segment = working.entries.filter(e => isAnswerSegment(e.message)).map(e => e.message.content).join('\n');
       // Native joins preserve trailing newlines even though each visible bubble is trimmed.
-      if (segment.trim() === turn.message.content) {
+      if (previewText(working.entries.filter(e => isAnswerSegment(e.message)).map(e => e.message.content)) === turn.message.content) {
         const prior = priorSegments.get(run) ?? [];
         prior.push(segment);
         priorSegments.set(run, prior);
@@ -850,10 +914,9 @@ function projectTurn(
   const candidate = chooseAnswer(open.profile, entries, open.detached);
   const answer = candidate && isAnswerPreview(candidate.message)
     && showEnding ? null : candidate;
-  // Matrix edits already resolve to one entry per segment. Match the native
-  // final answer's separator and keep newlines at the boundaries of segments.
+  // Matrix edits already resolve to one entry per segment.
   let answerText = answer && isAnswerSegment(answer.message)
-    ? entries.filter(entry => isAnswerSegment(entry.message)).map(entry => entry.message.content).join('\n').trim()
+    ? previewText(entries.filter(entry => isAnswerSegment(entry.message)).map(entry => entry.message.content))
     : answer?.text ?? '';
 
   const completedContinuation = answer && !answer.message.isStreaming && supplementOf(answer.message);

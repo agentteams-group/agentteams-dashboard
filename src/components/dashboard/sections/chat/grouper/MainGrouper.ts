@@ -10,6 +10,7 @@ import { getReplyQuoteId } from '../room-replies';
  */
 export interface GroupedMessage {
   message: DisplayMessage;
+  renderKey?: string;
   replyQuoteId?: string;
   showSender: boolean;
   isContinuation: boolean;
@@ -25,6 +26,7 @@ function isDifferentDay(ts1: number, ts2: number): boolean {
 
 export function buildGroupedMessages(messages: DisplayMessage[]): GroupedMessage[] {
   const result: GroupedMessage[] = [];
+  const lanes = new Set<string>();
 
   messages.forEach((msg, i) => {
     const prev = i > 0 ? result[i - 1]?.message : null;
@@ -46,7 +48,16 @@ export function buildGroupedMessages(messages: DisplayMessage[]): GroupedMessage
       }
     }
 
-    result.push({ message: msg, replyQuoteId: getReplyQuoteId(msg, prev), showSender, isContinuation });
+    // Backfilling an earlier tool changes the canonical event of the turn.
+    // Keep the first tile mounted, but never reuse its key for a supplement,
+    // attachment or separate interactive segment of the same run.
+    let renderKey: string | undefined;
+    if (msg.runId && msg.turnId && !msg.isMe && !msg.detached && msg.type === 'm.text') {
+      const lane = JSON.stringify([msg.sender, msg.threadId, msg.runId]);
+      if (!lanes.has(lane)) renderKey = lane;
+      lanes.add(lane);
+    }
+    result.push({ message: msg, renderKey, replyQuoteId: getReplyQuoteId(msg, prev), showSender, isContinuation });
   });
 
   return result;
