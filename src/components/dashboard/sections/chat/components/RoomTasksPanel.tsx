@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useShallow } from 'zustand/react/shallow';
 import { ChevronRight, CircleCheck, CircleX, Eye, ListTodo, Loader2 } from 'lucide-react';
@@ -26,31 +26,63 @@ import { completedTaskDuration, taskMetaQuery } from '../../task-detail-sheet';
 const COMPLETE_STATUSES = new Set(['completed', 'success', 'done']);
 const ERROR_STATUSES = new Set(['failed', 'error', 'cancelled', 'canceled']);
 
+// Reserve two title lines and keep actions anchored when subtasks open.
+const cardLayout = 'grid h-[204px] w-full min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[66px_minmax(0,1fr)_32px] gap-1.5 overflow-hidden rounded-xl border border-border/70 bg-card p-3 shadow-sm [&[hidden]]:hidden';
+
+const filters = ['全部', '进行中', '待验收', '已完成'] as const;
+type TaskFilter = typeof filters[number];
+
+function matches(filter: TaskFilter, status: string | undefined, progress: { total: number; completed: number }) {
+  if (filter === '全部') return true;
+  const label = taskStatus(status, progress).label;
+  return filter === label || (filter === '待验收' && label === 'Leader 验收中');
+}
+
 function StatusPill({ status, progress }: { status?: string; progress?: { total: number; completed: number } }) {
   const presentation = taskStatus(status, progress);
-  return <Badge variant="outline" className="shrink-0 gap-1.5 text-xs" style={{ color: presentation.color, borderColor: `color-mix(in srgb, ${presentation.color} 25%, transparent)`, backgroundColor: `color-mix(in srgb, ${presentation.color} 9%, transparent)` }}>{awaitsLeaderReview(status, progress) ? <Eye className="size-3" /> : <StepGlyph status={status} />}{presentation.label}</Badge>;
+  const done = COMPLETE_STATUSES.has(status ?? '');
+  const color = done ? 'var(--task-complete-accent)' : presentation.label === '进行中' ? '#2874d4'
+    : status === 'submitted' || awaitsLeaderReview(status, progress) ? '#ac6709' : presentation.color;
+  return <Badge variant="outline" className="max-w-full shrink-0 gap-1.5 text-xs" style={{ color: done ? 'var(--task-complete-text)' : color, borderColor: `color-mix(in srgb, ${color} 25%, transparent)`, backgroundColor: `color-mix(in srgb, ${color} 9%, transparent)` }}>{awaitsLeaderReview(status, progress) ? <Eye className="size-3" /> : <StepGlyph status={status} />}<span className="truncate">{presentation.label}</span></Badge>;
 }
 
 function StepGlyph({ status }: { status?: string }) {
   if (COMPLETE_STATUSES.has(status ?? '')) {
-    return <CircleCheck style={{ color: TASK_STATUS.completed.color }} className="h-3 w-3 shrink-0" aria-hidden="true" />;
+    return <CircleCheck className="size-3.5 shrink-0 text-[var(--task-complete-accent)]" strokeWidth={2.5} aria-hidden="true" />;
   }
   if (ERROR_STATUSES.has(status ?? '')) {
     return <CircleX style={{ color: TASK_STATUS.failed.color }} className="h-3 w-3 shrink-0" aria-hidden="true" />;
   }
-  if (status === 'in_progress' || status === 'running') {
-    return <Loader2 style={{ color: TASK_STATUS.in_progress.color }} className="h-3 w-3 shrink-0 motion-safe:animate-spin" aria-hidden="true" />;
+  if (status === 'in_progress' || status === 'running' || status === 'active') {
+    return <Loader2 className="h-3 w-3 shrink-0 motion-safe:animate-spin [animation-duration:1.5s]" aria-hidden="true" />;
   }
   return <span style={{ backgroundColor: taskStatus(status).color }} className="h-2.5 w-2.5 shrink-0 rounded-full" aria-hidden="true" />;
 }
 
-function RoomTaskProgress({ completed, total, percent }: { completed: number; total: number; percent: number }) {
-  return <div className="space-y-1 text-xs text-muted-foreground">
-    <div className="flex justify-between gap-2">
-      <span>子任务 {completed}/{total} 已完成</span><span className="tabular-nums">{percent}%</span>
+function RoomTaskProgress({ completed, total, percent, steps }: {
+  completed: number; total: number; percent: number;
+  steps: { title?: string; name?: string; status?: string }[];
+}) {
+  const label = <span className="truncate">子任务 {completed}/{total} 已完成</span>;
+  return <div className="relative min-w-0 text-xs text-muted-foreground">
+    <div className="flex items-center justify-between gap-1">
+      {steps.length ? <details className="group min-w-0">
+        <summary className="flex cursor-pointer list-none items-center gap-1">
+          {label}<ChevronRight className="size-3 shrink-0 group-open:rotate-90" />
+        </summary>
+        <ul aria-label="子任务列表" tabIndex={0} className="custom-scrollbar absolute inset-x-0 top-7 h-10 overflow-y-auto overscroll-contain">
+          {steps.map((step, index) => {
+            const name = step.title || step.name || '子任务 ' + (index + 1);
+            return <li key={index} className="flex h-5 items-center gap-1.5">
+              <StepGlyph status={step.status} /><span className="truncate" title={name}>{name}</span>
+            </li>;
+          })}
+        </ul>
+      </details> : label}
+      <span className="shrink-0 tabular-nums">{percent}%</span>
     </div>
     <Progress
-      className={`h-1.5 bg-muted ${percent === 100 ? '[&_[data-slot=progress-indicator]]:bg-status-done' : '[&_[data-slot=progress-indicator]]:bg-amber-400'}`}
+      className={`mt-1 h-1 bg-muted ${percent === 100 ? '[&_[data-slot=progress-indicator]]:bg-[var(--task-complete-accent)]' : '[&_[data-slot=progress-indicator]]:bg-blue-500'}`}
       aria-label="子任务进度"
       value={percent}
     />
@@ -62,8 +94,8 @@ const createdTimeFormat = new Intl.DateTimeFormat('zh-CN', {
 });
 
 function RoomTaskTiming({ createdAt, elapsed }: { createdAt: number; elapsed?: string | null }) {
-  return <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs tabular-nums text-muted-foreground">
-    {elapsed && <span>{elapsed}</span>}
+  return <div className="mt-1.5 grid gap-0.5 text-xs tabular-nums text-muted-foreground">
+    {elapsed && <span className="truncate" title={elapsed}>{elapsed}</span>}
     {createdAt > 0 && <time className="ml-auto whitespace-nowrap" dateTime={new Date(createdAt).toISOString()}>创建 {createdTimeFormat.format(createdAt)}</time>}
   </div>;
 }
@@ -73,7 +105,7 @@ function RoomTaskTiming({ createdAt, elapsed }: { createdAt: number; elapsed?: s
  * 状态/节点用项目 workflow 正源 overlay（与接力卡同 queryKey，避免重复拉取）。
  * runId 不是项目时停探并保留消息快照 —— 不伪造项目状态。
  */
-function RoomTaskCard({ task, now }: { task: TaskEntry; now: number }) {
+function RoomTaskCard({ task, now, filter }: { task: TaskEntry; now: number; filter: TaskFilter }) {
   const { data, isError, error } = useQuery({
     queryKey: ['chat-workflow-live', String(task.runId)],
     queryFn: () => getProjectWorkflow(task.runId, { includeTasks: true }),
@@ -103,18 +135,20 @@ function RoomTaskCard({ task, now }: { task: TaskEntry; now: number }) {
   };
 
   return (
-    <article aria-label={title} className="space-y-2 rounded-xl border border-border/70 bg-card p-3 shadow-sm">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-sm font-semibold leading-snug" title={title}>{title}</p>
+    <article hidden={!matches(filter, status, { total: steps.length, completed })} aria-label={title} className={cardLayout}>
+      <div className="flex min-w-0 flex-col-reverse items-start justify-end gap-1">
+        <div className="w-full min-w-0">
+          <p className="line-clamp-2 break-all text-sm font-semibold leading-snug" title={title}>{title}</p>
         </div>
         <StatusPill status={status} progress={{ total: steps.length, completed }} />
       </div>
 
-      <RoomTaskProgress completed={completed} total={steps.length} percent={percent} />
-      <RoomTaskTiming createdAt={task.createdAt} elapsed={elapsed} />
+      <div className="min-w-0 overflow-hidden has-[details[open]]:[&>div:last-child]:hidden">
+        <RoomTaskProgress steps={steps} completed={completed} total={steps.length} percent={percent} />
+        <RoomTaskTiming createdAt={task.createdAt} elapsed={elapsed} />
+      </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-1.5">
+      <div className="flex items-center justify-between gap-2 border-t border-border/60">
         <span className="min-w-0 truncate text-xs text-muted-foreground">
           {data && <span className="ml-1 text-emerald-600 dark:text-emerald-400">已同步</span>}
           {snapshotOnly && <span className="ml-1 text-amber-600 dark:text-amber-400">快照</span>}
@@ -173,6 +207,8 @@ function StandaloneRoomTasks({ roomId }: { roomId: string }) {
 
 function RoomTaskCards({ data: { board, roots, snapshots } }: { data: RoomTaskData }) {
   const boardTasks = board.tasks;
+  const [filter, setFilter] = useState<TaskFilter>('全部');
+  const visible = roots.filter(root => matches(filter, root.status, subtaskProgress(root, boardTasks)));
   const now = useSessionTick();
   if (roots.length === 0 && snapshots.length === 0) {
     return (
@@ -184,11 +220,21 @@ function RoomTaskCards({ data: { board, roots, snapshots } }: { data: RoomTaskDa
   }
 
   return (
-    <div className="h-full space-y-2.5 overflow-y-auto p-3 custom-scrollbar">
-      {roots.map(root => <RoomBoardTaskCard key={`${root.teamId ?? ''}/${root.runId}`} root={root} tasks={boardTasks} now={now} />)}
+    <div data-room-task-cards className="flex h-full flex-col bg-muted/25">
+      <div role="group" aria-label="任务状态" className="flex shrink-0 items-center justify-between gap-0.5 px-2 py-2 text-xs">
+        {filters.map(value => <button type="button" key={value} aria-pressed={filter === value}
+          className="rounded-md px-1.5 py-1.5 whitespace-nowrap text-muted-foreground hover:bg-muted aria-pressed:bg-emerald-500/10 aria-pressed:text-emerald-700 dark:aria-pressed:text-emerald-300"
+          onClick={() => setFilter(value)}>
+          {value}{value === '全部' && ' ' + (roots.length + snapshots.length)}
+        </button>)}
+      </div>
+      <div className="custom-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto px-2 pb-2 has-[article:not([hidden])]:[&>p]:hidden">
+      {visible.map(root => <RoomBoardTaskCard key={`${root.teamId ?? ''}/${root.runId}`} root={root} tasks={boardTasks} now={now} />)}
       {snapshots.map((task) => (
-        <RoomTaskCard key={task.runId} task={task} now={now} />
+        <RoomTaskCard filter={filter} key={task.runId} task={task} now={now} />
       ))}
+      <p className="py-5 text-center text-xs text-muted-foreground">暂无对应任务</p>
+      </div>
     </div>
   );
 }
@@ -208,14 +254,16 @@ function RoomBoardTaskCard({ root, tasks, now }: { root: BoardTask; tasks: Board
     : (root.status === 'in_progress' || root.status === 'submitted') && createdAt > 0 && now >= createdAt
       ? `已用时 ${formatElapsedDuration(now - createdAt)}`
       : null;
-  return <article aria-label={root.title} className="overflow-hidden rounded-xl border border-border/70 bg-card shadow-sm">
-    <div className="space-y-2 p-3">
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="min-w-0 line-clamp-2 break-all text-sm font-semibold leading-snug" title={root.title}>{root.title}</h3>
-        <StatusPill status={root.status} progress={progress} />
-      </div>
-      <RoomTaskProgress completed={progress.completed} total={progress.total} percent={percent} />
+  return <article aria-label={root.title} className={cardLayout}>
+    <div className="flex min-w-0 flex-col-reverse items-start justify-end gap-1">
+      <h3 className="w-full min-w-0 line-clamp-2 break-all text-sm font-semibold leading-snug" title={root.title}>{root.title}</h3>
+      <StatusPill status={root.status} progress={progress} />
+    </div>
+    <div className="min-w-0 overflow-hidden has-[details[open]]:[&>div:last-child]:hidden">
+      <RoomTaskProgress steps={subtasksOf(root, tasks)} completed={progress.completed} total={progress.total} percent={percent} />
       <RoomTaskTiming createdAt={createdAt} elapsed={elapsed} />
+    </div>
+    <div className="custom-scrollbar overflow-y-auto [overflow-wrap:anywhere]">
       <TaskCollaborationActions task={root} tasks={tasks} compact>
         <Button asChild size="sm" variant="ghost" className="ml-auto h-8 px-2 text-xs text-foreground">
           <a href={taskDetailHash(root.runId, root.teamId)}>查看详情 <ChevronRight className="size-3.5" aria-hidden="true" /></a>

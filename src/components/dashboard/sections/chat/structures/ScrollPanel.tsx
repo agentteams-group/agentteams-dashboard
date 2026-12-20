@@ -53,7 +53,7 @@ const JUMP_FOLLOW_WINDOW_MS = 900;
 function keyOf(item: GroupedMessage, index: number): string {
   const timelineItem = item as unknown as { key?: string; gm?: GroupedMessage };
   const message = timelineItem.gm?.message ?? item.message;
-  return String(timelineItem.key ?? message?.executionStartId ?? message?.id ?? index);
+  return String(timelineItem.key ?? timelineItem.gm?.renderKey ?? item.renderKey ?? message?.executionStartId ?? message?.id ?? index);
 }
 
 /**
@@ -84,7 +84,8 @@ export const ScrollPanel = React.forwardRef<ScrollPanelHandle, ScrollPanelProps>
   const initialMountRef = useRef(true);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const jumpWindowUntilRef = useRef(0);
-  const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null);
+  const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
+  const highlightedIndex = highlightedKey === null ? -1 : items.findIndex((item, i) => keyOf(item, i) === highlightedKey);
   const indexStateRef = useRef({ firstIndex: FIRST_ITEM_INDEX, keys: [] as string[] });
 
   const firstItemIndex = useMemo(() => {
@@ -180,9 +181,9 @@ export const ScrollPanel = React.forwardRef<ScrollPanelHandle, ScrollPanelProps>
 
   const highlightIndex = useCallback((index: number) => {
     if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
-    setHighlightedIndex(index);
-    highlightTimerRef.current = setTimeout(() => setHighlightedIndex(null), 1300);
-  }, []);
+    setHighlightedKey(keyOf(items[index], index));
+    highlightTimerRef.current = setTimeout(() => setHighlightedKey(null), 1300);
+  }, [items]);
 
   // Virtuoso reports indices in the shifted space; the rail speaks data indices.
   const toDataIndex = useCallback(
@@ -273,7 +274,7 @@ export const ScrollPanel = React.forwardRef<ScrollPanelHandle, ScrollPanelProps>
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <span className="sr-only" aria-live="polite">
-        {highlightedIndex === null ? '' : `已定位到第 ${highlightedIndex + 1} 条消息`}
+        {highlightedIndex < 0 ? '' : `已定位到第 ${highlightedIndex + 1} 条消息`}
       </span>
       <Virtuoso
         ref={virtuosoRef}

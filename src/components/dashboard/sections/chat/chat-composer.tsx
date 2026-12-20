@@ -275,7 +275,14 @@ export function ChatComposer({
     if (!send) return;
     const sent = transcript === undefined ? send(fileRefs) : onSend(fileRefs, transcript);
     if (sent) void sent.then(accepted => {
-      if (accepted) setFileRefs(prev => prev.filter(ref => !fileRefs.includes(ref)));
+      if (!accepted) return;
+      setFileRefs(prev => prev.filter(ref => !fileRefs.includes(ref)));
+      if (window.matchMedia?.('(pointer: coarse)').matches) {
+        requestAnimationFrame(() => {
+          const input = inputRef.current;
+          if (input && !input.value && document.activeElement === input) input.blur();
+        });
+      }
     });
     else setFileRefs([]);
   };
@@ -431,8 +438,12 @@ export function ChatComposer({
     const target = inputRef.current;
     if (!target) return;
     target.style.height = 'auto';
-    target.style.height = Math.min(target.scrollHeight, 120) + 'px';
-    target.style.overflowY = target.scrollHeight > 120 ? 'auto' : 'hidden';
+    const style = getComputedStyle(target);
+    const lines = window.matchMedia?.('(max-width: 639px)').matches ? 5 : 8;
+    const maxHeight = Math.ceil((parseFloat(style.lineHeight) || 20) * lines
+      + (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0));
+    target.style.height = Math.min(target.scrollHeight, maxHeight) + 'px';
+    target.style.overflowY = target.scrollHeight > maxHeight ? 'auto' : 'hidden';
   }, [value]);
 
   const handleFileClick = () => {
@@ -618,7 +629,7 @@ export function ChatComposer({
           placeholder={editSession ? '编辑消息... (Enter 保存, Esc 取消)' : placeholder}
           aria-label="消息"
           disabled={disabled || voiceBusy}
-          className="block w-full min-w-0 resize-none bg-transparent px-3.5 pt-2.5 pb-1 text-sm focus:outline-none min-h-[40px] max-h-[160px] placeholder:text-muted-foreground"
+          className="block w-full min-w-0 resize-none bg-transparent px-3.5 pt-2.5 pb-1 text-sm focus:outline-none min-h-[40px] placeholder:text-muted-foreground"
           rows={1}
           style={{ height: 'auto', overflow: 'hidden' }}
         />

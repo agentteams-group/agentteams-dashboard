@@ -340,6 +340,30 @@ function MessageCopyAction({
   );
 }
 
+function OwnText({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [long, setLong] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof ResizeObserver === 'undefined' || !window.matchMedia) return;
+    const media = window.matchMedia('(max-width: 639px)');
+    const measure = () => setLong(node.offsetHeight > parseFloat(getComputedStyle(node).lineHeight) * (media.matches ? 5 : 6) + 1);
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    media.addEventListener('change', measure);
+    return () => { observer.disconnect(); media.removeEventListener('change', measure); };
+  }, []);
+  return <>
+    <div className={long && !expanded ? 'max-h-[5lh] overflow-hidden sm:max-h-[6lh] [mask-image:linear-gradient(black_75%,transparent)]' : undefined}
+      onFocusCapture={() => setExpanded(true)}>
+      <div ref={ref} className="flow-root">{children}</div>
+    </div>
+    {long && <button type="button" aria-expanded={expanded} className="text-xs font-medium text-emerald-800 dark:text-emerald-200"
+      onClick={() => setExpanded(!expanded)}>{expanded ? '收起' : '展开全文'}</button>}
+  </>;
+}
+
 export const DirectAssistantContext = createContext<string | undefined>(undefined);
 export const ImplicitRecipientContext = createContext<string | undefined>(undefined);
 
@@ -606,6 +630,7 @@ export function MessageBubble({
   return (
     <div
       data-chat-message={message.isMe ? 'user' : 'agent'}
+      data-assistant-reply={isDirectAssistant ? message.mediaUrl ? 'media' : isContinuation ? 'continuation' : 'turn' : undefined}
       className={`group/message relative flex gap-3 py-0.5 ${!isContinuation ? 'mt-1.5' : ''} ${message.isMe ? 'flex-row-reverse' : ''}`}
       onClick={() => {
         // Mobile: tap the message to toggle the action bar (desktop uses hover).
@@ -697,7 +722,7 @@ export function MessageBubble({
               </div>
             </div>
           ) : (
-            <div className={`flex w-full min-w-0 flex-col gap-1 ${message.isMe ? 'items-end' : 'items-start'}`}>
+            <div data-message-body className={`flex w-full min-w-0 flex-col gap-1 ${message.isMe ? 'items-end' : 'items-start'}`}>
               {replyQuote && thoughtIcon ? <div className="flex max-w-full min-w-0 items-center gap-1">{replyQuote}{thoughtIcon}</div> : replyQuote}
               {awaitingOutput && <div data-chat-thinking role="status"><ThinkingStatus /></div>}
               {parsedBlocks.map((block, idx) => {
@@ -719,9 +744,10 @@ export function MessageBubble({
                   if (singleThought && processRun[0] === singleThought) return null;
                   const historical = idx < processSegments.historyEnd;
                   return (
-                    <div key={idx} className="w-full">
+                    <div key={idx} data-process-group className="w-full">
                       <RunProcessDisclosure
                         blocks={processRun}
+                        keepOpen={isDirectAssistant}
                         completed={message.runCompleted}
                         continuedToolActive={message.continuedToolActive}
                         isStreaming={!!message.isStreaming}
@@ -835,12 +861,13 @@ export function MessageBubble({
                 }
                 if (block.type === 'attachment' && block.payload) {
                   const attachment = block.payload as unknown as AttachmentPayload;
-                  if (!attachment.taskFile && attachment.mimetype.startsWith('video/')) {
+                  if (!attachment.taskFile && /^(image|video)\//.test(attachment.mimetype)) {
                     return (
                       <div key={idx} className="w-full">
                         <MarkdownMessage
                           content={attachment.filename}
-                          msgType="m.video"
+                          msgType={attachment.mimetype.startsWith('image/') ? 'm.image' : 'm.video'}
+                          mediaFilename={attachment.filename}
                           mediaUrl={attachment.url}
                           mediaInfo={{ mimetype: attachment.mimetype, size: attachment.size }}
                         />
@@ -849,7 +876,7 @@ export function MessageBubble({
                   }
                   return (
                     <div key={idx} className="w-full">
-                      <AttachmentCard payload={attachment} />
+                      <AttachmentCard chat={isDirectAssistant} payload={attachment} />
                     </div>
                   );
                 }
@@ -918,9 +945,8 @@ export function MessageBubble({
                       </div>
                     );
                   }
-                  return (
-                    <div key={idx === answerIndex ? 'answer' : idx} data-chat-bubble data-chat-text={isTextBubble || undefined} className={bubbleClasses}>
-                      <ProgressiveMarkdownMessage
+                  const body = (
+                    <ProgressiveMarkdownMessage
                         content={block.text}
                         animate={Boolean((animateAnswer || smoothAnswer) && idx === answerIndex)}
                         live={smoothAnswer}
@@ -937,6 +963,11 @@ export function MessageBubble({
                         memberMap={memberMap}
                         isStreaming={message.isStreaming && !message.hasAnswerPreview}
                       />
+                  );
+                  return (
+                    <div key={idx === answerIndex ? 'answer' : idx} data-chat-bubble data-chat-text={isTextBubble || undefined} className={bubbleClasses}>
+                      {message.isMe && directAssistantId && isTextBubble && !block.text.includes('![')
+                        ? <OwnText>{body}</OwnText> : body}
                     </div>
                   );
                 }

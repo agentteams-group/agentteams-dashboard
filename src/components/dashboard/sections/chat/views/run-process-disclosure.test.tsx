@@ -22,7 +22,7 @@ describe('live process preview', () => {
     render(<RunProcessDisclosure blocks={blocks} active />);
     expect(screen.getByText('Laplace')).toBeVisible();
     expect(screen.getByText('扫描目录')).toBeVisible();
-    expect(screen.getByText('检查测试')).toBeVisible();
+    expect(screen.getByTitle('检查测试')).toBeVisible();
     expect(screen.getByText('创建中')).toBeVisible();
   });
 
@@ -37,7 +37,7 @@ describe('live process preview', () => {
     expect(screen.getByText('3 步 · 3 次工具 · 1 个子智能体工作中')).toBeVisible();
     const first = screen.getByText('Hubble').closest('details')!;
     const second = screen.getByText('Bacon').closest('details')!;
-    expect(first.querySelector('summary')).toHaveClass('min-h-8');
+    expect(first.querySelector('summary')).toHaveClass('min-h-[var(--step)]');
     expect(first.querySelector('summary')).not.toHaveClass('pointer-coarse:min-h-11');
     expect(first).toHaveTextContent('已完成');
     expect(second).toHaveTextContent('工作中');
@@ -214,10 +214,19 @@ describe('live process preview', () => {
     expect(screen.queryByText('进行中')).toBeNull();
     rerender(<RunProcessDisclosure blocks={[tool('succeeded'), ...thinking('核对读取结果')]} active />);
     expect(screen.getAllByRole('listitem').map(step => step.getAttribute('data-step-state'))).toEqual(['completed', 'running']);
-    expect(screen.getByRole('img', { name: '已完成' }).firstChild).toHaveClass('text-foreground');
+    expect(screen.getByRole('img', { name: '已完成' }).firstChild).toHaveClass('text-[#29ca65]');
     expect(screen.queryByText('已完成')).toBeNull();
     rerender(<RunProcessDisclosure blocks={[tool('failed'), ...thinking('核对读取结果')]} active />);
     expect(screen.getAllByRole('listitem').map(step => step.getAttribute('data-step-state'))).toEqual(['failed', 'running']);
+  });
+
+  it('leaves a watched assistant process open without replaying stale activity', () => {
+    const blocks: ParsedA2uiBlock[] = [{ type: 'tool_call', payload: { tool_name: 'lookup', status: 'running' } }];
+    const { rerender } = render(<RunProcessDisclosure blocks={blocks} active keepOpen />);
+    expect(screen.getByTestId('run-process').querySelectorAll('.motion-safe\\:animate-spin')).toHaveLength(1);
+    rerender(<RunProcessDisclosure blocks={blocks} active={false} keepOpen />);
+    expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'open');
+    expect(screen.getByText('结果未确认')).toBeVisible();
   });
 
   it('bounds live content and collapses when the turn finishes despite a stale tool status', () => {
@@ -226,7 +235,7 @@ describe('live process preview', () => {
     const header = screen.getByRole('button', { name: '处理中' });
     expect(header.querySelectorAll('svg')).toHaveLength(1);
     expect(header.querySelector('svg')).toHaveClass('motion-safe:animate-spin');
-    expect(screen.getByTestId('run-process-preview')).toHaveClass('max-h-32', 'overflow-y-auto');
+    expect(screen.getByTestId('run-process-preview')).toHaveClass('max-h-[135px]', 'sm:max-h-[150px]', 'overflow-y-auto');
     rerender(<RunProcessDisclosure blocks={blocks} active={false} />);
     expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'closed');
     expect(screen.getByText('1 步 · 1 次工具')).toBeVisible();
@@ -297,4 +306,20 @@ it('tracks native context optimization as a run step, not a tool invocation', ()
   expect(screen.queryByText(/次工具/)).not.toBeInTheDocument();
   rerender(step('failed'));
   expect(screen.getByText('上下文优化失败')).toBeVisible();
+});
+
+it('keeps the selected tool expanded when the preceding page supplies earlier steps', () => {
+  const call = (id: string): ParsedA2uiBlock => ({
+    type: 'tool_call', payload: { tool_call_id: id, tool_name: 'terminal', arguments: { command: id }, status: 'completed' },
+  });
+  const renderSteps = (ids: string[]) => <TooltipProvider>
+    <RunProcessDisclosure blocks={ids.map(call)} active={false} />
+  </TooltipProvider>;
+  const { rerender } = render(renderSteps(['selected', 'next']));
+  fireEvent.click(screen.getByRole('button', { name: /执行过程/ }));
+  fireEvent.click(screen.getByRole('button', { name: /执行命令.*selected/ }));
+  rerender(renderSteps(['earlier', 'selected', 'next']));
+  expect(screen.getByRole('button', { name: /执行命令.*selected/ })).toHaveAttribute('aria-expanded','true');
+  expect(screen.getByRole('button', { name: /执行命令.*earlier/ })).toHaveAttribute('aria-expanded','false');
+  expect(screen.getByRole('button', { name: /执行命令.*next/ })).toHaveAttribute('aria-expanded','false');
 });

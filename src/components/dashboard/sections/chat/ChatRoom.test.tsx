@@ -132,6 +132,7 @@ vi.mock('@/hooks/use-worker-session-state', () => ({
 }));
 
 vi.mock('framer-motion', () => ({
+  useReducedMotion: () => false,
   motion: {
     div: forwardRef(({ initial: _initial, animate: _animate, exit: _exit, ...props }: Record<string, unknown>, ref: ForwardedRef<HTMLDivElement>) => <div ref={ref} {...props} />),
     span: ({ animate: _animate, transition: _transition, ...props }: Record<string, unknown>) => <span {...props} />,

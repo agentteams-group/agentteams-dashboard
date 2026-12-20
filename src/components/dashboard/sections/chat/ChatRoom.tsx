@@ -17,6 +17,7 @@ import type { CollaborationFileScope } from '@/lib/collaboration-files';
 import { ChatRoomHeader } from './components/ChatRoomHeader';
 import { RoomContextPanel, type RoomContextTab } from './components/RoomContextPanel';
 import { WebPreview, WebPreviewContext, type WebLink } from './components/WebPreview';
+import { AssistantRail } from './components/AssistantRail';
 import { RoomContextTabs } from './components/RoomContextTabs';
 import { RoomTaskActivity } from './components/RoomTaskActivity';
 import type { RoomTaskData } from './components/RoomTasksPanel';
@@ -25,6 +26,8 @@ import { RoomAttachments } from './components/RoomAttachments';
 import { AttachmentPreviewContext, AttachmentPreviewPanel, type PreviewAttachment } from './attachment-preview';
 import { RoomTaskDetailsLink } from './components/RoomTaskDetailsLink';
 import { DragDropOverlay } from './components/DragDropOverlay';
+import { historyKey, splitRunCursor } from '@/lib/matrix-history';
+import { useRoomHistory } from '@/hooks/use-room-history';
 import { useMatrixStore } from '@/lib/matrix-store';
 import { useSectionStore } from '@/lib/section-store';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
@@ -45,13 +48,13 @@ import {
   type RoomMember,
 } from '@/hooks/use-matrix';
 import { matrixApi, MatrixRequestError, type MatrixEvent, type MatrixImage } from '@/lib/matrix-api';
-import { assembleChatTimeline } from '@/lib/chat-ir/assemble';
+import { assembleChatTimeline, assistantTimeline } from '@/lib/chat-ir/assemble';
 import { useMatrixReadReceipts, useRoomMetaStore } from '@/hooks/use-matrix';
 import { AgentInfoDialog } from './agent-info-dialog';
 import { PanelRightClose, PanelRightOpen, ArrowDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ChatComposer, type MentionEntry } from './chat-composer';
-import { getDirectExecution, executionControl, EXECUTION_KEY, markStoppedMessages } from '@/lib/direct-execution';
+import { getDirectExecution, voiceExecutionKey, executionControl, EXECUTION_KEY, markStoppedMessages } from '@/lib/direct-execution';
 import { getGroupExecutions, groupControl, groupSteerTargets, groupMessageTarget, GROUP_CONTROL_EVENT, type GroupTarget } from '@/lib/group-execution';
 import { withFileReferences, type FileRef } from '@/lib/file-refs';
 import { parseOutboundCommand } from './composer-commands';
@@ -169,7 +172,9 @@ interface ChatRoomProps {
   roomTaskData?: RoomTaskData;
   managedTeam?: string;
   managedTeamLabel?: string;
+  assistantOnline?: boolean;
   headerActions?: ReactNode;
+  avatarActions?: ReactNode;
   accountControlsSlot?: ReactNode;
   headerLeading?: ReactNode;
   headerTitle?: ReactNode;
@@ -199,7 +204,9 @@ export function ChatRoom({
   roomTaskData,
   managedTeam,
   managedTeamLabel,
+  assistantOnline,
   headerActions,
+  avatarActions,
   accountControlsSlot,
   headerLeading,
   headerTitle,
@@ -228,6 +235,7 @@ export function ChatRoom({
   useEffect(() => {
     if (contextPanel && contextPanel !== 'attachment-preview') lastContextTab.current = contextPanel;
   }, [contextPanel]);
+  const assistantRail = integratedSidebar && !!agentRole && !taskRoom;
   const toggleContextPanel = () => setContextPanel(contextPanel ? null : lastContextTab.current);
   const [webLink, setWebLink] = useState<WebLink | null>(null);
   const beforeWeb = useRef<RoomContextTab | null>(null);
@@ -260,7 +268,8 @@ export function ChatRoom({
   const handleOpenAgentInfo = useCallback((name: string, sender: string) => setSelectedAgent({ name, sender }), []);
   const chatLayoutRef = useRef<HTMLDivElement>(null);
 
-  const { userId, isLoggedIn, homeserver, accessToken } = useMatrixStore();
+  const session = useMatrixStore();
+  const { userId, isLoggedIn, homeserver, accessToken } = session;
   const queueKey = chatQueueKey({ homeserver, userId, roomId });
   const queue = useChatMessageQueue(state => state.queues[queueKey]);
   const [attachmentDraft, setAttachmentDraft] = useState<{ scope: string; files: DraftAttachment[] }>();
@@ -333,6 +342,21 @@ export function ChatRoom({
     }
     return events;
   }, [messagesQuery.data]);
+  const encrypted = stateQuery.data?.some(event => event.type === 'm.room.encryption')
+    || allEvents.some(event => event.type === 'm.room.encrypted');
+  const historyEvents = useRoomHistory(historyKey(session, roomId), allEvents,
+    Boolean(messagesQuery.data), Boolean(messagesQuery.hasNextPage), encrypted || membershipDenied ||
+    [messagesQuery.error, stateQuery.error].some(error => error instanceof MatrixRequestError && [401,403,404].includes(error.status)));
+  const displayEvents = encrypted ? allEvents : historyEvents;
+
+  // Render the first page immediately. Backfill through the normal pagination
+  // path so receipts, deduplication and scroll anchoring stay consistent.
+  const runCursor = useMemo(() => splitRunCursor(messagesQuery.data?.pages ?? []), [messagesQuery.data]);
+  const { fetchNextPage, isFetching, isError, hasNextPage } = messagesQuery;
+  useEffect(() => {
+    if (!runCursor || !hasNextPage || isFetching || isError || encrypted || membershipDenied) return;
+    void fetchNextPage({ cancelRefetch: false });
+  }, [runCursor, hasNextPage, isFetching, isError, encrypted, membershipDenied, fetchNextPage]);
   const groupReceipts = useMemo(() => groupReadReceipts(allEvents), [allEvents]);
 
   useEffect(() => {
@@ -374,41 +398,11 @@ export function ChatRoom({
   // states and attachment placement on top of the formatted timeline.
   const matrixMessages = useMemo(
     // Execution notices drive the composer, independently of the timeline.
-    () => formatMatrixEvents(allEvents.filter(event => !(
+    () => formatMatrixEvents(displayEvents.filter(event => !(
       workerMatrixUserIds?.includes(event.sender) && event.content[EXECUTION_KEY]
     )), currentUserId),
-    [allEvents, currentUserId, workerMatrixUserIds],
+    [displayEvents, currentUserId, workerMatrixUserIds],
   );
-  const chatIr = useMemo(
-    () => assembleChatTimeline(matrixMessages, allEvents, { currentUserId, runtimeMap, now: sessionTick }),
-    [matrixMessages, allEvents, currentUserId, runtimeMap, sessionTick],
-  );
-  const formattedMessages = useMemo(() => markStoppedMessages(
-    chatIr.messages, allEvents, workerMatrixUserIds,
-  ), [chatIr.messages, allEvents, workerMatrixUserIds]);
-
-  const roomReplies = useMemo(
-    () => indexRoomReplies(formattedMessages, allEvents), [formattedMessages, allEvents],
-  );
-  const messagesWithReplyCounts = useMemo(() => formattedMessages.map(message => {
-    const count = roomReplies.repliesByRoot.get(message.id)?.length;
-    return count ? { ...message, replyCount: (message.replyCount ?? 0) + count } : message;
-  }), [formattedMessages, roomReplies]);
-  const threadRoots = useMemo(
-    () => messagesWithReplyCounts.filter((message) => {
-      if (message.detached || roomReplies.repliesByRoot.has(message.id)) return true;
-      if ((message.replyCount ?? 0) === 0) return false;
-      const participants = chatIr.threadParticipants[message.id] ?? [];
-      return participants.length === 0 || participants.some((sender) => !runtimeMap[sender]);
-    }),
-    [messagesWithReplyCounts, roomReplies, chatIr.threadParticipants, runtimeMap],
-  );
-
-  const loadMore = useCallback(async () => {
-    if (!messagesQuery.hasNextPage || messagesQuery.isFetchingNextPage) return;
-    await messagesQuery.fetchNextPage({ cancelRefetch: false });
-  }, [messagesQuery]);
-
   const roomMembers = useMemo<RoomMember[]>(() => {
     // m.room.member events carry the affected user id in `state_key` (the
     // sender is whoever updated the membership, which is not necessarily the
@@ -434,6 +428,39 @@ export function ChatRoom({
     return initialMembers;
   }, [membersQuery.data, stateQuery.data, initialMembers]);
 
+  const oneToOne = roomMembers.length === 2
+    && roomMembers.some(member => member.userId === userId)
+    && roomMembers.some(member => member.userId === workerMatrixUserIds?.[0] && member.userId !== userId);
+  const chatIr = useMemo(
+    () => assembleChatTimeline(matrixMessages, displayEvents, { currentUserId, runtimeMap, now: sessionTick }),
+    [matrixMessages, displayEvents, currentUserId, runtimeMap, sessionTick],
+  );
+  const formattedMessages = useMemo(() => markStoppedMessages(
+    assistantTimeline(chatIr.messages, !(agentRole && oneToOne)), displayEvents, workerMatrixUserIds,
+  ), [chatIr.messages, displayEvents, workerMatrixUserIds, agentRole, oneToOne]);
+
+  const roomReplies = useMemo(
+    () => indexRoomReplies(formattedMessages, displayEvents), [formattedMessages, displayEvents],
+  );
+  const messagesWithReplyCounts = useMemo(() => formattedMessages.map(message => {
+    const count = roomReplies.repliesByRoot.get(message.id)?.length;
+    return count ? { ...message, replyCount: (message.replyCount ?? 0) + count } : message;
+  }), [formattedMessages, roomReplies]);
+  const threadRoots = useMemo(
+    () => messagesWithReplyCounts.filter((message) => {
+      if (message.detached || roomReplies.repliesByRoot.has(message.id)) return true;
+      if ((message.replyCount ?? 0) === 0) return false;
+      const participants = chatIr.threadParticipants[message.id] ?? [];
+      return participants.length === 0 || participants.some((sender) => !runtimeMap[sender]);
+    }),
+    [messagesWithReplyCounts, roomReplies, chatIr.threadParticipants, runtimeMap],
+  );
+
+  const loadMore = useCallback(async () => {
+    if (!messagesQuery.hasNextPage || messagesQuery.isFetchingNextPage) return;
+    await messagesQuery.fetchNextPage({ cancelRefetch: false });
+  }, [messagesQuery]);
+
   const directExecution = useMemo(() => getDirectExecution(
     allEvents, userId, roomMembers.map(member => member.userId), workerMatrixUserIds,
   ), [allEvents, userId, roomMembers, workerMatrixUserIds]);
@@ -449,6 +476,7 @@ export function ChatRoom({
   [canRedirect, canSend, isLoggedIn, userId, membershipDenied, onSendMessage, roomMembers]);
   const missingRuns = useMemo(() => {
     const runs = new Map<string, string>();
+    if (!allEvents.length) return [];
     for (const message of matrixMessages) {
       if (!message.runId || !stopPeers.includes(message.sender)) continue;
       if (message.isStreaming || message.rawContent?.['org.agentteams.progress_only'] === true) {
@@ -469,9 +497,6 @@ export function ChatRoom({
   ), [allEvents, olderNotices, userId, stopPeers]);
   const singleExecutionRoom = taskRoom || agentRole === 'leader'
     || (roomMembers.length === 2 && roomMembers.some(member => member.userId === userId));
-  const oneToOne = roomMembers.length === 2
-    && roomMembers.some(member => member.userId === userId)
-    && roomMembers.some(member => member.userId === workerMatrixUserIds?.[0] && member.userId !== userId);
   const leaderDM = agentRole === 'leader' && oneToOne;
   const directAssistantId = oneToOne && !taskRoom && (agentRole || (roomWorkerName && !team))
     ? workerMatrixUserIds?.[0] : undefined;
@@ -557,6 +582,7 @@ export function ChatRoom({
   // other members where we read up to; m.fully_read records our private read
   // position. UNREAD_GRACE_MS suppresses stale counters after a local read.
   const markAllRead = useCallback((targetOverride?: string) => {
+    if (!messagesQuery.data) return;
     if (pendingFocus || (!targetOverride && (landing || document.hidden || contextPanel === 'thread'))) return;
     // m.fully_read follows the latest raw event (including edit revisions);
     // m.read must stay on a top-level event so the homeserver clears the
@@ -584,7 +610,7 @@ export function ChatRoom({
         if (code !== 'M_BAD_JSON') console.warn('Failed to set read marker:', err);
       },
     });
-  }, [chatIr.latestEventId, chatIr.latestTopLevelEventId, readEventId, setReadMarkerMutation, sendReceiptMutation, roomId, pendingFocus, landing, contextPanel, userId]);
+  }, [messagesQuery.data, chatIr.latestEventId, chatIr.latestTopLevelEventId, readEventId, setReadMarkerMutation, sendReceiptMutation, roomId, pendingFocus, landing, contextPanel, userId]);
 
   // Single watcher for newly appended messages: scroll down when pinned to
   // the bottom, otherwise accumulate a "new messages" counter for the badge.
@@ -1156,13 +1182,37 @@ export function ChatRoom({
         description={`支持多文件，发送到 ${roomName}`}
       />
       {/* Main chat area */}
-      <div data-chat-main className={`flex-1 flex flex-col min-w-0 min-h-0 ${integratedSidebar && !taskRoom && !dockedContext ? 'pr-10' : ''}`}>
+      <div data-chat-main data-assistant-chat={!!directAssistantId && !!agentRole || undefined} className={`flex-1 flex flex-col min-w-0 min-h-0 ${assistantRail ? 'relative' : integratedSidebar && !taskRoom && !dockedContext ? 'pr-10' : ''}`}>
+        {assistantRail && (contextPanel === null || dockedContext) && (
+          <AssistantRail key={roomId} roomId={roomId} token={accessToken} showWeb={!!webLink}
+            taskCount={roomTaskData && Math.max(0, roomTaskData.count - tasksInFlight)}
+            active={contextPanel} run={voiceExecutionKey(directExecution)}
+            command={(text, action) => {
+              if (!canSend || membershipDenied || !isLoggedIn || onSendMessage || replyTo || text.startsWith('/')) return false;
+              if (action === 'stop' && directExecution?.status === 'running') { handleStopExecution(); return true; }
+              if (action === 'queue' && directExecution?.status === 'running') {
+                const request = buildOutboundRequest(roomId, { content: text, implicitRecipientId });
+                useChatMessageQueue.getState().enqueue({ homeserver, userId, roomId, agentId: directExecution.agentId }, request, []);
+                return true;
+              }
+              if (action === 'supplement' && directExecution?.status === 'running') {
+                sendOutbound({ content: text, implicitRecipientId, control: executionControl(directExecution, 'steer') });
+                return true;
+              }
+              if (action !== 'send' || canRedirect) return false;
+              sendOutbound({ content: text, implicitRecipientId });
+              return true;
+            }}
+            onPanel={setContextPanel} onSearch={term => { setDeepLinkTerm(term); setSearchOpen(true); }} />
+        )}
         <ChatRoomHeader
           workerName={roomWorkerName}
           directAssistantId={directAssistantId}
           onOpenAgentInfo={handleOpenAgentInfo}
           taskAction={taskRoom ? <RoomTaskDetailsLink roomId={roomId} taskId={taskId} roomTaskData={roomTaskData} /> : undefined}
           compact={integratedSidebar || taskRoom}
+          assistantOnline={assistantOnline}
+          avatarActions={avatarActions}
           headerActions={headerActions}
           headerLeading={headerLeading}
           headerTitle={headerTitle}
@@ -1251,7 +1301,7 @@ export function ChatRoom({
             isFetchingNextPage={messagesQuery.isFetchingNextPage}
             isFetchNextPageError={messagesQuery.isFetchNextPageError}
             onLoadMore={loadMore}
-            loading={messagesQuery.isLoading}
+            loading={messagesQuery.isLoading && !displayEvents.length}
             _canSend={canSend && isLoggedIn && !membershipDenied}
             _onSend={handleSend}
             onReply={canSend && isLoggedIn && !membershipDenied ? handleReply : undefined}
@@ -1273,7 +1323,7 @@ export function ChatRoom({
             currentUserId={currentUserId}
             senderStatusMap={senderStatusMap}
             onOpenAgentInfo={handleOpenAgentInfo}
-            className="flex-1 min-h-0"
+            className={assistantRail ? 'flex-1 min-h-0 pr-11' : 'flex-1 min-h-0'}
           />
           {selectedAgent && <AgentInfoDialog {...selectedAgent} team={team} onClose={() => setSelectedAgent(undefined)} />}
           {/* Floating "new messages" badge, element-web style jump-to-latest */}
@@ -1350,7 +1400,7 @@ export function ChatRoom({
       <div
         className={taskRoom || dockedContext ? 'contents' : 'pointer-events-none absolute inset-0 z-40'}
       >
-        {integratedSidebar && !taskRoom && !dockedContext && contextPanel !== 'attachment-preview' && <Button
+        {integratedSidebar && !assistantRail && !taskRoom && !dockedContext && contextPanel !== 'attachment-preview' && <Button
           variant="ghost" size="sm"
           className="pointer-events-auto absolute right-2 top-1.5 z-50 h-6 w-6 p-0"
           data-context-toggle
@@ -1359,7 +1409,7 @@ export function ChatRoom({
           aria-expanded={contextPanel !== null}
           onClick={toggleContextPanel}
         >{contextPanel ? <PanelRightClose className="size-3.5" /> : <PanelRightOpen className="size-3.5" />}</Button>}
-        {integratedSidebar && !taskRoom && contextPanel === null && (
+        {integratedSidebar && !assistantRail && !taskRoom && contextPanel === null && (
           <div className="pointer-events-auto absolute inset-y-0 right-0 w-10 border-l border-border bg-card pt-9">
             <RoomContextTabs showWeb={!!webLink} activeTab={null} vertical showMembers={!agentRole} taskCount={roomTaskData && Math.max(0, roomTaskData.count - tasksInFlight)} onTabChange={setContextPanel} />
           </div>

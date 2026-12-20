@@ -282,7 +282,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
     const awaitingOutput = gm.message.id === gm.message.executionStartId;
     const focused = Boolean(focusedMentionId && (gm.message.id === focusedMentionId || gm.message.eventId === focusedMentionId || gm.message.sourceEventIds?.includes(focusedMentionId)));
     return (
-      <div key={gm.message.executionStartId ?? gm.message.id} data-mention-target={focused ? focusedMentionId : undefined}>
+      <div key={gm.renderKey ?? gm.message.executionStartId ?? gm.message.id} data-mention-target={focused ? focusedMentionId : undefined}>
         <EventTile
         _message={gm.message}
         showSender={gm.showSender}

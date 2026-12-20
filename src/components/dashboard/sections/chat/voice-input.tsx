@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { ChevronDown, Loader2, Mic, Square, X } from 'lucide-react';
+import { VoiceFeedback } from './components/VoiceFeedback';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { apiUrl } from '@/lib/api-base';
@@ -59,12 +60,14 @@ export interface VoiceState {
 }
 
 interface VoiceInputProps {
+  navigation?: boolean;
+  onContinuous?: () => void;
   disabled: boolean;
   onTranscript: (_text: string, _send: boolean) => void;
   onStateChange: (_state: VoiceState) => void;
 }
 
-export function VoiceInput({ disabled, onTranscript, onStateChange }: VoiceInputProps) {
+export function VoiceInput({ navigation, onContinuous, disabled, onTranscript, onStateChange }: VoiceInputProps) {
   const [phase, setPhase] = useState<Phase>('idle');
   const sendAfterRecording = useRef(false);
   const transcriptHandler = useRef(onTranscript);
@@ -74,6 +77,9 @@ export function VoiceInput({ disabled, onTranscript, onStateChange }: VoiceInput
   const [settingsOpen, setSettingsOpen] = useState(false);
   const provider = useAgentTeamsStore(state => state.speechRecognitionProvider);
   const language = useAgentTeamsStore(state => state.speechRecognitionLanguage);
+  const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const held = useRef(false);
+  useEffect(() => () => clearTimeout(hold.current), []);
   const voiceTrigger = useRef<HTMLButtonElement>(null);
   const generation = useRef(0);
   const stream = useRef<MediaStream | null>(null);
@@ -174,6 +180,14 @@ export function VoiceInput({ disabled, onTranscript, onStateChange }: VoiceInput
       const chunks: Blob[] = [];
       capture.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
       capture.onerror = () => fail('麦克风录音中断，请重试');
+      const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+      const assetBase = new URL(`${basePath}/speech/ff41770`, window.location.origin).href;
+      // Load the local model while the user is speaking. No samples leave the recorder until stop.
+      if (navigation && provider !== 'dashscope' && !worker.current) {
+        worker.current = new Worker(new URL('./speech.worker.ts', import.meta.url), { type: 'module' });
+        worker.current.onerror = () => fail('本地语音识别无法启动，请重试');
+        worker.current.postMessage({ language, assetBase });
+      }
       capture.onstop = async () => {
         releaseMicrophone();
         if (current !== generation.current) return;
@@ -209,8 +223,7 @@ export function VoiceInput({ disabled, onTranscript, onStateChange }: VoiceInput
               if (result.type === 'error') fail(result.error);
             };
             worker.current.onerror = () => fail('本地语音识别无法启动，请重试');
-            const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
-            worker.current.postMessage({ audio, language, assetBase: new URL(`${basePath}/speech/ff41770`, window.location.origin).href }, [audio.buffer]);
+            worker.current.postMessage({ audio, language, assetBase }, [audio.buffer]);
           }
         } catch (cause) {
           fail(cause instanceof Error && cause.name !== 'AbortError' ? cause.message : '语音识别超时，请重试');
@@ -230,6 +243,37 @@ export function VoiceInput({ disabled, onTranscript, onStateChange }: VoiceInput
   const recording = phase === 'recording';
   const processing = phase === 'requesting' || phase === 'transcribing';
   const actionLabel = recording ? '完成录音' : processing ? '语音处理中' : '开始录音';
+
+  if (navigation) {
+    const label = phase === 'idle' ? '语音导航' : recording ? '完成语音导航' : '取消语音导航';
+    return (
+      <div className="relative">
+        <button type="button" className="grid size-9 place-items-center rounded-full hover:bg-muted disabled:opacity-40"
+          disabled={phase === 'idle' && disabled} aria-label={label} title={onContinuous && phase === 'idle' ? '语音导航 · 长按或 Shift 点击开启持续语音，自动发送指令' : label}
+          onPointerDown={e => {
+            held.current = false;
+            if (e.button !== 0 || phase !== 'idle' || !onContinuous) return;
+            hold.current = setTimeout(() => { held.current = true; onContinuous(); }, 550);
+          }}
+          onPointerUp={() => clearTimeout(hold.current)}
+          onPointerLeave={() => clearTimeout(hold.current)}
+          onPointerCancel={() => clearTimeout(hold.current)}
+          onContextMenu={e => e.preventDefault()}
+          onClick={e => {
+            if (held.current && e.detail) return;
+            if (recording) finishRecording();
+            else if (processing) cancel();
+            else if (e.shiftKey && onContinuous) onContinuous();
+            else void start();
+          }}>
+          {recording ? <Square className="size-3 fill-current text-emerald-600" />
+            : processing ? <Loader2 className="size-4 motion-safe:animate-spin" /> : <Mic className="size-4" />}
+        </button>
+        {(phase !== 'idle' || error) && <VoiceFeedback close={cancel} spinning={processing && !error}
+          status={error || (recording ? '正在听，点停止后导航' : phase === 'requesting' ? '等待麦克风权限…' : progress)} />}
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-w-0 items-center justify-end gap-1">

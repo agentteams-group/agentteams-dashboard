@@ -86,7 +86,7 @@ export function RoomContextPanel({
     <aside aria-label="会话上下文面板" className={`pointer-events-auto z-40 flex shrink-0 flex-col overflow-hidden border-l border-border bg-card ${web
       ? `w-[clamp(22rem,36vw,39rem)] max-w-[92vw] max-lg:fixed max-lg:inset-y-0 max-lg:shadow-xl ${docked ? 'max-lg:right-11 max-lg:max-w-[calc(100vw-3rem)]' : workspaceSidebar ? 'max-lg:right-0' : 'absolute inset-y-0 right-0 shadow-xl'}`
       : workspaceSidebar
-      ? 'w-[clamp(14rem,24vw,18rem)]'
+      ? activeTab === 'tasks' ? 'w-[236px]' : 'w-[clamp(14rem,24vw,18rem)]'
       : docked
       ? 'w-72 max-lg:fixed max-lg:inset-y-0 max-lg:right-11 max-lg:max-w-[calc(100vw-3rem)] max-lg:shadow-xl'
       : 'absolute inset-y-0 right-0 w-80 max-w-[85%] shadow-xl max-lg:fixed max-lg:max-w-[85vw]'}`}>

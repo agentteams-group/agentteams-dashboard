@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import '@testing-library/jest-dom/vitest';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AssistantRail, DashboardVoice } from './components/AssistantRail';
+import { ContinuousVoice } from './components/ContinuousVoice';
 import { ChatComposer } from './chat-composer';
 import { decodeSpeechRecording } from '@/lib/speech-audio';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
@@ -294,5 +296,179 @@ describe('voice input in the composer', () => {
     expect(vi.mocked(fetch).mock.calls[1][1]).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'audio/wav' } });
     expect(onSend).not.toHaveBeenCalled();
     expect(decodeSpeechRecording).toHaveBeenCalled();
+  });
+});
+
+
+it('keeps the spoken command visible across a single voice navigation without blocking the destination', async () => {
+  const view = render(<DashboardVoice section="chat" token="test">
+    <AssistantRail roomId="room" token="test" showWeb={false} active={null}
+      command={() => false} onPanel={vi.fn()} onSearch={vi.fn()} />
+  </DashboardVoice>);
+  fireEvent.click(screen.getByRole('button', { name: '语音导航' }));
+  const finish = await screen.findByRole('button', { name: '完成语音导航' });
+  expect(FakeWorker.instances[0].postMessage.mock.calls[0][0].audio).toBeUndefined();
+  fireEvent.click(finish);
+  await waitFor(() => expect(FakeWorker.instances[0].postMessage.mock.calls[1]?.[0].audio).toBeDefined());
+  await act(async () => FakeWorker.instances[0].onmessage?.({ data: { type: 'result', text: '打开任务看板' } }));
+  view.rerender(<DashboardVoice section="tasks" token="test"><span>任务列表</span></DashboardVoice>);
+  expect(screen.getByRole('status')).toHaveTextContent('正在跳转…打开任务看板');
+  expect(screen.getByRole('status').querySelector('svg')).toHaveClass('motion-safe:animate-spin');
+  await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+});
+
+describe('continuous assistant voice', () => {
+  it('mounts the active mic in the rail and opens controls without moving the recorder', async () => {
+    vi.stubGlobal('AudioContext', class {
+      resume = async () => {};
+      close = async () => {};
+      createMediaStreamSource = () => ({ connect: vi.fn() });
+      createAnalyser = () => ({ getFloatTimeDomainData: vi.fn() });
+    });
+    const anchor = document.createElement('div');
+    document.body.appendChild(anchor);
+    const close = vi.fn();
+    try {
+      const props = { token: 'test', command: vi.fn(), close, navigate: vi.fn() };
+      const view = render(<ContinuousVoice {...props} anchor={anchor} />);
+      const mic = screen.getByRole('button', { name: '持续语音' });
+      expect(anchor).toContainElement(mic);
+      expect(mic.querySelector('[class*="animate-spin"]')).toBeTruthy();
+      fireEvent.click(mic);
+      fireEvent.click(screen.getByRole('button', { name: '暂停监听' }));
+      expect(mic.querySelector('[class*="animate-spin"]')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: '继续监听' }));
+      expect(mic).toHaveAttribute('aria-expanded','false');
+      view.rerender(<ContinuousVoice {...props} anchor={null} />);
+      expect(anchor).toBeEmptyDOMElement();
+      fireEvent.click(screen.getByRole('button', { name: '持续语音' }));
+      fireEvent.click(screen.getByRole('button', { name: '结束持续语音' }));
+      expect(close).toHaveBeenCalledTimes(1);
+    } finally { anchor.remove(); }
+  });
+
+  it.each([true, false])('confirms stop only for the original run (changed: %s)', async changed => {
+    let amplitude = 0.2;
+    vi.stubGlobal('AudioContext', class {
+      resume = async () => {};
+      close = async () => {};
+      createMediaStreamSource = () => ({ connect: vi.fn() });
+      createAnalyser = () => ({ getFloatTimeDomainData: (data: Float32Array) => data.fill(amplitude) });
+    });
+    const command = vi.fn().mockReturnValue(true);
+    const props = { token: 'test', close: vi.fn(), command, navigate: vi.fn() };
+    vi.useFakeTimers();
+    const advance = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    try {
+      const view = render(<ContinuousVoice {...props} run="one" />);
+      await advance(100);
+      amplitude = 0;
+      await advance(1000);
+      await act(async () => FakeWorker.instances[0].onmessage?.({ data: { type: 'result', text: '停止当前执行' } }));
+      expect(command).not.toHaveBeenCalled();
+      const confirm = screen.getByRole('button', { name: '确认停止' });
+      if (changed) {
+        view.rerender(<ContinuousVoice {...props} run="two" />);
+        expect(screen.queryByRole('button', { name: '确认停止' })).not.toBeInTheDocument();
+        expect(command).not.toHaveBeenCalled();
+      } else {
+        fireEvent.click(confirm);
+        expect(command).toHaveBeenCalledWith('停止当前执行', 'stop');
+      }
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('keeps one microphone across navigation and never sends to an inactive chat', async () => {
+    let amplitude = 0.2;
+    vi.stubGlobal('AudioContext', class {
+      resume = async () => {};
+      close = async () => {};
+      createMediaStreamSource = () => ({ connect: vi.fn() });
+      createAnalyser = () => ({ getFloatTimeDomainData: (data: Float32Array) => data.fill(amplitude) });
+    });
+    const classify = vi.fn().mockResolvedValueOnce(Response.json({ action: 'send' }));
+    const close = vi.fn();
+    const navigate = vi.fn();
+    getUserMedia.mockClear();
+    vi.stubGlobal('fetch', classify);
+    const command = vi.fn().mockReturnValue(true);
+    vi.useFakeTimers();
+    const advance = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    try {
+      const props = { token: 'test', command, close, navigate };
+      const view = render(<ContinuousVoice {...props} route="room" />);
+      await advance(100);
+      amplitude = 0;
+      await advance(300);
+      expect(screen.getByRole('button', { name: '持续语音' })).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('button', { name: '结束持续语音' })).not.toBeInTheDocument();
+      expect(FakeWorker.instances[0].postMessage).toHaveBeenCalledTimes(1);
+      expect(FakeWorker.instances[0].postMessage.mock.calls[0][0].audio).toBeUndefined();
+      await advance(50);
+      const worker = FakeWorker.instances[0];
+      const result = async (text: string) => act(async () => { worker.onmessage?.({ data: { type: 'result', text } }); });
+      await result('打开任务看板');
+      expect(navigate).toHaveBeenCalledWith({ action: 'open_task_board' }, '打开任务看板');
+      expect(close).not.toHaveBeenCalled();
+      view.rerender(<ContinuousVoice {...props} route="tasks" navigationOnly />);
+      for (const phrase of ['帮我查天气','打开助手首页']) {
+        amplitude = 0.2;
+        await advance(100);
+        amplitude = 0;
+        await advance(1000);
+        await result(phrase);
+      }
+      expect(command).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenLastCalledWith({ action: 'open_page', target: 'assistants' }, '打开助手首页');
+      expect(classify).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(classify.mock.calls[0][1].body).text).toBe('帮我查天气');
+      expect(getUserMedia).toHaveBeenCalledTimes(1);
+      expect(close).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('waits for silence, discards a stale decision, then requires review before external delivery', async () => {
+    let amplitude = 0.2;
+    vi.stubGlobal('AudioContext', class {
+      resume = async () => {};
+      close = async () => {};
+      createMediaStreamSource = () => ({ connect: vi.fn() });
+      createAnalyser = () => ({ getFloatTimeDomainData: (data: Float32Array) => data.fill(amplitude) });
+    });
+    let resolve!: (_response: Response) => void;
+    const classify = vi.fn().mockReturnValueOnce(new Promise<Response>(done => { resolve = done; }))
+      .mockResolvedValueOnce(Response.json({ action: 'confirm' }));
+    vi.stubGlobal('fetch', classify);
+    const command = vi.fn().mockReturnValue(true);
+    vi.useFakeTimers();
+    const advance = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    try {
+      render(<ContinuousVoice token="test" command={command} navigate={vi.fn()} close={vi.fn()} />);
+      await advance(100);
+      amplitude = 0;
+      await advance(300);
+      expect(screen.getByRole('button', { name: '持续语音' })).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('button', { name: '结束持续语音' })).not.toBeInTheDocument();
+      expect(FakeWorker.instances[0].postMessage).toHaveBeenCalledTimes(1);
+      expect(FakeWorker.instances[0].postMessage.mock.calls[0][0].audio).toBeUndefined();
+      await advance(50);
+      const worker = FakeWorker.instances[0];
+      const result = async (text: string) => act(async () => { worker.onmessage?.({ data: { type: 'result', text } }); });
+      await result('整理报告');
+      expect(classify).not.toHaveBeenCalled();
+      await advance(650);
+      expect(classify).toHaveBeenCalledTimes(1);
+      amplitude = 0.2;
+      await advance(100);
+      expect(classify.mock.calls[0][1].signal.aborted).toBe(true);
+      resolve(Response.json({ action: 'send' }));
+      amplitude = 0;
+      await advance(1000);
+      await result('发给同事');
+      expect(command).not.toHaveBeenCalled();
+      expect(stopTrack).toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: '确认发送' }));
+      expect(command).toHaveBeenCalledWith('整理报告 发给同事', 'send');
+    } finally { vi.useRealTimers(); }
   });
 });

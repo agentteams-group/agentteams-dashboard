@@ -70,13 +70,15 @@ export function ThinkingCard({
       <div className="min-w-0">
         <button type="button" onClick={() => setUserOpen(!expanded)} aria-expanded={expanded}
           aria-label={resolvedTitle}
-          className="flex min-h-8 w-full min-w-0 items-center justify-between gap-2 rounded px-1 text-left text-xs text-muted-foreground hover:bg-muted/50">
-          <span ref={preview} className={`min-w-0 ${expanded ? 'break-words whitespace-pre-wrap'
+          className="flex min-h-[var(--step,2rem)] w-full min-w-0 items-center justify-between gap-2 rounded px-1 text-left text-xs text-muted-foreground hover:bg-muted/50">
+          <Lightbulb className="size-4 shrink-0" aria-hidden="true" />
+          <span className="w-[var(--operation)] shrink-0 font-semibold text-foreground">思考</span>
+          <span ref={preview} className={`min-w-0 flex-1 ${expanded ? 'break-words whitespace-pre-wrap'
             : previewLive ? 'overflow-hidden whitespace-nowrap' : 'truncate'}`}
             data-chat-revealing={visibleContent !== content || undefined}>
             {visibleContent || (isStreaming && !content ? '正在思考…' : '')}
           </span>
-          {expanded ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" /> : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}
+          {expanded ? <ChevronDown className="ml-[var(--timing)] size-4 shrink-0" aria-hidden="true" /> : <ChevronRight className="ml-[var(--timing)] size-4 shrink-0" aria-hidden="true" />}
         </button>
         {expanded && eventId && (
           <div className="mt-2">

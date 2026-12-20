@@ -2,7 +2,7 @@ import { env, pipeline, type AutomaticSpeechRecognitionPipeline } from '@hugging
 
 let transcriber: Promise<AutomaticSpeechRecognitionPipeline> | null = null;
 
-self.onmessage = async (event: MessageEvent<{ audio: Float32Array; assetBase: string; language: 'zh' | 'en' | 'auto' }>) => {
+self.onmessage = async (event: MessageEvent<{ audio?: Float32Array; assetBase: string; language: 'zh' | 'en' | 'auto' }>) => {
   try {
     const { audio, assetBase, language } = event.data;
     env.allowLocalModels = true;
@@ -19,6 +19,7 @@ self.onmessage = async (event: MessageEvent<{ audio: Float32Array; assetBase: st
       },
     });
     const recognizer = await transcriber;
+    if (!audio) return;
     self.postMessage({ type: 'recognizing' });
     const result = await recognizer(audio, {
       task: 'transcribe',

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, ChevronsDown, Circle, CircleAlert, CircleCheck, ListTree, Loader2, TriangleAlert } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronsDown, Circle, CircleAlert, CircleCheck, Lightbulb, ListTree, MessageSquareText, Loader2, TriangleAlert } from 'lucide-react';
 import type { ParsedA2uiBlock } from '@/lib/a2ui/parser';
 import { ContextWand } from '../context-wand';
 import { ThinkingCard } from '../thinking-card';
@@ -21,6 +21,7 @@ interface RunProcessDisclosureProps {
   /** Turn is still open (pending/running): keep progress visible. */
   active?: boolean;
   completed?: boolean;
+  keepOpen?: boolean;
   continuedToolActive?: boolean;
   runtime?: string | null;
   eventId?: string;
@@ -99,7 +100,8 @@ function thoughtInterval(blocks: ParsedA2uiBlock[], index: number): number | nul
 }
 
 function groupSteps(blocks: ParsedA2uiBlock[], inlineSummary: boolean) {
-  const steps: { block: ParsedA2uiBlock; index: number; reasoning?: string }[] = [];
+  const steps: { block: ParsedA2uiBlock; index: number; key: string; reasoning?: string }[] = [];
+  const occurrences = new Map<string, number>();
   blocks.forEach((block, index) => {
     let reasoning: string | undefined;
     if (!inlineSummary && toolPayloadOf(block)) {
@@ -109,7 +111,13 @@ function groupSteps(blocks: ParsedA2uiBlock[], inlineSummary: boolean) {
         reasoning = steps.splice(first).map(({ block }) => block.content?.trim()).filter(Boolean).join('\n\n');
       }
     }
-    steps.push({ block, index, reasoning });
+    // Page prepends shift array offsets. Keep an opened detail on its own
+    // tool call, including when the call is updated with its final result.
+    const tool = toolPayloadOf(block);
+    const identity = JSON.stringify([block.type, tool?.tool_call_id ?? block.processTimestamp ?? tool?.started_at ?? index]);
+    const occurrence = occurrences.get(identity) ?? 0;
+    occurrences.set(identity, occurrence + 1);
+    steps.push({ block, index, reasoning, key: identity + ':' + occurrence });
   });
   return steps;
 }
@@ -117,7 +125,7 @@ function groupSteps(blocks: ParsedA2uiBlock[], inlineSummary: boolean) {
 export function ProcessingLabel() {
   return (
     <>
-      <Loader2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 motion-safe:animate-spin" aria-hidden="true" />
+      <Loader2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 motion-safe:animate-spin [animation-duration:1.5s]" aria-hidden="true" />
       <span className="font-medium text-foreground/80">处理中</span>
     </>
   );
@@ -128,6 +136,7 @@ export function RunProcessDisclosure({
   isStreaming,
   active,
   completed,
+  keepOpen,
   continuedToolActive,
   runtime,
   eventId,
@@ -141,7 +150,7 @@ export function RunProcessDisclosure({
   const followLatest = useRef(true);
   const panelId = useId();
 
-  const steps = useMemo(() => groupSteps(blocks, runtime === 'codex'), [blocks, runtime]);
+  const steps = useMemo(() => groupSteps(blocks, keepOpen || runtime === 'codex'), [blocks, runtime, keepOpen]);
   const rows = useMemo(() => subagentRows(steps.map(step => toolPayloadOf(step.block))), [steps]);
   const toolCount = blocks.filter(block => {
     const tool = toolPayloadOf(block);
@@ -152,7 +161,9 @@ export function RunProcessDisclosure({
   // A finalized turn is authoritative even when a historical tool step still
   // carries `running`. Only untouched previews follow phase changes.
   const live = active ?? (running || isStreaming === true);
-  const open = userOpen ?? live;
+  const [seenLive, setSeenLive] = useState(live);
+  if (live && !seenLive) setSeenLive(true);
+  const open = userOpen ?? (live || (keepOpen && seenLive) || false);
   const trackElapsed = open && (live || continuedToolActive) && blocks.some((block) => {
     const tool = toolPayloadOf(block);
     return typeof tool?.started_at === 'number' && tool.finished_at === undefined && isBlockRunning(block, isStreaming === true);
@@ -190,7 +201,7 @@ export function RunProcessDisclosure({
 
   return (
     <section
-      className="relative mt-1 w-full min-w-0 max-w-2xl"
+      className="relative mt-1 w-full min-w-0 max-w-2xl rounded-xl border border-border/60 bg-muted/20"
       data-testid="run-process"
       data-state={open ? 'open' : 'closed'}
       data-steps={steps.length}
@@ -198,7 +209,7 @@ export function RunProcessDisclosure({
       <button
         type="button"
         className={`flex items-center gap-2 rounded-md bg-muted/55 px-3 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted ${open && showJump ? 'w-[calc(100%-2rem)]' : 'w-full'}`}
-        aria-label={live ? undefined : `执行过程，${detail}`}
+        aria-label={live ? keepOpen ? "处理中" : undefined : `执行过程，${detail}`}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => {
@@ -209,13 +220,14 @@ export function RunProcessDisclosure({
       >
         {live ? (
           <>
-            <ProcessingLabel />
-            {children.length > 0 && <span className="min-w-0 truncate">{detail}</span>}
+            {keepOpen && open && running ? <span>处理中</span> : <ProcessingLabel />}
+            {(keepOpen || children.length > 0) && <span className="min-w-0 truncate">{detail}</span>}
           </>
         ) : (
           <>
             {completed && !failedCount
-              ? <CircleCheck className="size-3.5 shrink-0 text-emerald-600" aria-label="执行已完成" />
+              ? <><CircleCheck className="size-[15px] shrink-0 text-[#29ca65]" aria-label="执行已完成" />
+                {keepOpen && <span className="shrink-0 font-medium text-foreground">已完成</span>}</>
               : <ListTree className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
             <span className="min-w-0 truncate">{detail}</span>
             {open ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
@@ -235,19 +247,19 @@ export function RunProcessDisclosure({
           onClickCapture={(event) => {
             if ((event.target as Element).closest('summary, button[aria-expanded]')) setUserOpen(true);
           }}
-          className="custom-scrollbar mt-1 max-h-32 overflow-y-auto overscroll-contain pr-1"
+          className="custom-scrollbar my-1 max-h-[135px] sm:max-h-[150px] overflow-y-auto overscroll-contain px-2 [overflow-anchor:none] [--step:27px] sm:[--step:25px]"
           onScroll={(event) => {
             const panel = event.currentTarget;
             followLatest.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 4;
             setShowJump(!followLatest.current);
           }}
         >
-          <ol ref={contentRef} aria-label="执行步骤" className="relative before:absolute before:inset-y-4 before:left-[7px] before:w-px before:bg-border">
+          <ol ref={contentRef} aria-label="执行步骤" className="relative before:absolute before:inset-y-4 before:left-[7px] before:w-px before:bg-[#b6e9cc] dark:before:bg-emerald-900">
           {rows.map(row => {
             if (row.name) return (
               <li key={row.key} className="relative min-w-0">
                 <details className="group/child">
-                  <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-md pr-1 text-xs hover:bg-muted/50 [&::-webkit-details-marker]:hidden">
+                  <summary className="flex min-h-[var(--step)] cursor-pointer list-none items-center gap-2 rounded-md pr-1 text-xs hover:bg-muted/50 [&::-webkit-details-marker]:hidden">
                     <Image src={avatarAssetUrl('childbot-' + row.avatar)} width={20} height={20} alt="" unoptimized className="shrink-0" />
                     <span title={row.name} className="max-w-[35%] shrink-0 truncate font-medium">{row.name}</span>
                     <span title={row.task} className="min-w-0 flex-1 truncate text-muted-foreground">{row.task}</span>
@@ -257,7 +269,7 @@ export function RunProcessDisclosure({
                   <div className="ml-4 border-l pl-2">
                     {row.indices.map(i => {
                       const step = steps[i];
-                      return <ToolCallView key={i} payload={toolPayloadOf(step.block)!} embedded reasoning={step.reasoning}
+                      return <ToolCallView key={step.key} payload={toolPayloadOf(step.block)!} embedded reasoning={step.reasoning}
                         runtime={step.block.runtimeHint ?? runtime} eventId={eventId} revisionCount={revisionCount} />;
                     })}
                   </div>
@@ -275,7 +287,7 @@ export function RunProcessDisclosure({
               : tool && !isSuccessfulToolStatus(tool.status) ? 'unknown' : 'completed';
             const stateLabel = { failed: '失败', running: '进行中', unknown: '结果未确认', completed: '已完成' }[state];
             const StatusIcon = { failed: CircleAlert, running: Loader2, unknown: Circle, completed: CircleCheck }[state];
-            const statusColor = { failed: 'text-destructive', running: 'text-emerald-600 motion-safe:animate-spin', unknown: 'text-muted-foreground', completed: 'text-foreground' }[state];
+            const statusColor = { failed: 'text-destructive', running: 'text-emerald-600 motion-safe:animate-spin [animation-duration:1.5s]', unknown: 'text-muted-foreground', completed: 'text-[#29ca65]' }[state];
             const interval = block.type === 'thinking' ? thoughtInterval(blocks, index) : null;
             const elapsed = interval ?? stepElapsedMilliseconds(tool, stepRunning, now);
             const finished = tool?.finished_at !== undefined;
@@ -295,7 +307,14 @@ export function RunProcessDisclosure({
             if (block.type === 'thinking') {
               const smoothSummary = runtime === 'codex' && stepRunning && Boolean(isStreaming);
               body = block.activityOnly
-                ? <span className="text-xs text-muted-foreground">{block.content}</span>
+                ? <details className="group min-w-0 text-xs text-muted-foreground">
+                    <summary className="flex h-[var(--step)] cursor-pointer list-none items-center gap-2 px-1">
+                      <Lightbulb className="size-4 shrink-0" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{block.content}</span>
+                      <ChevronRight className="ml-[var(--timing)] size-4 shrink-0 group-open:rotate-90" aria-hidden="true" />
+                    </summary>
+                    <div className="whitespace-pre-wrap break-words pl-7">{block.content}</div>
+                  </details>
                 : (
                 <ThinkingCard
                   content={block.content || ''}
@@ -310,7 +329,7 @@ export function RunProcessDisclosure({
               );
             } else if (tool?.tool_name === 'context_compaction') {
               const label = { running: '正在优化上下文…', failed: '上下文优化失败', completed: '上下文已优化', unknown: '上下文优化结果未确认' };
-              body = <span className="flex h-8 items-center gap-2 px-1 text-xs"><ContextWand />{label[state]}</span>;
+              body = <span className="flex h-[var(--step)] items-center gap-2 pl-1 pr-6 text-xs"><ContextWand />{label[state]}</span>;
             } else if (tool) {
               body = (
                 <ToolCallView
@@ -325,9 +344,11 @@ export function RunProcessDisclosure({
             } else if (block.type === 'text' && block.text) {
               body = (
                 <details className="group min-w-0">
-                  <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 rounded px-1 text-left text-xs text-muted-foreground hover:bg-muted/50 [&::-webkit-details-marker]:hidden">
-                    <span className="min-w-0 truncate">{block.text.trim().split(/\r?\n/, 1)[0]}</span>
-                    <ChevronRight className="size-3.5 shrink-0 group-open:rotate-90" aria-hidden="true" />
+                  <summary className="flex min-h-[var(--step)] cursor-pointer list-none items-center justify-between gap-2 rounded px-1 text-left text-xs text-muted-foreground hover:bg-muted/50 [&::-webkit-details-marker]:hidden">
+                    <MessageSquareText className="size-4 shrink-0" aria-hidden="true" />
+                    <span className="w-[var(--operation)] shrink-0 font-semibold">说明</span>
+                    <span className="min-w-0 flex-1 truncate">{block.text.trim().split(/\r?\n/, 1)[0]}</span>
+                    <ChevronRight className="ml-[var(--timing)] size-4 shrink-0 group-open:rotate-90" aria-hidden="true" />
                   </summary>
                   <div data-chat-bubble className="min-w-0 break-words px-1 pb-1">
                     <MarkdownMessage content={block.text} />
@@ -337,11 +358,11 @@ export function RunProcessDisclosure({
             }
             if (!body) return null;
             return (
-              <li key={`${block.type}-${index}`} data-step-state={state} className="relative grid min-h-8 min-w-0 grid-cols-[15px_2.5rem_minmax(0,1fr)] items-start gap-x-1">
-                <span className="flex h-8 items-center" role="img" aria-label={stateLabel}>
+              <li key={steps[idx].key} data-step-state={state} className="relative grid min-h-[var(--step)] min-w-0 grid-cols-[15px_minmax(0,1fr)] [--timing:2.75rem] [--operation:4.75rem] items-start gap-x-1">
+                <span className="flex h-[var(--step)] items-center" role="img" aria-label={stateLabel}>
                   <StatusIcon className={`size-[15px] rounded-full bg-background ${statusColor}`} aria-hidden="true" />
                 </span>
-                <span className="flex h-8 min-w-0 items-center text-left text-xs text-muted-foreground tabular-nums">
+                <span className="absolute right-6 top-0 z-[1] flex h-[var(--step)] w-[var(--timing)] items-center justify-end text-right text-xs text-muted-foreground tabular-nums">
                   <span className="truncate" title={timeTitle}>{elapsed === null ? null : formatStepElapsed(elapsed)}</span>
                 </span>
                 <div className="min-w-0">{body}</div>
