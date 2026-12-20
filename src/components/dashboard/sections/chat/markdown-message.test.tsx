@@ -446,7 +446,7 @@ describe('MarkdownMessage', () => {
     expect(video).not.toHaveAttribute('controls');
     expect(screen.getByRole('button', { name: '播放视频' })).toBeInTheDocument();
     fireEvent.play(video!);
-    expect(video).toHaveAttribute('controls');
+    expect(screen.getByRole('button', { name: '全屏播放' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '播放视频' })).not.toBeInTheDocument();
     expect(video?.getAttribute('src')).toBe(
       '/api/matrix/media/v3/download/example.org/vid1/?homeserver=https%3A%2F%2Fhs.example.org#t=0.001'
@@ -477,7 +477,7 @@ describe('MarkdownMessage', () => {
     expect(video).not.toHaveAttribute('controls');
     expect(video).toHaveAttribute('playsinline');
     fireEvent.play(video!);
-    expect(video).toHaveAttribute('controls');
+    expect(screen.getByRole('button', { name: '全屏播放' })).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('文件操作'));
     expect(screen.getByRole('link', { name: '下载' })).toHaveAttribute(
       'href',

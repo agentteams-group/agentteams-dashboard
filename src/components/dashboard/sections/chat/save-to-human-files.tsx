@@ -110,6 +110,7 @@ function SaveToTeamFiles({ filename, mediaUrl, homeserver, iconsOnly, chooseTeam
   async function save(team: TeamResponse) {
     if (saving || savedTeam) return;
     setOpen(false);
+    if (!window.confirm(`将“${attachmentName(filename)}”保存到“${team.teamName || team.name}”？保存后团队成员可查看此文件。`)) return;
     setSaving(true);
     setError('');
     try {
