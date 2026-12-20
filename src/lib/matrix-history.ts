@@ -1,3 +1,4 @@
+import { clearOriginals } from './chat-originals';
 import type { MatrixEvent } from './matrix-api';
 
 type Session = { historySession: string; homeserver: string; userId: string; deviceId: string; isLoggedIn: boolean };
@@ -112,6 +113,7 @@ export async function roomHistory(key: string, write?: MatrixEvent[] | null): Pr
 export async function clearHistory(session: string) {
   if (!session || typeof indexedDB === 'undefined') return;
   cleared.add(session);
+  await clearOriginals(session);
   try {
     const db = await openHistory();
     const prefix = '[' + JSON.stringify(session) + ',';

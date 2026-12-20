@@ -1,5 +1,6 @@
 'use client';
 
+import { downloadOriginal, fetchOriginal } from '@/lib/chat-media-client';
 import { useEffect, useState, type MouseEvent } from 'react';
 import { ArrowLeft, Download, Folder, Link2, Share2 } from 'lucide-react';
 import { mxcToDownloadUrl } from '@/lib/matrix-media';
@@ -36,7 +37,7 @@ export function VideoAttachmentActions({ filename, mediaUrl, homeserver, mimetyp
     const request = new AbortController();
     void (async () => {
       try {
-        const response = await fetch(address, {
+        const response = await fetchOriginal(address, {
           signal: request.signal,
           headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
         });
@@ -77,12 +78,13 @@ export function VideoAttachmentActions({ filename, mediaUrl, homeserver, mimetyp
 
   async function saveDownload(event: MouseEvent<HTMLAnchorElement>) {
     const picker = (window as Window & { showSaveFilePicker?: SavePicker }).showSaveFilePicker;
-    if (!picker || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    if (!picker) return downloadOriginal(event, localName);
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     event.preventDefault();
     setStatus('');
     try {
       const file = await picker.call(window, { suggestedName: localName });
-      const response = await fetch(address, { headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} });
+      const response = await fetchOriginal(address, { headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} });
       if (!response.ok || !response.body) throw new Error('Video download failed');
       await response.body.pipeTo(await file.createWritable());
       setStatus('视频已下载');
