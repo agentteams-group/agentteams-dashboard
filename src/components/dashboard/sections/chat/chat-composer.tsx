@@ -168,7 +168,7 @@ export function ChatComposer({
 
   // Menu state
   const [menuDismissed, setMenuDismissed] = useState(false);
-  const [menuSelectedIdx, setMenuSelectedIdx] = useState(0);
+  const [selectedIndex, setMenuSelectedIdx] = useState(0);
   // Cursor position tracked via events (inputRef must not be read during render)
   const [cursorPos, setCursorPos] = useState<number | null>(null);
 
@@ -216,13 +216,10 @@ export function ChatComposer({
   const filteredMembers = useMemo(() => {
     if (!mentionTrigger) return [];
     const q = mentionTrigger.query.toLowerCase();
-    return members
-      .filter(
-        (m) =>
-          m.displayName.toLowerCase().includes(q) ||
-          m.userId.toLowerCase().includes(q)
-      )
-      .slice(0, 8);
+    if (!q) return members;
+    return members.filter(
+      (m) => m.displayName.toLowerCase().includes(q) || m.userId.toLowerCase().includes(q)
+    );
   }, [members, mentionTrigger]);
 
   // Filtered commands for / trigger
@@ -251,6 +248,19 @@ export function ChatComposer({
     : menuType === 'emoji'
       ? filteredEmoji.length
       : filteredCommands.length;
+
+  // A roster update can remove the selected member while the menu is open.
+  const menuSelectedIdx = selectedIndex < menuItems ? selectedIndex : 0;
+
+  // Keep keyboard navigation inside the popup without scrolling the room.
+  useEffect(() => {
+    const menu = dropdownRef.current;
+    const row = menu?.children[menuSelectedIdx];
+    if (menuType !== 'mention' || !menu || !(row instanceof HTMLElement)) return;
+    const bottom = row.offsetTop + row.offsetHeight;
+    if (row.offsetTop < menu.scrollTop) menu.scrollTop = row.offsetTop;
+    else if (bottom > menu.scrollTop + menu.clientHeight) menu.scrollTop = bottom - menu.clientHeight;
+  }, [menuType, menuSelectedIdx, mentionTrigger?.query]);
 
   // Close menu on click outside
   useEffect(() => {
@@ -298,12 +308,12 @@ export function ChatComposer({
     if (menuType) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setMenuSelectedIdx((prev) => (prev + 1) % menuItems);
+        setMenuSelectedIdx((menuSelectedIdx + 1) % menuItems);
         return;
       }
       if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setMenuSelectedIdx((prev) => (prev - 1 + menuItems) % menuItems);
+        setMenuSelectedIdx((menuSelectedIdx - 1 + menuItems) % menuItems);
         return;
       }
       if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
@@ -484,7 +494,7 @@ export function ChatComposer({
       {menuType && (
         <div
           ref={dropdownRef}
-          className="absolute bottom-full left-1/2 z-50 mb-1 w-[min(calc(100%-1.5rem),780px)] -translate-x-1/2 overflow-y-auto rounded-lg border border-border bg-popover shadow-lg max-h-48 custom-scrollbar"
+          className="absolute bottom-full left-1/2 z-50 mb-1 w-[min(calc(100%-1.5rem),780px)] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover shadow-lg max-h-48 custom-scrollbar"
         >
           {menuType === 'mention' &&
             filteredMembers.map((member, idx) => {
