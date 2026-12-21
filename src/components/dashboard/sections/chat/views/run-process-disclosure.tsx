@@ -196,7 +196,7 @@ export function RunProcessDisclosure({
   const working = live ? children.filter(row => row.status === '工作中' || row.status === '创建中').length : 0;
   if (working) parts.push(`${working} 个子智能体工作中`);
   else if (children.length) parts.push(`${children.length} 个子智能体`);
-  if (failedCount > 0) parts.push(`${failedCount} 次失败`);
+  if (open && failedCount > 0) parts.push(`${failedCount} 次失败`);
   const detail = parts.join(' · ');
 
   return (
@@ -232,7 +232,7 @@ export function RunProcessDisclosure({
             <span className="min-w-0 truncate">{detail}</span>
             {open ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
               : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}
-            {failedCount > 0 && (
+            {open && failedCount > 0 && (
               <TriangleAlert className="h-3 w-3 shrink-0 text-red-500" aria-hidden="true" />
             )}
           </>

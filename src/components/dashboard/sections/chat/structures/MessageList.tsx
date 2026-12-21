@@ -161,6 +161,7 @@ interface MessageListProps {
   onRevealReply?: (_eventId: string) => boolean;
   focusedMentionId?: string | null;
   messages: DisplayMessage[];
+  groupChat?: boolean;
   /** Locally tracked outbound messages (sending/failed) shown above the composer. */
   localMessages?: LocalOutboundMessage[];
   pendingReply?: ReactNode;
@@ -218,6 +219,7 @@ export interface MessageListHandle extends ScrollPanelHandle {
 export const MessageList = forwardRef<MessageListHandle, MessageListProps>(function MessageList(
   {
     messages,
+    groupChat = false,
     focusedMentionId,
     roomId,
     onRevealReply,
@@ -259,6 +261,11 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
   // disconnected bubbles.
   const displayMessages = useMemo(() => coalesceWorkerTurns(messages), [messages]);
   const grouped = useMemo(() => buildGroupedMessages(displayMessages), [displayMessages]);
+  const historical = useMemo(() => {
+    const boundary = displayMessages.findLastIndex(message =>
+      (groupChat || message.isMe) && message.status !== 'error' && message.status !== 'sending');
+    return new Set(displayMessages.slice(0, Math.max(0, boundary)).map(message => message.id));
+  }, [displayMessages, groupChat]);
   const messagesByEventId = useMemo(() => {
     const index = new Map<string, DisplayMessage>();
     for (const message of displayMessages) {
@@ -285,6 +292,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
       <div key={gm.renderKey ?? gm.message.executionStartId ?? gm.message.id} data-mention-target={focused ? focusedMentionId : undefined}>
         <EventTile
         _message={gm.message}
+        groupChat={groupChat}
+        historicalAnswer={historical.has(gm.message.id)}
         showSender={gm.showSender}
         isContinuation={gm.isContinuation}
         replyQuote={replyToId && <ReplyQuote roomId={roomId} eventId={replyToId} target={replyTarget} memberMap={memberMap} replyingUserId={gm.message.sender}
@@ -307,7 +316,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
         />
       </div>
     );
-  }, [onReply, stopAction, onCopy, onOpenThread, onEdit, onDelete, onResend, onCancel, onSendConfirmation, onOpenRoomFiles, onOpenAgentInfo, memberMap, readReceipts, currentUserId, senderStatusMap, focusedMentionId, messagesByEventId, onRevealReply, roomId]);
+  }, [onReply, stopAction, onCopy, onOpenThread, onEdit, onDelete, onResend, onCancel, onSendConfirmation, onOpenRoomFiles, onOpenAgentInfo, memberMap, readReceipts, currentUserId, senderStatusMap, focusedMentionId, historical, groupChat, messagesByEventId, onRevealReply, roomId]);
 
   // Loading and retry hints sit above the timeline without moving its viewport.
   const header = useMemo(() => {
