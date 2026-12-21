@@ -52,6 +52,7 @@ import { TaskAssignmentCard } from '../task-assignment-card';
 import { useHumanNames, useRuntimeMap } from '../runtime-map-context';
 
 interface MessageBubbleProps {
+  historicalAnswer?: boolean;
   message: DisplayMessage;
   showSender: boolean;
   isContinuation: boolean;
@@ -340,7 +341,7 @@ function MessageCopyAction({
   );
 }
 
-function OwnText({ children }: { children: React.ReactNode }) {
+function CollapsibleText({ children, answer = false }: { children: React.ReactNode; answer?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [long, setLong] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -348,14 +349,16 @@ function OwnText({ children }: { children: React.ReactNode }) {
     const node = ref.current;
     if (!node || typeof ResizeObserver === 'undefined' || !window.matchMedia) return;
     const media = window.matchMedia('(max-width: 639px)');
-    const measure = () => setLong(node.offsetHeight > parseFloat(getComputedStyle(node).lineHeight) * (media.matches ? 5 : 6) + 1);
+    const measure = () => setLong(node.offsetHeight > parseFloat(getComputedStyle(node).lineHeight) * (!answer && media.matches ? 5 : 6) + 1);
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     media.addEventListener('change', measure);
     return () => { observer.disconnect(); media.removeEventListener('change', measure); };
-  }, []);
+  }, [answer]);
   return <>
-    <div className={long && !expanded ? 'max-h-[5lh] overflow-hidden sm:max-h-[6lh] [mask-image:linear-gradient(black_75%,transparent)]' : undefined}
+    <div data-history-answer={answer || undefined} className={long && !expanded
+      ? `overflow-hidden [mask-image:linear-gradient(black_85%,transparent)] ${answer ? 'max-h-[6lh]' : 'max-h-[5lh] sm:max-h-[6lh]'}`
+      : undefined}
       onFocusCapture={() => setExpanded(true)}>
       <div ref={ref} className="flow-root">{children}</div>
     </div>
@@ -368,6 +371,7 @@ export const DirectAssistantContext = createContext<string | undefined>(undefine
 export const ImplicitRecipientContext = createContext<string | undefined>(undefined);
 
 export function MessageBubble({
+  historicalAnswer,
   message,
   showSender,
   isContinuation,
@@ -945,6 +949,8 @@ export function MessageBubble({
                       </div>
                     );
                   }
+                  const assistantAnswer = isDirectAssistant && isTextBubble && !block.isIntermediate
+                    && idx === answerIndex && !block.text.includes('![');
                   const body = (
                     <ProgressiveMarkdownMessage
                         content={block.text}
@@ -965,9 +971,11 @@ export function MessageBubble({
                       />
                   );
                   return (
-                    <div key={idx === answerIndex ? 'answer' : idx} data-chat-bubble data-chat-text={isTextBubble || undefined} className={bubbleClasses}>
-                      {message.isMe && directAssistantId && isTextBubble && !block.text.includes('![')
-                        ? <OwnText>{body}</OwnText> : body}
+                    <div key={idx === answerIndex ? 'answer' : idx} data-chat-bubble data-chat-text={isTextBubble || undefined}
+                      data-assistant-answer={assistantAnswer || undefined} className={bubbleClasses}>
+                      {((message.isMe && directAssistantId && isTextBubble && !block.text.includes('![')) ||
+                        (historicalAnswer && assistantAnswer && !liveTurn && (!message.turnState || completedWithAnswer)))
+                        ? <CollapsibleText answer={!message.isMe}>{body}</CollapsibleText> : body}
                     </div>
                   );
                 }

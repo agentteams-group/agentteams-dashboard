@@ -11,6 +11,8 @@ import { useMatrixStore } from '@/lib/matrix-store';
 import { SaveToHumanFiles } from './save-to-human-files';
 import { AttachmentPreviewContext, AttachmentPreviewDrawer, attachmentPreviewKind } from './attachment-preview';
 import { cn } from '@/lib/utils';
+import { DocumentCover } from './document-cover';
+import { ChatFileIcon } from './chat-file-icon';
 
 interface AttachmentCardProps {
   payload: AttachmentPayload & { size?: number };
@@ -90,11 +92,14 @@ export function AttachmentCard({ payload, homeserver, compact, chat }: Attachmen
   }
 
   if (chat) {
+    const icon = <span className={cn('grid size-11 shrink-0 place-items-center rounded-lg text-xs font-semibold', tone)}>
+      {type === 'PDF' || badge ? type : <FileText className="size-4" aria-hidden="true" />}
+    </span>;
+    const cover = kind === 'document' && file.url.startsWith('mxc://') && mxcToDownloadUrl(file.url, file.homeserver);
     const title = (
       <>
-        <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg text-xs font-semibold', tone)}>
-          {type === 'PDF' || badge ? type : <FileText className="size-4" aria-hidden="true" />}
-        </span>
+        {cover ? <DocumentCover key={cover} url={cover} name={file.filename} size={file.size}>{icon}</DocumentCover>
+          : <ChatFileIcon name={file.filename}>{icon}</ChatFileIcon>}
         <span className="min-w-0 text-left">
           <span className="line-clamp-2 [overflow-wrap:anywhere] text-sm font-semibold" title={file.filename}>{file.filename}</span>
           <span className="mt-0.5 block text-xs text-muted-foreground">{type}{size ? ` · ${size}` : ''}</span>
