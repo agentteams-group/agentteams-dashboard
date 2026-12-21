@@ -96,7 +96,39 @@
 .composerInput {
   flex: 1;
   min-width: 100px;
+  position: relative;
+}
+.composerInput input {
+  display: block;
+  width: 100%;
   outline-offset: 4px;
+}
+.examples {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--muted-foreground);
+}
+.examples span {
+  display: block;
+  height: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: rollExample 9s ease-in-out infinite;
+}
+.composerInput:focus-within .examples,
+.composerInput[data-empty="false"] .examples {
+  visibility: hidden;
+}
+@keyframes rollExample {
+  0%, 46% { transform: translateY(0); }
+  50%, 96% { transform: translateY(-100%); }
+  100% { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .examples span { animation: none; }
 }
 .composerSend {
   padding: 10px;

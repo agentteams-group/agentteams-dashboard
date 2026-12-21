@@ -95,8 +95,14 @@ export function HomeAssistantComposer({ assistant, children }: { assistant: Assi
   return <form className={styles.composer} onSubmit={event => { event.preventDefault(); void send(); }} aria-busy={sending}>
     <div className={styles.composerRow}>
       <span className={styles.label}>AgentTeams 助手</span>
-      <input className={styles.composerInput} value={draft} onChange={event => setDraft(event.target.value)} readOnly={sending}
-        placeholder="想和 AgentTeams 助手聊什么？" aria-label="向 AgentTeams助手输入指令" />
+      <div className={styles.composerInput} data-empty={!draft}>
+        <input value={draft} onChange={event => setDraft(event.target.value)} readOnly={sending}
+          aria-label="向 AgentTeams助手输入指令" aria-describedby="home-assistant-examples" />
+        <div id="home-assistant-examples" className={styles.examples}>
+          <span>我想创建一个短视频制作团队</span>
+          <span>创建一个能整理周报的 Agent</span>
+        </div>
+      </div>
       {children}
       <button type="submit" className={styles.composerSend} disabled={sending || !draft.trim()} aria-label="发送指令"><Send className="size-4" /></button>
     </div>
