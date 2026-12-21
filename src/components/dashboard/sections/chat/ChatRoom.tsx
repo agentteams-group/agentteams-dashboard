@@ -1293,6 +1293,7 @@ export function ChatRoom({
             />
           )}
           <MessageList
+            groupChat={!directAssistantId && (roomMembers.length > 2 || !!team || !!taskRoom)}
             ref={scrollRef}
             roomId={roomId}
             onRevealReply={handleRevealEvent}

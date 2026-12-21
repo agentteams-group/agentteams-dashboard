@@ -53,6 +53,7 @@ import { useHumanNames, useRuntimeMap } from '../runtime-map-context';
 
 interface MessageBubbleProps {
   historicalAnswer?: boolean;
+  groupChat?: boolean;
   message: DisplayMessage;
   showSender: boolean;
   isContinuation: boolean;
@@ -372,6 +373,7 @@ export const ImplicitRecipientContext = createContext<string | undefined>(undefi
 
 export function MessageBubble({
   historicalAnswer,
+  groupChat = false,
   message,
   showSender,
   isContinuation,
@@ -634,6 +636,7 @@ export function MessageBubble({
   return (
     <div
       data-chat-message={message.isMe ? 'user' : 'agent'}
+      data-group-sender={groupChat ? message.isMe ? 'self' : isAgentMessage || isManagerSender(message.sender, senderLabel) ? 'agent' : 'human' : undefined}
       data-assistant-reply={isDirectAssistant ? message.mediaUrl ? 'media' : isContinuation ? 'continuation' : 'turn' : undefined}
       className={`group/message relative flex gap-3 py-0.5 ${!isContinuation ? 'mt-1.5' : ''} ${message.isMe ? 'flex-row-reverse' : ''}`}
       onClick={() => {
@@ -949,8 +952,9 @@ export function MessageBubble({
                       </div>
                     );
                   }
-                  const assistantAnswer = isDirectAssistant && isTextBubble && !block.isIntermediate
+                  const answerText = isTextBubble && !block.isIntermediate
                     && idx === answerIndex && !block.text.includes('![');
+                  const assistantAnswer = (isDirectAssistant || (groupChat && !message.isMe)) && answerText;
                   const body = (
                     <ProgressiveMarkdownMessage
                         content={block.text}
@@ -974,8 +978,8 @@ export function MessageBubble({
                     <div key={idx === answerIndex ? 'answer' : idx} data-chat-bubble data-chat-text={isTextBubble || undefined}
                       data-assistant-answer={assistantAnswer || undefined} className={bubbleClasses}>
                       {((message.isMe && directAssistantId && isTextBubble && !block.text.includes('![')) ||
-                        (historicalAnswer && assistantAnswer && !liveTurn && (!message.turnState || completedWithAnswer)))
-                        ? <CollapsibleText answer={!message.isMe}>{body}</CollapsibleText> : body}
+                        (historicalAnswer && (assistantAnswer || (groupChat && answerText)) && !liveTurn && (!message.turnState || completedWithAnswer)))
+                        ? <CollapsibleText answer={groupChat || !message.isMe}>{body}</CollapsibleText> : body}
                     </div>
                   );
                 }

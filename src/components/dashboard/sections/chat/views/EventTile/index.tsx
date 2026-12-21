@@ -9,6 +9,7 @@ import type { AnswerSendResult, ConfirmationAnswerField } from '../../confirmati
 interface EventTileProps {
   _message: DisplayMessage;
   historicalAnswer?: boolean;
+  groupChat?: boolean;
   showSender: boolean;
   isContinuation: boolean;
   replyQuote?: React.ReactNode;
@@ -34,6 +35,7 @@ interface EventTileProps {
 export function EventTile({
   _message,
   historicalAnswer,
+  groupChat,
   showSender,
   isContinuation,
   replyQuote,
@@ -57,6 +59,7 @@ export function EventTile({
     <MessageBubble
       message={_message}
       historicalAnswer={historicalAnswer}
+      groupChat={groupChat}
       showSender={showSender}
       isContinuation={isContinuation}
       replyQuote={replyQuote}

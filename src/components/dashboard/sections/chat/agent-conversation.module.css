@@ -168,12 +168,12 @@
   scrollbar-width: thin;
 }
 
-.conversation :global([data-assistant-chat] [data-chat-message='user'] [data-chat-text]) {
+.conversation :global(:is([data-assistant-chat] [data-chat-message='user'], [data-group-sender='self']) [data-chat-text]) {
   background: #edf8f1;
   color: #202624;
   padding: .55rem .9rem;
 }
-:global(.dark) .conversation :global([data-assistant-chat] [data-chat-message='user'] [data-chat-text]) {
+:global(.dark) .conversation :global(:is([data-assistant-chat] [data-chat-message='user'], [data-group-sender='self']) [data-chat-text]) {
   background: #163829;
   color: #e9f7ef;
 }
@@ -187,6 +187,12 @@
   background: #f6f7f8;
   border-radius: .9375rem;
   padding: .625rem 1rem;
+}
+.conversation :global([data-chat-message][data-group-sender='human'] [data-assistant-answer]) {
+  background: #f1f2f4;
+}
+:global(.dark) .conversation :global([data-chat-message][data-group-sender='human'] [data-assistant-answer]) {
+  background: #1b1d22;
 }
 .conversation :global([data-process-group]:has([data-state='open']) + [data-assistant-answer]) {
   margin-block-start: .375rem;

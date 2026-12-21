@@ -874,6 +874,21 @@ Type /approve to approve, or send any message to deny.`,
     expect(screen.getByText('最终答案')).toBeInTheDocument();
   });
 
+  it.each(['self', 'human', 'agent'])('folds only historical group text for %s', sender => {
+    const message = { id: '$group', sender: '@alice:test', senderShort: 'alice',
+      type: 'm.text' as const, isMe: sender === 'self', timestamp: 0, content: '讨论结果',
+      workerName: sender === 'agent' ? 'writer' : undefined };
+    const row = (history: boolean) => <MessageBubble message={message} groupChat showSender
+      isContinuation={false} historicalAnswer={history} />;
+    const { unmount } = renderWithProvider(row(true));
+    const text = screen.getByText('讨论结果');
+    expect(text.closest('[data-group-sender]')).toHaveAttribute('data-group-sender', sender);
+    expect(text.closest('[data-history-answer]')).not.toBeNull();
+    unmount();
+    renderWithProvider(row(false));
+    expect(screen.getByText('讨论结果').closest('[data-history-answer]')).toBeNull();
+  });
+
   it.each([true, false])('keeps thinking and tools outside the history limit (historical=%s)', historicalAnswer => {
     const message = { id: '$history', sender: '@manager:test', senderShort: 'manager',
       type: 'm.text' as const, isMe: false, timestamp: 0, turnState: 'finalized' as const, hasAnswerPreview: true, content: '最终答案',

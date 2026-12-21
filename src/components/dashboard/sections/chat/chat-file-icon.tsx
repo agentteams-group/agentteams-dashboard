@@ -13,6 +13,6 @@ export function ChatFileIcon({ name, children }: { name: string; children: React
     : 'bg-slate-500/10 text-slate-600 dark:text-slate-300';
   return <span aria-hidden="true" className={'flex size-11 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg '+tone}>
     <Icon className="size-5" />
-    <span className="text-[10px] font-semibold leading-none">{markdown ? 'MD' : ext}</span>
+    <span className="text-xs font-semibold leading-none">{markdown ? 'MD' : ext}</span>
   </span>;
 }
