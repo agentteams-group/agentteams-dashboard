@@ -3,7 +3,7 @@
 import { fetchOriginal } from '@/lib/chat-media-client';
 import { createContext, useContext, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { FolderPlus, Check, Loader2, Users } from 'lucide-react';
+import { FolderPlus, Check, ChevronRight, Loader2, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { useMatrixStore } from '@/lib/matrix-store';
@@ -32,6 +32,7 @@ function attachmentName(filename: string) {
 }
 
 const ICON_ACTION = 'size-8 justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring';
+const VIDEO_DESTINATION = 'min-h-8 w-full rounded-md px-2 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring';
 const ICON_ERROR = 'absolute right-0 top-full z-10 mt-1 w-48 rounded-md border bg-popover p-2 shadow';
 
 type SaveFileProps = { filename: string; mediaUrl: string; homeserver: string; iconsOnly?: boolean; stacked?: boolean; destination?: string };
@@ -81,12 +82,12 @@ export function SaveToHumanFiles({ filename, mediaUrl, homeserver, iconsOnly, st
     }
   };
 
-  const label = saving ? '正在保存…' : savedPath ? '已保存到我的文件' : '保存到我的文件';
+  const label = saving ? '正在保存…' : savedPath ? '已保存到我的文件' : stacked ? '个人文件' : '保存到我的文件';
   return <div className={cn('relative text-xs', iconsOnly && 'transition-opacity motion-reduce:transition-none [@media(hover:hover)]:opacity-0 group-hover/attachment:opacity-100 group-focus-within/attachment:opacity-100')}>
-    <div className={cn('flex', stacked ? 'flex-col items-start gap-2 px-2 py-1' : 'items-center', iconsOnly ? 'gap-0.5' : 'flex-wrap gap-x-3 gap-y-1')}>
+    <div className={cn('flex', stacked ? 'flex-col gap-0.5 border-t pt-1' : 'items-center', iconsOnly ? 'gap-0.5' : 'flex-wrap gap-x-3 gap-y-1')}>
     <button type="button" onClick={event => { event.stopPropagation(); void save(); }} disabled={saving || !!savedPath || !sessionUser || !userId}
       aria-label={label} title={savedPath || '添加到个人文件区'}
-      className={cn('inline-flex items-center gap-1.5 disabled:cursor-default', iconsOnly ? ICON_ACTION : 'text-primary hover:underline disabled:no-underline')}>
+      className={cn('inline-flex items-center gap-1.5 disabled:cursor-default', iconsOnly ? ICON_ACTION : stacked ? VIDEO_DESTINATION : 'text-primary hover:underline disabled:no-underline')}>
       {saving ? <Loader2 className="size-4 animate-spin" /> : savedPath ? <Check className="size-4 text-emerald-600" /> : <FolderPlus className="size-4" />}
       {!iconsOnly && label}
     </button>
@@ -102,6 +103,8 @@ function SaveToTeamFiles({ filename, mediaUrl, homeserver, iconsOnly, chooseTeam
   const { userId, accessToken } = useMatrixStore();
   const upload = useUploadCollaborationFile();
   const [open, setOpen] = useState(false);
+  const [confirmTeam, setConfirmTeam] = useState('');
+  const selected = teams.find(team => team.name === confirmTeam);
   const [saving, setSaving] = useState(false);
   const [savedTeam, setSavedTeam] = useState('');
   const [error, setError] = useState('');
@@ -110,6 +113,7 @@ function SaveToTeamFiles({ filename, mediaUrl, homeserver, iconsOnly, chooseTeam
 
   async function save(team: TeamResponse) {
     if (saving || savedTeam) return;
+    setConfirmTeam('');
     setOpen(false);
     if (!window.confirm(`将“${attachmentName(filename)}”保存到“${team.teamName || team.name}”？保存后团队成员可查看此文件。`)) return;
     setSaving(true);
@@ -126,20 +130,25 @@ function SaveToTeamFiles({ filename, mediaUrl, homeserver, iconsOnly, chooseTeam
     }
   }
 
-  const label = saving ? '正在保存到团队…' : savedTeam ? `已保存到 ${savedTeam}` : '保存到团队文件区';
+  const label = saving ? '正在保存到团队…' : savedTeam ? `已保存到 ${savedTeam}` : chooseTeam ? '团队文件区' : '保存到团队文件区';
   const button = <button type="button" disabled={saving || !!savedTeam} aria-label={label} title={savedTeam ? label : '添加到团队文件区'}
     onClick={event => { event.stopPropagation(); if (target) void save(target); }}
-    className={cn('inline-flex items-center gap-1.5 disabled:cursor-default', iconsOnly ? ICON_ACTION : 'text-primary hover:underline disabled:no-underline')}>
+    className={cn('inline-flex items-center gap-1.5 disabled:cursor-default', iconsOnly ? ICON_ACTION : chooseTeam ? VIDEO_DESTINATION : 'text-primary hover:underline disabled:no-underline')}>
     {saving ? <Loader2 className="size-4 animate-spin" /> : savedTeam ? <Check className="size-4 text-emerald-600" /> : <Users className="size-4" />}
     {!iconsOnly && label}
+    {chooseTeam && !savedTeam && <ChevronRight className="ml-auto size-4" />}
   </button>;
   return <div className="relative">
-    {target ? button : <Popover open={open} onOpenChange={setOpen}>
+    {target ? button : <Popover open={open} onOpenChange={value => { setOpen(value); setConfirmTeam(''); }}>
       <PopoverTrigger asChild>{button}</PopoverTrigger>
-      <PopoverContent align="end" aria-label="选择保存团队" className="w-56 space-y-1 p-2">
-        {teams.map(team => <button key={team.name} type="button"
+      <PopoverContent align="end" aria-label="选择保存团队" className="max-h-64 w-48 space-y-1 overflow-y-auto p-2">
+        {selected ? <>
+          <p className="px-2 py-1 text-xs text-muted-foreground">保存后团队成员可见</p>
+          <button type="button" className={VIDEO_DESTINATION} onClick={() => void save(selected)}>保存到 {selected.teamName || selected.name}</button>
+          <button type="button" className={VIDEO_DESTINATION} onClick={() => setConfirmTeam('')}>取消</button>
+        </> : teams.map(team => <button key={team.name} type="button"
           className="block w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
-          onClick={event => { event.stopPropagation(); void save(team); }}>
+          onClick={event => { event.stopPropagation(); if (chooseTeam) setConfirmTeam(team.name); else void save(team); }}>
           {team.teamName || team.name}
         </button>)}
       </PopoverContent>

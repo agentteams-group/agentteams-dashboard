@@ -423,9 +423,9 @@ describe('MarkdownMessage', () => {
     const menu = within(actions.closest('details')!);
     expect(menu.getByRole('link', { name: '下载' })).toBeInTheDocument();
     expect(menu.queryByText('rain.mp4')).not.toBeInTheDocument();
-    expect(menu.queryByRole('button', { name: '保存到我的文件' })).not.toBeInTheDocument();
+    expect(menu.queryByRole('button', { name: '个人文件' })).not.toBeInTheDocument();
     fireEvent.click(menu.getByRole('button', { name: '保存' }));
-    expect(menu.getByRole('button', { name: '保存到我的文件' })).toBeInTheDocument();
+    expect(menu.getByRole('button', { name: '个人文件' })).toBeInTheDocument();
     fireEvent.click(menu.getByRole('button', { name: '保存到' }));
     fireEvent.click(menu.getByRole('button', { name: '分享' }));
     expect(menu.getByRole('button', { name: '复制链接' })).toBeInTheDocument();
