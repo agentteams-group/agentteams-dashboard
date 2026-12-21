@@ -103,6 +103,7 @@ export const useReceiptStore = create<ReceiptStore>()((set) => ({
  */
 export interface RoomMeta {
   lastMessageTs?: number;
+  lastSentTs?: number;
   /** Latest timeline body preview for the sidebar (plain text, truncated). */
   lastMessagePreview?: string;
   unreadCount?: number;
@@ -169,6 +170,7 @@ export const useRoomMetaStore = create<RoomMetaStore>()((set) => ({
         if ((partial.unreadCount ?? 0) > 0) next.unreadCount = prev.unreadCount;
         if ((partial.unreadHighlightCount ?? 0) > 0) next.unreadHighlightCount = prev.unreadHighlightCount;
       }
+      if (prev.lastSentTs !== undefined) next.lastSentTs = Math.max(prev.lastSentTs, next.lastSentTs ?? 0);
       if (prev.mentionReadTs !== undefined) next.mentionReadTs = Math.max(prev.mentionReadTs, next.mentionReadTs ?? 0);
       if (prev.lastMentionTs !== undefined) next.lastMentionTs = Math.max(prev.lastMentionTs, next.lastMentionTs ?? 0);
       if (next.lastMentionTs !== undefined && next.mentionReadTs !== undefined && next.lastMentionTs <= next.mentionReadTs) {
@@ -179,6 +181,7 @@ export const useRoomMetaStore = create<RoomMetaStore>()((set) => ({
         prev.lastMentionTs === next.lastMentionTs &&
         prev.mentionReadTs === next.mentionReadTs &&
         prev.clearedAt === next.clearedAt &&
+        prev.lastSentTs === next.lastSentTs &&
         prev.lastMessageTs === next.lastMessageTs &&
         prev.lastMessagePreview === next.lastMessagePreview &&
         prev.unreadCount === next.unreadCount &&

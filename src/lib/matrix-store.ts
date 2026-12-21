@@ -4,7 +4,17 @@ import { persist } from 'zustand/middleware';
 import { matrixApi } from './matrix-api';
 import { formatErrorMessage } from './api-error';
 
+function recordLogin(server:string, user:string) {
+  try {
+    const key = JSON.stringify(['home-login',server,user]);
+    const previous = Number(localStorage.getItem(key));
+    localStorage.setItem(key,String(Date.now()));
+    return previous || undefined;
+  } catch { return undefined; }
+}
+
 interface MatrixState {
+  previousLogin?: number;
   historySession: string;
   // Connection
   homeserver: string;
@@ -61,6 +71,7 @@ export const useMatrixStore = create<MatrixState>()(
             historySession: newHistorySession(),
             homeserver,
             accessToken: result.access_token,
+            previousLogin: recordLogin(homeserver,result.user_id),
             userId: result.user_id,
             deviceId: result.device_id,
             isLoggedIn: true,
@@ -87,6 +98,7 @@ export const useMatrixStore = create<MatrixState>()(
           historySession: newHistorySession(),
           homeserver: data.homeserver,
           accessToken: data.accessToken,
+          previousLogin: recordLogin(data.homeserver,data.userId),
           userId: data.userId,
           deviceId: data.deviceId,
           isLoggedIn: true,
@@ -119,6 +131,7 @@ export const useMatrixStore = create<MatrixState>()(
     {
       name: PERSISTED_KEY,
       partialize: (state) => ({
+        previousLogin: state.previousLogin,
         historySession: state.historySession,
         homeserver: state.homeserver,
         accessToken: state.accessToken,

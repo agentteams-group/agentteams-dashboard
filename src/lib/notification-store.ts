@@ -6,6 +6,8 @@ export interface Notification {
   /** A reminder is scoped to its Matrix recipient and de-duplicated by event. */
   kind?: 'assistant';
   sourceEventId?: string;
+  sourceTimestamp?: number;
+  senderId?: string;
   recipientId?: string;
   id: string;
   type: 'success' | 'error' | 'warning' | 'info';
@@ -58,7 +60,7 @@ export const useNotificationStore = create<NotificationState>()(
         const newNotification: Notification = {
           ...notification,
           id: uuidv4(),
-          timestamp: Date.now(),
+          timestamp: notification.sourceTimestamp ?? Date.now(),
           read: false,
           origin: notification.origin || 'user',
         };

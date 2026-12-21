@@ -168,18 +168,45 @@
   scrollbar-width: thin;
 }
 
-.conversation :global([data-assistant-chat] [data-chat-message='user'] [data-chat-text]) {
+.conversation :global(:is([data-assistant-chat] [data-chat-message='user'], [data-group-sender='self']) [data-chat-text]) {
   background: #edf8f1;
   color: #202624;
   padding: .55rem .9rem;
 }
-:global(.dark) .conversation :global([data-assistant-chat] [data-chat-message='user'] [data-chat-text]) {
+:global(.dark) .conversation :global(:is([data-assistant-chat] [data-chat-message='user'], [data-group-sender='self']) [data-chat-text]) {
   background: #163829;
   color: #e9f7ef;
 }
 .conversation :global([data-assistant-chat] [data-chat-message='agent'] [data-chat-text]) {
   max-width: 46rem;
   overflow-wrap: anywhere;
+}
+.conversation :global(:is([data-chat-message='agent'] [data-assistant-answer], [data-assistant-reply='media'] .matrix-message-content > [data-chat-text])) {
+  width: fit-content;
+  max-width: min(100%, 46rem);
+  background: #f6f7f8;
+  border-radius: .9375rem;
+  padding: .625rem 1rem;
+}
+.conversation :global([data-chat-message][data-group-sender='human'] [data-assistant-answer]) {
+  background: #f1f2f4;
+}
+:global(.dark) .conversation :global([data-chat-message][data-group-sender='human'] [data-assistant-answer]) {
+  background: #1b1d22;
+}
+.conversation :global([data-process-group]:has([data-state='open']) + [data-assistant-answer]) {
+  margin-block-start: .375rem;
+}
+.conversation :global([data-assistant-chat] [data-testid='run-process'][data-state='closed'] > button:first-child) {
+  padding-block: .625rem .125rem;
+}
+:global(.dark) .conversation :global(:is([data-chat-message='agent'] [data-assistant-answer], [data-assistant-reply='media'] .matrix-message-content > [data-chat-text])) {
+  background: #242628;
+}
+@media (max-width: 639px) {
+  .conversation :global(:is([data-chat-message='agent'] [data-assistant-answer], [data-assistant-reply='media'] .matrix-message-content > [data-chat-text])) {
+    padding: .5625rem .75rem;
+  }
 }
 .conversation :global([data-assistant-chat] [data-chat-text] .matrix-message-content > * + *) {
   margin-block-start: .65em;

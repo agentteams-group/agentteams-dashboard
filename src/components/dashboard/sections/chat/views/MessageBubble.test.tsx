@@ -874,6 +874,42 @@ Type /approve to approve, or send any message to deny.`,
     expect(screen.getByText('最终答案')).toBeInTheDocument();
   });
 
+  it.each(['self', 'human', 'agent'])('folds only historical group text for %s', sender => {
+    const message = { id: '$group', sender: '@alice:test', senderShort: 'alice',
+      type: 'm.text' as const, isMe: sender === 'self', timestamp: 0, content: '讨论结果',
+      workerName: sender === 'agent' ? 'writer' : undefined };
+    const row = (history: boolean) => <MessageBubble message={message} groupChat showSender
+      isContinuation={false} historicalAnswer={history} />;
+    const { unmount } = renderWithProvider(row(true));
+    const text = screen.getByText('讨论结果');
+    expect(text.closest('[data-group-sender]')).toHaveAttribute('data-group-sender', sender);
+    expect(text.closest('[data-history-answer]')).not.toBeNull();
+    unmount();
+    renderWithProvider(row(false));
+    expect(screen.getByText('讨论结果').closest('[data-history-answer]')).toBeNull();
+  });
+
+  it.each([true, false])('keeps thinking and tools outside the history limit (historical=%s)', historicalAnswer => {
+    const message = { id: '$history', sender: '@manager:test', senderShort: 'manager',
+      type: 'm.text' as const, isMe: false, timestamp: 0, turnState: 'finalized' as const, hasAnswerPreview: true, content: '最终答案',
+      rawContent: { 'org.agentteams.run': { blocks: [
+        { type: 'thinking', content: '正在分析请求', isStreaming: false },
+        { type: 'tool_call', payload: { tool_name: 'read_file', status: 'success' } },
+        { type: 'text', text: '最终答案' },
+      ] } } };
+    renderWithProvider(<DirectAssistantContext.Provider value={message.sender}>
+      <MessageBubble message={message} showSender isContinuation={false} historicalAnswer={historicalAnswer} />
+    </DirectAssistantContext.Provider>);
+    expect(Boolean(screen.getByText('最终答案').closest('[data-history-answer]'))).toBe(historicalAnswer);
+    expect(screen.getByTestId('run-process').closest('[data-history-answer]')).toBeNull();
+    expect(screen.getByText('最终答案').closest('[data-assistant-answer]')).not.toBeNull();
+    expect(screen.getByTestId('run-process').closest('[data-assistant-answer]')).toBeNull();
+    expandProcess();
+    fireEvent.click(screen.getByRole('button', { name: '思考过程' }));
+    expect(screen.getByText('正在分析请求')).toBeVisible();
+    expect(screen.getByRole('button', { name: /读取文件/ })).toBeVisible();
+  });
+
   it('folds a finished run into one collapsed disclosure with a step summary', () => {
     renderWithProvider(
       <MessageBubble
@@ -915,7 +951,7 @@ Type /approve to approve, or send any message to deny.`,
     expect(screen.getByRole('button', { name: /读取文件/ })).toBeInTheDocument();
   });
 
-  it('surfaces failed steps in the collapsed process summary', () => {
+  it('shows step failures only while the process is expanded', () => {
     renderWithProvider(
       <MessageBubble
         message={{
@@ -946,7 +982,19 @@ Type /approve to approve, or send any message to deny.`,
     const process = screen.getByTestId('run-process');
     expect(process).toHaveAttribute('data-state', 'closed');
     expect(process).toHaveTextContent('1 次工具');
-    expect(process).toHaveTextContent('1 次失败');
+    const toggle = screen.getByRole('button', { name: /^执行过程/ });
+    const expectQuiet = () => {
+      expect(process).not.toHaveTextContent('次失败');
+      expect(toggle).not.toHaveAccessibleName(/次失败/);
+      expect(toggle.querySelector('.lucide-triangle-alert')).toBeNull();
+    };
+    expectQuiet();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveTextContent('1 次失败');
+    expect(toggle).toHaveAccessibleName(/1 次失败/);
+    expect(toggle.querySelector('.lucide-triangle-alert')).not.toBeNull();
+    fireEvent.click(toggle);
+    expectQuiet();
     expect(screen.getByText('执行失败，换个方式')).toBeInTheDocument();
   });
 

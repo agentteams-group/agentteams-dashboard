@@ -68,11 +68,6 @@ function renderHome(props: Partial<Parameters<typeof WorkspaceHome>[0]> = {}) {
   );
 }
 
-function metricValue(label: string): string {
-  const button = screen.getByText(label).closest('button');
-  return button?.querySelector('strong')?.textContent ?? '';
-}
-
 function sectionByTitle(title: string): HTMLElement {
   const heading = screen.getByRole('heading', { name: title });
   const section = heading.closest('section');
@@ -82,8 +77,9 @@ function sectionByTitle(title: string): HTMLElement {
 
 beforeEach(() => {
   env.userLevel = 3;
-  useMatrixStore.setState({ homeserver: 'https://matrix.test', isLoggedIn: true, userId: '@human:test', accessToken: 'test-token', syncGeneration: 0 });
+  useMatrixStore.setState({ homeserver: 'https://matrix.test', isLoggedIn: true, userId: '@human:test', accessToken: 'test-token', syncGeneration: 0,previousLogin:undefined });
   vi.spyOn(matrixApi, 'getJoinedRooms').mockResolvedValue({ joined_rooms: ['!assistant:test'] });
+  vi.spyOn(matrixApi, 'sync').mockResolvedValue({next_batch:'home',rooms:{join:{}}});
   vi.spyOn(matrixApi, 'getRoomState').mockResolvedValue([]);
   vi.spyOn(matrixApi, 'sendMessage').mockResolvedValue({ event_id: '$sent' });
   env.models.isSuccess = true;
@@ -110,7 +106,7 @@ describe('WorkspaceHome — unread assistant reminders', () => {
       ...['1', '2', '3', '4'].map(id => reminder(id)),
     ] });
     renderHome({ degraded: true });
-    const section = screen.getByRole('region', { name: '助手提醒' });
+    const section = screen.getByRole('region', { name: '助手主动消息' });
     expect(within(section).getByText('4 条未读')).toBeVisible();
     expect(within(section).queryByText(/助手提醒 (other|read|system|4)/)).toBeNull();
     fireEvent.click(within(section).getByRole('button', { name: '查看助手提醒 1' }));
@@ -119,13 +115,29 @@ describe('WorkspaceHome — unread assistant reminders', () => {
     expect(within(section).getByText('助手提醒 4')).toBeVisible();
   });
 
+  it('shows read messages only after expanding and scopes totals to the previous login', () => {
+    useMatrixStore.setState({previousLogin:90});
+    useNotificationStore.setState({notifications:[
+      reminder('older',{sourceTimestamp:40, timestamp:40}),
+      reminder('new',{sourceTimestamp:120,timestamp:120,read:true}),
+    ]});
+    renderHome();
+    const section=within(sectionByTitle('助手主动消息'));
+    expect(section.getByText(/上次登录后收到 1 条/)).toBeVisible();
+    expect(section.queryByText('助手提醒 new')).toBeNull();
+    fireEvent.click(section.getByRole('button',{name:'全部'}));
+    expect(section.getByText('助手提醒 new')).toBeVisible();
+    fireEvent.click(section.getByRole('button',{name:'收起'}));
+    expect(section.queryByText('助手提醒 new')).toBeNull();
+  });
+
   it('pages compact reminder previews and opens the original event on the last page', () => {
     useNotificationStore.setState({ notifications: [
       reminder('1', { message: '## 本周动态' }), reminder('2'), reminder('3'),
       reminder('4', { message: '**最新进度**：查看 `PR #186`' }),
     ] });
     renderHome();
-    const cards = within(sectionByTitle('助手提醒'));
+    const cards = within(sectionByTitle('助手主动消息'));
     expect(cards.getByText('本周动态')).toBeVisible();
     expect(cards.getByRole('button', { name: '上一页提醒' })).toBeDisabled();
     fireEvent.click(cards.getByRole('button', { name: '下一页提醒' }));
@@ -141,86 +153,55 @@ describe('WorkspaceHome — unread assistant reminders', () => {
   it('hides the section when the current recipient has no unread reminders', () => {
     useNotificationStore.setState({ notifications: [reminder('read', { read: true })] });
     renderHome();
-    expect(screen.queryByRole('region', { name: '助手提醒' })).toBeNull();
+    expect(screen.queryByRole('region', { name: '助手主动消息' })).toBeNull();
   });
 });
 
-describe('WorkspaceHome — classic layout', () => {
-  it('stacks recommendations above the board beside the assets column', () => {
-    renderHome({ tasks: [task({ runId: 'r1' })] });
+describe('WorkspaceHome — desktop overview', () => {
+  it('uses spare space for joined team rooms and opens the intended room', async () => {
+    vi.mocked(matrixApi.getJoinedRooms).mockResolvedValue({joined_rooms:['!alpha:test']});
+    renderHome({teams:[
+      {...TEAM,teamRoomID:'!alpha:test'},
+      {...TEAM,name:'beta',teamName:'未加入',teamRoomID:'!beta:test'},
+    ],tasks:[task({runId:'r1'})]});
+    const panel = within((await screen.findByRole('heading',{name:'我的团队'})).closest('section')!);
+    expect(panel.queryByText('未加入')).toBeNull();
+    fireEvent.click(panel.getByText('1 个任务进行中'));
+    expect(useHitlInboxStore.getState().pendingChatRoomId).toBe('!alpha:test');
+  });
 
-    const hero = screen.getByLabelText('你的协作工作区');
-    const metrics = screen.getByLabelText('工作区摘要');
-    const recommend = screen.getByRole('region', { name: '今日推荐' });
-    const board = sectionByTitle('正在推进');
+  it('prioritizes pending approvals over team shortcuts', async () => {
+    useHitlInboxStore.getState().upsertConfirmation(confirmation('c1'));
+    renderHome({teams:[{...TEAM,teamRoomID:'!assistant:test'}]});
+    await screen.findByLabelText('向 AgentTeams助手输入指令');
+    expect(screen.getByText('需要你关注')).toBeVisible();
+    expect(screen.queryByText('我的团队')).toBeNull();
+  });
+
+  it('keeps the greeting and asset strip before activity, without empty side panels', () => {
+    renderHome({ tasks:[task({runId:'r1'})] });
     const assets = sectionByTitle('工作区资产');
-    expect(hero.compareDocumentPosition(metrics) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(metrics.compareDocumentPosition(recommend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(recommend.parentElement).toBe(board.parentElement);
-    expect(recommend.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(assets.parentElement).toBe(board.parentElement?.parentElement);
-    expect(board.compareDocumentPosition(assets) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(hero).getByRole('heading', { level: 1 }).textContent).toBe('一站式AI工作台构建-协作-治理');
+    const board = sectionByTitle('任务动态');
+    expect(screen.getByRole('heading',{ level:1 })).toHaveTextContent('human');
+    expect(assets.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(board).toHaveTextContent('1 个团队 · 5 个 Agent · 1 个任务');
+    expect(screen.queryByText('需要你关注')).toBeNull();
   });
 
-  it('prints the localized date line once mounted', async () => {
-    renderHome();
-    await waitFor(() => expect(screen.getByText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2} · 星期\S+/)).toBeInTheDocument());
+  it('does not show a false zero or a restricted file link',()=>{
+    env.models.isSuccess=false;
+    env.userLevel=1;
+    renderHome({loading:true});
+    expect(sectionByTitle('工作区资产')).toHaveTextContent('模型 —');
+    expect(screen.queryByText('文件')).toBeNull();
+    expect(sectionByTitle('任务动态')).toHaveTextContent('— 个任务');
   });
 
-  it('counts teams, agents, tasks and assets in the metrics bar', () => {
-    renderHome({ tasks: [task({ runId: 'r1' })] });
-
-    expect(metricValue('协作团队')).toBe('01');
-    expect(metricValue('Agent')).toBe('05');
-    expect(metricValue('任务')).toBe('01');
-    expect(metricValue('模型、技能和工具')).toBe('10');
-  });
-
-  it('hides task and asset counts while data is unresolved', () => {
-    env.models.isSuccess = false;
-    try {
-      renderHome({ loading: true, tasks: [task({ runId: 'r1' })] });
-      expect(metricValue('任务')).toBe('—');
-      expect(metricValue('模型、技能和工具')).toBe('—');
-      expect(metricValue('协作团队')).toBe('01');
-    } finally {
-      env.models.isSuccess = true;
-    }
-  });
-
-  it('shows the featured task with subtask progress and deep-links to the board', () => {
-    renderHome({
-      tasks: [
-        task({ runId: 'r1', title: 'Agent 协作流程 v2.0 校验', projectId: 'p-1' }),
-        task({ runId: 'r1-a', parentTaskId: 'r1', projectId: 'p-1', status: 'completed' }),
-        task({ runId: 'r1-b', parentTaskId: 'r1', projectId: 'p-1', status: 'in_progress' }),
-      ],
-    });
-
-    const featured = within(screen.getByLabelText('你的协作工作区')).getByText('Agent 协作流程 v2.0 校验').closest('div') as HTMLElement;
-    expect(featured.textContent).toContain('子任务 1 / 2');
-    fireEvent.click(within(featured).getByRole('button', { name: /查看任务/ }));
-    expect(window.location.hash).toBe('#workbench/tasks?project=p-1');
-  });
-
-  it('lists active tasks with status colors and opens one from the board link', () => {
-    renderHome({
-      tasks: [
-        task({ runId: 'r1', title: '任务甲', status: 'in_progress', projectId: 'p-1' }),
-        task({ runId: 'r2', title: '任务乙', status: 'submitted' }),
-        task({ runId: 'r3', title: '任务丙', status: 'failed' }),
-      ],
-    });
-
-    const board = sectionByTitle('正在推进');
-    expect(within(board).getByText('任务甲')).toBeInTheDocument();
-    expect(within(board).getByText('任务乙')).toBeInTheDocument();
-    expect(within(board).queryByText('任务丙')).toBeNull();
-    const row = within(board).getByText('任务甲').closest('div')?.parentElement as HTMLElement;
-    expect(row.querySelector('span[style]')).toHaveStyle({ backgroundColor: '#CB9300' });
-    fireEvent.click(within(row).getByRole('button', { name: /查看/ }));
-    expect(window.location.hash).toBe('#workbench/tasks?project=p-1');
+  it('opens the precise task including its team, with progress for scoped children',()=>{
+    renderHome({tasks:[task({runId:'main',title:'任务甲'}),task({runId:'a',parentTaskId:'main',status:'completed'}),task({runId:'b',parentTaskId:'main'})]});
+    expect(screen.getByText('1/2')).toBeVisible();
+    fireEvent.click(screen.getByText('任务甲'));
+    expect(window.location.hash).toBe('#workbench/tasks?task=main&team=alpha');
   });
 
   it('keeps the loading, degraded and empty states for the active task list', () => {
@@ -229,26 +210,34 @@ describe('WorkspaceHome — classic layout', () => {
     unmount();
 
     renderHome({ degraded: true });
-    expect(within(sectionByTitle('正在推进')).getByText('任务暂时无法加载，请稍后重试。')).toBeInTheDocument();
+    expect(within(sectionByTitle('任务动态')).getByText('任务暂时无法加载，请稍后重试。')).toBeInTheDocument();
 
     renderHome({ tasks: [] });
-    expect(screen.getByText('暂无正在推进的任务')).toBeInTheDocument();
+    expect(screen.getByText('暂无任务动态')).toBeInTheDocument();
   });
 
   it('renders the asset rows and opens their sections', () => {
     renderHome();
 
     const assets = sectionByTitle('工作区资产');
-    expect(within(assets).getByText('模型管理')).toBeInTheDocument();
-    expect(within(assets).getByText('3 项资产')).toBeInTheDocument();
-    expect(within(assets).getByText('5 项资产')).toBeInTheDocument();
-    expect(within(assets).getByText('2 项资产')).toBeInTheDocument();
-    fireEvent.click(within(assets).getAllByRole('button', { name: '打开' })[0]);
+    expect(assets).toHaveTextContent('模型 3');
+    expect(assets).toHaveTextContent('技能 5');
+    expect(assets).toHaveTextContent('MCP 工具 2');
+    fireEvent.click(within(assets).getByRole('button',{name:/模型/}));
     expect(useSectionStore.getState().activeSection).toBe('models');
   });
 });
 
 describe('WorkspaceHome — command composer', () => {
+  it('keeps creation examples out of the draft and message payload', async () => {
+    renderHome({ managers: [MANAGER] });
+    const input = await screen.findByLabelText('向 AgentTeams助手输入指令');
+    expect(input).toHaveAccessibleDescription(/我想创建一个短视频制作团队.*创建一个能整理周报的 Agent/);
+    expect(input).toHaveValue('');
+    fireEvent.submit(input.closest('form')!);
+    expect(matrixApi.sendMessage).not.toHaveBeenCalled();
+  });
+
   it('sends once to the permitted default Manager as the current user and opens the room after receipt', async () => {
     let finish!: (_receipt: { event_id: string }) => void;
     vi.mocked(matrixApi.sendMessage).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
@@ -319,41 +308,39 @@ describe('WorkspaceHome — command composer', () => {
   });
 });
 
-describe('WorkspaceHome — today recommendations', () => {
-  it('prioritizes pending confirmations and opens their room', () => {
-    useHitlInboxStore.getState().upsertConfirmation(confirmation('c1', 'mcp_mail'));
+describe('WorkspaceHome — actions', () => {
+  it('opens only approvals in a side sheet without sending',async()=>{
+    useHitlInboxStore.getState().upsertConfirmation(confirmation('c1','mcp_mail'));
     renderHome();
+    fireEvent.click(screen.getByText('待审批 ›'));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('处理审批');
+    expect(matrixApi.sendMessage).not.toHaveBeenCalled();
+    expect(useSectionStore.getState().activeSection).toBe('overview');
+  });
 
-    const recommend = screen.getByRole('region', { name: '今日推荐' });
-    expect(within(recommend).getByText('确认 mcp_mail')).toBeInTheDocument();
-    fireEvent.click(within(recommend).getByRole('button', { name: '去处理' }));
-    expect(useHitlInboxStore.getState().pendingChatRoomId).toBe('!room:test');
+  it('sends a bound decision to the original room and stays on the homepage', async()=>{
+    vi.mocked(matrixApi.getJoinedRooms).mockResolvedValue({joined_rooms:['!room:test']});
+    useHitlInboxStore.getState().upsertConfirmation({...confirmation('c1'),requestId:'req',runtimeApproval:true,approveReply:'/approval approve req'});
+    renderHome();
+    fireEvent.click(screen.getByText('待审批 ›'));
+    fireEvent.click(await screen.findByRole('button',{name:'批准本次'}));
+    await waitFor(()=>expect(matrixApi.sendMessage).toHaveBeenCalledWith('https://matrix.test','test-token','!room:test',
+      '@worker-1 /approval approve req',expect.objectContaining({
+        relatesTo:{rel_type:'m.reference',event_id:'$e1-c1'},
+        'com.agentteams.answer':expect.objectContaining({confirmation_id:'req',agent_id:'@worker-1:test',answer:'approved'})
+      })));
+    expect(useSectionStore.getState().activeSection).toBe('overview');
+  });
+
+  it('routes questions to the source event and reviews to the task',()=>{
+    useHitlInboxStore.getState().upsertConfirmation({...confirmation('c1'),question:'是否继续'});
+    renderHome({tasks:[task({runId:'review',status:'submitted'}),task({runId:'active'})]});
+    expect(within(sectionByTitle('需要你关注')).getAllByRole('button')).toHaveLength(2);
+    fireEvent.click(screen.getByText('待验收 ›'));
+    expect(window.location.hash).toBe('#workbench/tasks?task=review&team=alpha');
+    fireEvent.click(screen.getByText('待回复 ›'));
+    expect(useSectionStore.getState().reminderTarget?.eventId).toBe('$e1-c1');
     expect(useSectionStore.getState().activeSection).toBe('chat');
-  });
-
-  it('fills the remaining slots with active tasks and caps at three rows', () => {
-    useHitlInboxStore.getState().upsertConfirmation(confirmation('c1'));
-    renderHome({
-      tasks: [
-        task({ runId: 'r1', title: '任务甲' }),
-        task({ runId: 'r2', title: '任务乙', status: 'submitted' }),
-        task({ runId: 'r3', title: '任务丙', status: 'revision' }),
-      ],
-    });
-
-    const recommend = screen.getByRole('region', { name: '今日推荐' });
-    expect(within(recommend).getByText('确认 shell_exec')).toBeInTheDocument();
-    expect(within(recommend).getByText('推进 任务甲')).toBeInTheDocument();
-    expect(within(recommend).getByText('验收 任务乙')).toBeInTheDocument();
-    expect(within(recommend).getAllByRole('button', { name: '去处理' })).toHaveLength(3);
-  });
-
-  it('opens the recommended task on the board', () => {
-    renderHome({ tasks: [task({ runId: 'r1', title: '任务甲', projectId: 'p-1' })] });
-
-    const recommend = screen.getByRole('region', { name: '今日推荐' });
-    fireEvent.click(within(recommend).getByRole('button', { name: '去处理' }));
-    expect(window.location.hash).toBe('#workbench/tasks?project=p-1');
   });
 
   it('prefills a quick command in the authorized assistant chat', async () => {
@@ -365,18 +352,6 @@ describe('WorkspaceHome — today recommendations', () => {
     expect(useSectionStore.getState().activeSection).toBe('chat');
   });
 
-  it('keeps the loading, degraded and empty recommendation states', () => {
-    const first = renderHome({ loading: true });
-    expect(within(screen.getByRole('region', { name: '今日推荐' })).getByText('正在加载推荐…')).toBeInTheDocument();
-    first.unmount();
-
-    const second = renderHome({ degraded: true });
-    expect(within(screen.getByRole('region', { name: '今日推荐' })).getByText('任务暂时无法加载，请稍后重试。')).toBeInTheDocument();
-    second.unmount();
-
-    renderHome({ tasks: [] });
-    expect(within(screen.getByRole('region', { name: '今日推荐' })).getByText('今日暂无推荐')).toBeInTheDocument();
-  });
 });
 
 describe('WorkspaceHome — hero typography', () => {

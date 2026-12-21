@@ -273,17 +273,17 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
         {caption && <div data-chat-text className="mb-2 break-words">
           <MarkdownMessage content={content} formattedContent={formattedContent} memberMap={memberMap} mentionedUserIds={mentionedUserIds} />
         </div>}
-        <div className="relative w-fit max-w-full">
+        <div className={outgoingImage ? 'relative w-fit max-w-full' : 'relative aspect-video w-full max-w-lg rounded-xl bg-muted'}>
           <button
             type="button"
-            className="block max-w-full cursor-zoom-in rounded-xl focus-visible:ring-2 focus-visible:ring-ring"
+            className="block h-full w-full max-w-full cursor-zoom-in rounded-xl focus-visible:ring-2 focus-visible:ring-ring"
             onClick={() => setViewerOpen(true)}
             title={outgoingImage ? `${filename} · 点击查看大图` : '点击查看大图'}
           >
             <img
               src={resolvedMediaUrl}
               alt={filename}
-              className={outgoingImage ? 'max-w-22 max-h-22 rounded-xl object-contain' : 'max-w-full max-h-64 rounded-xl object-contain'}
+              className={outgoingImage ? 'max-w-22 max-h-22 rounded-xl object-contain' : 'h-full w-full rounded-xl object-contain'}
               loading="lazy" onLoad={warm}
             />
           </button>
@@ -330,7 +330,7 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
         {caption && <div data-chat-text className="mb-2 break-words">
           <MarkdownMessage content={caption} formattedContent={formattedContent} memberMap={memberMap} mentionedUserIds={mentionedUserIds} />
         </div>}
-        <div data-video-stage className="group/video relative w-fit max-w-full fullscreen:grid fullscreen:place-items-center fullscreen:bg-black">
+        <div data-video-stage className="group/video relative aspect-video w-full max-w-lg fullscreen:max-w-none fullscreen:grid fullscreen:place-items-center fullscreen:bg-black">
           <video
             ref={videoElement}
             src={poster || resolvedMediaUrl.includes('#') ? resolvedMediaUrl : `${resolvedMediaUrl}#t=0.001`}
@@ -343,7 +343,7 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
               if (Number.isFinite(value) && value > 0) setVideoDuration({ source: resolvedMediaUrl, seconds: value });
             }}
             onPlay={() => { setPlayingSource(resolvedMediaUrl); warm(); }}
-            className="block max-w-full max-h-72 rounded-xl bg-black group-[:fullscreen]/video:max-h-screen group-[:fullscreen]/video:w-screen group-[:fullscreen]/video:h-screen group-[:fullscreen]/video:object-contain"
+            className="block h-full w-full rounded-xl bg-black object-contain group-[:fullscreen]/video:max-h-screen group-[:fullscreen]/video:w-screen group-[:fullscreen]/video:h-screen group-[:fullscreen]/video:object-contain"
           />
           {!showCover && <VideoControls key={resolvedMediaUrl} videoRef={videoElement} />}
           {showCover && (

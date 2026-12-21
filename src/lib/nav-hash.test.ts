@@ -14,7 +14,7 @@ import {
 } from './nav-hash';
 
 const allSections = new Set([
-  'overview', 'chat', 'my-teams', 'tasks', 'artifacts', 'coding-runs', 'loops', 'my-workbench',
+  'overview', 'settings', 'chat', 'my-teams', 'tasks', 'artifacts', 'coding-runs', 'loops', 'my-workbench',
   'resources', 'team-agents', 'workers', 'teams', 'platform-assistant-settings', 'humans', 'skills', 'models',
   'knowledge', 'audit', 'tools',
 ]);
@@ -66,6 +66,8 @@ describe('hashForSection', () => {
     expect(hashForSection('models')).toBe('console/resources/models');
     expect(hashForSection('knowledge')).toBe('console/resources/knowledge');
     expect(hashForSection('audit')).toBe('console/governance/audit');
+    expect(hashForSection('settings')).toBe('console/system/settings');
+    expect(resolveHash('console/system/settings', isKnown)?.section).toBe('settings');
     expect(hashForSection('overview')).toBe('console/system/overview');
   });
 });
