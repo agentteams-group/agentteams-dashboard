@@ -114,8 +114,8 @@ export function ChatRoomHeader({
   const reduceMotion = useReducedMotion();
   const centered = compactHeader && !!agentRole && !!directAssistantId;
   const shortcuts = !!agentRole && !!avatarActions;
-  const canMove = centered && assistantOnline === true && !reduceMotion;
-  const animateAvatar = canMove && agentRole === 'leader';
+  const canMove = centered && assistantOnline === true && !reduceMotion && sessionDot.state !== 'waiting_user';
+  const activity = !canMove ? undefined : sessionDot.state === 'running' ? 'working' : 'idle';
   const offline = centered && assistantOnline === false;
   const showSessionDot = !!workerMatrixUserIds?.length
     && (!sessionDot.runningOnly || sessionDot.state === 'running')
@@ -137,8 +137,9 @@ export function ChatRoomHeader({
         } : undefined}
         onBlur={shortcuts ? event => event.currentTarget.removeAttribute('data-touch-open') : undefined}
         data-avatar-motion={canMove || undefined}
+        data-assistant-activity={activity}
         aria-description={offline ? '助手当前不在线' : undefined}
-        onPointerMove={canMove ? event => {
+        onPointerMove={activity === 'working' ? event => {
           if (event.pointerType !== 'mouse') return;
           const rect = event.currentTarget.getBoundingClientRect();
           const x = (event.clientX - rect.left) / rect.width - 0.5;
@@ -146,18 +147,18 @@ export function ChatRoomHeader({
           event.currentTarget.style.setProperty('--avatar-tilt', `perspective(140px) rotateY(${x * 38}deg) rotateX(${-y * 28}deg) scale(1.08)`);
         } : undefined}
         onPointerLeave={centered ? event => { event.currentTarget.style.removeProperty('--avatar-tilt'); } : undefined}
-        onPointerDown={canMove ? event => {
+        onPointerDown={activity === 'working' ? event => {
           event.currentTarget.animate?.({ transform: ['none','perspective(120px) rotateX(-20deg) scale(.95)','perspective(120px) rotateX(9deg) scale(1.05)','none'] }, { duration: 580, easing: 'ease-in-out' });
         } : undefined}>
       {workerName && directAssistantId && onOpenAgentInfo ? (
         <AgentPresenceCard sender={directAssistantId} workerName={workerName} senderLabel={roomName} senderStatus={sessionDot.state}>
           <button type="button" className="block rounded-lg" aria-label={`查看 ${roomName} 的基本信息`}
             onClick={() => onOpenAgentInfo(workerName, directAssistantId)}>
-            <AccountAvatar kind="agent" name={workerName} label={roomName} className="size-8 rounded-lg" motion={animateAvatar} />
+            <AccountAvatar kind="agent" name={workerName} label={roomName} className="size-8 rounded-lg" activity={activity} />
           </button>
         </AgentPresenceCard>
       ) : workerName ? (
-        <AccountAvatar kind="agent" name={workerName} label={roomName} className="size-8 rounded-lg" motion={animateAvatar} />
+        <AccountAvatar kind="agent" name={workerName} label={roomName} className="size-8 rounded-lg" activity={activity} />
       ) : avatar ? (
         <Avatar className="w-8 h-8 shrink-0 rounded-lg">
           <img src={avatar} alt={roomName} />

@@ -67,7 +67,7 @@ export function avatarAssetUrl(preset: string): string {
   return `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/avatars/${avatarAssetPath(preset)}`;
 }
 
-export function avatarEndpoint(kind: AvatarKind, name: string, revision?: number, motion = false): string {
-  const query = [revision ? `v=${revision}` : '', motion ? 'motion=1' : ''].filter(Boolean).join('&');
+export function avatarEndpoint(kind: AvatarKind, name: string, revision?: number, motion: boolean | 'poses-v2' = false): string {
+  const query = [revision ? `v=${revision}` : '', motion === 'poses-v2' ? 'motion=poses-v2' : motion ? 'motion=1' : ''].filter(Boolean).join('&');
   return apiUrl(`/api/agentteams/avatars/${kind}/${encodeURIComponent(name)}${query ? '?' + query : ''}`);
 }

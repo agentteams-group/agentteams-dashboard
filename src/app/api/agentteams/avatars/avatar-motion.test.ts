@@ -6,6 +6,7 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
 import { AVATAR_MOTION_HEADER } from '@/lib/avatars';
+import { readAvatarPreset, writeAvatar } from '@/lib/avatar-storage';
 import { GET, PUT } from './[kind]/[name]/route';
 
 const mocks = vi.hoisted(() => ({
@@ -46,6 +47,44 @@ async function upload(color = 'red') {
 function read(motion = true) {
   return GET(new NextRequest(base + (motion ? '?motion=1' : ''), { headers }), params);
 }
+
+it('returns a versioned pose sheet without requiring Python or replacing the normal avatar', async () => {
+  vi.stubEnv('AGENTTEAMS_AVATAR_MOTION_PYTHON','');
+  const original = await readAvatarPreset('animal-1');
+  await writeAvatar('agent','lead',original);
+  const fetchPoses = () => GET(new NextRequest(base + '?motion=poses-v2', { headers }),params);
+  const response = await fetchPoses();
+  expect(response.headers.get(AVATAR_MOTION_HEADER)).toBe('poses-v2');
+  const bytes = Buffer.from(await response.arrayBuffer());
+  expect(await sharp(bytes).metadata()).toMatchObject({ width:384, height:480, format:'png' });
+  const frame = (i:number) => sharp(bytes).extract({left:i%4*96,top:Math.floor(i/4)*96,width:96,height:96}).raw().toBuffer();
+  const neutral = await frame(0);
+  const left = await frame(15);
+  const right = await frame(19);
+  expect(left.equals(right)).toBe(false);
+  for (const glance of [left,right]) {
+    expect(glance.equals(neutral)).toBe(false);
+    for (let y=0; y<96; y++) {
+      const offset = y*96*4;
+      expect(glance.subarray(offset,offset+16).equals(neutral.subarray(offset,offset+16))).toBe(true);
+    }
+  }
+  expect(await frame(2)).not.toEqual(await frame(0));
+  expect(await frame(5)).not.toEqual(await frame(2));
+  // The highlighted key should follow the tapping hand across the keyboard.
+  const pressed = (pixels: Buffer, x: number) => {
+    const offset = (84*96+x)*4;
+    return pixels[offset+1] - pixels[offset] > 100;
+  };
+  const first = await frame(6);
+  const second = await frame(7);
+  expect([pressed(first,29),pressed(first,64)]).toEqual([true,false]);
+  expect([pressed(second,29),pressed(second,64)]).toEqual([false,true]);
+  expect(Buffer.from(await (await read(false)).arrayBuffer())).toEqual(original);
+  await writeAvatar('agent','lead',await readAvatarPreset('agentteams'));
+  expect(Buffer.from(await (await fetchPoses()).arrayBuffer()).equals(bytes)).toBe(false);
+  expect(mocks.execFile).not.toHaveBeenCalled();
+});
 
 function renderer(result: Buffer) {
   mocks.execFile.mockImplementation((_path, _args, _options, finish) => {
