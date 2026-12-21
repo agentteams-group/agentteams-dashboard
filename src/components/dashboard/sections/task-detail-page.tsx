@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CircleCheck, Layers, Maximize, Minus, Plus, Users } from 'lucide-react';
@@ -18,6 +18,7 @@ const taskStates = new Map<string, BoardTask['status']>(TASK_STATUS_COLUMNS.map(
 const nodeWidth = 252;
 const nodeHeight = 56;
 const rowGap = 45;
+const panMargin = 48;
 
 function detailNodes(task: BoardTask, tasks: BoardTask[], meta?: TaskMetaDetail) {
   const descendants = subtasksOf(task, tasks);
@@ -48,6 +49,37 @@ function TaskGraph({ dag, nodeDetails, selected, onSelect }: {
   onSelect: (_id: string) => void;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: number; x: number; y: number; left: number; top: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+  function resetPan() {
+    if (!scroll.current) return;
+    scroll.current.scrollLeft = scroll.current.scrollTop = panMargin;
+  }
+  useLayoutEffect(resetPan, []);
+  function startPan(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || event.isPrimary === false) return;
+    const view = event.currentTarget;
+    suppressClick.current = false;
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, left: view.scrollLeft, top: view.scrollTop, moved: false };
+  }
+  function movePan(event: PointerEvent<HTMLDivElement>) {
+    const start = drag.current;
+    if (!start || start.id !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    const view = event.currentTarget;
+    if (!start.moved) {
+      if (Math.hypot(dx, dy) < 5) return;
+      view.setPointerCapture(event.pointerId);
+      start.moved = true;
+      suppressClick.current = true;
+    }
+    view.scrollLeft = start.left - dx;
+    view.scrollTop = start.top - dy;
+  }
+  function endPan(event: PointerEvent<HTMLDivElement>) {
+    if (drag.current?.id === event.pointerId) drag.current = null;
+  }
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [zoom, setZoom] = useState<number | null>(null);
   useEffect(() => {
@@ -63,15 +95,25 @@ function TaskGraph({ dag, nodeDetails, selected, onSelect }: {
   const change = (delta: number) => setZoom(Math.min(2, Math.max(.35, Math.round((scale + delta) * 100) / 100)));
   return <section aria-label="任务拓扑" className="relative min-w-0 rounded-xl border border-border/80 bg-card bg-[radial-gradient(circle,var(--border)_0.65px,transparent_0.65px)] bg-size-[16px_16px]">
     <div className="absolute right-3 top-3 z-10 flex flex-wrap justify-end gap-2">
-      <Button size="sm" variant="outline" className="h-8" onClick={() => { setZoom(null); scroll.current?.scrollTo?.(0, 0); }}><Maximize className="size-3.5" />适配</Button>
+      <Button size="sm" variant="outline" className="h-8" onClick={() => { setZoom(null); resetPan(); }}><Maximize className="size-3.5" />适配</Button>
       <div className="flex h-8 items-center rounded-md border border-border bg-background">
         <Button size="icon" variant="ghost" className="size-8" aria-label="缩小拓扑" disabled={scale <= .35} onClick={() => change(-.15)}><Minus className="size-4" /></Button>
         <span aria-live="polite" className="w-11 text-center text-xs tabular-nums text-muted-foreground">{Math.round(scale * 100)}%</span>
         <Button size="icon" variant="ghost" className="size-8" aria-label="放大拓扑" disabled={scale >= 2} onClick={() => change(.15)}><Plus className="size-4" /></Button>
       </div>
     </div>
-    <div ref={scroll} className="mt-12 h-56 overflow-auto rounded-b-xl sm:h-64 xl:h-[17.25rem]">
-      <div className="grid min-h-full min-w-full place-items-center p-3" style={{ width: graph.width * scale + 24 }}>
+    <div ref={scroll} aria-label="拖动平移拓扑图" role="region"
+      className="mt-12 h-56 cursor-grab touch-none overflow-auto overscroll-contain rounded-b-xl select-none active:cursor-grabbing sm:h-64 xl:h-[17.25rem]"
+      onPointerDown={startPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan}
+      onLostPointerCapture={event => { if (event.target === event.currentTarget) endPan(event); }} onPointerLeave={event => { if (!drag.current?.moved) endPan(event); }}
+      onDragStart={event => event.preventDefault()}
+      onClickCapture={event => {
+        if (suppressClick.current && event.detail > 0) { event.stopPropagation(); event.preventDefault(); }
+      }}>
+      <div className="grid place-items-center" style={{
+        padding: panMargin + 12, width: graph.width * scale + 2 * (panMargin + 12),
+        minWidth: `calc(100% + ${2 * panMargin}px)`, minHeight: `calc(100% + ${2 * panMargin}px)`,
+      }}>
         <ProjectDagSvg dag={dag} nodeColors={DAG_NODE_FILL} horizontalDetails={nodeDetails} nodeWidth={nodeWidth} nodeHeight={nodeHeight}
           gapY={rowGap} neutral selectedNodeId={selected ?? undefined} scale={scale} onNodeClick={onSelect} title="任务依赖图" />
       </div>
