@@ -114,15 +114,12 @@ export function HumanCreateDialog({
             <Label htmlFor="human-create-workers">可访问 Workers（逗号分隔）</Label>
             <Input
               id="human-create-workers"
-              value={value.accessibleWorkers?.join(', ') || ''}
-              onChange={(e) =>
-                onChange({
-                  ...value,
-                  accessibleWorkers: e.target.value
-                    ? e.target.value.split(',').map((s) => s.trim()).filter(Boolean)
-                    : undefined,
-                })
-              }
+              defaultValue={value.accessibleWorkers?.join(', ') ?? ''}
+              onChange={(e) => {
+                // Keep the raw draft in the field so a trailing comma survives the next keystroke.
+                const names = e.target.value.split(/[,，]/).map((name) => name.trim()).filter(Boolean);
+                onChange({ ...value, accessibleWorkers: names.length ? [...new Set(names)] : undefined });
+              }}
               placeholder="worker1, worker2, worker3"
             />
           </div>
