@@ -300,6 +300,20 @@ describe('voice input in the composer', () => {
 });
 
 
+it('keeps a single voice dock on non-chat pages and preserves collapse without recording', () => {
+  const page = (section: string) => <DashboardVoice section={section} token="test"><span>{section}</span></DashboardVoice>;
+  const view = render(page('overview'));
+  expect(screen.getAllByRole('button',{name:'语音导航'})).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button',{name:'收起右侧工具栏'}));
+  view.rerender(page('tasks'));
+  expect(screen.queryByRole('button',{name:'语音导航'})).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'展开右侧工具栏'}));
+  expect(screen.getByRole('button',{name:'语音导航'})).toBeVisible();
+  expect(getUserMedia).not.toHaveBeenCalled();
+  view.rerender(<DashboardVoice token={null} section="overview"><span>退出</span></DashboardVoice>);
+  expect(screen.queryByRole('button',{name:'语音导航'})).toBeNull();
+});
+
 it('keeps the spoken command visible across a single voice navigation without blocking the destination', async () => {
   const view = render(<DashboardVoice section="chat" token="test">
     <AssistantRail roomId="room" token="test" showWeb={false} active={null}

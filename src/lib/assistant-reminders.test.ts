@@ -44,3 +44,10 @@ describe('assistant reminders', () => {
     expect(useNotificationStore.getState().notifications).toHaveLength(0);
   });
 });
+
+it('uses original message time and respects another device’s read position', () => {
+  ingestAssistantReminders('!assistant:test', [event, {...event,event_id:'$later',origin_server_ts:3}], '@alice:test', false, 2);
+  expect(useNotificationStore.getState().notifications.map(n=>[n.timestamp,n.read])).toEqual([[3,false],[1,true]]);
+  ingestAssistantReminders('!assistant:test', [], '@alice:test', false, 3);
+  expect(useNotificationStore.getState().notifications.every(n=>n.read)).toBe(true);
+});

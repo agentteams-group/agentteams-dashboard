@@ -13,7 +13,7 @@ import { RoomContextTabs } from './RoomContextTabs';
 import type { RoomContextTab } from './RoomContextPanel';
 
 const storageKey = 'agentteams.assistant.rail.collapsed';
-const sections = new Map([['workbench', 'my-workbench'], ['teams', 'my-teams'], ['assistants', 'chat']]);
+const sections = new Map([['home', 'overview'], ['workbench', 'my-workbench'], ['teams', 'my-teams'], ['assistants', 'chat']]);
 const ignoreVoiceState = () => {};
 
 interface VoiceRoom {
@@ -115,6 +115,7 @@ export function DashboardVoice({ token, section, children, prepare = ignoreVoice
   useEffect(() => { if (active) prepare({ busy: true }); }, [active, prepare]);
   return <VoiceContext.Provider value={{ active, prepare, mount, toggle: enabled => { if (!enabled) dismiss(); setSession(enabled ? token : null); }, register, findTask, choose, jump }}>
     {children}
+    {token && !room && <VoiceRail key={section} token={token} page={section} />}
     {notice ? <VoiceFeedback status={notice} words={query} close={dismiss} spinning={notice === '正在查找任务…'}>
       {options.map((task, i) => <button type="button" key={JSON.stringify([task.team_id, task.task_id])}
         className="block w-full rounded-lg p-2 text-left hover:bg-white/10" onClick={() => openTask(task)}>
@@ -133,7 +134,7 @@ export function DashboardVoice({ token, section, children, prepare = ignoreVoice
   </VoiceContext.Provider>;
 }
 
-export function AssistantRail({ roomId, token, showWeb, taskCount, active, run, command, onPanel, onSearch }: {
+interface AssistantRailProps {
   run?: string;
   command: CommandHandler;
   roomId: string;
@@ -143,7 +144,21 @@ export function AssistantRail({ roomId, token, showWeb, taskCount, active, run, 
   active: RoomContextTab | null;
   onPanel: (_tab: RoomContextTab) => void;
   onSearch: (_term: string) => void;
-}) {
+}
+
+export function AssistantRail(props: AssistantRailProps) {
+  return <VoiceRail room={props} token={props.token} page="chat" />;
+}
+
+function VoiceRail({room,token,page}: {room?: AssistantRailProps; token?: string | null; page:string}) {
+  const {roomId,run,command,onPanel,onSearch} = room ?? {};
+  const [position,setPosition] = useState(() => {
+    try {
+      const value = Number(localStorage.getItem('agentteams.voice.position') ?? 0.25);
+      return Number.isFinite(value) ? Math.min(1,Math.max(0,value)) : 0.25;
+    } catch { return 0.25; }
+  });
+  const drag = useRef<{start:number; position:number; moved:boolean} | null>(null);
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem(storageKey) === '1'; } catch { return false; }
   });
@@ -157,8 +172,9 @@ export function AssistantRail({ roomId, token, showWeb, taskCount, active, run, 
   const callbacks = useRef({ command, open });
   useLayoutEffect(() => { callbacks.current = { command, open }; });
   useLayoutEffect(() => {
+    if (!roomId) return;
     register?.({ id: roomId, run,
-      command: (text, action) => callbacks.current.command(text, action),
+      command: (text, action) => callbacks.current.command?.(text, action) ?? false,
       open: (destination, words) => callbacks.current.open(destination, words) });
     return () => register?.(null);
   }, [register, roomId, run]);
@@ -167,6 +183,7 @@ export function AssistantRail({ roomId, token, showWeb, taskCount, active, run, 
       setWords(text);
       if (action === 'open_task' && target) return voice?.findTask(target, text);
       if (openSection({ action, target })) return voice?.jump(text);
+      if (!room) return setStatus('请试试“打开任务看板”或“打开我的团队”');
       if (action === 'open_page') {
         if (target === 'chat_tasks' || target === 'chat_context') return panel('tasks', text);
         if (target === 'chat_files') return panel('files', text);
@@ -174,14 +191,15 @@ export function AssistantRail({ roomId, token, showWeb, taskCount, active, run, 
       if (action === 'open_room' && !target && scope === 'files') return panel('files', text);
       if (action === 'search' && scope === 'current_chat' && typeof target === 'string') {
         voice?.jump(text);
-        return onSearch(target);
+        return onSearch?.(target);
       }
       setStatus('请试试“打开会话任务”或“打开会话文件”');
   }
 
   function panel(tab: RoomContextTab, text: string) {
+    if (!room) return setStatus('请先打开会话');
     voice?.jump(text);
-    onPanel(tab);
+    onPanel?.(tab);
   }
 
   function toggle() {
@@ -210,7 +228,7 @@ export function AssistantRail({ roomId, token, showWeb, taskCount, active, run, 
       const response = await fetch(apiUrl('/api/agentteams/navigation/resolve'), {
         method: 'POST', signal: controller.signal,
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({ text, page: 'chat', hasCurrentTask: false }),
+        body: JSON.stringify({ text, page: page === 'overview' ? 'home' : page, hasCurrentTask: false }),
       });
       if (!response.ok) throw new Error();
       const { action, target, scope } = await response.json();
@@ -225,17 +243,40 @@ export function AssistantRail({ roomId, token, showWeb, taskCount, active, run, 
   }
 
   const label = collapsed ? '展开右侧工具栏' : '收起右侧工具栏';
-  return <div className="absolute right-0 top-1/2 z-20 flex -translate-y-full flex-col items-end">
+  return <div className={room ? 'absolute right-0 top-1/2 z-20 flex -translate-y-full flex-col items-end'
+    : 'fixed right-0 z-20 flex flex-col items-end'}
+    style={room ? undefined : {top:'calc(8px + (100dvh - 104px) * ' + position + ')'}}>
     <div className={collapsed ? 'rounded-l-full border bg-background/95 shadow-sm' : 'mr-1 flex flex-col items-center rounded-full border bg-background/95 py-1 shadow-sm'}>
       {!collapsed && <>
         {voice?.active ? <div className="relative size-9" ref={voice.mount} /> :
           <VoiceInput navigation onContinuous={() => voice?.toggle(true)} disabled={!token || !!status} onStateChange={voice?.prepare ?? ignoreVoiceState} onTranscript={navigate} />}
         {status && <VoiceFeedback status={status} words={words} spinning={status === '正在理解…'}
           close={() => { request.current?.abort(); setStatus(''); }} />}
-        <RoomContextTabs vertical activeTab={active} showMembers={false} showWeb={showWeb} taskCount={taskCount}
-          onTabChange={tab => { if (tab) onPanel(tab); }} />
+        {room && <RoomContextTabs vertical activeTab={room.active} showMembers={false} showWeb={room.showWeb} taskCount={room.taskCount}
+          onTabChange={tab => { if (tab) room.onPanel(tab); }} />}
       </>}
-      <button type="button" aria-label={label} aria-expanded={!collapsed} title={label} onClick={toggle}
+      <button type="button" aria-label={label} aria-expanded={!collapsed} title={room ? label : label + ' · 可上下拖动'}
+        onPointerDown={event => {
+          if (room || event.button !== 0) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          drag.current = {start:event.clientY,position,moved:false};
+        }}
+        onPointerMove={event => {
+          const current = drag.current;
+          if (!current || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+          const distance = event.clientY - current.start;
+          if (!current.moved && Math.abs(distance) < 5) return;
+          current.moved = true;
+          setPosition(Math.min(1,Math.max(0,current.position + distance / Math.max(1,window.innerHeight - 104))));
+        }}
+        onPointerUp={() => {
+          if (drag.current?.moved) {
+            try { localStorage.setItem('agentteams.voice.position',String(position)); } catch { /* Session only. */ }
+          }
+        }}
+        onPointerCancel={() => { drag.current = null; }}
+        onClick={event => { if (!event.detail || !drag.current?.moved) toggle(); drag.current = null; }}
+        style={room ? undefined : {touchAction:'none'}}
         className="grid h-9 w-6 place-items-center rounded-full text-muted-foreground hover:text-foreground">
         {collapsed ? <ChevronLeft className="size-4" /> : <ChevronRight className="size-4" />}
       </button>

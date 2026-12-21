@@ -4,7 +4,7 @@
 
 `src/app/page.tsx` 检查 `/api/auth/session` 与 `/api/agentteams/setup/status/`，按结果呈现登录、初始化向导或 Dashboard。Provider 顺序为 Theme、TanStack Query、搜索 Context 和 `AgentTeamsDashboard`。
 
-`src/components/dashboard/agent-teams-dashboard.tsx` 是布局编排层。它组合侧栏、移动侧栏、Header、连接横幅、页面区块、设置对话框和页脚；常规页面带错误边界、面包屑和动画，聊天使用独立的全高布局。
+`src/components/dashboard/agent-teams-dashboard.tsx` 是布局编排层。它组合侧栏、移动侧栏、Header、连接横幅、页面区块、设置页和页脚；常规页面带错误边界、面包屑和动画，聊天使用独立的全高布局。
 
 ## 页面和导航
 
@@ -16,7 +16,7 @@
 
 聊天区块位于 `src/components/dashboard/sections/chat/`。`ChatRoom` 组合房间侧栏、成员面板、`MessageList`、`ThreadPanel` 与输入框；`MessageBubble` 通过 `parseA2uiContent` 分发 A2UI、AgentScope runtime repr、`agentteams.workflow`、确认、思考、工具调用和 Markdown 块。`src/lib/a2ui/agent-repr.ts` 将 runtime `Message` repr 中的 reasoning、function call 和 function call output 映射为可折叠思考与工具调用卡片。`formatMatrixEvents` 合并 `m.replace` 修订，并将 `m.thread` 回复从主时间线收纳到由 `ThreadPanel` 按 relations API 加载的线程中。`org.agentteams.run` 是 runtime adapter 的可选兼容载荷（v1 协议字段见 `docs/INTERFACES.md`「运行时块协议」）。
 
-设置对话框（`settings-dialog.tsx`）页签：管理、连接、客户端、后端、主题、Beta、插件、更新。管理页渲染「打开观测与治理」入口、未进入一级菜单的导航项（当前为总览）与插件贡献入口；后端页承载可观测配置（Controller Secret）、语音配置与热更新检查。
+左侧导航的「设置」打开独立页面（`settings-page.tsx`），地址为 `#console/system/settings`。连接页可查看服务状态，其他页签包括聊天、后端、外观、插件、更新和实验性功能。无状态部署还会显示客户端页签。个人头像和密码操作从账号菜单进入。「搜索工作区」用于查找页面和内容。用户可以在首页向 AgentTeams 助手提出创建需求。
 
 ## 状态和数据流
 

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUp } from 'lucide-react';
+import { Send } from 'lucide-react';
 import { useChatRoomAccess } from '@/hooks/use-chat-room-access';
 import type { ManagerResponse, TeamResponse } from '@/lib/agentteams-api';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
@@ -51,7 +51,7 @@ export function useHomeAssistant(managers: ManagerResponse[] | undefined, teams:
 
 type Assistant = NonNullable<ReturnType<typeof useHomeAssistant>>;
 
-export function HomeAssistantComposer({ assistant }: { assistant: Assistant }) {
+export function HomeAssistantComposer({ assistant, children }: { assistant: Assistant; children?: React.ReactNode }) {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(false);
@@ -94,9 +94,17 @@ export function HomeAssistantComposer({ assistant }: { assistant: Assistant }) {
 
   return <form className={styles.composer} onSubmit={event => { event.preventDefault(); void send(); }} aria-busy={sending}>
     <div className={styles.composerRow}>
-      <input className={styles.composerInput} value={draft} onChange={event => setDraft(event.target.value)} readOnly={sending}
-        placeholder="想和 AgentTeams 助手聊什么？" aria-label="向 AgentTeams助手输入指令" />
-      <button type="submit" className={styles.composerSend} disabled={sending || !draft.trim()} aria-label="发送指令"><ArrowUp className="size-4" /></button>
+      <span className={styles.label}>AgentTeams 助手</span>
+      <div className={styles.composerInput} data-empty={!draft}>
+        <input value={draft} onChange={event => setDraft(event.target.value)} readOnly={sending}
+          aria-label="向 AgentTeams助手输入指令" aria-describedby="home-assistant-examples" />
+        <div id="home-assistant-examples" className={styles.examples}>
+          <span>我想创建一个短视频制作团队</span>
+          <span>创建一个能整理周报的 Agent</span>
+        </div>
+      </div>
+      {children}
+      <button type="submit" className={styles.composerSend} disabled={sending || !draft.trim()} aria-label="发送指令"><Send className="size-4" /></button>
     </div>
     {error && <p role="alert" className="text-sm text-destructive">未确认发送成功，内容已保留。请稍后重试。</p>}
   </form>;

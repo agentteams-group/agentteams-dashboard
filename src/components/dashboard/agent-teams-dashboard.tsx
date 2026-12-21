@@ -13,13 +13,11 @@ import { useSectionStore } from '@/lib/section-store';
 import { useNotificationStore } from '@/lib/notification-store';
 import { useSearch } from '@/lib/search-context';
 import { useAgentTeamsStatus } from '@/hooks/use-agentteams-status';
-import { useVersion } from '@/hooks/use-agentteams-version';
 import { useWorkers } from '@/hooks/use-agentteams-workers';
 import { useTeams } from '@/hooks/use-agentteams-teams';
 import { useManagers } from '@/hooks/use-agentteams-managers';
 import { useHumans } from '@/hooks/use-agentteams-humans';
 import { ConnectionBanner } from './connection-banner';
-import { SettingsDialog } from './settings-dialog';
 import { SectionErrorBoundary } from './section-error-boundary';
 import { SectionSkeleton } from './section-skeleton';
 import { Sidebar } from './sidebar';
@@ -30,8 +28,6 @@ import { useActiveSection } from './use-active-section';
 import {
   navItems,
   isNavItemVisible,
-  createActions,
-  isCreateActionVisible,
 } from './nav-items';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
 import { usePhaseWatcher } from '@/hooks/use-phase-watcher';
@@ -61,6 +57,7 @@ import { workspaceMenuFor, workspaceMenus } from './workspace-navigation';
 import { isComposing, useCompositionTracking } from '@/lib/desktop-interactions';
 
 // Lazy load sections for performance
+const SettingsPage = lazy(() => import('./settings-page').then(m => ({ default: m.SettingsPage })));
 const OverviewSection = lazy(() => import('./sections/overview-section').then(m => ({ default: m.OverviewSection })));
 const ResourceCenterSection = lazy(() => import('./sections/resource-center-section').then(m => ({ default: m.ResourceCenterSection })));
 const AgentsSection = lazy(() => import('./sections/team-agents/team-agents-section').then(m => ({ default: m.AgentsSection })));
@@ -82,6 +79,7 @@ const FilesSection = lazy(() => import('./sections/files-section').then(m => ({ 
 const McpServersSection = lazy(() => import('./sections/mcps/mcp-servers-section').then(m => ({ default: m.McpServersSection })));
 
 export const sectionMap: Record<string, React.ComponentType> = {
+  settings: SettingsPage,
   overview: OverviewSection,
   tasks: TasksSection,
   artifacts: ArtifactsSection,
@@ -105,6 +103,7 @@ export const sectionMap: Record<string, React.ComponentType> = {
 };
 
 export const pageDescriptions: Record<string, string> = {
+  settings: '管理 AgentTeams 的连接、聊天、外观和扩展配置。',
   overview: '查看工作区的任务进展、团队和资源概况。',
   'my-teams': '在已加入的团队群聊中查看协作记录并参与讨论。',
   tasks: '按状态跟进任务，查看子任务、依赖和协作房间。',
@@ -143,6 +142,7 @@ export function AgentTeamsDashboard() {
   const [desktopTeams, setDesktopTeams] = useState<HTMLDivElement | null>(null);
   const [mobileAssistants, setMobileAssistants] = useState<HTMLDivElement | null>(null);
   const [mobileTeams, setMobileTeams] = useState<HTMLDivElement | null>(null);
+  const [sidebarAccount, setSidebarAccount] = useState<HTMLDivElement | null>(null);
   const [accountControlsTarget, setAccountControlsTarget] = useState<HTMLDivElement | null>(null);
   const showConversationLists = isConversationSection && !taskCollaboration;
   const [isRefreshingAll, setIsRefreshingAll] = useState(false);
@@ -151,8 +151,6 @@ export function AgentTeamsDashboard() {
   // and the connection probe bumps connectionLatency on every poll — a
   // selector-less subscription re-rendered the entire shell (and every
   // section below it) each time.
-  const isConnected = useAgentTeamsStore((s) => s.isConnected);
-  const openSettings = useAgentTeamsStore((s) => s.openSettings);
   const taskBoardVisible = useAgentTeamsStore((s) => s.taskBoardVisible);
   const userLevel = useAgentTeamsStore((s) => s.userLevel);
   const sessionUser = useAgentTeamsStore((s) => s.sessionUser);
@@ -166,7 +164,6 @@ export function AgentTeamsDashboard() {
   const matrixUserId = useMatrixStore((s) => s.userId);
   const notifications = useNotificationStore((s) => s.notifications);
   const { searchQuery, setSearchQuery } = useSearch();
-  const { data: versionData } = useVersion();
   usePhaseWatcher();
   useAgentTeamsStatus();
   // Single global Matrix sync loop: keeps the task panel populated, the chat
@@ -189,11 +186,6 @@ export function AgentTeamsDashboard() {
 
   const visibleNavItems = useMemo(
     () => navItems.filter((item) => isNavItemVisible(item, mode, taskBoardVisible, userLevel)),
-    [mode, taskBoardVisible, userLevel]
-  );
-
-  const visibleCreateActions = useMemo(
-    () => createActions.filter((action) => isCreateActionVisible(action, mode, taskBoardVisible, userLevel)),
     [mode, taskBoardVisible, userLevel]
   );
 
@@ -394,6 +386,7 @@ export function AgentTeamsDashboard() {
       <div className={`${styles.workspace} h-dvh overflow-hidden flex flex-col bg-background`}>
         <div className="flex flex-1 min-h-0">
           <Sidebar
+            accountRef={setSidebarAccount}
             conversationListRefs={showConversationLists ? { chat: setDesktopAssistants, 'my-teams': setDesktopTeams } : undefined}
             agentRooms={agentRooms}
             activeSection={navigationSection}
@@ -423,16 +416,16 @@ export function AgentTeamsDashboard() {
 
           <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-background pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
             <DashboardHeader
+              sidebarAccount={sidebarAccount}
+              sidebarCollapsed={sidebarCollapsed}
               collapsed={collapseWorkspaceHeader}
               accountControlsTarget={accountControlsTarget}
               onRevealSearch={collapseWorkspaceHeader ? revealWorkspaceHeader : undefined}
               pageLabel={activeLabel}
               groupLabel={activeMenu?.label}
-              isConnected={isConnected}
               workerCount={workerCount}
               teamCount={teamCount}
               managerCount={managerCount}
-              versionString={versionData?.controller}
               isRefreshingAll={isRefreshingAll}
               searchQuery={searchQuery}
               searchInputRef={searchInputRef}
@@ -440,9 +433,7 @@ export function AgentTeamsDashboard() {
               onNavClick={handleNavClick}
               onRefreshAll={handleRefreshAll}
               onOpenMobileMenu={() => setMobileMenuOpen(true)}
-              onOpenSettings={openSettings}
               mode={mode}
-              createActions={visibleCreateActions}
               workers={workers}
               teams={teams}
               managers={managers}
@@ -450,7 +441,7 @@ export function AgentTeamsDashboard() {
             />
 
             <ConnectionBanner />
-            {pageDescription && <p data-slot="page-description" className="workspace-content shrink-0 py-3 text-xs leading-5 text-muted-foreground">
+            {activeSection !== 'overview' && pageDescription && <p data-slot="page-description" className="workspace-content shrink-0 py-3 text-xs leading-5 text-muted-foreground">
               {pageDescription}
             </p>}
 
@@ -482,7 +473,7 @@ export function AgentTeamsDashboard() {
                   </SectionErrorBoundary>
                 </div>
               ) : (
-                <main className="workspace-content flex-1 overflow-y-auto custom-scrollbar pt-1 pb-4">
+                <main className={activeSection === 'overview' ? 'flex-1 overflow-y-auto custom-scrollbar bg-muted' : 'workspace-content flex-1 overflow-y-auto custom-scrollbar pt-1 pb-4'}>
                   <AnimatePresence mode="wait">
                     <motion.div
                       key={activeSection}
@@ -511,7 +502,6 @@ export function AgentTeamsDashboard() {
           </div>
         </div>
 
-        <SettingsDialog />
       </div>
       </DashboardVoice>
     </TooltipProvider>

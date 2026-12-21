@@ -1,6 +1,7 @@
 import {
   Activity,
   LayoutDashboard,
+  Settings,
   Bot,
   Users,
   UserCheck,
@@ -112,6 +113,7 @@ export const navItems: NavItem[] = [
   { id: 'audit', label: '操作审计', icon: ScrollText, area: 'console', group: 'governance', legacyGroup: 'resource', minLevel: 2 },
   { id: 'tracing', label: 'Tracing', icon: Activity, area: 'console', group: 'governance', legacyGroup: 'resource', minLevel: 1 },
   // 系统：集群概览归入系统（附录 A）。
+  { id: 'settings', label: '设置', icon: Settings, area: 'console', group: 'system', legacyGroup: 'core' },
   { id: 'overview', label: '首页', icon: LayoutDashboard, area: 'console', group: 'system', legacyGroup: 'core' },
 ];
 
@@ -157,41 +159,4 @@ export function isNavItemVisible(
   if (!item.modes) return true;
   if (!mode) return true;
   return item.modes.includes(mode);
-}
-
-export interface CreateAction {
-  id: string;
-  label: string;
-  icon: LucideIcon;
-  section: string;
-  /** 可选的精确深链（含 leading '#'）；写入后由 hashchange 统一解析。 */
-  hash?: string;
-  group?: NavGroup;
-  modes?: DeploymentMode[];
-  hiddenByFlag?: 'taskBoard';
-  /** Minimum dashboard rbac level required (M19), same as NavItem. */
-  minLevel?: 1 | 2 | 3;
-}
-
-export const createActions: readonly CreateAction[] = [
-  { id: 'create-worker', label: '创建 Agent', icon: Bot, section: 'workers', hash: '#console/resources/workers', group: 'resources' },
-  { id: 'create-team', label: '创建团队', icon: Users, section: 'teams', hash: '#console/resources/teams', group: 'resources' },
-  { id: 'create-human', label: '创建 Human', icon: UserCheck, section: 'humans', group: 'resources', minLevel: 3 },
-  { id: 'open-chat', label: '打开协作空间', icon: MessageSquare, section: 'chat', group: 'space' },
-] as const;
-
-export function isCreateActionVisible(
-  action: CreateAction,
-  mode: DeploymentMode | null | undefined,
-  taskBoardVisible?: boolean,
-  userLevel?: number
-): boolean {
-  if (action.minLevel && (userLevel ?? 3) < action.minLevel) return false;
-  if (action.hiddenByFlag === 'taskBoard') {
-    const visible = taskBoardVisible ?? useAgentTeamsStore.getState().taskBoardVisible;
-    if (!visible) return false;
-  }
-  if (!action.modes) return true;
-  if (!mode) return true;
-  return action.modes.includes(mode);
 }
