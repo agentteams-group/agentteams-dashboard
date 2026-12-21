@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useEffect, useState, useMemo } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import Image from 'next/image';
 import { createPortal } from 'react-dom';
 import type { RefObject } from 'react';
@@ -41,7 +41,7 @@ import {
 import { NotificationPopover } from './notification-popover';
 import { AgentCoreEntry } from './agentcore-entry';
 import { PluginToolbarButtons } from '@/components/plugins/plugin-toolbar-buttons';
-import { createActions, isCreateActionVisible, type CreateAction, type DeploymentMode } from './nav-items';
+import type { DeploymentMode } from './nav-items';
 import { CommandPalette, useGlobalSearch, type SearchResult } from './command-palette';
 import { openChatRoom } from '@/lib/open-chat-room';
 import { AccountAvatar } from './account-avatar';
@@ -68,7 +68,6 @@ interface DashboardHeaderProps {
   onRefreshAll: () => void;
   onOpenMobileMenu: () => void;
   mode?: DeploymentMode | null;
-  createActions?: readonly CreateAction[];
   workers?: WorkerResponse[];
   teams?: TeamResponse[];
   managers?: ManagerResponse[];
@@ -91,7 +90,6 @@ export function DashboardHeader({
   onRefreshAll,
   onOpenMobileMenu,
   mode,
-  createActions: actions = createActions,
   workers,
   teams,
   managers,
@@ -131,19 +129,6 @@ export function DashboardHeader({
   };
 
   const levelLabel = userLevel === 3 ? '管理员' : userLevel === 2 ? '团队成员' : '观察者';
-
-  const visibleActions = useMemo(
-    () => actions.filter((action) => isCreateActionVisible(action, mode, undefined, userLevel)),
-    [actions, mode, userLevel]
-  );
-
-  const term = query.trim().toLowerCase().replace(/\s+/g, '');
-  const shortcuts = visibleActions
-    .filter(action => action.label.toLowerCase().replace(/\s+/g, '').includes(term))
-    .map((action): SearchResult => ({
-      entity: 'section', name: action.label, section: action.section, hash: action.hash,
-      subtitle: '', phase: '', actionIcon: action.icon,
-    }));
 
   // Cycle through the built-in themes: light → dark → high-contrast → light.
   const cycleTheme = () => {
@@ -283,7 +268,7 @@ export function DashboardHeader({
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input
           ref={searchInputRef}
-          placeholder={paletteOpen ? "搜索或创建…" : "搜索工作区"}
+          placeholder="搜索工作区"
           aria-label="搜索工作区"
           value={query}
           onChange={event => { setQuery(event.target.value); setPaletteOpen(true); }}
@@ -307,7 +292,7 @@ export function DashboardHeader({
           inputRef={searchInputRef}
           query={query.trim()}
           loading={waitingForQuery}
-          results={waitingForQuery ? [] : term ? [...searchResults, ...shortcuts] : [...shortcuts, ...searchResults]}
+          results={waitingForQuery ? [] : searchResults}
           onSelect={(result: SearchResult) => {
             if (result.roomId) openChatRoom(result.roomId);
             if (result.hash) window.location.hash = result.hash;

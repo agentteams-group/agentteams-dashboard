@@ -58,7 +58,7 @@ it('shows shortcuts on focus, an empty result after typing, and restores shortcu
   const input = screen.getByRole('textbox', { name: '搜索工作区' });
   expect(screen.queryByRole('button', { name: '创建' })).toBeNull();
   fireEvent.focus(input);
-  expect(screen.getByRole('button', { name: '创建团队' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /创建团队|创建 Agent|创建 Human/ })).toBeNull();
   expect(screen.getByRole('region', { name: '常用页面' })).toBeVisible();
   expect(screen.getByRole('button', { name: '任务看板' })).toBeVisible();
   fireEvent.change(input, { target: { value: '不存在的任务' } });

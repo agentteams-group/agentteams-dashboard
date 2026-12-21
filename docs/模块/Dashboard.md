@@ -16,7 +16,7 @@
 
 聊天区块位于 `src/components/dashboard/sections/chat/`。`ChatRoom` 组合房间侧栏、成员面板、`MessageList`、`ThreadPanel` 与输入框；`MessageBubble` 通过 `parseA2uiContent` 分发 A2UI、AgentScope runtime repr、`agentteams.workflow`、确认、思考、工具调用和 Markdown 块。`src/lib/a2ui/agent-repr.ts` 将 runtime `Message` repr 中的 reasoning、function call 和 function call output 映射为可折叠思考与工具调用卡片。`formatMatrixEvents` 合并 `m.replace` 修订，并将 `m.thread` 回复从主时间线收纳到由 `ThreadPanel` 按 relations API 加载的线程中。`org.agentteams.run` 是 runtime adapter 的可选兼容载荷（v1 协议字段见 `docs/INTERFACES.md`「运行时块协议」）。
 
-左侧导航的「设置」打开独立页面（`settings-page.tsx`），地址为 `#console/system/settings`。连接页可查看服务状态，其他页签包括聊天、后端、外观、插件、更新和实验性功能。无状态部署还会显示客户端页签。个人头像和密码操作从账号菜单进入。点击「搜索工作区」可使用当前账号有权访问的创建操作。
+左侧导航的「设置」打开独立页面（`settings-page.tsx`），地址为 `#console/system/settings`。连接页可查看服务状态，其他页签包括聊天、后端、外观、插件、更新和实验性功能。无状态部署还会显示客户端页签。个人头像和密码操作从账号菜单进入。「搜索工作区」用于查找页面和内容。用户可以在首页向 AgentTeams 助手提出创建需求。
 
 ## 状态和数据流
 

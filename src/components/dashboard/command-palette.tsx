@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState, useEffect, useRef, type RefObject } from 'react';
-import { ArrowRight, AlertTriangle, type LucideIcon } from 'lucide-react';
+import { ArrowRight, AlertTriangle } from 'lucide-react';
 import type { WorkerResponse, TeamResponse, ManagerResponse, HumanResponse } from '@/lib/agentteams-api';
 import { isNavItemVisible, navItems, type DeploymentMode } from './nav-items';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
@@ -19,7 +19,6 @@ import { highlightSnippet, searchableBody } from '@/lib/matrix-search';
 import { auditHash, hashForSection, loopHash, platformAssistantSettingsHash, roomHash, tasksHash } from '@/lib/nav-hash';
 
 export interface SearchResult {
-  actionIcon?: LucideIcon;
   entity:
     | 'task'
     | 'project'
@@ -433,7 +432,7 @@ export function CommandPalette({ results, onSelect, onClose, inputRef, query = '
           aria-label={result.entity === 'section' || result.entity === 'message' ? undefined : `${result.name} ${ENTITY_LABELS[result.entity]}`}
           data-search-index={index}
           data-highlighted={(!!query || keyboardSelection) && index === activeIndex}
-          className={`${result.actionIcon && !selectable[index + 1]?.actionIcon && selectable[index + 1] ? 'mb-1 border-b border-border' : ''} flex min-h-9 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent data-[highlighted=true]:bg-accent`}
+          className="flex min-h-9 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent data-[highlighted=true]:bg-accent"
           onClick={() => onSelect(result)}
           onMouseDown={event => event.preventDefault()}
           onMouseEnter={() => setSelectedIdx(index)}
@@ -443,7 +442,7 @@ export function CommandPalette({ results, onSelect, onClose, inputRef, query = '
             {result.entity === 'message' && <span className="block truncate text-xs text-muted-foreground">{result.subtitle}</span>}
           </span>
           {result.entity === 'section'
-            ? result.actionIcon ? <result.actionIcon className="size-4 shrink-0" aria-hidden="true" /> : <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+            ? <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
             : <span className="shrink-0 text-xs text-muted-foreground">{ENTITY_LABELS[result.entity]}</span>}
         </button>
       ))}

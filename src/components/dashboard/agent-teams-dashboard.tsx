@@ -28,8 +28,6 @@ import { useActiveSection } from './use-active-section';
 import {
   navItems,
   isNavItemVisible,
-  createActions,
-  isCreateActionVisible,
 } from './nav-items';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
 import { usePhaseWatcher } from '@/hooks/use-phase-watcher';
@@ -188,11 +186,6 @@ export function AgentTeamsDashboard() {
 
   const visibleNavItems = useMemo(
     () => navItems.filter((item) => isNavItemVisible(item, mode, taskBoardVisible, userLevel)),
-    [mode, taskBoardVisible, userLevel]
-  );
-
-  const visibleCreateActions = useMemo(
-    () => createActions.filter((action) => isCreateActionVisible(action, mode, taskBoardVisible, userLevel)),
     [mode, taskBoardVisible, userLevel]
   );
 
@@ -441,7 +434,6 @@ export function AgentTeamsDashboard() {
               onRefreshAll={handleRefreshAll}
               onOpenMobileMenu={() => setMobileMenuOpen(true)}
               mode={mode}
-              createActions={visibleCreateActions}
               workers={workers}
               teams={teams}
               managers={managers}
