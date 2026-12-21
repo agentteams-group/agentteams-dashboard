@@ -271,3 +271,23 @@
     margin-left: 10px;
   }
 }
+.row .preview small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.teamIcon {
+  width: 34px;
+  height: 34px;
+  padding: 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--green) 8%, transparent);
+  color: var(--green);
+}
+/* Share any small difference in column height between the task rows. */
+.grid > .card > .task {
+  max-height: 96px;
+  flex: 1 0 auto;
+}

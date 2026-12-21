@@ -49,6 +49,11 @@ import { AccountAvatar } from '../account-avatar';
 const time = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const subscribe = () => () => {};
 const timestamp = (task: BoardTask) => task.completedAt ?? task.createdAt;
+function watchSize(update: () => void) {
+  window.addEventListener('resize', update);
+  return () => window.removeEventListener('resize', update);
+}
+
 const openTask = (task: BoardTask) => {
   window.location.hash = taskDetailHash(task.runId, task.teamId);
 };
@@ -216,7 +221,25 @@ export function WorkspaceHome({
   const done = activity.filter(
     (t) => t.status === 'completed' && (!previousLogin || (t.completedAt ?? 0) > previousLogin),
   ).length;
-  const hasSide = !!(attention.length || unread.length);
+  const taskLimit = useSyncExternalStore(
+    watchSize,
+    () => window.innerWidth < 1100 ? 5 : Math.min(12, Math.max(5, Math.floor((window.innerHeight - 450) / 79))),
+    () => 5,
+  );
+  const teamRooms = attention.length || access.state !== 'joined' ? [] : (teams ?? [])
+    .filter((team) => team.teamRoomID && access.joinedRooms?.includes(team.teamRoomID))
+    .map((team) => {
+      const items = activity.filter((task) => task.teamId === team.name);
+      return {
+        room: team.teamRoomID,
+        label: team.teamName || team.name,
+        active: items.filter((task) => task.status === 'in_progress').length,
+        latest: items.length ? timestamp(items[0]) : 0,
+      };
+    })
+    .sort((a, b) => b.latest - a.latest || a.label.localeCompare(b.label))
+    .slice(0, 3);
+  const hasSide = !!(attention.length || unread.length || teamRooms.length);
   return (
     <div className={styles.home}>
       <section aria-label="你的协作工作区" className={styles.hero}>
@@ -310,7 +333,7 @@ export function WorkspaceHome({
           ) : !activity.length ? (
             <p>暂无任务动态</p>
           ) : (
-            activity.slice(0, hasSide ? 5 : 7).map((task) => {
+            activity.slice(0, taskLimit).map((task) => {
               const progress = subtaskProgress(task, tasks);
               const status = taskStatus(task.status, progress);
               const date = new Date(timestamp(task));
@@ -416,7 +439,7 @@ export function WorkspaceHome({
                     ) : (
                       <Bot size={20} />
                     )}
-                    <span className="min-w-0">
+                    <span className={styles.preview}>
                       {n.title.replace(/发来一条提醒$/, '')}
                       <small>
                         {n.message
@@ -446,6 +469,22 @@ export function WorkspaceHome({
                     </button>
                   </footer>
                 )}
+              </section>
+            )}
+            {!!teamRooms.length && (
+              <section className={styles.card}>
+                <header>
+                  <h2>我的团队</h2>
+                  <button onClick={() => navigate('my-teams')}>全部 <ChevronRight /></button>
+                </header>
+                {teamRooms.map((team) => (
+                  <button key={team.room} className={styles.row} onClick={() => openChatRoom(team.room)}>
+                    <Users className={styles.teamIcon} />
+                    <span>{team.label}</span>
+                    <small>{team.active ? team.active + ' 个任务进行中' : '进入群聊'}</small>
+                    <ChevronRight />
+                  </button>
+                ))}
               </section>
             )}
           </div>

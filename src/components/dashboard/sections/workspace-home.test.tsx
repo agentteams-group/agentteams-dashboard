@@ -158,6 +158,26 @@ describe('WorkspaceHome — unread assistant reminders', () => {
 });
 
 describe('WorkspaceHome — desktop overview', () => {
+  it('uses spare space for joined team rooms and opens the intended room', async () => {
+    vi.mocked(matrixApi.getJoinedRooms).mockResolvedValue({joined_rooms:['!alpha:test']});
+    renderHome({teams:[
+      {...TEAM,teamRoomID:'!alpha:test'},
+      {...TEAM,name:'beta',teamName:'未加入',teamRoomID:'!beta:test'},
+    ],tasks:[task({runId:'r1'})]});
+    const panel = within((await screen.findByRole('heading',{name:'我的团队'})).closest('section')!);
+    expect(panel.queryByText('未加入')).toBeNull();
+    fireEvent.click(panel.getByText('1 个任务进行中'));
+    expect(useHitlInboxStore.getState().pendingChatRoomId).toBe('!alpha:test');
+  });
+
+  it('prioritizes pending approvals over team shortcuts', async () => {
+    useHitlInboxStore.getState().upsertConfirmation(confirmation('c1'));
+    renderHome({teams:[{...TEAM,teamRoomID:'!assistant:test'}]});
+    await screen.findByLabelText('向 AgentTeams助手输入指令');
+    expect(screen.getByText('需要你关注')).toBeVisible();
+    expect(screen.queryByText('我的团队')).toBeNull();
+  });
+
   it('keeps the greeting and asset strip before activity, without empty side panels', () => {
     renderHome({ tasks:[task({runId:'r1'})] });
     const assets = sectionByTitle('工作区资产');
