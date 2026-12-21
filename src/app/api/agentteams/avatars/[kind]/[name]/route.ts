@@ -1,5 +1,6 @@
 import { after, NextRequest, NextResponse } from 'next/server';
 import sharp from 'sharp';
+import { assistantPoses } from '@/lib/assistant-poses';
 import { getSessionFromRequest } from '@/lib/dashboard-session';
 import { serverHomeserverCandidates } from '@/lib/static-identity';
 import { readServerIdentity } from '@/lib/server-auth';
@@ -19,6 +20,14 @@ export async function GET(request: NextRequest, { params }: Params) {
   const { kind, name } = await params;
   if (!validTarget(kind, name)) return new NextResponse(null, { status: 404 });
   const source = await readAvatar(kind, name);
+  if (kind === 'agent' && request.nextUrl.searchParams.get('motion') === 'poses-v2') {
+    const legacy = avatarMotionEnabled() ? await readAvatarMotion(name, source).catch(() => null) : null;
+    const poses = await assistantPoses(source,legacy).catch(() => null);
+    if (poses) return new NextResponse(new Uint8Array(poses), { headers: {
+      'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=60',
+      'Vary': 'Cookie, Authorization', [AVATAR_MOTION_HEADER]: 'poses-v2',
+    } });
+  }
   const motion = kind === 'agent' && avatarMotionEnabled() && request.nextUrl.searchParams.get('motion') === '1'
     ? await readAvatarMotion(name, source).catch(() => null)
     : null;

@@ -500,6 +500,8 @@ export function ChatRoom({
   const leaderDM = agentRole === 'leader' && oneToOne;
   const directAssistantId = oneToOne && !taskRoom && (agentRole || (roomWorkerName && !team))
     ? workerMatrixUserIds?.[0] : undefined;
+  const assistantStatus = directAssistantId && senderStatusMap[directAssistantId];
+  const assistantWaiting = sessionDot.state === 'waiting_user' || assistantStatus === 'waiting_user';
   const contextAgents = useMemo(() => {
     const turns = new Map<string, string>();
     for (const message of matrixMessages) {
@@ -1133,6 +1135,11 @@ export function ChatRoom({
     message => message.sender === userId && message.timestamp >= since
   ));
 
+  const assistantRunning = canRedirect || assistantStatus === 'running' || sessionDot.state === 'running'
+    || (directAssistantId && groupExecutions.has(directAssistantId))
+    || thinkingAgents.some(([id]) => id === directAssistantId)
+    || (directAssistantId && matrixMessages.at(-1)?.sender === directAssistantId && matrixMessages.at(-1)?.isStreaming);
+
   const fileScope: CollaborationFileScope | undefined = taskRoom
     ? { room: roomId, taskId: taskId ?? roomName.match(/^TASK[：:]\s*(.+)$/i)?.[1] }
     : team?.name ? { team: team.name } : undefined;
@@ -1224,7 +1231,8 @@ export function ChatRoom({
           roomPhase={roomPhase}
           roomRuntime={roomRuntime}
           workerMatrixUserIds={workerMatrixUserIds}
-          sessionDot={sessionDot}
+          sessionDot={directAssistantId && agentRole && (assistantWaiting || assistantRunning)
+            ? { ...sessionDot, state: assistantWaiting ? 'waiting_user' : 'running' } : sessionDot}
           memberCount={roomMembers.length}
           threadCount={threadRoots.length}
           activePanel={contextPanel === 'attachment-preview' ? null : contextPanel}
