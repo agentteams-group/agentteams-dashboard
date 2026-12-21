@@ -1,7 +1,7 @@
 import type { Destination } from './ContinuousVoice';
 
 const pages = new Map([
-  ['我的团队', 'teams'], ['团队列表', 'teams'], ['工作台', 'workbench'], ['助手首页', 'assistants'],
+  ['首页', 'home'], ['我的团队', 'teams'], ['团队列表', 'teams'], ['工作台', 'workbench'], ['助手首页', 'assistants'],
   ['会话任务', 'chat_tasks'], ['会话文件', 'chat_files'],
 ]);
 

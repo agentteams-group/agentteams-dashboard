@@ -4,6 +4,7 @@
   flex-direction: column;
   gap: 18px;
   padding: 24px;
+  padding-right: 40px;
   min-height: 100%;
   background: var(--muted);
   font-size: 15px;
