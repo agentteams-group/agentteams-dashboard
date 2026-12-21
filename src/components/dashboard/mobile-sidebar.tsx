@@ -4,7 +4,6 @@ import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Settings, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { WorkspaceNavigation, type ConversationListRefs } from './workspace-navigation';
 import type { DeploymentMode } from './nav-items';
 import type { RoomInfo } from './sections/chat/room-info';
@@ -22,7 +21,6 @@ interface MobileSidebarProps {
 }
 
 export function MobileSidebar({ agentRooms, open, activeSection, countMap, sectionsWithNotifications, onNavClick, onClose, mode, conversationListRefs }: MobileSidebarProps) {
-  const openSettings = useAgentTeamsStore(state => state.openSettings);
   return (
     <AnimatePresence>
       {open && <>
@@ -40,7 +38,7 @@ export function MobileSidebar({ agentRooms, open, activeSection, countMap, secti
             <WorkspaceNavigation mode={mode} conversationListRefs={conversationListRefs} agentRooms={agentRooms} activeSection={activeSection} countMap={countMap} sectionsWithNotifications={sectionsWithNotifications} onNavClick={onNavClick} />
           </div>
           <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <Button variant="ghost" className="min-h-11 w-full justify-start" aria-label="设置" onClick={() => { onClose(); openSettings(); }}>
+            <Button variant="ghost" className="min-h-11 w-full justify-start" aria-label="设置" onClick={() => onNavClick('settings')} aria-current={activeSection === 'settings' ? 'page' : undefined}>
               <Settings className="size-4" />设置
             </Button>
           </div>

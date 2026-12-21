@@ -52,6 +52,7 @@ const SECTION_TO_HASH: Record<string, string> = {
   audit: 'console/governance/audit',
   tracing: 'console/governance/tracing',
   'plugin-route:monitor-panel/monitor': 'console/governance/monitoring',
+  settings: 'console/system/settings',
   overview: 'console/system/overview',
 };
 
@@ -314,6 +315,7 @@ function resolveLayeredHash(hash: string): ResolvedHash | null {
       'governance/audit': 'audit',
       'governance/tracing': 'tracing',
       'governance/monitoring': 'plugin-route:monitor-panel/monitor',
+      'system/settings': 'settings',
       'system/overview': 'overview',
     };
     const sub = segments.slice(1).join('/');

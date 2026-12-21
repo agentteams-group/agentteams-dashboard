@@ -28,7 +28,7 @@ function render(ui: ReactElement) {
 
 it('provides the commercial AgentCore entry in the Dashboard header', () => {
   render(<TooltipProvider>
-    <DashboardHeader isConnected workerCount={0} teamCount={0} managerCount={0} versionString={undefined} isRefreshingAll={false} searchQuery="" onSearchChange={vi.fn()} onNavClick={vi.fn()} onRefreshAll={vi.fn()} onOpenMobileMenu={vi.fn()} onOpenSettings={vi.fn()} />
+    <DashboardHeader workerCount={0} teamCount={0} managerCount={0} isRefreshingAll={false} searchQuery="" onSearchChange={vi.fn()} onNavClick={vi.fn()} onRefreshAll={vi.fn()} onOpenMobileMenu={vi.fn()} />
   </TooltipProvider>);
   const link = screen.getByRole('link', { name: /AgentCore 商业版/ });
   expect(link.closest('header')).not.toBeNull();
@@ -41,7 +41,7 @@ it('opens the shared search field from the mobile bar and forwards the query', a
   const searchRef = createRef<HTMLInputElement>();
   const onSearchChange = vi.fn();
   render(<TooltipProvider>
-    <DashboardHeader isConnected workerCount={0} teamCount={0} managerCount={0} versionString={undefined} isRefreshingAll={false} searchQuery="" searchInputRef={searchRef} onSearchChange={onSearchChange} onNavClick={vi.fn()} onRefreshAll={vi.fn()} onOpenMobileMenu={vi.fn()} onOpenSettings={vi.fn()} />
+    <DashboardHeader workerCount={0} teamCount={0} managerCount={0} isRefreshingAll={false} searchQuery="" searchInputRef={searchRef} onSearchChange={onSearchChange} onNavClick={vi.fn()} onRefreshAll={vi.fn()} onOpenMobileMenu={vi.fn()} />
     <MobileQuickBar onSearch={() => searchRef.current?.focus()} />
   </TooltipProvider>);
   expect(screen.queryByRole('group', { name: '资源数量' })).toBeNull();
@@ -54,9 +54,11 @@ it('opens the shared search field from the mobile bar and forwards the query', a
 });
 
 it('shows shortcuts on focus, an empty result after typing, and restores shortcuts on clear', async () => {
-  render(<TooltipProvider><DashboardHeader isConnected workerCount={0} teamCount={0} managerCount={0} versionString={undefined} isRefreshingAll={false} searchQuery="" onSearchChange={vi.fn()} onNavClick={vi.fn()} onRefreshAll={vi.fn()} onOpenMobileMenu={vi.fn()} onOpenSettings={vi.fn()} /></TooltipProvider>);
+  render(<TooltipProvider><DashboardHeader workerCount={0} teamCount={0} managerCount={0} isRefreshingAll={false} searchQuery="" onSearchChange={vi.fn()} onNavClick={vi.fn()} onRefreshAll={vi.fn()} onOpenMobileMenu={vi.fn()} /></TooltipProvider>);
   const input = screen.getByRole('textbox', { name: '搜索工作区' });
+  expect(screen.queryByRole('button', { name: '创建' })).toBeNull();
   fireEvent.focus(input);
+  expect(screen.getByRole('button', { name: '创建团队' })).toBeVisible();
   expect(screen.getByRole('region', { name: '常用页面' })).toBeVisible();
   expect(screen.getByRole('button', { name: '任务看板' })).toBeVisible();
   fireEvent.change(input, { target: { value: '不存在的任务' } });
@@ -68,7 +70,7 @@ it('shows shortcuts on focus, an empty result after typing, and restores shortcu
 });
 
 it('opens the current search field with the global shortcut and closes it with Escape', () => {
-  render(<TooltipProvider><DashboardHeader isConnected workerCount={0} teamCount={0} managerCount={0} versionString={undefined} isRefreshingAll={false} searchQuery="" onSearchChange={vi.fn()} onNavClick={vi.fn()} onRefreshAll={vi.fn()} onOpenMobileMenu={vi.fn()} onOpenSettings={vi.fn()} /></TooltipProvider>);
+  render(<TooltipProvider><DashboardHeader workerCount={0} teamCount={0} managerCount={0} isRefreshingAll={false} searchQuery="" onSearchChange={vi.fn()} onNavClick={vi.fn()} onRefreshAll={vi.fn()} onOpenMobileMenu={vi.fn()} /></TooltipProvider>);
   const input = screen.getByRole('textbox', { name: '搜索工作区' });
   fireEvent.keyDown(window, { key: 'k', metaKey: true });
   expect(input).toHaveFocus();
@@ -80,7 +82,7 @@ it('opens the current search field with the global shortcut and closes it with E
 
 it('reveals the collapsed header when opening workspace search', async () => {
   const onRevealSearch = vi.fn();
-  render(<TooltipProvider><DashboardHeader collapsed onRevealSearch={onRevealSearch} isConnected workerCount={0} teamCount={0} managerCount={0} versionString={undefined} isRefreshingAll={false} searchQuery="" onSearchChange={vi.fn()} onNavClick={vi.fn()} onRefreshAll={vi.fn()} onOpenMobileMenu={vi.fn()} onOpenSettings={vi.fn()} /></TooltipProvider>);
+  render(<TooltipProvider><DashboardHeader collapsed onRevealSearch={onRevealSearch} workerCount={0} teamCount={0} managerCount={0} isRefreshingAll={false} searchQuery="" onSearchChange={vi.fn()} onNavClick={vi.fn()} onRefreshAll={vi.fn()} onOpenMobileMenu={vi.fn()} /></TooltipProvider>);
   const input = screen.getByRole('textbox', { name: '搜索工作区' });
   expect(input.closest('header')).toHaveClass('md:hidden');
   fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
@@ -89,7 +91,7 @@ it('reveals the collapsed header when opening workspace search', async () => {
 });
 
 it('keeps search open through the results and closes after the mouse leaves both', () => {
-  render(<TooltipProvider><DashboardHeader isConnected workerCount={0} teamCount={0} managerCount={0} versionString={undefined} isRefreshingAll={false} searchQuery="" onSearchChange={vi.fn()} onNavClick={vi.fn()} onRefreshAll={vi.fn()} onOpenMobileMenu={vi.fn()} onOpenSettings={vi.fn()} /></TooltipProvider>);
+  render(<TooltipProvider><DashboardHeader workerCount={0} teamCount={0} managerCount={0} isRefreshingAll={false} searchQuery="" onSearchChange={vi.fn()} onNavClick={vi.fn()} onRefreshAll={vi.fn()} onOpenMobileMenu={vi.fn()} /></TooltipProvider>);
   const input = screen.getByRole('textbox', { name: '搜索工作区' });
   fireEvent.click(input);
   const result = screen.getByRole('button', { name: '任务看板' });

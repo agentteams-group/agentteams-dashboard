@@ -100,7 +100,7 @@ describe('compact workspace navigation', () => {
     fireEvent.click(within(nav).getByRole('button', { name: '任务看板' }));
     expect(props.onNavClick).toHaveBeenCalledWith('tasks');
     fireEvent.click(screen.getByRole('button', { name: '设置' }));
-    expect(useAgentTeamsStore.getState().settingsOpen).toBe(true);
+    expect(props.onNavClick).toHaveBeenCalledWith('settings');
   });
 
   it('keeps the same destinations in the mobile drawer', () => {

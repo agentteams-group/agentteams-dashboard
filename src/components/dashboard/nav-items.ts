@@ -1,6 +1,7 @@
 import {
   Activity,
   LayoutDashboard,
+  Settings,
   Bot,
   Users,
   UserCheck,
@@ -112,6 +113,7 @@ export const navItems: NavItem[] = [
   { id: 'audit', label: '操作审计', icon: ScrollText, area: 'console', group: 'governance', legacyGroup: 'resource', minLevel: 2 },
   { id: 'tracing', label: 'Tracing', icon: Activity, area: 'console', group: 'governance', legacyGroup: 'resource', minLevel: 1 },
   // 系统：集群概览归入系统（附录 A）。
+  { id: 'settings', label: '设置', icon: Settings, area: 'console', group: 'system', legacyGroup: 'core' },
   { id: 'overview', label: '首页', icon: LayoutDashboard, area: 'console', group: 'system', legacyGroup: 'core' },
 ];
 

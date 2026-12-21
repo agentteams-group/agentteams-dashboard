@@ -34,6 +34,7 @@ describe('Navigation with groups (Workbench IA)', () => {
       'files',
       'audit',
       'tracing',
+      'settings',
       'overview',
     ]);
     expect(ids).toContain('tasks'); // 13 项零删减基线
