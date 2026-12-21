@@ -921,6 +921,21 @@ describe('ChatIR turn assembly', () => {
     });
   });
 
+  it('uses a versioned task download for a large output without trusting a supplied URL', () => {
+    const taskFile = { team: 'alpha', taskId: 't1', artifactId: 'a'.repeat(64), version: 'b'.repeat(64) };
+    const file = notice('large', '@w:server', '下载任务文件', 2100, {
+      'org.agentteams.progress_only': true,
+      'org.agentteams.task_artifact': { ...taskFile, name: 'render.blend', kind: 'output', sha256: taskFile.version,
+        referenceOnly: true, url: 'https://example.com' },
+      'm.relates_to': { rel_type: 'com.agentteams.attachment', event_id: 'report' },
+    });
+    const { messages } = assemble([ev('report', '@w:server', '完成', 2000), file], 'codex');
+    expect(messages).toHaveLength(1);
+    expect(messages[0].precomputedBlocks).toContainEqual(expect.objectContaining({
+      type: 'attachment', payload: expect.objectContaining({ filename: 'render.blend', url: '', referenceOnly: true, taskFile }),
+    }));
+  });
+
   it('attaches a sensitive file notice to its report without accepting a supplied URL', () => {
     const taskFile = { team: 'alpha', taskId: 't1', artifactId: 'a'.repeat(64), version: 'b'.repeat(64) };
     const warning = notice('warn', '@w:server', '请确认后查看', 2100, {

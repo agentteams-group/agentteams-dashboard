@@ -62,18 +62,20 @@ export interface AttachmentPayload {
   filename: string;
   mimetype: string;
   size?: number;
+  referenceOnly?: boolean;
   taskFile?: { team: string; taskId: string; artifactId: string; version: string };
 }
 
 /** Flagged artifacts are task references. Never accept a download URL from the notice. */
 export function parseTaskFileWarning(value: unknown): AttachmentPayload | null {
   if (!value || typeof value !== 'object') return null;
-  const { sensitive, team, taskId, artifactId, version, name } = value as Record<string, unknown>;
-  if (sensitive !== true || typeof name !== 'string' || !name || typeof team !== 'string' || !team ||
+  const { sensitive, referenceOnly, kind, sha256, team, taskId, artifactId, version, name } = value as Record<string, unknown>;
+  const largeFile = referenceOnly === true && sensitive !== true && kind === 'output' && sha256 === version;
+  if ((!largeFile && sensitive !== true) || typeof name !== 'string' || !name || typeof team !== 'string' || !team ||
       typeof taskId !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(taskId) ||
       typeof artifactId !== 'string' || !/^[a-f0-9]{64}$/.test(artifactId) ||
       typeof version !== 'string' || !/^[a-f0-9]{64}$/.test(version)) return null;
-  return { url: '', filename: name, mimetype: 'application/octet-stream', taskFile: { team, taskId, artifactId, version } };
+  return { ...(largeFile && { referenceOnly: true }), url: '', filename: name, mimetype: 'application/octet-stream', taskFile: { team, taskId, artifactId, version } };
 }
 
 export interface A2uiParseResult {
