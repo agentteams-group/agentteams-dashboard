@@ -55,6 +55,14 @@ export function AttachmentCard({ payload, homeserver, compact, chat }: Attachmen
     const { team, taskId, artifactId, version } = payload.taskFile;
     const query = new URLSearchParams({ team, artifactId, version });
     const href = apiUrl(`/api/agentteams/tasks/${encodeURIComponent(taskId)}/files?${query}`);
+    if (payload.referenceOnly) {
+      return <a href={href} download={payload.filename}
+        className="my-2 flex items-center gap-3 rounded-xl border bg-muted/30 p-3 hover:bg-muted/60">
+        <FileText aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate text-sm font-medium" title={payload.filename}>{payload.filename}</span>
+        <Download aria-label="下载任务文件" className="size-4 shrink-0" />
+      </a>;
+    }
     return <div className="my-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3">
       <AlertTriangle aria-hidden="true" className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
       <div className="min-w-0 flex-1 basis-44">
