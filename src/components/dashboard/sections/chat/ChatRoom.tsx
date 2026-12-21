@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ContextUsage } from './context-usage';
-import { SecureInputSender } from './secure-input-card';
+import { SecureInputSender, SecureReceipts, secureReceipts } from './secure-input-card';
 import { DirectAssistantContext, ImplicitRecipientContext } from './views/MessageBubble';
 import { mentionsUser } from '@/lib/room-mention';
 import { useMentionLanding } from './use-mention-landing';
@@ -435,9 +435,11 @@ export function ChatRoom({
     () => assembleChatTimeline(matrixMessages, displayEvents, { currentUserId, runtimeMap, now: sessionTick }),
     [matrixMessages, displayEvents, currentUserId, runtimeMap, sessionTick],
   );
+  const secureManager = agentRole === 'operations' && oneToOne && !taskRoom ? workerMatrixUserIds?.[0] : undefined;
+  const inputs = useMemo(() => secureReceipts(displayEvents,secureManager,currentUserId),[displayEvents,secureManager,currentUserId]);
   const formattedMessages = useMemo(() => markStoppedMessages(
     assistantTimeline(chatIr.messages, !(agentRole && oneToOne)), displayEvents, workerMatrixUserIds,
-  ), [chatIr.messages, displayEvents, workerMatrixUserIds, agentRole, oneToOne]);
+  ).filter(m => !inputs.hidden.has(m.eventId ?? m.id)), [chatIr.messages, displayEvents, workerMatrixUserIds, agentRole, oneToOne, inputs]);
 
   const roomReplies = useMemo(
     () => indexRoomReplies(formattedMessages, displayEvents), [formattedMessages, displayEvents],
@@ -1164,7 +1166,8 @@ export function ChatRoom({
 
   return (
     <ImplicitRecipientContext.Provider value={implicitRecipientId}>
-    <SecureInputSender.Provider value={agentRole === 'operations' ? directAssistantId : undefined}>
+    <SecureReceipts.Provider value={inputs.receipts}>
+    <SecureInputSender.Provider value={secureManager}>
     <DirectAssistantContext.Provider value={directAssistantId}>
     <MessageReadRoomContext.Provider value={roomId}>
     <GroupReadReceiptsContext.Provider value={groupReceipts}>
@@ -1488,6 +1491,7 @@ export function ChatRoom({
     </MessageReadRoomContext.Provider>
     </DirectAssistantContext.Provider>
     </SecureInputSender.Provider>
+    </SecureReceipts.Provider>
     </ImplicitRecipientContext.Provider>
   );
 }
