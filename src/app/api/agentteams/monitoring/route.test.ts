@@ -20,8 +20,12 @@ describe('monitoring Controller proxy', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(proxy.proxyToAgentTeams).toHaveBeenCalledWith(expect.anything(), 'http://controller', '/api/v1/monitoring?page=2&limit=12&search=dev', { forwardBody: false });
   });
+  it('forwards an exact Worker identity without allowing arbitrary container names', async () => {
+    await GET(request('?worker=%40dev%3Aexample.org&container=other', 3));
+    expect(proxy.proxyToAgentTeams).toHaveBeenCalledWith(expect.anything(), 'http://controller', '/api/v1/monitoring?worker=%40dev%3Aexample.org', { forwardBody: false });
+  });
   it('denies scoped sessions before contacting the Controller', async () => {
-    expect((await GET(request('', 2))).status).toBe(403);
+    expect((await GET(request('?worker=dev', 2))).status).toBe(403);
     expect(proxy.proxyToAgentTeams).not.toHaveBeenCalled();
   });
   it('validates log resource paths and preserves the time filter', async () => {
