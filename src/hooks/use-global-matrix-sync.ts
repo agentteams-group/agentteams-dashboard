@@ -334,6 +334,9 @@ export function useGlobalMatrixSync(): void {
       }
       const ownReceipt = userId ? useReceiptStore.getState().receipts[rid]?.[userId]?.eventId : undefined;
       for (const event of timelineEvents) {
+        if (event.type === 'm.room.message' && event.sender === userId) {
+          metaPartial.lastSentTs = Math.max(metaPartial.lastSentTs ?? 0, event.origin_server_ts);
+        }
         if (mentionsUser(event, userId ?? '')) {
           metaPartial.lastMentionTs = Math.max(metaPartial.lastMentionTs ?? 0, event.origin_server_ts);
         }
@@ -473,7 +476,7 @@ export function useGlobalMatrixSync(): void {
             // opened — dedupe by event_id makes both paths idempotent, so
             // nothing is dropped and nothing double-renders.
             const timelineEvents = (roomData.timeline?.events || []) as MatrixEvent[];
-            ingestAssistantReminders(rid, timelineEvents, userId ?? '', live);
+            ingestAssistantReminders(rid, timelineEvents, userId ?? '', live, useRoomMetaStore.getState().meta[rid]?.mentionReadTs);
             if (timelineEvents.length > 0) {
               for (const ev of timelineEvents) {
                 if (typeof ev.origin_server_ts === 'number' && ev.origin_server_ts > maxEventTs) {

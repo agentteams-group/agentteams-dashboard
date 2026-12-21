@@ -25,6 +25,8 @@ export interface HitlConfirmation {
   riskDetails?: string;
   /** #235：运行时请求 ID（`/approval approve <id>` 的绑定目标）。 */
   requestId?: string;
+  reviewTaskId?: string;
+  structuredReply?: boolean;
   runtimeApproval?: boolean;
   awaitsReceipt?: boolean;
   contextId?: string;
@@ -463,7 +465,8 @@ export function extractConfirmationFromEvent(
       ? { riskDetails: asString(payload.riskDetails) ?? asString(payload.risk_details) }
       : {}),
     ...(confirmationId ? { requestId: confirmationId } : {}),
-    ...(payload.runtimeApproval === true ? { runtimeApproval: true } : {}),
+    ...(payload.runtimeApproval === true ? { runtimeApproval: true, reviewTaskId: asString(payload.reviewTaskId) } : {}),
+    ...(payload.structuredReply === true ? { structuredReply: true } : {}),
     ...(payload.reply_format === 'com.agentteams.answer' ? { awaitsReceipt: true } : {}),
     ...(asString(payload.contextId) ? { contextId: asString(payload.contextId) } : {}),
     timestamp: event.origin_server_ts,

@@ -450,7 +450,7 @@ export function AgentTeamsDashboard() {
             />
 
             <ConnectionBanner />
-            {pageDescription && <p data-slot="page-description" className="workspace-content shrink-0 py-3 text-xs leading-5 text-muted-foreground">
+            {activeSection !== 'overview' && pageDescription && <p data-slot="page-description" className="workspace-content shrink-0 py-3 text-xs leading-5 text-muted-foreground">
               {pageDescription}
             </p>}
 
@@ -482,7 +482,7 @@ export function AgentTeamsDashboard() {
                   </SectionErrorBoundary>
                 </div>
               ) : (
-                <main className="workspace-content flex-1 overflow-y-auto custom-scrollbar pt-1 pb-4">
+                <main className={activeSection === 'overview' ? 'flex-1 overflow-y-auto custom-scrollbar bg-muted' : 'workspace-content flex-1 overflow-y-auto custom-scrollbar pt-1 pb-4'}>
                   <AnimatePresence mode="wait">
                     <motion.div
                       key={activeSection}

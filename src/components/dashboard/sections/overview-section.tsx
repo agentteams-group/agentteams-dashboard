@@ -16,6 +16,7 @@ export function OverviewSection() {
     <WorkspaceHome
       teams={teams}
       managers={managers}
+      workers={workers}
       workerCount={workers?.length}
       tasks={taskBoard.tasks}
       loading={taskBoard.isLoading}

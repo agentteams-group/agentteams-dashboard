@@ -1,96 +1,273 @@
-.home { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 16px; }
-:global(.dark) .home,
-:global(.high-contrast) .home {
-  --home-divider: color-mix(in srgb, var(--foreground) 10%, transparent);
-  --home-control-edge: color-mix(in srgb, var(--foreground) 25%, var(--card));
-  --home-input-focus: var(--ring);
+.home {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px;
+  min-height: 100%;
+  background: var(--muted);
+  font-size: 15px;
+  --green: #009e59;
 }
-:global(.high-contrast) .home { --home-control-edge: #858585; }
-.hero { position: relative; isolation: isolate; overflow: hidden; min-height: 390px; border: 1px solid var(--border); border-radius: 25px; padding: 34px clamp(18px, 2.6vw, 36px); display: flex; align-items: center; background: var(--background); }
-.hero::before { content: ''; position: absolute; z-index: -1; inset: 10px 10px 10px auto; width: 51%; border-radius: 20px; background: url('../../../../public/images/workspace-night.webp') 82% 57% / cover; }
-.copy { width: 47%; container-type: inline-size; }
-.copy h1 { font-size: clamp(28px, 11.4cqi, 58px); font-weight: 650; line-height: 1.16; letter-spacing: -.045em; }
-.copy h1 > span { display: block; }
-.headlineDetail { margin-top: 4px; font-size: .8em; letter-spacing: -.025em; }
-.clock { display: block; margin: 16px 0 22px; color: var(--muted-foreground); font-size: clamp(14px, 3.9cqi, 20px); font-variant-numeric: tabular-nums; }
-.feature { position: absolute; bottom: 24px; right: clamp(18px,2.6vw,28px); width: min(27%,270px); padding: 14px; border-radius: 16px; background: var(--background); }
-.metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); padding-bottom: 14px; border-bottom: 1px solid var(--border); }
-.metrics button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 0 22px; border-left: 1px solid var(--border); text-align: left; }
-.metrics button:first-child { border: 0; padding-left: 0; }
-.metrics strong { font-size: 32px; font-weight: 600; line-height: 1.3; letter-spacing: -.05em; }
-.metrics span { color: var(--muted-foreground); font-size: 12px; }
-.lower { display: grid; grid-template-columns: 1.55fr 1fr; gap: 22px; }
-.lowerMain { display: flex; min-width: 0; flex-direction: column; gap: 22px; }
-.sectionTitle { display: flex; min-height: 40px; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.sectionTitle h2 { font-size: clamp(20px,2vw,28px); font-weight: 600; letter-spacing: -.03em; }
-.list { border: 1px solid var(--border); border-radius: 20px; padding: 0 16px; }
-.row { display: flex; min-height: 66px; align-items: center; gap: 8px; padding-block: 10px; }
-.row + .row { border-top: 1px solid var(--border); }
-.composer { display: flex; flex: 1; min-width: 250px; flex-direction: column; gap: 10px; padding: 14px 16px; border: 0; border-radius: 20px; background: var(--background); }
-.composerInput { flex: 1; min-width: 0; padding-bottom: 8px; border: 0; border-bottom: 1px solid var(--border); outline: 0; background: transparent; color: var(--foreground); font-size: 15px; }
-/* 卡片不画边框：hover/focus 只控制输入框底边线。workspace 全局 input:hover 特异性 0,5,1、input:focus-visible 为 0,2,1，需用组件内限定 + :not 链（0,6,1）压过，否则仍会画出整框柔环与灰色描边。 */
-.composer .composerInput:not([type='checkbox']):not([type='radio']):not([type='range']):hover,
-:global(:where(html:not([data-pointer-focus]))) .composer .composerInput:not([type='checkbox']):not([type='radio']):not([type='range']):focus-visible {
-  border-color: var(--border);
-  box-shadow: none;
-  outline: 0;
+.home h1,
+.home h2 {
+  font-weight: 450;
+  line-height: 1.4;
 }
-:global(:where(html:not([data-pointer-focus]))) .composer .composerInput:not([type='checkbox']):not([type='radio']):not([type='range']):focus-visible {
-  border-bottom-color: var(--action-primary);
+.home h1 {
+  font-size: 28px;
+  margin-bottom: 6px;
 }
-.composerInput::placeholder { color: var(--muted-foreground); }
-.composerRow { display: flex; align-items: center; gap: 8px; }
-.chip { height: 26px; flex-shrink: 0; white-space: nowrap; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--muted-foreground); font-size: 12px; }
-.composerSend { display: inline-flex; height: 30px; width: 30px; flex-shrink: 0; align-items: center; justify-content: center; margin-left: auto; border: 0; border-radius: 999px; background: var(--action-primary); color: var(--action-primary-foreground); }
-.composerSend:disabled { cursor: not-allowed; opacity: .5; }
-.recommend .quick { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
-.empty { padding: 20px 0; color: var(--muted-foreground); font-size: 14px; }
-
-:global(.dark) .home .hero,
-:global(.high-contrast) .home .hero,
-:global(.dark) .home .list,
-:global(.high-contrast) .home .list {
-  border-color: transparent;
+.home h2 {
+  font-size: 20px;
+}
+.home small,
+.home time,
+.card footer,
+.card header button {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.home button,
+.hero,
+.assets,
+.card header,
+.card footer,
+.composerRow,
+.grid,
+.side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.home button {
+  cursor: pointer;
+  text-align: left;
+}
+.home button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.home button:hover:not(:disabled),
+.hero a {
+  color: var(--green);
+}
+.hero,
+.card header {
+  justify-content: space-between;
+}
+.hero {
+  padding: 4px 8px 8px;
+}
+.card,
+.assets,
+.composer {
   background: var(--card);
+  border-radius: 16px;
+  padding: 18px 22px;
+  min-width: 0;
 }
-
-:global(.dark) .home .hero::before,
-:global(.high-contrast) .home .hero::before {
-  inset: 0 0 0 auto;
-  border-radius: 0;
-  mask-image: linear-gradient(to right, transparent, black 12%);
+.assets,
+.composer {
+  padding: 14px 18px;
 }
-
-:global(.dark) .home .metrics,
-:global(.high-contrast) .home .metrics { border-bottom-color: transparent; }
-
-:global(.dark) .home .metrics button,
-:global(.high-contrast) .home .metrics button { border-left-color: transparent; }
-
-:global(.dark) .home .composer,
-:global(.high-contrast) .home .composer { background: transparent; }
-
-.home .row + .row { border-color: var(--home-divider, var(--border)); }
-.home .chip { border-color: var(--home-control-edge, var(--border)); }
-.home .composer .composerInput:not([type='checkbox']):not([type='radio']):not([type='range']) {
-  border-bottom-color: var(--home-control-edge, var(--border));
+.assets {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
 }
-:global(:where(html:not([data-pointer-focus]))) .home .composer .composerInput:not([type='checkbox']):not([type='radio']):not([type='range']):focus-visible {
-  border-bottom-color: var(--home-input-focus, var(--action-primary));
+.assets h2 {
+  font-size: 17px;
 }
-
-@media (max-width: 1023px) {
-  .hero { min-height: 350px; }
-  .feature { width: 32%; }
-  .lower { grid-template-columns: 1fr; }
+.assets button {
+  border-left: 1px solid var(--border);
+  flex: 1 0 auto;
+  justify-content: center;
+  font-size: 14px;
+  gap: 7px;
 }
-
-@media (max-width: 767px) {
-  .hero { min-height: 335px; padding: 20px 16px; }
-  .copy { width: 100%; }
-  .hero::before { opacity: .19; width: 59%; }
-  .feature { display: none; }
-  .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
-  .metrics button { padding-inline: 12px; }
-  .metrics button:nth-child(3) { padding-left: 0; border: 0; }
+.label {
+  padding-right: 16px;
+  border-right: 1px solid var(--border);
+}
+.composerInput {
+  flex: 1;
+  min-width: 100px;
+  outline-offset: 4px;
+}
+.composerSend {
+  padding: 10px;
+  background: var(--green);
+  color: white !important;
+  border-radius: 9px;
+}
+.home .command {
+  border-radius: 24px;
+  padding: 4px 14px;
+  border: 1px solid color-mix(in srgb, var(--green) 25%, transparent);
+  background: color-mix(in srgb, var(--green) 4%, transparent);
+  font-size: 13px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 18px;
+}
+.side {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 18px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+}
+.card header {
+  margin-bottom: 8px;
+}
+.card header button {
+  display: flex;
+  gap: 3px;
+}
+.card button svg,
+.hero svg {
+  flex-shrink: 0;
+}
+.card button svg:last-child {
+  width: 16px;
+}
+.card footer {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.card > p {
+  padding: 24px 0;
+  color: var(--muted-foreground);
+}
+.home .task,
+.home .row {
+  width: 100%;
+  padding: 16px 0;
+  gap: 14px;
+  position: relative;
+}
+.task + .task,
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+.task > span:first-of-type,
+.row > span:last-of-type {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.task small,
+.row small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 4px;
+}
+.task i {
+  border: 1.5px solid var(--green);
+  color: white;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.task i[data-done='true'] {
+  background: var(--green);
+}
+.task:has(+ .task)::after {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: calc(50% + 10px);
+  height: calc(100% - 19px);
+  width: 1px;
+  background: var(--border);
+}
+.task > span:nth-of-type(2) {
+  width: 28%;
+  font-size: 14px;
+}
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.progress progress {
+  min-width: 0;
+  height: 7px;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  accent-color: var(--green);
+}
+.progress progress::-webkit-progress-bar {
+  background: var(--muted);
+}
+.progress progress::-webkit-progress-value {
+  background: var(--green);
+  border-radius: 8px;
+}
+.row em {
+  background: #fff2dd;
+  color: #a34800;
+  font-size: 13px;
+  font-style: normal;
+  border-radius: 18px;
+  padding: 2px 9px;
+}
+@container (max-width:840px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .assets h2 {
+    width: 100%;
+  }
+  .assets button {
+    border: 0;
+  }
+  .composerRow {
+    flex-wrap: wrap;
+  }
+  .home .command {
+    order: 2;
+  }
+  .home .composerInput {
+    min-width: 50%;
+  }
+}
+@container (max-width:540px) {
+  .home .command,
+  .label,
+  .task time,
+  .hero svg {
+    display: none;
+  }
+  .home h1 {
+    font-size: 21px;
+  }
+  .card {
+    padding: 14px;
+  }
+  .home .task {
+    gap: 7px;
+  }
+  .hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .hero small {
+    display: inline;
+    margin-left: 10px;
+  }
 }
