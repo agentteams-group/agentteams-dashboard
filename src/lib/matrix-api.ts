@@ -521,13 +521,14 @@ export const matrixApi = {
     accessToken: string,
     roomId: string,
     body: string,
-    options: { 'com.agentteams.answer'?: ConfirmationAnswerField; [CONTROL_KEY]?: DirectControl; [GROUP_CONTROL_EVENT]?: GroupControl; [FILE_REFS_CONTENT_KEY]?: FileRefsPayload; msgtype?: string; format?: string; formattedBody?: string; url?: string; filename?: string; info?: Record<string, unknown>; mentions?: { user_ids: string[] }; relatesTo?: { rel_type?: string; event_id?: string; 'm.in_reply_to'?: { event_id: string } }; newContent?: Record<string, unknown>; trackReadStatus?: boolean; agentUserIds?: string[]; humanUserIds?: string[] } = {}
+    options: { topicTransaction?: string; 'com.agentteams.answer'?: ConfirmationAnswerField; [CONTROL_KEY]?: DirectControl; [GROUP_CONTROL_EVENT]?: GroupControl; [FILE_REFS_CONTENT_KEY]?: FileRefsPayload; msgtype?: string; format?: string; formattedBody?: string; url?: string; filename?: string; info?: Record<string, unknown>; mentions?: { user_ids: string[] }; relatesTo?: { rel_type?: string; event_id?: string; 'm.in_reply_to'?: { event_id: string } }; newContent?: Record<string, unknown>; trackReadStatus?: boolean; agentUserIds?: string[]; humanUserIds?: string[] } = {}
   ): Promise<{ event_id: string }> => {
     const url = buildMatrixUrl(`/api/matrix/rooms/${encodeURIComponent(roomId)}/send`, { homeserver });
     const messageBody: Record<string, unknown> = {
       msgtype: options.msgtype || 'm.text',
       body,
     };
+    if (options.topicTransaction) messageBody.topicTransaction = options.topicTransaction;
     if (options.trackReadStatus) {
       messageBody.track_read_status = true;
       messageBody.agent_user_ids = options.agentUserIds || [];

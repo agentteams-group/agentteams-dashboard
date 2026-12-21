@@ -38,6 +38,7 @@ import { RelatedConversationButton } from './conversation-switcher';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useApiTaskBoard } from '@/hooks/use-projects';
 import { isTeamAdmin } from '@/lib/team-access';
+import { useAssistantTopics } from './assistant-topics';
 import { AssistantRoomList } from './assistant-room-list';
 import { TeamRoomList } from './team-room-list';
 import { SquadLauncher } from '../teams/development-squad-dialog';
@@ -56,12 +57,13 @@ function projectionHint(label: string, err: unknown): string {
 
 type ConversationLists = { assistants: HTMLElement | null; teams: HTMLElement | null };
 
-export function ChatSection({ view = 'all', desktopConversationLists, mobileConversationLists, workspaceHeaderToggle, accountControlsSlot, onMobileConversationSelect }: {
+export function ChatSection({ view = 'all', desktopConversationLists, mobileConversationLists, workspaceHeaderToggle, accountControlsSlot, onMobileConversationSelect, onTopicFocus }: {
   view?: 'all' | 'assistants' | 'teams';
   desktopConversationLists?: ConversationLists;
   mobileConversationLists?: ConversationLists;
   workspaceHeaderToggle?: ReactNode;
   accountControlsSlot?: ReactNode;
+  onTopicFocus?: (_focused: boolean) => void;
   onMobileConversationSelect?: () => void;
 } = {}) {
   const {
@@ -284,11 +286,6 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
     refetchHumans,
   ]);
 
-  useEffect(() => {
-    const active = selectedRoomId && availableRooms.some((room) => room.id === selectedRoomId && canOpenConversation(room)) ? selectedRoomId : null;
-    useRoomMetaStore.getState().setActiveRoomId(active);
-  }, [selectedRoomId, availableRooms]);
-
   // Deep-link consumption: read the pending value WITHOUT clearing it, and
   // only take (clear) it once the room list is loaded and actually contains
   // the target room. FUNC-04: clearing unconditionally during render dropped
@@ -333,12 +330,23 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
       : preferredAgentRoom(rooms, userLevel ?? 3, rememberedId);
     if (preferred) handleSelectRoom(preferred.id, false);
   }, [isLoading, pendingChatRoomId, rooms, availableRooms, selectedRoomId, userLevel, handleSelectRoom, selectionKey, roomAccess.state, view, teams, sessionUser, userId]);
-  const selectedRoom = useMemo(
+  const baseRoom = useMemo(
     () => availableRooms.find((r) => r.id === selectedRoomId && canOpenConversation(r)) || null,
     [availableRooms, selectedRoomId],
   );
-  const manager = selectedRoom?.agentRole === 'operations'
-    ? managers?.find(item => item.roomID === selectedRoom.id) : undefined;
+  const manager = baseRoom?.agentRole === 'operations'
+    ? managers?.find(item => item.roomID === baseRoom.id) : undefined;
+  const topicUI = useAssistantTopics(view === 'assistants' ? baseRoom : null, manager?.name);
+  const selectedRoom = topicUI.room ?? baseRoom;
+  const focused = !!topicUI.sidebar;
+  useEffect(() => {
+    onTopicFocus?.(focused);
+    return () => onTopicFocus?.(false);
+  }, [focused, onTopicFocus]);
+  const activeId = topicUI.draft ? null : selectedRoom?.id ?? null;
+  useEffect(() => {
+    useRoomMetaStore.getState().setActiveRoomId(activeId);
+  }, [activeId]);
   // Session activity (including idle) is independent of runtime availability.
   const assistantOnline = selectedRoom?.agentRole === 'leader'
     ? (teamsIsError ? undefined : selectedRoom.team?.leaderReady)
@@ -378,7 +386,7 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
     if (view === 'all' || !targets) return null;
     return <>
       {targets.assistants && createPortal(
-        <AssistantRoomList rooms={assistantRooms} selectedRoomId={selectedRoomId} onSelectRoom={onSelectRoom} />, targets.assistants,
+        (targets === mobileConversationLists ? topicUI.sidebar : null) ?? <AssistantRoomList rooms={assistantRooms} selectedRoomId={selectedRoomId} onSelectRoom={id => { topicUI.enter(id); onSelectRoom(id); }} />, targets.assistants,
       )}
       {targets.teams && createPortal(
         <TeamRoomList rooms={teamRooms} selectedRoomId={selectedRoomId} onSelectRoom={onSelectRoom} isLoading={isLoading} attention={attention} attentionPending={attentionPending} />, targets.teams,
@@ -445,7 +453,7 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
 
         {/* Main content: 2 or 3 column flex */}
         <div className="flex-1 flex min-h-0">
-          {/* Left: Room list */}
+          {topicUI.sidebar && <aside aria-label="助手会话" className="hidden w-64 shrink-0 overflow-y-auto border-r p-2 md:block">{topicUI.sidebar}</aside>}
           {/* Center: Chat panel */}
           <div className="flex-1 flex flex-col min-w-0 min-h-0">
             {selectedRoom ? (
@@ -456,7 +464,7 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
                 teams: (teams ?? []).filter(team => belongsToTeam(team, sessionUser)),
                 preferredTeam: selectedRoom.team?.name ?? teams?.find(team => team.name === selectedRoom.parentTeam || team.teamName === selectedRoom.parentTeam)?.name,
               }}>
-              <ChatPanel
+              {topicUI.draft ?? <ChatPanel
                 key={selectedRoom.id}
                 room={selectedRoom}
                 taskId={taskCollaboration?.roomId === selectedRoom.id ? taskCollaboration.taskId : undefined}
@@ -475,6 +483,7 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
                 </>}
 
               />
+              }
               </AttachmentTeamsContext.Provider>
             ) : (
               <ChatEmptyState
