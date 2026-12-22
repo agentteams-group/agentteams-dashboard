@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { useArchivedRooms, useRoomArchiveStatus, useSetRoomArchived, useDeleteArchivedRoom } from '@/hooks/use-room-archive';
+import { useArchivedTaskRecords, useTaskRecordAction, useArchivedRooms, useRoomArchiveStatus, useSetRoomArchived, useDeleteArchivedRoom } from '@/hooks/use-room-archive';
 import { useMatrixStore } from '@/lib/matrix-store';
 import { MatrixRequestError, type ArchivedRoomFilters } from '@/lib/matrix-api';
 import type { RoomInfo } from './room-info';
@@ -29,6 +29,9 @@ export function ArchivedRoomsDialog({ onSelectRoom }: { onSelectRoom: (_id: stri
   const [deleteError, setDeleteError] = useState('');
   const list = useArchivedRooms(filters, open);
   const remove = useDeleteArchivedRoom();
+  const records = useArchivedTaskRecords(open && !Object.keys(filters).length);
+  const recordAction = useTaskRecordAction();
+  const entries = Object.keys(filters).length ? [] : records.data ?? [];
   const rooms = list.data?.rooms ?? [];
   const deletable = rooms.filter(room => room.can_delete).map(room => room.room_id);
   const selectedIds = deletable.filter(id => selected.includes(id));
@@ -78,7 +81,21 @@ export function ArchivedRoomsDialog({ onSelectRoom }: { onSelectRoom: (_id: stri
       </form>
       {list.isLoading && <p role="status">正在加载归档任务…</p>}
       {list.isError && <div role="alert">{archiveError(list.error)}<Button variant="ghost" size="sm" onClick={() => { void list.refetch(); }}>重试</Button></div>}
-      {list.isSuccess && !list.data.rooms.length && <p className="text-sm text-muted-foreground">没有符合条件的归档任务</p>}
+      {list.isSuccess && !records.isFetching && !records.isError && !entries.length && !list.data.rooms.length && <p className="text-sm text-muted-foreground">没有符合条件的归档任务</p>}
+      {records.isError && <p role="alert">{archiveError(records.error)}</p>}
+      {entries.map(t => {
+        const target = {id: t.task_id, team: t.team_id};
+        return <div key={t.team_id + '/' + t.task_id} className="flex items-center gap-2 rounded-lg border p-3">
+          <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium" title={t.title}>{t.title}</p>
+            <p className="text-xs text-muted-foreground">{t.team_id} · 未创建协作房间</p></div>
+          {t.can_archive && <Button size="sm" variant="ghost" disabled={recordAction.isPending}
+            onClick={() => recordAction.mutate({...target, action:'unarchive'})}>取消归档</Button>}
+          {t.can_delete && <RoomActionConfirm title="永久删除任务？" description={`“${t.title}”及其任务文件将永久删除，来源会话不受影响。`}
+            trigger={<Button size="sm" variant="ghost" className="text-destructive" disabled={recordAction.isPending}>删除</Button>}
+            destructive action="永久删除" onConfirm={() => recordAction.mutate({...target,action:'delete'})} />}
+        </div>;
+      })}
+      {recordAction.isError && <p role="alert" className="text-sm text-destructive">{archiveError(recordAction.error)}</p>}
       {deletable.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" aria-label="全选可删除任务" checked={allSelected} disabled={deleting} className="size-4 accent-primary"
@@ -143,8 +160,9 @@ function RoomActionConfirm({ trigger, title, description, action, destructive, o
   </Popover>;
 }
 
-export function TaskArchiveAction({ title, active = false, resolveRooms }: { title: string; active?: boolean; resolveRooms: () => Promise<string[]> }) {
+export function TaskArchiveAction({ title, active = false, resolveRooms, record, onArchived }: { record?: {id: string; team?: string}; onArchived?: () => void; title: string; active?: boolean; resolveRooms: () => Promise<string[]> }) {
   const change = useSetRoomArchived();
+  const save = useTaskRecordAction();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const archive = async () => {
@@ -152,8 +170,23 @@ export function TaskArchiveAction({ title, active = false, resolveRooms }: { tit
     setError(null);
     try {
       const rooms = [...new Set(await resolveRooms())];
-      if (!rooms.length) throw new Error('协作房间尚未创建，无法归档');
-      for (const roomId of rooms) await change.mutateAsync({ roomId, archived: true });
+      if (!rooms.length) {
+        if (!record) throw new Error('无法确定归档目标，请刷新任务后重试');
+        await save.mutateAsync({...record, action: 'archive'});
+      }
+      let saved = false;
+      for (const roomId of rooms) {
+        try {
+          await change.mutateAsync({ roomId, archived: true });
+          saved = true;
+        } catch (error) {
+          // The room may have been removed since resolving the task.
+          if (error instanceof MatrixRequestError && error.status === 404 && error.errcode === 'M_NOT_FOUND') continue;
+          throw error;
+        }
+      }
+      if (rooms.length && !saved) throw new Error('协作房间已不存在，请刷新任务列表');
+      onArchived?.();
     } catch (error) {
       setError(archiveError(error));
     } finally {
@@ -164,7 +197,7 @@ export function TaskArchiveAction({ title, active = false, resolveRooms }: { tit
     <RoomActionConfirm
       trigger={<Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" aria-label={`归档任务 ${title}`} title="归档任务，保留历史消息和产物" disabled={busy}><Archive className="size-3.5" />{busy ? '归档中…' : '归档'}</Button>}
       title="归档任务？"
-      description={`${active ? '任务仍在进行。' : ''}历史消息和产物会保留，所有成员将停止同步该任务的协作房间。`}
+      description={record ? '任务将移至「归档任务」，保留任务记录和产物，可随时恢复。' : `${active ? '任务仍在进行。' : ''}历史消息和产物会保留，所有成员将停止同步该任务的协作房间。`}
       action="确认归档"
       onConfirm={() => void archive()}
     />

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
-import { digest, moveItem, safeName } from './artifact-library';
+import { digest, moveItem, removeItem, safeName } from './artifact-library';
 import { findCopies, readBounded } from './artifact-copies';
 import { humanFilesApi } from './human-files-api';
 import * as collaboration from './collaboration-files';
@@ -60,4 +60,13 @@ it('matches renamed personal and team copies but skips the source, unrelated siz
 it('stops reading oversized data without a content length', async () => {
   vi.stubGlobal('fetch', async () => new Response('too big'));
   await expect(readBounded('/file', 3, new AbortController().signal)).rejects.toThrow('上限');
+});
+
+it('removes a personal subtree without affecting siblings or forgetting prior removals', () => {
+  const original = { folders: ['A', 'A/B', 'AA'], uploads: ['file'], removed: ['old'],
+    locations: { 'task:x': 'A/B', 'upload:file': 'A', 'task:y': 'AA' } };
+  const after = removeItem(original, 'folder:A');
+  expect(after).toEqual({folders:['AA'], uploads:[], removed:['old','task:x'], locations:{'task:y':'AA'}});
+  expect(removeItem(after, 'folder:A')).toEqual(after);
+  expect(original.uploads).toEqual(['file']);
 });

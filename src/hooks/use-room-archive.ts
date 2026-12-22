@@ -1,5 +1,7 @@
+import { requestPost } from '@/lib/agentteams-projects-api';
 import { queryOptions, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MatrixRequestError, matrixApi, type ArchivedRoomFilters } from '@/lib/matrix-api';
+import { apiUrl, requestJson } from '@/lib/api-base';
 import { historyKey, roomHistory } from '@/lib/matrix-history';
 import { useMatrixStore } from '@/lib/matrix-store';
 
@@ -78,7 +80,42 @@ export function useDeleteArchivedRoom() {
         client.invalidateQueries({ queryKey: ['archived-rooms'] }),
         client.invalidateQueries({ queryKey: ['task-room-archive'] }),
         client.invalidateQueries({ queryKey: ['chat-room-access'] }),
+        client.invalidateQueries({ queryKey: ['agentteams-task-index'] }),
       ]);
+    },
+  });
+}
+
+type RecordTask = { task_id: string; main_task_id: string; team_id: string; title: string; room_id?: string; can_archive?: boolean; can_delete?: boolean };
+export function useArchivedTaskRecords(enabled: boolean) {
+  const user = useMatrixStore(state => state.userId);
+  return useQuery({
+    queryKey: ['agentteams-task-index', 'archived', user],
+    enabled,
+    queryFn: async () => {
+      const tasks: RecordTask[] = [];
+      let from = 0;
+      for (;;) {
+        const page = await requestJson<{ tasks: RecordTask[]; next_from?: number }>(apiUrl(`/api/agentteams/tasks?scope=archived&from=${from}`));
+        tasks.push(...page.tasks.filter(t => t.task_id === t.main_task_id && !t.room_id));
+        if (!page.next_from || page.next_from <= from) return tasks;
+        from = page.next_from;
+      }
+    },
+  });
+}
+
+export function useTaskRecordAction() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({id, team, action}: {id: string; team?: string; action: 'archive' | 'unarchive' | 'delete'}) => {
+      const query = team ? `?team=${encodeURIComponent(team)}` : '';
+      const result = await requestPost<{id: string; archived: boolean; deleted: boolean}>(
+        apiUrl(`/api/agentteams/tasks/${encodeURIComponent(id)}/${action}${query}`), {});
+      if (result.id !== id || result.archived !== (action === 'archive') || result.deleted !== (action === 'delete')) throw new Error('任务状态未确认，请刷新后重试');
+    },
+    onSuccess: async () => {
+      await Promise.all(['agentteams-task-index', 'team-tasks'].map(key => client.invalidateQueries({queryKey:[key]})));
     },
   });
 }

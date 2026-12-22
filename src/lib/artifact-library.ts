@@ -1,6 +1,6 @@
 import { apiUrl } from './api-base';
 
-export type Library = { folders: string[]; locations: Record<string, string>; uploads: string[] };
+export type Library = { folders: string[]; locations: Record<string, string>; uploads: string[]; removed?: string[] };
 export const child = (folder: string, name: string) => (folder ? folder + '/' + name : name);
 export const safeName = (s: string) =>
   !!s &&
@@ -59,6 +59,7 @@ export async function libraryRequest(
     !data.folders.every((f) => typeof f === 'string') ||
     !Array.isArray(data.uploads) ||
     !data.uploads.every((s) => typeof s === 'string' && safeName(s)) ||
+    (data.removed != null && (!Array.isArray(data.removed) || !data.removed.every(k => typeof k === "string"))) ||
     !data.locations ||
     typeof data.locations !== 'object' ||
     Array.isArray(data.locations) ||
@@ -66,4 +67,22 @@ export async function libraryRequest(
   )
     throw new Error('目录格式不兼容');
   return data;
+}
+
+// Only change this user's account data. Task evidence and personal uploads remain intact.
+export function removeItem(lib: Library, key: string): Library {
+  const folder = key.startsWith('folder:') ? key.slice(7) : undefined;
+  if (folder !== undefined && !lib.folders.includes(folder)) return lib;
+  const inside = (path: string) => folder !== undefined && (path === folder || path.startsWith(folder + '/'));
+  const locations = { ...lib.locations };
+  const ids = folder === undefined ? [key] : Object.keys(locations).filter(id => inside(locations[id]));
+  const removed = new Set(lib.removed);
+  const uploads = new Set(lib.uploads);
+  for (const id of ids) {
+    delete locations[id];
+    if (id.startsWith('upload:')) uploads.delete(id.slice(7));
+    else removed.add(id);
+  }
+  return { ...lib, folders: lib.folders.filter(path => !inside(path)), locations,
+    removed: [...removed], uploads: [...uploads] };
 }

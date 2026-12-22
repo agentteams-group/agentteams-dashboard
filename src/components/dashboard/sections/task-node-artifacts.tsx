@@ -172,7 +172,7 @@ export function TaskNodeArtifacts({ task, nodes, scope, onScope }: {
       <ul className="max-h-72 overflow-auto">
         {files.map(entry => <li key={entry.key} className="border-b border-border/60 last:border-0">
           <button type="button" aria-pressed={entry.key === selected?.key} title={entry.file.name}
-            className="flex w-full min-w-0 items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm leading-5 hover:bg-muted focus-visible:outline-ring aria-pressed:bg-[#d8ee75]/35 dark:aria-pressed:bg-[#d8ee75]/15"
+            className="flex w-full min-w-0 items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm leading-5 hover:bg-muted focus-visible:outline-ring aria-pressed:bg-[var(--action-primary)]/12 dark:aria-pressed:bg-[var(--action-primary)]/15"
             onClick={() => setSelectedFileKey(entry.key)}>
             {entry.file.sensitive
               ? <AlertTriangle aria-label="可能含有敏感信息" className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />

@@ -245,7 +245,7 @@ export function getTaskArtifactUrl(
 // preconditions) are surfaced as ApiError with the upstream status so the
 // UI can show the exact reason.
 
-async function requestPost<T>(url: string, body: unknown): Promise<T> {
+export async function requestPost<T>(url: string, body: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(url, {

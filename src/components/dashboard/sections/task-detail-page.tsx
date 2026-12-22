@@ -1,5 +1,6 @@
 'use client';
 
+import { RoomUsage } from './chat/RoomUsage';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { useQuery } from '@tanstack/react-query';
@@ -123,7 +124,7 @@ function TaskGraph({ dag, nodeDetails, selected, onSelect }: {
   </section>;
 }
 
-const tabClass = 'border-b-2 border-transparent px-1 pb-2.5 pt-1 text-sm font-medium text-muted-foreground focus-visible:outline-ring data-[state=active]:border-[#a8c438] data-[state=active]:text-foreground';
+const tabClass = 'border-b-2 border-transparent px-1 pb-2.5 pt-1 text-sm font-medium text-muted-foreground focus-visible:outline-ring data-[state=active]:border-[var(--action-primary)] data-[state=active]:text-foreground';
 
 function hasTaskMeta(task: BoardTask) {
   return task.kind !== 'project-summary' && (task.kind === 'main' || task.status !== 'pending' || !!task.executionRoomId || task.createdAt > 0 && !!task.parentTaskId);
@@ -222,12 +223,13 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
       : <Button size="sm" variant="outline" onClick={onClose}><ArrowLeft className="size-4" />返回看板</Button>}
     <header className="space-y-2.5">
       <div className="flex min-w-0 items-center gap-3">
-        <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#d8ee75]/40 dark:bg-[#d8ee75]/15"><Layers className="size-5" aria-hidden="true" /></div>
+        <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--action-primary)]/12 text-[color-mix(in_srgb,var(--action-primary)_65%,var(--foreground))] dark:bg-[var(--action-primary)]/15"><Layers className="size-5" aria-hidden="true" /></div>
         <h1 tabIndex={-1} ref={heading} id="task-page-title" className="min-w-0 break-words text-2xl font-semibold tracking-tight focus:outline-none">{task.title}</h1>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
         {(teamName || task.teamId || teamId) && <span className="inline-flex items-center gap-1.5"><Users className="size-4" />{teamName || task.teamId || teamId}</span>}
         <StatusBadge status={meta?.status === 'submitted' && task.status !== 'completed' ? 'submitted' : task.status} progress={progress} />
+        {task.kind === 'main' && <RoomUsage room={(task.executionRoomId || meta?.room_id)?.replace(/^room:/, '')} />}
         {!!progress.total && <span className="inline-flex items-center gap-1.5 tabular-nums" aria-label={`已完成 ${progress.completed} / ${progress.total} 个子任务`}><CircleCheck className="size-4" />{progress.completed} / {progress.total}</span>}
       </div>
     </header>
@@ -236,19 +238,23 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
     <Tabs.Root defaultValue="overview" activationMode="manual" onValueChange={value => {
       if (value === 'topology') setKeepTopology(true);
     }}>
-      <Tabs.List aria-label="任务详情视图" className="mb-3 flex gap-6 border-b border-border">
-        <Tabs.Trigger value="overview" className={tabClass}>任务概要</Tabs.Trigger>
-        <Tabs.Trigger value="topology" className={tabClass}>拓扑图</Tabs.Trigger>
-        <Tabs.Trigger value="events" className={tabClass}>任务事件</Tabs.Trigger>
-      </Tabs.List>
-      <Tabs.Content value="overview" className="max-w-4xl space-y-5 py-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <TaskRoomActions task={task} tasks={detailsTasks} />
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-b border-border">
+        <Tabs.List aria-label="任务详情视图" className="flex shrink-0 gap-6">
+          <Tabs.Trigger value="overview" className={tabClass}>任务概要</Tabs.Trigger>
+          <Tabs.Trigger value="topology" className={tabClass}>拓扑图</Tabs.Trigger>
+          <Tabs.Trigger value="events" className={tabClass}>任务事件</Tabs.Trigger>
+        </Tabs.List>
+        <div className="flex min-w-0 flex-wrap items-center gap-1 pb-2">
+          <TaskRoomActions onArchived={onClose} task={task} tasks={detailsTasks} />
           <TaskTraceLink task={task} teamId={task.teamId ?? teamId} />
+        </div>
+      </div>
+      <Tabs.Content value="overview" className="max-w-4xl space-y-5 py-3">
+        {(task.outcome || (parent && onOpenTask) || onOpenProject) && <div className="flex flex-wrap items-center gap-3">
           {task.outcome && <OutcomeBadge outcome={task.outcome} />}
           {parent && onOpenTask && <Button variant="outline" size="sm" onClick={() => onOpenTask(parent)}>返回主任务</Button>}
           {onOpenProject && <Button variant="outline" size="sm" onClick={onOpenProject}>查看项目详情</Button>}
-        </div>
+        </div>}
         <TaskSummary task={task} tasks={detailsTasks} meta={meta} />
         {detail.isLoading && <p role="status" className="text-sm text-muted-foreground">正在加载任务概要…</p>}
         {detail.isError && <p role="alert" className="text-sm text-muted-foreground">任务概要暂时无法加载。<Button variant="ghost" size="sm" onClick={() => void detail.refetch()}>重试</Button></p>}
