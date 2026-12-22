@@ -7,6 +7,14 @@ import { useRoomMetaStore } from '@/hooks/use-matrix';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import type { RoomInfo } from './room-info';
 
+// The A17 session indicator now derives from the polled worker list
+// (heartbeat-first); these component tests stay store-driven, so the worker
+// poll is stubbed empty (typing / last-message fallback unchanged).
+vi.mock('@/hooks/use-agentteams-workers', () => ({
+  useWorkers: () => ({ data: [] }),
+}));
+
+
 afterEach(cleanup);
 beforeEach(() => {
   useHitlInboxStore.setState({ confirmations: {}, resolutions: {} });
