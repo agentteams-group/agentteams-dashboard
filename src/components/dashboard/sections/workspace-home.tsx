@@ -323,7 +323,7 @@ export function WorkspaceHome({
           <header>
             <h2>任务动态</h2>
             <button onClick={() => navigate('tasks')}>
-              任务看板 <ChevronRight />
+              任务 <ChevronRight />
             </button>
           </header>
           {loading ? (

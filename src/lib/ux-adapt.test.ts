@@ -201,7 +201,7 @@ describe('横竖屏：375×812 / 812×375 契约', () => {
     expect(section).toMatch(/max-h-\[85vh\] w-full rounded-t-xl/);
     // 工具条 / 搜索区一律 flex-wrap，375 下不出横向滚动
     expect(section).toMatch(/flex flex-wrap items-center justify-between gap-3/);
-    expect(section).toMatch(/flex w-full min-w-0 flex-col gap-1 sm:w-\[280px\]/);
+    expect(section).toMatch(/flex min-w-24 flex-col gap-1 flex-1 max-w-md/);
   });
 
   it('长表单弹窗有高度上限与内部滚动（创建人员 / 回收站 / meta）', () => {
@@ -238,7 +238,7 @@ describe('深色 / 浅色：只用语义色 token', () => {
 describe('鼠标 / 键盘：可点行与焦点可见', () => {
   it('文件行 cursor-pointer + hover 与选中态区分 + focus-visible 环', () => {
     const views = read('sections/files/file-views.tsx');
-    expect(views).toMatch(/grid min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-sm/);
+    expect(views).toMatch(/grid min-h-14 cursor-pointer items-center gap-2 rounded-md px-2 text-sm/);
     expect(views).toMatch(/focused \? 'bg-primary\/10' : 'hover:bg-accent\/40'/);
     expect(views).toMatch(/focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none/);
     expect(views).not.toMatch(/cursor-default items-center/);

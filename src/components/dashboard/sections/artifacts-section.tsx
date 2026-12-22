@@ -37,11 +37,19 @@
 //   getTaskArtifactUrl(id, taskId, path?)  → 下载/预览 URL（白名单在 controller）
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAgentTeamsStore } from '@/lib/agentteams-store';
+import { useMatrixStore } from '@/lib/matrix-store';
+import { findCopies, type SavedCopy } from '@/lib/artifact-copies';
+import { useTaskFolders } from './files/use-task-folders';
+import { humanFileDownloadUrl } from '@/lib/human-files-api';
+import { FilePreview } from './chat/views/worker-files-panel';
+import { FileVideo, isVideoName } from './files/file-thumbnail';
 import { previewMaxBytes, previewMaxBytesLabel } from '@/lib/preview-limit';
 import {
   ChevronDown,
   ChevronRight,
   CircleAlert,
+  CircleCheck,
   Database,
   Download,
   Eye,
@@ -89,8 +97,8 @@ import { isSlideDocument } from '@/lib/document-preview';
 
 // ── 文件类型（与插件 Artifacts.kindOf 同款扩展名分组）──────────────────
 const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp']);
-const DOC_EXT = new Set(['md', 'markdown', 'txt', 'rst', 'pdf', 'doc', 'docx', 'html']);
-const DATA_EXT = new Set(['json', 'csv', 'tsv', 'yaml', 'yml', 'xml', 'sql']);
+const DOC_EXT = new Set(['md', 'markdown', 'txt', 'rst', 'pdf', 'doc', 'docx', 'html', 'ppt', 'pptx']);
+const DATA_EXT = new Set(['json', 'csv', 'tsv', 'yaml', 'yml', 'xml', 'sql', 'xls', 'xlsx']);
 const CODE_EXT = new Set(['py', 'ts', 'tsx', 'js', 'jsx', 'go', 'rs', 'java', 'c', 'cpp', 'sh', 'toml', 'ini']);
 
 type ArtifactKind = 'image' | 'document' | 'data' | 'code' | 'other';
@@ -131,13 +139,18 @@ interface FileEntry {
   taskId: string;
   /** 下载/预览参数：path=undefined → 结果文件（result_path）。 */
   path?: string;
+  sourcePath:string;
+  uploadUrl?:string;
+}
+
+function artifactUrl(entry:FileEntry) {
+  return entry.uploadUrl || getTaskArtifactUrl(entry.projectId,entry.taskId,entry.path);
 }
 
 type SortMode = 'time_desc' | 'time_asc' | 'name';
 
 type Selection =
   | { kind: 'root' }
-  | { kind: 'type'; artifactKind: ArtifactKind }
   | { kind: 'project'; projectId: string }
   | { kind: 'task'; projectId: string; taskId: string };
 
@@ -302,6 +315,7 @@ export function ArtifactsSection() {
         if (task.result_path) {
           out.push({
             key: `${project.project_id}/${task.task_id}/result`,
+            sourcePath: task.result_path,
             name: task.result_path.split('/').pop() || '结果文件',
             kind: kindOf(task.result_path.split('/').pop() || 'result'),
             source: title,
@@ -325,6 +339,7 @@ export function ArtifactsSection() {
             teamId: project.team_id,
             taskId: task.task_id,
             path: d,
+            sourcePath:d,
           });
         }
       }
@@ -332,17 +347,9 @@ export function ArtifactsSection() {
     return out;
   }, [projects, tasksByProject]);
 
-  /** 各类型计数（分类节点角标）。 */
-  const kindCounts = useMemo(() => {
-    const counts: Record<ArtifactKind, number> = { image: 0, document: 0, data: 0, code: 0, other: 0 };
-    for (const f of allFiles) counts[f.kind] += 1;
-    return counts;
-  }, [allFiles]);
-
-  const visibleFiles = useMemo<FileEntry[]>(() => {
+  const [activeKind, setActiveKind] = useState<ArtifactKind | ''>('');
+  const scoped = useMemo<FileEntry[]>(() => {
     switch (selected.kind) {
-      case 'type':
-        return allFiles.filter((f) => f.kind === selected.artifactKind);
       case 'task':
         return allFiles.filter(
           (f) => f.projectId === selected.projectId && f.taskId === selected.taskId,
@@ -354,12 +361,58 @@ export function ArtifactsSection() {
     }
   }, [selected, allFiles]);
 
+  const session = useAgentTeamsStore(s=>s.sessionUser);
+  const level = useAgentTeamsStore(s=>s.userLevel);
+  const matrixId = useMatrixStore(s=>s.userId);
+  const [adminOwner,setAdminOwner] = useState<{user:string;name:string}>();
+  const owner = level<2 || !session ? '' : level<3 ? session.replace(/^@/,'').split(':')[0]
+    : matrixId && adminOwner?.user===matrixId ? adminOwner.name : '';
+  useEffect(()=>{
+    if (!matrixId || level<3 || !session || selected.kind!=='task') return;
+    let disposed=false;
+    void agentteamsApi.listHumans().then(humans=>{
+      if (!disposed) setAdminOwner({user:matrixId,name:humans.find(h=>h.matrixUserID===matrixId)?.name || ''});
+    }).catch(()=>{});
+    return ()=>{disposed=true;};
+  },[matrixId,level,session,selected.kind]);
+  const task = useMemo(()=>selected.kind==='task' ? {
+    team:projects.find(p=>p.project_id===selected.projectId)?.team_id || '',
+    project:selected.projectId,task:selected.taskId
+  } : undefined,[projects,selected]);
+  const organizer = useTaskFolders(task,scoped,owner);
+  const [matches,setMatches] = useState<Record<string,SavedCopy[]>>({});
+  const [locations,setLocations] = useState<SavedCopy[]>([]);
+  const [opened,setOpened] = useState<SavedCopy>();
+  useEffect(() => {
+    setMatches({});
+    setLocations([]);
+    setOpened(undefined);
+    if (selected.kind !== 'task' || !session || level < 2 || !scoped.length) return;
+    const controller = new AbortController();
+    void (async () => {
+      const sources = scoped.map(f=>({...f,url:getTaskArtifactUrl(f.projectId,f.taskId,f.path)}));
+      const copies = await findCopies(sources,owner || '',teamNames,controller.signal);
+      if (!controller.signal.aborted) setMatches(copies);
+    })().catch(()=>{ /* Copy detection is optional when the file area is unavailable. */ });
+    return () => controller.abort();
+  },[selected,session,level,matrixId,scoped,teamNames,owner]);
+  const uploads:FileEntry[] = owner && task && organizer ? organizer.uploads.map(name=>({
+    key:'upload:'+name,sourcePath:name,source:'个人文件',taskLabel:task.task,taskId:task.task,
+    projectId:task.project,kind:kindOf(name),name:name.replace(/^[0-9a-f-]{36}-/i,''),
+    path:name,uploadUrl:humanFileDownloadUrl(owner,'任务文件/'+name)
+  })) : [];
+  const inFolder = [...uploads,...scoped].filter(f=>!organizer || organizer.inside(organizer.keys[f.key] || f.key));
+  const visibleFiles = activeKind ? inFolder.filter(f=>f.kind===activeKind) : inFolder;
   const openPreview = useCallback((entry: FileEntry) => {
+    if (isVideoName(entry.name)) {
+      setPreview({entry,status:'ready'});
+      return;
+    }
     if (isSlideDocument(entry.name)) {
       setPreview({ entry, status: 'document' });
       return;
     }
-    const url = getTaskArtifactUrl(entry.projectId, entry.taskId, entry.path);
+    const url = artifactUrl(entry);
     setPreview({ entry, status: 'loading' });
     void (async () => {
       try {
@@ -407,13 +460,6 @@ export function ArtifactsSection() {
     const segs: { label: string; onSelect: () => void; active: boolean }[] = [
       { label: '全部产物', onSelect: () => setSelected({ kind: 'root' }), active: selected.kind === 'root' },
     ];
-    if (selected.kind === 'type') {
-      segs.push({
-        label: KIND_META[selected.artifactKind].label,
-        onSelect: () => setSelected(selected),
-        active: true,
-      });
-    }
     if (selected.kind === 'task') {
       const proj = projects.find((p) => p.project_id === selected.projectId);
       segs.push({
@@ -448,7 +494,7 @@ export function ArtifactsSection() {
         actions={
           <div className="flex items-center gap-2">
             <Select value={sort} onValueChange={(v) => setSort(v as SortMode)}>
-              <SelectTrigger className="w-32">
+              <SelectTrigger className="w-24 sm:w-32">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -458,7 +504,7 @@ export function ArtifactsSection() {
               </SelectContent>
             </Select>
             <Select value={teamFilter} onValueChange={setTeamFilter}>
-              <SelectTrigger className="w-36">
+              <SelectTrigger className="w-24 sm:w-36">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -502,7 +548,7 @@ export function ArtifactsSection() {
 
       <div className="flex flex-col lg:flex-row items-stretch overflow-hidden rounded-lg border bg-background/40" style={{ minHeight: 420 }}>
         {/* 左栏：产物树（全部 / 类型分类 / 项目→任务）；小屏改横排整宽，详情在下 */}
-        <div className="w-full lg:w-[280px] shrink-0 overflow-y-auto border-b lg:border-b-0 lg:border-r bg-muted/20 p-2 lg:max-h-[calc(100vh-320px)]" style={{ minHeight: 420 }}>
+        <div className="w-full max-h-44 lg:w-60 shrink-0 overflow-y-auto border-b lg:border-b-0 lg:border-r bg-muted/20 p-2 lg:max-h-[calc(100vh-320px)] lg:min-h-[420px]">
           <TreeRow
             label="全部产物"
             icon={FolderOpen}
@@ -510,21 +556,7 @@ export function ArtifactsSection() {
             onClick={() => setSelected({ kind: 'root' })}
             trailing={allFiles.length > 0 ? String(allFiles.length) : undefined}
           />
-          {KIND_ORDER.map((k) => {
-            const meta = KIND_META[k];
-            const KindIcon = meta.icon;
-            return (
-              <TreeRow
-                key={k}
-                label={meta.label}
-                icon={KindIcon}
-                depth={1}
-                selected={selected.kind === 'type' && selected.artifactKind === k}
-                onClick={() => setSelected({ kind: 'type', artifactKind: k })}
-                trailing={kindCounts[k] > 0 ? String(kindCounts[k]) : undefined}
-              />
-            );
-          })}
+
           <button
             type="button"
             className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs cursor-pointer hover:bg-muted"
@@ -587,7 +619,7 @@ export function ArtifactsSection() {
                             {title}
                           </span>
                           {project.status && project.status !== 'active' && (
-                            <Badge variant="secondary" className="ml-auto h-4 px-1 text-xs shrink-0">
+                            <Badge variant="secondary" className="ml-auto h-5 min-w-10 justify-center px-1 text-xs shrink-0">
                               {project.status}
                             </Badge>
                           )}
@@ -653,8 +685,19 @@ export function ArtifactsSection() {
         </div>
 
         {/* 右栏：面包屑（回上级）+ 文件列表 */}
-        <div className="flex-1 overflow-y-auto p-3" style={{ maxHeight: 'calc(100vh - 320px)', minHeight: 420 }}>
-          <nav className="mb-2 flex items-center gap-1 text-xs text-muted-foreground" aria-label="当前层级">
+        <div className="min-w-0 flex-1 overflow-y-auto p-3" style={{ maxHeight: 'calc(100vh - 320px)', minHeight: 420 }}>
+          <div className="mb-3 flex gap-4 overflow-x-auto border-b">
+            {(['',...KIND_ORDER] as const).map(k=>{
+              const count = k ? inFolder.filter(f=>f.kind===k).length : inFolder.length;
+              return <button key={k} type="button" aria-pressed={activeKind===k} onClick={()=>setActiveKind(k)}
+                className={'flex shrink-0 items-center gap-1 border-b-2 px-1 pb-2 text-sm '+(activeKind===k ? 'border-primary font-medium' : 'border-transparent text-muted-foreground hover:text-foreground')}>
+                <span>{k ? KIND_META[k].label : '全部'}</span>
+                {count>0 && <span className="text-xs text-muted-foreground">{count}</span>}
+              </button>;
+            })}
+          </div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <nav className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground" aria-label="当前层级">
             {breadcrumb.map((seg, i) => (
               <span key={i} className="flex items-center gap-1 min-w-0">
                 {i > 0 && (
@@ -673,7 +716,10 @@ export function ArtifactsSection() {
               </span>
             ))}
           </nav>
-          {visibleFiles.length === 0 ? (
+          {organizer?.actions}
+          </div>
+          {organizer?.controls}
+          {visibleFiles.length === 0 && !organizer?.folders.length ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
               <SearchX className="h-8 w-8" aria-hidden="true" />
               <p className="text-xs">
@@ -690,24 +736,32 @@ export function ArtifactsSection() {
                 return (
                   <div
                     key={entry.key}
-                    className="flex items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-xs cursor-pointer hover:border-border hover:bg-muted/50"
+                    {...organizer?.props(organizer.keys[entry.key] || entry.key)}
+                    className="flex items-center min-h-14 gap-2 rounded-md border border-transparent px-2 py-1.5 text-xs cursor-pointer hover:border-border hover:bg-muted/50"
                     onClick={() => openPreview(entry)}
                     title="点击预览"
                   >
                     <KindIcon className={`h-4 w-4 shrink-0 ${meta.className}`} aria-hidden="true" />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium" title={entry.name}>
+                      <div className="flex items-center gap-1"><p className="truncate text-sm font-medium" title={entry.name}>
                         {entry.name}
                       </p>
+                      {matches[entry.key] && <button type="button" aria-label="已保存，查看文件位置" title="已保存，查看文件位置"
+                      className="shrink-0 rounded-md p-1 text-emerald-600 hover:bg-emerald-500/10"
+                      onClick={e=>{e.stopPropagation();setLocations(matches[entry.key]);}}>
+                      <CircleCheck className="size-4" />
+                    </button>}
+                    </div>
                       <p className="truncate text-xs text-muted-foreground">
                         {entry.source}
                         {entry.path ? '' : ' · 结果文件'}
                       </p>
                     </div>
+                    {organizer?.move(organizer.keys[entry.key] || entry.key)}
                     <Badge variant="secondary" className="h-4 px-1 text-xs shrink-0">
                       {meta.label}
                     </Badge>
-                    <span className="hidden text-xs text-muted-foreground sm:inline shrink-0">
+                    <span className="hidden w-28 truncate text-xs text-muted-foreground xl:inline">
                       {entry.taskLabel}
                     </span>
                     <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -721,7 +775,7 @@ export function ArtifactsSection() {
                         <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                       </Button>
                       <ArtifactDownloadButton
-                        href={getTaskArtifactUrl(entry.projectId, entry.taskId, entry.path)}
+                        href={artifactUrl(entry)}
                         filename={entry.name}
                       />
                     </div>
@@ -732,6 +786,24 @@ export function ArtifactsSection() {
           )}
         </div>
       </div>
+
+      <Dialog open={locations.length>0} onOpenChange={open=>{if(!open){setLocations([]);setOpened(undefined);}}}>
+        <DialogContent className={opened ? 'sm:max-w-4xl' : ''}>
+          <DialogHeader>
+            <DialogTitle>文件位置</DialogTitle>
+            <DialogDescription className="break-all">{opened ? opened.space+' / '+opened.path : '选择位置查看已保存的文件'}</DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[70vh] min-w-0 overflow-auto">
+            {opened ? <>
+              <Button variant="ghost" onClick={()=>setOpened(undefined)}>返回位置列表</Button>
+              <FilePreview url={opened.url} objectKey={opened.path}/>
+            </> : locations.map(copy=><button type="button" key={copy.url} onClick={()=>setOpened(copy)}
+              className="block w-full break-all rounded-md p-3 text-left text-sm hover:bg-muted">
+              <span className="block text-xs text-muted-foreground">{copy.space}</span>{copy.path}
+            </button>)}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* 预览对话框（9/14 加宽：max-w-2xl→max-w-5xl，内容 70vh） */}
       <Dialog open={!!preview} onOpenChange={(open) => !open && setPreview(null)}>
@@ -749,7 +821,7 @@ export function ArtifactsSection() {
           {preview?.status === 'document' && (
             <div className="min-h-0 flex-1 overflow-hidden rounded-md border">
               <DocumentPreview
-                url={getTaskArtifactUrl(preview.entry.projectId, preview.entry.taskId, preview.entry.path)}
+                url={artifactUrl(preview.entry)}
                 filename={preview.entry.name}
               />
             </div>
@@ -775,9 +847,10 @@ export function ArtifactsSection() {
                 </p>
               )}
               {preview.status === 'ready' &&
-                (preview.entry.kind === 'image' ? (
+                (isVideoName(preview.entry.name) ? <FileVideo file={{key:preview.entry.key,name:preview.entry.name,
+                  url:artifactUrl(preview.entry)}} /> : preview.entry.kind === 'image' ? (
                   <img
-                    src={getTaskArtifactUrl(preview.entry.projectId, preview.entry.taskId, preview.entry.path)}
+                    src={artifactUrl(preview.entry)}
                     alt={preview.entry.name}
                     className="max-w-full rounded-md"
                   />
@@ -787,7 +860,7 @@ export function ArtifactsSection() {
                   <div className="space-y-2">
                     <div className="flex justify-end">
                       <ArtifactDownloadButton
-                        href={getTaskArtifactUrl(preview.entry.projectId, preview.entry.taskId, preview.entry.path)}
+                        href={artifactUrl(preview.entry)}
                         filename={preview.entry.name}
                         withLabel
                       />
@@ -795,7 +868,7 @@ export function ArtifactsSection() {
                     <HtmlPreview
                       html={preview.text ?? ''}
                       title={`${preview.entry.name} 预览`}
-                      baseHref={getTaskArtifactUrl(preview.entry.projectId, preview.entry.taskId, preview.entry.path)}
+                      baseHref={artifactUrl(preview.entry)}
                     />
                   </div>
                 ) : (

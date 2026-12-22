@@ -30,6 +30,7 @@ import {
 } from '@/lib/files-model';
 import { humanFilesApi, humanFileDownloadUrl, type HumanFileEntry } from '@/lib/human-files-api';
 import { DocumentPreview } from '@/components/dashboard/document-preview';
+import { FileVideo, isVideoName } from './file-thumbnail';
 import { isSlideDocument } from '@/lib/document-preview';
 import { isImageName } from './file-views';
 
@@ -67,13 +68,20 @@ type PreviewState =
   | { kind: 'unsupported' }
   | { kind: 'error'; message: string };
 
+export function canPreviewFile(entry: HumanFileEntry) {
+  return entry.type !== 'directory' && (isSlideDocument(entry.name) || isVideoName(entry.name) ||
+    isImageName(entry.name) || isEditableText(entry.name, entry.size));
+}
+
 export function PreviewDialog({
+  inline = false,
   open,
   onOpenChange,
   humanName,
   entry,
   path,
 }: {
+  inline?: boolean;
   open: boolean;
   onOpenChange: (_open: boolean) => void;
   humanName: string;
@@ -83,7 +91,7 @@ export function PreviewDialog({
   const [state, setState] = useState<PreviewState>({ kind: 'idle' });
 
   useEffect(() => {
-    if (!open || !entry || isSlideDocument(entry.name)) {
+    if (!open || !entry || isSlideDocument(entry.name) || isVideoName(entry.name)) {
       setState({ kind: 'idle' });
       return;
     }
@@ -122,19 +130,12 @@ export function PreviewDialog({
     };
   }, [open, entry, humanName, path]);
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={entry && isSlideDocument(entry.name)
-        ? 'inset-y-0 left-auto right-0 top-0 flex h-dvh w-[min(52rem,100vw)] max-w-none translate-x-0 translate-y-0 flex-col rounded-none sm:max-w-none'
-        : 'flex max-h-[85vh] flex-col sm:max-w-2xl'}>
-        <DialogHeader>
-          <DialogTitle className="truncate">{entry?.name ?? ''}</DialogTitle>
-          <DialogDescription>{path}</DialogDescription>
-        </DialogHeader>
+  const content = <>
         {entry && isSlideDocument(entry.name) && <div className="min-h-0 flex-1 overflow-hidden rounded-lg border">
           <DocumentPreview url={humanFileDownloadUrl(humanName, path)} filename={entry.name} />
         </div>}
-        {!(entry && isSlideDocument(entry.name)) && (
+        {entry && isVideoName(entry.name) && <FileVideo key={path} file={{name:entry.name,key:path,size:entry.size,url:humanFileDownloadUrl(humanName,path)}} />}
+        {!(entry && (isSlideDocument(entry.name) || isVideoName(entry.name))) && (
         <div className="min-h-0 flex-1 overflow-auto rounded-lg border bg-muted/20 p-2">
           {state.kind === 'loading' && (
             <p className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
@@ -159,12 +160,25 @@ export function PreviewDialog({
           )}
         </div>
         )}
+  </>;
+  if (inline) return <div className="flex min-h-0 flex-col overflow-hidden rounded-lg" style={{height:entry && isSlideDocument(entry.name) ? 320 : undefined}}>{content}</div>;
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className={entry && isSlideDocument(entry.name)
+        ? 'inset-y-0 left-auto right-0 top-0 flex h-dvh w-[min(52rem,100vw)] max-w-none translate-x-0 translate-y-0 flex-col rounded-none sm:max-w-none'
+        : 'flex max-h-[85vh] flex-col sm:max-w-2xl'}>
+        <DialogHeader>
+          <DialogTitle className="truncate">{entry?.name ?? ''}</DialogTitle>
+          <DialogDescription>{path}</DialogDescription>
+        </DialogHeader>
+        {content}
       </DialogContent>
     </Dialog>
   );
 }
 
 export interface FileDetailProps {
+  active?: boolean;
   humanName: string;
   entry: HumanFileEntry | null;
   path: string;
@@ -182,6 +196,7 @@ export interface FileDetailProps {
 
 /** 文件/目录详情卡（外框圆角 10px、不透明、独立滚动）。 */
 export function FileDetailCard({
+  active = true,
   humanName,
   entry,
   path,
@@ -200,7 +215,7 @@ export function FileDetailCard({
   if (!entry) return null;
   const isDir = entry.type === 'directory';
   const editable = !isDir && isEditableText(entry.name, entry.size);
-  const previewable = !isDir && (isSlideDocument(entry.name) || isImageName(entry.name) || isEditableText(entry.name, entry.size));
+  const previewable = canPreviewFile(entry);
 
   return (
     <div
@@ -214,9 +229,9 @@ export function FileDetailCard({
           <p className="truncate text-sm font-medium" title={entry.name}>
             {entry.name}
           </p>
-          <p className="truncate text-xs text-muted-foreground" title={path || dirPath}>
+          {path !== entry.name && <p className="truncate text-xs text-muted-foreground" title={path || dirPath}>
             {path || dirPath || '根目录'}
-          </p>
+          </p>}
         </div>
         <Button variant="ghost" size="icon" className="size-11 shrink-0 sm:size-8" aria-label="关闭详情" onClick={onClose}>
           <X className="size-4" />
@@ -224,6 +239,7 @@ export function FileDetailCard({
       </div>
 
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto text-xs">
+        {active && previewable && !previewOpen && <PreviewDialog inline open onOpenChange={setPreviewOpen} humanName={humanName} entry={entry} path={path} />}
         <dl className="grid grid-cols-[72px_minmax(0,1fr)] gap-y-1.5">
           <dt className="text-muted-foreground">类型</dt>
           <dd>{fileTypeLabel(entry)}</dd>
@@ -290,7 +306,7 @@ export function FileDetailCard({
       </div>
 
       <PreviewDialog
-        open={previewOpen}
+        open={active && previewOpen}
         onOpenChange={setPreviewOpen}
         humanName={humanName}
         entry={entry}

@@ -125,6 +125,7 @@ import {
   TextEditorDialog,
   type FileOpTarget,
 } from './files/files-dialogs';
+import { FileOwner } from './files/file-thumbnail';
 import { FileDetailCard, DetailPlaceholder } from './files/file-detail';
 import { FileSearchResults, type SearchRowActions } from './files/file-search-results';
 import { GridView, ListView, TreeView, type EntryActions } from './files/file-views';
@@ -132,7 +133,7 @@ import { TrashDialog } from './files/trash-dialog';
 import { UploadQueuePanel } from './files/upload-panel';
 import { FilesBrowserPanel } from './chat/views/worker-files-panel';
 
-const ROOT_LABEL = '我的文件';
+const ROOT_LABEL = '根目录';
 
 function readStorage(key: string): string | null {
   try {
@@ -182,12 +183,17 @@ export interface FilesSectionProps {
 export function FilesSection(props: FilesSectionProps = {}) {
   const teamsQuery = useTeams();
   const teams = teamsQuery.data ?? [];
+  const [personalSearch, setPersonalSearch] = useState('');
+  const [teamSearch, setTeamSearch] = useState('');
   const [showTeamFiles, setShowTeamFiles] = useState(false);
+  const searchRaw = showTeamFiles ? teamSearch : personalSearch;
+  const setSearchRaw = showTeamFiles ? setTeamSearch : setPersonalSearch;
   const [selectedTeam, setSelectedTeam] = useState('');
   const team = teams.find((entry) => entry.name === selectedTeam) ?? teams[0];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
       <div role="group" aria-label="文件范围" className="inline-flex gap-1 rounded-lg bg-muted p-1">
         <Button variant={showTeamFiles ? 'ghost' : 'secondary'} size="sm" aria-pressed={!showTeamFiles} onClick={() => setShowTeamFiles(false)}>
           个人文件
@@ -196,8 +202,47 @@ export function FilesSection(props: FilesSectionProps = {}) {
           团队文件
         </Button>
       </div>
+          {/* 全局搜索（跨目录名称 / 路径）：44px 高；有内容出清除；<2 字符只提示。 */}
+          <div className="flex min-w-24 flex-col gap-1 flex-1 max-w-md">
+            <div className="relative min-w-0">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={searchRaw}
+                aria-label="搜索全部文件"
+                title={showTeamFiles ? '搜索当前目录' : '按名称或路径搜索全部文件'}
+                placeholder={showTeamFiles ? '搜索当前目录' : '搜索文件'}
+                onChange={(e) => setSearchRaw(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.stopPropagation();
+                    setSearchRaw('');
+                  }
+                }}
+                className="h-11 sm:h-10 w-full min-w-0 rounded-lg border border-transparent bg-muted/60 pr-12 pl-8 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              {searchRaw !== '' && (
+                <button
+                  type="button"
+                  aria-label="清除搜索"
+                  onClick={() => setSearchRaw('')}
+                  className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-9"
+                >
+                  <X className="size-4" />
+                </button>
+              )}
+            </div>
+            {!showTeamFiles && parseSearchQuery(searchRaw).tooShort && (
+              <span className="text-xs text-muted-foreground">输入至少 2 个字符</span>
+            )}
+          </div>
+
+      </div>
       <div hidden={showTeamFiles}>
-        <PersonalFilesSection {...props} active={!showTeamFiles} />
+        <PersonalFilesSection {...props} active={!showTeamFiles} searchRaw={personalSearch} setSearchRaw={setPersonalSearch} />
       </div>
       {showTeamFiles && (team ? (
         <div className="space-y-3">
@@ -212,7 +257,7 @@ export function FilesSection(props: FilesSectionProps = {}) {
             </SelectContent>
           </Select>
           <div className="h-[min(65vh,44rem)] min-h-96">
-            <FilesBrowserPanel key={team.name} scope={{ team: team.name }} readOnly />
+            <FilesBrowserPanel filter={teamSearch} key={team.name} scope={{ team: team.name }} compact readOnly />
           </div>
         </div>
       ) : (
@@ -224,7 +269,7 @@ export function FilesSection(props: FilesSectionProps = {}) {
   );
 }
 
-function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { active: boolean }) {
+function PersonalFilesSection({ initialHuman, active, searchRaw, setSearchRaw }: FilesSectionProps & { active: boolean; searchRaw:string; setSearchRaw:(_value:string)=>void }) {
   const queryClient = useQueryClient();
   const userLevel = useAgentTeamsStore((s) => s.userLevel);
   const sessionUser = useAgentTeamsStore((s) => s.sessionUser);
@@ -247,7 +292,6 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
 
   const [dirPath, setDirPath] = useState('');
   // 全局搜索：输入（原始）→ 250ms 去抖后的 term → 递归平铺客户端过滤。
-  const [searchRaw, setSearchRaw] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const searchQuery = useMemo(() => parseSearchQuery(searchRaw), [searchRaw]);
   const [view, setView] = useState<FilesView>(() => parseFilesView(readStorage(FILES_VIEW_STORAGE_KEY)));
@@ -284,7 +328,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     setSearchRaw('');
     setSearchTerm('');
     setFocusedPath(null);
-  }, []);
+  }, [setSearchRaw]);
 
   // 输入去抖 250ms；<2 字符 / 清空 → term 归空（不触发请求）。
   useEffect(() => {
@@ -439,8 +483,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
 
   const searchRanked = useMemo(
     () => rankSearchResults(searchEntries, searchQuery),
-    // searchQuery 每次渲染新建 → 依赖真正决定匹配的字段。
-    [searchEntries, searchQuery.active, searchQuery.term],
+    [searchEntries, searchQuery],
   );
 
   const searchPage = useMemo(() => {
@@ -1277,6 +1320,8 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
     return (
       <aside className="min-h-0 w-full shrink-0 md:w-[380px]" aria-label="文件详情">
         <FileDetailCard
+          key={humanName + "/" + entryPath}
+          active={active}
           humanName={humanName}
           entry={entry}
           path={entryPath}
@@ -1300,6 +1345,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
 
   const overlayOpen = panes.overlay !== null && Boolean(detailEntry);
   return (
+    <FileOwner.Provider value={humanName}>
     <div
       ref={containerRef}
       className="flex min-h-0 flex-col gap-3"
@@ -1308,9 +1354,9 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
       }}
     >
       {/* 顶部：人员 + 配额 + 工具条 */}
-      <div className="flex flex-col gap-3 rounded-xl border bg-card p-3">
+      <div className="flex flex-col gap-2 rounded-xl border bg-card p-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:w-full max-sm:justify-between">
             {canAdmin ? (
               <div className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground">人员</span>
@@ -1330,8 +1376,8 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
             ) : (
               <div className="flex h-11 items-center gap-2 rounded-md border bg-muted/30 px-3 text-xs md:h-9">
                 <Users className="size-3.5" />
-                当前用户：{humanName || '未识别'}
-                <Badge variant="outline" className="text-xs">只读提示</Badge>
+                <span className="hidden sm:inline">当前用户：</span>{humanName || '未识别'}
+                <Badge variant="outline" className="hidden text-xs sm:inline-flex">只读提示</Badge>
               </div>
             )}
             {quota ? (
@@ -1356,7 +1402,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:justify-between">
             <input
               ref={fileInputRef}
               type="file"
@@ -1416,13 +1462,13 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
         </div>
 
         {/* 面包屑 + 全局搜索 + 视图切换 + 排序 */}
-        <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+        <div className="flex flex-wrap items-center gap-2 border-t pt-2 max-sm:gap-1">
           {searchOn ? (
             <div className="flex min-w-0 flex-1 items-center gap-2 text-xs" data-testid="files-search-summary">
               <span className="truncate font-medium">搜索结果 · {searchRanked.matched} 项</span>
             </div>
           ) : (
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-xs">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-xs max-sm:basis-full">
               {crumbs.map((crumb, index) => (
                 <span key={crumb.path || 'root'} className="flex items-center gap-1">
                   {index > 0 && <ChevronRight className="size-3 text-muted-foreground" />}
@@ -1446,43 +1492,6 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
             </div>
           )}
 
-          {/* 全局搜索（跨目录名称 / 路径）：44px 高；有内容出清除；<2 字符只提示。 */}
-          <div className="flex w-full min-w-0 flex-col gap-1 sm:w-[280px]">
-            <div className="relative min-w-0">
-              <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <input
-                type="text"
-                value={searchRaw}
-                aria-label="搜索全部文件"
-                placeholder="搜索全部文件（名称或路径）"
-                onChange={(e) => setSearchRaw(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
-                    e.stopPropagation();
-                    clearSearch();
-                  }
-                }}
-                className="h-11 w-full min-w-0 rounded-md border bg-background pr-12 pl-8 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-              {searchRaw !== '' && (
-                <button
-                  type="button"
-                  aria-label="清除搜索"
-                  onClick={clearSearch}
-                  className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-9"
-                >
-                  <X className="size-4" />
-                </button>
-              )}
-            </div>
-            {searchQuery.tooShort && (
-              <span className="text-xs text-muted-foreground">输入至少 2 个字符</span>
-            )}
-          </div>
-
           {!searchOn && (
             <>
               <div className="inline-flex items-center gap-1 rounded-lg bg-muted p-[3px]" role="group" aria-label="文件视图">
@@ -1502,7 +1511,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
                       if (id === 'tree') setRecursive(false);
                     }}
                     className={cn(
-                      'flex size-11 cursor-pointer items-center justify-center rounded-md text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-9',
+                      'flex size-11 max-sm:w-9 cursor-pointer items-center justify-center rounded-md text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-9',
                       view === id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
@@ -1535,7 +1544,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
                 <Button
                   variant={recursive ? 'secondary' : 'ghost'}
                   size="sm"
-                  className="min-h-11 sm:min-h-9"
+                  className="min-h-11 max-sm:ml-auto max-sm:px-1 sm:min-h-9"
                   aria-pressed={recursive}
                   onClick={() => setRecursive((v) => !v)}
                 >
@@ -1872,6 +1881,7 @@ function PersonalFilesSection({ initialHuman, active }: FilesSectionProps & { ac
         }}
       />
     </div>
+    </FileOwner.Provider>
   );
 
   function detailTarget(): FileOpTarget | null {

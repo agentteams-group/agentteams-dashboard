@@ -88,7 +88,7 @@ beforeEach(() => {
 
 it('supports a single Chinese character for local resource and page searches', () => {
   renderPalette('任');
-  expect(screen.getByRole('button', { name: /任务看板/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: /任务/ })).toBeVisible();
 });
 
 it('uses the same order for the highlighted result and keyboard navigation', () => {
@@ -105,7 +105,7 @@ it('shows only available shortcuts and avoids remote searches before typing', ()
   renderPalette('');
   expect(screen.getByRole('button', { name: '首页' })).toBeVisible();
   expect(screen.getByRole('button', { name: '我的团队' })).toBeVisible();
-  expect(screen.queryByRole('button', { name: '任务看板' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '任务' })).toBeNull();
   expect(mockSkills).toHaveBeenCalledWith(undefined, null, 1, 5, { enabled: false });
   expect(mockTools).toHaveBeenCalledWith({ enabled: false });
 });

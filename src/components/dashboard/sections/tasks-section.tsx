@@ -717,7 +717,7 @@ export function TasksSection() {
   return (
     <div className="space-y-4">
       <SectionHeader
-        title="任务看板"
+        title="任务"
         meta={
           <div className="relative w-full min-w-0 sm:w-96">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
