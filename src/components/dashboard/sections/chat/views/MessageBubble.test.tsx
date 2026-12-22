@@ -306,6 +306,28 @@ describe('MessageBubble', () => {
     expect(container.querySelector('[data-chat-message-meta]')).toBeNull();
   });
 
+  it('keeps the supplement acknowledgement static across tool updates and final answer delivery', () => {
+    const ack = { type: 'text' as const, text: '好的，按补充要求继续。' };
+    const bubble = (streaming: boolean, done = false) => <MessageBubble
+      message={{ id: '$ack', turnId: '$ack', sender: '@agent:test', senderShort: 'agent', content: done ? '结果' : '',
+        timestamp: 0, type: 'm.text', isMe: false, isStreaming: streaming,
+        turnState: done ? 'finalized' : 'pending',
+        precomputedBlocks: done ? [ack, { type: 'text', text: '结果' }] : [ack] }}
+      showSender={false} isContinuation={false} />;
+    markdownMock.mockClear();
+    const client = new QueryClient();
+    const view = render(bubble(false), {
+      wrapper: ({ children }) => <QueryClientProvider client={client}><TooltipProvider>{children}</TooltipProvider></QueryClientProvider>,
+    });
+    const original = screen.getByText(ack.text);
+    for (const next of [bubble(true), bubble(false), bubble(false, true)]) {
+      view.rerender(next);
+      expect(screen.getByText(ack.text)).toBe(original);
+      const calls = markdownMock.mock.calls.filter(([props]) => props.content === ack.text);
+      expect(calls.some(([props]) => (props as { isStreaming?: boolean }).isStreaming)).toBe(false);
+    }
+  });
+
   it('passes isStreaming to the text block renderer while streaming', () => {
     markdownMock.mockClear();
     renderWithProvider(

@@ -1,5 +1,6 @@
 'use client';
 
+import { RoomUsage } from './RoomUsage';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ContextUsage } from './context-usage';
 import { SecureInputSender, SecureReceipts, secureReceipts } from './secure-input-card';
@@ -1245,7 +1246,7 @@ export function ChatRoom({
           compact={integratedSidebar || taskRoom}
           assistantOnline={assistantOnline}
           avatarActions={avatarActions}
-          headerActions={headerActions}
+          headerActions={<>{!membershipDenied && <RoomUsage room={roomId} />}{headerActions}</>}
           headerLeading={headerLeading}
           headerTitle={headerTitle}
           agentRole={agentRole}

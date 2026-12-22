@@ -3,8 +3,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import '@testing-library/jest-dom/vitest';
 import { ArchivedRoomsDialog, TaskArchiveAction, RoomArchiveAction } from './room-archive';
 import { MatrixRequestError } from '@/lib/matrix-api';
-const mocks = vi.hoisted(() => ({ list: vi.fn(), status: vi.fn(), change: vi.fn(), remove: vi.fn() }));
-vi.mock('@/hooks/use-room-archive', () => ({ useArchivedRooms: mocks.list, useRoomArchiveStatus: mocks.status, useSetRoomArchived: () => ({ mutate: mocks.change, mutateAsync: mocks.change }), useDeleteArchivedRoom: () => ({ mutate: mocks.remove, mutateAsync: mocks.remove }) }));
+const mocks = vi.hoisted(() => ({ save: vi.fn(), list: vi.fn(), status: vi.fn(), change: vi.fn(), remove: vi.fn() }));
+vi.mock('@/hooks/use-room-archive', () => ({ useArchivedTaskRecords: () => ({data: []}), useTaskRecordAction: () => ({mutateAsync:mocks.save}), useArchivedRooms: mocks.list, useRoomArchiveStatus: mocks.status, useSetRoomArchived: () => ({ mutate: mocks.change, mutateAsync: mocks.change }), useDeleteArchivedRoom: () => ({ mutate: mocks.remove, mutateAsync: mocks.remove }) }));
 vi.mock('@/lib/matrix-store', () => ({ useMatrixStore: (selector: (_state: { userId: string }) => unknown) => selector({ userId: '@me:test' }) }));
 const room = { id: '!task:test', name: '任务', type: 'project' as const, members: [] };
 function status(archived = false, canArchive = false, canDelete = false) {
@@ -13,6 +13,34 @@ function status(archived = false, canArchive = false, canDelete = false) {
 beforeEach(() => { mocks.list.mockReturnValue({ data: { rooms: [] }, isSuccess: true }); status(); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); });
 describe('Controller-authorized task room controls', () => {
+  function confirmArchive() {
+    fireEvent.click(screen.getByRole('button', { name: '归档任务 示例任务' }));
+    fireEvent.click(screen.getByRole('button', { name: '确认归档' }));
+  }
+  it('persists archive requests without a collaboration room', async () => {
+    render(<TaskArchiveAction title="示例任务" record={{id:"cancelled",team:"alpha"}} resolveRooms={async () => []} />);
+    for (let i = 0; i < 2; i++) {
+      confirmArchive();
+      await vi.waitFor(() => expect(screen.getByRole('button', { name: '归档任务 示例任务' })).toBeEnabled());
+      expect(screen.queryByRole('alert')).toBeNull();
+    }
+    expect(mocks.save).toHaveBeenCalledWith({id:"cancelled",team:"alpha",action:"archive"});
+    expect(mocks.change).not.toHaveBeenCalled();
+  });
+  it('skips a deleted room and still archives remaining rooms', async () => {
+    mocks.change.mockRejectedValueOnce(new MatrixRequestError('gone', 'M_NOT_FOUND', 404));
+    render(<TaskArchiveAction title="示例任务" resolveRooms={async () => ['!gone:test', '!existing:test']} />);
+    confirmArchive();
+    await vi.waitFor(() => expect(mocks.change).toHaveBeenCalledWith({ roomId: '!existing:test', archived: true }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+  it.each([['M_FORBIDDEN', 403], ['M_UNRECOGNIZED', 404], ['M_UNKNOWN', 500]] as const)(
+    'keeps real archive errors visible for %s', async (code, status) => {
+      mocks.change.mockRejectedValueOnce(new MatrixRequestError('request failed', code, status));
+      render(<TaskArchiveAction title="示例任务" resolveRooms={async () => ['!one:test']} />);
+      confirmArchive();
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+    });
   it('archives every execution room of a completed task without opening chat', async () => {
     render(<TaskArchiveAction title="示例任务" resolveRooms={async () => ['!one:test', '!two:test', '!one:test']} />);
     const trigger = screen.getByRole('button', { name: '归档任务 示例任务' });

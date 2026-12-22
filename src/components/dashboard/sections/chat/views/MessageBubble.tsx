@@ -468,10 +468,11 @@ export function MessageBubble({
       runtime: message.runtime ?? null,
     });
   }, [mediaFilename, message.mediaUrl, message.precomputedBlocks, message.content, message.formattedContent, message.rawContent, message.fileRefs, message.isStreaming, message.isMe, message.runtime]);
-  // A supplement acknowledgement can precede the answer. Keep the preview keyed
-  // to the actual answer as tools are inserted between those two text blocks.
-  const answerIndex = message.hasAnswerPreview
-    ? parsedBlocks.findLastIndex(block => block.type === 'text' && block.text === message.content)
+  // A turn may contain several independent text blocks. Only the projected
+  // answer owns the reveal animation, even when a tool is still streaming.
+  const assembled = Boolean(message.precomputedBlocks && message.turnId);
+  const answerIndex = assembled || message.hasAnswerPreview
+    ? parsedBlocks.findLastIndex(block => block.type === 'text' && !block.isIntermediate && !!block.text && block.text === message.content)
     : parsedBlocks.findIndex(block => block.type === 'text' && block.text && !block.isIntermediate);
   const implicitRecipientId = useContext(ImplicitRecipientContext);
   const mentionedUserIds = (message.rawContent?.['m.mentions'] as { user_ids?: string[] } | undefined)?.user_ids;
@@ -973,7 +974,7 @@ export function MessageBubble({
                         saveImage={!message.status}
                         mediaInfo={message.mediaInfo}
                         memberMap={memberMap}
-                        isStreaming={message.isStreaming && !message.hasAnswerPreview}
+                        isStreaming={!message.hasAnswerPreview && message.isStreaming && (block.isStreaming ?? !assembled)}
                       />
                   );
                   return (
