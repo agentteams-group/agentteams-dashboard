@@ -8,7 +8,13 @@ export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
   if (process.env.NEXT_PHASE) return;
   if (process.env.VITEST) return;
-  const { isSharedMode, isSetupTokenEnforced } = await import('./lib/backend-config');
+  const { configFilePath, isSharedMode, isSetupTokenEnforced } = await import('./lib/backend-config');
+  const target = process.env.AGENTTEAMS_CONTROLLER_AVATAR_DIR;
+  if (target) {
+    const { dirname, join } = await import('node:path');
+    const { migrateAvatars } = await import('./lib/avatar-migration');
+    await migrateAvatars(join(dirname(configFilePath()), 'avatars'), target);
+  }
   // F1f-D: a shared (multi-user) deployment should NOT carry the cluster
   // super-credential in the env. L1 logs in via the per-login
   // controller-token paste (C2); L2 via pure Matrix (C3). The env token

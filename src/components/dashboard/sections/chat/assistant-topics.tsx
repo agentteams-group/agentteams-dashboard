@@ -1,7 +1,9 @@
 'use client';
 import { useState, useRef } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { MessageCircle, Plus, ArrowLeft, Pencil } from 'lucide-react';
+import { consumeBufferedEvents, matrixMessageKey } from '@/lib/matrix-sync-buffer';
+import { useQueryClient, useQuery } from '@tanstack/react-query';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Ellipsis, Trash2, MessageCircle, Plus, ArrowLeft, Pencil, Archive, ArchiveRestore } from 'lucide-react';
 import { useMatrixStore } from '@/lib/matrix-store';
 import { apiUrl } from '@/lib/api-base';
 import { matrixApi } from '@/lib/matrix-api';
@@ -11,7 +13,7 @@ import { ChatComposer } from './chat-composer';
 import type { DraftAttachment } from './draft-attachment';
 import type { RoomInfo } from './room-info';
 
-type Topic = { id: string; roomId: string; title: string; createdAt: number };
+type Topic = { id: string; roomId: string; title: string; createdAt: number; archivedAt?: number; deleting?: boolean };
 type Directory = { mainRoomId: string; topics: Topic[] };
 type Selection = { main: string; topic?: Topic; draft?: string };
 async function request<T>(url: string, method = 'GET', body?: object): Promise<T> {
@@ -26,9 +28,12 @@ async function request<T>(url: string, method = 'GET', body?: object): Promise<T
 }
 
 export function useAssistantTopics(main: RoomInfo | null, manager?: string) {
+  const client = useQueryClient();
   const { userId, homeserver, accessToken, syncGeneration } = useMatrixStore();
   const meta = useRoomMetaStore((state) => state.meta);
   const [selection, set] = useState<Selection>();
+  const [archiveScope, showArchive] = useState('');
+  const [saving, setSaving] = useState(false);
   const [filter, search] = useState('');
   const [error, report] = useState('');
   const scope = JSON.stringify([homeserver, userId, syncGeneration, main?.id]);
@@ -54,7 +59,9 @@ export function useAssistantTopics(main: RoomInfo | null, manager?: string) {
     report('');
     set({ main: scope, topic, draft });
   };
-  const active = ready ? current?.topic : undefined;
+  const archived = topics.filter((t) => t.archivedAt);
+  const browsingArchive = archiveScope === scope && archived.length > 0;
+  const active = ready && !archived.some((t) => t.id === current?.topic?.id) ? current?.topic : undefined;
   const room =
     main && active
       ? { ...main, id: active.roomId, name: topics.find((t) => t.id === active.id)?.title || active.title }
@@ -65,10 +72,53 @@ export function useAssistantTopics(main: RoomInfo | null, manager?: string) {
     search('');
     report('');
     setFocus('');
+    showArchive('');
   };
   const valid = () =>
     useMatrixStore.getState().syncGeneration === syncGeneration &&
     useMatrixStore.getState().userId === userId;
+  async function permanentlyDelete(t: Topic) {
+    if (!main || saving || !t.archivedAt || !window.confirm(
+      `永久删除「${t.title}」？将删除 Matrix 房间、聊天记录和助手会话数据，无法恢复。`,
+    )) return;
+    setSaving(true);
+    report('');
+    try {
+      const query = new URLSearchParams({ mainRoomId: main.id, id: t.id });
+      const receipt = await request<{ id: string; deleted: boolean }>(url + '&' + query, 'DELETE');
+      if (receipt.id !== t.id || !receipt.deleted) throw Error();
+      if (!valid()) return;
+      consumeBufferedEvents(t.roomId);
+      client.removeQueries({ queryKey: matrixMessageKey(t.roomId) });
+      useRoomMetaStore.getState().forgetRoom(t.roomId);
+      set((prev) => prev?.main === scope && prev.topic?.id === t.id ? undefined : prev);
+      await directory.refetch({ throwOnError: true });
+    } catch {
+      if (valid()) {
+        report('删除尚未确认，请稍后重试。');
+        await directory.refetch();
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function setArchived(t: Topic, value: boolean) {
+    if (!main || saving) return;
+    setSaving(true);
+    report('');
+    try {
+      const updated = await request<Topic>(url, 'PATCH', { mainRoomId: main.id, id: t.id, archived: value });
+      if (!valid()) return;
+      if (updated.roomId !== t.roomId || !!updated.archivedAt !== value) throw Error();
+      if (value) set((prev) => prev?.main === scope && prev.topic?.id === t.id ? undefined : prev);
+      else { showArchive(''); search(''); }
+      await directory.refetch({ throwOnError: true });
+    } catch {
+      if (valid()) report('会话状态更新失败，请刷新后重试');
+    } finally {
+      setSaving(false);
+    }
+  }
   const sidebar =
     main && ready && focus === scope ? (
       <div className="space-y-2 p-1">
@@ -87,7 +137,7 @@ export function useAssistantTopics(main: RoomInfo | null, manager?: string) {
           <button
             aria-label="新建对话"
             className="rounded-lg bg-emerald-500/10 p-2 text-emerald-600"
-            onClick={() => select(undefined, crypto.randomUUID())}
+            onClick={() => { showArchive(''); select(undefined, crypto.randomUUID()); }}
           >
             <Plus size={16} />
           </button>
@@ -99,8 +149,15 @@ export function useAssistantTopics(main: RoomInfo | null, manager?: string) {
           value={filter}
           onChange={(e) => search(e.target.value)}
         />
+        {archived.length > 0 && (
+          <button className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs text-muted-foreground hover:bg-muted"
+            onClick={() => { showArchive(browsingArchive ? '' : scope); search(''); }}>
+            {browsingArchive ? <ArrowLeft size={14} /> : <Archive size={14} />}
+            {browsingArchive ? '返回最近会话' : `已归档 (${archived.length})`}
+          </button>
+        )}
         {topics
-          .filter((t) => t.title.includes(filter))
+          .filter((t) => !!t.archivedAt === browsingArchive && t.title.includes(filter))
           .map((t) => (
             <div
               key={t.id}
@@ -111,6 +168,7 @@ export function useAssistantTopics(main: RoomInfo | null, manager?: string) {
             >
               <button
                 className="min-w-0 flex-1 text-left"
+                disabled={browsingArchive}
                 onClick={async () => {
                   try {
                     await matrixApi.joinRoom(homeserver, accessToken, t.roomId);
@@ -136,22 +194,34 @@ export function useAssistantTopics(main: RoomInfo | null, manager?: string) {
                   {meta[t.roomId]?.lastMessagePreview}
                 </span>
               </button>
-              <button
-                aria-label="重命名"
-                className="p-1 text-muted-foreground"
-                onClick={async () => {
-                  const title = window.prompt('会话名称', t.title)?.trim();
-                  if (!title) return;
-                  try {
-                    await request(url, 'PATCH', { mainRoomId: main.id, id: t.id, title });
-                    await directory.refetch();
-                  } catch {
-                    report('重命名失败');
-                  }
-                }}
-              >
-                <Pencil size={13} />
-              </button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button aria-label="更多会话操作" disabled={saving} className="rounded p-2 text-muted-foreground hover:bg-muted">
+                    <Ellipsis size={16} />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {!browsingArchive && <DropdownMenuItem onSelect={async () => {
+                    const title = window.prompt('重命名会话', t.title)?.trim();
+                    if (!title || !valid()) return;
+                    if (Array.from(title).length > 64) return report('会话名称不能超过 64 个字');
+                    try {
+                      await request(url, 'PATCH', { mainRoomId: main.id, id: t.id, title });
+                      await directory.refetch();
+                    } catch {
+                      report('重命名失败');
+                    }
+                  }}><Pencil size={14} />重命名</DropdownMenuItem>}
+                  {!t.deleting && <DropdownMenuItem aria-label={browsingArchive ? '恢复会话' : '归档会话'}
+                    onSelect={() => void setArchived(t, !browsingArchive)}>
+                    {browsingArchive ? <ArchiveRestore size={15} /> : <Archive size={15} />}
+                    {browsingArchive ? '恢复会话' : '归档会话'}
+                  </DropdownMenuItem>}
+                  {browsingArchive && <DropdownMenuItem className="text-destructive" onSelect={() => void permanentlyDelete(t)}>
+                    <Trash2 size={14} />{t.deleting ? '重试删除' : '永久删除'}
+                  </DropdownMenuItem>}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           ))}
         {error && <p role="alert">{error}</p>}

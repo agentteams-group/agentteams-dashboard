@@ -874,7 +874,7 @@ Type /approve to approve, or send any message to deny.`,
     expect(screen.getByText('最终答案')).toBeInTheDocument();
   });
 
-  it.each(['self', 'human', 'agent'])('folds only historical group text for %s', sender => {
+  it.each(['self', 'human', 'agent'])('folds completed group text including the latest for %s', sender => {
     const message = { id: '$group', sender: '@alice:test', senderShort: 'alice',
       type: 'm.text' as const, isMe: sender === 'self', timestamp: 0, content: '讨论结果',
       workerName: sender === 'agent' ? 'writer' : undefined };
@@ -886,7 +886,7 @@ Type /approve to approve, or send any message to deny.`,
     expect(text.closest('[data-history-answer]')).not.toBeNull();
     unmount();
     renderWithProvider(row(false));
-    expect(screen.getByText('讨论结果').closest('[data-history-answer]')).toBeNull();
+    expect(screen.getByText('讨论结果').closest('[data-history-answer]')).not.toBeNull();
   });
 
   it.each([true, false])('keeps thinking and tools outside the history limit (historical=%s)', historicalAnswer => {

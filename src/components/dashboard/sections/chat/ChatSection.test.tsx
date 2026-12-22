@@ -311,6 +311,75 @@ describe('role-based assistant landing', () => {
     expect(chatPanelSpy.runtimeMap['@w1:test']).toMatchObject({ workerName: 'w1' });
   });
 
+  it('archives and restores the same topic without archiving the main assistant', async () => {
+    hooksMock.useManagers.mockReturnValue({ data: [{ name: 'default', roomID: '!ops:test', matrixUserID: '@manager:test' }], isLoading: false });
+    const topic = { id: 'abcdefghijklmnop', roomId: '!topic:test', title: '版本规划', createdAt: 1, archivedAt: 0 };
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (!url.includes('/assistant/conversations')) return Response.json({ room_id: topic.roomId });
+      if (init?.method === 'PATCH') {
+        const patch = JSON.parse(String(init.body));
+        if (patch.id !== topic.id || patch.mainRoomId !== '!ops:test') return new Response(null, { status: 400 });
+        topic.archivedAt = patch.archived ? 123 : 0;
+        return Response.json(topic);
+      }
+      return Response.json({ mainRoomId: '!ops:test', topics: [topic] });
+    });
+    try {
+      renderWithQueryClient('assistants');
+      fireEvent.click(await within(screen.getByRole('navigation', { name: '左侧导航' })).findByText('AgentTeams助手', { selector: 'span' }));
+      fireEvent.click(await screen.findByText('版本规划'));
+      await waitFor(() => expect(chatPanelSpy.lastRoomId).toBe(topic.roomId));
+      fireEvent.keyDown(screen.getByLabelText('更多会话操作'), { key: 'Enter' });
+      fireEvent.click(await screen.findByLabelText('归档会话'));
+      const archive = await screen.findByText('已归档 (1)');
+      expect(chatPanelSpy.lastRoomId).toBe('!ops:test');
+      expect(screen.queryByText('版本规划')).toBeNull();
+      fireEvent.click(archive);
+      fireEvent.keyDown(screen.getByLabelText('更多会话操作'), { key: 'Enter' });
+      fireEvent.click(await screen.findByLabelText('恢复会话'));
+      await waitFor(() => expect(screen.queryByText('已归档 (1)')).toBeNull());
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('permanently deletes only the archived conversation after confirmation', async () => {
+    hooksMock.useManagers.mockReturnValue({ data: [{ name: 'default', roomID: '!ops:test', matrixUserID: '@manager:test' }], isLoading: false });
+    const topic = { id: 'abcdefghijklmnop', roomId: '!topic:test', title: '版本规划', createdAt: 1, archivedAt: 0 };
+    let deleted = false;
+    vi.stubGlobal('confirm', () => true);
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (!url.includes('/assistant/conversations')) return Response.json({ room_id: topic.roomId });
+      if (init?.method === 'DELETE') {
+        const q = new URL(url,'https://example.test').searchParams;
+        deleted = !!topic.archivedAt && q.get('mainRoomId') === '!ops:test' && q.get('id') === topic.id;
+        return Response.json({ deleted, id: topic.id });
+      }
+      if (init?.method === 'PATCH') {
+        const patch = JSON.parse(String(init.body));
+        if (patch.id !== topic.id || patch.mainRoomId !== '!ops:test') return new Response(null, { status: 400 });
+        topic.archivedAt = patch.archived ? 123 : 0;
+        return Response.json(topic);
+      }
+      return Response.json({ mainRoomId: '!ops:test', topics: deleted ? [] : [topic] });
+    });
+    try {
+      renderWithQueryClient('assistants');
+      fireEvent.click(await within(screen.getByRole('navigation', { name: '左侧导航' })).findByText('AgentTeams助手', { selector: 'span' }));
+      fireEvent.click(await screen.findByText('版本规划'));
+      await waitFor(() => expect(chatPanelSpy.lastRoomId).toBe(topic.roomId));
+      fireEvent.keyDown(screen.getByLabelText('更多会话操作'), { key: 'Enter' });
+      fireEvent.click(await screen.findByLabelText('归档会话'));
+      const archive = await screen.findByText('已归档 (1)');
+      expect(chatPanelSpy.lastRoomId).toBe('!ops:test');
+      expect(screen.queryByText('版本规划')).toBeNull();
+      fireEvent.click(archive);
+      fireEvent.keyDown(screen.getByLabelText('更多会话操作'), { key: 'Enter' });
+      fireEvent.click(await screen.findByText('永久删除'));
+      await waitFor(() => expect(screen.queryByText('已归档 (1)')).toBeNull());
+      expect(deleted).toBe(true);
+      expect(chatPanelSpy.lastRoomId).toBe('!ops:test');
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it('keeps a topic distinct from the main assistant and never posts an empty draft', async () => {
     hooksMock.useManagers.mockReturnValue({ data: [{ name: 'default', roomID: '!ops:test', matrixUserID: '@manager:test' }], isLoading: false });
     const t = { id: 'abcdefghijklmnop', roomId: '!topic:test', title: '版本规划', createdAt: 1 };

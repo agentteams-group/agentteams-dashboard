@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { apiUrl, extractErrorDetail, requestJson } from '@/lib/api-base';
-import { avatarAssetUrl, avatarEndpoint, AVATAR_IMAGE_TYPES, AVATAR_MOTION_HEADER, builtInAvatarCatalog, defaultAvatarSeries, MAX_AVATAR_BYTES, type AvatarCatalog, type AvatarKind } from '@/lib/avatars';
-import { AccountAvatar, refreshAccountAvatar, refreshWhenAvatarMotionIsReady } from './account-avatar';
+import { avatarAssetUrl, avatarEndpoint, AVATAR_IMAGE_TYPES, builtInAvatarCatalog, defaultAvatarSeries, MAX_AVATAR_BYTES, type AvatarCatalog, type AvatarKind } from '@/lib/avatars';
+import { AccountAvatar, refreshAccountAvatar } from './account-avatar';
 
 const animeSeriesIcons: Record<string, { icon: string; label: string }> = {
   'local-dragon-ball': { icon: '🌟', label: '星球系列' },
@@ -20,11 +20,10 @@ const animeSeriesIcons: Record<string, { icon: string; label: string }> = {
 };
 const malePortraitIds = new Set([4, 5, 6, 9, 11, 12, 14, 17, 18, 21, 23, 24].map(id => `open-peeps-${id}`));
 
-export function AvatarEditor({ kind, name, onClose, teamAssistant = false }: {
+export function AvatarEditor({ kind, name, onClose }: {
   kind: AvatarKind;
   name: string;
   onClose: () => void;
-  teamAssistant?: boolean;
 }) {
   const [series, setSeries] = useState<string>(defaultAvatarSeries(kind));
   const [preset, setPreset] = useState<string | null>(null);
@@ -76,9 +75,6 @@ export function AvatarEditor({ kind, name, onClose, teamAssistant = false }: {
       });
       if (!response.ok) throw new Error(await extractErrorDetail(response, '头像保存失败'));
       refreshAccountAvatar(kind, name);
-      if (teamAssistant && response.headers.get(AVATAR_MOTION_HEADER) === 'pending') {
-        void refreshWhenAvatarMotionIsReady(name);
-      }
       if (response.status === 200 && (await response.json()).matrixSynced === false) {
         setError('网页头像已保存，聊天头像同步失败，请重新保存。');
         return;

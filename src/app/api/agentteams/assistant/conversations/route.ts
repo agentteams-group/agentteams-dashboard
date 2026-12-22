@@ -11,6 +11,9 @@ async function forward(request: NextRequest) {
     const value = request.nextUrl.searchParams.get(name);
     if (value) scope.set(name, value);
   }
+  if (request.method === 'DELETE') {
+    for (const key of ['mainRoomId', 'id']) scope.set(key, request.nextUrl.searchParams.get(key) ?? '');
+  }
   return proxyToAgentTeams(request, getControllerUrl(request), `/api/v1/assistant/conversations?${scope}`, {
     forwardBody: request.method !== 'GET',
     useChatCredential: true,
@@ -20,3 +23,5 @@ async function forward(request: NextRequest) {
 export const GET = forward;
 export const POST = forward;
 export const PATCH = forward;
+
+export const DELETE = forward;

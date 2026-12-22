@@ -1189,7 +1189,7 @@ export function ChatRoom({
         description={`支持多文件，发送到 ${roomName}`}
       />
       {/* Main chat area */}
-      <div data-chat-main data-assistant-chat={!!directAssistantId && !!agentRole || undefined} className={`flex-1 flex flex-col min-w-0 min-h-0 ${assistantRail ? 'relative' : integratedSidebar && !taskRoom && !dockedContext ? 'pr-10' : ''}`}>
+      <div data-chat-main data-assistant-chat={!!directAssistantId && !!agentRole || undefined} className={`flex-1 flex flex-col min-w-0 min-h-0 ${assistantRail ? 'relative [--assistant-rail-width:2.75rem]' : integratedSidebar && !taskRoom && !dockedContext ? 'pr-10' : ''}`}>
         {assistantRail && (contextPanel === null || dockedContext) && (
           <AssistantRail key={roomId} roomId={roomId} token={accessToken} showWeb={!!webLink}
             taskCount={roomTaskData && Math.max(0, roomTaskData.count - tasksInFlight)}
@@ -1332,7 +1332,7 @@ export function ChatRoom({
             currentUserId={currentUserId}
             senderStatusMap={senderStatusMap}
             onOpenAgentInfo={handleOpenAgentInfo}
-            className={assistantRail ? 'flex-1 min-h-0 pr-11' : 'flex-1 min-h-0'}
+            className="flex-1 min-h-0 pr-[var(--assistant-rail-width,0px)]"
           />
           {selectedAgent && <AgentInfoDialog {...selectedAgent} team={team} onClose={() => setSelectedAgent(undefined)} />}
           {/* Floating "new messages" badge, element-web style jump-to-latest */}
