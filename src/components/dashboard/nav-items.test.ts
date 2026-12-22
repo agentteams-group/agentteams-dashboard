@@ -17,6 +17,7 @@ describe('Navigation with groups (Workbench IA)', () => {
       'my-teams',
       'tasks',
       'artifacts',
+      'files',
       'coding-runs',
       'loops',
       // Separate member pages; assistant settings has no standalone Manager menu.
@@ -29,7 +30,6 @@ describe('Navigation with groups (Workbench IA)', () => {
       'models',
       'tools',
       'knowledge',
-      'files',
       'audit',
       'tracing',
       'settings',

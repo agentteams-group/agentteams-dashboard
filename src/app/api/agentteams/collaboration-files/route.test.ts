@@ -24,7 +24,7 @@ function request(params: Record<string, string>, user?: string, prefix?: string)
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mock.proxy.mockImplementation((_request, _base, path) => NextResponse.json(path === '/api/v1/tasks'
+  mock.proxy.mockImplementation((_request, _base, path) => NextResponse.json(path === '/api/v1/tasks?scope=all&from=0&limit=200' ? { tasks: [], has_more: true, next_from: 200 } : path === '/api/v1/tasks?scope=all&from=200&limit=200'
     ? { tasks: [
       { task_id: 't1', main_task_id: 't1', team_id: '旅行团队', room_id: '!task:test' },
       { task_id: 'child', main_task_id: 't1', team_id: '旅行团队', room_id: '!task:test' },

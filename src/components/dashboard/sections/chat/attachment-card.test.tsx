@@ -31,6 +31,18 @@ function makePayload(overrides: Partial<{ url: string; filename: string; mimetyp
 }
 
 describe('AttachmentCard', () => {
+  it('keeps my saved HTML compact and opens the preview only on click', () => {
+    const open = vi.fn();
+    const payload = { ...makePayload({ filename: '控制台.html', mimetype: 'text/html' }), size: 3200000 };
+    render(<AttachmentPreviewContext.Provider value={open}>
+      <AttachmentCard chat outgoing payload={payload} />
+    </AttachmentPreviewContext.Provider>);
+    const card = screen.getByRole('button', { name: '查看 控制台.html' });
+    expect(card.closest('[data-outgoing-file]')).toHaveClass('ml-auto');
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(card);
+    expect(open).toHaveBeenCalledWith(expect.objectContaining(payload));
+  });
   it.each(['ppt', 'pptx', 'pdf'])('keeps a long %s filename available with its chat preview and download', extension => {
     const open = vi.fn();
     const filename = '项目周报'.repeat(22) + '.' + extension;

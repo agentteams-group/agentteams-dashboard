@@ -58,10 +58,8 @@ function Diagnostics({ worker }: { worker: string }) {
   async function load() {
     setResult('loading');
     try {
-      const { items, total } = await agentteamsApi.getMonitoring({ page: 1, limit: 1, search: '', worker });
-      const [row] = items;
-      // Older Controllers ignore the worker filter and may return an unrelated first row.
-      setResult(total === 1 && items.length === 1 && row.kind === 'worker' && row.matchedWorker === worker ? row : 'unmatched');
+      const row = await agentteamsApi.getWorkerMonitoring(worker);
+      setResult(row?.kind === 'worker' && row.matchedWorker === worker ? row : 'unmatched');
     } catch {
       setResult('error');
     }

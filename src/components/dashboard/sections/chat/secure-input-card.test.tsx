@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useMatrixStore } from '@/lib/matrix-store';
-import { SecureInputCard, secureInputId, secureInputMessage } from './secure-input-card';
+import { secureReceipts, SecureInputCard, secureInputId, secureInputMessage } from './secure-input-card';
 
 const id = 'a'.repeat(32);
 const marker = '[secure_input:' + id + ']';
@@ -142,4 +142,33 @@ it('uses generic defaults when the Manager omits display metadata', async () => 
   expect(screen.getByText('安全输入')).toBeTruthy();
   expect(screen.getByText('用于配置模型连接。')).toBeTruthy();
   expect(screen.getByRole('button', { name: '确认提交' })).toBeTruthy();
+});
+
+it.each([
+  ['agent-env', 'ART_KEY', 'agent-env://demo/ART_KEY'],
+  ['model-key', 'apiKey', 'model://demo/qwen'],
+  ['mcp-header', 'X-Key', 'https://example.test/mcp'],
+])('shows a resolved %s target with just one private field', async (provider, field, endpoint) => {
+  vi.stubGlobal('crypto', webcrypto);
+  const target = 'demo · ' + field;
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ ...info, model: undefined, provider, field, target, endpoint })));
+  mount();
+  expect(await screen.findByText(target)).toBeTruthy();
+  expect(document.querySelectorAll('input[type=password]')).toHaveLength(1);
+  expect(screen.queryByRole('combobox')).toBeNull();
+});
+
+it('folds only linked receipts for the correct sender and loaded request', () => {
+  const card = { event_id:'$card', type:'m.room.message', sender:'@manager:s',origin_server_ts:1,
+    content:{ msgtype:'m.text', body:'[secure_input:' + id + ']' } };
+  const user = '@admin:s';
+  const manual = { ...card, sender:user, event_id:'$manual', content:{ msgtype:'m.text',
+    body:'安全输入 · demo · API_KEY · 已保存，请验证连接。', 'm.mentions':{user_ids:[card.sender]} } };
+  const native = { ...manual, event_id:'$native', unsigned:{transaction_id:'secure-input-' + id + '-receipt'} };
+  const web = { ...manual, event_id:'$web', content:{...manual.content,body:'@manager ' + manual.content.body,
+    'm.relates_to':{rel_type:'m.reference',event_id:card.event_id}} };
+  expect(secureReceipts([manual,native,web],card.sender,user).hidden.size).toBe(0);
+  const result = secureReceipts([card,manual,native,web,{...web,event_id:'$other',sender:'@other:s'}],card.sender,user);
+  expect([...result.hidden]).toEqual(['$native','$web']);
+  expect(result.receipts.get(id)?.target).toBe('demo · API_KEY');
 });

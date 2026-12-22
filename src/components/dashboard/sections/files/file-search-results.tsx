@@ -21,6 +21,7 @@ import {
   type RankedSearch,
   type SearchPageState,
 } from '@/lib/files-search';
+import { FileThumbnail } from './file-thumbnail';
 import { FileGlyph } from './file-views';
 
 /** 搜索结果行操作：目录只给「进入 / 详情」，文件给「详情 / 下载 / 删除」
@@ -133,7 +134,7 @@ function SearchResultRow({
         )}
       >
         <div className="flex min-w-0 items-center gap-2">
-          <FileGlyph entry={entry} />
+          <FileThumbnail name={name} path={path} size={entry.size}><FileGlyph entry={entry} /></FileThumbnail>
           <div className="min-w-0">
             <p className="truncate font-medium" title={name}>
               {name}

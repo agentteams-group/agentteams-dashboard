@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ContextUsage } from './context-usage';
-import { SecureInputSender } from './secure-input-card';
+import { SecureInputSender, SecureReceipts, secureReceipts } from './secure-input-card';
 import { DirectAssistantContext, ImplicitRecipientContext } from './views/MessageBubble';
 import { mentionsUser } from '@/lib/room-mention';
 import { useMentionLanding } from './use-mention-landing';
@@ -18,6 +18,7 @@ import { ChatRoomHeader } from './components/ChatRoomHeader';
 import { RoomContextPanel, type RoomContextTab } from './components/RoomContextPanel';
 import { WebPreview, WebPreviewContext, type WebLink } from './components/WebPreview';
 import { AssistantRail } from './components/AssistantRail';
+import { draftContent } from './components/quick-navigation';
 import { RoomContextTabs } from './components/RoomContextTabs';
 import { RoomTaskActivity } from './components/RoomTaskActivity';
 import type { RoomTaskData } from './components/RoomTasksPanel';
@@ -435,9 +436,11 @@ export function ChatRoom({
     () => assembleChatTimeline(matrixMessages, displayEvents, { currentUserId, runtimeMap, now: sessionTick }),
     [matrixMessages, displayEvents, currentUserId, runtimeMap, sessionTick],
   );
+  const secureManager = agentRole === 'operations' && oneToOne && !taskRoom ? workerMatrixUserIds?.[0] : undefined;
+  const inputs = useMemo(() => secureReceipts(displayEvents,secureManager,currentUserId),[displayEvents,secureManager,currentUserId]);
   const formattedMessages = useMemo(() => markStoppedMessages(
     assistantTimeline(chatIr.messages, !(agentRole && oneToOne)), displayEvents, workerMatrixUserIds,
-  ), [chatIr.messages, displayEvents, workerMatrixUserIds, agentRole, oneToOne]);
+  ).filter(m => !inputs.hidden.has(m.eventId ?? m.id)), [chatIr.messages, displayEvents, workerMatrixUserIds, agentRole, oneToOne, inputs]);
 
   const roomReplies = useMemo(
     () => indexRoomReplies(formattedMessages, displayEvents), [formattedMessages, displayEvents],
@@ -766,12 +769,13 @@ export function ChatRoom({
     setSendingAttachments(true);
     try {
       const singleFile = draftAttachments.length === 1 ? draftAttachments[0].file : undefined;
-      if (!onSendMessage && singleFile?.type.startsWith('image/') && text.trim()) {
+      if (!onSendMessage && singleFile && (text.trim() || refs?.length)) {
         const { content_uri } = await uploadMutation.mutateAsync({ roomId, file: singleFile });
         handleSend(text, undefined, mentions, refs, mode, undefined, {
           url: content_uri,
           filename: singleFile.name,
-          info: { mimetype: singleFile.type, size: singleFile.size },
+          msgtype: singleFile.type.startsWith('image/') ? 'm.image' : 'm.file',
+          info: { mimetype: singleFile.type || 'application/octet-stream', size: singleFile.size },
         });
       } else if (mode === 'queue') {
         const files = await Promise.all(draftAttachments.map(async ({ file }) => {
@@ -1164,7 +1168,8 @@ export function ChatRoom({
 
   return (
     <ImplicitRecipientContext.Provider value={implicitRecipientId}>
-    <SecureInputSender.Provider value={agentRole === 'operations' ? directAssistantId : undefined}>
+    <SecureReceipts.Provider value={inputs.receipts}>
+    <SecureInputSender.Provider value={secureManager}>
     <DirectAssistantContext.Provider value={directAssistantId}>
     <MessageReadRoomContext.Provider value={roomId}>
     <GroupReadReceiptsContext.Provider value={groupReceipts}>
@@ -1189,12 +1194,32 @@ export function ChatRoom({
         description={`支持多文件，发送到 ${roomName}`}
       />
       {/* Main chat area */}
-      <div data-chat-main data-assistant-chat={!!directAssistantId && !!agentRole || undefined} className={`flex-1 flex flex-col min-w-0 min-h-0 ${assistantRail ? 'relative' : integratedSidebar && !taskRoom && !dockedContext ? 'pr-10' : ''}`}>
+      <div data-chat-main data-assistant-chat={!!directAssistantId && !!agentRole || undefined} className={`flex-1 flex flex-col min-w-0 min-h-0 ${assistantRail ? 'relative [--assistant-rail-width:2.75rem]' : integratedSidebar && !taskRoom && !dockedContext ? 'pr-10' : ''}`}>
         {assistantRail && (contextPanel === null || dockedContext) && (
           <AssistantRail key={roomId} roomId={roomId} token={accessToken} showWeb={!!webLink}
             taskCount={roomTaskData && Math.max(0, roomTaskData.count - tasksInFlight)}
             active={contextPanel} run={voiceExecutionKey(directExecution)}
+            fill={content => {
+              if (!content || !canSend || membershipDenied || !isLoggedIn || onSendMessage || editSession || sendMutation.isPending || sendingAttachments) return false;
+              setInputValue(inputValue + (inputValue && !/\s$/.test(inputValue) ? ' ' : '') + content);
+              return true;
+            }}
+            locate={scope => {
+              if (scope === 'latest_message' || scope === 'activity') { handleJumpToNew(); return true; }
+              if (scope === 'first_unread' && unreadAnchor) {
+                scrollRef.current?.scrollToItem(`read-marker-${unreadAnchor}`);
+                return true;
+              }
+              const last = [...messagesWithReplyCounts].reverse().find(m => m.isMe === (scope === 'readers') && !m.status);
+              if (!last) return false;
+              if (scope === 'reply' && canSend && !membershipDenied && !replyTo && !editSession) {
+                handleReply(last);
+                return true;
+              }
+              return (scope === 'latest_reply' || scope === 'readers') && !!scrollRef.current?.scrollToEvent(last.id);
+            }}
             command={(text, action) => {
+              if (draftContent(text) !== undefined) return false;
               if (!canSend || membershipDenied || !isLoggedIn || onSendMessage || replyTo || text.startsWith('/')) return false;
               if (action === 'stop' && directExecution?.status === 'running') { handleStopExecution(); return true; }
               if (action === 'queue' && directExecution?.status === 'running') {
@@ -1332,7 +1357,7 @@ export function ChatRoom({
             currentUserId={currentUserId}
             senderStatusMap={senderStatusMap}
             onOpenAgentInfo={handleOpenAgentInfo}
-            className={assistantRail ? 'flex-1 min-h-0 pr-11' : 'flex-1 min-h-0'}
+            className="flex-1 min-h-0 pr-[var(--assistant-rail-width,0px)]"
           />
           {selectedAgent && <AgentInfoDialog {...selectedAgent} team={team} onClose={() => setSelectedAgent(undefined)} />}
           {/* Floating "new messages" badge, element-web style jump-to-latest */}
@@ -1488,6 +1513,7 @@ export function ChatRoom({
     </MessageReadRoomContext.Provider>
     </DirectAssistantContext.Provider>
     </SecureInputSender.Provider>
+    </SecureReceipts.Provider>
     </ImplicitRecipientContext.Provider>
   );
 }

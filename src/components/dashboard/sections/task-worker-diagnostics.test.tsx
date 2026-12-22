@@ -18,9 +18,6 @@ const metrics = {
   lastExit: { reason: 'OOMKilled', exitCode: 137, finishedAt: '2026-01-01T00:00:00Z' },
 };
 const row = { kind: 'worker', name: 'dev-cr', matchedWorker: 'dev', availability: 'available', metrics } as const;
-function snapshot(...items: RuntimeTarget[]) {
-  return { mode: 'incluster', items, total: items.length, limit: 1, page: 1, totalPages: 1, sampledAt: '2026-01-01T00:05:00Z' };
-}
 function mount(initial = task) {
   const client = new QueryClient();
   function detail(value: BoardTask) {
@@ -35,7 +32,7 @@ const button = () => screen.getByRole('button', { name: /Worker 运行诊断/ })
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ task: {} })));
-  vi.spyOn(agentteamsApi, 'getMonitoring').mockResolvedValue(snapshot(row));
+  vi.spyOn(agentteamsApi, 'getWorkerMonitoring').mockResolvedValue(row);
   useAgentTeamsStore.setState({ userLevel: 3 });
 });
 afterEach(() => {
@@ -46,10 +43,10 @@ afterEach(() => {
 
 it('loads once on demand and separates the previous exit from the current limit', async () => {
   mount();
-  expect(agentteamsApi.getMonitoring).not.toHaveBeenCalled();
+  expect(agentteamsApi.getWorkerMonitoring).not.toHaveBeenCalled();
   fireEvent.click(button());
   expect(await screen.findByText(/OOMKilled/)).toBeVisible();
-  expect(agentteamsApi.getMonitoring).toHaveBeenCalledExactlyOnceWith({ page: 1, limit: 1, search: '', worker: 'dev' });
+  expect(agentteamsApi.getWorkerMonitoring).toHaveBeenCalledExactlyOnceWith('dev');
   expect(screen.getByText(/2026-01-01 00:00:00 UTC/)).toBeVisible();
   expect(screen.getByText(/8.00 GiB/)).toBeVisible();
   expect(screen.getByText(/退出时内存上限未记录/)).toBeVisible();
@@ -58,8 +55,8 @@ it('loads once on demand and separates the previous exit from the current limit'
 
 it('does not infer OOM from exit 137 or use the response time as a usage sample', async () => {
   const current = { ...metrics, cpuPercent: 0, memoryUsageBytes: 1048576, lastExit: { exitCode: 137, reason: 'Error' } };
-  vi.mocked(agentteamsApi.getMonitoring).mockResolvedValueOnce(snapshot({ ...row, metrics: current }))
-    .mockResolvedValueOnce(snapshot({ ...row, metrics: { ...current, sampledAt: '2026-01-01T00:04:00Z' } }));
+  vi.mocked(agentteamsApi.getWorkerMonitoring).mockResolvedValueOnce(({ ...row, metrics: current }))
+    .mockResolvedValueOnce(({ ...row, metrics: { ...current, sampledAt: '2026-01-01T00:04:00Z' } }));
   mount();
   fireEvent.click(button());
   expect(await screen.findByText(/137/)).toBeVisible();
@@ -70,9 +67,9 @@ it('does not infer OOM from exit 137 or use the response time as a usage sample'
   expect(screen.getByText(/00:04:00 UTC/)).toBeVisible();
 });
 
-it.each([[], [{ ...row, matchedWorker: undefined }], [{ ...row, kind: 'manager' as const }], [row, row]])(
-  'ignores absent, legacy or ambiguous records %#', async (...items) => {
-    vi.mocked(agentteamsApi.getMonitoring).mockResolvedValue(snapshot(...items));
+it.each([{ ...row, matchedWorker: undefined }, { ...row, kind: 'manager' as const }, { ...row, matchedWorker: 'other' }])(
+  'ignores mismatched records %#', async (item) => {
+    vi.mocked(agentteamsApi.getWorkerMonitoring).mockResolvedValue(item);
     mount();
     fireEvent.click(button());
     expect(await screen.findByText(/无法确认/)).toBeVisible();
@@ -81,20 +78,20 @@ it.each([[], [{ ...row, matchedWorker: undefined }], [{ ...row, kind: 'manager' 
 );
 
 it('discards a pending response on reassignment', async () => {
-  let resolve!: (_result: ReturnType<typeof snapshot>) => void;
-  vi.mocked(agentteamsApi.getMonitoring).mockReturnValue(new Promise(done => { resolve = done; }));
+  let resolve!: (_result: RuntimeTarget) => void;
+  vi.mocked(agentteamsApi.getWorkerMonitoring).mockReturnValue(new Promise(done => { resolve = done; }));
   const update = mount();
   fireEvent.click(button());
   expect(button()).toBeDisabled();
   update({ ...task, assignedTo: 'other' });
-  resolve(snapshot(row));
+  resolve(row);
   expect(await screen.findByText('other')).toBeVisible();
   expect(button()).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByText(/OOMKilled/)).toBeNull();
 });
 
 it('offers a retry without exposing upstream errors', async () => {
-  vi.mocked(agentteamsApi.getMonitoring).mockRejectedValueOnce(new Error('private details'));
+  vi.mocked(agentteamsApi.getWorkerMonitoring).mockRejectedValueOnce(new Error('private details'));
   mount();
   fireEvent.click(button());
   expect(await screen.findByText(/诊断暂不可用/)).toBeVisible();
@@ -109,5 +106,5 @@ it('hides diagnostics for unassigned tasks and scoped users', () => {
   useAgentTeamsStore.setState({ userLevel: 2 });
   update(task);
   expect(screen.queryByText(/Worker 运行诊断/)).toBeNull();
-  expect(agentteamsApi.getMonitoring).not.toHaveBeenCalled();
+  expect(agentteamsApi.getWorkerMonitoring).not.toHaveBeenCalled();
 });

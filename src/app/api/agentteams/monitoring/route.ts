@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
   const denied = await enforceLevelOnlyRbac(request, 'manage', 'monitoring', '*');
   if (denied) return denied;
   const query = new URLSearchParams();
-  for (const key of ['page', 'limit', 'search', 'worker']) {
+  for (const key of ['page', 'limit', 'search']) {
     const value = request.nextUrl.searchParams.get(key);
     if (value !== null) query.set(key, value);
   }

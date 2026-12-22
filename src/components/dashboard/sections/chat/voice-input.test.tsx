@@ -7,6 +7,7 @@ import { ContinuousVoice } from './components/ContinuousVoice';
 import { ChatComposer } from './chat-composer';
 import { decodeSpeechRecording } from '@/lib/speech-audio';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
+import { hashForSection } from '@/lib/nav-hash';
 
 vi.mock('@/lib/speech-audio', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/speech-audio')>(),
@@ -314,6 +315,24 @@ it('keeps a single voice dock on non-chat pages and preserves collapse without r
   expect(screen.queryByRole('button',{name:'语音导航'})).toBeNull();
 });
 
+it.each(['打开首页', '跳到首页', '前往首页', '按项目展示', '查看待审批'])('navigates from the dock without delivery for %s', async text => {
+  const command = vi.fn();
+  render(<DashboardVoice section="chat" token="test">
+    <AssistantRail roomId="room" token="test" showWeb={false} active={null}
+      command={command} onPanel={vi.fn()} onSearch={vi.fn()} />
+  </DashboardVoice>);
+  fireEvent.click(screen.getByRole('button', { name: '语音导航' }));
+  fireEvent.click(await screen.findByRole('button', { name: '完成语音导航' }));
+  const worker = FakeWorker.instances[0];
+  await waitFor(() => expect(worker.postMessage.mock.calls[1]?.[0].audio).toBeDefined());
+  await act(async () => worker.onmessage?.({ data: { type: 'result', text } }));
+  const expected = text === '按项目展示' ? 'workbench/tasks?view=projects' :
+    text === '查看待审批' ? hashForSection('my-workbench') : 'console/system/overview';
+  expect(window.location.hash).toBe('#' + expected);
+  expect(command).not.toHaveBeenCalled();
+  window.history.replaceState(null, '', '/');
+});
+
 it('keeps the spoken command visible across a single voice navigation without blocking the destination', async () => {
   const view = render(<DashboardVoice section="chat" token="test">
     <AssistantRail roomId="room" token="test" showWeb={false} active={null}
@@ -392,7 +411,7 @@ describe('continuous assistant voice', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('keeps one microphone across navigation and never sends to an inactive chat', async () => {
+  it.each([true, false])('isolates draft filling from continuous navigation (draft: %s)', async draftOnly => {
     let amplitude = 0.2;
     vi.stubGlobal('AudioContext', class {
       resume = async () => {};
@@ -409,7 +428,8 @@ describe('continuous assistant voice', () => {
     vi.useFakeTimers();
     const advance = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
     try {
-      const props = { token: 'test', command, close, navigate };
+      const fill = vi.fn().mockReturnValue(true);
+      const props = { token: 'test', command, close, navigate, fill };
       const view = render(<ContinuousVoice {...props} route="room" />);
       await advance(100);
       amplitude = 0;
@@ -421,6 +441,15 @@ describe('continuous assistant voice', () => {
       await advance(50);
       const worker = FakeWorker.instances[0];
       const result = async (text: string) => act(async () => { worker.onmessage?.({ data: { type: 'result', text } }); });
+      if (draftOnly) {
+        await result('在助手输入框里填入：打开首页');
+        expect(fill).toHaveBeenCalledWith('打开首页');
+        expect(command).not.toHaveBeenCalled();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(classify).not.toHaveBeenCalled();
+        expect(close).toHaveBeenCalledTimes(1);
+        return;
+      }
       await result('打开任务看板');
       expect(navigate).toHaveBeenCalledWith({ action: 'open_task_board' }, '打开任务看板');
       expect(close).not.toHaveBeenCalled();

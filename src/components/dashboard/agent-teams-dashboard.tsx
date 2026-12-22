@@ -136,8 +136,11 @@ export function AgentTeamsDashboard() {
   const taskCollaboration = useSectionStore((s) => s.taskCollaboration);
   const navigationSection = activeSection === 'chat' && taskCollaboration ? 'tasks' : activeSection;
   const { mode, isLoading: modeLoading } = useDeploymentMode();
+  const [topicFocused, setTopicFocused] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [desktopArchive, setDesktopArchive] = useState<HTMLDivElement | null>(null);
+  const [mobileArchive, setMobileArchive] = useState<HTMLDivElement | null>(null);
   const [desktopAssistants, setDesktopAssistants] = useState<HTMLDivElement | null>(null);
   const [desktopTeams, setDesktopTeams] = useState<HTMLDivElement | null>(null);
   const [mobileAssistants, setMobileAssistants] = useState<HTMLDivElement | null>(null);
@@ -387,19 +390,19 @@ export function AgentTeamsDashboard() {
         <div className="flex flex-1 min-h-0">
           <Sidebar
             accountRef={setSidebarAccount}
-            conversationListRefs={showConversationLists ? { chat: setDesktopAssistants, 'my-teams': setDesktopTeams } : undefined}
+            conversationListRefs={showConversationLists ? { chat: setDesktopAssistants, archive: setDesktopArchive, 'my-teams': setDesktopTeams } : undefined}
             agentRooms={agentRooms}
             activeSection={navigationSection}
             countMap={countMap}
             sectionsWithNotifications={sectionsWithNotifications}
-            collapsed={sidebarCollapsed}
+            collapsed={sidebarCollapsed || topicFocused}
             onNavClick={handleNavClick}
             onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
             mode={mode}
           />
 
           <MobileSidebar
-            conversationListRefs={showConversationLists ? { chat: setMobileAssistants, 'my-teams': setMobileTeams } : undefined}
+            conversationListRefs={showConversationLists ? { chat: setMobileAssistants, archive: setMobileArchive, 'my-teams': setMobileTeams } : undefined}
             agentRooms={agentRooms}
             open={mobileMenuOpen}
             activeSection={navigationSection}
@@ -464,8 +467,9 @@ export function AgentTeamsDashboard() {
                   <SectionErrorBoundary sectionName={activeLabel}>
                     <Suspense fallback={<SectionSkeleton />}>
                       <ChatSection key={activeSection} view={taskCollaboration ? 'all' : activeSection === 'my-teams' ? 'teams' : 'assistants'}
-                        desktopConversationLists={{ assistants: desktopAssistants, teams: desktopTeams }}
-                        mobileConversationLists={{ assistants: mobileAssistants, teams: mobileTeams }}
+                        onTopicFocus={setTopicFocused}
+                        desktopConversationLists={{ assistants: desktopAssistants, archive: desktopArchive, teams: desktopTeams }}
+                        mobileConversationLists={{ assistants: mobileAssistants, archive: mobileArchive, teams: mobileTeams }}
                         workspaceHeaderToggle={workspaceHeaderToggle}
                         accountControlsSlot={collapseWorkspaceHeader ? <div ref={setAccountControlsTarget} aria-label="账号与设置" role="group" className="hidden shrink-0 items-center gap-0.5 md:flex" /> : undefined}
                         onMobileConversationSelect={() => setMobileMenuOpen(false)} />

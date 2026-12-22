@@ -97,8 +97,9 @@ describe('compact workspace navigation', () => {
     fireEvent.click(within(nav).getByRole('button', { name: /工作台/ }));
     expect(props.onNavClick).not.toHaveBeenCalled();
     expect(within(nav).queryByRole('button', { name: '待你处理' })).toBeNull();
-    fireEvent.click(within(nav).getByRole('button', { name: '任务看板' }));
+    fireEvent.click(within(nav).getByRole('button', { name: '任务' }));
     expect(props.onNavClick).toHaveBeenCalledWith('tasks');
+    expect(within(nav).getByRole('button', { name:'文件' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: '设置' }));
     expect(props.onNavClick).toHaveBeenCalledWith('settings');
   });

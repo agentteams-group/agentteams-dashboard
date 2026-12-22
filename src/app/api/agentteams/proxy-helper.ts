@@ -1,3 +1,4 @@
+import { resourceBearer } from '@/lib/mobile-resources';
 // Shared proxy helper for AgentTeams API routes
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionFromRequest } from '@/lib/dashboard-session';
@@ -49,7 +50,7 @@ export async function getAuthToken(): Promise<string | undefined> {
   );
 }
 
-function getDefaultControllerUrl(): string {
+export function getDefaultControllerUrl(): string {
   // F1 resolution: first-launch config file (dual address + failover) >
   // env vars > embedded in-cluster default. pickBackendUrl also returns the
   // last-known-working address while its probe TTL is fresh, so a flaky
@@ -243,7 +244,7 @@ export async function proxyToAgentTeams(
   const chatToken = options.useChatCredential && session?.credential.kind === 'sa'
     ? /^Bearer (\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1]
     : undefined;
-  if (isStatelessAuthMode()) {
+  if (isStatelessAuthMode() || (!session && resourceBearer(request))) {
     const browserAuth = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
     if (browserAuth) {
       (fetchOptions.headers as Record<string, string>)['authorization'] = `Bearer ${browserAuth}`;
@@ -329,7 +330,7 @@ export async function proxyToAgentTeams(
         // the caller's Authorization header through the Controller boundary.
         const perAddressAuth = backendAuthHeader('controller', target).Authorization;
         const sessionCredential = session?.credential.kind;
-        const userBound = isStatelessAuthMode() || !!chatToken || sessionCredential === 'matrix' || sessionCredential === 'controller-token';
+        const userBound = isStatelessAuthMode() || (!session && !!resourceBearer(request)) || !!chatToken || sessionCredential === 'matrix' || sessionCredential === 'controller-token';
         // A saved backend credential must never replace an authenticated user's
         // token: Controller must authorize the actual caller on every request.
         if (perAddressAuth && !userBound) upstreamHeaders.set('authorization', perAddressAuth);
