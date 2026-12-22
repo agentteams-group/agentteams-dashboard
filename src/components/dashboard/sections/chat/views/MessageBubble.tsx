@@ -416,7 +416,7 @@ export function MessageBubble({
   const supplementReceipts = useContext(GroupReadReceiptsContext);
   const answerContent = message.answerRawContent ?? message.rawContent;
   const isDirectAssistant = !message.isMe && message.sender === directAssistantId;
-  const showAvatar = !isContinuation && showSender;
+  const showAvatar = (!isContinuation && showSender) || (message.isMe && !!message.mediaUrl);
 
   // Sender identity, resolved with priority: owning worker name → room member
   // display name → MXID localpart. In team rooms several workers talk in the
@@ -579,6 +579,7 @@ export function MessageBubble({
   const bubbleClasses = [
     'break-words text-sm leading-relaxed text-foreground',
     isTextBubble ? 'w-fit max-w-full' : 'w-full',
+    message.isMe && message.mediaUrl ? '[&_.matrix-message-content]:flex [&_.matrix-message-content]:flex-col [&_.matrix-message-content]:items-end' : '',
     message.status === 'sending' ? 'opacity-70' : '',
   ].join(' ');
 
@@ -883,7 +884,7 @@ export function MessageBubble({
                   }
                   return (
                     <div key={idx} className="w-full">
-                      <AttachmentCard chat={isDirectAssistant} payload={attachment} />
+                      <AttachmentCard chat={isDirectAssistant || message.isMe} outgoing={message.isMe} payload={attachment} />
                     </div>
                   );
                 }
@@ -968,6 +969,7 @@ export function MessageBubble({
                         mediaUrl={message.mediaUrl}
                         mediaFilename={mediaFilename}
                         outgoingImage={message.isMe && message.type === 'm.image'}
+                        outgoingFile={message.isMe}
                         saveImage={!message.status}
                         mediaInfo={message.mediaInfo}
                         memberMap={memberMap}

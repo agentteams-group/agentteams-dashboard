@@ -120,7 +120,7 @@ export async function PUT(
     if (mediaUrl) {
       messageContent.url = mediaUrl;
     }
-    if (typeof filename === 'string' && filename && msgtype === 'm.image') {
+    if (typeof filename === 'string' && filename && ['m.image', 'm.file', 'm.video', 'm.audio'].includes(msgtype)) {
       messageContent.filename = filename;
     }
     if (info) {

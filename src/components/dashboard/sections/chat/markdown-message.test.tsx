@@ -357,7 +357,8 @@ describe('MarkdownMessage', () => {
           mediaUrl="mxc://example.org/abc123" homeserver="https://hs.example.org" saveImage />
       </AttachmentTeamsContext.Provider>);
       const image = screen.getByRole('img', { name: '截图.png' });
-      expect(image).toHaveClass('max-h-22');
+      expect(image).toHaveClass('object-contain');
+      expect(image.parentElement?.parentElement).toHaveClass('w-80', 'max-w-full');
       expect(screen.getByText('截图.png')).not.toBeVisible();
       fireEvent.click(image.parentElement!.parentElement!.querySelector('summary')!);
       if (content !== '截图.png') expect(screen.getByText(content).closest('[data-chat-text]')).toBeVisible();

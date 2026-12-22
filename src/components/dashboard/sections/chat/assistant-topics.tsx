@@ -28,6 +28,33 @@ async function request<T>(url: string, method = 'GET', body?: object): Promise<T
   return res.json();
 }
 
+function useTopicDirectory(main: RoomInfo | null, manager?: string, archiveOnly = false) {
+  const { userId, homeserver, syncGeneration } = useMatrixStore();
+  const scope = JSON.stringify([homeserver, userId, syncGeneration, main?.id]);
+  const url = apiUrl('/api/agentteams/assistant/conversations') + '?' +
+    new URLSearchParams(main?.team ? { team: main.team.name } : { manager: manager || 'default' });
+  const directory = useQuery({
+    queryKey: ['assistant-topics', scope, url],
+    enabled: !!main?.agentRole && main.access === 'joined',
+    queryFn: () => request<Directory>(url),
+    retry: false,
+    staleTime: archiveOnly ? 0 : 5000,
+    refetchInterval: 30000,
+  });
+  return { scope, url, directory, ready: !!main && directory.data?.mainRoomId === main.id };
+}
+
+export function NewAssistantTopic({ room, manager, onCreate }: {
+  room: RoomInfo; manager?: string; onCreate: () => void;
+}) {
+  const { ready } = useTopicDirectory(room, manager);
+  if (!ready) return null;
+  return <button type="button" title="新建对话" aria-label={`与${room.name}新建对话`} onClick={onCreate}
+    className="grid size-8 shrink-0 place-items-center rounded-lg bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20">
+    <Plus size={16} />
+  </button>;
+}
+
 export function useAssistantTopics(main: RoomInfo | null, manager?: string, archiveOnly = false) {
   const client = useQueryClient();
   const { userId, homeserver, accessToken, syncGeneration } = useMatrixStore();
@@ -37,19 +64,8 @@ export function useAssistantTopics(main: RoomInfo | null, manager?: string, arch
   const [saving, setSaving] = useState(false);
   const [filter, search] = useState('');
   const [error, report] = useState('');
-  const scope = JSON.stringify([homeserver, userId, syncGeneration, main?.id]);
+  const { scope, url, directory, ready } = useTopicDirectory(main, manager, archiveOnly);
   const current = selection?.main === scope ? selection : undefined;
-  const url =
-    apiUrl('/api/agentteams/assistant/conversations') + '?' +
-    new URLSearchParams(main?.team ? { team: main.team.name } : { manager: manager || 'default' });
-  const directory = useQuery({
-    queryKey: ['assistant-topics', scope, url],
-    enabled: !!main?.agentRole && main.access === 'joined',
-    queryFn: () => request<Directory>(url),
-    retry: false,
-    refetchInterval: 30000,
-  });
-  const ready = !!main && directory.data?.mainRoomId === main.id;
   const topics = ready
     ? [...directory.data!.topics].sort(
         (a, b) =>
@@ -267,9 +283,11 @@ export function useAssistantTopics(main: RoomInfo | null, manager?: string, arch
     loading: directory.isLoading,
     retry: directory.refetch,
     draft,
-    enter: (id: string) => {
+    enter: (id: string, create = false) => {
       reset();
-      setFocus(JSON.stringify([homeserver, userId, syncGeneration, id]));
+      const target = JSON.stringify([homeserver, userId, syncGeneration, id]);
+      setFocus(target);
+      if (create) set({ main: target, draft: crypto.randomUUID() });
     },
   };
 }
@@ -354,17 +372,18 @@ function TopicDraft({
                 homeserver,
                 accessToken,
                 t.roomId,
-                image && files.length === 1 && message ? message : file.name,
+                files.length === 1 && message ? message : file.name,
                 {
                   topicTransaction: id + '_' + index,
+                  ...(files.length === 1 && refs?.length ? { [FILE_REFS_CONTENT_KEY]: { refs } } : {}),
                   msgtype: image ? 'm.image' : 'm.file',
                   filename: file.name,
                   url: upload.content_uri,
-                  info: { size: file.size, mimetype: file.type },
+                  info: { size: file.size, mimetype: file.type || 'application/octet-stream' },
                 },
               );
             }
-            if (message && !(files.length === 1 && files[0].file.type.startsWith('image/')))
+            if (message && files.length !== 1)
               await matrixApi.sendMessage(homeserver, accessToken, t.roomId, message, {
                 topicTransaction: id,
                 ...(refs?.length ? { [FILE_REFS_CONTENT_KEY]: { refs } } : {}),

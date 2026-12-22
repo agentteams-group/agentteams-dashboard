@@ -139,9 +139,10 @@ function ChatWithNavigation({ view, onMobileConversationSelect }: {
   onMobileConversationSelect?: () => void;
 }) {
   const [assistantList, setAssistantList] = useState<HTMLDivElement | null>(null);
-  const targets = { assistants: view === 'assistants' ? assistantList : null, teams: view === 'teams' ? assistantList : null };
+  const [archive, setArchive] = useState<HTMLDivElement | null>(null);
+  const targets = { archive, assistants: view === 'assistants' ? assistantList : null, teams: view === 'teams' ? assistantList : null };
   return <>
-    {view !== 'all' && <nav aria-label="左侧导航"><div ref={setAssistantList} /></nav>}
+    {view !== 'all' && <nav aria-label="左侧导航"><div ref={setArchive} /><div ref={setAssistantList} /></nav>}
     <ChatSection view={view} desktopConversationLists={onMobileConversationSelect ? undefined : targets}
       mobileConversationLists={onMobileConversationSelect ? targets : undefined} onMobileConversationSelect={onMobileConversationSelect} />
   </>;
@@ -401,6 +402,18 @@ describe('role-based assistant landing', () => {
       await waitFor(() => expect(screen.queryByLabelText('助手会话菜单')).toBeNull());
       expect(deleted).toBe(true);
       expect(chatPanelSpy.lastRoomId).toBe('!ops:test');
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('opens an empty draft from the assistant row without sending a message', async () => {
+    hooksMock.useManagers.mockReturnValue({ data: [{ name: 'default', roomID: '!ops:test', matrixUserID: '@manager:test' }], isLoading: false });
+    const fetcher = vi.fn(async () => Response.json({ mainRoomId: '!ops:test', topics: [] }));
+    vi.stubGlobal('fetch', fetcher);
+    try {
+      renderWithQueryClient('assistants');
+      fireEvent.click(await screen.findByLabelText('与AgentTeams助手新建对话'));
+      expect(await screen.findByText('想聊点什么？')).toBeInTheDocument();
+      expect(fetcher).toHaveBeenCalledTimes(1);
     } finally { vi.unstubAllGlobals(); }
   });
 

@@ -38,7 +38,7 @@ import { RelatedConversationButton } from './conversation-switcher';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useApiTaskBoard } from '@/hooks/use-projects';
 import { isTeamAdmin } from '@/lib/team-access';
-import { AssistantArchive, useAssistantTopics } from './assistant-topics';
+import { AssistantArchive, NewAssistantTopic, useAssistantTopics } from './assistant-topics';
 import { AssistantRoomList } from './assistant-room-list';
 import { TeamRoomList } from './team-room-list';
 import { SquadLauncher } from '../teams/development-squad-dialog';
@@ -55,7 +55,7 @@ function projectionHint(label: string, err: unknown): string {
   return `${label} 投影失败：${detail}`;
 }
 
-type ConversationLists = { assistants: HTMLElement | null; teams: HTMLElement | null };
+type ConversationLists = { archive?: HTMLElement | null; assistants: HTMLElement | null; teams: HTMLElement | null };
 
 export function ChatSection({ view = 'all', desktopConversationLists, mobileConversationLists, workspaceHeaderToggle, accountControlsSlot, onMobileConversationSelect, onTopicFocus }: {
   view?: 'all' | 'assistants' | 'teams';
@@ -384,9 +384,22 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
 
   const renderConversationLists = (targets: ConversationLists | undefined, onSelectRoom: (_roomId: string) => void) => {
     if (view === 'all' || !targets) return null;
+    const managerFor = (id: string) => managers?.find(item => item.roomID === id)?.name;
+    const enter = (id: string, create = false) => {
+      topicUI.enter(id, create);
+      onSelectRoom(id);
+    };
     return <>
+      {targets.archive && createPortal(
+        <AssistantArchive rooms={assistantRooms} managerFor={managerFor} />, targets.archive,
+      )}
       {targets.assistants && createPortal(
-        (targets === mobileConversationLists ? topicUI.sidebar : null) ?? <><AssistantArchive rooms={assistantRooms} managerFor={id => managers?.find(item => item.roomID === id)?.name} /><AssistantRoomList rooms={assistantRooms} selectedRoomId={selectedRoomId} onSelectRoom={id => { topicUI.enter(id); onSelectRoom(id); }} /></>, targets.assistants,
+        (targets === mobileConversationLists ? topicUI.sidebar : null) ??
+          <AssistantRoomList rooms={assistantRooms} selectedRoomId={selectedRoomId}
+            onSelectRoom={id => enter(id)}
+            roomAction={room => view === 'assistants' && room.access === 'joined' &&
+              <NewAssistantTopic room={room} manager={managerFor(room.id)} onCreate={() => enter(room.id, true)} />} />,
+        targets.assistants,
       )}
       {targets.teams && createPortal(
         <TeamRoomList rooms={teamRooms} selectedRoomId={selectedRoomId} onSelectRoom={onSelectRoom} isLoading={isLoading} attention={attention} attentionPending={attentionPending} />, targets.teams,

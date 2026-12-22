@@ -768,12 +768,13 @@ export function ChatRoom({
     setSendingAttachments(true);
     try {
       const singleFile = draftAttachments.length === 1 ? draftAttachments[0].file : undefined;
-      if (!onSendMessage && singleFile?.type.startsWith('image/') && text.trim()) {
+      if (!onSendMessage && singleFile && (text.trim() || refs?.length)) {
         const { content_uri } = await uploadMutation.mutateAsync({ roomId, file: singleFile });
         handleSend(text, undefined, mentions, refs, mode, undefined, {
           url: content_uri,
           filename: singleFile.name,
-          info: { mimetype: singleFile.type, size: singleFile.size },
+          msgtype: singleFile.type.startsWith('image/') ? 'm.image' : 'm.file',
+          info: { mimetype: singleFile.type || 'application/octet-stream', size: singleFile.size },
         });
       } else if (mode === 'queue') {
         const files = await Promise.all(draftAttachments.map(async ({ file }) => {
