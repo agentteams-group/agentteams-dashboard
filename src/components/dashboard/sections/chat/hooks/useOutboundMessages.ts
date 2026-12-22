@@ -192,7 +192,7 @@ export function buildOutboundRequest(roomId: string, params: OutboundMessagePara
     extra: {
       ...(userIds.size ? { 'm.mentions': { user_ids: [...userIds] } } : {}),
       ...(msgtype ? { msgtype } : {}),
-      ...(image ? { ...image, msgtype: 'm.image' } : {}),
+      ...(image ? { ...image, msgtype: image.msgtype ?? 'm.image' } : {}),
       ...(fileRefs?.length ? { [FILE_REFS_CONTENT_KEY]: { refs: fileRefs } } : {}),
       ...buildAnswerContent(answer),
       ...(control ? ('targets' in control ? { [GROUP_CONTROL_EVENT]: control } : { [CONTROL_KEY]: control }) : {}),

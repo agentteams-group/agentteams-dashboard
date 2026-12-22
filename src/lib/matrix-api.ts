@@ -73,6 +73,8 @@ export interface MatrixEvent {
 }
 
 export interface MatrixImage {
+  /** Absent for legacy image drafts. Preserve the type through queue and retry. */
+  msgtype?: 'm.image' | 'm.file';
   url: string;
   filename: string;
   info?: MatrixEvent['content']['info'];

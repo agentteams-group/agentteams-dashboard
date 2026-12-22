@@ -49,6 +49,7 @@ interface MarkdownMessageProps {
   mediaFilename?: string;
   saveImage?: boolean;
   outgoingImage?: boolean;
+  outgoingFile?: boolean;
   mediaInfo?: DisplayMessage['mediaInfo'];
   homeserver?: string;
   memberMap?: Record<string, string>;
@@ -203,7 +204,7 @@ function hasEvidenceLink(node: unknown): boolean {
   return Boolean(parseObservabilityLink(element.properties?.href)) || Boolean(element.children?.some(hasEvidenceLink));
 }
 
-export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, mediaFilename, saveImage, outgoingImage, mediaInfo, homeserver, memberMap, mentionedUserIds, isStreaming }: MarkdownMessageProps) {
+export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, mediaFilename, saveImage, outgoingImage, outgoingFile, mediaInfo, homeserver, memberMap, mentionedUserIds, isStreaming }: MarkdownMessageProps) {
   const openWeb = useContext(WebPreviewContext);
   // Prop takes precedence; fall back to the logged-in homeserver from the
   // store so media URLs resolve even when the caller omits the prop.
@@ -273,17 +274,17 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
         {caption && <div data-chat-text className="mb-2 break-words">
           <MarkdownMessage content={content} formattedContent={formattedContent} memberMap={memberMap} mentionedUserIds={mentionedUserIds} />
         </div>}
-        <div className={outgoingImage ? 'relative w-fit max-w-full' : 'relative aspect-video w-full max-w-lg rounded-xl bg-muted'}>
+        <div className={outgoingImage ? 'relative aspect-video w-80 max-w-full rounded-xl bg-muted' : 'relative aspect-video w-full max-w-80 rounded-xl bg-muted'}>
           <button
             type="button"
-            className="block h-full w-full max-w-full cursor-zoom-in rounded-xl focus-visible:ring-2 focus-visible:ring-ring"
+            className="absolute inset-0 block h-full w-full max-w-full cursor-zoom-in rounded-xl focus-visible:ring-2 focus-visible:ring-ring"
             onClick={() => setViewerOpen(true)}
             title={outgoingImage ? `${filename} · 点击查看大图` : '点击查看大图'}
           >
             <img
               src={resolvedMediaUrl}
               alt={filename}
-              className={outgoingImage ? 'max-w-22 max-h-22 rounded-xl object-contain' : 'h-full w-full rounded-xl object-contain'}
+              className="h-full w-full rounded-xl object-contain"
               loading="lazy" onLoad={warm}
             />
           </button>
@@ -330,7 +331,7 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
         {caption && <div data-chat-text className="mb-2 break-words">
           <MarkdownMessage content={caption} formattedContent={formattedContent} memberMap={memberMap} mentionedUserIds={mentionedUserIds} />
         </div>}
-        <div data-video-stage className="group/video relative aspect-video w-full max-w-lg fullscreen:max-w-none fullscreen:grid fullscreen:place-items-center fullscreen:bg-black">
+        <div data-video-stage className="group/video relative aspect-video w-full max-w-80 fullscreen:max-w-none fullscreen:grid fullscreen:place-items-center fullscreen:bg-black">
           <video
             ref={videoElement}
             src={poster || resolvedMediaUrl.includes('#') ? resolvedMediaUrl : `${resolvedMediaUrl}#t=0.001`}
@@ -388,7 +389,7 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
         {caption && <div data-chat-text className="mb-2 break-words">
           <MarkdownMessage content={caption} formattedContent={formattedContent} memberMap={memberMap} mentionedUserIds={mentionedUserIds} />
         </div>}
-        <AttachmentCard chat homeserver={resolvedHomeserver} payload={{
+        <AttachmentCard chat outgoing={outgoingFile} homeserver={resolvedHomeserver} payload={{
           url: mediaUrl, filename, mimetype: mediaInfo?.mimetype ?? '', size: mediaInfo?.size,
         }} />
       </div>

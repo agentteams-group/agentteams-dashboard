@@ -146,7 +146,7 @@ export function toLocalDisplayMessage(local: LocalOutboundMessage): DisplayMessa
     content: local.content,
     formattedContent: local.formattedContent,
     timestamp: local.timestamp,
-    type: local.image ? 'm.image' : 'm.text',
+    type: local.image ? local.image.msgtype ?? 'm.image' : 'm.text',
     mediaUrl: local.image?.url,
     mediaInfo: local.image?.info,
     isMe: true,

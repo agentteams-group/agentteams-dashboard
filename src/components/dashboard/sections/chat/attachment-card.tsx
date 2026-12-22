@@ -19,6 +19,7 @@ interface AttachmentCardProps {
   homeserver?: string;
   compact?: boolean;
   chat?: boolean;
+  outgoing?: boolean;
 }
 
 export function ChatAttachmentActions({ children, overlay = false, onClose, panelClassName }: {
@@ -49,7 +50,7 @@ function attachmentType(mimetype: string, kind: ReturnType<typeof attachmentPrev
   return '文件';
 }
 
-export function AttachmentCard({ payload, homeserver, compact, chat }: AttachmentCardProps) {
+export function AttachmentCard({ payload, homeserver, compact, chat, outgoing }: AttachmentCardProps) {
   const { homeserver: storeHomeserver } = useMatrixStore();
   const openPreview = useContext(AttachmentPreviewContext);
   const [standalonePreview, setStandalonePreview] = useState(false);
@@ -95,19 +96,20 @@ export function AttachmentCard({ payload, homeserver, compact, chat }: Attachmen
     const icon = <span className={cn('grid size-11 shrink-0 place-items-center rounded-lg text-xs font-semibold', tone)}>
       {type === 'PDF' || badge ? type : <FileText className="size-4" aria-hidden="true" />}
     </span>;
-    const cover = kind === 'document' && file.url.startsWith('mxc://') && mxcToDownloadUrl(file.url, file.homeserver);
+    const cover = (kind === 'document' || (outgoing && kind === 'html')) && file.url.startsWith('mxc://') && mxcToDownloadUrl(file.url, file.homeserver);
     const title = (
       <>
-        {cover ? <DocumentCover key={cover} url={cover} name={file.filename} size={file.size}>{icon}</DocumentCover>
+        {cover ? <DocumentCover key={cover} html={kind === 'html'} url={cover} name={file.filename} size={file.size}>{icon}</DocumentCover>
           : <ChatFileIcon name={file.filename}>{icon}</ChatFileIcon>}
-        <span className="min-w-0 text-left">
+        <span className="min-w-0 max-w-full text-left">
           <span className="line-clamp-2 [overflow-wrap:anywhere] text-sm font-semibold" title={file.filename}>{file.filename}</span>
           <span className="mt-0.5 block text-xs text-muted-foreground">{type}{size ? ` · ${size}` : ''}</span>
         </span>
       </>
     );
     return (
-      <div className="flex w-[min(100%,23rem)] max-w-full items-center gap-1 rounded-xl border bg-card p-2">
+      <div data-outgoing-file={outgoing || undefined} className={cn('flex max-w-full gap-1 rounded-xl border bg-card p-2',
+        'items-center', outgoing ? 'ml-auto w-80' : 'w-[min(100%,23rem)]')}>
         {kind ? (
           <button type="button" aria-label={`查看 ${file.filename}`} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg focus-visible:ring-2 focus-visible:ring-ring" onClick={showPreview}>
             {title}
