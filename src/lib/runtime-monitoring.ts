@@ -1,4 +1,5 @@
 export interface RuntimeMetrics {
+  lastExit?: { reason?: string; exitCode: number; finishedAt?: string; memoryLimitBytes?: number };
   state: string;
   startedAt: string | null;
   restartCount: number;
@@ -14,6 +15,7 @@ export interface RuntimeMetrics {
 export interface RuntimeTarget {
   kind: 'worker' | 'manager' | 'component';
   name: string;
+  matchedWorker?: string;
   runtime?: string;
   model?: string;
   phase?: string;
