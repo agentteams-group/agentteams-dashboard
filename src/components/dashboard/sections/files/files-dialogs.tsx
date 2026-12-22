@@ -246,6 +246,7 @@ export function RenameDialog({
 
 // ── 移动 ──────────────────────────────────────────────────────────────
 export function MoveDialog({
+  copy = false,
   open,
   onOpenChange,
   target,
@@ -258,6 +259,7 @@ export function MoveDialog({
   target: FileOpTarget | null;
   currentDir: string;
   knownDirs: readonly string[];
+  copy?: boolean;
   onSubmit: (_plan: { from: string; to: string }) => Promise<void>;
 }) {
   const [dir, setDir] = useState('');
@@ -300,8 +302,8 @@ export function MoveDialog({
     <DialogShell
       open={open}
       onOpenChange={onOpenChange}
-      title="移动到"
-      description={target ? `将 ${target.name} 移动到目标目录` : undefined}
+      title={copy ? "复制到" : "移动到"}
+      description={target ? `将 ${target.name} ${copy ? "复制" : "移动"}到目标目录` : undefined}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
@@ -309,7 +311,7 @@ export function MoveDialog({
           </Button>
           <Button onClick={() => void submit()} disabled={busy}>
             {busy && <Loader2 className="size-4 animate-spin" />}
-            移动
+            {copy ? "复制" : "移动"}
           </Button>
         </>
       }

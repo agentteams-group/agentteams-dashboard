@@ -164,6 +164,7 @@ export async function DELETE(
   const upstream = jsonUpstream(name, rel, new URLSearchParams());
   return proxyToAgentTeams(request, getControllerUrl(request), upstream, {
     method: 'DELETE',
+    forwardRequestHeaders: ['x-file-sha256'],
     forwardBody: false,
   });
 }

@@ -126,7 +126,7 @@ import {
   type FileOpTarget,
 } from './files/files-dialogs';
 import { FileOwner } from './files/file-thumbnail';
-import { FileDetailCard, DetailPlaceholder } from './files/file-detail';
+import { FileDetailCard, DetailPlaceholder, PreviewDialog } from './files/file-detail';
 import { FileSearchResults, type SearchRowActions } from './files/file-search-results';
 import { GridView, ListView, TreeView, type EntryActions } from './files/file-views';
 import { TrashDialog } from './files/trash-dialog';
@@ -185,16 +185,18 @@ export function FilesSection(props: FilesSectionProps = {}) {
   const teams = teamsQuery.data ?? [];
   const [personalSearch, setPersonalSearch] = useState('');
   const [teamSearch, setTeamSearch] = useState('');
-  const [showTeamFiles, setShowTeamFiles] = useState(false);
+  const [scope, setScope] = useState<'personal' | 'team' | 'agent'>('personal');
+  const showTeamFiles = scope === 'team';
+  const [agentSearch, setAgentSearch] = useState('');
   useEffect(() => {
     function openPersonal() {
-      if (new URLSearchParams(window.location.hash.split('?')[1]).has('voice')) setShowTeamFiles(false);
+      if (new URLSearchParams(window.location.hash.split('?')[1]).has('voice')) setScope('personal');
     }
     window.addEventListener('hashchange', openPersonal);
     return () => window.removeEventListener('hashchange', openPersonal);
   }, []);
-  const searchRaw = showTeamFiles ? teamSearch : personalSearch;
-  const setSearchRaw = showTeamFiles ? setTeamSearch : setPersonalSearch;
+  const searchRaw = showTeamFiles ? teamSearch : scope === 'agent' ? agentSearch : personalSearch;
+  const setSearchRaw = showTeamFiles ? setTeamSearch : scope === 'agent' ? setAgentSearch : setPersonalSearch;
   const [selectedTeam, setSelectedTeam] = useState('');
   const team = teams.find((entry) => entry.name === selectedTeam) ?? teams[0];
 
@@ -202,11 +204,14 @@ export function FilesSection(props: FilesSectionProps = {}) {
     <div className="space-y-3">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
       <div role="group" aria-label="文件范围" className="inline-flex gap-1 rounded-lg bg-muted p-1">
-        <Button variant={showTeamFiles ? 'ghost' : 'secondary'} size="sm" aria-pressed={!showTeamFiles} onClick={() => setShowTeamFiles(false)}>
+        <Button variant={scope === 'personal' ? 'secondary' : 'ghost'} size="sm" aria-pressed={scope === 'personal'} onClick={() => setScope('personal')}>
           个人文件
         </Button>
-        <Button variant={showTeamFiles ? 'secondary' : 'ghost'} size="sm" aria-pressed={showTeamFiles} onClick={() => setShowTeamFiles(true)}>
+        <Button variant={showTeamFiles ? 'secondary' : 'ghost'} size="sm" aria-pressed={showTeamFiles} onClick={() => setScope('team')}>
           团队文件
+        </Button>
+        <Button variant={scope === 'agent' ? 'secondary' : 'ghost'} size="sm" aria-pressed={scope === 'agent'} onClick={() => setScope('agent')}>
+          Agent 文件
         </Button>
       </div>
           {/* 全局搜索（跨目录名称 / 路径）：44px 高；有内容出清除；<2 字符只提示。 */}
@@ -249,7 +254,7 @@ export function FilesSection(props: FilesSectionProps = {}) {
 
       </div>
       <div hidden={showTeamFiles}>
-        <PersonalFilesSection {...props} active={!showTeamFiles} searchRaw={personalSearch} setSearchRaw={setPersonalSearch} />
+        <PersonalFilesSection {...props} agentFilter={scope === 'agent' ? agentSearch : undefined} active={scope === 'personal'} searchRaw={personalSearch} setSearchRaw={setPersonalSearch} />
       </div>
       {showTeamFiles && (team ? (
         <div className="space-y-3">
@@ -276,7 +281,7 @@ export function FilesSection(props: FilesSectionProps = {}) {
   );
 }
 
-function PersonalFilesSection({ initialHuman, active, searchRaw, setSearchRaw }: FilesSectionProps & { active: boolean; searchRaw:string; setSearchRaw:(_value:string)=>void }) {
+function PersonalFilesSection({ initialHuman, agentFilter, active, searchRaw, setSearchRaw }: FilesSectionProps & { agentFilter?:string; active: boolean; searchRaw:string; setSearchRaw:(_value:string)=>void }) {
   const queryClient = useQueryClient();
   const userLevel = useAgentTeamsStore((s) => s.userLevel);
   const sessionUser = useAgentTeamsStore((s) => s.sessionUser);
@@ -318,6 +323,7 @@ function PersonalFilesSection({ initialHuman, active, searchRaw, setSearchRaw }:
   const [quotaOpen, setQuotaOpen] = useState(false);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<FileOpTarget | null>(null);
+  const [copying, setCopying] = useState(false);
   const [moveTarget, setMoveTarget] = useState<FileOpTarget | null>(null);
   const [editTarget, setEditTarget] = useState<FileOpTarget | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<FileOpTarget | null>(null);
@@ -411,14 +417,14 @@ function PersonalFilesSection({ initialHuman, active, searchRaw, setSearchRaw }:
   });
 
   const directoryEntries = useMemo(
-    () => withDirPaths(dirQuery.data?.entries ?? [], dirPath),
+    () => withDirPaths(dirQuery.data?.entries ?? [], dirPath).filter(e => e.path !== '.agent-exports'),
     [dirQuery.data, dirPath],
   );
 
   const recursiveEntries = useMemo<HumanFileEntry[]>(() => {
     const pages = recursiveQuery.data?.pages ?? [];
     return pages.flatMap((page) =>
-      page.entries.map((e) => ({
+      page.entries.filter(e => !e.path.startsWith('.agent-exports/')).map((e) => ({
         name: e.path.split('/').pop() || e.path,
         type: 'file' as const,
         size: e.size,
@@ -485,7 +491,7 @@ function PersonalFilesSection({ initialHuman, active, searchRaw, setSearchRaw }:
 
   const searchEntries = useMemo<HumanFileEntry[]>(() => {
     const pages = searchData.data?.pages ?? [];
-    return searchEntriesFromRecursive(pages.flatMap((page) => page.entries));
+    return searchEntriesFromRecursive(pages.flatMap((page) => page.entries).filter(e => !e.path.startsWith('.agent-exports/')));
   }, [searchData.data]);
 
   const searchRanked = useMemo(
@@ -1112,43 +1118,48 @@ function PersonalFilesSection({ initialHuman, active, searchRaw, setSearchRaw }:
     }
   };
 
-  const collectFilesUnder = async (root: string): Promise<string[]> => {
-    const out: string[] = [];
-    const queue: string[] = [root];
-    for (let guard = 0; queue.length > 0 && guard < 200; guard += 1) {
-      const dir = queue.shift() as string;
+  const transfer = async (from: string, to: string, isDir: boolean, copy = false) => {
+    if ([from,to].some(path => path.split('/')[0] === '.agent-exports')) throw new Error('Agent 文件只读');
+    await ensureNoConflict(to);
+    const files: string[] = isDir ? [] : [from];
+    const queue = isDir ? [from] : [];
+    for (let i = 0; i < queue.length; i++) {
+      if (queue.length > 200) throw new Error('目录过多，请分批操作');
+      const dir = queue[i];
       const res = await humanFilesApi.listDirectory(humanName, dir);
+      files.push(dir + '/.keep');
       for (const e of res.entries) {
+        if (e.name === '.keep') continue;
         const child = entryRowPath(e, dir);
+        if (!child.startsWith(dir + '/') || child.split('/').includes('..')) throw new Error('目录路径异常');
         if (e.type === 'directory') queue.push(child);
-        else out.push(child);
+        else files.push(child);
       }
     }
-    return out;
-  };
-
-  /** 重命名/移动 = 读→写→删（控制器无 move 端点；目录逐文件）。 */
-  const copyAndRemove = async (from: string, to: string, isDir: boolean) => {
-    await ensureNoConflict(to);
-    if (!isDir) {
-      const blob = await humanFilesApi.download(humanName, from);
-      await humanFilesApi.writeFile(humanName, to, blob);
-      const { trashId } = await humanFilesApi.deleteFile(humanName, from);
-      if (trashId) await humanFilesApi.purgeTrash(humanName, trashId);
-      return;
-    }
-    const files = await collectFilesUnder(from);
-    if (files.length === 0) {
-      await humanFilesApi.makeDirectory(humanName, to);
-    }
+    const digest = async (blob: Blob) => {
+      if (!crypto.subtle) throw new Error('请使用 HTTPS 连接以校验文件');
+      const bytes = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+      return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+    };
+    const verified = [];
     for (const file of files) {
-      const rel = file === from ? '' : file.slice(from.length + 1);
-      if (!rel) continue;
-      const target = `${to}/${rel}`;
-      const blob = await humanFilesApi.download(humanName, file);
-      await humanFilesApi.writeFile(humanName, target, blob);
-      const { trashId } = await humanFilesApi.deleteFile(humanName, file);
-      if (trashId) await humanFilesApi.purgeTrash(humanName, trashId);
+      const target = to + file.slice(from.length);
+      let blob: Blob;
+      try { blob = await humanFilesApi.download(humanName, file); }
+      catch (err) {
+        if (file.endsWith('/.keep') && err instanceof ApiError && err.status === 404) continue;
+        throw err;
+      }
+      const hash = await digest(blob);
+      await humanFilesApi.writeFile(humanName, target, blob, { createOnly: true });
+      if (await digest(await humanFilesApi.download(humanName, target)) !== hash) {
+        throw new Error('目标文件校验失败，原文件已保留');
+      }
+      verified.push({ file, hash });
+    }
+    if (!verified.length) throw new Error('未找到源文件，请刷新后重试');
+    if (!copy) for (const { file, hash } of verified.reverse()) {
+      await humanFilesApi.deleteFile(humanName, file, hash);
     }
   };
 
@@ -1157,7 +1168,7 @@ function PersonalFilesSection({ initialHuman, active, searchRaw, setSearchRaw }:
     // 先换名（同目录就地替换 path），失败回滚并让弹窗显示错误。
     const rollback = optimisticMove(entry, plan.from, plan.to);
     try {
-      await copyAndRemove(plan.from, plan.to, entry?.type === 'directory');
+      await transfer(plan.from, plan.to, entry?.type === 'directory');
       if (focusedPath === plan.from) setFocusedPath(plan.to);
       afterWrite('rename', { dir: parentDir(plan.from), destDir: parentDir(plan.to) });
     } catch (err) {
@@ -1169,14 +1180,14 @@ function PersonalFilesSection({ initialHuman, active, searchRaw, setSearchRaw }:
 
   const submitMove = async (plan: { from: string; to: string }) => {
     const entry = knownEntries.find((e) => entryRowPath(e, dirPath) === plan.from) ?? null;
-    const rollback = optimisticMove(entry, plan.from, plan.to);
+    const rollback = copying ? () => {} : optimisticMove(entry, plan.from, plan.to);
     try {
-      await copyAndRemove(plan.from, plan.to, entry?.type === 'directory');
-      if (focusedPath === plan.from) setFocusedPath(plan.to);
+      await transfer(plan.from, plan.to, moveTarget?.isDir ?? false, copying);
+      if (!copying && focusedPath === plan.from) setFocusedPath(plan.to);
       afterWrite('move', { dir: parentDir(plan.from), destDir: parentDir(plan.to) });
     } catch (err) {
       rollback();
-      toast.error('移动失败', { description: filesErrorText(err) });
+      toast.error(copying ? '复制失败' : '移动失败', { description: filesErrorText(err) });
       throw err;
     }
   };
@@ -1325,7 +1336,7 @@ function PersonalFilesSection({ initialHuman, active, searchRaw, setSearchRaw }:
     },
     onDownload: (entry) => void doDownload(entryRowPath(entry, dirPath), entry.name, entry.size),
     onRename: (entry) => setRenameTarget(entryToTarget(entry, dirPath)),
-    onMove: (entry) => setMoveTarget(entryToTarget(entry, dirPath)),
+    onMove: (entry, copy = false) => { setCopying(copy); setMoveTarget(entryToTarget(entry, dirPath)); },
     onEdit: (entry) => setEditTarget(entryToTarget(entry, dirPath)),
     onDelete: (entry) => setDeleteTarget(entryToTarget(entry, dirPath)),
     editable: (entry) => isEditableText(entry.name, entry.size),
@@ -1366,7 +1377,7 @@ function PersonalFilesSection({ initialHuman, active, searchRaw, setSearchRaw }:
           onClose={() => setFocusedPath(null)}
           onDownload={(e) => void doDownload(entryRowPath(e, dirPath), e.name, e.size)}
           onRename={(e) => setRenameTarget(entryToTarget(e, dirPath))}
-          onMove={(e) => setMoveTarget(entryToTarget(e, dirPath))}
+          onMove={(e, copy = false) => { setCopying(copy); setMoveTarget(entryToTarget(e, dirPath)); }}
           onEdit={(e) => setEditTarget(entryToTarget(e, dirPath))}
           onDelete={(e) => setDeleteTarget(entryToTarget(e, dirPath))}
           onOpenDir={(e) => {
@@ -1378,6 +1389,7 @@ function PersonalFilesSection({ initialHuman, active, searchRaw, setSearchRaw }:
     );
   };
 
+  if (agentFilter !== undefined) return <AgentExports key={humanName} owner={humanName} filter={agentFilter} />;
   const overlayOpen = panes.overlay !== null && Boolean(detailEntry);
   return (
     <FileOwner.Provider value={humanName}>
@@ -1854,6 +1866,7 @@ function PersonalFilesSection({ initialHuman, active, searchRaw, setSearchRaw }:
         open={Boolean(moveTarget)}
         onOpenChange={(open) => !open && setMoveTarget(null)}
         target={moveTarget}
+        copy={copying}
         currentDir={dirPath}
         knownDirs={knownDirs}
         onSubmit={submitMove}
@@ -1923,4 +1936,38 @@ function PersonalFilesSection({ initialHuman, active, searchRaw, setSearchRaw }:
     if (!detailEntry) return null;
     return entryToTarget(detailEntry, dirPath);
   }
+}
+
+
+function AgentExports({ owner, filter }: { owner:string; filter:string }) {
+  const [dir, setDir] = useState('.agent-exports');
+  const [preview, setPreview] = useState<HumanFileEntry | null>(null);
+  const listing = useQuery({
+    queryKey: ['agent-exports', owner, dir],
+    queryFn: ({signal}) => humanFilesApi.listDirectory(owner, dir, {signal}),
+    enabled: Boolean(owner),
+    retry: false,
+  });
+  const entries = (listing.data?.entries ?? []).filter(e =>
+    e.name !== '.' && e.name !== '..' && !e.name.includes('/') && e.name.toLowerCase().includes(filter.trim().toLowerCase()));
+  return <section aria-label="Agent 文件" className="rounded-xl border p-3">
+    <div className="flex items-center gap-2">
+      {dir.split('/').map((part,i,parts) =>
+        <Button variant="ghost" size="sm" key={i} onClick={() => setDir(parts.slice(0,i+1).join('/'))}>{i ? part : 'Agent 文件'}</Button>)}
+      <span className="ml-auto text-xs text-muted-foreground">只读</span>
+    </div>
+    {listing.isPending ? <p role="status">正在加载…</p> :
+      listing.isError && statusOf(listing.error) !== '404' ? <Button onClick={() => listing.refetch()}>加载失败，重试</Button> :
+      !entries.length ? <p role="status" className="p-4 text-muted-foreground">暂无文件</p> :
+      entries.map(entry => {
+        const path = dir + '/' + entry.name;
+        return <button key={path} className="flex w-full items-center justify-between rounded-lg px-3 py-3 text-left hover:bg-muted"
+          onClick={() => entry.type === 'directory' ? setDir(path) : setPreview({...entry, path})}>
+          <span className="truncate">{entry.name}</span>
+          <span className="text-sm text-muted-foreground">{entry.type === 'directory' ? '›' : '预览'}</span>
+        </button>;
+      })}
+    <PreviewDialog open={!!preview} onOpenChange={open => { if (!open) setPreview(null); }}
+      humanName={owner} entry={preview} path={preview?.path ?? ''} />
+  </section>;
 }
