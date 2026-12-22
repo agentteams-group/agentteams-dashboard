@@ -12,6 +12,7 @@ import { subtasksOf, subtaskProgress } from '@/lib/task-hierarchy';
 import { DAG_NODE_FILL, OutcomeBadge, StatusBadge, TASK_STATUS_COLUMNS, TaskRoomActions, TaskTraceLink, completedTaskDuration, taskMetaQuery, taskSummaryText, type TaskMetaDetail } from './task-detail-sheet';
 import { TaskEventTimeline } from './task-event-timeline';
 import { TaskNodeArtifacts } from './task-node-artifacts';
+import { TaskExecutionRetry } from './task-execution-retry';
 import { TaskWorkerDiagnostics } from './task-worker-diagnostics';
 import { TaskHandoffRetry } from './task-handoff-retry';
 
@@ -156,6 +157,8 @@ function NodeOverview({ node, nodes, statusLabel }: { node: BoardTask; nodes: Bo
       {node.status === 'pending' && statusLabel && statusLabel !== '待办'
         ? <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">{statusLabel}</span>
         : <StatusBadge status={node.status} />}
+      {!detail.isError && (node.status === 'in_progress' || node.status === 'assigned') &&
+        <TaskExecutionRetry node={node} meta={detail.data} />}
     </div>
     <TaskSummary task={node} tasks={nodes} meta={detail.data} />
     {detail.isLoading && <p role="status" className="text-sm text-muted-foreground">正在加载子任务概要…</p>}
