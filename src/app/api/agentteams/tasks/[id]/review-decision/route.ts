@@ -10,5 +10,5 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const denied = await enforceLevelOnlyRbac(request, 'update', 'task-meta', id);
   if (denied) return denied;
   return proxyToAgentTeams(request, getControllerUrl(request), `/api/v1/tasks/${encodeURIComponent(id)}/review-decision`,
-    { method: 'POST', forwardBody: true });
+    { method: 'POST', forwardBody: true, useChatCredential: true, redirect: 'error' });
 }

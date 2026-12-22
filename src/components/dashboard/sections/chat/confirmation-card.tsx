@@ -135,6 +135,7 @@ function mcpSummary(parameters: Record<string, unknown>) {
 
 export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: ConfirmationCardProps) {
   const currentUserId = useMatrixStore((s) => s.userId);
+  const chatToken = useMatrixStore((s) => s.accessToken);
   const resolutionKey = payload.resolutionKey ?? payload.requestId;
   const feedbackOnly = !payload.requestId;
   const awaitsReceipt = !feedbackOnly && (payload.runtimeApproval === true || /^\/approval\s/.test(payload.approveReply));
@@ -147,6 +148,7 @@ export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: Con
   // 发送中 / 未写入房间：撑起「点了不等于已答复」的诚实反馈，失败可重试。
   const [submitting, setSubmitting] = useState(false);
   const [sendFailed, setSendFailed] = useState(false);
+  const [reviewError, setReviewError] = useState('');
   const [comment, setComment] = useState('');
   const [now, setNow] = useState(() => Date.now());
 
@@ -185,6 +187,7 @@ export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: Con
       : undefined;
     setSubmitting(true);
     setSendFailed(false);
+    setReviewError('');
     // `=== true` 而不是「没报错」：未登录 / 发送失败 / 调用方不回报结果
     // 都算未写入房间，卡片必须留在可重交状态。
     let delivered = false;
@@ -194,12 +197,15 @@ export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: Con
         if (task && /^[\w.-]+$/.test(task) && !['.', '..'].includes(task) && payload.requestId?.startsWith('task-review-v1:')
           && payload.contextId && payload.sourceEventId && kind !== 'cancel') {
           const result = await fetch(apiUrl(`/api/agentteams/tasks/${encodeURIComponent(task)}/review-decision`), {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            method: 'POST', redirect: 'error',
+            headers: { 'Content-Type': 'application/json', ...(chatToken ? { Authorization: `Bearer ${chatToken}` } : {}) },
             body: JSON.stringify({
               submissionId: payload.contextId, requestId: payload.requestId, eventId: payload.sourceEventId,
               decision: kind === 'approve' ? 'approved' : 'rejected',
             }),
           });
+          if (result.status === 403) setReviewError('当前身份无法审批，请确认已用任务请求人的账号登录。');
+          if (result.status === 409) setReviewError('提交状态已变化，请刷新任务后查看。');
           delivered = result.ok && (await result.json()).status === 'submitted';
         }
       } else {
@@ -260,6 +266,9 @@ export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: Con
   const Icon = expired ? Clock : feedbackOnly ? Send : waiting ? Loader2 : outcome === 'approved' ? Check : outcome === 'rejected' ? X : Ban;
 
   const complete = settled || expired;
+  const review = Boolean(payload.reviewTaskId);
+  const summary = review && payload.riskDetails?.match(/^是否批准「(.+)」这份提交？([\s\S]+)$/);
+  const impact = summary ? summary[2] : payload.riskDetails;
   const ActionIcon = mcp?.Icon ?? Shield;
   const statusSurface = outcome === 'approved' && !waiting && !expired
     ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
@@ -269,13 +278,13 @@ export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: Con
     <section aria-label={`操作审批：${mcp?.title ?? payload.toolName}`} className="my-1 w-full max-w-2xl overflow-hidden rounded-xl border border-border/60 bg-card">
       <div className="flex flex-wrap items-center gap-2 px-3.5 pt-3">
         <ActionIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <h3 className="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{mcp?.title ?? <>{payload.toolName} <span className="font-normal text-muted-foreground">· 操作审批</span></>}</h3>
+        <h3 className={`min-w-0 flex-1 text-sm [overflow-wrap:anywhere] ${review ? 'font-normal' : 'font-medium'}`}>{review ? payload.toolName : mcp?.title ?? <>{payload.toolName} <span className="font-normal text-muted-foreground">· 操作审批</span></>}</h3>
         {complete
           ? <span role="status" className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusSurface}`}><Icon className={`size-3.5 ${waiting ? 'animate-spin' : ''}`} aria-hidden="true" />{settledLabel}</span>
-          : <>{mcp && <span className="text-xs text-amber-700 dark:text-amber-400">待审批</span>}<ApprovalSeverityBadge severity={payload.severity} /></>}
+          : <>{(review || mcp) && <span className="text-xs text-amber-700 dark:text-amber-400">待审批</span>}<ApprovalSeverityBadge severity={payload.severity} /></>}
       </div>
       <div className="space-y-2 px-3.5 pb-2.5 pt-2">
-        {mcp ? <>
+        {review ? (summary && <p className="text-sm leading-6 [overflow-wrap:anywhere]">{summary[1]}</p>) : mcp ? <>
           {mcp.description && !complete && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{mcp.description}</p>}
           <dl className="grid grid-cols-[fit-content(35%)_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs leading-5 [overflow-wrap:anywhere]">
             {mcp.fields.map(([label, value]) => value && (
@@ -290,10 +299,10 @@ export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: Con
           {!complete && mcp.source && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{mcp.source}</p>}
         </> : command && <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-muted/60 p-3 font-mono text-xs leading-relaxed">{command}</pre>}
         {directory && <p className="flex items-start gap-2 break-all text-xs text-muted-foreground"><Terminal className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span>{directory}</span></p>}
-        {payload.riskDetails && <div className="flex items-start gap-2 rounded-lg bg-muted/35 p-3"><AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /><p className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{payload.riskDetails}</p></div>}
+        {impact && <div className={review ? "flex items-start gap-2" : "flex items-start gap-2 rounded-lg bg-muted/35 p-3"}><AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /><p className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{impact}</p></div>}
         {payload.triggeredBy && <p className="text-xs text-muted-foreground">触发来源：{payload.triggeredBy}</p>}
         <details className="text-xs text-muted-foreground">
-          <summary className="cursor-pointer hover:text-foreground">请求详情</summary>
+          <summary className="cursor-pointer hover:text-foreground">{review ? '提交详情' : '请求详情'}</summary>
           <div className="mt-2 space-y-2 [overflow-wrap:anywhere]">
             {complete && mcp?.description && <p>{mcp.description}</p>}
             {complete && mcp?.source && <p>{mcp.source}</p>}
@@ -302,15 +311,15 @@ export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: Con
           </div>
         </details>
         {feedbackOnly && !complete && <div className="space-y-2"><p className="text-xs text-muted-foreground">审批意见将连同原请求内容发送给 Agent。</p><Textarea aria-label="补充审批意见（可选）" placeholder="补充审批意见（可选）" value={comment} onChange={event => setComment(event.target.value)} disabled={submitting} className="min-h-16 text-sm" /></div>}
-        {sendFailed && <p role="alert" className="text-xs text-red-600">发送失败，请重试</p>}
+        {sendFailed && <p role="alert" className="text-xs text-red-600">{reviewError || '发送失败，请重试'}</p>}
       </div>
       {!complete && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 px-3.5 py-2">
-          <span className="text-xs text-muted-foreground">{feedbackOnly ? '意见仅针对当前操作' : '授权仅对本次操作生效'}</span>
+          <span className="text-xs text-muted-foreground">{feedbackOnly ? '意见仅针对当前操作' : review ? '仅对本次提交生效' : '授权仅对本次操作生效'}</span>
           <div className="flex flex-wrap items-center gap-2">
             {payload.cancelReply && onCancel && <Button size="sm" variant="ghost" disabled={submitting} onClick={() => void submit('cancel')}>{feedbackOnly ? '取消并发送' : '取消'}</Button>}
-            <Button size="sm" variant="outline" className="min-w-24" disabled={submitting} onClick={() => void submit('reject')}><X className="mr-1.5 size-3.5" />{feedbackOnly ? '拒绝并发送' : '拒绝本次'}</Button>
-            <Button size="sm" className="min-w-24" disabled={submitting} onClick={() => void submit('approve')}><Check className="mr-1.5 size-3.5" />{submitting ? '提交中…' : feedbackOnly ? '同意并发送' : '批准本次'}</Button>
+            <Button size="sm" variant="outline" className={review ? 'min-w-24 font-normal' : 'min-w-24'} disabled={submitting} onClick={() => void submit('reject')}><X className="mr-1.5 size-3.5" />{feedbackOnly ? '拒绝并发送' : review ? '拒绝交付' : '拒绝本次'}</Button>
+            <Button size="sm" className={review ? 'min-w-24 font-normal' : 'min-w-24'} disabled={submitting} onClick={() => void submit('approve')}><Check className="mr-1.5 size-3.5" />{submitting ? '提交中…' : feedbackOnly ? '同意并发送' : review ? '批准交付' : '批准本次'}</Button>
           </div>
         </div>
       )}
