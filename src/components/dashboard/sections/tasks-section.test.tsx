@@ -209,7 +209,7 @@ it('shows one restrained empty board instead of eight colored empty columns', ()
   expect(screen.getByText('暂无任务')).toBeInTheDocument();
   expect(screen.queryByText('待办')).toBeNull();
   expect(screen.queryByLabelText('任务状态汇总')).toBeNull();
-  const header = screen.getByRole('heading', { name: '任务看板' }).closest('[data-slot="section-header"]') as HTMLElement;
+  const header = screen.getByRole('heading', { name: '任务' }).closest('[data-slot="section-header"]') as HTMLElement;
   expect(within(header).getByRole('textbox', { name: '搜索任务' })).toBeInTheDocument();
   expect(within(header).getByRole('button', { name: '归档任务' })).toBeInTheDocument();
   cleanup();

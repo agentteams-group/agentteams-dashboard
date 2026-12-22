@@ -111,18 +111,18 @@ function Gallery({ images }: { images: Item[] }) {
   </div>;
 }
 
-function Video({ file }: { file: Item }) {
+export function Video({ file, autoPlay = false }: { file: Item; autoPlay?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [duration, setDuration] = useState(0);
   const [playing, play] = useState(false);
   const [failed, fail] = useState(false);
-  if (failed) return <FileRow file={file} />;
-  return <div className="relative aspect-video w-full max-w-lg overflow-hidden rounded-xl bg-black text-white">
-    <video ref={ref} src={file.url+'#t=0.001'} className="size-full object-contain" playsInline controls={playing}
+  if (failed) return autoPlay ? <a href={file.url} download={file.name}>无法播放，下载原文件</a> : <FileRow file={file} />;
+  return <div className={'relative aspect-video w-full overflow-hidden rounded-xl bg-black text-white '+(autoPlay ? '' : 'max-w-lg')}>
+    <video ref={ref} src={file.url+'#t=0.001'} className="size-full object-contain" playsInline autoPlay={autoPlay} controls={playing || autoPlay}
       preload={file.size && file.size <= 16*1024*1024 ? 'metadata' : 'none'}
       onError={() => fail(true)} onPlay={() => play(true)} onEnded={() => play(false)}
       onLoadedMetadata={e => setDuration(Math.round(e.currentTarget.duration))} />
-    {!playing && <>
+    {!playing && !autoPlay && <>
       <button type="button" aria-label={'播放视频 '+file.name} className="absolute inset-0 grid place-items-center"
         onClick={() => void ref.current?.play().catch(() => fail(true))}><Play className="size-12 rounded-full bg-black/60 fill-white p-3" /></button>
       <a href={file.url} download={file.name} aria-label={'下载 '+file.name} className="absolute top-2 right-2 rounded-full bg-black/55 p-2"><Download className="size-4" /></a>
