@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { Folder, FolderPlus, FolderInput, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { useMatrixStore } from '@/lib/matrix-store';
-import { child, digest, libraryRequest, moveItem, safeName, type Library } from '@/lib/artifact-library';
+import { child, digest, libraryRequest, moveItem, removeItem, safeName, type Library } from '@/lib/artifact-library';
 import { humanFilesApi } from '@/lib/human-files-api';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -127,7 +127,7 @@ export function useTaskFolders(task: Task | undefined, items: Item[], owner: str
     props,
     move,
     folders,
-    inside: (key: string) => (lib.locations[key] || '') === folder,
+    inside: (key: string) => !lib.removed?.includes(key) && (lib.locations[key] || '') === folder,
     uploads: lib.uploads,
     actions: (
       <>
@@ -193,7 +193,7 @@ export function useTaskFolders(task: Task | undefined, items: Item[], owner: str
         >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>{dialog === 'create' ? '新建文件夹' : '移动到'}</DialogTitle>
+              <DialogTitle>{dialog === 'create' ? '新建文件夹' : dialog.startsWith('remove:') ? '从我的产物移除？' : '移动到'}</DialogTitle>
             </DialogHeader>
             {dialog === 'create' ? (
               <form
@@ -216,6 +216,14 @@ export function useTaskFolders(task: Task | undefined, items: Item[], owner: str
                 />
                 <Button disabled={busy}>创建</Button>
               </form>
+            ) : dialog.startsWith('remove:') ? (
+              <>
+                <p className="text-sm text-muted-foreground">仅移除你的整理记录，含文件夹内的记录。任务原件和文件区副本会保留。</p>
+                <div className="flex justify-end gap-2">
+                  <Button variant="ghost" disabled={busy} onClick={() => show('')}>取消</Button>
+                  <Button variant="destructive" disabled={busy} onClick={() => void save(removeItem(lib, dialog.slice(7)))}>移除</Button>
+                </div>
+              </>
             ) : (
               <div className="max-h-[60vh] overflow-auto">
                 {['', ...lib.folders].map((path) => (
@@ -228,6 +236,7 @@ export function useTaskFolders(task: Task | undefined, items: Item[], owner: str
                     {path || '根目录'}
                   </button>
                 ))}
+                <Button variant="ghost" className="mt-2 text-destructive" disabled={busy} onClick={() => show('remove:' + dialog)}>从产物移除</Button>
               </div>
             )}
           </DialogContent>
