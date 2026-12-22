@@ -15,6 +15,7 @@ import { TaskEventTimeline } from './task-event-timeline';
 import { TaskNodeArtifacts } from './task-node-artifacts';
 import { TaskExecutionRetry } from './task-execution-retry';
 import { TaskWorkerDiagnostics } from './task-worker-diagnostics';
+import { TaskPersist } from './task-persist';
 import { TaskHandoffRetry } from './task-handoff-retry';
 
 const taskStates = new Map<string, BoardTask['status']>(TASK_STATUS_COLUMNS.map(column => [column.key, column.key]));
@@ -255,6 +256,8 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
           {parent && onOpenTask && <Button variant="outline" size="sm" onClick={() => onOpenTask(parent)}>返回主任务</Button>}
           {onOpenProject && <Button variant="outline" size="sm" onClick={onOpenProject}>查看项目详情</Button>}
         </div>}
+        {task.kind === 'main' && meta && !['completed', 'cancelled', 'revision'].includes(meta.status ?? task.status) &&
+          <TaskPersist key={task.runId + task.teamId} id={task.runId} team={task.teamId ?? teamId} meta={meta} />}
         <TaskSummary task={task} tasks={detailsTasks} meta={meta} />
         {detail.isLoading && <p role="status" className="text-sm text-muted-foreground">正在加载任务概要…</p>}
         {detail.isError && <p role="alert" className="text-sm text-muted-foreground">任务概要暂时无法加载。<Button variant="ghost" size="sm" onClick={() => void detail.refetch()}>重试</Button></p>}
