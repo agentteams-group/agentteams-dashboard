@@ -1,5 +1,11 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
+import { changeTeamFile, editablePath, type TeamAction } from '@/lib/team-file-actions';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { FolderPlus, MoreHorizontal } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -73,7 +79,7 @@ export function computeNextPrefix(currentPrefix: string, prefixKey: string): str
   return basePrefix ? `${basePrefix}${cleanRel}/` : `${cleanRel}/`;
 }
 
-export function FilesBrowserPanel({ filter = "", scope, readOnly = false, compact = false }: { filter?:string; scope: CollaborationFileScope | { worker: string }; readOnly?: boolean; compact?: boolean }) {
+export function FilesBrowserPanel({ filter = "", scope, manageTeam = false, readOnly = false, compact = false }: { filter?:string; scope: CollaborationFileScope | { worker: string }; manageTeam?: boolean; readOnly?: boolean; compact?: boolean }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
   const [currentPrefix, setCurrentPrefix] = useState<string>('');
@@ -86,10 +92,48 @@ export function FilesBrowserPanel({ filter = "", scope, readOnly = false, compac
   const teamUpload = useUploadCollaborationFile();
   const workerUpload = useUploadWorkerFile();
   const team = 'team' in scope ? scope.team : undefined;
+  const client = useQueryClient();
+  const canManage = manageTeam && team && !readOnly && userLevel >= 3 && editablePath(currentPrefix);
+  const [op, setOp] = useState<{action:TeamAction; key:string; file?:File} | null>(null);
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState('');
+  function start(action: TeamAction, key: string, file?: File) {
+    setInput(action === '复制' ? currentPrefix : '');
+    setFailure('');
+    setOp({ action, key, file });
+  }
+  async function submit() {
+    if (!op || !canManage || !team || busy) return;
+    setBusy(true);
+    setFailure('');
+    try {
+      const path = op.action === '新建文件夹' ? currentPrefix + input.trim()
+        : op.file ? currentPrefix + op.file.name : input;
+      await changeTeamFile(team, op.action, op.key, path, op.file);
+      if (op.action === '移动' || op.action === '删除') setSelectedKey(null);
+      setOp(null);
+    } catch (err) {
+      setFailure(err instanceof Error ? err.message : '操作失败，请刷新重试');
+    } finally {
+      setBusy(false);
+      void client.invalidateQueries({queryKey:['collaboration-files', {team}]});
+    }
+  }
+  function menu(key: string) {
+    if (!canManage || !editablePath(key)) return null;
+    return <DropdownMenu>
+      <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label={'管理 ' + key}><MoreHorizontal /></Button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {(['复制','移动','删除'] as const).map(action =>
+          <DropdownMenuItem key={action} className={action === '删除' ? 'text-destructive' : ''} onSelect={() => start(action,key)}>{action}</DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu>;
+  }
   const title = worker ? 'Agent 存储' : team ? '团队共享文件' : '任务文件';
   const root = worker ?? collaboration.data?.root;
   const objects = worker ? workerQuery.data : collaboration.data?.objects;
-  const safeObjects = objects?.filter((obj) => isSafe(obj.key) && obj.key.toLowerCase().includes(filter.trim().toLowerCase())) ?? [];
+  const safeObjects = objects?.filter((obj) => !(team && !obj.isPrefix && !obj.size && /(^|\/)\.(agentteams-)?keep$/.test(obj.key)) && isSafe(obj.key) && obj.key.toLowerCase().includes(filter.trim().toLowerCase())) ?? [];
   const dirs = safeObjects.filter((o) => o.isPrefix);
   const files = safeObjects.filter((o) => !o.isPrefix);
 
@@ -114,6 +158,11 @@ export function FilesBrowserPanel({ filter = "", scope, readOnly = false, compac
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (manageTeam) {
+      if (canManage) start('上传',file.name,file);
+      e.target.value = '';
+      return;
+    }
     try {
       if (worker) await workerUpload.mutateAsync({ workerName: worker, file, prefix: currentPrefix });
       else if (team) await teamUpload.mutateAsync({ team, file, prefix: currentPrefix });
@@ -155,7 +204,25 @@ export function FilesBrowserPanel({ filter = "", scope, readOnly = false, compac
               同步于 {lastSyncTime.toLocaleTimeString('zh-CN')}
             </span>
           )}
-          {!readOnly && (team || worker) && userLevel >= 3 && <>
+          {canManage && <Button size="icon" variant="ghost" title="新建文件夹" onClick={() => start('新建文件夹',currentPrefix)}><FolderPlus /></Button>}
+          {canManage && op && <Dialog open onOpenChange={open => { if (!open && !busy) setOp(null); }}>
+            <DialogContent>
+              <DialogTitle>{op.action}</DialogTitle>
+              <DialogDescription className="break-all">{op.key || '团队文件'}{op.action === '删除' && ' 将从团队共享目录永久删除，无法撤销。'}</DialogDescription>
+              <form onSubmit={e => { e.preventDefault(); void submit(); }} className="space-y-4">
+                {op.action !== '删除' && op.action !== '上传' && <Input autoFocus disabled={busy} required={op.action === '新建文件夹'}
+                  aria-label={op.action === '新建文件夹' ? '文件夹名称' : '目标目录'}
+                  placeholder={op.action === '新建文件夹' ? '文件夹名称' : '目标目录，留空表示根目录'}
+                  value={input} onChange={e => setInput(e.target.value)} />}
+                {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
+                <DialogFooter>
+                  <Button type="button" variant="ghost" disabled={busy} onClick={() => setOp(null)}>取消</Button>
+                  <Button variant={op.action === '删除' ? 'destructive' : 'default'} disabled={busy} type="submit">{busy ? '处理中…' : '确认' + op.action}</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>}
+          {(manageTeam ? canManage : !readOnly && (team || worker) && userLevel >= 3) && <>
           <input
             ref={fileInputRef}
             type="file"
@@ -217,16 +284,18 @@ export function FilesBrowserPanel({ filter = "", scope, readOnly = false, compac
                 <div className="py-1">
                   {/* Directories first */}
                   {dirs.map((obj) => (
+                    <div key={obj.key} className="flex items-center">
                     <button
-                      key={obj.key}
                       onClick={() => navigateInto(obj.key)}
-                      className="w-full flex items-center gap-3 px-3 py-2 text-sm hover:bg-accent transition-colors"
+                      className="min-w-0 flex-1 flex items-center gap-3 px-3 py-2 text-sm hover:bg-accent transition-colors"
                     >
                       <span className="grid size-11 shrink-0 place-items-center"><Folder className="size-5 text-blue-500" /></span>
                       <span className="flex-1 text-left truncate text-sm">
                         {dirName(obj.key)}/
                       </span>
                     </button>
+                    {menu(obj.key)}
+                    </div>
                   ))}
                   {/* Then files */}
                   {files.map((obj) => (
@@ -248,6 +317,7 @@ export function FilesBrowserPanel({ filter = "", scope, readOnly = false, compac
                           {formatSize(obj.size)}
                         </span>
                       </button>
+                      {menu(obj.key)}
                       <Button
                         variant="ghost"
                         size="sm"

@@ -269,7 +269,7 @@ export function FilesSection(props: FilesSectionProps = {}) {
             </SelectContent>
           </Select>
           <div className="h-[min(65vh,44rem)] min-h-96">
-            <FilesBrowserPanel filter={teamSearch} key={team.name} scope={{ team: team.name }} compact readOnly />
+            <FilesBrowserPanel filter={teamSearch} key={team.name} scope={{ team: team.name }} compact manageTeam />
           </div>
         </div>
       ) : (
