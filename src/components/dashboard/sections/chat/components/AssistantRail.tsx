@@ -154,9 +154,9 @@ function VoiceRail({room,token,page}: {room?: AssistantRailProps; token?: string
   const {roomId,run,command,onPanel,onSearch} = room ?? {};
   const [position,setPosition] = useState(() => {
     try {
-      const value = Number(localStorage.getItem('agentteams.voice.position') ?? 0.25);
-      return Number.isFinite(value) ? Math.min(1,Math.max(0,value)) : 0.25;
-    } catch { return 0.25; }
+      const value = Number(localStorage.getItem('agentteams.voice.railPosition') ?? 0.5);
+      return Number.isFinite(value) ? Math.min(1,Math.max(0,value)) : 0.5;
+    } catch { return 0.5; }
   });
   const drag = useRef<{start:number; position:number; moved:boolean} | null>(null);
   const [collapsed, setCollapsed] = useState(() => {
@@ -243,9 +243,9 @@ function VoiceRail({room,token,page}: {room?: AssistantRailProps; token?: string
   }
 
   const label = collapsed ? '展开右侧工具栏' : '收起右侧工具栏';
-  return <div className={room ? 'absolute right-0 top-1/2 z-20 flex -translate-y-full flex-col items-end'
-    : 'fixed right-0 z-20 flex flex-col items-end'}
-    style={room ? undefined : {top:'calc(8px + (100dvh - 104px) * ' + position + ')'}}>
+  return <div className={room ? 'absolute right-0 top-1/2 z-20 flex -translate-y-1/2 flex-col items-end'
+    : 'fixed right-0 z-20 flex -translate-y-1/2 flex-col items-end'}
+    style={room ? undefined : {top:'calc(52px + (100dvh - 104px) * ' + position + ')'}}>
     <div className={collapsed ? 'rounded-l-full border bg-background/95 shadow-sm' : 'mr-1 flex flex-col items-center rounded-full border bg-background/95 py-1 shadow-sm'}>
       {!collapsed && <>
         {voice?.active ? <div className="relative size-9" ref={voice.mount} /> :
@@ -271,7 +271,7 @@ function VoiceRail({room,token,page}: {room?: AssistantRailProps; token?: string
         }}
         onPointerUp={() => {
           if (drag.current?.moved) {
-            try { localStorage.setItem('agentteams.voice.position',String(position)); } catch { /* Session only. */ }
+            try { localStorage.setItem('agentteams.voice.railPosition',String(position)); } catch { /* Session only. */ }
           }
         }}
         onPointerCancel={() => { drag.current = null; }}
