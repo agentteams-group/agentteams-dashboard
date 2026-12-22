@@ -167,3 +167,28 @@ export async function POST(request: NextRequest) {
     return error('保存团队文件失败', 502);
   }
 }
+
+async function changeTeamObject(request: NextRequest, method: 'PUT' | 'DELETE') {
+  const actor = readServerIdentity(request);
+  if (!actor || actor.level < 3) return error('需要管理员权限', actor ? 403 : 401);
+  const team = request.nextUrl.searchParams.get('team') ?? '';
+  const key = request.nextUrl.searchParams.get('key') ?? '';
+  if (!safeSegment(team) || !key.split('/').every(safeSegment) ||
+      isSensitiveObjectKey(key) || /^(tasks|projects)(\/|$)/.test(key)) {
+    return error('路径无效或目录受保护', 400);
+  }
+  const put = method === 'PUT';
+  if (put ? request.headers.get('if-none-match') !== '*'
+    : !/^[0-9a-f]{64}$/.test(request.headers.get('x-file-sha256') ?? '')) {
+    return error('缺少文件校验条件', 428);
+  }
+  const path = key.split('/').map(encodeURIComponent).join('/');
+  return proxyToAgentTeams(request, getControllerUrl(request),
+    `/api/v1/teams/${encodeURIComponent(team)}/shared-files/${path}`, {
+      method, rawBody: put, forwardBody: put,
+      forwardRequestHeaders: [put ? 'if-none-match' : 'x-file-sha256'],
+    });
+}
+
+export function PUT(request: NextRequest) { return changeTeamObject(request, 'PUT'); }
+export function DELETE(request: NextRequest) { return changeTeamObject(request, 'DELETE'); }

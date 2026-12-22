@@ -3,7 +3,7 @@ import { Readable } from 'node:stream';
 import { EventEmitter } from 'node:events';
 import { NextRequest, NextResponse } from 'next/server';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { GET, POST } from './route';
+import { GET, POST, PUT, DELETE } from './route';
 
 const mock = vi.hoisted(() => ({ proxy: vi.fn(), list: vi.fn(), put: vi.fn(), stat: vi.fn(), get: vi.fn() }));
 vi.mock('../proxy-helper', () => ({ getControllerUrl: () => '', proxyToAgentTeams: mock.proxy }));
@@ -102,4 +102,19 @@ it('keeps a declared standalone HTML directly viewable while excluding sources f
   expect(response.headers.get('Content-Type')).toBe('text/html');
   expect(response.headers.get('Content-Disposition')).toContain('attachment;');
   expect(mock.get).toHaveBeenCalledWith('bucket', 'teams/旅行团队/shared/tasks/t1/hello.html');
+});
+
+it('restricts shared changes to admins with version checks outside managed trees', async () => {
+  const write = (key:string,level='3') => new NextRequest('http://localhost/api/agentteams/collaboration-files?'+new URLSearchParams({team:'travel',key}), {
+    method:'PUT',headers:{'x-agentteams-user':'admin','x-agentteams-user-level':level,'if-none-match':'*'},
+  });
+  expect((await PUT(write('notes','2'))).status).toBe(403);
+  for (const key of ['tasks/x','projects/x','../x','folder/.ssh/id']) {
+    expect((await PUT(write(key))).status).toBe(400);
+  }
+  expect((await DELETE(write('notes'))).status).toBe(428);
+  expect(mock.proxy).not.toHaveBeenCalled();
+  await PUT(write('文档/test.md'));
+  expect(mock.proxy).toHaveBeenCalledWith(expect.anything(),'','/api/v1/teams/travel/shared-files/%E6%96%87%E6%A1%A3/test.md',
+    expect.objectContaining({rawBody:true,forwardRequestHeaders:['if-none-match']}));
 });
