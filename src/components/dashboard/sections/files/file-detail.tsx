@@ -188,7 +188,7 @@ export interface FileDetailProps {
   onClose: () => void;
   onDownload: (_entry: HumanFileEntry) => void;
   onRename: (_entry: HumanFileEntry) => void;
-  onMove: (_entry: HumanFileEntry) => void;
+  onMove: (_entry: HumanFileEntry, _copy?: boolean) => void;
   onEdit: (_entry: HumanFileEntry) => void;
   onDelete: (_entry: HumanFileEntry) => void;
   onOpenDir: (_entry: HumanFileEntry) => void;
@@ -287,6 +287,7 @@ export function FileDetailCard({
         <Button className="h-11" variant="outline" onClick={() => onRename(entry)}>
           <Pencil className="size-4" /> 重命名
         </Button>
+        <Button className="h-11" variant="outline" onClick={() => onMove(entry, true)}>复制</Button>
         <Button className="h-11" variant="outline" onClick={() => onMove(entry)}>
           <FolderOpen className="size-4" /> 移动
         </Button>

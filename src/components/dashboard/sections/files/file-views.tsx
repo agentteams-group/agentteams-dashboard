@@ -72,7 +72,7 @@ export interface EntryActions {
   onDetails: (_entry: HumanFileEntry) => void;
   onDownload: (_entry: HumanFileEntry) => void;
   onRename: (_entry: HumanFileEntry) => void;
-  onMove: (_entry: HumanFileEntry) => void;
+  onMove: (_entry: HumanFileEntry, _copy?: boolean) => void;
   onEdit: (_entry: HumanFileEntry) => void;
   onDelete: (_entry: HumanFileEntry) => void;
   editable: (_entry: HumanFileEntry) => boolean;
@@ -105,6 +105,7 @@ function ActionsMenu({ entry, actions }: { entry: HumanFileEntry; actions: Entry
         <DropdownMenuItem onSelect={() => actions.onRename(entry)}>
           <Pencil className="size-4" /> 重命名
         </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => actions.onMove(entry, true)}>复制</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => actions.onMove(entry)}>
           <FolderOpen className="size-4" /> 移动
         </DropdownMenuItem>

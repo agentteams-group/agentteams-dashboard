@@ -314,11 +314,11 @@ describe('FilesSection 操作', () => {
       expect(humanFilesApi.writeFile).toHaveBeenCalledWith(
         'alice',
         'renamed.md',
-        expect.anything(),
+        expect.anything(), {createOnly:true},
       ),
     );
-    expect(humanFilesApi.deleteFile).toHaveBeenCalledWith('alice', 'readme.md');
-    expect(humanFilesApi.purgeTrash).toHaveBeenCalledWith('alice', 't1');
+    await waitFor(() => expect(humanFilesApi.deleteFile).toHaveBeenCalledWith('alice', 'readme.md', expect.stringMatching(/^[0-9a-f]{64}$/)));
+    expect(humanFilesApi.purgeTrash).not.toHaveBeenCalled();
   });
 
   it('移动：目标目录 + 文件名', async () => {
@@ -333,7 +333,7 @@ describe('FilesSection 操作', () => {
       expect(humanFilesApi.writeFile).toHaveBeenCalledWith(
         'alice',
         'docs/readme.md',
-        expect.anything(),
+        expect.anything(), {createOnly:true},
       ),
     );
   });
@@ -526,4 +526,31 @@ describe('FilesSection 刷新与远端变化', () => {
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(await screen.findByRole('button', { name: 'readme.md' })).toBeInTheDocument();
   });
+});
+
+it('Agent 文件按用户隔离，进入导出目录只读浏览', async () => {
+  vi.mocked(humanFilesApi.listDirectory).mockImplementation(async (_,dir='')=>({
+    path:dir,entries:[{name:dir === '.agent-exports' ? 'worker-one' : 'slides.pptx',type:dir === '.agent-exports' ? 'directory':'file',size:1}]
+  }));
+  renderSection();
+  fireEvent.click(screen.getByRole('button',{name:'Agent 文件'}));
+  fireEvent.click(await screen.findByText('worker-one'));
+  expect(await screen.findByText('slides.pptx')).toBeTruthy();
+  expect(screen.queryByText('新建文件夹')).toBeNull();
+  expect(humanFilesApi.listDirectory).toHaveBeenCalledWith('alice','.agent-exports/worker-one',expect.anything());
+});
+
+it.each(['复制','移动'])('%s校验目标后才处理原件', async action => {
+  if (action === '移动') {
+    vi.mocked(humanFilesApi.download).mockImplementation(async (_,path) => new Blob([path]));
+  }
+  renderSection();
+  fireEvent.click(await screen.findByRole('button', { name: 'readme.md' }));
+  fireEvent.click(await screen.findByRole('button', {name:action}));
+  fireEvent.change(await screen.findByLabelText(/目标目录/), {target:{value:'docs'}});
+  fireEvent.click(screen.getByRole('button', {name:action}));
+  await waitFor(() => expect(humanFilesApi.download).toHaveBeenCalledWith('alice','docs/readme.md'));
+  if (action === '移动') await screen.findByText(/目标文件校验失败/);
+  else await waitFor(() => expect(screen.queryByLabelText(/目标目录/)).toBeNull());
+  expect(humanFilesApi.deleteFile).not.toHaveBeenCalled();
 });

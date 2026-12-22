@@ -576,11 +576,12 @@ export const humanFilesApi = {
     name: string,
     path: string,
     content: Blob | string,
-    options: { ifMatch?: string; onProgress?: UploadProgressFn; signal?: AbortSignal } = {},
+    options: { createOnly?: boolean; ifMatch?: string; onProgress?: UploadProgressFn; signal?: AbortSignal } = {},
   ): Promise<{ path: string; size: number; etag: string }> => {
     const url = humanFileDownloadUrl(name, path);
     const body = typeof content === 'string' ? new Blob([content]) : content;
     const headers: Record<string, string> = { 'Content-Type': 'application/octet-stream' };
+    if (options.createOnly) headers['If-None-Match'] = '*';
     if (options.ifMatch) headers['If-Match'] = options.ifMatch;
     const res = await fetch(url, { method: 'PUT', headers, body, signal: options.signal });
     if (!res.ok) throw await readError(res, url);
@@ -604,9 +605,9 @@ export const humanFilesApi = {
     await humanFilesApi.writeFile(name, `${clean}/.keep`, new Blob([]));
   },
 
-  deleteFile: async (name: string, path: string): Promise<{ trashId: string }> => {
+  deleteFile: async (name: string, path: string, digest?: string): Promise<{ trashId: string }> => {
     const url = humanFileDownloadUrl(name, path);
-    const res = await fetch(url, { method: 'DELETE' });
+    const res = await fetch(url, { method: 'DELETE', ...(digest && { headers: { 'X-File-SHA256': digest } }) });
     if (!res.ok) throw await readError(res, url);
     let data: Record<string, unknown> = {};
     try {
