@@ -4,7 +4,7 @@ import { Mic, Pause, Play, X } from 'lucide-react';
 import { apiUrl } from '@/lib/api-base';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { VoiceFeedback } from './VoiceFeedback';
-import { quickNavigation } from './quick-navigation';
+import { quickNavigation, draftContent } from './quick-navigation';
 import { SPEECH_SAMPLE_RATE, decodeSpeechRecording } from '@/lib/speech-audio';
 import { normalizeSpeechTranscript } from '@/lib/speech-transcript';
 
@@ -18,6 +18,7 @@ interface Props {
   token: string;
   run?: string;
   command: CommandHandler;
+  fill?: (_text: string) => boolean;
   close: () => void;
   navigate: (_destination: Destination, _words: string) => void;
 }
@@ -122,6 +123,13 @@ export function ContinuousVoice(props: Props) {
       const words = [pending.current, phrase].filter(Boolean).join(' ');
       pending.current = words;
       if (version !== revision) { setStatus('正在听… · ' + words); return; }
+      const content = draftContent(words);
+      if (content !== undefined) {
+        pending.current = '';
+        if (content && !latest.current.navigationOnly && latest.current.fill?.(content)) latest.current.close();
+        else suspend('请在可用的助手输入框中填入内容，未发送。');
+        return;
+      }
       if (latest.current.choose) {
         pending.current = '';
         setStatus(listening());
@@ -168,7 +176,7 @@ export function ContinuousVoice(props: Props) {
       if (ended || revision !== version || document.hidden || origin !== page) return;
       const action = result.action;
       if (action === 'hold') { setStatus('请继续说 · ' + words); return; }
-      if (action.startsWith('open_') || action === 'search') {
+      if (action.startsWith('open_') || ['search','locate','filter_tasks','preview_file'].includes(action)) {
         pending.current = '';
         setStatus(listening());
         latest.current.navigate(result, words);

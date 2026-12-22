@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarColor } from './format';
 import { CHAT_COLUMN_CLASS } from './layout';
 import { filterEmoji } from './composer-commands';
+import { draftContent } from './components/quick-navigation';
 import { FileRefPickerDialog } from './components/FileRefPickerDialog';
 import type { FileRef } from '@/lib/file-refs';
 import { VoiceInput, type VoiceState } from './voice-input';
@@ -165,6 +166,27 @@ export function ChatComposer({
   // Workspace file references attached to the next message (#87)
   const [fileRefs, setFileRefs] = useState<FileRef[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
+  useEffect(() => {
+    function openPicker(event: Event) {
+      const {room, destination} = (event as CustomEvent).detail;
+      if (!roomId || room !== roomId || disabled || editSession) return;
+      if (destination.scope === 'mention' && destination.target) {
+        const matches = members.filter(m => [m.displayName, m.userId].some(name => name.toLowerCase() === destination.target.toLowerCase()));
+        if (matches.length !== 1) return;
+        const {userId, displayName} = matches[0];
+        const placeholder = '@' + displayName;
+        event.preventDefault();
+        onChange(value + (value && !/\s$/.test(value) ? ' ' : '') + placeholder + ' ');
+        setMentions(prev => [...prev, {userId, displayName, placeholder}]);
+        return;
+      }
+      if (destination.scope !== 'attach') return;
+      event.preventDefault();
+      setPickerOpen(true);
+    }
+    window.addEventListener('agentteams:voice-room', openPicker);
+    return () => window.removeEventListener('agentteams:voice-room', openPicker);
+  }, [roomId, disabled, editSession, members, onChange, value]);
 
   // Menu state
   const [menuDismissed, setMenuDismissed] = useState(false);
@@ -597,7 +619,7 @@ export function ChatComposer({
                 : executionStatus === 'unavailable' ? '目标执行已结束或不可用，可以继续对话。'
                   : '本轮执行已结束，请查看对话中的处理结果。'}</span>
         </p>}
-        {queue && onSendQueued && onRemoveQueued && <MessageQueuePanel messages={queue.messages} sendingId={queue.sendingId}
+        {queue && onSendQueued && onRemoveQueued && <MessageQueuePanel roomId={roomId} messages={queue.messages} sendingId={queue.sendingId}
           disabled={disabled || isSending || !execution} onSend={onSendQueued} onRemove={onRemoveQueued} />}
         </div>
       )}
@@ -683,9 +705,11 @@ export function ChatComposer({
               disabled={disabled || isSending || Boolean(editSession)}
               onStateChange={setVoice}
               onTranscript={(text, send) => {
-                const draft = `${value}${value && !/\s$/.test(value) ? ' ' : ''}${text}`;
+                const content = draftContent(text);
+                if (content === '') return;
+                const draft = `${value}${value && !/\s$/.test(value) ? ' ' : ''}${content ?? text}`;
                 onChange(draft);
-                if (send) {
+                if (send && content === undefined) {
                   handleSend('send', draft);
                   return;
                 }

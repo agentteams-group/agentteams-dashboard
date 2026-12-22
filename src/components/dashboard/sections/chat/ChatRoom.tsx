@@ -18,6 +18,7 @@ import { ChatRoomHeader } from './components/ChatRoomHeader';
 import { RoomContextPanel, type RoomContextTab } from './components/RoomContextPanel';
 import { WebPreview, WebPreviewContext, type WebLink } from './components/WebPreview';
 import { AssistantRail } from './components/AssistantRail';
+import { draftContent } from './components/quick-navigation';
 import { RoomContextTabs } from './components/RoomContextTabs';
 import { RoomTaskActivity } from './components/RoomTaskActivity';
 import type { RoomTaskData } from './components/RoomTasksPanel';
@@ -1198,7 +1199,27 @@ export function ChatRoom({
           <AssistantRail key={roomId} roomId={roomId} token={accessToken} showWeb={!!webLink}
             taskCount={roomTaskData && Math.max(0, roomTaskData.count - tasksInFlight)}
             active={contextPanel} run={voiceExecutionKey(directExecution)}
+            fill={content => {
+              if (!content || !canSend || membershipDenied || !isLoggedIn || onSendMessage || editSession || sendMutation.isPending || sendingAttachments) return false;
+              setInputValue(inputValue + (inputValue && !/\s$/.test(inputValue) ? ' ' : '') + content);
+              return true;
+            }}
+            locate={scope => {
+              if (scope === 'latest_message' || scope === 'activity') { handleJumpToNew(); return true; }
+              if (scope === 'first_unread' && unreadAnchor) {
+                scrollRef.current?.scrollToItem(`read-marker-${unreadAnchor}`);
+                return true;
+              }
+              const last = [...messagesWithReplyCounts].reverse().find(m => m.isMe === (scope === 'readers') && !m.status);
+              if (!last) return false;
+              if (scope === 'reply' && canSend && !membershipDenied && !replyTo && !editSession) {
+                handleReply(last);
+                return true;
+              }
+              return (scope === 'latest_reply' || scope === 'readers') && !!scrollRef.current?.scrollToEvent(last.id);
+            }}
             command={(text, action) => {
+              if (draftContent(text) !== undefined) return false;
               if (!canSend || membershipDenied || !isLoggedIn || onSendMessage || replyTo || text.startsWith('/')) return false;
               if (action === 'stop' && directExecution?.status === 'running') { handleStopExecution(); return true; }
               if (action === 'queue' && directExecution?.status === 'running') {

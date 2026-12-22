@@ -186,6 +186,13 @@ export function FilesSection(props: FilesSectionProps = {}) {
   const [personalSearch, setPersonalSearch] = useState('');
   const [teamSearch, setTeamSearch] = useState('');
   const [showTeamFiles, setShowTeamFiles] = useState(false);
+  useEffect(() => {
+    function openPersonal() {
+      if (new URLSearchParams(window.location.hash.split('?')[1]).has('voice')) setShowTeamFiles(false);
+    }
+    window.addEventListener('hashchange', openPersonal);
+    return () => window.removeEventListener('hashchange', openPersonal);
+  }, []);
   const searchRaw = showTeamFiles ? teamSearch : personalSearch;
   const setSearchRaw = showTeamFiles ? setTeamSearch : setPersonalSearch;
   const [selectedTeam, setSelectedTeam] = useState('');
@@ -847,6 +854,12 @@ function PersonalFilesSection({ initialHuman, active, searchRaw, setSearchRaw }:
   }, []);
 
   // ── 目录导航 ───────────────────────────────────────────────────────
+  const recentFile = useRef<{human:string; path:string} | null>(null);
+  useEffect(() => {
+    if (focusedPath && detailEntry) recentFile.current = {human:humanName, path:focusedPath};
+  }, [focusedPath, detailEntry, humanName]);
+  const currentDir = useRef(dirPath);
+  useEffect(() => { currentDir.current = dirPath; }, [dirPath]);
   const enterDir = useCallback((dir: string) => {
     setDirPath(dir);
     setRecursive(false);
@@ -857,6 +870,28 @@ function PersonalFilesSection({ initialHuman, active, searchRaw, setSearchRaw }:
     setExpanded(new Set());
     setChildren(new Map());
   }, []);
+
+  useEffect(() => {
+    if (!active) return;
+    function navigate() {
+      const params = new URLSearchParams(window.location.hash.split('?')[1]);
+      const action = params.get('voice');
+      if (action === 'recent_file' && recentFile.current?.human === humanName) {
+        const {path} = recentFile.current;
+        enterDir(path.split('/').slice(0,-1).join('/'));
+        setSearchRaw('');
+        setFocusedPath(path);
+        return;
+      }
+      if (!['folder', 'root_folder', 'up_folder'].includes(action ?? '')) return;
+      const parent = currentDir.current.split('/').filter(Boolean).slice(0,-1).join('/');
+      enterDir(action === 'up_folder' ? parent : '');
+      setSearchRaw(action === 'folder' ? params.get('name') ?? '' : '');
+    }
+    navigate();
+    window.addEventListener('hashchange', navigate);
+    return () => window.removeEventListener('hashchange', navigate);
+  }, [active, humanName, enterDir, setSearchRaw]);
 
   /** 搜索结果行：目录 = 进入并清搜索；文件 = 选中详情（保留结果）。 */
   const activateSearchResult = useCallback(

@@ -348,6 +348,34 @@ export function ArtifactsSection() {
   }, [projects, tasksByProject]);
 
   const [activeKind, setActiveKind] = useState<ArtifactKind | ''>('');
+  const [format, setFormat] = useState('');
+  const [voiceTask, setVoiceTask] = useState<{taskId:string;projectId:string}>();
+  useEffect(() => {
+    if (voiceTask && allFiles.some(f => f.taskId === voiceTask.taskId && f.projectId === voiceTask.projectId)) {
+      setSelected({kind:'task', ...voiceTask});
+      setVoiceTask(undefined);
+    }
+  }, [allFiles, voiceTask]);
+  useEffect(() => {
+    function applyFormat() {
+      const params = new URLSearchParams(window.location.hash.split('?')[1]);
+      const value = params.get('format');
+      if (params.get('voice') === 'latest_artifact' || value) {
+        setSort('time_desc');
+        setTeamFilter('all');
+        setSelected({kind:'root'});
+        setActiveKind('');
+      }
+      setFormat(value?.toLowerCase() ?? '');
+      const taskId = params.get('voiceTask');
+      const projectId = params.get('voiceProject');
+      setVoiceTask(taskId && projectId ? {taskId, projectId} : undefined);
+      if (taskId && projectId) setActiveKind('');
+    }
+    applyFormat();
+    window.addEventListener('hashchange', applyFormat);
+    return () => window.removeEventListener('hashchange', applyFormat);
+  }, []);
   const scoped = useMemo<FileEntry[]>(() => {
     switch (selected.kind) {
       case 'task':
@@ -402,7 +430,13 @@ export function ArtifactsSection() {
     path:name,uploadUrl:humanFileDownloadUrl(owner,'任务文件/'+name)
   })) : [];
   const inFolder = [...uploads,...scoped].filter(f=>!organizer || organizer.inside(organizer.keys[f.key] || f.key));
-  const visibleFiles = activeKind ? inFolder.filter(f=>f.kind===activeKind) : inFolder;
+  const extensions: Record<string,string[]> = {
+    word: ['doc','docx'], excel: ['xls','xlsx'], ppt: ['ppt','pptx'],
+    图片: ['jpg','jpeg','png','gif','webp','svg'], 视频: ['mp4','mov','webm','mkv'],
+  };
+  const allowed = Object.prototype.hasOwnProperty.call(extensions, format) ? extensions[format] : [format];
+  const visibleFiles = format ? inFolder.filter(f => allowed.some(ext => f.name.toLowerCase().endsWith('.' + ext))) :
+  activeKind ? inFolder.filter(f=>f.kind===activeKind) : inFolder;
   const openPreview = useCallback((entry: FileEntry) => {
     if (isVideoName(entry.name)) {
       setPreview({entry,status:'ready'});
@@ -689,7 +723,7 @@ export function ArtifactsSection() {
           <div className="mb-3 flex gap-4 overflow-x-auto border-b">
             {(['',...KIND_ORDER] as const).map(k=>{
               const count = k ? inFolder.filter(f=>f.kind===k).length : inFolder.length;
-              return <button key={k} type="button" aria-pressed={activeKind===k} onClick={()=>setActiveKind(k)}
+              return <button key={k} type="button" aria-pressed={activeKind===k} onClick={()=>{setFormat('');setActiveKind(k)}}
                 className={'flex shrink-0 items-center gap-1 border-b-2 px-1 pb-2 text-sm '+(activeKind===k ? 'border-primary font-medium' : 'border-transparent text-muted-foreground hover:text-foreground')}>
                 <span>{k ? KIND_META[k].label : '全部'}</span>
                 {count>0 && <span className="text-xs text-muted-foreground">{count}</span>}
@@ -719,6 +753,7 @@ export function ArtifactsSection() {
           {organizer?.actions}
           </div>
           {organizer?.controls}
+          {format && <button type="button" onClick={() => setFormat('')}>清除格式筛选（{format}）</button>}
           {visibleFiles.length === 0 && !organizer?.folders.length ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
               <SearchX className="h-8 w-8" aria-hidden="true" />
