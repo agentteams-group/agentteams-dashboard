@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { apiUrl } from '@/lib/api-base';
-import { EntryCertificate } from "./settings/entry-certificate";
+import { EntryCertificate, NetworkGuide } from "./settings/entry-certificate";
 import { ConnectionStatus } from './connection-status';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
 import { useVersion } from '@/hooks/use-agentteams-version';
@@ -20,6 +20,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import {
+  Link2, MessageCircle, FlaskConical, ChevronRight,
   Wifi,
   WifiOff,
   Loader2,
@@ -146,38 +147,25 @@ export function SettingsPage() {
   };
 
   return (
-    <section aria-label="设置" className="mx-auto w-full max-w-5xl rounded-2xl border bg-card p-4 sm:p-6">
-      <h1 className="mb-5 text-xl font-medium">设置</h1>
-        <Tabs
-          defaultValue="connection"
-          className="w-full"
-        >
-          <TabsList className="h-auto w-full shrink-0 flex-wrap justify-start gap-1 sm:h-auto [&_[data-slot=tabs-trigger]]:h-9">
-            <TabsTrigger value="connection">连接</TabsTrigger>
-            <TabsTrigger value="chat">聊天</TabsTrigger>
-            {isStateless && (
-              <TabsTrigger value="client">
-                <Cpu className="w-3.5 h-3.5 mr-1" />
-                客户端
+    <section aria-label="设置" className="mx-auto w-full max-w-6xl py-3 sm:py-6">
+      <h1 className="sr-only">设置</h1>
+      <Tabs defaultValue="connection" className="w-full gap-3">
+          <TabsList aria-label="设置分类" data-settings-tabs="" className="grid h-auto w-full shrink-0 grid-cols-4 gap-x-1 rounded-none border-b bg-transparent p-0 sm:h-auto md:flex md:flex-wrap md:gap-x-4">
+            {([
+              ['connection', '连接', Link2],
+              ['chat', '聊天', MessageCircle],
+              ['client', '客户端', Cpu],
+              ['backends', '后端', Server],
+              ['theme', '外观', Palette],
+              ['plugins', '插件', Puzzle],
+              ['updates', '更新', History],
+              ['experimental', '实验性', FlaskConical],
+            ] as const).map(([id, label, Icon]) => (id !== 'client' || isStateless) && (
+              <TabsTrigger key={id} value={id}
+                className="h-11 min-w-0 gap-1 rounded-none border-0 border-b-2 border-transparent px-1 max-sm:flex-col max-sm:gap-0 max-sm:text-xs hover:text-emerald-700 focus-visible:ring-inset data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent data-[state=active]:text-emerald-700 data-[state=active]:shadow-none md:h-12 md:min-w-fit md:gap-2 md:px-3 dark:data-[state=active]:border-emerald-400 dark:data-[state=active]:bg-transparent dark:data-[state=active]:text-emerald-400">
+                <Icon className="size-4" />{label}
               </TabsTrigger>
-            )}
-            <TabsTrigger value="backends">
-              <Server className="w-3.5 h-3.5 mr-1" />
-              后端
-            </TabsTrigger>
-            <TabsTrigger value="theme">
-              <Palette className="w-3.5 h-3.5 mr-1" />
-              外观
-            </TabsTrigger>
-            <TabsTrigger value="plugins">
-              <Puzzle className="w-3.5 h-3.5 mr-1" />
-              插件
-            </TabsTrigger>
-            <TabsTrigger value="updates">
-              <History className="w-3.5 h-3.5 mr-1" />
-              更新
-            </TabsTrigger>
-            <TabsTrigger value="experimental">实验性</TabsTrigger>
+            ))}
           </TabsList>
 
           <TabsContent value="chat" className="space-y-4 py-4">
@@ -200,192 +188,218 @@ export function SettingsPage() {
             </TabsContent>
           )}
 
-          <TabsContent value="connection" className="space-y-5 py-4">
+          <TabsContent value="connection" className="space-y-8 py-4">
             {isL1 && <EntryCertificate />}
-            {/* Controller URL — L1 only (F1b): the per-request ?controllerUrl=
-                override is ignored server-side for non-admin sessions, so the
-                field is hidden for them instead of silently mis-tested. */}
-            {isL1 ? (
-              <div className="space-y-2">
-                <Label htmlFor="controller-url">Controller 地址</Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="controller-url"
-                    value={tempUrl}
-                    onChange={(e) => { setTempUrl(e.target.value); setTestResult(null); }}
-                    placeholder="留空以使用服务端配置 (AGENTTEAMS_CONTROLLER_URL)"
-                    className="flex-1"
-                  />
-                  <Button variant="outline" size="icon" onClick={handleReset} title="重置为默认">
-                    <RotateCcw className="w-4 h-4" />
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                后端地址由管理员（L1）在「后端」页统一配置；当前身份不支持按请求覆盖 Controller 地址。
-              </p>
-            )}
-
-            {/* Connection Status */}
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">连接状态：</span>
-              <ConnectionStatus isConnected={isConnected} mode={mode} versionString={version?.controller} />
-              {isChecking && (
-                <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
-              )}
-            </div>
-
-            {connectionError && (
-              <p className="text-sm text-destructive">{connectionError}</p>
-            )}
-
-            {/* Connection Latency */}
-            {isConnected && connectionLatency !== null && (
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">连接延迟：</span>
-                <Badge variant="outline" className="text-xs">
-                  {connectionLatency}ms
-                </Badge>
-              </div>
-            )}
-
-            {/* Last Connected At */}
-            {lastConnectedAt && (
-              <div className="flex items-center gap-2">
-                <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                <span className="text-xs text-muted-foreground">
-                  上次连接: {new Date(lastConnectedAt).toLocaleTimeString('zh-CN')}
-                </span>
-              </div>
-            )}
-
-            {/* Matrix Homeserver URL */}
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2">
-                <Server className="w-3.5 h-3.5" />
-                Matrix Homeserver
-              </Label>
-              {homeserverUrl ? (
-                <Input
-                  value={homeserverUrl}
-                  readOnly
-                  className="bg-muted text-muted-foreground"
-                />
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  {isConnected ? '未从基础设施 API 获取到 Homeserver 地址' : '连接 Controller 后自动获取'}
-                </p>
-              )}
-            </div>
-
-            {/* Auto Reconnect */}
-            <div className="flex items-center justify-between">
-              <div>
-                <Label>自动重连</Label>
-                <p className="text-xs text-muted-foreground">断开连接时自动尝试重连（全局生效）</p>
-              </div>
-              <Switch
-                checked={autoReconnect}
-                onCheckedChange={setAutoReconnect}
-              />
-            </div>
-
-            {/* Reconnect Interval */}
-            {autoReconnect && (
-              <div className="space-y-2 pl-1">
-                <Label className="text-xs text-muted-foreground">重连间隔 (秒)</Label>
-                <Input
-                  type="number"
-                  min={5}
-                  max={120}
-                  value={Math.round(reconnectInterval / 1000)}
-                  onChange={(e) => {
-                    const secs = parseInt(e.target.value, 10);
-                    if (!isNaN(secs) && secs >= 5) {
-                      setReconnectInterval(secs * 1000);
-                    }
-                  }}
-                  className="w-24"
-                />
-              </div>
-            )}
-
-
-            {/* Connection History */}
-            {connectionHistory.length > 0 && (
-              <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <History className="w-3.5 h-3.5 text-muted-foreground" />
-                  <Label className="text-sm">连接历史</Label>
-                </div>
-                <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                  {connectionHistory.map((attempt, i) => (
-                    <div
-                      key={i}
-                      className="flex items-center gap-2 text-xs p-2 rounded-lg bg-muted/50"
-                    >
-                      <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${
-                          attempt.success ? 'bg-emerald-500' : 'bg-red-500'
-                        }`}
-                      />
-                      <span className="text-muted-foreground shrink-0">
-                        {new Date(attempt.timestamp).toLocaleTimeString('zh-CN')}
-                      </span>
-                      <span className="truncate flex-1">{attempt.url}</span>
-                      {attempt.latency !== null && (
-                        <Badge variant="outline" className="text-xs shrink-0">
-                          {attempt.latency}ms
-                        </Badge>
-                      )}
-                      {attempt.error && (
-                        <span className="text-destructive truncate shrink-0">{attempt.error}</span>
-                      )}
+            <section aria-label="服务地址">
+              <h2 className="mb-2 text-xl font-semibold">服务地址</h2>
+              <details className="group/service border-b">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 text-sm hover:text-primary [&::-webkit-details-marker]:hidden">
+                  <Server className="size-4 shrink-0" />
+                  <span className="shrink-0 font-medium">Controller 地址</span>
+                  <span className="ml-auto truncate text-muted-foreground">{connectionError ? '连接异常' : (isL1 && controllerUrl) || '使用默认地址'}</span>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open/service:rotate-90" />
+                </summary>
+                <div className="max-w-3xl space-y-4 py-4 sm:pl-7">
+                  {/* Controller URL — L1 only (F1b): the per-request ?controllerUrl=
+                      override is ignored server-side for non-admin sessions, so the
+                      field is hidden for them instead of silently mis-tested. */}
+                  {isL1 ? (
+                    <div className="space-y-2">
+                      <Label htmlFor="controller-url">Controller 地址</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          id="controller-url"
+                          value={tempUrl}
+                          onChange={(e) => { setTempUrl(e.target.value); setTestResult(null); }}
+                          placeholder="留空以使用服务端配置 (AGENTTEAMS_CONTROLLER_URL)"
+                          className="flex-1"
+                        />
+                        <Button variant="outline" size="icon" onClick={handleReset} title="重置为默认">
+                          <RotateCcw className="w-4 h-4" />
+                        </Button>
+                      </div>
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            {/* Test Result */}
-            {testResult && (
-              <div className="shrink-0 rounded-lg border p-3 space-y-1">
-                <div className="flex items-center gap-2">
-                  {testResult.success ? (
-                    <Badge variant="default" className="gap-1">
-                      <Wifi className="w-3 h-3" />
-                      测试成功
-                    </Badge>
                   ) : (
-                    <Badge variant="destructive" className="gap-1">
-                      <WifiOff className="w-3 h-3" />
-                      测试失败
-                    </Badge>
+                    <p className="text-xs text-muted-foreground">
+                      后端地址由管理员（L1）在「后端」页统一配置；当前身份不支持按请求覆盖 Controller 地址。
+                    </p>
                   )}
-                  {testResult.latency !== null && (
-                    <Badge variant="outline" className="text-xs">{testResult.latency}ms</Badge>
-                  )}
-                </div>
-                {testResult.error && (
-                  <p className="text-xs text-destructive">{testResult.error}</p>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  测试地址: {tempUrl} · {new Date(testResult.timestamp).toLocaleTimeString('zh-CN')}
-                </p>
-              </div>
-            )}
 
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={handleTest} disabled={isTesting}>
-                  {isTesting ? (
-                    <Loader2 className="w-4 h-4 mr-1 animate-spin" />
-                  ) : (
-                    <Wifi className="w-4 h-4 mr-1" />
+                  {/* Connection Status */}
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground">连接状态：</span>
+                    <ConnectionStatus isConnected={isConnected} mode={mode} versionString={version?.controller} />
+                    {isChecking && (
+                      <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                    )}
+                  </div>
+
+                  {connectionError && (
+                    <p className="text-sm text-destructive">{connectionError}</p>
                   )}
-                  测试连接
-                </Button>
-                <Button onClick={handleSave}>保存</Button>
-              </div>
+
+                  {/* Connection Latency */}
+                  {isConnected && connectionLatency !== null && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-muted-foreground">连接延迟：</span>
+                      <Badge variant="outline" className="text-xs">
+                        {connectionLatency}ms
+                      </Badge>
+                    </div>
+                  )}
+
+                  {/* Last Connected At */}
+                  {lastConnectedAt && (
+                    <div className="flex items-center gap-2">
+                      <Clock className="w-3.5 h-3.5 text-muted-foreground" />
+                      <span className="text-xs text-muted-foreground">
+                        上次连接: {new Date(lastConnectedAt).toLocaleTimeString('zh-CN')}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Auto Reconnect */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>自动重连</Label>
+                      <p className="text-xs text-muted-foreground">断开连接时自动尝试重连（全局生效）</p>
+                    </div>
+                    <Switch
+                      aria-label="自动重连"
+                      checked={autoReconnect}
+                      onCheckedChange={setAutoReconnect}
+                    />
+                  </div>
+
+                  {/* Reconnect Interval */}
+                  {autoReconnect && (
+                    <div className="space-y-2 pl-1">
+                      <Label className="text-xs text-muted-foreground">重连间隔 (秒)</Label>
+                      <Input
+                        aria-label="重连间隔（秒）"
+                        type="number"
+                        min={5}
+                        max={120}
+                        value={Math.round(reconnectInterval / 1000)}
+                        onChange={(e) => {
+                          const secs = parseInt(e.target.value, 10);
+                          if (!isNaN(secs) && secs >= 5) {
+                            setReconnectInterval(secs * 1000);
+                          }
+                        }}
+                        className="w-24"
+                      />
+                    </div>
+                  )}
+
+
+                  {/* Connection History */}
+                  {connectionHistory.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <History className="w-3.5 h-3.5 text-muted-foreground" />
+                        <Label className="text-sm">连接历史</Label>
+                      </div>
+                      <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                        {connectionHistory.map((attempt, i) => (
+                          <div
+                            key={i}
+                            className="flex items-center gap-2 text-xs p-2 rounded-lg bg-muted/50"
+                          >
+                            <span
+                              className={`w-2 h-2 rounded-full shrink-0 ${
+                                attempt.success ? 'bg-emerald-500' : 'bg-red-500'
+                              }`}
+                            />
+                            <span className="text-muted-foreground shrink-0">
+                              {new Date(attempt.timestamp).toLocaleTimeString('zh-CN')}
+                            </span>
+                            <span className="truncate flex-1">{attempt.url}</span>
+                            {attempt.latency !== null && (
+                              <Badge variant="outline" className="text-xs shrink-0">
+                                {attempt.latency}ms
+                              </Badge>
+                            )}
+                            {attempt.error && (
+                              <span className="text-destructive truncate shrink-0">{attempt.error}</span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {/* Test Result */}
+                  {testResult && (
+                    <div className="shrink-0 rounded-lg border p-3 space-y-1">
+                      <div className="flex items-center gap-2">
+                        {testResult.success ? (
+                          <Badge variant="default" className="gap-1">
+                            <Wifi className="w-3 h-3" />
+                            测试成功
+                          </Badge>
+                        ) : (
+                          <Badge variant="destructive" className="gap-1">
+                            <WifiOff className="w-3 h-3" />
+                            测试失败
+                          </Badge>
+                        )}
+                        {testResult.latency !== null && (
+                          <Badge variant="outline" className="text-xs">{testResult.latency}ms</Badge>
+                        )}
+                      </div>
+                      {testResult.error && (
+                        <p className="text-xs text-destructive">{testResult.error}</p>
+                      )}
+                      <p className="text-xs text-muted-foreground">
+                        测试地址: {tempUrl} · {new Date(testResult.timestamp).toLocaleTimeString('zh-CN')}
+                      </p>
+                    </div>
+                  )}
+
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" onClick={handleTest} disabled={isTesting}>
+                        {isTesting ? (
+                          <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                        ) : (
+                          <Wifi className="w-4 h-4 mr-1" />
+                        )}
+                        测试连接
+                      </Button>
+                      {isL1 && <Button onClick={handleSave}>保存</Button>}
+                    </div>
+                </div>
+              </details>
+              <details className="group/service border-b">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 text-sm hover:text-primary [&::-webkit-details-marker]:hidden">
+                  <MessageCircle className="size-4 shrink-0" />
+                  <span className="shrink-0 font-medium">Matrix 地址</span>
+                  <span className="ml-auto truncate text-muted-foreground">{homeserverUrl || (isConnected ? '未获取到地址' : '等待连接')}</span>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open/service:rotate-90" />
+                </summary>
+                <div className="max-w-3xl space-y-4 py-4 sm:pl-7">
+                  {/* Matrix Homeserver URL */}
+                  <div className="space-y-2">
+                    <Label className="flex items-center gap-2">
+                      <Server className="w-3.5 h-3.5" />
+                      Matrix Homeserver
+                    </Label>
+                    {homeserverUrl ? (
+                      <Input
+                        aria-label="Matrix Homeserver"
+                        value={homeserverUrl}
+                        readOnly
+                        className="bg-muted text-muted-foreground"
+                      />
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        {isConnected ? '未从基础设施 API 获取到 Homeserver 地址' : '连接 Controller 后自动获取'}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </details>
+            </section>
+            {isL1 && <NetworkGuide />}
           </TabsContent>
 
           <TabsContent value="backends" className="space-y-6 py-4">

@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { BookOpen, ChevronRight, Copy, Download, Pencil } from 'lucide-react';
+import { toast } from 'sonner';
 import { QRCodeSVG } from 'qrcode.react';
 import { apiUrl } from '@/lib/api-base';
 import { Button } from '@/components/ui/button';
@@ -20,12 +22,12 @@ interface Certificate {
 
 const endpoint = apiUrl('/api/agentteams/admin/entry-tls');
 
-function NetworkGuide() {
-  return <nav aria-label="网络配置指南" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-    <span>配置指南</span>
+export function NetworkGuide() {
+  return <nav aria-label="网络配置指南" className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
+    <span className="flex items-center gap-2"><BookOpen className="size-4" />配置指南</span>
     {[['lan', '局域网'], ['tunnel', '公网访问'], ['kubernetes', 'Kubernetes']].map(([id, label]) =>
       <a key={id} href={'https://agentteams.cloud/docs/network/#' + id} target="_blank" rel="noopener noreferrer"
-        className="text-primary underline-offset-4 hover:underline">{label}<span aria-hidden="true"> ↗</span></a>)}
+        className="text-emerald-700 dark:text-emerald-400 underline-offset-4 hover:underline">{label}<span aria-hidden="true"> ↗</span></a>)}
   </nav>;
 }
 
@@ -42,6 +44,7 @@ export function EntryCertificate() {
   const [active, setActive] = useState<Certificate>();
   const [ip, setIP] = useState('');
   const [generate, setGenerate] = useState(true);
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -99,6 +102,8 @@ export function EntryCertificate() {
       const current: Certificate = await response.json();
       setActive(current);
       setIP(current.ip ?? '');
+      setGenerate(!current.ip || !!current.generated);
+      setEditing(false);
     } catch {
       setError('更新结果未确认，请重新打开设置核对证书指纹。');
     } finally {
@@ -108,45 +113,78 @@ export function EntryCertificate() {
   }
 
   if (!active) return error ? <p role="alert">{error}</p> : null;
-  if (!active.port) return <NetworkGuide />;
+  if (!active.port) return null;
   const hostIP = active.ip && literalIP(active.ip);
   const entry = hostIP && 'https://' + (hostIP.includes(':') ? '[' + hostIP + ']' : hostIP)
     + (active.port === '443' ? '' : ':' + active.port);
   const root = active.generated && window.isSecureContext && active.rootFingerprint;
   const qrValue = root && /^[0-9A-F]{64}$/.test(root) ? entry + '#at-ca-sha256=' + root : entry || '';
-  return <form onSubmit={save} className="space-y-3 rounded-lg border p-4 text-sm">
-    <h3 className="font-medium">局域网连接</h3>
-    <p className="text-xs leading-relaxed text-muted-foreground">同一局域网内，Web 和 App 可通过部署主机的 IP 连接 AgentTeams。自签或上传的证书须绑定该 IP。</p>
-    {entry && active.expires && <div role="status" className="flex flex-wrap items-center gap-3 rounded-md bg-muted p-3 text-xs">
-      <div className="min-w-0 flex-1 basis-40 space-y-1 break-all">
-        <p className="font-medium">{entry}</p>
-        <p>{active.generated ? '本地自签' : '上传证书'} · {new Date(active.expires).toLocaleDateString()} 到期</p>
-        <details>
-          <summary className="cursor-pointer">证书详情</summary>
-          <p>SHA-256 指纹 {active.fingerprint}</p>
-          {active.certificate && <a className="underline" download={active.ip + '.crt'}
-            href={'data:application/x-pem-file;charset=utf-8,' + encodeURIComponent(active.certificate)}>下载公开证书</a>}
-        </details>
+  const valid = !!entry && !!active.expires && Date.parse(active.expires) > Date.now();
+  const expanded = editing || !valid;
+  const trustedRoot = active.generated && window.isSecureContext && active.rootCertificate;
+  function toggleEditor() {
+    setEditing(!editing);
+    setIP(accessIP || active?.ip || '');
+    setGenerate(!active?.ip || !!active.generated);
+    setError('');
+  }
+
+  return <form onSubmit={save} className="space-y-4 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-3">
+        <h2 className="text-xl font-semibold">局域网连接</h2>
+        {valid ? <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500/10 px-2 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+          <span className="size-2 rounded-full bg-emerald-500" />已启用
+        </span> : entry && <span className="text-destructive">证书已过期或有效期未知</span>}
       </div>
-      {Date.parse(active.expires) > Date.now() && <figure className="text-center">
-        <QRCodeSVG value={qrValue} role="img" aria-label={'扫码填入 ' + entry} size={132} marginSize={4} level="M" />
+      {valid && window.isSecureContext && <Button type="button" variant="outline" disabled={busy}
+        aria-expanded={editing} onClick={toggleEditor}>
+        {!editing && <Pencil className="size-4" />}{editing ? '取消修改' : '修改配置'}
+      </Button>}
+    </div>
+    <p className="text-sm leading-relaxed text-muted-foreground">同一局域网内，Web 和 App 可通过部署主机的 IP 连接 AgentTeams。</p>
+    {entry && <div className="flex flex-col gap-5 rounded-xl border bg-card p-5 sm:flex-row sm:items-center sm:p-6">
+      <div className="min-w-0 flex-1">
+        <p className="text-muted-foreground">访问地址</p>
+        <div className="mt-1 flex flex-wrap items-center gap-x-5 gap-y-2">
+          <p className="select-all break-all font-mono text-base font-semibold sm:text-xl">{entry}</p>
+          <Button type="button" variant="ghost" size="sm" className="bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 hover:text-emerald-800 dark:text-emerald-400"
+            onClick={async () => {
+              try { await navigator.clipboard.writeText(entry); toast.success('已复制访问地址'); }
+              catch { toast.error('无法复制，请手动选中访问地址复制'); }
+            }}><Copy className="size-4" />复制地址</Button>
+        </div>
+        <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+          <dt className="text-muted-foreground">证书类型</dt><dd>{active.generated ? '本地自签' : '上传证书'}</dd>
+          <dt className="text-muted-foreground">有效期至</dt><dd>{active.expires ? new Date(active.expires).toLocaleDateString('zh-CN', {dateStyle:'long'}) : '未知'}</dd>
+        </dl>
+        <div className="mt-5 flex flex-wrap items-start gap-x-6 gap-y-2">
+          {trustedRoot && <a className="inline-flex items-center gap-2 font-medium text-emerald-700 dark:text-emerald-400 hover:underline" download="AgentTeams-Root-CA.crt"
+            href={'data:application/x-pem-file;charset=utf-8,' + encodeURIComponent(trustedRoot)}><Download className="size-4" />下载根证书</a>}
+          <details className="group/cert min-w-0 open:basis-full">
+            <summary className="flex w-fit cursor-pointer list-none items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400 [&::-webkit-details-marker]:hidden">证书详情<ChevronRight className="size-4 group-open/cert:rotate-90" /></summary>
+            <div className="mt-2 space-y-2 break-all text-xs leading-relaxed">
+              <p>SHA-256 指纹 {active.fingerprint}</p>
+              {active.certificate && <a className="underline" download={active.ip + '.crt'}
+                href={'data:application/x-pem-file;charset=utf-8,' + encodeURIComponent(active.certificate)}>下载公开证书</a>}
+              {trustedRoot && <>
+                <p>核对根证书指纹 · SHA-256 {active.rootFingerprint}</p>
+                <p>仅在可信设备上安装。请先与部署主机核对指纹，信任根证书会影响设备上的其他连接。</p>
+              </>}
+            </div>
+          </details>
+        </div>
+      </div>
+      {valid && <figure className="flex flex-col items-center border-t pt-4 text-center sm:w-1/3 sm:border-t-0 sm:border-l sm:pt-0">
+        <QRCodeSVG value={qrValue} role="img" aria-label={'扫码填入 ' + entry} size={160} marginSize={4} level="M" />
         <figcaption className="mt-1 text-muted-foreground">{qrValue === entry ? 'App 扫码填入地址' : 'App 扫码核对证书'}</figcaption>
       </figure>}
     </div>}
-    {active.generated && active.rootCertificate && window.isSecureContext && <div className="space-y-1 text-xs">
-      <a className="font-medium text-primary underline" download="AgentTeams-Root-CA.crt"
-        href={'data:application/x-pem-file;charset=utf-8,' + encodeURIComponent(active.rootCertificate)}>下载根证书</a>
-      <details>
-        <summary className="cursor-pointer">核对根证书指纹</summary>
-        <p className="break-all">SHA-256 {active.rootFingerprint}</p>
-        <p>仅在可信设备上安装。请先与部署主机核对指纹，信任根证书会影响设备上的其他连接。</p>
-      </details>
-    </div>}
     {active.ip && <div className="space-y-1 text-xs" aria-live="polite">
-      {target && (covered ? <p>当前证书已覆盖 {target}</p> :
+      {target && (covered ? expanded && <p>当前证书已覆盖 {target}</p> :
         <p className="text-amber-700 dark:text-amber-400">当前证书未覆盖 {target}。{active.generated ? '请重新自签。' : '请上传新证书。'}</p>)}
     </div>}
-    {window.isSecureContext ? <fieldset disabled={busy} className="space-y-3">
+    {window.isSecureContext ? expanded && <fieldset disabled={busy} className="max-w-xl space-y-4 rounded-xl border p-5 [&_input]:accent-emerald-600">
       <div>
         <div className="flex items-center justify-between">
           <label htmlFor="lan-entry-ip">本机局域网 IP</label>
@@ -169,9 +207,8 @@ export function EntryCertificate() {
     </fieldset> : <p className="break-all">
       此 HTTP 页面只读。请在部署主机上打开 http://127.0.0.1{window.location.port && ':' + window.location.port}{apiUrl('/')}，
       或使用可信 HTTPS 入口，进入「设置 → 连接」，填写部署主机的局域网 IP，
-      {active.generated ? '点击「重新自签并启用」。' : '在此管理证书。'}
+      {active.generated ? '点击「修改配置」后重新自签并启用。' : '在此管理证书。'}
     </p>}
     {error && <p role="alert" className="text-destructive">{error}</p>}
-    <NetworkGuide />
   </form>;
 }
