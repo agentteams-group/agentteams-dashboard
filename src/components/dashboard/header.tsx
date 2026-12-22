@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useEffect, useState, useMemo } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import Image from 'next/image';
 import { createPortal } from 'react-dom';
 import type { RefObject } from 'react';
@@ -10,12 +10,10 @@ import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import {
   Search,
   X,
-  Zap,
   RefreshCw,
   Sun,
   Moon,
   Contrast,
-  Settings,
   Menu,
   ImageIcon,
   KeyRound,
@@ -40,11 +38,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { ConnectionStatus } from './connection-status';
 import { NotificationPopover } from './notification-popover';
 import { AgentCoreEntry } from './agentcore-entry';
 import { PluginToolbarButtons } from '@/components/plugins/plugin-toolbar-buttons';
-import { createActions, isCreateActionVisible, type CreateAction, type DeploymentMode } from './nav-items';
+import type { DeploymentMode } from './nav-items';
 import { CommandPalette, useGlobalSearch, type SearchResult } from './command-palette';
 import { openChatRoom } from '@/lib/open-chat-room';
 import { AccountAvatar } from './account-avatar';
@@ -54,15 +51,15 @@ import type { WorkerResponse, TeamResponse, ManagerResponse, HumanResponse } fro
 
 interface DashboardHeaderProps {
   collapsed?: boolean;
+  sidebarAccount?: HTMLElement | null;
+  sidebarCollapsed?: boolean;
   accountControlsTarget?: HTMLElement | null;
   onRevealSearch?: () => void;
   pageLabel?: string;
   groupLabel?: string;
-  isConnected: boolean;
   workerCount: number;
   teamCount: number;
   managerCount: number;
-  versionString: string | undefined;
   isRefreshingAll: boolean;
   searchQuery: string;
   searchInputRef?: RefObject<HTMLInputElement | null>;
@@ -70,9 +67,7 @@ interface DashboardHeaderProps {
   onNavClick: (_sectionId: string) => void;
   onRefreshAll: () => void;
   onOpenMobileMenu: () => void;
-  onOpenSettings: () => void;
   mode?: DeploymentMode | null;
-  createActions?: readonly CreateAction[];
   workers?: WorkerResponse[];
   teams?: TeamResponse[];
   managers?: ManagerResponse[];
@@ -81,12 +76,12 @@ interface DashboardHeaderProps {
 
 export function DashboardHeader({
   collapsed = false,
+  sidebarAccount,
+  sidebarCollapsed,
   accountControlsTarget,
   onRevealSearch,
   pageLabel = '首页',
   groupLabel,
-  isConnected,
-  versionString,
   isRefreshingAll,
   searchQuery,
   searchInputRef: externalRef,
@@ -94,9 +89,7 @@ export function DashboardHeader({
   onNavClick,
   onRefreshAll,
   onOpenMobileMenu,
-  onOpenSettings,
   mode,
-  createActions: actions = createActions,
   workers,
   teams,
   managers,
@@ -136,11 +129,6 @@ export function DashboardHeader({
   };
 
   const levelLabel = userLevel === 3 ? '管理员' : userLevel === 2 ? '团队成员' : '观察者';
-
-  const visibleActions = useMemo(
-    () => actions.filter((action) => isCreateActionVisible(action, mode, undefined, userLevel)),
-    [actions, mode, userLevel]
-  );
 
   // Cycle through the built-in themes: light → dark → high-contrast → light.
   const cycleTheme = () => {
@@ -182,17 +170,27 @@ export function DashboardHeader({
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [onRevealSearch, searchInputRef]);
 
-  const accountControls = (compact = false) => <>
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    if (!sidebarAccount) return;
+    const media = window.matchMedia('(min-width: 48rem)');
+    const update = () => setDesktop(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, [sidebarAccount]);
+  const inSidebar = desktop && !!sidebarAccount;
+  const compactAccount = !inSidebar || sidebarCollapsed;
+  const account = <div className={`flex items-center gap-1 ${inSidebar ? sidebarCollapsed ? 'flex-col-reverse' : 'justify-between' : 'flex-row-reverse'}`}>
     {sessionUser && (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size={compact ? 'icon' : 'sm'}
-            className={compact ? 'size-6' : 'h-8 gap-1.5 px-1.5 text-sm'} aria-label={sessionUser}>
-            <AccountAvatar kind="human" name={sessionUser} className={compact ? 'size-[18px]' : 'size-5'} />
-            {!compact && <span className="hidden max-w-[120px] truncate sm:inline">{sessionUser}</span>}
+          <Button variant="ghost" className={compactAccount ? 'size-9 p-0' : 'h-10 min-w-0 flex-1 justify-start gap-2 px-2 font-normal'} aria-label={sessionUser}>
+            <AccountAvatar kind="human" name={sessionUser} className="size-7 shrink-0" />
+            {!compactAccount && <span className="truncate">{sessionUser}</span>}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuContent side={inSidebar ? 'top' : 'bottom'} align={inSidebar ? 'start' : 'end'} className="w-52">
           <DropdownMenuLabel>当前账号</DropdownMenuLabel>
           <div className="px-2 py-1.5 text-xs text-muted-foreground">
             {sessionUser} · {levelLabel}
@@ -214,6 +212,10 @@ export function DashboardHeader({
         </DropdownMenuContent>
       </DropdownMenu>
     )}
+    <NotificationPopover />
+  </div>;
+
+  const themeControl = (compact = false) => (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
@@ -235,11 +237,7 @@ export function DashboardHeader({
       </TooltipTrigger>
       <TooltipContent>切换主题（当前：{themeLabel}）</TooltipContent>
     </Tooltip>
-
-    <Button variant="ghost" size="icon" onClick={onOpenSettings} className={compact ? 'size-6 [&_svg]:size-3.5' : 'size-8'} aria-label="打开设置">
-      <Settings className="w-4 h-4" aria-hidden="true" />
-    </Button>
-  </>;
+  );
 
   return (
     <header id="workspace-topbar" className={`workspace-header min-h-11 shrink-0 border-b border-[color:var(--workspace-divider,var(--border))] bg-background flex flex-wrap items-center gap-2 py-1 sticky top-0 z-30 ${collapsed ? 'md:hidden' : ''}`}>
@@ -270,7 +268,7 @@ export function DashboardHeader({
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input
           ref={searchInputRef}
-          placeholder={paletteOpen ? "搜索页面、任务、技能或工具…" : "搜索工作区"}
+          placeholder="搜索工作区"
           aria-label="搜索工作区"
           value={query}
           onChange={event => { setQuery(event.target.value); setPaletteOpen(true); }}
@@ -311,35 +309,7 @@ export function DashboardHeader({
 
       <div className="ml-auto flex items-center gap-0.5">
         <AgentCoreEntry />
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="h-8 gap-1.5 border-[color:var(--workspace-control-border,var(--input))] text-sm" aria-label="创建">
-            <Zap className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">创建</span>
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
-          <DropdownMenuLabel>快速操作</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          {visibleActions.map((action) => {
-            const ActionIcon = action.icon;
-            return (
-              <DropdownMenuItem
-                key={action.id}
-                onClick={() => {
-                  // 精确深链（如团队与Agent 的 tab）优先；其余仍走 section 导航。
-                  if (action.hash) window.location.hash = action.hash;
-                  else onNavClick(action.section);
-                }}
-                className="cursor-pointer"
-              >
-                <ActionIcon className="w-4 h-4" />
-                {action.label}
-              </DropdownMenuItem>
-            );
-          })}
-        </DropdownMenuContent>
-      </DropdownMenu>
+
 
         <Tooltip>
           <TooltipTrigger asChild>
@@ -360,11 +330,8 @@ export function DashboardHeader({
         {/* Plugin-contributed toolbar buttons (extension point: toolbar) */}
         <PluginToolbarButtons />
 
-        <ConnectionStatus isConnected={isConnected} versionString={versionString} mode={mode} />
-
-        <NotificationPopover />
-
-        {accountControls()}
+        {themeControl()}
+        {inSidebar && sidebarAccount ? createPortal(account, sidebarAccount) : account}
         {passwordOpen && <AdminPasswordDialog resume={adminPassword.data?.pending} managerRestartRequired={adminPassword.data?.managerRestartRequired ?? true} onClose={() => {
           setPasswordOpen(false);
           void adminPassword.refetch();
@@ -374,7 +341,7 @@ export function DashboardHeader({
         }} />}
 
       </div>
-      {collapsed && accountControlsTarget && createPortal(accountControls(true), accountControlsTarget)}
+      {collapsed && accountControlsTarget && createPortal(themeControl(true), accountControlsTarget)}
       {avatarOpen && sessionUser && <AvatarEditor key={sessionUser} kind="human" name={sessionUser} onClose={() => setAvatarOpen(false)} />}
     </header>
   );

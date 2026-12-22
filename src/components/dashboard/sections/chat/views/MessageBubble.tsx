@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { SecureInputCard, SecureInputSender, secureInputId } from '../secure-input-card';
+import { SecureInputCard, SecureInputSender, secureInputMessage } from '../secure-input-card';
 import { useImeGuard } from '../use-ime-guard';
 import { AccountAvatar } from '@/components/dashboard/account-avatar';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
@@ -40,8 +40,8 @@ import { recordToolCalls } from '@/lib/tool-call-counter';
 import { Check, CircleSlash, Copy, Link2, Loader2, PauseCircle, PlayCircle, ListChecks, Paperclip, AlertTriangle, CircleStop } from 'lucide-react';
 import type { WorkerSessionState } from '@/lib/worker-session-state';
 import type { AnswerSendResult, ConfirmationAnswerField } from '../confirmation-reply';
-import { MessageReadStatus } from '../message-read-status';
-import { READ_AUDIENCE_KEY } from '@/lib/message-read-status';
+import { GroupReadReceiptsContext, MessageReadStatus } from '../message-read-status';
+import { READ_AUDIENCE_KEY, supplementReceiptLabel } from '@/lib/message-read-status';
 import { interactionActivity } from '../confirmation-reply';
 import { WorkerSessionCornerDot } from '@/components/worker-session-dot';
 import { AgentPresenceCard } from '../agent-presence-card';
@@ -52,6 +52,8 @@ import { TaskAssignmentCard } from '../task-assignment-card';
 import { useHumanNames, useRuntimeMap } from '../runtime-map-context';
 
 interface MessageBubbleProps {
+  historicalAnswer?: boolean;
+  groupChat?: boolean;
   message: DisplayMessage;
   showSender: boolean;
   isContinuation: boolean;
@@ -113,7 +115,7 @@ function TurnStateNote({
   }
   if (state === 'interrupted') {
     return (
-      <p className="flex items-center gap-1.5 text-xs text-status-waiting" data-turn-state="interrupted">
+      <p className="flex items-center gap-1.5 whitespace-nowrap text-xs text-status-waiting" data-turn-state="interrupted">
         <CircleSlash className="h-3 w-3 shrink-0" aria-hidden="true" />
         本轮未生成最终答复
       </p>
@@ -121,7 +123,7 @@ function TurnStateNote({
   }
   if (state === 'pending' && !hasBlocks) {
     return (
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground" data-turn-state="pending">
+      <p className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground" data-turn-state="pending">
         <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />
         等待回复…
       </p>
@@ -340,10 +342,38 @@ function MessageCopyAction({
   );
 }
 
+function CollapsibleText({ children, answer = false }: { children: React.ReactNode; answer?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [long, setLong] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof ResizeObserver === 'undefined' || !window.matchMedia) return;
+    const media = window.matchMedia('(max-width: 639px)');
+    const measure = () => setLong(node.offsetHeight > parseFloat(getComputedStyle(node).lineHeight) * (!answer && media.matches ? 5 : 6) + 1);
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    media.addEventListener('change', measure);
+    return () => { observer.disconnect(); media.removeEventListener('change', measure); };
+  }, [answer]);
+  return <>
+    <div data-history-answer={answer || undefined} className={long && !expanded
+      ? `overflow-hidden [mask-image:linear-gradient(black_85%,transparent)] ${answer ? 'max-h-[6lh]' : 'max-h-[5lh] sm:max-h-[6lh]'}`
+      : undefined}
+      onFocusCapture={() => setExpanded(true)}>
+      <div ref={ref} className="flow-root">{children}</div>
+    </div>
+    {long && <button type="button" aria-expanded={expanded} className="text-xs font-medium text-emerald-800 dark:text-emerald-200"
+      onClick={() => setExpanded(!expanded)}>{expanded ? '收起' : '展开全文'}</button>}
+  </>;
+}
+
 export const DirectAssistantContext = createContext<string | undefined>(undefined);
 export const ImplicitRecipientContext = createContext<string | undefined>(undefined);
 
 export function MessageBubble({
+  historicalAnswer,
+  groupChat = false,
   message,
   showSender,
   isContinuation,
@@ -383,8 +413,10 @@ export function MessageBubble({
 
   const directAssistantId = useContext(DirectAssistantContext);
   const secureSender = useContext(SecureInputSender);
+  const supplementReceipts = useContext(GroupReadReceiptsContext);
+  const answerContent = message.answerRawContent ?? message.rawContent;
   const isDirectAssistant = !message.isMe && message.sender === directAssistantId;
-  const showAvatar = !isContinuation && showSender;
+  const showAvatar = (!isContinuation && showSender) || (message.isMe && !!message.mediaUrl);
 
   // Sender identity, resolved with priority: owning worker name → room member
   // display name → MXID localpart. In team rooms several workers talk in the
@@ -414,7 +446,7 @@ export function MessageBubble({
       : null;
   }, [message.isMe, message.isStreaming, message.workerName, message.sender, message.content, memberMap, senderLabel]);
 
-  const mediaFilename = message.type === 'm.image' && typeof message.rawContent?.filename === 'string'
+  const mediaFilename = ['m.image', 'm.video', 'm.file'].includes(message.type ?? '') && typeof message.rawContent?.filename === 'string'
     ? message.rawContent.filename : undefined;
   const parsedBlocks = useMemo<ParsedA2uiBlock[]>(() => {
     if (mediaFilename && message.mediaUrl) {
@@ -547,6 +579,7 @@ export function MessageBubble({
   const bubbleClasses = [
     'break-words text-sm leading-relaxed text-foreground',
     isTextBubble ? 'w-fit max-w-full' : 'w-full',
+    message.isMe && message.mediaUrl ? '[&_.matrix-message-content]:flex [&_.matrix-message-content]:flex-col [&_.matrix-message-content]:items-end' : '',
     message.status === 'sending' ? 'opacity-70' : '',
   ].join(' ');
 
@@ -594,6 +627,8 @@ export function MessageBubble({
       )}
     </>
   );
+  const supplementStatus = message.isMe && message.status !== 'sending' && message.status !== 'error'
+    ? supplementReceiptLabel(message, supplementReceipts.get(message.eventId ?? '') ?? []) : null;
   const showMessageMeta = !message.isMe && !isDirectAssistant && (showAvatar || visibleTurnTiming);
   if (activity) {
     return <div role="status" className="flex items-center gap-2 py-2 pl-11 text-xs text-muted-foreground"><Check className="size-3.5 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{message.isMe ? '你' : senderLabel} · {activity}</span><MessageTime timestamp={message.timestamp} />{message.status === 'sending' && <span>发送中…</span>}{message.status === 'error' && <Button size="sm" variant="ghost" className="h-6 text-xs text-destructive" onClick={() => onResend?.(message)}>发送失败，重试</Button>}</div>;
@@ -602,6 +637,8 @@ export function MessageBubble({
   return (
     <div
       data-chat-message={message.isMe ? 'user' : 'agent'}
+      data-group-sender={groupChat ? message.isMe ? 'self' : isAgentMessage || isManagerSender(message.sender, senderLabel) ? 'agent' : 'human' : undefined}
+      data-assistant-reply={isDirectAssistant ? message.mediaUrl ? 'media' : isContinuation ? 'continuation' : 'turn' : undefined}
       className={`group/message relative flex gap-3 py-0.5 ${!isContinuation ? 'mt-1.5' : ''} ${message.isMe ? 'flex-row-reverse' : ''}`}
       onClick={() => {
         // Mobile: tap the message to toggle the action bar (desktop uses hover).
@@ -693,18 +730,21 @@ export function MessageBubble({
               </div>
             </div>
           ) : (
-            <div className={`flex w-full min-w-0 flex-col gap-1 ${message.isMe ? 'items-end' : 'items-start'}`}>
+            <div data-message-body className={`flex w-full min-w-0 flex-col gap-1 ${message.isMe ? 'items-end' : 'items-start'}`}>
               {replyQuote && thoughtIcon ? <div className="flex max-w-full min-w-0 items-center gap-1">{replyQuote}{thoughtIcon}</div> : replyQuote}
               {awaitingOutput && <div data-chat-thinking role="status"><ThinkingStatus /></div>}
               {parsedBlocks.map((block, idx) => {
                 if (block.type === 'text' && secureSender && message.sender === secureSender &&
-                    !message.isMe && !message.isStreaming && onSendConfirmation) {
-                  // Some runtimes append onboarding copy after the marker.
-                  const [first, ...rest] = (block.text ?? '').trim().split('\n');
-                  const id = secureInputId(first);
-                  if (id) return <div key={id} className="max-w-full space-y-2">
-                    <SecureInputCard id={id} onReply={handleConfirmationApprove} />
-                    {rest.length > 0 && <MarkdownMessage content={rest.join('\n').trim()} memberMap={memberMap} />}
+                    !message.isMe && !liveTurn && !block.isStreaming && !block.isIntermediate && onSendConfirmation &&
+                    message.turnState !== 'stopped' && !message.mediaUrl && message.type === 'm.text' &&
+                    !answerContent?.['org.agentteams.answer_preview'] && !answerContent?.['org.agentteams.progress_only'] &&
+                    !answerContent?.['org.agentteams.approval'] && !message.formattedContent?.trimStart().startsWith('<mx-reply>') &&
+                    !message.isThreadReply && (answerContent?.['m.relates_to'] as { rel_type?: string } | undefined)?.rel_type !== 'm.thread') {
+                  const card = secureInputMessage(block.text ?? '');
+                  if (card) return <div key={card.id} className="max-w-full space-y-2">
+                    {card.before && <MarkdownMessage content={card.before} memberMap={memberMap} />}
+                    <SecureInputCard id={card.id} onReply={handleConfirmationApprove} />
+                    {card.after && <MarkdownMessage content={card.after} memberMap={memberMap} />}
                   </div>;
                 }
                 const processRun = processSegments.runs.get(idx);
@@ -712,10 +752,12 @@ export function MessageBubble({
                   if (singleThought && processRun[0] === singleThought) return null;
                   const historical = idx < processSegments.historyEnd;
                   return (
-                    <div key={idx} className="w-full">
+                    <div key={idx} data-process-group className="w-full">
                       <RunProcessDisclosure
                         blocks={processRun}
+                        directAssistant={isDirectAssistant}
                         completed={message.runCompleted}
+                        continuedToolActive={message.continuedToolActive}
                         isStreaming={!!message.isStreaming}
                         active={livePreview ? processRun === latestPreviewRun : historical ? false : message.turnState
                           ? (message.turnState === 'pending' || message.turnState === 'running') && idx + processRun.length === parsedBlocks.length
@@ -826,9 +868,23 @@ export function MessageBubble({
                   return <div key={idx} className="w-full rounded-xl border border-border/60 bg-card/70 px-3 py-1 shadow-sm"><A2uiMessage messages={block.messages} /></div>;
                 }
                 if (block.type === 'attachment' && block.payload) {
+                  const attachment = block.payload as unknown as AttachmentPayload;
+                  if (!attachment.taskFile && /^(image|video)\//.test(attachment.mimetype)) {
+                    return (
+                      <div key={idx} className="w-full">
+                        <MarkdownMessage
+                          content={attachment.filename}
+                          msgType={attachment.mimetype.startsWith('image/') ? 'm.image' : 'm.video'}
+                          mediaFilename={attachment.filename}
+                          mediaUrl={attachment.url}
+                          mediaInfo={{ mimetype: attachment.mimetype, size: attachment.size }}
+                        />
+                      </div>
+                    );
+                  }
                   return (
                     <div key={idx} className="w-full">
-                      <AttachmentCard payload={block.payload as unknown as AttachmentPayload} />
+                      <AttachmentCard chat={isDirectAssistant || message.isMe} outgoing={message.isMe} payload={attachment} />
                     </div>
                   );
                 }
@@ -840,6 +896,16 @@ export function MessageBubble({
                   );
                 }
                 if (block.type === 'text' && block.text) {
+                  const deployment = message.isMe && secureSender && parsedBlocks.length === 1 &&
+                    /^请部署小队 ([a-z][a-z0-9-]{0,9})，持久记录请求 [0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}。按官网清单 https:\/\/agentteams\.cloud\/skills\/[a-z0-9-]+\/manifest\.json 版本 1\.\d+\.\d+ 的以下快照执行。\s*(?:\n|$)/.exec(message.content.trimStart());
+                  if (deployment) {
+                    return (
+                      <details key={idx} data-chat-bubble className={bubbleClasses}>
+                        <summary className="cursor-pointer">部署小队 · {deployment[1]}</summary>
+                        <div className="mt-2 whitespace-pre-wrap break-words">{message.content.replace(/^ +/gm, '')}</div>
+                      </details>
+                    );
+                  }
                   // F2.1 降级完整形态：上游未发 v2 块时，Agent 文本回复中的
                   // 「问句 + 编号选项」升格为选项式干预卡（提交转自然语言
                   // 消息回房间）。发卡片能力在 Dashboard 侧，不依赖上游。
@@ -887,9 +953,11 @@ export function MessageBubble({
                       </div>
                     );
                   }
-                  return (
-                    <div key={idx === answerIndex ? 'answer' : idx} data-chat-bubble data-chat-text={isTextBubble || undefined} className={bubbleClasses}>
-                      <ProgressiveMarkdownMessage
+                  const answerText = isTextBubble && !block.isIntermediate
+                    && idx === answerIndex && !block.text.includes('![');
+                  const assistantAnswer = (isDirectAssistant || (groupChat && !message.isMe)) && answerText;
+                  const body = (
+                    <ProgressiveMarkdownMessage
                         content={block.text}
                         animate={Boolean((animateAnswer || smoothAnswer) && idx === answerIndex)}
                         live={smoothAnswer}
@@ -901,11 +969,21 @@ export function MessageBubble({
                         mediaUrl={message.mediaUrl}
                         mediaFilename={mediaFilename}
                         outgoingImage={message.isMe && message.type === 'm.image'}
+                        outgoingFile={message.isMe}
                         saveImage={!message.status}
                         mediaInfo={message.mediaInfo}
                         memberMap={memberMap}
                         isStreaming={message.isStreaming && !message.hasAnswerPreview}
                       />
+                  );
+                  return (
+                    <div key={idx === answerIndex ? 'answer' : idx} data-chat-bubble data-chat-text={isTextBubble || undefined}
+                      data-assistant-answer={assistantAnswer || undefined} className={bubbleClasses}>
+                      {((message.isMe && directAssistantId && isTextBubble && !block.text.includes('![')) ||
+                        (((historicalAnswer && assistantAnswer) || (groupChat && answerText && !message.isStreaming &&
+                          message.status !== 'sending' && message.status !== 'error')) &&
+                          !liveTurn && (!message.turnState || completedWithAnswer)))
+                        ? <CollapsibleText answer={groupChat || !message.isMe}>{body}</CollapsibleText> : body}
                     </div>
                   );
                 }
@@ -916,11 +994,9 @@ export function MessageBubble({
                   <ProcessingLabel />
                 </div>
               )}
-              {message.turnState === 'stopped' && <TurnStateNote state="stopped" hasBlocks={parsedBlocks.length > 0} />}
+              {(!awaitingOutput || message.turnState === 'stopped') && <TurnStateNote state={message.turnState} hasBlocks={parsedBlocks.length > 0} />}
             </div>
           )}
-
-          {!awaitingOutput && message.turnState !== 'stopped' && <TurnStateNote state={message.turnState} hasBlocks={parsedBlocks.length > 0} />}
         </div>
 
         <div data-chat-message-footer={!showMessageMeta || undefined} className="mt-1 flex max-w-full flex-wrap items-center gap-2 empty:hidden">
@@ -961,6 +1037,7 @@ export function MessageBubble({
               <span>{message.replyCount}</span>
             </button>
           )}
+          {supplementStatus && <span className="text-xs text-muted-foreground">{supplementStatus}</span>}
           {message.isMe && !!message.rawContent?.[READ_AUDIENCE_KEY] && !message.status && <MessageReadStatus message={message} />}
         </div>
 

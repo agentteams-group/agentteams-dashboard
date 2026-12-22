@@ -19,6 +19,7 @@ beforeEach(() => {
   vi.mocked(agentteamsApi.getHuman).mockResolvedValue({ name: 'alice', matrixUserID: '@alice:test' } as Awaited<ReturnType<typeof agentteamsApi.getHuman>>);
   vi.mocked(agentteamsApi.listHumans).mockResolvedValue([{ name: 'owner', matrixUserID: '@alice:test' } as Awaited<ReturnType<typeof agentteamsApi.getHuman>>]);
   vi.mocked(humanFilesApi.uploadFile).mockResolvedValue({ path: '', size: 3, etag: '', via: 'direct' });
+  vi.stubGlobal('confirm', vi.fn(() => true));
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(['abc']) }));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -31,6 +32,25 @@ function show(filename = 'report.md') {
 }
 
 describe('SaveToHumanFiles', () => {
+  it('keeps video saves private until a team is explicitly chosen and confirmed', async () => {
+    const teams = [{ name: 'alpha', teamName: '甲组' }] as TeamResponse[];
+    render(<QueryClientProvider client={new QueryClient()}><AttachmentTeamsContext.Provider value={{ teams, preferredTeam: 'alpha' }}>
+      <SaveToHumanFiles filename="clip.mp4" mediaUrl="mxc://test/media" homeserver="http://test" stacked />
+    </AttachmentTeamsContext.Provider></QueryClientProvider>);
+    expect(screen.getByRole('button', { name: '个人文件' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '团队文件区' }));
+    fireEvent.click(await screen.findByRole('button', { name: '甲组' }));
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '甲组' }));
+    expect(fetch).not.toHaveBeenCalled();
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, blob: async () => new Blob(['abc']) } as Response)
+      .mockResolvedValueOnce(Response.json({ key: '聊天附件/clip.mp4' }));
+    fireEvent.click(screen.getByRole('button', { name: '保存到 甲组' }));
+    expect(await screen.findByRole('button', { name: '已保存到 甲组' })).toBeDisabled();
+    expect(humanFilesApi.uploadFile).not.toHaveBeenCalled();
+  });
+
   it('asks for a destination when the account has multiple teams and saves only to the chosen team', async () => {
     const teams = [{ name: 'alpha', teamName: '甲组' }, { name: 'beta', teamName: '乙组' }] as TeamResponse[];
     vi.mocked(fetch).mockResolvedValueOnce({ ok: true, blob: async () => new Blob(['abc'], { type: 'text/markdown' }) } as Response)
@@ -40,6 +60,11 @@ describe('SaveToHumanFiles', () => {
     </AttachmentTeamsContext.Provider></QueryClientProvider>);
     fireEvent.click(screen.getByRole('button', { name: '保存到团队文件区' }));
     expect(fetch).not.toHaveBeenCalled();
+    vi.mocked(window.confirm).mockReturnValueOnce(false);
+    fireEvent.click(screen.getByRole('button', { name: '乙组' }));
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/report.md.*乙组.*团队成员可查看/));
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '保存到团队文件区' }));
     fireEvent.click(screen.getByRole('button', { name: '乙组' }));
     expect(await screen.findByRole('button', { name: '已保存到 乙组' })).toBeDisabled();
     const [uploadUrl, uploadOptions] = vi.mocked(fetch).mock.calls[1];
@@ -125,6 +150,7 @@ it('saves a selected task file to personal or team storage outside its task dire
   await screen.findByRole('button', { name: '已保存到我的文件' });
   expect(humanFilesApi.uploadFile).toHaveBeenCalledWith('alice', expect.stringMatching(/^任务文件\/\d+-report\.md$/), expect.any(Blob), { fileName: 'report.md' });
   fireEvent.click(await screen.findByRole('button', { name: '保存到团队文件区' }));
+  expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('甲组'));
   await screen.findByRole('button', { name: '已保存到 甲组' });
   expect(fetch).toHaveBeenNthCalledWith(1, url, { headers: {} });
   expect(fetch).toHaveBeenNthCalledWith(2, url, { headers: {} });

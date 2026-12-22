@@ -51,16 +51,31 @@ async function resolveRoot(request: NextRequest): Promise<string | NextResponse>
   const room = request.nextUrl.searchParams.get('room') || '';
   const id = request.nextUrl.searchParams.get('taskId') || '';
   if (!/^![^:\s]+:[^\s/]+$/.test(room)) return error('任务房间无效', 400);
-  const data = await controllerGet<{ tasks: IndexedTask[] }>(request, '/api/v1/tasks');
-  if (data instanceof NextResponse) return data;
   const matchesRoom = (value?: string) => value?.replace(/^room:/, '') === room;
-  const main = data.tasks.find(task => task.task_id === task.main_task_id && matchesRoom(task.room_id));
-  if (main) return taskRoot(main.team_id, 'tasks', main.task_id) ?? error('任务目录无效', 400);
+  const candidates = new Map<string, IndexedTask>();
+  let from = 0;
+  while (true) {
+    const data = await controllerGet<{ tasks: IndexedTask[]; has_more?: boolean; next_from?: number | null }>(
+      request, `/api/v1/tasks?scope=all&from=${from}&limit=200`,
+    );
+    if (data instanceof NextResponse) return data;
+    for (const task of data.tasks) {
+      if (task.task_id === task.main_task_id && matchesRoom(task.room_id)) {
+        return taskRoot(task.team_id, 'tasks', task.task_id) ?? error('任务目录无效', 400);
+      }
+      if (task.project_id && (task.task_id === id || task.project_id === id)) {
+        candidates.set(JSON.stringify([task.team_id, task.project_id]), task);
+      }
+    }
+    if (!data.has_more) break;
+    if (typeof data.next_from !== 'number' || !Number.isSafeInteger(data.next_from) || data.next_from <= from) {
+      return error('任务分页信息无效', 502);
+    }
+    from = data.next_from;
+  }
 
   // Older project tasks only expose their room on workflow task details.
   if (safeSegment(id)) {
-    const candidates = new Map(data.tasks.filter(task => task.project_id && (task.task_id === id || task.project_id === id))
-      .map(task => [JSON.stringify([task.team_id, task.project_id]), task]));
     for (const task of candidates.values()) {
       const query = new URLSearchParams({ includeTasks: 'true' });
       if (task.team_id) query.set('teamId', task.team_id);

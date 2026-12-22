@@ -25,14 +25,17 @@ const store = {
 };
 
 vi.mock('@/lib/agentteams-store', () => ({
-  useAgentTeamsStore: (selector?: (_state: typeof store) => unknown) =>
-    selector ? selector(store) : store,
+  useAgentTeamsStore: Object.assign((selector?: (_state: typeof store) => unknown) =>
+    selector ? selector(store) : store, { setState: vi.fn() }),
 }));
 
 vi.mock('@/hooks/use-agentteams-infrastructure', () => ({
   useInfrastructure: () => ({ data: null }),
 }));
 
+vi.mock('./connection-status', () => ({ ConnectionStatus: () => <span>已连接</span> }));
+vi.mock('@/hooks/use-deployment-mode', () => ({ useDeploymentMode: () => ({ mode: 'embedded' }) }));
+vi.mock('@/hooks/use-agentteams-version', () => ({ useVersion: () => ({}) }));
 vi.mock('./settings/theme-tab', () => ({ ThemeTab: () => <div>theme-tab</div> }));
 vi.mock('./settings/plugins-tab', () => ({ PluginsTab: () => <div>plugins-tab</div> }));
 vi.mock('./settings/backend-tab', () => ({ BackendTab: () => <div>backend-tab</div> }));
@@ -45,7 +48,7 @@ vi.mock('./sections/plugins/plugin-gallery', () => ({
   PluginGallery: () => <div>plugin-gallery</div>,
 }));
 
-import { SettingsDialog } from './settings-dialog';
+import { SettingsPage } from './settings-page';
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -62,9 +65,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('SettingsDialog · 模块更新已迁出', () => {
+describe('SettingsPage · 模块更新已迁出', () => {
   it('设置里不再有「模块」tab / 模块更新入口', () => {
-    render(<SettingsDialog />);
+    render(<SettingsPage />);
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('设置')).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: '模块' })).toBeNull();
     expect(screen.queryByText('模块更新')).toBeNull();
@@ -72,7 +76,7 @@ describe('SettingsDialog · 模块更新已迁出', () => {
   });
 
   it('保留既有 tab 集合', () => {
-    render(<SettingsDialog />);
+    render(<SettingsPage />);
     expect(screen.queryByRole('tab', { name: 'Beta功能' })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: '管理' })).not.toBeInTheDocument();
     for (const name of ['连接', '聊天', '后端', '外观', '插件', '更新', '实验性']) {
@@ -81,7 +85,7 @@ describe('SettingsDialog · 模块更新已迁出', () => {
   });
 
   it('keeps reply preferences and speech configuration together in chat settings', () => {
-    render(<SettingsDialog />);
+    render(<SettingsPage />);
     fireEvent.mouseDown(screen.getByRole('tab', { name: '聊天' }), { button: 0, ctrlKey: false });
     expect(screen.getByRole('combobox', { name: '回复中按 Enter' })).toHaveTextContent('立即发送');
     expect(screen.getByRole('region', { name: '语音输入偏好' })).toBeInTheDocument();
@@ -91,7 +95,7 @@ describe('SettingsDialog · 模块更新已迁出', () => {
   });
 
   it('opens automation from the experimental tab', () => {
-    render(<SettingsDialog />);
+    render(<SettingsPage />);
     expect(screen.queryByRole('button', { name: '自动化' })).not.toBeInTheDocument();
     fireEvent.mouseDown(screen.getByRole('tab', { name: '实验性' }), { button: 0, ctrlKey: false });
     expect(screen.getByRole('button', { name: '自动化' })).toBeInTheDocument();
@@ -99,7 +103,7 @@ describe('SettingsDialog · 模块更新已迁出', () => {
   });
 
   it('shows network and Controller settings without chat diagnostics', async () => {
-    render(<SettingsDialog />);
+    render(<SettingsPage />);
     fireEvent.mouseDown(screen.getByRole('tab', { name: '连接' }), { button: 0, ctrlKey: false });
     expect(screen.queryByText('聊天连接')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /服务端能力/ })).not.toBeInTheDocument();

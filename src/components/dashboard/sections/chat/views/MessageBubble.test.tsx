@@ -3,12 +3,41 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { SecureInputSender } from '../secure-input-card';
-import { ImplicitRecipientContext, MessageBubble } from './MessageBubble';
+import { DirectAssistantContext, ImplicitRecipientContext, MessageBubble } from './MessageBubble';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { RuntimeMapProvider } from '../runtime-map-context';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { GroupReadReceiptsContext } from '../message-read-status';
 import { READ_AUDIENCE_KEY, SESSION_RECEIPT_TYPE } from '@/lib/message-read-status';
+
+it.each([
+  ['pending', '等待回复…'],
+  ['interrupted', '本轮未生成最终答复'],
+] as const)('keeps a restored %s turn in the same column as the assistant response', (turnState, label) => {
+  const message = { id: '$waiting', sender: '@manager:test', senderShort: 'manager', content: '',
+    timestamp: Date.now(), type: 'm.text' as const, isMe: false, turnState,
+    precomputedBlocks: [], turnTiming: { startedAt: Date.now() - 26000 } };
+  renderWithProvider(<DirectAssistantContext.Provider value={message.sender}>
+    <MessageBubble message={message} showSender isContinuation={false} />
+  </DirectAssistantContext.Provider>);
+  const note = screen.getByText(label);
+  expect(note.parentElement).toHaveClass('flex-col', 'items-start');
+  expect(note).toHaveClass('whitespace-nowrap');
+  expect(screen.getByText(turnState === "pending" ? /已用时/ : /^\d{2}:\d{2}$/)).toBeVisible();
+});
+
+it('collapses old indented mobile deployment instructions in the manager DM', () => {
+  const content = '            请部署小队 debate-cup，持久记录请求 00000000-0000-4000-8000-000000000001。按官网清单 https://agentteams.cloud/skills/debate-squad/manifest.json 版本 1.0.1 的以下快照执行。\n\n            - debate-cup-leader';
+  const message = { id: '$deploy', sender: '@me:test', senderShort: 'me', content, timestamp: 0, type: 'm.text' as const, isMe: true };
+  renderWithProvider(<SecureInputSender.Provider value="@manager:test">
+    <MessageBubble message={message} showSender isContinuation={false} />
+  </SecureInputSender.Provider>);
+  const summary = screen.getByText('部署小队 · debate-cup');
+  expect(summary.closest('details')).not.toHaveAttribute('open');
+  fireEvent.click(summary);
+  expect(summary.closest('details')).toHaveAttribute('open');
+  expect(summary.closest('details')).toHaveTextContent('debate-cup-leader');
+});
 
 it('shows a decision activity instead of exposing its transport command', () => {
   renderWithProvider(<MessageBubble message={{ id: '$decision', sender: '@me:test', senderShort: 'me', content: '/approve 0 thread:turn', timestamp: 0, type: 'm.text', isMe: true, rawContent: { 'com.agentteams.answer': { confirmation_id: '0', answer: 'approved' } } }} showSender isContinuation={false} />);
@@ -745,6 +774,26 @@ Type /approve to approve, or send any message to deny.`,
     expect(row?.className).toContain('w-full');
   });
 
+  it('renders an attached MP4 as a player below the caption', () => {
+    renderWithProvider(
+      <MessageBubble message={{
+        id: 'report', sender: '@agent:example.com', senderShort: 'agent',
+        content: '纸船漂过雨后的水洼。', timestamp: 0, type: 'm.text', isMe: false,
+        precomputedBlocks: [
+          { type: 'text', text: '纸船漂过雨后的水洼。' },
+          { type: 'attachment', payload: { url: 'mxc://example.com/clip', filename: 'paper-boat.mp4', mimetype: 'video/mp4' } },
+        ],
+      }} showSender={false} isContinuation={false} />
+    );
+
+    const caption = screen.getByText('纸船漂过雨后的水洼。');
+    const video = screen.getByText('paper-boat.mp4');
+    expect(markdownMock).toHaveBeenCalledWith(expect.objectContaining({
+      content: 'paper-boat.mp4', mediaUrl: 'mxc://example.com/clip', msgType: 'm.video',
+    }));
+    expect(caption.compareDocumentPosition(video)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('uses the full message column for inline HTML file attachments', () => {
     renderWithProvider(
       <MessageBubble
@@ -825,6 +874,42 @@ Type /approve to approve, or send any message to deny.`,
     expect(screen.getByText('最终答案')).toBeInTheDocument();
   });
 
+  it.each(['self', 'human', 'agent'])('folds completed group text including the latest for %s', sender => {
+    const message = { id: '$group', sender: '@alice:test', senderShort: 'alice',
+      type: 'm.text' as const, isMe: sender === 'self', timestamp: 0, content: '讨论结果',
+      workerName: sender === 'agent' ? 'writer' : undefined };
+    const row = (history: boolean) => <MessageBubble message={message} groupChat showSender
+      isContinuation={false} historicalAnswer={history} />;
+    const { unmount } = renderWithProvider(row(true));
+    const text = screen.getByText('讨论结果');
+    expect(text.closest('[data-group-sender]')).toHaveAttribute('data-group-sender', sender);
+    expect(text.closest('[data-history-answer]')).not.toBeNull();
+    unmount();
+    renderWithProvider(row(false));
+    expect(screen.getByText('讨论结果').closest('[data-history-answer]')).not.toBeNull();
+  });
+
+  it.each([true, false])('keeps thinking and tools outside the history limit (historical=%s)', historicalAnswer => {
+    const message = { id: '$history', sender: '@manager:test', senderShort: 'manager',
+      type: 'm.text' as const, isMe: false, timestamp: 0, turnState: 'finalized' as const, hasAnswerPreview: true, content: '最终答案',
+      rawContent: { 'org.agentteams.run': { blocks: [
+        { type: 'thinking', content: '正在分析请求', isStreaming: false },
+        { type: 'tool_call', payload: { tool_name: 'read_file', status: 'success' } },
+        { type: 'text', text: '最终答案' },
+      ] } } };
+    renderWithProvider(<DirectAssistantContext.Provider value={message.sender}>
+      <MessageBubble message={message} showSender isContinuation={false} historicalAnswer={historicalAnswer} />
+    </DirectAssistantContext.Provider>);
+    expect(Boolean(screen.getByText('最终答案').closest('[data-history-answer]'))).toBe(historicalAnswer);
+    expect(screen.getByTestId('run-process').closest('[data-history-answer]')).toBeNull();
+    expect(screen.getByText('最终答案').closest('[data-assistant-answer]')).not.toBeNull();
+    expect(screen.getByTestId('run-process').closest('[data-assistant-answer]')).toBeNull();
+    expandProcess();
+    fireEvent.click(screen.getByRole('button', { name: '思考过程' }));
+    expect(screen.getByText('正在分析请求')).toBeVisible();
+    expect(screen.getByRole('button', { name: /读取文件/ })).toBeVisible();
+  });
+
   it('folds a finished run into one collapsed disclosure with a step summary', () => {
     renderWithProvider(
       <MessageBubble
@@ -853,7 +938,7 @@ Type /approve to approve, or send any message to deny.`,
 
     const process = screen.getByTestId('run-process');
     expect(process).toHaveAttribute('data-state', 'closed');
-    expect(process).toHaveTextContent('1 步 · 1 次工具调用');
+    expect(process).toHaveTextContent('1 步 · 1 次工具');
     // Nothing inside the fold leaks out; the result text stays visible.
     expect(screen.queryByText('正在分析请求')).toBeNull();
     expect(screen.queryByRole('button', { name: /读取文件/ })).toBeNull();
@@ -866,7 +951,7 @@ Type /approve to approve, or send any message to deny.`,
     expect(screen.getByRole('button', { name: /读取文件/ })).toBeInTheDocument();
   });
 
-  it('surfaces failed steps in the collapsed process summary', () => {
+  it('shows step failures only while the process is expanded', () => {
     renderWithProvider(
       <MessageBubble
         message={{
@@ -896,8 +981,20 @@ Type /approve to approve, or send any message to deny.`,
 
     const process = screen.getByTestId('run-process');
     expect(process).toHaveAttribute('data-state', 'closed');
-    expect(process).toHaveTextContent('1 次工具调用');
-    expect(process).toHaveTextContent('1 次失败');
+    expect(process).toHaveTextContent('1 次工具');
+    const toggle = screen.getByRole('button', { name: /^执行过程/ });
+    const expectQuiet = () => {
+      expect(process).not.toHaveTextContent('次失败');
+      expect(toggle).not.toHaveAccessibleName(/次失败/);
+      expect(toggle.querySelector('.lucide-triangle-alert')).toBeNull();
+    };
+    expectQuiet();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveTextContent('1 次失败');
+    expect(toggle).toHaveAccessibleName(/1 次失败/);
+    expect(toggle.querySelector('.lucide-triangle-alert')).not.toBeNull();
+    fireEvent.click(toggle);
+    expectQuiet();
     expect(screen.getByText('执行失败，换个方式')).toBeInTheDocument();
   });
 
@@ -1321,13 +1418,41 @@ it('only turns a standalone private Manager request into a credential card', () 
   expect(screen.getByText('请先登录会话。')).toBeInTheDocument();
 });
 
-it('preserves the welcome text Hermes appends after a private card on its own line', () => {
+it.each([
+  ['[secure_input:' + 'a'.repeat(32) + ']\n\n欢迎使用助手', '欢迎使用助手'],
+  ['小队就绪。\n\n[secure_input:' + 'b'.repeat(32) + ']', '小队就绪。'],
+  ['小队就绪。\r\n\r\n[secure_input:' + 'b'.repeat(32) + ']\r\n\r\n请确认。', '请确认。'],
+])('preserves Manager text alongside a private card: %s', (content, copy) => {
   const message = { id: '$hermes', sender: '@manager:test', senderShort: 'manager', isMe: false,
-    type: 'm.text' as const, content: '[secure_input:' + 'a'.repeat(32) + ']\n\n欢迎使用助手', timestamp: 101 };
+    type: 'm.text' as const, content, timestamp: 101 };
   renderWithProvider(<SecureInputSender.Provider value={message.sender}>
     <MessageBubble message={message} showSender isContinuation={false} onSendConfirmation={vi.fn()} />
   </SecureInputSender.Provider>);
   expect(screen.getByText('请先登录会话。')).toBeInTheDocument();
-  expect(screen.getByText('欢迎使用助手')).toBeInTheDocument();
+  expect(screen.getByText(copy)).toBeInTheDocument();
   expect(screen.queryByText(/secure_input/)).toBeNull();
+});
+
+it('checks the final Matrix answer rather than the leading progress event', () => {
+  const content = '部署完成。\n\n[secure_input:' + 'c'.repeat(32) + ']';
+  const message = { id: '$run', sender: '@manager:test', senderShort: 'manager', isMe: false,
+    type: 'm.text', content, timestamp: 103, turnState: 'finalized' as const, hasAnswerPreview: true,
+    rawContent: { 'org.agentteams.progress_only': true }, answerRawContent: { msgtype: 'm.text', body: content },
+    precomputedBlocks: [{ type: 'text' as const, text: content }] };
+  renderWithProvider(<SecureInputSender.Provider value={message.sender}>
+    <MessageBubble message={message} showSender isContinuation={false} onSendConfirmation={vi.fn()} />
+  </SecureInputSender.Provider>);
+  expect(screen.getByText('请先登录会话。')).toBeInTheDocument();
+  expect(screen.queryByText(/secure_input/)).toBeNull();
+});
+
+it('keeps an inline secure input example as text', () => {
+  const content = 'Example: [secure_input:' + 'b'.repeat(32) + ']';
+  const message = { id: '$example', sender: '@manager:test', senderShort: 'manager', isMe: false,
+    type: 'm.text' as const, content, timestamp: 102 };
+  renderWithProvider(<SecureInputSender.Provider value={message.sender}>
+    <MessageBubble message={message} showSender isContinuation={false} onSendConfirmation={vi.fn()} />
+  </SecureInputSender.Provider>);
+  expect(screen.getByText(content)).toBeInTheDocument();
+  expect(screen.queryByText('请先登录会话。')).toBeNull();
 });

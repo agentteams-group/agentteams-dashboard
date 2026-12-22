@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { ExternalLink, Loader2, Rocket, ChevronDown } from 'lucide-react';
+import { ExternalLink, Loader2, Rocket } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -29,11 +29,9 @@ export function SquadLauncher({ disabled, onRequested }: Pick<DialogProps, 'onRe
   });
   const multiple = data.length > 1;
   const title = multiple ? '部署小队' : data[0]?.form.title;
-  const button = title && <Button size="sm" variant="ghost" className="h-8 gap-1.5 px-2" disabled={disabled}
+  const button = title && <Button size="sm" variant="ghost" className="size-8 rounded-full" disabled={disabled}
     aria-label={title} title={title} onClick={multiple ? undefined : () => select(data[0])}>
     <Rocket className="size-4" aria-hidden="true" />
-    <span className="hidden max-w-40 truncate sm:inline">{title}</span>
-    {multiple && <ChevronDown className="size-3" aria-hidden="true" />}
   </Button>;
   return <>
     {multiple ? <DropdownMenu>
@@ -115,7 +113,7 @@ export function DevelopmentSquadDialog({ manifest, open, onOpenChange, onRequest
               </div>;
             })}
           </div>
-          {manifest.provider && <p className="text-xs text-muted-foreground">四个角色统一使用 Codex，工具审批默认自动通过。</p>}
+          {manifest.provider && <p className="text-xs text-muted-foreground">先发布或复用四份角色技能，再创建成员。四个角色统一使用 Codex，工具审批默认自动通过。</p>}
           <ul className="grid gap-2 sm:grid-cols-2">
             {manifest.agents.map(role => (
               <li key={role.id} className="rounded-lg border px-3 py-2">

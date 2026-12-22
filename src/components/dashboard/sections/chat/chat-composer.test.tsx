@@ -140,3 +140,56 @@ it('opens personal files without a Worker workspace and forwards the attachment'
   fireEvent.click(screen.getByRole('button', { name: '发送我的文件' }));
   expect(upload).toHaveBeenCalledWith([expect.objectContaining({ name: 'mine.txt', size: 5 })]);
 });
+
+describe('room member autocomplete', () => {
+  const members = Array.from({ length: 12 }, (_, i) => ({
+    displayName: `Worker ${i + 1}`, userId: `@agent${i + 1}:test`,
+  }));
+
+  function RoomInput({ count = members.length, onMentionsChange = vi.fn() }) {
+    const [value, setValue] = React.useState('');
+    return <ChatComposer value={value} onChange={setValue} onSend={vi.fn()}
+      isSending={false} sendError={null} placeholder="消息" disabled={false}
+      members={members.slice(0, count)} onMentionsChange={onMentionsChange} />;
+  }
+
+  it('offers every member on bare @ and inserts a late match with its Matrix ID', () => {
+    const onMentionsChange = vi.fn();
+    render(<RoomInput onMentionsChange={onMentionsChange} />);
+    const input = screen.getByRole('textbox') as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: 'hello @' } });
+    expect(screen.getAllByText(/^Worker /)).toHaveLength(12);
+    fireEvent.change(input, { target: { value: 'hello @agent12' } });
+    expect(screen.getAllByText(/^Worker /)).toHaveLength(1);
+    fireEvent.mouseDown(screen.getByText('Worker 12'));
+    expect(input.value).toBe('hello @Worker 12 ');
+    expect(onMentionsChange).toHaveBeenLastCalledWith([expect.objectContaining({ userId: '@agent12:test' })]);
+  });
+
+  it('scrolls just the menu when the keyboard selection wraps and accepts the last member', () => {
+    render(<RoomInput />);
+    const input = screen.getByRole('textbox') as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: '@' } });
+    const last = screen.getByText('Worker 12').closest('button')!;
+    const menu = last.parentElement!;
+    Object.defineProperty(menu, 'clientHeight', { value: 120 });
+    Object.defineProperties(last, { offsetTop: { value: 440 }, offsetHeight: { value: 40 } });
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    expect(menu.scrollTop).toBe(360);
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(menu.scrollTop).toBe(0);
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(input.value).toBe('@Worker 12 ');
+  });
+
+  it('keeps a valid selection when the live roster shrinks', () => {
+    const { rerender } = render(<RoomInput />);
+    const input = screen.getByRole('textbox') as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: '@' } });
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    rerender(<RoomInput count={2} />);
+    fireEvent.keyDown(input, { key: 'Tab' });
+    expect(input.value).toBe('@Worker 1 ');
+  });
+});

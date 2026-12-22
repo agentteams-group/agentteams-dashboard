@@ -1,5 +1,6 @@
 'use client';
 
+import { downloadOriginal, fetchOriginal } from '@/lib/chat-media-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ChevronUp, ChevronDown, Download, Loader2 } from 'lucide-react';
@@ -41,7 +42,7 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype }: Docume
     const controller = new AbortController();
     void (async () => {
       try {
-        const response = await fetch(url, {
+        const response = await fetchOriginal(url, {
           signal: controller.signal, cache: 'no-store',
           headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
         });
@@ -86,7 +87,7 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype }: Docume
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm">
         <p role="alert" className="text-muted-foreground">预览失败：{error}</p>
         <Button variant="outline" size="sm" asChild>
-          <a href={url} download><Download className="h-3.5 w-3.5" />下载原文件</a>
+          <a href={url} onClick={event => downloadOriginal(event, filename)} download><Download className="h-3.5 w-3.5" />下载原文件</a>
         </Button>
       </div>
     );

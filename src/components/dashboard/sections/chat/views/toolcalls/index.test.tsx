@@ -27,14 +27,32 @@ describe('resolveToolCallRenderer', () => {
 
 it.each([
   ['execute_command', 'square-terminal'],
+  ['terminal', 'square-terminal'],
+  ['exec_command', 'square-terminal'],
   ['execute_shell_command', 'square-terminal'],
   ['Bash', 'square-terminal'],
-  ['release-github.find_case_pr', 'wrench'],
-  ['mcp__release_github__find_case_pr', 'wrench'],
+  ['spawn_agent', 'bot'],
   ['teamharness.task', 'wrench'],
 ])('shows the %s execution icon in the embedded timeline', (tool_name, icon) => {
   render(<ToolCallView embedded payload={{ tool_name, status: 'completed' }} />);
   expect(screen.getByRole('button').querySelector(`svg.lucide-${icon}`)).toBeInTheDocument();
+});
+
+it.each([
+  ['github-dev-team.issue_read', 'github'],
+  ['mcp__github_agentteams_team__search_code', 'github'],
+  ['mcp__github-mcp-server__get_issue', 'github'],
+  ['mcp__notgithub__get', 'mcp'],
+  ['mcp__teamharness__a2a', 'a2a'],
+  ['a2a_invoke', 'a2a'],
+  ['release-github.find_case_pr', 'github'],
+  ['mcp__release_github__find_case_pr', 'github'],
+  ['mcp__github__get_issue', 'github'],
+  ['mcp__docs__search', 'mcp'],
+  ['a2a.invoke', 'a2a'],
+])('identifies %s by product', (tool_name, product) => {
+  render(<ToolCallView embedded payload={{ tool_name, status: 'completed' }} />);
+  expect(screen.getByRole('button').querySelector('img')).toHaveAttribute('data-product', product);
 });
 
 it('shows the shell command with a screen-reader-only label', () => {
@@ -42,9 +60,32 @@ it('shows the shell command with a screen-reader-only label', () => {
   const button = screen.getByRole('button', { name: /执行命令\s*pwd/ });
   expect(button.querySelector('.truncate')).toHaveTextContent(/^pwd$/);
   expect(screen.getByText('执行命令')).toHaveClass('sr-only');
+  expect(button).toHaveClass('min-h-0');
   const terminalIcon = button.querySelector('svg.lucide-square-terminal');
   expect(terminalIcon).toHaveAttribute('fill', 'none');
   expect(terminalIcon).not.toHaveClass('[&>rect]:fill-foreground');
+});
+
+it('keeps the MCP server and operation readable and names the child agent', () => {
+  const { rerender } = render(<ToolCallView embedded payload={{
+    tool_name: 'mcp__docs__search', arguments: { query: 'README' }, status: 'completed',
+  }} />);
+  expect(screen.getByRole('button')).toHaveTextContent(/MCP.*docs \/ search README/);
+  rerender(<ToolCallView embedded payload={{
+    tool_name: 'spawn_agent', arguments: { name: 'reviewer' }, status: 'completed',
+  }} />);
+  expect(screen.getByRole('button')).toHaveTextContent(/创建子智能体.*reviewer/);
+});
+
+it('shows the GitHub issue number or the A2A recipient without opening the row', () => {
+  const { rerender } = render(<ToolCallView embedded payload={{
+    tool_name: 'github-dev-team.issue_read', arguments: { issue_number: 12 }, status: 'completed',
+  }} />);
+  expect(screen.getByRole('button')).toHaveTextContent(/GitHub.*issue_read #12/);
+  rerender(<ToolCallView embedded payload={{
+    tool_name: 'mcp__teamharness__a2a', arguments: { action: 'invoke', target: 'reviewer' }, status: 'completed',
+  }} />);
+  expect(screen.getByRole('button')).toHaveTextContent(/A2A.*调用 Agent reviewer/);
 });
 
 describe('task tool presentation', () => {

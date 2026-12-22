@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarColor } from './format';
 import { CHAT_COLUMN_CLASS } from './layout';
 import { filterEmoji } from './composer-commands';
+import { draftContent } from './components/quick-navigation';
 import { FileRefPickerDialog } from './components/FileRefPickerDialog';
 import type { FileRef } from '@/lib/file-refs';
 import { VoiceInput, type VoiceState } from './voice-input';
@@ -165,10 +166,31 @@ export function ChatComposer({
   // Workspace file references attached to the next message (#87)
   const [fileRefs, setFileRefs] = useState<FileRef[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
+  useEffect(() => {
+    function openPicker(event: Event) {
+      const {room, destination} = (event as CustomEvent).detail;
+      if (!roomId || room !== roomId || disabled || editSession) return;
+      if (destination.scope === 'mention' && destination.target) {
+        const matches = members.filter(m => [m.displayName, m.userId].some(name => name.toLowerCase() === destination.target.toLowerCase()));
+        if (matches.length !== 1) return;
+        const {userId, displayName} = matches[0];
+        const placeholder = '@' + displayName;
+        event.preventDefault();
+        onChange(value + (value && !/\s$/.test(value) ? ' ' : '') + placeholder + ' ');
+        setMentions(prev => [...prev, {userId, displayName, placeholder}]);
+        return;
+      }
+      if (destination.scope !== 'attach') return;
+      event.preventDefault();
+      setPickerOpen(true);
+    }
+    window.addEventListener('agentteams:voice-room', openPicker);
+    return () => window.removeEventListener('agentteams:voice-room', openPicker);
+  }, [roomId, disabled, editSession, members, onChange, value]);
 
   // Menu state
   const [menuDismissed, setMenuDismissed] = useState(false);
-  const [menuSelectedIdx, setMenuSelectedIdx] = useState(0);
+  const [selectedIndex, setMenuSelectedIdx] = useState(0);
   // Cursor position tracked via events (inputRef must not be read during render)
   const [cursorPos, setCursorPos] = useState<number | null>(null);
 
@@ -216,13 +238,10 @@ export function ChatComposer({
   const filteredMembers = useMemo(() => {
     if (!mentionTrigger) return [];
     const q = mentionTrigger.query.toLowerCase();
-    return members
-      .filter(
-        (m) =>
-          m.displayName.toLowerCase().includes(q) ||
-          m.userId.toLowerCase().includes(q)
-      )
-      .slice(0, 8);
+    if (!q) return members;
+    return members.filter(
+      (m) => m.displayName.toLowerCase().includes(q) || m.userId.toLowerCase().includes(q)
+    );
   }, [members, mentionTrigger]);
 
   // Filtered commands for / trigger
@@ -252,6 +271,19 @@ export function ChatComposer({
       ? filteredEmoji.length
       : filteredCommands.length;
 
+  // A roster update can remove the selected member while the menu is open.
+  const menuSelectedIdx = selectedIndex < menuItems ? selectedIndex : 0;
+
+  // Keep keyboard navigation inside the popup without scrolling the room.
+  useEffect(() => {
+    const menu = dropdownRef.current;
+    const row = menu?.children[menuSelectedIdx];
+    if (menuType !== 'mention' || !menu || !(row instanceof HTMLElement)) return;
+    const bottom = row.offsetTop + row.offsetHeight;
+    if (row.offsetTop < menu.scrollTop) menu.scrollTop = row.offsetTop;
+    else if (bottom > menu.scrollTop + menu.clientHeight) menu.scrollTop = bottom - menu.clientHeight;
+  }, [menuType, menuSelectedIdx, mentionTrigger?.query]);
+
   // Close menu on click outside
   useEffect(() => {
     if (!menuType) return;
@@ -275,7 +307,14 @@ export function ChatComposer({
     if (!send) return;
     const sent = transcript === undefined ? send(fileRefs) : onSend(fileRefs, transcript);
     if (sent) void sent.then(accepted => {
-      if (accepted) setFileRefs(prev => prev.filter(ref => !fileRefs.includes(ref)));
+      if (!accepted) return;
+      setFileRefs(prev => prev.filter(ref => !fileRefs.includes(ref)));
+      if (window.matchMedia?.('(pointer: coarse)').matches) {
+        requestAnimationFrame(() => {
+          const input = inputRef.current;
+          if (input && !input.value && document.activeElement === input) input.blur();
+        });
+      }
     });
     else setFileRefs([]);
   };
@@ -291,12 +330,12 @@ export function ChatComposer({
     if (menuType) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setMenuSelectedIdx((prev) => (prev + 1) % menuItems);
+        setMenuSelectedIdx((menuSelectedIdx + 1) % menuItems);
         return;
       }
       if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setMenuSelectedIdx((prev) => (prev - 1 + menuItems) % menuItems);
+        setMenuSelectedIdx((menuSelectedIdx - 1 + menuItems) % menuItems);
         return;
       }
       if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
@@ -431,8 +470,12 @@ export function ChatComposer({
     const target = inputRef.current;
     if (!target) return;
     target.style.height = 'auto';
-    target.style.height = Math.min(target.scrollHeight, 120) + 'px';
-    target.style.overflowY = target.scrollHeight > 120 ? 'auto' : 'hidden';
+    const style = getComputedStyle(target);
+    const lines = window.matchMedia?.('(max-width: 639px)').matches ? 5 : 8;
+    const maxHeight = Math.ceil((parseFloat(style.lineHeight) || 20) * lines
+      + (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0));
+    target.style.height = Math.min(target.scrollHeight, maxHeight) + 'px';
+    target.style.overflowY = target.scrollHeight > maxHeight ? 'auto' : 'hidden';
   }, [value]);
 
   const handleFileClick = () => {
@@ -473,7 +516,7 @@ export function ChatComposer({
       {menuType && (
         <div
           ref={dropdownRef}
-          className="absolute bottom-full left-1/2 z-50 mb-1 w-[min(calc(100%-1.5rem),780px)] -translate-x-1/2 overflow-y-auto rounded-lg border border-border bg-popover shadow-lg max-h-48 custom-scrollbar"
+          className="absolute bottom-full left-1/2 z-50 mb-1 w-[min(calc(100%-1.5rem),780px)] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover shadow-lg max-h-48 custom-scrollbar"
         >
           {menuType === 'mention' &&
             filteredMembers.map((member, idx) => {
@@ -576,7 +619,7 @@ export function ChatComposer({
                 : executionStatus === 'unavailable' ? '目标执行已结束或不可用，可以继续对话。'
                   : '本轮执行已结束，请查看对话中的处理结果。'}</span>
         </p>}
-        {queue && onSendQueued && onRemoveQueued && <MessageQueuePanel messages={queue.messages} sendingId={queue.sendingId}
+        {queue && onSendQueued && onRemoveQueued && <MessageQueuePanel roomId={roomId} messages={queue.messages} sendingId={queue.sendingId}
           disabled={disabled || isSending || !execution} onSend={onSendQueued} onRemove={onRemoveQueued} />}
         </div>
       )}
@@ -618,7 +661,7 @@ export function ChatComposer({
           placeholder={editSession ? '编辑消息... (Enter 保存, Esc 取消)' : placeholder}
           aria-label="消息"
           disabled={disabled || voiceBusy}
-          className="block w-full min-w-0 resize-none bg-transparent px-3.5 pt-2.5 pb-1 text-sm focus:outline-none min-h-[40px] max-h-[160px] placeholder:text-muted-foreground"
+          className="block w-full min-w-0 resize-none bg-transparent px-3.5 pt-2.5 pb-1 text-sm focus:outline-none min-h-[40px] placeholder:text-muted-foreground"
           rows={1}
           style={{ height: 'auto', overflow: 'hidden' }}
         />
@@ -662,9 +705,11 @@ export function ChatComposer({
               disabled={disabled || isSending || Boolean(editSession)}
               onStateChange={setVoice}
               onTranscript={(text, send) => {
-                const draft = `${value}${value && !/\s$/.test(value) ? ' ' : ''}${text}`;
+                const content = draftContent(text);
+                if (content === '') return;
+                const draft = `${value}${value && !/\s$/.test(value) ? ' ' : ''}${content ?? text}`;
                 onChange(draft);
-                if (send) {
+                if (send && content === undefined) {
                   handleSend('send', draft);
                   return;
                 }

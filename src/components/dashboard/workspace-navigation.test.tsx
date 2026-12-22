@@ -12,7 +12,7 @@ import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { useRoomMetaStore } from '@/hooks/use-matrix';
 import type { RoomInfo } from './sections/chat/room-info';
 
-const labels = ['首页', '助手', '我的团队', '工作台', '资产中心', '成员与团队', '观测与治理'];
+const labels = ['首页', '助手', '工作台', '团队', '资产中心', '成员与团队', '观测与治理'];
 const props = { activeSection: 'models', countMap: { 'my-workbench': 3 }, sectionsWithNotifications: new Set<string>(), onNavClick: vi.fn(), mode: 'embedded' as const };
 
 beforeEach(() => {
@@ -97,17 +97,18 @@ describe('compact workspace navigation', () => {
     fireEvent.click(within(nav).getByRole('button', { name: /工作台/ }));
     expect(props.onNavClick).not.toHaveBeenCalled();
     expect(within(nav).queryByRole('button', { name: '待你处理' })).toBeNull();
-    fireEvent.click(within(nav).getByRole('button', { name: '任务看板' }));
+    fireEvent.click(within(nav).getByRole('button', { name: '任务' }));
     expect(props.onNavClick).toHaveBeenCalledWith('tasks');
+    expect(within(nav).getByRole('button', { name:'文件' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: '设置' }));
-    expect(useAgentTeamsStore.getState().settingsOpen).toBe(true);
+    expect(props.onNavClick).toHaveBeenCalledWith('settings');
   });
 
   it('keeps the same destinations in the mobile drawer', () => {
     render(<MobileSidebar {...props} countMap={{ ...props.countMap, humans: 1 }} open onClose={vi.fn()} />);
     const nav = screen.getByRole('navigation', { name: '主要功能' });
     expect(nav.querySelectorAll('[data-nav-group]')).toHaveLength(7);
-    for (const label of labels) expect(within(nav).getByRole('button', { name: new RegExp(label) })).toBeInTheDocument();
+    for (const label of labels) expect(within(nav).getByRole('button', { name:label })).toBeInTheDocument();
     fireEvent.click(within(nav).getByRole('button', { name: '成员与团队' }));
     expect(props.onNavClick).not.toHaveBeenCalled();
     const members = within(screen.getByRole('group', { name: '成员与团队分类' }));
@@ -175,7 +176,7 @@ describe('compact workspace navigation', () => {
   it('hides privileged member pages from Team accounts and selects a deep-linked child', () => {
     useAgentTeamsStore.setState({ userLevel: 2 });
     render(<Sidebar {...props} activeSection="teams" collapsed={false} onToggleCollapse={vi.fn()} />);
-    expect(screen.getByRole('button', { name: '团队' })).toHaveAttribute('aria-current', 'page');
+    expect(within(screen.getByRole('group',{name:'成员与团队分类'})).getByRole('button', { name: '团队' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'Agent' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '用户' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Managers' })).toBeNull();
@@ -210,7 +211,7 @@ describe('compact workspace navigation', () => {
     const sidebarProps = { ...props, conversationListRefs, collapsed: false, onToggleCollapse: vi.fn() };
     const sidebar = render(<Sidebar {...sidebarProps} activeSection="chat" />);
     const assistantList = screen.getByRole('group', { name: '助手列表' });
-    const teams = screen.getByRole('button', { name: '我的团队' });
+    const teams = screen.getByRole('button', { name: '团队' });
 
     fireEvent.click(teams);
     expect(teams).toHaveAttribute('aria-expanded', 'true');

@@ -41,6 +41,7 @@ describe('development squad request dialog', () => {
     for (const name of ['研发 Leader', '开发工程师', 'Issue 分析员', '测试工程师']) expect(screen.getByText(name)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '一键部署' })).toBeDisabled();
     expect(screen.getByText(/四个角色统一使用 Codex/)).toBeInTheDocument();
+    expect(screen.getByText(/先发布或复用四份角色技能，再创建成员/)).toBeInTheDocument();
     expect(screen.getByPlaceholderText('留空使用当前集群默认模型')).toBeInTheDocument();
   });
   it('sends a single request on double click and hands off the real Manager receipt', async () => {

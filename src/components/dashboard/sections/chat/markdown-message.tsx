@@ -1,5 +1,6 @@
 'use client';
 
+import { downloadOriginal, useChatSource } from '@/lib/chat-media-client';
 import { useContext, useMemo, useState, useEffect, useRef, type ReactNode } from 'react';
 import { WebPreviewContext } from './components/WebPreview';
 import ReactMarkdown from 'react-markdown';
@@ -12,11 +13,12 @@ import rehypeSanitize from 'rehype-sanitize';
 import type { Root, RootContent } from 'mdast';
 import { escapeHtml } from '@/lib/utils';
 import { chatMarkdownSchema } from './sanitize-schema';
-import { Copy, Check, Download, Play, Volume2 } from 'lucide-react';
+import { Copy, Check, Download, Play, Volume2, Pause, Maximize, Minimize, VolumeX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MermaidRenderer } from './mermaid-renderer';
 import { MediaViewer } from './media-viewer';
 import { mxcToDownloadUrl } from '@/lib/matrix-media';
+import type { DisplayMessage } from '@/hooks/use-matrix';
 import { useMatrixStore } from '@/lib/matrix-store';
 import {
   renderFormattedContent,
@@ -24,8 +26,9 @@ import {
   resolveMentionsToDisplayNames,
 } from './format';
 import { unwrapFencedTables, convertFencedTablesInHtml } from './fenced-table';
-import { AttachmentCard } from './attachment-card';
+import { AttachmentCard, ChatAttachmentActions } from './attachment-card';
 import { SaveToHumanFiles } from './save-to-human-files';
+import { VideoAttachmentActions } from './video-attachment-actions';
 import { parseObservabilityLink } from '@/lib/observability-links';
 import { markdownUrl } from '@/lib/markdown-url';
 
@@ -46,7 +49,8 @@ interface MarkdownMessageProps {
   mediaFilename?: string;
   saveImage?: boolean;
   outgoingImage?: boolean;
-  mediaInfo?: { mimetype?: string; size?: number; w?: number; h?: number };
+  outgoingFile?: boolean;
+  mediaInfo?: DisplayMessage['mediaInfo'];
   homeserver?: string;
   memberMap?: Record<string, string>;
   mentionedUserIds?: string[];
@@ -155,12 +159,6 @@ function linkifyMxcUris(text: string, homeserver?: string): string {
   });
 }
 
-function formatFileSize(size?: number): string {
-  if (!size) return '';
-  if (size > 1024 * 1024) return `(${(size / (1024 * 1024)).toFixed(1)} MB)`;
-  return `(${(size / 1024).toFixed(1)} KB)`;
-}
-
 /**
  * 引用块（回复时带进来的原消息）在气泡内的唯一一套版式（方案 v3 B-4）。
  *
@@ -206,16 +204,21 @@ function hasEvidenceLink(node: unknown): boolean {
   return Boolean(parseObservabilityLink(element.properties?.href)) || Boolean(element.children?.some(hasEvidenceLink));
 }
 
-export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, mediaFilename, saveImage, outgoingImage, mediaInfo, homeserver, memberMap, mentionedUserIds, isStreaming }: MarkdownMessageProps) {
+export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, mediaFilename, saveImage, outgoingImage, outgoingFile, mediaInfo, homeserver, memberMap, mentionedUserIds, isStreaming }: MarkdownMessageProps) {
   const openWeb = useContext(WebPreviewContext);
   // Prop takes precedence; fall back to the logged-in homeserver from the
   // store so media URLs resolve even when the caller omits the prop.
-  const { homeserver: storeHomeserver } = useMatrixStore();
+  const { homeserver: storeHomeserver, historySession } = useMatrixStore();
   const resolvedHomeserver = homeserver || storeHomeserver;
   // Resolve mxc:// URL to HTTP URL via Matrix media API
-  const resolvedMediaUrl = useMemo(() => {
+  const remote = useMemo(() => {
     return mxcToDownloadUrl(mediaUrl ?? '', resolvedHomeserver);
   }, [mediaUrl, resolvedHomeserver]);
+
+  const isVideo = msgType === 'm.video' || (msgType === 'm.file' && mediaInfo?.mimetype?.startsWith('video/'));
+  const inline = isVideo || msgType === 'm.image' || msgType === 'm.audio';
+  const { src, warm } = useChatSource(inline ? remote : undefined, historySession);
+  const resolvedMediaUrl = inline ? src : remote;
 
   const mentionPrefix = useMemo(() => {
     const tokens = new Set(content.match(/@[\p{L}\p{N}._:/-]+/gu) ?? []);
@@ -257,59 +260,50 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
 
   // Full-screen image preview (element-web lightbox)
   const [viewerOpen, setViewerOpen] = useState(false);
+  const videoElement = useRef<HTMLVideoElement>(null);
+  const [playingSource, setPlayingSource] = useState<string | null>(null);
+  const [videoDuration, setVideoDuration] = useState<{ source: string; seconds: number } | null>(null);
 
   // Render media messages (m.image, m.video, m.audio, m.file)
+  if (inline && remote && !resolvedMediaUrl) return null;
   if (msgType === 'm.image' && resolvedMediaUrl) {
     const filename = mediaFilename || content;
     const caption = Boolean(mediaFilename && content && content !== mediaFilename);
-    const thumbnail = (
-      <button
-        type="button"
-        className="block max-w-full rounded-xl cursor-zoom-in focus-visible:ring-2 focus-visible:ring-ring"
-        onClick={() => setViewerOpen(true)}
-        title={outgoingImage ? `${filename} · 点击查看大图` : '点击查看大图'}
-      >
-        <img
-          src={resolvedMediaUrl}
-          alt={filename}
-          className={outgoingImage ? 'max-w-22 max-h-22 rounded-xl object-contain' : 'max-w-full max-h-64 rounded-lg object-contain'}
-          loading="lazy"
-        />
-      </button>
-    );
-    const actions = (
-      <div className={outgoingImage ? 'flex items-center gap-0.5' : 'mt-1 flex flex-wrap items-center gap-x-3 gap-y-1'}>
-        {!outgoingImage && filename && <p className="text-xs text-muted-foreground truncate">{filename}</p>}
-        <a
-          href={mxcToDownloadUrl(mediaUrl ?? '', resolvedHomeserver, { download: true })}
-          target="_blank"
-          rel="noopener noreferrer"
-          title="下载图片"
-          aria-label={outgoingImage ? '下载图片' : undefined}
-          className={outgoingImage
-            ? 'inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground [@media(hover:hover)]:opacity-0 group-hover/attachment:opacity-100 group-focus-within/attachment:opacity-100'
-            : 'inline-flex items-center gap-1 text-xs text-primary underline underline-offset-2 shrink-0'}
-        >
-          <Download className={outgoingImage ? 'size-4' : 'size-3'} />
-          {!outgoingImage && '下载'}
-        </a>
-        {saveImage && mediaUrl?.startsWith('mxc://') && (
-          <SaveToHumanFiles key={mediaUrl} filename={filename || '图片'} mediaUrl={mediaUrl} homeserver={resolvedHomeserver} iconsOnly={outgoingImage} />
-        )}
-      </div>
-    );
     return (
-      <div className={outgoingImage ? 'matrix-message-content flex min-w-0 flex-col items-end gap-1.5' : 'matrix-message-content'}>
-        {outgoingImage ? (
-          <div className="group/attachment flex max-w-full flex-row-reverse flex-wrap items-center gap-2">
-            {thumbnail}
-            {actions}
-          </div>
-        ) : thumbnail}
-        {caption && <div data-chat-text className={outgoingImage ? 'max-w-full break-words' : 'mt-2 break-words'}>
+      <div className="matrix-message-content min-w-0">
+        {caption && <div data-chat-text className="mb-2 break-words">
           <MarkdownMessage content={content} formattedContent={formattedContent} memberMap={memberMap} mentionedUserIds={mentionedUserIds} />
         </div>}
-        {!outgoingImage && actions}
+        <div className={outgoingImage ? 'relative aspect-video w-80 max-w-full rounded-xl bg-muted' : 'relative aspect-video w-full max-w-80 rounded-xl bg-muted'}>
+          <button
+            type="button"
+            className="absolute inset-0 block h-full w-full max-w-full cursor-zoom-in rounded-xl focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => setViewerOpen(true)}
+            title={outgoingImage ? `${filename} · 点击查看大图` : '点击查看大图'}
+          >
+            <img
+              src={resolvedMediaUrl}
+              alt={filename}
+              className="h-full w-full rounded-xl object-contain"
+              loading="lazy" onLoad={warm}
+            />
+          </button>
+          <ChatAttachmentActions overlay>
+            <p className="truncate text-muted-foreground" title={filename}>{filename}</p>
+            <a
+              onClick={event => downloadOriginal(event, filename || "图片")}
+              href={mxcToDownloadUrl(mediaUrl ?? '', resolvedHomeserver, { download: true })}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-primary"
+            >
+              <Download className="size-3" aria-hidden="true" /> 下载图片
+            </a>
+            {saveImage && mediaUrl?.startsWith('mxc://') && (
+              <SaveToHumanFiles key={mediaUrl} filename={filename || '图片'} mediaUrl={mediaUrl} homeserver={resolvedHomeserver} />
+            )}
+          </ChatAttachmentActions>
+        </div>
         {viewerOpen && (
           <MediaViewer
             src={resolvedMediaUrl}
@@ -321,19 +315,55 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
     );
   }
 
-  if (msgType === 'm.video' && resolvedMediaUrl) {
+
+  if (isVideo && resolvedMediaUrl) {
+    const thumbnail = mediaInfo?.thumbnail_url;
+    const poster = !resolvedMediaUrl.startsWith('blob:') && typeof thumbnail === 'string' && thumbnail.startsWith('mxc://')
+      ? mxcToDownloadUrl(thumbnail, resolvedHomeserver)
+      : undefined;
+    const caption = mediaFilename && content.trim() !== mediaFilename ? content : '';
+    const videoName = mediaFilename || content;
+    const showCover = playingSource !== resolvedMediaUrl;
+    const seconds = videoDuration?.source === resolvedMediaUrl ? Math.round(videoDuration.seconds) : null;
+    const durationLabel = seconds == null ? null : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     return (
       <div className="matrix-message-content">
-        <video
-          src={resolvedMediaUrl}
-          controls
-          preload="metadata"
-          className="max-w-full max-h-72 rounded-lg"
-        />
-        <div className="flex items-center gap-2 mt-1">
-          <Play className="w-3 h-3 text-muted-foreground shrink-0" />
-          {content && <p className="text-xs text-muted-foreground truncate">{content}</p>}
-          <span className="text-xs text-muted-foreground shrink-0">{formatFileSize(mediaInfo?.size)}</span>
+        {caption && <div data-chat-text className="mb-2 break-words">
+          <MarkdownMessage content={caption} formattedContent={formattedContent} memberMap={memberMap} mentionedUserIds={mentionedUserIds} />
+        </div>}
+        <div data-video-stage className="group/video relative aspect-video w-full max-w-80 fullscreen:max-w-none fullscreen:grid fullscreen:place-items-center fullscreen:bg-black">
+          <video
+            ref={videoElement}
+            src={poster || resolvedMediaUrl.includes('#') ? resolvedMediaUrl : `${resolvedMediaUrl}#t=0.001`}
+            poster={poster}
+            onDoubleClick={event => event.currentTarget.closest('[data-video-stage]')?.querySelector<HTMLButtonElement>('[data-video-fullscreen]')?.click()}
+            playsInline
+            preload="metadata"
+            onLoadedMetadata={event => {
+              const value = event.currentTarget.duration;
+              if (Number.isFinite(value) && value > 0) setVideoDuration({ source: resolvedMediaUrl, seconds: value });
+            }}
+            onPlay={() => { setPlayingSource(resolvedMediaUrl); warm(); }}
+            className="block h-full w-full rounded-xl bg-black object-contain group-[:fullscreen]/video:max-h-screen group-[:fullscreen]/video:w-screen group-[:fullscreen]/video:h-screen group-[:fullscreen]/video:object-contain"
+          />
+          {!showCover && <VideoControls key={resolvedMediaUrl} videoRef={videoElement} />}
+          {showCover && (
+            <button type="button" aria-label="播放视频"
+              onClick={() => { void videoElement.current?.play().catch(() => undefined); }}
+              className="absolute inset-0 grid place-items-center rounded-xl focus-visible:ring-2 focus-visible:ring-ring">
+              <span className="grid size-11 place-items-center rounded-full bg-black/65 text-white">
+                <Play className="size-5 fill-current" aria-hidden="true" />
+              </span>
+              {durationLabel && <span className="absolute bottom-1.5 left-1.5 rounded bg-black/65 px-1.5 py-0.5 text-xs tabular-nums text-white">{durationLabel}</span>}
+            </button>
+          )}
+          {videoName && (
+            <div className="pointer-events-none absolute inset-x-2 top-2 mr-10 hidden group-focus-within/video:block group-hover/video:block">
+              <span className="block w-fit max-w-full truncate rounded bg-black/70 px-2 py-1 text-xs text-white">{videoName}</span>
+            </div>
+          )}
+          {mediaUrl && <VideoAttachmentActions key={mediaUrl} filename={videoName || '视频.mp4'} mediaUrl={mediaUrl}
+            homeserver={resolvedHomeserver} mimetype={mediaInfo?.mimetype} />}
         </div>
       </div>
     );
@@ -342,7 +372,7 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
   if (msgType === 'm.audio' && resolvedMediaUrl) {
     return (
       <div className="matrix-message-content">
-        <audio src={resolvedMediaUrl} controls preload="metadata" className="max-w-full h-8" />
+        <audio onPlay={warm} src={resolvedMediaUrl} controls preload="metadata" className="max-w-full h-8" />
         <div className="flex items-center gap-2 mt-1">
           <Volume2 className="w-3 h-3 text-muted-foreground shrink-0" />
           {content && <p className="text-xs text-muted-foreground truncate">{content}</p>}
@@ -352,9 +382,18 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
   }
 
   if (msgType === 'm.file' && mediaUrl && resolvedMediaUrl) {
-    return <AttachmentCard homeserver={resolvedHomeserver} payload={{
-      url: mediaUrl, filename: content, mimetype: mediaInfo?.mimetype ?? '', size: mediaInfo?.size,
-    }} />;
+    const filename = mediaFilename || content;
+    const caption = mediaFilename && content.trim() !== mediaFilename ? content : '';
+    return (
+      <div className="matrix-message-content">
+        {caption && <div data-chat-text className="mb-2 break-words">
+          <MarkdownMessage content={caption} formattedContent={formattedContent} memberMap={memberMap} mentionedUserIds={mentionedUserIds} />
+        </div>}
+        <AttachmentCard chat outgoing={outgoingFile} homeserver={resolvedHomeserver} payload={{
+          url: mediaUrl, filename, mimetype: mediaInfo?.mimetype ?? '', size: mediaInfo?.size,
+        }} />
+      </div>
+    );
   }
 
   // For HTML formatted_body, render directly (card/thinking already split off
@@ -569,4 +608,86 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
       </ReactMarkdown>
     </div>
   );
+}
+
+function videoClock(seconds: number) {
+  return Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+}
+
+function VideoControls({ videoRef }: { videoRef: React.RefObject<HTMLVideoElement | null> }) {
+  const [playing, setPlaying] = useState(true);
+  const [muted, setMuted] = useState(false);
+  const [full, setFull] = useState(false);
+  const [position, setPosition] = useState(0);
+  const [duration, setDuration] = useState(0);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const stage = video.parentElement;
+    if (!stage) return;
+    const update = () => {
+      setPlaying(!video.paused);
+      setMuted(video.muted);
+      setDuration(Number.isFinite(video.duration) ? video.duration : 0);
+      setPosition(video.currentTime);
+      setFull(document.fullscreenElement === stage || stage.hasAttribute('popover'));
+    };
+    const events = ['play', 'pause', 'volumechange', 'durationchange', 'timeupdate', 'ended'];
+    events.forEach(event => video.addEventListener(event, update));
+    const onToggle = (event: Event) => {
+      if ((event as ToggleEvent).newState === 'closed') stage.removeAttribute('popover');
+      update();
+    };
+    stage.addEventListener('toggle', onToggle);
+    document.addEventListener('fullscreenchange', update);
+    update();
+    return () => {
+      events.forEach(event => video.removeEventListener(event, update));
+      stage.removeEventListener('toggle', onToggle);
+      stage.removeAttribute('popover');
+      document.removeEventListener('fullscreenchange', update);
+    };
+  }, [videoRef]);
+
+  async function toggleFullscreen() {
+    const video = videoRef.current;
+    if (!video?.parentElement) return;
+    const stage = video.parentElement;
+    if (stage.hasAttribute('popover')) return stage.hidePopover();
+    if (document.fullscreenElement === stage) return document.exitFullscreen();
+    try {
+      await stage.requestFullscreen();
+    } catch {
+      const native = video as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+      if (native.webkitEnterFullscreen) native.webkitEnterFullscreen();
+      else if (stage.isConnected && stage.showPopover) {
+        stage.setAttribute('popover', 'auto');
+        stage.showPopover();
+      }
+    }
+  }
+
+  return <div className="absolute inset-x-0 bottom-0 flex items-center gap-1 rounded-b-lg bg-gradient-to-t from-black/80 to-transparent px-2 pt-3 text-white [&_button]:grid [&_button]:size-9 [&_button]:shrink-0 [&_button]:place-items-center [&_svg]:size-4">
+    <button type="button" aria-label={playing ? '暂停' : '继续播放'} onClick={() => {
+      const video = videoRef.current;
+      if (video?.paused) void video.play().catch(() => setPlaying(false));
+      else video?.pause();
+    }}>{playing ? <Pause /> : <Play />}</button>
+    <span className="text-xs tabular-nums">{videoClock(position)} / {videoClock(duration)}</span>
+    <input aria-label="播放进度" type="range" min={0} max={duration} step={0.01} value={position}
+      className="chat-video-seek mx-1 h-11 min-w-0 flex-1 cursor-pointer appearance-none"
+      style={{ background: `linear-gradient(to right,white ${duration ? position / duration * 100 : 0}%, #ffffff59 0) center / 100% 2px no-repeat` }}
+      onChange={event => {
+        const time = event.currentTarget.valueAsNumber;
+        if (videoRef.current) videoRef.current.currentTime = time;
+        setPosition(time);
+      }} />
+    <button type="button" aria-label={muted ? '取消静音' : '静音'} onClick={() => {
+      if (videoRef.current) videoRef.current.muted = !muted;
+    }}>{muted ? <VolumeX /> : <Volume2 />}</button>
+    <button type="button" data-video-fullscreen aria-label={full ? '退出全屏' : '全屏播放'} onClick={toggleFullscreen}>
+      {full ? <Minimize /> : <Maximize />}
+    </button>
+  </div>;
 }

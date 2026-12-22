@@ -1,12 +1,13 @@
 'use client';
 
-import { createContext, useId, useState } from 'react';
+import { createContext, useContext, useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LockKeyhole } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { apiUrl } from '@/lib/api-base';
 import { useMatrixStore } from '@/lib/matrix-store';
+import type { MatrixEvent } from '@/lib/matrix-api';
 import type { AnswerSendResult } from './confirmation-reply';
 
 export const SecureInputSender = createContext<string | undefined>(undefined);
@@ -14,14 +15,80 @@ export function secureInputId(text: string) {
   return /^\[secure_input:([a-f0-9]{32})\]$/.exec(text.trim())?.[1];
 }
 
+// Runtimes can include progress before the reference and welcome copy after it.
+export function secureInputMessage(text: string) {
+  const lines = text.trim().split(/\r?\n/);
+  const indices = lines.flatMap((line, index) => line === line.trim() && secureInputId(line) ? [index] : []);
+  if (indices.length !== 1) return;
+  const index = indices[0];
+  const before = lines.slice(0, index).join('\n').trim();
+  if (index > 0 && (lines[index - 1].trim() || lines[index + 1]?.trim() ||
+      before.startsWith('>') || /^\s*(?:```|~~~)/m.test(before))) return;
+  return { id: secureInputId(lines[index])!, before, after: lines.slice(index + 1).join('\n').trim() };
+}
+
+type Receipt = { target: string; label: string; time: number };
+export const SecureReceipts = createContext<ReadonlyMap<string,Receipt>>(new Map());
+
+export function secureReceipts(events: MatrixEvent[], manager?: string, user?: string | null) {
+  const receipts = new Map<string,Receipt>();
+  const hidden = new Set<string>();
+  if (!manager || !user || user === manager) return { receipts, hidden };
+  const cards = new Map<string,string>();
+  for (const event of events) {
+    const c = event.content;
+    if (event.sender !== manager || event.type !== 'm.room.message' || c.msgtype !== 'm.text' ||
+        typeof c.body !== 'string' || c['org.agentteams.answer_preview'] || c['org.agentteams.progress_only'] ||
+        c['org.agentteams.approval'] || c.formatted_body?.trimStart().startsWith('<mx-reply>') ||
+        (c['m.relates_to'] as {rel_type?: string})?.rel_type === 'm.thread') continue;
+    const card = secureInputMessage(c.body);
+    if (card) cards.set(event.event_id,card.id);
+  }
+  if (!cards.size) return { receipts, hidden };
+  const ids = new Set(cards.values());
+  for (const event of events) {
+    const c = event.content;
+    if (event.sender !== user || event.type !== 'm.room.message' || c.msgtype !== 'm.text' || typeof c.body !== 'string') continue;
+    const mentions = (c['m.mentions'] as { user_ids?: string[] })?.user_ids;
+    if (mentions?.length !== 1 || mentions[0] !== manager) continue;
+    const ref = c['m.relates_to'] as { rel_type?: string; event_id: string } | undefined;
+    const id = ref ? ref.rel_type === 'm.reference' && cards.get(ref.event_id) :
+      c['org.agentteams.secure_input_receipt'] ?? /^secure-input-([a-f0-9]{32})-receipt$/.exec(String(event.unsigned?.transaction_id))?.[1];
+    if (typeof id !== 'string' || !ids.has(id)) continue;
+    const body = c.body.replace(/^@[^\s]+\s+/, '');
+    const match = /^安全输入 · ([A-Za-z0-9_.-]{1,128}(?: · [A-Za-z0-9_.-]{1,128})?) · (已保存，请验证连接。|已取消。|(?:目标已变化，请重新发起。|连接已变化，请重新发起。|同名连接已存在。)凭证未保存。)$/.exec(body);
+    if (!match) continue;
+    const label = match[2].startsWith('已保存') ? '你已提交' : match[2] === '已取消。' ? '你已取消' : '未保存';
+    receipts.set(id,{ target:match[1], label, time:event.origin_server_ts });
+    hidden.add(event.event_id);
+  }
+  return { receipts, hidden };
+}
+
 type Card = {
   id: string; recipient: string; name: string; target?: string; endpoint: string; publicKey?: string; provider?: string;
-  credentialType?: 'bearer' | 'api-key' | 'basic';
+  field?: string; credentialType?: 'bearer' | 'api-key' | 'basic';
   display?: {
     title?: string; description?: string; label?: string; placeholder?: string; submitLabel?: string;
   };
   status: 'pending' | 'processing' | 'saved' | 'failed' | 'conflict' | 'cancelled';
 };
+
+function validBinding(card: Card) {
+  const { provider, field, name, endpoint, target } = card;
+  if (!['agent-env', 'mcp-header', 'model-key'].includes(provider ?? '')) return true;
+  if (!field || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(name) || target !== name + ' · ' + field) return false;
+  if (provider === 'agent-env') return /^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(field) && endpoint === 'agent-env://' + name + '/' + field;
+  if (provider === 'model-key') {
+    if (field !== 'apiKey') return false;
+    const prefix = 'model://' + name + '/';
+    if (endpoint.startsWith(prefix)) return /^[A-Za-z0-9_.-]{1,128}$/.test(endpoint.slice(prefix.length));
+  } else if (!/^[A-Za-z0-9_.-]{1,128}$/.test(field)) return false;
+  try {
+    const url = new URL(endpoint);
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash;
+  } catch { return false; }
+}
 
 const results = {
   saved: '已保存，待验证', cancelled: '已取消', processing: '正在保存…',
@@ -55,6 +122,10 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
   const token = useMatrixStore(state => state.accessToken);
   const user = useMatrixStore(state => state.userId);
   const client = useQueryClient();
+  const receipt = useContext(SecureReceipts).get(id);
+  const summary = receipt && <div className="text-xs text-muted-foreground">
+    <bdi>{receipt.target}</bdi> · {receipt.label} {new Date(receipt.time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}
+  </div>;
   const privacyNoteId = useId();
   const queryKey = ['secure-input', user, id];
   const [busy, setBusy] = useState(false);
@@ -68,7 +139,7 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
     if (res.status === 403) throw new Error('当前账号无权填写。');
     if (!res.ok) throw new Error('暂时无法读取安全申请，请检查登录和服务版本。');
     const data: Card = await res.json();
-    if (data.id !== id || data.recipient !== user || !data.endpoint || !data.name) {
+    if (data.id !== id || data.recipient !== user || !data.endpoint || !data.name || !validBinding(data)) {
       throw new Error('当前账号无权填写。');
     }
     return data;
@@ -90,8 +161,8 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
       }
       const result = await request('/' + action, body);
       client.setQueryData(queryKey, result);
-      const conflict = result.provider === 'mcp' ? '连接已变化，请重新发起。' : '同名连接已存在。';
-      const receipt = '安全输入 · ' + result.name + ' · ' +
+      const conflict = result.field ? '目标已变化，请重新发起。' : result.provider === 'mcp' ? '连接已变化，请重新发起。' : '同名连接已存在。';
+      const receipt = '安全输入 · ' + (result.field ? result.target : result.name) + ' · ' +
         (result.status === 'saved' ? '已保存，请验证连接。' : result.status === 'cancelled' ? '已取消。' :
           result.status === 'conflict' ? conflict + '凭证未保存。' : '未完成，请检查配置。');
       if (await Promise.resolve(onReply(receipt)).catch(() => false) !== true) {
@@ -106,13 +177,14 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
   }
 
   if (!token || !user) return <span>请先登录会话。</span>;
+  if (error && receipt && error.message.startsWith('申请已过期')) return <div role="status">安全输入{summary}</div>;
   if (error) return <div className="text-xs text-muted-foreground" role="status">{error.message}
     <button className="ml-2 underline" onClick={() => void refetch()}>刷新</button></div>;
   if (!data) return <span role="status">正在读取安全申请…</span>;
   const display = data.display;
   const label = display?.label || '凭证';
   const isMCPUpdate = data.provider === 'mcp';
-  const isPassword = isMCPUpdate && data.credentialType === 'basic';
+  const preserveValue = (isMCPUpdate && data.credentialType === 'basic') || data.provider === 'agent-env' || data.provider === 'mcp-header';
   const purpose = display?.description?.trim() || defaultPurpose.get(data.provider ?? '') || '用于授权此连接。';
   return <section className="w-fit max-w-full rounded-xl border bg-background px-3 py-2 text-sm wrap-anywhere">
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
@@ -121,22 +193,23 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
         <bdi>{display?.title || '安全输入'}</bdi>
       </span>
       {data.status !== 'pending' && <span role="status" className="text-xs text-muted-foreground">
-        {isMCPUpdate && data.status === 'conflict' ? '连接已变化，请重新发起。' : results[data.status]}
+        {data.field && data.status === 'conflict' ? '目标已变化，请重新发起。' : isMCPUpdate && data.status === 'conflict' ? '连接已变化，请重新发起。' : results[data.status]}
       </span>}
     </div>
+    {data.status !== 'pending' && summary}
     {data.status === 'pending' && <form className="mt-2 w-80 max-w-full space-y-2"
       onSubmit={event => {
         event.preventDefault();
         const form = event.currentTarget;
         const value = String(new FormData(form).get('credential') ?? '');
-        const secret = isPassword ? value : value.trim();
+        const secret = preserveValue ? value : value.trim();
         form.reset();
         if (secret) void finish('submit', secret);
       }}>
       <p><bdi>{purpose}</bdi></p>
       <div className="text-xs text-muted-foreground">
         <div>目标 · <bdi>{data.target || data.name}</bdi></div>
-        <div dir="ltr" className="break-all">{data.endpoint}</div>
+        {data.provider !== 'agent-env' && <div dir="ltr" className="break-all">{data.endpoint}</div>}
       </div>
       {globalThis.crypto?.subtle && data.publicKey ?
         <>

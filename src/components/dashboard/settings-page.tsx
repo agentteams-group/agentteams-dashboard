@@ -4,13 +4,10 @@ import { useEffect, useState } from 'react';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { apiUrl } from '@/lib/api-base';
 import { EntryCertificate } from "./settings/entry-certificate";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
+import { ConnectionStatus } from './connection-status';
+import { useDeploymentMode } from '@/hooks/use-deployment-mode';
+import { useVersion } from '@/hooks/use-agentteams-version';
+import { toast } from 'sonner';
 import {
   Tabs,
   TabsContent,
@@ -51,15 +48,13 @@ const DEFAULT_URL =
   (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_AGENTTEAMS_CONTROLLER_URL) ||
   '';
 
-export function SettingsDialog() {
+export function SettingsPage() {
   const {
     controllerUrl,
     setControllerUrl,
     isConnected,
     isChecking,
     connectionError,
-    settingsOpen,
-    closeSettings,
     autoReconnect,
     setAutoReconnect,
     reconnectInterval,
@@ -76,6 +71,8 @@ export function SettingsDialog() {
   // same rule in proxy-helper.getControllerUrl (the UI gate is cosmetic only).
   const isL1 = userLevel >= 3;
 
+  const { mode } = useDeploymentMode();
+  const { data: version } = useVersion();
   const { data: infrastructure } = useInfrastructure();
 
   const [tempUrl, setTempUrl] = useState(controllerUrl);
@@ -100,18 +97,15 @@ export function SettingsDialog() {
 
   const homeserverUrl = infrastructure?.matrix?.homeserver || null;
 
-  const handleOpen = (open: boolean) => {
-    if (open) {
-      setTempUrl(controllerUrl);
-      setTestResult(null);
-    } else {
-      closeSettings();
-    }
-  };
+  useEffect(() => {
+    // Pause reconnect while editing the connection, including direct links.
+    useAgentTeamsStore.setState({ settingsOpen: true });
+    return () => { useAgentTeamsStore.setState({ settingsOpen: false }); };
+  }, []);
 
   const handleSave = () => {
     setControllerUrl(tempUrl);
-    closeSettings();
+    toast.success('连接设置已保存');
   };
 
   // Test connection against tempUrl WITHOUT saving to global state
@@ -152,15 +146,11 @@ export function SettingsDialog() {
   };
 
   return (
-    <Dialog open={settingsOpen} onOpenChange={handleOpen}>
-      <DialogContent className="flex h-[85dvh] flex-col overflow-hidden sm:max-w-2xl">
-        <DialogHeader className="shrink-0">
-          <DialogTitle>设置</DialogTitle>
-        </DialogHeader>
-
+    <section aria-label="设置" className="mx-auto w-full max-w-5xl rounded-2xl border bg-card p-4 sm:p-6">
+      <h1 className="mb-5 text-xl font-medium">设置</h1>
         <Tabs
           defaultValue="connection"
-          className="min-h-0 w-full flex-1 overflow-hidden [&>[data-slot=tabs-content]]:min-h-0 [&>[data-slot=tabs-content]]:overflow-y-auto [&>[data-slot=tabs-content]]:overscroll-contain [&>[data-slot=tabs-content]]:[scrollbar-gutter:stable]"
+          className="w-full"
         >
           <TabsList className="h-auto w-full shrink-0 flex-wrap justify-start gap-1 sm:h-auto [&_[data-slot=tabs-trigger]]:h-9">
             <TabsTrigger value="connection">连接</TabsTrigger>
@@ -240,17 +230,7 @@ export function SettingsDialog() {
             {/* Connection Status */}
             <div className="flex items-center gap-2">
               <span className="text-sm text-muted-foreground">连接状态：</span>
-              {isConnected ? (
-                <Badge variant="default" className="gap-1">
-                  <Wifi className="w-3 h-3" />
-                  已连接
-                </Badge>
-              ) : (
-                <Badge variant="destructive" className="gap-1">
-                  <WifiOff className="w-3 h-3" />
-                  未连接
-                </Badge>
-              )}
+              <ConnectionStatus isConnected={isConnected} mode={mode} versionString={version?.controller} />
               {isChecking && (
                 <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
               )}
@@ -367,6 +347,45 @@ export function SettingsDialog() {
                 </div>
               </div>
             )}
+            {/* Test Result */}
+            {testResult && (
+              <div className="shrink-0 rounded-lg border p-3 space-y-1">
+                <div className="flex items-center gap-2">
+                  {testResult.success ? (
+                    <Badge variant="default" className="gap-1">
+                      <Wifi className="w-3 h-3" />
+                      测试成功
+                    </Badge>
+                  ) : (
+                    <Badge variant="destructive" className="gap-1">
+                      <WifiOff className="w-3 h-3" />
+                      测试失败
+                    </Badge>
+                  )}
+                  {testResult.latency !== null && (
+                    <Badge variant="outline" className="text-xs">{testResult.latency}ms</Badge>
+                  )}
+                </div>
+                {testResult.error && (
+                  <p className="text-xs text-destructive">{testResult.error}</p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  测试地址: {tempUrl} · {new Date(testResult.timestamp).toLocaleTimeString('zh-CN')}
+                </p>
+              </div>
+            )}
+
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={handleTest} disabled={isTesting}>
+                  {isTesting ? (
+                    <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                  ) : (
+                    <Wifi className="w-4 h-4 mr-1" />
+                  )}
+                  测试连接
+                </Button>
+                <Button onClick={handleSave}>保存</Button>
+              </div>
           </TabsContent>
 
           <TabsContent value="backends" className="space-y-6 py-4">
@@ -388,46 +407,6 @@ export function SettingsDialog() {
           </TabsContent>
         </Tabs>
 
-      {/* Test Result */}
-      {testResult && (
-        <div className="shrink-0 rounded-lg border p-3 space-y-1">
-          <div className="flex items-center gap-2">
-            {testResult.success ? (
-              <Badge variant="default" className="gap-1">
-                <Wifi className="w-3 h-3" />
-                测试成功
-              </Badge>
-            ) : (
-              <Badge variant="destructive" className="gap-1">
-                <WifiOff className="w-3 h-3" />
-                测试失败
-              </Badge>
-            )}
-            {testResult.latency !== null && (
-              <Badge variant="outline" className="text-xs">{testResult.latency}ms</Badge>
-            )}
-          </div>
-          {testResult.error && (
-            <p className="text-xs text-destructive">{testResult.error}</p>
-          )}
-          <p className="text-xs text-muted-foreground">
-            测试地址: {tempUrl} · {new Date(testResult.timestamp).toLocaleTimeString('zh-CN')}
-          </p>
-        </div>
-      )}
-
-        <DialogFooter className="shrink-0 gap-2">
-          <Button variant="outline" onClick={handleTest} disabled={isTesting}>
-            {isTesting ? (
-              <Loader2 className="w-4 h-4 mr-1 animate-spin" />
-            ) : (
-              <Wifi className="w-4 h-4 mr-1" />
-            )}
-            测试连接
-          </Button>
-          <Button onClick={handleSave}>保存</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </section>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import { Avatar } from '@/components/ui/avatar';
 import { AccountAvatar } from '@/components/dashboard/account-avatar';
 import { Badge } from '@/components/ui/badge';
@@ -22,7 +23,9 @@ import { AgentPresenceCard } from '../agent-presence-card';
 
 interface ChatRoomHeaderProps {
   compact?: boolean;
+  assistantOnline?: boolean;
   headerActions?: ReactNode;
+  avatarActions?: ReactNode;
   taskAction?: ReactNode;
   headerLeading?: ReactNode;
   headerTitle?: ReactNode;
@@ -82,7 +85,9 @@ function ContextChip({
 
 export function ChatRoomHeader({
   compact = false,
+  assistantOnline,
   headerActions,
+  avatarActions,
   taskAction,
   headerLeading,
   headerTitle,
@@ -106,19 +111,54 @@ export function ChatRoomHeader({
   const teamName = team ? team.teamName || team.name : '';
   const compactTeam = compact && !!team && !!headerTitle && !agentRole;
   const compactHeader = compact && !!headerTitle && (!!team || !!agentRole);
+  const reduceMotion = useReducedMotion();
+  const centered = compactHeader && !!agentRole && !!directAssistantId;
+  const shortcuts = !!agentRole && !!avatarActions;
+  const canMove = centered && assistantOnline === true && !reduceMotion && sessionDot.state !== 'waiting_user';
+  const activity = !canMove ? undefined : sessionDot.state === 'running' ? 'working' : 'idle';
+  const offline = centered && assistantOnline === false;
+  const showSessionDot = !!workerMatrixUserIds?.length
+    && (!sessionDot.runningOnly || sessionDot.state === 'running')
+    && (!centered || (assistantOnline && sessionDot.state !== 'idle'));
   return (
-    <div data-chat-room-header className={`flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 sm:flex-nowrap sm:px-6 ${compactHeader ? 'min-h-14 py-2' : 'min-h-18 py-3'}`}>
+    <div data-chat-room-header data-assistant-header={centered || undefined} className={`flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 sm:flex-nowrap sm:px-6 ${compactHeader ? 'min-h-14 py-2' : 'min-h-18 py-3'}`}>
       {headerLeading}
-      <div className="relative shrink-0">
+      <div className={centered ? 'assistant-identity' : 'contents'}>
+      <div className={centered || shortcuts ? 'assistant-avatar-anchor' : 'contents'}>
+      <div className="relative shrink-0" data-assistant-avatar={centered || undefined}
+        tabIndex={shortcuts && !(workerName && directAssistantId && onOpenAgentInfo) ? 0 : undefined}
+        onClickCapture={shortcuts ? event => {
+          if (!window.matchMedia?.('(hover: none), (pointer: coarse)').matches) return;
+          if (event.currentTarget.hasAttribute('data-touch-open')) return;
+          event.stopPropagation();
+          event.currentTarget.setAttribute('data-touch-open', '');
+          const trigger = event.currentTarget.querySelector('button') ?? event.currentTarget;
+          trigger.focus({ preventScroll: true });
+        } : undefined}
+        onBlur={shortcuts ? event => event.currentTarget.removeAttribute('data-touch-open') : undefined}
+        data-avatar-motion={canMove || undefined}
+        data-assistant-activity={activity}
+        aria-description={offline ? '助手当前不在线' : undefined}
+        onPointerMove={activity === 'working' ? event => {
+          if (event.pointerType !== 'mouse') return;
+          const rect = event.currentTarget.getBoundingClientRect();
+          const x = (event.clientX - rect.left) / rect.width - 0.5;
+          const y = (event.clientY - rect.top) / rect.height - 0.5;
+          event.currentTarget.style.setProperty('--avatar-tilt', `perspective(140px) rotateY(${x * 38}deg) rotateX(${-y * 28}deg) scale(1.08)`);
+        } : undefined}
+        onPointerLeave={centered ? event => { event.currentTarget.style.removeProperty('--avatar-tilt'); } : undefined}
+        onPointerDown={activity === 'working' ? event => {
+          event.currentTarget.animate?.({ transform: ['none','perspective(120px) rotateX(-20deg) scale(.95)','perspective(120px) rotateX(9deg) scale(1.05)','none'] }, { duration: 580, easing: 'ease-in-out' });
+        } : undefined}>
       {workerName && directAssistantId && onOpenAgentInfo ? (
         <AgentPresenceCard sender={directAssistantId} workerName={workerName} senderLabel={roomName} senderStatus={sessionDot.state}>
           <button type="button" className="block rounded-lg" aria-label={`查看 ${roomName} 的基本信息`}
             onClick={() => onOpenAgentInfo(workerName, directAssistantId)}>
-            <AccountAvatar kind="agent" name={workerName} label={roomName} className="size-8 rounded-lg" />
+            <AccountAvatar kind="agent" name={workerName} label={roomName} className="size-8 rounded-lg" activity={activity} />
           </button>
         </AgentPresenceCard>
       ) : workerName ? (
-        <AccountAvatar kind="agent" name={workerName} label={roomName} className="size-8 rounded-lg" />
+        <AccountAvatar kind="agent" name={workerName} label={roomName} className="size-8 rounded-lg" activity={activity} />
       ) : avatar ? (
         <Avatar className="w-8 h-8 shrink-0 rounded-lg">
           <img src={avatar} alt={roomName} />
@@ -128,9 +168,12 @@ export function ChatRoomHeader({
           <span className="text-xs font-semibold text-primary">{agentRole ? 'AT' : roomName.charAt(0).toUpperCase()}</span>
         </div>
       )}
-      {workerMatrixUserIds && workerMatrixUserIds.length > 0 && (!sessionDot.runningOnly || sessionDot.state === 'running') && (
+      {showSessionDot && (
         <WorkerSessionCornerDot state={sessionDot.state} />
       )}
+      </div>
+      {offline && <span role="tooltip" className="assistant-offline-tip">助手当前不在线</span>}
+      {(centered || shortcuts) && avatarActions}
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5">
@@ -173,6 +216,7 @@ export function ChatRoomHeader({
           )
         )}
       </div>
+      </div>
       <div className={`flex ${compact ? 'w-auto' : 'w-full sm:w-auto'} shrink-0 flex-wrap items-center justify-end gap-1 max-sm:gap-0.5 sm:flex-nowrap`}>
         {taskAction ?? (!compact && <ContextChip
           active={activePanel === 'tasks'}
@@ -202,6 +246,7 @@ export function ChatRoomHeader({
           onClick={() => onTogglePanel('thread')}
         />
         </>}
+        {!centered && !shortcuts && avatarActions}
         {headerActions}
       </div>
     </div>

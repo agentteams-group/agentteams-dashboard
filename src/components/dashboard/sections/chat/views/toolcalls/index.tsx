@@ -41,6 +41,10 @@ const RENDERERS: Record<string, ToolCallRenderer> = {
   executecommand: ExecuteCommandToolCall,
   execute_shell_command: ExecuteCommandToolCall,
   bash: ExecuteCommandToolCall,
+  terminal: ExecuteCommandToolCall,
+  exec: ExecuteCommandToolCall,
+  exec_command: ExecuteCommandToolCall,
+  shell: ExecuteCommandToolCall,
   list_directory: ListDirectoryToolCall,
   listdirectory: ListDirectoryToolCall,
 };

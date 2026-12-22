@@ -56,6 +56,7 @@ export interface RuntimeToolCallBlock {
     timing_estimated?: boolean;
     subagent_action?: string;
     subagent_target?: string;
+    subagents?: unknown[];
   };
 }
 
@@ -213,6 +214,7 @@ export function normalizeToolCallPayload(raw: unknown): RuntimeToolCallBlock | u
   if (source.timing_estimated === true) payload.timing_estimated = true;
   if (typeof source.subagent_action === 'string') payload.subagent_action = source.subagent_action;
   if (typeof source.subagent_target === 'string') payload.subagent_target = source.subagent_target;
+  if (Array.isArray(source.subagents)) payload.subagents = source.subagents;
   if ('result' in source) payload.result = source.result;
   return { type: 'tool_call', payload };
 }

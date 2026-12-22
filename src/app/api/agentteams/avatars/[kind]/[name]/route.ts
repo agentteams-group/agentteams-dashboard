@@ -1,20 +1,30 @@
+import { resourceBearer } from '@/lib/mobile-resources';
 import { NextRequest, NextResponse } from 'next/server';
 import sharp from 'sharp';
+import { getSessionFromRequest } from '@/lib/dashboard-session';
+import { serverHomeserverCandidates } from '@/lib/static-identity';
 import { readServerIdentity } from '@/lib/server-auth';
-import { AVATAR_IMAGE_TYPES, MAX_AVATAR_BYTES, type AvatarKind } from '@/lib/avatars';
+import { AVATAR_IMAGE_TYPES, AVATAR_MOTION_HEADER, MAX_AVATAR_BYTES, type AvatarKind } from '@/lib/avatars';
 import { readAvatar, readAvatarCatalog, readAvatarPreset, writeAvatar } from '@/lib/avatar-storage';
 import { getControllerUrl, proxyToAgentTeams } from '../../../proxy-helper';
 
 type Params = { params: Promise<{ kind: string; name: string }> };
 
 function validTarget(kind: string, name: string): kind is AvatarKind {
-  return (kind === 'human' || kind === 'agent') && name.length > 0 && name.length <= 255;
+  return (kind === 'human' || kind === 'agent') && name.length > 0 && name.length <= 255 && !/[\/\\]/.test(name) && name !== "." && name !== "..";
 }
 
 export async function GET(request: NextRequest, { params }: Params) {
   if (!readServerIdentity(request)) return new NextResponse(null, { status: 401 });
   const { kind, name } = await params;
   if (!validTarget(kind, name)) return new NextResponse(null, { status: 404 });
+  if (kind === 'agent' && request.nextUrl.searchParams.get('motion') === 'poses-v2') {
+    return proxyToAgentTeams(request, getControllerUrl(request),
+      `/api/v1/avatars/agent/${encodeURIComponent(name)}?motion=poses-v2`, {
+        method: 'GET', forwardBody: false, stream: true,
+        passthroughHeaders: [AVATAR_MOTION_HEADER,'x-content-type-options'],
+      });
+  }
   const image = await readAvatar(kind, name);
   const contentType = image.toString('ascii', 0, 4) === 'RIFF' && image.toString('ascii', 8, 12) === 'WEBP'
     ? 'image/webp' : 'image/png';
@@ -26,6 +36,36 @@ export async function GET(request: NextRequest, { params }: Params) {
   });
 }
 
+// Matrix emits m.room.member updates when the user changes their profile.
+// Verify the chat account against the deployment server before sending any image.
+async function syncProfile(name: string, token: string, image: Buffer): Promise<boolean> {
+  try {
+    const server = serverHomeserverCandidates()[0];
+    if (!server) return false;
+    const root = server.replace(/\/$/, '') + '/_matrix';
+    const headers = { Authorization: 'Bearer ' + token };
+    const options = { headers, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(10000) } as const;
+    const who = await fetch(root + '/client/v3/account/whoami', options);
+    if (!who.ok) return false;
+    const { user_id } = await who.json();
+    if (typeof user_id !== 'string' || !user_id.startsWith('@' + name + ':')) return false;
+    const upload = await fetch(root + '/media/v3/upload', {
+      ...options, method: 'POST', body: new Uint8Array(image),
+      headers: { ...headers, 'Content-Type': image.toString('ascii', 0, 4) === 'RIFF' ? 'image/webp' : 'image/png' },
+    });
+    if (!upload.ok) return false;
+    const { content_uri } = await upload.json();
+    if (typeof content_uri !== 'string' || !content_uri.startsWith('mxc://')) return false;
+    const saved = await fetch(root + '/client/v3/profile/' + encodeURIComponent(user_id) + '/avatar_url', {
+      ...options, method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ avatar_url: content_uri }),
+    });
+    return saved.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function PUT(request: NextRequest, { params }: Params) {
   const identity = readServerIdentity(request);
   if (!identity) return NextResponse.json({ error: '请先登录' }, { status: 401 });
@@ -35,8 +75,8 @@ export async function PUT(request: NextRequest, { params }: Params) {
     return NextResponse.json({ error: '没有权限修改此头像' }, { status: 403 });
   }
   if (kind === 'agent') {
-    const response = await proxyToAgentTeams(request, getControllerUrl(request), `/api/v1/workers/${encodeURIComponent(name)}`, { method: 'GET', forwardBody: false });
-    if (!response.ok) return response;
+    const workerResponse = await proxyToAgentTeams(request, getControllerUrl(request), `/api/v1/workers/${encodeURIComponent(name)}`, { method: 'GET', forwardBody: false });
+    if (!workerResponse.ok) return workerResponse;
   }
 
   const contentType = request.headers.get('content-type') || '';
@@ -85,5 +125,14 @@ export async function PUT(request: NextRequest, { params }: Params) {
     return NextResponse.json({ error: '无法读取所选头像，请换一张图片' }, { status: 400 });
   }
   await writeAvatar(kind, name, image);
+  if (kind === 'human') {
+    const session = getSessionFromRequest(request);
+    const token = session?.credential.kind === 'matrix' ? session.credential.token
+      : session?.credential.kind === 'sa' ? /^Bearer (\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1]
+      : !session ? resourceBearer(request) : undefined;
+    if (token && (identity.name !== name || !await syncProfile(name, token, image))) {
+      return NextResponse.json({ matrixSynced: false });
+    }
+  }
   return new NextResponse(null, { status: 204 });
 }

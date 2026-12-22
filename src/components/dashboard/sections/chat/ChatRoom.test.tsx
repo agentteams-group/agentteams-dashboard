@@ -132,6 +132,7 @@ vi.mock('@/hooks/use-worker-session-state', () => ({
 }));
 
 vi.mock('framer-motion', () => ({
+  useReducedMotion: () => false,
   motion: {
     div: forwardRef(({ initial: _initial, animate: _animate, exit: _exit, ...props }: Record<string, unknown>, ref: ForwardedRef<HTMLDivElement>) => <div ref={ref} {...props} />),
     span: ({ animate: _animate, transition: _transition, ...props }: Record<string, unknown>) => <span {...props} />,
@@ -439,15 +440,35 @@ describe('ChatRoom read-position dual-write', () => {
     const panel = within(screen.getByRole('complementary'));
     const first = panel.getByText('第一次处理已完成').closest<HTMLElement>('[data-chat-message]')!;
     const second = panel.getByText('第二次处理已完成').closest<HTMLElement>('[data-chat-message]')!;
-    expect(panel.getAllByText('执行过程', { exact: true })).toHaveLength(2);
+    expect(panel.getAllByRole('button', { name: /^执行过程/ })).toHaveLength(2);
     expect(first).not.toBe(second);
     expect(within(first).getByText('2 步')).toBeInTheDocument();
     expect(within(second).getByText('1 步')).toBeInTheDocument();
     expect(panel.getByText('2 条回复')).toBeInTheDocument();
   });
 
+  function observeMention() {
+    let visible: (() => void) | undefined;
+    vi.stubGlobal('IntersectionObserver', class {
+      private callback: IntersectionObserverCallback;
+      constructor(callback: IntersectionObserverCallback) { this.callback = callback; }
+      observe(target: Element) {
+        if (!target.hasAttribute('data-mention-target')) return;
+        visible = () => this.callback([{
+          target, isIntersecting: true, intersectionRect: { height: 80 }, boundingClientRect: { height: 80 },
+        } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+      }
+      disconnect() {}
+    });
+    return () => {
+      expect(visible).toBeDefined();
+      visible?.();
+    };
+  }
+
   it('opens and highlights the exact mentioned thread reply even when its root is outside loaded history', async () => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true, homeserver: 'https://hs.test', accessToken: 'test' });
+    const showTarget = observeMention();
     useSectionStore.setState({ mentionRoomId: '!room:test' });
     const getEvent = vi.spyOn(matrixApi, 'getRoomEvent').mockResolvedValue({
       event_id: '$root', sender: '@peer:test', type: 'm.room.message', origin_server_ts: 500,
@@ -461,13 +482,19 @@ describe('ChatRoom read-position dual-write', () => {
     renderChatRoom();
     await waitFor(() => expect(useSectionStore.getState().mentionRoomId).toBeNull());
     expect(getEvent).toHaveBeenCalledWith('https://hs.test', 'test', '!room:test', '$root');
-    expect(within(screen.getByRole('complementary')).getByText('Mentioned thread reply').closest('.ring-1')).toBeInTheDocument();
+    expect(within(screen.getByRole('complementary')).getByText('Mentioned thread reply').closest('.chat-thread-jump')).toBeInTheDocument();
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+    expect(mocks.sendReceiptMutate).not.toHaveBeenCalled();
+    showTarget();
+    await waitFor(() => expect(mocks.setReadMarkerMutate).toHaveBeenCalledWith(
+      { roomId: '!room:test', eventId: '$thread-mention' }, expect.anything(),
+    ));
     expect(mocks.sendReceiptMutate).not.toHaveBeenCalled();
     getEvent.mockRestore();
   });
   it('lands on an actual mention rather than the read marker or latest unrelated message', async () => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    const showTarget = observeMention();
     useSectionStore.setState({ mentionRoomId: '!room:test' });
     mocks.roomMessagesChunk.push(
       { event_id: '$mention', sender: '@peer:test', type: 'm.room.message', origin_server_ts: 3000, content: { msgtype: 'm.text', body: 'Please review this', 'm.mentions': { user_ids: ['@me:test'] } } },
@@ -478,6 +505,14 @@ describe('ChatRoom read-position dual-write', () => {
     expect(mocks.virtuoso.scrollToIndex).toHaveBeenLastCalledWith(expect.objectContaining({ index: 3, align: 'center' }));
     expect(mocks.sendReceiptMutate).not.toHaveBeenCalled();
     expect(screen.queryByText('@ 提到了你')).not.toBeInTheDocument();
+    useRoomMetaStore.getState().setRoomMeta('!room:test', {
+      unreadCount: 2, unreadHighlightCount: 1, lastMessageTs: 4000, lastMentionTs: 3000,
+    });
+    showTarget();
+    await waitFor(() => expect(mocks.sendReceiptMutate).toHaveBeenCalledWith({ roomId: '!room:test', eventId: '$mention' }));
+    expect(useRoomMetaStore.getState().meta['!room:test'].unreadHighlightCount).toBe(1);
+    act(() => mocks.setReadMarkerMutate.mock.calls.at(-1)?.[1].onSuccess());
+    expect(useRoomMetaStore.getState().meta['!room:test']).toMatchObject({ unreadCount: 2, unreadHighlightCount: 0 });
   });
   it.each([
     ['image/png', 'm.image', ['stop', 'steer', 'steer_media'], true],
@@ -506,28 +541,17 @@ describe('ChatRoom read-position dual-write', () => {
       ? { action: 'steer', run_id: '$run', agent_id: '@peer:test' } : undefined);
   });
 
-  it('waits for the file event before sending its text and removes the optimistic attachment', async () => {
-    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
-    let finish!: () => void;
-    mocks.sendMutateAsync.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve({ event_id: '$file' }); }));
-    renderChatRoom();
-    const composer = screen.getByRole('textbox');
-    const file = new File(['proof'], 'proof.txt', { type: 'text/plain' });
-    fireEvent.paste(composer, { clipboardData: { files: [file], items: [], getData: () => '' } });
-    fireEvent.change(composer, { target: { value: '核对附件' } });
-    fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
-    await waitFor(() => expect(mocks.sendMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ body: file.name })));
-    expect(mocks.sendMutate).not.toHaveBeenCalled();
-    finish();
-    await waitFor(() => expect(mocks.sendMutate).toHaveBeenCalledWith(expect.objectContaining({ body: '核对附件' }), expect.anything()));
-    expect(screen.queryByText(file.name)).toBeNull();
-  });
-
-  it('sends a single Matrix image containing the typed caption', async () => {
+  it.each([
+    ['screenshot.png', 'image/png', 'm.image'],
+    ['proof.txt', 'text/plain', 'm.file'],
+    ['report.html', 'text/html', 'm.file'],
+    ['slides.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'm.file'],
+    ['demo.mp4', 'video/mp4', 'm.file'],
+  ])('sends %s and its caption in one Matrix event', async (filename, mime, msgtype) => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
     renderChatRoom();
     const composer = screen.getByRole('textbox');
-    const photo = new File(['attachment'], 'screenshot.png', { type: 'image/png' });
+    const photo = new File(['attachment'], filename, { type: mime });
     fireEvent.paste(composer, { clipboardData: { files: [photo], items: [], getData: () => '' } });
     fireEvent.change(composer, { target: { value: '请检查图片里标红的按钮' } });
     fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
@@ -535,7 +559,11 @@ describe('ChatRoom read-position dual-write', () => {
     expect(mocks.uploadMutateAsync).toHaveBeenCalledTimes(1);
     expect(mocks.sendMutate.mock.calls[0][0]).toMatchObject({
       body: '请检查图片里标红的按钮',
-      extra: { msgtype: 'm.image', filename: photo.name, url: 'mxc://hs.test/file' },
+      extra: { msgtype, filename, url: 'mxc://hs.test/file', info: { mimetype: mime, size: photo.size } },
+    });
+    expect(mocks.sendMutateAsync).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: '移除 ' + filename })).toBeNull();
     });
   });
 
@@ -759,6 +787,8 @@ describe('ChatRoom read-position dual-write', () => {
   });
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
+    useRoomMetaStore.setState({ meta: {} });
     vi.clearAllMocks();
     mocks.roomMembersChunk.length = 0;
     mocks.threadMessagesChunk.length = 0;
@@ -862,6 +892,20 @@ describe('ChatRoom read-position dual-write', () => {
       expect.objectContaining({ roomId: '!room:test', eventId: '$new' }),
       expect.anything()
     );
+  });
+
+  it('keeps a newer mention when an earlier bottom receipt succeeds late', () => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    const roomId = '!room:test';
+    const store = useRoomMetaStore.getState();
+    store.setRoomMeta(roomId, { unreadHighlightCount: 1, lastMentionTs: 2000 });
+    renderChatRoom();
+    const props = mocks.virtuoso.props as { atBottomStateChange: (_atBottom: boolean) => void };
+    act(() => props.atBottomStateChange(true));
+    expect(useRoomMetaStore.getState().meta[roomId].unreadHighlightCount).toBe(1);
+    act(() => store.setRoomMeta(roomId, { unreadHighlightCount: 1, lastMentionTs: 3000 }));
+    act(() => mocks.setReadMarkerMutate.mock.calls.at(-1)?.[1].onSuccess());
+    expect(useRoomMetaStore.getState().meta[roomId].unreadHighlightCount).toBe(1);
   });
 
   it('still writes m.fully_read when the m.read receipt fails', () => {
@@ -1151,19 +1195,30 @@ describe('ChatRoom HITL reply correlation', () => {
     );
   });
 
-  it('shows analysis above a reminder choice card and sends the choice as a reply to the reminder', () => {
+  it.each(['standalone', 'after placeholder', 'after edit'])('sends a reminder choice as a reply to the reminder (%s)', (scenario) => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true, homeserver: 'https://hs.test', accessToken: 'tok' });
     const reminder = { title: '研发团队助手', recipient: '@me:test' };
     const analysis = 'Issue #42 的导出验收标准缺少空数据场景，可能导致回归。';
+    if (scenario !== 'standalone') {
+      mocks.roomMessagesChunk.push({
+        event_id: '$placeholder', sender: '@agent:test', type: 'm.room.message', origin_server_ts: Date.now() - 2000,
+        content: { msgtype: 'm.text', body: '', format: 'org.matrix.custom.html', formatted_body: '' },
+      });
+      if (scenario === 'after edit') mocks.roomMessagesChunk.push({
+        event_id: '$edit', sender: '@agent:test', type: 'm.room.message', origin_server_ts: Date.now() - 100,
+        content: { msgtype: 'm.text', body: '* done', 'm.new_content': { msgtype: 'm.text', body: 'done' },
+          'm.relates_to': { rel_type: 'm.replace', event_id: '$placeholder' } },
+      });
+    }
     mocks.roomMessagesChunk.push(
-      { event_id: '$reminder', sender: '@agent:test', type: 'm.room.message', origin_server_ts: Date.now(),
+      { event_id: '$reminder-' + scenario, sender: '@agent:test', type: 'm.room.message', origin_server_ts: Date.now(),
         content: { msgtype: 'm.text', body: `${analysis}\n\n下一步怎么处理？\n1. 为 Issue #42 创建跟进任务\n2. 先补齐验收标准\n3. 暂不跟进`,
           'org.agentteams.assistant_reminder': reminder } },
       { event_id: '$info', sender: '@agent:test', type: 'm.room.message', origin_server_ts: Date.now() + 1,
         content: { msgtype: 'm.text', body: 'PR #43 已通过回归并合并。', 'org.agentteams.assistant_reminder': reminder } },
     );
 
-    renderChatRoom();
+    renderChatRoom({}, { '@agent:test': { runtime: 'codex', workerName: 'dev-team-leader' } });
     const summary = screen.getByText(analysis);
     const card = screen.getByRole('group', { name: '干预请求' });
     expect(summary.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1173,7 +1228,7 @@ describe('ChatRoom HITL reply correlation', () => {
     expect(mocks.sendMutate).toHaveBeenCalledWith(
       expect.objectContaining({
         body: expect.stringContaining('为 Issue #42 创建跟进任务'),
-        relatesTo: { 'm.in_reply_to': { event_id: '$reminder' } },
+        relatesTo: { 'm.in_reply_to': { event_id: '$reminder-' + scenario } },
       }),
       expect.anything(),
     );

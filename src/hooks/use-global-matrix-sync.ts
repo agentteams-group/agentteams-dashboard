@@ -2,12 +2,14 @@
 
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { historyKey, roomHistory } from '@/lib/matrix-history';
 import { useMatrixStore } from '@/lib/matrix-store';
 import { useTaskStore, markEventSeen } from '@/lib/task-store';
 import { expireRoomConfirmations, ingestHitlTimelineEvents, useHitlInboxStore } from '@/lib/hitl-inbox';
 import { isWorkflowPayload } from '@/lib/a2ui/workflow';
 import { matrixApi } from '@/lib/matrix-api';
-import type { MatrixEvent } from '@/lib/matrix-api';
+import type { MatrixEvent, MatrixJoinedRoom } from '@/lib/matrix-api';
+import { mentionsUser } from '@/lib/room-mention';
 import { useInviteStore } from '@/lib/matrix-invite-store';
 import { GROUP_CONTROL_ACK, SESSION_RECEIPT_TYPE, sessionReceiptTarget, messageReadStatusKey } from '@/lib/message-read-status';
 import {
@@ -22,6 +24,7 @@ import { ingestAssistantReminders } from '@/lib/assistant-reminders';
 import { assistantControlRunIds, isAssistantControlEvent, isAssistantProgressEvent } from '@/lib/assistant-control';
 import {
   bufferSyncEvents,
+  matrixMessageKey,
   recordSyncFailure,
   recordSyncSuccess,
 } from '@/lib/matrix-sync-buffer';
@@ -64,7 +67,11 @@ export function useGlobalMatrixSync(): void {
     if (!isLoggedIn || !homeserver || !accessToken) return;
 
     const generation = useMatrixStore.getState().syncGeneration;
-    const isStale = () => useMatrixStore.getState().syncGeneration !== generation;
+    const isStale = () => {
+      const current = useMatrixStore.getState();
+      return current.syncGeneration !== generation || current.accessToken !== accessToken ||
+        current.homeserver !== homeserver || current.userId !== userId;
+    };
 
     // FUNC-01: the in-flight flag is per-effect (closure), NOT a hook-level
     // ref. A component ref survives effect re-creation (StrictMode double
@@ -265,6 +272,9 @@ export function useGlobalMatrixSync(): void {
                 if (cancelled || isStale()) return;
                 const current = useReceiptStore.getState().receipts[rid] ?? {};
                 if (current[receiptKey]?.eventId !== eventId) return;
+                if (receiptKey === userId && Number.isFinite(target.origin_server_ts)) {
+                  useRoomMetaStore.getState().setRoomMeta(rid, { mentionReadTs: target.origin_server_ts });
+                }
                 useReceiptStore.getState().setRoomReceipts(rid, {
                   ...current,
                   [receiptKey]: { ...current[receiptKey], eventTimestamp: target.origin_server_ts },
@@ -285,12 +295,7 @@ export function useGlobalMatrixSync(): void {
     /** Update sidebar meta (last message ts/preview + unread counts) for one room. */
     const ingestRoomMeta = (
       rid: string,
-      roomData: {
-        timeline?: { events: Array<{ origin_server_ts?: number; type?: string; content?: { body?: unknown; msgtype?: string; name?: unknown } }> };
-        state?: { events?: Array<{ type?: string; content?: Record<string, unknown> }> };
-        summary?: Record<string, unknown>;
-        unread_notifications?: { notification_count: number; highlight_count: number };
-      },
+      roomData: MatrixJoinedRoom,
     ) => {
       const timelineEvents = roomData.timeline?.events || [];
       const unread = roomData.unread_notifications;
@@ -309,6 +314,35 @@ export function useGlobalMatrixSync(): void {
         metaPartial.lastMessageTs = lastEvent.origin_server_ts;
         const preview = extractMessagePreview(lastEvent);
         if (preview) metaPartial.lastMessagePreview = preview;
+      }
+      const marker = roomData.account_data?.events?.find(event => event.type === 'm.fully_read')?.content.event_id;
+      if (typeof marker === 'string' && marker) {
+        queryClient.setQueryData(['matrix-read-marker', rid], { event_id: marker });
+        // Other devices can advance the marker in an incremental sync without
+        // repeating the message. Resolve it only for rooms with outstanding alerts.
+        if ((unread?.highlight_count ?? useRoomMetaStore.getState().meta[rid]?.unreadHighlightCount ?? 0) > 0 &&
+            !timelineEvents.some(event => event.event_id === marker)) {
+          void queryClient.fetchQuery({
+            queryKey: ['matrix-event', homeserver, userId, rid, marker],
+            queryFn: () => matrixApi.getRoomEvent(homeserver, accessToken, rid, marker),
+            staleTime: Infinity,
+          }).then(target => {
+            if (cancelled || isStale() || !Number.isFinite(target.origin_server_ts)) return;
+            useRoomMetaStore.getState().setRoomMeta(rid, { mentionReadTs: target.origin_server_ts });
+          }).catch(() => { /* Keep the alert until we can confirm the position. */ });
+        }
+      }
+      const ownReceipt = userId ? useReceiptStore.getState().receipts[rid]?.[userId]?.eventId : undefined;
+      for (const event of timelineEvents) {
+        if (event.type === 'm.room.message' && event.sender === userId) {
+          metaPartial.lastSentTs = Math.max(metaPartial.lastSentTs ?? 0, event.origin_server_ts);
+        }
+        if (mentionsUser(event, userId ?? '')) {
+          metaPartial.lastMentionTs = Math.max(metaPartial.lastMentionTs ?? 0, event.origin_server_ts);
+        }
+        if (event.event_id && (event.event_id === marker || event.event_id === ownReceipt)) {
+          metaPartial.mentionReadTs = Math.max(metaPartial.mentionReadTs ?? 0, event.origin_server_ts);
+        }
       }
       if (unread) {
         metaPartial.unreadCount = unread.notification_count;
@@ -400,6 +434,12 @@ export function useGlobalMatrixSync(): void {
               roomData.timeline = { ...roomData.timeline, events: receiptEvents.filter((event) => event.type !== SESSION_RECEIPT_TYPE) };
             }
             const stateEvents = [...(roomData.state?.events ?? []), ...(roomData.timeline?.events ?? [])];
+            // Lazy-loaded sync may report only the count when workers join a task room.
+            const joined = roomData.summary?.['m.joined_member_count'];
+            if (stateEvents.some(event => event.type === 'm.room.member') ||
+                (joined !== undefined && joined !== useRoomMetaStore.getState().meta[rid]?.memberCount)) {
+              void queryClient.invalidateQueries({ queryKey: ['matrix-members', rid] });
+            }
             if (stateEvents.some((event) => event.type === 'm.room.member' && event.state_key === userId)) {
               void queryClient.invalidateQueries({ queryKey: ['matrix-state', rid] });
             }
@@ -436,14 +476,14 @@ export function useGlobalMatrixSync(): void {
             // opened — dedupe by event_id makes both paths idempotent, so
             // nothing is dropped and nothing double-renders.
             const timelineEvents = (roomData.timeline?.events || []) as MatrixEvent[];
-            ingestAssistantReminders(rid, timelineEvents, userId ?? '', live);
+            ingestAssistantReminders(rid, timelineEvents, userId ?? '', live, useRoomMetaStore.getState().meta[rid]?.mentionReadTs);
             if (timelineEvents.length > 0) {
               for (const ev of timelineEvents) {
                 if (typeof ev.origin_server_ts === 'number' && ev.origin_server_ts > maxEventTs) {
                   maxEventTs = ev.origin_server_ts;
                 }
               }
-              if (queryClient.getQueryData(['matrix-messages', rid])) {
+              if (queryClient.getQueryData(matrixMessageKey(rid))) {
                 mergeTimelineEvents(queryClient, rid, timelineEvents, userId ?? '');
               } else {
                 bufferSyncEvents(rid, timelineEvents);
@@ -478,6 +518,7 @@ export function useGlobalMatrixSync(): void {
           expireRoomConfirmations(new Set(leftKeys));
           const inviteState = useInviteStore.getState();
           for (const rid of leftKeys) {
+            void roomHistory(historyKey(useMatrixStore.getState(), rid), null);
             seenJoinedRooms.delete(rid);
             void queryClient.invalidateQueries({ queryKey: ['matrix-state', rid] });
             // The cache hit is gated on the room not being a join we just

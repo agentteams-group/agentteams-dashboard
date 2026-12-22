@@ -42,7 +42,7 @@ ${roles.join('\n')}
 - 先用 \`agt skill list\` 查看 \`source=shared\` 的技能。已有同名资产直接复用，保留已有编辑。
 - 仅缺少时按清单下载，打成顶层为 \`<技能名>/\`、内含 SKILL.md 和配套文件的 ZIP，逐个执行 \`agt skill publish -f <技能名>.zip\`，核对 name、\`scope=deployment\` 并再次列出确认。
 - 创建各 Worker 时用 \`--skills <技能名>\` 或 YAML \`spec.skills\` 声明对应角色技能，由 Controller 自动扫描分发。已有成员仅补缺失的绑定，保留其他技能。
-- 等到 Running，再用 \`agt get workers <名称> -o json\` 核对 skills 和 skillWarnings。
+- 等到 Running，再用 \`agt get workers <名称> -o json\` 核对 skills 和 skillWarnings。若缺少角色技能或仍有该技能的加载告警，报告受影响的成员和原因，不得报告部署完成。
 - 禁止自行操作对象存储、改 HOME 或调用技能推送脚本。`;
   if (!manifest.provider) {
     return `${summary}
@@ -64,6 +64,7 @@ ${checks}
 ### 部署顺序
 
 先发布四份角色 Skill 到「资产中心 → 技能」的部署级目录，再创建并分发到四个 Worker，最后创建 Team 并等待 Agent 就绪。
+不得跳过发布或复用检查。新成员的 \`spec.skills\` 只填写清单中该角色的技能名，不追加内置技能或沿用对话里的技能建议。已有成员保留原绑定。
 
 不要重新解析其他版本。只对缺失的角色 Skill 用 curl -fsSL --connect-timeout 10 --max-time 30 下载对应原文，不依赖额外安装名为 development-squad 的 Skill。
 

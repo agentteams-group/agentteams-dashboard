@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { FileThumbnail } from './file-thumbnail';
 import {
   ArrowDown,
   ArrowUp,
@@ -37,7 +37,7 @@ import {
   type FileSortKey,
   type TreeRow,
 } from '@/lib/files-model';
-import { humanFilesApi, type HumanFileEntry } from '@/lib/human-files-api';
+import { humanFileDownloadUrl, type HumanFileEntry } from '@/lib/human-files-api';
 
 const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif']);
 const ARCHIVE_EXT = new Set(['zip', 'tar', 'gz', 'tgz', 'bz2', 'xz', '7z', 'rar']);
@@ -251,7 +251,7 @@ export function ListView({
                   }
                 }}
                 className={cn(
-                  'grid min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                  'grid min-h-14 cursor-pointer items-center gap-2 rounded-md px-2 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                   focused ? 'bg-primary/10' : 'hover:bg-accent/40',
                 )}
                 style={{ gridTemplateColumns: grid }}
@@ -271,15 +271,15 @@ export function ListView({
                   </label>
                 )}
                 <div className="flex min-w-0 items-center gap-2">
-                  <FileGlyph entry={entry} />
+                  <span className="grid size-11 shrink-0 place-items-center">{entry.type === 'directory' ? <FileGlyph entry={entry} className="size-6" /> : <FileThumbnail path={path} name={entry.name} size={entry.size}><FileGlyph entry={entry} /></FileThumbnail>}</span>
                   <div className="min-w-0">
                     <p className="truncate" title={entry.name}>
                       {entry.name}
                     </p>
                     {showSecondary && (
                       <p className="truncate text-xs text-muted-foreground">
-                        {sizeCell(entry)}
-                        {fmtTs(entry.updatedAt) ? ` · ${fmtTs(entry.updatedAt)}` : ''}
+                        {!columns.showSize && sizeCell(entry)}
+                        {!columns.showUpdatedAt && fmtTs(entry.updatedAt) ? (columns.showSize ? '' : ' · ') + fmtTs(entry.updatedAt) : ''}
                       </p>
                     )}
                   </div>
@@ -397,7 +397,7 @@ export function TreeView({
                 data-tree-index={index}
                 data-path={row.path}
                 className={cn(
-                  'grid min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                  'grid min-h-14 cursor-pointer items-center gap-2 rounded-md px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                   focused ? 'bg-primary/10' : 'hover:bg-accent/40',
                 )}
                 style={{ gridTemplateColumns: grid }}
@@ -434,7 +434,7 @@ export function TreeView({
                   ) : (
                     <span className="size-6 shrink-0" />
                   )}
-                  <FileGlyph entry={row.entry} />
+                  <span className="grid size-11 shrink-0 place-items-center">{row.entry.type === 'directory' ? <FileGlyph entry={row.entry} className="size-6" /> : <FileThumbnail path={row.path} name={row.name} size={row.entry.size}><FileGlyph entry={row.entry} /></FileThumbnail>}</span>
                   <span className="truncate" title={row.path}>
                     {row.name}
                   </span>
@@ -474,62 +474,6 @@ export function TreeView({
           );
         })}
       </ul>
-    </div>
-  );
-}
-
-function Thumb({ humanName, entry }: { humanName: string; entry: HumanFileEntry }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const ref = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!isImageName(entry.name)) return;
-    let cancelled = false;
-    let objectUrl: string | null = null;
-    let started = false;
-
-    const load = async () => {
-      if (started) return;
-      started = true;
-      try {
-        const blob = await humanFilesApi.download(humanName, entry.path ?? entry.name, { size: entry.size });
-        if (cancelled) return;
-        objectUrl = URL.createObjectURL(blob);
-        setUrl(objectUrl);
-      } catch {
-        /* 缩略图失败 → 图标兜底 */
-      }
-    };
-
-    const el = ref.current;
-    if (el && typeof IntersectionObserver !== 'undefined') {
-      const io = new IntersectionObserver((entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          io.disconnect();
-          void load();
-        }
-      });
-      io.observe(el);
-      return () => {
-        cancelled = true;
-        io.disconnect();
-        if (objectUrl) URL.revokeObjectURL(objectUrl);
-      };
-    }
-    void load();
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [humanName, entry.name, entry.path, entry.size]);
-
-  return (
-    <div ref={ref} className="flex h-20 w-full items-center justify-center overflow-hidden rounded-md bg-muted/40">
-      {url ? (
-        <img src={url} alt={entry.name} className="h-full w-full object-cover" loading="lazy" />
-      ) : (
-        <FileGlyph entry={entry} className="size-7" />
-      )}
     </div>
   );
 }
@@ -589,13 +533,11 @@ export function GridView({
                 />
               </label>
             )}
-            {isImageName(entry.name) && entry.type === 'file' ? (
-              <Thumb humanName={humanName} entry={entry} />
-            ) : (
-              <div className="flex h-20 items-center justify-center rounded-md bg-muted/40">
+            <div className="flex h-20 items-center justify-center rounded-md bg-muted/40">
+              {entry.type === 'file' ? <FileThumbnail grid name={entry.name} size={entry.size} path={path} url={humanFileDownloadUrl(humanName,path)}>
                 <FileGlyph entry={entry} className="size-7" />
-              </div>
-            )}
+              </FileThumbnail> : <FileGlyph entry={entry} className="size-7" />}
+            </div>
             <div className="min-w-0">
               <p className="line-clamp-2 break-words text-xs leading-4" title={entry.name}>
                 {entry.name}

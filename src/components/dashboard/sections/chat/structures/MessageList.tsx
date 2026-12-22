@@ -146,7 +146,7 @@ export function toLocalDisplayMessage(local: LocalOutboundMessage): DisplayMessa
     content: local.content,
     formattedContent: local.formattedContent,
     timestamp: local.timestamp,
-    type: local.image ? 'm.image' : 'm.text',
+    type: local.image ? local.image.msgtype ?? 'm.image' : 'm.text',
     mediaUrl: local.image?.url,
     mediaInfo: local.image?.info,
     isMe: true,
@@ -161,6 +161,7 @@ interface MessageListProps {
   onRevealReply?: (_eventId: string) => boolean;
   focusedMentionId?: string | null;
   messages: DisplayMessage[];
+  groupChat?: boolean;
   /** Locally tracked outbound messages (sending/failed) shown above the composer. */
   localMessages?: LocalOutboundMessage[];
   pendingReply?: ReactNode;
@@ -218,6 +219,7 @@ export interface MessageListHandle extends ScrollPanelHandle {
 export const MessageList = forwardRef<MessageListHandle, MessageListProps>(function MessageList(
   {
     messages,
+    groupChat = false,
     focusedMentionId,
     roomId,
     onRevealReply,
@@ -259,6 +261,11 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
   // disconnected bubbles.
   const displayMessages = useMemo(() => coalesceWorkerTurns(messages), [messages]);
   const grouped = useMemo(() => buildGroupedMessages(displayMessages), [displayMessages]);
+  const historical = useMemo(() => {
+    const boundary = displayMessages.findLastIndex(message =>
+      (groupChat || message.isMe) && message.status !== 'error' && message.status !== 'sending');
+    return new Set(displayMessages.slice(0, Math.max(0, boundary)).map(message => message.id));
+  }, [displayMessages, groupChat]);
   const messagesByEventId = useMemo(() => {
     const index = new Map<string, DisplayMessage>();
     for (const message of displayMessages) {
@@ -275,16 +282,23 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
   // match what the panel actually renders.
   const timelineItems = useMemo(() => buildTimelineItems(grouped, readEventId), [grouped, readEventId]);
 
-  const itemContent = useCallback((_index: number, gm: GroupedMessage) => {
+  // Keep the history boundary inside the first measured row so it scrolls away.
+  const atHistoryStart = !hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
+  const itemContent = useCallback((index: number, gm: GroupedMessage) => {
     if (!gm) return null;
     const replyToId = gm.replyQuoteId;
     const replyTarget = replyToId ? messagesByEventId.get(replyToId) : undefined;
     const awaitingOutput = gm.message.id === gm.message.executionStartId;
     const focused = Boolean(focusedMentionId && (gm.message.id === focusedMentionId || gm.message.eventId === focusedMentionId || gm.message.sourceEventIds?.includes(focusedMentionId)));
     return (
-      <div key={gm.message.executionStartId ?? gm.message.id} className={focused ? 'rounded-lg border border-blue-500/30 bg-blue-500/5 px-2' : undefined}>
+      <div key={gm.renderKey ?? gm.message.executionStartId ?? gm.message.id} data-mention-target={focused ? focusedMentionId : undefined}>
+        {index === 0 && atHistoryStart && (
+          <div className="pb-2 text-center text-xs text-muted-foreground/60">已经到最早的消息了</div>
+        )}
         <EventTile
         _message={gm.message}
+        groupChat={groupChat}
+        historicalAnswer={historical.has(gm.message.id)}
         showSender={gm.showSender}
         isContinuation={gm.isContinuation}
         replyQuote={replyToId && <ReplyQuote roomId={roomId} eventId={replyToId} target={replyTarget} memberMap={memberMap} replyingUserId={gm.message.sender}
@@ -307,7 +321,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
         />
       </div>
     );
-  }, [onReply, stopAction, onCopy, onOpenThread, onEdit, onDelete, onResend, onCancel, onSendConfirmation, onOpenRoomFiles, onOpenAgentInfo, memberMap, readReceipts, currentUserId, senderStatusMap, focusedMentionId, messagesByEventId, onRevealReply, roomId]);
+  }, [atHistoryStart, onReply, stopAction, onCopy, onOpenThread, onEdit, onDelete, onResend, onCancel, onSendConfirmation, onOpenRoomFiles, onOpenAgentInfo, memberMap, readReceipts, currentUserId, senderStatusMap, focusedMentionId, historical, groupChat, messagesByEventId, onRevealReply, roomId]);
 
   // Loading and retry hints sit above the timeline without moving its viewport.
   const header = useMemo(() => {
@@ -320,15 +334,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
         </div>
       );
     }
-    if (!hasNextPage && grouped.length > 0) {
-      return (
-        <div className={`mx-auto flex w-full ${CHAT_COLUMN_CLASS} justify-center px-4 py-2`}>
-          <span className="text-xs text-muted-foreground/60">已经到最早的消息了</span>
-        </div>
-      );
-    }
     return null;
-  }, [isFetchingNextPage, isFetchNextPageError, hasNextPage, grouped.length]);
+  }, [isFetchingNextPage, isFetchNextPageError]);
 
   // f5-1: self-held inner ref + useImperativeHandle — forwards every
   // ScrollPanelHandle method and adds scrollToEvent over the timeline items.

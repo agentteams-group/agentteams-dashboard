@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ContextUsage } from './context-usage';
-import { SecureInputSender } from './secure-input-card';
+import { SecureInputSender, SecureReceipts, secureReceipts } from './secure-input-card';
 import { DirectAssistantContext, ImplicitRecipientContext } from './views/MessageBubble';
+import { mentionsUser } from '@/lib/room-mention';
+import { useMentionLanding } from './use-mention-landing';
 import { useChatStore } from './ChatStore';
 import { MessageList, type MessageListHandle } from './structures/MessageList';
 import { usePersistedDraft } from './hooks/usePersistedDraft';
@@ -15,6 +17,8 @@ import type { CollaborationFileScope } from '@/lib/collaboration-files';
 import { ChatRoomHeader } from './components/ChatRoomHeader';
 import { RoomContextPanel, type RoomContextTab } from './components/RoomContextPanel';
 import { WebPreview, WebPreviewContext, type WebLink } from './components/WebPreview';
+import { AssistantRail } from './components/AssistantRail';
+import { draftContent } from './components/quick-navigation';
 import { RoomContextTabs } from './components/RoomContextTabs';
 import { RoomTaskActivity } from './components/RoomTaskActivity';
 import type { RoomTaskData } from './components/RoomTasksPanel';
@@ -23,6 +27,8 @@ import { RoomAttachments } from './components/RoomAttachments';
 import { AttachmentPreviewContext, AttachmentPreviewPanel, type PreviewAttachment } from './attachment-preview';
 import { RoomTaskDetailsLink } from './components/RoomTaskDetailsLink';
 import { DragDropOverlay } from './components/DragDropOverlay';
+import { historyKey, splitRunCursor } from '@/lib/matrix-history';
+import { useRoomHistory } from '@/hooks/use-room-history';
 import { useMatrixStore } from '@/lib/matrix-store';
 import { useSectionStore } from '@/lib/section-store';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
@@ -43,13 +49,13 @@ import {
   type RoomMember,
 } from '@/hooks/use-matrix';
 import { matrixApi, MatrixRequestError, type MatrixEvent, type MatrixImage } from '@/lib/matrix-api';
-import { assembleChatTimeline } from '@/lib/chat-ir/assemble';
+import { assembleChatTimeline, assistantTimeline } from '@/lib/chat-ir/assemble';
 import { useMatrixReadReceipts, useRoomMetaStore } from '@/hooks/use-matrix';
 import { AgentInfoDialog } from './agent-info-dialog';
 import { PanelRightClose, PanelRightOpen, ArrowDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ChatComposer, type MentionEntry } from './chat-composer';
-import { getDirectExecution, executionControl, EXECUTION_KEY, markStoppedMessages } from '@/lib/direct-execution';
+import { getDirectExecution, voiceExecutionKey, executionControl, EXECUTION_KEY, markStoppedMessages } from '@/lib/direct-execution';
 import { getGroupExecutions, groupControl, groupSteerTargets, groupMessageTarget, GROUP_CONTROL_EVENT, type GroupTarget } from '@/lib/group-execution';
 import { withFileReferences, type FileRef } from '@/lib/file-refs';
 import { parseOutboundCommand } from './composer-commands';
@@ -167,7 +173,9 @@ interface ChatRoomProps {
   roomTaskData?: RoomTaskData;
   managedTeam?: string;
   managedTeamLabel?: string;
+  assistantOnline?: boolean;
   headerActions?: ReactNode;
+  avatarActions?: ReactNode;
   accountControlsSlot?: ReactNode;
   headerLeading?: ReactNode;
   headerTitle?: ReactNode;
@@ -197,7 +205,9 @@ export function ChatRoom({
   roomTaskData,
   managedTeam,
   managedTeamLabel,
+  assistantOnline,
   headerActions,
+  avatarActions,
   accountControlsSlot,
   headerLeading,
   headerTitle,
@@ -226,6 +236,7 @@ export function ChatRoom({
   useEffect(() => {
     if (contextPanel && contextPanel !== 'attachment-preview') lastContextTab.current = contextPanel;
   }, [contextPanel]);
+  const assistantRail = integratedSidebar && !!agentRole && !taskRoom;
   const toggleContextPanel = () => setContextPanel(contextPanel ? null : lastContextTab.current);
   const [webLink, setWebLink] = useState<WebLink | null>(null);
   const beforeWeb = useRef<RoomContextTab | null>(null);
@@ -247,6 +258,7 @@ export function ChatRoom({
   const [replyTo, setReplyTo] = useState<DisplayMessage | null>(null);
   const [activeThread, setActiveThread] = useState<DisplayMessage | null>(null);
   const [threadMention, setThreadMention] = useState<DisplayMessage | null>(null);
+  const [landing, setLanding] = useState<MatrixEvent | null>(null);
   const [focusedMentionId, setFocusedMentionId] = useState<string | null>(null);
   const [mentions, setMentions] = useState<MentionEntry[]>([]);
   const { value: inputValue, setValue: setInputValue, setValueLocal: setInputValueLocal, clear: clearDraft } = usePersistedDraft(roomId);
@@ -257,7 +269,8 @@ export function ChatRoom({
   const handleOpenAgentInfo = useCallback((name: string, sender: string) => setSelectedAgent({ name, sender }), []);
   const chatLayoutRef = useRef<HTMLDivElement>(null);
 
-  const { userId, isLoggedIn, homeserver, accessToken } = useMatrixStore();
+  const session = useMatrixStore();
+  const { userId, isLoggedIn, homeserver, accessToken } = session;
   const queueKey = chatQueueKey({ homeserver, userId, roomId });
   const queue = useChatMessageQueue(state => state.queues[queueKey]);
   const [attachmentDraft, setAttachmentDraft] = useState<{ scope: string; files: DraftAttachment[] }>();
@@ -330,6 +343,21 @@ export function ChatRoom({
     }
     return events;
   }, [messagesQuery.data]);
+  const encrypted = stateQuery.data?.some(event => event.type === 'm.room.encryption')
+    || allEvents.some(event => event.type === 'm.room.encrypted');
+  const historyEvents = useRoomHistory(historyKey(session, roomId), allEvents,
+    Boolean(messagesQuery.data), Boolean(messagesQuery.hasNextPage), encrypted || membershipDenied ||
+    [messagesQuery.error, stateQuery.error].some(error => error instanceof MatrixRequestError && [401,403,404].includes(error.status)));
+  const displayEvents = encrypted ? allEvents : historyEvents;
+
+  // Render the first page immediately. Backfill through the normal pagination
+  // path so receipts, deduplication and scroll anchoring stay consistent.
+  const runCursor = useMemo(() => splitRunCursor(messagesQuery.data?.pages ?? []), [messagesQuery.data]);
+  const { fetchNextPage, isFetching, isError, hasNextPage } = messagesQuery;
+  useEffect(() => {
+    if (!runCursor || !hasNextPage || isFetching || isError || encrypted || membershipDenied) return;
+    void fetchNextPage({ cancelRefetch: false });
+  }, [runCursor, hasNextPage, isFetching, isError, encrypted, membershipDenied, fetchNextPage]);
   const groupReceipts = useMemo(() => groupReadReceipts(allEvents), [allEvents]);
 
   useEffect(() => {
@@ -371,41 +399,11 @@ export function ChatRoom({
   // states and attachment placement on top of the formatted timeline.
   const matrixMessages = useMemo(
     // Execution notices drive the composer, independently of the timeline.
-    () => formatMatrixEvents(allEvents.filter(event => !(
+    () => formatMatrixEvents(displayEvents.filter(event => !(
       workerMatrixUserIds?.includes(event.sender) && event.content[EXECUTION_KEY]
     )), currentUserId),
-    [allEvents, currentUserId, workerMatrixUserIds],
+    [displayEvents, currentUserId, workerMatrixUserIds],
   );
-  const chatIr = useMemo(
-    () => assembleChatTimeline(matrixMessages, allEvents, { currentUserId, runtimeMap, now: sessionTick }),
-    [matrixMessages, allEvents, currentUserId, runtimeMap, sessionTick],
-  );
-  const formattedMessages = useMemo(() => markStoppedMessages(
-    chatIr.messages, allEvents, workerMatrixUserIds,
-  ), [chatIr.messages, allEvents, workerMatrixUserIds]);
-
-  const roomReplies = useMemo(
-    () => indexRoomReplies(formattedMessages, allEvents), [formattedMessages, allEvents],
-  );
-  const messagesWithReplyCounts = useMemo(() => formattedMessages.map(message => {
-    const count = roomReplies.repliesByRoot.get(message.id)?.length;
-    return count ? { ...message, replyCount: (message.replyCount ?? 0) + count } : message;
-  }), [formattedMessages, roomReplies]);
-  const threadRoots = useMemo(
-    () => messagesWithReplyCounts.filter((message) => {
-      if (message.detached || roomReplies.repliesByRoot.has(message.id)) return true;
-      if ((message.replyCount ?? 0) === 0) return false;
-      const participants = chatIr.threadParticipants[message.id] ?? [];
-      return participants.length === 0 || participants.some((sender) => !runtimeMap[sender]);
-    }),
-    [messagesWithReplyCounts, roomReplies, chatIr.threadParticipants, runtimeMap],
-  );
-
-  const loadMore = useCallback(async () => {
-    if (!messagesQuery.hasNextPage || messagesQuery.isFetchingNextPage) return;
-    await messagesQuery.fetchNextPage({ cancelRefetch: false });
-  }, [messagesQuery]);
-
   const roomMembers = useMemo<RoomMember[]>(() => {
     // m.room.member events carry the affected user id in `state_key` (the
     // sender is whoever updated the membership, which is not necessarily the
@@ -431,6 +429,41 @@ export function ChatRoom({
     return initialMembers;
   }, [membersQuery.data, stateQuery.data, initialMembers]);
 
+  const oneToOne = roomMembers.length === 2
+    && roomMembers.some(member => member.userId === userId)
+    && roomMembers.some(member => member.userId === workerMatrixUserIds?.[0] && member.userId !== userId);
+  const chatIr = useMemo(
+    () => assembleChatTimeline(matrixMessages, displayEvents, { currentUserId, runtimeMap, now: sessionTick }),
+    [matrixMessages, displayEvents, currentUserId, runtimeMap, sessionTick],
+  );
+  const secureManager = agentRole === 'operations' && oneToOne && !taskRoom ? workerMatrixUserIds?.[0] : undefined;
+  const inputs = useMemo(() => secureReceipts(displayEvents,secureManager,currentUserId),[displayEvents,secureManager,currentUserId]);
+  const formattedMessages = useMemo(() => markStoppedMessages(
+    assistantTimeline(chatIr.messages, !(agentRole && oneToOne)), displayEvents, workerMatrixUserIds,
+  ).filter(m => !inputs.hidden.has(m.eventId ?? m.id)), [chatIr.messages, displayEvents, workerMatrixUserIds, agentRole, oneToOne, inputs]);
+
+  const roomReplies = useMemo(
+    () => indexRoomReplies(formattedMessages, displayEvents), [formattedMessages, displayEvents],
+  );
+  const messagesWithReplyCounts = useMemo(() => formattedMessages.map(message => {
+    const count = roomReplies.repliesByRoot.get(message.id)?.length;
+    return count ? { ...message, replyCount: (message.replyCount ?? 0) + count } : message;
+  }), [formattedMessages, roomReplies]);
+  const threadRoots = useMemo(
+    () => messagesWithReplyCounts.filter((message) => {
+      if (message.detached || roomReplies.repliesByRoot.has(message.id)) return true;
+      if ((message.replyCount ?? 0) === 0) return false;
+      const participants = chatIr.threadParticipants[message.id] ?? [];
+      return participants.length === 0 || participants.some((sender) => !runtimeMap[sender]);
+    }),
+    [messagesWithReplyCounts, roomReplies, chatIr.threadParticipants, runtimeMap],
+  );
+
+  const loadMore = useCallback(async () => {
+    if (!messagesQuery.hasNextPage || messagesQuery.isFetchingNextPage) return;
+    await messagesQuery.fetchNextPage({ cancelRefetch: false });
+  }, [messagesQuery]);
+
   const directExecution = useMemo(() => getDirectExecution(
     allEvents, userId, roomMembers.map(member => member.userId), workerMatrixUserIds,
   ), [allEvents, userId, roomMembers, workerMatrixUserIds]);
@@ -446,6 +479,7 @@ export function ChatRoom({
   [canRedirect, canSend, isLoggedIn, userId, membershipDenied, onSendMessage, roomMembers]);
   const missingRuns = useMemo(() => {
     const runs = new Map<string, string>();
+    if (!allEvents.length) return [];
     for (const message of matrixMessages) {
       if (!message.runId || !stopPeers.includes(message.sender)) continue;
       if (message.isStreaming || message.rawContent?.['org.agentteams.progress_only'] === true) {
@@ -466,12 +500,11 @@ export function ChatRoom({
   ), [allEvents, olderNotices, userId, stopPeers]);
   const singleExecutionRoom = taskRoom || agentRole === 'leader'
     || (roomMembers.length === 2 && roomMembers.some(member => member.userId === userId));
-  const oneToOne = roomMembers.length === 2
-    && roomMembers.some(member => member.userId === userId)
-    && roomMembers.some(member => member.userId === workerMatrixUserIds?.[0] && member.userId !== userId);
   const leaderDM = agentRole === 'leader' && oneToOne;
   const directAssistantId = oneToOne && !taskRoom && (agentRole || (roomWorkerName && !team))
     ? workerMatrixUserIds?.[0] : undefined;
+  const assistantStatus = directAssistantId && senderStatusMap[directAssistantId];
+  const assistantWaiting = sessionDot.state === 'waiting_user' || assistantStatus === 'waiting_user';
   const contextAgents = useMemo(() => {
     const turns = new Map<string, string>();
     for (const message of matrixMessages) {
@@ -492,14 +525,70 @@ export function ChatRoom({
   const readEventId = readMarkerQuery.data?.event_id ?? null;
   const unreadAnchor = taskRoom ? null : readEventId;
 
+  const ownReceipt = userId ? readReceipts[userId] : undefined;
+  const syncedReadTs = useRoomMetaStore(state => state.meta[roomId]?.mentionReadTs);
+  const readThrough = Math.max(
+    syncedReadTs ?? 0,
+    ownReceipt?.eventTimestamp ?? 0,
+    allEvents.find(event => event.event_id === ownReceipt?.eventId)?.origin_server_ts ?? 0,
+    allEvents.find(event => event.event_id === readEventId)?.origin_server_ts ?? 0,
+  );
+
+  const handleAutoScrollChange = useCallback((auto: boolean) => {
+    setAutoScrollLocal(auto);
+    setAutoScroll(auto);
+  }, [setAutoScroll]);
+
+  const cancelLanding = useCallback(() => {
+    setLanding(null);
+    setFocusedMentionId(null);
+  }, []);
+  useEffect(() => {
+    if (landing && !focusedMentionId && (contextPanel !== 'thread' || threadMention?.id !== landing.event_id)) {
+      cancelLanding();
+    }
+  }, [landing, focusedMentionId, contextPanel, threadMention, cancelLanding]);
+
+  useMentionLanding(chatLayoutRef, landing, (event, row) => {
+    cancelLanding();
+    // A short room may not scroll at all, so Virtuoso sends no bottom-change notification.
+    const scroller = row.closest<HTMLElement>('[data-virtuoso-scroller]');
+    if (scroller && scroller.clientHeight && scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 1) {
+      atBottomRef.current = true;
+      handleAutoScrollChange(true);
+    }
+    if (readThrough >= event.origin_server_ts) {
+      useRoomMetaStore.getState().setRoomMeta(roomId, { lastMentionTs: event.origin_server_ts, mentionReadTs: readThrough });
+      return;
+    }
+    if (setReadMarkerMutation.isPending) return;
+    const relation = event.content['m.relates_to'] as { rel_type?: string } | undefined;
+    const position = { roomId, eventId: event.event_id };
+    // Thread receipts cannot be sent to the main room.
+    if (relation?.rel_type !== 'm.thread') sendReceiptMutation.mutate(position);
+    setReadMarkerMutation.mutate(position, {
+      onSuccess: () => {
+        if (useMatrixStore.getState().userId !== userId) return;
+        const meta = useRoomMetaStore.getState();
+        meta.setRoomMeta(roomId, { lastMentionTs: event.origin_server_ts, mentionReadTs: event.origin_server_ts });
+        const current = useRoomMetaStore.getState().meta[roomId];
+        if (chatIr.latestEventId === event.event_id &&
+            Math.max(current?.lastMessageTs ?? 0, current?.lastMentionTs ?? 0) <= event.origin_server_ts) {
+          meta.clearUnread(roomId);
+        }
+      },
+      onError: () => setActionError('已读状态未同步，请重新打开这条提醒。'),
+    });
+  });
+
   // Persist the read marker and send an m.read receipt whenever the user is
   // pinned to the bottom (on arrival of new messages or on scroll-back-down).
   // Dual-write: m.read makes the homeserver clear the unread counter and tells
   // other members where we read up to; m.fully_read records our private read
-  // position. Both are best-effort — the sidebar badge is cleared optimistically
-  // and UNREAD_GRACE_MS suppresses stale counters until the server confirms.
+  // position. UNREAD_GRACE_MS suppresses stale counters after a local read.
   const markAllRead = useCallback((targetOverride?: string) => {
-    if (pendingFocus) return;
+    if (!messagesQuery.data) return;
+    if (pendingFocus || (!targetOverride && (landing || document.hidden || contextPanel === 'thread'))) return;
     // m.fully_read follows the latest raw event (including edit revisions);
     // m.read must stay on a top-level event so the homeserver clears the
     // room's unread counter. Folded turns no longer collapse these targets.
@@ -507,18 +596,26 @@ export function ChatRoom({
     if (!latest) return;
     const receiptTarget = targetOverride || chatIr.latestTopLevelEventId || latest;
     if (latest === readEventId || setReadMarkerMutation.isPending) return;
-    // Optimistically clear the sidebar badge so the UI feels snappy;
-    // the next /sync cycle will confirm the server-side reset.
-    useRoomMetaStore.getState().clearUnread(roomId);
+    // Keep outstanding mentions until the marker is acknowledged.
+    const before = useRoomMetaStore.getState().meta[roomId];
+    if (!before?.unreadHighlightCount) useRoomMetaStore.getState().clearUnread(roomId);
     sendReceiptMutation.mutate({ roomId, eventId: receiptTarget });
     setReadMarkerMutation.mutate({ roomId, eventId: latest }, {
+      onSuccess: () => {
+        if (!before?.unreadHighlightCount || useMatrixStore.getState().userId !== userId) return;
+        const store = useRoomMetaStore.getState();
+        const current = store.meta[roomId];
+        if (current && current.lastMessageTs === before.lastMessageTs && current.lastMentionTs === before.lastMentionTs) {
+          store.clearUnread(roomId);
+        }
+      },
       onError: (err) => {
         // m.fully_read may not be supported by all homeservers; silently ignore
         const code = (err as { errcode?: string })?.errcode;
         if (code !== 'M_BAD_JSON') console.warn('Failed to set read marker:', err);
       },
     });
-  }, [chatIr.latestEventId, chatIr.latestTopLevelEventId, readEventId, setReadMarkerMutation, sendReceiptMutation, roomId, pendingFocus]);
+  }, [messagesQuery.data, chatIr.latestEventId, chatIr.latestTopLevelEventId, readEventId, setReadMarkerMutation, sendReceiptMutation, roomId, pendingFocus, landing, contextPanel, userId]);
 
   // Single watcher for newly appended messages: scroll down when pinned to
   // the bottom, otherwise accumulate a "new messages" counter for the badge.
@@ -534,7 +631,7 @@ export function ChatRoom({
         // Keep the initial append pinned while the virtual list measures it.
         // scrollToBottom reports "at bottom", which is the read-advance trigger.
         scrollRef.current?.scrollToBottom({ smooth: false });
-      } else if (added > 0) {
+      } else if (added > 0 && !pendingFocus) {
         setNewMessagesCount(c => c + added);
       }
     } else if (countChanged && !autoScroll) {
@@ -672,12 +769,13 @@ export function ChatRoom({
     setSendingAttachments(true);
     try {
       const singleFile = draftAttachments.length === 1 ? draftAttachments[0].file : undefined;
-      if (!onSendMessage && singleFile?.type.startsWith('image/') && text.trim()) {
+      if (!onSendMessage && singleFile && (text.trim() || refs?.length)) {
         const { content_uri } = await uploadMutation.mutateAsync({ roomId, file: singleFile });
         handleSend(text, undefined, mentions, refs, mode, undefined, {
           url: content_uri,
           filename: singleFile.name,
-          info: { mimetype: singleFile.type, size: singleFile.size },
+          msgtype: singleFile.type.startsWith('image/') ? 'm.image' : 'm.file',
+          info: { mimetype: singleFile.type || 'application/octet-stream', size: singleFile.size },
         });
       } else if (mode === 'queue') {
         const files = await Promise.all(draftAttachments.map(async ({ file }) => {
@@ -786,16 +884,16 @@ export function ChatRoom({
 
   const { dragActive, dropZoneProps } = useFileDropZone({ onFiles: attachFiles });
 
-  const handleAutoScrollChange = useCallback((auto: boolean) => {
-    setAutoScrollLocal(auto);
-    setAutoScroll(auto);
-  }, [setAutoScroll]);
-
   const handleJumpToNew = useCallback(() => {
+    cancelLanding();
     setNewMessagesCount(0);
     handleAutoScrollChange(true);
-    scrollRef.current?.scrollToBottom({ smooth: true });
-  }, [handleAutoScrollChange]);
+    if (landing) {
+      requestAnimationFrame(() => scrollRef.current?.scrollToBottom({ smooth: true }));
+    } else {
+      scrollRef.current?.scrollToBottom({ smooth: true });
+    }
+  }, [cancelLanding, landing, handleAutoScrollChange]);
 
   const handleAtBottomChange = useCallback((atBottom: boolean) => {
     atBottomRef.current = atBottom;
@@ -812,6 +910,7 @@ export function ChatRoom({
   const { isSuccess: messagesReady, hasNextPage: hasOlderMessages, isFetchingNextPage: fetchingOlderMessages, fetchNextPage: fetchOlderMessages } = messagesQuery;
   useEffect(() => {
     if (!pendingFocus || !messagesReady || !userId) return;
+    if (!pendingReminder && !readMarkerQuery.isSuccess && !readMarkerQuery.isError) return;
     didInitialScrollRef.current = true;
     const finish = () => useSectionStore.setState(state => {
       if (pendingReminder) return state.reminderTarget === pendingReminder ? { reminderTarget: null } : state;
@@ -819,10 +918,7 @@ export function ChatRoom({
     });
     const mentioned = allEvents.filter(event => {
       if (pendingReminder) return event.event_id === pendingReminder.eventId;
-      if (event.type !== 'm.room.message' || event.sender === userId) return false;
-      const content = (event.content['m.new_content'] ?? event.content) as Record<string, unknown>;
-      const mention = content['m.mentions'] as { user_ids?: string[]; room?: boolean } | undefined;
-      return mention?.user_ids?.includes(userId) || mention?.room === true;
+      return mentionsUser(event, userId) && event.origin_server_ts > readThrough;
     }).sort((a, b) => b.origin_server_ts - a.origin_server_ts)[0];
     if (mentioned) {
       const relation = mentioned.content['m.relates_to'] as { rel_type?: string; event_id?: string } | undefined;
@@ -838,10 +934,10 @@ export function ChatRoom({
             const root = formatMatrixEvent(rootEvent, userId);
             const reply = formatMatrixEvent(mentioned, userId);
             if (!root || !reply) throw new Error('Message unavailable');
-            handleAutoScrollChange(false);
-            atBottomRef.current = false;
+            setFocusedMentionId(null);
             setActiveThread(root);
             setThreadMention(reply);
+            if (!pendingReminder) setLanding(mentioned);
             setContextPanel('thread');
             finish();
           } catch {
@@ -855,10 +951,22 @@ export function ChatRoom({
       const frame = requestAnimationFrame(() => {
         handleAutoScrollChange(false);
         atBottomRef.current = false;
-        setFocusedMentionId(target);
-        if (scrollRef.current?.scrollToEvent(target, { smooth: false })) finish();
+        if (scrollRef.current?.scrollToEvent(target, { smooth: false })) {
+          if (!pendingReminder) {
+            setFocusedMentionId(target);
+            setLanding(mentioned);
+          }
+        } else {
+          setActionError('未能定位消息，请重新打开提醒。');
+        }
+        finish();
       });
       return () => cancelAnimationFrame(frame);
+    }
+    if (!pendingReminder && readThrough && allEvents.some(event => event.origin_server_ts <= readThrough && mentionsUser(event, userId))) {
+      useRoomMetaStore.getState().setRoomMeta(roomId, { lastMentionTs: readThrough, mentionReadTs: readThrough });
+      finish();
+      return;
     }
     if (hasOlderMessages) {
       if (!fetchingOlderMessages) void fetchOlderMessages().catch(() => {
@@ -869,7 +977,7 @@ export function ChatRoom({
       setActionError(pendingReminder ? '这条提醒已不可用。' : '未找到 @当前账号的消息，请刷新待办列表。');
       finish();
     }
-  }, [pendingFocus, pendingReminder, messagesReady, hasOlderMessages, fetchingOlderMessages, fetchOlderMessages, allEvents, userId, roomId, homeserver, accessToken, handleAutoScrollChange, setContextPanel]);
+  }, [pendingFocus, pendingReminder, readThrough, readMarkerQuery.isSuccess, readMarkerQuery.isError, messagesReady, hasOlderMessages, fetchingOlderMessages, fetchOlderMessages, allEvents, userId, roomId, homeserver, accessToken, handleAutoScrollChange, setContextPanel]);
 
   const handleReply = useCallback((message: DisplayMessage) => {
     if (message.status) return;
@@ -1031,6 +1139,11 @@ export function ChatRoom({
     message => message.sender === userId && message.timestamp >= since
   ));
 
+  const assistantRunning = canRedirect || assistantStatus === 'running' || sessionDot.state === 'running'
+    || (directAssistantId && groupExecutions.has(directAssistantId))
+    || thinkingAgents.some(([id]) => id === directAssistantId)
+    || (directAssistantId && matrixMessages.at(-1)?.sender === directAssistantId && matrixMessages.at(-1)?.isStreaming);
+
   const fileScope: CollaborationFileScope | undefined = taskRoom
     ? { room: roomId, taskId: taskId ?? roomName.match(/^TASK[：:]\s*(.+)$/i)?.[1] }
     : team?.name ? { team: team.name } : undefined;
@@ -1055,7 +1168,8 @@ export function ChatRoom({
 
   return (
     <ImplicitRecipientContext.Provider value={implicitRecipientId}>
-    <SecureInputSender.Provider value={agentRole === 'operations' ? directAssistantId : undefined}>
+    <SecureReceipts.Provider value={inputs.receipts}>
+    <SecureInputSender.Provider value={secureManager}>
     <DirectAssistantContext.Provider value={directAssistantId}>
     <MessageReadRoomContext.Provider value={roomId}>
     <GroupReadReceiptsContext.Provider value={groupReceipts}>
@@ -1080,13 +1194,57 @@ export function ChatRoom({
         description={`支持多文件，发送到 ${roomName}`}
       />
       {/* Main chat area */}
-      <div data-chat-main className={`flex-1 flex flex-col min-w-0 min-h-0 ${integratedSidebar && !taskRoom && !dockedContext ? 'pr-10' : ''}`}>
+      <div data-chat-main data-assistant-chat={!!directAssistantId && !!agentRole || undefined} className={`flex-1 flex flex-col min-w-0 min-h-0 ${assistantRail ? 'relative [--assistant-rail-width:2.75rem]' : integratedSidebar && !taskRoom && !dockedContext ? 'pr-10' : ''}`}>
+        {assistantRail && (contextPanel === null || dockedContext) && (
+          <AssistantRail key={roomId} roomId={roomId} token={accessToken} showWeb={!!webLink}
+            taskCount={roomTaskData && Math.max(0, roomTaskData.count - tasksInFlight)}
+            active={contextPanel} run={voiceExecutionKey(directExecution)}
+            fill={content => {
+              if (!content || !canSend || membershipDenied || !isLoggedIn || onSendMessage || editSession || sendMutation.isPending || sendingAttachments) return false;
+              setInputValue(inputValue + (inputValue && !/\s$/.test(inputValue) ? ' ' : '') + content);
+              return true;
+            }}
+            locate={scope => {
+              if (scope === 'latest_message' || scope === 'activity') { handleJumpToNew(); return true; }
+              if (scope === 'first_unread' && unreadAnchor) {
+                scrollRef.current?.scrollToItem(`read-marker-${unreadAnchor}`);
+                return true;
+              }
+              const last = [...messagesWithReplyCounts].reverse().find(m => m.isMe === (scope === 'readers') && !m.status);
+              if (!last) return false;
+              if (scope === 'reply' && canSend && !membershipDenied && !replyTo && !editSession) {
+                handleReply(last);
+                return true;
+              }
+              return (scope === 'latest_reply' || scope === 'readers') && !!scrollRef.current?.scrollToEvent(last.id);
+            }}
+            command={(text, action) => {
+              if (draftContent(text) !== undefined) return false;
+              if (!canSend || membershipDenied || !isLoggedIn || onSendMessage || replyTo || text.startsWith('/')) return false;
+              if (action === 'stop' && directExecution?.status === 'running') { handleStopExecution(); return true; }
+              if (action === 'queue' && directExecution?.status === 'running') {
+                const request = buildOutboundRequest(roomId, { content: text, implicitRecipientId });
+                useChatMessageQueue.getState().enqueue({ homeserver, userId, roomId, agentId: directExecution.agentId }, request, []);
+                return true;
+              }
+              if (action === 'supplement' && directExecution?.status === 'running') {
+                sendOutbound({ content: text, implicitRecipientId, control: executionControl(directExecution, 'steer') });
+                return true;
+              }
+              if (action !== 'send' || canRedirect) return false;
+              sendOutbound({ content: text, implicitRecipientId });
+              return true;
+            }}
+            onPanel={setContextPanel} onSearch={term => { setDeepLinkTerm(term); setSearchOpen(true); }} />
+        )}
         <ChatRoomHeader
           workerName={roomWorkerName}
           directAssistantId={directAssistantId}
           onOpenAgentInfo={handleOpenAgentInfo}
           taskAction={taskRoom ? <RoomTaskDetailsLink roomId={roomId} taskId={taskId} roomTaskData={roomTaskData} /> : undefined}
           compact={integratedSidebar || taskRoom}
+          assistantOnline={assistantOnline}
+          avatarActions={avatarActions}
           headerActions={headerActions}
           headerLeading={headerLeading}
           headerTitle={headerTitle}
@@ -1098,7 +1256,8 @@ export function ChatRoom({
           roomPhase={roomPhase}
           roomRuntime={roomRuntime}
           workerMatrixUserIds={workerMatrixUserIds}
-          sessionDot={sessionDot}
+          sessionDot={directAssistantId && agentRole && (assistantWaiting || assistantRunning)
+            ? { ...sessionDot, state: assistantWaiting ? 'waiting_user' : 'running' } : sessionDot}
           memberCount={roomMembers.length}
           threadCount={threadRoots.length}
           activePanel={contextPanel === 'attachment-preview' ? null : contextPanel}
@@ -1159,6 +1318,7 @@ export function ChatRoom({
             />
           )}
           <MessageList
+            groupChat={!directAssistantId && (roomMembers.length > 2 || !!team || !!taskRoom)}
             ref={scrollRef}
             roomId={roomId}
             onRevealReply={handleRevealEvent}
@@ -1175,7 +1335,7 @@ export function ChatRoom({
             isFetchingNextPage={messagesQuery.isFetchingNextPage}
             isFetchNextPageError={messagesQuery.isFetchNextPageError}
             onLoadMore={loadMore}
-            loading={messagesQuery.isLoading}
+            loading={messagesQuery.isLoading && !displayEvents.length}
             _canSend={canSend && isLoggedIn && !membershipDenied}
             _onSend={handleSend}
             onReply={canSend && isLoggedIn && !membershipDenied ? handleReply : undefined}
@@ -1197,18 +1357,18 @@ export function ChatRoom({
             currentUserId={currentUserId}
             senderStatusMap={senderStatusMap}
             onOpenAgentInfo={handleOpenAgentInfo}
-            className="flex-1 min-h-0"
+            className="flex-1 min-h-0 pr-[var(--assistant-rail-width,0px)]"
           />
           {selectedAgent && <AgentInfoDialog {...selectedAgent} team={team} onClose={() => setSelectedAgent(undefined)} />}
           {/* Floating "new messages" badge, element-web style jump-to-latest */}
-          {newMessagesCount > 0 && (
+          {!autoScroll && formattedMessages.length > 0 && !pendingFocus && (
             <div className="relative shrink-0">
               <button
                 onClick={handleJumpToNew}
                 className="absolute bottom-2 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-3 py-1.5 text-xs shadow-lg hover:bg-primary/90 transition-colors"
               >
                 <ArrowDown className="w-3 h-3" />
-                {newMessagesCount} 条新消息
+                {newMessagesCount > 0 ? `${newMessagesCount} 条新消息` : '回到最新'}
               </button>
             </div>
           )}
@@ -1274,7 +1434,7 @@ export function ChatRoom({
       <div
         className={taskRoom || dockedContext ? 'contents' : 'pointer-events-none absolute inset-0 z-40'}
       >
-        {integratedSidebar && !taskRoom && !dockedContext && contextPanel !== 'attachment-preview' && <Button
+        {integratedSidebar && !assistantRail && !taskRoom && !dockedContext && contextPanel !== 'attachment-preview' && <Button
           variant="ghost" size="sm"
           className="pointer-events-auto absolute right-2 top-1.5 z-50 h-6 w-6 p-0"
           data-context-toggle
@@ -1283,7 +1443,7 @@ export function ChatRoom({
           aria-expanded={contextPanel !== null}
           onClick={toggleContextPanel}
         >{contextPanel ? <PanelRightClose className="size-3.5" /> : <PanelRightOpen className="size-3.5" />}</Button>}
-        {integratedSidebar && !taskRoom && contextPanel === null && (
+        {integratedSidebar && !assistantRail && !taskRoom && contextPanel === null && (
           <div className="pointer-events-auto absolute inset-y-0 right-0 w-10 border-l border-border bg-card pt-9">
             <RoomContextTabs showWeb={!!webLink} activeTab={null} vertical showMembers={!agentRole} taskCount={roomTaskData && Math.max(0, roomTaskData.count - tasksInFlight)} onTabChange={setContextPanel} />
           </div>
@@ -1353,6 +1513,7 @@ export function ChatRoom({
     </MessageReadRoomContext.Provider>
     </DirectAssistantContext.Provider>
     </SecureInputSender.Provider>
+    </SecureReceipts.Provider>
     </ImplicitRecipientContext.Provider>
   );
 }

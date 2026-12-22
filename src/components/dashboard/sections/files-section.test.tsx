@@ -171,7 +171,7 @@ describe('FilesSection 全局搜索', () => {
     renderSection();
     const input = await screen.findByLabelText('搜索全部文件');
     expect(input).toHaveClass('h-11');
-    expect(input).toHaveAttribute('placeholder', '搜索全部文件（名称或路径）');
+    expect(input).toHaveAttribute('placeholder', '搜索文件');
 
     fireEvent.change(input, { target: { value: 'report' } });
 
@@ -180,7 +180,7 @@ describe('FilesSection 全局搜索', () => {
     expect(await screen.findByRole('button', { name: 'report.md' })).toBeInTheDocument();
     expect(screen.getByText('docs/a')).toBeInTheDocument();
     // 搜索态隐藏面包屑 + 目录内容。
-    expect(screen.queryByRole('button', { name: '我的文件' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '根目录' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'readme.md' })).not.toBeInTheDocument();
   });
 
@@ -211,7 +211,7 @@ describe('FilesSection 全局搜索', () => {
     await waitFor(() =>
       expect(humanFilesApi.listDirectory).toHaveBeenCalledWith('alice', 'docs', expect.anything()),
     );
-    expect(await screen.findByRole('button', { name: '我的文件' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '根目录' })).toBeInTheDocument();
   });
 
   it('文件结果 → 选中详情但保留搜索结果', async () => {

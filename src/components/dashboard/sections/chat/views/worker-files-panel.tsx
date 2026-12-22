@@ -23,6 +23,7 @@ import {
   Minimize2,
   ArrowLeft,
   Upload,
+  X,
   FolderOpen,
   Download,
 } from 'lucide-react';
@@ -30,6 +31,7 @@ import { MarkdownMessage } from '../markdown-message';
 import { SaveTaskFile } from '../save-to-human-files';
 import { MermaidRenderer } from '../mermaid-renderer';
 import { HtmlPreview } from '@/components/dashboard/html-preview';
+import { FileThumbnail, FileVideo, isVideoName } from '../../files/file-thumbnail';
 import { DocumentPreview } from '@/components/dashboard/document-preview';
 import { isSlideDocument } from '@/lib/document-preview';
 
@@ -71,7 +73,7 @@ export function computeNextPrefix(currentPrefix: string, prefixKey: string): str
   return basePrefix ? `${basePrefix}${cleanRel}/` : `${cleanRel}/`;
 }
 
-export function FilesBrowserPanel({ scope, readOnly = false, compact = false }: { scope: CollaborationFileScope | { worker: string }; readOnly?: boolean; compact?: boolean }) {
+export function FilesBrowserPanel({ filter = "", scope, readOnly = false, compact = false }: { filter?:string; scope: CollaborationFileScope | { worker: string }; readOnly?: boolean; compact?: boolean }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
   const [currentPrefix, setCurrentPrefix] = useState<string>('');
@@ -87,7 +89,7 @@ export function FilesBrowserPanel({ scope, readOnly = false, compact = false }: 
   const title = worker ? 'Agent 存储' : team ? '团队共享文件' : '任务文件';
   const root = worker ?? collaboration.data?.root;
   const objects = worker ? workerQuery.data : collaboration.data?.objects;
-  const safeObjects = objects?.filter((obj) => isSafe(obj.key)) ?? [];
+  const safeObjects = objects?.filter((obj) => isSafe(obj.key) && obj.key.toLowerCase().includes(filter.trim().toLowerCase())) ?? [];
   const dirs = safeObjects.filter((o) => o.isPrefix);
   const files = safeObjects.filter((o) => !o.isPrefix);
 
@@ -220,8 +222,8 @@ export function FilesBrowserPanel({ scope, readOnly = false, compact = false }: 
                       onClick={() => navigateInto(obj.key)}
                       className="w-full flex items-center gap-3 px-3 py-2 text-sm hover:bg-accent transition-colors"
                     >
-                      <Folder className="h-4 w-4 text-blue-500 shrink-0" />
-                      <span className="flex-1 text-left truncate font-mono text-xs">
+                      <span className="grid size-11 shrink-0 place-items-center"><Folder className="size-5 text-blue-500" /></span>
+                      <span className="flex-1 text-left truncate text-sm">
                         {dirName(obj.key)}/
                       </span>
                     </button>
@@ -231,15 +233,15 @@ export function FilesBrowserPanel({ scope, readOnly = false, compact = false }: 
                     <div
                       key={obj.key}
                       className={`w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-accent transition-colors group ${
-                        selectedKey === obj.key ? 'bg-accent border-l-2 border-primary' : ''
+                        selectedKey === obj.key ? 'bg-accent ring-1 ring-inset ring-primary' : ''
                       }`}
                     >
                       <button
                         onClick={() => setSelectedKey(obj.key)}
                         className="flex items-center gap-3 flex-1 min-w-0"
                       >
-                        {getFileIcon(obj.key)}
-                        <span className="flex-1 text-left truncate font-mono text-xs">
+                        <span className="grid size-11 shrink-0 place-items-center"><FileThumbnail url={downloadUrl(obj.key)} name={obj.key} path={obj.key} size={obj.size}>{getFileIcon(obj.key)}</FileThumbnail></span>
+                        <span className="flex-1 text-left truncate text-sm">
                           {obj.key.split('/').pop() || obj.key}
                         </span>
                         <span className="text-xs text-muted-foreground shrink-0">
@@ -290,6 +292,7 @@ export function FilesBrowserPanel({ scope, readOnly = false, compact = false }: 
                   </a>
                 </Button>
               )}
+              {compact && selectedKey && <Button size="icon" variant="ghost" aria-label="关闭预览" onClick={()=>setSelectedKey(null)}><X className="size-4"/></Button>}
             </div>
             {selectedKey && !worker && (!team || selectedKey.startsWith('tasks/')) && (
               <SaveTaskFile filename={selectedKey.split('/').pop() || selectedKey} url={downloadUrl(selectedKey)} team={team} />
@@ -313,12 +316,13 @@ export function FilesBrowserPanel({ scope, readOnly = false, compact = false }: 
   );
 }
 
-function FilePreview({ url, objectKey }: { url: string; objectKey: string }) {
+export function FilePreview({ url, objectKey }: { url: string; objectKey: string }) {
   const [expanded, setExpanded] = useState(false);
   const ext = objectKey.split('.').pop()?.toLowerCase();
   const isTextFile = ['md', 'markdown', 'txt', 'json', 'yaml', 'yml', 'toml', 'xml', 'html', 'htm', 'js', 'ts', 'jsx', 'tsx', 'py', 'sh', 'bash', 'log', 'csv', 'mermaid', 'mmd', 'mm'].includes(ext || '');
   const isImage = ['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext || '');
 
+  if (isVideoName(objectKey)) return <FileVideo file={{url, key:objectKey, name:objectKey.split('/').pop() || objectKey}} />;
   if (isSlideDocument(objectKey)) {
     return <DocumentPreview url={url} filename={objectKey.split('/').pop() || objectKey} />;
   }

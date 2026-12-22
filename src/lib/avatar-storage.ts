@@ -29,7 +29,7 @@ export function readAvatarPreset(preset: string) {
 
 function avatarPath(kind: AvatarKind, name: string) {
   const key = createHash('sha256').update(`${kind}:${name}`).digest('hex');
-  return join(dirname(configFilePath()), 'avatars', `${key}.png`);
+  return join(process.env.AGENTTEAMS_CONTROLLER_AVATAR_DIR || join(dirname(configFilePath()), 'avatars'), `${key}.png`);
 }
 
 export async function readAvatar(kind: AvatarKind, name: string) {
@@ -41,8 +41,7 @@ export async function readAvatar(kind: AvatarKind, name: string) {
   }
 }
 
-export async function writeAvatar(kind: AvatarKind, name: string, image: Buffer) {
-  const target = avatarPath(kind, name);
+async function writeAvatarFile(target: string, image: Buffer) {
   const temp = `${target}.${randomUUID()}.tmp`;
   await mkdir(dirname(target), { recursive: true, mode: 0o700 });
   try {
@@ -51,6 +50,10 @@ export async function writeAvatar(kind: AvatarKind, name: string, image: Buffer)
   } finally {
     await rm(temp, { force: true });
   }
+}
+
+export function writeAvatar(kind: AvatarKind, name: string, image: Buffer) {
+  return writeAvatarFile(avatarPath(kind, name), image);
 }
 
 export async function assignRandomAvatar(kind: AvatarKind, name: string) {

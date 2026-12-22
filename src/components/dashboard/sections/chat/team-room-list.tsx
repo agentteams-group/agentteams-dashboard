@@ -40,7 +40,7 @@ export function TeamRoomList({ rooms, selectedRoomId, onSelectRoom, isLoading, a
           return <li key={room.id}><Button variant={room.id === selectedRoomId ? 'secondary' : 'ghost'}
             aria-pressed={room.id === selectedRoomId} disabled={!canOpenConversation(room)} title={name}
             className="h-auto min-h-10 w-full flex-col items-stretch justify-start gap-1 rounded-lg px-2 py-2 text-left"
-            onClick={() => { if (room.unreadCount) useRoomMetaStore.getState().clearUnread(room.id); onSelectRoom(room.id); }}>
+            onClick={() => { if (room.unreadCount && !room.unreadHighlightCount) useRoomMetaStore.getState().clearUnread(room.id); onSelectRoom(room.id); }}>
             <span className="flex min-w-0 items-center gap-1.5">
               {members.length === 0 && <Users className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
               <span className="min-w-0 flex-1 truncate text-sm">{name}</span>

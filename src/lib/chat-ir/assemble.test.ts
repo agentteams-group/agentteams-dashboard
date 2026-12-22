@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import quietTaskHandoff from './__fixtures__/quiet-task-handoff.json';
 import { formatMatrixEvents } from '@/hooks/use-matrix';
 import type { MatrixEvent } from '@/lib/matrix-api';
-import { assembleChatTimeline, NO_ANSWER_STALE_MS } from './assemble';
+import { assistantTimeline, assembleChatTimeline, NO_ANSWER_STALE_MS } from './assemble';
 
 const ME = '@me:server';
 const BASE_TS = 1_700_000_000_000;
@@ -123,7 +123,7 @@ describe('ChatIR turn assembly', () => {
       }),
       notice('$b', worker, '', 30, preview('结论')),
     ];
-    const body = '先看一下。\n\n\n结论';
+    const body = '先看一下。\n\n结论';
     expect(assemble(events, 'codex').messages).toMatchObject([{ content: body, turnState: 'running',
       precomputedBlocks: [{ type: 'tool_call' }, { type: 'text', text: body }] }]);
     const edit = notice('$last', worker, '', 35, {
@@ -205,6 +205,27 @@ describe('ChatIR turn assembly', () => {
       second, result]).map(m => m.content)).toEqual(['First step.', 'Next step.', 'Final result.']);
   });
 
+  it('keeps real summaries and drops historical and marked empty reasoning from a completed turn', () => {
+    const worker = '@w:server';
+    const run = { version: '1', run_id: 'codex:message:clip' };
+    const thinking = (id: string, offset: number, content: string, marker = false) =>
+      notice(id, worker, content, offset, {
+        'org.agentteams.progress_only': true,
+        'org.agentteams.run': { ...run, blocks: [{ type: 'thinking', content, ...(marker && { activity_only: true }) }] },
+      });
+    const result = assemble([
+      thinking('$legacy', 10, '推理已结束'),
+      thinking('$empty', 20, 'Processing finished', true),
+      thinking('$meaningful', 30, '已核实视频轨道'),
+      ev('$answer', worker, '完成', 40, { 'org.agentteams.run': run }),
+    ], 'codex').messages;
+    expect(result).toHaveLength(1);
+    expect(result[0].precomputedBlocks).toEqual([
+      expect.objectContaining({ type: 'thinking', content: '已核实视频轨道' }),
+      expect.objectContaining({ type: 'text', text: '完成' }),
+    ]);
+  });
+
   it('keeps the original tool before the supplement and starts the continuation with its acknowledgement', () => {
     const worker = '@w:server';
     const progress = (blocks: Record<string, unknown>[], continuation = false, ack = false) => ({
@@ -228,7 +249,21 @@ describe('ChatIR turn assembly', () => {
       }),
       ev('$second', worker, 'Second', 60, progress([tool('second', 'running')], true)),
     ];
+    const beforeToolSettled = assemble(events.filter(event => event.event_id !== '$first-end'), 'codex').messages;
+    expect(beforeToolSettled[1]).toMatchObject({ id: '$first', continuedToolActive: true, turnState: 'finalized' });
     const active = assemble(events, 'codex').messages;
+    const group = assistantTimeline(active.map(m => m.id === '$first'
+      ? { ...m, rawContent: { ...m.rawContent, 'org.agentteams.progress_only': true } } : m), true);
+    expect(group.map(m => m.id)).toEqual(['$request', '$more', '$ack']);
+    expect(group.at(-1)?.precomputedBlocks?.filter(b => b.type === "tool_call").map(b => b.payload?.tool_call_id)).toEqual(["first", "second"]);
+    expect(group.at(-1)?.precomputedBlocks).toContainEqual({ type: "text", text: "Received" });
+    expect(group.at(-1)?.sourceEventIds).toContain('$first');
+    const projected = assistantTimeline(active);
+    expect(projected.map(m => m.id)).toEqual(['$request', '$first', '$more', '$ack']);
+    expect(projected[1].precomputedBlocks?.map(b => b.payload?.tool_call_id)).toEqual(['first', 'second']);
+    expect(projected[1].turnState).toBe('pending');
+    expect(projected[3].precomputedBlocks).toEqual([{ type: 'text', text: 'Received' }]);
+    expect(active[1].continuedToolActive).toBeUndefined();
     expect(active.map(message => message.id)).toEqual(['$request', '$first', '$more', '$ack']);
     expect(active[1]).toMatchObject({ runId: 'same-run', turnState: 'finalized',
       precomputedBlocks: [expect.objectContaining({ type: 'tool_call',
@@ -243,6 +278,16 @@ describe('ChatIR turn assembly', () => {
     expect(assemble([...events, final], 'codex').messages.at(-1)).toMatchObject({
       id: '$ack', turnState: 'finalized', content: 'Finished with the new value',
     });
+    const commentary = notice('$ack', worker, 'I will verify the new value.', 40, {
+      'org.agentteams.progress_only': true,
+      'org.agentteams.run': {
+        version: '1', run_id: 'same-run', supplement_event_id: '$more', supplement_ack: true, supplement_progress: true,
+        blocks: [{ type: 'text', text: 'I will verify the new value.' }],
+      },
+      ...replyTo('$more'),
+    });
+    const reloaded = assemble([...events.map(event => event.event_id === '$ack' ? commentary : event), final], 'codex').messages.at(-1);
+    expect(reloaded?.precomputedBlocks).toContainEqual({ type: 'text', text: 'I will verify the new value.' });
   });
 
   it('keeps an explicitly final edited answer after an earlier standalone process tile', () => {
@@ -856,6 +901,38 @@ describe('ChatIR turn assembly', () => {
     expect(messages.map(m => m.id)).toEqual(['approval', 'report']);
     expect(messages[1].precomputedBlocks).toContainEqual(expect.objectContaining({
       type: 'attachment', payload: expect.objectContaining({ url: 'mxc://server/page' }),
+    }));
+  });
+
+  it('places a delivered video under the answer in the same message', () => {
+    const events = [
+      notice('root', '@w:server', '处理中...', 1000),
+      ev('report', '@w:server', '纸船漂过雨后的水洼。', 2000, threadOf('root')),
+      ev('video', '@w:server', 'paper-boat.mp4', 2100, {
+        msgtype: 'm.file', url: 'mxc://server/clip', info: { mimetype: 'video/mp4', size: 4000 },
+        'm.relates_to': { rel_type: 'com.agentteams.attachment', event_id: 'report' },
+      }),
+    ];
+    const { messages } = assemble(events, 'codex');
+    expect(messages).toHaveLength(1);
+    expect(messages[0].precomputedBlocks?.map(block => block.type)).toEqual(['text', 'attachment']);
+    expect(messages[0].precomputedBlocks?.[1].payload).toMatchObject({
+      url: 'mxc://server/clip', mimetype: 'video/mp4', size: 4000,
+    });
+  });
+
+  it('uses a versioned task download for a large output without trusting a supplied URL', () => {
+    const taskFile = { team: 'alpha', taskId: 't1', artifactId: 'a'.repeat(64), version: 'b'.repeat(64) };
+    const file = notice('large', '@w:server', '下载任务文件', 2100, {
+      'org.agentteams.progress_only': true,
+      'org.agentteams.task_artifact': { ...taskFile, name: 'render.blend', kind: 'output', sha256: taskFile.version,
+        referenceOnly: true, url: 'https://example.com' },
+      'm.relates_to': { rel_type: 'com.agentteams.attachment', event_id: 'report' },
+    });
+    const { messages } = assemble([ev('report', '@w:server', '完成', 2000), file], 'codex');
+    expect(messages).toHaveLength(1);
+    expect(messages[0].precomputedBlocks).toContainEqual(expect.objectContaining({
+      type: 'attachment', payload: expect.objectContaining({ filename: 'render.blend', url: '', referenceOnly: true, taskFile }),
     }));
   });
 

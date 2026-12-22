@@ -56,7 +56,7 @@ export function RoomListItem({
   // disappears the moment the user selects the room, even before the
   // message query resolves.
   const handleClick = () => {
-    if (room.unreadCount && room.unreadCount > 0) {
+    if (room.unreadCount && !room.unreadHighlightCount) {
       useRoomMetaStore.getState().clearUnread(room.id);
     }
     onClick();

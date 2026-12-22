@@ -1,3 +1,4 @@
+import { useSectionStore } from './section-store';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { apiUrl } from '@/lib/api-base';
@@ -168,7 +169,7 @@ export const useAgentTeamsStore = create<AgentTeamsState>()(
         }
       },
 
-      openSettings: () => set({ settingsOpen: true }),
+      openSettings: () => useSectionStore.getState().setActiveSection('settings'),
       closeSettings: () => set({ settingsOpen: false }),
 
       setAutoReconnect: (val: boolean) => {

@@ -7,7 +7,7 @@ import { useMatrixStore } from '@/lib/matrix-store';
 import { useReceiptStore, useRoomMetaStore, useTypingStore } from './use-matrix';
 import { useTaskStore } from '@/lib/task-store';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
-import { consumeBufferedEvents, resetSyncBufferForTests } from '@/lib/matrix-sync-buffer';
+import { bufferSyncEvents, consumeBufferedEvents, matrixMessageKey, resetSyncBufferForTests } from '@/lib/matrix-sync-buffer';
 import type { ReactNode } from 'react';
 
 vi.mock('@/lib/matrix-api', async () => {
@@ -39,7 +39,7 @@ function getQueryClientMock(): QueryClient {
 
 /** Seed the React Query cache for a room's message pages. */
 function setRoomCache(queryClient: QueryClient, roomId: string, chunk: MatrixEvent[]): void {
-  queryClient.setQueryData(['matrix-messages', roomId], {
+  queryClient.setQueryData(matrixMessageKey(roomId), {
     pages: [{ chunk }],
     pageParams: [undefined],
   });
@@ -88,6 +88,43 @@ const joinedRoom = (overrides: Partial<MatrixJoinedRoom> = {}): MatrixJoinedRoom
 });
 
 describe('useGlobalMatrixSync', () => {
+  it('refreshes task members on other users joining or leaving and lazy-loaded count changes', async () => {
+    const client = getQueryClientMock();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const member = { ...msgEvent('$join', 100), type: 'm.room.member', state_key: '@pro:test', content: { membership: 'join' } };
+    useRoomMetaStore.getState().setRoomMeta('!count:test', { memberCount: 2 });
+    vi.mocked(matrixApi.sync).mockResolvedValueOnce(syncWith({
+      '!task:test': joinedRoom({ timeline: { events: [member], limited: false, prev_batch: 'p' } }),
+      '!left:test': joinedRoom({ state: { events: [{ ...member, content: { membership: 'leave' } }] } }),
+      '!count:test': joinedRoom({ summary: { 'm.joined_member_count': 4 } }),
+      '!idle:test': joinedRoom(),
+    }));
+    const { unmount } = renderHook(() => useGlobalMatrixSync(), { wrapper: wrapWithQueryClient(client) });
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    for (const room of ['!task:test', '!left:test', '!count:test']) {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['matrix-members', room] });
+    }
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ['matrix-members', '!idle:test'] });
+    unmount();
+  });
+
+  it('applies a marker from another device even without a repeated timeline event', async () => {
+    const rid = '!remote:test';
+    const client = getQueryClientMock();
+    const mention = msgEvent('$ping', 100, { 'm.mentions': { user_ids: ['@user:test'] } });
+    useRoomMetaStore.getState().setRoomMeta(rid, { lastMentionTs: 100, unreadHighlightCount: 1 });
+    client.setQueryData(['matrix-event', 'https://matrix.test', '@user:test', rid, '$ping'], mention);
+    const marker = { ...msgEvent('$marker', 200), type: 'm.fully_read', content: { event_id: '$ping' } };
+    vi.mocked(matrixApi.sync).mockResolvedValueOnce(syncWith({ [rid]: joinedRoom({
+      account_data: { events: [marker] },
+      unread_notifications: { notification_count: 2, highlight_count: 1 },
+    }) }));
+    const { unmount } = renderHook(() => useGlobalMatrixSync(), { wrapper: wrapWithQueryClient(client) });
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    expect(useRoomMetaStore.getState().meta[rid]).toMatchObject({ unreadHighlightCount: 0, unreadCount: 2 });
+    unmount();
+  });
+
   it('hydrates exact receipts without rendering them or reordering the room', async () => {
     const rid = '!receipt:test';
     const queryClient = getQueryClientMock();
@@ -102,7 +139,7 @@ describe('useGlobalMatrixSync', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(600); });
     expect(useRoomMetaStore.getState().meta[rid].lastMessageTs).toBe(100);
     expect(queryClient.getQueryData(['message-read-status', 'https://matrix.test', '@user:test', rid, '$message'])).toEqual([receipt]);
-    expect(queryClient.getQueryData<{ pages: Array<{ chunk: MatrixEvent[] }> }>(['matrix-messages', rid])?.pages[0].chunk.map((event) => event.event_id)).toEqual(['$message']);
+    expect(queryClient.getQueryData<{ pages: Array<{ chunk: MatrixEvent[] }> }>(matrixMessageKey(rid))?.pages[0].chunk.map((event) => event.event_id)).toEqual(['$message']);
     unmount();
   });
   it('keeps live supplement receipts available without moving the room in the sidebar', async () => {
@@ -122,7 +159,7 @@ describe('useGlobalMatrixSync', () => {
     vi.mocked(matrixApi.sync).mockResolvedValueOnce(syncWith({ [rid]: joinedRoom({ timeline: { events: [receipt], limited: false, prev_batch: 'p' } }) }));
     const { unmount } = renderHook(() => useGlobalMatrixSync(), { wrapper: wrapWithQueryClient(queryClient) });
     await act(async () => { await vi.advanceTimersByTimeAsync(600); });
-    expect(queryClient.getQueryData(['matrix-messages', rid])).toMatchObject({ pages: [{ chunk: [receipt, supplement] }] });
+    expect(queryClient.getQueryData(matrixMessageKey(rid))).toMatchObject({ pages: [{ chunk: [receipt, supplement] }] });
     expect(useRoomMetaStore.getState().meta[rid].lastMessageTs).toBe(100);
     unmount();
   });
@@ -301,6 +338,24 @@ describe('useGlobalMatrixSync', () => {
     unmount();
   });
 
+  it('isolates room history by login and replays at most 2000 distinct recent events', () => {
+    const room = '!shared:test';
+    const now = Date.now();
+    const events = Array.from({ length: 2001 }, (_, i) => msgEvent('$' + i, now - 3000 + i));
+    const key = matrixMessageKey(room);
+    bufferSyncEvents(room, events);
+    bufferSyncEvents(room, [events[2000]]);
+    useMatrixStore.setState({ userId: '@other:test' });
+    expect(matrixMessageKey(room)).not.toEqual(key);
+    expect(consumeBufferedEvents(room)).toEqual([]);
+    useMatrixStore.setState({ userId: '@user:test' });
+    expect(consumeBufferedEvents('!other:test')).toEqual([]);
+    expect(consumeBufferedEvents(room)).toEqual(events.slice(1));
+    bufferSyncEvents(room, events.slice(-1));
+    useMatrixStore.getState().logout();
+    expect(consumeBufferedEvents(room)).toEqual([]);
+  });
+
   it('merges timeline events into every cached room (buffers uncached rooms)', async () => {
     useRoomMetaStore.getState().setActiveRoomId('!r1:test');
     // Buffer replay TTL-filters events older than 10min — use now-relative
@@ -334,10 +389,10 @@ describe('useGlobalMatrixSync', () => {
       await vi.advanceTimersByTimeAsync(600);
     });
 
-    const r1 = queryClient.getQueryData(['matrix-messages', '!r1:test']) as {
+    const r1 = queryClient.getQueryData(matrixMessageKey('!r1:test')) as {
       pages: Array<{ chunk: MatrixEvent[] }>;
     };
-    const r2 = queryClient.getQueryData(['matrix-messages', '!r2:test']) as {
+    const r2 = queryClient.getQueryData(matrixMessageKey('!r2:test')) as {
       pages: Array<{ chunk: MatrixEvent[] }>;
     };
     expect(r1.pages[0].chunk.map((e) => e.event_id)).toContain('$new1');

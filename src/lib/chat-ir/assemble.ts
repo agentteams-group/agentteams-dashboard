@@ -110,11 +110,12 @@ function extractAttachment(content: Record<string, unknown>): AttachmentPayload 
   const url = typeof content.url === 'string' ? content.url : undefined;
   if (!url) return null;
   const body = typeof content.body === 'string' ? content.body.trim() : '';
-  const info = content.info as { mimetype?: string } | undefined;
+  const info = content.info as { mimetype?: string; size?: number } | undefined;
   return {
     url,
     filename: body || 'attachment',
     mimetype: info?.mimetype || 'application/octet-stream',
+    ...(typeof info?.size === 'number' ? { size: info.size } : {}),
   };
 }
 
@@ -267,10 +268,61 @@ function supplementOf(message: DisplayMessage) {
   const run = message.rawContent?.['org.agentteams.run'] as {
     supplement_event_id?: unknown;
     supplement_ack?: unknown;
+    supplement_progress?: unknown;
   } | undefined;
   if (typeof run?.supplement_event_id === 'string' && run.supplement_event_id.startsWith('$')) {
-    return { id: run.supplement_event_id, ack: run.supplement_ack === true };
+    return { id: run.supplement_event_id, ack: run.supplement_ack === true, publicProgress: run.supplement_progress === true };
   }
+}
+
+// Keep receipts, answers and media in Matrix order. Only execution steps
+// move for explicitly linked supplements. A group can interleave other
+// speakers, so relocate a progress-only disclosure to the new activity.
+export function assistantTimeline(messages: DisplayMessage[], group = false): DisplayMessage[] {
+  const moved = new Set<DisplayMessage>();
+  const result: DisplayMessage[] = [];
+  const origins = new Map<string, DisplayMessage>();
+  const step = (block: ParsedA2uiBlock) => block.type === 'thinking' || block.type === 'tool_call'
+    || (block.type === 'text' && block.isIntermediate);
+  for (const message of messages) {
+    const blocks = message.precomputedBlocks;
+    if (!message.runId || message.isMe || message.detached || !blocks) {
+      result.push(message);
+      continue;
+    }
+    const key = JSON.stringify([message.sender, message.threadId, message.runId]);
+    const origin = origins.get(key);
+    if (!origin || !supplementOf(message)) {
+      const copy = { ...message };
+      if (blocks.some(step)) origins.set(key, copy);
+      result.push(copy);
+      continue;
+    }
+    const prior = origin.precomputedBlocks ?? [];
+    if (group && blocks.some(step) && prior.every(step) && !origin.mediaUrl &&
+        origin.rawContent?.['org.agentteams.progress_only'] === true) {
+      const next = {
+        ...message,
+        precomputedBlocks: [...prior, ...blocks],
+        sourceEventIds: [...new Set([...(origin.sourceEventIds ?? []), origin.id, ...(message.sourceEventIds ?? [])])],
+      };
+      moved.add(origin);
+      origins.set(key, next);
+      result.push(next);
+      continue;
+    }
+    origin.precomputedBlocks = [...prior.filter(step), ...blocks.filter(step), ...prior.filter(b => !step(b))];
+    origin.turnState = message.turnState;
+    origin.runCompleted = message.runCompleted;
+    origin.continuedToolActive = message.continuedToolActive;
+    const body = blocks.filter(b => !step(b));
+    if (body.length || message.content || message.mediaUrl) {
+      result.push({ ...message, precomputedBlocks: body });
+    } else {
+      origin.sourceEventIds = [...new Set([...(origin.sourceEventIds ?? []), ...(message.sourceEventIds ?? []), message.id])];
+    }
+  }
+  return moved.size ? result.filter(message => !moved.has(message)) : result;
 }
 
 function laneOf(message: DisplayMessage): string {
@@ -313,6 +365,20 @@ function isExplicitAnswer(message: DisplayMessage): boolean {
 
 function isAnswerPreview(message: DisplayMessage): boolean {
   return message.isStreaming === true && message.rawContent?.['org.agentteams.answer_preview'] === true;
+}
+
+// Normalize only joins. Markdown within a segment, including code, stays verbatim.
+function previewText(parts: string[]): string {
+  let text = '';
+  for (const part of parts) {
+    if (!part) continue;
+    if (text) {
+      const paragraph = /[\r\n]$/.test(text) || /^[\r\n]/.test(part);
+      text = text.replace(/[\r\n]+$/, '') + (paragraph ? '\n\n' : '\n');
+    }
+    text += part.replace(/^[\r\n]+/, '');
+  }
+  return text.replace(/[\r\n]+$/, '');
 }
 
 function isAnswerSegment(message: DisplayMessage): boolean {
@@ -449,6 +515,8 @@ function canJoin(
   key: string,
   index: RawIndex,
 ): boolean {
+  // A reminder choice must reply to the reminder's own Matrix event.
+  if (message.rawContent?.['org.agentteams.assistant_reminder']) return false;
   if (open.detached !== !!message.detached) return false;
   if (key === open.key) return true;
   if (open.explicit || isExplicitLane(message)) return false;
@@ -660,11 +728,19 @@ export function assembleChatTimeline(
   const answeredQwenPawLanes = new Set<string>();
   const latestSupplement = new Map<string, { id: string; timestamp: number }>();
   const priorSegments = new Map<string, string[]>();
+  const closedRuns = new Set<string>();
   const pendingExecutions = new Map(index.executionStarts);
   for (const placement of placements) {
     if (placement.kind !== 'turn') continue;
     const turn = placement.turn;
     const message = turn.entries[0].message;
+    if (message.runId) {
+      const answer = chooseAnswer(turn.profile, turn.entries, turn.detached);
+      if (turn.entries.some(entry => entry.blocks.some(isRunEnding))
+        || (answer && !isAnswerPreview(answer.message) && !answer.message.isStreaming)) {
+        closedRuns.add(senderLaneKey(turn.sender, message.runId));
+      }
+    }
     const supplement = supplementOf(message);
     if (message.runId && supplement) {
       const run = senderLaneKey(turn.sender, message.runId);
@@ -690,13 +766,16 @@ export function assembleChatTimeline(
     const run = message.runId && senderLaneKey(working.sender, message.runId);
     const latest = run ? latestSupplement.get(run) : undefined;
     const superseded = latest !== undefined && latest.id !== supplementOf(message)?.id;
+    const runExecution = index.executionStarts.get(senderLaneKey(working.sender, `run:${message.runId}`));
+    const runEnded = Boolean(run && closedRuns.has(run))
+      || (runExecution !== undefined && runExecution.status !== 'running');
     const turn = projectTurn(working, index, pauses, now, index.latestTopLevelEventId,
-      answeredQwenPawLanes.has(lane) || superseded, superseded, run ? priorSegments.get(run) : undefined);
+      answeredQwenPawLanes.has(lane) || superseded, superseded, runEnded, run ? priorSegments.get(run) : undefined);
     // A steered turn keeps its already-rendered segments above the user's input.
     if (run && superseded && turn.message?.content) {
       const segment = working.entries.filter(e => isAnswerSegment(e.message)).map(e => e.message.content).join('\n');
       // Native joins preserve trailing newlines even though each visible bubble is trimmed.
-      if (segment.trim() === turn.message.content) {
+      if (previewText(working.entries.filter(e => isAnswerSegment(e.message)).map(e => e.message.content)) === turn.message.content) {
         const prior = priorSegments.get(run) ?? [];
         prior.push(segment);
         priorSegments.set(run, prior);
@@ -826,6 +905,7 @@ function projectTurn(
   latestTopLevelEventId: string | null,
   laneFinalized: boolean,
   superseded: boolean,
+  runEnded: boolean,
   priorSegments?: string[],
 ): ProjectedTurn {
   const entries = open.entries;
@@ -834,10 +914,9 @@ function projectTurn(
   const candidate = chooseAnswer(open.profile, entries, open.detached);
   const answer = candidate && isAnswerPreview(candidate.message)
     && showEnding ? null : candidate;
-  // Matrix edits already resolve to one entry per segment. Match the native
-  // final answer's separator and keep newlines at the boundaries of segments.
+  // Matrix edits already resolve to one entry per segment.
   let answerText = answer && isAnswerSegment(answer.message)
-    ? entries.filter(entry => isAnswerSegment(entry.message)).map(entry => entry.message.content).join('\n').trim()
+    ? previewText(entries.filter(entry => isAnswerSegment(entry.message)).map(entry => entry.message.content))
     : answer?.text ?? '';
 
   const completedContinuation = answer && !answer.message.isStreaming && supplementOf(answer.message);
@@ -848,10 +927,15 @@ function projectTurn(
   }
 
   const processBlocks: ParsedA2uiBlock[] = [];
+  const answerVideos: ParsedA2uiBlock[] = [];
   let previewPosition: number | undefined;
+  let hiddenActivity = false;
   const acknowledgement = entries.find(entry => supplementOf(entry.message)?.ack);
-  if (acknowledgement?.text && !(completedContinuation && open.profile === 'codex')) {
-    processBlocks.push({ type: 'text', text: acknowledgement.text });
+  if (acknowledgement?.text) {
+    const publicProgress = supplementOf(acknowledgement.message)?.publicProgress;
+    if (!(completedContinuation && open.profile === 'codex') || publicProgress && acknowledgement.text.trim() !== answerText.trim()) {
+      processBlocks.push({ type: 'text', text: acknowledgement.text });
+    }
   }
   for (const entry of entries) {
     if (entry === acknowledgement) continue;
@@ -864,6 +948,13 @@ function projectTurn(
     for (const block of entry.blocks) {
       // A recovered attempt supersedes the old ending, not its tool history.
       if (isRunEnding(block) && (block !== latestEnding || !showEnding)) continue;
+      if (block.type === 'thinking') {
+        const activity = block.activityOnly === true || block.content?.trim() === '推理已结束';
+        if (activity && (block.isStreaming !== true || superseded || runEnded || latestEnding)) {
+          hiddenActivity = true;
+          continue;
+        }
+      }
       if (block.type === 'text') {
         if (!block.text?.trim() || isAgentPlaceholderBody(block.text)) continue;
         if (entry === answer) continue;
@@ -877,15 +968,22 @@ function projectTurn(
       }
       processBlocks.push(processTimestamp === undefined ? block : { ...block, processTimestamp });
     }
-    processBlocks.push(...entry.attachments);
+    for (const attachment of entry.attachments) {
+      const mimetype = attachment.payload?.mimetype;
+      if (entry === answer && answerText && typeof mimetype === 'string' && mimetype.startsWith('video/')) {
+        answerVideos.push(attachment);
+      } else {
+        processBlocks.push(attachment);
+      }
+    }
   }
-  if (!answerText && !processBlocks.length && latestEnding && !showEnding) return { message: null, turn: null };
+  if (!answerText && !processBlocks.length && (hiddenActivity || latestEnding && !showEnding)) return { message: null, turn: null };
   if (answerText) {
     processBlocks.splice(previewPosition ?? processBlocks.length, 0, {
       type: 'text',
       text: answerText,
       isStreaming: (!latestEnding && answer?.message.isStreaming) || undefined,
-    });
+    }, ...answerVideos);
   }
 
   const rootEntry =
@@ -953,10 +1051,13 @@ function projectTurn(
     turnTiming,
     detached,
     content: answerText,
+    answerRawContent: answer?.message.rawContent,
     formattedContent: undefined,
     timestamp: superseded || supplementOf(rootMessage) ? observedStart : answer?.message.timestamp ?? lastEventAt,
     type: 'm.text',
     isStreaming: streaming,
+    continuedToolActive: superseded && !runEnded && processBlocks.some(block => block.type === 'tool_call'
+      && block.payload?.confidence !== 'low' && ['running', 'in_progress'].includes(String(block.payload?.status))) || undefined,
     hasAnswerPreview: entries.some(entry => isAnswerPreview(entry.message)) || undefined,
     isEdited: lastEntry.message.isEdited ?? rootMessage.isEdited,
     revisionCount: rootMessage.revisionCount ?? lastEntry.message.revisionCount,

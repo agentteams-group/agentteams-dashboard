@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pageDescriptions, sectionMap } from './agent-teams-dashboard';
 import {
-  createActions,
-  isCreateActionVisible,
   isNavItemVisible,
   navItems,
   navGroups,
@@ -19,6 +17,7 @@ describe('Navigation with groups (Workbench IA)', () => {
       'my-teams',
       'tasks',
       'artifacts',
+      'files',
       'coding-runs',
       'loops',
       // Separate member pages; assistant settings has no standalone Manager menu.
@@ -31,9 +30,9 @@ describe('Navigation with groups (Workbench IA)', () => {
       'models',
       'tools',
       'knowledge',
-      'files',
       'audit',
       'tracing',
+      'settings',
       'overview',
     ]);
     expect(ids).toContain('tasks'); // 13 项零删减基线
@@ -122,14 +121,6 @@ describe('UI level gate (M19 dual track)', () => {
       .map((item) => item.id);
     expect(ids).toContain('platform-assistant-settings');
     expect(ids).toContain('humans');
-  });
-
-  it('hides the create-human action for L2 users', () => {
-    const l2 = createActions.filter((a) => isCreateActionVisible(a, undefined, true, 2)).map((a) => a.id);
-    expect(l2).not.toContain('create-human');
-    expect(l2).toContain('create-worker');
-    const l1 = createActions.filter((a) => isCreateActionVisible(a, undefined, true, 3)).map((a) => a.id);
-    expect(l1).toContain('create-human');
   });
 
   it('defaults to full visibility when the level is unknown (fail-open UI, server enforces)', () => {

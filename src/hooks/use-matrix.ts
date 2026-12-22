@@ -9,7 +9,7 @@ import { parseAgentRunBlocks, type ParsedA2uiBlock } from '@/lib/a2ui/parser';
 import type { WorkerRuntime } from '@/lib/agentteams-api';
 import type { ChatTurnState } from '@/lib/chat-ir/types';
 import { create } from 'zustand';
-import { consumeBufferedEvents } from '@/lib/matrix-sync-buffer';
+import { consumeBufferedEvents, matrixMessageKey } from '@/lib/matrix-sync-buffer';
 import { useRuntimeMap, useHumanMatrixIds } from '@/components/dashboard/sections/chat/runtime-map-context';
 import { READ_AUDIENCE_KEY, groupReadReceiptTarget } from '@/lib/message-read-status';
 import { assistantControlRunIds, isAssistantControlEvent, isAssistantProgressEvent } from '@/lib/assistant-control';
@@ -103,10 +103,13 @@ export const useReceiptStore = create<ReceiptStore>()((set) => ({
  */
 export interface RoomMeta {
   lastMessageTs?: number;
+  lastSentTs?: number;
   /** Latest timeline body preview for the sidebar (plain text, truncated). */
   lastMessagePreview?: string;
   unreadCount?: number;
   unreadHighlightCount?: number;
+  lastMentionTs?: number;
+  mentionReadTs?: number;
   updatedAt: number;
   /**
    * Epoch ms at which the user last marked this room as read locally.
@@ -160,12 +163,25 @@ export const useRoomMetaStore = create<RoomMetaStore>()((set) => ({
       // incoming non-zero unread counts from /sync until the grace
       // period elapses. lastMessageTs still flows through so the sidebar
       // recency sort remains accurate.
-      if (prev.clearedAt && Date.now() - prev.clearedAt < UNREAD_GRACE_MS) {
-        if ((partial.unreadCount ?? 0) > 0) delete next.unreadCount;
-        if ((partial.unreadHighlightCount ?? 0) > 0) delete next.unreadHighlightCount;
+      const newerMention = (partial.lastMentionTs ?? 0) > (prev.lastMentionTs ?? 0);
+      if (prev.clearedAt && (newerMention || (partial.lastMessageTs ?? 0) > (prev.lastMessageTs ?? 0))) {
+        delete next.clearedAt;
+      } else if (prev.clearedAt && Date.now() - prev.clearedAt < UNREAD_GRACE_MS) {
+        if ((partial.unreadCount ?? 0) > 0) next.unreadCount = prev.unreadCount;
+        if ((partial.unreadHighlightCount ?? 0) > 0) next.unreadHighlightCount = prev.unreadHighlightCount;
+      }
+      if (prev.lastSentTs !== undefined) next.lastSentTs = Math.max(prev.lastSentTs, next.lastSentTs ?? 0);
+      if (prev.mentionReadTs !== undefined) next.mentionReadTs = Math.max(prev.mentionReadTs, next.mentionReadTs ?? 0);
+      if (prev.lastMentionTs !== undefined) next.lastMentionTs = Math.max(prev.lastMentionTs, next.lastMentionTs ?? 0);
+      if (next.lastMentionTs !== undefined && next.mentionReadTs !== undefined && next.lastMentionTs <= next.mentionReadTs) {
+        next.unreadHighlightCount = 0;
       }
 
       if (
+        prev.lastMentionTs === next.lastMentionTs &&
+        prev.mentionReadTs === next.mentionReadTs &&
+        prev.clearedAt === next.clearedAt &&
+        prev.lastSentTs === next.lastSentTs &&
         prev.lastMessageTs === next.lastMessageTs &&
         prev.lastMessagePreview === next.lastMessagePreview &&
         prev.unreadCount === next.unreadCount &&
@@ -205,6 +221,7 @@ export const useRoomMetaStore = create<RoomMetaStore>()((set) => ({
           ...state.meta,
           [roomId]: {
             ...prev,
+            mentionReadTs: prev.lastMentionTs === undefined ? prev.mentionReadTs : Math.max(prev.mentionReadTs ?? 0, prev.lastMentionTs),
             unreadCount: 0,
             unreadHighlightCount: 0,
             clearedAt: Date.now(),
@@ -345,10 +362,11 @@ export function useMatrixMessageSearch(term: string, options: { enabled?: boolea
 }
 
 export function useMatrixRoomMessages(roomId: string | null) {
-  const { homeserver, accessToken, isLoggedIn } = useMatrixParams();
+  const session = useMatrixStore();
+  const { homeserver, accessToken, isLoggedIn } = session;
 
   return useInfiniteQuery({
-    queryKey: ['matrix-messages', roomId],
+    queryKey: matrixMessageKey(roomId, session),
     queryFn: async ({ pageParam }) => {
       if (!homeserver || !accessToken || !roomId) {
         return { chunk: [], start: '', end: '' };
@@ -362,7 +380,8 @@ export function useMatrixRoomMessages(roomId: string | null) {
       // this room had no message cache (buffered by useGlobalMatrixSync).
       // Only the first page (latest events) participates — history pages
       // fetched via "load more" are immutable.
-      if (pageParam === undefined) {
+      if (pageParam === undefined && session.accessToken === useMatrixStore.getState().accessToken &&
+          session.syncGeneration === useMatrixStore.getState().syncGeneration) {
         const buffered = consumeBufferedEvents(roomId);
         if (buffered.length > 0) {
           data.chunk = mergeRawEventsInto(data.chunk, buffered);
@@ -374,6 +393,7 @@ export function useMatrixRoomMessages(roomId: string | null) {
     getNextPageParam: (lastPage) => lastPage.end || undefined,
     enabled: isLoggedIn && !!roomId && !!homeserver && !!accessToken,
     staleTime: 5000,
+    gcTime: 10 * 60 * 1000,
   });
 }
 
@@ -694,7 +714,7 @@ export function mergeTimelineEvents(
 ): void {
   for (const event of events) {
     const formatted = formatMatrixEvent(event, currentUserId);
-    if (!groupReadReceiptTarget(event) && !formatted) continue;
+    if (event.type !== 'm.room.redaction' && !groupReadReceiptTarget(event) && !formatted) continue;
 
     const relation = event.content['m.relates_to'] as {
       rel_type?: string;
@@ -705,7 +725,7 @@ export function mergeTimelineEvents(
     const keepRoot = formatted?.agentBlocks?.some((block) => block.type === 'tool_call');
 
     // Update the cache with the latest version of this message
-    const cacheKey = ['matrix-messages', roomId];
+    const cacheKey = matrixMessageKey(roomId);
     const existing = queryClient.getQueryData(cacheKey) as {
       pages: Array<{ chunk: MatrixEvent[] }>;
     } | undefined;
@@ -766,11 +786,13 @@ export interface DisplayMessage {
   isMe: boolean;
   status?: 'sending' | 'sent' | 'error';
   mediaUrl?: string;
-  mediaInfo?: { mimetype?: string; size?: number; w?: number; h?: number };
+  mediaInfo?: { mimetype?: string; size?: number; w?: number; h?: number; thumbnail_url?: string };
   /** Workspace file references attached to this message (optimistic local sends). */
   fileRefs?: FileRef[];
   /** Whether this message is still being streamed (AI response in progress) */
   isStreaming?: boolean;
+  /** An earlier segment still owns a live tool after a supplement. */
+  continuedToolActive?: boolean;
   /** Agent run status from org.agentteams.status / content.status (streaming, in_progress, success, failed...). */
   agentStatus?: string;
   /** Structured AgentTeams workflow data attached to this Matrix event. */
@@ -787,6 +809,8 @@ export interface DisplayMessage {
   sourceEventIds?: string[];
   /** Original event.content (after m.replace merge), for normalizeToBlocks. */
   rawContent?: Record<string, unknown>;
+  /** A grouped turn can start with a progress event and end with a different answer. */
+  answerRawContent?: Record<string, unknown>;
   /** Root event ID if this message is a reply in a thread. */
   threadId?: string;
   /** Whether this message is itself a thread reply (not the root). */
@@ -919,7 +943,7 @@ export function formatMatrixEvent(event: MatrixEvent, currentUserId: string): Di
     type: content.msgtype || 'm.text',
     isMe: event.sender === currentUserId,
     mediaUrl: content.url as string | undefined,
-    mediaInfo: content.info as { mimetype?: string; size?: number; w?: number; h?: number } | undefined,
+    mediaInfo: content.info as DisplayMessage['mediaInfo'],
     isStreaming,
     agentStatus: isMatrixAgentStatus(content),
     workflow: isWorkflowPayload(content['agentteams.workflow'])
@@ -1024,6 +1048,7 @@ function isPlainAgentText(message: DisplayMessage): boolean {
   if (message.workflow || (message.agentBlocks?.length ?? 0) > 0) return false;
   const content = message.rawContent ?? {};
   return !content['agentteams.workflow']
+    && !content['org.agentteams.assistant_reminder']
     && !content['org.agentteams.run']
     && !content['com.agentteams.long_message'];
 }
@@ -1108,24 +1133,22 @@ export function formatMatrixEvents(
   // Collect target ids of redaction events so deleted messages are dropped.
   const redactedIds = new Set<string>();
   for (const event of events) {
+    if (event.unsigned?.redacted_because) redactedIds.add(event.event_id);
     if (event.type === 'm.room.redaction') {
-      const redacts = (event as { redacts?: string }).redacts;
-      if (redacts) redactedIds.add(redacts);
+      const redacts = (event as { redacts?: string }).redacts ?? event.content.redacts;
+      if (typeof redacts === 'string') redactedIds.add(redacts);
     }
   }
 
   for (const event of [...events].sort((a, b) => a.origin_server_ts - b.origin_server_ts)) {
-    if (redactedIds.has(event.event_id)) continue;
+    const relation = event.content['m.relates_to'] as { rel_type?: string; event_id?: string } | undefined;
+    if (redactedIds.has(event.event_id) || (relation?.rel_type === 'm.replace' && relation.event_id && redactedIds.has(relation.event_id))) continue;
     if (event.type === 'm.room.redaction') continue;
     if (isAssistantControlEvent(event) || isAssistantProgressEvent(event, assistantRuns)) continue;
 
     const formatted = formatMatrixEvent(event, currentUserId);
     if (!formatted) continue;
 
-    const relation = event.content['m.relates_to'] as {
-      rel_type?: string;
-      event_id?: string;
-    } | undefined;
     const rootId = relation?.rel_type === 'm.replace' ? relation.event_id : undefined;
 
     if (rootId) {

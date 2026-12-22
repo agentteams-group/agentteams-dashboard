@@ -1,9 +1,20 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { ArrowUpRight, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState, useSyncExternalStore } from 'react';
+import {
+  Box,
+  Layers,
+  Network,
+  BookOpen,
+  FileText,
+  Users,
+  Check,
+  Bot,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
 import { useListPagination } from '@/components/dashboard/list-pagination';
-import { Button } from '@/components/ui/button';
+
 import { useModels } from '@/hooks/use-agentteams-models';
 import { useSkills } from '@/hooks/use-skill-center';
 import { useMcpServers } from '@/hooks/use-agentteams-mcps';
@@ -21,185 +32,467 @@ import type { BoardTask } from '@/hooks/use-task-board';
 import type { TeamResponse, ManagerResponse } from '@/lib/agentteams-api';
 import styles from './workspace-home.module.css';
 
-const dateFormatter = new Intl.DateTimeFormat('sv-SE', {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-const timeFormatter = new Intl.DateTimeFormat('zh-CN', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-const weekdayFormatter = new Intl.DateTimeFormat('zh-CN', { weekday: 'long' });
+import { taskDetailHash } from '@/lib/nav-hash';
+import { useAgentTeamsStore } from '@/lib/agentteams-store';
+import { useChatRoomAccess } from '@/hooks/use-chat-room-access';
+import { conversationStorageKey } from './chat/agent-conversations';
+import { HomeApproval } from './home-approval';
+import type { WorkerResponse } from '@/lib/agentteams-api';
 
-function openTaskBoard(task: BoardTask) {
-  if (!task.projectId) return;
-  window.location.hash = `workbench/tasks?project=${encodeURIComponent(task.projectId)}`;
+import { useQuery } from '@tanstack/react-query';
+import { matrixApi } from '@/lib/matrix-api';
+import { useRoomMetaStore } from '@/hooks/use-matrix';
+import { isTeamAdmin } from '@/lib/team-access';
+import { buildRooms } from './chat/room-builders';
+import { AccountAvatar } from '../account-avatar';
+
+const time = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const subscribe = () => () => {};
+const timestamp = (task: BoardTask) => task.completedAt ?? task.createdAt;
+function watchSize(update: () => void) {
+  window.addEventListener('resize', update);
+  return () => window.removeEventListener('resize', update);
 }
 
-const QUICK_COMMANDS = ['今天先做什么', '生成本周周报'];
+const openTask = (task: BoardTask) => {
+  window.location.hash = taskDetailHash(task.runId, task.teamId);
+};
+const navigate = (section: string) => useSectionStore.getState().setActiveSection(section);
 
-function WorkspaceClock() {
-  const [now, setNow] = useState<Date>();
-
-  useEffect(() => {
-    function update() {
-      const current = new Date();
-      setNow(current);
-      timer = window.setTimeout(update, 60_000 - current.getTime() % 60_000);
-    }
-
-    let timer = window.setTimeout(update, 0);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  return (
-    <time className={styles.clock} dateTime={now?.toISOString()}>
-      {now ? `${dateFormatter.format(now)} ${timeFormatter.format(now)} · ${weekdayFormatter.format(now)}` : '\u00a0'}
-    </time>
-  );
-}
-
-export function WorkspaceHome({ teams, managers, workerCount, tasks, loading, degraded }: {
-  teams?: TeamResponse[]; managers?: ManagerResponse[]; workerCount?: number;
-  tasks: BoardTask[]; loading: boolean; degraded: boolean;
+export function WorkspaceHome({
+  teams,
+  managers,
+  workers,
+  workerCount,
+  tasks,
+  loading,
+  degraded,
+}: {
+  teams?: TeamResponse[];
+  managers?: ManagerResponse[];
+  workers?: WorkerResponse[];
+  workerCount?: number;
+  tasks: BoardTask[];
+  loading: boolean;
+  degraded: boolean;
 }) {
   const assistant = useHomeAssistant(managers, teams);
-  const confirmations = useHitlInboxStore(state => state.confirmations);
-  const recipient = useMatrixStore(state => state.isLoggedIn ? state.userId : null);
-  const notifications = useNotificationStore(state => state.notifications);
-  const unreadReminders = recipient
-    ? notifications.filter(item => item.kind === 'assistant' && item.recipientId === recipient && !item.read)
-    : [];
-  const reminders = useListPagination(unreadReminders, 3, recipient ?? '');
+  const level = useAgentTeamsStore((s) => s.userLevel);
+  const user = useAgentTeamsStore((s) => s.sessionUser);
+  const { isLoggedIn, userId, homeserver, previousLogin, historySession, accessToken } = useMatrixStore();
+  const recipient = isLoggedIn ? userId : '';
+  const access = useChatRoomAccess();
+  const key = conversationStorageKey(homeserver, recipient);
+  const remembered = useSyncExternalStore(
+    subscribe,
+    () => {
+      try {
+        return key && localStorage.getItem(key + ':assistants');
+      } catch {
+        return null;
+      }
+    },
+    () => null,
+  );
+  const meta = useRoomMetaStore((s) => s.meta);
+  const assistants = buildRooms(workers, teams, managers).filter(
+    (room) =>
+      room.agentRole &&
+      access.state === 'joined' &&
+      access.joinedRooms?.includes(room.id) &&
+      (room.agentRole === 'leader' ? room.team && isTeamAdmin(room.team, user, recipient) : level >= 3),
+  );
+  // The first sync often has only ten events per room. Limit the fallback to
+  // accessible assistant DMs and request no state or presence data.
+  const ids = assistants.map((room) => room.id).sort();
+  const history = useQuery({
+    queryKey: ['home-last-assistant', historySession, ids],
+    enabled:
+      !!recipient && !!accessToken && ids.length > 0 && !assistants.some((room) => meta[room.id]?.lastSentTs),
+    staleTime: 60000,
+    retry: false,
+    queryFn: async () => {
+      const filter = JSON.stringify({
+        presence: { types: [] },
+        account_data: { types: [] },
+        room: {
+          rooms: ids,
+          state: { types: [] },
+          ephemeral: { types: [] },
+          account_data: { types: [] },
+          timeline: { types: ['m.room.message'], senders: [recipient], limit: 50 },
+        },
+      });
+      const data = await matrixApi.sync(homeserver, accessToken, undefined, 0, filter);
+      return (
+        ids
+          .map((id) => ({
+            id,
+            ts: Math.max(
+              0,
+              ...(data.rooms?.join?.[id]?.timeline?.events ?? [])
+                .filter((e) => e.sender === recipient && e.type === 'm.room.message')
+                .map((e) => e.origin_server_ts),
+            ),
+          }))
+          .filter((r) => r.ts > 0)
+          .sort((a, b) => b.ts - a.ts)[0]?.id ?? null
+      );
+    },
+  });
+  const recent =
+    assistants
+      .filter((room) => meta[room.id]?.lastSentTs)
+      .sort((a, b) => (meta[b.id].lastSentTs ?? 0) - (meta[a.id].lastSentTs ?? 0))[0] ??
+    assistants.find((room) => room.id === history.data) ??
+    assistants.find((room) => room.id === remembered);
+  const hour = useSyncExternalStore(
+    subscribe,
+    () => new Date().getHours(),
+    () => -1,
+  );
+  const notifications = useNotificationStore((s) => s.notifications);
+  const messages = notifications.filter((n) => recipient && n.kind === 'assistant' && n.recipientId === recipient);
+  const unread = messages
+    .filter(
+      (n) => !n.read && (!n.sourceTimestamp || n.sourceTimestamp > (meta[n.roomId ?? '']?.mentionReadTs ?? 0)),
+    )
+    .sort((a, b) => b.timestamp - a.timestamp);
+  const [allMessages, setAllMessages] = useState(false);
+  const reminders = useListPagination(
+    allMessages ? [...messages].sort((a,b) => b.timestamp - a.timestamp) : unread,
+    3, JSON.stringify([recipient, allMessages]),
+  );
   const models = useModels();
   const skills = useSkills();
   const tools = useMcpServers();
-  const roots = mainTasks(tasks);
-  const active = roots.filter(task => ['assigned', 'in_progress', 'revision', 'submitted'].includes(task.status));
-  const featured = active[0];
-  const progress = featured ? subtaskProgress(featured, tasks) : null;
-  const navigate = (section: string) => useSectionStore.getState().setActiveSection(section);
-  const prepareQuickCommand = (text: string) => {
-    if (!assistant) return;
-    seedChatDraft(assistant.roomId, text);
-    openChatRoom(assistant.roomId);
-  };
-  const openTasks = (task?: BoardTask) => {
-    if (task?.projectId) openTaskBoard(task);
-    else navigate('tasks');
-  };
-  const pendingConfirmations = selectConfirmationList(confirmations);
-  const recommendations: { key: string; title: string; meta: string; roomId?: string; task?: BoardTask }[] = [
-    ...pendingConfirmations.slice(0, 2).map(item => ({
-      key: `hitl-${item.id}`,
-      title: `确认 ${item.toolName}`,
-      meta: managers?.find(manager => manager.roomID === item.roomId)?.name || item.roomId,
-      roomId: item.roomId,
-    })),
-    ...active.slice(0, Math.max(0, 3 - Math.min(2, pendingConfirmations.length))).map(task => ({
-      key: `task-${task.runId}`,
-      title: task.status === 'submitted' ? `验收 ${task.title}` : `推进 ${task.title}`,
-      meta: taskStatus(task.status).label,
-      task,
-    })),
-  ];
   const assets = [
-    { section: 'models', label: '模型管理', count: models.isSuccess && !models.isPlaceholderData ? models.data?.length : undefined },
-    { section: 'skills', label: '技能管理', count: skills.isSuccess && !skills.isPlaceholderData ? skills.data?.total : undefined },
-    { section: 'tools', label: 'MCP 工具', count: tools.isSuccess && !tools.isPlaceholderData ? tools.data?.length : undefined },
+    {
+      id: 'models',
+      label: '模型',
+      icon: Box,
+      count: models.isSuccess && !models.isPlaceholderData ? models.data?.length : '—',
+    },
+    {
+      id: 'skills',
+      label: '技能',
+      icon: Layers,
+      count: skills.isSuccess && !skills.isPlaceholderData ? skills.data?.total : '—',
+    },
+    {
+      id: 'tools',
+      label: 'MCP 工具',
+      icon: Network,
+      count: tools.isSuccess && !tools.isPlaceholderData ? tools.data?.length : '—',
+    },
+    { id: 'knowledge', label: '知识库', icon: BookOpen, count: null },
+    ...(level >= 2 ? [{ id: 'files', label: '文件', icon: FileText, count: null }] : []),
   ];
-  const assetCount = assets.every(asset => asset.count !== undefined) ? assets.reduce((sum, asset) => sum + (asset.count ?? 0), 0) : undefined;
-  const metrics = [
-    { label: '协作团队', count: teams?.length, section: 'teams' },
-    { label: 'Agent', count: workerCount === undefined || managers === undefined ? undefined : workerCount + managers.length, section: 'workers' },
-    { label: '任务', count: loading || degraded ? undefined : roots.length, section: 'tasks' },
-    { label: '模型、技能和工具', count: assetCount, section: 'skills' },
+  const roots = mainTasks(tasks);
+  const ready = !loading && !degraded;
+  const activity = ready ? [...roots].sort((a, b) => timestamp(b) - timestamp(a)) : [];
+  const confirmations = useHitlInboxStore((s) => s.confirmations);
+  const pending = selectConfirmationList(confirmations);
+  const [approval, setApproval] = useState<string>();
+  const [expanded, setExpanded] = useState(false);
+  const reviews = activity.filter(
+    (t) => t.status === 'submitted' && !pending.some((p) => p.reviewTaskId === t.runId),
+  );
+  const attention = [
+    ...pending.map((item) => ({
+      id: item.id,
+      title: item.question || '确认 ' + item.toolName,
+      meta: item.sender.split(':')[0].replace(/^@/, '') + ' · ' + time.format(item.timestamp),
+      action: item.question ? '待回复' : '待审批',
+      open: () => {
+        if (!item.question) return setApproval(item.id);
+        useSectionStore.setState({ reminderTarget: { roomId: item.roomId, eventId: item.eventId } });
+        openChatRoom(item.roomId);
+      },
+    })),
+    ...reviews.map((task) => ({
+      id: JSON.stringify(['review', task.teamId, task.runId]),
+      title: task.title,
+      meta: task.teamId,
+      action: '待验收',
+      open: () => openTask(task),
+    })),
   ];
-  return <div className={styles.home}>
-    <section className={styles.hero} aria-label="你的协作工作区">
-      <div className={styles.copy}>
-        <h1>
-          <span>一站式AI工作台</span>
-          <span className={styles.headlineDetail}>构建-协作-治理</span>
-        </h1>
-        <WorkspaceClock />
-        <div className="flex flex-wrap items-center gap-3">
-          {assistant && <HomeAssistantComposer
-            key={JSON.stringify([assistant.homeserver, assistant.userId, assistant.syncGeneration, assistant.roomId])} assistant={assistant} />}
+  const done = activity.filter(
+    (t) => t.status === 'completed' && (!previousLogin || (t.completedAt ?? 0) > previousLogin),
+  ).length;
+  const taskLimit = useSyncExternalStore(
+    watchSize,
+    () => window.innerWidth < 1100 ? 5 : Math.min(12, Math.max(5, Math.floor((window.innerHeight - 450) / 79))),
+    () => 5,
+  );
+  const teamRooms = attention.length || access.state !== 'joined' ? [] : (teams ?? [])
+    .filter((team) => team.teamRoomID && access.joinedRooms?.includes(team.teamRoomID))
+    .map((team) => {
+      const items = activity.filter((task) => task.teamId === team.name);
+      return {
+        room: team.teamRoomID,
+        label: team.teamName || team.name,
+        active: items.filter((task) => task.status === 'in_progress').length,
+        latest: items.length ? timestamp(items[0]) : 0,
+      };
+    })
+    .sort((a, b) => b.latest - a.latest || a.label.localeCompare(b.label))
+    .slice(0, 3);
+  const hasSide = !!(attention.length || unread.length || teamRooms.length);
+  return (
+    <div className={styles.home}>
+      <section aria-label="你的协作工作区" className={styles.hero}>
+        <div>
+          <h1>
+            {hour < 0 ? '你好' : hour < 12 ? '早上好' : hour < 18 ? '下午好' : '晚上好'}
+            {user || recipient ? '，' + (user || recipient.slice(1).split(':')[0]) : ''}
+          </h1>
+          <p>
+            {ready && done > 0 && (previousLogin ? '上次登录后，' : '') + '助手们完成了 ' + done + ' 个任务。'}
+            {attention.length > 0 ? (
+              <a
+                href="#home-attention"
+                onClick={(e) => {
+                  e.preventDefault();
+                  document.getElementById('home-attention')?.focus();
+                }}
+              >
+                有 {attention.length} 件事等你确认 ›
+              </a>
+            ) : unread.length ? (
+              '有 ' + unread.length + ' 条助手消息未读。'
+            ) : ready ? (
+              '暂时没有需要你处理的事项。'
+            ) : (
+              ''
+            )}
+          </p>
         </div>
-      </div>
-      {featured && <div className={styles.feature}>
-        <div className="flex items-center justify-between text-xs text-muted-foreground"><span>{taskStatus(featured.status).label}</span><ArrowUpRight className="size-4" /></div>
-        <h2 className="mt-1 truncate text-base font-semibold" title={featured.title}>{featured.title}</h2>
-        <p className="my-2 truncate text-xs text-muted-foreground">{teams?.find(team => team.name === featured.teamId)?.teamName || featured.teamId || '协作任务'} · 子任务 {progress?.completed} / {progress?.total}</p>
-        <Button variant="link" className="h-auto p-0 text-sm" onClick={() => openTasks(featured)}>查看任务<ArrowUpRight className="size-4" /></Button>
-      </div>}
-    </section>
-    {unreadReminders.length > 0 && (
-      <section aria-labelledby="workspace-assistant-reminders">
-        <div className={`${styles.sectionTitle} flex-wrap`}>
-          <div className="flex items-baseline gap-2">
-            <h2 id="workspace-assistant-reminders">助手提醒</h2>
-            <span className="text-xs text-muted-foreground">{unreadReminders.length} 条未读</span>
-          </div>
-          {reminders.totalPages > 1 && (
-            <div className="flex items-center gap-1">
-              <Button variant="link" size="sm" className="hidden sm:inline-flex" onClick={() => useSectionStore.getState().setNotificationsOpen(true)}>查看全部通知<ArrowRight className="size-3.5" /></Button>
-              <Button variant="ghost" size="icon" className="size-8" aria-label="上一页提醒"
-                disabled={reminders.page === 1} onClick={() => reminders.onChange(reminders.page - 1)}><ChevronLeft /></Button>
-              <span aria-live="polite" className="text-xs tabular-nums text-muted-foreground">{reminders.page} / {reminders.totalPages}</span>
-              <Button variant="ghost" size="icon" className="size-8" aria-label="下一页提醒"
-                disabled={reminders.page === reminders.totalPages} onClick={() => reminders.onChange(reminders.page + 1)}><ChevronRight /></Button>
-            </div>
-          )}
-        </div>
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-          {reminders.items.map(reminder => (
-            <button key={reminder.id} type="button" aria-label={`查看${reminder.title}`}
-              className="group flex min-w-0 flex-col gap-2 rounded-2xl border bg-card p-4 text-left transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+        {recent && (
+          <button onClick={() => openChatRoom(recent.id)}>
+            {recent.workerName ? (
+              <AccountAvatar kind="agent" name={recent.workerName} label={recent.name} className="size-10" />
+            ) : (
+              <Bot size={23} />
+            )}
+            <span>
+              {recent.name}
+              <small>继续对话 ›</small>
+            </span>
+          </button>
+        )}
+      </section>
+      {assistant && (
+        <HomeAssistantComposer
+          key={JSON.stringify([
+            assistant.homeserver,
+            assistant.userId,
+            assistant.syncGeneration,
+            assistant.roomId,
+          ])}
+          assistant={assistant}
+        >
+          {['今天先做什么', '生成本周周报'].map((text) => (
+            <button
+              key={text}
+              className={styles.command}
+              type="button"
               onClick={() => {
-                if (openNotificationTarget(reminder)) useNotificationStore.getState().markAsRead(reminder.id);
-              }}>
-              <span className="flex w-full items-center gap-2">
-                <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
-                <span className="flex-1 truncate text-sm font-medium">{reminder.title.replace(/发来一条提醒$/, '')}</span>
-                <ArrowUpRight className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground" aria-hidden="true" />
-              </span>
-              {reminder.message && (
-                <span className="line-clamp-2 w-full text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]">
-                  {reminder.message.replace(/^#{1,6}\s+/, '').replace(/\*\*([\s\S]*?)\*\*|`([^`]+)`/g, '$1$2')}
-                </span>
-              )}
+                seedChatDraft(assistant.roomId, text);
+                openChatRoom(assistant.roomId);
+              }}
+            >
+              {text}
             </button>
           ))}
-        </div>
+        </HomeAssistantComposer>
+      )}
+      <section className={styles.assets}>
+        <h2>工作区资产</h2>
+        {assets.map(({ id, label, icon: Icon, count }) => (
+          <button key={id} onClick={() => navigate(id)}>
+            <Icon size={18} />
+            {label} {count}
+            <ChevronRight size={14} />
+          </button>
+        ))}
       </section>
-    )}
-    <div className={styles.metrics} aria-label="工作区摘要">
-      {metrics.map(metric => <button key={metric.section} type="button" onClick={() => navigate(metric.section)}><strong>{metric.count === undefined ? '—' : String(metric.count).padStart(2, '0')}</strong><span>{metric.label}</span></button>)}
-    </div>
-    <div className={styles.lower}>
-      <div className={styles.lowerMain}>
-      <section className={styles.recommend} aria-label="今日推荐">
-        <div className={styles.sectionTitle}><h2>今日推荐</h2></div>
-        <div className={styles.list}>
-          {loading ? <p className={styles.empty}>正在加载推荐…</p>
-            : degraded ? <p className={styles.empty}>任务暂时无法加载，请稍后重试。</p>
-              : recommendations.length ? recommendations.map(recommendation => <div key={recommendation.key} className={styles.row}><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium" title={recommendation.title}>{recommendation.title}</p><p className="mt-1 truncate text-xs text-muted-foreground">{recommendation.meta}</p></div><Button variant="link" size="sm" onClick={() => recommendation.roomId ? openChatRoom(recommendation.roomId) : openTasks(recommendation.task)}>去处理<ArrowUpRight className="size-3.5" /></Button></div>)
-                : <p role="status" className={styles.empty}>{assistant ? '今日暂无推荐，先和 AgentTeams助手说一句吧' : '今日暂无推荐'}</p>}
-          {assistant && <div className={styles.quick}>
-            {QUICK_COMMANDS.map(command => <button key={command} type="button" className={styles.chip} onClick={() => prepareQuickCommand(command)}>{command}</button>)}
-          </div>}
-        </div>
-      </section>
-      <section>
-        <div className={styles.sectionTitle}><h2>正在推进</h2><Button variant="link" onClick={() => openTasks()}>任务看板<ArrowRight className="size-3.5" /></Button></div>
-        <div className={styles.list}>{active.length ? active.slice(0, 3).map(task => <div key={task.runId} className={styles.row}><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium" title={task.title}>{task.title}</p><p className="mt-1 truncate text-xs text-muted-foreground">{task.teamId || task.projectId || task.runId}</p></div><span className="flex shrink-0 items-center gap-1 text-xs"><span className="size-2 rounded-full" style={{ backgroundColor: taskStatus(task.status).color }} />{taskStatus(task.status).label}</span><Button variant="link" size="sm" onClick={() => openTasks(task)}>查看<ArrowUpRight className="size-3.5" /></Button></div>) : <p role="status" className="p-5 text-sm text-muted-foreground">{loading ? '正在加载任务…' : degraded ? '任务暂时无法加载，请稍后重试。' : '暂无正在推进的任务'}</p>}</div>
-      </section>
+      <div className={hasSide ? styles.grid : undefined}>
+        <section className={styles.card}>
+          <header>
+            <h2>任务动态</h2>
+            <button onClick={() => navigate('tasks')}>
+              任务 <ChevronRight />
+            </button>
+          </header>
+          {loading ? (
+            <p>正在加载任务…</p>
+          ) : degraded ? (
+            <p>任务暂时无法加载，请稍后重试。</p>
+          ) : !activity.length ? (
+            <p>暂无任务动态</p>
+          ) : (
+            activity.slice(0, taskLimit).map((task) => {
+              const progress = subtaskProgress(task, tasks);
+              const status = taskStatus(task.status, progress);
+              const date = new Date(timestamp(task));
+              return (
+                <button
+                  className={styles.task}
+                  key={JSON.stringify([task.teamId, task.runId])}
+                  onClick={() => openTask(task)}
+                >
+                  <i data-done={task.status === 'completed'}>
+                    {task.status === 'completed' && <Check size={13} />}
+                  </i>
+                  <span title={task.title}>
+                    {task.title}
+                    <small>
+                      {teams?.find((t) => t.name === task.teamId)?.teamName || task.teamId || '协作任务'}
+                    </small>
+                  </span>
+                  {task.status === 'in_progress' && progress.total > 0 && progress.completed < progress.total ? (
+                    <span className={styles.progress}>
+                      <progress value={progress.completed} max={progress.total} />
+                      {progress.completed}/{progress.total}
+                    </span>
+                  ) : (
+                    <span>{status.label}</span>
+                  )}
+                  <time title={date.toLocaleString()}>
+                    {date.toDateString() === new Date().toDateString()
+                      ? time.format(date)
+                      : date.getMonth() + 1 + '/' + date.getDate()}
+                  </time>
+                  <ChevronRight />
+                </button>
+              );
+            })
+          )}
+          <footer>
+            <Users size={16} />
+            {teams?.length ?? '—'} 个团队 ·{' '}
+            {managers && workerCount !== undefined ? workerCount + managers.length : '—'} 个 Agent ·{' '}
+            {ready ? roots.length : '—'} 个任务
+          </footer>
+        </section>
+        {hasSide && (
+          <div className={styles.side}>
+            {!!attention.length && (
+              <section id="home-attention" tabIndex={-1} className={styles.card}>
+                <header>
+                  <h2>需要你关注</h2>
+                  {attention.length > 3 && (
+                    <button onClick={() => setExpanded(!expanded)}>
+                      {expanded ? '收起' : '全部 ' + attention.length}
+                      <ChevronRight />
+                    </button>
+                  )}
+                </header>
+                {attention.slice(0, expanded ? undefined : 3).map((item) => (
+                  <button key={item.id} className={styles.row} onClick={item.open}>
+                    <span title={item.title}>
+                      {item.title}
+                      <small>{item.meta}</small>
+                    </span>
+                    <em>{item.action} ›</em>
+                  </button>
+                ))}
+              </section>
+            )}
+            {!!unread.length && (
+              <section className={styles.card} aria-label="助手主动消息">
+                <header>
+                  <h2>助手主动消息</h2>
+                  <button onClick={() => setAllMessages(!allMessages)}>
+                    {allMessages ? '收起' : '全部'} <ChevronRight />
+                  </button>
+                </header>
+                <small>
+                  {!!previousLogin &&
+                    '上次登录后收到 ' +
+                      messages.filter((n) => (n.sourceTimestamp ?? 0) > previousLogin).length +
+                      ' 条，当前 '}
+                  <span>{unread.length} 条未读</span>
+                </small>
+                {reminders.items.map((n) => (
+                  <button
+                    key={n.id}
+                    className={styles.row}
+                    aria-label={'查看' + n.title}
+                    onClick={() => {
+                      if (openNotificationTarget(n)) useNotificationStore.getState().markAsRead(n.id);
+                    }}
+                  >
+                    {n.senderId ? (
+                      <AccountAvatar
+                        kind="agent"
+                        name={
+                          workers?.find((w) => w.matrixUserID === n.senderId)?.name ??
+                          managers?.find((m) => m.matrixUserID === n.senderId)?.name ??
+                          n.senderId.slice(1).split(':')[0]
+                        }
+                        label={n.title}
+                        className="size-9 rounded-[10px]"
+                      />
+                    ) : (
+                      <Bot size={20} />
+                    )}
+                    <span className={styles.preview}>
+                      {n.title.replace(/发来一条提醒$/, '')}
+                      <small>
+                        {n.message
+                          .replace(/^#{1,6}\s+/, '')
+                          .replace(/\*\*([\s\S]*?)\*\*|\x60([^\x60]+)\x60/g, '$1$2')}
+                      </small>
+                    </span>
+                    <time>{time.format(n.timestamp)}</time>
+                  </button>
+                ))}
+                {reminders.totalPages > 1 && (
+                  <footer>
+                    <button
+                      aria-label="上一页提醒"
+                      disabled={reminders.page === 1}
+                      onClick={() => reminders.onChange(reminders.page - 1)}
+                    >
+                      <ChevronLeft />
+                    </button>
+                    {reminders.page}/{reminders.totalPages}
+                    <button
+                      aria-label="下一页提醒"
+                      disabled={reminders.page === reminders.totalPages}
+                      onClick={() => reminders.onChange(reminders.page + 1)}
+                    >
+                      <ChevronRight />
+                    </button>
+                  </footer>
+                )}
+              </section>
+            )}
+            {!!teamRooms.length && (
+              <section className={styles.card}>
+                <header>
+                  <h2>我的团队</h2>
+                  <button onClick={() => navigate('my-teams')}>全部 <ChevronRight /></button>
+                </header>
+                {teamRooms.map((team) => (
+                  <button key={team.room} className={styles.row} onClick={() => openChatRoom(team.room)}>
+                    <Users className={styles.teamIcon} />
+                    <span>{team.label}</span>
+                    <small>{team.active ? team.active + ' 个任务进行中' : '进入群聊'}</small>
+                    <ChevronRight />
+                  </button>
+                ))}
+              </section>
+            )}
+          </div>
+        )}
       </div>
-      <section><div className={styles.sectionTitle}><h2>工作区资产</h2></div><div className={styles.list}>{assets.map(asset => <div key={asset.section} className={styles.row}><div className="min-w-0 flex-1"><p className="text-sm font-medium">{asset.label}</p><p className="mt-1 truncate text-xs text-muted-foreground">{asset.count === undefined ? '数据待加载' : `${asset.count} 项资产`}</p></div><Button variant="link" size="sm" onClick={() => navigate(asset.section)}>打开<ArrowRight className="size-3.5" /></Button></div>)}</div></section>
+      {approval && confirmations[approval] && (
+        <HomeApproval key={approval} item={confirmations[approval]} close={() => setApproval(undefined)} />
+      )}
     </div>
-  </div>;
+  );
 }

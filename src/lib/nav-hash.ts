@@ -48,9 +48,11 @@ const SECTION_TO_HASH: Record<string, string> = {
   models: 'console/resources/models',
   tools: 'console/resources/tools',
   knowledge: 'console/resources/knowledge',
+  files: 'console/resources/files',
   audit: 'console/governance/audit',
   tracing: 'console/governance/tracing',
   'plugin-route:monitor-panel/monitor': 'console/governance/monitoring',
+  settings: 'console/system/settings',
   overview: 'console/system/overview',
 };
 
@@ -81,6 +83,7 @@ const LEGACY_HASH_TO_SECTION: Record<string, string> = {
   models: 'models',
   tools: 'tools',
   knowledge: 'knowledge',
+  files: 'files',
   audit: 'audit',
   tracing: 'tracing',
   // The standalone projects section was merged into the task board; the
@@ -308,9 +311,11 @@ function resolveLayeredHash(hash: string): ResolvedHash | null {
       'resources/models': 'models',
       'resources/tools': 'tools',
       'resources/knowledge': 'knowledge',
+      'resources/files': 'files',
       'governance/audit': 'audit',
       'governance/tracing': 'tracing',
       'governance/monitoring': 'plugin-route:monitor-panel/monitor',
+      'system/settings': 'settings',
       'system/overview': 'overview',
     };
     const sub = segments.slice(1).join('/');

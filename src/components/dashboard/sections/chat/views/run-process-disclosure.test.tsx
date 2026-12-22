@@ -20,8 +20,51 @@ describe('live process preview', () => {
         subagent_action: 'spawn_agent', subagent_target: '检查测试' },
     ] }) ?? [];
     render(<RunProcessDisclosure blocks={blocks} active />);
-    expect(screen.getByText('创建子智能体 · Laplace · 扫描目录')).toBeVisible();
-    expect(screen.getByText('创建子智能体 · 检查测试')).toBeVisible();
+    expect(screen.getByText('Laplace')).toBeVisible();
+    expect(screen.getByText('扫描目录')).toBeVisible();
+    expect(screen.getByTitle('检查测试')).toBeVisible();
+    expect(screen.getByText('创建中')).toBeVisible();
+  });
+
+  it('links a shared wait to both named children and keeps distinct statuses and avatars', () => {
+    const a = { id: 'child-1', name: 'Hubble', task: '核对湖畔厅', status: 'running' };
+    const b = { id: 'child-2', name: 'Bacon', task: '核对云杉厅', status: 'running' };
+    const blocks = parseAgentRunBlocks({ version: '1', run_id: 'venue', blocks: [
+      ...[a, b].map(child => ({ type: 'tool_call', tool_name: 'spawn_agent', status: 'succeeded', subagents: [child] })),
+      { type: 'tool_call', tool_name: 'wait_agent', status: 'succeeded', subagents: [{ ...a, status: 'completed' }, b] },
+    ] }) ?? [];
+    const { rerender } = render(<RunProcessDisclosure blocks={blocks} active />);
+    expect(screen.getByText('3 步 · 3 次工具 · 1 个子智能体工作中')).toBeVisible();
+    const first = screen.getByText('Hubble').closest('details')!;
+    const second = screen.getByText('Bacon').closest('details')!;
+    expect(first.querySelector('summary')).toHaveClass('min-h-[var(--step)]');
+    expect(first.querySelector('summary')).not.toHaveClass('pointer-coarse:min-h-11');
+    expect(first).toHaveTextContent('已完成');
+    expect(second).toHaveTextContent('工作中');
+    expect(first.querySelector('img')?.src).not.toEqual(second.querySelector('img')?.src);
+    expect(first.querySelector('img')).toHaveAttribute('width', '20');
+    expect(first.querySelector('img')).toHaveAttribute('height', '20');
+    fireEvent.click(first.querySelector('summary')!);
+    expect(first).toHaveTextContent('等待子智能体');
+    expect(first.querySelector('summary span[title="核对湖畔厅"]')).toHaveClass('truncate');
+    expect(first.querySelector('button span')).toHaveClass('group-open/child:font-normal');
+    expect(second.open).toBe(false);
+    rerender(<RunProcessDisclosure blocks={blocks} active={false} />);
+    expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'open');
+    expect(first.open).toBe(true);
+    expect(screen.getByRole('button', { name: /^执行过程/ })).toHaveTextContent(/^3 步 · 3 次工具 · 2 个子智能体$/);
+  });
+
+  it('shows an adjacent thought gap separately from tool time, excluding overlaps and reversed clocks', () => {
+    const tool: ParsedA2uiBlock = { type:'tool_call', payload:{ tool_name:'bash', status:'succeeded', started_at:1000, finished_at:1083 } };
+    const thought: ParsedA2uiBlock = { type:'thinking', content:'检查状态', processTimestamp:2775 };
+    const { rerender } = render(<RunProcessDisclosure blocks={[tool,thought]} active />);
+    expect(screen.getByTitle('距上一步结束 1692 ms')).toHaveTextContent('1.7s');
+    expect(screen.getByTitle('工具耗时 83ms')).toHaveTextContent('83ms');
+    rerender(<RunProcessDisclosure blocks={[tool, { ...thought, processTimestamp:900 }]} active />);
+    expect(screen.queryByTitle(/距上一步/)).toBeNull();
+    rerender(<RunProcessDisclosure blocks={[{ type:'tool_call', payload:{tool_name:'bash',status:'running'} },tool,thought]} active />);
+    expect(screen.queryByTitle(/距上一步/)).toBeNull();
   });
 
   it('shows individual step durations without using the turn offset as a duration', () => {
@@ -126,7 +169,7 @@ describe('live process preview', () => {
     rerender(<TooltipProvider><RunProcessDisclosure blocks={blocks} runtime="codex" active={false} /></TooltipProvider>);
     expect(screen.queryByText('核对原请求和补充条件')).toBeNull();
     const header = screen.getByRole('button', { name: /^执行过程/ });
-    expect(header).toHaveTextContent(/^执行过程2 步 · 1 次工具调用$/);
+    expect(header).toHaveTextContent(/^2 步 · 1 次工具$/);
     fireEvent.click(header);
     const preview = screen.getByText('核对原请求和补充条件');
     expect(preview).toHaveClass('truncate');
@@ -187,10 +230,22 @@ describe('live process preview', () => {
     expect(screen.queryByText('进行中')).toBeNull();
     rerender(<RunProcessDisclosure blocks={[tool('succeeded'), ...thinking('核对读取结果')]} active />);
     expect(screen.getAllByRole('listitem').map(step => step.getAttribute('data-step-state'))).toEqual(['completed', 'running']);
-    expect(screen.getByRole('img', { name: '已完成' }).firstChild).toHaveClass('text-foreground');
+    expect(screen.getByRole('img', { name: '已完成' }).firstChild).toHaveClass('text-[#29ca65]');
     expect(screen.queryByText('已完成')).toBeNull();
     rerender(<RunProcessDisclosure blocks={[tool('failed'), ...thinking('核对读取结果')]} active />);
     expect(screen.getAllByRole('listitem').map(step => step.getAttribute('data-step-state'))).toEqual(['failed', 'running']);
+  });
+
+  it('collapses a watched assistant process on completion and allows manual review', () => {
+    const blocks: ParsedA2uiBlock[] = [{ type: 'tool_call', payload: { tool_name: 'lookup', status: 'running' } }];
+    const { rerender } = render(<RunProcessDisclosure blocks={blocks} active directAssistant />);
+    expect(screen.getByTestId('run-process').querySelectorAll('.motion-safe\\:animate-spin')).toHaveLength(1);
+    rerender(<RunProcessDisclosure blocks={blocks} active={false} completed directAssistant />);
+    expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'closed');
+    expect(screen.queryByTestId('run-process-preview')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
+    expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'open');
+    expect(screen.getByText('结果未确认')).toBeVisible();
   });
 
   it('bounds live content and collapses when the turn finishes despite a stale tool status', () => {
@@ -199,24 +254,26 @@ describe('live process preview', () => {
     const header = screen.getByRole('button', { name: '处理中' });
     expect(header.querySelectorAll('svg')).toHaveLength(1);
     expect(header.querySelector('svg')).toHaveClass('motion-safe:animate-spin');
-    expect(screen.getByTestId('run-process-preview')).toHaveClass('max-h-32', 'overflow-y-auto');
+    expect(screen.getByTestId('run-process-preview')).toHaveClass('max-h-[135px]', 'sm:max-h-[150px]', 'overflow-y-auto');
     rerender(<RunProcessDisclosure blocks={blocks} active={false} />);
     expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'closed');
-    expect(screen.getByText('1 步 · 1 次工具调用')).toBeVisible();
+    expect(screen.getByText('1 步 · 1 次工具')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
     expect(screen.getByText('结果未确认')).toBeVisible();
     expect(screen.queryByText('进行中')).not.toBeInTheDocument();
   });
 
-  it('resets a manual expansion on completion and lets the user reopen the history', () => {
+  it('preserves manual expansion through updates and completion until explicitly collapsed', () => {
     const { rerender } = render(<RunProcessDisclosure blocks={thinking('执行中')} active />);
     const toggle = () => fireEvent.click(screen.getByRole('button', { name: /^(处理中|执行过程)/ }));
     toggle();
     toggle();
+    rerender(<RunProcessDisclosure blocks={thinking('更新')} active />);
+    expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'open');
     rerender(<RunProcessDisclosure blocks={thinking('已完成')} active={false} />);
-    expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'closed');
-    toggle();
     expect(screen.getByText('已完成')).toBeVisible();
+    toggle();
+    expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'closed');
   });
 
   it('follows new content until the user scrolls up to inspect earlier steps', () => {
@@ -265,7 +322,23 @@ it('tracks native context optimization as a run step, not a tool invocation', ()
   rerender(step('succeeded'));
   fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
   expect(screen.getByText('上下文已优化')).toBeVisible();
-  expect(screen.queryByText(/次工具调用/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/次工具/)).not.toBeInTheDocument();
   rerender(step('failed'));
   expect(screen.getByText('上下文优化失败')).toBeVisible();
+});
+
+it('keeps the selected tool expanded when the preceding page supplies earlier steps', () => {
+  const call = (id: string): ParsedA2uiBlock => ({
+    type: 'tool_call', payload: { tool_call_id: id, tool_name: 'terminal', arguments: { command: id }, status: 'completed' },
+  });
+  const renderSteps = (ids: string[]) => <TooltipProvider>
+    <RunProcessDisclosure blocks={ids.map(call)} active={false} />
+  </TooltipProvider>;
+  const { rerender } = render(renderSteps(['selected', 'next']));
+  fireEvent.click(screen.getByRole('button', { name: /执行过程/ }));
+  fireEvent.click(screen.getByRole('button', { name: /执行命令.*selected/ }));
+  rerender(renderSteps(['earlier', 'selected', 'next']));
+  expect(screen.getByRole('button', { name: /执行命令.*selected/ })).toHaveAttribute('aria-expanded','true');
+  expect(screen.getByRole('button', { name: /执行命令.*earlier/ })).toHaveAttribute('aria-expanded','false');
+  expect(screen.getByRole('button', { name: /执行命令.*next/ })).toHaveAttribute('aria-expanded','false');
 });

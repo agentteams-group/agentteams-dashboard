@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useMatrixStore } from '@/lib/matrix-store';
 import { useQuery } from '@tanstack/react-query';
 import { Shuffle, Upload } from 'lucide-react';
 import { toast } from 'sonner';
@@ -66,13 +67,18 @@ export function AvatarEditor({ kind, name, onClose }: {
     setPending(true);
     setError('');
     try {
+      const token = kind === 'human' ? useMatrixStore.getState().accessToken : undefined;
       const response = await fetch(avatarEndpoint(kind, name), {
         method: 'PUT',
-        headers: { 'Content-Type': upload?.file.type ?? 'application/json' },
+        headers: { 'Content-Type': upload?.file.type ?? 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
         body: upload?.file ?? JSON.stringify({ preset }),
       });
       if (!response.ok) throw new Error(await extractErrorDetail(response, '头像保存失败'));
       refreshAccountAvatar(kind, name);
+      if (response.status === 200 && (await response.json()).matrixSynced === false) {
+        setError('网页头像已保存，聊天头像同步失败，请重新保存。');
+        return;
+      }
       toast.success('头像已更新');
       onClose();
     } catch (err) {

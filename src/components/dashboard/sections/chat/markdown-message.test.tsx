@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { act, cleanup, fireEvent, render as renderUI, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render as renderUI, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import { ProgressiveMarkdownMessage } from './progressive-markdown-message';
@@ -39,6 +39,15 @@ describe('MarkdownMessage', () => {
     expect(mention?.parentElement?.tagName).toBe('P');
     expect(mention?.parentElement).toHaveTextContent('@管理员 任务已完成');
     expect(screen.queryByText('@ 提到了你')).not.toBeInTheDocument();
+  });
+
+  it('resolves a task dispatch once when the worker joins after the message', () => {
+    const id = '@debate-cup-con:matrix-local.agentteams.io:18080';
+    const dispatch = { content: id + ' 请开始', mentionedUserIds: [id] };
+    const { container, rerender } = render(<MarkdownMessage {...dispatch} memberMap={{}} />);
+    rerender(<MarkdownMessage {...dispatch} memberMap={{ [id]: 'debate-cup-con' }} />);
+    expect(container.querySelectorAll('.matrix-mention')).toHaveLength(1);
+    expect(container.textContent).toBe('@debate-cup-con 请开始');
   });
 
   it('does not repeat a mention already written in the body', () => {
@@ -325,15 +334,17 @@ describe('MarkdownMessage', () => {
     expect(links.some((a) => a.getAttribute('href')?.endsWith('download=true'))).toBe(true);
   });
 
-  it('renders the complete caption below the image and keeps the original filename', () => {
+  it('renders the complete reply above the image and moves its name into the actions', () => {
     const { getByRole, getByText } = render(
       <MarkdownMessage content={'检查标红按钮。\n\n第二行说明。'} msgType="m.image"
         mediaUrl="mxc://example.org/abc123" mediaFilename="screenshot.png" homeserver="https://hs.example.org" />
     );
     const image = getByRole('img', { name: 'screenshot.png' });
     const caption = getByText('第二行说明。');
-    expect(image.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(caption.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(caption).toBeVisible();
+    expect(getByText('screenshot.png')).not.toBeVisible();
+    fireEvent.click(image.parentElement!.parentElement!.querySelector('summary')!);
     expect(getByText('screenshot.png')).toBeVisible();
   });
 
@@ -346,8 +357,10 @@ describe('MarkdownMessage', () => {
           mediaUrl="mxc://example.org/abc123" homeserver="https://hs.example.org" saveImage />
       </AttachmentTeamsContext.Provider>);
       const image = screen.getByRole('img', { name: '截图.png' });
-      expect(image).toHaveClass('max-h-22');
-      expect(screen.queryByText('截图.png')).toBeNull();
+      expect(image).toHaveClass('object-contain');
+      expect(image.parentElement?.parentElement).toHaveClass('w-80', 'max-w-full');
+      expect(screen.getByText('截图.png')).not.toBeVisible();
+      fireEvent.click(image.parentElement!.parentElement!.querySelector('summary')!);
       if (content !== '截图.png') expect(screen.getByText(content).closest('[data-chat-text]')).toBeVisible();
       expect(screen.getByRole('link', { name: '下载图片' })).toHaveAttribute('href', expect.stringContaining('download=true'));
       expect(screen.getByRole('button', { name: '保存到我的文件' })).toBeInTheDocument();
@@ -369,6 +382,8 @@ describe('MarkdownMessage', () => {
         <MarkdownMessage content="截图.png" msgType="m.image" mediaUrl="mxc://example.org/abc123"
           homeserver="https://hs.example.org" saveImage />
       </AttachmentTeamsContext.Provider>);
+      const options = screen.getByLabelText('文件操作');
+      fireEvent.click(options);
       expect(screen.getByRole('button', { name: '保存到我的文件' })).toBeVisible();
       expect(screen.getByRole('button', { name: '保存到团队文件区' })).toBeVisible();
     } finally {
@@ -395,6 +410,28 @@ describe('MarkdownMessage', () => {
     expect(screen.getAllByText('架构图.png').length).toBeGreaterThan(0);
   });
 
+  it('shows the caption before the player for a single video message', () => {
+    const { container } = render(<MarkdownMessage content="雨滴滑过一面暖色的窗。"
+      msgType="m.video" mediaFilename="rain.mp4" mediaUrl="mxc://matrix.test/rain" />);
+    const caption = screen.getByText('雨滴滑过一面暖色的窗。');
+    const video = container.querySelector('video');
+    expect(video).toBeInTheDocument();
+    expect(caption.compareDocumentPosition(video!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const actions = screen.getByLabelText('文件操作');
+    const filename = screen.getByText('rain.mp4');
+    expect(filename.closest('details')).toBeNull();
+    fireEvent.click(actions);
+    const menu = within(actions.closest('details')!);
+    expect(menu.getByRole('link', { name: '下载' })).toBeInTheDocument();
+    expect(menu.queryByText('rain.mp4')).not.toBeInTheDocument();
+    expect(menu.queryByRole('button', { name: '个人文件' })).not.toBeInTheDocument();
+    fireEvent.click(menu.getByRole('button', { name: '保存' }));
+    expect(menu.getByRole('button', { name: '个人文件' })).toBeInTheDocument();
+    fireEvent.click(menu.getByRole('button', { name: '保存到' }));
+    fireEvent.click(menu.getByRole('button', { name: '分享' }));
+    expect(menu.getByRole('button', { name: '复制链接' })).toBeInTheDocument();
+  });
+
   it('renders a video message with a native video element', () => {
     const { container } = render(
       <MarkdownMessage
@@ -407,9 +444,57 @@ describe('MarkdownMessage', () => {
 
     const video = container.querySelector('video');
     expect(video).toBeInTheDocument();
-    expect(video?.getAttribute('controls')).not.toBeNull();
+    expect(video).not.toHaveAttribute('controls');
+    expect(screen.getByRole('button', { name: '播放视频' })).toBeInTheDocument();
+    fireEvent.play(video!);
+    expect(screen.getByRole('button', { name: '全屏播放' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '播放视频' })).not.toBeInTheDocument();
     expect(video?.getAttribute('src')).toBe(
-      '/api/matrix/media/v3/download/example.org/vid1/?homeserver=https%3A%2F%2Fhs.example.org'
+      '/api/matrix/media/v3/download/example.org/vid1/?homeserver=https%3A%2F%2Fhs.example.org#t=0.001'
+    );
+  });
+
+  it('shows the reply above a document card and retains the filename', () => {
+    render(<MarkdownMessage content="拍摄说明已经整理好了。" msgType="m.file"
+      mediaFilename="拍摄说明.pdf" mediaUrl="mxc://matrix.test/notes"
+      mediaInfo={{ mimetype: 'application/pdf', size: 8192 }} />);
+    const caption = screen.getByText('拍摄说明已经整理好了。');
+    const filename = screen.getByText('拍摄说明.pdf');
+    expect(caption.compareDocumentPosition(filename) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('plays historical video files inline and keeps a download link', () => {
+    const { container } = render(
+      <MarkdownMessage
+        content="demo.mp4"
+        msgType="m.file"
+        mediaUrl="mxc://example.org/vid1"
+        mediaInfo={{ mimetype: 'video/mp4', size: 2048 }}
+        homeserver="https://hs.example.org"
+      />
+    );
+
+    const video = container.querySelector('video');
+    expect(video).not.toHaveAttribute('controls');
+    expect(video).toHaveAttribute('playsinline');
+    fireEvent.play(video!);
+    expect(screen.getByRole('button', { name: '全屏播放' })).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('文件操作'));
+    expect(screen.getByRole('link', { name: '下载' })).toHaveAttribute(
+      'href',
+      '/api/matrix/media/v3/download/example.org/vid1/?homeserver=https%3A%2F%2Fhs.example.org&download=true'
+    );
+  });
+
+  it('uses the supplied Matrix video thumbnail as the poster', () => {
+    const { container } = render(
+      <MarkdownMessage content="demo.mp4" msgType="m.video" mediaUrl="mxc://example.org/vid1"
+        mediaInfo={{ thumbnail_url: 'mxc://example.org/preview' }} homeserver="https://hs.example.org" />
+    );
+
+    expect(container.querySelector('video')).toHaveAttribute(
+      'poster',
+      '/api/matrix/media/v3/download/example.org/preview/?homeserver=https%3A%2F%2Fhs.example.org'
     );
   });
 

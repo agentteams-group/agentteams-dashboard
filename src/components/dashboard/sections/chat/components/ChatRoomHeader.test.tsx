@@ -1,11 +1,85 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { ChatRoomHeader } from './ChatRoomHeader';
 
 afterEach(cleanup);
 
 describe('assistant context controls', () => {
+  it('interrupts a yawn immediately and restarts the idle clock after work', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('Image', class extends EventTarget {
+      naturalWidth = 384;
+      naturalHeight = 480;
+      onload?: () => void;
+      set src(value: string) { if (value.includes('motion=poses-v2')) this.onload?.(); }
+    });
+    try {
+      const header = (state:'running'|'waiting_user'|'idle') => <ChatRoomHeader compact agentRole="leader"
+        roomName="团队助手" headerTitle="团队助手" directAssistantId="@lead:test" workerName="lead"
+        workerMatrixUserIds={['@lead:test']} assistantOnline sessionDot={{ state, runningOnly:false }}
+        memberCount={2} threadCount={0} activePanel={null} onTogglePanel={vi.fn()} />;
+      const { container,rerender } = render(header('idle'));
+      const pose = () => container.querySelector('[data-assistant-frame]')?.getAttribute('data-assistant-frame');
+      act(() => vi.advanceTimersByTime(1900));
+      expect(pose()).toBe('15');
+      act(() => vi.advanceTimersByTime(4700));
+      expect(pose()).toBe('19');
+      act(() => vi.advanceTimersByTime(39400));
+      expect(pose()).toBe('5');
+      rerender(header('running'));
+      expect(pose()).toBe('6');
+      act(() => vi.advanceTimersByTime(46000));
+      expect(Number(pose())).toBeGreaterThanOrEqual(6);
+      rerender(header('idle'));
+      expect(pose()).toBe('0');
+      rerender(header('waiting_user'));
+      expect(pose()).toBeUndefined();
+    } finally {
+      cleanup();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps idle assistants animated only while online and preserves shortcuts offline', () => {
+    const header = (online?: boolean) => <ChatRoomHeader compact agentRole="operations"
+      roomName="平台助手" headerTitle="平台助手" directAssistantId="@manager:test"
+      workerMatrixUserIds={['@manager:test']} assistantOnline={online}
+      avatarActions={<button>提醒设置</button>}
+      sessionDot={{ state: 'idle', runningOnly: false }} memberCount={2} threadCount={0}
+      activePanel={null} onTogglePanel={vi.fn()} />;
+    const { container, rerender } = render(header(true));
+    const avatar = container.querySelector('[data-assistant-avatar]')!;
+    expect(avatar).toHaveAttribute('data-avatar-motion');
+    expect(screen.queryByLabelText('空闲')).toBeNull();
+    const animate = vi.fn();
+    Object.defineProperty(avatar, 'animate', { value: animate });
+    fireEvent.pointerDown(avatar);
+    expect(animate).not.toHaveBeenCalled();
+    rerender(header(false));
+    expect(avatar).not.toHaveAttribute('data-avatar-motion');
+    fireEvent.pointerDown(avatar);
+    expect(animate).not.toHaveBeenCalled();
+    expect(screen.getByRole('tooltip')).toHaveTextContent('助手当前不在线');
+    expect(screen.getByRole('button', { name: '提醒设置' })).toBeInTheDocument();
+    rerender(header());
+    expect(avatar).not.toHaveAttribute('data-avatar-motion');
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    rerender(header(true));
+    expect(avatar).toHaveAttribute('data-avatar-motion');
+  });
+
+  it('anchors deployment to the avatar even while membership is loading', () => {
+    const { container } = render(<ChatRoomHeader compact agentRole="operations" roomName="平台助手"
+      avatarActions={<div className="assistant-shortcut"><button>部署小队</button></div>}
+      sessionDot={{ state: 'idle', runningOnly: false }} memberCount={0} threadCount={0}
+      activePanel={null} onTogglePanel={vi.fn()} />);
+    const anchor = container.querySelector('.assistant-avatar-anchor')!;
+    expect(anchor).toContainElement(screen.getByRole('button', { name: '部署小队' }));
+    expect(anchor.querySelector('[tabindex="0"]')).not.toBeNull();
+  });
+
   it('keeps the compact assistant header clear of context chips', () => {
     render(<ChatRoomHeader compact agentRole="operations" headerActions={<button>待我处理 · 2</button>} roomName="平台助手" sessionDot={{ state: 'idle', runningOnly: false }} memberCount={2} threadCount={0} activePanel={null} onTogglePanel={vi.fn()} />);
     expect(screen.getByRole('heading', { name: '平台助手' })).toBeInTheDocument();

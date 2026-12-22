@@ -5,7 +5,8 @@ export interface RuntimeApproval {
   runtime: string;
   request_id: string;
   context_id?: string;
-  reply_format?: 'com.agentteams.answer';
+  reply_format?: 'com.agentteams.answer' | 'task_review';
+  task_id?: string;
   status: 'pending' | 'approved' | 'rejected' | 'cancelled' | 'expired';
   tool_name?: string;
   parameters?: string;
@@ -18,10 +19,17 @@ export function parseRuntimeApproval(value: unknown): RuntimeApproval | undefine
   if (!value || typeof value !== 'object' || Array.isArray(value)) return;
   const data = value as RuntimeApproval;
   if (data.version !== 1 || typeof data.runtime !== 'string' || !data.runtime
-    || (data.reply_format !== 'com.agentteams.answer' && !['openclaw', 'qwenpaw', 'hermes', 'deepseek-harness', 'openhuman', 'codex'].includes(data.runtime))
+    || (data.runtime !== 'task' && data.reply_format !== 'com.agentteams.answer' && !['openclaw', 'qwenpaw', 'hermes', 'deepseek-harness', 'openhuman', 'codex'].includes(data.runtime))
     || typeof data.request_id !== 'string' || !/^[\w.:-]+$/.test(data.request_id)
     || !['pending', 'approved', 'rejected', 'cancelled', 'expired'].includes(data.status)) return;
   if (data.status === 'pending' && (typeof data.tool_name !== 'string' || !data.tool_name)) return;
+  if (data.runtime === 'task') {
+    if (data.reply_format !== 'task_review' || !data.request_id.startsWith('task-review-v1:')
+      || typeof data.task_id !== 'string' || !/^[\w.-]+$/.test(data.task_id) || ['.', '..'].includes(data.task_id)
+      || typeof data.context_id !== 'string' || !/^[\w.-]+$/.test(data.context_id)) return;
+    return data;
+  }
+  if (data.request_id.startsWith('task-review-v1:') || data.reply_format === 'task_review') return;
   if (data.reply_format === 'com.agentteams.answer') {
     if (typeof data.context_id !== 'string' || !/^[\w.:-]+$/.test(data.context_id)) return;
     return data;
@@ -34,7 +42,9 @@ export function parseRuntimeApproval(value: unknown): RuntimeApproval | undefine
 
 export function runtimeApprovalPayload(data: RuntimeApproval): Record<string, unknown> {
   const id = data.request_id;
-  const replies = data.reply_format === 'com.agentteams.answer'
+  const replies = data.runtime === 'task'
+    ? ['approved', 'rejected']
+    : data.reply_format === 'com.agentteams.answer'
     ? [`批准请求 ${id}`, `拒绝请求 ${id}`]
     : data.runtime === 'codex'
     ? [`/approve ${id} ${data.context_id}`, `/reject ${id} ${data.context_id}`]
@@ -48,6 +58,7 @@ export function runtimeApprovalPayload(data: RuntimeApproval): Record<string, un
     requestId: id,
     runtimeApproval: true,
     contextId: data.context_id,
+    ...(data.runtime === 'task' ? { reviewTaskId: data.task_id } : {}),
     structuredReply: data.reply_format === 'com.agentteams.answer',
     parameters: typeof data.parameters === 'string' ? data.parameters : undefined,
     severity: typeof data.severity === 'string' ? data.severity : undefined,

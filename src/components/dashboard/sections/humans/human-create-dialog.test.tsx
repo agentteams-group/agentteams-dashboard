@@ -73,7 +73,7 @@ function Harness({
         onOpenChange={() => {}}
         onSubmit={() => {}}
       />
-      <div data-testid="draft">{JSON.stringify({ accessibleTeams: value.accessibleTeams })}</div>
+      <div data-testid="draft">{JSON.stringify(value)}</div>
     </>
   );
 }
@@ -170,5 +170,22 @@ describe('HumanCreateDialog 可访问团队候选选择器', () => {
     );
     expect(screen.getByRole('button', { name: '移除 legacy-team' })).toHaveClass('size-11');
     expect(screen.getByRole('button', { name: /重试加载团队/ })).toHaveClass('min-h-11');
+  });
+});
+
+describe('HumanCreateDialog direct Worker grants', () => {
+  it('retains separators while entering multiple existing Workers for a new admin', () => {
+    render(<Harness source={candidateSource()} initial={{ permissionLevel: 1 }} />);
+    const field = screen.getByLabelText(/可访问 Workers/) as HTMLInputElement;
+    const grants = () => JSON.parse(screen.getByTestId('draft').textContent ?? '{}').accessibleWorkers;
+    for (const char of 'alpha, beta，gamma') {
+      fireEvent.change(field, { target: { value: field.value + char } });
+    }
+    expect(field.value).toBe('alpha, beta，gamma');
+    expect(grants()).toEqual(['alpha', 'beta', 'gamma']);
+    fireEvent.change(field, { target: { value: 'alpha, , alpha, beta, ' } });
+    expect(grants()).toEqual(['alpha', 'beta']);
+    fireEvent.change(field, { target: { value: '' } });
+    expect(grants()).toBeUndefined();
   });
 });

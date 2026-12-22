@@ -1,10 +1,14 @@
 'use client';
 
+import Image from 'next/image';
+import github from './gh.png';
+import a2a from './a2a.png';
+import mcp from './mcp.png';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { ChevronDown, ChevronRight, FileCode2, FileSearch, FolderTree, HelpCircle, Info, Search, SquareTerminal, Wrench } from 'lucide-react';
+import { Bot, ChevronDown, ChevronRight, FileCode2, FileSearch, FolderTree, HelpCircle, Info, Search, SquareTerminal, Wrench } from 'lucide-react';
 import { EventDebugInfo } from '@/components/dashboard/event-debug-info';
 import type { ToolCallPayload } from './index';
 import { taskToolPresentation } from './task-tool';
@@ -18,6 +22,10 @@ export interface ToolCallCardProps extends ToolRendererProps {
   successLabel?: string;
   failureReason?: string;
   showEmbeddedIcon?: boolean;
+}
+
+function githubSource(source: string) {
+  return /^(?:github(?:[-_].+)?|release[-_]github)$/i.test(source);
 }
 
 function parseArguments(payload: ToolCallPayload): Record<string, unknown> {
@@ -87,7 +95,14 @@ function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail,
   const isRunning = isRunningStatus(payload.status) || !!payload.isStreaming;
   const errorSummary = isError ? errorSummaryOf(payload, failureReason) : null;
   const isTerminal = Icon === SquareTerminal;
-  const iconClass = isTerminal ? 'size-4' : `size-3.5 ${embedded ? 'text-muted-foreground' : ''}`;
+  const name = payload.tool_name?.toLowerCase() || '';
+  const source = name.replace(/^mcp__/, '').split(/__|\./)[0];
+  const logo = Icon === Bot ? null
+    : githubSource(source) ? github
+    : source === 'a2a' || /^(a2a_(invoke|discover)|teamharness\.a2a|mcp__teamharness__a2a)$/.test(name) ? a2a
+    : name.startsWith('mcp__') ? mcp : null;
+  const [label, ...rest] = title.split(' · ');
+  const summary = rest.join(' · ');
 
   return (
     <section
@@ -101,19 +116,24 @@ function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail,
         <Button
           variant="ghost"
           size="sm"
-          className={`min-w-0 flex-1 justify-between hover:bg-muted/50 ${embedded ? 'h-8 px-1 py-0 has-[>svg]:px-1' : 'h-auto px-3 py-2'}`}
+          className={`min-w-0 flex-1 justify-between hover:bg-muted/50 ${embedded ? 'min-h-0 h-[var(--step,2rem)] px-1 py-0 has-[>svg]:px-1' : 'h-auto px-3 py-2'}`}
           onClick={() => setUserOpen((previous) => !(previous ?? open))}
           aria-expanded={open}
         >
-          <span className="flex min-w-0 items-center gap-2 text-xs font-medium">
-            {(!embedded || showEmbeddedIcon) && <span className="relative shrink-0">
-              <Icon className={`${iconClass} ${isRunning ? 'animate-pulse' : ''}`} aria-hidden="true" />
+          <span className="flex min-w-0 flex-1 items-center gap-2 text-xs font-medium group-open/child:font-normal group-open/child:text-muted-foreground">
+            {(!embedded || showEmbeddedIcon || logo || title) && <span className="relative shrink-0">
+              {logo ? <Image unoptimized src={logo} data-product={logo === github ? 'github' : logo === a2a ? 'a2a' : 'mcp'} width={16} height={16} alt="" className={logo === a2a ? 'size-4' : 'size-4 dark:invert'} />
+                : <Icon className="size-4" aria-hidden="true" />}
               {!embedded && isError && (
                 <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden="true" />
               )}
             </span>}
             {isTerminal && <span className="sr-only">执行命令</span>}
-            {title && <span className="truncate">{title}</span>}
+            {isTerminal && embedded && <span aria-hidden="true" className="w-[var(--operation)] shrink-0 text-left font-semibold">终端</span>}
+            {title && <span className="flex min-w-0 items-center text-left" title={title}>
+              <span className={isTerminal ? 'truncate font-normal text-muted-foreground' : summary ? 'w-[var(--operation)] shrink-0 truncate font-semibold' : 'truncate font-semibold'}>{label}</span>
+              {summary && <span className="ml-2 truncate font-normal text-muted-foreground">{summary}</span>}
+            </span>}
             {(!embedded || isError || (!isRunning && (!isSuccessfulToolStatus(payload.status) || successLabel))) && (
               <Badge variant={isError ? 'destructive' : isRunning ? 'default' : 'secondary'}>
                 {successLabel && isSuccessfulToolStatus(payload.status) ? successLabel : statusLabel(payload.status)}
@@ -132,7 +152,9 @@ function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail,
               </Tooltip>
             )}
           </span>
-          {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+          <span className={embedded ? 'ml-[var(--timing)] shrink-0' : 'shrink-0'}>
+            {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+          </span>
         </Button>
         {reasoning && (
           <Tooltip>
@@ -148,9 +170,9 @@ function ToolCallCard({ payload, icon: Icon, title, accent, detailLabel, detail,
           </Tooltip>
         )}
       </div>
-      {isError && errorSummary && !open && (
+      {isError && errorSummary && !open && !embedded && (
         <p
-          className={`max-w-full overflow-hidden text-ellipsis whitespace-nowrap border-t border-red-500/10 bg-red-500/5 text-xs text-red-600 ${embedded ? 'px-2.5 py-1.5' : 'px-3 py-1.5'}`}
+          className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap border-t border-red-500/10 bg-red-500/5 text-xs text-red-600 px-3 py-1.5"
           data-testid="tool-error-summary"
         >
           {errorSummary}
@@ -231,8 +253,8 @@ export function WebSearchToolCall(props: ToolRendererProps) {
 
 export function ExecuteCommandToolCall(props: ToolRendererProps) {
   const args = parseArguments(props.payload);
-  const command = args.command ?? args.value;
-  return <ToolCallCard {...props} icon={SquareTerminal} showEmbeddedIcon title={typeof command === 'string' ? command : ''} accent="border-l-orange-500" />;
+  const command = args.command ?? args.cmd ?? args.value;
+  return <ToolCallCard {...props} icon={SquareTerminal} showEmbeddedIcon title={typeof command === 'string' ? command.replace(/^(?:\/bin\/)?(?:ba|z)?sh -lc (['"])(.*)\1$/, '$2') : '终端'} accent="border-l-orange-500" />;
 }
 
 export function ListDirectoryToolCall(props: ToolRendererProps) {
@@ -257,11 +279,25 @@ export function FallbackToolCall(props: ToolRendererProps) {
   const subagent = (typeof props.payload.subagent_action === 'string' ? subagentLabels.get(props.payload.subagent_action) : undefined)
     ?? subagentLabels.get(name ?? '');
   if (subagent) {
-    const value = props.payload.subagent_target ?? args.target;
+    const value = props.payload.subagent_target ?? args.target ?? args.agent_name ?? args.name;
     const target = typeof value === 'string' ? value.split('\n', 1)[0].trim().slice(0, 512) : '';
-    return <ToolCallCard {...props} icon={Wrench} showEmbeddedIcon title={target ? `${subagent} · ${target}` : subagent}
+    return <ToolCallCard {...props} icon={Bot} showEmbeddedIcon title={target ? `${subagent} · ${target}` : subagent}
       accent="border-l-blue-500" />;
   }
+  const namespace = name?.replace(/^mcp__/, '').split(/__|\./);
+  const source = namespace?.[0]?.toLowerCase();
+  const op = namespace?.at(-1);
+  const value = args.target ?? args.agent_name ?? args.agent ?? args.query;
+  const target = typeof value === 'string' ? value.split('\n', 1)[0].slice(0, 120) : '';
+  const isA2A = source === 'a2a' || /^a2a_(discover|invoke)$/.test(name ?? '') || source === 'teamharness' && op === 'a2a';
+  const action = op === 'a2a' ? args.action : op?.replace(/^a2a_/, '');
+  const product = isA2A ? 'A2A' : githubSource(source ?? '') ? 'GitHub' : '';
+  const operation = isA2A && action === 'discover' ? '发现 Agent' : isA2A && action === 'invoke' ? '调用 Agent' : op;
+  const number = args.pull_number ?? args.pullNumber ?? args.issue_number ?? args.issueNumber;
+  const item = product === 'GitHub' && (typeof number === 'number' || typeof number === 'string') ? ' #' + number : '';
+  const mcpSummary = name?.startsWith('mcp__') && source && source !== 'teamharness' && op && op !== source
+    ? 'MCP · ' + source + ' / ' + op + (target ? ' ' + target : '') : name;
+  const display = product ? product + ' · ' + operation + item + (target ? ' ' + target : '') : mcpSummary;
   const isNamespacedTool = name?.includes('.') || name?.toLowerCase().startsWith('mcp__');
-  return <ToolCallCard {...props} icon={Wrench} showEmbeddedIcon={isNamespacedTool} title={name || '工具调用'} accent="border-l-blue-500" />;
+  return <ToolCallCard {...props} icon={Wrench} showEmbeddedIcon={isNamespacedTool} title={display || '工具调用'} accent="border-l-blue-500" />;
 }

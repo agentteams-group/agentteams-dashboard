@@ -1,9 +1,21 @@
+import { clearHistory, newHistorySession } from './matrix-history';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { matrixApi } from './matrix-api';
 import { formatErrorMessage } from './api-error';
 
+function recordLogin(server:string, user:string) {
+  try {
+    const key = JSON.stringify(['home-login',server,user]);
+    const previous = Number(localStorage.getItem(key));
+    localStorage.setItem(key,String(Date.now()));
+    return previous || undefined;
+  } catch { return undefined; }
+}
+
 interface MatrixState {
+  previousLogin?: number;
+  historySession: string;
   // Connection
   homeserver: string;
   accessToken: string;
@@ -37,7 +49,8 @@ const PERSISTED_KEY = 'matrix-store';
 
 export const useMatrixStore = create<MatrixState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
+      historySession: newHistorySession(),
       homeserver: '',
       accessToken: '',
       userId: '',
@@ -53,9 +66,12 @@ export const useMatrixStore = create<MatrixState>()(
         set({ isLoggingIn: true, loginError: null });
         try {
           const result = await matrixApi.login(homeserver, username, password);
+          void clearHistory(get().historySession);
           set({
+            historySession: newHistorySession(),
             homeserver,
             accessToken: result.access_token,
+            previousLogin: recordLogin(homeserver,result.user_id),
             userId: result.user_id,
             deviceId: result.device_id,
             isLoggedIn: true,
@@ -77,9 +93,12 @@ export const useMatrixStore = create<MatrixState>()(
 
       /** Set Matrix auth from server-side auto-login result (e.g. from /api/auth/login). */
       setMatrixAuth: (data: { accessToken: string; userId: string; deviceId: string; homeserver: string }) => {
+        void clearHistory(get().historySession);
         set({
+          historySession: newHistorySession(),
           homeserver: data.homeserver,
           accessToken: data.accessToken,
+          previousLogin: recordLogin(data.homeserver,data.userId),
           userId: data.userId,
           deviceId: data.deviceId,
           isLoggedIn: true,
@@ -89,7 +108,9 @@ export const useMatrixStore = create<MatrixState>()(
       },
 
       logout: () => {
+        void clearHistory(get().historySession);
         set((state) => ({
+          historySession: '',
           accessToken: '',
           userId: '',
           deviceId: '',
@@ -110,6 +131,8 @@ export const useMatrixStore = create<MatrixState>()(
     {
       name: PERSISTED_KEY,
       partialize: (state) => ({
+        previousLogin: state.previousLogin,
+        historySession: state.historySession,
         homeserver: state.homeserver,
         accessToken: state.accessToken,
         userId: state.userId,
