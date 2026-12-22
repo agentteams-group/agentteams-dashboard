@@ -8,6 +8,10 @@ import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { toast } from 'sonner';
 import { TaskDetailPage } from './task-detail-page';
 
+vi.mock('@/hooks/use-agentteams-teams', () => ({
+  useTeams: () => ({ data: [{ name: 'team-cr', teamName: 'team one', admin: { name: 'owner' } }] }),
+}));
+
 vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
 
 const main: BoardTask = {
@@ -25,7 +29,7 @@ let replaced = false;
 beforeEach(() => {
   replaced = false;
   post.mockReset();
-  useAgentTeamsStore.setState({ userLevel: 3 });
+  useAgentTeamsStore.setState({ userLevel: 3, sessionUser: 'member' });
 });
 afterEach(() => {
   cleanup();
@@ -121,4 +125,10 @@ it.each([
   await selectNode({ ...running, ...patch });
   expect(screen.queryByRole('button', { name: retryLabel })).toBeNull();
   expect(post).not.toHaveBeenCalled();
+});
+
+it('offers retry to the owning Team Admin', async () => {
+  useAgentTeamsStore.setState({ userLevel: 2, sessionUser: 'owner' });
+  await selectNode();
+  expect(await screen.findByRole('button', { name: retryLabel })).toBeEnabled();
 });

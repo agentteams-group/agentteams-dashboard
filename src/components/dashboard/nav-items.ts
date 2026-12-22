@@ -80,11 +80,12 @@ export const navItems: NavItem[] = [
   // 任务中心（原「任务看板 + 产物 + 编码执行」收拢，13 项零删减）。
   // The standalone projects section was merged into the task board's 项目
   // view, so there is no longer a separate 'projects' nav item.
-  { id: 'tasks', label: '任务看板', icon: ListTodo, area: 'workbench', group: 'task-center', legacyGroup: 'runtime', hiddenByFlag: 'taskBoard' },
+  { id: 'tasks', label: '任务', icon: ListTodo, area: 'workbench', group: 'task-center', legacyGroup: 'runtime', hiddenByFlag: 'taskBoard' },
   // 产物（项目→任务→产物文件树 + 预览/下载）。项目视图已并入任务看板，
   // 数据依赖同样是 Controller 项目端点，故与任务看板同走 taskBoard 标志；
   // 图标为手绘 SVG 箱子（lucide 同款规格）。
   { id: 'artifacts', label: '产物', icon: ArtifactsBoxIcon, area: 'workbench', group: 'task-center', legacyGroup: 'runtime', hiddenByFlag: 'taskBoard' },
+  { id: 'files', label: '文件', icon: FolderOpen, area: 'workbench', group: 'task-center', legacyGroup: 'resource', minLevel: 2 },
   // 编码执行记录（#146 缺口 2）：编码 CLI 一次性执行记录 + 原始日志（只读）。
   { id: 'coding-runs', label: '编码执行', icon: SquareTerminal, area: 'workbench', group: 'task-center', legacyGroup: 'runtime' },
   // 循环（M3 F5.2-F5.5）：定义/发布/复用由 Dashboard 承载，执行在上游。
@@ -108,7 +109,6 @@ export const navItems: NavItem[] = [
   { id: 'knowledge', label: '知识库', icon: KnowledgeBookIcon, area: 'console', group: 'resources', legacyGroup: 'resource' },
   // 文件（资产中心）：Human 文件区完整管理（列表/树/网格、上传、编辑、
   // 回收站、配额）。权限与 Humans 同档（L1 only）。
-  { id: 'files', label: '文件', icon: FolderOpen, area: 'console', group: 'resources', legacyGroup: 'resource', minLevel: 2 },
   // 治理：审计。
   { id: 'audit', label: '操作审计', icon: ScrollText, area: 'console', group: 'governance', legacyGroup: 'resource', minLevel: 2 },
   { id: 'tracing', label: 'Tracing', icon: Activity, area: 'console', group: 'governance', legacyGroup: 'resource', minLevel: 1 },

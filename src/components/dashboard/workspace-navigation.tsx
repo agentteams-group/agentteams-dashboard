@@ -14,9 +14,9 @@ export const OBSERVABILITY_PLUGIN_IDS: readonly string[] = ['monitor-panel'];
 export const workspaceMenus = [
   { id: 'overview', label: '首页', icon: Home, sections: ['overview'] },
   { id: 'chat', label: '助手', icon: Bot, sections: ['chat', 'platform-assistant-settings'] },
-  { id: 'workbench', label: '工作台', icon: Hammer, sections: ['tasks', 'artifacts', 'coding-runs'] },
+  { id: 'workbench', label: '工作台', icon: Hammer, sections: ['tasks', 'artifacts', 'files', 'coding-runs'] },
   { id: 'my-teams', label: '团队', icon: Users, sections: ['my-teams'] },
-  { id: 'models', label: '资产中心', icon: Library, sections: ['models', 'tools', 'skills', 'knowledge', 'files'] },
+  { id: 'models', label: '资产中心', icon: Library, sections: ['models', 'tools', 'skills', 'knowledge'] },
   { id: 'resources', label: '成员与团队', icon: Users, sections: ['resources', 'workers', 'humans', 'teams'] },
   { id: 'tracing', label: '观测与治理', icon: Activity, sections: ['plugin-route:monitor-panel/monitor', 'tracing', 'audit'] },
 ];
@@ -26,7 +26,7 @@ export function workspaceMenuFor(section: string) {
   return workspaceMenus.find(menu => menu.sections.includes(section));
 }
 
-export type ConversationListRefs = Record<'chat' | 'my-teams', Ref<HTMLDivElement>>;
+export type ConversationListRefs = Record<'chat' | 'my-teams', Ref<HTMLDivElement>> & { archive?: Ref<HTMLDivElement> };
 
 interface WorkspaceNavigationProps {
   conversationListRefs?: ConversationListRefs;
@@ -72,7 +72,7 @@ export function WorkspaceNavigation({ activeSection, countMap, sectionsWithNotif
         const notification = menu.sections.some(section => sectionsWithNotifications.has(section));
         const Icon = menu.icon;
         return (
-          <div key={menu.id}>
+          <div key={menu.id} className="relative">
             <button type="button" aria-label={menu.label} title={menu.label}
               aria-current={active ? (collapsed || !grouped ? 'page' : 'true') : undefined}
               aria-expanded={conversationListRef || grouped ? expanded : undefined} aria-controls={showConversationList || grouped && !collapsed ? `${id}-${menu.id}` : undefined}
@@ -90,8 +90,12 @@ export function WorkspaceNavigation({ activeSection, countMap, sectionsWithNotif
               {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{menu.label}</span>}
               {count > 0 && <span className={`rounded-full bg-primary/10 px-1.5 text-xs text-primary ${collapsed ? 'absolute right-0 top-0' : 'ml-auto'}`}>{count > 99 ? '99+' : count}</span>}
               {notification && !active && count === 0 && <span aria-label="有新动态" className="ml-auto size-2 rounded-full bg-primary" />}
+              {menu.id === 'chat' && showConversationList && conversationListRefs?.archive && <span aria-hidden="true" className="w-6 shrink-0" />}
               {(grouped || conversationListRef) && !collapsed && <ChevronDown aria-hidden="true" className={`ml-auto size-4 shrink-0 transition-transform ${expanded ? '' : '-rotate-90'}`} />}
             </button>
+            {menu.id === 'chat' && showConversationList && conversationListRefs?.archive && (
+              <div ref={conversationListRefs.archive} className="absolute right-8 top-0 flex h-9 items-center" />
+            )}
             {showConversationList && (
               <div id={`${id}-${menu.id}`} role="group" aria-label={menu.id === 'chat' ? '助手列表' : '团队列表'} ref={conversationListRef} className="ml-4 mt-1 max-h-[min(20rem,45dvh)] overflow-y-auto border-l border-border pl-2 custom-scrollbar" />
             )}

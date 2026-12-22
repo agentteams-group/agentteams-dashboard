@@ -55,7 +55,7 @@ function PreviewContent({ file }: { file: PreviewAttachment }) {
         for (;;) {
           const { value, done } = await reader.read();
           if (done) return { text: text + decoder.decode(), truncated: false };
-          const remaining = PREVIEW_LIMIT - size;
+          const remaining = (kind === 'html' ? 8 * 1024 * 1024 : PREVIEW_LIMIT) - size;
           if (value.length > remaining) {
             return { text: text + decoder.decode(value.subarray(0, remaining)), truncated: true };
           }

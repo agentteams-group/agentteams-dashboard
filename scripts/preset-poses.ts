@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
-import { builtInAvatarCatalog } from './avatars';
-import { readAvatarPreset } from './avatar-storage';
+import { builtInAvatarCatalog } from '../src/lib/avatars';
+import { readAvatarPreset } from '../src/lib/avatar-storage';
 
 // Anchors in a 100 × 100 portrait. Never guess facial features on an upload.
 type Face = [number, number, number, number, number, number];
@@ -137,15 +137,13 @@ function pose(base: Buffer, face: Face | undefined, frame: number) {
   return { pixels, art };
 }
 
-async function render(source: Buffer, key: string, legacy?: Buffer | null) {
+async function render(source: Buffer, key: string) {
   const face = (await (anchors ??= indexPresets())).get(key);
   const resize = (data: Buffer, page = 0) => sharp(data,{ page }).resize(side,side).toColourspace('srgb').ensureAlpha().raw().toBuffer();
   const base = await resize(source);
-  // Reuse detected eyelids for custom portraits when the optional renderer is installed.
-  const closed = !face && legacy?.length ? await resize(legacy,2).catch(() => null) : null;
   const layers: Parameters<ReturnType<typeof sharp>['composite']>[0] = [];
   for (let frame=0; frame<20; frame++) {
-    const { pixels, art } = pose(closed && ((frame >= 2 && frame <= 5) || frame === 10) ? closed : base,face,frame);
+    const { pixels, art } = pose(base,face,frame);
     const position = { left:frame%4*side, top:Math.floor(frame/4)*side };
     layers.push({ ...position, input:pixels, raw:{width:side,height:side,channels:4} });
     if (art) layers.push({ ...position, input:Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96">${art}</svg>`) });
@@ -153,14 +151,6 @@ async function render(source: Buffer, key: string, legacy?: Buffer | null) {
   return sharp({ create:{width:side*4,height:side*5,channels:4,background:'#00000000'} }).composite(layers).png().toBuffer();
 }
 
-const cache = new Map<string,Promise<Buffer>>();
-export function assistantPoses(source: Buffer, legacy?: Buffer | null) {
-  const id = digest(source);
-  const key = id + (legacy?.length ? ':blink' : '');
-  const cached = cache.get(key);
-  if (cached) return cached;
-  const result = render(source,id,legacy).catch(error => { cache.delete(key); throw error; });
-  if (cache.size >= 48) cache.delete(cache.keys().next().value!);
-  cache.set(key,result);
-  return result;
+export function assistantPoses(source: Buffer) {
+  return render(source,digest(source));
 }

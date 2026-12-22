@@ -141,12 +141,19 @@
   max-width: calc(52rem + 2 * var(--conversation-padding));
 }
 
+/* Reserve the same rail gutter as the timeline on desktop. */
+@media (min-width: 768px) {
+  .conversation :global([data-assistant-chat] [data-chat-composer]) {
+    padding-inline-end: calc(var(--conversation-padding) + 4px + var(--assistant-rail-width, 0px));
+  }
+}
+
 .conversation :global([data-assistant-chat] [data-chat-composer] > div) {
   max-width: 52rem;
 }
 
 .conversation :global([data-assistant-chat] [data-chat-bubble]) {
-  font-size: 1rem;
+  font-size: 0.875rem;
   line-height: 1.7;
 }
 

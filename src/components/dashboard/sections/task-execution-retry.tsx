@@ -8,15 +8,33 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
+import { useTeams } from '@/hooks/use-agentteams-teams';
+import { isTeamAdmin } from '@/lib/team-access';
+import { useMatrixStore } from '@/lib/matrix-store';
 import { apiUrl, extractErrorDetail } from '@/lib/api-base';
 import type { BoardTask } from '@/hooks/use-task-board';
 import type { TaskMetaDetail } from './task-detail-sheet';
 
 export function TaskExecutionRetry({ node, meta }: { node: BoardTask; meta?: TaskMetaDetail }) {
-  const admin = useAgentTeamsStore(s => s.userLevel === 3);
+  const level = useAgentTeamsStore(s => s.userLevel);
+  if (level === 3) return <EligibleRetry node={node} meta={meta} />;
+  if (level !== 2 || !node.teamId) return null;
+  return <TeamRetry node={node} meta={meta} />;
+}
+
+function TeamRetry({ node, meta }: { node: BoardTask; meta?: TaskMetaDetail }) {
+  const user = useAgentTeamsStore(s => s.sessionUser);
+  const mxid = useMatrixStore(s => s.userId);
+  const { data } = useTeams();
+  const matches = data?.filter(t => t.name === node.teamId || t.teamName === node.teamId);
+  if (matches?.length !== 1 || !isTeamAdmin(matches[0], user, mxid)) return null;
+  return <EligibleRetry node={node} meta={meta} />;
+}
+
+function EligibleRetry({ node, meta }: { node: BoardTask; meta?: TaskMetaDetail }) {
   const { teamId, runId, parentTaskId } = node;
   const execution = meta?.execution;
-  if (!admin || !teamId || !parentTaskId || meta?.task_kind !== 'execution' || meta.task_id !== runId ||
+  if (!teamId || !parentTaskId || meta?.task_kind !== 'execution' || meta.task_id !== runId ||
     meta.main_task_id !== parentTaskId || meta.team_id !== teamId || meta.status !== 'in_progress' ||
     !execution || execution.state !== 'active' || !Number.isSafeInteger(execution.generation) || execution.generation < 1) return null;
   const cp = execution.checkpoint;

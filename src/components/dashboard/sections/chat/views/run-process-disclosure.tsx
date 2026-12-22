@@ -21,7 +21,7 @@ interface RunProcessDisclosureProps {
   /** Turn is still open (pending/running): keep progress visible. */
   active?: boolean;
   completed?: boolean;
-  keepOpen?: boolean;
+  directAssistant?: boolean;
   continuedToolActive?: boolean;
   runtime?: string | null;
   eventId?: string;
@@ -136,7 +136,7 @@ export function RunProcessDisclosure({
   isStreaming,
   active,
   completed,
-  keepOpen,
+  directAssistant,
   continuedToolActive,
   runtime,
   eventId,
@@ -150,7 +150,7 @@ export function RunProcessDisclosure({
   const followLatest = useRef(true);
   const panelId = useId();
 
-  const steps = useMemo(() => groupSteps(blocks, keepOpen || runtime === 'codex'), [blocks, runtime, keepOpen]);
+  const steps = useMemo(() => groupSteps(blocks, directAssistant || runtime === 'codex'), [blocks, runtime, directAssistant]);
   const rows = useMemo(() => subagentRows(steps.map(step => toolPayloadOf(step.block))), [steps]);
   const toolCount = blocks.filter(block => {
     const tool = toolPayloadOf(block);
@@ -160,10 +160,8 @@ export function RunProcessDisclosure({
   const running = blocks.some((block) => isBlockRunning(block, isStreaming === true));
   // A finalized turn is authoritative even when a historical tool step still
   // carries `running`. Only untouched previews follow phase changes.
-  const live = active ?? (running || isStreaming === true);
-  const [seenLive, setSeenLive] = useState(live);
-  if (live && !seenLive) setSeenLive(true);
-  const open = userOpen ?? (live || (keepOpen && seenLive) || false);
+  const live = !completed && (active ?? (running || isStreaming === true));
+  const open = userOpen ?? live;
   const trackElapsed = open && (live || continuedToolActive) && blocks.some((block) => {
     const tool = toolPayloadOf(block);
     return typeof tool?.started_at === 'number' && tool.finished_at === undefined && isBlockRunning(block, isStreaming === true);
@@ -209,7 +207,7 @@ export function RunProcessDisclosure({
       <button
         type="button"
         className={`flex items-center gap-2 rounded-md bg-muted/55 px-3 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted ${open && showJump ? 'w-[calc(100%-2rem)]' : 'w-full'}`}
-        aria-label={live ? keepOpen ? "处理中" : undefined : `执行过程，${detail}`}
+        aria-label={live ? directAssistant ? "处理中" : undefined : `执行过程，${detail}`}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => {
@@ -220,14 +218,14 @@ export function RunProcessDisclosure({
       >
         {live ? (
           <>
-            {keepOpen && open && running ? <span>处理中</span> : <ProcessingLabel />}
-            {(keepOpen || children.length > 0) && <span className="min-w-0 truncate">{detail}</span>}
+            {directAssistant && open && running ? <span>处理中</span> : <ProcessingLabel />}
+            {(directAssistant || children.length > 0) && <span className="min-w-0 truncate">{detail}</span>}
           </>
         ) : (
           <>
             {completed && !failedCount
               ? <><CircleCheck className="size-[15px] shrink-0 text-[#29ca65]" aria-label="执行已完成" />
-                {keepOpen && <span className="shrink-0 font-medium text-foreground">已完成</span>}</>
+                {directAssistant && <span className="shrink-0 font-medium text-foreground">已完成</span>}</>
               : <ListTree className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
             <span className="min-w-0 truncate">{detail}</span>
             {open ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />

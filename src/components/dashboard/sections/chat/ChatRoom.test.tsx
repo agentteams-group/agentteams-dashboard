@@ -541,28 +541,17 @@ describe('ChatRoom read-position dual-write', () => {
       ? { action: 'steer', run_id: '$run', agent_id: '@peer:test' } : undefined);
   });
 
-  it('waits for the file event before sending its text and removes the optimistic attachment', async () => {
-    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
-    let finish!: () => void;
-    mocks.sendMutateAsync.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve({ event_id: '$file' }); }));
-    renderChatRoom();
-    const composer = screen.getByRole('textbox');
-    const file = new File(['proof'], 'proof.txt', { type: 'text/plain' });
-    fireEvent.paste(composer, { clipboardData: { files: [file], items: [], getData: () => '' } });
-    fireEvent.change(composer, { target: { value: '核对附件' } });
-    fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
-    await waitFor(() => expect(mocks.sendMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ body: file.name })));
-    expect(mocks.sendMutate).not.toHaveBeenCalled();
-    finish();
-    await waitFor(() => expect(mocks.sendMutate).toHaveBeenCalledWith(expect.objectContaining({ body: '核对附件' }), expect.anything()));
-    expect(screen.queryByText(file.name)).toBeNull();
-  });
-
-  it('sends a single Matrix image containing the typed caption', async () => {
+  it.each([
+    ['screenshot.png', 'image/png', 'm.image'],
+    ['proof.txt', 'text/plain', 'm.file'],
+    ['report.html', 'text/html', 'm.file'],
+    ['slides.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'm.file'],
+    ['demo.mp4', 'video/mp4', 'm.file'],
+  ])('sends %s and its caption in one Matrix event', async (filename, mime, msgtype) => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
     renderChatRoom();
     const composer = screen.getByRole('textbox');
-    const photo = new File(['attachment'], 'screenshot.png', { type: 'image/png' });
+    const photo = new File(['attachment'], filename, { type: mime });
     fireEvent.paste(composer, { clipboardData: { files: [photo], items: [], getData: () => '' } });
     fireEvent.change(composer, { target: { value: '请检查图片里标红的按钮' } });
     fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
@@ -570,7 +559,11 @@ describe('ChatRoom read-position dual-write', () => {
     expect(mocks.uploadMutateAsync).toHaveBeenCalledTimes(1);
     expect(mocks.sendMutate.mock.calls[0][0]).toMatchObject({
       body: '请检查图片里标红的按钮',
-      extra: { msgtype: 'm.image', filename: photo.name, url: 'mxc://hs.test/file' },
+      extra: { msgtype, filename, url: 'mxc://hs.test/file', info: { mimetype: mime, size: photo.size } },
+    });
+    expect(mocks.sendMutateAsync).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: '移除 ' + filename })).toBeNull();
     });
   });
 

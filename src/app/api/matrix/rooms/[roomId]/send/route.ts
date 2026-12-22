@@ -43,7 +43,8 @@ export async function PUT(
       || typeof messageBody !== 'string' || !messageBody.trim() || newContent || longMessage || artifactComment)) {
       return NextResponse.json({ error: 'Invalid group execution control' }, { status: 400 });
     }
-    const txnId = group ? `agentteams_group_${group.transaction_id}` : `agentteams_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const first = typeof body.topicTransaction === 'string' && /^[a-zA-Z0-9_-]{16,90}$/.test(body.topicTransaction);
+    const txnId = first && !group ? 'topic_' + body.topicTransaction : group ? `agentteams_group_${group.transaction_id}` : `agentteams_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const encodedRoomId = encodeURIComponent(roomId);
     const targetUrl = `${homeserver}/_matrix/client/v3/rooms/${encodedRoomId}/send/${group ? GROUP_CONTROL_EVENT : 'm.room.message'}/${txnId}`;
 
@@ -119,7 +120,7 @@ export async function PUT(
     if (mediaUrl) {
       messageContent.url = mediaUrl;
     }
-    if (typeof filename === 'string' && filename && msgtype === 'm.image') {
+    if (typeof filename === 'string' && filename && ['m.image', 'm.file', 'm.video', 'm.audio'].includes(msgtype)) {
       messageContent.filename = filename;
     }
     if (info) {

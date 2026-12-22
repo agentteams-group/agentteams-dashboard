@@ -19,7 +19,7 @@ describe('task review decision', () => {
     await POST(request, { params });
     expect(authorize).toHaveBeenCalledWith(request, 'update', 'task-meta', 'exec-1');
     expect(proxy).toHaveBeenCalledWith(request, 'http://controller.test', '/api/v1/tasks/exec-1/review-decision',
-      { method: 'POST', forwardBody: true });
+      { method: 'POST', forwardBody: true, useChatCredential: true, redirect: 'error' });
   });
 
   it('stops before forwarding when denied', async () => {
