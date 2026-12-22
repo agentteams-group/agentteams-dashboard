@@ -8,7 +8,8 @@ import { parseRuntimeApproval, runtimeApprovalPayload, RUNTIME_APPROVAL_KEY, typ
 import { ConfirmationCard, toConfirmationCardPayload } from '@/components/dashboard/sections/chat/confirmation-card';
 import type { MatrixEvent } from './matrix-api';
 
-vi.mock('@/lib/matrix-store', () => ({ useMatrixStore: (select: (_s: { userId: string }) => unknown) => select({ userId: '@me:test' }) }));
+vi.mock('@/lib/matrix-store', () => ({ useMatrixStore: (select: (_s: { userId: string; accessToken: string }) => unknown) =>
+  select({ userId: '@me:test', accessToken: 'requester-token' }) }));
 const room = '!room:test';
 const sender = '@agent:test';
 function approval(runtime: RuntimeApproval['runtime'], request_id = 'req-1'): RuntimeApproval {
@@ -153,9 +154,20 @@ it('does not submit the current Codex card for a stale turn command', () => {
 
 describe('task node approval', () => {
   afterEach(() => vi.unstubAllGlobals());
-  it.each(['approved', 'rejected'])('records %s without a Matrix reply', async (decision) => {
+  it('keeps a forbidden review open and explains which identity is required', async () => {
     const data = parseRuntimeApproval({ ...approval('task', 'task-review-v1:abc'), reply_format: 'task_review',
       task_id: 'exec-1', context_id: 'sub-1' })!;
+    const payload = { ...toConfirmationCardPayload(runtimeApprovalPayload(data)), sourceEventId: '$card', resolutionKey: '$card' };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }));
+    render(<ConfirmationCard payload={payload} onApprove={vi.fn()} onReject={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /批准交付/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('任务请求人');
+    expect(screen.getByRole('button', { name: /批准交付/ })).toBeEnabled();
+  });
+  it.each(['approved', 'rejected'])('records %s without a Matrix reply', async (decision) => {
+    const data = parseRuntimeApproval({ ...approval('task', 'task-review-v1:abc'), reply_format: 'task_review',
+      task_id: 'exec-1', context_id: 'sub-1',
+      risk_details: '是否批准「提交验收报告」这份提交？拒绝会暂停后续执行。' })!;
     const input = event('$card', data);
     ingestHitlTimelineEvents(room, [input], '@me:test');
     const payload = { ...toConfirmationCardPayload(runtimeApprovalPayload(data)), sourceEventId: '$card', resolutionKey: '$card' };
@@ -163,9 +175,13 @@ describe('task node approval', () => {
     const post = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: 'submitted' }) });
     vi.stubGlobal('fetch', post);
     render(<ConfirmationCard payload={payload} onApprove={send} onReject={send} />);
-    fireEvent.click(screen.getByRole('button', { name: decision === 'approved' ? /批准本次/ : /拒绝/ }));
+    expect(screen.getByText('提交验收报告')).toBeVisible();
+    expect(screen.getByText('拒绝会暂停后续执行。')).toBeVisible();
+    expect(screen.getByText('提交详情').closest('details')).not.toHaveAttribute('open');
+    fireEvent.click(screen.getByRole('button', { name: decision === 'approved' ? /批准交付/ : /拒绝交付/ }));
     await screen.findByText(decision === 'approved' ? '已批准' : '已拒绝');
     expect(post.mock.calls[0][0]).toMatch(/\/api\/agentteams\/tasks\/exec-1\/review-decision\/?$/);
+    expect(post.mock.calls[0][1].headers.Authorization).toBe('Bearer requester-token');
     expect(JSON.parse(post.mock.calls[0][1].body)).toEqual({ submissionId: 'sub-1', requestId: data.request_id, eventId: '$card', decision });
     expect(send).not.toHaveBeenCalled();
   });
