@@ -1,8 +1,16 @@
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useRoomMetaStore, useTypingStore } from '@/hooks/use-matrix';
 import { WorkerSessionName } from './worker-session-name';
+
+// The A17 session indicator now derives from the polled worker list
+// (heartbeat-first); these component tests stay store-driven, so the worker
+// poll is stubbed empty (typing / last-message fallback unchanged).
+vi.mock('@/hooks/use-agentteams-workers', () => ({
+  useWorkers: () => ({ data: [] }),
+}));
+
 
 const ROOM = '!room:hs';
 const MXID = '@w1:hs';
