@@ -1,6 +1,7 @@
 import { createDecipheriv, generateKeyPairSync, privateDecrypt, webcrypto } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useMatrixStore } from '@/lib/matrix-store';
 import { secureReceipts, SecureInputCard, secureInputId, secureInputMessage } from './secure-input-card';
@@ -113,6 +114,55 @@ it('cancels a GitHub request without sending the typed token', async () => {
   expect(requests.mock.calls[1][0]).toContain(id + '/cancel');
   expect(requests.mock.calls[1][1].body).toBe('{}');
   expect(JSON.stringify(reply.mock.calls)).not.toContain('discard-test-value');
+});
+
+it.each([
+  [true, false],
+  [false, true],
+  [false, false],
+])('allows cancellation with crypto=%s and publicKey=%s without permitting submission', async (hasCrypto, hasPublicKey) => {
+  vi.stubGlobal('crypto', hasCrypto ? webcrypto : { getRandomValues: webcrypto.getRandomValues.bind(webcrypto) });
+  vi.stubGlobal('isSecureContext', true);
+  const card = { ...info, publicKey: hasPublicKey ? info.publicKey : undefined };
+  const requests = vi.fn().mockResolvedValueOnce(Response.json(card))
+    .mockResolvedValueOnce(Response.json({ ...card, status: 'cancelled' }));
+  vi.stubGlobal('fetch', requests);
+  const reply = mount();
+  await screen.findByText(info.display.description);
+  expect(screen.queryByLabelText('API Key')).toBeNull();
+  expect(screen.getByRole('button', { name: '保存连接' })).toBeDisabled();
+  if (!hasPublicKey) expect(screen.getByText('申请缺少加密公钥，请让平台助手重新发起。')).toBeTruthy();
+  if (!hasCrypto) expect(screen.getByText('当前浏览器不支持凭证加密，请使用支持 Web Crypto 的浏览器。')).toBeTruthy();
+  expect(screen.queryByText(/请使用 HTTPS/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '取消' }));
+  await waitFor(() => expect(reply).toHaveBeenCalledOnce());
+  expect(requests).toHaveBeenCalledTimes(2);
+  expect(requests.mock.calls[1][0]).toContain(id + '/cancel');
+  expect(requests.mock.calls[1][1].body).toBe('{}');
+  expect(screen.getByText('已取消')).toBeTruthy();
+});
+
+it('identifies an insecure context separately from a missing server public key', async () => {
+  vi.stubGlobal('crypto', { getRandomValues: webcrypto.getRandomValues.bind(webcrypto) });
+  vi.stubGlobal('isSecureContext', false);
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(info)));
+  mount();
+  expect(await screen.findByRole('alert')).toHaveTextContent('当前连接不是安全上下文，请使用 HTTPS 或本机地址打开。');
+  expect(screen.queryByText(/缺少加密公钥/)).toBeNull();
+  expect(screen.getByRole('button', { name: '保存连接' })).toBeDisabled();
+});
+
+it('does not send a credential when encryption fails', async () => {
+  vi.stubGlobal('crypto', webcrypto);
+  const requests = vi.fn().mockImplementation(() => Promise.resolve(Response.json({ ...info, publicKey: 'invalid-key' })));
+  vi.stubGlobal('fetch', requests);
+  const reply = mount();
+  fireEvent.change(await screen.findByLabelText('API Key'), { target: { value: 'synthetic-secret' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存连接' }));
+  await screen.findByText(/未确认提交结果/);
+  expect(requests.mock.calls.every(([, init]) => init.method === 'GET')).toBe(true);
+  expect(JSON.stringify(requests.mock.calls)).not.toContain('synthetic-secret');
+  expect(reply).not.toHaveBeenCalled();
 });
 
 it('makes expired cards read only', async () => {
