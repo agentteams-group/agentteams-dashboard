@@ -6,7 +6,11 @@ import type { IndexedTask } from '@/hooks/use-projects';
 import { apiUrl, requestJson } from '@/lib/api-base';
 import { hashForSection, taskDetailHash } from '@/lib/nav-hash';
 import { VoiceFeedback } from './VoiceFeedback';
-import { quickNavigation } from './quick-navigation';
+import { quickNavigation, draftContent } from './quick-navigation';
+import { locateTasks, taskScopes, localRoomAction } from './voice-locations';
+import { selectConfirmationList, useHitlInboxStore } from '@/lib/hitl-inbox';
+import { openChatRoom } from '@/lib/open-chat-room';
+import { useSectionStore } from '@/lib/section-store';
 import { ContinuousVoice, type CommandHandler, type Destination } from './ContinuousVoice';
 import { VoiceInput } from '../voice-input';
 import { RoomContextTabs } from './RoomContextTabs';
@@ -14,9 +18,17 @@ import type { RoomContextTab } from './RoomContextPanel';
 
 const storageKey = 'agentteams.assistant.rail.collapsed';
 const sections = new Map([['home', 'overview'], ['workbench', 'my-workbench'], ['teams', 'my-teams'], ['assistants', 'chat']]);
+for (const key of ['inbox','questions','approvals','mentions','expiring']) sections.set(key,'my-workbench');
+for (const key of ['reminders','unread']) sections.set(key,'overview');
+sections.set('files','files');
+sections.set('account','settings');
+sections.set('reminder_settings','platform-assistant-settings');
+sections.set('recent_chat','chat');
+sections.set('archived_tasks','tasks');
 const ignoreVoiceState = () => {};
 
 interface VoiceRoom {
+  fill: (_content:string) => boolean;
   id: string;
   run?: string;
   command: CommandHandler;
@@ -30,9 +42,15 @@ const VoiceContext = createContext<{
   toggle: (_enabled: boolean) => void;
   jump: (_text: string) => void;
   findTask: (_target: string, _text: string) => void;
+  shortcut: (_destination:Destination,_words:string) => boolean;
   choose?: (_text: string) => void;
   register: (_room: VoiceRoom | null) => void;
 } | null>(null);
+
+function voiceHash(path: string) {
+  if (window.location.hash === '#' + path) window.dispatchEvent(new HashChangeEvent('hashchange'));
+  else window.location.hash = path;
+}
 
 function openTaskDetail(task: IndexedTask) {
   window.location.hash = taskDetailHash(task.task_id, task.team_id);
@@ -81,7 +99,7 @@ export function DashboardVoice({ token, section, children, prepare = ignoreVoice
     dismiss();
     openTaskDetail(task);
   }
-  async function findTask(target: string, text: string) {
+  async function findTask(target: string, text: string, destination?: Destination) {
     dismiss();
     setQuery(text);
     const current = generation.current;
@@ -92,13 +110,93 @@ export function DashboardVoice({ token, section, children, prepare = ignoreVoice
         requestJson<{ tasks: IndexedTask[] }>(apiUrl('/api/agentteams/tasks')),
       ]);
       if (current !== generation.current) return;
-      const found = taskMatches(target, data.tasks);
+      const found = destination && destination.action !== 'open_task_artifacts' ? locateTasks(data.tasks, destination, new URLSearchParams(window.location.hash.split('?')[1])) : taskMatches(target, data.tasks);
+      if (found.length === 1 && destination?.action === 'open_task_artifacts' && found[0].project_id) {
+        const task = found[0];
+        dismiss();
+        voiceHash(hashForSection('artifacts') + '?' + new URLSearchParams({voiceTask:task.task_id,voiceProject:task.project_id!}));
+        return;
+      }
       if (found.length === 1) return openTask(found[0], text);
       setOptions(found);
       setNotice(found.length ? '请说序号或标题关键词，或点选任务' : '没找到任务，请换个标题关键词');
     } catch {
       if (current === generation.current) setNotice('读取任务失败，请重试');
     }
+  }
+  const recentRooms = useRef<string[]>([]);
+  const trail = useRef<string[]>([]);
+  const lastEvent = useRef<Record<string,string>>({});
+  useLayoutEffect(() => { recentRooms.current = []; trail.current = []; lastEvent.current = {}; }, [token]);
+  useLayoutEffect(() => {
+    if (room?.id && recentRooms.current.at(-1) !== room.id) {
+      recentRooms.current = [...recentRooms.current.slice(-1), room.id];
+    }
+  }, [token, room?.id]);
+  useEffect(() => {
+    const remember = () => {
+      const hash = window.location.hash;
+      if (hash && trail.current.at(-1) !== hash) trail.current = [...trail.current.slice(-30),hash];
+    };
+    remember();
+    window.addEventListener('hashchange',remember);
+    return () => window.removeEventListener('hashchange',remember);
+  },[token]);
+  function shortcut(destination: Destination, words: string) {
+    const {action,scope = '',target = ''} = destination;
+    if ((action === 'locate' || action === 'filter_tasks') && taskScopes.has(scope)) {
+      void findTask(target,words,destination);
+      return true;
+    }
+    if ((action === 'open_page' && target === 'recent_chat') || (action === 'locate' && scope === 'previous_chat')) {
+      const id = recentRooms.current.at(scope === 'previous_chat' && room ? -2 : -1);
+      if (id) openChatRoom(id);
+      else window.location.hash = hashForSection('chat');
+      return true;
+    }
+    if (action === 'open_task_artifacts' && target) {
+      void findTask(target, words, destination);
+      return true;
+    }
+    if (action === 'preview_file' && target && !scope) {
+      voiceHash(hashForSection('files') + '?' + new URLSearchParams({voice:'folder', name:target}));
+      return true;
+    }
+    if (action === 'search' && target && (scope === 'tasks' || scope === 'files')) {
+      if (scope === 'tasks') void findTask(target,words);
+      else window.location.hash = hashForSection('files') + '?' + new URLSearchParams({voice:'folder', name:target});
+      return true;
+    }
+    if (action === 'open_page' && ['chat_topics','archived_chats'].includes(target)) {
+      if (!room || !localRoomAction(room.id,destination)) window.location.hash = hashForSection('chat');
+      return true;
+    }
+    if (action !== 'locate') return false;
+    if (scope === 'back') {
+      const previous = trail.current.at(-2);
+      if (previous) trail.current.pop();
+      window.location.hash = previous ?? hashForSection('overview');
+    } else if (scope === 'next_reminder' || scope === 'next_approval' || scope === 'next_question') {
+      const list = selectConfirmationList(useHitlInboxStore.getState().confirmations).filter(item =>
+        scope === 'next_reminder' ? true : scope === 'next_question' ? !!item.question : !item.question);
+      if (!list.length) { setNotice('暂无符合条件的待处理项'); return true; }
+      const item = list[(list.findIndex(i => i.id === lastEvent.current[scope]) + 1) % list.length];
+      lastEvent.current[scope] = item.id;
+      useSectionStore.setState({ reminderTarget:{ roomId:item.roomId,eventId:item.eventId } });
+      openChatRoom(item.roomId);
+    } else if (['by_status','by_project','reset_board'].includes(scope)) {
+      voiceHash(hashForSection('tasks') + '?view=' + (scope === 'by_project' ? 'projects' : 'kanban'));
+    } else if (['latest_artifact','artifact_type','node_outputs'].includes(scope)) {
+      voiceHash(hashForSection('artifacts') + '?' + new URLSearchParams({voice:scope,format:target}));
+    } else if (['folder','root_folder','up_folder','recent_file'].includes(scope)) {
+      voiceHash(hashForSection('files') + '?' + new URLSearchParams({ voice:scope, name:target }));
+    } else if (scope === 'offline') window.location.hash = hashForSection('team-agents');
+    else if (scope === 'team_members') window.location.hash = hashForSection('my-teams');
+    else if (scope === 'all_messages' && !room) window.location.hash = hashForSection('chat');
+    else if (room && localRoomAction(room.id, destination)) return true;
+    else return false;
+    jump(words);
+    return true;
   }
   async function select(text: string) {
     if (/^(取消|算了|返回)[。！! ]*$/.test(text)) return dismiss();
@@ -113,7 +211,7 @@ export function DashboardVoice({ token, section, children, prepare = ignoreVoice
   const active = !!session && token === session;
   useLayoutEffect(() => { if (!active && session) setSession(null); }, [active, session]);
   useEffect(() => { if (active) prepare({ busy: true }); }, [active, prepare]);
-  return <VoiceContext.Provider value={{ active, prepare, mount, toggle: enabled => { if (!enabled) dismiss(); setSession(enabled ? token : null); }, register, findTask, choose, jump }}>
+  return <VoiceContext.Provider value={{ active, prepare, mount, toggle: enabled => { if (!enabled) dismiss(); setSession(enabled ? token : null); }, register, shortcut, findTask, choose, jump }}>
     {children}
     {token && !room && <VoiceRail key={section} token={token} page={section} />}
     {notice ? <VoiceFeedback status={notice} words={query} close={dismiss} spinning={notice === '正在查找任务…'}>
@@ -124,9 +222,11 @@ export function DashboardVoice({ token, section, children, prepare = ignoreVoice
     </VoiceFeedback> : jumping && <VoiceFeedback status="正在跳转…" words={jumping.words} spinning />}
     {active && token && <ContinuousVoice anchor={anchor} choose={choose} token={token} run={room?.run}
       route={JSON.stringify([section,room?.id])} navigationOnly={!room}
+      fill={room?.fill}
       command={(text, action) => room?.command(text, action) ?? false}
       close={() => { dismiss(); setSession(null); }}
       navigate={(destination, words) => {
+        if (shortcut(destination, words)) return;
         if (destination.action === 'open_task' && destination.target) void findTask(destination.target, words);
         else if (openSection(destination)) jump(words);
         else room?.open(destination, words);
@@ -135,6 +235,8 @@ export function DashboardVoice({ token, section, children, prepare = ignoreVoice
 }
 
 interface AssistantRailProps {
+  fill?: (_content:string) => boolean;
+  locate?: (_scope:string,_target:string) => boolean;
   run?: string;
   command: CommandHandler;
   roomId: string;
@@ -169,11 +271,12 @@ function VoiceRail({room,token,page}: {room?: AssistantRailProps; token?: string
 
   const voice = useContext(VoiceContext);
   const register = voice?.register;
-  const callbacks = useRef({ command, open });
-  useLayoutEffect(() => { callbacks.current = { command, open }; });
+  const callbacks = useRef({ command, open, fill:room?.fill });
+  useLayoutEffect(() => { callbacks.current = { command, open, fill:room?.fill }; });
   useLayoutEffect(() => {
     if (!roomId) return;
     register?.({ id: roomId, run,
+      fill: content => callbacks.current.fill?.(content) ?? false,
       command: (text, action) => callbacks.current.command?.(text, action) ?? false,
       open: (destination, words) => callbacks.current.open(destination, words) });
     return () => register?.(null);
@@ -181,6 +284,11 @@ function VoiceRail({room,token,page}: {room?: AssistantRailProps; token?: string
 
   function open({ action, target, scope }: Destination, text: string) {
       setWords(text);
+      if (voice?.shortcut({action,target,scope},text)) return;
+      if (action === 'locate' && scope && room?.locate?.(scope,target ?? '')) return voice?.jump(text);
+      if (action === 'locate' && scope === 'members') return panel('members',text);
+      if (action === 'locate' && scope === 'gallery') return panel('files',text);
+      if (action === 'locate' && scope === 'thread') return panel('thread',text);
       if (action === 'open_task' && target) return voice?.findTask(target, text);
       if (openSection({ action, target })) return voice?.jump(text);
       if (!room) return setStatus('请试试“打开任务看板”或“打开我的团队”');
@@ -212,6 +320,11 @@ function VoiceRail({room,token,page}: {room?: AssistantRailProps; token?: string
   }
 
   async function navigate(text: string) {
+    const content = draftContent(text);
+    if (content !== undefined) {
+      if (!content || !room?.fill?.(content)) setStatus('请在可用的助手输入框中填入内容，未发送。');
+      return;
+    }
     if (voice?.choose) return voice.choose(text);
     const local = quickNavigation(text);
     if (local) return open(local, text);
@@ -228,7 +341,8 @@ function VoiceRail({room,token,page}: {room?: AssistantRailProps; token?: string
       const response = await fetch(apiUrl('/api/agentteams/navigation/resolve'), {
         method: 'POST', signal: controller.signal,
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({ text, page: page === 'overview' ? 'home' : page, hasCurrentTask: false }),
+        body: JSON.stringify({ text, page: page === 'overview' ? 'home' : page === 'my-teams' ? 'teams' :
+          page === 'chat' ? (room ? 'chat' : 'assistants') : page === 'artifacts' ? 'artifacts' : 'workbench', hasCurrentTask: false }),
       });
       if (!response.ok) throw new Error();
       const { action, target, scope } = await response.json();

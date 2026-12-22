@@ -636,6 +636,12 @@ export function TasksSection() {
       } else {
         setSelectedTaskKey(null);
       }
+      const mode = params?.get('view');
+      if (mode === 'kanban' || mode === 'projects') {
+        setView(mode);
+        setSearch('');
+        setSelectedProjectId(null);
+      }
       const projectId = params?.get('project');
       if (!projectId) return;
       setView('projects');

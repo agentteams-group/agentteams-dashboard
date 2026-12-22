@@ -1,8 +1,21 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { localRoomAction } from './voice-locations';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MessageQueuePanel } from './MessageQueuePanel';
 
 afterEach(cleanup);
+it('only opens the current room queue without sending or removing messages', async () => {
+  const onSend = vi.fn(), onRemove = vi.fn();
+  const messages = [{id:'1', request:{roomId:'!room:test', body:'保留这条消息'}}];
+  render(<MessageQueuePanel roomId="!room:test" messages={messages} onSend={onSend} onRemove={onRemove} />);
+  const destination = {action:'locate',scope:'queue'};
+  expect(localRoomAction('!other:test', destination)).toBe(false);
+  act(() => { expect(localRoomAction('!room:test', destination)).toBe(true); });
+  expect(await screen.findByRole('dialog', {name:'待发送消息队列'})).toBeTruthy();
+  expect(onSend).not.toHaveBeenCalled();
+  expect(onRemove).not.toHaveBeenCalled();
+});
+
 it('shows ordered summaries, full text, and per-message insert/delete actions', async () => {
   const onSend = vi.fn(), onRemove = vi.fn();
   const messages = ['先整理订单数据', '只保留杭州的数据\n并检查退单记录。\n不要覆盖原文件。', '最后输出 CSV'].map((body, index) => ({

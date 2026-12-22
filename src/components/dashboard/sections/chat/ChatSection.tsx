@@ -2,6 +2,8 @@
 
 import { useState, useMemo, useCallback, useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { matrixMessageKey } from '@/lib/matrix-sync-buffer';
 import { useWorkers } from '@/hooks/use-agentteams-workers';
 import { useTeams } from '@/hooks/use-agentteams-teams';
 import { belongsToTeam } from '@/lib/collaboration-files';
@@ -112,6 +114,7 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
   const pendingChatRoomId = useHitlInboxStore((state) => state.pendingChatRoomId);
   const [showLoginDialog, setShowLoginDialog] = useState(false);
   const [roomNotice, setRoomNotice] = useState<string | null>(null);
+  const cache = useQueryClient();
 
   const isLoading = workersLoading || teamsLoading || managersLoading || humansLoading;
   const hasError = !isConnected;
@@ -230,6 +233,31 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
     setSelection({ scope: selectionKey, id: roomId });
     setRoomPickerOpen(false);
   }, [availableRooms, selectionKey, view, isTeamViewRoom, taskIdForRoom, setRoomPickerOpen]);
+
+  useEffect(() => {
+    if (!isLoggedIn || !selectedRoomId) return;
+    function findMessage(event: Event) {
+      const {room, destination} = (event as CustomEvent).detail;
+      if (room !== selectedRoomId || destination.scope !== 'all_messages' || !destination.target) return;
+      event.preventDefault();
+      type Page = { chunk: {type:string; event_id:string; content?:{body?:string}}[] };
+      const key = destination.target.toLowerCase();
+      const matches = joinedRooms.flatMap(({id}) => {
+        const cached = cache.getQueryData<{pages: Page[]}>(matrixMessageKey(id));
+        const message = cached?.pages.flatMap(page => page.chunk).find(m =>
+          m.type === 'm.room.message' && typeof m.content?.body === 'string' && m.content.body.toLowerCase().includes(key));
+        return message ? [{roomId:id, eventId:message.event_id}] : [];
+      });
+      if (matches.length !== 1) {
+        setRoomNotice(matches.length ? '多个会话包含这条消息，请补充关键词' : '已加载的会话中未找到该消息');
+        return;
+      }
+      useSectionStore.setState({reminderTarget:matches[0]});
+      handleSelectRoom(matches[0].roomId);
+    }
+    window.addEventListener('agentteams:voice-room', findMessage);
+    return () => window.removeEventListener('agentteams:voice-room', findMessage);
+  }, [isLoggedIn, selectedRoomId, cache, joinedRooms, handleSelectRoom]);
 
 
   const projectionNotices = useMemo(() => {

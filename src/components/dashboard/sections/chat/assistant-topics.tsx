@@ -1,6 +1,6 @@
 'use client';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { consumeBufferedEvents, matrixMessageKey } from '@/lib/matrix-sync-buffer';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -84,6 +84,27 @@ export function useAssistantTopics(main: RoomInfo | null, manager?: string, arch
       ? { ...main, id: active.roomId, name: topics.find((t) => t.id === active.id)?.title || active.title }
       : main;
   const [focus, setFocus] = useState('');
+  useEffect(() => {
+    if (!ready || archiveOnly || !main || !room || saving) return;
+    function navigate(event: Event) {
+      const {room: id, destination: d} = (event as CustomEvent).detail;
+      const key = d.action === 'open_page' ? d.target : d.scope;
+      if (id !== room?.id || !['topic','new_chat','main_chat','chat_topics','archived_chats'].includes(key)) return;
+      event.preventDefault();
+      setFocus(scope);
+      showArchive(key === 'archived_chats' ? scope : '');
+      search('');
+      if (key === 'new_chat') select(undefined, crypto.randomUUID());
+      if (key === 'main_chat') select();
+      if (key === 'topic' && d.target) {
+        const matches = topics.filter(t => !t.archivedAt && t.title.includes(d.target));
+        if (matches.length === 1) select(matches[0]);
+        else search(d.target);
+      }
+    }
+    window.addEventListener('agentteams:voice-room', navigate);
+    return () => window.removeEventListener('agentteams:voice-room', navigate);
+  });
   const reset = () => {
     set(undefined);
     search('');

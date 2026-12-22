@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Send, ChevronUp, ListOrdered, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { QueuedChatMessage } from '@/lib/chat-message-queue';
 
 interface MessageQueuePanelProps {
+  roomId?: string;
   messages: QueuedChatMessage[];
   sendingId?: string;
   disabled?: boolean;
@@ -14,9 +15,20 @@ interface MessageQueuePanelProps {
   onRemove: (_id: string) => void;
 }
 
-export function MessageQueuePanel({ messages, sendingId, disabled, onSend, onRemove }: MessageQueuePanelProps) {
+export function MessageQueuePanel({ roomId, messages, sendingId, disabled, onSend, onRemove }: MessageQueuePanelProps) {
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!roomId || !messages.length) return;
+    function show(event: Event) {
+      const {room, destination} = (event as CustomEvent).detail;
+      if (room !== roomId || destination.scope !== 'queue') return;
+      event.preventDefault();
+      setOpen(true);
+    }
+    window.addEventListener('agentteams:voice-room', show);
+    return () => window.removeEventListener('agentteams:voice-room', show);
+  }, [roomId, messages.length]);
   const preview = messages.find(message => message.id === previewId);
   if (!messages.length) return null;
 
