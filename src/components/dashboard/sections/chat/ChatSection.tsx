@@ -38,7 +38,7 @@ import { RelatedConversationButton } from './conversation-switcher';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useApiTaskBoard } from '@/hooks/use-projects';
 import { isTeamAdmin } from '@/lib/team-access';
-import { useAssistantTopics } from './assistant-topics';
+import { AssistantArchive, useAssistantTopics } from './assistant-topics';
 import { AssistantRoomList } from './assistant-room-list';
 import { TeamRoomList } from './team-room-list';
 import { SquadLauncher } from '../teams/development-squad-dialog';
@@ -386,7 +386,7 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
     if (view === 'all' || !targets) return null;
     return <>
       {targets.assistants && createPortal(
-        (targets === mobileConversationLists ? topicUI.sidebar : null) ?? <AssistantRoomList rooms={assistantRooms} selectedRoomId={selectedRoomId} onSelectRoom={id => { topicUI.enter(id); onSelectRoom(id); }} />, targets.assistants,
+        (targets === mobileConversationLists ? topicUI.sidebar : null) ?? <><AssistantArchive rooms={assistantRooms} managerFor={id => managers?.find(item => item.roomID === id)?.name} /><AssistantRoomList rooms={assistantRooms} selectedRoomId={selectedRoomId} onSelectRoom={id => { topicUI.enter(id); onSelectRoom(id); }} /></>, targets.assistants,
       )}
       {targets.teams && createPortal(
         <TeamRoomList rooms={teamRooms} selectedRoomId={selectedRoomId} onSelectRoom={onSelectRoom} isLoading={isLoading} attention={attention} attentionPending={attentionPending} />, targets.teams,

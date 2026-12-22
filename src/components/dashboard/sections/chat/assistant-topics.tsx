@@ -1,4 +1,5 @@
 'use client';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useState, useRef } from 'react';
 import { consumeBufferedEvents, matrixMessageKey } from '@/lib/matrix-sync-buffer';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
@@ -27,7 +28,7 @@ async function request<T>(url: string, method = 'GET', body?: object): Promise<T
   return res.json();
 }
 
-export function useAssistantTopics(main: RoomInfo | null, manager?: string) {
+export function useAssistantTopics(main: RoomInfo | null, manager?: string, archiveOnly = false) {
   const client = useQueryClient();
   const { userId, homeserver, accessToken, syncGeneration } = useMatrixStore();
   const meta = useRoomMetaStore((state) => state.meta);
@@ -60,8 +61,8 @@ export function useAssistantTopics(main: RoomInfo | null, manager?: string) {
     set({ main: scope, topic, draft });
   };
   const archived = topics.filter((t) => t.archivedAt);
-  const browsingArchive = archiveScope === scope && archived.length > 0;
-  const active = ready && !archived.some((t) => t.id === current?.topic?.id) ? current?.topic : undefined;
+  const browsingArchive = archiveOnly || (archiveScope === scope && archived.length > 0);
+  const active = ready ? topics.find(t => !t.archivedAt && t.id === current?.topic?.id) : undefined;
   const room =
     main && active
       ? { ...main, id: active.roomId, name: topics.find((t) => t.id === active.id)?.title || active.title }
@@ -120,8 +121,9 @@ export function useAssistantTopics(main: RoomInfo | null, manager?: string) {
     }
   }
   const sidebar =
-    main && ready && focus === scope ? (
+    main && ready && (archiveOnly || focus === scope) ? (
       <div className="space-y-2 p-1">
+        {archiveOnly ? <h3 className="text-sm font-medium">{main.name}</h3> : <>
         <button className="flex items-center gap-1 p-2 text-xs text-muted-foreground" onClick={reset}>
           <ArrowLeft size={14} />
           返回助手列表
@@ -134,6 +136,16 @@ export function useAssistantTopics(main: RoomInfo | null, manager?: string) {
             {main.name}
             <MessageCircle size={15} className="text-emerald-600" />
           </button>
+          {archived.length > 0 && !browsingArchive && <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button aria-label="助手会话菜单" className="rounded p-2 hover:bg-muted"><Ellipsis size={16} /></button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => { showArchive(scope); search(''); }}>
+                <Archive size={14} />已归档 ({archived.length})
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>}
           <button
             aria-label="新建对话"
             className="rounded-lg bg-emerald-500/10 p-2 text-emerald-600"
@@ -149,13 +161,11 @@ export function useAssistantTopics(main: RoomInfo | null, manager?: string) {
           value={filter}
           onChange={(e) => search(e.target.value)}
         />
-        {archived.length > 0 && (
-          <button className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs text-muted-foreground hover:bg-muted"
-            onClick={() => { showArchive(browsingArchive ? '' : scope); search(''); }}>
-            {browsingArchive ? <ArrowLeft size={14} /> : <Archive size={14} />}
-            {browsingArchive ? '返回最近会话' : `已归档 (${archived.length})`}
-          </button>
-        )}
+        {browsingArchive && <button className="text-xs text-muted-foreground" onClick={() => { showArchive(''); search(''); }}>
+          返回最近会话
+        </button>}
+        </>}
+        {archiveOnly && archived.length === 0 && <p className="text-xs text-muted-foreground">暂无已归档会话</p>}
         {topics
           .filter((t) => !!t.archivedAt === browsingArchive && t.title.includes(filter))
           .map((t) => (
@@ -254,12 +264,39 @@ export function useAssistantTopics(main: RoomInfo | null, manager?: string) {
   return {
     room,
     sidebar,
+    loading: directory.isLoading,
+    retry: directory.refetch,
     draft,
     enter: (id: string) => {
       reset();
       setFocus(JSON.stringify([homeserver, userId, syncGeneration, id]));
     },
   };
+}
+
+function ArchivedAssistant({ room, manager }: { room: RoomInfo; manager?: string }) {
+  const archive = useAssistantTopics(room, manager, true);
+  return archive.sidebar ?? <div className="p-2 text-sm text-muted-foreground">
+    {room.name} · {archive.loading ? '加载中…' : <button onClick={() => void archive.retry()}>无法加载，重试</button>}
+  </div>;
+}
+
+export function AssistantArchive({ rooms, managerFor }: { rooms: RoomInfo[]; managerFor: (_id: string) => string | undefined }) {
+  const joined = rooms.filter(room => room.access === 'joined');
+  if (!joined.length) return null;
+  return <Dialog>
+    <DialogTrigger asChild>
+      <button className="ml-auto flex rounded-md p-2 text-muted-foreground hover:bg-muted" aria-label="所有助手的已归档会话" title="已归档会话">
+        <Archive size={16} />
+      </button>
+    </DialogTrigger>
+    <DialogContent aria-describedby={undefined}>
+      <DialogTitle>已归档会话</DialogTitle>
+      <div className="max-h-[65dvh] divide-y overflow-y-auto">
+        {joined.map(room => <ArchivedAssistant key={room.id} room={room} manager={managerFor(room.id)} />)}
+      </div>
+    </DialogContent>
+  </Dialog>;
 }
 
 function TopicDraft({

@@ -311,6 +311,28 @@ describe('role-based assistant landing', () => {
     expect(chatPanelSpy.runtimeMap['@w1:test']).toMatchObject({ workerName: 'w1' });
   });
 
+  it('restores a topic from the global archive without opening its assistant', async () => {
+    hooksMock.useManagers.mockReturnValue({ data: [{ name: 'default', roomID: '!ops:test', matrixUserID: '@manager:test' }], isLoading: false });
+    const topic = { id: 'abcdefghijklmnop', roomId: '!topic:test', title: '归档示例', createdAt: 1, archivedAt: 10 };
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') {
+        expect(JSON.parse(String(init.body))).toEqual({ id: topic.id, mainRoomId: '!ops:test', archived: false });
+        topic.archivedAt = 0;
+        return Response.json(topic);
+      }
+      return Response.json({ mainRoomId: '!ops:test', topics: [topic] });
+    });
+    try {
+      renderWithQueryClient('assistants');
+      fireEvent.click(await screen.findByLabelText('所有助手的已归档会话'));
+      expect(await screen.findByText('归档示例')).toBeTruthy();
+      fireEvent.keyDown(screen.getByLabelText('更多会话操作'), { key: 'Enter' });
+      fireEvent.click(await screen.findByLabelText('恢复会话'));
+      await waitFor(() => expect(screen.queryByText('归档示例')).toBeNull());
+      expect(topic.archivedAt).toBe(0);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it('archives and restores the same topic without archiving the main assistant', async () => {
     hooksMock.useManagers.mockReturnValue({ data: [{ name: 'default', roomID: '!ops:test', matrixUserID: '@manager:test' }], isLoading: false });
     const topic = { id: 'abcdefghijklmnop', roomId: '!topic:test', title: '版本规划', createdAt: 1, archivedAt: 0 };
@@ -331,13 +353,14 @@ describe('role-based assistant landing', () => {
       await waitFor(() => expect(chatPanelSpy.lastRoomId).toBe(topic.roomId));
       fireEvent.keyDown(screen.getByLabelText('更多会话操作'), { key: 'Enter' });
       fireEvent.click(await screen.findByLabelText('归档会话'));
+      fireEvent.keyDown(await screen.findByLabelText('助手会话菜单'), { key: 'Enter' });
       const archive = await screen.findByText('已归档 (1)');
       expect(chatPanelSpy.lastRoomId).toBe('!ops:test');
       expect(screen.queryByText('版本规划')).toBeNull();
       fireEvent.click(archive);
       fireEvent.keyDown(screen.getByLabelText('更多会话操作'), { key: 'Enter' });
       fireEvent.click(await screen.findByLabelText('恢复会话'));
-      await waitFor(() => expect(screen.queryByText('已归档 (1)')).toBeNull());
+      await waitFor(() => expect(screen.queryByLabelText('助手会话菜单')).toBeNull());
     } finally { vi.unstubAllGlobals(); }
   });
 
@@ -368,13 +391,14 @@ describe('role-based assistant landing', () => {
       await waitFor(() => expect(chatPanelSpy.lastRoomId).toBe(topic.roomId));
       fireEvent.keyDown(screen.getByLabelText('更多会话操作'), { key: 'Enter' });
       fireEvent.click(await screen.findByLabelText('归档会话'));
+      fireEvent.keyDown(await screen.findByLabelText('助手会话菜单'), { key: 'Enter' });
       const archive = await screen.findByText('已归档 (1)');
       expect(chatPanelSpy.lastRoomId).toBe('!ops:test');
       expect(screen.queryByText('版本规划')).toBeNull();
       fireEvent.click(archive);
       fireEvent.keyDown(screen.getByLabelText('更多会话操作'), { key: 'Enter' });
       fireEvent.click(await screen.findByText('永久删除'));
-      await waitFor(() => expect(screen.queryByText('已归档 (1)')).toBeNull());
+      await waitFor(() => expect(screen.queryByLabelText('助手会话菜单')).toBeNull());
       expect(deleted).toBe(true);
       expect(chatPanelSpy.lastRoomId).toBe('!ops:test');
     } finally { vi.unstubAllGlobals(); }
