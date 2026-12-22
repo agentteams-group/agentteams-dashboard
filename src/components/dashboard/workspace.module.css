@@ -119,12 +119,12 @@
   box-shadow: none;
 }
 
-.workspace :global([data-slot='tabs-list']) {
+.workspace :global([data-slot='tabs-list']:not([data-settings-tabs])) {
   background: color-mix(in srgb, var(--muted) 65%, transparent);
   border-radius: calc(var(--radius) - 4px);
 }
 
-.workspace :global([data-slot='tabs-trigger']) {
+.workspace :global([data-slot='tabs-list']:not([data-settings-tabs]) [data-slot='tabs-trigger']) {
   border-radius: calc(var(--radius) - 6px);
 }
 

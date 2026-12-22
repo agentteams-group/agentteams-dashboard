@@ -444,7 +444,7 @@ export function AgentTeamsDashboard() {
             />
 
             <ConnectionBanner />
-            {activeSection !== 'overview' && pageDescription && <p data-slot="page-description" className="workspace-content shrink-0 py-3 text-xs leading-5 text-muted-foreground">
+            {activeSection !== 'overview' && activeSection !== 'settings' && pageDescription && <p data-slot="page-description" className="workspace-content shrink-0 py-3 text-xs leading-5 text-muted-foreground">
               {pageDescription}
             </p>}
 
