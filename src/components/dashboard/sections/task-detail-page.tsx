@@ -13,6 +13,7 @@ import { DAG_NODE_FILL, OutcomeBadge, StatusBadge, TASK_STATUS_COLUMNS, TaskRoom
 import { TaskEventTimeline } from './task-event-timeline';
 import { TaskNodeArtifacts } from './task-node-artifacts';
 import { TaskExecutionRetry } from './task-execution-retry';
+import { TaskWorkerDiagnostics } from './task-worker-diagnostics';
 import { TaskHandoffRetry } from './task-handoff-retry';
 
 const taskStates = new Map<string, BoardTask['status']>(TASK_STATUS_COLUMNS.map(column => [column.key, column.key]));
@@ -140,6 +141,9 @@ function TaskSummary({ task, tasks, meta }: { task: BoardTask; tasks: BoardTask[
       {duration && <><dt className="text-muted-foreground">总耗时</dt><dd>{duration}</dd></>}
       {!!task.dependsOn.length && <><dt className="text-muted-foreground">前置依赖</dt><dd className="break-words">{task.dependsOn.map(id => tasks.find(node => node.runId === id && node.teamId === task.teamId)?.title ?? id).join('、')}</dd></>}
     </dl>
+    {task.assignedTo.trim() && !task.kind && (
+      <TaskWorkerDiagnostics key={JSON.stringify([task.teamId, task.runId, task.assignedTo])} worker={task.assignedTo.trim()} />
+    )}
     {statement && <section className="space-y-2"><h2 className="text-sm font-semibold">任务说明</h2><p className="whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">{statement}</p></section>}
     {result && <section className="space-y-2"><h2 className="text-sm font-semibold">执行结果</h2><p className="whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">{result}</p></section>}
   </>;

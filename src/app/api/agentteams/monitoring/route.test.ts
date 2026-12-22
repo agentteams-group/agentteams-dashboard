@@ -6,6 +6,7 @@ const proxy = vi.hoisted(() => ({ getControllerUrl: vi.fn(() => 'http://controll
 vi.mock('../proxy-helper', () => proxy);
 vi.mock('@/lib/audit-log', () => ({ appendAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 import { GET } from './route';
+import { GET as detailGET } from './[kind]/[name]/route';
 import { GET as logsGET } from './[kind]/[name]/logs/route';
 
 function request(path: string, level: number) {
@@ -20,8 +21,13 @@ describe('monitoring Controller proxy', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(proxy.proxyToAgentTeams).toHaveBeenCalledWith(expect.anything(), 'http://controller', '/api/v1/monitoring?page=2&limit=12&search=dev', { forwardBody: false });
   });
+  it('forwards an exact Worker identity without allowing arbitrary container names', async () => {
+    const res = await detailGET(request('/worker/dev?container=other', 3), { params: Promise.resolve({ kind: 'worker', name: '@dev:example.org' }) });
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(proxy.proxyToAgentTeams).toHaveBeenCalledWith(expect.anything(), 'http://controller', '/api/v1/monitoring/worker/%40dev%3Aexample.org', { forwardBody: false });
+  });
   it('denies scoped sessions before contacting the Controller', async () => {
-    expect((await GET(request('', 2))).status).toBe(403);
+    expect((await detailGET(request('/worker/dev', 2), { params: Promise.resolve({ kind: 'worker', name: 'dev' }) })).status).toBe(403);
     expect(proxy.proxyToAgentTeams).not.toHaveBeenCalled();
   });
   it('validates log resource paths and preserves the time filter', async () => {

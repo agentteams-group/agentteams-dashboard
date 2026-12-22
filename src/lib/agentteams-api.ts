@@ -1975,6 +1975,8 @@ export const agentteamsApi = {
   // Logs
   getMonitoring: (options: { page: number; limit: number; search: string }) =>
     proxyRequest<import('./runtime-monitoring').RuntimeSnapshot>(`/monitoring?${new URLSearchParams({ page: String(options.page), limit: String(options.limit), search: options.search })}`),
+  getWorkerMonitoring: (worker: string) =>
+    proxyRequest<import('./runtime-monitoring').RuntimeTarget>(`/monitoring/worker/${encodeURIComponent(worker)}`),
   getMonitoringLogs: (kind: string, name: string, options: { tail: number; since?: string }) => {
     const query = new URLSearchParams({ tail: String(options.tail) });
     if (options.since) query.set('since', options.since);

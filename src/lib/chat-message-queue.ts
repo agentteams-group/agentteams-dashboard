@@ -1,6 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
+import { v4 as uuidv4 } from 'uuid';
 import type { useMatrixSendMessage } from '@/hooks/use-matrix';
 import type { DirectExecution } from './direct-execution';
 
@@ -38,7 +39,7 @@ interface QueueStore {
 export const useChatMessageQueue = create<QueueStore>((set) => ({
   queues: {},
   enqueue: (scope, request, attachments) => {
-    const id = crypto.randomUUID();
+    const id = uuidv4();
     const key = chatQueueKey(scope);
     set(({ queues }) => ({ queues: { ...queues, [key]: {
       ...(queues[key] ?? { ...scope, messages: [] }),
