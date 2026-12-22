@@ -1,3 +1,5 @@
+import { resourceBearer, resourceIdentity } from './lib/mobile-resources';
+import { getDefaultControllerUrl } from './app/api/agentteams/proxy-helper';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getSessionFromRequest } from './lib/dashboard-session';
@@ -141,6 +143,15 @@ export async function middleware(request: NextRequest) {
 
     const session = getSessionFromRequest(request);
     if (!session) {
+      const bearer = resourceBearer(request);
+      if (bearer) {
+        try {
+          const identity = await resourceIdentity(getDefaultControllerUrl(), bearer);
+          if (identity) return NextResponse.next({ request: { headers: withUserHeaders(request, identity) } });
+        } catch {
+          return NextResponse.json({ error: '身份服务暂不可用' }, { status: 503 });
+        }
+      }
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

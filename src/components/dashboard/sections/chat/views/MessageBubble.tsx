@@ -754,7 +754,7 @@ export function MessageBubble({
                     <div key={idx} data-process-group className="w-full">
                       <RunProcessDisclosure
                         blocks={processRun}
-                        keepOpen={isDirectAssistant}
+                        directAssistant={isDirectAssistant}
                         completed={message.runCompleted}
                         continuedToolActive={message.continuedToolActive}
                         isStreaming={!!message.isStreaming}
@@ -978,7 +978,9 @@ export function MessageBubble({
                     <div key={idx === answerIndex ? 'answer' : idx} data-chat-bubble data-chat-text={isTextBubble || undefined}
                       data-assistant-answer={assistantAnswer || undefined} className={bubbleClasses}>
                       {((message.isMe && directAssistantId && isTextBubble && !block.text.includes('![')) ||
-                        (historicalAnswer && (assistantAnswer || (groupChat && answerText)) && !liveTurn && (!message.turnState || completedWithAnswer)))
+                        (((historicalAnswer && assistantAnswer) || (groupChat && answerText && !message.isStreaming &&
+                          message.status !== 'sending' && message.status !== 'error')) &&
+                          !liveTurn && (!message.turnState || completedWithAnswer)))
                         ? <CollapsibleText answer={groupChat || !message.isMe}>{body}</CollapsibleText> : body}
                     </div>
                   );

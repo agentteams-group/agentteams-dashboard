@@ -28,7 +28,6 @@ import {
 } from 'lucide-react';
 import { AccountAvatar } from '@/components/dashboard/account-avatar';
 import { AvatarEditor } from '@/components/dashboard/avatar-editor';
-import { isTeamAssistantAvatar } from '@/lib/avatars';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ResourceDetailTabs } from '@/components/dashboard/resource-detail-tabs';
@@ -659,7 +658,7 @@ export function WorkerDetailPanel({
         </AlertDialogContent>
       </AlertDialog>
 
-      {avatarOpen && userLevel >= 3 && <AvatarEditor key={view.name} kind="agent" name={view.name} teamAssistant={isTeamAssistantAvatar(view)} onClose={() => setAvatarOpen(false)} />}
+      {avatarOpen && userLevel >= 3 && <AvatarEditor key={view.name} kind="agent" name={view.name} onClose={() => setAvatarOpen(false)} />}
     </div>
   );
 }

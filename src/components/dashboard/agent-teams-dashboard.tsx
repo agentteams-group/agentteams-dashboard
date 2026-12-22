@@ -136,6 +136,7 @@ export function AgentTeamsDashboard() {
   const taskCollaboration = useSectionStore((s) => s.taskCollaboration);
   const navigationSection = activeSection === 'chat' && taskCollaboration ? 'tasks' : activeSection;
   const { mode, isLoading: modeLoading } = useDeploymentMode();
+  const [topicFocused, setTopicFocused] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [desktopAssistants, setDesktopAssistants] = useState<HTMLDivElement | null>(null);
@@ -392,7 +393,7 @@ export function AgentTeamsDashboard() {
             activeSection={navigationSection}
             countMap={countMap}
             sectionsWithNotifications={sectionsWithNotifications}
-            collapsed={sidebarCollapsed}
+            collapsed={sidebarCollapsed || topicFocused}
             onNavClick={handleNavClick}
             onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
             mode={mode}
@@ -464,6 +465,7 @@ export function AgentTeamsDashboard() {
                   <SectionErrorBoundary sectionName={activeLabel}>
                     <Suspense fallback={<SectionSkeleton />}>
                       <ChatSection key={activeSection} view={taskCollaboration ? 'all' : activeSection === 'my-teams' ? 'teams' : 'assistants'}
+                        onTopicFocus={setTopicFocused}
                         desktopConversationLists={{ assistants: desktopAssistants, teams: desktopTeams }}
                         mobileConversationLists={{ assistants: mobileAssistants, teams: mobileTeams }}
                         workspaceHeaderToggle={workspaceHeaderToggle}

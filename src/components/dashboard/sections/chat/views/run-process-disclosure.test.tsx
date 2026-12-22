@@ -220,11 +220,14 @@ describe('live process preview', () => {
     expect(screen.getAllByRole('listitem').map(step => step.getAttribute('data-step-state'))).toEqual(['failed', 'running']);
   });
 
-  it('leaves a watched assistant process open without replaying stale activity', () => {
+  it('collapses a watched assistant process on completion and allows manual review', () => {
     const blocks: ParsedA2uiBlock[] = [{ type: 'tool_call', payload: { tool_name: 'lookup', status: 'running' } }];
-    const { rerender } = render(<RunProcessDisclosure blocks={blocks} active keepOpen />);
+    const { rerender } = render(<RunProcessDisclosure blocks={blocks} active directAssistant />);
     expect(screen.getByTestId('run-process').querySelectorAll('.motion-safe\\:animate-spin')).toHaveLength(1);
-    rerender(<RunProcessDisclosure blocks={blocks} active={false} keepOpen />);
+    rerender(<RunProcessDisclosure blocks={blocks} active={false} completed directAssistant />);
+    expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'closed');
+    expect(screen.queryByTestId('run-process-preview')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^执行过程/ }));
     expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'open');
     expect(screen.getByText('结果未确认')).toBeVisible();
   });
