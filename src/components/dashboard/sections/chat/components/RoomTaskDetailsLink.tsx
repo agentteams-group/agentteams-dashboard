@@ -21,7 +21,7 @@ function RoomPersist({ root, href }: { root: BoardTask; href: string }) {
     : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-400/10 dark:text-emerald-200';
   return <div className="mb-2 flex">
     <a href={href} title={watch.goal || label}
-      className={'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring ' + tone}>
+      className={'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring ' + tone}>
       <RefreshCw aria-hidden className="size-3.5" />持续模式 · {label}
       <ChevronRight aria-hidden className="size-3.5 opacity-70" />
     </a>

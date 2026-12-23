@@ -51,7 +51,7 @@ export function RoomUsage({ room }: { room?: string }) {
       <PopoverTrigger
         aria-label={`查看 Token 用量，累计 ${number.format(total)}`}
         title="查看 Token 用量"
-        className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-indigo-50 px-2.5 text-[13px] font-semibold tabular-nums text-indigo-700 transition-colors hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-indigo-100 dark:bg-indigo-400/15 dark:text-indigo-200 dark:hover:bg-indigo-400/25 dark:data-[state=open]:bg-indigo-400/25"
+        className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-indigo-50 px-2.5 text-sm font-semibold tabular-nums text-indigo-700 transition-colors hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-indigo-100 dark:bg-indigo-400/15 dark:text-indigo-200 dark:hover:bg-indigo-400/25 dark:data-[state=open]:bg-indigo-400/25"
       >
         <ChartNoAxesColumnIncreasing className="size-4" aria-hidden />
         {compact.format(total)}

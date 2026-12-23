@@ -184,7 +184,7 @@ export function TaskNodeArtifacts({ task, nodes, scope, onScope, compact = false
               ? <AlertTriangle aria-label="可能含有敏感信息" className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
               : <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}
             <span className="min-w-0 flex-1">
-              <span className={compact ? 'line-clamp-2 break-all text-[13px]' : 'block truncate'}>{entry.file.name}</span>
+              <span className={compact ? 'line-clamp-2 break-all text-sm' : 'block truncate'}>{entry.file.name}</span>
               {compact && scope === null && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{entry.task.title}</span>}
             </span>
             {!compact && scope === null && <span className="max-w-24 truncate text-xs text-muted-foreground">{entry.task.title}</span>}
