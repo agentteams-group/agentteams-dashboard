@@ -1,6 +1,7 @@
 'use client';
 
 import { RoomUsage } from './RoomUsage';
+import { historyPull } from './history-pull';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ContextUsage } from './context-usage';
 import { SecureInputSender, SecureReceipts, secureReceipts } from './secure-input-card';
@@ -465,6 +466,24 @@ export function ChatRoom({
     if (!messagesQuery.hasNextPage || messagesQuery.isFetchingNextPage) return;
     await messagesQuery.fetchNextPage({ cancelRefetch: false });
   }, [messagesQuery]);
+
+  const pull = useRef<ReturnType<typeof historyPull> | null>(null);
+  const cursor = messagesQuery.data?.pages.at(-1)?.end;
+  useEffect(() => () => { pull.current = null; }, [roomId, accessToken, homeserver]);
+  const pullEarlier = useCallback(() => {
+    if (pull.current || !hasNextPage || isFetching || encrypted || membershipDenied) return;
+    const more = historyPull(messagesWithReplyCounts);
+    if (more(messagesWithReplyCounts, cursor)) pull.current = more;
+    void loadMore();
+  }, [hasNextPage, isFetching, encrypted, membershipDenied, messagesWithReplyCounts, cursor, loadMore]);
+  useEffect(() => {
+    if (!pull.current || isFetching) return;
+    if (isError || encrypted || membershipDenied || !hasNextPage || !pull.current(messagesWithReplyCounts, cursor)) {
+      pull.current = null;
+      return;
+    }
+    void loadMore();
+  }, [isFetching, isError, encrypted, membershipDenied, hasNextPage, cursor, messagesWithReplyCounts, loadMore]);
 
   const directExecution = useMemo(() => getDirectExecution(
     allEvents, userId, roomMembers.map(member => member.userId), workerMatrixUserIds,
@@ -1339,7 +1358,7 @@ export function ChatRoom({
             hasNextPage={messagesQuery.hasNextPage || false}
             isFetchingNextPage={messagesQuery.isFetchingNextPage}
             isFetchNextPageError={messagesQuery.isFetchNextPageError}
-            onLoadMore={loadMore}
+            onLoadMore={pullEarlier}
             loading={messagesQuery.isLoading && !displayEvents.length}
             _canSend={canSend && isLoggedIn && !membershipDenied}
             _onSend={handleSend}
