@@ -11,7 +11,7 @@ import { getControllerUrl, proxyToAgentTeams } from '../../../proxy-helper';
 type Params = { params: Promise<{ kind: string; name: string }> };
 
 function validTarget(kind: string, name: string): kind is AvatarKind {
-  return (kind === 'human' || kind === 'agent') && name.length > 0 && name.length <= 255 && !/[\/\\]/.test(name) && name !== "." && name !== "..";
+  return (kind === 'human' || kind === 'agent' || kind === 'team') && name.length > 0 && name.length <= 255 && !/[\/\\]/.test(name) && name !== "." && name !== "..";
 }
 
 export async function GET(request: NextRequest, { params }: Params) {
@@ -24,6 +24,21 @@ export async function GET(request: NextRequest, { params }: Params) {
         method: 'GET', forwardBody: false, stream: true,
         passthroughHeaders: [AVATAR_MOTION_HEADER,'x-content-type-options'],
       });
+  }
+  // Team avatars: the Controller owns the shared image (shared OSS). An unset
+  // team avatar has no local fallback → the controller's 404 is passed through
+  // and the UI falls back to the Leader avatar / team icon.
+  if (kind === 'team') {
+    const shared = await proxyToAgentTeams(request, getControllerUrl(request), `/api/v1/teams/${encodeURIComponent(name)}/avatar`, { method: 'GET', forwardBody: false });
+    if (!shared.ok) return shared;
+    return new NextResponse(await shared.arrayBuffer(), {
+      headers: {
+        'Content-Type': shared.headers.get('content-type') || 'image/png',
+        'Cache-Control': 'private, max-age=60',
+        'Vary': 'Cookie, Authorization',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
   }
   // Worker avatars: the Controller owns the shared image (shared OSS + Matrix
   // profile mirror). Fall back to the local file when it is unset / out of scope.
@@ -86,7 +101,10 @@ export async function PUT(request: NextRequest, { params }: Params) {
   if (!identity) return NextResponse.json({ error: '请先登录' }, { status: 401 });
   const { kind, name } = await params;
   if (!validTarget(kind, name)) return new NextResponse(null, { status: 404 });
-  if (kind === 'human' ? identity.name !== name : identity.level < 3) {
+  // Human accounts may edit only their own avatar; Worker and Team avatars are
+  // editable by their owners (L2 humans) and administrators — the Controller
+  // enforces team ownership/scope on the shared write.
+  if (kind === 'human' ? identity.name !== name : identity.level < 2) {
     return NextResponse.json({ error: '没有权限修改此头像' }, { status: 403 });
   }
   if (kind === 'agent') {
@@ -139,12 +157,15 @@ export async function PUT(request: NextRequest, { params }: Params) {
   } catch {
     return NextResponse.json({ error: '无法读取所选头像，请换一张图片' }, { status: 400 });
   }
-  if (kind === 'agent') {
-    // Shared source of truth: store via the Controller (shared OSS + Matrix
-    // profile mirror). The local file is kept as a fallback cache.
+  if (kind === 'agent' || kind === 'team') {
+    // Shared source of truth: store via the Controller (shared OSS; Worker
+    // avatars also mirror to the Matrix profile). The local file is kept as a
+    // fallback cache for Workers only.
     const avatarType = image.toString('ascii', 0, 4) === 'RIFF' && image.toString('ascii', 8, 12) === 'WEBP' ? 'image/webp' : 'image/png';
-    const shared = await proxyToAgentTeams(request, getControllerUrl(request), `/api/v1/workers/${encodeURIComponent(name)}/avatar`, { method: 'PUT', bodyBytes: image, contentType: avatarType });
+    const path = kind === 'team' ? `/api/v1/teams/${encodeURIComponent(name)}/avatar` : `/api/v1/workers/${encodeURIComponent(name)}/avatar`;
+    const shared = await proxyToAgentTeams(request, getControllerUrl(request), path, { method: 'PUT', bodyBytes: image, contentType: avatarType });
     if (!shared.ok) return shared;
+    if (kind === 'team') return new NextResponse(null, { status: 204 });
   }
   await writeAvatar(kind, name, image);
   if (kind === 'human') {

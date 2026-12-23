@@ -32,6 +32,7 @@ import {
   X,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { AccountAvatar } from '@/components/dashboard/account-avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -215,6 +216,15 @@ export function EntityInspector({
       {/* 头部：名 + 角色徽标 + chips + 动作条（sticky，正文独立滚动）。 */}
       <div className="shrink-0 border-b px-3 py-3">
         <div className="flex min-w-0 items-center gap-2">
+          {isTeam ? (
+            <AccountAvatar
+              kind="team"
+              name={entity.team.name}
+              label={entity.team.teamName || entity.team.name}
+              className="size-8 shrink-0"
+              fallbackClassName="text-xs"
+            />
+          ) : (
           <Avatar className="size-8 shrink-0">
             <AvatarFallback
               className={
@@ -232,6 +242,7 @@ export function EntityInspector({
               )}
             </AvatarFallback>
           </Avatar>
+          )}
           <h3 className="min-w-0 truncate text-sm font-semibold">{name}</h3>
           <Badge variant="outline" className={`shrink-0 text-xs ${roleBadgeClass(roleLabel)}`}>
             {roleLabel}

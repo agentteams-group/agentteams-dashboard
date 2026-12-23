@@ -1,6 +1,6 @@
 import { apiUrl } from './api-base';
 
-export type AvatarKind = 'human' | 'agent';
+export type AvatarKind = 'human' | 'agent' | 'team';
 
 export interface AvatarCatalog {
   series: { id: string; label: string }[];
@@ -19,7 +19,7 @@ const MODEL_GIRLS = [
 ] as const;
 
 export function builtInAvatarCatalog(kind: AvatarKind): AvatarCatalog {
-  const series = kind === 'agent'
+  const series = kind === 'agent' || kind === 'team'
     ? [{ id: 'animal', label: '卡通动物' }, { id: 'pixelbot', label: '像素机器人' }, { id: 'model-girl', label: '模型娘' }]
     : [{ id: 'open-peeps', label: '手绘人物' }, { id: 'shapes', label: '几何图形' }];
   return {
@@ -36,7 +36,7 @@ export function builtInAvatarCatalog(kind: AvatarKind): AvatarCatalog {
 }
 
 export function defaultAvatarSeries(kind: AvatarKind) {
-  return kind === 'agent' ? 'animal' : 'open-peeps';
+  return kind === 'agent' || kind === 'team' ? 'animal' : 'open-peeps';
 }
 
 export const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
@@ -44,10 +44,10 @@ export const AVATAR_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'ima
 export const AVATAR_MOTION_HEADER = 'x-agentteams-avatar-motion';
 
 export function defaultAvatarPreset(kind: AvatarKind, name: string) {
-  if (kind === 'agent' && name === 'default') return 'agentteams';
+  if ((kind === 'agent' || kind === 'team') && name === 'default') return 'agentteams';
   const series = defaultAvatarSeries(kind);
   // Preserve deterministic assignments for existing accounts with no saved avatar.
-  const count = kind === 'agent' ? ANIMAL_NAMES.length : 6;
+  const count = kind === 'agent' || kind === 'team' ? ANIMAL_NAMES.length : 6;
   let hash = 2166136261;
   for (const character of name) {
     hash = Math.imul(hash ^ character.codePointAt(0)!, 16777619);

@@ -10,7 +10,7 @@ function avatarAssetsDir() {
 
 export async function readAvatarCatalog(kind: AvatarKind): Promise<AvatarCatalog> {
   const builtIn = builtInAvatarCatalog(kind);
-  if (kind === 'agent') return builtIn;
+  if (kind === 'agent' || kind === 'team') return builtIn;
   try {
     const local: AvatarCatalog = JSON.parse(await readFile(join(avatarAssetsDir(), 'local', 'catalog.json'), 'utf8'));
     return {

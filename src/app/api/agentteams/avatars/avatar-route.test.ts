@@ -64,10 +64,11 @@ it('assigns a stable preset and allows a member to save another for their own ac
   expect(Buffer.from(await image.arrayBuffer())).toEqual(await readFile(join(process.cwd(), 'public/avatars/shapes-2.png')));
 });
 
-it('rejects another member, allows the administrator to edit an Agent, and normalizes uploads', async () => {
+it('rejects another member, lets a team owner edit a Worker (scope enforced by the Controller), allows the administrator to edit an Agent, and normalizes uploads', async () => {
   const preset = JSON.stringify({ preset: 'pixelbot-2' });
   expect((await PUT(request('bob', 2, preset), human)).status).toBe(403);
-  expect((await PUT(request('alice', 2, preset), agent)).status).toBe(403);
+  // L2 owners may edit Worker avatars; the Controller enforces team ownership.
+  expect((await PUT(request('alice', 2, preset), agent)).status).toBe(204);
   expect((await PUT(request('admin', 3, preset), agent)).status).toBe(204);
   const svgAsPng = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"></svg>');
   expect((await PUT(request('alice', 2, svgAsPng, 'image/png'), human)).status).toBe(400);
@@ -225,4 +226,35 @@ it('surfaces Controller write errors instead of saving locally', async () => {
   vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => new NextResponse(JSON.stringify({ error: 'forbidden' }), { status: 403 }));
   const result = await PUT(request('admin', 3, JSON.stringify({ preset: 'animal-2' })), agent);
   expect(result.status).toBe(403);
+});
+
+const team = { params: Promise.resolve({ kind: 'team', name: 'deepteam' }) };
+
+it('serves a Team avatar through the Controller and passes through an unset 404', async () => {
+  vi.mocked(proxyToAgentTeams).mockClear();
+  const unset = await GET(request('alice', 2), team);
+  expect(unset.status).toBe(404);
+  expect(proxyToAgentTeams).toHaveBeenCalledWith(
+    expect.anything(), 'http://controller', '/api/v1/teams/deepteam/avatar',
+    { method: 'GET', forwardBody: false },
+  );
+  const sharedImage = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#36c' } }).png().toBuffer();
+  vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => new NextResponse(new Uint8Array(sharedImage), {
+    status: 200, headers: { 'content-type': 'image/png' },
+  }));
+  const avatar = await GET(request('alice', 2), team);
+  expect(avatar.status).toBe(200);
+  expect(avatar.headers.get('content-type')).toBe('image/png');
+  expect(Buffer.from(await avatar.arrayBuffer()).equals(sharedImage)).toBe(true);
+});
+
+it('writes Team avatars through the Controller without keeping a local file', async () => {
+  vi.mocked(proxyToAgentTeams).mockClear();
+  const saved = await PUT(request('alice', 2, JSON.stringify({ preset: 'animal-1' })), team);
+  expect(saved.status).toBe(204);
+  const mirrored = vi.mocked(proxyToAgentTeams).mock.calls.find(([, , path, options]) => path === '/api/v1/teams/deepteam/avatar' && options?.method === 'PUT');
+  expect(mirrored).toBeTruthy();
+  const options = mirrored![3] as { contentType?: string; bodyBytes?: Uint8Array };
+  expect(options.contentType).toBe('image/png');
+  expect(options.bodyBytes && options.bodyBytes.length).toBeGreaterThan(0);
 });

@@ -17,6 +17,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { AccountAvatar } from '@/components/dashboard/account-avatar';
 import { ApiErrorState } from '@/components/dashboard/api-error-state';
 import { SectionHeader } from '@/components/dashboard/section-header';
 import { StatusDot } from '@/components/dashboard/status-dot';
@@ -236,11 +237,13 @@ function TeamListRow({
           selected ? 'bg-primary/10' : 'hover:bg-muted/50'
         }`}
       >
-        <Avatar className="size-7 shrink-0">
-          <AvatarFallback className="bg-muted text-xs">
-            {leader ? leader.name.slice(0, 1).toUpperCase() : <Users className="size-3.5" aria-hidden="true" />}
-          </AvatarFallback>
-        </Avatar>
+        <AccountAvatar
+          kind="team"
+          name={team.name}
+          label={leader ? leader.name : team.teamName || team.name}
+          className="size-7 shrink-0"
+          fallbackClassName="bg-muted text-xs"
+        />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="truncate text-xs font-medium hover:underline" title={team.teamName || team.name}>
