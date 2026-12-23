@@ -195,12 +195,13 @@ describe('横竖屏：375×812 / 812×375 契约', () => {
     expect(read('resource-detail-tabs.tsx')).toMatch(/min-h-0 min-w-0 overflow-y-auto/);
   });
 
-  it('文件详情浮层：抽屉形态留 92vw 上限，底部表单不留横向溢出', () => {
+  it('文件详情浮层：宽高留出视口边距，工具栏支持换行', () => {
     const section = read('sections/files-section.tsx');
-    expect(section).toMatch(/h-full w-\[420px\] max-w-\[92vw\]/);
-    expect(section).toMatch(/max-h-\[85vh\] w-full rounded-t-xl/);
+    expect(section).toContain('w-[min(390px,calc(100vw-24px))]');
+    expect(section).toContain('min(660px,calc(100dvh - 24px))');
+    expect(section).toContain('min(480px,calc(100dvh - 24px))');
     // 工具条 / 搜索区一律 flex-wrap，375 下不出横向滚动
-    expect(section).toMatch(/flex flex-wrap items-center justify-between gap-3/);
+    expect(section).toMatch(/@container\/files[^"]*">\s*<div className="flex flex-wrap items-center gap-2"/);
     expect(section).toMatch(/flex min-w-24 flex-col gap-1 flex-1 max-w-md/);
   });
 

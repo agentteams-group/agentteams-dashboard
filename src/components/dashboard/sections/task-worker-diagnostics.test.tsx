@@ -85,7 +85,7 @@ it('discards a pending response on reassignment', async () => {
   expect(button()).toBeDisabled();
   update({ ...task, assignedTo: 'other' });
   resolve(row);
-  expect(await screen.findByText('other')).toBeVisible();
+  expect(await screen.findByText('@other')).toBeVisible();
   expect(button()).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByText(/OOMKilled/)).toBeNull();
 });
