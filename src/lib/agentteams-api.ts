@@ -74,6 +74,8 @@ export interface WorkerResponse extends LlmTuningFields {
   autonomousChecksEvery?: string;
   env?: Record<string, string>;
   envEditable?: boolean;
+  secureEnvKeys?: string[];
+  secureEnvUnavailable?: boolean;
   name: string;
   phase: WorkerPhase;
   updating?: boolean;
@@ -300,6 +302,7 @@ export interface ManagerMcpServer {
 }
 
 export interface ManagerResponse {
+  modelHealthReminders?: { id: string; reason: string; at: string; recipient: string }[];
   approvalMode?: 'ask' | 'allow';
   name: string;
   phase: ManagerPhase;

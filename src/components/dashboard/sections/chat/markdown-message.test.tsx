@@ -330,7 +330,8 @@ describe('MarkdownMessage', () => {
     expect(trigger).toBeInTheDocument();
     expect(trigger?.className).toContain('cursor-zoom-in');
     // A forced-download link is offered next to the caption.
-    const links = Array.from(container.querySelectorAll('a'));
+    fireEvent.click(screen.getByLabelText('文件操作'));
+    const links = Array.from(document.querySelectorAll('a'));
     expect(links.some((a) => a.getAttribute('href')?.endsWith('download=true'))).toBe(true);
   });
 
@@ -343,8 +344,8 @@ describe('MarkdownMessage', () => {
     const caption = getByText('第二行说明。');
     expect(caption.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(caption).toBeVisible();
-    expect(getByText('screenshot.png')).not.toBeVisible();
-    fireEvent.click(image.parentElement!.parentElement!.querySelector('summary')!);
+    expect(screen.queryByText('screenshot.png')).toBeNull();
+    fireEvent.click(screen.getByLabelText('文件操作'));
     expect(getByText('screenshot.png')).toBeVisible();
   });
 
@@ -359,8 +360,8 @@ describe('MarkdownMessage', () => {
       const image = screen.getByRole('img', { name: '截图.png' });
       expect(image).toHaveClass('object-contain');
       expect(image.parentElement?.parentElement).toHaveClass('w-80', 'max-w-full');
-      expect(screen.getByText('截图.png')).not.toBeVisible();
-      fireEvent.click(image.parentElement!.parentElement!.querySelector('summary')!);
+      expect(screen.queryByText('截图.png')).toBeNull();
+      fireEvent.click(screen.getByLabelText('文件操作'));
       if (content !== '截图.png') expect(screen.getByText(content).closest('[data-chat-text]')).toBeVisible();
       expect(screen.getByRole('link', { name: '下载图片' })).toHaveAttribute('href', expect.stringContaining('download=true'));
       expect(screen.getByRole('button', { name: '保存到我的文件' })).toBeInTheDocument();
@@ -412,16 +413,18 @@ describe('MarkdownMessage', () => {
 
   it('shows the caption before the player for a single video message', () => {
     const { container } = render(<MarkdownMessage content="雨滴滑过一面暖色的窗。"
-      msgType="m.video" mediaFilename="rain.mp4" mediaUrl="mxc://matrix.test/rain" />);
+      collapseCaption msgType="m.video" mediaFilename="rain.mp4" mediaUrl="mxc://matrix.test/rain" />);
     const caption = screen.getByText('雨滴滑过一面暖色的窗。');
     const video = container.querySelector('video');
     expect(video).toBeInTheDocument();
+    expect(caption.closest('[data-history-answer]')).not.toBeNull();
+    expect(video!.closest('[data-history-answer]')).toBeNull();
     expect(caption.compareDocumentPosition(video!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     const actions = screen.getByLabelText('文件操作');
     const filename = screen.getByText('rain.mp4');
     expect(filename.closest('details')).toBeNull();
     fireEvent.click(actions);
-    const menu = within(actions.closest('details')!);
+    const menu = within(screen.getByRole('dialog', { name: '附件操作' }));
     expect(menu.getByRole('link', { name: '下载' })).toBeInTheDocument();
     expect(menu.queryByText('rain.mp4')).not.toBeInTheDocument();
     expect(menu.queryByRole('button', { name: '个人文件' })).not.toBeInTheDocument();
@@ -517,6 +520,8 @@ describe('MarkdownMessage', () => {
     const { container } = render(
       <MarkdownMessage
         content="report.pdf"
+        mediaFilename="report.pdf"
+        collapseCaption
         msgType="m.file"
         mediaUrl="mxc://example.org/doc1"
         mediaInfo={{ mimetype: 'application/pdf', size: 2048 }}
@@ -524,7 +529,9 @@ describe('MarkdownMessage', () => {
       />
     );
 
-    const link = container.querySelector('a');
+    expect(container.querySelector('[data-history-answer]')).toBeNull();
+    fireEvent.click(screen.getByLabelText('文件操作'));
+    const link = screen.getByRole('link', { name: /下载/ });
     expect(link).toBeInTheDocument();
     expect(link?.getAttribute('href')).toBe(
       '/api/matrix/media/v3/download/example.org/doc1/?homeserver=https%3A%2F%2Fhs.example.org&download=true'
@@ -539,6 +546,7 @@ describe('MarkdownMessage', () => {
       mediaInfo={{ mimetype: 'text/html', size: 1234 }} homeserver="https://hs.example.org" />);
 
     expect(read).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText('文件操作'));
     expect(screen.getByRole('link', { name: '下载 index.html' })).toHaveAttribute('href',
       '/api/matrix/media/v3/download/example.org/page1/?homeserver=https%3A%2F%2Fhs.example.org&download=true');
     fireEvent.click(screen.getByRole('button', { name: '查看 index.html' }));

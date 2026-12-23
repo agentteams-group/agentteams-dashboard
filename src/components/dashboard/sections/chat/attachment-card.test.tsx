@@ -54,6 +54,8 @@ describe('AttachmentCard', () => {
     expect(open).toHaveBeenCalledWith(expect.objectContaining({ filename }));
     fireEvent.click(screen.getByLabelText('文件操作'));
     expect(screen.getByLabelText('下载 ' + filename)).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByLabelText('下载 ' + filename)).toBeNull();
   });
 
   it('offers a confirmed task download bound to the flagged file version without fetching it', () => {

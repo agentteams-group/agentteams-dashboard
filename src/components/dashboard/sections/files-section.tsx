@@ -1,8 +1,9 @@
 'use client';
 
-
 import { NativeSelect } from '@/components/ui/native-select';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { isSlideDocument } from '@/lib/document-preview';
+import { createPortal } from 'react-dom';
 import { useMatrixStore } from '@/lib/matrix-store';
 import {
   keepPreviousData,
@@ -35,7 +36,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { useHumans } from '@/hooks/use-agentteams-humans';
 import { useTeams } from '@/hooks/use-agentteams-teams';
@@ -47,7 +47,6 @@ import {
   clickSelection,
   collectTreeEntries,
   columnsFor,
-  effectiveLayoutMode,
   entryRowPath,
   filesErrorText,
   flattenTree,
@@ -60,11 +59,9 @@ import {
   makeUploadItems,
   markUploadStatus,
   nextFileSort,
-  panesFor,
   parentDir,
   parseFileSort,
   parseFilesView,
-  quotaPercent,
   resolveTargetDir,
   rowClickIntent,
   selectAllState,
@@ -98,6 +95,7 @@ import {
   type FilesWriteKind,
 } from '@/lib/files-refresh';
 import {
+  HumanFilesError,
   humanFilesApi,
   type HumanFileEntry,
   type HumanFileListResponse,
@@ -126,7 +124,7 @@ import {
   type FileOpTarget,
 } from './files/files-dialogs';
 import { FileOwner } from './files/file-thumbnail';
-import { FileDetailCard, DetailPlaceholder, PreviewDialog } from './files/file-detail';
+import { FileDetailCard, PreviewDialog } from './files/file-detail';
 import { FileSearchResults, type SearchRowActions } from './files/file-search-results';
 import { GridView, ListView, TreeView, type EntryActions } from './files/file-views';
 import { TrashDialog } from './files/trash-dialog';
@@ -204,15 +202,18 @@ export function FilesSection(props: FilesSectionProps = {}) {
     <div className="space-y-3">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
       <div role="group" aria-label="文件范围" className="inline-flex gap-1 rounded-lg bg-muted p-1">
-        <Button variant={scope === 'personal' ? 'secondary' : 'ghost'} size="sm" aria-pressed={scope === 'personal'} onClick={() => setScope('personal')}>
-          个人文件
-        </Button>
-        <Button variant={showTeamFiles ? 'secondary' : 'ghost'} size="sm" aria-pressed={showTeamFiles} onClick={() => setScope('team')}>
-          团队文件
-        </Button>
-        <Button variant={scope === 'agent' ? 'secondary' : 'ghost'} size="sm" aria-pressed={scope === 'agent'} onClick={() => setScope('agent')}>
-          Agent 文件
-        </Button>
+        {([['personal', '个人文件'], ['team', '团队文件'], ['agent', 'Agent 文件']] as const).map(([id, label]) => (
+          <Button
+            key={id}
+            variant="ghost"
+            size="sm"
+            aria-pressed={scope === id}
+            className="text-muted-foreground aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-sm aria-pressed:ring-1 aria-pressed:ring-border aria-pressed:hover:bg-background dark:aria-pressed:hover:bg-background"
+            onClick={() => setScope(id)}
+          >
+            {label}
+          </Button>
+        ))}
       </div>
           {/* 全局搜索（跨目录名称 / 路径）：44px 高；有内容出清除；<2 字符只提示。 */}
           <div className="flex min-w-24 flex-col gap-1 flex-1 max-w-md">
@@ -744,10 +745,49 @@ function PersonalFilesSection({ initialHuman, agentFilter, active, searchRaw, se
     return () => ro.disconnect();
   }, []);
 
-  const layout = effectiveLayoutMode({ containerWidth, listWidth, listMeasured: listWidth > 0 });
-  const listWidthForColumns = layout === 'split' ? listWidth || containerWidth - 392 : containerWidth;
-  const columns = columnsFor(listWidthForColumns, multiSelect);
-  const panes = panesFor(layout, Boolean(focusedPath && detailEntry));
+  const columns = columnsFor(listWidth || containerWidth, multiSelect);
+  const detailRef = useRef<HTMLDivElement>(null);
+  const anchorPoint = useRef<{path:string; x:number; y:number} | null>(null);
+  const showDetails = active && !!focusedPath && !!detailEntry;
+  useLayoutEffect(() => {
+    const panel = detailRef.current;
+    if (!showDetails || !panel) return;
+    const row = Array.from(containerRef.current?.querySelectorAll<HTMLElement>('[data-hf-row]') ?? [])
+      .find(item => item.dataset.path === focusedPath);
+    const position = () => {
+      const rect = row?.getBoundingClientRect();
+      const point = anchorPoint.current?.path === focusedPath ? anchorPoint.current : null;
+      const width = panel.offsetWidth;
+      const height = panel.offsetHeight;
+      const x = rect && rect.width < 320 ? rect.right : point?.x ?? rect?.left ?? 16;
+      const y = rect?.top ?? point?.y ?? 16;
+      const left = x + width + 22 <= window.innerWidth ? x + 10 : (rect && rect.width < 320 ? rect.left : x) - width - 10;
+      panel.style.left = Math.max(12, Math.min(left, window.innerWidth - width - 12)) + 'px';
+      panel.style.top = Math.max(12, Math.min(y, window.innerHeight - height - 12)) + 'px';
+    };
+    function dismiss(event: Event) {
+      const el = event.target;
+      if (!(el instanceof Element) || panel?.contains(el) || el.closest('[data-hf-row], [role="dialog"], [role="menu"], [data-radix-popper-content-wrapper]')) return;
+      setFocusedPath(null);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[role="dialog"], [role="menu"]')) setFocusedPath(null);
+    }
+    position();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(position);
+    observer?.observe(panel);
+    window.addEventListener('resize', position);
+    window.addEventListener('scroll', position, true);
+    document.addEventListener('pointerdown', dismiss, true);
+    window.addEventListener('keydown', escape);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', position);
+      window.removeEventListener('scroll', position, true);
+      document.removeEventListener('pointerdown', dismiss, true);
+      window.removeEventListener('keydown', escape);
+    };
+  }, [showDetails, focusedPath, view, detailEntry]);
 
   // ── 选择 / 焦点 ─────────────────────────────────────────────────────
   const clearFocusAndSelection = useCallback(() => {
@@ -1192,8 +1232,10 @@ function PersonalFilesSection({ initialHuman, agentFilter, active, searchRaw, se
     }
   };
 
-  const deleteEntry = async (path: string) => {
-    const { trashId } = await humanFilesApi.deleteFile(humanName, path);
+  const deleteEntry = async (path: string, isDir: boolean) => {
+    const { trashId } = isDir
+      ? await humanFilesApi.deleteEmptyDirectory(humanName, path)
+      : await humanFilesApi.deleteFile(humanName, path);
     return trashId;
   };
 
@@ -1204,7 +1246,7 @@ function PersonalFilesSection({ initialHuman, agentFilter, active, searchRaw, se
     const rollback = removeFromDir(parentDir(target.path), target.path);
     let trashId = '';
     try {
-      trashId = await deleteEntry(target.path);
+      trashId = await deleteEntry(target.path, target.isDir);
     } catch (err) {
       rollback();
       toast.error('删除失败', { description: filesErrorText(err) });
@@ -1238,18 +1280,21 @@ function PersonalFilesSection({ initialHuman, agentFilter, active, searchRaw, se
 
   const confirmBatchDelete = async () => {
     const targets = knownEntries.filter((e) => selected.has(entryRowPath(e, dirPath)));
-    const files = targets.filter((e) => e.type === 'file');
-    const skippedDirs = targets.length - files.length;
+    let skippedDirs = 0;
     const deleted: string[] = [];
     let failed = 0;
     let firstError = '';
-    for (const e of files) {
+    for (const e of targets) {
       const path = entryRowPath(e, dirPath);
       try {
-        await deleteEntry(path);
+        await deleteEntry(path, e.type === 'directory');
         deleted.push(path);
         removeFromDir(parentDir(path), path);
       } catch (err) {
+        if (err instanceof HumanFilesError && err.code === 'directory_not_empty') {
+          skippedDirs += 1;
+          continue;
+        }
         failed += 1;
         if (!firstError) firstError = filesErrorText(err);
       }
@@ -1260,9 +1305,9 @@ function PersonalFilesSection({ initialHuman, agentFilter, active, searchRaw, se
     // 批量删除只重建当前目录（+ 回收站/配额），已成功的逐项摘掉，不整页刷新。
     if (deleted.length > 0) afterWrite('delete');
     if (skippedDirs > 0) {
-      toast.warning(`目录不支持批量删除，已跳过 ${skippedDirs} 个`);
+      toast.warning(`已保留非空文件夹 ${skippedDirs} 个`);
     }
-    toast[failed > 0 ? 'error' : 'success'](`删除完成：成功 ${deleted.length} 项${failed ? `，失败 ${failed} 项（${firstError}）` : ''}`);
+    if (failed || deleted.length) toast[failed > 0 ? 'error' : 'success'](`删除完成：成功 ${deleted.length} 项${failed ? `，失败 ${failed} 项（${firstError}）` : ''}`);
   };
 
   const batchDownload = async () => {
@@ -1351,7 +1396,6 @@ function PersonalFilesSection({ initialHuman, agentFilter, active, searchRaw, se
   };
 
   const quota = quotaQuery.data ?? null;
-  const percent = quotaPercent(quota);
 
   const detailNode = (target: FileOpTarget | null) => {
     if (!target) return null;
@@ -1364,7 +1408,7 @@ function PersonalFilesSection({ initialHuman, agentFilter, active, searchRaw, se
     // 搜索结果的文件可能不在当前目录：详情里的目录上下文取它自己的父目录。
     const entryDir = searchOn && entry.path ? parentDir(entryPath) : dirPath;
     return (
-      <aside className="min-h-0 w-full shrink-0 md:w-[380px]" aria-label="文件详情">
+      <aside className="h-full min-h-0 w-full" aria-label="文件详情">
         <FileDetailCard
           key={humanName + "/" + entryPath}
           active={active}
@@ -1390,25 +1434,28 @@ function PersonalFilesSection({ initialHuman, agentFilter, active, searchRaw, se
   };
 
   if (agentFilter !== undefined) return <AgentExports key={humanName} owner={humanName} filter={agentFilter} />;
-  const overlayOpen = panes.overlay !== null && Boolean(detailEntry);
+
   return (
     <FileOwner.Provider value={humanName}>
     <div
       ref={containerRef}
+      onClickCapture={event => {
+        const row = (event.target as Element).closest<HTMLElement>('[data-hf-row]');
+        if (row?.dataset.path && event.detail) anchorPoint.current = {path:row.dataset.path,x:event.clientX,y:event.clientY};
+      }}
       className="flex min-h-0 flex-col gap-3"
       onClick={(e) => {
         if (isPageBlankClickTarget(e.target)) clearFocusAndSelection();
       }}
     >
-      {/* 顶部：人员 + 配额 + 工具条 */}
-      <div className="flex flex-col gap-2 rounded-xl border bg-card p-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:w-full max-sm:justify-between">
+      <div className="@container/files flex flex-col gap-2 rounded-xl border bg-card p-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 sm:border-r sm:pr-2">
             {canAdmin ? (
               <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground">人员</span>
+                <Users aria-hidden className="size-4 text-muted-foreground" />
                 <Select value={humanName} onValueChange={(v) => { setHumanName(v); enterDir(''); }}>
-                  <SelectTrigger className="h-11 w-40 md:h-9" aria-label="选择人员">
+                  <SelectTrigger className="h-11 w-32 md:h-9" aria-label="选择人员">
                     <SelectValue placeholder="选择人员" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1427,97 +1474,27 @@ function PersonalFilesSection({ initialHuman, agentFilter, active, searchRaw, se
                 <Badge variant="outline" className="hidden text-xs sm:inline-flex">只读提示</Badge>
               </div>
             )}
-            {quota ? (
+            {quota && (
               <button
                 type="button"
                 onClick={() => setQuotaOpen(true)}
-                className="flex h-11 w-40 flex-col justify-center gap-1 rounded-md px-2 text-left text-xs hover:bg-accent/40 md:h-9"
-                aria-label="编辑配额"
+                className="h-9 whitespace-nowrap rounded-md px-2 text-xs tabular-nums text-muted-foreground hover:bg-accent hover:text-foreground"
+                aria-label={canAdmin ? '编辑配额' : '查看配额'}
+                title={quota.quotaBytes == null ? '空间不限，点击查看配额' : '查看存储配额'}
               >
-                <span className="flex items-center justify-between gap-3">
-                  <span className="text-muted-foreground">配额</span>
-                  <span className="tabular-nums">
-                    {formatQuotaValue(quota.usedBytes)} / {formatQuotaValue(quota.quotaBytes)}
-                  </span>
-                </span>
-                <Progress value={percent ?? 0} className="h-1" />
+                已用 {formatQuotaValue(quota.usedBytes)}
+                {quota.quotaBytes != null && ` / ${formatQuotaValue(quota.quotaBytes)}`}
               </button>
-            ) : (
-              <div className="flex h-11 items-center rounded-md border px-3 text-xs text-muted-foreground md:h-9">
-                {quotaQuery.isPending ? '配额加载中…' : '配额不可用'}
-              </div>
             )}
           </div>
-
-          <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:justify-between">
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              className="hidden"
-              onChange={(e) => onPick(e.target.files)}
-              data-testid="files-upload-input"
-            />
-            <Button className="min-h-11 md:min-h-9" onClick={() => fileInputRef.current?.click()}>
-              <Upload className="size-4" />
-              <span className="hidden sm:inline">上传文件</span>
-            </Button>
-            <Button
-              variant="outline"
-              className="min-h-11 md:min-h-9"
-              onClick={() => setNewFolderOpen(true)}
-              aria-label="新建文件夹"
-            >
-              <FolderPlus className="size-4" />
-              <span className="hidden sm:inline">新建文件夹</span>
-            </Button>
-            <Button
-              variant={multiSelect ? 'secondary' : 'outline'}
-              className="min-h-11 md:min-h-9"
-              aria-pressed={multiSelect}
-              onClick={toggleMultiSelect}
-            >
-              <List className="size-4" />
-              <span className="hidden sm:inline">多选</span>
-            </Button>
-            <Button
-              variant="outline"
-              className="min-h-11 md:min-h-9"
-              onClick={() => setTrashOpen(true)}
-              aria-label={`回收站${trashQuery.data?.length ? `（${trashQuery.data.length}）` : ''}`}
-            >
-              <Trash className="size-4" />
-              <span className="hidden sm:inline">回收站</span>
-              {(trashQuery.data?.length ?? 0) > 0 && (
-                <Badge variant="secondary" className="ml-1 h-5 px-1 text-xs">
-                  {trashQuery.data?.length}
-                </Badge>
-              )}
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-11 md:size-9"
-              aria-label="刷新"
-              title="刷新当前视图（保留选中与滚动位置）"
-              onClick={() => refetchCurrent()}
-              disabled={loading || refreshing}
-            >
-              <RefreshCw className={cn('size-4', (loading || refreshing) && 'animate-spin')} />
-            </Button>
-          </div>
-        </div>
-
-        {/* 面包屑 + 全局搜索 + 视图切换 + 排序 */}
-        <div className="flex flex-wrap items-center gap-2 border-t pt-2 max-sm:gap-1">
           {searchOn ? (
             <div className="flex min-w-0 flex-1 items-center gap-2 text-xs" data-testid="files-search-summary">
               <span className="truncate font-medium">搜索结果 · {searchRanked.matched} 项</span>
             </div>
           ) : (
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-xs max-sm:basis-full">
+            <div className="flex min-w-24 flex-1 items-center gap-1 overflow-x-auto text-xs max-sm:basis-full">
               {crumbs.map((crumb, index) => (
-                <span key={crumb.path || 'root'} className="flex items-center gap-1">
+                <span key={crumb.path || 'root'} className="flex shrink-0 items-center gap-1">
                   {index > 0 && <ChevronRight className="size-3 text-muted-foreground" />}
                   <button
                     type="button"
@@ -1539,8 +1516,66 @@ function PersonalFilesSection({ initialHuman, agentFilter, active, searchRaw, se
             </div>
           )}
 
+          <div className="flex flex-wrap items-center gap-1.5 max-sm:w-full max-sm:justify-between">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={(e) => onPick(e.target.files)}
+              data-testid="files-upload-input"
+            />
+            <Button className="h-11 px-3 md:h-9" title="上传文件" aria-label="上传文件" onClick={() => fileInputRef.current?.click()}>
+              <Upload className="size-4" />
+              <span className="hidden @min-[1040px]/files:inline">上传文件</span>
+            </Button>
+            <Button
+              variant="outline"
+              className="h-11 px-3 md:h-9"
+              onClick={() => setNewFolderOpen(true)}
+              aria-label="新建文件夹" title="新建文件夹"
+            >
+              <FolderPlus className="size-4" />
+              <span className="hidden @min-[1040px]/files:inline">新建文件夹</span>
+            </Button>
+            <Button
+              variant={multiSelect ? 'secondary' : 'outline'}
+              className="h-11 px-3 md:h-9"
+              aria-label="多选" title="多选"
+              aria-pressed={multiSelect}
+              onClick={toggleMultiSelect}
+            >
+              <List className="size-4" />
+              <span className="hidden @min-[1220px]/files:inline">多选</span>
+            </Button>
+            <Button
+              variant="outline"
+              className="h-11 px-3 md:h-9"
+              title="回收站" onClick={() => setTrashOpen(true)}
+              aria-label={`回收站${trashQuery.data?.length ? `（${trashQuery.data.length}）` : ''}`}
+            >
+              <Trash className="size-4" />
+              <span className="hidden @min-[1220px]/files:inline">回收站</span>
+              {(trashQuery.data?.length ?? 0) > 0 && (
+                <Badge variant="secondary" className="ml-1 h-5 px-1 text-xs">
+                  {trashQuery.data?.length}
+                </Badge>
+              )}
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-11 md:size-9"
+              aria-label="刷新"
+              title="刷新当前视图（保留选中与滚动位置）"
+              onClick={() => refetchCurrent()}
+              disabled={loading || refreshing}
+            >
+              <RefreshCw className={cn('size-4', (loading || refreshing) && 'animate-spin')} />
+            </Button>
+          </div>
           {!searchOn && (
-            <>
+            <div className="flex flex-wrap items-center gap-1 md:border-l md:pl-2">
               <div className="inline-flex items-center gap-1 rounded-lg bg-muted p-[3px]" role="group" aria-label="文件视图">
                 {([
                   ['list', List, '列表'],
@@ -1551,14 +1586,14 @@ function PersonalFilesSection({ initialHuman, agentFilter, active, searchRaw, se
                     key={id}
                     type="button"
                     aria-pressed={view === id}
-                    aria-label={label}
+                    aria-label={label} title={label}
                     onClick={() => {
                       setView(id);
                       setUploadDir('');
                       if (id === 'tree') setRecursive(false);
                     }}
                     className={cn(
-                      'flex size-11 max-sm:w-9 cursor-pointer items-center justify-center rounded-md text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-9',
+                      'flex size-11 max-sm:w-9 cursor-pointer items-center justify-center rounded-md text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-8',
                       view === id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
@@ -1598,7 +1633,7 @@ function PersonalFilesSection({ initialHuman, agentFilter, active, searchRaw, se
                   全部文件
                 </Button>
               )}
-            </>
+            </div>
           )}
         </div>
 
@@ -1811,43 +1846,14 @@ function PersonalFilesSection({ initialHuman, agentFilter, active, searchRaw, se
           )}
         </div>
 
-        {panes.detail === 'detail' && detailNode(detailTarget())}
-        {panes.detail === 'empty-state' && entries.length > 0 && (
-          <div className="hidden w-[380px] shrink-0 md:block" data-testid="files-detail-rail">
-            <DetailPlaceholder mode="pick" loading={loading} empty={entries.length === 0} />
-          </div>
-        )}
       </div>
 
-      {/* drawer / sheet 浮层 */}
-      {overlayOpen && detailEntry && (
-        <div
-          className={cn(
-            'fixed inset-0 z-40 flex bg-black/40',
-            panes.overlay === 'drawer' ? 'justify-end' : 'items-end',
-          )}
-          role="dialog"
-          aria-modal="true"
-          aria-label="文件详情"
-        >
-          <button
-            type="button"
-            aria-label="关闭详情"
-            className="absolute inset-0 cursor-default"
-            onClick={() => setFocusedPath(null)}
-          />
-          <div
-            className={cn(
-              'relative z-10 overflow-hidden bg-card shadow-xl',
-              panes.overlay === 'drawer'
-                ? 'h-full w-[420px] max-w-[92vw]'
-                : 'max-h-[85vh] w-full rounded-t-xl',
-            )}
-          >
-            <div className="h-full overflow-y-auto p-2">{detailNode(detailTarget())}</div>
-          </div>
-        </div>
-      )}
+      {showDetails && createPortal(
+        <div ref={detailRef} className="fixed z-40 w-[min(390px,calc(100vw-24px))] rounded-xl shadow-xl"
+          style={{height:detailEntry && isSlideDocument(detailEntry.name) ? 'min(660px,calc(100dvh - 24px))' : 'min(480px,calc(100dvh - 24px))'}}
+          onClick={event => event.stopPropagation()}>
+          {detailNode(detailTarget())}
+        </div>, document.body)}
 
       {/* 弹窗 */}
       <NewFolderDialog

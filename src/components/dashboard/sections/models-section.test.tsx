@@ -93,6 +93,7 @@ function renderSection(tab: 'providers' | 'routes' | 'access' = 'providers') {
 
 describe('ModelsSection', { timeout: 20_000 }, () => {
   beforeEach(() => {
+    vi.setSystemTime(new Date('2026-12-23T00:00:00Z'));
     vi.stubGlobal('ResizeObserver', class {
       observe() {}
       unobserve() {}
@@ -120,6 +121,7 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
     expect(screen.queryByRole('button', { name: '添加 Consumer' })).toBeNull();
   });
   afterEach(() => {
+    vi.useRealTimers();
     cleanup();
     vi.clearAllMocks();
     vi.unstubAllGlobals();
@@ -223,22 +225,100 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
     fireEvent.change(type, { target: { value: 'deep' } });
     fireEvent.click(screen.getByRole('option', { name: 'DeepSeek' }));
     fireEvent.focus(model);
-    expect(screen.getByRole('option', { name: 'deepseek-chat' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'deepseek-flash' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'deepseek-chat' })).toBeNull();
     expect(screen.queryByRole('option', { name: 'MiniMax-M2.7' })).toBeNull();
     expect((model as HTMLInputElement).value).toBe('my-private-model');
+  });
+
+  it('shows activation guidance only on the selected Bailian direct-supply model', () => {
+    renderSection('providers');
+    fireEvent.click(screen.getByRole('button', { name: '添加连接' }));
+    const platform = screen.getByRole('combobox', { name: '厂商／平台' });
+    fireEvent.focus(platform);
+    fireEvent.click(screen.getByRole('option', { name: /阿里云百炼/ }));
+    const model = screen.getByRole('combobox', { name: '模型 ID' });
+    for (const id of ['MiniMax/MiniMax-M4', 'MiniMax/MiniMax-M3.1-Flash', 'vanchin/deepseek-v4.1-flash-1214',
+      'antdigital/ling-3.2-air', 'stepfun/step-5', 'xiaomi/mimo-v2.6-pro-ultraspeed']) {
+      fireEvent.change(model, { target: { value: id } });
+      expect(screen.getByText(/需单独开通/)).toBeTruthy();
+      expect(screen.getByRole('link', { name: /百炼控制台/ }).getAttribute('href')).toBe('https://bailian.console.aliyun.com/');
+    }
+    fireEvent.change(model, { target: { value: 'deepseek-v4.1-flash-1214' } });
+    expect(screen.queryByText(/需单独开通/)).toBeNull();
+    fireEvent.change(model, { target: { value: 'MiniMax/MiniMax-M4' } });
+    fireEvent.focus(platform);
+    fireEvent.click(screen.getByRole('option', { name: 'OpenRouter' }));
+    expect(screen.queryByText(/需单独开通/)).toBeNull();
   });
 
   it('offers active Qwen and DeepSeek models for a Bailian connection', () => {
     renderSection('providers');
     fireEvent.click(screen.getByRole('button', { name: '添加连接' }));
     fireEvent.focus(screen.getByRole('combobox', { name: '厂商／平台' }));
-    fireEvent.click(screen.getByRole('option', { name: '通义千问 (Qwen)' }));
+    fireEvent.click(screen.getByRole('option', { name: /阿里云百炼.*通义千问/ }));
     fireEvent.focus(screen.getByRole('combobox', { name: '模型 ID' }));
     expect(screen.queryByRole('option', { name: 'qwen4-max-preview' })).toBeNull();
-    expect(screen.getByRole('option', { name: 'deepseek-v4-pro' })).toBeTruthy();
+    const ids = Array.from(screen.getByRole('listbox').children, option => option.textContent ?? '');
+    expect(ids.slice(0, 6)).toEqual([
+      'qwen4-max', 'qwen4-35b-a3b', 'qwen3.8-max', 'qwen3.8-flash', 'qwen3.7-max', 'qwen3.7-plus',
+    ]);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toContain('deepseek-v4-pro');
+    expect(ids).toContain('kimi-k2.5');
+    expect(ids.indexOf('qwen3.6-plus')).toBeGreaterThan(ids.indexOf('deepseek-v4-pro'));
     expect(screen.getByRole('option', { name: 'deepseek-v4.1-flash' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'kimi-k3.1-pro' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'glm-5.4' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'MiniMax/MiniMax-M4' })).toBeTruthy();
     fireEvent.click(screen.getByRole('option', { name: 'qwen4-max' }));
     expect(screen.getByText(/非思考 131,072 Token，思考 262,144 Token/)).toBeTruthy();
+  });
+
+  it('keeps an existing Bailian alias and model when browsing newer presets', () => {
+    vi.setSystemTime(new Date('2027-04-02T00:00:00Z'));
+    const rawConfigs = {
+      openaiCustomUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+      modelMapping: { 'team-chat': 'qwen3.6-plus' },
+    };
+    providers[0].rawConfigs = rawConfigs;
+    try {
+      renderSection('providers');
+      fireEvent.click(screen.getByRole('button', { name: '编辑 openai' }));
+      const model = screen.getByRole('combobox', { name: '模型 ID' }) as HTMLInputElement;
+      fireEvent.focus(model);
+      expect(screen.getByRole('option', { name: 'deepseek-v4.1-flash-1214' })).toBeTruthy();
+      fireEvent.pointerDown(screen.getByRole('heading', { name: '编辑模型连接 - openai' }));
+      expect(model.value).toBe('qwen3.6-plus');
+      fireEvent.click(screen.getByRole('button', { name: '保存修改' }));
+      expect(mutations.updateProvider).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ rawConfigs: expect.objectContaining(rawConfigs) }),
+      }), expect.any(Object));
+    } finally { delete providers[0].rawConfigs; }
+  });
+
+  it('keeps the Bailian endpoint and model ID when selecting third-party models', () => {
+    vi.setSystemTime(new Date('2027-04-02T00:00:00Z'));
+    renderSection('providers');
+    fireEvent.click(screen.getByRole('button', { name: '添加连接' }));
+    const platform = screen.getByRole('combobox', { name: '厂商／平台' });
+    fireEvent.change(platform, { target: { value: '百炼' } });
+    fireEvent.click(screen.getByRole('option', { name: /阿里云百炼/ }));
+    fireEvent.change(screen.getByLabelText('连接标识 *'), { target: { value: 'my-bailian' } });
+    fireEvent.change(screen.getByPlaceholderText('输入 API Key'), { target: { value: 'test-key' } });
+    const model = screen.getByRole('combobox', { name: '模型 ID' });
+    fireEvent.change(model, { target: { value: 'kimi' } });
+    fireEvent.click(screen.getByRole('option', { name: 'kimi-k3.1-pro' }));
+    fireEvent.click(screen.getByRole('button', { name: '添加模型' }));
+    fireEvent.change(screen.getAllByRole('combobox', { name: '模型 ID' })[1], { target: { value: 'qwen3.6-plus' } });
+    expect(screen.queryByRole('option', { name: 'qwen3.6-plus' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '创建连接' }));
+    expect(mutations.createProvider).toHaveBeenCalledWith(expect.objectContaining({
+      rawConfigs: expect.objectContaining({
+        openaiCustomUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+        modelMapping: { 'kimi-k3.1-pro': 'kimi-k3.1-pro', 'qwen3.6-plus': 'qwen3.6-plus' },
+      }),
+    }), expect.any(Object));
   });
 
   it('saves a MiniMax M3 mapping through the selected OpenAI-compatible regional endpoint', () => {

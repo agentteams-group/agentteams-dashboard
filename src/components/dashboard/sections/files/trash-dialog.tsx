@@ -17,6 +17,8 @@ import { cn } from '@/lib/utils';
 import { filesErrorText, fmtBytes, fmtTs } from '@/lib/files-model';
 import type { HumanTrashEntry } from '@/lib/human-files-api';
 
+const trashLabel = (path: string) => path?.endsWith('/.keep') ? path.slice(0, -5) + '（文件夹）' : path;
+
 type SortKey = 'deletedAt' | 'size' | 'name';
 
 export function TrashDialog({
@@ -181,7 +183,7 @@ export function TrashDialog({
         {conflict && (
           <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-status-waiting/40 bg-status-waiting/10 p-2 text-xs">
             <span className="min-w-0 flex-1">
-              {conflict.entry.path}：{conflict.message}
+              {trashLabel(conflict.entry.path)}：{conflict.message}
             </span>
             {canAdmin ? (
               <>
@@ -223,8 +225,8 @@ export function TrashDialog({
               {rows.map((entry) => (
                 <li key={entry.id} className="flex min-h-[56px] flex-wrap items-center gap-2 px-3 py-2">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-mono text-xs" title={entry.path || '(未知路径)'}>
-                      {entry.path || '(未知路径)'}
+                    <p className="truncate font-mono text-xs" title={trashLabel(entry.path) || '(未知路径)'}>
+                      {trashLabel(entry.path) || '(未知路径)'}
                     </p>
                     <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                       <span>{fmtBytes(entry.size)}</span>
@@ -239,7 +241,7 @@ export function TrashDialog({
                     className="h-9"
                     disabled={busyId !== null}
                     onClick={() => void restoreOne(entry, false)}
-                    aria-label={`恢复 ${entry.path}`}
+                    aria-label={`恢复 ${trashLabel(entry.path)}`}
                   >
                     {busyId === entry.id ? (
                       <Loader2 className="size-3.5 animate-spin" />
@@ -265,7 +267,7 @@ export function TrashDialog({
                       disabled={!canAdmin || busyId !== null}
                       title={canAdmin ? '彻底删除（不可恢复）' : '仅管理员'}
                       onClick={() => setConfirmPurge(entry.id)}
-                      aria-label={`彻底删除 ${entry.path}`}
+                      aria-label={`彻底删除 ${trashLabel(entry.path)}`}
                     >
                       <Trash2 className="size-3.5" />
                     </Button>

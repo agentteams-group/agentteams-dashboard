@@ -50,6 +50,10 @@
   border-radius: 0;
   padding: 0;
   box-shadow: none;
+}
+
+/* Message bodies and media captions share the global data-chat-text type scale. */
+.conversation :global([data-chat-bubble]:not([data-chat-text])) {
   font-size: 0.8125rem;
   line-height: 1.5rem;
 }
@@ -152,7 +156,7 @@
   max-width: 52rem;
 }
 
-.conversation :global([data-assistant-chat] [data-chat-bubble]) {
+.conversation :global([data-assistant-chat] [data-chat-bubble]:not([data-chat-text])) {
   font-size: 0.875rem;
   line-height: 1.7;
 }

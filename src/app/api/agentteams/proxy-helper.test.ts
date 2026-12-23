@@ -536,3 +536,26 @@ describe('proxyToAgentTeams (F7 stateless mode)', () => {
     expect(captured[0].authorization).toBeNull();
   });
 });
+
+describe('binary file upload integrity', () => {
+  it.each([['x-file-size', '8', 400], ['content-length', '9', 400], ['x-file-size', '104857601', 413]])(
+    'rejects %s=%s before writing partial data', async (key, size, status) => {
+      received.length = 0;
+      const req = new NextRequest('http://localhost/upload', { method: 'PUT', body: 'abc', headers: { [key]: size } });
+      const res = await proxyToAgentTeams(req, controllerUrl, '/files/test', { method: 'PUT', rawBody: true });
+      expect(res.status).toBe(status);
+      expect(received).toHaveLength(0);
+    });
+  it('forwards complete uploads over the previous 10 MiB cutoff', async () => {
+    server.removeAllListeners('request');
+    server.on('request', (req, res) => {
+      let total = 0;
+      req.on('data', chunk => { total += chunk.length; });
+      req.on('end', () => { res.writeHead(total === 11 * 1024 * 1024 ? 204 : 400); res.end(); });
+    });
+    const body = new Uint8Array(11 * 1024 * 1024);
+    const req = new NextRequest('http://localhost/upload', { method: 'PUT', body, headers: { 'x-file-size': String(body.length) } });
+    const res = await proxyToAgentTeams(req, controllerUrl, '/files/test', { method: 'PUT', rawBody: true });
+    expect(res.status).toBe(204);
+  });
+});

@@ -7,7 +7,7 @@ function request(level: string, body?: unknown) {
  return new NextRequest('http://localhost/api/workers', { method: body ? 'PUT' : 'GET', headers: { 'x-agentteams-user': 'alice', 'x-agentteams-user-level': level }, body: body ? JSON.stringify(body) : undefined });
 }
 it('removes environment values from list/detail responses for low privilege sessions', async () => {
- for (const body of [{ env: { TOKEN: 'secret' }, envEditable: true }, { workers: [{ env: { TOKEN: 'secret' }, envEditable: true }] }]) {
+ for (const body of [{ env: { TOKEN: 'secret' }, secureEnvKeys: ['secret_name'], envEditable: true }, { workers: [{ env: { TOKEN: 'secret' }, envEditable: true }] }]) {
   const result = await filterEnvironmentResponse(request('2'), Response.json(body));
   expect(await result.text()).not.toContain('secret');
  }

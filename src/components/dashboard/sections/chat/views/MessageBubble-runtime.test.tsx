@@ -181,6 +181,63 @@ describe('MessageBubble live run progress', () => {
     if (ack) expect(container.querySelector('[data-chat-bubble]')).toHaveTextContent('收到补充');
   });
 
+  it('does not replay an answer when a tool update remounts a live run', () => {
+    vi.useFakeTimers();
+    const content = '正在核对运行环境。';
+    const bubble = (revision: number) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <TooltipProvider>
+          <MessageBubble key={revision} showSender={false} isContinuation={false} message={makeMessage({
+            runtime: 'codex', runId: 'tool-refresh', turnId: 'root-' + revision, turnState: 'running',
+            isStreaming: true, hasAnswerPreview: true, content, revisionCount: revision,
+            precomputedBlocks: [
+              { type: 'tool_call', payload: { tool_name: 'bash', status: revision ? 'succeeded' : 'running' } },
+              { type: 'text', text: content, isStreaming: true },
+            ],
+          })} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    );
+    const { container, rerender } = render(bubble(0));
+    act(() => { vi.advanceTimersByTime(600); });
+    expect(container.querySelector('[data-chat-bubble]')).toHaveTextContent(content);
+    rerender(bubble(1));
+    expect(container.querySelector('[data-chat-bubble]')).toHaveTextContent(content);
+  });
+
+  it('preserves long formatted previews through plain tool edits and animates only new text', () => {
+    vi.useFakeTimers();
+    const client = new QueryClient();
+    const prefix = '已完成本轮检查。'.repeat(300);
+    const bubble = (revision: number, content: string) => (
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <MessageBubble key={revision} showSender={false} isContinuation={false} message={makeMessage({
+            runtime: 'codex', runId: 'formatted-refresh', turnId: 'turn-' + revision, turnState: 'running',
+            isStreaming: true, hasAnswerPreview: true, content, revisionCount: revision,
+            formattedContent: revision === 0 ? '<p>' + content + '</p>' : undefined,
+            precomputedBlocks: [
+              { type: 'tool_call', payload: { tool_name: 'bash', status: 'running' } },
+              { type: 'text', text: content, isStreaming: true },
+            ],
+          })} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    );
+    const { container, rerender } = render(bubble(0, prefix));
+    const answer = () => container.querySelector('[data-chat-bubble]')?.textContent;
+    expect(answer()).toBe(prefix);
+    for (let i = 1; i <= 35; i++) {
+      rerender(bubble(i, prefix));
+      expect(answer()).toBe(prefix);
+    }
+    const more = prefix + '下一步，检查交付结果。'.repeat(10);
+    rerender(bubble(36, more));
+    expect(answer()).toBe(prefix);
+    act(() => { vi.advanceTimersByTime(1600); });
+    expect(answer()).toBe(more);
+  });
+
   it('keeps one processing indicator from the early preview through live steps until completion', () => {
     const client = new QueryClient();
     const text = { type: 'text' as const, text: '我先核对权限范围。' };
@@ -200,12 +257,12 @@ describe('MessageBubble live run progress', () => {
     expect(screen.getByRole('status')).toHaveTextContent('处理中');
     expect(screen.getByRole('status').querySelector('svg')).toBeInTheDocument();
     expect(screen.queryByTestId('run-process')).toBeNull();
-    expect(screen.queryByRole('button', { name: '处理中' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^处理中/ })).toBeNull();
     for (const blocks of [[text, summary], [summary, text], [text, tool]]) {
       rerender(bubble(blocks));
       expect(screen.getAllByText('处理中')).toHaveLength(1);
       expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'open');
-      expect(screen.getByRole('button', { name: '处理中' })).toBeVisible();
+      expect(screen.getByRole('button', { name: /^处理中/ })).toBeVisible();
     }
     rerender(bubble([summary, text], true));
     expect(screen.queryByText('处理中')).toBeNull();
@@ -227,12 +284,12 @@ describe('MessageBubble live run progress', () => {
     );
     const fold = screen.getByTestId('run-process');
     expect(fold).toHaveAttribute('data-state', 'open');
-    expect(screen.getByRole('button', { name: '处理中' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^处理中/ })).toBeInTheDocument();
     expect(screen.queryByText('先拆解需求')).toBeNull();
     expect(within(fold).getByRole('button', { name: '查看思考过程' })).toBeVisible();
   });
 
-  it('keeps process groups on either side of a visible delivery file', () => {
+  it('combines steps above a visible delivery file', () => {
     renderBubble(makeMessage({
       runtime: 'codex', turnState: 'finalized',
       precomputedBlocks: [
@@ -242,17 +299,14 @@ describe('MessageBubble live run progress', () => {
         { type: 'text', text: '独立测试通过，交给开发转为待审核。' },
       ],
     }));
-    const groups = screen.getAllByTestId('run-process');
-    expect(groups).toHaveLength(2);
-    expect(screen.getByText('test-report.md')).toBeVisible();
+    const group = screen.getByTestId('run-process');
+    const file = screen.getByText('test-report.md');
+    expect(file).toBeVisible();
+    expect(group.compareDocumentPosition(file) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText('独立测试通过，交给开发转为待审核。')).toBeVisible();
-    fireEvent.click(within(groups[0]).getByRole('button', { name: /^执行过程/ }));
-    expect(within(groups[0]).getByText('检查交付')).toBeVisible();
-    expect(within(groups[0]).queryByText('确认测试结论')).not.toBeInTheDocument();
-    expect(groups[1]).toHaveAttribute('data-state', 'closed');
-    expect(within(groups[1]).queryByText('确认测试结论')).toBeNull();
-    fireEvent.click(within(groups[1]).getByRole('button', { name: /^执行过程/ }));
-    expect(within(groups[1]).getByText('确认测试结论')).toBeVisible();
+    fireEvent.click(within(group).getByRole('button', { name: /^执行过程/ }));
+    expect(within(group).getByText('检查交付')).toBeVisible();
+    expect(within(group).getByText('确认测试结论')).toBeVisible();
   });
 
   it('keeps a long-message attachment and narration visible with the process collapsed', () => {
@@ -283,7 +337,7 @@ describe('MessageBubble live run progress', () => {
     expect(process.queryByText('log.txt')).not.toBeInTheDocument();
   });
 
-  it('folds previous steps while the current step is still live in the same message', () => {
+  it('keeps all live steps in one disclosure above the latest narration', () => {
     const { container } = renderBubble(makeMessage({
       runtime: 'qwenpaw', turnState: 'running',
       precomputedBlocks: [
@@ -297,20 +351,16 @@ describe('MessageBubble live run progress', () => {
       ],
     }));
     const message = container.querySelector<HTMLElement>('[data-chat-message="agent"]')!;
-    const [first, second] = within(message).getAllByTestId('run-process');
+    const group = within(message).getByTestId('run-process');
     const update = within(message).getByText('四个文件都核对过了，接下来验证配置。');
-    expect(first.compareDocumentPosition(update) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(update.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(first).toHaveAttribute('data-state', 'closed');
-    expect(first).toHaveTextContent('4 次工具');
-    expect(within(message).queryByText('收到，先核对四个文件。')).not.toBeInTheDocument();
+    expect(group.compareDocumentPosition(update) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(group).toHaveAttribute('data-state', 'open');
+    expect(group).toHaveTextContent('5 次工具');
     expect(within(message).getByText('正在读取当前设置。')).toBeVisible();
-    expect(second).toHaveAttribute('data-state', 'open');
-    fireEvent.click(within(first).getByRole('button', { name: /^执行过程/ }));
-    const narration = within(first).getByText('收到，先核对四个文件。', { selector: 'summary span' });
+    const narration = within(group).getByText('收到，先核对四个文件。', { selector: 'summary span' });
     expect(narration.closest('details')).not.toHaveAttribute('open');
-    fireEvent.click(within(second).getByRole('button', { name: '处理中' }));
-    expect(second).toHaveAttribute('data-state', 'closed');
+    fireEvent.click(within(group).getByRole('button', { name: /处理中/ }));
+    expect(group).toHaveAttribute('data-state', 'closed');
     expect(update).toBeVisible();
   });
 
@@ -331,7 +381,7 @@ describe('MessageBubble live run progress', () => {
       </QueryClientProvider>
     );
     const { rerender } = render(bubble(previous));
-    expect(screen.getAllByTestId('run-process')).toHaveLength(2);
+    expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'open');
     expect(screen.getByText(intermediate.replaceAll(/\s+/g, ' '))).toBeVisible();
 
     const answer = '部署结果已确认。';

@@ -8,6 +8,7 @@ import { DirectAssistantContext, ImplicitRecipientContext } from './views/Messag
 import { mentionsUser } from '@/lib/room-mention';
 import { useMentionLanding } from './use-mention-landing';
 import { useChatStore } from './ChatStore';
+import { ReminderDraft } from './views/AssistantReminderCard';
 import { MessageList, type MessageListHandle } from './structures/MessageList';
 import { usePersistedDraft } from './hooks/usePersistedDraft';
 import { fileMessage, useFileUpload } from './hooks/useFileUpload';
@@ -504,8 +505,8 @@ export function ChatRoom({
   const leaderDM = agentRole === 'leader' && oneToOne;
   const directAssistantId = oneToOne && !taskRoom && (agentRole || (roomWorkerName && !team))
     ? workerMatrixUserIds?.[0] : undefined;
-  const assistantStatus = directAssistantId && senderStatusMap[directAssistantId];
-  const assistantWaiting = sessionDot.state === 'waiting_user' || assistantStatus === 'waiting_user';
+  // The sender heartbeat aggregates other conversations. Only use room-local activity here.
+  const assistantWaiting = sessionDot.state === 'waiting_user';
   const contextAgents = useMemo(() => {
     const turns = new Map<string, string>();
     for (const message of matrixMessages) {
@@ -1140,7 +1141,7 @@ export function ChatRoom({
     message => message.sender === userId && message.timestamp >= since
   ));
 
-  const assistantRunning = canRedirect || assistantStatus === 'running' || sessionDot.state === 'running'
+  const assistantRunning = canRedirect || sessionDot.state === 'running'
     || (directAssistantId && groupExecutions.has(directAssistantId))
     || thinkingAgents.some(([id]) => id === directAssistantId)
     || (directAssistantId && matrixMessages.at(-1)?.sender === directAssistantId && matrixMessages.at(-1)?.isStreaming);
@@ -1246,7 +1247,8 @@ export function ChatRoom({
           compact={integratedSidebar || taskRoom}
           assistantOnline={assistantOnline}
           avatarActions={avatarActions}
-          headerActions={<>{!membershipDenied && <RoomUsage room={roomId} />}{headerActions}</>}
+          titleAccessory={taskRoom && !membershipDenied && <RoomUsage room={roomId} />}
+          headerActions={<>{!taskRoom && !membershipDenied && <RoomUsage room={roomId} />}{headerActions}</>}
           headerLeading={headerLeading}
           headerTitle={headerTitle}
           agentRole={agentRole}
@@ -1318,6 +1320,8 @@ export function ChatRoom({
               }}
             />
           )}
+          <ReminderDraft.Provider value={canSend && isLoggedIn && !membershipDenied && !editSession && !replyTo &&
+            !inputValue && !draftAttachments.length && !sendingAttachments && !sendMutation.isPending ? setInputValue : null}>
           <MessageList
             groupChat={!directAssistantId && (roomMembers.length > 2 || !!team || !!taskRoom)}
             ref={scrollRef}
@@ -1360,6 +1364,7 @@ export function ChatRoom({
             onOpenAgentInfo={handleOpenAgentInfo}
             className="flex-1 min-h-0 pr-[var(--assistant-rail-width,0px)]"
           />
+          </ReminderDraft.Provider>
           {selectedAgent && <AgentInfoDialog {...selectedAgent} team={team} onClose={() => setSelectedAgent(undefined)} />}
           {/* Floating "new messages" badge, element-web style jump-to-latest */}
           {!autoScroll && formattedMessages.length > 0 && !pendingFocus && (
@@ -1376,6 +1381,7 @@ export function ChatRoom({
           <AgentActivityTrack roomId={roomId} />
           {membershipDenied && <p role="status" className="px-5 py-2 text-sm text-muted-foreground">你尚未加入此房间。请让团队管理员将你添加为团队成员后再聊天。</p>}
           <ChatComposer
+            aboveInput={taskRoom && !membershipDenied && <RoomTaskDetailsLink persistOnly roomId={roomId} taskId={taskId} roomTaskData={roomTaskData} />}
             contextUsage={isLoggedIn && !membershipDenied && userId && accessToken && contextAgents.length > 0 && (
               <ContextUsage key={queueKey} room={roomId} user={userId} token={accessToken}
                 agents={contextAgents} group={!directAssistantId} />

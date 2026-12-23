@@ -2,6 +2,7 @@
 
 import { downloadOriginal, useChatSource } from '@/lib/chat-media-client';
 import { useContext, useMemo, useState, useEffect, useRef, type ReactNode } from 'react';
+import { CollapsibleText } from './collapsible-text';
 import { WebPreviewContext } from './components/WebPreview';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -47,6 +48,7 @@ interface MarkdownMessageProps {
   msgType?: string;
   mediaUrl?: string;
   mediaFilename?: string;
+  collapseCaption?: boolean;
   saveImage?: boolean;
   outgoingImage?: boolean;
   outgoingFile?: boolean;
@@ -204,7 +206,7 @@ function hasEvidenceLink(node: unknown): boolean {
   return Boolean(parseObservabilityLink(element.properties?.href)) || Boolean(element.children?.some(hasEvidenceLink));
 }
 
-export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, mediaFilename, saveImage, outgoingImage, outgoingFile, mediaInfo, homeserver, memberMap, mentionedUserIds, isStreaming }: MarkdownMessageProps) {
+export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, mediaFilename, collapseCaption, saveImage, outgoingImage, outgoingFile, mediaInfo, homeserver, memberMap, mentionedUserIds, isStreaming }: MarkdownMessageProps) {
   const openWeb = useContext(WebPreviewContext);
   // Prop takes precedence; fall back to the logged-in homeserver from the
   // store so media URLs resolve even when the caller omits the prop.
@@ -266,14 +268,21 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
 
   // Render media messages (m.image, m.video, m.audio, m.file)
   if (inline && remote && !resolvedMediaUrl) return null;
+  // Only the description folds. The media and its controls stay mounted and accessible.
+  const description = mediaFilename && content.trim() && content.trim() !== mediaFilename
+    ? <MarkdownMessage content={content} formattedContent={formattedContent} memberMap={memberMap} mentionedUserIds={mentionedUserIds} />
+    : null;
+  const caption = description && (
+    <div data-chat-text className="mb-2 break-words">
+      {collapseCaption ? <CollapsibleText answer={!outgoingFile}>{description}</CollapsibleText> : description}
+    </div>
+  );
+
   if (msgType === 'm.image' && resolvedMediaUrl) {
     const filename = mediaFilename || content;
-    const caption = Boolean(mediaFilename && content && content !== mediaFilename);
     return (
       <div className="matrix-message-content min-w-0">
-        {caption && <div data-chat-text className="mb-2 break-words">
-          <MarkdownMessage content={content} formattedContent={formattedContent} memberMap={memberMap} mentionedUserIds={mentionedUserIds} />
-        </div>}
+        {caption}
         <div className={outgoingImage ? 'relative aspect-video w-80 max-w-full rounded-xl bg-muted' : 'relative aspect-video w-full max-w-80 rounded-xl bg-muted'}>
           <button
             type="button"
@@ -321,16 +330,13 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
     const poster = !resolvedMediaUrl.startsWith('blob:') && typeof thumbnail === 'string' && thumbnail.startsWith('mxc://')
       ? mxcToDownloadUrl(thumbnail, resolvedHomeserver)
       : undefined;
-    const caption = mediaFilename && content.trim() !== mediaFilename ? content : '';
     const videoName = mediaFilename || content;
     const showCover = playingSource !== resolvedMediaUrl;
     const seconds = videoDuration?.source === resolvedMediaUrl ? Math.round(videoDuration.seconds) : null;
     const durationLabel = seconds == null ? null : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     return (
       <div className="matrix-message-content">
-        {caption && <div data-chat-text className="mb-2 break-words">
-          <MarkdownMessage content={caption} formattedContent={formattedContent} memberMap={memberMap} mentionedUserIds={mentionedUserIds} />
-        </div>}
+        {caption}
         <div data-video-stage className="group/video relative aspect-video w-full max-w-80 fullscreen:max-w-none fullscreen:grid fullscreen:place-items-center fullscreen:bg-black">
           <video
             ref={videoElement}
@@ -383,12 +389,9 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
 
   if (msgType === 'm.file' && mediaUrl && resolvedMediaUrl) {
     const filename = mediaFilename || content;
-    const caption = mediaFilename && content.trim() !== mediaFilename ? content : '';
     return (
       <div className="matrix-message-content">
-        {caption && <div data-chat-text className="mb-2 break-words">
-          <MarkdownMessage content={caption} formattedContent={formattedContent} memberMap={memberMap} mentionedUserIds={mentionedUserIds} />
-        </div>}
+        {caption}
         <AttachmentCard chat outgoing={outgoingFile} homeserver={resolvedHomeserver} payload={{
           url: mediaUrl, filename, mimetype: mediaInfo?.mimetype ?? '', size: mediaInfo?.size,
         }} />

@@ -161,7 +161,9 @@ export async function DELETE(
   if (!rel) {
     return Response.json({ message: 'path is required' }, { status: 400 });
   }
-  const upstream = jsonUpstream(name, rel, new URLSearchParams());
+  const search = new URLSearchParams();
+  if (request.nextUrl.searchParams.get('emptyDirectory') === '1') search.set('emptyDirectory', '1');
+  const upstream = jsonUpstream(name, rel, search);
   return proxyToAgentTeams(request, getControllerUrl(request), upstream, {
     method: 'DELETE',
     forwardRequestHeaders: ['x-file-sha256'],

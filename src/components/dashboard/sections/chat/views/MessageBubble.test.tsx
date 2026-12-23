@@ -1,3 +1,4 @@
+import { ReminderDraft } from './AssistantReminderCard';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -911,6 +912,21 @@ Type /approve to approve, or send any message to deny.`,
     expect(screen.getByText('讨论结果').closest('[data-history-answer]')).not.toBeNull();
   });
 
+  it.each(['m.video', 'm.image', 'm.file'] as const)('folds only historical assistant captions for %s', type => {
+    const message = { id: '$media', sender: '@manager:test', senderShort: 'manager', type,
+      isMe: false, timestamp: 0, content: '交付说明', mediaUrl: 'mxc://example.com/media',
+      rawContent: { msgtype: type, filename: 'deliverable' } };
+    for (const historicalAnswer of [false, true]) {
+      const { unmount } = renderWithProvider(<DirectAssistantContext.Provider value={message.sender}>
+        <MessageBubble message={message} showSender isContinuation={false} historicalAnswer={historicalAnswer} />
+      </DirectAssistantContext.Provider>);
+      expect(markdownMock).toHaveBeenLastCalledWith(expect.objectContaining({
+        content: '交付说明', collapseCaption: historicalAnswer,
+      }));
+      unmount();
+    }
+  });
+
   it.each([true, false])('keeps thinking and tools outside the history limit (historical=%s)', historicalAnswer => {
     const message = { id: '$history', sender: '@manager:test', senderShort: 'manager',
       type: 'm.text' as const, isMe: false, timestamp: 0, turnState: 'finalized' as const, hasAnswerPreview: true, content: '最终答案',
@@ -1477,4 +1493,51 @@ it('keeps an inline secure input example as text', () => {
   </SecureInputSender.Provider>);
   expect(screen.getByText(content)).toBeInTheDocument();
   expect(screen.queryByText('请先登录会话。')).toBeNull();
+});
+
+it.each([true, false])('renders a recipient reminder and keeps its draft action local (structured %s)', structured => {
+  const fill = vi.fn();
+  const send = vi.fn();
+  const marker = { recipient: '@me:test', requestId: 'a', title: '助手', card: structured ? {
+    version: 1, headline: '更新了', preview: '一行摘要', contextSummary: '多段对话',
+    sources: [{ label: '无效来源', url: 'javascript:alert(1)' }, { label: '目录', url: 'https://example.org/' }],
+    actions: [{ label: '试用', draft: '查一下' }],
+  } : undefined };
+  const message = { id: '$reminder', sender: '@manager:test', senderShort: 'manager', isMe: false,
+    type: 'm.text' as const, content: '完整内容', timestamp: 100, rawContent: { 'org.agentteams.assistant_reminder': marker } };
+  const bubble = (user: string) => <ReminderDraft.Provider value={fill}>
+    <MessageBubble currentUserId={user} message={message} showSender isContinuation={false} onSendConfirmation={send} />
+  </ReminderDraft.Provider>;
+  const other = renderWithProvider(bubble('@other:test'));
+  expect(screen.queryByText('主动提醒')).toBeNull();
+  other.unmount();
+  renderWithProvider(bubble('@me:test'));
+  expect(screen.getByText('主动提醒')).toBeVisible();
+  expect(screen.queryByText('多段对话')).toBeNull();
+  fireEvent.click(screen.getByText('查看详情'));
+  expect(screen.getByText('完整内容')).toBeVisible();
+  if (structured) {
+    expect(screen.getByText('多段对话')).toBeVisible();
+    expect(screen.queryByText('无效来源')).toBeNull();
+    expect(screen.getByText('目录')).toHaveAttribute('href', 'https://example.org/');
+    fireEvent.click(screen.getByText('试用'));
+    expect(fill).toHaveBeenCalledWith('查一下');
+  }
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('收起详情'));
+});
+
+it('renders one explicit album with a single caption and selectable photos', () => {
+  const images = ['one','two'].map(id => ({url:'mxc://example.com/'+id, filename:id+'.png',caption:'Photo '+id}));
+  renderWithProvider(<MessageBubble groupChat showSender={false} isContinuation={false} message={{
+    id:'$album',sender:'@agent:example.com',senderShort:'agent',content:'Overview',timestamp:0,
+    type:'m.image',isMe:false,mediaUrl:images[0].url,rawContent:{msgtype:'m.image', ...images[0],
+      'com.agentteams.image_album':{version:1, images}},
+  }} />);
+  expect(screen.getAllByText('Overview')).toHaveLength(1);
+  expect(screen.getByText('Overview').closest('[data-chat-text]')).not.toBeNull();
+  expect(screen.getByText('Overview').closest('[data-history-answer]')).not.toBeNull();
+  expect(screen.getByRole('button', { name: '下一张' }).closest('[data-history-answer]')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'下一张'}));
+  expect(screen.getByText('Photo two')).toBeVisible();
 });

@@ -96,39 +96,36 @@
 .composerInput {
   flex: 1;
   min-width: 100px;
-  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  container-type: inline-size;
 }
-.composerInput input {
-  display: block;
-  width: 100%;
-  outline-offset: 4px;
+.composerInput:focus-within {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--green) 40%, transparent);
+  border-radius: 12px;
 }
-.examples {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
+.composerInput textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  max-height: 172px;
+  padding: 14px 12px;
+  font-size: 16px;
+  line-height: 24px;
+  resize: none;
+  background: transparent;
+  outline: none;
+}
+.composerInput .exampleHint { margin-right: 12px; }
+.exampleHint {
+  display: none;
   color: var(--muted-foreground);
-}
-.examples span {
-  display: block;
-  height: 100%;
+  font-size: 12px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  animation: rollExample 9s ease-in-out infinite;
 }
-.composerInput:focus-within .examples,
-.composerInput[data-empty="false"] .examples {
-  visibility: hidden;
-}
-@keyframes rollExample {
-  0%, 46% { transform: translateY(0); }
-  50%, 96% { transform: translateY(-100%); }
-  100% { transform: translateY(0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .examples span { animation: none; }
+@container (min-width: 360px) {
+  .composerInput:is(:hover, :focus-within) .exampleHint { display: inline; }
 }
 .composerSend {
   padding: 10px;

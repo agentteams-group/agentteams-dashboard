@@ -28,7 +28,7 @@ import {
   isEditableText,
   maskEtag,
 } from '@/lib/files-model';
-import { humanFilesApi, humanFileDownloadUrl, type HumanFileEntry } from '@/lib/human-files-api';
+import { humanFilesApi, humanFileDownloadUrl, parentHumanDir, type HumanFileEntry } from '@/lib/human-files-api';
 import { DocumentPreview } from '@/components/dashboard/document-preview';
 import { FileVideo, isVideoName } from './file-thumbnail';
 import { isSlideDocument } from '@/lib/document-preview';
@@ -88,6 +88,7 @@ export function PreviewDialog({
   entry: HumanFileEntry | null;
   path: string;
 }) {
+  const [navigationHost, setNavigationHost] = useState<HTMLDivElement | null>(null);
   const [state, setState] = useState<PreviewState>({ kind: 'idle' });
 
   useEffect(() => {
@@ -132,7 +133,7 @@ export function PreviewDialog({
 
   const content = <>
         {entry && isSlideDocument(entry.name) && <div className="min-h-0 flex-1 overflow-hidden rounded-lg border">
-          <DocumentPreview url={humanFileDownloadUrl(humanName, path)} filename={entry.name} />
+          <DocumentPreview navigationHost={navigationHost} url={humanFileDownloadUrl(humanName, path)} filename={entry.name} />
         </div>}
         {entry && isVideoName(entry.name) && <FileVideo key={path} file={{name:entry.name,key:path,size:entry.size,url:humanFileDownloadUrl(humanName,path)}} />}
         {!(entry && (isSlideDocument(entry.name) || isVideoName(entry.name))) && (
@@ -162,11 +163,34 @@ export function PreviewDialog({
         )}
   </>;
   if (inline) return <div className="flex min-h-0 flex-col overflow-hidden rounded-lg" style={{height:entry && isSlideDocument(entry.name) ? 320 : undefined}}>{content}</div>;
+  if (entry && isSlideDocument(entry.name)) return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex h-[92dvh] w-[96vw] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none md:flex-row">
+        <aside className="flex min-h-0 shrink-0 flex-col border-b bg-muted/20 md:w-64 md:border-b-0 md:border-r">
+          <DialogHeader className="gap-1 p-4 pr-10 text-left md:pr-4">
+            <DialogTitle title={entry.name} className="line-clamp-3 break-words text-sm leading-5">{entry.name}</DialogTitle>
+            <DialogDescription className="text-xs">{fileTypeLabel(entry)} · {fmtBytes(entry.size)}</DialogDescription>
+          </DialogHeader>
+          <dl className="hidden grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 px-4 pb-4 text-xs md:grid">
+            <dt className="text-muted-foreground">修改时间</dt>
+            <dd>{fmtTs(entry.updatedAt) || '—'}</dd>
+            <dt className="text-muted-foreground">所在目录</dt>
+            <dd className="truncate" title={parentHumanDir(path) || '根目录'}>{parentHumanDir(path) || '根目录'}</dd>
+          </dl>
+          <div ref={setNavigationHost} className="hidden min-h-0 flex-1 flex-col border-t md:flex" />
+          <div className="hidden border-t p-3 md:block">
+            <Button asChild variant="outline" size="sm" className="w-full">
+              <a download={entry.name} href={humanFileDownloadUrl(humanName, path)}><Download />下载原文件</a>
+            </Button>
+          </div>
+        </aside>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted/40 p-2 md:p-4 md:pt-12">{content}</div>
+      </DialogContent>
+    </Dialog>
+  );
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={entry && isSlideDocument(entry.name)
-        ? 'inset-y-0 left-auto right-0 top-0 flex h-dvh w-[min(52rem,100vw)] max-w-none translate-x-0 translate-y-0 flex-col rounded-none sm:max-w-none'
-        : 'flex max-h-[85vh] flex-col sm:max-w-2xl'}>
+      <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="truncate">{entry?.name ?? ''}</DialogTitle>
           <DialogDescription>{path}</DialogDescription>
@@ -299,10 +323,9 @@ export function FileDetailCard({
         <Button
           className="col-span-2 h-11 text-destructive"
           variant="outline"
-          disabled={isDir}
           onClick={() => onDelete(entry)}
         >
-          <Trash2 className="size-4" /> {isDir ? '暂不支持删除文件夹' : '删除'}
+          <Trash2 className="size-4" /> {isDir ? '删除空文件夹' : '删除'}
         </Button>
       </div>
 

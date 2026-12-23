@@ -1,40 +1,114 @@
-// Configuration suggestions, not an account's available-model list. Current
-// provider IDs checked against the linked official catalogs on 2026-11-14.
-// Existing aliases are retained so upgrading does not discard saved values.
-
+// Connection suggestions only. Keep saved mappings, route aliases and manual input independent.
 import type { AiRoute, LlmProviderResponse } from '@/lib/higress-api';
 import { buildModelBindings, listAvailableRequestModelAliases, type AgentTeamsModelBinding } from '@/lib/model-bindings';
 
-export const PROVIDER_MODEL_PRESETS: Readonly<Record<string, readonly string[]>> = {
-  // https://developers.openai.com/api/docs/models
-  openai: ['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.4', 'gpt-5.3-codex', 'gpt-5-mini', 'gpt-5-nano'],
-  // https://platform.claude.com/docs/en/models/overview
-  claude: ['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-4-6', 'claude-sonnet-4-6', 'claude-haiku-4-5'],
-  // https://www.alibabacloud.com/help/en/model-studio/qwen4-max
-  qwen: ['qwen4-max', 'qwen3.8-max', 'qwen3.8-flash', 'qwen3.7-max', 'qwen3.7-plus', 'qwen3.6-flash', 'qwen3.6-plus', 'qwen3.5-plus'],
-  // https://api-docs.deepseek.com/api/list-models/
-  deepseek: ['deepseek-flash', 'deepseek-v4-pro', 'deepseek-chat', 'deepseek-reasoner'],
-  // https://platform.kimi.com/docs/models
-  moonshot: ['kimi-k3.1-pro', 'kimi-k3.1-pro-highspeed', 'kimi-k3', 'kimi-k2.5'],
-  // https://docs.bigmodel.cn/cn/guide/models/text/glm-5.3
-  zhipuai: ['glm-5.3', 'glm-5.2', 'glm-5'],
-  // https://platform.minimax.cn/docs/guides/text-generation
-  minimax: ['MiniMax-M3.1-Flash', 'MiniMax-M3', 'MiniMax-M2.7', 'MiniMax-M2.7-highspeed', 'MiniMax-M2.5'],
-  // https://aistudio.google.com/docs/models
-  gemini: ['gemini-4-carbon', 'gemini-4-argon', 'gemini-4-hydrogen', 'gemini-3.8-flash'],
-  // https://docs.x.ai/developers/models
-  grok: ['grok-4.7', 'grok-4.6'],
+type Releases = ReadonlyArray<readonly [id: string, released: string]>;
+
+// Beijing catalog dates. Prioritize current Qwen models, then recent third-party releases.
+// https://help.aliyun.com/zh/model-studio/newly-released-models
+const BAILIAN_MODEL_PRESETS = [
+  ['qwen4-max', '2026-11-16'],
+  ['qwen4-35b-a3b', '2026-12-04'],
+  ['qwen3.8-max', '2026-08-02'],
+  ['qwen3.8-flash', '2026-08-26'],
+  ['qwen3.7-max', '2026-05-21'],
+  ['qwen3.7-plus', '2026-06-01'],
+  ['vanchin/deepseek-v4.1-flash-1214', '2026-12-16'],
+  ['deepseek-v4.1-flash-1214', '2026-12-15'],
+  ['antdigital/ling-3.2-air', '2026-12-10'],
+  ['glm-5.4', '2026-12-04'],
+  ['MiniMax/MiniMax-M4', '2026-12-04'],
+  ['stepfun/step-5', '2026-12-01'],
+  ['kimi-k3.1-pro-prime', '2026-11-19'],
+  ['kimi-k3.1-pro', '2026-11-04'],
+  ['MiniMax/MiniMax-M3.1-Flash', '2026-10-21'],
+  ['xiaomi/mimo-v2.6-pro-ultraspeed', '2026-10-19'],
+  ['deepseek-v4.1-flash', '2026-09-13'],
+  ['deepseek-v4-pro-0813', '2026-08-14'],
+  ['deepseek-v4-pro', '2026-04-24'],
+  ['qwen3.6-flash', '2026-04-16'],
+  ['qwen3.6-plus', '2026-04-01'],
+  ['qwen3.5-plus', '2026-02-15'],
+  ['kimi-k2.5', '2026-01-30'],
+] as const;
+
+// Review date: 2026-12-23. Dates refer to the model ID, not later alias updates.
+// Keep the display order explicit for each channel; never infer IDs from family names.
+const RELEASES: Readonly<Record<string, Releases>> = {
+  qwen: BAILIAN_MODEL_PRESETS,
+  // https://help.aliyun.com/zh/model-studio/token-plan-product-updates
+  // Use the underlying model date when the plan does not publish a separate launch date.
+  tokenplan: [
+    ['qwen4-max', '2026-11-16'], ['qwen4-35b-a3b', '2026-12-17'],
+    ['qwen3.8-max', '2026-08-02'], ['qwen3.8-flash', '2026-08-26'],
+    ['qwen3.7-max', '2026-05-21'], ['qwen3.7-plus', '2026-06-01'],
+    ['deepseek-v4.1-flash-1214', '2026-12-15'], ['kimi-k3.1-pro', '2026-12-08'],
+    ['glm-5.4', '2026-12-04'], ['deepseek-v4.1-flash', '2026-10-19'],
+    ['deepseek-v4.1-flash-1017', '2026-10-17'], ['glm-5.3', '2026-08-19'],
+    ['deepseek-v4-pro-0813', '2026-08-14'], ['deepseek-v4-flash-0731', '2026-08-01'],
+    ['glm-5.2', '2026-06-16'], ['deepseek-v4-pro', '2026-04-24'], ['qwen3.6-flash', '2026-04-16'],
+  ],
+  // https://developers.openai.com/api/docs/changelog
+  openai: [
+    ['gpt-6.3-astra', '2026-12-11'], ['gpt-6.2-astra', '2026-11-17'], ['gpt-6.2-sol', '2026-11-17'],
+    ['gpt-6.1-terra', '2026-10-26'], ['gpt-6.1-sol', '2026-09-29'],
+    ['gpt-6-luna', '2026-09-22'], ['gpt-6-sol', '2026-09-22'], ['gpt-6-astra', '2026-09-03'],
+    ['gpt-5.4', '2026-03-05'], ['gpt-5.3-codex', '2026-02-05'],
+  ],
+  // https://platform.claude.com/docs/en/release-notes/overview
+  claude: [
+    ['claude-opus-5-6', '2026-12-21'], ['claude-sonnet-5-6', '2026-12-21'],
+    ['claude-fable-5-2', '2026-11-09'], ['claude-haiku-5-5', '2026-10-07'],
+    ['claude-sonnet-5-5', '2026-09-28'], ['claude-opus-5-5', '2026-09-22'],
+    ['claude-opus-4-8', '2026-05-28'], ['claude-sonnet-4-6', '2026-02-17'], ['claude-opus-4-6', '2026-02-05'],
+  ],
+  // https://api-docs.deepseek.com/updates/
+  deepseek: [['deepseek-flash', '2026-09-10'], ['deepseek-v4-pro', '2026-04-24']],
+  // https://platform.kimi.com/docs/changelog
+  moonshot: [
+    ['kimi-k3.1-pro', '2026-10-24'],
+    ['kimi-k3.1-pro-highspeed', '2026-10-24'], ['kimi-k3', '2026-07-16'],
+  ],
+  // https://docs.bigmodel.cn/cn/update/new-releases
+  zhipuai: [
+    ['glm-5.4', '2026-12-02'], ['glm-5.3-flash', '2026-08-26'], ['glm-5.3', '2026-08-19'],
+    ['glm-5.2', '2026-06-16'], ['glm-5', '2026-02-12'],
+  ],
+  // https://platform.minimax.cn/docs/release-notes/models
+  minimax: [
+    ['MiniMax-M4', '2026-12-03'], ['MiniMax-M4-Highspeed', '2026-12-03'],
+    ['MiniMax-M3.1-Flash', '2026-10-19'], ['MiniMax-M3', '2026-06-01'],
+    ['MiniMax-M2.7', '2026-03-18'], ['MiniMax-M2.7-highspeed', '2026-03-18'], ['MiniMax-M2.5', '2026-02-12'],
+  ],
+  // https://ai.google.dev/gemini-api/docs/changelog
+  gemini: [
+    ['gemini-helium', '2026-12-18'], ['gemini-4-neon', '2026-11-18'], ['gemini-4-hydrogen', '2026-11-12'],
+    ['gemini-4-carbon', '2026-11-10'], ['gemini-3.8-flash', '2026-09-02'],
+  ],
+  // https://docs.x.ai/developers/release-notes
+  grok: [['grok-4.7', '2026-09-21'], ['grok-4.6', '2026-08-12']],
 };
 
-export function providerModelPresets(type: string): readonly string[] {
-  if (type === 'tokenplan') return [...(PROVIDER_MODEL_PRESETS.qwen ?? []), 'glm-5.3', 'glm-5.2', 'deepseek-v4-pro'];
-  if (type === 'qwen') return [...PROVIDER_MODEL_PRESETS.qwen, 'deepseek-v4-pro', 'deepseek-v4.1-flash'];
-  return PROVIDER_MODEL_PRESETS[type === 'azure' ? 'openai' : type] ?? [];
+export function providerModelPresets(type: string, now = new Date()): readonly string[] {
+  const provider = type === 'azure' ? 'openai' : type;
+  if (!Object.hasOwn(RELEASES, provider)) return [];
+  const beijing = new Date(now.getTime() + 8 * 60 * 60 * 1000);
+  const today = beijing.toISOString().slice(0, 10);
+  // Clamp the day to the last day of the target month (e.g. Feb 29 -> Feb 28).
+  const cutoff = new Date(Date.UTC(beijing.getUTCFullYear() - 1, beijing.getUTCMonth() + 1, 0));
+  cutoff.setUTCDate(Math.min(beijing.getUTCDate(), cutoff.getUTCDate()));
+  const start = cutoff.toISOString().slice(0, 10);
+  return RELEASES[provider].filter(([, date]) => date >= start && date <= today).map(([id]) => id);
 }
 
-// These aliases still require a matching gateway route and provider mapping.
+// Preserve older aliases for configured routes without suggesting them on new connections.
 export const BUILTIN_MODEL_ALIASES: readonly string[] = [
-  ...new Set(Object.values(PROVIDER_MODEL_PRESETS).flat()),
+  ...new Set([
+    ...Object.entries(RELEASES).filter(([type]) => type !== 'tokenplan' && type !== 'qwen')
+      .flatMap(([, models]) => models.map(([id]) => id)),
+    ...BAILIAN_MODEL_PRESETS.map(([id]) => id).filter(id => id.startsWith('qwen')),
+    'gpt-5-mini', 'gpt-5-nano', 'claude-haiku-4-5', 'deepseek-chat', 'deepseek-reasoner', 'kimi-k2.5', 'gemini-4-argon',
+  ]),
 ];
 
 const RESPONSES_TOOL_NOTE = '该型号的工具调用需使用 Responses API；Chat Completions 配置不能视为已完成 Agent 工具调用适配。';
@@ -45,6 +119,9 @@ export const MODEL_PRESET_NOTES: Readonly<Record<string, string>> = {
   'MiniMax-M3.1-Flash': 'MiniMax M3.1 Flash 支持 OpenAI 兼容接口，始终开启思考。中国站与国际站分别使用 api.minimax.cn/v1、api.minimax.io/v1，请按 API Key 所属站点配置接入地址。',
   'deepseek-flash': 'DeepSeek 官方 API 的 V4.1 Flash ID 为 deepseek-flash；百炼等渠道的模型 ID 可能不同，请按实际接入渠道填写。',
   'kimi-k2.5': 'Kimi 官方平台已下线该型号；已有配置仍保留，新增配置请选 Kimi K3 / K3.1。',
+  'gpt-6.3-astra': RESPONSES_TOOL_NOTE,
+  'gpt-6.2-astra': RESPONSES_TOOL_NOTE,
+  'gpt-6.2-sol': RESPONSES_TOOL_NOTE,
   'gpt-6-astra': RESPONSES_TOOL_NOTE,
   'gpt-6.1-sol': RESPONSES_TOOL_NOTE,
   'gpt-6.1-terra': RESPONSES_TOOL_NOTE,

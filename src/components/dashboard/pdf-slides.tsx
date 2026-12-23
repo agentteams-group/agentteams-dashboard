@@ -25,7 +25,19 @@ export default function PdfSlides({ data, page, thumbnail, onLoad, onError }: Do
     void task.promise.then((pdf) => {
       if (cancelled) return;
       setDocument(pdf);
-      onLoad(pdf.numPages);
+      onLoad(pdf.numPages, async (index, target) => {
+        const page = await pdf.getPage(index + 1);
+        if (!target.isConnected || cancelled) return () => {};
+        const viewport = page.getViewport({ scale: 352 / page.getViewport({ scale: 1 }).width });
+        const canvas = target.ownerDocument.createElement('canvas');
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        canvas.style.width = '100%';
+        target.append(canvas);
+        const task = page.render({ canvas, viewport });
+        await task.promise;
+        return () => canvas.remove();
+      });
     }).catch((err: Error) => { if (!cancelled) onError(err.message); });
     return () => { cancelled = true; void task.destroy(); };
   }, [data, onLoad, onError]);

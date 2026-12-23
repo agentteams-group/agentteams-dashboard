@@ -1,6 +1,7 @@
 'use client';
 
 import { useContext, useRef, useState } from 'react';
+import { mxcToDownloadUrl } from '@/lib/matrix-media';
 import { agentteamsApi } from '@/lib/agentteams-api';
 import { collaborationFilesUrl } from '@/lib/collaboration-files';
 import { MediaViewer } from '../media-viewer';
@@ -31,7 +32,26 @@ function address({ workspace, key, name }: FileRef) {
   }
 }
 
-type Item = FileRef & { url?: string };
+type Item = FileRef & { url?: string; caption?: string };
+
+export function matrixAlbum(content?: Record<string, unknown>): Item[] | undefined {
+  const album = content?.['com.agentteams.image_album'] as {version?: number; images?: unknown[]} | undefined;
+  const images = album?.images;
+  if (content?.msgtype !== 'm.image' || album?.version !== 1 || !Array.isArray(images) ||
+      images.length < 2 || images.length > 20) return;
+  const result: Item[] = [];
+  for (const item of images) {
+    if (!item || typeof item !== 'object') return;
+    const {url, filename, caption, info} = item as Record<string, unknown>;
+    if (typeof url !== 'string' || !/^mxc:\/\/[a-zA-Z0-9.:-]+\/[a-zA-Z0-9_-]+$/.test(url) ||
+        typeof filename !== 'string' || !filename || /[\/\\\0]/.test(filename) ||
+        (!result.length && url !== content.url)) return;
+    const size = (info as {size?: unknown} | undefined)?.size;
+    result.push({ key: url + '#' + result.length, name: filename, url: mxcToDownloadUrl(url),
+      size: typeof size === 'number' ? size : undefined, caption: typeof caption === 'string' ? caption : undefined });
+  }
+  return result;
+}
 
 function FileRow({ file }: { file: Item }) {
   const open = useContext(AttachmentPreviewContext);
@@ -62,7 +82,7 @@ function FileRow({ file }: { file: Item }) {
   </div>;
 }
 
-function Gallery({ images }: { images: Item[] }) {
+export function Gallery({ images }: { images: Item[] }) {
   const [selected, select] = useState(0);
   const [large, enlarge] = useState(false);
   const [failed, fail] = useState<string[]>([]);
@@ -90,7 +110,8 @@ function Gallery({ images }: { images: Item[] }) {
         if (Math.abs(dx) > Math.max(36, Math.abs(e.changedTouches[0].clientY - touch.current[1]))) move(index + (dx < 0 ? 1 : -1));
         touch.current = null;
       }}>
-      {failed.includes(file.key) ? <FileRow file={file} /> :
+      {failed.includes(file.key) ? file.workspace ? <FileRow file={file} /> :
+        <a className="block p-4 underline" href={file.url} download={file.name}>下载 {file.name}</a> :
         <button type="button" className="block aspect-video w-full cursor-zoom-in" onClick={() => enlarge(true)} aria-label={'查看原图 '+file.name}>
           <img className="size-full object-contain" src={file.url} loading="lazy" alt={file.name} onError={() => fail(old => [...old,file.key])} />
         </button>}
@@ -101,6 +122,7 @@ function Gallery({ images }: { images: Item[] }) {
           onClick={() => move(index+(i ? 1 : -1))}><Icon className="size-4" /></button>)}
       </>}
     </div>
+    {file.caption && <p className="break-words text-sm text-muted-foreground">{file.caption}</p>}
     {images.length > 1 && <div ref={strip} className="flex gap-1.5 overflow-x-auto">
       {images.map((image,i) => <button type="button" key={image.key} aria-pressed={index===i} aria-label={'第 '+(i+1)+' 张 '+image.name}
         className="size-14 shrink-0 rounded-xl border-2 border-transparent p-0.5 aria-pressed:border-foreground" onClick={() => move(i)}>

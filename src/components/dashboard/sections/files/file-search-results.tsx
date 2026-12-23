@@ -24,7 +24,7 @@ import {
 import { FileThumbnail } from './file-thumbnail';
 import { FileGlyph } from './file-views';
 
-/** 搜索结果行操作：目录只给「进入 / 详情」，文件给「详情 / 下载 / 删除」
+/** 搜索结果行操作：目录提供进入、详情和删除空文件夹，文件给「详情 / 下载 / 删除」
  *（与插件同口径；重命名 / 移动在搜索态不提供，避免跨目录上下文歧义）。 */
 export interface SearchRowActions {
   onEnter: (_entry: HumanFileEntry) => void;
@@ -76,17 +76,13 @@ function RowActions({ entry, actions }: { entry: HumanFileEntry; actions: Search
             <Download className="size-4" /> 下载
           </DropdownMenuItem>
         )}
-        {!isDir && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="text-destructive focus:text-destructive"
-              onSelect={() => actions.onDelete(entry)}
-            >
-              <Trash2 className="size-4" /> 删除
-            </DropdownMenuItem>
-          </>
-        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          className="text-destructive focus:text-destructive"
+          onSelect={() => actions.onDelete(entry)}
+        >
+          <Trash2 className="size-4" /> {isDir ? '删除空文件夹' : '删除'}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

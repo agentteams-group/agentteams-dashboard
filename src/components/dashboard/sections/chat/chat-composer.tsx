@@ -57,6 +57,7 @@ const SLASH_COMMANDS: SlashCommand[] = [
 ];
 
 interface ChatComposerProps {
+  aboveInput?: ReactNode;
   contextUsage?: ReactNode;
   replyTo?: DisplayMessage | null;
   mentionReplyRecipient?: boolean;
@@ -97,6 +98,7 @@ interface ChatComposerProps {
 }
 
 export function ChatComposer({
+  aboveInput,
   contextUsage,
   replyTo,
   mentionReplyRecipient,
@@ -624,6 +626,7 @@ export function ChatComposer({
         </div>
       )}
 
+      {aboveInput}
       {/* Input area: bordered rounded container with an inline toolbar, as in
           the workbench prototype (text area on top, actions on the row below). */}
       <div data-chat-composer-frame className="chat-composer-frame rounded-xl bg-background">

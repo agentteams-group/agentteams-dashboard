@@ -29,6 +29,7 @@ interface ChatRoomHeaderProps {
   taskAction?: ReactNode;
   headerLeading?: ReactNode;
   headerTitle?: ReactNode;
+  titleAccessory?: ReactNode;
   agentRole?: RoomInfo['agentRole'];
   roomName: string;
   workerName?: string;
@@ -91,6 +92,7 @@ export function ChatRoomHeader({
   taskAction,
   headerLeading,
   headerTitle,
+  titleAccessory,
   agentRole,
   roomName,
   workerName,
@@ -178,6 +180,7 @@ export function ChatRoomHeader({
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5">
           <div className="min-w-0">{headerTitle ?? <h3 className="font-semibold text-base leading-tight truncate" title={team?.description || roomName}>{roomName}</h3>}</div>
+          {titleAccessory}
           {!agentRole && roomPhase && (!compactTeam || roomPhase !== 'Active') && (
             <Badge variant="outline" className="text-xs px-1 py-0 h-4 shrink-0">
               {compactTeam ? TEAM_PHASE_LABELS[roomPhase] ?? roomPhase : roomPhase}

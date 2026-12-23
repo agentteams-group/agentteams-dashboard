@@ -54,10 +54,10 @@ API Key: 从火山引擎方舟平台获取的 ARK API Key
 
 #### 百炼 DeepSeek
 ```
-类型: 通义千问 (Qwen)
+类型: 阿里云百炼（通义千问 / Qwen）
 协议: openai/v1
 API Key: 从阿里云百炼控制台获取的 DashScope API Key
-模型映射: team-chat -> deepseek-r1
+模型映射: team-chat -> deepseek-v4.1-flash-1214
 ```
 百炼与通义千问共享 DashScope API 基础设施，内置端点为 `https://dashscope.aliyuncs.com/compatible-mode/v1`。
 

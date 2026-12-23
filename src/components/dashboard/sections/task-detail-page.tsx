@@ -1,5 +1,6 @@
 'use client';
 
+import { useTeams } from '@/hooks/use-agentteams-teams';
 import { RoomUsage } from './chat/RoomUsage';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
@@ -12,39 +13,17 @@ import { buildTaskDag, layoutProjectDag, type ProjectDag } from '@/lib/project-d
 import { subtasksOf, subtaskProgress } from '@/lib/task-hierarchy';
 import { DAG_NODE_FILL, OutcomeBadge, StatusBadge, TASK_STATUS_COLUMNS, TaskRoomActions, TaskTraceLink, completedTaskDuration, taskMetaQuery, taskSummaryText, type TaskMetaDetail } from './task-detail-sheet';
 import { TaskEventTimeline } from './task-event-timeline';
+import { detailNodes, hasTaskMeta, taskFileNodes } from './task-detail-nodes';
 import { TaskNodeArtifacts } from './task-node-artifacts';
 import { TaskExecutionRetry } from './task-execution-retry';
 import { TaskWorkerDiagnostics } from './task-worker-diagnostics';
 import { TaskPersist } from './task-persist';
 import { TaskHandoffRetry } from './task-handoff-retry';
 
-const taskStates = new Map<string, BoardTask['status']>(TASK_STATUS_COLUMNS.map(column => [column.key, column.key]));
 const nodeWidth = 252;
 const nodeHeight = 56;
 const rowGap = 45;
 const panMargin = 48;
-
-function detailNodes(task: BoardTask, tasks: BoardTask[], meta?: TaskMetaDetail) {
-  const descendants = subtasksOf(task, tasks);
-  if (task.kind !== 'main' || !Array.isArray(meta?.tasks) || !meta.tasks.length) return descendants.length ? descendants : [task];
-  const byId = new Map(descendants.map(node => [node.runId, node]));
-  return meta.tasks.filter(node => node.task_id && node.task_id !== task.runId).map(node => ({
-    ...byId.get(node.task_id),
-    runId: node.task_id,
-    parentTaskId: task.runId,
-    title: node.title || node.task_id,
-    status: node.status === 'planned' ? 'pending' as const : taskStates.get(node.status) ?? 'unknown' as const,
-    assignedTo: node.assigned_to || byId.get(node.task_id)?.assignedTo || '',
-    projectId: task.projectId,
-    teamId: task.teamId,
-    roomId: task.roomId,
-    dependsOn: node.depends_on ?? [],
-    spec: node.spec ?? byId.get(node.task_id)?.spec,
-    createdAt: byId.get(node.task_id)?.createdAt ?? 0,
-    outcome: byId.get(node.task_id)?.outcome ?? null,
-    source: task.source,
-  }));
-}
 
 function TaskGraph({ dag, nodeDetails, selected, onSelect }: {
   dag: ProjectDag;
@@ -127,18 +106,22 @@ function TaskGraph({ dag, nodeDetails, selected, onSelect }: {
 
 const tabClass = 'border-b-2 border-transparent px-1 pb-2.5 pt-1 text-sm font-medium text-muted-foreground focus-visible:outline-ring data-[state=active]:border-[var(--action-primary)] data-[state=active]:text-foreground';
 
-function hasTaskMeta(task: BoardTask) {
-  return task.kind !== 'project-summary' && (task.kind === 'main' || task.status !== 'pending' || !!task.executionRoomId || task.createdAt > 0 && !!task.parentTaskId);
-}
-
 function TaskSummary({ task, tasks, meta }: { task: BoardTask; tasks: BoardTask[]; meta?: TaskMetaDetail }) {
   const duration = completedTaskDuration(task, meta);
+  const admin = useTeams().data?.find(team => task.teamId && (team.name === task.teamId || team.teamName === task.teamId))?.admin;
+  const account = (name?: string) => name ? '@' + name.replace(/^@/, '').split(':')[0] : '';
+  const requester = account(meta?.task_origin?.requester || meta?.requester);
+  const responsible = account(admin?.matrixUserId || admin?.name);
+  const owner = account(meta?.assigned_to || task.assignedTo);
   const statement = meta?.description || meta?.spec || meta?.summary || task.spec;
   const result = meta?.result_summary || meta?.result_path;
   return <>
-    <dl className="grid grid-cols-[5rem_minmax(0,1fr)] gap-2 text-sm">
+    <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-2 text-sm">
       <dt className="text-muted-foreground">任务编号</dt><dd className="break-all font-mono text-xs">{task.runId}</dd>
-      <dt className="text-muted-foreground">负责人</dt><dd>{task.assignedTo || (subtasksOf(task, tasks).length ? '团队 Leader 协调' : '未分配')}</dd>
+      <dt className="text-muted-foreground">{responsible && responsible === requester ? '负责人兼发起人' : '负责人'}</dt>
+      <dd className="break-all">{responsible || '未指定'}</dd>
+      {requester && requester !== responsible && <><dt className="text-muted-foreground">发起人</dt><dd className="break-all">{requester}</dd></>}
+      <dt className="text-muted-foreground">负责 Agent</dt><dd className="break-all">{owner || '未分配'}</dd>
       {task.status === 'cancelled' && meta?.cancel_reason && <><dt className="text-muted-foreground">取消原因</dt><dd className="whitespace-pre-wrap break-words">{meta.cancel_reason}</dd></>}
       {duration && <><dt className="text-muted-foreground">总耗时</dt><dd>{duration}</dd></>}
       {!!task.dependsOn.length && <><dt className="text-muted-foreground">前置依赖</dt><dd className="break-words">{task.dependsOn.map(id => tasks.find(node => node.runId === id && node.teamId === task.teamId)?.title ?? id).join('、')}</dd></>}
@@ -192,8 +175,7 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
   const graphNodes = useMemo(() => detailNodes(task, tasks, detail.data), [task, tasks, detail.data]);
   const dag = useMemo(() => buildTaskDag(graphNodes), [graphNodes]);
   const detailsTasks = task.kind === 'main' && detail.data?.tasks?.length ? [task, ...graphNodes] : tasks;
-  const filesNodes = (graphNodes.some(node => node.runId === task.runId) || task.kind === 'project-summary' ? graphNodes : [task, ...graphNodes])
-    .map(node => node.teamId || !teamId ? node : { ...node, teamId });
+  const filesNodes = taskFileNodes(task, graphNodes, teamId);
   const selectedNode = filesNodes.find(node => node.runId === scope);
   const activeScope = selectedNode?.runId ?? null;
   const nodeDetails = useMemo(() => {

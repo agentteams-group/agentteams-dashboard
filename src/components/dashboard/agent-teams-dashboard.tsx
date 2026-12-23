@@ -167,7 +167,7 @@ export function AgentTeamsDashboard() {
   const matrixUserId = useMatrixStore((s) => s.userId);
   const notifications = useNotificationStore((s) => s.notifications);
   const { searchQuery, setSearchQuery } = useSearch();
-  usePhaseWatcher();
+  usePhaseWatcher(matrixUserId);
   useAgentTeamsStatus();
   // Single global Matrix sync loop: keeps the task panel populated, the chat
   // sidebar meta fresh (lastMessageTs + unread counts) and typing/receipt

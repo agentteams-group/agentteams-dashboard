@@ -61,10 +61,12 @@ export function FileThumbnail({
       if (local) URL.revokeObjectURL(local);
     };
   }, [src, visible, eligible, media]);
-  if (eligible && (isSlideDocument(name) || html)) {
+  if (src && (isSlideDocument(name) || (eligible && html))) {
     return (
-      <DocumentCover key={src} url={src} name={name} size={size} html={html}>
-        {children}
+      <DocumentCover key={src + ':' + size} url={src} name={name} size={size} html={html} grid={grid && !html}>
+        {html ? children : <span className="rounded-md bg-orange-500/10 px-1 py-1.5 text-xs font-semibold text-orange-700 dark:text-orange-300">
+          {name.split('.').pop()?.toUpperCase()}
+        </span>}
       </DocumentCover>
     );
   }

@@ -251,7 +251,8 @@ describe('live process preview', () => {
   it('bounds live content and collapses when the turn finishes despite a stale tool status', () => {
     const blocks: ParsedA2uiBlock[] = [{ type: 'tool_call', payload: { tool_name: 'execute_shell_command', status: 'running' } }];
     const { rerender } = render(<RunProcessDisclosure blocks={blocks} active />);
-    const header = screen.getByRole('button', { name: '处理中' });
+    const header = screen.getByRole('button', { name: /^处理中/ });
+    expect(header).toHaveTextContent('1 步 · 1 次工具');
     expect(header.querySelectorAll('svg')).toHaveLength(1);
     expect(header.querySelector('svg')).toHaveClass('motion-safe:animate-spin');
     expect(screen.getByTestId('run-process-preview')).toHaveClass('max-h-[135px]', 'sm:max-h-[150px]', 'overflow-y-auto');

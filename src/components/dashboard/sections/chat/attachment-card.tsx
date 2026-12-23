@@ -5,6 +5,7 @@ import { useContext, useState, type ReactNode } from 'react';
 import { AlertTriangle, Download, Ellipsis, FileText } from 'lucide-react';
 import { apiUrl } from '@/lib/api-base';
 import type { AttachmentPayload } from '@/lib/a2ui/parser';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { mxcToDownloadUrl } from '@/lib/matrix-media';
 import { useMatrixStore } from '@/lib/matrix-store';
@@ -26,18 +27,23 @@ export function ChatAttachmentActions({ children, overlay = false, onClose, pane
   children: ReactNode; overlay?: boolean; onClose?: () => void; panelClassName?: string;
 }) {
   return (
-    <details className={cn('z-10', overlay ? 'absolute right-1 top-1' : 'relative')}
-      onToggle={event => { if (!event.currentTarget.open) onClose?.(); }}>
-      <summary aria-label="文件操作"
-        className="grid size-10 cursor-pointer list-none place-items-center rounded-full marker:hidden focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-        <span className={cn('grid size-7 place-items-center rounded-full', overlay ? 'bg-black/65 text-white' : 'text-muted-foreground')}>
-          <Ellipsis className="size-4" aria-hidden="true" />
-        </span>
-      </summary>
-      <div className={cn('absolute right-1 top-full grid min-w-36 max-w-64 gap-1 rounded-lg border bg-background p-2 text-xs shadow-md', panelClassName)}>
+    <Popover onOpenChange={open => { if (!open) onClose?.(); }}>
+      <PopoverTrigger asChild>
+        <button type="button" aria-label="文件操作"
+          className={cn('grid size-10 shrink-0 place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-ring',
+            overlay ? 'absolute right-1 top-1 z-10' : 'text-muted-foreground hover:bg-muted data-[state=open]:bg-muted')}>
+          <span className={cn('grid size-7 place-items-center rounded-full', overlay && 'bg-black/65 text-white')}>
+            <Ellipsis className="size-4" aria-hidden="true" />
+          </span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" collisionPadding={10} sideOffset={6} aria-label="附件操作"
+        className={cn('grid w-52 max-w-[calc(100vw-20px)] gap-1 rounded-xl p-1.5 text-sm shadow-lg',
+          !panelClassName && '[&_button]:min-h-9 [&_button]:w-full [&_button]:rounded-lg [&_button]:px-2.5 [&_button]:text-left [&_button:hover]:bg-muted [&_button:hover]:no-underline [&>a]:flex [&>a]:min-h-9 [&>a]:items-center [&>a]:gap-1.5 [&>a]:rounded-lg [&>a]:px-2.5 [&>a:hover]:bg-muted [&>a>svg]:size-4',
+          panelClassName)}>
         {children}
-      </div>
-    </details>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -117,8 +123,9 @@ export function AttachmentCard({ payload, homeserver, compact, chat, outgoing }:
         ) : <div className="flex min-w-0 flex-1 items-center gap-2">{title}</div>}
         {download && <ChatAttachmentActions>
           <SaveToHumanFiles filename={file.filename} mediaUrl={file.url} homeserver={file.homeserver} />
-          <a className="px-2 py-1 text-primary" href={download} onClick={event => downloadOriginal(event, file.filename)} download target="_blank" rel="noopener noreferrer"
-            aria-label={`下载 ${file.filename}`}>下载文件</a>
+          <div className="mx-1 h-px bg-border" />
+          <a className="text-foreground" href={download} onClick={event => downloadOriginal(event, file.filename)} download target="_blank" rel="noopener noreferrer"
+            aria-label={`下载 ${file.filename}`}><Download aria-hidden="true" />下载文件</a>
         </ChatAttachmentActions>}
         {standalonePreview && <AttachmentPreviewDrawer file={file} onClose={() => setStandalonePreview(false)} />}
       </div>

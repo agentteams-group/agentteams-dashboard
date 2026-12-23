@@ -103,3 +103,29 @@ it.each(['slides.pptx', 'report.pdf'])('uses the shared paginated preview for %s
   expect(preview.getByText('第 2 页')).toBeVisible();
   expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+it('shows outputs from all nodes in the room and opens only the chosen version on demand', async () => {
+  const read = vi.fn(async (input: string) => {
+    const url = new URL(input, 'http://dashboard.test');
+    expect(url.searchParams.get('team')).toBe('demo');
+    return Response.json({ files: url.pathname.includes('/node-2/')
+      ? [{ name: 'input.jpg', kind: 'input' }, { name: 'deliverable.mp4', version: 'v2', artifactId: 'delivery' }]
+      : [{ name: 'result.md', version: 'v1' }] });
+  });
+  vi.stubGlobal('fetch', read);
+  render(<QueryClientProvider client={new QueryClient()}>
+    <TaskNodeArtifacts compact task={task} nodes={[task, { ...task, runId: 'node-2', title: '制作' }]} scope={null} onScope={vi.fn()} />
+  </QueryClientProvider>);
+  expect(await screen.findByText('2 个文件')).toBeVisible();
+  expect(screen.getByText('result.md')).toBeVisible();
+  expect(screen.queryByText('input.jpg')).toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(read).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByText('deliverable.mp4'));
+  const dialog = await screen.findByRole('dialog');
+  const url = '/api/agentteams/tasks/node-2/files/?team=demo&artifactId=delivery&version=v2';
+  expect(within(dialog).getByRole('link', { name: '下载' })).toHaveAttribute('href', url);
+  expect(dialog.querySelector('video')).toHaveAttribute('src', url);
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
