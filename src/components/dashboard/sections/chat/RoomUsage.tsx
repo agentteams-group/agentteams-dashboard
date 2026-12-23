@@ -6,7 +6,41 @@ import { useMatrixStore } from '@/lib/matrix-store';
 import { apiUrl } from '@/lib/api-base';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
-interface Usage { input: number; output: number; cached: number; turns: number; updated: number }
+interface Usage { input: number; output: number; cached: number; turns: number; updated: number; workers?: Record<string, number> }
+
+function WorkerPie({ workers, total }: { workers?: Usage['workers']; total: number }) {
+  const entries = Object.entries(workers ?? {}).sort(([a], [b]) => a.localeCompare(b));
+  if (!total || !entries.length) return null;
+  const colors = ['#6366f1', '#0d9488', '#f59e0b', '#e45278', '#469be1', '#a855f7'];
+  const used = entries.reduce((sum, [,tokens]) => sum + tokens, 0);
+  const slices = entries.map(([name, tokens], i) => {
+    return { name, tokens, color: colors[i] ?? `hsl(${i * 137.5} 65% 48%)` };
+  });
+  if (used > total || slices.some(s => !Number.isSafeInteger(s.tokens) || s.tokens <= 0)) return null;
+  if (used < total) slices.push({ name: '未归属', tokens: total - used, color: '#94a3b8' });
+  let end = 0;
+  const gradient: string[] = [];
+  for (const s of slices.sort((a,b) => b.tokens - a.tokens)) {
+    const start = end;
+    end += 100 * s.tokens / total;
+    gradient.push(`${s.color} ${start}% ${end}%`);
+  }
+  return (
+    <section className="space-y-2 border-t pt-3" aria-label="Worker Token 占比">
+      <div className="flex items-center gap-3">
+        <div aria-hidden className="size-24 shrink-0 rounded-full" style={{ background: `conic-gradient(${gradient.join(',')})` }} />
+        <ul className="min-w-0 flex-1 space-y-2 text-xs">
+          {slices.map(s => <li key={s.name} className="grid grid-cols-[auto_1fr_auto] items-center gap-x-1.5">
+            <span aria-hidden className="size-2 rounded-full" style={{ background: s.color }} />
+            <span className="break-all">{s.name}</span>
+            <strong>{(100 * s.tokens / total).toFixed(1)}%</strong>
+            <span className="col-span-2 col-start-2 text-muted-foreground">{number.format(s.tokens)}</span>
+          </li>)}
+        </ul>
+      </div>
+    </section>
+  );
+}
 
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const number = new Intl.NumberFormat('zh-CN');
@@ -57,7 +91,7 @@ export function RoomUsage({ room }: { room?: string }) {
         {compact.format(total)}
       </PopoverTrigger>
       <PopoverContent aria-label="Token 用量" collisionPadding={12} sideOffset={8}
-        className="w-72 max-w-[calc(100vw-24px)] space-y-3 rounded-xl text-sm tabular-nums shadow-lg">
+        className="max-h-[80vh] w-96 max-w-[calc(100vw-24px)] space-y-3 overflow-auto rounded-xl text-sm tabular-nums shadow-lg">
         <div className="flex items-center justify-between">
           <span className="font-medium">会话 Token 用量</span>
           <span className="text-xs text-muted-foreground">{number.format(data.turns)} 轮</span>
@@ -65,16 +99,15 @@ export function RoomUsage({ room }: { room?: string }) {
         <div className="text-2xl font-semibold leading-none">{number.format(total)}</div>
         <dl className="grid grid-cols-[1fr_auto] items-center gap-y-1.5 [&_dd]:text-right">
           <dt>输入</dt><dd>{number.format(data.input)}</dd>
-          <dt className="pl-3 text-xs text-muted-foreground">其中缓存命中</dt>
-          <dd className="text-xs text-muted-foreground">{number.format(data.cached)}</dd>
           <dt>输出</dt><dd>{number.format(data.output)}</dd>
+          <dt>缓存命中率</dt><dd>{data.input ? (100 * data.cached / data.input).toFixed(1) + '%' : '—'}</dd>
         </dl>
+        <WorkerPie workers={data.workers} total={total} />
         <div className="space-y-1 border-t pt-3 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
             <Clock3 className="size-3.5 text-muted-foreground" aria-hidden />
             统计截至 <time dateTime={reported.toISOString()}>{cutoff.format(reported)}</time>
           </div>
-          <p className="text-muted-foreground">仅统计已上报的用量，数据可能有延迟。</p>
           {isError && !isFetching ? (
             <div role="status" className="flex items-center justify-between gap-2 pt-1">
               <span>连续刷新失败，已暂停更新。</span>

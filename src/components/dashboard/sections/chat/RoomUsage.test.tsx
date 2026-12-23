@@ -8,7 +8,7 @@ vi.mock('@/lib/matrix-store', () => ({
   useMatrixStore: () => ({ accessToken: 'token', userId: '@me:s', homeserver: 's', syncGeneration: 1 }),
 }));
 
-const record = { input: 4200000, output: 100000, cached: 3100000, turns: 11, updated: 1798028006 };
+const record = { input: 4200000, output: 100000, cached: 3100000, turns: 11, updated: 1798028006, workers: { leader: 2150000, writer: 1075000 } };
 function mount() {
   const client = new QueryClient();
   return render(<QueryClientProvider client={client}><RoomUsage room="!room:s" /></QueryClientProvider>);
@@ -35,8 +35,12 @@ it('refreshes when opened and polls while visible, using the event timestamp eve
   fireEvent.click(trigger);
   await advance(10);
   expect(request).toHaveBeenCalledTimes(2);
-  expect(screen.getByText(/数据可能有延迟/)).toBeVisible();
-  expect(screen.getByText('3,100,000')).toBeVisible();
+  expect(screen.queryByText(/数据可能有延迟/)).toBeNull();
+  expect(screen.queryByText('3,100,000')).toBeNull();
+  expect(screen.getByText('73.8%')).toBeVisible();
+  expect(screen.getByText('leader')).toBeVisible();
+  expect(screen.getByText('50.0%')).toBeVisible();
+  expect(screen.getByText('未归属')).toBeVisible();
   const timestamp = () => screen.getByRole('dialog').querySelector('time')?.dateTime;
   expect(timestamp()).toBe(new Date(record.updated * 1000).toISOString());
   await advance(10010);
