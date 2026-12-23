@@ -15,6 +15,7 @@ import { READ_AUDIENCE_KEY, groupReadReceiptTarget } from '@/lib/message-read-st
 import { assistantControlRunIds, isAssistantControlEvent, isAssistantProgressEvent } from '@/lib/assistant-control';
 import { EXECUTION_KEY } from '@/lib/direct-execution';
 import { isGroupSteerEvent } from '@/lib/group-execution';
+import { historyPage } from './history-page';
 
 // Helper to get Matrix connection params
 function useMatrixParams() {
@@ -363,6 +364,7 @@ export function useMatrixMessageSearch(term: string, options: { enabled?: boolea
 
 export function useMatrixRoomMessages(roomId: string | null, historyLimit?: () => number) {
   const session = useMatrixStore();
+  const client = useQueryClient();
   const { homeserver, accessToken, isLoggedIn } = session;
 
   return useInfiniteQuery({
@@ -371,11 +373,9 @@ export function useMatrixRoomMessages(roomId: string | null, historyLimit?: () =
       if (!homeserver || !accessToken || !roomId) {
         return { chunk: [], start: '', end: '' };
       }
-      const data = await matrixApi.getRoomMessages(homeserver, accessToken, roomId, {
-        dir: 'b',
-        limit: pageParam ? (historyLimit?.() ?? 50) : 50,
-        from: pageParam as string | undefined,
-      });
+      const data = pageParam
+        ? await historyPage(client, session, roomId, String(pageParam), historyLimit?.() ?? 50)
+        : await matrixApi.getRoomMessages(homeserver, accessToken, roomId, { dir: 'b', limit: 50 });
       // Element-style realtime: replay the /sync events that arrived while
       // this room had no message cache (buffered by useGlobalMatrixSync).
       // Only the first page (latest events) participates — history pages
@@ -400,9 +400,11 @@ export function useMatrixRoomMessages(roomId: string | null, historyLimit?: () =
 // A long run can push its control notice off the loaded timeline. Look up
 // only the matching notices, without changing scroll position or read markers.
 export function useEarlierExecutionNotices(roomId: string, before: string | undefined, runs: [string, string][]) {
-  const { homeserver, accessToken, isLoggedIn, userId } = useMatrixParams();
+  const client = useQueryClient();
+  const session = useMatrixStore();
+  const { homeserver, accessToken, isLoggedIn } = session;
   return useQuery({
-    queryKey: ['matrix-execution-notices', homeserver, userId, roomId, before, runs],
+    queryKey: ['matrix-execution-notices', ...matrixMessageKey(roomId, session), before, runs],
     enabled: !!(before && runs.length && isLoggedIn && homeserver && accessToken),
     staleTime: Infinity,
     retry: false,
@@ -411,7 +413,7 @@ export function useEarlierExecutionNotices(roomId: string, before: string | unde
       const missing = new Map(runs);
       let from = before;
       while (from && missing.size && !signal.aborted) {
-        const page = await matrixApi.getRoomMessages(homeserver, accessToken, roomId, { dir: 'b', limit: 200, from });
+        const page = await historyPage(client, session, roomId, from, 200);
         for (const event of page.chunk) {
           const runId = missing.get(event.sender);
           if (!runId || event.type !== 'm.room.message') continue;
