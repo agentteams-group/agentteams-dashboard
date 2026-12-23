@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { AccountAvatar } from '@/components/dashboard/account-avatar';
+import { AvatarEditor } from '@/components/dashboard/avatar-editor';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -156,6 +157,7 @@ export function EntityInspector({
   const updateManager = useUpdateManager();
   const [restarting, setRestarting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ kind: 'worker' | 'team'; name: string } | null>(null);
+  const [teamAvatarOpen, setTeamAvatarOpen] = useState(false);
   const reduceMotion = useReducedMotion();
 
   if (!entity) {
@@ -217,13 +219,31 @@ export function EntityInspector({
       <div className="shrink-0 border-b px-3 py-3">
         <div className="flex min-w-0 items-center gap-2">
           {isTeam ? (
-            <AccountAvatar
-              kind="team"
-              name={entity.team.name}
-              label={entity.team.teamName || entity.team.name}
-              className="size-8 shrink-0"
-              fallbackClassName="text-xs"
-            />
+            userLevel >= 2 ? (
+              <button
+                type="button"
+                className="shrink-0 rounded-full hover:ring-2 hover:ring-ring focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label="更换团队头像"
+                title="更换头像"
+                onClick={() => setTeamAvatarOpen(true)}
+              >
+                <AccountAvatar
+                  kind="team"
+                  name={entity.team.name}
+                  label={entity.team.teamName || entity.team.name}
+                  className="size-8 shrink-0"
+                  fallbackClassName="text-xs"
+                />
+              </button>
+            ) : (
+              <AccountAvatar
+                kind="team"
+                name={entity.team.name}
+                label={entity.team.teamName || entity.team.name}
+                className="size-8 shrink-0"
+                fallbackClassName="text-xs"
+              />
+            )
           ) : (
           <Avatar className="size-8 shrink-0">
             <AvatarFallback
@@ -475,6 +495,13 @@ export function EntityInspector({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {teamAvatarOpen && isTeam && (
+        <AvatarEditor
+          kind="team"
+          name={entity.team.name}
+          onClose={() => setTeamAvatarOpen(false)}
+        />
+      )}
     </motion.div>
   );
 }
