@@ -199,6 +199,8 @@ export function TaskRoomActions({ task, tasks = [], compact = false, onArchived 
 }
 
 export interface TaskMetaDetail {
+  persist?: { mode: string; state: string; goal?: string; checkedAt?: string; generation: string;
+    details?: { done?: number; total?: number } };
   task_id?: string;
   task_kind?: string;
   main_task_id?: string;
