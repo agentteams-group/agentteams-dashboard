@@ -302,7 +302,8 @@ export function ChatRoom({
   const atBottomRef = useRef(true);
   const didInitialScrollRef = useRef(false);
 
-  const messagesQuery = useMatrixRoomMessages(roomId);
+  const historyLimit = useRef(50);
+  const messagesQuery = useMatrixRoomMessages(roomId, () => historyLimit.current);
   const membersQuery = useMatrixRoomMembers(roomId);
   const stateQuery = useMatrixRoomState(roomId);
   const ownMembership = stateQuery.data?.find((event) => event.type === 'm.room.member' && event.state_key === userId)?.content?.membership;
@@ -469,7 +470,7 @@ export function ChatRoom({
 
   const pull = useRef<ReturnType<typeof historyPull> | null>(null);
   const cursor = messagesQuery.data?.pages.at(-1)?.end;
-  useEffect(() => () => { pull.current = null; }, [roomId, accessToken, homeserver]);
+  useEffect(() => () => { pull.current = null; historyLimit.current = 50; }, [roomId, accessToken, homeserver]);
   const pullEarlier = useCallback(() => {
     if (pull.current || !hasNextPage || isFetching || encrypted || membershipDenied) return;
     const more = historyPull(messagesWithReplyCounts);
@@ -480,8 +481,10 @@ export function ChatRoom({
     if (!pull.current || isFetching) return;
     if (isError || encrypted || membershipDenied || !hasNextPage || !pull.current(messagesWithReplyCounts, cursor)) {
       pull.current = null;
+      historyLimit.current = 50;
       return;
     }
+    historyLimit.current = 200;
     void loadMore();
   }, [isFetching, isError, encrypted, membershipDenied, hasNextPage, cursor, messagesWithReplyCounts, loadMore]);
 

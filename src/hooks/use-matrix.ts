@@ -361,7 +361,7 @@ export function useMatrixMessageSearch(term: string, options: { enabled?: boolea
   });
 }
 
-export function useMatrixRoomMessages(roomId: string | null) {
+export function useMatrixRoomMessages(roomId: string | null, historyLimit?: () => number) {
   const session = useMatrixStore();
   const { homeserver, accessToken, isLoggedIn } = session;
 
@@ -373,7 +373,7 @@ export function useMatrixRoomMessages(roomId: string | null) {
       }
       const data = await matrixApi.getRoomMessages(homeserver, accessToken, roomId, {
         dir: 'b',
-        limit: 50,
+        limit: pageParam ? (historyLimit?.() ?? 50) : 50,
         from: pageParam as string | undefined,
       });
       // Element-style realtime: replay the /sync events that arrived while
