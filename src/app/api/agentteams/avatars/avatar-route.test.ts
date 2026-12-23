@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import sharp from 'sharp';
-import { GET, PUT } from './[kind]/[name]/route';
+import { DELETE, GET, PUT } from './[kind]/[name]/route';
 import { proxyToAgentTeams } from '../proxy-helper';
 import { GET as getPresets } from './presets/route';
 import { defaultAvatarPreset, type AvatarCatalog, type AvatarKind } from '@/lib/avatars';
@@ -17,7 +17,7 @@ vi.mock('../proxy-helper', () => ({
   // (e.g. the Worker existence check) succeed.
   proxyToAgentTeams: vi.fn(async (_request: NextRequest, _base: string, path: string, options?: { method?: string }) => {
     if (path.endsWith('/avatar')) {
-      return new Response(null, { status: (options?.method ?? 'GET') === 'PUT' ? 204 : 404 });
+      return new Response(null, { status: (options?.method ?? 'GET') === 'PUT' || (options?.method ?? 'GET') === 'DELETE' ? 204 : 404 });
     }
     return new Response('{}');
   }),
@@ -38,6 +38,12 @@ function request(user: string, level: number, body?: string | Uint8Array<ArrayBu
   return new NextRequest('http://dashboard.test/api/agentteams/avatars/human/alice/', {
     method: body ? 'PUT' : 'GET', body,
     headers: { 'Content-Type': contentType, 'x-agentteams-user': user, 'x-agentteams-user-level': String(level) },
+  });
+}
+
+function deleteRequest(user: string, level: number) {
+  return new NextRequest('http://dashboard.test/api/agentteams/avatars/', {
+    method: 'DELETE', headers: { 'x-agentteams-user': user, 'x-agentteams-user-level': String(level) },
   });
 }
 
@@ -257,4 +263,31 @@ it('writes Team avatars through the Controller without keeping a local file', as
   const options = mirrored![3] as { contentType?: string; bodyBytes?: Uint8Array };
   expect(options.contentType).toBe('image/png');
   expect(options.bodyBytes && options.bodyBytes.length).toBeGreaterThan(0);
+});
+
+it('deletes a Team avatar through the Controller for an L2 owner', async () => {
+  vi.mocked(proxyToAgentTeams).mockClear();
+  const removed = await DELETE(deleteRequest('alice', 2), team);
+  expect(removed.status).toBe(204);
+  expect(proxyToAgentTeams).toHaveBeenCalledWith(
+    expect.anything(), 'http://controller', '/api/v1/teams/deepteam/avatar',
+    { method: 'DELETE', forwardBody: false },
+  );
+});
+
+it('deletes a Worker avatar through the Controller and clears the local fallback', async () => {
+  vi.mocked(proxyToAgentTeams).mockClear();
+  const removed = await DELETE(deleteRequest('alice', 2), agent);
+  expect(removed.status).toBe(204);
+  expect(proxyToAgentTeams).toHaveBeenCalledWith(
+    expect.anything(), 'http://controller', '/api/v1/workers/worker/avatar',
+    { method: 'DELETE', forwardBody: false },
+  );
+});
+
+it('rejects avatar deletion below level 2 and for human accounts', async () => {
+  vi.mocked(proxyToAgentTeams).mockClear();
+  expect((await DELETE(deleteRequest('bob', 1), team)).status).toBe(403);
+  expect((await DELETE(deleteRequest('alice', 1), human)).status).toBe(405);
+  expect(proxyToAgentTeams).not.toHaveBeenCalled();
 });

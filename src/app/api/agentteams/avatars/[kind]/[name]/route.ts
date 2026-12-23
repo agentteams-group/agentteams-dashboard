@@ -5,7 +5,7 @@ import { getSessionFromRequest } from '@/lib/dashboard-session';
 import { serverHomeserverCandidates } from '@/lib/static-identity';
 import { readServerIdentity } from '@/lib/server-auth';
 import { AVATAR_IMAGE_TYPES, AVATAR_MOTION_HEADER, MAX_AVATAR_BYTES, type AvatarKind } from '@/lib/avatars';
-import { readAvatar, readAvatarCatalog, readAvatarPreset, writeAvatar } from '@/lib/avatar-storage';
+import { deleteAvatar, readAvatar, readAvatarCatalog, readAvatarPreset, writeAvatar } from '@/lib/avatar-storage';
 import { getControllerUrl, proxyToAgentTeams } from '../../../proxy-helper';
 
 type Params = { params: Promise<{ kind: string; name: string }> };
@@ -94,6 +94,28 @@ async function syncProfile(name: string, token: string, image: Buffer): Promise<
   } catch {
     return false;
   }
+}
+
+export async function DELETE(request: NextRequest, { params }: Params) {
+  const identity = readServerIdentity(request);
+  if (!identity) return NextResponse.json({ error: '请先登录' }, { status: 401 });
+  const { kind, name } = await params;
+  if (!validTarget(kind, name)) return new NextResponse(null, { status: 404 });
+  // Human avatars live in the local file store (and the Matrix profile);
+  // resetting them is a different operation than removing a shared
+  // Worker/Team avatar, so this endpoint only handles the shared kinds.
+  if (kind === 'human') return NextResponse.json({ error: '人类账号头像不支持删除' }, { status: 405 });
+  if (identity.level < 2) {
+    return NextResponse.json({ error: '没有权限修改此头像' }, { status: 403 });
+  }
+  // The Controller owns the shared image; its write policy (L1 admin or
+  // the Team's L2 owner) is enforced upstream. Deleting is idempotent.
+  const path = kind === 'team' ? `/api/v1/teams/${encodeURIComponent(name)}/avatar` : `/api/v1/workers/${encodeURIComponent(name)}/avatar`;
+  const shared = await proxyToAgentTeams(request, getControllerUrl(request), path, { method: 'DELETE', forwardBody: false });
+  if (!shared.ok) return shared;
+  // Drop the local fallback cache too, or a later read would resurrect it.
+  if (kind === 'agent') await deleteAvatar(kind, name);
+  return new NextResponse(null, { status: 204 });
 }
 
 export async function PUT(request: NextRequest, { params }: Params) {

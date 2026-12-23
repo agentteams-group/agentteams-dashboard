@@ -56,6 +56,11 @@ export function writeAvatar(kind: AvatarKind, name: string, image: Buffer) {
   return writeAvatarFile(avatarPath(kind, name), image);
 }
 
+/** Remove the local avatar file (fallback cache). Missing files are a no-op. */
+export async function deleteAvatar(kind: AvatarKind, name: string) {
+  await rm(avatarPath(kind, name), { force: true });
+}
+
 export async function assignRandomAvatar(kind: AvatarKind, name: string) {
   const series = defaultAvatarSeries(kind);
   const choices = builtInAvatarCatalog(kind).presets.filter(preset => preset.series === series);

@@ -29,6 +29,7 @@ export function AvatarEditor({ kind, name, onClose }: {
   const [preset, setPreset] = useState<string | null>(null);
   const [upload, setUpload] = useState<{ file: File; preview: string } | null>(null);
   const [pending, setPending] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [error, setError] = useState('');
   const catalogQuery = useQuery<AvatarCatalog>({
     queryKey: ['avatar-presets', kind],
@@ -60,6 +61,27 @@ export function AvatarEditor({ kind, name, onClose }: {
         <Avatar className="aspect-square h-auto w-full rounded-md"><AvatarImage src={avatarAssetUrl(item.id)} alt="" /></Avatar>
       </button>
     ));
+  }
+
+  async function reset() {
+    if (pending || resetting) return;
+    setResetting(true);
+    setError('');
+    try {
+      const token = kind === 'human' ? useMatrixStore.getState().accessToken : undefined;
+      const response = await fetch(avatarEndpoint(kind, name), {
+        method: 'DELETE',
+        headers: token ? { Authorization: 'Bearer ' + token } : {},
+      });
+      if (!response.ok) throw new Error(await extractErrorDetail(response, '头像删除失败'));
+      refreshAccountAvatar(kind, name);
+      toast.success('已恢复默认头像');
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '头像删除失败');
+    } finally {
+      setResetting(false);
+    }
   }
 
   async function save() {
@@ -138,6 +160,7 @@ export function AvatarEditor({ kind, name, onClose }: {
         </div>
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         <DialogFooter>
+          {kind !== 'human' && <Button type="button" variant="destructive" disabled={pending || resetting} onClick={() => void reset()}>{resetting ? '删除中…' : '恢复默认'}</Button>}
           <Button type="button" variant="outline" disabled={pending} onClick={onClose}>取消</Button>
           <Button type="button" disabled={pending || (!upload && !preset)} onClick={() => void save()}>{pending ? '保存中…' : '保存头像'}</Button>
         </DialogFooter>
