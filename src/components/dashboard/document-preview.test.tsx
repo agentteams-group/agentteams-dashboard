@@ -54,8 +54,8 @@ describe('DocumentPreview', () => {
   it('keeps keyboard navigation scoped to the dialog and synchronizes thumbnail selection', async () => {
     const download = mockDownload();
     vi.stubGlobal('IntersectionObserver', class {
-      constructor(private callback: (_entries: { isIntersecting: boolean }[]) => void) {}
-      observe() { this.callback([{ isIntersecting: true }]); }
+      constructor(private _callback: (_entries: { isIntersecting: boolean }[]) => void) {}
+      observe() { this._callback([{ isIntersecting: true }]); }
       disconnect() {}
     });
     const host = document.createElement('aside');
