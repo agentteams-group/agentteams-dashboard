@@ -1,17 +1,26 @@
 import { createSession, SESSION_COOKIE_NAME } from '@/lib/dashboard-session';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import sharp from 'sharp';
 import { GET, PUT } from './[kind]/[name]/route';
+import { proxyToAgentTeams } from '../proxy-helper';
 import { GET as getPresets } from './presets/route';
 import { defaultAvatarPreset, type AvatarCatalog, type AvatarKind } from '@/lib/avatars';
 
 vi.mock('../proxy-helper', () => ({
   getControllerUrl: () => 'http://controller',
-  proxyToAgentTeams: vi.fn(async () => new Response('{}')),
+  // Worker avatar reads fall back to the local file while the Controller reports
+  // "not set" (404); writes mirror to the Controller (204). Other proxied calls
+  // (e.g. the Worker existence check) succeed.
+  proxyToAgentTeams: vi.fn(async (_request: NextRequest, _base: string, path: string, options?: { method?: string }) => {
+    if (path.endsWith('/avatar')) {
+      return new Response(null, { status: (options?.method ?? 'GET') === 'PUT' ? 204 : 404 });
+    }
+    return new Response('{}');
+  }),
 }));
 
 let directory: string;
@@ -175,4 +184,45 @@ it('reports a partial save and never uploads to a mismatched Matrix account', as
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({ matrixSynced: false });
   expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it('serves the shared Controller Worker avatar when set, before the local file', async () => {
+  const sharedImage = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#36c' } }).png().toBuffer();
+  vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => new NextResponse(new Uint8Array(sharedImage), {
+    status: 200, headers: { 'content-type': 'image/png' },
+  }));
+  const avatar = await GET(request('alice', 2), agent);
+  expect(avatar.headers.get('content-type')).toBe('image/png');
+  expect(Buffer.from(await avatar.arrayBuffer()).equals(sharedImage)).toBe(true);
+  expect(proxyToAgentTeams).toHaveBeenCalledWith(
+    expect.anything(), 'http://controller', '/api/v1/workers/worker/avatar',
+    { method: 'GET', forwardBody: false },
+  );
+});
+
+it('falls back to the local file when the shared Worker avatar is not set', async () => {
+  vi.mocked(proxyToAgentTeams).mockClear();
+  const initial = await GET(request('admin', 3), agent);
+  expect(initial.headers.get('content-type')).toBe('image/png');
+  const preset = defaultAvatarPreset('agent', 'worker');
+  expect(Buffer.from(await initial.arrayBuffer())).toEqual(await readFile(join(process.cwd(), 'public/avatars', `${preset}.png`)));
+  expect(vi.mocked(proxyToAgentTeams).mock.calls.some(([, , path]) => path === '/api/v1/workers/worker/avatar')).toBe(true);
+});
+
+it('mirrors Worker avatar saves to the Controller as image bytes', async () => {
+  vi.mocked(proxyToAgentTeams).mockClear();
+  const saved = await PUT(request('admin', 3, JSON.stringify({ preset: 'animal-1' })), agent);
+  expect(saved.status).toBe(204);
+  const mirrored = vi.mocked(proxyToAgentTeams).mock.calls.find(([, , path, options]) => path === '/api/v1/workers/worker/avatar' && options?.method === 'PUT');
+  expect(mirrored).toBeTruthy();
+  const options = mirrored![3] as { contentType?: string; bodyBytes?: Uint8Array };
+  expect(options.contentType).toBe('image/png');
+  expect(options.bodyBytes && options.bodyBytes.length).toBeGreaterThan(0);
+  expect(Buffer.from(options.bodyBytes!).equals(await readFile(join(process.cwd(), 'public/avatars', 'animal-1.png')))).toBe(true);
+});
+
+it('surfaces Controller write errors instead of saving locally', async () => {
+  vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => new NextResponse(JSON.stringify({ error: 'forbidden' }), { status: 403 }));
+  const result = await PUT(request('admin', 3, JSON.stringify({ preset: 'animal-2' })), agent);
+  expect(result.status).toBe(403);
 });

@@ -198,6 +198,9 @@ export async function proxyToAgentTeams(
     /** Forward the request body as raw bytes (file uploads) instead of
      * decoding it as JSON text. */
     rawBody?: boolean;
+    /** Send these bytes instead of the request body (e.g. a normalized avatar
+     * image produced by the caller). */
+    bodyBytes?: Uint8Array;
     /** Per-request upstream timeout (ms). Defaults to TIMEOUT_MS; long-running
      * compile/inject/import endpoints pass a wider bound. */
     timeoutMs?: number;
@@ -273,7 +276,11 @@ export async function proxyToAgentTeams(
 
   try {
     if (forwardBody && ['POST', 'PUT', 'PATCH'].includes(method)) {
-      if (options.rawBody) {
+      if (options.bodyBytes) {
+        fetchOptions.body = options.bodyBytes as BodyInit;
+        (fetchOptions.headers as Record<string, string>)['content-type'] =
+          contentType || 'application/octet-stream';
+      } else if (options.rawBody) {
         const bytes = await request.arrayBuffer();
         const limit = 100 * 1024 * 1024;
         const sizes = ['content-length', 'x-file-size'].map(key => request.headers.get(key));

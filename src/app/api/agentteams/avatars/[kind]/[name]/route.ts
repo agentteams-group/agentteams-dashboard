@@ -25,6 +25,21 @@ export async function GET(request: NextRequest, { params }: Params) {
         passthroughHeaders: [AVATAR_MOTION_HEADER,'x-content-type-options'],
       });
   }
+  // Worker avatars: the Controller owns the shared image (shared OSS + Matrix
+  // profile mirror). Fall back to the local file when it is unset / out of scope.
+  if (kind === 'agent') {
+    const shared = await proxyToAgentTeams(request, getControllerUrl(request), `/api/v1/workers/${encodeURIComponent(name)}/avatar`, { method: 'GET', forwardBody: false });
+    if (shared.ok) {
+      return new NextResponse(await shared.arrayBuffer(), {
+        headers: {
+          'Content-Type': shared.headers.get('content-type') || 'image/png',
+          'Cache-Control': 'private, max-age=60',
+          'Vary': 'Cookie, Authorization',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    }
+  }
   const image = await readAvatar(kind, name);
   const contentType = image.toString('ascii', 0, 4) === 'RIFF' && image.toString('ascii', 8, 12) === 'WEBP'
     ? 'image/webp' : 'image/png';
@@ -123,6 +138,13 @@ export async function PUT(request: NextRequest, { params }: Params) {
     }
   } catch {
     return NextResponse.json({ error: '无法读取所选头像，请换一张图片' }, { status: 400 });
+  }
+  if (kind === 'agent') {
+    // Shared source of truth: store via the Controller (shared OSS + Matrix
+    // profile mirror). The local file is kept as a fallback cache.
+    const avatarType = image.toString('ascii', 0, 4) === 'RIFF' && image.toString('ascii', 8, 12) === 'WEBP' ? 'image/webp' : 'image/png';
+    const shared = await proxyToAgentTeams(request, getControllerUrl(request), `/api/v1/workers/${encodeURIComponent(name)}/avatar`, { method: 'PUT', bodyBytes: image, contentType: avatarType });
+    if (!shared.ok) return shared;
   }
   await writeAvatar(kind, name, image);
   if (kind === 'human') {
