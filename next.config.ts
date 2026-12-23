@@ -101,6 +101,9 @@ try {
 }
 
 const nextConfig: NextConfig = {
+  // Keep one extra MiB so an oversized upload reaches validation instead of
+  // looking like a valid file exactly at the 100 MiB limit.
+  experimental: { proxyClientMaxBodySize: 101 * 1024 * 1024 },
   output: "standalone",
   reactStrictMode: true,
   basePath,

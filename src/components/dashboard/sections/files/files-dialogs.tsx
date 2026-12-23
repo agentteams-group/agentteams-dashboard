@@ -372,7 +372,7 @@ export function DeleteConfirmDialog({
   const submit = async () => {
     setBusy(true);
     try {
-      await onConfirm(count > 1 ? true : soft);
+      await onConfirm(Boolean(target && !soft));
       onOpenChange(false);
     } catch (err) {
       setError(filesErrorText(err));
@@ -385,7 +385,7 @@ export function DeleteConfirmDialog({
     <DialogShell
       open={open}
       onOpenChange={onOpenChange}
-      title={count > 1 ? `删除 ${count} 项` : '删除文件'}
+      title={count > 1 ? `删除 ${count} 项` : target?.isDir ? '删除空文件夹' : target ? '删除文件' : '删除所选项'}
       description={target ? target.path : undefined}
       footer={
         <>
@@ -405,20 +405,21 @@ export function DeleteConfirmDialog({
             type="checkbox"
             className="size-4 accent-primary"
             checked={soft}
-            disabled={count > 1}
+            disabled={!target || busy}
             onChange={(e) => setSoft(e.target.checked)}
           />
           移入回收站（可恢复）
         </label>
-        {!soft && count === 1 && (
+        {target?.isDir && <p className="text-sm text-muted-foreground">仅可删除空文件夹。文件夹内有文件或子文件夹时，将保留全部内容。</p>}
+        {!soft && target && (
           <p className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             将立即彻底删除，不可恢复。
           </p>
         )}
-        {count > 1 && (
+        {!target && (
           <p className="text-xs text-muted-foreground">
-            批量删除统一移入回收站；目录会被跳过并提示。
+            所选文件和空文件夹将移入回收站。非空文件夹会保留。
           </p>
         )}
         <ErrorLine text={error} />

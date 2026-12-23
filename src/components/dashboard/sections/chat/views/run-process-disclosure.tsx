@@ -221,7 +221,7 @@ export function RunProcessDisclosure({
         {live ? (
           <>
             {directAssistant && open && running ? <span>处理中</span> : <ProcessingLabel />}
-            {(directAssistant || children.length > 0) && <span className="min-w-0 truncate">{detail}</span>}
+            <span className="min-w-0 truncate">{detail}</span>
           </>
         ) : (
           <>

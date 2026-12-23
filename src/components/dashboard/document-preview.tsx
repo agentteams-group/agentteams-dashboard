@@ -2,37 +2,72 @@
 
 import { downloadOriginal, fetchOriginal } from '@/lib/chat-media-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import { ChevronUp, ChevronDown, Download, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DOCUMENT_PREVIEW_MAX_BYTES } from '@/lib/document-preview';
 
+export type RenderPageThumbnail = (_index: number, _target: HTMLElement) => Promise<() => void>;
+
 export interface DocumentSlidesProps {
   data: ArrayBuffer;
   page: number;
   thumbnail?: boolean;
-  onLoad: (_count: number) => void;
+  onLoad: (_count: number, _render?: RenderPageThumbnail) => void;
   onError: (_message: string) => void;
 }
 
 const PdfSlides = dynamic(() => import('./pdf-slides'), { ssr: false });
 const PowerPointSlides = dynamic(() => import('./powerpoint-slides'), { ssr: false });
 
-interface DocumentPreviewProps { url: string; filename: string; accessToken?: string; mimetype?: string }
+interface DocumentPreviewProps { url: string; filename: string; accessToken?: string; mimetype?: string; navigationHost?: HTMLElement | null }
 
-export function DocumentPreview({ url, filename, accessToken, mimetype }: DocumentPreviewProps) {
+export function DocumentPreview(props: DocumentPreviewProps) {
   // A new source gets its own request, page index and parser lifetime.
-  return <DocumentPreviewContent key={`${url}:${filename}:${accessToken || ''}`} url={url} filename={filename} accessToken={accessToken} mimetype={mimetype} />;
+  return <DocumentPreviewContent key={`${props.url}:${props.filename}:${props.accessToken || ''}`} {...props} />;
 }
 
-function DocumentPreviewContent({ url, filename, accessToken, mimetype }: DocumentPreviewProps) {
+// The dialog borrows the open document's renderer. Never parse or fetch one copy per page.
+function PageThumbnail({ index, render }: { index: number; render: RenderPageThumbnail }) {
+  const host = useRef<HTMLSpanElement>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const element = host.current;
+    if (!element || !window.IntersectionObserver) return;
+    let cleanup: (() => void) | undefined;
+    const observer = new IntersectionObserver(([entry]) => {
+      cleanup?.();
+      cleanup = undefined;
+      if (!entry.isIntersecting) return;
+      const target = document.createElement('span');
+      element.replaceChildren(target);
+      let dispose: (() => void) | undefined;
+      cleanup = () => { target.remove(); dispose?.(); };
+      void render(index, target).then(release => {
+        if (!element.contains(target)) release();
+        else dispose = release;
+      }).catch(() => { if (element.contains(target)) setFailed(true); });
+    }, { rootMargin: '160px 0px' });
+    observer.observe(element);
+    return () => { observer.disconnect(); cleanup?.(); };
+  }, [index, render]);
+  return <span aria-hidden className="relative flex min-h-12 w-[176px] max-w-full items-center justify-center overflow-hidden rounded bg-white shadow-sm ring-1 ring-black/10">
+    <span ref={host} className="block w-full empty:aspect-video [&>span]:block [&>span:empty]:aspect-video" />
+    {failed && <span className="absolute text-xs text-neutral-500">第 {index + 1} 页</span>}
+  </span>;
+}
+
+function DocumentPreviewContent({ url, filename, accessToken, mimetype, navigationHost }: DocumentPreviewProps) {
   const [data, setData] = useState<ArrayBuffer | null>(null);
   const [page, setPage] = useState(0);
   const [count, setCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const activeDotRef = useRef<HTMLButtonElement>(null);
-  const onLoad = useCallback((pages: number) => {
+  const [renderThumbnail, setRenderThumbnail] = useState<RenderPageThumbnail>();
+  const onLoad = useCallback((pages: number, render?: RenderPageThumbnail) => {
+    setRenderThumbnail(() => render);
     if (pages < 1) setError('文件中没有可预览的页面');
     else setCount(pages);
   }, []);
@@ -48,10 +83,10 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype }: Docume
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         if (Number(response.headers.get('content-length')) > DOCUMENT_PREVIEW_MAX_BYTES) {
-          throw new Error('文件超过 50 MB，请下载后查看');
+          throw new Error('文件超过 100 MB，请下载后查看');
         }
         const buffer = await response.arrayBuffer();
-        if (buffer.byteLength > DOCUMENT_PREVIEW_MAX_BYTES) throw new Error('文件超过 50 MB，请下载后查看');
+        if (buffer.byteLength > DOCUMENT_PREVIEW_MAX_BYTES) throw new Error('文件超过 100 MB，请下载后查看');
         if (!controller.signal.aborted) setData(buffer);
       } catch (err) {
         if (!controller.signal.aborted) setError(err instanceof Error ? err.message : '无法读取文件');
@@ -79,8 +114,27 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype }: Docume
   }, [count]);
 
   useEffect(() => {
-    activeDotRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [page]);
+    const dialog = stageRef.current?.closest<HTMLElement>('[role="dialog"]');
+    if (!dialog || !count) return;
+    const turnPage = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], [role="slider"]')) return;
+      const back = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
+      if (!back && event.key !== 'ArrowRight' && event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPage(current => Math.max(0, Math.min(count - 1, current + (back ? -1 : 1))));
+    };
+    dialog.addEventListener('keydown', turnPage);
+    return () => dialog.removeEventListener('keydown', turnPage);
+  }, [count, error]);
+
+  const selectedThumbnail = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    for (const item of [selectedThumbnail.current, activeDotRef.current]) {
+      if (item?.offsetWidth) item.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [page, navigationHost, renderThumbnail]);
 
   if (error) {
     return (
@@ -93,6 +147,7 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype }: Docume
     );
   }
 
+  const sidebar = navigationHost && renderThumbnail && count > 0;
   const Slides = /\.pdf$/i.test(filename) || mimetype?.toLowerCase().split(';')[0] === 'application/pdf' ? PdfSlides : PowerPointSlides;
   return (
     <section aria-label={`${filename} 分页预览`} className="flex h-full min-h-0 min-w-0 bg-muted/30">
@@ -104,8 +159,29 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype }: Docume
         )}
         {data && <Slides data={data} page={page} onLoad={onLoad} onError={onError} />}
       </div>
+      {sidebar && createPortal(<>
+        <div className="flex items-center gap-1 px-4 py-2">
+          <span className="mr-auto text-sm font-medium">页面</span>
+          <span aria-live="polite" className="mr-1 text-xs tabular-nums text-muted-foreground">{page + 1} / {count}</span>
+          <Button variant="ghost" size="icon" className="size-7" aria-label="上一页" disabled={page === 0} onClick={() => setPage(page - 1)}><ChevronUp /></Button>
+          <Button variant="ghost" size="icon" className="size-7" aria-label="下一页" disabled={page === count - 1} onClick={() => setPage(page + 1)}><ChevronDown /></Button>
+        </div>
+        <nav aria-label="页面缩略图" className="custom-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 pb-3">
+          {Array.from({ length: count }, (_, index) => (
+            <button key={index} ref={page === index ? selectedThumbnail : undefined}
+              type="button" aria-label={`第 ${index + 1} 页`} aria-current={page === index ? 'page' : undefined}
+              onClick={() => setPage(index)}
+              className="flex w-full items-center gap-2 rounded-lg py-2 pl-1 pr-2 text-xs tabular-nums text-muted-foreground hover:bg-muted aria-[current=page]:bg-emerald-500/10 aria-[current=page]:font-semibold aria-[current=page]:text-emerald-700 dark:aria-[current=page]:text-emerald-300 focus-visible:outline-ring">
+              <span className="w-6 shrink-0">{index + 1}</span>
+              <span className={page === index ? 'rounded ring-2 ring-emerald-500' : ''}>
+                <PageThumbnail index={index} render={renderThumbnail} />
+              </span>
+            </button>
+          ))}
+        </nav>
+      </>, navigationHost)}
       {count > 0 && (
-        <div className="flex w-11 shrink-0 flex-col items-center gap-1 border-l bg-background py-2">
+        <div className={`flex w-14 shrink-0 flex-col items-center gap-1 border-l bg-background py-2 ${sidebar ? 'md:hidden' : ''}`}>
           <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="上一页" disabled={page === 0} onClick={() => setPage(page - 1)}>
             <ChevronUp className="h-4 w-4" />
           </Button>
@@ -120,9 +196,9 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype }: Docume
                 aria-current={page === index ? 'page' : undefined}
                 onClick={() => setPage(index)}
 
-                className="flex h-6 w-8 shrink-0 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-ring"
+                className="flex h-8 w-10 shrink-0 items-center justify-center rounded-md text-xs tabular-nums text-muted-foreground hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary-foreground focus-visible:outline-2 focus-visible:outline-ring"
               >
-                <span className={`h-1.5 w-1.5 rounded-full transition-[background-color,transform] ${page === index ? 'scale-150 bg-primary' : 'bg-muted-foreground/35'}`} />
+                {index + 1}
               </button>
             ))}
           </nav>

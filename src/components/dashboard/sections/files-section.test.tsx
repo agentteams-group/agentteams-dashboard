@@ -86,10 +86,12 @@ describe('FilesSection 布局与焦点', () => {
     renderSection();
     await screen.findByRole('button', { name: 'readme.md' });
     fireEvent.click(screen.getByRole('button', { name: '团队文件' }));
+    expect(within(screen.getByRole('group', { name: '文件范围' })).getByRole('button', { pressed: true })).toHaveTextContent('团队文件');
     expect(await screen.findByRole('button', { name: /team-guide.md/ })).toBeInTheDocument();
     expect(list).toHaveBeenCalledWith({ team: 'travel' }, '');
     expect(screen.queryByRole('button', { name: 'readme.md' })).toBeNull();
     fireEvent.click(within(screen.getByRole('group', { name: '文件范围' })).getByRole('button', { name: '个人文件' }));
+    expect(within(screen.getByRole('group', { name: '文件范围' })).getByRole('button', { pressed: true })).toHaveTextContent('个人文件');
     expect(await screen.findByRole('button', { name: 'readme.md' })).toBeInTheDocument();
   });
   it('默认无复选框；无修饰点击只设焦点并显示圆角详情卡', async () => {
@@ -363,6 +365,15 @@ describe('FilesSection 操作', () => {
     await waitFor(() => expect(humanFilesApi.restoreTrash).toHaveBeenCalledWith('alice', 't9', false));
   });
 
+  it('未设上限时仅显示用量，管理员仍可设置配额', async () => {
+    useAgentTeamsStore.setState({ userLevel: 3, sessionUser: 'admin' });
+    vi.mocked(humanFilesApi.getQuota).mockResolvedValue({ usedBytes: 21_800_000, quotaBytes: null });
+    renderSection();
+    const usage = await screen.findByRole('button', { name: '编辑配额' });
+    expect(usage).toHaveTextContent(/^已用 21.8 MB$/);
+    expect(within(usage).queryByRole('progressbar')).not.toBeInTheDocument();
+  });
+
   it('配额：MB 输入 → setQuota 字节（十进制）', async () => {
     useAgentTeamsStore.setState({ userLevel: 3, sessionUser: 'admin' });
     renderSection();
@@ -487,6 +498,26 @@ describe('FilesSection 刷新与远端变化', () => {
     expect(await screen.findByRole('button', { name: 'b.txt' })).toBeInTheDocument();
   });
 
+  it('删除空文件夹只回收目录标记，不永久删除', async () => {
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'docs' }));
+    const card = await screen.findByTestId('file-detail-card');
+    fireEvent.click(within(card).getByRole('button', { name: '删除空文件夹' }));
+    const dialog = await screen.findByRole('dialog');
+    vi.mocked(humanFilesApi.listDirectory).mockResolvedValueOnce({path:'docs', entries:[]});
+    fireEvent.click(within(dialog).getByRole('button', {name:'删除'}));
+    await waitFor(() => expect(humanFilesApi.deleteFile).toHaveBeenCalledWith('alice', 'docs/.keep', expect.any(String), true));
+    expect(humanFilesApi.purgeTrash).not.toHaveBeenCalled();
+  });
+
+  it('删除前重新检查目录，保留零字节文件和子文件夹', async () => {
+    for (const type of ['file', 'directory'] as const) {
+      vi.mocked(humanFilesApi.listDirectory).mockResolvedValueOnce({path:'docs',entries:[{name:'child',type,size:0}]});
+      await expect(humanFilesApi.deleteEmptyDirectory('alice','docs')).rejects.toMatchObject({code:'directory_not_empty'});
+    }
+    expect(humanFilesApi.deleteFile).not.toHaveBeenCalled();
+  });
+
   it('删除成功：当前目录原地摘掉，不整页刷新', async () => {
     const pending: { resolve?: (_value: HumanFileListResponse) => void } = {};
     renderSection();
@@ -534,6 +565,7 @@ it('Agent 文件按用户隔离，进入导出目录只读浏览', async () => {
   }));
   renderSection();
   fireEvent.click(screen.getByRole('button',{name:'Agent 文件'}));
+  expect(within(screen.getByRole('group', { name: '文件范围' })).getByRole('button', { pressed: true })).toHaveTextContent('Agent 文件');
   fireEvent.click(await screen.findByText('worker-one'));
   expect(await screen.findByText('slides.pptx')).toBeTruthy();
   expect(screen.queryByText('新建文件夹')).toBeNull();

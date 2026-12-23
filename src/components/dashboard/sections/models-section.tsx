@@ -153,7 +153,32 @@ function FormErrors({ errors }: { errors: string[] }) {
   return errors.length > 0 ? <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{errors.map((error) => <p key={error}>{error}</p>)}</div> : null;
 }
 
-function MappingEditor({ value, onChange, label, modelOptions, simple = false, onTest, canTest }: { value: ModelMappingRule[]; onChange: (_value: ModelMappingRule[]) => void; label?: string; modelOptions?: readonly string[]; simple?: boolean; onTest?: (_model: string) => void; canTest?: boolean }) {
+const bailianSuppliers: Record<string, string> = {
+  vanchin: '快手万擎',
+  antdigital: '蚂蚁数科',
+  minimax: 'MiniMax',
+  stepfun: '阶跃星辰',
+  xiaomi: '小米',
+};
+
+function BailianActivationHint({ model }: { model: string }) {
+  const prefix = /^([^/]+)\/.+/.exec(model.trim())?.[1].toLowerCase();
+  if (!prefix || !Object.hasOwn(bailianSuppliers, prefix)) return null;
+  return (
+    <div role="note" className="flex gap-2 rounded-md bg-muted/60 p-3 text-xs leading-5">
+      <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      <div>
+        <p className="font-medium">{bailianSuppliers[prefix]}直供 · 需单独开通</p>
+        <p className="text-muted-foreground">
+          请在<a href="https://bailian.console.aliyun.com/" target="_blank" rel="noopener noreferrer" className="mx-1 text-foreground underline underline-offset-2">百炼控制台 ↗</a>
+          选择华北 2（北京），在模型广场找到该模型，点击「立即开通」并授权。开通后请使用该地域的百炼 API Key，保留模型 ID 前缀。
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function MappingEditor({ value, onChange, label, modelOptions, simple = false, bailian = false, onTest, canTest }: { value: ModelMappingRule[]; onChange: (_value: ModelMappingRule[]) => void; label?: string; modelOptions?: readonly string[]; simple?: boolean; bailian?: boolean; onTest?: (_model: string) => void; canTest?: boolean }) {
   if (simple) return <div className="space-y-3">
     <div className="flex items-center justify-between gap-2"><Label>接入模型</Label><Button type="button" variant="outline" size="sm" onClick={() => onChange([...value, { pattern: '', targetModel: '' }])}><Plus className="mr-1 size-3" />添加模型</Button></div>
     {value.length === 0 ? <p className="text-xs text-muted-foreground">添加要使用的模型 ID，支持搜索候选和手动输入。</p> : null}
@@ -163,6 +188,7 @@ function MappingEditor({ value, onChange, label, modelOptions, simple = false, o
       return <div key={index} className="space-y-2 rounded-md border p-3">
         <Label htmlFor={`connection-model-${index}`}>模型 ID</Label>
         <div className="flex min-w-0 items-center gap-2"><Combobox id={`connection-model-${index}`} portal ariaLabel="模型 ID" value={mapping.targetModel} options={modelOptions ?? []} placeholder="搜索或输入模型 ID" className="min-w-0 flex-1" onChange={(targetModel) => update({ targetModel, ...(!mapping.pattern || mapping.pattern === mapping.targetModel ? { pattern: targetModel } : {}) })} />{onTest ? <Button type="button" variant="outline" size="sm" aria-label={`测试模型 ${mapping.targetModel || '未填写'}`} disabled={!canTest || !mapping.targetModel.trim()} onClick={() => onTest(mapping.targetModel.trim())}><Play className="mr-1 size-3.5" />测试</Button> : null}<Button type="button" variant="ghost" size="icon" aria-label="删除接入模型" onClick={() => onChange(value.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="size-4 text-destructive" /></Button></div>
+        {bailian && <BailianActivationHint model={mapping.targetModel} />}
         {capability ? <div className="flex items-center gap-1"><p className="text-xs leading-5 text-muted-foreground">上下文窗口：{capability.contextWindow.toLocaleString('en-US')} Token{capability.maxOutputTokens || capability.outputLabel ? ` · 最大输出：${capability.maxOutputTokens?.toLocaleString('en-US') ?? capability.outputLabel} Token` : ''}</p><InfoTip label="模型容量说明">官方参考，实际以接入平台为准。上下文窗口是模型可处理的总容量，不会修改 Agent 的历史保留或压缩设置。</InfoTip></div> : mapping.targetModel ? <p className="text-xs text-muted-foreground">容量信息请以接入平台文档为准。</p> : null}
         {MODEL_PRESET_NOTES[mapping.targetModel] ? mapping.targetModel.startsWith('MiniMax-') ? <InfoTip label="MiniMax 接入说明">{MODEL_PRESET_NOTES[mapping.targetModel]}</InfoTip> : <p className="text-xs leading-5 text-muted-foreground break-words">{MODEL_PRESET_NOTES[mapping.targetModel]}</p> : null}
         <details open={Boolean(mapping.pattern && mapping.pattern !== mapping.targetModel) || undefined}><summary className="cursor-pointer text-xs text-muted-foreground">调用别名（可选）</summary><div className="mt-2 space-y-1"><Label htmlFor={`connection-alias-${index}`}>调用别名</Label><Input id={`connection-alias-${index}`} aria-label="调用别名" value={mapping.pattern} placeholder="默认与模型 ID 相同" onChange={(event) => update({ pattern: event.target.value })} /><p className="text-xs text-muted-foreground">Agent 使用的调用名称。多个连接使用相同模型时，可设置不同别名。</p></div></details>
@@ -377,7 +403,14 @@ function ProviderDialog({ open, provider, onOpenChange }: { open: boolean; provi
           </div>
           <p className="text-xs leading-5 text-muted-foreground">{editing ? '当前已保存 ' + (provider?.tokenCount ?? 0) + ' 个密钥。' : ''}多个密钥用英文逗号分隔，测试使用第一个密钥。</p>
         </div>
-        <MappingEditor simple value={form.modelMappings} modelOptions={modelOptions} onTest={handleTest} canTest={canTest} onChange={(modelMappings) => { setForm({ ...form, modelMappings }); setTestResult(null); }} />
+        {modelOptions.length > 0 && (
+          <p className="text-xs leading-5 text-muted-foreground">
+            {form.type === 'qwen' && '百炼可接入千问、DeepSeek、Kimi 等系列。'}
+            {form.type === 'azure' && 'Azure 请填写实际部署名称。'}
+            仅推荐近一年上架的模型，其他型号可手动输入 ID。可用性以地域和账号权限为准。
+          </p>
+        )}
+        <MappingEditor simple bailian={form.type === 'qwen'} value={form.modelMappings} modelOptions={modelOptions} onTest={handleTest} canTest={canTest} onChange={(modelMappings) => { setForm({ ...form, modelMappings }); setTestResult(null); }} />
         {editing && !tokenInput.trim() && !savedEndpointUnchanged ? <p className="text-xs text-muted-foreground">地址或厂商已修改，请先保存连接或输入新 API Key 后测试。</p> : <p className="text-xs leading-5 text-muted-foreground">选择模型后可点「测试」直连调用，输出预算最多 256 Token，可能产生少量费用。Agent 授权和工具调用需另外验证。</p>}
         {testing ? <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" />正在调用模型，最长等待 30 秒…</p> : <ModelProbeStatus result={testResult} onRetry={() => handleTest(lastTestModel)} />}
         <details className="rounded-md border p-3" open={Boolean(form.requestParameters || (Array.isArray(form.originalRawConfigs?.customSettings) && form.originalRawConfigs.customSettings.length)) || undefined}>

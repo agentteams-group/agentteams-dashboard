@@ -313,9 +313,9 @@ export function validateProviderForm(form: ProviderForm, isUpdate = false): stri
 
 export function serializeProviderForm(form: ProviderForm, isUpdate = false): CreateLlmProviderRequest | UpdateLlmProviderRequest {
   // Higress's native MiniMax adapter targets the legacy chatcompletion_v2 API.
-  // M3 uses MiniMax's current OpenAI-compatible endpoint instead.
+  // M3 and M4 use MiniMax's current OpenAI-compatible endpoint instead.
   const minimaxCompat = form.type === 'minimax' && form.protocol === 'openai/v1' &&
-    (Boolean(form.baseUrl?.trim()) || form.modelMappings.some((mapping) => /^MiniMax-M3(?:\.|$)/.test(mapping.targetModel.trim())));
+    (Boolean(form.baseUrl?.trim()) || form.modelMappings.some((mapping) => /^MiniMax-M[34](?:[.-]|$)/.test(mapping.targetModel.trim())));
   const baseUrl = form.baseUrl?.trim() || (minimaxCompat ? MINIMAX_BASE_URL : '');
   const rawConfigs: Record<string, unknown> = {
     ...form.originalRawConfigs,
@@ -448,7 +448,7 @@ export function serializeRouteForm(form: RouteForm): CreateAiRouteRequest {
 
 // Supported provider types with display labels
 export const PROVIDER_TYPES = [
-  { value: 'qwen', label: '通义千问 (Qwen)' },
+  { value: 'qwen', label: '阿里云百炼（通义千问 / Qwen）' },
   { value: 'deepseek', label: 'DeepSeek' },
   { value: 'moonshot', label: 'Kimi (月之暗面)' },
   { value: 'minimax', label: 'MiniMax' },

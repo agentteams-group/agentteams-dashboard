@@ -274,7 +274,16 @@ export async function proxyToAgentTeams(
   try {
     if (forwardBody && ['POST', 'PUT', 'PATCH'].includes(method)) {
       if (options.rawBody) {
-        fetchOptions.body = await request.arrayBuffer();
+        const bytes = await request.arrayBuffer();
+        const limit = 100 * 1024 * 1024;
+        const sizes = ['content-length', 'x-file-size'].map(key => request.headers.get(key));
+        if (bytes.byteLength > limit || sizes.some(value => Number(value) > limit)) {
+          return NextResponse.json({ error: '单个文件不能超过 100 MB' }, { status: 413 });
+        }
+        if (sizes.some(value => value !== null && Number(value) !== bytes.byteLength)) {
+          return NextResponse.json({ error: '上传文件不完整，请重新上传' }, { status: 400 });
+        }
+        fetchOptions.body = bytes;
         const origCT = request.headers.get('content-type');
         (fetchOptions.headers as Record<string, string>)['content-type'] =
           origCT || contentType || 'application/octet-stream';

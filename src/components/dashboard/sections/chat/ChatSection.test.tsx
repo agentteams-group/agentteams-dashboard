@@ -401,6 +401,8 @@ describe('role-based assistant landing', () => {
       fireEvent.click(await screen.findByText('永久删除'));
       await waitFor(() => expect(screen.queryByLabelText('助手会话菜单')).toBeNull());
       expect(deleted).toBe(true);
+      expect(screen.queryByLabelText('搜索会话')).toBeNull();
+      expect(screen.getByText(/暂无其他会话/)).toBeInTheDocument();
       expect(chatPanelSpy.lastRoomId).toBe('!ops:test');
     } finally { vi.unstubAllGlobals(); }
   });
@@ -426,6 +428,10 @@ describe('role-based assistant landing', () => {
     try {
       renderWithQueryClient('assistants');
       fireEvent.click(await within(screen.getByRole('navigation', { name: '左侧导航' })).findByText('AgentTeams助手', { selector: 'span' }));
+      const searchBox = await screen.findByLabelText('搜索会话');
+      fireEvent.change(searchBox, { target: { value: '不存在' } });
+      expect(screen.getByText('未找到匹配的会话')).toBeInTheDocument();
+      fireEvent.change(searchBox, { target: { value: '' } });
       fireEvent.click(await screen.findByText('版本规划'));
       await waitFor(() => expect(chatPanelSpy.lastRoomId).toBe(t.roomId));
       expect(useRoomMetaStore.getState().activeRoomId).toBe(t.roomId);

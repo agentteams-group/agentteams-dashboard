@@ -232,9 +232,25 @@ describe('WorkspaceHome — command composer', () => {
   it('keeps creation examples out of the draft and message payload', async () => {
     renderHome({ managers: [MANAGER] });
     const input = await screen.findByLabelText('向 AgentTeams助手输入指令');
-    expect(input).toHaveAccessibleDescription(/我想创建一个短视频制作团队.*创建一个能整理周报的 Agent/);
+    expect(input).toHaveAccessibleDescription(/我想创建一个短视频制作团队.*Tab 或空格填入/);
     expect(input).toHaveValue('');
     fireEvent.submit(input.closest('form')!);
+    expect(matrixApi.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it.each(['Tab', ' '])('accepts only the visible example with %j without sending', async key => {
+    renderHome({ managers: [MANAGER] });
+    const input = await screen.findByLabelText<HTMLInputElement>('向 AgentTeams助手输入指令');
+    input.focus();
+    expect(fireEvent.keyDown(input, { key, isComposing: true })).toBe(true);
+    expect(fireEvent.keyDown(input, { key, shiftKey: true })).toBe(true);
+    expect(input).toHaveValue('');
+    expect(fireEvent.keyDown(input, { key })).toBe(false);
+    expect(input).toHaveValue(input.placeholder);
+    expect(input).toHaveFocus();
+    fireEvent.change(input, { target: { value: '我的草稿' } });
+    expect(fireEvent.keyDown(input, { key })).toBe(true);
+    expect(input).toHaveValue('我的草稿');
     expect(matrixApi.sendMessage).not.toHaveBeenCalled();
   });
 

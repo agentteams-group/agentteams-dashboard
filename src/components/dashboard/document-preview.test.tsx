@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { DocumentPreview } from './document-preview';
+import { DocumentPreview, type DocumentSlidesProps } from './document-preview';
 
 vi.mock('next/dynamic', () => ({
-  default: () => function Slides({ page, onLoad }: { page: number; onLoad: (_count: number) => void }) {
-    React.useEffect(() => onLoad(3), [onLoad]);
+  default: () => function Slides({ page, onLoad }: DocumentSlidesProps) {
+    React.useEffect(() => onLoad(3, async (index, target) => {
+      target.textContent = '缩略图 ' + (index + 1);
+      return () => target.remove();
+    }), [onLoad]);
     return <div>页面内容 {page + 1}</div>;
   },
 }));
@@ -46,6 +49,39 @@ describe('DocumentPreview', () => {
     expect(screen.getByRole('button', { name: '下一页' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: '上一页' }));
     expect(screen.getByText('页面内容 2')).toBeInTheDocument();
+  });
+
+  it('keeps keyboard navigation scoped to the dialog and synchronizes thumbnail selection', async () => {
+    const download = mockDownload();
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(private _callback: (_entries: { isIntersecting: boolean }[]) => void) {}
+      observe() { this._callback([{ isIntersecting: true }]); }
+      disconnect() {}
+    });
+    const host = document.createElement('aside');
+    const view = render(<div role="dialog">
+      <input aria-label="页码" />
+      <DocumentPreview url="/deck.pptx" filename="deck.pptx" navigationHost={host} />
+    </div>);
+    const dialog = screen.getByRole('dialog');
+    dialog.append(host);
+    const last = await screen.findByText('缩略图 3');
+    fireEvent.click(last);
+    expect(screen.getByText('页面内容 3')).toBeInTheDocument();
+    for (const [key, page] of [
+      ['ArrowRight', 3], ['ArrowUp', 2], ['ArrowLeft', 1], ['ArrowUp', 1], ['ArrowDown', 2], ['ArrowRight', 3],
+    ] as const) {
+      fireEvent.keyDown(dialog, { key });
+      expect(screen.getByText('页面内容 ' + page)).toBeInTheDocument();
+      expect(host.querySelector('[aria-current="page"]')).toHaveAccessibleName('第 ' + page + ' 页');
+    }
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
+    fireEvent.keyDown(screen.getByLabelText('页码'), { key: 'ArrowLeft' });
+    fireEvent.keyDown(dialog, { key: 'ArrowLeft', altKey: true });
+    expect(screen.getByText('页面内容 3')).toBeInTheDocument();
+    expect(download).toHaveBeenCalledTimes(1);
+    view.unmount();
+    expect(host).toBeEmptyDOMElement();
   });
 
   it('resets the page and aborts the previous download when switching files', async () => {

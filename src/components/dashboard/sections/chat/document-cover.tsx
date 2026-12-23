@@ -2,11 +2,12 @@
 
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { DOCUMENT_PREVIEW_MAX_BYTES } from '@/lib/document-preview';
 import { fetchOriginal } from '@/lib/chat-media-client';
 
 const Pdf = dynamic(() => import('../../pdf-slides'), { ssr: false });
 const Deck = dynamic(() => import('../../powerpoint-slides'), { ssr: false });
-const limit = 16 * 1024 * 1024;
+const compactLimit = 16 * 1024 * 1024;
 const loaded = () => {};
 
 function HtmlCover({ data }: { data: ArrayBuffer }) {
@@ -27,19 +28,29 @@ function HtmlCover({ data }: { data: ArrayBuffer }) {
     style={{ width: 800, height: 800, transform: 'scale(0.055)' }} srcDoc={preview} />;
 }
 
-export function DocumentCover({ url, name, size, html, children }: {
-  url: string; name: string; size?: number; html?: boolean; children: ReactNode;
+export function DocumentCover({ url, name, size, html, grid, children }: {
+  url: string; name: string; size?: number; html?: boolean; grid?: boolean; children: ReactNode;
 }) {
+  const limit = html ? compactLimit : DOCUMENT_PREVIEW_MAX_BYTES;
   const host = useRef<HTMLSpanElement>(null);
   const [data, setData] = useState<ArrayBuffer>();
   const [failed, setFailed] = useState(false);
   const fallback = useCallback(() => setFailed(true), []);
   useEffect(() => {
     if (!host.current || !size || size < 0 || size > limit || !window.IntersectionObserver) return;
-    const controller = new AbortController();
+    // Release large decks outside the viewport instead of retaining every visited slide.
+    let active: AbortController | undefined;
     const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      observer.disconnect();
+      if (!entry.isIntersecting) {
+        active?.abort();
+        active = undefined;
+        setData(undefined);
+        return;
+      }
+      if (active) return;
+      if (size <= compactLimit) observer.disconnect();
+      const controller = new AbortController();
+      active = controller;
       void (async () => {
         const response = await fetchOriginal(url, { signal: controller.signal });
         if (!response.ok || !response.body || Number(response.headers.get('content-length')) > limit) {
@@ -59,14 +70,19 @@ export function DocumentCover({ url, name, size, html, children }: {
         const bytes = await new Blob(parts).arrayBuffer();
         if (!controller.signal.aborted) setData(bytes);
       })().catch(() => { if (!controller.signal.aborted) fallback(); });
-    });
+    }, { rootMargin: '120px' });
     observer.observe(host.current);
-    return () => { controller.abort(); observer.disconnect(); };
-  }, [url, size, fallback]);
+    return () => { active?.abort(); observer.disconnect(); };
+  }, [url, size, limit, fallback]);
   const Slides = /\.pdf$/i.test(name) ? Pdf : Deck;
-  return <span ref={host} className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted ring-1 ring-border/70">
+  return <span ref={host} className={'relative grid shrink-0 place-items-center overflow-hidden rounded-lg bg-muted ring-1 ring-border/70 ' + (grid ? 'h-20 w-full' : 'size-11')}>
     {data && !failed && html ? <HtmlCover data={data} /> : data && !failed ? <span inert aria-hidden className="pointer-events-none relative block size-full">
-      <span className={Slides === Pdf ? 'absolute inset-x-0 -inset-y-1/2' : 'absolute inset-y-0 -inset-x-1/2'}>
+      {/* The slide viewer clamps zoom to 10%. Give it a larger layout box
+          and scale the whole slide back down so small covers don't crop. */}
+      <span className={Slides === Pdf
+        ? (grid ? 'absolute inset-0' : 'absolute inset-x-0 -inset-y-1/2')
+        : (grid ? 'absolute left-0 top-0 size-[400%] origin-top-left scale-[0.25]'
+          : 'absolute left-0 top-0 size-[800%] origin-top-left scale-[0.125]')}>
         <Slides data={data} page={0} thumbnail onLoad={loaded} onError={fallback} />
       </span>
     </span> : children}

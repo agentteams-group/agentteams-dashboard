@@ -7,7 +7,7 @@ import type { DisplayMessage, RoomMember } from '@/hooks/use-matrix';
 import type { CollaborationFileScope } from '@/lib/collaboration-files';
 import type { WorkerSessionState } from '@/lib/worker-session-state';
 import { ThreadPanel } from '../structures/ThreadPanel';
-import { FilesBrowserPanel } from '../views/worker-files-panel';
+import { RoomFiles } from './RoomFiles';
 import { MembersPanel } from './MembersSidebar';
 import { RoomTasksPanel, type RoomTaskData } from './RoomTasksPanel';
 import { RoomContextTabs, roomContextLabels } from './RoomContextTabs';
@@ -113,7 +113,7 @@ export function RoomContextPanel({
         )}
 
         {activeTab === 'files' && (
-          fileScope ? <FilesBrowserPanel key={'team' in fileScope ? fileScope.team : fileScope.room} scope={fileScope} compact={docked} />
+          fileScope ? <RoomFiles scope={fileScope} data={roomTaskData} compact={docked} />
             : roomAttachments
         )}
 

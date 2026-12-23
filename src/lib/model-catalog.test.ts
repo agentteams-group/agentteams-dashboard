@@ -30,6 +30,36 @@ describe('model-catalog', () => {
   });
 
   it.each([
+    ['openai', 'gpt-6.3-astra'], ['azure', 'gpt-6.3-astra'], ['claude', 'claude-opus-5-6'],
+    ['qwen', 'qwen4-max'], ['tokenplan', 'qwen4-max'], ['deepseek', 'deepseek-flash'],
+    ['moonshot', 'kimi-k3.1-pro'], ['minimax', 'MiniMax-M4'], ['zhipuai', 'glm-5.4'],
+    ['gemini', 'gemini-helium'], ['grok', 'grok-4.7'],
+  ])('orders and expires the %s suggestions without duplicating IDs', (provider, first) => {
+    const ids = providerModelPresets(provider, new Date('2026-12-23T00:00:00Z'));
+    expect(ids[0]).toBe(first);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(providerModelPresets(provider, new Date('2027-12-24T00:00:00Z'))).toEqual([]);
+  });
+
+  it('keeps expired and retired aliases out of new provider suggestions', () => {
+    const now = new Date('2026-12-23T00:00:00Z');
+    for (const [provider, id] of [['openai', 'gpt-5-mini'], ['claude', 'claude-haiku-4-5'],
+      ['moonshot', 'kimi-k2.5'], ['gemini', 'gemini-4-argon'], ['deepseek', 'deepseek-chat']]) {
+      expect(providerModelPresets(provider, now)).not.toContain(id);
+      expect(BUILTIN_MODEL_ALIASES).toContain(id);
+    }
+    expect(providerModelPresets('qwen', now)).toContain('kimi-k2.5');
+  });
+
+  it('filters Bailian suggestions by one calendar year in Beijing, including the cutoff day', () => {
+    const at = (time: string) => providerModelPresets('qwen', new Date(time));
+    expect(at('2027-08-02T15:59:59Z')).toContain('qwen3.8-max');
+    expect(at('2027-08-02T16:00:00Z')).not.toContain('qwen3.8-max');
+    expect(at('2026-11-30T12:00:00Z')).not.toContain('qwen4-35b-a3b');
+    expect(at('2027-12-17T00:00:00Z')).toEqual([]);
+  });
+
+  it.each([
     ['minimax', 'MiniMax-M3.1-Flash'],
     ['qwen', 'qwen4-max'],
     ['tokenplan', 'qwen4-max'],
@@ -41,7 +71,7 @@ describe('model-catalog', () => {
     ['gemini', 'gemini-4-carbon'],
     ['grok', 'grok-4.7'],
   ])('offers current models for %s without mixing provider families', (provider, model) => {
-    expect(providerModelPresets(provider)).toContain(model);
+    expect(providerModelPresets(provider, new Date('2026-12-23T00:00:00Z'))).toContain(model);
     expect(BUILTIN_MODEL_ALIASES).toContain(model);
     if (provider !== 'minimax') expect(providerModelPresets(provider)).not.toContain('MiniMax-M3');
   });

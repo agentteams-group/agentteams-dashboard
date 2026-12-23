@@ -5,6 +5,11 @@ import type { BoardTask } from '@/hooks/use-task-board';
 import { RoomTaskDetailsLink } from './RoomTaskDetailsLink';
 import { RoomContextTabs } from './RoomContextTabs';
 
+vi.mock('../../task-detail-sheet', () => ({ taskMetaQuery: (id: string, team: string) => ({queryKey: [id, team]}) }));
+vi.mock('@tanstack/react-query', () => ({ useQuery: ({ queryKey }: { queryKey: string[] }) => ({
+  data: queryKey.join('/') === 'main/travel' ? {persist:{mode:'follow_up',state:'tracking',details:{done:0,total:1}}} : {}
+}) }));
+
 const roomId = '!room:test';
 const main: BoardTask = {
   runId: 'main', kind: 'main', teamId: 'travel', roomId: '!assistant:test',
@@ -20,6 +25,10 @@ it('links a child execution room to the main task page and preserves the origina
   const other = { ...child, teamId: 'another-team', executionRoomId: '!other:test' };
   render(<RoomTaskDetailsLink roomId={roomId} taskId={child.runId}
     roomTaskData={{ board: { tasks: [other, main, child] }, roots: [main], snapshots: [], count: 1 }} />);
+  expect(screen.queryByText(/持续模式/)).toBeNull();
+  render(<RoomTaskDetailsLink persistOnly roomId={roomId} taskId={child.runId}
+    roomTaskData={{ board: { tasks: [other, main, child] }, roots: [main], snapshots: [], count: 1 }} />);
+  expect(screen.getByText('持续模式 · 步骤 0/1')).toBeInTheDocument();
   const link = screen.getByRole('link', { name: '任务详情' });
   expect(link).toHaveAttribute('href', '#workbench/tasks?fromRoom=%21room%3Atest&fromTask=itinerary&task=main&team=travel');
   fireEvent.pointerEnter(link, { pointerType: 'mouse' });

@@ -29,14 +29,6 @@ import {
   type ModelSelectionOption,
 } from '@/lib/model-catalog';
 
-function resolveProviderHint(
-  model: string,
-  modelOptions: ModelSelectionOption[],
-): string {
-  const option = modelOptions.find((entry) => entry.alias === model.trim());
-  return option?.binding?.providerName ?? '';
-}
-
 export function ManagerModelDialog({
   open,
   managerName,
@@ -67,16 +59,14 @@ export function ManagerModelDialog({
   const [draftRuntime, setDraftRuntime] = useState(runtime);
   const [draftImage, setDraftImage] = useState(image);
   const [draft, setDraft] = useState(model);
-  const [provider, setProvider] = useState(modelProvider ?? '');
-  const [providerTouched, setProviderTouched] = useState(false);
+  const [providerOverride, setProviderOverride] = useState<string | null>(null);
   const [initMarker, setInitMarker] = useState(`${managerName}\u0000${model}\u0000${modelProvider ?? ''}`);
   const [wasOpen, setWasOpen] = useState(open);
   const marker = `${managerName}\u0000${model}\u0000${modelProvider ?? ''}`;
   if (initMarker !== marker) {
     setInitMarker(marker);
     setDraft(model);
-    setProvider(modelProvider ?? '');
-    setProviderTouched(false);
+    setProviderOverride(null);
   }
   // 每次打开都从当前 spec 重新起稿（取消后重开不留上次未保存的改动）。
   if (wasOpen !== open) {
@@ -86,15 +76,17 @@ export function ManagerModelDialog({
       setDraftRuntime(runtime);
       setDraftImage(image);
       setDraft(model);
-      setProvider(modelProvider ?? '');
-      setProviderTouched(false);
+      setProviderOverride(null);
     }
   }
 
-  const providerHint = resolveProviderHint(draft, modelOptions);
-  const providerCatalog = buildModelCandidateCatalog(modelOptions);
-  const modelChanged = draft.trim() !== model.trim() || provider.trim() !== (modelProvider ?? '').trim();
-  const modelInvalid = modelChanged && (!draft.trim() || !provider.trim());
+  // Connection presets are not gateway bindings. Infer from the saved model, not the live draft.
+  const providerCatalog = buildModelCandidateCatalog(modelOptions.filter(option => option.binding?.available));
+  const connections = buildModelCandidateCatalog(modelOptions);
+  const savedProvider = modelProvider?.trim() || connections.providerByModel[model.trim()] || '';
+  const currentProvider = providerOverride ?? savedProvider;
+  const modelChanged = draft.trim() !== model.trim() || currentProvider !== savedProvider;
+  const modelInvalid = modelChanged && (!draft.trim() || !currentProvider);
   const changed = modelChanged || draftRuntime !== runtime || draftImage !== image || draftApprovalMode !== approvalMode;
 
   return (
@@ -110,29 +102,18 @@ export function ManagerModelDialog({
         <div className="space-y-3 py-2">
           <ModelPicker
             requireProvider
-            providers={providerCatalog.providers}
-            provider={provider}
+            providers={connections.providers}
+            provider={currentProvider}
             model={draft}
             modelsByProvider={providerCatalog.modelsByProvider}
-            allModels={providerCatalog.models}
+            allModels={currentProvider ? [] : providerCatalog.models}
             modelPlaceholder="例如 team-chat"
-            providerPlaceholder={
-              providerHint ? `当前连接：${providerHint}` : '选择或输入连接名称'
-            }
             onChange={(nextProvider, nextModel) => {
-              const providerChanged = nextProvider.trim() !== provider.trim();
               setDraft(nextModel);
-              if (providerChanged) {
-                setProvider(nextProvider);
-                setProviderTouched(true);
-                return;
-              }
-              setProvider(nextProvider);
-              // 选模型时若该 alias 有网关绑定、且用户没手改 provider → 自动跟随；
-              // 自动填的值不标 touched，未手选就不下发（沿用 Controller 现值）。
-              if (!providerTouched) {
-                const mappedProvider = providerCatalog.providerByModel[nextModel];
-                setProvider(mappedProvider ?? nextProvider);
+              if (nextProvider.trim() !== currentProvider) {
+                setProviderOverride(nextProvider.trim());
+              } else if (!currentProvider && providerOverride === null && providerCatalog.providerByModel[nextModel]) {
+                setProviderOverride(providerCatalog.providerByModel[nextModel]);
               }
             }}
           />
@@ -161,7 +142,7 @@ export function ManagerModelDialog({
           <Button
             disabled={!changed || saving || modelInvalid || !draftRuntime}
             onClick={() => {
-              onSubmit(draft.trim(), modelChanged ? provider.trim() : '', draftRuntime, draftImage, draftApprovalMode);
+              onSubmit(draft.trim(), modelChanged ? currentProvider : '', draftRuntime, draftImage, draftApprovalMode);
             }}
           >
             {saving ? (

@@ -4,7 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 export interface Notification {
   /** A reminder is scoped to its Matrix recipient and de-duplicated by event. */
-  kind?: 'assistant';
+  kind?: 'assistant' | 'model-health';
   sourceEventId?: string;
   sourceTimestamp?: number;
   senderId?: string;
@@ -31,6 +31,9 @@ export interface Notification {
 export type NewNotification = Omit<Notification, 'id' | 'timestamp' | 'read'>;
 
 export function assistantReminderKey(notification: NewNotification) {
+  if (notification.kind === 'model-health' && notification.recipientId && notification.sourceEventId) {
+    return JSON.stringify(['model-health', notification.recipientId, notification.sourceEventId]);
+  }
   return notification.kind === 'assistant' && notification.recipientId && notification.roomId && notification.sourceEventId
     ? JSON.stringify([notification.recipientId, notification.roomId, notification.sourceEventId])
     : undefined;

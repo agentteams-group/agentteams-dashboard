@@ -162,8 +162,8 @@ describe('树视图轨道与单元格对齐', () => {
   });
 });
 
-it('does not offer unsupported directory deletion', () => {
+it('offers empty directory deletion', () => {
   renderTree(columnsFor(1200, false));
   fireEvent.keyDown(screen.getByRole('button', {name:'更多操作 docs'}), {key:'Enter'});
-  expect(screen.getByRole('menuitem', {name:'暂不支持删除文件夹'})).toHaveAttribute('aria-disabled','true');
+  expect(screen.getByRole('menuitem', {name:'删除空文件夹'})).not.toHaveAttribute('aria-disabled','true');
 });

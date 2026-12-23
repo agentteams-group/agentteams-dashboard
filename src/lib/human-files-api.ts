@@ -580,7 +580,7 @@ export const humanFilesApi = {
   ): Promise<{ path: string; size: number; etag: string }> => {
     const url = humanFileDownloadUrl(name, path);
     const body = typeof content === 'string' ? new Blob([content]) : content;
-    const headers: Record<string, string> = { 'Content-Type': 'application/octet-stream' };
+    const headers: Record<string, string> = { 'Content-Type': 'application/octet-stream', 'X-File-Size': String(body.size) };
     if (options.createOnly) headers['If-None-Match'] = '*';
     if (options.ifMatch) headers['If-Match'] = options.ifMatch;
     const res = await fetch(url, { method: 'PUT', headers, body, signal: options.signal });
@@ -605,8 +605,19 @@ export const humanFilesApi = {
     await humanFilesApi.writeFile(name, `${clean}/.keep`, new Blob([]));
   },
 
-  deleteFile: async (name: string, path: string, digest?: string): Promise<{ trashId: string }> => {
-    const url = humanFileDownloadUrl(name, path);
+  deleteEmptyDirectory: async (name: string, dir: string): Promise<{ trashId: string }> => {
+    if (dir.split('/').some(part => !part || part === '.' || part === '..')) throw new Error('文件夹路径无效');
+    // Read the actual directory, independent of search filters, lazy loading or cached counts.
+    const { entries } = await humanFilesApi.listDirectory(name, dir);
+    if (entries.length) {
+      throw new HumanFilesError('文件夹不为空', 409, humanFileDownloadUrl(name, dir), 'directory_not_empty');
+    }
+    const emptyDigest = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+    return humanFilesApi.deleteFile(name, dir + '/.keep', emptyDigest, true);
+  },
+
+  deleteFile: async (name: string, path: string, digest?: string, emptyDirectory = false): Promise<{ trashId: string }> => {
+    const url = humanFileDownloadUrl(name, path) + (emptyDirectory ? '?emptyDirectory=1' : '');
     const res = await fetch(url, { method: 'DELETE', ...(digest && { headers: { 'X-File-SHA256': digest } }) });
     if (!res.ok) throw await readError(res, url);
     let data: Record<string, unknown> = {};

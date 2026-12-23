@@ -16,6 +16,6 @@ export async function filterEnvironmentResponse(request: NextRequest, response: 
   const body = await response.clone().json().catch(() => null);
   if (!body) return response;
   const workers = Array.isArray(body) ? body : Array.isArray(body.workers) ? body.workers : [body];
-  for (const worker of workers) { delete worker.env; worker.envEditable = false; }
+  for (const worker of workers) { delete worker.env; delete worker.secureEnvKeys; delete worker.secureEnvUnavailable; worker.envEditable = false; }
   return NextResponse.json(body, { status: response.status, headers: response.headers });
 }

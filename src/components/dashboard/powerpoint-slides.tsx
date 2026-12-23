@@ -17,7 +17,8 @@ export default function PowerPointSlides({ data, page, thumbnail, onLoad, onErro
       showToolbar={false}
       showThumbnails={false}
       showSlideLabels={false}
-      onLoad={(presentation) => onLoad(presentation.document.slides.length)}
+      onReady={viewer => onLoad(viewer.getDocument()?.slides.length ?? 0,
+        (index, target) => viewer.renderThumbnail(index, target, { width: 176 }))}
       onError={(error) => onError(error.message)}
       renderLoading={() => null}
       style={{ border: 0, background: 'transparent' }}

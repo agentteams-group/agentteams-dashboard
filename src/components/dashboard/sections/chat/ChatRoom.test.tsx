@@ -1083,6 +1083,21 @@ describe('ChatRoom read-position dual-write', () => {
     expect(screen.getByRole('region', { name: '会话附件' })).toBeInTheDocument();
   });
 
+  it.each(['running', 'waiting_user'])('ignores %s in another conversation for the assistant avatar', agentStatus => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    mocks.setAgentStatusMap({ '@peer:test': { agentStatus, runningTaskCount: 1, phase: 'Running' } });
+    mocks.roomMembersChunk.push(...['@me:test', '@peer:test'].map(id => ({
+      type: 'm.room.member', state_key: id, content: { membership: 'join' },
+    })));
+    const { container } = renderChatRoom({
+      agentRole: 'operations', integratedSidebar: true, headerTitle: '助手', assistantOnline: true,
+      workerMatrixUserIds: ['@peer:test'],
+    });
+    expect(container.querySelector('[data-assistant-activity]')).toHaveAttribute('data-assistant-activity', 'idle');
+    act(() => useTypingStore.getState().setTypingUsers('!room:test', [{ userId: '@peer:test', displayName: 'peer' }]));
+    expect(container.querySelector('[data-assistant-activity]')).toHaveAttribute('data-assistant-activity', 'working');
+  });
+
   it('shows the session dot on worker avatars (and only workers) in the member list', () => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true, homeserver: 'https://hs.test', accessToken: 'tok' });
     mocks.setAgentStatusMap({ '@w1:test': { agentStatus: 'running' } });

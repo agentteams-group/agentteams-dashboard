@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { FileRefChips } from './file-ref-chips';
+import { FileRefChips, Gallery, matrixAlbum } from './file-ref-chips';
 
 afterEach(cleanup);
 
@@ -48,4 +48,16 @@ it('does not load an unscoped or malformed reference as media', () => {
     {...team('clip.mp4'),key:'teams/Design Team/shared/../clip.mp4'}]} />);
   expect(container.querySelector('video,img,a')).toBeNull();
   expect(screen.getAllByText('查看路径')).toHaveLength(2);
+});
+
+it('keeps explicit Matrix albums ordered and rejects malformed or external items', () => {
+  const images = ['cover', 'detail'].map(name => ({url:'mxc://example:8448/'+name, filename:name+'.png', caption:name}));
+  const content = {msgtype:'m.image', url:images[0].url, 'com.agentteams.image_album':{version:1,images}};
+  render(<Gallery images={matrixAlbum(content)!} />);
+  expect(screen.getByText('cover')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', {name:'下一张'}));
+  expect(screen.getByText('detail')).toBeVisible();
+  expect(matrixAlbum({...content,url:images[1].url})).toBeUndefined();
+  images[1].url = 'https://example.org/file';
+  expect(matrixAlbum(content)).toBeUndefined();
 });

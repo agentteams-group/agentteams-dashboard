@@ -78,6 +78,8 @@ export function useAssistantTopics(main: RoomInfo | null, manager?: string, arch
   };
   const archived = topics.filter((t) => t.archivedAt);
   const browsingArchive = archiveOnly || (archiveScope === scope && archived.length > 0);
+  const visibleTopics = topics.filter(t => !!t.archivedAt === browsingArchive);
+  const matches = visibleTopics.filter(t => t.title.includes(filter));
   const active = ready ? topics.find(t => !t.archivedAt && t.id === current?.topic?.id) : undefined;
   const room =
     main && active
@@ -191,21 +193,26 @@ export function useAssistantTopics(main: RoomInfo | null, manager?: string, arch
             <Plus size={16} />
           </button>
         </div>
-        <input
+        {visibleTopics.length === 0 ? (
+          <p className="px-2 py-1 text-xs leading-5 text-muted-foreground">
+            暂无其他会话，点击右上角「+」新建会话。
+          </p>
+        ) : <input
           aria-label="搜索会话"
           className="w-full rounded-lg bg-muted px-3 py-2 text-sm"
           placeholder="搜索会话"
           value={filter}
           onChange={(e) => search(e.target.value)}
-        />
+        />}
         {browsingArchive && <button className="text-xs text-muted-foreground" onClick={() => { showArchive(''); search(''); }}>
           返回最近会话
         </button>}
         </>}
         {archiveOnly && archived.length === 0 && <p className="text-xs text-muted-foreground">暂无已归档会话</p>}
-        {topics
-          .filter((t) => !!t.archivedAt === browsingArchive && t.title.includes(filter))
-          .map((t) => (
+        {visibleTopics.length > 0 && matches.length === 0 && (
+          <p className="px-2 text-xs text-muted-foreground">未找到匹配的会话</p>
+        )}
+        {matches.map((t) => (
             <div
               key={t.id}
               className={
@@ -241,7 +248,7 @@ export function useAssistantTopics(main: RoomInfo | null, manager?: string, arch
                   {meta[t.roomId]?.lastMessagePreview}
                 </span>
               </button>
-              <DropdownMenu>
+              <DropdownMenu modal={archiveOnly}>
                 <DropdownMenuTrigger asChild>
                   <button aria-label="更多会话操作" disabled={saving} className="rounded p-2 text-muted-foreground hover:bg-muted">
                     <Ellipsis size={16} />

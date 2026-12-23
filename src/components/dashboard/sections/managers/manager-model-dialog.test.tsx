@@ -40,6 +40,7 @@ function boundOption(alias: string, providerName: string): ModelSelectionOption 
 
 const MODEL_OPTIONS: ModelSelectionOption[] = [
   boundOption('team-chat', 'provider-a'),
+  boundOption('team-next', 'provider-a'),
   boundOption('alias-b', 'provider-b'),
   { alias: 'qwen3.6-plus', kind: 'builtin' },
 ];
@@ -121,10 +122,30 @@ describe('ManagerModelDialog Provider → Model', () => {
 
   it('preserves the saved model connection when only the runtime changes', () => {
     const { onSubmit } = renderDialog({ model: 'team-chat' });
-    expect(providerInput()).toHaveValue('');
+    expect(providerInput()).toHaveValue('provider-a');
     fireEvent.change(screen.getByLabelText('运行时'), { target: { value: 'codex' } });
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     expect(onSubmit).toHaveBeenCalledWith('team-chat', '', 'codex', '', undefined);
+  });
+
+  it('scopes suggestions and changes to the inferred connection without dirtying the form', () => {
+    const { onSubmit } = renderDialog({ model: 'team-chat' });
+    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+    fireEvent.focus(modelInput());
+    expect(screen.queryByRole('option', { name: 'alias-b' })).toBeNull();
+    expect(screen.queryByRole('option', { name: 'qwen3.6-plus' })).toBeNull();
+    chooseOption(modelInput(), 'team-next');
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    expect(onSubmit).toHaveBeenCalledWith('team-next', 'provider-a', 'qwenpaw', '', undefined);
+  });
+
+  it('clears the previous model and scopes suggestions when switching connections', () => {
+    renderDialog({ model: 'team-chat' });
+    chooseOption(providerInput(), 'provider-b');
+    expect(modelInput()).toHaveValue('');
+    fireEvent.focus(modelInput());
+    expect(screen.getByRole('option', { name: 'alias-b' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'team-chat' })).toBeNull();
   });
 
   it('未选择连接时禁止保存', () => {

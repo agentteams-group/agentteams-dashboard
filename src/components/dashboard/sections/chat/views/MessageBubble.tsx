@@ -1,5 +1,6 @@
 'use client';
 
+import { CollapsibleText } from '../collapsible-text';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { SecureInputCard, SecureInputSender, secureInputMessage } from '../secure-input-card';
 import { useImeGuard } from '../use-ime-guard';
@@ -34,7 +35,7 @@ import {
 } from '@/lib/a2ui/intervention-heuristic';
 import type { ParsedA2uiBlock, AttachmentPayload } from '@/lib/a2ui/parser';
 import { AttachmentCard } from '../attachment-card';
-import { FileRefChips } from './file-ref-chips';
+import { FileRefChips, Gallery, matrixAlbum } from './file-ref-chips';
 import { fileReferenceDisplayBody, parseFileRefs, FILE_REFS_CONTENT_KEY } from '@/lib/file-refs';
 import { recordToolCalls } from '@/lib/tool-call-counter';
 import { Check, CircleSlash, Copy, Link2, Loader2, PauseCircle, PlayCircle, ListChecks, Paperclip, AlertTriangle, CircleStop } from 'lucide-react';
@@ -46,6 +47,7 @@ import { interactionActivity } from '../confirmation-reply';
 import { WorkerSessionCornerDot } from '@/components/worker-session-dot';
 import { AgentPresenceCard } from '../agent-presence-card';
 import { parseWorkflowNotice, type WorkflowNotice } from '@/lib/chat-workflow-notice';
+import { AssistantReminderCard, reminderFor } from './AssistantReminderCard';
 import { formatMessageTime } from '../format';
 import { formatElapsedDuration } from '@/lib/assistant-task-notes';
 import { TaskAssignmentCard } from '../task-assignment-card';
@@ -342,32 +344,6 @@ function MessageCopyAction({
   );
 }
 
-function CollapsibleText({ children, answer = false }: { children: React.ReactNode; answer?: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [long, setLong] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || typeof ResizeObserver === 'undefined' || !window.matchMedia) return;
-    const media = window.matchMedia('(max-width: 639px)');
-    const measure = () => setLong(node.offsetHeight > parseFloat(getComputedStyle(node).lineHeight) * (!answer && media.matches ? 5 : 6) + 1);
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    media.addEventListener('change', measure);
-    return () => { observer.disconnect(); media.removeEventListener('change', measure); };
-  }, [answer]);
-  return <>
-    <div data-history-answer={answer || undefined} className={long && !expanded
-      ? `overflow-hidden [mask-image:linear-gradient(black_85%,transparent)] ${answer ? 'max-h-[6lh]' : 'max-h-[5lh] sm:max-h-[6lh]'}`
-      : undefined}
-      onFocusCapture={() => setExpanded(true)}>
-      <div ref={ref} className="flow-root">{children}</div>
-    </div>
-    {long && <button type="button" aria-expanded={expanded} className="text-xs font-medium text-emerald-800 dark:text-emerald-200"
-      onClick={() => setExpanded(!expanded)}>{expanded ? '收起' : '展开全文'}</button>}
-  </>;
-}
-
 export const DirectAssistantContext = createContext<string | undefined>(undefined);
 export const ImplicitRecipientContext = createContext<string | undefined>(undefined);
 
@@ -408,7 +384,7 @@ export function MessageBubble({
     setObservedLiveTurn({ id: rowId, nativeStreaming: Boolean(message.isStreaming) });
   }
   const animateAnswer = message.turnState === 'finalized' && observedLiveTurn?.id === rowId && !observedLiveTurn.nativeStreaming;
-  const smoothAnswer = message.hasAnswerPreview && observedLiveTurn?.id === rowId;
+  const smoothAnswer = (message.hasAnswerPreview || (message.runId && message.turnId && message.isStreaming)) && observedLiveTurn?.id === rowId;
   const awaitingOutput = message.id === message.executionStartId;
 
   const directAssistantId = useContext(DirectAssistantContext);
@@ -479,13 +455,18 @@ export function MessageBubble({
   const completedWithAnswer = message.turnState === 'finalized' && !message.isStreaming
     && typeof message.content === 'string' && !!message.content.trim();
 
-  const processSegments = useMemo(() => {
-    const runs = new Map<number, ParsedA2uiBlock[]>();
+  const canFoldReply = !liveTurn && !message.isStreaming && message.status !== 'sending'
+    && message.status !== 'error' && (!message.turnState || completedWithAnswer)
+    && (groupChat || (historicalAnswer && isDirectAssistant));
+  const foldOwnText = message.isMe && !!directAssistantId;
+
+  // One stable process disclosure per message, even when text or a delivery
+  // separates two tool calls. Preserve the order of visible content below it.
+  const { processBlocks, folded } = useMemo(() => {
+    const processBlocks: ParsedA2uiBlock[] = [];
     const folded = new Set<number>();
+    if (message.isMe) return { processBlocks, folded };
     let historyEnd = completedWithAnswer ? parsedBlocks.length : 0;
-    if (message.isMe) return { runs, folded, historyEnd };
-    // Keep the latest narration and its following steps live. Adjacent text
-    // blocks can be chunks of the same narration.
     if (liveTurn) {
       parsedBlocks.forEach((block, index) => {
         if (block.type === 'text' && block.text?.trim() && parsedBlocks[index - 1]?.type !== 'text') {
@@ -493,28 +474,17 @@ export function MessageBubble({
         }
       });
     }
-    let process: ParsedA2uiBlock[] | undefined;
     parsedBlocks.forEach((block, index) => {
-      const historical = index < historyEnd;
-      if (index === historyEnd) process = undefined;
-      const intermediateText = historical && block.isIntermediate && block.type === 'text';
-      if (!isProcessBlock(block) && !intermediateText) {
-        if (!historical) process = undefined;
-      } else if (process) {
+      if (isProcessBlock(block) || (index < historyEnd && block.isIntermediate && block.type === 'text')) {
         folded.add(index);
-        process.push(block);
-      } else {
-        process = [block];
-        runs.set(index, process);
+        processBlocks.push(block);
       }
     });
-    return { runs, folded, historyEnd };
+    return { processBlocks, folded };
   }, [parsedBlocks, completedWithAnswer, liveTurn, message.isMe]);
-  const [firstRun] = processSegments.runs.values();
   const livePreview = !message.isMe && !awaitingOutput && message.hasAnswerPreview && message.turnState === 'running';
-  const latestPreviewRun = livePreview ? Array.from(processSegments.runs.values()).at(-1) : undefined;
-  const singleThought = message.turnState === 'finalized' && !message.isStreaming && processSegments.runs.size === 1
-    && firstRun?.length === 1 && firstRun[0].type === 'thinking' ? firstRun[0] : undefined;
+  const singleThought = message.turnState === 'finalized' && !message.isStreaming
+    && processBlocks.length === 1 && processBlocks[0].type === 'thinking' ? processBlocks[0] : undefined;
   const thoughtIcon = singleThought && (
     <ThinkingCard content={singleThought.content ?? ''} title={message.runtime === 'codex' ? '推理摘要' : undefined} compact />
   );
@@ -630,6 +600,9 @@ export function MessageBubble({
   );
   const supplementStatus = message.isMe && message.status !== 'sending' && message.status !== 'error'
     ? supplementReceiptLabel(message, supplementReceipts.get(message.eventId ?? '') ?? []) : null;
+  const reminder = !message.isMe && !message.isStreaming && !message.mediaUrl && parsedBlocks.length === 1 &&
+    parsedBlocks[0]?.type === 'text' && !parseInterventionHeuristic(message.content)
+    ? reminderFor(answerContent?.['org.agentteams.assistant_reminder'], currentUserId) : null;
   const showMessageMeta = !message.isMe && !isDirectAssistant && (showAvatar || visibleTurnTiming);
   if (activity) {
     return <div role="status" className="flex items-center gap-2 py-2 pl-11 text-xs text-muted-foreground"><Check className="size-3.5 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{message.isMe ? '你' : senderLabel} · {activity}</span><MessageTime timestamp={message.timestamp} />{message.status === 'sending' && <span>发送中…</span>}{message.status === 'error' && <Button size="sm" variant="ghost" className="h-6 text-xs text-destructive" onClick={() => onResend?.(message)}>发送失败，重试</Button>}</div>;
@@ -733,7 +706,27 @@ export function MessageBubble({
           ) : (
             <div data-message-body className={`flex w-full min-w-0 flex-col gap-1 ${message.isMe ? 'items-end' : 'items-start'}`}>
               {replyQuote && thoughtIcon ? <div className="flex max-w-full min-w-0 items-center gap-1">{replyQuote}{thoughtIcon}</div> : replyQuote}
-              {awaitingOutput && <div data-chat-thinking role="status"><ThinkingStatus /></div>}
+              {awaitingOutput && !processBlocks.length && <div data-chat-thinking role="status"><ThinkingStatus /></div>}
+              {processBlocks.length > 0 && !singleThought && (
+                <div key={rowId} data-process-group className="w-full">
+                  <RunProcessDisclosure
+                    blocks={processBlocks}
+                    directAssistant={isDirectAssistant}
+                    completed={message.runCompleted}
+                    continuedToolActive={message.continuedToolActive}
+                    isStreaming={!!message.isStreaming}
+                    active={message.turnState ? message.turnState === 'pending' || message.turnState === 'running' : undefined}
+                    runtime={message.runtime ?? null}
+                    eventId={message.eventId}
+                    revisionCount={message.revisionCount}
+                  />
+                </div>
+              )}
+              {livePreview && !processBlocks.length && (
+                <div role="status" className="mt-1 flex w-full max-w-2xl items-center gap-2 rounded-md bg-muted/55 px-3 py-1.5 text-xs">
+                  <ProcessingLabel />
+                </div>
+              )}
               {parsedBlocks.map((block, idx) => {
                 if (block.type === 'text' && secureSender && message.sender === secureSender &&
                     !message.isMe && !liveTurn && !block.isStreaming && !block.isIntermediate && onSendConfirmation &&
@@ -748,29 +741,7 @@ export function MessageBubble({
                     {card.after && <MarkdownMessage content={card.after} memberMap={memberMap} />}
                   </div>;
                 }
-                const processRun = processSegments.runs.get(idx);
-                if (processRun) {
-                  if (singleThought && processRun[0] === singleThought) return null;
-                  const historical = idx < processSegments.historyEnd;
-                  return (
-                    <div key={idx} data-process-group className="w-full">
-                      <RunProcessDisclosure
-                        blocks={processRun}
-                        directAssistant={isDirectAssistant}
-                        completed={message.runCompleted}
-                        continuedToolActive={message.continuedToolActive}
-                        isStreaming={!!message.isStreaming}
-                        active={livePreview ? processRun === latestPreviewRun : historical ? false : message.turnState
-                          ? (message.turnState === 'pending' || message.turnState === 'running') && idx + processRun.length === parsedBlocks.length
-                          : undefined}
-                        runtime={message.runtime ?? null}
-                        eventId={message.eventId}
-                        revisionCount={message.revisionCount}
-                      />
-                    </div>
-                  );
-                }
-                if (processSegments.folded.has(idx)) return null;
+                if (folded.has(idx)) return null;
                 if (block.type === 'confirmation' && onSendConfirmation) {
                   // F2.1 分流：v2 结构化提问（question/options/questions）走
                   // 选项式干预卡；v1 二态工具确认保持原卡（向后兼容）。
@@ -897,6 +868,15 @@ export function MessageBubble({
                   );
                 }
                 if (block.type === 'text' && block.text) {
+                  const foldable = !block.isIntermediate && !block.text.includes('![') && (foldOwnText || canFoldReply);
+                  const album = mediaFilename && message.mediaUrl && message.type === 'm.image' && matrixAlbum(message.rawContent);
+                  if (album) {
+                    const caption = block.text.trim() !== mediaFilename && <MarkdownMessage content={block.text} memberMap={memberMap} />;
+                    return <div key={idx} className="min-w-0 space-y-2">
+                      {caption && <div data-chat-text>{foldable ? <CollapsibleText answer={groupChat || !message.isMe}>{caption}</CollapsibleText> : caption}</div>}
+                      <Gallery images={album} />
+                    </div>;
+                  }
                   const deployment = message.isMe && secureSender && parsedBlocks.length === 1 &&
                     /^请部署小队 ([a-z][a-z0-9-]{0,9})，持久记录请求 [0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}。按官网清单 https:\/\/agentteams\.cloud\/skills\/[a-z0-9-]+\/manifest\.json 版本 1\.\d+\.\d+ 的以下快照执行。\s*(?:\n|$)/.exec(message.content.trimStart());
                   if (deployment) {
@@ -954,6 +934,10 @@ export function MessageBubble({
                       </div>
                     );
                   }
+                  if (reminder) return <AssistantReminderCard key={message.eventId ?? idx} card={reminder}
+                    body={message.content} timestamp={message.timestamp}>
+                    <MarkdownMessage content={message.content} memberMap={memberMap} />
+                  </AssistantReminderCard>;
                   const answerText = isTextBubble && !block.isIntermediate
                     && idx === answerIndex && !block.text.includes('![');
                   const assistantAnswer = (isDirectAssistant || (groupChat && !message.isMe)) && answerText;
@@ -961,7 +945,10 @@ export function MessageBubble({
                     <ProgressiveMarkdownMessage
                         content={block.text}
                         animate={Boolean((animateAnswer || smoothAnswer) && idx === answerIndex)}
-                        live={smoothAnswer}
+                        live={Boolean(smoothAnswer)}
+                        streamKey={idx === answerIndex && message.runId
+                          ? JSON.stringify([message.sender, message.threadId, message.runId, message.detached ? message.turnId : undefined])
+                          : undefined}
                         mentionedUserIds={idx === answerIndex
                           ? message.isMe && implicitRecipientId ? mentionedUserIds?.filter(id => id !== implicitRecipientId) : mentionedUserIds
                           : undefined}
@@ -969,6 +956,7 @@ export function MessageBubble({
                         msgType={message.type}
                         mediaUrl={message.mediaUrl}
                         mediaFilename={mediaFilename}
+                        collapseCaption={foldable}
                         outgoingImage={message.isMe && message.type === 'm.image'}
                         outgoingFile={message.isMe}
                         saveImage={!message.status}
@@ -980,28 +968,20 @@ export function MessageBubble({
                   return (
                     <div key={idx === answerIndex ? 'answer' : idx} data-chat-bubble data-chat-text={isTextBubble || undefined}
                       data-assistant-answer={assistantAnswer || undefined} className={bubbleClasses}>
-                      {((message.isMe && directAssistantId && isTextBubble && !block.text.includes('![')) ||
-                        (((historicalAnswer && assistantAnswer) || (groupChat && answerText && !message.isStreaming &&
-                          message.status !== 'sending' && message.status !== 'error')) &&
-                          !liveTurn && (!message.turnState || completedWithAnswer)))
+                      {foldable && isTextBubble && (foldOwnText || idx === answerIndex)
                         ? <CollapsibleText answer={groupChat || !message.isMe}>{body}</CollapsibleText> : body}
                     </div>
                   );
                 }
                 return null;
               })}
-              {livePreview && !latestPreviewRun && (
-                <div role="status" className="mt-1 flex w-full max-w-2xl items-center gap-2 rounded-md bg-muted/55 px-3 py-1.5 text-xs">
-                  <ProcessingLabel />
-                </div>
-              )}
               {(!awaitingOutput || message.turnState === 'stopped') && <TurnStateNote state={message.turnState} hasBlocks={parsedBlocks.length > 0} />}
             </div>
           )}
         </div>
 
         <div data-chat-message-footer={!showMessageMeta || undefined} className="mt-1 flex max-w-full flex-wrap items-center gap-2 empty:hidden">
-          {!showMessageMeta && (
+          {!reminder && !showMessageMeta && (
             <div className="flex items-center gap-1 text-xs">
               {statusBadges}
               <MessageTime timestamp={message.timestamp} />

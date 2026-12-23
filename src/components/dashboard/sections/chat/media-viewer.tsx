@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import { X, Download, Loader2, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -15,26 +16,12 @@ interface MediaViewerProps {
 /**
  * Full-screen image lightbox for chat media messages (element-web style).
  * Click backdrop / Esc / X to close; header offers a forced-download link.
- * Rendered via a portal-free fixed overlay; keyboard handling is local.
+ * Mount outside the message stacking context and trap focus while open.
  */
 export function MediaViewer({ src, filename, onClose }: MediaViewerProps) {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [zoomed, setZoomed] = useState(false);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    // Lock background scroll while open.
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [onClose]);
 
   const downloadHref = (() => {
     // src may be relative (Next.js media proxy) — plain string concat handles
@@ -44,13 +31,12 @@ export function MediaViewer({ src, filename, onClose }: MediaViewerProps) {
   })();
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex flex-col bg-black/85 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`图片预览 ${filename}`}
-      onClick={onClose}
-    >
+    <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[1000] bg-black/85 backdrop-blur-sm" />
+        <Dialog.Content aria-describedby={undefined} className="fixed inset-0 z-[1001] flex flex-col outline-none"
+          onClick={event => event.stopPropagation()}>
+          <Dialog.Title className="sr-only">图片预览 {filename}</Dialog.Title>
       {/* Header: filename + actions. stopPropagation keeps clicks from closing. */}
       <div
         className="flex items-center gap-2 px-4 py-2.5 text-white/90 shrink-0"
@@ -79,7 +65,7 @@ export function MediaViewer({ src, filename, onClose }: MediaViewerProps) {
           size="sm"
           className="h-8 w-8 p-0 text-white/80 hover:text-white hover:bg-white/20"
           onClick={onClose}
-          title="关闭 (Esc)"
+          aria-label="关闭图片预览" title="关闭 (Esc)"
         >
           <X className="w-4 h-4" />
         </Button>
@@ -111,6 +97,8 @@ export function MediaViewer({ src, filename, onClose }: MediaViewerProps) {
           onDoubleClick={() => setZoomed(!zoomed)}
         />
       </div>
-    </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

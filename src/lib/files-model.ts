@@ -54,6 +54,8 @@ export function filesErrorText(err: unknown): string {
     err && typeof err === 'object' && 'code' in err
       ? String((err as { code?: unknown }).code ?? '')
       : '';
+  if (code === 'directory_not_empty') return '文件夹不为空，请先移走里面的文件和子文件夹。';
+  if (code === 'invalid_directory_marker') return '文件夹状态已变化，请刷新后重试。';
   if (status === 413) {
     if (code === 'size_exceeded') return '大小超限（单文件 ≤ 64MiB）';
     if (code === 'quota_exceeded') return '配额已满';
