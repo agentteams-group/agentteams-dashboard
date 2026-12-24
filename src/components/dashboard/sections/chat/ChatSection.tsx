@@ -30,7 +30,8 @@ import { ChatPanel, type ChatContextPanel } from './ChatPanel';
 import { MatrixStatusBanner } from './matrix-status-banner';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { ChatProvider } from './ChatStore';
-import { RuntimeMapProvider, type RuntimeMap } from './runtime-map-context';
+import { runtimeOwners } from './runtime-owners';
+import { RuntimeMapProvider } from './runtime-map-context';
 import { preferredAgentRoom, withLeaderAccess, canOpenConversation, conversationStorageKey, LEADER_ACCESS_LABELS } from './agent-conversations';
 import { useChatRoomAccess } from '@/hooks/use-chat-room-access';
 import { useArchivedRooms } from '@/hooks/use-room-archive';
@@ -119,24 +120,7 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
   const isLoading = workersLoading || teamsLoading || managersLoading || humansLoading;
   const hasError = !isConnected;
 
-  // ChatIR needs every Agent's runtime to assemble process events into turns.
-  const runtimeMap = useMemo<RuntimeMap>(() => {
-    const map: RuntimeMap = {};
-    for (const worker of workers ?? []) {
-      if (worker.matrixUserID) {
-        map[worker.matrixUserID] = { runtime: worker.runtime, workerName: worker.name };
-      }
-    }
-    for (const manager of managers ?? []) {
-      if (manager.matrixUserID) {
-        map[manager.matrixUserID] = {
-          runtime: manager.runtime as RuntimeMap[string]['runtime'],
-          workerName: manager.name,
-        };
-      }
-    }
-    return map;
-  }, [workers, managers]);
+  const runtimeMap = useMemo(() => runtimeOwners(workers, managers), [workers, managers]);
 
   // Per-room meta (lastMessageTs + unread counts) feeds the sidebar sort and
   // badge. We don't re-sort on every keystroke — just pass the meta to

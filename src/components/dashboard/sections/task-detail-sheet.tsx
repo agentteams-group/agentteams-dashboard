@@ -199,6 +199,7 @@ export function TaskRoomActions({ task, tasks = [], compact = false, onArchived 
 }
 
 export interface TaskMetaDetail {
+  task_files?: { artifacts?: Record<string, { name?: string }> };
   requester?: string;
   assigned_to?: string;
   task_origin?: { requester?: string };

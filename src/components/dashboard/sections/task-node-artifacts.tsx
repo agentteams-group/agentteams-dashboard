@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Download, FileText, Layers, Maximize, Minimize, RefreshCw } from 'lucide-react';
@@ -24,7 +24,7 @@ interface TaskFile {
   sensitive?: boolean;
 }
 
-function fileUrl(task: BoardTask, file?: TaskFile, text = false) {
+export function fileUrl(task: BoardTask, file?: TaskFile, text = false) {
   const params = new URLSearchParams();
   if (task.teamId) params.set('team', task.teamId);
   if (file) {
@@ -35,6 +35,8 @@ function fileUrl(task: BoardTask, file?: TaskFile, text = false) {
   const query = params.toString();
   return apiUrl(`/api/agentteams/tasks/${encodeURIComponent(task.runId)}/files${query ? `?${query}` : ''}`);
 }
+
+export const isVideoFile = (name: string) => /\.(mp4|webm|mov|m4v)$/i.test(name);
 
 const SQL_WORD = /\b(ALTER|TABLE|ADD|CONSTRAINT|UNIQUE|CREATE|INDEX|ON|SELECT|FROM|WHERE|INSERT|INTO|VALUES|UPDATE|SET|DELETE|JOIN|REFERENCES|DEFAULT|NOT|NULL|PRIMARY|KEY)\b/gi;
 
@@ -62,7 +64,7 @@ function TaskFilePreview({ file, task, expanded, onExpand }: {
   const url = fileUrl(task, file);
   const textUrl = fileUrl(task, file, true);
   const image = /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(file.name);
-  const video = /\.(mp4|webm|mov|m4v)$/i.test(file.name);
+  const video = isVideoFile(file.name);
   const document = isSlideDocument(file.name);
   const html = /\.html?$/i.test(file.name);
   const markdown = /\.(md|markdown)$/i.test(file.name);
@@ -122,16 +124,7 @@ function TaskFilePreview({ file, task, expanded, onExpand }: {
   </section>;
 }
 
-export function TaskNodeArtifacts({ task, nodes, scope, onScope, compact = false }: {
-  compact?: boolean;
-  task: BoardTask;
-  nodes: BoardTask[];
-  scope: string | null;
-  onScope: (_id: string | null) => void;
-}) {
-  const [selectedFileKey, setSelectedFileKey] = useState<string | null>(null);
-  const [expandedFileKey, setExpandedFileKey] = useState<string | null>(null);
-  const sources = scope ? nodes.filter(node => node.runId === scope) : nodes;
+export function useNodeFiles(sources: BoardTask[], mode: 'browse' | 'discover' | 'cache' | 'live' = 'browse') {
   const queries = useQueries({
     queries: sources.map(node => {
       const url = fileUrl(node);
@@ -148,13 +141,49 @@ export function TaskNodeArtifacts({ task, nodes, scope, onScope, compact = false
           }
         },
         staleTime: 15000,
+        enabled: mode !== 'cache',
+        refetchInterval: mode === 'live' && ['assigned', 'in_progress', 'revision'].includes(node.status) ? 2000
+          : mode === 'discover' && ['assigned', 'in_progress', 'submitted', 'revision'].includes(node.status) ? 10000 : (false as const),
         retry: false,
       };
     }),
   });
+  // A fast submission can land between polls. Read the final catalog once
+  // before stopping discovery, without changing the ordinary files tab.
+  const previous = useRef(new Map<string, BoardTask['status']>());
+  useEffect(() => {
+    const next = new Map<string, BoardTask['status']>();
+    if (mode === 'discover' || mode === 'live') {
+      sources.forEach((node, index) => {
+        const key = fileUrl(node);
+        const before = previous.current.get(key);
+        next.set(key, node.status);
+        if (before && before !== node.status && ['submitted', 'completed'].includes(node.status)) {
+          void queries[index].refetch({ cancelRefetch: false });
+        }
+      });
+    }
+    previous.current = next;
+  }, [mode, sources, queries]);
   const files = sources.flatMap((node, index) => (queries[index].data?.files ?? [])
     .filter(file => file.kind !== 'input')
     .map(file => ({ task: node, file, key: JSON.stringify([node.runId, file.name, file.artifactId, file.version]) })));
+  return { queries, files };
+}
+
+export type NodeFile = ReturnType<typeof useNodeFiles>['files'][number];
+
+export function TaskNodeArtifacts({ task, nodes, scope, onScope, compact = false }: {
+  compact?: boolean;
+  task: BoardTask;
+  nodes: BoardTask[];
+  scope: string | null;
+  onScope: (_id: string | null) => void;
+}) {
+  const [selectedFileKey, setSelectedFileKey] = useState<string | null>(null);
+  const [expandedFileKey, setExpandedFileKey] = useState<string | null>(null);
+  const sources = scope ? nodes.filter(node => node.runId === scope) : nodes;
+  const { queries, files } = useNodeFiles(sources);
   const selected = files.find(entry => entry.key === selectedFileKey) ?? (compact ? undefined : files[0]);
   const expanded = !compact && !!selected && expandedFileKey === selected.key;
   const isLoading = queries.some(query => query.isPending);
