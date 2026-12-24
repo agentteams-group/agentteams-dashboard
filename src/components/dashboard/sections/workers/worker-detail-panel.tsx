@@ -443,7 +443,7 @@ export function WorkerDetailPanel({
     <div className={`flex min-w-0 flex-col ${className ?? ''}`}>
       {chrome === 'full' && <div className="sticky top-0 z-10 shrink-0 border-b bg-background px-4 py-3">
         <div className="flex items-start gap-3">
-          {userLevel >= 3 ? <button type="button" className="shrink-0 rounded-full hover:ring-2 hover:ring-ring focus-visible:ring-2 focus-visible:ring-ring"
+          {userLevel >= 2 ? <button type="button" className="shrink-0 rounded-full hover:ring-2 hover:ring-ring focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={`更换 ${view.name} 的头像`} title="更换头像" onClick={() => setAvatarOpen(true)}>
             <AccountAvatar kind="agent" name={view.name} className="size-9" />
           </button> : <AccountAvatar kind="agent" name={view.name} className="size-9" />}
@@ -658,7 +658,7 @@ export function WorkerDetailPanel({
         </AlertDialogContent>
       </AlertDialog>
 
-      {avatarOpen && userLevel >= 3 && <AvatarEditor key={view.name} kind="agent" name={view.name} onClose={() => setAvatarOpen(false)} />}
+      {avatarOpen && userLevel >= 2 && <AvatarEditor key={view.name} kind="agent" name={view.name} onClose={() => setAvatarOpen(false)} />}
     </div>
   );
 }

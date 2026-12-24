@@ -10,7 +10,7 @@ function avatarAssetsDir() {
 
 export async function readAvatarCatalog(kind: AvatarKind): Promise<AvatarCatalog> {
   const builtIn = builtInAvatarCatalog(kind);
-  if (kind === 'agent') return builtIn;
+  if (kind === 'agent' || kind === 'team') return builtIn;
   try {
     const local: AvatarCatalog = JSON.parse(await readFile(join(avatarAssetsDir(), 'local', 'catalog.json'), 'utf8'));
     return {
@@ -54,6 +54,11 @@ async function writeAvatarFile(target: string, image: Buffer) {
 
 export function writeAvatar(kind: AvatarKind, name: string, image: Buffer) {
   return writeAvatarFile(avatarPath(kind, name), image);
+}
+
+/** Remove the local avatar file (fallback cache). Missing files are a no-op. */
+export async function deleteAvatar(kind: AvatarKind, name: string) {
+  await rm(avatarPath(kind, name), { force: true });
 }
 
 export async function assignRandomAvatar(kind: AvatarKind, name: string) {

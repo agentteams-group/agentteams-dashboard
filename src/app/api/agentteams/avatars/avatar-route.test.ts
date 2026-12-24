@@ -1,17 +1,26 @@
 import { createSession, SESSION_COOKIE_NAME } from '@/lib/dashboard-session';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import sharp from 'sharp';
-import { GET, PUT } from './[kind]/[name]/route';
+import { DELETE, GET, PUT } from './[kind]/[name]/route';
+import { proxyToAgentTeams } from '../proxy-helper';
 import { GET as getPresets } from './presets/route';
 import { defaultAvatarPreset, type AvatarCatalog, type AvatarKind } from '@/lib/avatars';
 
 vi.mock('../proxy-helper', () => ({
   getControllerUrl: () => 'http://controller',
-  proxyToAgentTeams: vi.fn(async () => new Response('{}')),
+  // Worker avatar reads fall back to the local file while the Controller reports
+  // "not set" (404); writes mirror to the Controller (204). Other proxied calls
+  // (e.g. the Worker existence check) succeed.
+  proxyToAgentTeams: vi.fn(async (_request: NextRequest, _base: string, path: string, options?: { method?: string }) => {
+    if (path.endsWith('/avatar')) {
+      return new Response(null, { status: (options?.method ?? 'GET') === 'PUT' || (options?.method ?? 'GET') === 'DELETE' ? 204 : 404 });
+    }
+    return new Response('{}');
+  }),
 }));
 
 let directory: string;
@@ -29,6 +38,12 @@ function request(user: string, level: number, body?: string | Uint8Array<ArrayBu
   return new NextRequest('http://dashboard.test/api/agentteams/avatars/human/alice/', {
     method: body ? 'PUT' : 'GET', body,
     headers: { 'Content-Type': contentType, 'x-agentteams-user': user, 'x-agentteams-user-level': String(level) },
+  });
+}
+
+function deleteRequest(user: string, level: number) {
+  return new NextRequest('http://dashboard.test/api/agentteams/avatars/', {
+    method: 'DELETE', headers: { 'x-agentteams-user': user, 'x-agentteams-user-level': String(level) },
   });
 }
 
@@ -55,10 +70,11 @@ it('assigns a stable preset and allows a member to save another for their own ac
   expect(Buffer.from(await image.arrayBuffer())).toEqual(await readFile(join(process.cwd(), 'public/avatars/shapes-2.png')));
 });
 
-it('rejects another member, allows the administrator to edit an Agent, and normalizes uploads', async () => {
+it('rejects another member, lets a team owner edit a Worker (scope enforced by the Controller), allows the administrator to edit an Agent, and normalizes uploads', async () => {
   const preset = JSON.stringify({ preset: 'pixelbot-2' });
   expect((await PUT(request('bob', 2, preset), human)).status).toBe(403);
-  expect((await PUT(request('alice', 2, preset), agent)).status).toBe(403);
+  // L2 owners may edit Worker avatars; the Controller enforces team ownership.
+  expect((await PUT(request('alice', 2, preset), agent)).status).toBe(204);
   expect((await PUT(request('admin', 3, preset), agent)).status).toBe(204);
   const svgAsPng = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"></svg>');
   expect((await PUT(request('alice', 2, svgAsPng, 'image/png'), human)).status).toBe(400);
@@ -175,4 +191,136 @@ it('reports a partial save and never uploads to a mismatched Matrix account', as
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({ matrixSynced: false });
   expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it('serves the shared Controller Worker avatar when set, before the local file', async () => {
+  const sharedImage = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#36c' } }).png().toBuffer();
+  vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => new NextResponse(new Uint8Array(sharedImage), {
+    status: 200, headers: { 'content-type': 'image/png' },
+  }));
+  const avatar = await GET(request('alice', 2), agent);
+  expect(avatar.headers.get('content-type')).toBe('image/png');
+  expect(Buffer.from(await avatar.arrayBuffer()).equals(sharedImage)).toBe(true);
+  expect(proxyToAgentTeams).toHaveBeenCalledWith(
+    expect.anything(), 'http://controller', '/api/v1/workers/worker/avatar',
+    { method: 'GET', forwardBody: false },
+  );
+});
+
+it('falls back to the local file when the shared Worker avatar is not set', async () => {
+  vi.mocked(proxyToAgentTeams).mockClear();
+  const initial = await GET(request('admin', 3), agent);
+  expect(initial.headers.get('content-type')).toBe('image/png');
+  const preset = defaultAvatarPreset('agent', 'worker');
+  expect(Buffer.from(await initial.arrayBuffer())).toEqual(await readFile(join(process.cwd(), 'public/avatars', `${preset}.png`)));
+  expect(vi.mocked(proxyToAgentTeams).mock.calls.some(([, , path]) => path === '/api/v1/workers/worker/avatar')).toBe(true);
+});
+
+it('mirrors Worker avatar saves to the Controller as image bytes', async () => {
+  vi.mocked(proxyToAgentTeams).mockClear();
+  const saved = await PUT(request('admin', 3, JSON.stringify({ preset: 'animal-1' })), agent);
+  expect(saved.status).toBe(204);
+  const mirrored = vi.mocked(proxyToAgentTeams).mock.calls.find(([, , path, options]) => path === '/api/v1/workers/worker/avatar' && options?.method === 'PUT');
+  expect(mirrored).toBeTruthy();
+  const options = mirrored![3] as { contentType?: string; bodyBytes?: Uint8Array };
+  expect(options.contentType).toBe('image/png');
+  expect(options.bodyBytes && options.bodyBytes.length).toBeGreaterThan(0);
+  expect(Buffer.from(options.bodyBytes!).equals(await readFile(join(process.cwd(), 'public/avatars', 'animal-1.png')))).toBe(true);
+});
+
+it('surfaces Controller write errors instead of saving locally', async () => {
+  vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => new NextResponse(JSON.stringify({ error: 'forbidden' }), { status: 403 }));
+  const result = await PUT(request('admin', 3, JSON.stringify({ preset: 'animal-2' })), agent);
+  expect(result.status).toBe(403);
+});
+
+const team = { params: Promise.resolve({ kind: 'team', name: 'deepteam' }) };
+
+it('serves a Team avatar through the Controller and passes through an unset 404', async () => {
+  vi.mocked(proxyToAgentTeams).mockClear();
+  const unset = await GET(request('alice', 2), team);
+  expect(unset.status).toBe(404);
+  expect(proxyToAgentTeams).toHaveBeenCalledWith(
+    expect.anything(), 'http://controller', '/api/v1/teams/deepteam/avatar',
+    { method: 'GET', forwardBody: false },
+  );
+  const sharedImage = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#36c' } }).png().toBuffer();
+  vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => new NextResponse(new Uint8Array(sharedImage), {
+    status: 200, headers: { 'content-type': 'image/png' },
+  }));
+  const avatar = await GET(request('alice', 2), team);
+  expect(avatar.status).toBe(200);
+  expect(avatar.headers.get('content-type')).toBe('image/png');
+  expect(Buffer.from(await avatar.arrayBuffer()).equals(sharedImage)).toBe(true);
+});
+
+it('writes Team avatars through the Controller without keeping a local file', async () => {
+  vi.mocked(proxyToAgentTeams).mockClear();
+  const saved = await PUT(request('alice', 2, JSON.stringify({ preset: 'animal-1' })), team);
+  expect(saved.status).toBe(204);
+  const mirrored = vi.mocked(proxyToAgentTeams).mock.calls.find(([, , path, options]) => path === '/api/v1/teams/deepteam/avatar' && options?.method === 'PUT');
+  expect(mirrored).toBeTruthy();
+  const options = mirrored![3] as { contentType?: string; bodyBytes?: Uint8Array };
+  expect(options.contentType).toBe('image/png');
+  expect(options.bodyBytes && options.bodyBytes.length).toBeGreaterThan(0);
+});
+
+it('deletes a Team avatar through the Controller for an L2 owner', async () => {
+  vi.mocked(proxyToAgentTeams).mockClear();
+  const removed = await DELETE(deleteRequest('alice', 2), team);
+  expect(removed.status).toBe(204);
+  expect(proxyToAgentTeams).toHaveBeenCalledWith(
+    expect.anything(), 'http://controller', '/api/v1/teams/deepteam/avatar',
+    { method: 'DELETE', forwardBody: false },
+  );
+});
+
+it('deletes a Worker avatar through the Controller and clears the local fallback', async () => {
+  vi.mocked(proxyToAgentTeams).mockClear();
+  const removed = await DELETE(deleteRequest('alice', 2), agent);
+  expect(removed.status).toBe(204);
+  expect(proxyToAgentTeams).toHaveBeenCalledWith(
+    expect.anything(), 'http://controller', '/api/v1/workers/worker/avatar',
+    { method: 'DELETE', forwardBody: false },
+  );
+});
+
+it('rejects avatar deletion below level 2 and for human accounts', async () => {
+  vi.mocked(proxyToAgentTeams).mockClear();
+  expect((await DELETE(deleteRequest('bob', 1), team)).status).toBe(403);
+  expect((await DELETE(deleteRequest('alice', 1), human)).status).toBe(405);
+  expect(proxyToAgentTeams).not.toHaveBeenCalled();
+});
+
+it('passes the Controller Team Matrix sync result through on save and reset', async () => {
+  vi.mocked(proxyToAgentTeams).mockClear();
+  vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => NextResponse.json({ ok: true, matrixSynced: false, matrixError: 'room state failed' }));
+  const saved = await PUT(request('alice', 2, JSON.stringify({ preset: 'animal-1' })), team);
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toEqual({ ok: true, matrixSynced: false, matrixError: 'room state failed' });
+
+  vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => NextResponse.json({ ok: true, matrixSynced: true }));
+  const savedOk = await PUT(request('alice', 2, JSON.stringify({ preset: 'animal-2' })), team);
+  expect(savedOk.status).toBe(200);
+  expect(await savedOk.json()).toEqual({ ok: true, matrixSynced: true });
+
+  vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => NextResponse.json({ ok: true, matrixSynced: false, matrixError: 'clear failed' }));
+  const resetFailed = await DELETE(deleteRequest('alice', 2), team);
+  expect(resetFailed.status).toBe(200);
+  expect(await resetFailed.json()).toEqual({ ok: true, matrixSynced: false, matrixError: 'clear failed' });
+
+  vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => NextResponse.json({ ok: true, matrixSynced: true }));
+  const resetOk = await DELETE(deleteRequest('alice', 2), team);
+  expect(resetOk.status).toBe(200);
+  expect(await resetOk.json()).toEqual({ ok: true, matrixSynced: true });
+});
+
+it('treats a legacy empty 204 from an older Controller as a plain Team success', async () => {
+  vi.mocked(proxyToAgentTeams).mockClear();
+  vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => new NextResponse(null, { status: 204 }));
+  const saved = await PUT(request('alice', 2, JSON.stringify({ preset: 'animal-1' })), team);
+  expect(saved.status).toBe(204);
+  vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => new NextResponse(null, { status: 204 }));
+  const reset = await DELETE(deleteRequest('alice', 2), team);
+  expect(reset.status).toBe(204);
 });

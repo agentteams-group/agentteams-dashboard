@@ -28,7 +28,9 @@ export function AvatarEditor({ kind, name, onClose }: {
   const [preset, setPreset] = useState<string | null>(null);
   const [upload, setUpload] = useState<{ file: File; preview: string } | null>(null);
   const [pending, setPending] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [error, setError] = useState('');
+  const [syncFailure, setSyncFailure] = useState<null | 'save' | 'reset'>(null);
   const catalogQuery = useQuery<AvatarCatalog>({
     queryKey: ['avatar-presets', kind],
     queryFn: () => requestJson<AvatarCatalog>(apiUrl('/api/agentteams/avatars/presets?kind=human')),
@@ -41,10 +43,32 @@ export function AvatarEditor({ kind, name, onClose }: {
 
   useEffect(() => () => { if (upload) URL.revokeObjectURL(upload.preview); }, [upload]);
 
+  // The Controller stores the avatar first and mirrors it to Matrix best-effort;
+  // an explicit matrixSynced=false means the avatar changed here but other
+  // clients may still show the old one. Only an explicit false raises the hint.
+  async function syncFailed(response: Response): Promise<boolean> {
+    if (response.status !== 200) return false;
+    try {
+      return (await response.json()).matrixSynced === false;
+    } catch {
+      return false;
+    }
+  }
+
+  function clearSyncFailure() {
+    setSyncFailure(null);
+  }
+
+  function retrySync() {
+    if (syncFailure === 'reset') void reset();
+    else if (syncFailure === 'save') void save();
+  }
+
   function choosePreset(id: string) {
     setPreset(id);
     setUpload(null);
     setError('');
+    clearSyncFailure();
   }
 
   function renderPresetButtons(items: AvatarCatalog['presets']) {
@@ -57,10 +81,37 @@ export function AvatarEditor({ kind, name, onClose }: {
     ));
   }
 
+  async function reset() {
+    if (pending || resetting) return;
+    setResetting(true);
+    setError('');
+    clearSyncFailure();
+    try {
+      const token = kind === 'human' ? useMatrixStore.getState().accessToken : undefined;
+      const response = await fetch(avatarEndpoint(kind, name), {
+        method: 'DELETE',
+        headers: token ? { Authorization: 'Bearer ' + token } : {},
+      });
+      if (!response.ok) throw new Error(await extractErrorDetail(response, '头像删除失败'));
+      refreshAccountAvatar(kind, name);
+      if (await syncFailed(response)) {
+        setSyncFailure('reset');
+        return;
+      }
+      toast.success('已恢复默认头像');
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '头像删除失败');
+    } finally {
+      setResetting(false);
+    }
+  }
+
   async function save() {
     if ((!upload && !preset) || pending) return;
     setPending(true);
     setError('');
+    clearSyncFailure();
     try {
       const token = kind === 'human' ? useMatrixStore.getState().accessToken : undefined;
       const response = await fetch(avatarEndpoint(kind, name), {
@@ -70,7 +121,13 @@ export function AvatarEditor({ kind, name, onClose }: {
       });
       if (!response.ok) throw new Error(await extractErrorDetail(response, '头像保存失败'));
       refreshAccountAvatar(kind, name);
-      if (response.status === 200 && (await response.json()).matrixSynced === false) {
+      if (await syncFailed(response)) {
+        // Team avatars mirror to the Matrix main room; keep the saved avatar and
+        // offer a retry instead of failing the save.
+        if (kind === 'team') {
+          setSyncFailure('save');
+          return;
+        }
         setError('网页头像已保存，聊天头像同步失败，请重新保存。');
         return;
       }
@@ -111,6 +168,7 @@ export function AvatarEditor({ kind, name, onClose }: {
                 setUpload({ file, preview: URL.createObjectURL(file) });
                 setPreset(null);
                 setError('');
+                clearSyncFailure();
               }} />
           </label>
         </div>
@@ -127,7 +185,14 @@ export function AvatarEditor({ kind, name, onClose }: {
           {renderPresetButtons(choices)}
         </div>
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+        {syncFailure && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs">
+            <span>{syncFailure === 'save' ? '头像已保存，但尚未同步到其他设备' : '头像已重置，但尚未同步到其他设备'}</span>
+            <Button type="button" size="sm" variant="outline" disabled={pending || resetting} onClick={retrySync}>重试同步</Button>
+          </div>
+        )}
         <DialogFooter>
+          {kind !== 'human' && <Button type="button" variant="destructive" disabled={pending || resetting} onClick={() => void reset()}>{resetting ? '删除中…' : '恢复默认'}</Button>}
           <Button type="button" variant="outline" disabled={pending} onClick={onClose}>取消</Button>
           <Button type="button" disabled={pending || (!upload && !preset)} onClick={() => void save()}>{pending ? '保存中…' : '保存头像'}</Button>
         </DialogFooter>
