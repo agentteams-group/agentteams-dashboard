@@ -1,0 +1,74 @@
+import type { MatrixEvent } from '@/lib/matrix-api';
+import { normalizeToolCallPayload } from '@/lib/a2ui/protocol';
+import { EXECUTION_KEY } from '@/lib/direct-execution';
+
+export type TaskCall = {
+  id: string;
+  sender: string;
+  run: string;
+  tool: string;
+  start: number;
+  finish?: number;
+  status: 'running' | 'succeeded' | 'failed';
+};
+
+// Match the runtime's call IDs, never display command arguments or tool results.
+export function taskCalls(events: MatrixEvent[], workers: string[]) {
+  const calls = new Map<string, TaskCall>();
+  const ended = new Set<string>();
+  for (const event of events) {
+    const { sender, content } = event;
+    if (event.type !== 'm.room.message' || !workers.includes(sender)) continue;
+    const execution = content[EXECUTION_KEY] as Record<string, unknown> | undefined;
+    if (execution?.message_run_id && ['completed', 'failed', 'stopped', 'stopping', 'unavailable'].includes(String(execution.status))) {
+      ended.add(JSON.stringify([sender, execution.message_run_id]));
+    }
+    const run = content['org.agentteams.run'] as Record<string, unknown> | undefined;
+    if (run?.version !== '1' || typeof run.run_id !== 'string' || !run.run_id || !Array.isArray(run.blocks)) continue;
+    const key = JSON.stringify([sender, run.run_id]);
+    for (const block of run.blocks) {
+      if (block?.type === 'end') ended.add(key);
+      if (block?.type !== 'tool_call' || !['running', 'failed', 'succeeded'].includes(block.status)) continue;
+      const call = normalizeToolCallPayload(block)?.payload;
+      if (!call?.tool_call_id || call.timing_estimated || !call.started_at || !Number.isSafeInteger(call.started_at)) continue;
+      const id = JSON.stringify([sender, run.run_id, call.tool_call_id]);
+      if (call.status === 'pending' || (call.status === 'running' && calls.has(id))) continue;
+      if (call.status !== 'running' && (!Number.isSafeInteger(call.finished_at) || call.finished_at! < call.started_at)) {
+        ended.add(id);
+        continue;
+      }
+      calls.set(id, { id, sender, run: key, tool: call.tool_name, status: call.status,
+        start: call.started_at, finish: call.finished_at });
+    }
+  }
+  return [...calls.values()].filter(call => call.status !== 'running' ||
+    (!call.finish && !ended.has(call.run) && !ended.has(call.id)))
+    .sort((a, b) => (a.finish ?? a.start) - (b.finish ?? b.start));
+}
+
+// Viewing progress in a joined room is independent of permission to steer a run.
+export function activeWorkers(events: MatrixEvent[], workers: string[], now: number) {
+  const active = new Map<string, { agent_id: string; messageRunId: string; ts: number }>();
+  const ended = new Set<string>();
+  const updates = new Map<string, number>();
+  for (const { sender, type, content, origin_server_ts: ts } of events) {
+    if (type !== 'm.room.message' || !workers.includes(sender)) continue;
+    const run = content['org.agentteams.run'] as Record<string, unknown> | undefined;
+    if (typeof run?.run_id === 'string' && Array.isArray(run.blocks)) {
+      const key = JSON.stringify([sender, run.run_id]);
+      if (run.blocks.some(block => block?.type === 'end')) ended.add(key);
+      updates.set(key, Math.max(updates.get(key) ?? 0, ts));
+    }
+    const execution = content[EXECUTION_KEY] as Record<string, unknown> | undefined;
+    if (typeof execution?.message_run_id !== 'string' || !execution.message_run_id) continue;
+    const messageRunId = execution.message_run_id;
+    const key = JSON.stringify([sender, messageRunId]);
+    if (execution.status !== 'running') ended.add(key);
+    else if ((active.get(sender)?.ts ?? 0) < ts) active.set(sender, { agent_id: sender, messageRunId, ts });
+  }
+  return [...active.values()].filter(({ agent_id, messageRunId, ts }) => {
+    const key = JSON.stringify([agent_id, messageRunId]);
+    const age = now - Math.max(ts, updates.get(key) ?? 0);
+    return !ended.has(key) && age >= -15000 && age <= 120000;
+  });
+}

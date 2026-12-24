@@ -21,7 +21,11 @@ export interface DocumentSlidesProps {
 const PdfSlides = dynamic(() => import('./pdf-slides'), { ssr: false });
 const PowerPointSlides = dynamic(() => import('./powerpoint-slides'), { ssr: false });
 
-interface DocumentPreviewProps { url: string; filename: string; accessToken?: string; mimetype?: string; navigationHost?: HTMLElement | null }
+interface DocumentPreviewProps { url: string; filename: string; accessToken?: string; mimetype?: string; navigationHost?: HTMLElement | null
+  controlledPage?: number
+  onTurn?: React.Dispatch<React.SetStateAction<number>>
+  onCount?: (_count: number) => void
+}
 
 export function DocumentPreview(props: DocumentPreviewProps) {
   // A new source gets its own request, page index and parser lifetime.
@@ -58,10 +62,12 @@ function PageThumbnail({ index, render }: { index: number; render: RenderPageThu
   </span>;
 }
 
-function DocumentPreviewContent({ url, filename, accessToken, mimetype, navigationHost }: DocumentPreviewProps) {
+function DocumentPreviewContent({ url, filename, accessToken, mimetype, navigationHost, controlledPage, onTurn, onCount }: DocumentPreviewProps) {
   const [data, setData] = useState<ArrayBuffer | null>(null);
-  const [page, setPage] = useState(0);
+  const [localPage, setLocalPage] = useState(0);
+  const setPage = onTurn ?? setLocalPage;
   const [count, setCount] = useState(0);
+  const page = Math.min(controlledPage ?? localPage, Math.max(0, count - 1));
   const [error, setError] = useState<string | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const activeDotRef = useRef<HTMLButtonElement>(null);
@@ -69,8 +75,8 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype, navigati
   const onLoad = useCallback((pages: number, render?: RenderPageThumbnail) => {
     setRenderThumbnail(() => render);
     if (pages < 1) setError('文件中没有可预览的页面');
-    else setCount(pages);
-  }, []);
+    else { setCount(pages); onCount?.(pages); }
+  }, [onCount]);
   const onError = useCallback((message: string) => setError(message), []);
 
   useEffect(() => {
@@ -111,7 +117,7 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype, navigati
     };
     stage.addEventListener('wheel', onWheel, { passive: false });
     return () => stage.removeEventListener('wheel', onWheel);
-  }, [count]);
+  }, [count, setPage]);
 
   useEffect(() => {
     const dialog = stageRef.current?.closest<HTMLElement>('[role="dialog"]');
@@ -127,7 +133,7 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype, navigati
     };
     dialog.addEventListener('keydown', turnPage);
     return () => dialog.removeEventListener('keydown', turnPage);
-  }, [count, error]);
+  }, [count, error, setPage]);
 
   const selectedThumbnail = useRef<HTMLButtonElement>(null);
   useEffect(() => {

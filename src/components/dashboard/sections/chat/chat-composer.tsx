@@ -1,6 +1,8 @@
 'use client';
 
-import { type ReactNode, useRef, useState, useCallback, useMemo, useEffect } from 'react';
+import { VideoReviewContext } from '../video-review-chat';
+import { clock } from '../video-review-model';
+import { useContext, type ReactNode, useRef, useState, useCallback, useMemo, useEffect } from 'react';
 import { RefreshCw, Send, Paperclip, FolderOpen, HelpCircle, Trash2, Users, Hash, Pencil, X, Drama, PersonStanding, ListPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -158,6 +160,12 @@ export function ChatComposer({
     onMentionsChange?.(mentions);
   }, [mentions, onMentionsChange]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const review = useContext(VideoReviewContext);
+  const mark = !editSession && review?.mark;
+  const shot = mark && 'seconds' in mark && review?.kind === 'video' && review.shots.find(s => mark.seconds >= s.start && mark.seconds < s.end);
+  useEffect(() => {
+    if (mark) inputRef.current?.focus({ preventScroll: true });
+  }, [mark]);
   useEffect(() => {
     if (replyTo) inputRef.current?.focus({ preventScroll: true });
   }, [replyTo]);
@@ -630,6 +638,13 @@ export function ChatComposer({
       {/* Input area: bordered rounded container with an inline toolbar, as in
           the workbench prototype (text area on top, actions on the row below). */}
       <div data-chat-composer-frame className="chat-composer-frame rounded-xl bg-background">
+        {mark && review && <div className="flex items-center justify-between gap-2 px-3.5 pt-3 text-xs text-muted-foreground">
+          <button type="button" title="取消批注，切回普通消息" onClick={review.clear}
+            className="flex shrink-0 items-center gap-1 rounded-md bg-muted px-2 py-1 tabular-nums">
+            {'page' in mark ? '第 ' + mark.page + ' 页' : clock(mark.seconds)}{shot && ' · ' + shot.id}<X className="size-3" />
+          </button>
+          <span className="truncate">{review.label(review.active)}</span>
+        </div>}
         {replyTo && onCancelReply && !editSession && <ComposerReply target={replyTo} mentionRecipient={mentionReplyRecipient}
           memberMap={Object.fromEntries(members.map(member => [member.userId, member.displayName]))} onCancel={onCancelReply} />}
         {!editSession && attachments.length > 0 && (
@@ -661,7 +676,7 @@ export function ChatComposer({
           onCompositionStart={ime.onCompositionStart}
           onCompositionEnd={ime.onCompositionEnd}
           onPaste={handlePaste}
-          placeholder={editSession ? '编辑消息... (Enter 保存, Esc 取消)' : placeholder}
+          placeholder={editSession ? '编辑消息... (Enter 保存, Esc 取消)' : mark ? '描述这个位置需要怎么改…' : placeholder}
           aria-label="消息"
           disabled={disabled || voiceBusy}
           className="block w-full min-w-0 resize-none bg-transparent px-3.5 pt-2.5 pb-1 text-sm focus:outline-none min-h-[40px] placeholder:text-muted-foreground"
@@ -684,7 +699,7 @@ export function ChatComposer({
             )}
           </Button>
 
-          {(fileRefTarget || onAttachFiles) && (
+          {!review && (fileRefTarget || onAttachFiles) && (
             <Button
               variant="ghost"
               size="sm"
@@ -698,12 +713,14 @@ export function ChatComposer({
           )}
 
           {contextUsage}
-          <p className="ml-1 hidden min-w-0 truncate text-xs text-muted-foreground sm:block" title="↑ 编辑上一条 · @ 提及 · : 表情 · / 命令">
+          {mark && review?.recipient && !mentions.length && members.some(m => m.userId === review.recipient) &&
+            <span className="max-w-[48%] truncate px-1.5 text-sm text-status-done">{review.recipient.split(':')[0]}</span>}
+          {!review && <p className="ml-1 hidden min-w-0 truncate text-xs text-muted-foreground sm:block" title="↑ 编辑上一条 · @ 提及 · : 表情 · / 命令">
             Enter {editSession ? '保存' : enterQueues ? '排队' : '发送'} · Shift+Enter 换行
-          </p>
+          </p>}
 
           <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-3">
-            <VoiceInput
+            {!mark && <VoiceInput
               key={`${roomId ?? ''}:${editSession?.eventId ?? 'draft'}`}
               disabled={disabled || isSending || Boolean(editSession)}
               onStateChange={setVoice}
@@ -722,7 +739,7 @@ export function ChatComposer({
                   input?.setSelectionRange(input.value.length, input.value.length);
                 });
               }}
-            />
+            />}
 
             {!editSession && (stopOptions.length > 1 ? (
               <DropdownMenu>
@@ -757,7 +774,7 @@ export function ChatComposer({
               <Button
                 size="sm"
                 data-chat-send
-                aria-label="发送消息"
+                aria-label={mark ? '提交返工' : '发送消息'}
                 className="h-7 shrink-0 gap-1.5 px-2.5 text-xs"
                 onClick={() => handleSend()}
                 disabled={disabled || isSending || isUploading || (voiceBusy ? !voice.finishAndSend
@@ -765,7 +782,7 @@ export function ChatComposer({
                 title={voice.finishAndSend ? '结束录音并发送' : enterQueues ? '立即发送' : '发送 (Enter)'}
               >
                 {isSending ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                <span>发送</span>
+                <span>{mark ? '提交返工' : '发送'}</span>
               </Button>
               </div>
             )}

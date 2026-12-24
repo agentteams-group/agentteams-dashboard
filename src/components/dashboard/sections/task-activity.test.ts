@@ -1,0 +1,42 @@
+import { expect, it } from 'vitest';
+import { activeWorkers, taskCalls } from './task-activity';
+
+const sender = '@agent:local';
+function message(...blocks: unknown[]) {
+  return { sender, event_id: 'id', origin_server_ts: 100, type: 'm.room.message',
+    content: { 'org.agentteams.run': { version: '1', run_id: 'run', blocks } } };
+}
+const call = { type: 'tool_call', tool_name: 'tool', tool_call_id: 'one', status: 'running', started_at: 100,
+  arguments: { command: 'private' } };
+const done = { ...call, status: 'succeeded', finished_at: 230, result: 'private' };
+
+it('uses only roster members and explicit, timed tool events', () => {
+  expect(taskCalls([message(call)], [])).toEqual([]);
+  expect(taskCalls([message({ ...call, timing_estimated: true }, { ...done, finished_at: 20 },
+    { ...call, status: 'unknown' }, { ...call, type: 'text' })], [sender])).toEqual([]);
+});
+
+it('merges repeated updates out of order and never copies arguments or results', () => {
+  const result = taskCalls([message(done), message(call), message(done)], [sender]);
+  expect(result).toHaveLength(1);
+  expect(result[0]).toMatchObject({ status: 'succeeded', start: 100, finish: 230 });
+  expect(JSON.stringify(result)).not.toContain('private');
+});
+
+it('drops an unfinished call after a terminal run event but keeps recorded failures', () => {
+  expect(taskCalls([message({ type: 'end' }), message(call)], [sender])).toEqual([]);
+  expect(taskCalls([message(call), message({ ...done, status: 'failed' }, { type: 'end' })], [sender])[0].status).toBe('failed');
+});
+
+it('shows verified progress to room viewers without giving them steering rights', () => {
+  const event = { ...message(), content: { 'com.agentteams.execution': {
+    message_run_id: 'run', run_id: 'execution', status: 'running', controllers: ['@lead:local'],
+  } } };
+  const update = { ...message(call), origin_server_ts: 150000 };
+  expect(activeWorkers([event], [sender], 150000)).toEqual([]);
+  expect(activeWorkers([update, event], [sender], 150000)).toHaveLength(1);
+  expect(activeWorkers([update, event], [], 150000)).toEqual([]);
+  expect(activeWorkers([message({ type: 'end' }), event], [sender], 120)).toEqual([]);
+  const done = { ...event, content: { 'com.agentteams.execution': { message_run_id: 'run', status: 'completed' } } };
+  expect(activeWorkers([done, event, update], [sender], 150000)).toEqual([]);
+});

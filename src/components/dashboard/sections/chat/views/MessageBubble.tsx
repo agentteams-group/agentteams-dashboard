@@ -1,5 +1,6 @@
 'use client';
 
+import { ReviewLinks } from '../../video-review-chat';
 import { CollapsibleText } from '../collapsible-text';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { SecureInputCard, SecureInputSender, secureInputMessage } from '../secure-input-card';
@@ -975,6 +976,7 @@ export function MessageBubble({
                 }
                 return null;
               })}
+              <ReviewLinks text={message.content} />
               {(!awaitingOutput || message.turnState === 'stopped') && <TurnStateNote state={message.turnState} hasBlocks={parsedBlocks.length > 0} />}
             </div>
           )}

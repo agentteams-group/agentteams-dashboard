@@ -87,8 +87,7 @@ const makeQueryClient = () =>
   new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-const renderSection = () => {
-  const qc = makeQueryClient();
+const renderSection = (qc = makeQueryClient()) => {
   return render(
     <QueryClientProvider client={qc}>
       <TooltipProvider><TasksSection /></TooltipProvider>
@@ -498,6 +497,94 @@ describe('task collaboration room entry', () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/agentteams/tasks/new-db/files/?team=team&name=%E6%8A%A5%E5%91%8A.md&version=v1&view=text', expect.anything()));
     expect(within(detail).getByRole('link', { name: '下载' })).toHaveAttribute('download', '报告.md');
   });
+  it.each([200, 503])('keeps the ordinary task view available without a preview (catalog %i)', async status => {
+    task();
+    Object.assign(viewPreference.tasks[0], { kind: 'main', teamId: 'studio' });
+    const fetch = vi.fn(async (input: string) => input.includes('/meta/')
+      ? Response.json({ tasks: [{ task_id: 'cut', title: '视频剪辑', status: 'in_progress' }] })
+      : Response.json({ files: [] }, { status }));
+    vi.stubGlobal('fetch', fetch);
+    renderSection();
+    fireEvent.click(taskCard(/执行分析/));
+    await waitFor(() => expect(fetch.mock.calls.some(([url]) => url.includes('/cut/files/'))).toBe(true));
+    expect(screen.getByRole('tab', { name: '视频审片' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '任务概要' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.mouseDown(screen.getByRole('tab', { name: '拓扑图' }), { button: 0 });
+    expect(screen.getByRole('tab', { name: '拓扑图' })).toHaveAttribute('aria-selected', 'true');
+    expect(fetch.mock.calls.some(([url]) => url.includes('artifactId='))).toBe(false);
+  });
+  it.each([
+    ['制作 PPT', 'PPT 审稿', '等待首份演示稿', 'draft.pptx'],
+    ['视频剪辑', '视频审片', '等待首段视频', 'cut.mp4'],
+  ])('shows the first %s draft in the open workspace without bypassing confirmation', async (title, tab, waiting, name) => {
+    task();
+    Object.assign(viewPreference.tasks[0], { kind: 'main', teamId: 'studio', title });
+    const client = makeQueryClient();
+    let published = false;
+    const fetch = vi.fn(async (input: string) => {
+      if (input.includes('/meta/')) return Response.json({ tasks: [] });
+      if (input.includes('view=text')) return Response.json({ text: '### S01｜雨夜 · 00:00–00:04' });
+      return Response.json({ files: [
+        ...(name.endsWith('.mp4') ? [{ name: '分镜.md', kind: 'output', version: 's1' }] : []),
+        ...(published ? [{ name: 'preview/' + name, kind: 'intermediate', sensitive: true, version: 'draft1' }] : []),
+      ] });
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderSection(client);
+    fireEvent.click(taskCard(new RegExp(title)));
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: tab }), { button: 0 });
+    expect(await screen.findByText(waiting, {}, { timeout: 5000 })).toBeInTheDocument();
+    if (name.endsWith('.mp4')) expect(await screen.findByText(/S01.*雨夜/)).toBeInTheDocument();
+    const room = screen.getByText('任务群聊');
+    published = true;
+    await client.invalidateQueries({ queryKey: ['task-node-files'] });
+    expect(await screen.findByRole('button', { name: '确认查看' })).toBeInTheDocument();
+    expect(screen.getByText('任务群聊')).toBe(room);
+    expect(fetch.mock.calls.some(([url]) => url.includes('draft1'))).toBe(false);
+  });
+  it('opens PPT review for a slide output without treating a reference movie as a video deliverable', async () => {
+    task();
+    Object.assign(viewPreference.tasks[0], { kind: 'main', teamId: 'studio' });
+    const fetch = vi.fn(async (input: string) => input.includes('/meta/')
+      ? Response.json({ tasks: [{ task_id: 'deck', title: '制作 PPT', status: 'completed' }] })
+      : Response.json({ files: input.includes('/deck/') ? [
+        { name: '素材.mp4', kind: 'input', version: 'v1' },
+        { name: '报告.PPTX', kind: 'output', artifactId: 'deck-file', version: 'v2', sensitive: true },
+      ] : [] }));
+    vi.stubGlobal('fetch', fetch);
+    renderSection();
+    fireEvent.click(taskCard(/执行分析/));
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: 'PPT 审稿' }), { button: 0 });
+    expect(await screen.findByRole('button', { name: '确认查看' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: '视频审片', hidden: true })).toBeNull();
+    expect(fetch.mock.calls.some(([url]) => url.includes('artifactId='))).toBe(false);
+  });
+  it('offers review for child video outputs, preserving version, team and sensitive-file confirmation', async () => {
+    task();
+    Object.assign(viewPreference.tasks[0], { kind: 'main', teamId: 'studio' });
+    const fetch = vi.fn(async (input: string) => {
+      if (input.includes('/meta/')) return Response.json({
+        tasks: [{ task_id: 'cut', title: '视频剪辑', status: 'completed' }],
+      });
+      if (input.includes('artifactId=')) return new Response('video');
+      return Response.json({ files: input.includes('/cut/') ? [
+        { name: 'input.mp4', kind: 'input', version: 'in' },
+        { name: '成片.MP4', kind: 'output', artifactId: 'movie', version: 'v2', sensitive: true },
+      ] : [] });
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderSection();
+    fireEvent.click(taskCard(/执行分析/));
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: '视频审片' }), { button: 0 });
+    const confirm = await screen.findByRole('button', { name: '确认查看' }, { timeout: 5000 });
+    expect(screen.queryByText(/input.mp4/)).toBeNull();
+    expect(fetch.mock.calls.some(([url]) => url.includes('artifactId='))).toBe(false);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/agentteams/tasks/cut/files/?team=studio&artifactId=movie&version=v2', expect.anything()));
+    fireEvent.click(screen.getByRole('button', { name: '任务详情' }));
+    expect(screen.queryByLabelText('视频产物及版本')).toBeNull();
+  });
+
   it('shows the latest recorded task and node events first', async () => {
     task();
     Object.assign(viewPreference.tasks[0], { kind: 'main', teamId: 'team' });
@@ -521,6 +608,7 @@ describe('task collaboration room entry', () => {
     fireEvent.click(taskCard(/执行分析/));
     const detail = await screen.findByRole('region', { name: '执行分析' });
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    expect(within(detail).queryByRole('tab', { name: '视频审片' })).toBeNull();
     fireEvent.mouseDown(within(detail).getByRole('tab', { name: '任务事件' }), { button: 0 });
     const timeline = await within(detail).findByRole('list', { name: '任务事件时间线' });
     await within(timeline).findByText('提交结果');

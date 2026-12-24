@@ -1,8 +1,12 @@
 'use client';
 
+import { activeWorkers } from '../task-activity';
+import { TaskActivityView } from '../task-activity-view';
+import { VideoReviewContext } from '../video-review-chat';
+import { annotation, reference } from '../video-review-model';
 import { RoomUsage } from './RoomUsage';
 import { historyPull } from './history-pull';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useContext, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ContextUsage } from './context-usage';
 import { SecureInputSender, SecureReceipts, secureReceipts } from './secure-input-card';
 import { DirectAssistantContext, ImplicitRecipientContext } from './views/MessageBubble';
@@ -263,6 +267,7 @@ export function ChatRoom({
   const [threadMention, setThreadMention] = useState<DisplayMessage | null>(null);
   const [landing, setLanding] = useState<MatrixEvent | null>(null);
   const [focusedMentionId, setFocusedMentionId] = useState<string | null>(null);
+  const review = useContext(VideoReviewContext);
   const [mentions, setMentions] = useState<MentionEntry[]>([]);
   const { value: inputValue, setValue: setInputValue, setValueLocal: setInputValueLocal, clear: clearDraft } = usePersistedDraft(roomId);
   // Composer edit session (ArrowUp on empty input → edit my latest message)
@@ -302,7 +307,8 @@ export function ChatRoom({
   const atBottomRef = useRef(true);
   const didInitialScrollRef = useRef(false);
 
-  const historyLimit = useRef(50);
+  // A running task may have emitted hundreds of tool updates since its start.
+  const historyLimit = useRef(review ? 1000 : 50);
   const messagesQuery = useMatrixRoomMessages(roomId, () => historyLimit.current);
   const membersQuery = useMatrixRoomMembers(roomId);
   const stateQuery = useMatrixRoomState(roomId);
@@ -496,6 +502,21 @@ export function ChatRoom({
     canRedirect ? [] : allEvents, userId ?? '',
     (workerMatrixUserIds ?? []).filter(id => roomMembers.some(member => member.userId === id)),
   ), [allEvents, canRedirect, roomMembers, userId, workerMatrixUserIds]);
+  // A room-level run says nothing about a particular slide or video region.
+  // Keep this display independent from the chat's routing and stop targets.
+  const reviewWorkers = useMemo(() => !review || membershipDenied || !userId ? [] :
+    roomMembers.filter(member => member.userId !== userId && review.reviewers.some(name =>
+      name === member.userId || '@' + name === member.userId.split(':')[0]
+    )).map(member => member.userId), [roomMembers, review, membershipDenied, userId]);
+  const [reviewTime, setReviewTime] = useState(Date.now);
+  const tracking = reviewWorkers.length > 0;
+  useEffect(() => {
+    if (!tracking) return;
+    const timer = setInterval(() => setReviewTime(Date.now()), 5000);
+    return () => clearInterval(timer);
+  }, [tracking]);
+  const reviewRuns = useMemo(() => tracking ? activeWorkers(allEvents, reviewWorkers, reviewTime) : [],
+    [tracking, reviewWorkers, allEvents, reviewTime]);
   // Stop targets come from the room itself. Keep the roster gate for routing
   // user text (steer) independent from stopping a specific advertised run.
   const stopPeers = useMemo(() => canRedirect || !canSend || !isLoggedIn || !userId || membershipDenied || onSendMessage
@@ -785,8 +806,20 @@ export function ChatRoom({
 
   const sendComposer = async (refs?: FileRef[], mode: 'send' | 'queue' = 'send', text = inputValue) => {
     if (!canSend || !isLoggedIn || membershipDenied || attachmentSendLock.current) return false;
+    let addressed = mentions;
+    if (review?.mark && !editSession && text.trim()) {
+      const { active, mark, recipient } = review;
+      const target = roomMembers.find(member => member.userId === recipient);
+      const shot = review.kind === 'video' && 'seconds' in mark && review.shots.find(s => mark.seconds >= s.start && mark.seconds < s.end);
+      const tag = 'page' in mark ? '【审稿 第' + mark.page + '页 · ' + reference(active) + '】' : annotation(active, mark);
+      const prefix = target && !mentions.length ? '@' + target.userId.split(':')[0].slice(1) : '';
+      if (target && prefix) addressed = [{ userId: target.userId, displayName: prefix.slice(1), placeholder: prefix }];
+      text = (prefix ? prefix + ' ' : '') + tag
+        + ' 请安排返工' + (shot ? '（' + shot.id + ' ' + shot.title + '）' : '') + '：' + text.trim();
+    }
     if (!draftAttachments.length) {
-      handleSend(text, undefined, mentions, refs, mode);
+      handleSend(text, undefined, addressed, refs, mode);
+      review?.clear();
       return true;
     }
     attachmentSendLock.current = true;
@@ -795,7 +828,7 @@ export function ChatRoom({
       const singleFile = draftAttachments.length === 1 ? draftAttachments[0].file : undefined;
       if (!onSendMessage && singleFile && (text.trim() || refs?.length)) {
         const { content_uri } = await uploadMutation.mutateAsync({ roomId, file: singleFile });
-        handleSend(text, undefined, mentions, refs, mode, undefined, {
+        handleSend(text, undefined, addressed, refs, mode, undefined, {
           url: content_uri,
           filename: singleFile.name,
           msgtype: singleFile.type.startsWith('image/') ? 'm.image' : 'm.file',
@@ -806,12 +839,13 @@ export function ChatRoom({
           const { content_uri } = await uploadMutation.mutateAsync({ roomId, file });
           return fileMessage(roomId, file, content_uri);
         }));
-        handleSend(text, undefined, mentions, refs, mode, files);
+        handleSend(text, undefined, addressed, refs, mode, files);
       } else {
         for (const { file } of draftAttachments) await handleFileUpload(file);
-        handleSend(text, undefined, mentions, refs);
+        handleSend(text, undefined, addressed, refs);
         if (!text.trim() && !refs?.length) setReplyTo(null);
       }
+      review?.clear();
       setAttachmentDraft(prev => prev?.scope === queueKey
         ? { ...prev, files: prev.files.filter(file => !draftAttachments.includes(file)) }
         : prev);
@@ -1261,7 +1295,9 @@ export function ChatRoom({
             }}
             onPanel={setContextPanel} onSearch={term => { setDeepLinkTerm(term); setSearchOpen(true); }} />
         )}
-        <ChatRoomHeader
+        {review && !!reviewRuns.length && <TaskActivityView events={allEvents} workers={reviewWorkers}
+          host={review.activityHost} live={reviewRuns} />}
+        {!review && <ChatRoomHeader
           workerName={roomWorkerName}
           directAssistantId={directAssistantId}
           onOpenAgentInfo={handleOpenAgentInfo}
@@ -1287,7 +1323,7 @@ export function ChatRoom({
           threadCount={threadRoots.length}
           activePanel={contextPanel === 'attachment-preview' ? null : contextPanel}
           onTogglePanel={handleTogglePanel}
-        />
+        />}
         <div className="flex-1 overflow-hidden flex flex-col min-h-0">
           {showLoadErrorBanner && (
             <div className="flex items-center gap-2 px-4 py-1.5 bg-red-500/10 border-b border-red-500/20 text-xs text-red-600 dark:text-red-400 shrink-0">
@@ -1403,8 +1439,8 @@ export function ChatRoom({
           <AgentActivityTrack roomId={roomId} />
           {membershipDenied && <p role="status" className="px-5 py-2 text-sm text-muted-foreground">你尚未加入此房间。请让团队管理员将你添加为团队成员后再聊天。</p>}
           <ChatComposer
-            aboveInput={taskRoom && !membershipDenied && <RoomTaskDetailsLink persistOnly roomId={roomId} taskId={taskId} roomTaskData={roomTaskData} />}
-            contextUsage={isLoggedIn && !membershipDenied && userId && accessToken && contextAgents.length > 0 && (
+            aboveInput={!review && taskRoom && !membershipDenied && <RoomTaskDetailsLink persistOnly roomId={roomId} taskId={taskId} roomTaskData={roomTaskData} />}
+            contextUsage={!review && isLoggedIn && !membershipDenied && userId && accessToken && contextAgents.length > 0 && (
               <ContextUsage key={queueKey} room={roomId} user={userId} token={accessToken}
                 agents={contextAgents} group={!directAssistantId} />
             )}
@@ -1519,7 +1555,7 @@ export function ChatRoom({
           />
         )}
       </div>
-      {taskRoom && <div className="relative z-40 w-11 shrink-0 border-l border-border bg-card">
+      {taskRoom && !review && <div className="relative z-40 w-11 shrink-0 border-l border-border bg-card">
         <RoomContextTabs vertical showWeb={!!webLink} showTasks={false} activeTab={contextPanel === 'attachment-preview' ? null : contextPanel}
           memberCount={roomMembers.length} threadCount={threadRoots.length} onTabChange={tab => { if (tab) handleTogglePanel(tab); }} />
       </div>}
