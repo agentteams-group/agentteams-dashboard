@@ -291,3 +291,36 @@ it('rejects avatar deletion below level 2 and for human accounts', async () => {
   expect((await DELETE(deleteRequest('alice', 1), human)).status).toBe(405);
   expect(proxyToAgentTeams).not.toHaveBeenCalled();
 });
+
+it('passes the Controller Team Matrix sync result through on save and reset', async () => {
+  vi.mocked(proxyToAgentTeams).mockClear();
+  vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => NextResponse.json({ ok: true, matrixSynced: false, matrixError: 'room state failed' }));
+  const saved = await PUT(request('alice', 2, JSON.stringify({ preset: 'animal-1' })), team);
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toEqual({ ok: true, matrixSynced: false, matrixError: 'room state failed' });
+
+  vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => NextResponse.json({ ok: true, matrixSynced: true }));
+  const savedOk = await PUT(request('alice', 2, JSON.stringify({ preset: 'animal-2' })), team);
+  expect(savedOk.status).toBe(200);
+  expect(await savedOk.json()).toEqual({ ok: true, matrixSynced: true });
+
+  vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => NextResponse.json({ ok: true, matrixSynced: false, matrixError: 'clear failed' }));
+  const resetFailed = await DELETE(deleteRequest('alice', 2), team);
+  expect(resetFailed.status).toBe(200);
+  expect(await resetFailed.json()).toEqual({ ok: true, matrixSynced: false, matrixError: 'clear failed' });
+
+  vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => NextResponse.json({ ok: true, matrixSynced: true }));
+  const resetOk = await DELETE(deleteRequest('alice', 2), team);
+  expect(resetOk.status).toBe(200);
+  expect(await resetOk.json()).toEqual({ ok: true, matrixSynced: true });
+});
+
+it('treats a legacy empty 204 from an older Controller as a plain Team success', async () => {
+  vi.mocked(proxyToAgentTeams).mockClear();
+  vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => new NextResponse(null, { status: 204 }));
+  const saved = await PUT(request('alice', 2, JSON.stringify({ preset: 'animal-1' })), team);
+  expect(saved.status).toBe(204);
+  vi.mocked(proxyToAgentTeams).mockImplementationOnce(async () => new NextResponse(null, { status: 204 }));
+  const reset = await DELETE(deleteRequest('alice', 2), team);
+  expect(reset.status).toBe(204);
+});

@@ -96,6 +96,24 @@ async function syncProfile(name: string, token: string, image: Buffer): Promise<
   }
 }
 
+// The Controller reports the best-effort Matrix sync next to the stored avatar:
+// team PUT/DELETE answer 200 with { matrixSynced, matrixError? }, while older
+// builds answered an empty 204. Return the result when it is present and keep
+// the legacy 204 (no hint for the UI) otherwise.
+async function readSyncResult(response: Response): Promise<{ matrixSynced: boolean; matrixError?: string } | null> {
+  const text = await response.text();
+  if (!text.trim()) return null;
+  try {
+    const payload = JSON.parse(text) as { matrixSynced?: unknown; matrixError?: unknown };
+    if (typeof payload.matrixSynced !== 'boolean') return null;
+    return typeof payload.matrixError === 'string' && payload.matrixError
+      ? { matrixSynced: payload.matrixSynced, matrixError: payload.matrixError }
+      : { matrixSynced: payload.matrixSynced };
+  } catch {
+    return null;
+  }
+}
+
 export async function DELETE(request: NextRequest, { params }: Params) {
   const identity = readServerIdentity(request);
   if (!identity) return NextResponse.json({ error: '请先登录' }, { status: 401 });
@@ -115,6 +133,10 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   if (!shared.ok) return shared;
   // Drop the local fallback cache too, or a later read would resurrect it.
   if (kind === 'agent') await deleteAvatar(kind, name);
+  if (kind === 'team') {
+    const sync = await readSyncResult(shared);
+    if (sync) return NextResponse.json({ ok: true, ...sync });
+  }
   return new NextResponse(null, { status: 204 });
 }
 
@@ -187,7 +209,11 @@ export async function PUT(request: NextRequest, { params }: Params) {
     const path = kind === 'team' ? `/api/v1/teams/${encodeURIComponent(name)}/avatar` : `/api/v1/workers/${encodeURIComponent(name)}/avatar`;
     const shared = await proxyToAgentTeams(request, getControllerUrl(request), path, { method: 'PUT', bodyBytes: image, contentType: avatarType });
     if (!shared.ok) return shared;
-    if (kind === 'team') return new NextResponse(null, { status: 204 });
+    if (kind === 'team') {
+      const sync = await readSyncResult(shared);
+      if (sync) return NextResponse.json({ ok: true, ...sync });
+      return new NextResponse(null, { status: 204 });
+    }
   }
   await writeAvatar(kind, name, image);
   if (kind === 'human') {
