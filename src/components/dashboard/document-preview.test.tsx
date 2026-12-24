@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { DocumentPreview, type DocumentSlidesProps } from './document-preview';
 
@@ -130,7 +130,6 @@ describe('DocumentPreview', () => {
     mockDownload();
     render(<DocumentPreview url="/report.pdf" filename="report.pdf" />);
     await screen.findByRole('button', { name: '下一页' });
-    await act(async () => {});
     const wheel = new WheelEvent('wheel', { deltaY: 3, deltaMode: 1, bubbles: true, cancelable: true });
     fireEvent(screen.getByLabelText('幻灯片画布'), wheel);
     expect(wheel.defaultPrevented).toBe(true);
