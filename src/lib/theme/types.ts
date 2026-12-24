@@ -16,7 +16,7 @@
 export type ThemeBase = 'light' | 'dark';
 
 /** Font family preset to apply to the root element. */
-export type ThemeFontFamily = 'geist' | 'system' | 'serif' | 'mono';
+export type ThemeFontFamily = 'geist' | 'system' | 'serif' | 'mono' | 'consolas';
 
 /** Animation speed preset for UI transitions. */
 export type ThemeAnimationSpeed = 'none' | 'slow' | 'normal' | 'fast';
@@ -36,6 +36,7 @@ export const FONT_FAMILY_STACKS: Record<ThemeFontFamily, string> = {
   system: 'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
   serif: 'ui-serif, Georgia, Cambria, "Times New Roman", Times, serif',
   mono: 'var(--font-geist-mono), ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, monospace',
+  consolas: "Consolas, 'Courier New', 'PingFang SC', 'Microsoft YaHei', monospace",
 };
 
 export const FONT_FAMILY_LABELS: Record<ThemeFontFamily, string> = {
@@ -43,6 +44,7 @@ export const FONT_FAMILY_LABELS: Record<ThemeFontFamily, string> = {
   system: '系统字',
   serif: '衬线体',
   mono: '等宽体',
+  consolas: 'Consolas（等宽）',
 };
 
 /** Special theme id that follows the OS prefers-color-scheme setting. */
