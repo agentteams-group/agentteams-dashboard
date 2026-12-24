@@ -1,7 +1,7 @@
 'use client';
 
 import { downloadOriginal, fetchOriginal } from '@/lib/chat-media-client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import { ChevronUp, ChevronDown, Download, Loader2 } from 'lucide-react';
@@ -101,7 +101,8 @@ function DocumentPreviewContent({ url, filename, accessToken, mimetype, navigati
     return () => controller.abort();
   }, [url, accessToken]);
 
-  useEffect(() => {
+  // Capture the first wheel event as soon as the page controls are visible.
+  useLayoutEffect(() => {
     const stage = stageRef.current;
     if (!stage || !count) return;
     let lastTurn = -Infinity;
