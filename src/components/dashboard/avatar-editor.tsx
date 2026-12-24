@@ -18,7 +18,6 @@ const animeSeriesIcons: Record<string, { icon: string; label: string }> = {
   'local-naruto': { icon: '🍥', label: '忍者系列' },
   'local-lets-and-go': { icon: '🏎️', label: '赛车系列' },
 };
-const malePortraitIds = new Set([4, 5, 6, 9, 11, 12, 14, 17, 18, 21, 23, 24].map(id => `open-peeps-${id}`));
 
 export function AvatarEditor({ kind, name, onClose }: {
   kind: AvatarKind;
@@ -38,10 +37,6 @@ export function AvatarEditor({ kind, name, onClose }: {
   });
   const catalog = catalogQuery.data ?? builtInAvatarCatalog(kind);
   const choices = catalog.presets.filter(item => item.series === series);
-  const portraitGroups = series === 'open-peeps' ? [
-    { label: '男生', presets: choices.filter(item => malePortraitIds.has(item.id)) },
-    { label: '女生', presets: choices.filter(item => !malePortraitIds.has(item.id)) },
-  ] : null;
   const preview = upload?.preview ?? (preset ? avatarAssetUrl(preset) : null);
 
   useEffect(() => () => { if (upload) URL.revokeObjectURL(upload.preview); }, [upload]);
@@ -128,13 +123,8 @@ export function AvatarEditor({ kind, name, onClose }: {
             </Button>;
           })}
         </div>
-        <div role="group" aria-label="预设头像" className={portraitGroups ? 'grid grid-cols-2 gap-3' : 'grid grid-cols-3 gap-2 sm:grid-cols-6'}>
-          {portraitGroups ? portraitGroups.map(({ label, presets }) => (
-            <div key={label} role="group" aria-label={label} className="min-w-0">
-              <p aria-hidden="true" className="mb-1.5 text-xs font-medium text-muted-foreground">{label}</p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{renderPresetButtons(presets)}</div>
-            </div>
-          )) : renderPresetButtons(choices)}
+        <div role="group" aria-label="预设头像" className={series === 'open-peeps' ? 'grid grid-cols-6 gap-2' : 'grid grid-cols-3 gap-2 sm:grid-cols-6'}>
+          {renderPresetButtons(choices)}
         </div>
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         <DialogFooter>
