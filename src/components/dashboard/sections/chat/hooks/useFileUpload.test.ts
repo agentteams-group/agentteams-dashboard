@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChatSystemNotice } from '../structures/MessageList';
-import { useFileUpload } from './useFileUpload';
+import { fileMessage, useFileUpload } from './useFileUpload';
 
 function makeHarness() {
   const pushLocal = vi.fn();
@@ -37,6 +37,26 @@ function makeHarness() {
 }
 
 describe('useFileUpload', () => {
+  it('addresses captionless uploads to the DM recipient without modifying the filename', async () => {
+    const h = makeHarness();
+    const { result } = renderHook(() => useFileUpload({ ...h.input, implicitRecipientId: '@worker:example' }));
+    for (const type of ['text/plain', 'image/png']) {
+      const file = new File(['bytes'], type === 'image/png' ? 'photo.png' : 'report.txt', { type });
+      await act(async () => { await result.current.upload(file); });
+      const request = h.send.mock.calls.at(-1)?.[0];
+      expect(request.body).toBe(file.name);
+      expect(request.extra['m.mentions']).toEqual({ user_ids: ['@worker:example'] });
+      const recipient = { implicitRecipientId: '@worker:example' };
+      expect(fileMessage(h.input.roomId, file, 'mxc://example/abc', recipient)).toEqual(request);
+      const target = { agent_id: '@worker:example', run_id: 'running' };
+      for (const control of [target, { ...target, action: 'steer' as const }]) {
+        const active = fileMessage(h.input.roomId, file, 'mxc://example/abc', { ...recipient, control });
+        expect(active.extra).not.toHaveProperty(['m.mentions']);
+      }
+      expect(fileMessage(h.input.roomId, file, 'mxc://example/abc').extra).not.toHaveProperty(['m.mentions']);
+    }
+  });
+
   it('uploads then sends m.image for image files', async () => {
     const h = makeHarness();
     const { result } = renderHook(() => useFileUpload(h.input));

@@ -747,6 +747,7 @@ export function ChatRoom({
     isLoggedIn,
     userId,
     control: directMediaControl ?? mediaTarget,
+    implicitRecipientId,
     upload: (input) => uploadMutation.mutateAsync(input),
     send: (args) => sendMutation.mutateAsync(args),
     pushLocal,
@@ -855,7 +856,7 @@ export function ChatRoom({
       } else if (mode === 'queue') {
         const files = await Promise.all(draftAttachments.map(async ({ file }) => {
           const { content_uri } = await uploadMutation.mutateAsync({ roomId, file });
-          return fileMessage(roomId, file, content_uri);
+          return fileMessage(roomId, file, content_uri, { implicitRecipientId });
         }));
         handleSend(text, undefined, addressed, refs, mode, files);
       } else {

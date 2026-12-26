@@ -26,6 +26,7 @@ export interface UseFileUploadInput {
   isLoggedIn: boolean;
   userId: string | null;
   control?: DirectControl | GroupTarget;
+  implicitRecipientId?: string;
   /** Async resolver for the upload step — typically `useMatrixUploadMedia`. */
   upload: (_input: { roomId: string; file: File }) => Promise<{ content_uri: string }>;
   send: (_args: { roomId: string; body: string; extra: Record<string, unknown> }) => Promise<unknown>;
@@ -53,11 +54,13 @@ export interface UseFileUploadResult {
   upload: (_file: File) => Promise<void>;
 }
 
-export function fileMessage(roomId: string, file: File, uri: string, control?: DirectControl | GroupTarget) {
+export function fileMessage(roomId: string, file: File, uri: string,
+  { control, implicitRecipientId }: Pick<UseFileUploadInput, 'control' | 'implicitRecipientId'> = {}) {
   return {
     roomId, body: file.name,
     extra: {
       msgtype: file.type.startsWith('image/') ? 'm.image' : 'm.file',
+      ...(!control && implicitRecipientId ? { 'm.mentions': { user_ids: [implicitRecipientId] } } : {}),
       ...(control && ('action' in control
         ? { [CONTROL_KEY]: control }
         : { [GROUP_CONTROL_EVENT]: groupControl('steer', [control]) })),
@@ -88,7 +91,7 @@ export function useFileUpload(input: UseFileUploadInput): UseFileUploadResult {
       });
       try {
         const { content_uri } = await input.upload({ roomId: input.roomId, file });
-        await input.send(fileMessage(input.roomId, file, content_uri, input.control));
+        await input.send(fileMessage(input.roomId, file, content_uri, input));
         input.removeLocal(cid);
       } catch (err) {
         input.patchLocal(cid, {
