@@ -507,10 +507,17 @@ export function ChatRoom({
   ), [allEvents, canRedirect, roomMembers, userId, workerMatrixUserIds]);
   // A room-level run says nothing about a particular slide or video region.
   // Keep this display independent from the chat's routing and stop targets.
-  const reviewWorkers = useMemo(() => !timeline || membershipDenied || !userId ? [] :
-    roomMembers.filter(member => member.userId !== userId && timeline.reviewers.some(name =>
-      name === member.userId || '@' + name === member.userId.split(':')[0]
-    )).map(member => member.userId), [roomMembers, timeline, membershipDenied, userId]);
+  const reviewWorkers = useMemo(() => {
+    if (!timeline || membershipDenied || !userId) return [];
+    // The task plan can lag a handoff. Include registered agents that joined
+    // the execution room, while media reviews keep their assigned roster.
+    const assigned = new Set(timeline.reviewers);
+    return roomMembers.flatMap(({ userId: id }) => {
+      if (!id || id === userId) return [];
+      const agent = activity && (runtimeMap[id] || workerMatrixUserIds?.includes(id));
+      return agent || assigned.has(id) || assigned.has(id.split(':')[0].slice(1)) ? [id] : [];
+    });
+  }, [roomMembers, timeline, membershipDenied, userId, activity, runtimeMap, workerMatrixUserIds]);
   const [reviewTime, setReviewTime] = useState(Date.now);
   const tracking = reviewWorkers.length > 0;
   useEffect(() => {

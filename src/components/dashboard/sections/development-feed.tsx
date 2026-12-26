@@ -1,6 +1,8 @@
 import { Activity, GitBranch, Folder, FileCode2, ArrowDown, Check, PencilLine, Radio } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useQuery } from '@tanstack/react-query';
+import { requestJson } from '@/lib/api-base';
 import { AccountAvatar } from '../account-avatar';
 import type { TaskCall, WritePreview } from './task-activity';
 import css from './task-development.module.css';
@@ -11,16 +13,31 @@ const checkout = ({ sender, file }: Edit) =>
   JSON.stringify([file.workspace, file.branch, file.workspace && file.branch ? null : sender]);
 const live = (edit: TaskCall, now: number) => edit.status === 'running' && now - edit.start < 120000 && now >= edit.start - 15000;
 const action = (edit: Edit, now: number) => live(edit, now) ? '正在编辑' :
-  edit.status === 'failed' ? '编辑失败' : edit.status === 'succeeded' ? '已保存' : '状态未知';
+  edit.submission ? '已交付' : edit.status === 'failed' ? '编辑失败' : edit.status === 'succeeded' ? '已保存' : '状态未知';
+
+function DeliveredEditor(props: React.ComponentProps<typeof Editor> & { url: string }) {
+  const { url } = props;
+  const output = useQuery({
+    queryKey: ['task-file-text', url], retry: false, staleTime: Infinity,
+    queryFn: ({ signal }) => requestJson<{ text: string; sensitive?: boolean }>(url, signal),
+  });
+  return <Editor {...props} preview={{ url, text: output.data?.sensitive ? undefined : output.data?.text }} />;
+}
+
+function Pane(props: React.ComponentProps<typeof Editor>) {
+  return props.preview?.url ? <DeliveredEditor {...props} url={props.preview.url} /> : <Editor {...props} />;
+}
 
 function Editor({ edit, now, preview, showBranch }: { edit: Edit; now: number; preview?: WritePreview; showBranch: boolean }) {
   const active = live(edit, now);
   // A single sync can contain both start and finish. Highlight the saved
   // fragment without delaying the receipt or replaying a running state.
-  const recentSave = edit.status === 'succeeded' && edit.finish !== undefined &&
+  const recentSave = !edit.submission && edit.status === 'succeeded' && edit.finish !== undefined &&
     now - edit.finish < 10000 && edit.finish - now < 15000;
   const name = nameOf(edit);
-  const lines = preview?.text?.replace(/\r?\n$/, '').split(/\r?\n/) ?? preview?.widths;
+  const url = preview?.url;
+  const text = preview?.text;
+  const lines = text?.replace(/\r?\n$/, '').split(/\r?\n/) ?? preview?.widths;
   const pane = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if ((active || recentSave) && pane.current) pane.current.scrollTop = pane.current.scrollHeight;
@@ -31,7 +48,7 @@ function Editor({ edit, now, preview, showBranch }: { edit: Edit; now: number; p
     <div className={css.author}>
       <AccountAvatar kind="agent" name={name} activity={active ? 'working' : undefined} className="size-8 shrink-0 rounded-full" />
       <strong>{name}</strong><em role="status">{action(edit, now)}</em>
-      <small>{preview?.widths ? '写入轮廓 · ' + preview.count + ' 行' : lines && '写入片段'}</small>
+      <small>{preview?.widths ? '写入轮廓 · ' + preview.count + ' 行' : lines && (url ? '交付片段' : '写入片段')}</small>
     </div>
     {lines ? <div ref={pane} className={css.lines} dir="ltr">
       {lines.map((line, index) => <div key={index} style={active ? { animationDelay: Math.max(0, index + 5 - lines.length) * 0.32 + 's' } : undefined}>
@@ -65,7 +82,8 @@ export function DevelopmentFeed({ calls, now, branchHost, previews }: {
   const tree = useRef<HTMLElement>(null);
   const rows = groups.get(selected) ?? edits;
   const last = rows.at(-1);
-  const current = rows.find(edit => edit.id === pinned) ?? rows.findLast(edit => live(edit, now)) ?? last;
+  const current = rows.find(edit => edit.id === pinned) ?? rows.findLast(edit => live(edit, now))
+    ?? rows.findLast(edit => !!edit.file.branch) ?? last;
   useEffect(() => {
     const container = tree.current;
     const file = container?.querySelector<HTMLElement>('button[aria-pressed=true]');
@@ -81,7 +99,7 @@ export function DevelopmentFeed({ calls, now, branchHost, previews }: {
   const bySender = new Map<string, Edit>();
   const active = new Set<string>();
   for (const edit of rows) {
-    if (current && checkout(edit) !== checkout(current) && !live(edit, now)) continue;
+    if (current && checkout(edit) !== checkout(current) && !live(edit, now) && edit.status !== 'succeeded') continue;
     const previous = bySender.get(edit.sender);
     if (live(edit, now)) active.add(edit.sender);
     if (!previous || live(edit, now) || !live(previous, now)) bySender.set(edit.sender, edit);
@@ -147,7 +165,7 @@ export function DevelopmentFeed({ calls, now, branchHost, previews }: {
         </div>)}
       </aside>
       <div className={css.panes} data-multiple={panes.length > 1}>
-        {panes.map(edit => <Editor key={edit.id} edit={edit} showBranch={mixed} preview={previews?.get(edit.id)} now={now} />)}
+        {panes.map(edit => <Pane key={edit.id} edit={edit} showBranch={mixed} preview={previews?.get(edit.id)} now={now} />)}
       </div>
     </div> : <div className={css.empty}><Folder size={32} />等待文件编辑事件
       {calls.filter(call => live(call, now)).map(call => <small key={call.id}>{nameOf(call)} · {call.tool} 执行中</small>)}

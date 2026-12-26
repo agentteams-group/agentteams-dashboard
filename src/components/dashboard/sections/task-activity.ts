@@ -10,6 +10,7 @@ export type TaskCall = {
   start: number;
   finish?: number;
   file?: { path: string; workspace?: string; branch?: string; base_branch?: string };
+  submission?: { taskId: string; paths: string[] };
   additionalFiles?: NonNullable<TaskCall['file']>[];
   status: 'running' | 'succeeded' | 'failed';
 };
@@ -38,7 +39,7 @@ function runtimeContent(content: MatrixEvent['content']) {
 }
 
 // Keep optional write fragments separate from shared task activity and tool results.
-export type WritePreview = { text?: string; widths?: number[]; count?: number };
+export type WritePreview = { url?: string; text?: string; widths?: number[]; count?: number };
 
 export function taskCalls(events: MatrixEvent[], workers: string[], previews?: Map<string, WritePreview>) {
   const calls = new Map<string, TaskCall>();
@@ -72,7 +73,9 @@ export function taskCalls(events: MatrixEvent[], workers: string[], previews?: M
       // Only the open workspace requests a fragment already visible in the room.
       if (file && previews && !previews.has(id)) {
         const args = call.arguments;
-        const text = args.content ?? args.new_text ?? args.new_string ?? args.new_str ?? args.newString ?? args.text;
+        const patch = Array.isArray(args.changes) && args.changes.find(change =>
+          typeof change?.path === 'string' && (change.path === file.path || change.path.endsWith('/' + file.path)));
+        const text = args.content ?? args.new_text ?? args.new_string ?? args.new_str ?? args.newString ?? args.text ?? (patch && patch.kind?.type !== 'delete' ? patch.diff : undefined);
         if (typeof text === 'string' && text && !args.truncated && !text.includes('\0')) {
           previews.set(id, { text: text.length > 2400 ? text.slice(0, 2400) + '…' : text });
         } else if (call.file_activity?.line_widths) {
@@ -88,7 +91,14 @@ export function taskCalls(events: MatrixEvent[], workers: string[], previews?: M
         ended.add(id);
         continue;
       }
+      // A submit receipt identifies an output, never the time it was written.
+      const args = call.arguments;
+      const submission = call.status === 'succeeded' && args.action === 'submit' &&
+        typeof args.taskId === 'string' && Array.isArray(args.files)
+        ? { taskId: args.taskId, paths: args.files.filter((path): path is string => !!label(path)).slice(0, 32) }
+        : undefined;
       calls.set(id, { id, sender, run: key, tool: call.tool_name, status: call.status,
+        ...(submission && { submission }),
         file, ...(additionalFiles ? { additionalFiles } : {}),
         start: call.started_at, finish: call.finished_at });
     }

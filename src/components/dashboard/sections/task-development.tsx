@@ -9,18 +9,38 @@ import type { MatrixEvent } from '@/lib/matrix-api';
 import { ReviewRoom } from './review-room';
 import { StatusBadge } from './task-detail-sheet';
 import { taskCalls, type WritePreview } from './task-activity';
+import { fileUrl, useNodeFiles } from './task-node-artifacts';
 import { DevelopmentFeed } from './development-feed';
 import styles from './task-video-review.module.css';
 import css from './task-development.module.css';
 
-function RoomFeed({ events, workers, now, branchHost }: {
+function RoomFeed({ events, workers, now, branchHost, plan }: {
+  plan: BoardTask[];
   events: MatrixEvent[]; workers: string[]; now: number; branchHost: HTMLElement | null;
 }) {
   const data = useMemo(() => {
     const previews = new Map<string, WritePreview>();
     return { calls: taskCalls(events, workers, previews), previews };
   }, [events, workers]);
-  return <DevelopmentFeed {...data} now={now} branchHost={branchHost} />;
+  // Read only the submitted nodes' versioned catalogs. Never infer a write from a shell command.
+  const submitted = new Set(data.calls.map(call => call.submission?.taskId).filter(Boolean));
+  const { files } = useNodeFiles(plan.filter(node => submitted.has(node.runId) && node.status === 'completed'));
+  const previews = new Map(data.previews);
+  const calls = data.calls.flatMap(call => {
+    if (!call.submission || call.file) return [call];
+    const { taskId, paths } = call.submission;
+    return files.filter(({ task, file }) => task.runId === taskId &&
+      task.assignedTo === call.sender.split(':')[0].replace(/^@/, '') && file.kind === 'output' &&
+      !file.sensitive && file.version && paths.includes(file.name)).flatMap(({ task, file }) => {
+      const write = data.calls.findLast(other => other.sender === call.sender && other.run === call.run &&
+        other.status === 'succeeded' && other.file && (other.file.path === file.name ||
+          other.file.workspace + '/' + other.file.path === file.name));
+      const id = write?.id ?? JSON.stringify([call.id, file.name]);
+      if (!previews.has(id)) previews.set(id, { url: fileUrl(task, file, true) + '&limit=4096' });
+      return write ? [] : [{ ...call, id, file: { path: file.name } }];
+    });
+  });
+  return <DevelopmentFeed calls={calls} previews={previews} now={now} branchHost={branchHost} />;
 }
 
 export default function Development({ task, description, plan, reviewers, roomId, onClose }: {
@@ -32,8 +52,8 @@ export default function Development({ task, description, plan, reviewers, roomId
   const activity = useMemo(() => ({
     reviewers,
     renderActivity: (events: MatrixEvent[], workers: string[], now: number) =>
-      host && createPortal(<RoomFeed key={roomId} events={events} workers={workers} now={now} branchHost={branchHost} />, host),
-  }), [host, reviewers, roomId, branchHost]);
+      host && createPortal(<RoomFeed plan={plan} key={roomId} events={events} workers={workers} now={now} branchHost={branchHost} />, host),
+  }), [host, reviewers, roomId, branchHost, plan]);
   const done = plan.filter(item => item.status === 'completed').length;
   return <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
     <Dialog.Portal>

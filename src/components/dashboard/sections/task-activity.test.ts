@@ -10,6 +10,19 @@ const call = { type: 'tool_call', tool_name: 'tool', tool_call_id: 'one', status
   arguments: { command: 'private' } };
 const done = { ...call, status: 'succeeded', finished_at: 230, result: 'private' };
 
+it('matches the native patch to the reported path and keeps delivery separate from writes', () => {
+  const previews = new Map<string, WritePreview>();
+  const [edit] = taskCalls([message({ ...done, file_activity: { path: 'src/mod.py' },
+    arguments: { changes: [{ path: '/other.py', diff: 'unrelated' }, { path: '/repo/src/mod.py', diff: '+pass' }] } })],
+  [sender], previews);
+  expect(previews.get(edit.id)).toEqual({ text: '+pass' });
+  const args = { action: 'submit', taskId: 'exec-id', files: ['mod.py'] };
+  const [receipt] = taskCalls([message({ ...done, tool_name: 'teamharness.task', arguments: args })], [sender]);
+  expect(receipt.submission).toEqual({ taskId: 'exec-id', paths: ['mod.py'] });
+  expect(receipt.file).toBeUndefined();
+  expect(taskCalls([message({ ...call, arguments: args })], [sender])[0].submission).toBeUndefined();
+});
+
 it('uses bounded line layout for truncated writes and never previews raw tool output', () => {
   const previews = new Map<string, WritePreview>();
   const file = { path: 'notes.txt', line_count: 3, line_widths: [1, 0, 3] };
