@@ -1,6 +1,6 @@
 'use client';
 
-import { memberSubscription } from '@/lib/native-subscriptions';
+import { memberSubscription, selectionLabel } from '@/lib/native-subscriptions';
 
 import { apiUrl } from '@/lib/api-base';
 import { workerDisplayName } from '@/lib/worker-display-name';
@@ -304,7 +304,7 @@ export function WorkerDetailPanel({
       render: () => (
         <div className="space-y-3">
           <p className="text-sm">当前策略：{view.approvalMode === 'allow' ? '自动通过' : view.approvalMode === 'ask' ? '请求审批' : '尚未设置'}</p>
-          <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>编辑工具审批</Button>
+          <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ nativeModel: view.nativeModel, nativeEffort: view.nativeEffort, model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>编辑工具审批</Button>
         </div>
       ),
     },
@@ -412,7 +412,7 @@ export function WorkerDetailPanel({
             variant="outline"
             className="h-11 text-sm"
             onClick={() => {
-              setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode });
+              setEditForm({ nativeModel: view.nativeModel, nativeEffort: view.nativeEffort, model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode });
             }}
           >
             升级到 QwenPaw
@@ -540,10 +540,10 @@ export function WorkerDetailPanel({
         { id: 'basic', title: '基础配置', render: () => <div className="space-y-4">
         <section className="space-y-2 rounded-lg border p-3" aria-label="基础配置">
           <Row label="运行时" value={runtimeName} />
-          <Row label={subscription ? '模型' : '模型 ID'} value={subscription ? '跟随账号默认模型' : view.model || '未设置'} />
+          <Row label={subscription ? '模型' : '模型 ID'} value={subscription ? selectionLabel(view) : view.model || '未设置'} />
           <Row label="模型连接" value={subscription ? subscription.title + ' · 账号订阅' : view.modelProvider || providerName || '默认连接'} />
           <Row label="镜像" value={view.image || '默认镜像'} />
-          <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>编辑基础配置</Button>
+          <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ nativeModel: view.nativeModel, nativeEffort: view.nativeEffort, model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>编辑基础配置</Button>
         </section>
         {/* 状态区 */}
         <section className="space-y-1.5 rounded-lg border p-2.5" aria-label="状态">

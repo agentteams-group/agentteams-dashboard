@@ -1,6 +1,6 @@
 'use client';
 
-import { memberSubscription } from '@/lib/native-subscriptions';
+import { memberSubscription, selectionLabel, type NativeSelection } from '@/lib/native-subscriptions';
 
 // Manager 详情面板：ManagerDrawer 与平台助手设置
 // 共用本组件。1:1 移植工作台插件「管理页 · Manager 详情面板」
@@ -256,11 +256,11 @@ export function ManagerDetailPanel({
 
   // ── 模型 ─────────────────────────────────────────────────────────────
   const handleModelSave = useCallback(
-    async (model: string, provider: string, runtime: string, image: string, approvalMode?: 'ask' | 'allow') => {
+    async (model: string, provider: string, runtime: string, image: string, approvalMode?: 'ask' | 'allow', selection?: NativeSelection) => {
       setSaving('model');
       setActionError(null);
       try {
-        await updateManager.mutateAsync({ name: managerName, data: { ...(memberSubscription(runtime) ? {} : { model }), ...(provider && !memberSubscription(runtime) ? { modelProvider: provider } : {}), runtime, image, approvalMode } });
+        await updateManager.mutateAsync({ name: managerName, data: { ...(memberSubscription(runtime) ? selection : { model }), ...(provider && !memberSubscription(runtime) ? { modelProvider: provider } : {}), runtime, image, approvalMode } });
         toast.success('已保存');
         setModelOpen(false);
         finishSave();
@@ -506,7 +506,7 @@ export function ManagerDetailPanel({
       <ResourceDetailTabs key={managerName} label="平台助手配置" initialTab={initialTab} chrome={chrome} items={[
         { id: 'basic', title: '基础配置', render: () => <section className="space-y-4" aria-label="连接信息">
           <Row label="运行时"><RuntimeBadge runtime={view.runtime || ''} /></Row>
-          <Row label={subscription ? '模型' : '模型 ID'}>{subscription ? '跟随账号默认模型' : view.model || '未设置'}</Row>
+          <Row label={subscription ? '模型' : '模型 ID'}>{subscription ? selectionLabel(view) : view.model || '未设置'}</Row>
           <Row label="模型连接">{subscription ? subscription.title + ' · 账号订阅' : view.modelProvider || '未设置'}</Row>
           <Row label="镜像">{view.image || '默认镜像'}</Row>
           <Button size="sm" variant="outline" disabled={!canWrite} onClick={() => setModelOpen(true)}>编辑基础配置</Button>
@@ -705,6 +705,7 @@ export function ManagerDetailPanel({
       </AlertDialog>
 
       <ManagerModelDialog
+        nativeModel={view.nativeModel} nativeEffort={view.nativeEffort}
         open={modelOpen}
         managerName={managerName}
         runtime={view.runtime || ""}
@@ -716,7 +717,7 @@ export function ManagerDetailPanel({
         sessionIssue={sessionIssue}
         saving={saving === 'model'}
         onCancel={() => setModelOpen(false)}
-        onSubmit={(model, provider, runtime, image, approvalMode) => void handleModelSave(model, provider, runtime, image, approvalMode)}
+        onSubmit={handleModelSave}
       />
 
       {docKind ? (

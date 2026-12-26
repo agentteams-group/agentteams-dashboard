@@ -1,6 +1,6 @@
 'use client';
 
-import { memberSubscription } from '@/lib/native-subscriptions';
+import { memberSubscription, type NativeSelection } from '@/lib/native-subscriptions';
 
 // Manager 模型配置弹窗：Provider → Model（与工作台插件 / Worker 模型卡同一
 // ModelPicker，provider-first）。
@@ -34,7 +34,7 @@ import {
 
 export function ManagerModelDialog({
   open,
-  managerName,
+  managerName, nativeModel, nativeEffort,
   runtime = "",
   image = "",
   model,
@@ -47,6 +47,7 @@ export function ManagerModelDialog({
 }: {
   open: boolean;
   managerName: string;
+  nativeModel?: string; nativeEffort?: string;
   runtime?: string;
   image?: string;
   model: string;
@@ -56,8 +57,9 @@ export function ManagerModelDialog({
   sessionIssue?: string | null;
   saving: boolean;
   onCancel: () => void;
-  onSubmit: (_model: string, _provider: string, _runtime: string, _image: string, _approvalMode?: 'ask' | 'allow') => void;
+  onSubmit: (_model: string, _provider: string, _runtime: string, _image: string, _approvalMode?: 'ask' | 'allow', _selection?: NativeSelection) => void;
 }) {
+  const [selection, setSelection] = useState<NativeSelection>({ nativeModel, nativeEffort });
   const [draftApprovalMode, setDraftApprovalMode] = useState(approvalMode);
   const [draftRuntime, setDraftRuntime] = useState(runtime);
   const [draftImage, setDraftImage] = useState(image);
@@ -75,6 +77,7 @@ export function ManagerModelDialog({
   if (wasOpen !== open) {
     setWasOpen(open);
     if (open) {
+      setSelection({ nativeModel, nativeEffort });
       setDraftApprovalMode(approvalMode);
       setDraftRuntime(runtime);
       setDraftImage(image);
@@ -91,7 +94,8 @@ export function ManagerModelDialog({
   const modelChanged = draft.trim() !== model.trim() || currentProvider !== savedProvider;
   const subscription = memberSubscription(draftRuntime);
   const modelInvalid = !subscription && (modelChanged || !!memberSubscription(runtime)) && (!draft.trim() || !currentProvider);
-  const changed = modelChanged || draftRuntime !== runtime || draftImage !== image || draftApprovalMode !== approvalMode;
+  const selectionChanged = subscription && (selection.nativeModel !== nativeModel || selection.nativeEffort !== nativeEffort);
+  const changed = selectionChanged || modelChanged || draftRuntime !== runtime || draftImage !== image || draftApprovalMode !== approvalMode;
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
@@ -104,7 +108,7 @@ export function ManagerModelDialog({
         </DialogHeader>
 
         <div className="space-y-3 py-2">
-          {subscription ? <SubscriptionHint runtime={draftRuntime} /> : <ModelPicker
+          {subscription ? <SubscriptionHint runtime={draftRuntime} kind="manager" name={runtime === draftRuntime ? managerName : undefined} value={selection} onChange={patch => setSelection({ ...selection, ...patch })} /> : <ModelPicker
             requireProvider
             providers={connections.providers}
             provider={currentProvider}
@@ -148,6 +152,10 @@ export function ManagerModelDialog({
           <Button
             disabled={!changed || saving || modelInvalid || !draftRuntime}
             onClick={() => {
+              if (selectionChanged) {
+                onSubmit('', '', draftRuntime, '', draftApprovalMode, selection);
+                return;
+              }
               onSubmit(subscription ? '' : draft.trim(), !subscription && modelChanged ? currentProvider : '', draftRuntime, subscription ? '' : draftImage, draftApprovalMode);
             }}
           >

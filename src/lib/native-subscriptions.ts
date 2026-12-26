@@ -1,6 +1,11 @@
 // Only trusted adapters may define authorization destinations. Neither a chat
 // message nor a secure-input payload can add a provider or redirect origin.
+export type NativeSelection = { nativeModel?: string; nativeEffort?: string };
+export type NativeModel = { id: string; name: string; efforts: string[] };
+export const effortLabels: Record<string, string> = { low: '低', medium: '中', high: '高', xhigh: '极高' };
+
 export interface Subscription {
+  presets: NativeModel[];
   runtime: string;
   title: string;
   account: string;
@@ -15,6 +20,12 @@ export const subscriptions: readonly Subscription[] = [{
   runtime: 'antigravity',
   title: 'Google Antigravity',
   account: 'Google',
+  presets: [
+    { id: 'gemini-4-neon', name: 'Gemini Neon', efforts: Object.keys(effortLabels) },
+    { id: 'gemini-4-carbon', name: 'Gemini Carbon', efforts: ['low', 'medium', 'high'] },
+    { id: 'gemini-helium', name: 'Gemini Helium', efforts: Object.keys(effortLabels) },
+    { id: 'gemini-4-hydrogen', name: 'Gemini Hydrogen', efforts: Object.keys(effortLabels) },
+  ],
   manager: 'antigravity-manager',
   worker: 'antigravity-worker',
   login: { origin: 'https://accounts.google.com', path: '/o/oauth2/' },
@@ -36,4 +47,10 @@ export function subscriptionLink(adapter: Subscription, action: 'login' | 'verif
   const url = new URL(raw);
   if (url.protocol === 'https:' && url.origin === rule.origin && !url.username && !url.password &&
       url.pathname.startsWith(rule.path)) return url.href;
+}
+
+export function selectionLabel(member: NativeSelection & { runtime?: string }) {
+  const model = memberSubscription(member.runtime)?.presets.find(m => m.id === member.nativeModel);
+  return [model?.name || member.nativeModel || '跟随账号默认模型',
+    member.nativeEffort && ('思考强度 ' + (effortLabels[member.nativeEffort] || member.nativeEffort))].filter(Boolean).join(' · ');
 }

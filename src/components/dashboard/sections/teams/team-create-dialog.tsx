@@ -53,6 +53,7 @@ const EMPTY_NEW_WORKER = {
   runtime: 'codex' as WorkerRuntime,
   model: '',
   modelProvider: '',
+  nativeModel: undefined as string | undefined, nativeEffort: undefined as string | undefined,
   soul: '',
   role: 'worker' as 'leader' | 'worker',
 };
@@ -150,6 +151,7 @@ export function TeamCreateDialog({
       await agentteamsApi.createWorker({
         name,
         runtime: nw.runtime,
+        nativeModel: nw.nativeModel, nativeEffort: nw.nativeEffort,
         model: nw.model.trim() || undefined,
         modelProvider: nw.modelProvider.trim() || undefined,
         soul: nw.soul.trim() || undefined,
@@ -301,7 +303,7 @@ export function TeamCreateDialog({
                   <Label className="text-xs">运行时</Label>
                   <Select
                     value={nw.runtime}
-                    onValueChange={(v) => setNw((p) => ({ ...p, ...(memberSubscription(v) ? { model: '', modelProvider: '' } : {}), runtime: v as WorkerRuntime }))}
+                    onValueChange={(v) => setNw((p) => ({ ...p, nativeModel: undefined, nativeEffort: undefined, ...(memberSubscription(v) ? { model: '', modelProvider: '' } : {}), runtime: v as WorkerRuntime }))}
                   >
                     <SelectTrigger className="w-full min-w-0">
                       <SelectValue />
@@ -315,7 +317,7 @@ export function TeamCreateDialog({
                     </SelectContent>
                   </Select>
                 </div>
-                {memberSubscription(nw.runtime) ? <SubscriptionHint runtime={nw.runtime} creating /> : <>
+                {memberSubscription(nw.runtime) ? <SubscriptionHint runtime={nw.runtime} kind="worker" value={nw} onChange={patch => setNw(p => ({ ...p, ...patch }))} /> : <>
                 <div className="space-y-1">
                   <div className="flex items-center gap-1">
                     <Label className="text-xs">请求模型</Label>

@@ -134,7 +134,7 @@ export function WorkerCreateDialog({
         ...value,
         name: mapping.name,
         image: mapping.image || value.image,
-        runtime: mapping.runtime,
+        runtime: mapping.runtime, nativeModel: undefined, nativeEffort: undefined,
         ...(memberSubscription(mapping.runtime) ? { model: undefined, modelProvider: undefined, image: undefined } : {}),
         soul: mapping.soul || value.soul,
       });
@@ -220,7 +220,7 @@ export function WorkerCreateDialog({
             </div>
             <Select
               value={value.runtime}
-              onValueChange={(v) => onChange({ ...value, ...(memberSubscription(v) ? { model: undefined, modelProvider: undefined, image: undefined } : {}), runtime: v as CreateWorkerRequest['runtime'] })}
+              onValueChange={(v) => onChange({ ...value, nativeModel: undefined, nativeEffort: undefined, ...(memberSubscription(v) ? { model: undefined, modelProvider: undefined, image: undefined } : {}), runtime: v as CreateWorkerRequest['runtime'] })}
             >
               <SelectTrigger className="w-full min-w-0">
                 <SelectValue />
@@ -235,7 +235,7 @@ export function WorkerCreateDialog({
             </Select>
           </div>
 
-          {memberSubscription(value.runtime) ? <SubscriptionHint runtime={value.runtime} creating /> : <>
+          {memberSubscription(value.runtime) ? <SubscriptionHint runtime={value.runtime} kind="worker" value={value} onChange={patch => onChange({ ...value, ...patch })} /> : <>
           <div className="space-y-2 min-w-0">
             <Label htmlFor={connectionId}>模型连接 *</Label>
             <Select

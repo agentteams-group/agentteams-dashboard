@@ -81,7 +81,7 @@ export function ManagerEditDialog({
           <DialogTitle>编辑 Manager - {managerName}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
-          {memberSubscription(value.runtime) ? <SubscriptionHint runtime={value.runtime} /> : <div className="space-y-2">
+          {memberSubscription(value.runtime) ? <SubscriptionHint runtime={value.runtime} kind="manager" name={value.name} value={value} onChange={patch => onChange({ ...value, ...patch })} /> : <div className="space-y-2">
             <div className="flex items-center gap-1">
               <Label>请求模型别名</Label>
               <InfoTip label="模型访问与验证说明">

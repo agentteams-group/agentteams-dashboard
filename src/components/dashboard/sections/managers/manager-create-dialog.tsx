@@ -65,7 +65,7 @@ export function ManagerCreateDialog({
               placeholder="manager-name"
             />
           </div>
-          {memberSubscription(value.runtime) ? <SubscriptionHint runtime={value.runtime} creating /> : <>
+          {memberSubscription(value.runtime) ? <SubscriptionHint runtime={value.runtime} kind="manager" value={value} onChange={patch => onChange({ ...value, ...patch })} /> : <>
           <div className="space-y-2">
             <div className="flex items-center gap-1">
               <Label>请求模型别名</Label>
@@ -100,7 +100,7 @@ export function ManagerCreateDialog({
             </div>
             <Select
               value={value.runtime || 'qwenpaw'}
-              onValueChange={(runtime) => onChange({ ...value, runtime, ...(memberSubscription(runtime) ? { model: undefined, modelProvider: undefined, image: undefined } : {}) })}
+              onValueChange={(runtime) => onChange({ ...value, runtime, nativeModel: undefined, nativeEffort: undefined, ...(memberSubscription(runtime) ? { model: undefined, modelProvider: undefined, image: undefined } : {}) })}
             >
               <SelectTrigger className="w-full min-w-0">
                 <SelectValue placeholder="选择运行时" />

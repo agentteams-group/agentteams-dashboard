@@ -526,6 +526,7 @@ export function WorkersSection() {
           name: worker.name,
           env: worker.envEditable ? (worker.env || {}) : undefined,
           model: worker.model || '',
+          nativeModel: worker.nativeModel, nativeEffort: worker.nativeEffort,
           approvalMode: worker.approvalMode,
           autonomousChecksEnabled: worker.autonomousChecksEnabled,
           llmHeartbeatEnabled: worker.llmHeartbeatEnabled,
@@ -574,6 +575,7 @@ export function WorkersSection() {
       editForm.llmHeartbeatEnabled !== editWorker.llmHeartbeatEnabled ||
       editForm.model !== (editWorker.model || '') ||
       editForm.modelProvider !== undefined ||
+      editForm.nativeModel !== editWorker.nativeModel || editForm.nativeEffort !== editWorker.nativeEffort ||
       editForm.approvalMode !== editWorker.approvalMode ||
       editForm.image !== (editWorker.image || '') ||
       editForm.agents !== (editWorker.agents || '') ||
@@ -589,6 +591,8 @@ export function WorkersSection() {
     void _ignored;
     // Runtime changes go through the conditional handoff endpoint.
     delete data.runtime;
+    if (data.nativeModel === editWorker.nativeModel) delete data.nativeModel;
+    if (data.nativeEffort === editWorker.nativeEffort) delete data.nativeEffort;
     if (data.model === (editWorker.model || '')) delete data.model;
     if (data.approvalMode === editWorker.approvalMode) delete data.approvalMode;
     if (data.image === (editWorker.image || '')) delete data.image;
@@ -628,6 +632,8 @@ export function WorkersSection() {
         name: parsed.name || '',
         runtime,
         model: parsed.model || undefined,
+        nativeModel: parsed.nativeModel,
+        nativeEffort: parsed.nativeEffort,
         image: parsed.image || undefined,
         soul: parsed.soul || undefined,
         skills: parsed.skills || undefined,
