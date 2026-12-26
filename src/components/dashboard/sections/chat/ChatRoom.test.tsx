@@ -6,6 +6,7 @@ import type { ForwardedRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { RuntimeMapProvider } from './runtime-map-context';
+import { RoomActivityContext } from './room-activity-context';
 import { ChatProvider } from './ChatStore';
 import {
   ChatRoom,
@@ -144,13 +145,13 @@ vi.mock('@/components/dashboard/sections/chat/markdown-message', () => ({
   MarkdownMessage: vi.fn(({ content }: { content: string }) => <div>{content}</div>),
 }));
 
-function renderChatRoom(props: Partial<Parameters<typeof ChatRoom>[0]> = {}, runtimeMap?: Parameters<typeof RuntimeMapProvider>[0]['map']) {
+function renderChatRoom(props: Partial<Parameters<typeof ChatRoom>[0]> = {}, runtimeMap?: Parameters<typeof RuntimeMapProvider>[0]['map'], embedded = false) {
   const queryClient = new QueryClient();
   return render(
     <ChatProvider>
       <ChatRoom roomId="!room:test" roomName="测试房间" {...props} />
     </ChatProvider>,
-    { wrapper: ({ children }) => <QueryClientProvider client={queryClient}><TooltipProvider><RuntimeMapProvider map={runtimeMap ?? {}}>{children}</RuntimeMapProvider></TooltipProvider></QueryClientProvider> },
+    { wrapper: ({ children }) => <QueryClientProvider client={queryClient}><TooltipProvider><RuntimeMapProvider map={runtimeMap ?? {}}><RoomActivityContext.Provider value={embedded ? { reviewers: ['peer'], renderActivity: () => null } : null}>{children}</RoomActivityContext.Provider></RuntimeMapProvider></TooltipProvider></QueryClientProvider> },
   );
 }
 
@@ -294,9 +295,9 @@ describe('ChatRoom read-position dual-write', () => {
     expect(screen.queryByText('正在输入')).not.toBeInTheDocument();
   });
 
-  it('quotes and mentions the sender of a specific message without changing the draft', () => {
+  it.each([false, true])('quotes and mentions the sender without changing the draft (embedded=%s)', embedded => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
-    renderChatRoom();
+    renderChatRoom({ taskRoom: embedded }, undefined, embedded);
     const original = screen.getByText('第一条').closest<HTMLElement>('[data-chat-message]')!;
     const input = screen.getByRole('textbox');
     fireEvent.change(input, { target: { value: '针对第一条的回复' } });

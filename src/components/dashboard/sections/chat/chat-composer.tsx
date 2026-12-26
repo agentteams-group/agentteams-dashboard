@@ -699,7 +699,7 @@ export function ChatComposer({
             )}
           </Button>
 
-          {(!review || (review.kind === 'waiting' && review.renderActivity)) && (fileRefTarget || onAttachFiles) && (
+          {!review && (fileRefTarget || onAttachFiles) && (
             <Button
               variant="ghost"
               size="sm"

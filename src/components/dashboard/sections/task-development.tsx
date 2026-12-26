@@ -29,8 +29,8 @@ export default function Development({ task, description, plan, reviewers, roomId
 }) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [branchHost, setBranchHost] = useState<HTMLDivElement | null>(null);
-  const review = useMemo(() => ({
-    kind: 'waiting' as const, reviewers, activityHost: null, clear: () => {},
+  const activity = useMemo(() => ({
+    reviewers,
     renderActivity: (events: MatrixEvent[], workers: string[], now: number) =>
       host && createPortal(<RoomFeed key={roomId} events={events} workers={workers} now={now} branchHost={branchHost} />, host),
   }), [host, reviewers, roomId, branchHost]);
@@ -63,7 +63,7 @@ export default function Development({ task, description, plan, reviewers, roomId
           <div ref={setHost} className={css.host}>
             <div className={css.placeholder}><GitBranch />等待任务房间连接</div>
           </div>
-          <ReviewRoom task={task} roomId={roomId} review={review} />
+          <ReviewRoom task={task} roomId={roomId} review={null} activity={activity} />
         </div>
       </Dialog.Content>
     </Dialog.Portal>

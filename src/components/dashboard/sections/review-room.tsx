@@ -9,6 +9,7 @@ import { RuntimeMapProvider } from './chat/runtime-map-context';
 import { runtimeOwners } from './chat/runtime-owners';
 import type { BoardTask } from '@/hooks/use-task-board';
 import { ChatProvider } from './chat/ChatStore';
+import { RoomActivityContext, type RoomActivity } from './chat/room-activity-context';
 import { ChatPanel } from './chat/ChatPanel';
 import { VideoReviewContext } from './video-review-chat';
 import { TASK_STATUS_COLUMNS } from './task-detail-sheet';
@@ -37,19 +38,22 @@ function ReviewChat({ room, taskId }: { room: string; taskId: string }) {
   </RuntimeMapProvider>;
 }
 
-export function ReviewRoom({ task, roomId, review }: {
+export function ReviewRoom({ task, roomId, review, activity }: {
   task: BoardTask;
   roomId?: string;
+  activity?: RoomActivity;
   review: React.ContextType<typeof VideoReviewContext>;
 }) {
   const access = useChatRoomAccess();
   const room = roomId?.replace(/^room:/, '');
-  return <aside className={styles.chat}>
+  return <aside className={styles.chat} data-review={review ? 'true' : undefined}>
     <div className={styles.row}><b>任务群聊</b><small>{TASK_STATUS_COLUMNS.find(column => column.key === task.status)?.label}</small></div>
     <div className="min-h-0 flex-1">
       {room && access.state === 'joined' && access.joinedRooms?.includes(room) ?
         <VideoReviewContext.Provider value={review}>
-          <ReviewChat room={room} taskId={task.runId} />
+          <RoomActivityContext.Provider value={activity ?? null}>
+            <ReviewChat room={room} taskId={task.runId} />
+          </RoomActivityContext.Provider>
         </VideoReviewContext.Provider>
         : <p role="status" className="p-4 text-sm text-muted-foreground">{!room ? '协作房间尚未创建' :
           access.state === 'checking' ? '正在检查房间权限…' : '请先登录并加入任务协作房间。'}</p>}

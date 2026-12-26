@@ -10,6 +10,7 @@ export type TaskCall = {
   start: number;
   finish?: number;
   file?: { path: string; workspace?: string; branch?: string; base_branch?: string };
+  additionalFiles?: NonNullable<TaskCall['file']>[];
   status: 'running' | 'succeeded' | 'failed';
 };
 
@@ -20,7 +21,7 @@ function label(value: unknown) {
 
 // Older adapters report native file tools without Git metadata. Never parse shell text.
 function fileTarget(tool: string, args: Record<string, unknown>, info?: TaskCall['file']) {
-  const native = /^(write_file|edit_file|write|edit|multiedit)$/i.test(tool);
+  const native = /^(write_file|edit_file|file_write|write|edit|multiedit)$/i.test(tool);
   const raw = label(info?.path) ?? (native ? label(args.file_path ?? args.path ?? args.filePath) : undefined);
   if (!raw || raw.split(/[\\/]/).includes('..')) return;
   const path = /^(?:[a-z]:|[\\/~])/i.test(raw) ? raw.split(/[\\/]/).pop() : raw;
@@ -66,6 +67,8 @@ export function taskCalls(events: MatrixEvent[], workers: string[], previews?: M
       const previous = calls.get(id);
       if (checkout && (call.status !== 'running' || !checkouts.has(id))) checkouts.set(id, checkout);
       const file = checkouts.get(id) ?? previous?.file ?? fileTarget(call.tool_name, call.arguments);
+      const additionalFiles = call.additional_files?.flatMap(info => fileTarget(call.tool_name, {}, info) ?? [])
+        ?? previous?.additionalFiles;
       // Only the open workspace requests a fragment already visible in the room.
       if (file && previews && !previews.has(id)) {
         const args = call.arguments;
@@ -78,6 +81,7 @@ export function taskCalls(events: MatrixEvent[], workers: string[], previews?: M
       }
       if (call.status === 'running' && previous) {
         previous.file = file;
+        if (additionalFiles) previous.additionalFiles = additionalFiles;
         continue;
       }
       if (call.status !== 'running' && (!Number.isSafeInteger(call.finished_at) || call.finished_at! < call.started_at)) {
@@ -85,7 +89,7 @@ export function taskCalls(events: MatrixEvent[], workers: string[], previews?: M
         continue;
       }
       calls.set(id, { id, sender, run: key, tool: call.tool_name, status: call.status,
-        file,
+        file, ...(additionalFiles ? { additionalFiles } : {}),
         start: call.started_at, finish: call.finished_at });
     }
   }

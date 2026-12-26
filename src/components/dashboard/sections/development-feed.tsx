@@ -13,7 +13,7 @@ const live = (edit: TaskCall, now: number) => edit.status === 'running' && now -
 const action = (edit: Edit, now: number) => live(edit, now) ? '正在编辑' :
   edit.status === 'failed' ? '编辑失败' : edit.status === 'succeeded' ? '已保存' : '状态未知';
 
-function Editor({ edit, now, preview }: { edit: Edit; now: number; preview?: WritePreview }) {
+function Editor({ edit, now, preview, showBranch }: { edit: Edit; now: number; preview?: WritePreview; showBranch: boolean }) {
   const active = live(edit, now);
   // A single sync can contain both start and finish. Highlight the saved
   // fragment without delaying the receipt or replaying a running state.
@@ -26,7 +26,7 @@ function Editor({ edit, now, preview }: { edit: Edit; now: number; preview?: Wri
     if ((active || recentSave) && pane.current) pane.current.scrollTop = pane.current.scrollHeight;
   }, [active, recentSave, lines?.length]);
   return <section className={css.editor} data-live={active} data-recent-save={recentSave}>
-    <div className={css.tab}><FileCode2 size={16} /><code title={edit.file.path}>{edit.file.path}</code>
+    <div className={css.tab}><FileCode2 size={16} />{showBranch && <small title={edit.file.workspace}>{edit.file.branch || edit.file.workspace || '分支未上报'}</small>}<code title={edit.file.path}>{edit.file.path}</code>
       {active ? <PencilLine size={15} /> : edit.status === 'succeeded' && <Check size={16} />}</div>
     <div className={css.author}>
       <AccountAvatar kind="agent" name={name} activity={active ? 'working' : undefined} className="size-8 shrink-0 rounded-full" />
@@ -47,7 +47,9 @@ export function DevelopmentFeed({ calls, now, branchHost, previews }: {
   calls: TaskCall[]; now: number; branchHost?: HTMLElement | null; previews?: Map<string, WritePreview>;
 }) {
   const { edits, groups } = useMemo(() => {
-    const edits = calls.filter((call): call is Edit => !!call.file);
+    const edits = calls.filter((call): call is Edit => !!call.file).flatMap(call => [
+      call, ...(call.additionalFiles ?? []).map((file, index) => ({ ...call, id: call.id + '/' + index, file })),
+    ]);
     const groups = new Map<string, Edit[]>();
     for (const edit of edits) {
       const key = checkout(edit);
@@ -75,6 +77,19 @@ export function DevelopmentFeed({ calls, now, branchHost, previews }: {
     }
   }, [current?.id]);
   const group = current ? groups.get(checkout(current))! : [];
+  // Preserve a stable pane per sender across rapid start/save revisions.
+  const bySender = new Map<string, Edit>();
+  const active = new Set<string>();
+  for (const edit of rows) {
+    if (current && checkout(edit) !== checkout(current) && !live(edit, now)) continue;
+    const previous = bySender.get(edit.sender);
+    if (live(edit, now)) active.add(edit.sender);
+    if (!previous || live(edit, now) || !live(previous, now)) bySender.set(edit.sender, edit);
+  }
+  const panes = pinned && current ? [current] : [...bySender.values()];
+  if (panes.length > 3) panes.sort((a, b) => Number(live(b, now)) - Number(live(a, now)) || b.start - a.start);
+  else panes.sort((a, b) => a.sender.localeCompare(b.sender));
+  const mixed = new Set(panes.map(checkout)).size > 1;
   const files = new Map<string, Edit>();
   const saved = new Set<string>();
   for (const edit of group) {
@@ -115,7 +130,7 @@ export function DevelopmentFeed({ calls, now, branchHost, previews }: {
       </span>→
       <span className={css.branch} title={current?.file.branch}>当前 {current?.file.branch || '分支未上报'}</span>
       {pinned && <button type="button" onClick={() => pin('')}><Radio size={15} />恢复跟随</button>}
-      <small>{rows.filter(edit => live(edit, now)).length} 项编辑中</small>
+      <small>{active.size > 1 ? active.size + ' 位 Agent 并行编辑' : active.size ? '1 位编辑中' : '暂无编辑'}</small>
     </header>
     {current ? <div className={css.stage}>
       <aside className={css.tree} ref={tree}>
@@ -124,14 +139,16 @@ export function DevelopmentFeed({ calls, now, branchHost, previews }: {
         {[...folders].map(([dir, items]) => <div key={dir}>
           {dir && <div className={css.folder}><Folder size={15} />{dir.slice(0, -1)}</div>}
           {items.map(edit => <button key={edit.file.path} type="button" title={edit.file.path}
-            data-live={live(edit, now)} aria-pressed={current.file.path === edit.file.path}
+            data-live={live(edit, now)} aria-pressed={panes.some(pane => pane.file.path === edit.file.path && checkout(pane) === checkout(edit))}
             onClick={() => pin(pinned === edit.id ? '' : edit.id)}>
             <FileCode2 size={14} /><code>{edit.file.path.slice(dir.length)}</code>
             {live(edit, now) ? <PencilLine size={13} /> : edit.status === 'succeeded' ? <Check size={13} /> : '!' }
           </button>)}
         </div>)}
       </aside>
-      <Editor key={current.id} edit={current} preview={previews?.get(current.id)} now={now} />
+      <div className={css.panes} data-multiple={panes.length > 1}>
+        {panes.map(edit => <Editor key={edit.id} edit={edit} showBranch={mixed} preview={previews?.get(edit.id)} now={now} />)}
+      </div>
     </div> : <div className={css.empty}><Folder size={32} />等待文件编辑事件
       {calls.filter(call => live(call, now)).map(call => <small key={call.id}>{nameOf(call)} · {call.tool} 执行中</small>)}
     </div>}

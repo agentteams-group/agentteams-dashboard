@@ -53,6 +53,14 @@ it('projects bounded checkout metadata and only native file arguments on older w
   expect(JSON.stringify(activity('edit_file'))).not.toMatch(/private|home/);
 });
 
+it('keeps multi-file changes on one native tool call and rejects unsafe secondary paths', () => {
+  const [edit] = taskCalls([message({ ...done, tool_name: 'apply_patch',
+    file_activity: { path: 'src/feature.ts', branch: 'dev' },
+    additional_files: [{ path: 'tests/feature.ts' }, { path: '../outside' }, null],
+  })], [sender]);
+  expect(edit.additionalFiles?.map(file => file.path)).toEqual(['tests/feature.ts']);
+});
+
 it('uses only roster members and explicit, timed tool events', () => {
   expect(taskCalls([message(call)], [])).toEqual([]);
   expect(taskCalls([message({ ...call, timing_estimated: true }, { ...done, finished_at: 20 },

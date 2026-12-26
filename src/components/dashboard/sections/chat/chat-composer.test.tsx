@@ -2,7 +2,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChatComposer } from './chat-composer';
-import { VideoReviewContext } from '../video-review-chat';
+import { RoomActivityContext } from './room-activity-context';
 
 vi.mock('./components/FileRefPickerDialog', () => ({ FileRefPickerDialog: ({ onSendPersonalFile }: { onSendPersonalFile: (_file: File) => void }) => <button onClick={() => onSendPersonalFile(new File(['hello'], 'mine.txt'))}>发送我的文件</button> }));
 
@@ -155,10 +155,9 @@ describe('room member autocomplete', () => {
   }
 
   it('keeps voice and room mentions in an embedded activity view', () => {
-    render(<VideoReviewContext.Provider value={{ kind: 'waiting', reviewers: [], activityHost: null,
-      clear: vi.fn(), renderActivity: () => null }}>
+    render(<RoomActivityContext.Provider value={{ reviewers: [], renderActivity: () => null }}>
       <RoomInput />
-    </VideoReviewContext.Provider>);
+    </RoomActivityContext.Provider>);
     expect(screen.getByText('语音输入')).toBeTruthy();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '@' } });
     expect(screen.getAllByText(/^Worker /)).toHaveLength(12);

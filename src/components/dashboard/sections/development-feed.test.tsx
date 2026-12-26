@@ -62,3 +62,31 @@ it('highlights a fast write received already saved without inventing a running s
   view.rerender(<DevelopmentFeed calls={calls} now={20000} />);
   expect(view.container.querySelector('[data-recent-save="true"]')).toBeNull();
 });
+
+it('keeps one pane per agent and counts concurrent agents separately from targets', () => {
+  const first: TaskCall = { id: 'x', sender: '@a:local', run: 'r', tool: 'write',
+    start: 10, status: 'running', file: { path: 'core/a', workspace: 'app', branch: 'feat' } };
+  const second = { ...first, id: 'y', sender: '@b:local', file: { ...first.file!, path: 'ui/b' } };
+  const view = render(<DevelopmentFeed calls={[first, second]} now={15} />);
+  expect(screen.getByText('2 位 Agent 并行编辑')).toBeTruthy();
+  expect(screen.getAllByRole('status')).toHaveLength(2);
+  view.rerender(<DevelopmentFeed calls={[{ ...first, status: 'succeeded', finish: 18 }, second]} now={20} />);
+  expect(screen.queryByText(/并行编辑/)).toBeNull();
+  expect(screen.getAllByRole('status').map(el => el.textContent).sort()).toEqual(['已保存', '正在编辑'].sort());
+  fireEvent.click(screen.getByRole('button', { name: 'a' }));
+  expect(screen.getAllByRole('status')).toHaveLength(1);
+  fireEvent.click(screen.getByText('恢复跟随'));
+  expect(screen.getAllByRole('status')).toHaveLength(2);
+});
+
+it('shows live peers across branches until the viewer filters a checkout', () => {
+  const first: TaskCall = { id: 'a', sender: '@dev:local', run: 'r', tool: 'edit',
+    start: 10, status: 'running', file: { path: 'index', workspace: 'web', branch: 'feat/web' } };
+  const second = { ...first, id: 'b', sender: '@api:local', file: { path: 'index', workspace: 'api', branch: 'feat/api' } };
+  render(<DevelopmentFeed calls={[first, second]} now={15} branchHost={document.body} />);
+  expect(screen.getAllByRole('status')).toHaveLength(2);
+  const picker = screen.getByRole('combobox') as HTMLSelectElement;
+  fireEvent.change(picker, { target: { value: picker.options[1].value } });
+  expect(screen.getAllByRole('status')).toHaveLength(1);
+  expect(screen.queryByText(/并行编辑/)).toBeNull();
+});

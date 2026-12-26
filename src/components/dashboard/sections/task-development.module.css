@@ -33,7 +33,16 @@
 .tree code, .tab code, .entry code, .entry strong, .author strong { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .tree code { flex:1; }
 .tree svg:first-child, .tab svg:first-child { color:var(--muted-foreground); }
+.panes { display:grid; min-height:0; min-width:0; grid-template-rows:minmax(0,1fr); overflow:auto; }
+.panes[data-multiple=true] { grid-template-rows:none; grid-auto-rows:minmax(210px,1fr); }
+.panes .editor + .editor { border-top:var(--line); }
+@container (min-width:960px) {
+  .panes[data-multiple=true] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .panes .editor:nth-child(even) { border-left:var(--line); }
+  .panes .editor:nth-child(2) { border-top:none; }
+}
 .editor { display:flex; flex-direction:column; min-height:0; min-width:0; }
+.tab small { max-width:40%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--action-primary); }
 .tab { padding:0 16px; flex:none; height:44px; border-bottom:var(--line); }
 .author { padding:14px 16px; flex:none; }
 .feed em { font-size:12px; color:var(--muted-foreground); font-style:normal; white-space:nowrap; }
