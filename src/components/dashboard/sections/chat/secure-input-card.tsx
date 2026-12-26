@@ -72,7 +72,8 @@ type Card = {
   display?: {
     title?: string; description?: string; label?: string; placeholder?: string; submitLabel?: string;
   };
-  status: 'pending' | 'processing' | 'saved' | 'failed' | 'region_unavailable' | 'conflict' | 'cancelled';
+  verificationURL?: string;
+  status: 'verification_required' | 'pending' | 'processing' | 'saved' | 'failed' | 'region_unavailable' | 'conflict' | 'cancelled';
 };
 
 function validBinding(card: Card) {
@@ -96,6 +97,7 @@ function validBinding(card: Card) {
 
 const results = {
   saved: '已保存，待验证', cancelled: '已取消', processing: '正在保存…',
+  verification_required: 'Google 要求验证账号。请完成验证后重新申请登录。如链接失效，请重新申请。',
   region_unavailable: 'Google 提示当前地区无法使用 Antigravity，请检查 Google 服务条款中的国家/地区版本。',
   failed: '未完成，请检查处理结果', conflict: '同名资源已存在，未覆盖',
 };
@@ -134,6 +136,7 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
   const privacyNoteId = useId();
   const queryKey = ['secure-input', user, id];
   const [busy, setBusy] = useState(false);
+  const [challenge, setChallenge] = useState<{ id: string; user: string; href: string }>();
   const [notice, setNotice] = useState('');
   async function request(action = '', body?: string): Promise<Card> {
     const res = await fetch(apiUrl('/api/agentteams/secure-inputs/' + id + action), {
@@ -164,11 +167,18 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
         if (!data.publicKey || !globalThis.crypto?.subtle) return;
         body = JSON.stringify(await seal(id, data.publicKey, secret));
       }
-      const result = await request('/' + action, body);
+      const { verificationURL, ...result } = await request('/' + action, body);
+      if (result.status === 'verification_required' && verificationURL && user && URL.canParse(verificationURL)) {
+        const link = new URL(verificationURL);
+        if (link.origin === 'https://accounts.google.com' && !link.username && !link.password && link.pathname.startsWith('/v3/signin/')) {
+          setChallenge({ id, user, href: link.href });
+        }
+      }
       client.setQueryData(queryKey, result);
       const conflict = result.field ? '目标已变化，请重新发起。' : result.provider === 'mcp' ? '连接已变化，请重新发起。' : '同名连接已存在。';
       const receipt = '安全输入 · ' + (result.field ? result.target : result.name) + ' · ' +
         (result.status === 'saved' ? '已保存，请验证连接。' : result.status === 'cancelled' ? '已取消。' :
+          result.status === 'verification_required' ? '需要本人完成 Google 验证。' :
           result.status === 'conflict' ? conflict + '凭证未保存。' : '未完成，请检查配置。');
       if (await Promise.resolve(onReply(receipt)).catch(() => false) !== true) {
         setNotice('未能通知平台助手，请在会话中告知处理结果。');
@@ -202,6 +212,8 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
         {data.field && data.status === 'conflict' ? '目标已变化，请重新发起。' : isMCPUpdate && data.status === 'conflict' ? '连接已变化，请重新发起。' : results[data.status]}
       </span>}
     </div>
+    {native && data.status === 'verification_required' && challenge?.id === id && challenge.user === user &&
+      <a className="block text-sm underline" href={challenge.href} target="_blank" rel="noopener noreferrer">前往 Google 验证账号 ↗</a>}
     {data.status !== 'pending' && summary}
     {data.status === 'pending' && <form className="mt-2 w-80 max-w-full space-y-2"
       onSubmit={event => {

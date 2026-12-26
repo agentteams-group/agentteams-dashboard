@@ -238,3 +238,18 @@ it.each(['https://accounts.google.com/o/oauth2/auth?state=unique', 'https://acco
   }
   expect(onReply).not.toHaveBeenCalled();
 });
+
+it.each(['accounts.google.com', 'accounts.google.com.invalid'])('keeps the Google verification challenge out of receipts for %s', async host => {
+  vi.stubGlobal('crypto', webcrypto);
+  const card = { ...info, name: 'dev', target: 'dev', provider: 'antigravity-worker', endpoint: 'native://antigravity-worker/dev' };
+  const verificationURL = 'https://' + host + '/v3/signin/example?request=private';
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(card))
+    .mockResolvedValueOnce(Response.json({ ...card, status: 'verification_required', verificationURL })));
+  const reply = mount();
+  fireEvent.change(await screen.findByLabelText('API Key'), { target: { value: 'test-code' } });
+  fireEvent.click(screen.getByText('保存连接'));
+  await screen.findByText(/Google 要求验证账号/);
+  expect(reply).toHaveBeenCalledWith('安全输入 · dev · 需要本人完成 Google 验证。');
+  if (host === 'accounts.google.com') expect(screen.getByRole('link')).toHaveAttribute('href', verificationURL);
+  else expect(screen.queryByRole('link')).toBeNull();
+});
