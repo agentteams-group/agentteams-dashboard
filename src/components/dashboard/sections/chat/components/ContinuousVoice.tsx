@@ -81,6 +81,7 @@ export function ContinuousVoice(props: Props) {
     let page = 0;
     const listening = () => latest.current.navigationOnly ? '持续语音 · 可继续说导航指令' : '持续语音 · 正在听，明确指令自动发送';
     function stop() {
+      if (ended) return;
       ended = true;
       pageChanged.current = null;
       clearInterval(timer);
@@ -288,7 +289,8 @@ export function ContinuousVoice(props: Props) {
         : 'absolute inset-1 rounded-full border-2 border-emerald-500 border-l-emerald-500/20 motion-safe:animate-spin motion-safe:[animation-duration:1.5s]'} />
       {paused ? <Pause size={14} className="text-muted-foreground"/> : <Mic size={16} className="text-emerald-600"/>}
     </button>
-    {visible && <div className="absolute right-11 top-1/2 z-50 w-60 max-w-[70vw] -translate-y-1/2 rounded-2xl border bg-background p-3 text-xs shadow-lg">
+    {visible && <div className={`absolute z-50 w-60 max-w-[70vw] rounded-2xl border bg-background p-3 text-xs shadow-lg ${props.workbench
+      ? 'bottom-full right-0 mb-2' : 'right-11 top-1/2 -translate-y-1/2'}`}>
       <div role="status" className="max-h-28 overflow-auto break-words text-muted-foreground">{status}</div>
       <div className="mt-2 flex items-center justify-between gap-2">
         {review ? <button type="button" className="py-2 font-medium" onClick={() => {
