@@ -1,6 +1,7 @@
 'use client';
 
-import { WorkbenchReviewContext } from '../workbench/shared/review-context';
+import { WorkbenchReviewContext, WorkbenchTaskContext } from '../workbench/shared/review-context';
+import { ContinuousVoice } from './components/ContinuousVoice';
 import { useContext, type ReactNode, useRef, useState, useCallback, useMemo, useEffect } from 'react';
 import { RefreshCw, Send, Paperclip, FolderOpen, HelpCircle, Trash2, Users, Hash, Pencil, X, Drama, PersonStanding, ListPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -58,6 +59,7 @@ const SLASH_COMMANDS: SlashCommand[] = [
 ];
 
 interface ChatComposerProps {
+  voiceToken?: string | null;
   aboveInput?: ReactNode;
   contextUsage?: ReactNode;
   replyTo?: DisplayMessage | null;
@@ -99,6 +101,7 @@ interface ChatComposerProps {
 }
 
 export function ChatComposer({
+  voiceToken,
   aboveInput,
   contextUsage,
   replyTo,
@@ -174,6 +177,11 @@ export function ChatComposer({
 
   // Workspace file references attached to the next message (#87)
   const [fileRefs, setFileRefs] = useState<FileRef[]>([]);
+  const task = useContext(WorkbenchTaskContext);
+  const [listening, setListening] = useState(false);
+  const available = Boolean(task && roomId && voiceToken && !disabled && !editSession);
+  useEffect(() => { if (!available) setListening(false); }, [available]);
+  const hasDraft = !!(value || replyTo || attachments.length || fileRefs.length || mentions.length || isUploading);
   const [pickerOpen, setPickerOpen] = useState(false);
   useEffect(() => {
     function openPicker(event: Event) {
@@ -719,7 +727,18 @@ export function ChatComposer({
           </p>}
 
           <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-3">
-            {!mark && <VoiceInput
+            {available && listening && voiceToken ? <ContinuousVoice workbench token={voiceToken}
+              route={JSON.stringify([task, roomId, mark && mark.request, review?.recipient])}
+              close={() => setListening(false)}
+              navigate={() => {}}
+              fill={text => { onChange(value ? value + ' ' + text : text); return true; }}
+              command={(text, action) => {
+                if (action !== 'send' || hasDraft || isSending || text.trimStart().startsWith('/')) return false;
+                void onSend([], text);
+                return true;
+              }}
+            /> : <VoiceInput
+              onContinuous={available ? () => setListening(true) : undefined}
               key={`${roomId ?? ''}:${editSession?.eventId ?? 'draft'}`}
               disabled={disabled || isSending || Boolean(editSession)}
               onStateChange={setVoice}

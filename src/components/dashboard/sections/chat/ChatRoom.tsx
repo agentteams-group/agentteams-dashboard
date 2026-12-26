@@ -1459,6 +1459,7 @@ export function ChatRoom({
           <AgentActivityTrack roomId={roomId} />
           {membershipDenied && <p role="status" className="px-5 py-2 text-sm text-muted-foreground">你尚未加入此房间。请让团队管理员将你添加为团队成员后再聊天。</p>}
           <ChatComposer
+            voiceToken={accessToken}
             aboveInput={!review && taskRoom && !membershipDenied && <RoomTaskDetailsLink persistOnly roomId={roomId} taskId={taskId} roomTaskData={roomTaskData} />}
             contextUsage={!review && isLoggedIn && !membershipDenied && userId && accessToken && contextAgents.length > 0 && (
               <ContextUsage key={queueKey} room={roomId} user={userId} token={accessToken}

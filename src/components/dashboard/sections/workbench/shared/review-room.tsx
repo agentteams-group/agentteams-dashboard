@@ -12,7 +12,7 @@ import type { BoardTask } from '@/hooks/use-task-board';
 import { ChatProvider } from '../../chat/ChatStore';
 import { RoomActivityContext, type RoomActivity } from './room-activity-context';
 import { ChatPanel } from '../../chat/ChatPanel';
-import { WorkbenchReviewContext } from './review-context';
+import { WorkbenchReviewContext, WorkbenchTaskContext } from './review-context';
 import { TASK_STATUS_COLUMNS } from '../../task-detail-sheet';
 import styles from './studio.module.css';
 
@@ -61,7 +61,9 @@ export function ReviewRoom({ task, roomId, review, activity }: {
       {joined ?
         <WorkbenchReviewContext.Provider value={review}>
           <RoomActivityContext.Provider value={activity ?? null}>
-            <ReviewChat room={room} taskId={task.runId} />
+            <WorkbenchTaskContext.Provider value={task.runId}>
+              <ReviewChat key={task.runId} room={room} taskId={task.runId} />
+            </WorkbenchTaskContext.Provider>
           </RoomActivityContext.Provider>
         </WorkbenchReviewContext.Provider>
         : <p role="status" className="p-4 text-sm text-muted-foreground">{!room ? '协作房间尚未创建' :

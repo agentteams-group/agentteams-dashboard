@@ -243,6 +243,26 @@ export function VoiceInput({ navigation, onContinuous, disabled, onTranscript, o
   const recording = phase === 'recording';
   const processing = phase === 'requesting' || phase === 'transcribing';
   const actionLabel = recording ? '完成录音' : processing ? '语音处理中' : '开始录音';
+  const cancelHold = () => clearTimeout(hold.current);
+  const gesture = {
+    onPointerDown: (e: React.PointerEvent) => {
+      cancelHold();
+      held.current = false;
+      if (e.button !== 0 || phase !== 'idle' || disabled || !onContinuous) return;
+      hold.current = setTimeout(() => { held.current = true; onContinuous(); }, 550);
+    },
+    onPointerUp: cancelHold,
+    onPointerLeave: cancelHold,
+    onPointerCancel: cancelHold,
+    onContextMenu: (e: React.MouseEvent) => { if (onContinuous) e.preventDefault(); },
+    onClick: (e: React.MouseEvent) => {
+      if (held.current && e.detail) return;
+      if (recording) finishRecording();
+      else if (processing) { if (navigation) cancel(); }
+      else if (e.shiftKey && onContinuous) onContinuous();
+      else void start();
+    },
+  };
 
   if (navigation) {
     const label = phase === 'idle' ? '语音导航' : recording ? '完成语音导航' : '取消语音导航';
@@ -250,22 +270,7 @@ export function VoiceInput({ navigation, onContinuous, disabled, onTranscript, o
       <div className="relative">
         <button type="button" className="grid size-9 place-items-center rounded-full hover:bg-muted disabled:opacity-40"
           disabled={phase === 'idle' && disabled} aria-label={label} title={onContinuous && phase === 'idle' ? '语音导航 · 长按或 Shift 点击开启持续语音，自动发送指令' : label}
-          onPointerDown={e => {
-            held.current = false;
-            if (e.button !== 0 || phase !== 'idle' || !onContinuous) return;
-            hold.current = setTimeout(() => { held.current = true; onContinuous(); }, 550);
-          }}
-          onPointerUp={() => clearTimeout(hold.current)}
-          onPointerLeave={() => clearTimeout(hold.current)}
-          onPointerCancel={() => clearTimeout(hold.current)}
-          onContextMenu={e => e.preventDefault()}
-          onClick={e => {
-            if (held.current && e.detail) return;
-            if (recording) finishRecording();
-            else if (processing) cancel();
-            else if (e.shiftKey && onContinuous) onContinuous();
-            else void start();
-          }}>
+          {...gesture}>
           {recording ? <Square className="size-3 fill-current text-emerald-600" />
             : processing ? <Loader2 className="size-4 motion-safe:animate-spin" /> : <Mic className="size-4" />}
         </button>
@@ -310,8 +315,8 @@ export function VoiceInput({ navigation, onContinuous, disabled, onTranscript, o
       <Button ref={voiceTrigger} type="button" variant="ghost" size="sm"
         className={`h-8 w-8 shrink-0 p-0 ${recording ? 'rounded-full bg-neutral-200 text-black hover:bg-neutral-300 hover:text-black dark:hover:bg-neutral-300' : 'text-muted-foreground'}`}
         disabled={phase === 'idle' && disabled} aria-disabled={processing || undefined} aria-busy={processing || undefined}
-        aria-label={actionLabel} title={actionLabel}
-        onClick={recording ? () => finishRecording() : start}>
+        aria-label={actionLabel} title={onContinuous && phase === 'idle' ? '点击转写 · 长按开启持续语音，明确指令自动发送' : actionLabel}
+        {...gesture}>
         {recording ? <Square className="size-3 fill-current" aria-hidden="true" />
           : processing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           : <Mic className="h-4 w-4" aria-hidden="true" />}

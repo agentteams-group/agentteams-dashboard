@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Mic, Pause, Play, X } from 'lucide-react';
+import { Mic, Pause, Play, Square, X } from 'lucide-react';
 import { apiUrl } from '@/lib/api-base';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { VoiceFeedback } from './VoiceFeedback';
@@ -11,6 +11,7 @@ import { normalizeSpeechTranscript } from '@/lib/speech-transcript';
 export type CommandHandler = (_text: string, _action: string) => boolean;
 export type Destination = { action: string; target?: string; scope?: string };
 interface Props {
+  workbench?: boolean;
   anchor?: HTMLDivElement | null;
   choose?: (_words: string) => void;
   route?: string;
@@ -78,7 +79,7 @@ export function ContinuousVoice(props: Props) {
     let revision = 0;
     let chain = Promise.resolve();
     let page = 0;
-    const listening = () => latest.current.navigationOnly ? '持续语音 · 可继续说导航指令' : '持续语音 · 停顿一秒后自动发送';
+    const listening = () => latest.current.navigationOnly ? '持续语音 · 可继续说导航指令' : '持续语音 · 正在听，明确指令自动发送';
     function stop() {
       ended = true;
       pageChanged.current = null;
@@ -126,7 +127,10 @@ export function ContinuousVoice(props: Props) {
       const content = draftContent(words);
       if (content !== undefined) {
         pending.current = '';
-        if (content && !latest.current.navigationOnly && latest.current.fill?.(content)) latest.current.close();
+        if (content && !latest.current.navigationOnly && latest.current.fill?.(content)) {
+          if (latest.current.workbench) setStatus('已填入草稿，未发送');
+          else latest.current.close();
+        }
         else suspend('请在可用的助手输入框中填入内容，未发送。');
         return;
       }
@@ -196,7 +200,8 @@ export function ContinuousVoice(props: Props) {
           suspend('请核对 · ' + words);
           return;
         }
-        if (!latest.current.command(words, action)) return suspend('会话状态变化，未发送 · ' + words);
+        if (!latest.current.command(words, action)) return suspend((latest.current.workbench
+          ? '请检查草稿和发送状态，未发送 · ' : '会话状态变化，未发送 · ') + words);
       }
       pending.current = '';
       setStatus(listening());
@@ -272,7 +277,9 @@ export function ContinuousVoice(props: Props) {
   }, [paused, language, token]);
   const visible = expanded || paused;
   const feedback = !paused && !props.choose && ['正在听…','正在本地识别…','正在理解','请继续说'].includes(status.split(' · ')[0]);
-  const controls = <div className={props.anchor ? 'relative' : 'fixed right-2 top-1/3 z-50 rounded-full border bg-background shadow-sm'}>
+  const controls = <div className={props.workbench ? 'relative flex items-center' : props.anchor ? 'relative' : 'fixed right-2 top-1/3 z-50 rounded-full border bg-background shadow-sm'}>
+    {props.workbench && <button type="button" aria-label="停止持续语音" title="停止持续语音" onClick={props.close}
+      className="grid size-8 place-items-center rounded-full bg-destructive/10 text-destructive"><Square size={14} fill="currentColor" /></button>}
     <button type="button" aria-label={paused ? '持续语音已暂停' : '持续语音'} aria-expanded={visible}
       title={status} onClick={() => expand(!expanded)}
       className="relative grid size-9 place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-ring">

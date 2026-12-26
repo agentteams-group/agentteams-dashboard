@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssistantRail, DashboardVoice } from './components/AssistantRail';
 import { ContinuousVoice } from './components/ContinuousVoice';
 import { ChatComposer } from './chat-composer';
+import { WorkbenchTaskContext } from '../workbench/shared/review-context';
 import { decodeSpeechRecording } from '@/lib/speech-audio';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { hashForSection } from '@/lib/nav-hash';
@@ -468,6 +469,64 @@ describe('continuous assistant voice', () => {
       expect(getUserMedia).toHaveBeenCalledTimes(1);
       expect(close).not.toHaveBeenCalled();
     } finally { vi.useRealTimers(); }
+  });
+
+  it('keeps a short press in the workbench on the existing draft path', async () => {
+    render(<WorkbenchTaskContext.Provider value="task">
+      <ChatComposer roomId="room" voiceToken="test" value="已有草稿" onChange={vi.fn()} onSend={onSend}
+        disabled={false} placeholder="消息" isSending={false} sendError={null} />
+    </WorkbenchTaskContext.Provider>);
+    const mic = screen.getByRole('button', { name: '开始录音' });
+    fireEvent.pointerDown(mic, { button: 0 });
+    fireEvent.pointerUp(mic);
+    fireEvent.click(mic);
+    expect(await screen.findByRole('button', { name: '完成录音' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '停止持续语音' })).toBeNull();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('latches the task mic before release, waits for meaning and keeps listening until stopped', async () => {
+    let amplitude = 0;
+    vi.stubGlobal('AudioContext', class {
+      resume = async () => {};
+      close = async () => {};
+      createMediaStreamSource = () => ({ connect: vi.fn() });
+      createAnalyser = () => ({ getFloatTimeDomainData: (data: Float32Array) => data.fill(amplitude) });
+    });
+    vi.useFakeTimers();
+    const advance = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    render(<WorkbenchTaskContext.Provider value="task">
+      <ChatComposer roomId="room" voiceToken="test" value="" onChange={vi.fn()} onSend={onSend}
+        disabled={false} placeholder="消息" isSending={false} sendError={null} />
+    </WorkbenchTaskContext.Provider>);
+    const mic = screen.getByRole('button', { name: '开始录音' });
+    fireEvent.pointerDown(mic, { button: 0 });
+    await advance(549);
+    expect(getUserMedia).not.toHaveBeenCalled();
+    await advance(1);
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    fireEvent.pointerUp(mic);
+    const classify = vi.fn();
+    vi.stubGlobal('fetch', classify);
+    async function say(text: string, action: string) {
+      classify.mockResolvedValueOnce(Response.json({ action }));
+      amplitude = 0.2;
+      await advance(100);
+      amplitude = 0;
+      await advance(350);
+      await act(async () => FakeWorker.instances[0].onmessage?.({ data: { type: 'result', text } }));
+      await advance(650);
+    }
+    await say('嗯', 'ignore');
+    await say('第三页标题', 'hold');
+    expect(onSend).not.toHaveBeenCalled();
+    await say('换成蓝色', 'send');
+    expect(onSend).toHaveBeenCalledWith([], '第三页标题 换成蓝色');
+    await say('再大一点', 'send');
+    expect(onSend).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: '停止持续语音' }));
+    expect(stopTrack).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: '开始录音' })).toBeInTheDocument();
   });
 
   it('waits for silence, discards a stale decision, then requires review before external delivery', async () => {
