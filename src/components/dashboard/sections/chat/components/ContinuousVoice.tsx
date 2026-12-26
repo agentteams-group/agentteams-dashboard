@@ -9,13 +9,6 @@ import { SPEECH_SAMPLE_RATE, decodeSpeechRecording } from '@/lib/speech-audio';
 import { normalizeSpeechTranscript } from '@/lib/speech-transcript';
 
 export type CommandHandler = (_text: string, _action: string) => boolean;
-// Local Chinese ASR can confuse 填入 with a homophone or loop on a page number.
-// Keep the original words for review, even if the classifier accepts the request.
-function uncertainTranscript(words: string) {
-  const text = words.normalize('NFKC').replace(/\s/g, '');
-  return /^(?:请你?|麻烦你?)?(?:帮我|给我)?[天甜添田]入/u.test(text) ||
-    /(\d{1,4}[.、,]\d{1,4})(?:[.、,]\1){2,}/u.test(text);
-}
 export type Destination = { action: string; target?: string; scope?: string };
 interface Props {
   workbench?: boolean;
@@ -148,7 +141,7 @@ export function ContinuousVoice(props: Props) {
         latest.current.choose(words);
         return;
       }
-      const quick = quickNavigation(words);
+      const quick = latest.current.workbench ? undefined : quickNavigation(words);
       if (quick) {
         pending.current = '';
         setStatus(listening());
@@ -176,7 +169,7 @@ export function ContinuousVoice(props: Props) {
           const response = await fetch(apiUrl('/api/agentteams/navigation/resolve'), {
             method: 'POST', signal: request.signal,
             headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-            body: JSON.stringify({ text: words, page: 'chat', mode: 'continuous', running: !!run }),
+            body: JSON.stringify({ text: words, page: 'chat', mode: latest.current.workbench ? 'composer' : 'continuous', running: !!run }),
           });
           if (!response.ok) throw new Error();
           result = await response.json();
@@ -203,7 +196,7 @@ export function ContinuousVoice(props: Props) {
           setReview({ run, action });
           return suspend('确认停止当前执行？');
         }
-        if (!['send','supplement','queue'].includes(action) || (latest.current.workbench && uncertainTranscript(words))) {
+        if (!['send','supplement','queue'].includes(action)) {
           setReview({ run, action: run ? 'queue' : 'send' });
           suspend('请核对 · ' + words);
           return;

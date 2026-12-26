@@ -525,7 +525,11 @@ describe('continuous assistant voice', () => {
     expect(onSend).toHaveBeenCalledWith([], '第三页标题 换成蓝色');
     await say('再大一点', 'send');
     expect(onSend).toHaveBeenCalledTimes(2);
-    await say(suspect, 'send');
+    await say(suspect, 'confirm');
+    expect(classify).toHaveBeenCalledTimes(5);
+    expect(JSON.parse(classify.mock.calls[4][1].body)).toEqual({
+      text: suspect, mode: 'composer', page: 'chat', running: false,
+    });
     expect(screen.getByRole('button', { name: '确认发送' })).toBeInTheDocument();
     expect(onSend).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByRole('button', { name: '停止持续语音' }));
@@ -565,6 +569,7 @@ describe('continuous assistant voice', () => {
       await advance(650);
       expect(classify).toHaveBeenCalledTimes(1);
       amplitude = 0.2;
+      expect(JSON.parse(classify.mock.calls[0][1].body).mode).toBe('continuous');
       await advance(100);
       expect(classify.mock.calls[0][1].signal.aborted).toBe(true);
       resolve(Response.json({ action: 'send' }));
