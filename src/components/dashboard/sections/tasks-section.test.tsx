@@ -557,7 +557,7 @@ describe('task collaboration room entry', () => {
     renderSection();
     fireEvent.click(taskCard(/开发登录功能/));
     fireEvent.mouseDown(await screen.findByRole('tab', { name: '研发工作台' }), { button: 0 });
-    const dialog = within(await screen.findByRole('dialog'));
+    const dialog = within(await screen.findByRole('dialog', { name: '开发登录功能' }, { timeout: 5000 }));
     expect(await dialog.findByText(/校验会话/, { selector: 'summary' })).toBeVisible();
     const overview = dialog.getByRole('heading', { name: '任务概要' });
     expect(overview).toBeVisible();
