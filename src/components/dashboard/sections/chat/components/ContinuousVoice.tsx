@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Mic, Pause, Play, Square, X } from 'lucide-react';
 import { apiUrl } from '@/lib/api-base';
@@ -7,10 +7,13 @@ import { VoiceFeedback } from './VoiceFeedback';
 import { quickNavigation, draftContent } from './quick-navigation';
 import { SPEECH_SAMPLE_RATE, decodeSpeechRecording } from '@/lib/speech-audio';
 import { normalizeSpeechTranscript } from '@/lib/speech-transcript';
+import { transcribeCloud } from '../cloud-speech';
 
 export type CommandHandler = (_text: string, _action: string) => boolean;
 export type Destination = { action: string; target?: string; scope?: string; correctedText?: string };
 interface Props {
+  initiallyPaused?: boolean;
+  onPause?: (_paused: boolean) => void;
   composer?: 'assistant' | 'task';
   context?: () => { task: string; focus: string; recent: string[] };
   anchor?: HTMLDivElement | null;
@@ -31,7 +34,15 @@ export function ContinuousVoice(props: Props) {
   const language = useAgentTeamsStore(state => state.speechRecognitionLanguage);
   const [status, setStatus] = useState('等待麦克风…');
   const [expanded, expand] = useState(false);
-  const [paused, pause] = useState(false);
+  const provider = useAgentTeamsStore(state => state.speechRecognitionProvider);
+  const cloud = Boolean(props.composer) && provider === 'dashscope';
+  const [paused, setPaused] = useState(!!props.initiallyPaused);
+  const [hidden, setHidden] = useState(false);
+  const release = useRef<() => void>(() => {});
+  function pause(value: boolean) {
+    setPaused(value);
+    latest.current.onPause?.(value);
+  }
   const [review, setReview] = useState<{ run?: string; action: 'stop' | 'queue' | 'send' } | null>(null);
   const pending = useRef('');
   const token = props.token;
@@ -44,13 +55,24 @@ export function ContinuousVoice(props: Props) {
     if (pageChanged.current) pageChanged.current();
     else setStatus(previous => previous === '等待麦克风…' ? previous : '已暂停');
   }, [route]);
-  useEffect(() => {
-    const leave = () => latest.current.close();
-    const hide = () => { if (document.hidden) leave(); };
+  useLayoutEffect(() => {
+    const leave = () => {
+      release.current();
+      pending.current = '';
+      setReview(null);
+      expand(false);
+      setStatus('已暂停');
+      if (latest.current.composer) setHidden(true);
+      else latest.current.close();
+    };
+    const hide = () => { if (document.hidden) leave(); else setHidden(false); };
+    hide();
     window.addEventListener('pagehide', leave);
+    window.addEventListener('pageshow', hide);
     document.addEventListener('visibilitychange', hide);
     return () => {
       window.removeEventListener('pagehide', leave);
+      window.removeEventListener('pageshow', hide);
       document.removeEventListener('visibilitychange', hide);
     };
   }, []);
@@ -63,8 +85,8 @@ export function ContinuousVoice(props: Props) {
     }
   }, [review, props.run]);
 
-  useEffect(() => {
-    if (paused) return;
+  useLayoutEffect(() => {
+    if (paused || hidden || document.hidden) return;
     let ended = false;
     let ctx: AudioContext | undefined;
     let worker: Worker | undefined;
@@ -77,15 +99,18 @@ export function ContinuousVoice(props: Props) {
     let recorder: MediaRecorder | undefined;
     let timer: ReturnType<typeof setInterval>;
     let request: AbortController | undefined;
+    let transcription: AbortController | undefined;
     let revision = 0;
     let chain = Promise.resolve();
     let page = 0;
-    const listening = () => latest.current.navigationOnly ? '持续语音 · 可继续说导航指令' : '持续语音 · 正在听，明确指令自动发送';
+    const listening = () => latest.current.navigationOnly ? '持续语音 · 可继续说导航指令'
+      : cloud ? '持续语音 · 百炼分段识别，明确指令自动发送' : '持续语音 · 正在听，明确指令自动发送';
     function stop() {
       if (ended) return;
       ended = true;
       pageChanged.current = null;
       clearInterval(timer);
+      transcription?.abort();
       request?.abort();
       if (recorder?.state === 'recording') recorder.stop();
       media?.getTracks().forEach(track => track.stop());
@@ -100,12 +125,13 @@ export function ContinuousVoice(props: Props) {
     }
     async function processClip(blob: Blob, version: number, origin: number, lastSpeech: number, skipMs: number, run?: string) {
       if (ended || page !== origin) return;
-      setStatus('正在本地识别…');
+      setStatus(cloud ? '正在百炼识别…' : '正在本地识别…');
       const decoded = await decodeSpeechRecording(blob);
       if (ended || page !== origin) return;
       const skip = Math.floor(skipMs * SPEECH_SAMPLE_RATE / 1000);
       const audio = skip > 0 && skip < decoded.length ? decoded.slice(skip) : decoded;
-      const text = await new Promise<string>((resolve, reject) => {
+      if (cloud) transcription = new AbortController();
+      const text = transcription ? await transcribeCloud(audio, language, transcription) : await new Promise<string>((resolve, reject) => {
         const engine = recognizer();
         engine.onerror = reject;
         engine.onmessage = ({ data }) => {
@@ -218,7 +244,7 @@ export function ContinuousVoice(props: Props) {
       if (ended) return;
       media = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (ended) { media.getTracks().forEach(t => t.stop()); return; }
-      recognizer().postMessage({ language, assetBase });
+      if (!cloud) recognizer().postMessage({ language, assetBase });
       const meter = ctx.createAnalyser();
       meter.fftSize = 2048;
       ctx.createMediaStreamSource(media).connect(meter);
@@ -241,6 +267,7 @@ export function ContinuousVoice(props: Props) {
       pageChanged.current = () => {
         page++;
         revision++;
+        transcription?.abort();
         request?.abort();
         last = 0;
         if (recorder?.state === 'recording') recorder.stop();
@@ -258,7 +285,7 @@ export function ContinuousVoice(props: Props) {
         }
         const expired = now - started > 55000;
         // Start local recognition early. revision invalidates partial commands on resumed speech.
-        if ((!last || now - last < 350) && !expired) return;
+        if ((!last || now - last < (cloud ? 650 : 350)) && !expired) return;
         const lastSpeech = last;
         const skipMs = leading;
         const run = spokenRun;
@@ -277,11 +304,12 @@ export function ContinuousVoice(props: Props) {
         record();
       }, 50);
     }
+    release.current = stop;
     void start().catch(() => suspend('无法录音，请检查麦克风权限'));
     return stop;
-  }, [paused, language, token]);
+  }, [paused, hidden, language, token, cloud]);
   const visible = expanded || paused;
-  const feedback = !paused && !props.choose && ['正在听…','正在本地识别…','正在理解','请继续说'].includes(status.split(' · ')[0]);
+  const feedback = !paused && !props.choose && ['正在听…','正在百炼识别…','正在本地识别…','正在理解','请继续说'].includes(status.split(' · ')[0]);
   const controls = <div className={props.composer ? 'relative flex items-center' : props.anchor ? 'relative' : 'fixed right-2 top-1/3 z-50 rounded-full border bg-background shadow-sm'}>
     {props.composer && <button type="button" aria-label="停止持续语音" title="停止持续语音" onClick={props.close}
       className="grid size-8 place-items-center rounded-full bg-destructive/10 text-destructive"><Square size={14} fill="currentColor" /></button>}
@@ -310,7 +338,7 @@ export function ContinuousVoice(props: Props) {
   </div>;
   return <>
     {feedback && <VoiceFeedback status={status.split(' · ')[0]} words={status.split(' · ').slice(1).join(' · ')}
-      spinning={status.startsWith('正在理解') || status === '正在本地识别…'} />}
+      spinning={status.startsWith('正在理解') || status.endsWith('识别…')} />}
     {props.anchor ? createPortal(controls, props.anchor) : controls}
   </>;
 }

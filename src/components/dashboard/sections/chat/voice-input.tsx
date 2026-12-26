@@ -5,8 +5,8 @@ import { ChevronDown, Loader2, Mic, Square, X } from 'lucide-react';
 import { VoiceFeedback } from './components/VoiceFeedback';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { apiUrl } from '@/lib/api-base';
-import { decodeSpeechRecording, encodeSpeechWav, MAX_SPEECH_SECONDS } from '@/lib/speech-audio';
+import { transcribeCloud } from './cloud-speech';
+import { decodeSpeechRecording, MAX_SPEECH_SECONDS } from '@/lib/speech-audio';
 import { normalizeSpeechTranscript } from '@/lib/speech-transcript';
 import { ChatInputSettings } from '@/components/dashboard/settings/chat-input-settings';
 import { SpeechInputPreferences } from '@/components/dashboard/settings/speech-input-preferences';
@@ -199,18 +199,7 @@ export function VoiceInput({ navigation, onContinuous, disabled, onTranscript, o
             setProgress('正在识别语音…');
             const controller = new AbortController();
             request.current = controller;
-            const timeout = setTimeout(() => controller.abort(), 65000);
-            try {
-              const response = await fetch(apiUrl(`/api/agentteams/speech?language=${language}`), {
-                method: 'POST', headers: { 'Content-Type': 'audio/wav' },
-                body: encodeSpeechWav(audio), signal: controller.signal,
-              });
-              const result = await response.json();
-              if (!response.ok) throw new Error(result.error || '语音识别失败，请重试');
-              await accept(result.text);
-            } finally {
-              clearTimeout(timeout);
-            }
+            await accept(await transcribeCloud(audio, language, controller));
           } else {
             setProgress('正在加载本地语音模型，首次使用需要稍等…');
             worker.current ??= new Worker(new URL('./speech.worker.ts', import.meta.url), { type: 'module' });

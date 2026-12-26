@@ -2,6 +2,8 @@
 
 import { WorkbenchReviewContext, WorkbenchTaskContext } from '../workbench/shared/review-context';
 import { ContinuousVoice, type CommandHandler } from './components/ContinuousVoice';
+import { useSectionStore } from '@/lib/section-store';
+import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { useContext, type ReactNode, useRef, useState, useCallback, useMemo, useEffect } from 'react';
 import { RefreshCw, Send, Paperclip, FolderOpen, HelpCircle, Trash2, Users, Hash, Pencil, X, Drama, PersonStanding, ListPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -182,10 +184,13 @@ export function ChatComposer({
   // Workspace file references attached to the next message (#87)
   const [fileRefs, setFileRefs] = useState<FileRef[]>([]);
   const task = useContext(WorkbenchTaskContext);
-  const [listening, setListening] = useState(false);
+  const session = useSectionStore(state => state.voiceSession);
+  const section = useSectionStore(state => state.activeSection);
+  const covered = useAgentTeamsStore(state => state.settingsOpen);
+  const room = JSON.stringify([roomId, task?.id, voiceChat?.kind]);
+  const listening = session?.room === room && session.section === section && session.token === voiceToken;
   const assistant = !task && voiceChat?.kind === 'assistant' ? voiceChat : undefined;
   const available = Boolean((task || voiceChat) && roomId && voiceToken && !disabled && !editSession);
-  useEffect(() => { if (!available) setListening(false); }, [available]);
   const hasDraft = !!(value || replyTo || attachments.length || fileRefs.length || mentions.length || isUploading);
   const [pickerOpen, setPickerOpen] = useState(false);
   useEffect(() => {
@@ -732,7 +737,9 @@ export function ChatComposer({
           </p>}
 
           <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-3">
-            {available && listening && voiceToken ? <ContinuousVoice composer={assistant ? 'assistant' : 'task'}
+            {available && listening && !covered && voiceToken ? <ContinuousVoice composer={assistant ? 'assistant' : 'task'}
+              key={room} initiallyPaused={session.paused}
+              onPause={paused => useSectionStore.setState({ voiceSession: { ...session, paused } })}
               token={voiceToken} run={assistant?.run}
               route={JSON.stringify([task?.id, roomId, assistant?.kind, mark && mark.request, review?.recipient])}
               context={voiceHistory ? () => ({
@@ -740,7 +747,7 @@ export function ChatComposer({
                 focus: Array.from(mark ? mark.caption : task?.focus || '').slice(0, 80).join(''),
                 recent: voiceHistory(),
               }) : undefined}
-              close={() => setListening(false)}
+              close={() => useSectionStore.setState({ voiceSession: null })}
               navigate={() => {}}
               fill={text => { onChange(value ? value + ' ' + text : text); return true; }}
               command={(text, action) => {
@@ -751,7 +758,9 @@ export function ChatComposer({
                 return true;
               }}
             /> : <VoiceInput
-              onContinuous={available ? () => setListening(true) : undefined}
+              onContinuous={available && voiceToken ? () => useSectionStore.setState({
+                voiceSession: { section, room, token: voiceToken, paused: false },
+              }) : undefined}
               key={`${roomId ?? ''}:${editSession?.eventId ?? 'draft'}`}
               disabled={disabled || isSending || Boolean(editSession)}
               onStateChange={setVoice}

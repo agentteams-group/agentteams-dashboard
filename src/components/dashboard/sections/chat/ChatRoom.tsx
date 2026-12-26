@@ -1461,7 +1461,8 @@ export function ChatRoom({
           <AgentActivityTrack roomId={roomId} />
           {membershipDenied && <p role="status" className="px-5 py-2 text-sm text-muted-foreground">你尚未加入此房间。请让团队管理员将你添加为团队成员后再聊天。</p>}
           <ChatComposer
-            voiceToken={accessToken}
+            voiceToken={searchOpen || activeThread || contextPanel === 'attachment-preview' || contextPanel === 'web'
+              ? undefined : accessToken}
             voiceChat={encrypted || membershipDenied ? undefined : taskRoom
               ? { kind: 'task', title: roomName }
               : directAssistantId ? { kind: 'assistant', title: roomName, run: voiceExecutionKey(directExecution), command: assistantCommand } : undefined}

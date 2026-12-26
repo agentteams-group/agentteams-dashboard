@@ -8,6 +8,7 @@ import { ChatComposer } from './chat-composer';
 import { WorkbenchTaskContext } from '../workbench/shared/review-context';
 import { decodeSpeechRecording } from '@/lib/speech-audio';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
+import { useSectionStore } from '@/lib/section-store';
 import { hashForSection } from '@/lib/nav-hash';
 
 vi.mock('@/lib/speech-audio', async importOriginal => ({
@@ -52,6 +53,7 @@ function Composer({ roomId = 'room-a' }: { roomId?: string }) {
 }
 
 beforeEach(() => {
+  useSectionStore.setState({ voiceSession: null });
   useAgentTeamsStore.setState({ speechRecognitionProvider: 'local', speechRecognitionLanguage: 'zh' });
   FakeWorker.instances = [];
   FakeRecorder.instances = [];
@@ -352,6 +354,50 @@ it('keeps the spoken command visible across a single voice navigation without bl
 });
 
 describe('continuous assistant voice', () => {
+  it('cancels paid transcription away from the starting room and resumes with no pending words', async () => {
+    useAgentTeamsStore.setState({ speechRecognitionProvider: 'dashscope' });
+    let amplitude = 0;
+    vi.stubGlobal('AudioContext', class {
+      resume = async () => {};
+      close = async () => {};
+      createMediaStreamSource = () => ({ connect: vi.fn() });
+      createAnalyser = () => ({ getFloatTimeDomainData: (data: Float32Array) => data.fill(amplitude) });
+    });
+    vi.useFakeTimers();
+    const advance = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    const room = (id: string) => <ChatComposer key={id} roomId={id} voiceToken="test" value=""
+      voiceChat={{ kind: 'task', title: '演示' }} onChange={vi.fn()} onSend={onSend}
+      disabled={false} placeholder="消息" isSending={false} sendError={null} />;
+    const view = render(room('a'));
+    fireEvent.pointerDown(screen.getByRole('button', { name: '开始录音' }), { button: 0 });
+    await advance(550);
+    let resolve!: (_response: Response) => void;
+    const fetch = vi.fn().mockReturnValueOnce(new Promise<Response>(done => { resolve = done; }));
+    vi.stubGlobal('fetch', fetch);
+    amplitude = 0.2;
+    await advance(150);
+    amplitude = 0;
+    await advance(750);
+    expect(fetch.mock.calls[0][0]).toContain('speech');
+    expect(FakeWorker.instances).toHaveLength(0);
+    view.rerender(room('b'));
+    expect(stopTrack).toHaveBeenCalled();
+    expect(fetch.mock.calls[0][1].signal.aborted).toBe(true);
+    resolve(Response.json({ text: '不要带到新会话' }));
+    await advance(1200);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(onSend).not.toHaveBeenCalled();
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    view.rerender(room('a'));
+    await advance(1);
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: '停止持续语音' }));
+    view.rerender(room('b'));
+    view.rerender(room('a'));
+    await advance(1000);
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+  });
+
   it('mounts the active mic in the rail and opens controls without moving the recorder', async () => {
     vi.stubGlobal('AudioContext', class {
       resume = async () => {};
