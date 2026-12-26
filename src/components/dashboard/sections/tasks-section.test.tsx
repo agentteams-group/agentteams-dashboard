@@ -530,6 +530,8 @@ describe('task collaboration room entry', () => {
   it.each([
     { title: '整理清单', workbenches: ['development'], visible: ['研发工作台'] },
     { title: '开发视频剪辑', workbenches: ['ppt'], visible: ['PPT 审稿'] },
+    { title: '短片配乐', workbenches: ['video', 'music'], visible: ['视频审片', '音乐制作'] },
+    { title: '写歌', workbenches: [], visible: [] },
     { title: '准备发布', workbenches: ['ppt', 'video'], visible: ['PPT 审稿', '视频审片'] },
     { title: '开发 PPT 视频剪辑', workbenches: [], visible: [] },
   ])('uses the Leader selection for $title without probing file catalogs', async ({ title, workbenches, visible }) => {
@@ -540,7 +542,7 @@ describe('task collaboration room entry', () => {
     renderSection();
     fireEvent.click(taskCard(new RegExp(title)));
     await screen.findByText('计划已加载');
-    for (const name of ['研发工作台', 'PPT 审稿', '视频审片']) {
+    for (const name of ['研发工作台', 'PPT 审稿', '视频审片', '音乐制作']) {
       expect(!!screen.queryByRole('tab', { name })).toBe(visible.includes(name));
     }
     expect(fetch.mock.calls.some(args => String(args[0]).includes('/files/'))).toBe(false);

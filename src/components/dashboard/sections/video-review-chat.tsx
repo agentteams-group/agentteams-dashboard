@@ -17,6 +17,11 @@ type Review = {
   mark?: { page: number };
   go: (_entry: NodeFile, _page: number) => void;
 } | {
+  kind: 'music';
+  mark?: { seconds: number; end: number };
+  tracks: NodeFile[];
+  listen: (_entry: NodeFile, _start: number, _end: number) => void;
+} | {
   kind: 'video';
   videos: NodeFile[];
   mark?: Position;
@@ -27,6 +32,7 @@ type Review = {
 
 type WaitingReview = Pick<Review, 'reviewers' | 'activityHost' | 'clear'> & {
   kind: 'waiting';
+  registerDraft?: (_fill: null | ((_text: string) => void)) => void;
   mark?: undefined;
   recipient?: undefined;
 };
@@ -36,6 +42,16 @@ export const VideoReviewContext = createContext<Review | WaitingReview | null>(n
 export function ReviewLinks({ text }: { text: string }) {
   const review = useContext(VideoReviewContext);
   if (!review || review.kind === 'waiting' || !text) return null;
+  if (review.kind === 'music') {
+    const match = text.match(/【改歌 (\d+):([0-5]\d\.\d{3})–(\d+):([0-5]\d\.\d{3}) · ([^】\n]+)】/);
+    if (!match) return null;
+    const found = review.tracks.filter(item => reference(item) === match[5]);
+    const start = Number(match[1]) * 60 + Number(match[2]);
+    const end = Number(match[3]) * 60 + Number(match[4]);
+    if (found.length !== 1 || !(end > start && Number.isFinite(end))) return null;
+    return <button type="button" className="rounded-md bg-muted px-2 py-1.5 text-xs"
+      onClick={() => review.listen(found[0], start, end)}>回听 {clock(start, false)}–{clock(end, false)} · {review.label(found[0])}</button>;
+  }
   if (review.kind === 'slides') {
     const match = text.match(/【审稿 第([1-9]\d{0,3})页 · ([^】\n]+)】/);
     const matches = match && review.decks.filter(file => reference(file) === match[2]);

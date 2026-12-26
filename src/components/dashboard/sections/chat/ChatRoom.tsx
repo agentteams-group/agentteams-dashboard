@@ -4,7 +4,7 @@ import { activeWorkers } from '../task-activity';
 import { TaskActivityView } from '../task-activity-view';
 import { RoomActivityContext } from './room-activity-context';
 import { VideoReviewContext } from '../video-review-chat';
-import { annotation, reference } from '../video-review-model';
+import { annotation, clock, reference } from '../video-review-model';
 import { RoomUsage } from './RoomUsage';
 import { historyPull } from './history-pull';
 import { useContext, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -817,6 +817,15 @@ export function ChatRoom({
     setAttachmentDraft(prev => ({ scope: queueKey, files: [...(prev?.scope === queueKey ? prev.files : []), ...added] }));
   };
 
+  const registerDraft = review?.kind === 'waiting' ? review.registerDraft : undefined;
+  useEffect(() => {
+    if (!registerDraft || !canSend || !isLoggedIn || membershipDenied || editSession || replyTo ||
+      inputValue || draftAttachments.length || sendingAttachments || sendMutation.isPending) return;
+    registerDraft(setInputValue);
+    return () => registerDraft(null);
+  }, [registerDraft, canSend, isLoggedIn, membershipDenied, editSession, replyTo, inputValue,
+    draftAttachments.length, sendingAttachments, sendMutation.isPending, setInputValue]);
+
   const sendComposer = async (refs?: FileRef[], mode: 'send' | 'queue' = 'send', text = inputValue) => {
     if (!canSend || !isLoggedIn || membershipDenied || attachmentSendLock.current) return false;
     let addressed = mentions;
@@ -824,11 +833,12 @@ export function ChatRoom({
       const { active, mark, recipient } = review;
       const target = roomMembers.find(member => member.userId === recipient);
       const shot = review.kind === 'video' && 'seconds' in mark && review.shots.find(s => mark.seconds >= s.start && mark.seconds < s.end);
-      const tag = 'page' in mark ? '【审稿 第' + mark.page + '页 · ' + reference(active) + '】' : annotation(active, mark);
+      const tag = 'page' in mark ? '【审稿 第' + mark.page + '页 · ' + reference(active) + '】' :
+        'end' in mark ? '【改歌 ' + clock(mark.seconds) + '–' + clock(mark.end) + ' · ' + reference(active) + '】' : annotation(active, mark);
       const prefix = target && !mentions.length ? '@' + target.userId.split(':')[0].slice(1) : '';
       if (target && prefix) addressed = [{ userId: target.userId, displayName: prefix.slice(1), placeholder: prefix }];
       text = (prefix ? prefix + ' ' : '') + tag
-        + ' 请安排返工' + (shot ? '（' + shot.id + ' ' + shot.title + '）' : '') + '：' + text.trim();
+        + ('end' in mark ? ' 请用 HappyShrimp 2.0 只修改该段，尽量保留其余部分，另存新版本' : ' 请安排返工') + (shot ? '（' + shot.id + ' ' + shot.title + '）' : '') + '：' + text.trim();
     }
     if (!draftAttachments.length) {
       handleSend(text, undefined, addressed, refs, mode);

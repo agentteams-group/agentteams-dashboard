@@ -641,7 +641,7 @@ export function ChatComposer({
         {mark && review && <div className="flex items-center justify-between gap-2 px-3.5 pt-3 text-xs text-muted-foreground">
           <button type="button" title="取消批注，切回普通消息" onClick={review.clear}
             className="flex shrink-0 items-center gap-1 rounded-md bg-muted px-2 py-1 tabular-nums">
-            {'page' in mark ? '第 ' + mark.page + ' 页' : clock(mark.seconds)}{shot && ' · ' + shot.id}<X className="size-3" />
+            {'page' in mark ? '第 ' + mark.page + ' 页' : clock(mark.seconds) + ('end' in mark ? '–' + clock(mark.end) : '')}{shot && ' · ' + shot.id}<X className="size-3" />
           </button>
           <span className="truncate">{review.label(review.active)}</span>
         </div>}

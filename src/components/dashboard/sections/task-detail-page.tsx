@@ -23,6 +23,7 @@ import { TaskHandoffRetry } from './task-handoff-retry';
 
 const SlideReview = lazy(() => import('./task-slide-review'));
 const Development = lazy(() => import('./task-development'));
+const Music = lazy(() => import('./task-music'));
 const VideoReview = lazy(() => import('./task-video-review'));
 
 const nodeWidth = 252;
@@ -206,7 +207,7 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
   const pendingReview = task.kind !== 'project-summary' && ['pending', 'planned', 'assigned', 'in_progress', 'submitted', 'revision', 'blocked'].includes(detail.data?.status ?? task.status);
   const wantsSlides = expected.some(name => /\.pptx?$/i.test(name)) || titles.some(title => /(?:pptx?|幻灯片|演示文稿|演示稿|powerpoint|\bslides?\b)/i.test(title));
   const wantsVideo = expected.some(isVideoFile) || titles.some(title => /短剧|分镜|审片|视频(?:生成|剪辑|制作|创作|审阅|合成|任务|返工|工作台|$)|(?:制作|创作|生成|剪辑|合成|交付).{0,14}视频|\b(?:storyboard|video (?:editing|production|generation))\b/i.test(title));
-  const { files } = useNodeFiles(filesNodes.filter(hasTaskMeta), view === 'slides' || view === 'review' ? 'live' : discover ? 'discover' : 'cache');
+  const { files } = useNodeFiles(filesNodes.filter(hasTaskMeta), view === 'slides' || view === 'review' || view === 'music' ? 'live' : discover ? 'discover' : 'cache');
   const locators = files.filter(entry => entry.file.name === 'preview/current.json');
   const reviewers = [task, ...graphNodes].map(node => node.assignedTo).filter(Boolean);
   const decks = files.filter(({ file }) => /\.pptx?$/i.test(file.name))
@@ -214,6 +215,10 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
   const videos = files.filter(({ file }) => isVideoFile(file.name))
     .sort((a, b) => Number(a.file.name.includes('/')) - Number(b.file.name.includes('/')));
   const storyboard = files.find(({ file }) => !file.sensitive && /(?:storyboard|分镜).*\.md$/i.test(file.name) && !/prompt|提示词/i.test(file.name));
+  const isAudio = (name: string) => /\.(mp3|wav|flac|m4a|ogg|aac)$/i.test(name);
+  const tracks = files.filter(({ file }) => !file.sensitive && isAudio(file.name));
+  const showMusic = tagged ? selection.includes('music') : legacy && task.kind !== 'project-summary' &&
+    (view === 'music' || expected.some(isAudio) || titles.some(title => /音乐制作|写歌|改歌|创作歌曲|制作配乐|\bmusic production\b/i.test(title)));
   const showSlides = tagged ? selection.includes('ppt') : legacy && (decks.length > 0 || (pendingReview && wantsSlides) || view === 'slides');
   const showVideo = tagged ? selection.includes('video') : legacy && (videos.length > 0 || (pendingReview && (wantsVideo || !!storyboard)) || view === 'review');
   const showDevelopment = task.kind !== 'project-summary' && (tagged ? selection.includes('development') :
@@ -271,6 +276,7 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
           <Tabs.Trigger value="overview" className={tabClass}>任务概要</Tabs.Trigger>
           {showSlides && <Tabs.Trigger value="slides" className={tabClass}>PPT 审稿</Tabs.Trigger>}
           {showVideo && <Tabs.Trigger value="review" className={tabClass}>视频审片</Tabs.Trigger>}
+          {showMusic && <Tabs.Trigger value="music" className={tabClass}>音乐制作</Tabs.Trigger>}
           {showDevelopment &&
             <Tabs.Trigger value="development" className={tabClass}>研发工作台</Tabs.Trigger>}
           <Tabs.Trigger value="topology" className={tabClass}>拓扑图</Tabs.Trigger>
@@ -302,6 +308,12 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
         {!!meta?.deliverables?.length && <section className="space-y-2"><h2 className="text-sm font-semibold">交付记录</h2><ul className="space-y-1 break-words text-sm text-muted-foreground">
           {meta.deliverables.map((file, index) => <li key={index}>{typeof file === 'string' ? file : file.name || file.path || file.description || '交付文件'}</li>)}
         </ul></section>}
+      </Tabs.Content>
+      <Tabs.Content value="music">
+        <Suspense fallback={<p role="status">正在打开音乐制作工作台…</p>}>
+          <Music task={task} tracks={tracks} reviewers={reviewers} onClose={() => setView('overview')}
+            roomId={task.executionRoomId || meta?.room_id || children.find(child => child.executionRoomId)?.executionRoomId} />
+        </Suspense>
       </Tabs.Content>
       <Tabs.Content value="development">
         <Suspense fallback={<p role="status">正在打开研发工作台…</p>}>
