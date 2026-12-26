@@ -4,7 +4,7 @@ import { downloadOriginal, useChatSource } from '@/lib/chat-media-client';
 import { useContext, useMemo, useState, useEffect, useRef, type ReactNode } from 'react';
 import { CollapsibleText } from './collapsible-text';
 import { WebPreviewContext } from './components/WebPreview';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeHighlight from 'rehype-highlight';
@@ -32,6 +32,7 @@ import { SaveToHumanFiles } from './save-to-human-files';
 import { VideoAttachmentActions } from './video-attachment-actions';
 import { parseObservabilityLink } from '@/lib/observability-links';
 import { markdownUrl } from '@/lib/markdown-url';
+import { useCopyToClipboard } from '@/lib/use-copy-to-clipboard';
 
 // Stable renderers preserve native disclosure state and focus across chat updates.
 function MarkdownDetails({ children }: { children?: ReactNode }) {
@@ -61,23 +62,23 @@ interface MarkdownMessageProps {
 }
 
 function CodeBlock({ language, children }: { language?: string; children: ReactNode }) {
-  const [copied, setCopied] = useState(false);
+  const { copy, copied, failed } = useCopyToClipboard();
   const codeRef = useRef<HTMLElement>(null);
 
   const handleCopy = () => {
-    navigator.clipboard.writeText((codeRef.current?.textContent ?? '').replace(/\n$/, ''));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (codeRef.current) void copy((codeRef.current.textContent ?? '').replace(/\n$/, ''));
   };
 
   return (
     <div className="relative group my-2 rounded-lg overflow-hidden border bg-muted/50">
       <div className="flex items-center justify-between px-3 py-1.5 bg-muted text-xs text-muted-foreground">
         <span>{language || 'code'}</span>
+        {failed && <span role="status" className="text-destructive">复制失败，请手动选择代码</span>}
         <Button
+          type="button"
           variant="ghost"
           size="icon"
-          className="h-6 w-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity"
+          className="h-6 w-6"
           onClick={handleCopy}
           aria-label={copied ? '已复制' : '复制代码'}
         >
@@ -207,7 +208,6 @@ function hasEvidenceLink(node: unknown): boolean {
 }
 
 export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, mediaFilename, collapseCaption, saveImage, outgoingImage, outgoingFile, mediaInfo, homeserver, memberMap, mentionedUserIds, isStreaming }: MarkdownMessageProps) {
-  const openWeb = useContext(WebPreviewContext);
   // Prop takes precedence; fall back to the logged-in homeserver from the
   // store so media URLs resolve even when the caller omits the prop.
   const { homeserver: storeHomeserver, historySession } = useMatrixStore();
@@ -497,121 +497,125 @@ export function MarkdownMessage({ content, formattedContent, msgType, mediaUrl, 
           rehypeHighlight,
           rehypeKatex,
         ]}
-        components={{
-          code({ className, children, ...props }) {
-            const language = /\blanguage-([^\s]+)/.exec(className ?? '')?.[1];
-            if (className?.includes('language-')) {
-              return <CodeBlock language={language}>{children}</CodeBlock>;
-            }
-            return (
-              <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>{children}</code>
-            );
-          },
-          pre({ children }) {
-            return <div className="my-1">{children}</div>;
-          },
-          p({ children }) {
-            return <p className="mb-1 last:mb-0 leading-relaxed">{children}</p>;
-          },
-          h1({ children }) {
-            return <h1 className="text-base font-semibold mt-2 mb-1 first:mt-0">{children}</h1>;
-          },
-          h2({ children }) {
-            return <h2 className="text-sm font-semibold mt-2 mb-1 first:mt-0">{children}</h2>;
-          },
-          h3({ children }) {
-            return <h3 className="text-sm font-semibold mt-1.5 mb-0.5 first:mt-0">{children}</h3>;
-          },
-          h4({ children }) {
-            return <h4 className="text-sm font-medium mt-1 mb-0.5 first:mt-0">{children}</h4>;
-          },
-          ul({ children }) {
-            return <ul className="list-disc pl-4 mb-1">{children}</ul>;
-          },
-          ol({ children }) {
-            return <ol className="list-decimal pl-4 mb-1">{children}</ol>;
-          },
-          li({ children }) {
-            return <li className="mb-0.5">{children}</li>;
-          },
-          a({ href, children }) {
-            const evidenceLink = parseObservabilityLink(href);
-            return (
-              <a
-                href={href}
-                onClick={event => {
-                  if (!openWeb || evidenceLink || !href || event.defaultPrevented || event.button !== 0 ||
-                      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !/^https?:\/\//i.test(href)) return;
-                  const url = URL.parse(href);
-                  if (!url || url.origin === window.location.origin || url.hostname === 'matrix.to' || url.username || url.password) return;
-                  event.preventDefault();
-                  openWeb({ url, label: event.currentTarget.textContent?.trim() || url.hostname });
-                }}
-                target={evidenceLink ? undefined : '_blank'}
-                rel={evidenceLink ? undefined : 'noopener noreferrer'}
-                className={evidenceLink ? 'mr-2 mt-1 inline-flex min-h-8 items-center rounded-md border bg-background px-3 py-1 text-xs font-medium text-foreground no-underline hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring' : 'text-primary underline underline-offset-2'}
-              >
-                {children}
-              </a>
-            );
-          },
-          table({ children }) {
-            return (
-              <div className="overflow-x-auto my-2">
-                <table className="text-xs border-collapse border border-border">{children}</table>
-              </div>
-            );
-          },
-          th({ children }) {
-            return <th className="border border-border px-2 py-1 bg-muted">{children}</th>;
-          },
-          td({ children }) {
-            return <td className="border border-border px-2 py-1">{children}</td>;
-          },
-          blockquote({ children, node }) {
-            const evidence = hasEvidenceLink(node);
-            return (
-              <blockquote data-observability-evidence={evidence || undefined} className={evidence ? EVIDENCE_CLASS : QUOTE_CLASS}>
-                {children}
-              </blockquote>
-            );
-          },
-          hr() {
-            return <hr className="border-border my-2" />;
-          },
-          img({ src, alt }) {
-            return (
-              <img
-                src={src}
-                alt={alt}
-                className="max-w-full max-h-64 rounded-lg object-contain my-2"
-                loading="lazy"
-              />
-            );
-          },
-          details: MarkdownDetails,
-          summary: MarkdownSummary,
-          input({ type, checked, ...props }) {
-            if (type === 'checkbox') {
-              return (
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  readOnly
-                  className="mr-1 rounded border-border"
-                  {...props}
-                />
-              );
-            }
-            return <input type={type} {...props} />;
-          },
-        }}
+        components={markdownComponents}
       >
         {plainContent}
       </ReactMarkdown>
     </div>
   );
 }
+
+// Keep text nodes mounted so chat updates preserve the browser's selection anchor.
+const markdownComponents: Components = {
+  code({ className, children, ...props }) {
+    const language = /\blanguage-([^\s]+)/.exec(className ?? '')?.[1];
+    if (className?.includes('language-')) {
+      return <CodeBlock language={language}>{children}</CodeBlock>;
+    }
+    return (
+      <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>{children}</code>
+    );
+  },
+  pre({ children }) {
+    return <div className="my-1">{children}</div>;
+  },
+  p({ children }) {
+    return <p className="mb-1 last:mb-0 leading-relaxed">{children}</p>;
+  },
+  h1({ children }) {
+    return <h1 className="text-base font-semibold mt-2 mb-1 first:mt-0">{children}</h1>;
+  },
+  h2({ children }) {
+    return <h2 className="text-sm font-semibold mt-2 mb-1 first:mt-0">{children}</h2>;
+  },
+  h3({ children }) {
+    return <h3 className="text-sm font-semibold mt-1.5 mb-0.5 first:mt-0">{children}</h3>;
+  },
+  h4({ children }) {
+    return <h4 className="text-sm font-medium mt-1 mb-0.5 first:mt-0">{children}</h4>;
+  },
+  ul({ children }) {
+    return <ul className="list-disc pl-4 mb-1">{children}</ul>;
+  },
+  ol({ children }) {
+    return <ol className="list-decimal pl-4 mb-1">{children}</ol>;
+  },
+  li({ children }) {
+    return <li className="mb-0.5">{children}</li>;
+  },
+  a: function MarkdownLink({ href, children }) {
+    const openWeb = useContext(WebPreviewContext);
+    const evidenceLink = parseObservabilityLink(href);
+    return (
+      <a
+        href={href}
+        onClick={event => {
+          if (!openWeb || evidenceLink || !href || event.defaultPrevented || event.button !== 0 ||
+              event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !/^https?:\/\//i.test(href)) return;
+          const url = URL.parse(href);
+          if (!url || url.origin === window.location.origin || url.hostname === 'matrix.to' || url.username || url.password) return;
+          event.preventDefault();
+          openWeb({ url, label: event.currentTarget.textContent?.trim() || url.hostname });
+        }}
+        target={evidenceLink ? undefined : '_blank'}
+        rel={evidenceLink ? undefined : 'noopener noreferrer'}
+        className={evidenceLink ? 'mr-2 mt-1 inline-flex min-h-8 items-center rounded-md border bg-background px-3 py-1 text-xs font-medium text-foreground no-underline hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring' : 'text-primary underline underline-offset-2'}
+      >
+        {children}
+      </a>
+    );
+  },
+  table({ children }) {
+    return (
+      <div className="overflow-x-auto my-2">
+        <table className="text-xs border-collapse border border-border">{children}</table>
+      </div>
+    );
+  },
+  th({ children }) {
+    return <th className="border border-border px-2 py-1 bg-muted">{children}</th>;
+  },
+  td({ children }) {
+    return <td className="border border-border px-2 py-1">{children}</td>;
+  },
+  blockquote({ children, node }) {
+    const evidence = hasEvidenceLink(node);
+    return (
+      <blockquote data-observability-evidence={evidence || undefined} className={evidence ? EVIDENCE_CLASS : QUOTE_CLASS}>
+        {children}
+      </blockquote>
+    );
+  },
+  hr() {
+    return <hr className="border-border my-2" />;
+  },
+  img({ src, alt }) {
+    return (
+      <img
+        src={src}
+        alt={alt}
+        className="max-w-full max-h-64 rounded-lg object-contain my-2"
+        loading="lazy"
+      />
+    );
+  },
+  details: MarkdownDetails,
+  summary: MarkdownSummary,
+  input({ type, checked, ...props }) {
+    if (type === 'checkbox') {
+      return (
+        <input
+          type="checkbox"
+          checked={checked}
+          readOnly
+          className="mr-1 rounded border-border"
+          {...props}
+        />
+      );
+    }
+    return <input type={type} {...props} />;
+  },
+};
 
 function videoClock(seconds: number) {
   return Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
