@@ -1,5 +1,6 @@
 'use client';
 
+import { SubscriptionHint } from '../subscription-hint';
 import { memberSubscription } from '@/lib/native-subscriptions';
 import { useState } from 'react';
 import { useHumans } from '@/hooks/use-agentteams-humans';
@@ -314,7 +315,7 @@ export function TeamCreateDialog({
                     </SelectContent>
                   </Select>
                 </div>
-                {memberSubscription(nw.runtime) ? <p className="text-sm text-muted-foreground">使用 {memberSubscription(nw.runtime)?.account} 账号的默认模型。创建后请在「模型连接」完成授权。</p> : <>
+                {memberSubscription(nw.runtime) ? <SubscriptionHint runtime={nw.runtime} creating /> : <>
                 <div className="space-y-1">
                   <div className="flex items-center gap-1">
                     <Label className="text-xs">请求模型</Label>

@@ -1,5 +1,6 @@
 'use client';
 
+import { SubscriptionHint } from '../subscription-hint';
 import { memberSubscription } from '@/lib/native-subscriptions';
 import { useRef, useState } from 'react';
 import { AgentApprovalMode } from '../shared/agent-approval-mode';
@@ -110,7 +111,7 @@ export function WorkerEditDialog({
           <DialogTitle>编辑 Worker - {workerName}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
-          {memberSubscription(value.runtime) ? <p className="text-sm text-muted-foreground">使用 {memberSubscription(value.runtime)?.account} 账号的默认模型。请在「模型连接」管理授权。</p> : <div className="space-y-2">
+          {memberSubscription(value.runtime) ? <SubscriptionHint runtime={value.runtime} /> : <div className="space-y-2">
             <div className="flex items-center gap-1">
               <Label>请求模型别名</Label>
               <InfoTip label="模型访问与验证说明">
@@ -148,14 +149,14 @@ export function WorkerEditDialog({
                 : { ...value, autonomousChecksEnabled: checked })}
             />
           ) : null}
-          <div className="space-y-2">
+          {!memberSubscription(value.runtime) && <div className="space-y-2">
             <Label>镜像</Label>
             <Input
               value={value.image || ''}
               onChange={(e) => onChange({ ...value, image: e.target.value })}
               placeholder="容器镜像地址（可选）"
             />
-          </div>
+          </div>}
           {!basicOnly && <>
           <div className="space-y-2">
             <Label>技能</Label>
@@ -183,7 +184,7 @@ export function WorkerEditDialog({
             <Label>环境变量</Label>
             {envEditable ? <WorkerEnvEditor key={workerName} value={value.env || {}} onChange={(env) => onChange({ ...value, env })} onValidityChange={setEnvValid} /> : <p className="text-xs text-muted-foreground">需要管理员权限及支持环境变量编辑的 Controller。</p>}
           </div>
-          {workerName && <WorkerGatewayProbe key={workerName} workerName={workerName} />}
+          {workerName && !memberSubscription(currentRuntime) && <WorkerGatewayProbe key={workerName} workerName={workerName} />}
           </>}
         </div>
         <DialogFooter>

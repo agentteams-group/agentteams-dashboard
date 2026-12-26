@@ -1,5 +1,6 @@
 'use client';
 
+import { SubscriptionHint } from '../subscription-hint';
 import { memberSubscription } from '@/lib/native-subscriptions';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -80,7 +81,7 @@ export function ManagerEditDialog({
           <DialogTitle>编辑 Manager - {managerName}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
-          {memberSubscription(value.runtime) ? <p className="text-sm text-muted-foreground">使用 {memberSubscription(value.runtime)?.account} 账号的默认模型。请在「模型连接」管理授权。</p> : <div className="space-y-2">
+          {memberSubscription(value.runtime) ? <SubscriptionHint runtime={value.runtime} /> : <div className="space-y-2">
             <div className="flex items-center gap-1">
               <Label>请求模型别名</Label>
               <InfoTip label="模型访问与验证说明">
@@ -134,14 +135,14 @@ export function ManagerEditDialog({
               </p>
             )}
           </div>
-          <div className="space-y-2">
+          {!memberSubscription(value.runtime) && <div className="space-y-2">
             <Label>镜像</Label>
             <Input
               value={value.image || ''}
               onChange={(e) => onChange({ ...value, image: e.target.value })}
               placeholder="容器镜像地址"
             />
-          </div>
+          </div>}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

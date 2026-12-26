@@ -274,3 +274,34 @@ it('distinguishes a paused account from confirmed sign-out', async () => {
     confirm.mockRestore();
   }
 });
+
+it('collapses code entry after login and preserves the login link during a status check', async () => {
+  const card = { ...info, name: 'dev', target: 'dev', provider: 'antigravity-worker', endpoint: 'native://antigravity-worker/dev' };
+  const url = 'https://accounts.google.com/o/oauth2/auth?state=unique';
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => Response.json(
+    path.endsWith('/start/') ? { url } : path.endsWith('/status/') ? { authenticated: true } : card,
+  )));
+  const reply = mount();
+  fireEvent.click(await screen.findByText('检查状态'));
+  await screen.findByText('已登录');
+  expect(screen.queryByLabelText('API Key')).toBeNull();
+  fireEvent.click(screen.getByText('获取登录链接'));
+  expect(await screen.findByRole('link')).toHaveAttribute('href', url);
+  fireEvent.click(screen.getByText('检查状态'));
+  await screen.findByText('已登录');
+  expect(screen.getByRole('link')).toHaveAttribute('href', url);
+  expect(screen.getByLabelText('API Key')).toBeInTheDocument();
+  expect(reply).not.toHaveBeenCalled();
+});
+
+it.each(['antigravity-manager', 'unknown-worker'])('rejects a mismatched subscription ticket for %s', async provider => {
+  useMatrixStore.setState({ accessToken: 'local', userId: info.recipient });
+  const card = { ...info, name: 'dev', target: 'dev', provider, endpoint: 'native://' + provider + '/dev' };
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json(card)));
+  render(<QueryClientProvider client={new QueryClient()}>
+    <SecureInputCard id={id} expected={{ provider: 'antigravity-worker', name: 'dev' }} onReply={vi.fn()} />
+  </QueryClientProvider>);
+  await screen.findByText(/当前账号无权填写/);
+  expect(screen.queryByText('获取登录链接')).toBeNull();
+  expect(screen.queryByLabelText('API Key')).toBeNull();
+});

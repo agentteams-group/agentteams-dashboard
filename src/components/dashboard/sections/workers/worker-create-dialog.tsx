@@ -1,5 +1,6 @@
 'use client';
 
+import { SubscriptionHint } from '../subscription-hint';
 import { memberSubscription } from '@/lib/native-subscriptions';
 import { useEffect, useId, useState } from 'react';
 import { Input } from '@/components/ui/input';
@@ -134,6 +135,7 @@ export function WorkerCreateDialog({
         name: mapping.name,
         image: mapping.image || value.image,
         runtime: mapping.runtime,
+        ...(memberSubscription(mapping.runtime) ? { model: undefined, modelProvider: undefined, image: undefined } : {}),
         soul: mapping.soul || value.soul,
       });
       const parts: string[] = [];
@@ -218,7 +220,7 @@ export function WorkerCreateDialog({
             </div>
             <Select
               value={value.runtime}
-              onValueChange={(v) => onChange({ ...value, ...(memberSubscription(v) ? { model: undefined, modelProvider: undefined } : {}), runtime: v as CreateWorkerRequest['runtime'] })}
+              onValueChange={(v) => onChange({ ...value, ...(memberSubscription(v) ? { model: undefined, modelProvider: undefined, image: undefined } : {}), runtime: v as CreateWorkerRequest['runtime'] })}
             >
               <SelectTrigger className="w-full min-w-0">
                 <SelectValue />
@@ -233,7 +235,7 @@ export function WorkerCreateDialog({
             </Select>
           </div>
 
-          {memberSubscription(value.runtime) ? <p className="text-sm text-muted-foreground">使用 {memberSubscription(value.runtime)?.account} 账号的默认模型。创建后请在「模型连接」完成授权。</p> : <>
+          {memberSubscription(value.runtime) ? <SubscriptionHint runtime={value.runtime} creating /> : <>
           <div className="space-y-2 min-w-0">
             <Label htmlFor={connectionId}>模型连接 *</Label>
             <Select
