@@ -27,13 +27,24 @@ function fileTarget(tool: string, args: Record<string, unknown>, info?: TaskCall
   if (path) return { path, workspace: label(info?.workspace), branch: label(info?.branch) };
 }
 
+function runtimeContent(content: MatrixEvent['content']) {
+  const relation = content['m.relates_to'] as { rel_type?: string } | undefined;
+  const replacement = content['m.new_content'];
+  if (relation?.rel_type === 'm.replace' && replacement && typeof replacement === 'object') {
+    return { ...content, ...replacement };
+  }
+  return content;
+}
+
 // Match the runtime's call IDs and project only file labels, never tool bodies or results.
 export function taskCalls(events: MatrixEvent[], workers: string[]) {
   const calls = new Map<string, TaskCall>();
+  const checkouts = new Map<string, NonNullable<TaskCall['file']>>();
   const ended = new Set<string>();
   for (const event of events) {
-    const { sender, content } = event;
+    const { sender } = event;
     if (event.type !== 'm.room.message' || !workers.includes(sender)) continue;
+    const content = runtimeContent(event.content);
     const execution = content[EXECUTION_KEY] as Record<string, unknown> | undefined;
     if (execution?.message_run_id && ['completed', 'failed', 'stopped', 'stopping', 'unavailable'].includes(String(execution.status))) {
       ended.add(JSON.stringify([sender, execution.message_run_id]));
@@ -47,13 +58,22 @@ export function taskCalls(events: MatrixEvent[], workers: string[]) {
       const call = normalizeToolCallPayload(block)?.payload;
       if (!call?.tool_call_id || call.timing_estimated || !call.started_at || !Number.isSafeInteger(call.started_at)) continue;
       const id = JSON.stringify([sender, run.run_id, call.tool_call_id]);
-      if (call.status === 'pending' || (call.status === 'running' && calls.has(id))) continue;
+      if (call.status === 'pending') continue;
+      // Pagination can deliver a terminal edit before its original checkout metadata.
+      const checkout = call.file_activity && fileTarget(call.tool_name, {}, call.file_activity);
+      const previous = calls.get(id);
+      if (checkout && (call.status !== 'running' || !checkouts.has(id))) checkouts.set(id, checkout);
+      const file = checkouts.get(id) ?? previous?.file ?? fileTarget(call.tool_name, call.arguments);
+      if (call.status === 'running' && previous) {
+        previous.file = file;
+        continue;
+      }
       if (call.status !== 'running' && (!Number.isSafeInteger(call.finished_at) || call.finished_at! < call.started_at)) {
         ended.add(id);
         continue;
       }
       calls.set(id, { id, sender, run: key, tool: call.tool_name, status: call.status,
-        file: fileTarget(call.tool_name, call.arguments, call.file_activity) ?? calls.get(id)?.file,
+        file,
         start: call.started_at, finish: call.finished_at });
     }
   }
@@ -67,8 +87,9 @@ export function activeWorkers(events: MatrixEvent[], workers: string[], now: num
   const active = new Map<string, { agent_id: string; messageRunId: string; ts: number }>();
   const ended = new Set<string>();
   const updates = new Map<string, number>();
-  for (const { sender, type, content, origin_server_ts: ts } of events) {
+  for (const { sender, type, content: raw, origin_server_ts: ts } of events) {
     if (type !== 'm.room.message' || !workers.includes(sender)) continue;
+    const content = runtimeContent(raw);
     const run = content['org.agentteams.run'] as Record<string, unknown> | undefined;
     if (typeof run?.run_id === 'string' && Array.isArray(run.blocks)) {
       const key = JSON.stringify([sender, run.run_id]);

@@ -10,6 +10,22 @@ const call = { type: 'tool_call', tool_name: 'tool', tool_call_id: 'one', status
   arguments: { command: 'private' } };
 const done = { ...call, status: 'succeeded', finished_at: 230, result: 'private' };
 
+it('keeps checkout context across Matrix edits in either order and isolates identical IDs by worker', () => {
+  const file = { path: 'src/login.ts', workspace: 'web', branch: 'feat/login' };
+  const start = message({ ...call, tool_name: 'edit_file', file_activity: file });
+  const other = { ...start, sender: '@bob:local', event_id: 'other' };
+  const finish = { ...message(), event_id: 'finish', content: {
+    'm.relates_to': { rel_type: 'm.replace', event_id: start.event_id },
+    'm.new_content': message({ ...done, tool_name: 'edit_file', arguments: { path: 'login.ts' } }).content,
+  } };
+  for (const events of [[start, other, finish], [finish, other, start]]) {
+    expect(taskCalls(events, [sender, other.sender])).toMatchObject([
+      { sender: other.sender, status: 'running', file },
+      { sender, status: 'succeeded', file, finish: 230 },
+    ]);
+  }
+});
+
 it('projects bounded checkout metadata and only native file arguments on older workers', () => {
   const file = { path: 'src/login.ts', workspace: 'web', branch: 'feat/login' };
   const [edit] = taskCalls([message({ ...done, file_activity: file }), message(call)], [sender]);
