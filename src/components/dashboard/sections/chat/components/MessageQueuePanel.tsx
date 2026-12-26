@@ -31,6 +31,7 @@ export function MessageQueuePanel({ roomId, messages, sendingId, disabled, onSen
   }, [roomId, messages.length]);
   const preview = messages.find(message => message.id === previewId);
   if (!messages.length) return null;
+  const hint = messages[0].manualOnly ? '执行已中断，请手动发送或删除' : '当前回复结束后，按顺序自动发送';
 
   return (
     <Popover open={open} onOpenChange={nextOpen => { setOpen(nextOpen); if (!nextOpen) setPreviewId(null); }}>
@@ -50,7 +51,7 @@ export function MessageQueuePanel({ roomId, messages, sendingId, disabled, onSen
             <div data-message-queue-panel>
               <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
                 <p className="shrink-0 text-sm font-medium">待发送 <span className="ml-1 text-xs font-normal tabular-nums text-muted-foreground">{messages.length}</span></p>
-                <p className="min-w-0 truncate text-xs text-muted-foreground" title="当前回复结束后，按顺序自动发送">当前回复结束后，按顺序自动发送</p>
+                <p className="min-w-0 truncate text-xs text-muted-foreground" title={hint}>{hint}</p>
               </div>
               <ol className="max-h-[min(19rem,40dvh)] overflow-y-auto overscroll-contain p-1.5">
                 {messages.map((message, index) => (
@@ -59,6 +60,7 @@ export function MessageQueuePanel({ roomId, messages, sendingId, disabled, onSen
                     <button type="button" className="min-w-0 flex-1 rounded py-0.5 text-left focus-visible:outline-2 focus-visible:outline-ring"
                       aria-label={`查看第 ${index + 1} 条排队消息全文`} onClick={() => setPreviewId(message.id)}>
                       <span className="line-clamp-2 break-words text-sm leading-6">{message.request.body}</span>
+                      {message.manualOnly && !message.error && <span className="mt-1 block text-xs leading-5 text-muted-foreground">等待手动发送</span>}
                       {message.error && <span className="mt-1 block text-xs leading-5 text-destructive">发送失败，内容已保留：{message.error}</span>}
                       {sendingId === message.id && <span className="mt-1 block text-xs text-muted-foreground">正在发送…</span>}
                     </button>
