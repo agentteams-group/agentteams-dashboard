@@ -199,6 +199,8 @@ export function TaskRoomActions({ task, tasks = [], compact = false, onArchived 
 }
 
 export interface TaskMetaDetail {
+  /** Leader's selection on the main task. Absence keeps legacy discovery. */
+  workbenches?: string[];
   task_files?: { artifacts?: Record<string, { name?: string }> };
   requester?: string;
   assigned_to?: string;

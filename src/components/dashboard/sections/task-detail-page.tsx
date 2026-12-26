@@ -188,7 +188,11 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
     ...filesNodes.flatMap(node => [node.title, node.spec]),
     ...metaFiles.map(file => file.name),
     ...(detail.data?.deliverables ?? []).map(item => typeof item === 'string' ? item : item.name || item.path)];
-  const discover = hints.some(value => typeof value === 'string' && /ppt|演示稿|演示文稿|幻灯片|slides?|powerpoint|视频|短剧|分镜|成片|短片|剪辑|审片|video|storyboard|\.(mp4|webm|mov|m4v)\b/i.test(value));
+  // Only untagged plans need discovery. An explicit [] opts out of all workbenches.
+  const selection = detail.data?.workbenches;
+  const tagged = Array.isArray(selection);
+  const legacy = !tagged && !(hasTaskMeta(task) && detail.isPending);
+  const discover = legacy && hints.some(value => typeof value === 'string' && /ppt|演示稿|演示文稿|幻灯片|slides?|powerpoint|视频|短剧|分镜|成片|短片|剪辑|审片|video|storyboard|\.(mp4|webm|mov|m4v)\b/i.test(value));
   // A reference in the brief can trigger discovery, but only a requested
   // deliverable or production title opens a workspace before any file exists.
   const titles = [task.title, ...graphNodes.map(node => node.title)];
@@ -204,8 +208,12 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
   const videos = files.filter(({ file }) => isVideoFile(file.name))
     .sort((a, b) => Number(a.file.name.includes('/')) - Number(b.file.name.includes('/')));
   const storyboard = files.find(({ file }) => !file.sensitive && /(?:storyboard|分镜).*\.md$/i.test(file.name) && !/prompt|提示词/i.test(file.name));
-  const showSlides = decks.length > 0 || (pendingReview && wantsSlides) || view === 'slides';
-  const showVideo = videos.length > 0 || (pendingReview && (wantsVideo || !!storyboard)) || view === 'review';
+  const showSlides = tagged ? selection.includes('ppt') : legacy && (decks.length > 0 || (pendingReview && wantsSlides) || view === 'slides');
+  const showVideo = tagged ? selection.includes('video') : legacy && (videos.length > 0 || (pendingReview && (wantsVideo || !!storyboard)) || view === 'review');
+  const showDevelopment = task.kind !== 'project-summary' && (tagged ? selection.includes('development') :
+    legacy && (view === 'development' ||
+    [...titles, ...expected, task.spec, detail.data?.description].some(text =>
+      text && /研发|开发|编程|代码|重构|单元测试|前端|后端|修复.{0,10}(问题|缺陷|故障)|\b(bugfix|bug|coding|refactor|implement|github|git|repository|pull request)\b|\.(tsx?|jsx?|go|py|rs|java|vue)\b/i.test(text))));
   const selectedNode = filesNodes.find(node => node.runId === scope);
   const activeScope = selectedNode?.runId ?? null;
   const nodeDetails = useMemo(() => {
@@ -257,9 +265,7 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
           <Tabs.Trigger value="overview" className={tabClass}>任务概要</Tabs.Trigger>
           {showSlides && <Tabs.Trigger value="slides" className={tabClass}>PPT 审稿</Tabs.Trigger>}
           {showVideo && <Tabs.Trigger value="review" className={tabClass}>视频审片</Tabs.Trigger>}
-          {task.kind !== 'project-summary' && (view === 'development' ||
-            [...titles, ...expected, task.spec, meta?.description].some(text =>
-              text && /研发|开发|编程|代码|重构|单元测试|前端|后端|修复.{0,10}(问题|缺陷|故障)|\b(bugfix|bug|coding|refactor|implement|github|git|repository|pull request)\b|\.(tsx?|jsx?|go|py|rs|java|vue)\b/i.test(text))) &&
+          {showDevelopment &&
             <Tabs.Trigger value="development" className={tabClass}>研发工作台</Tabs.Trigger>}
           <Tabs.Trigger value="topology" className={tabClass}>拓扑图</Tabs.Trigger>
           <Tabs.Trigger value="events" className={tabClass}>任务事件</Tabs.Trigger>
