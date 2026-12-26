@@ -17,6 +17,9 @@
 .feed header { padding:0 16px; border-bottom:var(--line); overflow:hidden; overflow-wrap:anywhere; }
 .feed header small, .author small, .feed header button, .plan h3 small { margin-left:auto; font-weight:400; white-space:nowrap; }
 .feed header button { font-size:12px; }
+.origin, .branch { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.origin { color:var(--muted-foreground); font-size:13px; font-weight:400; }
+.branch { color:var(--action-primary); }
 .feed svg, .picker svg { flex:none; }
 .stage { display:grid; grid-template-columns:clamp(155px,30%,250px) minmax(0,1fr); min-height:0; }
 .tree { padding:16px 8px; background:color-mix(in srgb,var(--muted-foreground) 4%,transparent); border-right:var(--line); overflow:auto; }
@@ -60,6 +63,8 @@
 @keyframes write { to { transform:translate(-3px,2px) rotate(-12deg); } }
 @keyframes highlight { from { background-color:var(--wash); } }
 @container (max-width:500px) {
+  .feed > header { gap:5px; padding:0 8px; }
+  .feed > header small { display:none; }
   .stage { grid-template-columns:100%; grid-template-rows:26% minmax(0,1fr); }
   .tree { padding:6px; border-bottom:var(--line); }
   .tree > strong, .tree > small { display:inline; }

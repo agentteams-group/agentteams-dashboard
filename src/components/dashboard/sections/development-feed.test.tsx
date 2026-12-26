@@ -13,6 +13,7 @@ it('filters the timeline by checkout and stops animating stale writes', () => {
   const calls: TaskCall[] = [edit, { ...edit, id: 'b', status: 'failed', finish: 110,
     file: { path: 'test.ts', workspace: 'qa', branch: 'test/login' } }];
   const view = render(<DevelopmentFeed calls={calls} now={120} branchHost={document.body} />);
+  expect(screen.getByText('来源未确认')).toBeTruthy();
   expect(screen.getByText('test.ts')).toBeTruthy();
   const picker = screen.getByRole('combobox') as HTMLSelectElement;
   fireEvent.change(picker, { target: { value: picker.options[1].value } });
@@ -27,13 +28,15 @@ it('filters the timeline by checkout and stops animating stale writes', () => {
 it('follows the next write, keeps saved paths unique and lets viewers inspect a previous file', () => {
   const first: TaskCall = {
     id: '1', sender: '@a:local', tool: 'write', status: 'running', run: 'r', start: 100,
-    file: { path: 'src/a.txt', workspace: 'web', branch: 'main' },
+    file: { path: 'src/a.txt', workspace: 'web', branch: 'feat/edit', base_branch: 'main' },
   };
   const saved: TaskCall = { ...first, status: 'succeeded', finish: 130 };
   const next = { ...first, sender: '@b:local', id: '2', start: 140, file: { ...first.file!, path: 'src/b.txt' } };
   const previews = new Map([['1', { text: 'first change' }], ['repeat', { text: 'second change' }], ['2', { text: 'next change' }]]);
   const feed = (calls: TaskCall[]) => <DevelopmentFeed calls={calls} now={150} previews={previews} />;
   const view = render(feed([first]));
+  expect(screen.getByText('基于 main')).toBeTruthy();
+  expect(screen.getByText('当前 feat/edit')).toBeTruthy();
   expect(screen.getByRole('status').textContent).toBe('正在编辑');
   view.rerender(feed([saved]));
   expect(screen.getByRole('status').textContent).toBe('已保存');

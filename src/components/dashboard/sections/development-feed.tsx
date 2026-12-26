@@ -1,5 +1,5 @@
 import { Activity, GitBranch, Folder, FileCode2, ArrowDown, Check, PencilLine, Radio } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AccountAvatar } from '../account-avatar';
 import type { TaskCall, WritePreview } from './task-activity';
@@ -42,14 +42,22 @@ function Editor({ edit, now, preview }: { edit: Edit; now: number; preview?: Wri
 export function DevelopmentFeed({ calls, now, branchHost, previews }: {
   calls: TaskCall[]; now: number; branchHost?: HTMLElement | null; previews?: Map<string, WritePreview>;
 }) {
-  const edits = calls.filter((call): call is Edit => !!call.file);
-  const branches = new Map(edits.map(edit => [checkout(edit), edit]));
+  const { edits, groups } = useMemo(() => {
+    const edits = calls.filter((call): call is Edit => !!call.file);
+    const groups = new Map<string, Edit[]>();
+    for (const edit of edits) {
+      const key = checkout(edit);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(edit);
+    }
+    return { edits, groups };
+  }, [calls]);
   const [selected, select] = useState('');
   const [pinned, pin] = useState('');
   const [following, follow] = useState(true);
   const log = useRef<HTMLDivElement>(null);
   const tree = useRef<HTMLElement>(null);
-  const rows = branches.has(selected) ? edits.filter(edit => checkout(edit) === selected) : edits;
+  const rows = groups.get(selected) ?? edits;
   const last = rows.at(-1);
   const current = rows.find(edit => edit.id === pinned) ?? rows.findLast(edit => live(edit, now)) ?? last;
   useEffect(() => {
@@ -62,7 +70,7 @@ export function DevelopmentFeed({ calls, now, branchHost, previews }: {
       container.scrollTop += item.top - frame.top - frame.height / 2;
     }
   }, [current?.id]);
-  const group = current ? edits.filter(edit => checkout(edit) === checkout(current)) : [];
+  const group = current ? groups.get(checkout(current))! : [];
   const files = new Map<string, Edit>();
   const saved = new Set<string>();
   for (const edit of group) {
@@ -85,11 +93,11 @@ export function DevelopmentFeed({ calls, now, branchHost, previews }: {
     <small>开发分支</small>
     <strong><GitBranch size={15} />{current?.file.branch || '分支未上报'}</strong>
     <small>{current?.file.workspace || '工作区未上报'}</small>
-    {branches.size > 1 && <select aria-label="选择开发分支" value={selected} onChange={event => {
+    {groups.size > 1 && <select aria-label="选择开发分支" value={selected} onChange={event => {
       select(event.target.value); pin(''); follow(true);
     }}>
       <option value="">自动跟随全部分支</option>
-      {[...branches].map(([key, edit]) => <option key={key} value={key}>
+      {[...groups].map(([key, [edit]]) => <option key={key} value={key}>
         {edit.file.workspace || nameOf(edit)} / {edit.file.branch || '分支未上报'}
       </option>)}
     </select>}
@@ -97,7 +105,11 @@ export function DevelopmentFeed({ calls, now, branchHost, previews }: {
 
   return <section className={css.feed}>
     {branchHost && createPortal(picker, branchHost)}
-    <header><GitBranch size={16} />{current?.file.branch || '工作区'}
+    <header><GitBranch size={16} />
+      <span className={css.origin} title={current?.file.base_branch}>
+        {current?.file.base_branch ? '基于 ' + current.file.base_branch : '来源未确认'}
+      </span>→
+      <span className={css.branch} title={current?.file.branch}>当前 {current?.file.branch || '分支未上报'}</span>
       {pinned && <button type="button" onClick={() => pin('')}><Radio size={15} />恢复跟随</button>}
       <small>{rows.filter(edit => live(edit, now)).length} 项编辑中</small>
     </header>
@@ -128,7 +140,7 @@ export function DevelopmentFeed({ calls, now, branchHost, previews }: {
         follow(el.scrollHeight - el.scrollTop - el.clientHeight < 24);
       }}>
         {!rows.length && <small>暂无编辑记录</small>}
-        {rows.map(edit => <button type="button" key={edit.id} className={css.entry} data-live={live(edit, now)}
+        {rows.slice(-100).map(edit => <button type="button" key={edit.id} className={css.entry} data-live={live(edit, now)}
           onClick={() => pin(edit.id)} title={[edit.file.workspace, edit.file.branch, edit.file.path].filter(Boolean).join(' / ')}>
           <time>{new Date(edit.finish ?? edit.start).toLocaleTimeString('zh-CN', { hour12: false })}</time>
           <strong>{nameOf(edit)}</strong><em>{action(edit, now)}</em><code>{edit.file.path}</code>

@@ -51,7 +51,7 @@ export interface RuntimeToolCallBlock {
     status: RuntimeToolCallStatus;
     /** Stable id assigned by the runtime. Used to dedupe across revisions / replays. */
     tool_call_id?: string;
-    file_activity?: { path: string; workspace?: string; branch?: string; line_count?: number; line_widths?: number[] };
+    file_activity?: { path: string; workspace?: string; branch?: string; base_branch?: string; line_count?: number; line_widths?: number[] };
     started_at?: number;
     finished_at?: number;
     timing_estimated?: boolean;
@@ -208,11 +208,12 @@ export function normalizeToolCallPayload(raw: unknown): RuntimeToolCallBlock | u
 
   const payload: RuntimeToolCallBlock['payload'] = { tool_name: toolName, arguments: args, status };
   if (source.file_activity && typeof source.file_activity === 'object') {
-    const { path, workspace, branch, line_count, line_widths } = source.file_activity as Record<string, unknown>;
+    const { path, workspace, branch, base_branch, line_count, line_widths } = source.file_activity as Record<string, unknown>;
     if (typeof path === 'string' && path) {
       payload.file_activity = { path };
       if (typeof workspace === 'string') payload.file_activity.workspace = workspace;
       if (typeof branch === 'string') payload.file_activity.branch = branch;
+      if (typeof base_branch === 'string') payload.file_activity.base_branch = base_branch;
       if (typeof line_count === 'number' && Number.isSafeInteger(line_count) && line_count > 0 &&
           Array.isArray(line_widths) && line_widths.length > 0 && line_widths.length <= Math.min(24, line_count) &&
           line_widths.every(n => Number.isInteger(n) && n >= 0 && n <= 120)) {

@@ -9,7 +9,7 @@ export type TaskCall = {
   tool: string;
   start: number;
   finish?: number;
-  file?: { path: string; workspace?: string; branch?: string };
+  file?: { path: string; workspace?: string; branch?: string; base_branch?: string };
   status: 'running' | 'succeeded' | 'failed';
 };
 
@@ -24,7 +24,7 @@ function fileTarget(tool: string, args: Record<string, unknown>, info?: TaskCall
   const raw = label(info?.path) ?? (native ? label(args.file_path ?? args.path ?? args.filePath) : undefined);
   if (!raw || raw.split(/[\\/]/).includes('..')) return;
   const path = /^(?:[a-z]:|[\\/~])/i.test(raw) ? raw.split(/[\\/]/).pop() : raw;
-  if (path) return { path, workspace: label(info?.workspace), branch: label(info?.branch) };
+  if (path) return { path, workspace: label(info?.workspace), branch: label(info?.branch), base_branch: label(info?.base_branch) };
 }
 
 function runtimeContent(content: MatrixEvent['content']) {
