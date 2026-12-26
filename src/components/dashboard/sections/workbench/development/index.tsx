@@ -112,7 +112,7 @@ export default function Development({ task, description, plan, reviewers, roomId
           <div ref={setHost} className={css.host}>
             <div className={css.placeholder}><GitBranch />等待任务房间连接</div>
           </div>
-          <ReviewRoom task={task} roomId={roomId} review={null} activity={activity} />
+          <ReviewRoom task={task} roomId={roomId} review={null} activity={activity} focus="研发工作台" />
         </div>
       </Dialog.Content>
     </Dialog.Portal>

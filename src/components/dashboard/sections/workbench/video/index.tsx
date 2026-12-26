@@ -283,7 +283,7 @@ export default function VideoReview({ task, reviewers, locators, videos, roomId,
             </>}
             </>}
           </section>
-          <ReviewRoom task={task} roomId={roomId} review={review} />
+          <ReviewRoom task={task} roomId={roomId} review={review} focus={'视频 ' + clock(elapsed, false)} />
         </div>
       </Dialog.Content>
     </Dialog.Portal>

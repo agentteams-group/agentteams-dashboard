@@ -11,6 +11,8 @@ import { create } from 'zustand';
  */
 
 interface SectionState {
+  // In-memory only. Remounting a conversation may resume its own microphone.
+  voiceSession: { section: string; room: string; token: string; paused: boolean } | null;
   activeSection: string;
   taskCollaboration: { taskId: string; roomId: string } | null;
   mentionRoomId: string | null;
@@ -21,6 +23,7 @@ interface SectionState {
 }
 
 export const useSectionStore = create<SectionState>()((set) => ({
+  voiceSession: null,
   activeSection: 'overview',
   taskCollaboration: null,
   mentionRoomId: null,

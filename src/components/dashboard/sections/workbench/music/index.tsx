@@ -226,7 +226,7 @@ export default function Music({ task, tracks: files, reviewers, roomId, onClose 
             </button>)}
           </>}
         </div>
-        <ReviewRoom task={task} roomId={roomId} review={review} />
+        <ReviewRoom task={task} roomId={roomId} review={review} focus="音乐工作台" />
       </div>
     </Dialog.Content></Dialog.Portal>
   </Dialog.Root>;
