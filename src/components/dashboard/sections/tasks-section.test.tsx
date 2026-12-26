@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { TaskNavigation } from '../task-navigation';
 
 // 9/17 装验反馈回归：任务看板项目视图**右栏详情独立滚动**——
 // 详情卡内层必须有 overflow-y-auto + max-h 容器（滚动只动详情，
@@ -87,10 +88,10 @@ const makeQueryClient = () =>
   new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-const renderSection = (qc = makeQueryClient()) => {
+const renderSection = (qc = makeQueryClient(), focus: ((_focused: boolean) => void) | null = null) => {
   return render(
     <QueryClientProvider client={qc}>
-      <TooltipProvider><TasksSection /></TooltipProvider>
+      <TaskNavigation.Provider value={focus}><TooltipProvider><TasksSection /></TooltipProvider></TaskNavigation.Provider>
     </QueryClientProvider>,
   );
 };
@@ -108,6 +109,19 @@ describe('任务看板项目视图：右栏详情独立滚动（9/17 验收反�
     viewPreference.live = { analysis: { runId: 'analysis', title: '已验收的需求', status: 'submitted', roomId: '!task:test', senderMatrixUserId: 'worker', subagents: [], steps: [], createdAt: 1, updatedAt: 1 } };
     renderSection();
     expect(screen.getByRole('region', { name: '任务流程' })).toHaveTextContent('子任务 1/1 已完成');
+  });
+  it('requests compact navigation only while viewing a single task', async () => {
+    viewPreference.value = 'kanban';
+    viewPreference.tasks = [{ runId: 'task-nav', title: '查看单个任务', status: 'in_progress',
+      projectId: 'proj-1', assignedTo: 'worker', roomId: '', dependsOn: [], createdAt: 0, outcome: null, source: 'api' }];
+    const focus = vi.fn();
+    renderSection(makeQueryClient(), focus);
+    expect(focus).not.toHaveBeenCalled();
+    fireEvent.click(taskCard(/查看单个任务/));
+    const detail = await screen.findByRole('region', { name: '查看单个任务' });
+    expect(focus).toHaveBeenLastCalledWith(true);
+    fireEvent.click(within(detail).getByRole('button', { name: '返回看板' }));
+    expect(focus).toHaveBeenLastCalledWith(false);
   });
   it('shows only main tasks on the board, then opens their subtasks and execution details', async () => {
     viewPreference.value = 'kanban';

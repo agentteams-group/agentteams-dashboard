@@ -2,7 +2,8 @@
 
 import { useTeams } from '@/hooks/use-agentteams-teams';
 import { RoomUsage } from './chat/RoomUsage';
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { TaskNavigation } from '../task-navigation';
+import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CircleCheck, Layers, Maximize, Minus, Plus, Users } from 'lucide-react';
@@ -165,6 +166,11 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
   onOpenTask?: (_task: BoardTask) => void;
   onOpenProject?: () => void;
 }) {
+  const focusTask = useContext(TaskNavigation);
+  useLayoutEffect(() => {
+    focusTask?.(true);
+    return () => focusTask?.(false);
+  }, [focusTask]);
   const [scope, setScope] = useState<string | null>(task.runId);
   const [nodeTab, setNodeTab] = useState('overview');
   const [view, setView] = useState('overview');
