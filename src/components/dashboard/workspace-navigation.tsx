@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState, type Ref } from 'react';
-import { Activity, Bot, ChevronDown, Hammer, Home, Library, Settings, Users } from 'lucide-react';
+import { Activity, Bot, ChevronDown, Hammer, Home, Inbox, Library, Settings, Users } from 'lucide-react';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import type { RoomInfo } from './sections/chat/room-info';
 import { isNavItemVisible, navItems, type DeploymentMode } from './nav-items';
@@ -26,7 +26,10 @@ export function workspaceMenuFor(section: string) {
   return workspaceMenus.find(menu => menu.sections.includes(section));
 }
 
-export type ConversationListRefs = Record<'chat' | 'my-teams', Ref<HTMLDivElement>> & { archive?: Ref<HTMLDivElement> };
+export type ConversationListRefs = Record<'chat' | 'my-teams', Ref<HTMLDivElement>> & {
+  archive?: Ref<HTMLDivElement>;
+  showingTopics?: boolean;
+};
 
 interface WorkspaceNavigationProps {
   conversationListRefs?: ConversationListRefs;
@@ -68,6 +71,7 @@ export function WorkspaceNavigation({ activeSection, countMap, sectionsWithNotif
         const grouped = menu.id !== 'chat' && menu.id !== 'my-teams' && menu.id !== 'overview';
         const expanded = !collapsed && (expandedMenus[menu.id] ?? active);
         const showConversationList = !!conversationListRef && expanded;
+        const showingRoomRows = showConversationList && !(menu.id === 'chat' && conversationListRefs?.showingTopics);
         const count = ['chat', 'my-teams'].includes(menu.id) ? countMap[menu.id] ?? 0 : 0;
         const notification = menu.sections.some(section => sectionsWithNotifications.has(section));
         const Icon = menu.icon;
@@ -88,7 +92,7 @@ export function WorkspaceNavigation({ activeSection, countMap, sectionsWithNotif
               className={`relative flex h-9 min-h-9 w-full items-center gap-2.5 rounded-lg text-sm font-medium transition-colors focus-visible:outline-1 focus-visible:outline-ring ${collapsed ? 'justify-center px-0' : 'px-3'} ${active && (!grouped || collapsed) ? 'bg-[#F1F2F2] text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}>
               <Icon className="size-4 shrink-0" aria-hidden="true" />
               {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{menu.label}</span>}
-              {count > 0 && <span className={`rounded-full bg-primary/10 px-1.5 text-xs text-primary ${collapsed ? 'absolute right-0 top-0' : 'ml-auto'}`}>{count > 99 ? '99+' : count}</span>}
+              {!showingRoomRows && count > 0 && <span className={`rounded-full bg-primary/10 px-1.5 text-xs text-primary ${collapsed ? 'absolute right-0 top-0' : 'ml-auto'}`}>{count > 99 ? '99+' : count}</span>}
               {notification && !active && count === 0 && <span aria-label="有新动态" className="ml-auto size-2 rounded-full bg-primary" />}
               {menu.id === 'chat' && showConversationList && conversationListRefs?.archive && <span aria-hidden="true" className="w-6 shrink-0" />}
               {(grouped || conversationListRef) && !collapsed && <ChevronDown aria-hidden="true" className={`ml-auto size-4 shrink-0 transition-transform ${expanded ? '' : '-rotate-90'}`} />}
@@ -98,6 +102,14 @@ export function WorkspaceNavigation({ activeSection, countMap, sectionsWithNotif
             )}
             {showConversationList && (
               <div id={`${id}-${menu.id}`} role="group" aria-label={menu.id === 'chat' ? '助手列表' : '团队列表'} ref={conversationListRef} className="ml-4 mt-1 max-h-[min(20rem,45dvh)] overflow-y-auto border-l border-border pl-2 custom-scrollbar" />
+            )}
+            {menu.id === 'my-teams' && countMap.invites > 0 && (
+              <button type="button" aria-label={`${countMap.invites} 个待处理邀请`} title="待处理邀请"
+                className={`flex h-9 w-full items-center gap-2 rounded-lg text-sm text-primary hover:bg-accent ${collapsed ? 'justify-center' : 'px-3'}`}
+                onClick={() => onNavClick('invites')}>
+                <Inbox className="size-4" aria-hidden="true" />
+                {!collapsed && <span>待处理邀请 · {countMap.invites}</span>}
+              </button>
             )}
             {grouped && !collapsed && (
               <div id={`${id}-${menu.id}`} role="group" aria-label={`${menu.label}分类`} hidden={!expanded} className="ml-5 mt-0.5 space-y-0.5 pl-3">

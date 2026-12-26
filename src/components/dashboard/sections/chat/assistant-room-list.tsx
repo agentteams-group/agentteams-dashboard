@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { AccountAvatar } from '@/components/dashboard/account-avatar';
 import { canOpenConversation, LEADER_ACCESS_LABELS } from './agent-conversations';
 import type { RoomInfo } from './room-info';
+import { RoomUnreadBadge } from './room-unread-badge';
 
 export function AssistantRoomList({ rooms, selectedRoomId, onSelectRoom, roomAction }: {
   roomAction?: (_room: RoomInfo) => React.ReactNode;
@@ -27,9 +28,10 @@ export function AssistantRoomList({ rooms, selectedRoomId, onSelectRoom, roomAct
           {room.workerName
             ? <span aria-hidden="true" className="shrink-0"><AccountAvatar kind="agent" name={room.workerName} label={room.name} className="size-4" fallbackClassName="text-xs" /></span>
             : <Icon className="size-4 shrink-0" aria-hidden="true" />}
-          <span className="min-w-0"><span className="block truncate text-sm">{room.name}</span>
+          <span className="min-w-0 flex-1"><span className="block truncate text-sm">{room.name}</span>
             {!canOpenConversation(room) && room.access && room.access !== 'joined' && <span className="block text-xs text-muted-foreground">{LEADER_ACCESS_LABELS[room.access]}</span>}
           </span>
+          <RoomUnreadBadge room={room} />
           </Button>
           {roomAction?.(room)}
         </div>) : <p className="px-2 py-2 text-xs leading-5 text-muted-foreground">{group.empty}</p>}
