@@ -10,7 +10,9 @@ import { useNotificationStore } from '@/lib/notification-store';
 import { platformAssistantSettingsHash, resourceHash } from '@/lib/nav-hash';
 import type { WorkerResponse, TeamResponse, ManagerResponse } from '@/lib/agentteams-api';
 
-function detectWorkerChanges(prev: WorkerResponse[], curr: WorkerResponse[]) {
+type WorkerPhaseSnapshot = Pick<WorkerResponse, 'name' | 'phase'>;
+
+export function detectWorkerChanges(prev: WorkerPhaseSnapshot[], curr: WorkerPhaseSnapshot[]) {
   const prevMap = new Map(prev.map((w) => [w.name, w]));
   const notifications: Array<{ title: string; message: string; severity: 'warning' | 'error' | 'info' }> = [];
 
@@ -21,7 +23,8 @@ function detectWorkerChanges(prev: WorkerResponse[], curr: WorkerResponse[]) {
       continue;
     }
     if (p.phase !== w.phase) {
-      const severity = w.phase === 'Failed' ? 'error' : w.phase === 'Running' || w.phase === 'Ready' ? 'info' : 'warning';
+      const normal = w.phase === 'Running' || w.phase === 'Ready' || w.phase === 'Sleeping';
+      const severity = w.phase === 'Failed' ? 'error' : normal ? 'info' : 'warning';
       notifications.push({
         title: `Worker "${w.name}" 状态变更`,
         message: `${p.phase} → ${w.phase}`,
