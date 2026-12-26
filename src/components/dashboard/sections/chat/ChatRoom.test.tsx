@@ -703,6 +703,20 @@ describe('ChatRoom read-position dual-write', () => {
     });
   });
 
+  it.each([true, false])('only addresses the Worker implicitly in a verified DM (private=%s)', privateRoom => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    const members = privateRoom ? ['@me:test', '@peer:test'] : ['@me:test', '@peer:test', '@other:test'];
+    mocks.roomMembersChunk.push(...members.map(id => ({
+      type: 'm.room.member', state_key: id, content: { membership: 'join' },
+    })));
+    renderChatRoom({ roomWorkerName: 'peer', workerMatrixUserIds: ['@peer:test'] });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '你好' } });
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    const request = mocks.sendMutate.mock.calls.at(-1)?.[0];
+    expect(request.body).toBe('你好');
+    expect(request.extra['m.mentions']).toEqual(privateRoom ? { user_ids: ['@peer:test'] } : undefined);
+  });
+
   it('sends a Leader DM into the active turn advertised on the group protocol', () => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
     mocks.roomMembersChunk.push(...['@me:test', '@peer:test'].map(id => ({

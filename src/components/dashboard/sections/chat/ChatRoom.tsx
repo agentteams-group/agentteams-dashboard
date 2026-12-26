@@ -563,7 +563,10 @@ export function ChatRoom({
       return [{ id, name, label: id === directAssistantId ? roomName : displayName || name, turn: turns.get(id) }];
     });
   }, [matrixMessages, roomMembers, runtimeMap, userId, directAssistantId, roomName]);
-  const implicitRecipientId = leaderDM ? workerMatrixUserIds?.[0] : undefined;
+  // Address verified Worker DMs for Matrix AppService wake without adding
+  // visible text or turning a group message into a directed request.
+  const workerDM = oneToOne && !taskRoom && !agentRole && roomWorkerName;
+  const implicitRecipientId = leaderDM || workerDM ? workerMatrixUserIds?.[0] : undefined;
   const replyEnterAction = useAgentTeamsStore(state => state.replyEnterAction);
 
   // m.fully_read account-data marker → anchor for the "unread" divider line.

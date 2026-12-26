@@ -629,19 +629,22 @@ export function ManagerDetailPanel({
             </div>
             <div className="min-w-0 space-y-1">
               <Label htmlFor="manager-config-idle" className="text-xs">
-                Worker 空闲超时
+                Worker 默认休眠时间
               </Label>
               <Input
                 id="manager-config-idle"
                 className="font-mono"
-                placeholder="720m"
+                placeholder="30m"
+                aria-describedby="manager-config-idle-hint"
                 value={cfg.workerIdleTimeout}
                 disabled={!canWrite || saving === 'config'}
                 onChange={(event) =>
                   setCfg((current) => ({ ...current, workerIdleTimeout: event.target.value }))
                 }
               />
-              <p className="text-xs text-muted-foreground">留空 = 默认 720m</p>
+              <p id="manager-config-idle-hint" className="text-xs text-muted-foreground">
+                留空默认 30 分钟。可填 15m、1h 或 0 关闭。仅 default Manager 的设置生效，单独配置的 Worker 优先。
+              </p>
             </div>
             <div className="min-w-0 space-y-1">
               <Label htmlFor="manager-config-channel" className="text-xs">
