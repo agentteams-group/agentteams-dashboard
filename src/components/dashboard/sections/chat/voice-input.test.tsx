@@ -485,7 +485,8 @@ describe('continuous assistant voice', () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
-  it('latches the task mic before release, waits for meaning and keeps listening until stopped', async () => {
+  it.each(['甜入，先把标题改为1.8', '天入,先把标题改为意点', '8.2.8.2.8.2的飙体 改成红色'])(
+    'latches the task mic, sends consecutive requests and pauses for suspicious ASR: %s', async suspect => {
     let amplitude = 0;
     vi.stubGlobal('AudioContext', class {
       resume = async () => {};
@@ -523,6 +524,9 @@ describe('continuous assistant voice', () => {
     await say('换成蓝色', 'send');
     expect(onSend).toHaveBeenCalledWith([], '第三页标题 换成蓝色');
     await say('再大一点', 'send');
+    expect(onSend).toHaveBeenCalledTimes(2);
+    await say(suspect, 'send');
+    expect(screen.getByRole('button', { name: '确认发送' })).toBeInTheDocument();
     expect(onSend).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByRole('button', { name: '停止持续语音' }));
     expect(stopTrack).toHaveBeenCalled();
