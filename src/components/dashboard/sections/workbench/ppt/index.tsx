@@ -1,16 +1,45 @@
 'use client';
 
-import { useCallback, useState, type SetStateAction } from 'react';
+import { createPortal } from 'react-dom';
+import { useEffect, useRef, useCallback, useState, type SetStateAction } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Button } from '@/components/ui/button';
 import type { BoardTask } from '@/hooks/use-task-board';
 import { DocumentPreview } from '../../../document-preview';
 import { fileUrl, type NodeFile } from '../../task-node-artifacts';
-import { liveDraft, useLivePosition } from '../shared/live-preview';
+import { liveDraft, useLivePosition, type EditRegion } from '../shared/live-preview';
 import { ReviewRoom, WaitingPreview } from '../shared/review-room';
 import { pptLinks, pptMark } from './review';
 import styles from '../shared/studio.module.css';
 import css from './index.module.css';
+
+// Attach to the rendered slide so the viewer handles zoom, letterboxing and resize.
+function Editing({ region, page, owner }: { region: EditRegion; page: number; owner: string }) {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [slide, setSlide] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const deck = anchor.current?.parentElement;
+    const remaining = region.startedAt + 60000 - Date.now();
+    if (!deck || remaining <= 0 || remaining > 65000) return;
+    const locate = () => setSlide(deck.querySelector<HTMLElement>(`.rpv-viewport [data-rpv-slide-index="${page}"]`));
+    const observer = new MutationObserver(locate);
+    observer.observe(deck, { childList: true, subtree: true });
+    locate();
+    const timer = setTimeout(() => { observer.disconnect(); setSlide(null); }, remaining);
+    return () => { clearTimeout(timer); observer.disconnect(); };
+  }, [page, region.startedAt]);
+  const { x, y, width, height } = region;
+  return <span hidden ref={anchor}>{slide && createPortal(
+    <div className={css.editing} role="status" style={{
+      left: x * 100 + '%', top: y * 100 + '%', width: width * 100 + '%', height: height * 100 + '%',
+    }}>
+      <span style={y <= 0.12 && x + width < 0.62
+        ? { left: 'calc(100% + 14px)', top: 0, margin: 0 }
+        : { [y > 0.12 ? 'bottom' : 'top']: '100%', [x > 0.5 ? 'right' : 'left']: 0 }}>
+        ✎ {(owner || '').replace(/^@/, '').split(':')[0] || 'Agent'} 正在编辑
+      </span>
+    </div>, slide)}</span>;
+}
 
 function label({ file }: NodeFile) {
   return (file.kind === 'intermediate' ? '草稿 · ' : '') + file.name + (file.version ? ' · ' + file.version.slice(0, 7) : '');
@@ -106,6 +135,9 @@ export default function SlideReview({ task, reviewers, locators, decks, roomId, 
             </div>
             <div className={css.deck}>
                 <div ref={setActivityHost} className={styles.activityHost + ' ' + css.activityHost} />
+              {allowed && target && position?.page === visiblePage + 1 && count > visiblePage && position.editing &&
+                <Editing key={target.key + ':' + visiblePage + ':' + position.editing.startedAt}
+                  region={position.editing} page={visiblePage} owner={target.task.assignedTo} />}
               {allowed ? <DocumentPreview url={fileUrl(active.task, active.file)} filename={active.file.name}
                 navigationHost={navigation} controlledPage={visiblePage} onTurn={turn} onCount={onCount} />
                 : <div className="space-y-3 p-5 text-sm">可能含有敏感信息，请确认后查看。
