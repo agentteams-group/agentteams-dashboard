@@ -10,6 +10,7 @@
 //
 // 两个框都复用项目已有的 Combobox（可搜索 + 可自由输入），不另造选择器。
 
+import { subscriptions } from '@/lib/native-subscriptions';
 import { useId } from 'react';
 import { Combobox } from '@/components/ui/combobox';
 import { Label } from '@/components/ui/label';
@@ -20,6 +21,8 @@ export const LOCAL_PROVIDER = '跟随默认连接';
 export interface ModelPickerProps {
   /** 网关 provider 名（来自 buildModelCandidateCatalog(...).providers）。 */
   providers: string[];
+  subscriptionKind?: 'manager' | 'worker';
+  onSubscription?: (_runtime: string) => void;
   requireProvider?: boolean;
   /** 真实 provider；空串 = 不绑定 provider。 */
   provider: string;
@@ -63,7 +66,7 @@ export function keepModelForProvider(
 }
 
 export function ModelPicker({
-  providers,
+  providers, subscriptionKind, onSubscription,
   provider,
   model,
   modelsByProvider,
@@ -85,7 +88,14 @@ export function ModelPicker({
   const currentProvider = provider.trim();
   // 空 provider 在 UI 上显示为哨兵，写回时再还原为空串。
   const providerDisplay = currentProvider || (requireProvider ? "" : localProviderLabel);
+  // Keep account labels out of gateway payloads and preserve real provider names.
+  const accounts = new Map(subscriptionKind && onSubscription
+    ? subscriptions.filter(item => item[subscriptionKind]).map(item => [item.title + ' · 账号订阅', item.runtime] as const)
+    : []);
+  for (const name of providers) accounts.delete(name);
+  if (currentProvider) accounts.delete(currentProvider);
   const providerOptions = [
+    ...accounts.keys(),
     ...(requireProvider ? [] : [localProviderLabel]),
     ...providers.filter((item) => item !== localProviderLabel),
     // 当前值不在目录里也要能看见并保留（可自由输入的 provider）。
@@ -107,6 +117,11 @@ export function ModelPicker({
       : modelCandidates;
 
   const handleProviderChange = (next: string) => {
+    const account = accounts.get(next);
+    if (account && onSubscription) {
+      onSubscription(account);
+      return;
+    }
     const real = next.trim() === localProviderLabel ? '' : next.trim();
     onChange(real, keepModelForProvider(modelsByProvider, allModels, real, model));
   };

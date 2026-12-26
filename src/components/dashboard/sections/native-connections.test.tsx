@@ -18,6 +18,7 @@ vi.mock('@/hooks/use-agentteams-workers', () => ({ useWorkers: () => ({ data: [
 ] }) }));
 vi.mock('@/lib/matrix-store', () => ({ useMatrixStore: (select: (_s: object) => string) =>
   select({ userId: '@test:localhost', accessToken: 'test' }) }));
+vi.mock('./subscription-editor', () => ({ SubscriptionEditor: ({ kind }: { kind: string }) => <div>选项 {kind}</div> }));
 vi.mock('./chat/secure-input-card', () => ({ SecureInputCard: () => <div>Active ticket</div> }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -32,6 +33,7 @@ it('isolates same-name roles, tickets and supported members across subscription 
   expect(screen.getByText('Leader · same')).toBeInTheDocument();
   const member = screen.getByLabelText('授权成员');
   fireEvent.change(member, { target: { value: 'first-worker/same' } });
+  expect(screen.getByText('选项 worker')).toBeInTheDocument();
   expect(screen.getByText('compact · 思考强度 低')).toBeInTheDocument();
   fireEvent.click(screen.getByText('管理授权'));
   await screen.findByText('Active ticket');

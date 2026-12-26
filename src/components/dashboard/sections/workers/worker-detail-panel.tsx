@@ -304,7 +304,7 @@ export function WorkerDetailPanel({
       render: () => (
         <div className="space-y-3">
           <p className="text-sm">当前策略：{view.approvalMode === 'allow' ? '自动通过' : view.approvalMode === 'ask' ? '请求审批' : '尚未设置'}</p>
-          <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ nativeModel: view.nativeModel, nativeEffort: view.nativeEffort, model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>编辑工具审批</Button>
+          <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>编辑工具审批</Button>
         </div>
       ),
     },
@@ -412,7 +412,7 @@ export function WorkerDetailPanel({
             variant="outline"
             className="h-11 text-sm"
             onClick={() => {
-              setEditForm({ nativeModel: view.nativeModel, nativeEffort: view.nativeEffort, model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode });
+              setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode });
             }}
           >
             升级到 QwenPaw
@@ -543,7 +543,7 @@ export function WorkerDetailPanel({
           <Row label={subscription ? '模型' : '模型 ID'} value={subscription ? selectionLabel(view) : view.model || '未设置'} />
           <Row label="模型连接" value={subscription ? subscription.title + ' · 账号订阅' : view.modelProvider || providerName || '默认连接'} />
           <Row label="镜像" value={view.image || '默认镜像'} />
-          <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ nativeModel: view.nativeModel, nativeEffort: view.nativeEffort, model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>编辑基础配置</Button>
+          <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>编辑基础配置</Button>
         </section>
         {/* 状态区 */}
         <section className="space-y-1.5 rounded-lg border p-2.5" aria-label="状态">
@@ -600,8 +600,14 @@ export function WorkerDetailPanel({
         open
         basicOnly
         workerName={view.name}
-        value={editForm}
-        onChange={setEditForm}
+        value={{ nativeModel: view.nativeModel, nativeEffort: view.nativeEffort, ...editForm }}
+        onChange={(next) => {
+          // Detail may arrive after opening the dialog. Keep only edited overrides.
+          const patch = { ...next };
+          if (patch.nativeModel === view.nativeModel) delete patch.nativeModel;
+          if (patch.nativeEffort === view.nativeEffort) delete patch.nativeEffort;
+          setEditForm(patch);
+        }}
         isPending={updateWorker.isPending}
         onOpenChange={(open) => {
           if (!open) {

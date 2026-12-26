@@ -12,6 +12,7 @@ type Props = {
   runtime?: string;
   kind: 'manager' | 'worker';
   name?: string;
+  hideTitle?: boolean;
   value: NativeSelection;
   onChange: (_patch: NativeSelection) => void;
 };
@@ -30,12 +31,12 @@ function ExistingMember(props: Props & { name: string }) {
     queryKey: ['native-models', provider, name],
     enabled: !!provider && !!name,
     gcTime: 0,
-    retry: false,
+    retry: (failures, error) => failures < 1 && error.message === '503',
     refetchOnWindowFocus: false,
     queryFn: async ({ signal }) => {
       const response = await fetch(apiUrl('/api/agentteams/native-models/' + provider + '/' + encodeURIComponent(name)),
         { signal, cache: 'no-store', redirect: 'error' });
-      if (!response.ok) throw new Error();
+      if (!response.ok) throw new Error(String(response.status));
       const data: NativeModel[] = await response.json();
       if (!Array.isArray(data) || !data.length || data.some(m => !m.id || !m.name || !Array.isArray(m.efforts))) throw new Error();
       return data;
@@ -44,7 +45,7 @@ function ExistingMember(props: Props & { name: string }) {
   return <SelectionFields {...props} models={catalog.data} loading={catalog.isLoading} error={catalog.isError} />;
 }
 
-function SelectionFields({ runtime, name, value, onChange, models: available, loading, error }:
+function SelectionFields({ runtime, name, value, onChange, hideTitle, models: available, loading, error }:
   Props & { models?: NativeModel[]; loading?: boolean; error?: boolean }) {
   const id = useId();
   const subscription = memberSubscription(runtime);
@@ -56,9 +57,9 @@ function SelectionFields({ runtime, name, value, onChange, models: available, lo
   const unavailable = (nativeModel && !selected) || (nativeEffort && !efforts.includes(nativeEffort));
   const control = 'h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm';
   return <div className="min-w-0 space-y-3 rounded-lg border bg-muted/30 p-3 text-sm">
-    <p className="flex items-center gap-2 font-medium"><ShieldCheck className="size-4 shrink-0" aria-hidden />
+    {!hideTitle && <p className="flex items-center gap-2 font-medium"><ShieldCheck className="size-4 shrink-0" aria-hidden />
       {subscription.title} · 账号订阅
-    </p>
+    </p>}
     <div className="grid gap-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="min-w-0 space-y-1.5">
         <Label htmlFor={id + '-model'}>订阅模型</Label>

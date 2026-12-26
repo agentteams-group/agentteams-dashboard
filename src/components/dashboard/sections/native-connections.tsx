@@ -1,5 +1,6 @@
 'use client';
 
+import { SubscriptionEditor } from './subscription-editor';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Label } from '@/components/ui/label';
 import { selectionLabel, subscriptions, type Subscription } from '@/lib/native-subscriptions';
@@ -62,7 +63,7 @@ export function useSubscriptionGroups() {
       ...(managers.data ?? []).map(m => ({ ...m, role: 'Manager', provider: adapter.manager })),
       ...(workers.data ?? []).map(w => ({ ...w, role: w.role === 'team_leader' || w.role === 'leader' ? 'Leader' : 'Worker', provider: adapter.worker })),
     ].flatMap(m => m.provider && m.runtime === adapter.runtime
-      ? [{ id: m.provider + '/' + m.name, name: m.name, role: m.role, provider: m.provider, selection: selectionLabel(m) }] : []);
+      ? [{ id: m.provider + '/' + m.name, name: m.name, role: m.role, provider: m.provider, selection: selectionLabel(m), runtime: m.runtime, nativeModel: m.nativeModel, nativeEffort: m.nativeEffort }] : []);
     return { adapter, members, loading: managers.isLoading || workers.isLoading, error: managers.error || workers.error };
   });
 }
@@ -101,6 +102,8 @@ export function NativeConnections({ initial }: { initial?: Subscription }) {
       {member && <p className="break-words">{member.selection}</p>}
       {error && <p role="alert">部分成员加载失败，请刷新重试。</p>}
       {!loading && !error && !members.length && <p>请先创建使用 {adapter.title} 的成员，或将已有成员切换到该运行时。</p>}
+      {member && <SubscriptionEditor key={member.id + '/settings'} member={member}
+        kind={member.provider === adapter.manager ? 'manager' : 'worker'} />}
       {member && <Account key={member.id} name={member.name} provider={member.provider} />}
     </div>
   </div>;

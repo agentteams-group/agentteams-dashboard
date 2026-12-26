@@ -103,13 +103,14 @@ export function ManagerModelDialog({
         <DialogHeader>
           <DialogTitle>编辑基础配置 - {managerName}</DialogTitle>
           <DialogDescription>
-            {subscription ? '管理运行时和工具审批。' : '选择模型连接、模型和运行时。'}
+            {subscription ? '选择订阅模型、思考强度和工具审批。' : '选择模型连接、模型和运行时。'}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3 py-2">
           {subscription ? <SubscriptionHint runtime={draftRuntime} kind="manager" name={runtime === draftRuntime ? managerName : undefined} value={selection} onChange={patch => setSelection({ ...selection, ...patch })} /> : <ModelPicker
             requireProvider
+            subscriptionKind="manager" onSubscription={next => { setDraftRuntime(next); setDraftImage(''); setSelection({}); }}
             providers={connections.providers}
             provider={currentProvider}
             model={draft}
@@ -128,7 +129,7 @@ export function ManagerModelDialog({
           <AgentApprovalMode value={draftApprovalMode} disabled={saving} onChange={setDraftApprovalMode} />
           <div className="space-y-2">
             <Label>运行时</Label>
-            <Select value={draftRuntime} onValueChange={(next) => { setDraftRuntime(next); setDraftImage(""); }}>
+            <Select value={draftRuntime} onValueChange={(next) => { setDraftRuntime(next); setDraftImage(""); setSelection(next === runtime ? { nativeModel, nativeEffort } : {}); }}>
               <SelectTrigger aria-label="运行时"><SelectValue placeholder="选择运行时" /></SelectTrigger>
               <SelectContent>{CREATABLE_MANAGER_RUNTIMES.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
             </Select>

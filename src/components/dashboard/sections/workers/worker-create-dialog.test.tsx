@@ -400,3 +400,35 @@ describe('WorkerCreateDialog SOUL 上传（参考插件 📎）', () => {
     expect(screen.getByRole('button', { name: '创建' })).toBeEnabled();
   });
 });
+
+describe('subscription connection in the worker form', () => {
+  afterEach(cleanup);
+
+  it('shows native model and effort even without a usable gateway, with no binding in the payload', () => {
+    const save = vi.fn();
+    gateway.mode = undefined;
+    render(<Harness initial={{ name: 'alice', runtime: 'openclaw', model: 'old', modelProvider: 'old', image: 'custom' }}
+      modelOptions={[]} onSubmit={save} />);
+    fireEvent.change(screen.getByLabelText('模型连接'), { target: { value: 'subscription:antigravity' } });
+    expect(screen.getByLabelText('订阅模型')).toHaveValue('');
+    expect(screen.getByLabelText('思考强度')).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('订阅模型'), { target: { value: 'gemini-helium' } });
+    fireEvent.change(screen.getByLabelText('思考强度'), { target: { value: 'low' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建' }));
+    expect(JSON.parse(JSON.stringify(save.mock.calls[0][0]))).toEqual({
+      name: 'alice', runtime: 'antigravity', nativeModel: 'gemini-helium', nativeEffort: 'low',
+    });
+  });
+
+  it('drops both account fields on returning to the gateway connection', () => {
+    const save = vi.fn();
+    render(<Harness initial={{ name: 'dev', runtime: 'hermes' }} onSubmit={save} />);
+    fireEvent.change(screen.getByLabelText('模型连接'), { target: { value: 'subscription:antigravity' } });
+    fireEvent.change(screen.getByLabelText('思考强度'), { target: { value: 'medium' } });
+    chooseModel('provider-a', 'team-chat');
+    fireEvent.click(screen.getByRole('button', { name: '创建' }));
+    expect(JSON.parse(JSON.stringify(save.mock.calls[0][0]))).toEqual({
+      name: 'dev', runtime: 'hermes', modelProvider: 'provider-a', model: 'team-chat',
+    });
+  });
+});

@@ -1,11 +1,12 @@
 'use client';
 
 import { SubscriptionHint } from '../subscription-hint';
-import { memberSubscription } from '@/lib/native-subscriptions';
+import { memberSubscription, subscriptions, type NativeSelection } from '@/lib/native-subscriptions';
 import { useRef, useState } from 'react';
 import { AgentApprovalMode } from '../shared/agent-approval-mode';
 import { WorkerEnvEditor } from './worker-env-editor';
 import { WorkerGatewayProbe } from './worker-gateway-probe';
+import { NativeSelect } from '@/components/ui/native-select';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkerHeartbeatControl } from './worker-heartbeat-control';
@@ -73,16 +74,27 @@ export function WorkerEditDialog({
   const [savingRuntime, setSavingRuntime] = useState(false);
   const initialProvider = (modelProvider ?? '').trim();
   const [provider, setProvider] = useState(initialProvider);
+  const [target, setTarget] = useState('');
+  const [preferences, setPreferences] = useState<NativeSelection>({});
+  function selectRuntime(next: string) {
+    setTarget(next);
+    setPreferences({});
+  }
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
     setWasOpen(open);
-    if (open) setProvider(initialProvider);
+    if (open) { setProvider(initialProvider); selectRuntime(''); }
   }
   const modelCatalog = buildModelCandidateCatalog(modelOptions ?? []);
   const currentRuntime = value.runtime || '';
+  const chosen = target || currentRuntime;
+  const switching = chosen !== currentRuntime;
+  const account = memberSubscription(chosen);
+  const accounts = subscriptions.filter(a => a.worker);
+  const switchingAccount = switching && !!(account || memberSubscription(currentRuntime));
   const model = value.model?.trim() ?? '';
-  const modelChanged = model !== originalModel?.trim() || provider.trim() !== initialProvider;
-  const modelInvalid = modelChanged && (!provider.trim() || !model);
+  const modelChanged = model !== (originalModel?.trim() ?? '') || provider.trim() !== initialProvider;
+  const modelInvalid = !account && modelChanged && (!provider.trim() || !model);
   const handleModelChange = (nextProvider: string, nextModel: string) => {
     const trimmed = nextProvider.trim();
     setProvider(nextProvider);
@@ -101,7 +113,8 @@ export function WorkerEditDialog({
     }
     setSavingRuntime(true);
     void pending.then((success) => {
-      if (success) onSubmit();
+      if (success && switchingAccount) onOpenChange(false);
+      else if (success) onSubmit();
     }).finally(() => setSavingRuntime(false));
   };
   return (
@@ -111,7 +124,19 @@ export function WorkerEditDialog({
           <DialogTitle>编辑 Worker - {workerName}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
-          {memberSubscription(value.runtime) ? <SubscriptionHint runtime={value.runtime} kind="worker" name={workerName ?? undefined} value={value} onChange={patch => onChange({ ...value, ...patch })} /> : <div className="space-y-2">
+          {account ? <>
+            <div className="space-y-2">
+              <Label htmlFor="worker-account-connection">模型连接</Label>
+              <NativeSelect id="worker-account-connection" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                value={chosen} onChange={e => selectRuntime(e.target.value)}>
+                {!memberSubscription(currentRuntime) && <option value={currentRuntime}>保留原模型连接</option>}
+                {accounts.map(a => <option key={a.runtime} value={a.runtime}>{a.title} · 账号订阅</option>)}
+              </NativeSelect>
+            </div>
+            <SubscriptionHint hideTitle key={chosen} runtime={chosen} kind="worker" name={switching ? undefined : workerName ?? undefined}
+              value={switching ? preferences : value} onChange={patch => switching
+                ? setPreferences(prev => ({ ...prev, ...patch })) : onChange({ ...value, ...patch })} />
+          </> : <div className="space-y-2">
             <div className="flex items-center gap-1">
               <Label>请求模型别名</Label>
               <InfoTip label="模型访问与验证说明">
@@ -121,6 +146,7 @@ export function WorkerEditDialog({
             <ModelPicker
               requireProvider
               providers={modelCatalog.providers}
+              subscriptionKind="worker" onSubscription={selectRuntime}
               provider={provider}
               model={value.model ?? ''}
               modelsByProvider={modelCatalog.modelsByProvider}
@@ -135,10 +161,10 @@ export function WorkerEditDialog({
               </p>
             ) : null}
           </div>}
-          <AgentApprovalMode value={value.approvalMode} disabled={isPending || savingRuntime} onChange={(approvalMode) => onChange({ ...value, approvalMode })} />
-          {open && workerName && <WorkerRuntimeHandoff ref={runtimeHandoff} key={workerName} name={workerName} runtime={currentRuntime} />}
+          {!switchingAccount && <AgentApprovalMode value={value.approvalMode} disabled={isPending || savingRuntime} onChange={(approvalMode) => onChange({ ...value, approvalMode })} />}
+          {open && workerName && <WorkerRuntimeHandoff ref={runtimeHandoff} key={workerName} name={workerName} runtime={currentRuntime} draft={target} onTargetChange={selectRuntime} selection={preferences} />}
           {isLegacyCopaw(currentRuntime) && <p className="text-xs text-muted-foreground">CoPaw 已停止新建，可选择 QwenPaw 作为目标运行时。</p>}
-          {!basicOnly ? (
+          {!switchingAccount && <>{!basicOnly ? (
             <WorkerHeartbeatControl
               enabled={value.autonomousChecksEnabled ?? value.llmHeartbeatEnabled}
               supported={getRuntimeMeta(currentRuntime)?.supportsAutonomousHeartbeat === true}
@@ -186,6 +212,10 @@ export function WorkerEditDialog({
           </div>
           {workerName && !memberSubscription(currentRuntime) && <WorkerGatewayProbe key={workerName} workerName={workerName} />}
           </>}
+          </>}
+          {switchingAccount && <p className="text-xs text-muted-foreground">
+            本次仅保存运行时切换及目标订阅配置，其他设置请在切换完成后修改。
+          </p>}
         </div>
         <DialogFooter>
           <Button variant="outline" disabled={savingRuntime} onClick={() => onOpenChange(false)}>

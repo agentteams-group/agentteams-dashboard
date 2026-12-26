@@ -1,6 +1,8 @@
 'use client';
 
-import { memberSubscription } from '@/lib/native-subscriptions';
+import { SubscriptionEditor } from '../subscription-editor';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { memberSubscription, selectionLabel } from '@/lib/native-subscriptions';
 
 // 团队成员分区（团队设置抽屉 B3）：Leader + Worker 行、批量模型画笔、
 // 添加/移除成员。保存 = 团队 PUT（workerMembers 全量替换）+ 只对改动的行
@@ -85,6 +87,8 @@ export function TeamMembersPanel({
   const hasLeader = rows.some((row) => row.role === 'team_leader');
   // Use current runtime metadata even when the team draft predates a handoff.
   const subscriptions = new Map(workers.map(w => [w.name, memberSubscription(w.runtime)]));
+  const targetMember = modelTarget && subscriptions.get(modelTarget.name)
+    ? workers.find(w => w.name === modelTarget.name) : undefined;
   const editable = rows.filter(row => !subscriptions.get(row.name));
   const modelChanges = changedMemberModels(editable);
   const memberNames = useMemo(() => rows.map((row) => row.name), [rows]);
@@ -220,7 +224,8 @@ export function TeamMembersPanel({
           </thead>
           <tbody>{rows.map((row) => {
             const subscription = subscriptions.get(row.name);
-            const label = subscription ? subscription.title + ' · 账号订阅' : row.model || '未设置模型';
+            const member = workers.find(w => w.name === row.name);
+            const label = subscription && member ? subscription.title + ' · 账号订阅 · ' + selectionLabel(member) : row.model || '未设置模型';
             const changed = !subscription && row.model.trim() && row.model.trim() !== row.baseModel.trim();
             return <tr key={row.name} data-testid={`member-${row.name}`} className={`border-t ${row.missing ? 'bg-destructive/5' : ''}`}>
               <td className="p-3">
@@ -234,7 +239,7 @@ export function TeamMembersPanel({
               <td className="p-3"><Badge variant="outline" className="text-xs">{ROLE_LABEL[row.role]}</Badge></td>
               <td className="hidden min-w-0 p-3 sm:table-cell"><p className="truncate font-mono text-muted-foreground" title={label}>{label}</p>{changed && <span className="text-amber-600">待保存</span>}</td>
               <td className="p-2"><div className="flex flex-wrap gap-1">
-                {!subscription && <Button variant="ghost" size="sm" className="px-2 text-xs" disabled={row.missing} onClick={() => setModelTarget(row)}>改模型</Button>}
+                <Button variant="ghost" size="sm" className="px-2 text-xs" disabled={row.missing} onClick={() => setModelTarget(row)}>改模型</Button>
                 {row.role === 'worker' && <Button variant="ghost" size="sm" className="px-2 text-xs text-muted-foreground" onClick={() => removeMember(row.name)} aria-label={`移除 ${row.name}`}><X className="size-3" aria-hidden="true" />移除</Button>}
               </div></td>
             </tr>;
@@ -370,6 +375,13 @@ export function TeamMembersPanel({
         </span>
       </div>
 
+      {targetMember && <Dialog open onOpenChange={open => { if (!open) setModelTarget(null); }}>
+        <DialogContent className="max-w-[95vw] sm:max-w-md">
+          <DialogHeader><DialogTitle>编辑模型 - {targetMember.name}</DialogTitle></DialogHeader>
+          <SubscriptionEditor key={targetMember.name} kind="worker" member={targetMember}
+            onSaved={() => { setModelTarget(null); onChanged?.(); }} />
+        </DialogContent>
+      </Dialog>}
       <WorkerModelDialog
         open={!!modelTarget && !subscriptions.get(modelTarget.name)}
         workerName={modelTarget?.name ?? ''}

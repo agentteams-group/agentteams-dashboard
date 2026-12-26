@@ -1,7 +1,7 @@
 'use client';
 
 import { SubscriptionHint } from '../subscription-hint';
-import { memberSubscription } from '@/lib/native-subscriptions';
+import { memberSubscription, subscriptions } from '@/lib/native-subscriptions';
 import { useEffect, useId, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -101,6 +101,9 @@ export function WorkerCreateDialog({
   const connection = gatewayMode === 'external'
     ? externalConnection || selections.find((selection) => selection.model === value.model)?.provider || ''
     : value.modelProvider || '';
+  const subscription = memberSubscription(value.runtime);
+  const accounts = subscriptions.filter(item => item.worker);
+  const [gatewayRuntime, setGatewayRuntime] = useState<CreateWorkerRequest['runtime']>('codex');
   const connectionModels = selections.filter((selection) => selection.provider === connection);
   const selected = selections.find((selection) =>
     selection.model === value.model && selection.provider === connection,
@@ -235,17 +238,26 @@ export function WorkerCreateDialog({
             </Select>
           </div>
 
-          {memberSubscription(value.runtime) ? <SubscriptionHint runtime={value.runtime} kind="worker" value={value} onChange={patch => onChange({ ...value, ...patch })} /> : <>
           <div className="space-y-2 min-w-0">
             <Label htmlFor={connectionId}>模型连接 *</Label>
             <Select
               name="worker-model-connection"
-              value={modelProviders.includes(connection) ? connection : ''}
-              disabled={isPending || !!modelIssue || modelProviders.length === 0}
+              value={subscription ? 'subscription:' + subscription.runtime : modelProviders.includes(connection) ? connection : ''}
+              disabled={isPending || (!accounts.length && (!!modelIssue || !modelProviders.length))}
               onValueChange={(provider) => {
+                const account = accounts.find(a => 'subscription:' + a.runtime === provider);
+                if (account) {
+                  if (!subscription) setGatewayRuntime(value.runtime);
+                  setExternalConnection('');
+                  onChange({ ...value, runtime: account.runtime as CreateWorkerRequest['runtime'],
+                    model: undefined, modelProvider: undefined, image: undefined,
+                    nativeModel: undefined, nativeEffort: undefined });
+                  return;
+                }
                 setExternalConnection(provider);
                 onChange({
                   ...value,
+                  ...(subscription ? { runtime: gatewayRuntime, nativeModel: undefined, nativeEffort: undefined } : {}),
                   model: '',
                   modelProvider: gatewayMode === 'external' ? undefined : provider,
                 });
@@ -255,16 +267,22 @@ export function WorkerCreateDialog({
                 <SelectValue placeholder="请选择模型连接" />
               </SelectTrigger>
               <SelectContent>
-                {modelProviders.map((provider) => (
+                {accounts.map(account => (
+                  <SelectItem key={account.runtime} value={'subscription:' + account.runtime}>
+                    {account.title} · 账号订阅
+                  </SelectItem>
+                ))}
+                {!modelIssue && modelProviders.map((provider) => (
                   <SelectItem key={provider} value={provider}>{provider}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            {gatewayMode === 'external' && connection.includes(' / ') && (
+            {!subscription && gatewayMode === 'external' && connection.includes(' / ') && (
               <p className="text-xs text-muted-foreground">此连接组由外部网关按模型路由分配，无法单独指定其中一个连接。</p>
             )}
           </div>
 
+          {memberSubscription(value.runtime) ? <SubscriptionHint hideTitle runtime={value.runtime} kind="worker" value={value} onChange={patch => onChange({ ...value, ...patch })} /> : <>
           <div className="space-y-2 min-w-0">
             <div className="flex items-center gap-1">
               <Label htmlFor={modelId}>模型 *</Label>
@@ -314,7 +332,7 @@ export function WorkerCreateDialog({
               </p>
             ) : selections.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                暂无已配置的模型，请先添加模型连接及模型路由。
+                暂无已配置的模型路由，可选择账号订阅，或先添加网关模型连接和路由。
                 <a href="#console/resources/models" className="ml-1 underline" onClick={() => onOpenChange(false)}>前往模型管理</a>
               </p>
             ) : value.model && !selected ? (
@@ -325,7 +343,7 @@ export function WorkerCreateDialog({
           </div>
           </>}
 
-          <div className="space-y-2 min-w-0">
+          {!subscription && <div className="space-y-2 min-w-0">
             <Label>镜像</Label>
             <Input
               className="w-full min-w-0"
@@ -333,7 +351,7 @@ export function WorkerCreateDialog({
               onChange={(e) => onChange({ ...value, image: e.target.value })}
               placeholder="容器镜像地址（可选）"
             />
-          </div>
+          </div>}
 
           <div className="space-y-2 min-w-0">
             <Label>Soul</Label>

@@ -31,6 +31,7 @@ vi.mock('@/hooks/use-agentteams-mutations', () => ({
     mutateAsync: mocks.updateTeamAsync,
     isPending: false,
   }),
+  useUpdateManager: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateWorker: () => ({
     mutate: mocks.updateWorkerMutate,
     mutateAsync: mocks.updateWorkerAsync,
@@ -482,11 +483,22 @@ describe('TeamDrawer · 团队成员', () => {
   it('跳过订阅 Leader 和 Worker，只向网关成员写入批量模型', async () => {
     renderDrawer(3, 'Agent 管理', workersFixture.map(w => w.name === 'w2' ? w : { ...w, runtime: 'antigravity' as const }));
     expect(screen.getByTestId('member-lead')).toHaveTextContent('账号订阅');
-    expect(screen.getByTestId('member-w1')).not.toHaveTextContent('改模型');
+    expect(screen.getByTestId('member-w1')).toHaveTextContent('改模型');
     await paintBatch('batch-workers', '批量设置模型 - Workers 批', 'worker-batch');
     fireEvent.click(screen.getByTestId('members-save'));
     await waitFor(() => expect(mocks.updateWorkerAsync).toHaveBeenCalledTimes(1));
     expect(mocks.updateWorkerAsync.mock.calls[0][0].name).toBe('w2');
+  });
+
+  it.each(['lead', 'w1'])('单独为订阅成员 %s 选择模型和强度', async (name) => {
+    renderDrawer(3, 'Agent 管理', workersFixture.map(w => ({ ...w, runtime: 'antigravity' as const })));
+    fireEvent.click(within(screen.getByTestId('member-' + name)).getByRole('button', { name: '改模型' }));
+    fireEvent.change(await screen.findByLabelText('订阅模型'), { target: { value: 'gemini-helium' } });
+    fireEvent.change(screen.getByLabelText('思考强度'), { target: { value: 'low' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存模型设置' }));
+    expect(mocks.updateWorkerMutate.mock.calls[0][0]).toEqual({ name, data: {
+      nativeModel: 'gemini-helium', nativeEffort: 'low',
+    } });
   });
 
   it('Workers 批量只刷 worker 行', async () => {

@@ -328,6 +328,8 @@ export function TeamCreateDialog({
                   {/* 内联新建 Worker 实际走 POST /workers，CreateWorkerRequest 支持
                       modelProvider；与 Worker 创建页同用 provider-first 选择。 */}
                   <ModelPicker
+                    subscriptionKind="worker" onSubscription={runtime => setNw(p => ({ ...p, runtime: runtime as WorkerRuntime,
+                      model: '', modelProvider: '', nativeModel: undefined, nativeEffort: undefined }))}
                     providers={modelCatalog.providers}
                     provider={nw.modelProvider}
                     model={nw.model}

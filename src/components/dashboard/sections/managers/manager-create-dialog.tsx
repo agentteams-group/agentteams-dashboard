@@ -75,6 +75,8 @@ export function ManagerCreateDialog({
               </InfoTip>
             </div>
             <ModelPicker
+              subscriptionKind="manager" onSubscription={runtime => onChange({ ...value, runtime,
+                model: undefined, modelProvider: undefined, image: undefined, nativeModel: undefined, nativeEffort: undefined })}
               providers={modelCatalog.providers}
               provider={value.modelProvider ?? ''}
               model={value.model ?? ''}
