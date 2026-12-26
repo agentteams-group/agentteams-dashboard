@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { activeWorkers, taskCalls } from './task-activity';
+import { activeWorkers, taskCalls, type WritePreview } from './task-activity';
 
 const sender = '@agent:local';
 function message(...blocks: unknown[]) {
@@ -9,6 +9,81 @@ function message(...blocks: unknown[]) {
 const call = { type: 'tool_call', tool_name: 'tool', tool_call_id: 'one', status: 'running', started_at: 100,
   arguments: { command: 'private' } };
 const done = { ...call, status: 'succeeded', finished_at: 230, result: 'private' };
+
+it('shows a command only after a confirmed file change and never treats stdout as code', () => {
+  const previews = new Map<string, WritePreview>();
+  const shell = { ...done, tool_name: 'execute_command', arguments: { command: 'run.sh' } };
+  expect(taskCalls([message(shell)], [sender], previews)[0].file).toBeUndefined();
+  expect(previews.size).toBe(0);
+  const [write] = taskCalls([message({ ...shell, file_activity: { path: 'a.py' },
+    additional_files: [{ path: 'b.py' }] })], [sender], previews);
+  expect(previews.get(write.id)).toEqual({ command: true, text: 'run.sh' });
+  expect(previews.get(write.id + '/0')).toEqual(previews.get(write.id));
+});
+
+it('matches the native patch to the reported path and keeps delivery separate from writes', () => {
+  const previews = new Map<string, WritePreview>();
+  const [edit] = taskCalls([message({ ...done, file_activity: { path: 'src/mod.py' },
+    arguments: { changes: [{ path: '/other.py', diff: 'unrelated' }, { path: '/repo/src/mod.py', diff: '+pass' }] } })],
+  [sender], previews);
+  expect(previews.get(edit.id)).toEqual({ text: '+pass' });
+  const args = { action: 'submit', taskId: 'exec-id', files: ['mod.py'] };
+  const [receipt] = taskCalls([message({ ...done, tool_name: 'teamharness.task', arguments: args })], [sender]);
+  expect(receipt.submission).toEqual({ taskId: 'exec-id', paths: ['mod.py'] });
+  expect(receipt.file).toBeUndefined();
+  expect(taskCalls([message({ ...call, arguments: args })], [sender])[0].submission).toBeUndefined();
+});
+
+it('uses bounded line layout for truncated writes and never previews raw tool output', () => {
+  const previews = new Map<string, WritePreview>();
+  const file = { path: 'notes.txt', line_count: 3, line_widths: [1, 0, 3] };
+  const activity = (file_activity: typeof file) => taskCalls([message({ ...done, file_activity,
+    arguments: { preview: 'private', truncated: true } })], [sender], previews)[0];
+  activity({ ...file, line_widths: [-1] });
+  expect(previews.size).toBe(0);
+  const edit = activity(file);
+  expect(previews.get(edit.id)).toEqual({ widths: [1, 0, 3], count: 3 });
+  expect(JSON.stringify(edit)).not.toContain('private');
+});
+
+it('keeps checkout context across Matrix edits in either order and isolates identical IDs by worker', () => {
+  const file = { path: 'src/login.ts', workspace: 'web', branch: 'feat/login', base_branch: 'origin/main' };
+  const start = message({ ...call, tool_name: 'edit_file', file_activity: file, arguments: { new_text: 'updated' } });
+  const other = { ...start, sender: '@bob:local', event_id: 'other' };
+  const finish = { ...message(), event_id: 'finish', content: {
+    'm.relates_to': { rel_type: 'm.replace', event_id: start.event_id },
+    'm.new_content': message({ ...done, tool_name: 'edit_file', arguments: { path: 'login.ts' } }).content,
+  } };
+  for (const events of [[start, other, finish], [finish, other, start]]) {
+    const previews = new Map<string, WritePreview>();
+    const calls = taskCalls(events, [sender, other.sender], previews);
+    expect(previews.get(calls[1].id)).toEqual({ text: 'updated' });
+    expect(calls).toMatchObject([
+      { sender: other.sender, status: 'running', file },
+      { sender, status: 'succeeded', file, finish: 230 },
+    ]);
+  }
+});
+
+it('projects bounded checkout metadata and only native file arguments on older workers', () => {
+  const file = { path: 'src/login.ts', workspace: 'web', branch: 'feat/login' };
+  const [edit] = taskCalls([message({ ...done, file_activity: file }), message(call)], [sender]);
+  expect(edit.file).toEqual(file);
+  const args = { file_path: '/home/dev/token.ts', content: 'private' };
+  const activity = (tool_name: string) => taskCalls([message({ ...call, tool_name, arguments: args })], [sender])[0];
+  expect(activity('write_file').file?.path).toBe('token.ts');
+  expect(activity('read_file').file).toBeUndefined();
+  expect(activity('bash').file).toBeUndefined();
+  expect(JSON.stringify(activity('edit_file'))).not.toMatch(/private|home/);
+});
+
+it('keeps multi-file changes on one native tool call and rejects unsafe secondary paths', () => {
+  const [edit] = taskCalls([message({ ...done, tool_name: 'apply_patch',
+    file_activity: { path: 'src/feature.ts', branch: 'dev' },
+    additional_files: [{ path: 'tests/feature.ts' }, { path: '../outside' }, null],
+  })], [sender]);
+  expect(edit.additionalFiles?.map(file => file.path)).toEqual(['tests/feature.ts']);
+});
 
 it('uses only roster members and explicit, timed tool events', () => {
   expect(taskCalls([message(call)], [])).toEqual([]);

@@ -2,6 +2,7 @@
 
 import { activeWorkers } from '../task-activity';
 import { TaskActivityView } from '../task-activity-view';
+import { RoomActivityContext } from './room-activity-context';
 import { VideoReviewContext } from '../video-review-chat';
 import { annotation, reference } from '../video-review-model';
 import { RoomUsage } from './RoomUsage';
@@ -268,6 +269,8 @@ export function ChatRoom({
   const [landing, setLanding] = useState<MatrixEvent | null>(null);
   const [focusedMentionId, setFocusedMentionId] = useState<string | null>(null);
   const review = useContext(VideoReviewContext);
+  const activity = useContext(RoomActivityContext);
+  const timeline = activity ?? review;
   const [mentions, setMentions] = useState<MentionEntry[]>([]);
   const { value: inputValue, setValue: setInputValue, setValueLocal: setInputValueLocal, clear: clearDraft } = usePersistedDraft(roomId);
   // Composer edit session (ArrowUp on empty input → edit my latest message)
@@ -308,7 +311,7 @@ export function ChatRoom({
   const didInitialScrollRef = useRef(false);
 
   // A running task may have emitted hundreds of tool updates since its start.
-  const historyLimit = useRef(review ? 1000 : 50);
+  const historyLimit = useRef(timeline ? 1000 : 50);
   const messagesQuery = useMatrixRoomMessages(roomId, () => historyLimit.current);
   const membersQuery = useMatrixRoomMembers(roomId);
   const stateQuery = useMatrixRoomState(roomId);
@@ -504,10 +507,17 @@ export function ChatRoom({
   ), [allEvents, canRedirect, roomMembers, userId, workerMatrixUserIds]);
   // A room-level run says nothing about a particular slide or video region.
   // Keep this display independent from the chat's routing and stop targets.
-  const reviewWorkers = useMemo(() => !review || membershipDenied || !userId ? [] :
-    roomMembers.filter(member => member.userId !== userId && review.reviewers.some(name =>
-      name === member.userId || '@' + name === member.userId.split(':')[0]
-    )).map(member => member.userId), [roomMembers, review, membershipDenied, userId]);
+  const reviewWorkers = useMemo(() => {
+    if (!timeline || membershipDenied || !userId) return [];
+    // The task plan can lag a handoff. Include registered agents that joined
+    // the execution room, while media reviews keep their assigned roster.
+    const assigned = new Set(timeline.reviewers);
+    return roomMembers.flatMap(({ userId: id }) => {
+      if (!id || id === userId) return [];
+      const agent = activity && (runtimeMap[id] || workerMatrixUserIds?.includes(id));
+      return agent || assigned.has(id) || assigned.has(id.split(':')[0].slice(1)) ? [id] : [];
+    });
+  }, [roomMembers, timeline, membershipDenied, userId, activity, runtimeMap, workerMatrixUserIds]);
   const [reviewTime, setReviewTime] = useState(Date.now);
   const tracking = reviewWorkers.length > 0;
   useEffect(() => {
@@ -515,8 +525,8 @@ export function ChatRoom({
     const timer = setInterval(() => setReviewTime(Date.now()), 5000);
     return () => clearInterval(timer);
   }, [tracking]);
-  const reviewRuns = useMemo(() => tracking ? activeWorkers(allEvents, reviewWorkers, reviewTime) : [],
-    [tracking, reviewWorkers, allEvents, reviewTime]);
+  const reviewRuns = useMemo(() => review && tracking ? activeWorkers(allEvents, reviewWorkers, reviewTime) : [],
+    [review, tracking, reviewWorkers, allEvents, reviewTime]);
   // Stop targets come from the room itself. Keep the roster gate for routing
   // user text (steer) independent from stopping a specific advertised run.
   const stopPeers = useMemo(() => canRedirect || !canSend || !isLoggedIn || !userId || membershipDenied || onSendMessage
@@ -1298,9 +1308,11 @@ export function ChatRoom({
             }}
             onPanel={setContextPanel} onSearch={term => { setDeepLinkTerm(term); setSearchOpen(true); }} />
         )}
-        {review && !!reviewRuns.length && <TaskActivityView events={allEvents} workers={reviewWorkers}
+        {activity
+          ? activity.renderActivity(allEvents, reviewWorkers, reviewTime)
+          : review && !!reviewRuns.length && <TaskActivityView events={allEvents} workers={reviewWorkers}
           host={review.activityHost} live={reviewRuns} />}
-        {!review && <ChatRoomHeader
+        {!timeline && <ChatRoomHeader
           workerName={roomWorkerName}
           directAssistantId={directAssistantId}
           onOpenAgentInfo={handleOpenAgentInfo}
@@ -1558,7 +1570,7 @@ export function ChatRoom({
           />
         )}
       </div>
-      {taskRoom && !review && <div className="relative z-40 w-11 shrink-0 border-l border-border bg-card">
+      {taskRoom && !timeline && <div className="relative z-40 w-11 shrink-0 border-l border-border bg-card">
         <RoomContextTabs vertical showWeb={!!webLink} showTasks={false} activeTab={contextPanel === 'attachment-preview' ? null : contextPanel}
           memberCount={roomMembers.length} threadCount={threadRoots.length} onTabChange={tab => { if (tab) handleTogglePanel(tab); }} />
       </div>}

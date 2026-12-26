@@ -42,6 +42,8 @@ export interface RuntimeThinkingBlock {
   isStreaming?: boolean;
 }
 
+export type FileActivity = { path: string; workspace?: string; branch?: string; base_branch?: string; line_count?: number; line_widths?: number[] };
+
 export interface RuntimeToolCallBlock {
   type: 'tool_call';
   payload: {
@@ -51,6 +53,8 @@ export interface RuntimeToolCallBlock {
     status: RuntimeToolCallStatus;
     /** Stable id assigned by the runtime. Used to dedupe across revisions / replays. */
     tool_call_id?: string;
+    file_activity?: FileActivity;
+    additional_files?: FileActivity[];
     started_at?: number;
     finished_at?: number;
     timing_estimated?: boolean;
@@ -206,6 +210,30 @@ export function normalizeToolCallPayload(raw: unknown): RuntimeToolCallBlock | u
       : {};
 
   const payload: RuntimeToolCallBlock['payload'] = { tool_name: toolName, arguments: args, status };
+  function activity(raw: unknown): FileActivity | undefined {
+    if (!raw || typeof raw !== 'object') return;
+    const { path, workspace, branch, base_branch, line_count, line_widths } = raw as Record<string, unknown>;
+    if (typeof path === 'string' && path) {
+      const info: FileActivity = { path };
+      if (typeof workspace === 'string') info.workspace = workspace;
+      if (typeof branch === 'string') info.branch = branch;
+      if (typeof base_branch === 'string') info.base_branch = base_branch;
+      if (typeof line_count === 'number' && Number.isSafeInteger(line_count) && line_count > 0 &&
+          Array.isArray(line_widths) && line_widths.length > 0 && line_widths.length <= Math.min(24, line_count) &&
+          line_widths.every(n => Number.isInteger(n) && n >= 0 && n <= 120)) {
+        info.line_count = line_count;
+        info.line_widths = line_widths;
+      }
+      return info;
+    }
+  }
+  const first = activity(source.file_activity);
+  if (first) {
+    payload.file_activity = first;
+    if (Array.isArray(source.additional_files)) {
+      payload.additional_files = source.additional_files.slice(0, 31).map(activity).filter((file): file is FileActivity => !!file);
+    }
+  }
   if (typeof source.tool_call_id === 'string' && source.tool_call_id.length > 0) {
     payload.tool_call_id = source.tool_call_id;
   }

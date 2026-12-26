@@ -6,6 +6,7 @@ import type { ForwardedRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { RuntimeMapProvider } from './runtime-map-context';
+import { RoomActivityContext, type RoomActivity } from './room-activity-context';
 import { ChatProvider } from './ChatStore';
 import {
   ChatRoom,
@@ -144,13 +145,13 @@ vi.mock('@/components/dashboard/sections/chat/markdown-message', () => ({
   MarkdownMessage: vi.fn(({ content }: { content: string }) => <div>{content}</div>),
 }));
 
-function renderChatRoom(props: Partial<Parameters<typeof ChatRoom>[0]> = {}, runtimeMap?: Parameters<typeof RuntimeMapProvider>[0]['map']) {
+function renderChatRoom(props: Partial<Parameters<typeof ChatRoom>[0]> = {}, runtimeMap?: Parameters<typeof RuntimeMapProvider>[0]['map'], embedded: boolean | RoomActivity = false) {
   const queryClient = new QueryClient();
   return render(
     <ChatProvider>
       <ChatRoom roomId="!room:test" roomName="测试房间" {...props} />
     </ChatProvider>,
-    { wrapper: ({ children }) => <QueryClientProvider client={queryClient}><TooltipProvider><RuntimeMapProvider map={runtimeMap ?? {}}>{children}</RuntimeMapProvider></TooltipProvider></QueryClientProvider> },
+    { wrapper: ({ children }) => <QueryClientProvider client={queryClient}><TooltipProvider><RuntimeMapProvider map={runtimeMap ?? {}}><RoomActivityContext.Provider value={embedded === true ? { reviewers: ['peer'], renderActivity: () => null } : embedded || null}>{children}</RoomActivityContext.Provider></RuntimeMapProvider></TooltipProvider></QueryClientProvider> },
   );
 }
 
@@ -294,9 +295,22 @@ describe('ChatRoom read-position dual-write', () => {
     expect(screen.queryByText('正在输入')).not.toBeInTheDocument();
   });
 
-  it('quotes and mentions the sender of a specific message without changing the draft', () => {
+  it('includes a custom worker joining after planning but excludes people and absent agents', () => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
-    renderChatRoom();
+    mocks.roomMembersChunk.push(...['@me:test', '@person:test', '@worker42:test', '@assigned:test'].map(id => ({
+      type: 'm.room.member', state_key: id, content: { membership: 'join' },
+    })));
+    const renderActivity = vi.fn(() => null);
+    renderChatRoom({ taskRoom: true }, {
+      '@worker42:test': { workerName: 'ops-helper', runtime: 'hermes' },
+      '@absent:test': { workerName: 'another', runtime: 'hermes' },
+    }, { reviewers: ['assigned'], renderActivity });
+    expect(renderActivity).toHaveBeenLastCalledWith(expect.any(Array), ['@worker42:test', '@assigned:test'], expect.any(Number));
+  });
+
+  it.each([false, true])('quotes and mentions the sender without changing the draft (embedded=%s)', embedded => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    renderChatRoom({ taskRoom: embedded }, undefined, embedded);
     const original = screen.getByText('第一条').closest<HTMLElement>('[data-chat-message]')!;
     const input = screen.getByRole('textbox');
     fireEvent.change(input, { target: { value: '针对第一条的回复' } });

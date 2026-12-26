@@ -514,6 +514,40 @@ describe('task collaboration room entry', () => {
     expect(fetch.mock.calls.some(([url]) => url.includes('artifactId='))).toBe(false);
   });
   it.each([
+    { title: '整理清单', workbenches: ['development'], visible: ['研发工作台'] },
+    { title: '开发视频剪辑', workbenches: ['ppt'], visible: ['PPT 审稿'] },
+    { title: '准备发布', workbenches: ['ppt', 'video'], visible: ['PPT 审稿', '视频审片'] },
+    { title: '开发 PPT 视频剪辑', workbenches: [], visible: [] },
+  ])('uses the Leader selection for $title without probing file catalogs', async ({ title, workbenches, visible }) => {
+    task();
+    Object.assign(viewPreference.tasks[0], { kind: 'main', teamId: 'custom-team', title });
+    const fetch = vi.fn(async (_url: string) => Response.json({ workbenches, tasks: [], description: '计划已加载' }));
+    vi.stubGlobal('fetch', fetch);
+    renderSection();
+    fireEvent.click(taskCard(new RegExp(title)));
+    await screen.findByText('计划已加载');
+    for (const name of ['研发工作台', 'PPT 审稿', '视频审片']) {
+      expect(!!screen.queryByRole('tab', { name })).toBe(visible.includes(name));
+    }
+    expect(fetch.mock.calls.some(args => String(args[0]).includes('/files/'))).toBe(false);
+  });
+
+  it('opens a development plan and room directly from task details before any edits', async () => {
+    task();
+    Object.assign(viewPreference.tasks[0], { kind: 'main', teamId: 'studio', title: '开发登录功能' });
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+      tasks: [{ task_id: 'auth', title: '校验会话', status: 'in_progress' }],
+    })));
+    renderSection();
+    fireEvent.click(taskCard(/开发登录功能/));
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: '研发工作台' }), { button: 0 });
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByText(/校验会话/, { selector: 'summary' })).toBeInTheDocument();
+    expect(dialog.getByText('任务群聊')).toBeInTheDocument();
+    fireEvent.click(dialog.getByLabelText('关闭研发工作台'));
+    expect(screen.getByRole('tab', { name: '任务概要' })).toHaveAttribute('aria-selected', 'true');
+  });
+  it.each([
     ['制作 PPT', 'PPT 审稿', '等待首份演示稿', 'draft.pptx'],
     ['视频剪辑', '视频审片', '等待首段视频', 'cut.mp4'],
   ])('shows the first %s draft in the open workspace without bypassing confirmation', async (title, tab, waiting, name) => {

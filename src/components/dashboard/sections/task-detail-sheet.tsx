@@ -134,8 +134,9 @@ export function StatusBadge({ status, progress }: { status: TaskStatus; progress
   const reviewing = awaitsLeaderReview(status, progress);
   const Icon = reviewing ? Eye : cfg.icon;
   const presentation = taskStatus(status, progress);
+  const color = status === 'in_progress' && !reviewing ? `var(--task-active-color, ${presentation.color})` : presentation.color;
   return (
-    <Badge variant="outline" className="text-xs gap-1.5" style={{ color: presentation.color, borderColor: `color-mix(in srgb, ${presentation.color} 25%, transparent)`, backgroundColor: `color-mix(in srgb, ${presentation.color} 9%, transparent)` }}>
+    <Badge variant="outline" className="text-xs gap-1.5" style={{ color, borderColor: `color-mix(in srgb, ${color} 25%, transparent)`, backgroundColor: `color-mix(in srgb, ${color} 9%, transparent)` }}>
       <Icon className={`h-3 w-3 ${status === 'in_progress' && !reviewing ? 'motion-safe:animate-spin' : ''}`} />
       {presentation.label}
     </Badge>
@@ -199,6 +200,8 @@ export function TaskRoomActions({ task, tasks = [], compact = false, onArchived 
 }
 
 export interface TaskMetaDetail {
+  /** Leader's selection on the main task. Absence keeps legacy discovery. */
+  workbenches?: string[];
   task_files?: { artifacts?: Record<string, { name?: string }> };
   requester?: string;
   assigned_to?: string;
