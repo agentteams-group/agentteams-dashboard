@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { ReviewLinks, VideoReviewContext } from './video-review-chat';
-import type { NodeFile } from './task-node-artifacts';
+import { ReviewLinks, WorkbenchReviewContext } from '../shared/review-context';
+import type { NodeFile } from '../../task-node-artifacts';
+import { musicLinks, musicMark } from './review';
 import { musicTakes } from './music-takes';
 
 afterEach(cleanup);
@@ -17,15 +18,17 @@ it('pairs only matching job exports and prefers MP3 playback', () => {
 
 function show(tracks: NodeFile[], text: string) {
   const listen = vi.fn();
-  render(<VideoReviewContext.Provider value={{
-    kind: 'music', tracks, active: take, listen, clear: vi.fn(), reviewers: [], activityHost: null,
-    label: entry => entry.file.name,
-  }}><ReviewLinks text={text} /></VideoReviewContext.Provider>);
+  render(<WorkbenchReviewContext.Provider value={{
+    clear: vi.fn(), reviewers: [], activityHost: null,
+    renderLinks: message => musicLinks(message, { tracks, active: take, listen, label: entry => entry.file.name }),
+  }}><ReviewLinks text={text} /></WorkbenchReviewContext.Provider>);
   return listen;
 }
 
 it('restores the annotated take and exact range from a music message', () => {
-  const listen = show([take], '@leader 【改歌 00:10.500–01:25.200 · demo.wav · score · v1】 请调整鼓点');
+  const mark = musicMark({ active: take, label: entry => entry.file.name, mark: { seconds: 10.5, end: 85.2 } });
+  expect(mark?.request).toContain('【改歌 00:10.500–01:25.200 · demo.wav · score · v1】');
+  const listen = show([take], '@leader ' + mark!.request + '调整鼓点');
   fireEvent.click(screen.getByRole('button', { name: /回听/ }));
   expect(listen).toHaveBeenCalledWith(take, 10.5, 85.2);
 });

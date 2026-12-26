@@ -1,17 +1,20 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { isDraft, liveDraft, useLivePosition } from './live-preview';
-import { ReviewRoom, WaitingPreview } from './review-room';
+import { isDraft, liveDraft, useLivePosition } from '../shared/live-preview';
+import { ReviewRoom, WaitingPreview } from '../shared/review-room';
 import { AlertTriangle, Play, Pause } from 'lucide-react';
 import type { BoardTask } from '@/hooks/use-task-board';
 import { Button } from '@/components/ui/button';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useQuery } from '@tanstack/react-query';
 import { requestJson } from '@/lib/api-base';
-import { clipShotId, clock, readShots, storyboardShots, segments, type Position, type Shot } from './video-review-model';
-import styles from './task-video-review.module.css';
-import { fileUrl, type NodeFile } from './task-node-artifacts';
+import { clock } from '../shared/media';
+import { clipShotId, readShots, storyboardShots, segments, type Position, type Shot } from './video-review-model';
+import { videoLinks, videoMark } from './review';
+import styles from '../shared/studio.module.css';
+import css from './index.module.css';
+import { fileUrl, type NodeFile } from '../../task-node-artifacts';
 
 // The task file proxy returns a full response without byte ranges. A local
 // object URL lets browsers seek reliably even after switching versions.
@@ -158,25 +161,28 @@ export default function VideoReview({ task, reviewers, locators, videos, roomId,
   const clear = () => setSelection(previous => ({ ...previous, mark: undefined }));
   const review = active ? {
     reviewers, activityHost,
-    kind: 'video' as const, videos, active, mark, frames, shots, label,
     recipient: task.kind === 'main' ? task.assignedTo : undefined,
     clear,
-    jump(entry: NodeFile, point: Position) {
-      select(entry, point.seconds, point);
-      player.current?.scrollIntoView?.({ block: 'nearest' });
-    },
-  } : { kind: 'waiting' as const, reviewers, activityHost, clear };
+    mark: videoMark({ active, mark, label, shots }),
+    renderLinks: (text: string) => videoLinks(text, {
+      videos, active, frames, shots, label,
+      jump(entry, point) {
+        select(entry, point.seconds, point);
+        player.current?.scrollIntoView?.({ block: 'nearest' });
+      },
+    }),
+  } : { reviewers, activityHost, clear };
   const planned = showPlan && plan.map(shot => {
     const entry = shot === clip ? active : videos.find(item => clipShotId(item.file.name) === shot.id);
-    return <button type="button" key={shot.id} className={styles.planned} disabled={!entry}
+    return <button type="button" key={shot.id} className={css.planned} disabled={!entry}
       aria-pressed={shot === clip} onClick={() => entry && select(entry, 0)}>
       <b>{shot.id}　{shot.title}</b>
       <small>{clock(shot.start, false)} – {clock(shot.end, false)} · {entry ? '已发布' : '待发布'}</small>
     </button>;
   });
   const thumbs = active && shots.map((shot, i) => <button type="button" key={shot.id} aria-pressed={current === shot}
-    onClick={() => select(active, shot.start)} className={styles.shot} title={shot.title}>
-    <span className={styles.thumb} style={{ backgroundImage: frames[i] ? 'url(' + frames[i] + ')' : undefined }} />
+    onClick={() => select(active, shot.start)} className={css.shot} title={shot.title}>
+    <span className={css.thumb} style={{ backgroundImage: frames[i] ? 'url(' + frames[i] + ')' : undefined }} />
     <span><b>{shot.title}</b><small>{scenes.length ? shot.id + '　' : ''}{clock(shot.start, false)}</small></span>
   </button>);
 
@@ -195,14 +201,14 @@ export default function VideoReview({ task, reviewers, locators, videos, roomId,
           </nav>
           <small>任务协作 · 消息发送至原房间</small>
         </header>
-        <div className={styles.workspace} data-layout={layout}>
+        <div className={styles.workspace + ' ' + css.workspace} data-layout={layout}>
           {layout === 'list' && <aside className={styles.scenes}>
             <div className={styles.row}><b>{showPlan || scenes.length ? '分镜列表' : '时间片段'}</b>
               {showPlan ? !!plan.length && <small>{plan.length} 镜 · 计划 {plan[plan.length - 1].end} 秒</small>
                 : !!shots.length && <small>{shots.length} {scenes.length ? '镜' : '段'} · {+duration.toFixed(1)} 秒</small>}
             </div>
             {!active && !plan.length ? <small className={styles.pendingList}>暂无分镜</small>
-              : <div className={styles.collection}>{showPlan ? planned : thumbs}</div>}
+              : <div className={css.collection}>{showPlan ? planned : thumbs}</div>}
           </aside>}
           <section className={styles.preview}>
             {!active ? <WaitingPreview host={setActivityHost} /> : <>
@@ -226,7 +232,7 @@ export default function VideoReview({ task, reviewers, locators, videos, roomId,
             </div> : <>
               <div className={styles.stage}>
                 <div ref={setActivityHost} className={styles.activityHost} />
-                <div className={styles.screen}>
+                <div className={css.screen}>
                   <video ref={player} key={active.key} src={source?.src} muted playsInline preload="metadata"
                     aria-label={active.file.name}
                     onLoadedMetadata={event => {
@@ -248,19 +254,19 @@ export default function VideoReview({ task, reviewers, locators, videos, roomId,
                         Math.round(100 * (event.clientY - rect.top) / rect.height));
                     }} />
                   {mark?.x !== undefined && Math.abs(elapsed - mark.seconds) < 0.1 &&
-                    <span className={styles.pin} style={{ left: mark.x + '%', top: mark.y + '%' }} />}
+                    <span className={css.pin} style={{ left: mark.x + '%', top: mark.y + '%' }} />}
                 </div>
                 {!source && <p role="status">正在加载视频…</p>}
                 {(failed || (source && !source.src)) && <p role="alert">此视频无法播放，请检查文件或选择其他版本。</p>}
               </div>
-              <div className={styles.controls}>
+              <div className={css.controls}>
                 <button type="button" aria-label={playing ? '暂停' : '播放'} disabled={!duration || failed}
                   onClick={() => playing ? player.current?.pause() : void player.current?.play().catch(() => setFailed(true))}>
                   {playing ? <Pause size={13} fill="currentColor"/> : <Play size={13} fill="currentColor"/>}
                 </button>
                 {clock(elapsed)}
-                <div className={styles.seek}>
-                {range && <span aria-hidden className={styles.interval}
+                <div className={css.seek}>
+                {range && <span aria-hidden className={css.interval}
                   style={{ left: range.start / duration * 100 + '%', width: (range.end - range.start) / duration * 100 + '%' }} />}
                 <input type="range" aria-label="视频时间线" min={0} max={duration} step="0.001" value={elapsed}
                   onChange={event => select(active, event.target.valueAsNumber)}
@@ -269,8 +275,8 @@ export default function VideoReview({ task, reviewers, locators, videos, roomId,
                 {clock(duration, false)}
                 <button type="button" disabled={!duration || failed} onClick={() => annotate()}>＋ 批注</button>
               </div>
-              {layout === 'timeline' && <div className={styles.strip}>{thumbs}</div>}
-              <small className={styles.tip}>
+              {layout === 'timeline' && <div className={css.strip}>{thumbs}</div>}
+              <small className={css.tip}>
                 {range && <strong>本次更新　{clock(range.start)} – {clock(range.end)}　</strong>}
                 静音预览　点击画面标记位置
               </small>

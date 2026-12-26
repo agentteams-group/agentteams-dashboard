@@ -4,7 +4,7 @@ import { formatMatrixEvents } from '@/hooks/use-matrix';
 import { assembleChatTimeline } from '@/lib/chat-ir/assemble';
 import type { MatrixEvent } from '@/lib/matrix-api';
 import type { BoardTask } from '@/hooks/use-task-board';
-import { useRuntimeMap } from './chat/runtime-map-context';
+import { useRuntimeMap } from '../../chat/runtime-map-context';
 import { ReviewRoom } from './review-room';
 
 vi.mock('@/hooks/use-chat-room-access', () => ({
@@ -14,9 +14,9 @@ vi.mock('@/hooks/use-agentteams-workers', () => ({
   useWorkers: () => ({ data: [{ matrixUserID: '@worker:host', name: 'worker', runtime: 'codex' }] }),
 }));
 vi.mock('@/hooks/use-agentteams-managers', () => ({ useManagers: () => ({}) }));
-vi.mock('./task-detail-sheet', () => ({ TASK_STATUS_COLUMNS: [] }));
-vi.mock('./chat/ChatStore', () => ({ ChatProvider: ({ children }: React.PropsWithChildren) => children }));
-vi.mock('./chat/ChatPanel', () => ({
+vi.mock('../../task-detail-sheet', () => ({ TASK_STATUS_COLUMNS: [] }));
+vi.mock('../../chat/ChatStore', () => ({ ChatProvider: ({ children }: React.PropsWithChildren) => children }));
+vi.mock('../../chat/ChatPanel', () => ({
   ChatPanel: function Panel() {
     const runtimeMap = useRuntimeMap();
     const currentUserId = '@me:host';

@@ -1,10 +1,9 @@
 'use client';
 
-import { activeWorkers } from '../task-activity';
-import { TaskActivityView } from '../task-activity-view';
-import { RoomActivityContext } from './room-activity-context';
-import { VideoReviewContext } from '../video-review-chat';
-import { annotation, clock, reference } from '../video-review-model';
+import { activeWorkers } from '../workbench/shared/task-activity';
+import { TaskActivityView } from '../workbench/shared/task-activity-view';
+import { RoomActivityContext } from '../workbench/shared/room-activity-context';
+import { WorkbenchReviewContext } from '../workbench/shared/review-context';
 import { RoomUsage } from './RoomUsage';
 import { historyPull } from './history-pull';
 import { useContext, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -268,7 +267,7 @@ export function ChatRoom({
   const [threadMention, setThreadMention] = useState<DisplayMessage | null>(null);
   const [landing, setLanding] = useState<MatrixEvent | null>(null);
   const [focusedMentionId, setFocusedMentionId] = useState<string | null>(null);
-  const review = useContext(VideoReviewContext);
+  const review = useContext(WorkbenchReviewContext);
   const activity = useContext(RoomActivityContext);
   const timeline = activity ?? review;
   const [mentions, setMentions] = useState<MentionEntry[]>([]);
@@ -817,7 +816,7 @@ export function ChatRoom({
     setAttachmentDraft(prev => ({ scope: queueKey, files: [...(prev?.scope === queueKey ? prev.files : []), ...added] }));
   };
 
-  const registerDraft = review?.kind === 'waiting' ? review.registerDraft : undefined;
+  const registerDraft = review?.registerDraft;
   useEffect(() => {
     if (!registerDraft || !canSend || !isLoggedIn || membershipDenied || editSession || replyTo ||
       inputValue || draftAttachments.length || sendingAttachments || sendMutation.isPending) return;
@@ -830,15 +829,11 @@ export function ChatRoom({
     if (!canSend || !isLoggedIn || membershipDenied || attachmentSendLock.current) return false;
     let addressed = mentions;
     if (review?.mark && !editSession && text.trim()) {
-      const { active, mark, recipient } = review;
+      const { mark, recipient } = review;
       const target = roomMembers.find(member => member.userId === recipient);
-      const shot = review.kind === 'video' && 'seconds' in mark && review.shots.find(s => mark.seconds >= s.start && mark.seconds < s.end);
-      const tag = 'page' in mark ? '【审稿 第' + mark.page + '页 · ' + reference(active) + '】' :
-        'end' in mark ? '【改歌 ' + clock(mark.seconds) + '–' + clock(mark.end) + ' · ' + reference(active) + '】' : annotation(active, mark);
       const prefix = target && !mentions.length ? '@' + target.userId.split(':')[0].slice(1) : '';
       if (target && prefix) addressed = [{ userId: target.userId, displayName: prefix.slice(1), placeholder: prefix }];
-      text = (prefix ? prefix + ' ' : '') + tag
-        + ('end' in mark ? ' 请用 HappyShrimp 2.0 只修改该段，尽量保留其余部分，另存新版本' : ' 请安排返工') + (shot ? '（' + shot.id + ' ' + shot.title + '）' : '') + '：' + text.trim();
+      text = (prefix ? prefix + ' ' : '') + mark.request + text.trim();
     }
     if (!draftAttachments.length) {
       handleSend(text, undefined, addressed, refs, mode);

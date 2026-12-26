@@ -1,4 +1,4 @@
-import type { NodeFile } from './task-node-artifacts';
+import type { NodeFile } from '../../task-node-artifacts';
 
 // Only pair exports produced by the same HappyShrimp job in the same task.
 // Unrelated audio files may share a basename or have distinct versions.

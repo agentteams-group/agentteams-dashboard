@@ -4,12 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { AudioLines, Download, Pause, Play, Repeat2, SkipBack, X, PencilLine } from 'lucide-react';
 import type { BoardTask } from '@/hooks/use-task-board';
-import { fileUrl, type NodeFile } from './task-node-artifacts';
-import { ReviewRoom } from './review-room';
+import { fileUrl, type NodeFile } from '../../task-node-artifacts';
+import { ReviewRoom } from '../shared/review-room';
 import { musicTakes } from './music-takes';
-import { clock } from './video-review-model';
-import styles from './task-video-review.module.css';
-import css from './task-music.module.css';
+import { clock } from '../shared/media';
+import { musicLinks, musicMark } from './review';
+import styles from '../shared/studio.module.css';
+import css from './index.module.css';
 
 type Span = { seconds: number; end: number };
 const label = (entry: NodeFile) => entry.file.name.split('/').pop() || entry.file.name;
@@ -130,11 +131,14 @@ export default function Music({ task, tracks: files, reviewers, roomId, onClose 
   }
   const clear = () => annotate(undefined);
   const review = active ? {
-    kind: 'music' as const, reviewers, tracks, active, label, clear, activityHost: null,
+    reviewers, clear, activityHost: null,
     recipient: task.kind === 'main' ? task.assignedTo : undefined,
-    mark: mark?.key === active.key ? mark : undefined,
-    listen: (entry: NodeFile, seconds: number, end: number) => change(entry, { seconds, end }),
-  } : { kind: 'waiting' as const, registerDraft, reviewers, activityHost: null, clear };
+    mark: musicMark({ active, label, mark: mark?.key === active.key ? mark : undefined }),
+    renderLinks: (text: string) => musicLinks(text, {
+      tracks, active, label,
+      listen: (entry, seconds, end) => change(entry, { seconds, end }),
+    }),
+  } : { registerDraft, reviewers, activityHost: null, clear };
   return <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
     <Dialog.Portal><Dialog.Content aria-describedby={undefined} className={styles.studio}>
       <header className={styles.bar}>

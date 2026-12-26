@@ -3,7 +3,7 @@
 import { useTeams } from '@/hooks/use-agentteams-teams';
 import { RoomUsage } from './chat/RoomUsage';
 import { TaskNavigation } from '../task-navigation';
-import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CircleCheck, Layers, Maximize, Minus, Plus, Users } from 'lucide-react';
@@ -15,16 +15,12 @@ import { subtasksOf, subtaskProgress } from '@/lib/task-hierarchy';
 import { DAG_NODE_FILL, OutcomeBadge, StatusBadge, TASK_STATUS_COLUMNS, TaskRoomActions, TaskTraceLink, completedTaskDuration, taskMetaQuery, taskSummaryText, type TaskMetaDetail } from './task-detail-sheet';
 import { TaskEventTimeline } from './task-event-timeline';
 import { detailNodes, hasTaskMeta, taskFileNodes } from './task-detail-nodes';
-import { isVideoFile, TaskNodeArtifacts, useNodeFiles } from './task-node-artifacts';
+import { TaskNodeArtifacts } from './task-node-artifacts';
 import { TaskExecutionRetry } from './task-execution-retry';
 import { TaskWorkerDiagnostics } from './task-worker-diagnostics';
 import { TaskPersist } from './task-persist';
 import { TaskHandoffRetry } from './task-handoff-retry';
-
-const SlideReview = lazy(() => import('./task-slide-review'));
-const Development = lazy(() => import('./task-development'));
-const Music = lazy(() => import('./task-music'));
-const VideoReview = lazy(() => import('./task-video-review'));
+import { useTaskWorkbenches } from './workbench/use-task-workbenches';
 
 const nodeWidth = 252;
 const nodeHeight = 56;
@@ -188,43 +184,10 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
   const dag = useMemo(() => buildTaskDag(graphNodes), [graphNodes]);
   const detailsTasks = task.kind === 'main' && detail.data?.tasks?.length ? [task, ...graphNodes] : tasks;
   const filesNodes = taskFileNodes(task, graphNodes, teamId);
-  // Probe node catalogs only for likely media work. Other tasks can still expose
-  // media through the shared file cache when the user browses node outputs.
-  const metaFiles = Object.values(detail.data?.task_files?.artifacts ?? {});
-  const hints = [detail.data?.summary, detail.data?.description, detail.data?.spec,
-    ...filesNodes.flatMap(node => [node.title, node.spec]),
-    ...metaFiles.map(file => file.name),
-    ...(detail.data?.deliverables ?? []).map(item => typeof item === 'string' ? item : item.name || item.path)];
-  // Only untagged plans need discovery. An explicit [] opts out of all workbenches.
-  const selection = detail.data?.workbenches;
-  const tagged = Array.isArray(selection);
-  const legacy = !tagged && !(hasTaskMeta(task) && detail.isPending);
-  const discover = legacy && hints.some(value => typeof value === 'string' && /ppt|演示稿|演示文稿|幻灯片|slides?|powerpoint|视频|短剧|分镜|成片|短片|剪辑|审片|video|storyboard|\.(mp4|webm|mov|m4v)\b/i.test(value));
-  // A reference in the brief can trigger discovery, but only a requested
-  // deliverable or production title opens a workspace before any file exists.
-  const titles = [task.title, ...graphNodes.map(node => node.title)];
-  const expected = (detail.data?.deliverables ?? []).map(item => typeof item === 'string' ? item : item.name || item.path || '');
-  const pendingReview = task.kind !== 'project-summary' && ['pending', 'planned', 'assigned', 'in_progress', 'submitted', 'revision', 'blocked'].includes(detail.data?.status ?? task.status);
-  const wantsSlides = expected.some(name => /\.pptx?$/i.test(name)) || titles.some(title => /(?:pptx?|幻灯片|演示文稿|演示稿|powerpoint|\bslides?\b)/i.test(title));
-  const wantsVideo = expected.some(isVideoFile) || titles.some(title => /短剧|分镜|审片|视频(?:生成|剪辑|制作|创作|审阅|合成|任务|返工|工作台|$)|(?:制作|创作|生成|剪辑|合成|交付).{0,14}视频|\b(?:storyboard|video (?:editing|production|generation))\b/i.test(title));
-  const { files } = useNodeFiles(filesNodes.filter(hasTaskMeta), view === 'slides' || view === 'review' || view === 'music' ? 'live' : discover ? 'discover' : 'cache');
-  const locators = files.filter(entry => entry.file.name === 'preview/current.json');
-  const reviewers = [task, ...graphNodes].map(node => node.assignedTo).filter(Boolean);
-  const decks = files.filter(({ file }) => /\.pptx?$/i.test(file.name))
-    .sort((a, b) => Number(a.file.name.includes('/')) - Number(b.file.name.includes('/')));
-  const videos = files.filter(({ file }) => isVideoFile(file.name))
-    .sort((a, b) => Number(a.file.name.includes('/')) - Number(b.file.name.includes('/')));
-  const storyboard = files.find(({ file }) => !file.sensitive && /(?:storyboard|分镜).*\.md$/i.test(file.name) && !/prompt|提示词/i.test(file.name));
-  const isAudio = (name: string) => /\.(mp3|wav|flac|m4a|ogg|aac)$/i.test(name);
-  const tracks = files.filter(({ file }) => !file.sensitive && isAudio(file.name));
-  const showMusic = tagged ? selection.includes('music') : legacy && task.kind !== 'project-summary' &&
-    (view === 'music' || expected.some(isAudio) || titles.some(title => /音乐制作|写歌|改歌|创作歌曲|制作配乐|\bmusic production\b/i.test(title)));
-  const showSlides = tagged ? selection.includes('ppt') : legacy && (decks.length > 0 || (pendingReview && wantsSlides) || view === 'slides');
-  const showVideo = tagged ? selection.includes('video') : legacy && (videos.length > 0 || (pendingReview && (wantsVideo || !!storyboard)) || view === 'review');
-  const showDevelopment = task.kind !== 'project-summary' && (tagged ? selection.includes('development') :
-    legacy && (view === 'development' ||
-    [...titles, ...expected, task.spec, detail.data?.description].some(text =>
-      text && /研发|开发|编程|代码|重构|单元测试|前端|后端|修复.{0,10}(问题|缺陷|故障)|\b(bugfix|bug|coding|refactor|implement|github|git|repository|pull request)\b|\.(tsx?|jsx?|go|py|rs|java|vue)\b/i.test(text))));
+  const workbenches = useTaskWorkbenches({
+    task, graphNodes, filesNodes, meta: detail.data, isPending: detail.isPending, view,
+    onClose: () => setView('overview'),
+  });
   const selectedNode = filesNodes.find(node => node.runId === scope);
   const activeScope = selectedNode?.runId ?? null;
   const nodeDetails = useMemo(() => {
@@ -274,11 +237,9 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-b border-border">
         <Tabs.List aria-label="任务详情视图" className="flex flex-wrap gap-x-5">
           <Tabs.Trigger value="overview" className={tabClass}>任务概要</Tabs.Trigger>
-          {showSlides && <Tabs.Trigger value="slides" className={tabClass}>PPT 审稿</Tabs.Trigger>}
-          {showVideo && <Tabs.Trigger value="review" className={tabClass}>视频审片</Tabs.Trigger>}
-          {showMusic && <Tabs.Trigger value="music" className={tabClass}>音乐制作</Tabs.Trigger>}
-          {showDevelopment &&
-            <Tabs.Trigger value="development" className={tabClass}>研发工作台</Tabs.Trigger>}
+          {workbenches.map(item => <Tabs.Trigger key={item.view} value={item.view} className={tabClass}>
+            {item.label}
+          </Tabs.Trigger>)}
           <Tabs.Trigger value="topology" className={tabClass}>拓扑图</Tabs.Trigger>
           <Tabs.Trigger value="events" className={tabClass}>任务事件</Tabs.Trigger>
         </Tabs.List>
@@ -309,32 +270,9 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
           {meta.deliverables.map((file, index) => <li key={index}>{typeof file === 'string' ? file : file.name || file.path || file.description || '交付文件'}</li>)}
         </ul></section>}
       </Tabs.Content>
-      <Tabs.Content value="music">
-        <Suspense fallback={<p role="status">正在打开音乐制作工作台…</p>}>
-          <Music task={task} tracks={tracks} reviewers={reviewers} onClose={() => setView('overview')}
-            roomId={task.executionRoomId || meta?.room_id || children.find(child => child.executionRoomId)?.executionRoomId} />
-        </Suspense>
-      </Tabs.Content>
-      <Tabs.Content value="development">
-        <Suspense fallback={<p role="status">正在打开研发工作台…</p>}>
-          <Development task={task} plan={children} reviewers={reviewers} description={meta?.description || meta?.spec || task.spec}
-            roomId={task.executionRoomId || meta?.room_id || children.find(child => child.executionRoomId)?.executionRoomId}
-            onClose={() => setView('overview')} />
-        </Suspense>
-      </Tabs.Content>
-      <Tabs.Content value="slides">
-        <Suspense fallback={<p role="status">正在打开 PPT 工作台…</p>}>
-          <SlideReview task={task} reviewers={reviewers} locators={locators} decks={decks} onClose={() => setView('overview')}
-            roomId={task.executionRoomId || meta?.room_id || children.find(child => child.executionRoomId)?.executionRoomId} />
-        </Suspense>
-      </Tabs.Content>
-      <Tabs.Content value="review">
-        <Suspense fallback={<p role="status">正在打开审片工作台…</p>}>
-          <VideoReview task={task} reviewers={reviewers} locators={locators} videos={videos} onClose={() => setView('overview')}
-            storyboard={storyboard}
-            roomId={task.executionRoomId || meta?.room_id || children.find(child => child.executionRoomId)?.executionRoomId} />
-        </Suspense>
-      </Tabs.Content>
+      {workbenches.map(item => <Tabs.Content key={item.view} value={item.view}>
+        <Suspense fallback={<p role="status">{item.loading}</p>}>{item.content}</Suspense>
+      </Tabs.Content>)}
       <Tabs.Content value="topology" forceMount={keepTopology ? true : undefined} className="space-y-3 data-[state=inactive]:hidden">
         {dag.nodes.length > 0 && <TaskGraph dag={dag} nodeDetails={nodeDetails} selected={activeScope} onSelect={id => {
           setScope(id);

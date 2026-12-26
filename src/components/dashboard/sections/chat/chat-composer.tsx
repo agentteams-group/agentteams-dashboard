@@ -1,7 +1,6 @@
 'use client';
 
-import { VideoReviewContext } from '../video-review-chat';
-import { clock } from '../video-review-model';
+import { WorkbenchReviewContext } from '../workbench/shared/review-context';
 import { useContext, type ReactNode, useRef, useState, useCallback, useMemo, useEffect } from 'react';
 import { RefreshCw, Send, Paperclip, FolderOpen, HelpCircle, Trash2, Users, Hash, Pencil, X, Drama, PersonStanding, ListPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -160,12 +159,12 @@ export function ChatComposer({
     onMentionsChange?.(mentions);
   }, [mentions, onMentionsChange]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const review = useContext(VideoReviewContext);
+  const review = useContext(WorkbenchReviewContext);
   const mark = !editSession && review?.mark;
-  const shot = mark && 'seconds' in mark && review?.kind === 'video' && review.shots.find(s => mark.seconds >= s.start && mark.seconds < s.end);
+  const position = mark && mark.position;
   useEffect(() => {
-    if (mark) inputRef.current?.focus({ preventScroll: true });
-  }, [mark]);
+    if (position) inputRef.current?.focus({ preventScroll: true });
+  }, [position]);
   useEffect(() => {
     if (replyTo) inputRef.current?.focus({ preventScroll: true });
   }, [replyTo]);
@@ -641,9 +640,9 @@ export function ChatComposer({
         {mark && review && <div className="flex items-center justify-between gap-2 px-3.5 pt-3 text-xs text-muted-foreground">
           <button type="button" title="取消批注，切回普通消息" onClick={review.clear}
             className="flex shrink-0 items-center gap-1 rounded-md bg-muted px-2 py-1 tabular-nums">
-            {'page' in mark ? '第 ' + mark.page + ' 页' : clock(mark.seconds) + ('end' in mark ? '–' + clock(mark.end) : '')}{shot && ' · ' + shot.id}<X className="size-3" />
+            {mark.caption}<X className="size-3" />
           </button>
-          <span className="truncate">{review.label(review.active)}</span>
+          <span className="truncate">{mark.file}</span>
         </div>}
         {replyTo && onCancelReply && !editSession && <ComposerReply target={replyTo} mentionRecipient={mentionReplyRecipient}
           memberMap={Object.fromEntries(members.map(member => [member.userId, member.displayName]))} onCancel={onCancelReply} />}

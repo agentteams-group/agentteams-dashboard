@@ -5,15 +5,15 @@ import { useMemo } from 'react';
 import { Film, Presentation } from 'lucide-react';
 import { useWorkers } from '@/hooks/use-agentteams-workers';
 import { useManagers } from '@/hooks/use-agentteams-managers';
-import { RuntimeMapProvider } from './chat/runtime-map-context';
-import { runtimeOwners } from './chat/runtime-owners';
+import { RuntimeMapProvider } from '../../chat/runtime-map-context';
+import { runtimeOwners } from '../../chat/runtime-owners';
 import type { BoardTask } from '@/hooks/use-task-board';
-import { ChatProvider } from './chat/ChatStore';
-import { RoomActivityContext, type RoomActivity } from './chat/room-activity-context';
-import { ChatPanel } from './chat/ChatPanel';
-import { VideoReviewContext } from './video-review-chat';
-import { TASK_STATUS_COLUMNS } from './task-detail-sheet';
-import styles from './task-video-review.module.css';
+import { ChatProvider } from '../../chat/ChatStore';
+import { RoomActivityContext, type RoomActivity } from './room-activity-context';
+import { ChatPanel } from '../../chat/ChatPanel';
+import { WorkbenchReviewContext } from './review-context';
+import { TASK_STATUS_COLUMNS } from '../../task-detail-sheet';
+import styles from './studio.module.css';
 
 export function WaitingPreview({ slides = false, host }: { slides?: boolean; host: (_node: HTMLDivElement | null) => void }) {
   const Icon = slides ? Presentation : Film;
@@ -42,7 +42,7 @@ export function ReviewRoom({ task, roomId, review, activity }: {
   task: BoardTask;
   roomId?: string;
   activity?: RoomActivity;
-  review: React.ContextType<typeof VideoReviewContext>;
+  review: React.ContextType<typeof WorkbenchReviewContext>;
 }) {
   const access = useChatRoomAccess();
   const room = roomId?.replace(/^room:/, '');
@@ -50,11 +50,11 @@ export function ReviewRoom({ task, roomId, review, activity }: {
     <div className={styles.row}><b>任务群聊</b><small>{TASK_STATUS_COLUMNS.find(column => column.key === task.status)?.label}</small></div>
     <div className="min-h-0 flex-1">
       {room && access.state === 'joined' && access.joinedRooms?.includes(room) ?
-        <VideoReviewContext.Provider value={review}>
+        <WorkbenchReviewContext.Provider value={review}>
           <RoomActivityContext.Provider value={activity ?? null}>
             <ReviewChat room={room} taskId={task.runId} />
           </RoomActivityContext.Provider>
-        </VideoReviewContext.Provider>
+        </WorkbenchReviewContext.Provider>
         : <p role="status" className="p-4 text-sm text-muted-foreground">{!room ? '协作房间尚未创建' :
           access.state === 'checking' ? '正在检查房间权限…' : '请先登录并加入任务协作房间。'}</p>}
     </div>
