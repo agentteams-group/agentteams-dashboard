@@ -9,10 +9,25 @@ export type TaskCall = {
   tool: string;
   start: number;
   finish?: number;
+  file?: { path: string; workspace?: string; branch?: string };
   status: 'running' | 'succeeded' | 'failed';
 };
 
-// Match the runtime's call IDs, never display command arguments or tool results.
+function label(value: unknown) {
+  return typeof value === 'string' && value.length <= 512 && value.trim() &&
+    !/[\p{Cc}\p{Cf}]/u.test(value) ? value : undefined;
+}
+
+// Older adapters report native file tools without Git metadata. Never parse shell text.
+function fileTarget(tool: string, args: Record<string, unknown>, info?: TaskCall['file']) {
+  const native = /^(write_file|edit_file|write|edit|multiedit)$/i.test(tool);
+  const raw = label(info?.path) ?? (native ? label(args.file_path ?? args.path ?? args.filePath) : undefined);
+  if (!raw || raw.split(/[\\/]/).includes('..')) return;
+  const path = /^(?:[a-z]:|[\\/~])/i.test(raw) ? raw.split(/[\\/]/).pop() : raw;
+  if (path) return { path, workspace: label(info?.workspace), branch: label(info?.branch) };
+}
+
+// Match the runtime's call IDs and project only file labels, never tool bodies or results.
 export function taskCalls(events: MatrixEvent[], workers: string[]) {
   const calls = new Map<string, TaskCall>();
   const ended = new Set<string>();
@@ -38,6 +53,7 @@ export function taskCalls(events: MatrixEvent[], workers: string[]) {
         continue;
       }
       calls.set(id, { id, sender, run: key, tool: call.tool_name, status: call.status,
+        file: fileTarget(call.tool_name, call.arguments, call.file_activity) ?? calls.get(id)?.file,
         start: call.started_at, finish: call.finished_at });
     }
   }

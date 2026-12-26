@@ -26,6 +26,7 @@ type Review = {
 });
 
 type WaitingReview = Pick<Review, 'reviewers' | 'activityHost' | 'clear'> & {
+  renderActivity?: (_events: import('@/lib/matrix-api').MatrixEvent[], _workers: string[], _now: number) => React.ReactNode;
   kind: 'waiting';
   mark?: undefined;
   recipient?: undefined;

@@ -21,6 +21,7 @@ import { TaskPersist } from './task-persist';
 import { TaskHandoffRetry } from './task-handoff-retry';
 
 const SlideReview = lazy(() => import('./task-slide-review'));
+const Development = lazy(() => import('./task-development'));
 const VideoReview = lazy(() => import('./task-video-review'));
 
 const nodeWidth = 252;
@@ -256,6 +257,10 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
           <Tabs.Trigger value="overview" className={tabClass}>任务概要</Tabs.Trigger>
           {showSlides && <Tabs.Trigger value="slides" className={tabClass}>PPT 审稿</Tabs.Trigger>}
           {showVideo && <Tabs.Trigger value="review" className={tabClass}>视频审片</Tabs.Trigger>}
+          {task.kind !== 'project-summary' && (view === 'development' ||
+            [...titles, ...expected, task.spec, meta?.description].some(text =>
+              text && /研发|开发|编程|代码|重构|单元测试|前端|后端|修复.{0,10}(问题|缺陷|故障)|\b(bugfix|bug|coding|refactor|implement|github|git|repository|pull request)\b|\.(tsx?|jsx?|go|py|rs|java|vue)\b/i.test(text))) &&
+            <Tabs.Trigger value="development" className={tabClass}>研发工作台</Tabs.Trigger>}
           <Tabs.Trigger value="topology" className={tabClass}>拓扑图</Tabs.Trigger>
           <Tabs.Trigger value="events" className={tabClass}>任务事件</Tabs.Trigger>
         </Tabs.List>
@@ -285,6 +290,13 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
         {!!meta?.deliverables?.length && <section className="space-y-2"><h2 className="text-sm font-semibold">交付记录</h2><ul className="space-y-1 break-words text-sm text-muted-foreground">
           {meta.deliverables.map((file, index) => <li key={index}>{typeof file === 'string' ? file : file.name || file.path || file.description || '交付文件'}</li>)}
         </ul></section>}
+      </Tabs.Content>
+      <Tabs.Content value="development">
+        <Suspense fallback={<p role="status">正在打开研发工作台…</p>}>
+          <Development task={task} plan={children} reviewers={reviewers} description={meta?.description || meta?.spec || task.spec}
+            roomId={task.executionRoomId || meta?.room_id || children.find(child => child.executionRoomId)?.executionRoomId}
+            onClose={() => setView('overview')} />
+        </Suspense>
       </Tabs.Content>
       <Tabs.Content value="slides">
         <Suspense fallback={<p role="status">正在打开 PPT 工作台…</p>}>

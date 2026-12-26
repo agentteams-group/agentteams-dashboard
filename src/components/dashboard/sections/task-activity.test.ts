@@ -10,6 +10,18 @@ const call = { type: 'tool_call', tool_name: 'tool', tool_call_id: 'one', status
   arguments: { command: 'private' } };
 const done = { ...call, status: 'succeeded', finished_at: 230, result: 'private' };
 
+it('projects bounded checkout metadata and only native file arguments on older workers', () => {
+  const file = { path: 'src/login.ts', workspace: 'web', branch: 'feat/login' };
+  const [edit] = taskCalls([message({ ...done, file_activity: file }), message(call)], [sender]);
+  expect(edit.file).toEqual(file);
+  const args = { file_path: '/home/dev/token.ts', content: 'private' };
+  const activity = (tool_name: string) => taskCalls([message({ ...call, tool_name, arguments: args })], [sender])[0];
+  expect(activity('write_file').file?.path).toBe('token.ts');
+  expect(activity('read_file').file).toBeUndefined();
+  expect(activity('bash').file).toBeUndefined();
+  expect(JSON.stringify(activity('edit_file'))).not.toMatch(/private|home/);
+});
+
 it('uses only roster members and explicit, timed tool events', () => {
   expect(taskCalls([message(call)], [])).toEqual([]);
   expect(taskCalls([message({ ...call, timing_estimated: true }, { ...done, finished_at: 20 },

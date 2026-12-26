@@ -160,7 +160,7 @@ Higress Console API 固定使用 `v1` 路径。`fallbackConfig` 接受 JSON 对�
 |---|---|---|
 | `text` | `text: string`；`isStreaming?` | 正文片段 |
 | `thinking` | `content: string`；`isStreaming?` | 思考片段（折叠卡片） |
-| `tool_call` | `payload.tool_name: string`、`payload.arguments: object`、`payload.status: 'pending'\|'running'\|'succeeded'\|'failed'`；可选 `result`、`tool_call_id`（跨修订/重放去重的稳定 id）、`started_at`/`finished_at`（epoch ms） | 工具调用卡 |
+| `tool_call` | `payload.tool_name: string`、`payload.arguments: object`、`payload.status: 'pending'\|'running'\|'succeeded'\|'failed'`；可选 `result`、`tool_call_id`（跨修订/重放去重的稳定 id）、`started_at`/`finished_at`（epoch ms）、`file_activity: { path: string, workspace?: string, branch?: string }`（写入开始时的相对路径、工作区名与分支，结束事件沿用） | 工具调用卡、研发工作台 |
 | `confirmation` | `payload.tool_name: string`、`payload.confirmation_id: string`（必填）；可选 `question/questions`、`options`、`multi_select`、`requested_of`、`reply_format`、`status`、`parameters`、`external_files`、`expires_at` | Ask User 卡片与回执；兼容历史 Tool Guard 卡片 |
 | `end` | `payload.kind` 为 `completed`、`quiet`、`cancelled` 或 `failed`，`payload.title: string` | 执行结束。发送时将 `kind` 和 `title` 放在块顶层 |
 | `error` | 旧版 `quiet`、`cancelled`、`failed` | 兼容历史消息，包括 Codex 的 `payload.kind` 和 `message` |

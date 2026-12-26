@@ -51,6 +51,7 @@ export interface RuntimeToolCallBlock {
     status: RuntimeToolCallStatus;
     /** Stable id assigned by the runtime. Used to dedupe across revisions / replays. */
     tool_call_id?: string;
+    file_activity?: { path: string; workspace?: string; branch?: string };
     started_at?: number;
     finished_at?: number;
     timing_estimated?: boolean;
@@ -206,6 +207,14 @@ export function normalizeToolCallPayload(raw: unknown): RuntimeToolCallBlock | u
       : {};
 
   const payload: RuntimeToolCallBlock['payload'] = { tool_name: toolName, arguments: args, status };
+  if (source.file_activity && typeof source.file_activity === 'object') {
+    const { path, workspace, branch } = source.file_activity as Record<string, unknown>;
+    if (typeof path === 'string' && path) {
+      payload.file_activity = { path };
+      if (typeof workspace === 'string') payload.file_activity.workspace = workspace;
+      if (typeof branch === 'string') payload.file_activity.branch = branch;
+    }
+  }
   if (typeof source.tool_call_id === 'string' && source.tool_call_id.length > 0) {
     payload.tool_call_id = source.tool_call_id;
   }

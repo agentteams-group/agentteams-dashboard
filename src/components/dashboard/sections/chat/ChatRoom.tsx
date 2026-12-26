@@ -1298,7 +1298,9 @@ export function ChatRoom({
             }}
             onPanel={setContextPanel} onSearch={term => { setDeepLinkTerm(term); setSearchOpen(true); }} />
         )}
-        {review && !!reviewRuns.length && <TaskActivityView events={allEvents} workers={reviewWorkers}
+        {review?.kind === 'waiting' && review.renderActivity
+          ? review.renderActivity(allEvents, reviewWorkers, reviewTime)
+          : review && !!reviewRuns.length && <TaskActivityView events={allEvents} workers={reviewWorkers}
           host={review.activityHost} live={reviewRuns} />}
         {!review && <ChatRoomHeader
           workerName={roomWorkerName}

@@ -513,6 +513,21 @@ describe('task collaboration room entry', () => {
     expect(screen.getByRole('tab', { name: '拓扑图' })).toHaveAttribute('aria-selected', 'true');
     expect(fetch.mock.calls.some(([url]) => url.includes('artifactId='))).toBe(false);
   });
+  it('opens a development plan and room directly from task details before any edits', async () => {
+    task();
+    Object.assign(viewPreference.tasks[0], { kind: 'main', teamId: 'studio', title: '开发登录功能' });
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+      tasks: [{ task_id: 'auth', title: '校验会话', status: 'in_progress' }],
+    })));
+    renderSection();
+    fireEvent.click(taskCard(/开发登录功能/));
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: '研发工作台' }), { button: 0 });
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByText(/校验会话/, { selector: 'summary' })).toBeInTheDocument();
+    expect(dialog.getByText('任务群聊')).toBeInTheDocument();
+    fireEvent.click(dialog.getByLabelText('关闭研发工作台'));
+    expect(screen.getByRole('tab', { name: '任务概要' })).toHaveAttribute('aria-selected', 'true');
+  });
   it.each([
     ['制作 PPT', 'PPT 审稿', '等待首份演示稿', 'draft.pptx'],
     ['视频剪辑', '视频审片', '等待首段视频', 'cut.mp4'],
