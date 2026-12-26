@@ -392,17 +392,19 @@ export function TeamSettingsPanel({
               <div className="space-y-4">
             <div className="space-y-1">
               <Label htmlFor="team-drawer-idle-timeout" className="text-xs">
-                空闲超时（workerIdleTimeout，如 720m）
+                Worker 空闲休眠
               </Label>
               <Input
                 id="team-drawer-idle-timeout"
                 className="min-h-11 text-xs sm:min-h-9"
                 value={basic.workerIdleTimeout}
-                placeholder="720m"
+                disabled
+                placeholder="跟随 Manager 或 Worker 设置"
                 onChange={(event) =>
                   setBasic({ ...basic, workerIdleTimeout: event.target.value })
                 }
               />
+              <p className="text-xs text-muted-foreground">请在默认 Manager 的运行参数中配置，团队级设置暂不生效。</p>
             </div>
             <div className="space-y-1">
               <Label htmlFor="team-drawer-heartbeat" className="text-xs">
