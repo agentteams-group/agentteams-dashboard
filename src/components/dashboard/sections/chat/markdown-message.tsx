@@ -32,6 +32,7 @@ import { SaveToHumanFiles } from './save-to-human-files';
 import { VideoAttachmentActions } from './video-attachment-actions';
 import { parseObservabilityLink } from '@/lib/observability-links';
 import { markdownUrl } from '@/lib/markdown-url';
+import { useCopyToClipboard } from '@/lib/use-copy-to-clipboard';
 
 // Stable renderers preserve native disclosure state and focus across chat updates.
 function MarkdownDetails({ children }: { children?: ReactNode }) {
@@ -61,13 +62,11 @@ interface MarkdownMessageProps {
 }
 
 function CodeBlock({ language, children }: { language?: string; children: ReactNode }) {
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyToClipboard();
   const codeRef = useRef<HTMLElement>(null);
 
   const handleCopy = () => {
-    navigator.clipboard.writeText((codeRef.current?.textContent ?? '').replace(/\n$/, ''));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    void copy((codeRef.current?.textContent ?? '').replace(/\n$/, ''));
   };
 
   return (

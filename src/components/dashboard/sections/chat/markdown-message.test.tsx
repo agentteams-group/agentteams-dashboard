@@ -123,6 +123,30 @@ describe('MarkdownMessage', () => {
     expect(writeText).toHaveBeenCalledWith(command);
   });
 
+  it.each([
+    { copies: true, label: '已复制' },
+    { copies: false, label: '复制代码' },
+  ])('copies a code block without navigator.clipboard and reports the real result ($copies)', async ({ copies, label }) => {
+    vi.stubGlobal('navigator', {});
+    let copied: string | undefined;
+    const execCommand = vi.fn(() => {
+      copied = document.querySelector('textarea')?.value;
+      return copies;
+    });
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true });
+    try {
+      render(<MarkdownMessage content={'```bash\nagt task list\n```'} />);
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: '复制代码' }));
+      });
+      expect(execCommand).toHaveBeenCalledWith('copy');
+      expect(copied).toBe('agt task list');
+      expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
+    } finally {
+      Reflect.deleteProperty(document, 'execCommand');
+    }
+  });
+
   it('preserves inline code text in task results and artifact paths', () => {
     const { container } = render(<MarkdownMessage content={'文件：`shared/tasks/demo/result.txt`，结果：`95`'} />);
 
