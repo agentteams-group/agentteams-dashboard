@@ -12,7 +12,8 @@ import { musicLinks, musicMark } from './review';
 import styles from '../shared/studio.module.css';
 import css from './index.module.css';
 
-type Span = { seconds: number; end: number };
+import { MixControls } from './mix-controls';
+import type { Span } from './mix-audio';
 const label = (entry: NodeFile) => entry.file.name.split('/').pop() || entry.file.name;
 const time = (s: number) => clock(s).slice(0, -2);
 const clamp = (n: number, max: number) => Math.max(0, Math.min(n, max));
@@ -59,7 +60,7 @@ export default function Music({ task, tracks: files, reviewers, roomId, onClose 
   const take = takes.find(item => playbackKey(item.preview) === key) ?? takes[0];
   const active = take?.preview;
   const url = active && fileUrl(active.task, active.file);
-  const [loaded, load] = useState<{ url: string; src: string; peaks: number[]; duration: number }>();
+  const [loaded, load] = useState<{ url: string; src: string; peaks: number[]; buffer: AudioBuffer; duration: number }>();
   const [error, fail] = useState('');
   const [playing, play] = useState(false);
   const [loop, repeat] = useState(false);
@@ -82,7 +83,7 @@ export default function Music({ task, tracks: files, reviewers, roomId, onClose 
       const response = await fetch(url, { signal: abort.signal, cache: 'no-store' });
       if (!response.ok) throw Error();
       const blob = await response.blob();
-      const buffer = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(await blob.arrayBuffer());
+      const buffer = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await blob.arrayBuffer());
       if (abort.signal.aborted) return;
       const samples = buffer.getChannelData(0);
       const peaks = Array.from({ length: 240 }, (_, i) => {
@@ -95,11 +96,24 @@ export default function Music({ task, tracks: files, reviewers, roomId, onClose 
       const format = active?.file.name.split('.').pop()?.toLowerCase();
       const mime = format === 'mp3' ? 'audio/mpeg' : format === 'm4a' ? 'audio/mp4' : 'audio/' + format;
       src = URL.createObjectURL(blob.type.startsWith('audio/') ? blob : blob.slice(0, blob.size, mime));
-      load({ url, src, peaks: peaks.map(n => n / maximum), duration: buffer.duration });
+      load({ url, src, buffer, peaks: peaks.map(n => n / maximum), duration: buffer.duration });
     }
     read().catch(() => { if (!abort.signal.aborted) fail(url); });
     return () => { abort.abort(); if (src) URL.revokeObjectURL(src); };
   }, [url, active?.file.name]);
+
+  useEffect(() => {
+    const player = audio.current;
+    if (!player || !playing || !loop || !range) return;
+    let frame: number;
+    function tick() {
+      if (player && range && !player.seeking && player.currentTime >= range.end)
+        player.currentTime = range.seconds;
+      frame = requestAnimationFrame(tick);
+    }
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing, loop, range, ready]);
 
   function seek(value: number) {
     if (audio.current) audio.current.currentTime = clamp(value, length);
@@ -213,9 +227,21 @@ export default function Music({ task, tracks: files, reviewers, roomId, onClose 
                 </> : <small>点击定位，拖动波形选段，或从当前位置开始。</small>}
                 <button className={css.primary} onClick={() => {
                   if (!range) { const seconds = at >= length - .1 ? 0 : at; update({ seconds, end: Math.min(length, seconds + 10) }); }
-                  else { annotate({ ...range, key: active.key }); document.querySelector('[data-review] textarea')?.scrollIntoView?.({ block: 'nearest' }); }
+                  else {
+                    annotate({ ...range, key: active.key });
+                    document.querySelector<HTMLTextAreaElement>('[data-review] textarea')?.focus();
+                  }
                 }}><PencilLine size={15} />{range ? '修改这段' : '选取 10 秒'}</button>
               </div>
+              <MixControls key={ready.src} audio={audio} buffer={ready.buffer} name={label(active)} span={range}
+                listen={() => {
+                  if (!range) return;
+                  const player = audio.current;
+                  if (!player) return;
+                  repeat(true);
+                  if (player.paused || player.currentTime < range.seconds || player.currentTime >= range.end) seek(range.seconds);
+                  void player.play().catch(() => play(false));
+                }} />
               {mark?.key === active.key && <p role="status">已附上版本和选段。在群聊中说明要改什么、保留什么，确认后发送。</p>}
             </>}
             <h3 aria-live="polite">试听版本 · {tracks.length} <small>切换时保留播放位置</small></h3>
