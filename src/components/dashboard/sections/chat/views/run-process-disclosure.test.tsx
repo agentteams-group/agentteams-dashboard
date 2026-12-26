@@ -255,7 +255,7 @@ describe('live process preview', () => {
     expect(header).toHaveTextContent('1 步 · 1 次工具');
     expect(header.querySelectorAll('svg')).toHaveLength(1);
     expect(header.querySelector('svg')).toHaveClass('motion-safe:animate-spin');
-    expect(screen.getByTestId('run-process-preview')).toHaveClass('max-h-[135px]', 'sm:max-h-[150px]', 'overflow-y-auto');
+    expect(screen.getByTestId('run-process-preview')).toHaveClass('max-h-[calc(var(--step)*var(--preview-steps,5))]', 'sm:max-h-[calc(var(--step)*var(--preview-steps,6))]', 'overflow-y-auto');
     rerender(<RunProcessDisclosure blocks={blocks} active={false} />);
     expect(screen.getByTestId('run-process')).toHaveAttribute('data-state', 'closed');
     expect(screen.getByText('1 步 · 1 次工具')).toBeVisible();

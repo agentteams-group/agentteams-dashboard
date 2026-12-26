@@ -247,7 +247,7 @@ export function RunProcessDisclosure({
           onClickCapture={(event) => {
             if ((event.target as Element).closest('summary, button[aria-expanded]')) setUserOpen(true);
           }}
-          className="custom-scrollbar my-1 max-h-[135px] sm:max-h-[150px] overflow-y-auto overscroll-contain px-2 [overflow-anchor:none] [--step:27px] sm:[--step:25px]"
+          className="custom-scrollbar my-1 max-h-[calc(var(--step)*var(--preview-steps,5))] sm:max-h-[calc(var(--step)*var(--preview-steps,6))] overflow-y-auto overscroll-contain px-2 [overflow-anchor:none] [--step:27px] sm:[--step:25px]"
           onScroll={(event) => {
             const panel = event.currentTarget;
             followLatest.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 4;

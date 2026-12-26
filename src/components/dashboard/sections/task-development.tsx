@@ -6,6 +6,8 @@ import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { BoardTask } from '@/hooks/use-task-board';
 import type { MatrixEvent } from '@/lib/matrix-api';
+import { AccountAvatar } from '../account-avatar';
+import { CollapsibleText } from './chat/collapsible-text';
 import { ReviewRoom } from './review-room';
 import { StatusBadge } from './task-detail-sheet';
 import { taskCalls, type WritePreview } from './task-activity';
@@ -13,6 +15,16 @@ import { fileUrl, useNodeFiles } from './task-node-artifacts';
 import { DevelopmentFeed } from './development-feed';
 import styles from './task-video-review.module.css';
 import css from './task-development.module.css';
+
+function Assignee({ id, team }: { id: string; team?: string }) {
+  const name = id?.split(':')[0].replace(/^@/, '');
+  if (!name) return null;
+  const display = team && name.startsWith(team + '-') ? name.slice(team.length + 1) || name : name;
+  return <span className={css.assignee} title={name}>
+    <AccountAvatar kind="agent" name={name} className="size-6 shrink-0 rounded-full" />
+    <span className="truncate">{display}</span>
+  </span>;
+}
 
 function RoomFeed({ events, workers, now, branchHost, plan }: {
   plan: BoardTask[];
@@ -57,7 +69,7 @@ export default function Development({ task, description, plan, reviewers, roomId
   const done = plan.filter(item => item.status === 'completed').length;
   return <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
     <Dialog.Portal>
-      <Dialog.Content aria-describedby={undefined} className={styles.studio}>
+      <Dialog.Content aria-describedby={undefined} className={styles.studio + ' ' + css.studio}>
         <header className={styles.bar}>
           <span className={styles.logo} style={{ backgroundImage: 'url(' + (process.env.NEXT_PUBLIC_BASE_PATH || '') + '/agentteams-logo.svg)' }} />
           <button type="button" onClick={onClose}>任务详情</button> / <strong className="text-foreground">研发工作台</strong> /
@@ -68,16 +80,22 @@ export default function Development({ task, description, plan, reviewers, roomId
           <aside className={styles.scenes + ' ' + css.plan}>
             <h3>开发任务</h3>
             <strong>{task.title}</strong>
-            <div className="my-3 flex flex-wrap items-center gap-2"><StatusBadge status={task.status} />{task.assignedTo}</div>
-            {description && description !== task.title && <p className="whitespace-pre-wrap text-muted-foreground">{description}</p>}
+            <div className={css.owner}><Assignee id={task.assignedTo} team={task.teamId} />
+              <StatusBadge status={task.status} progress={{ total: plan.length, completed: done }} />
+            </div>
+            {description && description !== task.title && <div className={css.description}>
+              <CollapsibleText key={task.runId}><p className="whitespace-pre-wrap">{description}</p></CollapsibleText>
+            </div>}
             <div ref={setBranchHost} className={css.branchHost} />
             <h3>开发计划 {!!plan.length && <small>{done} / {plan.length}</small>}</h3>
             {plan.length ? <progress value={done} max={plan.length} aria-label="开发计划进度" /> : <small>尚未拆分子任务</small>}
             {plan.map((item, i) => <details key={item.runId}>
               <summary>{i + 1}. {item.title}
-                <div className="mt-2 flex flex-wrap items-center gap-2"><StatusBadge status={item.status} /><small>{item.assignedTo}</small></div>
+                <span className={css.owner}><Assignee id={item.assignedTo} team={item.teamId || task.teamId} /><StatusBadge status={item.status} /></span>
               </summary>
-              <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{item.spec && item.spec !== item.title ? item.spec : '暂无补充说明'}</p>
+              <div className={css.description}><CollapsibleText>
+                <p className="whitespace-pre-wrap">{item.spec && item.spec !== item.title ? item.spec : '暂无补充说明'}</p>
+              </CollapsibleText></div>
             </details>)}
           </aside>
           <div ref={setHost} className={css.host}>
