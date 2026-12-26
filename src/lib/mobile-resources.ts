@@ -1,10 +1,10 @@
 import type { NextRequest } from 'next/server';
 
-// Native clients already have a Matrix login. Never extend this to other
-// Dashboard routes or let the client select the credential verifier.
+// Native clients already have a Matrix login. Use only the listed resource
+// endpoints, never service configuration or a caller-selected verifier.
 export function resourceBearer(request: NextRequest) {
   const path = request.nextUrl.pathname.replace(/\/$/, '');
-  const allowed = path === '/api/agentteams/collaboration-files'
+  const allowed = path === '/api/agentteams/collaboration-files' || path === '/api/agentteams/speech'
     ? ['GET','POST']
     : path === '/api/agentteams/avatars/presets' || /^\/api\/agentteams\/avatars\/agent\/[^/]+$/.test(path)
       ? ['GET']
