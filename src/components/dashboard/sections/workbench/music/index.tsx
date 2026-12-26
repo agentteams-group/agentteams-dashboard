@@ -6,7 +6,7 @@ import { AudioLines, Download, Pause, Play, Repeat2, SkipBack, X, PencilLine } f
 import type { BoardTask } from '@/hooks/use-task-board';
 import { fileUrl, type NodeFile } from '../../task-node-artifacts';
 import { ReviewRoom } from '../shared/review-room';
-import { musicTakes } from './music-takes';
+import { musicTakes, playbackKey, takeTitle } from './music-takes';
 import { clock } from '../shared/media';
 import { musicLinks, musicMark } from './review';
 import styles from '../shared/studio.module.css';
@@ -55,8 +55,8 @@ export default function Music({ task, tracks: files, reviewers, roomId, onClose 
 }) {
   const takes = musicTakes(files);
   const tracks = takes.map(take => take.preview);
-  const [key, choose] = useState(tracks[0]?.key);
-  const take = takes.find(item => item.preview.key === key) ?? takes[0];
+  const [key, choose] = useState(() => tracks[0] && playbackKey(tracks[0]));
+  const take = takes.find(item => playbackKey(item.preview) === key) ?? takes[0];
   const active = take?.preview;
   const url = active && fileUrl(active.task, active.file);
   const [loaded, load] = useState<{ url: string; src: string; peaks: number[]; duration: number }>();
@@ -114,7 +114,7 @@ export default function Music({ task, tracks: files, reviewers, roomId, onClose 
     if (span) move(span.seconds);
     fail('');
     load(undefined);
-    choose(item.key);
+    choose(playbackKey(item));
   }
   function point(e: React.PointerEvent<HTMLDivElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -150,7 +150,7 @@ export default function Music({ task, tracks: files, reviewers, roomId, onClose 
       <div className={styles.workspace}>
         <div className={css.editor}>
           {!active ? <Brief draftRef={draftRef} /> : <>
-            <div className={css.heading}><div><small>正在试听</small><h2>{label(active)}</h2></div>
+            <div className={css.heading}><div><small>正在试听 · {active.file.kind === 'intermediate' ? '阶段预览' : '任务产物'}</small><h2>{takeTitle(active)}</h2></div>
               <div className={css.row}>{take.downloads.map(entry =>
                 <a key={entry.key} href={fileUrl(entry.task, entry.file)} download={label(entry)}
                   aria-label={'下载 ' + label(entry)}><Download size={16} />{entry.file.name.split('.').pop()?.toUpperCase()}</a>)}</div></div>
@@ -218,10 +218,11 @@ export default function Music({ task, tracks: files, reviewers, roomId, onClose 
               </div>
               {mark?.key === active.key && <p role="status">已附上版本和选段。在群聊中说明要改什么、保留什么，确认后发送。</p>}
             </>}
-            <h3>试听版本 <small>切换时保留播放位置</small></h3>
+            <h3 aria-live="polite">试听版本 · {tracks.length} <small>切换时保留播放位置</small></h3>
             {tracks.map((entry, i) => <button key={entry.key} className={css.take} aria-pressed={active.key === entry.key}
               onClick={() => change(entry)}>
-              <span>{String(i + 1).padStart(2, '0')}</span><div><strong>{label(entry)}</strong><small>{entry.task.title} · {entry.file.version?.slice(0, 10)}</small></div>
+              <span>{String(i + 1).padStart(2, '0')}</span><div><strong>{takeTitle(entry)} · {entry.file.kind === 'intermediate' ? '试听稿' : '任务产物'}</strong>
+                <small>{entry.task.title} · {label(entry)}</small></div>
               {active.key === entry.key ? <AudioLines size={20} /> : <span>切换试听</span>}
             </button>)}
           </>}
