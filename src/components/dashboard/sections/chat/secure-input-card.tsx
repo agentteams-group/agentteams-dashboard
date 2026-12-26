@@ -3,6 +3,8 @@
 import { createContext, useContext, useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LockKeyhole } from 'lucide-react';
+import { subscriptionLink, subscriptionProvider } from '@/lib/native-subscriptions';
+import { NativeActions } from './native-actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { apiUrl } from '@/lib/api-base';
@@ -71,11 +73,16 @@ type Card = {
   display?: {
     title?: string; description?: string; label?: string; placeholder?: string; submitLabel?: string;
   };
-  status: 'pending' | 'processing' | 'saved' | 'failed' | 'conflict' | 'cancelled';
+  verificationURL?: string;
+  status: 'verification_required' | 'pending' | 'processing' | 'saved' | 'failed' | 'region_unavailable' | 'conflict' | 'cancelled';
 };
 
 function validBinding(card: Card) {
   const { provider, field, name, endpoint, target } = card;
+  if (subscriptionProvider(provider)) {
+    return !field && name === target && endpoint === 'native://' + provider + '/' + name;
+  }
+  if (endpoint.startsWith('native://')) return false;
   if (!['agent-env', 'mcp-header', 'model-key'].includes(provider ?? '')) return true;
   if (!field || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(name) || target !== name + ' · ' + field) return false;
   if (provider === 'agent-env') return /^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(field) && endpoint === 'agent-env://' + name + '/' + field;
@@ -92,6 +99,8 @@ function validBinding(card: Card) {
 
 const results = {
   saved: '已保存，待验证', cancelled: '已取消', processing: '正在保存…',
+  verification_required: '要求验证账号。请完成验证后重新申请登录。如链接失效，请重新申请。',
+  region_unavailable: '当前地区无法使用此服务。',
   failed: '未完成，请检查处理结果', conflict: '同名资源已存在，未覆盖',
 };
 
@@ -118,7 +127,7 @@ async function seal(id: string, publicKey: string, secret: string) {
   return { iv: base64(iv), ciphertext: base64(ciphertext), wrappedKey: base64(wrappedKey) };
 }
 
-export function SecureInputCard({ id, onReply }: { id: string; onReply: (_message: string) => AnswerSendResult }) {
+export function SecureInputCard({ id, onReply, expected }: { expected?: { provider: string; name: string }; id: string; onReply: (_message: string) => AnswerSendResult }) {
   const token = useMatrixStore(state => state.accessToken);
   const user = useMatrixStore(state => state.userId);
   const client = useQueryClient();
@@ -127,8 +136,10 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
     <bdi>{receipt.target}</bdi> · {receipt.label} {new Date(receipt.time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}
   </div>;
   const privacyNoteId = useId();
-  const queryKey = ['secure-input', user, id];
+  const queryKey = ['secure-input', user, id, expected?.provider, expected?.name];
   const [busy, setBusy] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const [challenge, setChallenge] = useState<{ id: string; user: string; href: string }>();
   const [notice, setNotice] = useState('');
   async function request(action = '', body?: string): Promise<Card> {
     const res = await fetch(apiUrl('/api/agentteams/secure-inputs/' + id + action), {
@@ -139,7 +150,8 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
     if (res.status === 403) throw new Error('当前账号无权填写。');
     if (!res.ok) throw new Error('暂时无法读取安全申请，请检查登录和服务版本。');
     const data: Card = await res.json();
-    if (data.id !== id || data.recipient !== user || !data.endpoint || !data.name || !validBinding(data)) {
+    if (data.id !== id || data.recipient !== user || !data.endpoint || !data.name || !validBinding(data) ||
+        (expected && (data.provider !== expected.provider || data.name !== expected.name))) {
       throw new Error('当前账号无权填写。');
     }
     return data;
@@ -159,11 +171,17 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
         if (!data.publicKey || !globalThis.crypto?.subtle) return;
         body = JSON.stringify(await seal(id, data.publicKey, secret));
       }
-      const result = await request('/' + action, body);
+      const { verificationURL, ...result } = await request('/' + action, body);
+      const adapter = subscriptionProvider(result.provider);
+      if (result.status === 'verification_required' && adapter && user) {
+        const href = subscriptionLink(adapter, 'verification', verificationURL);
+        if (href) setChallenge({ id, user, href });
+      }
       client.setQueryData(queryKey, result);
       const conflict = result.field ? '目标已变化，请重新发起。' : result.provider === 'mcp' ? '连接已变化，请重新发起。' : '同名连接已存在。';
       const receipt = '安全输入 · ' + (result.field ? result.target : result.name) + ' · ' +
         (result.status === 'saved' ? '已保存，请验证连接。' : result.status === 'cancelled' ? '已取消。' :
+          result.status === 'verification_required' ? '需要本人完成 ' + (adapter?.account || '账号') + ' 验证。' :
           result.status === 'conflict' ? conflict + '凭证未保存。' : '未完成，请检查配置。');
       if (await Promise.resolve(onReply(receipt)).catch(() => false) !== true) {
         setNotice('未能通知平台助手，请在会话中告知处理结果。');
@@ -182,22 +200,27 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
     <button className="ml-2 underline" onClick={() => void refetch()}>刷新</button></div>;
   if (!data) return <span role="status">正在读取安全申请…</span>;
   const display = data.display;
+  const native = subscriptionProvider(data.provider);
   const label = display?.label || '凭证';
   const isMCPUpdate = data.provider === 'mcp';
   const preserveValue = (isMCPUpdate && data.credentialType === 'basic') || data.provider === 'agent-env' || data.provider === 'mcp-header';
   const purpose = display?.description?.trim() || defaultPurpose.get(data.provider ?? '') || '用于授权此连接。';
-  return <section className="w-fit max-w-full rounded-xl border bg-background px-3 py-2 text-sm wrap-anywhere">
+  return <section className={native ? 'w-full max-w-lg space-y-3 rounded-xl border bg-background p-4 text-sm wrap-anywhere' : 'w-fit max-w-full rounded-xl border bg-background px-3 py-2 text-sm wrap-anywhere'}>
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
       <span className="flex min-w-0 items-center gap-1.5">
         <LockKeyhole className="size-4 shrink-0" aria-hidden />
         <bdi>{display?.title || '安全输入'}</bdi>
       </span>
       {data.status !== 'pending' && <span role="status" className="text-xs text-muted-foreground">
-        {data.field && data.status === 'conflict' ? '目标已变化，请重新发起。' : isMCPUpdate && data.status === 'conflict' ? '连接已变化，请重新发起。' : results[data.status]}
+        {data.field && data.status === 'conflict' ? '目标已变化，请重新发起。' : isMCPUpdate && data.status === 'conflict' ? '连接已变化，请重新发起。' :
+          native && data.status === 'verification_required' ? native.account + ' ' + results[data.status] :
+          native?.regionNotice && data.status === 'region_unavailable' ? native.regionNotice : results[data.status]}
       </span>}
     </div>
+    {native && data.status === 'verification_required' && challenge?.id === id && challenge.user === user &&
+      <a className="block text-sm underline" href={challenge.href} target="_blank" rel="noopener noreferrer">前往 {native.account} 验证账号 ↗</a>}
     {data.status !== 'pending' && summary}
-    {data.status === 'pending' && <form className="mt-2 w-80 max-w-full space-y-2"
+    {data.status === 'pending' && <form className={native ? 'space-y-3' : 'mt-2 w-80 max-w-full space-y-2'}
       onSubmit={event => {
         event.preventDefault();
         const form = event.currentTarget;
@@ -206,16 +229,18 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
         form.reset();
         if (secret) void finish('submit', secret);
       }}>
-      <p><bdi>{purpose}</bdi></p>
+      {(!native || !signedIn) && <p><bdi>{purpose}</bdi></p>}
       <div className="text-xs text-muted-foreground">
         <div>目标 · <bdi>{data.target || data.name}</bdi></div>
-        {data.provider !== 'agent-env' && <div dir="ltr" className="break-all">{data.endpoint}</div>}
+        {!native && data.provider !== 'agent-env' && <div dir="ltr" className="break-all">{data.endpoint}</div>}
+        {native && <NativeActions onAuthenticated={setSignedIn} adapter={native} disabled={busy} id={id} token={token} />}
       </div>
+      {(!native || !signedIn) && <>
       {globalThis.crypto?.subtle && data.publicKey ?
         <>
           <label className="flex flex-col gap-1 text-xs">
             <bdi>{label}</bdi>
-            <Input type="password" name="credential" placeholder={display?.placeholder || '请输入凭证'} autoComplete="off"
+            <Input type="password" name="credential" placeholder={display?.placeholder || (native ? '粘贴一次性授权码' : '请输入凭证')} autoComplete="off"
               aria-describedby={privacyNoteId} required maxLength={4096} disabled={busy} className="h-8" />
           </label>
           <p id={privacyNoteId} className="text-xs text-muted-foreground">凭证加密提交，不会发到聊天，也不会作为模型输入。</p>
@@ -232,6 +257,7 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
           <bdi>{display?.submitLabel || '确认提交'}</bdi>
         </Button>
       </div>
+      </>}
     </form>}
     {notice && <p role="status" className="mt-1 text-xs">{notice}</p>}
   </section>;

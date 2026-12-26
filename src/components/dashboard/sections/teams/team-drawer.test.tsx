@@ -237,12 +237,12 @@ function renderWithClient(node: ReactNode) {
   );
 }
 
-function renderDrawer(userLevel = 3, tab?: string) {
+function renderDrawer(userLevel = 3, tab?: string, members = workersFixture) {
   const rendered = renderWithClient(
     <TeamDrawer
       team={teamFixture}
       allTeams={[teamFixture]}
-      workers={workersFixture}
+      workers={members}
       modelOptions={[]}
       userLevel={userLevel}
       onOpenChange={vi.fn()}
@@ -477,6 +477,16 @@ describe('TeamDrawer · 团队成员', () => {
       }),
     );
     expect(mocks.updateWorkerAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('跳过订阅 Leader 和 Worker，只向网关成员写入批量模型', async () => {
+    renderDrawer(3, 'Agent 管理', workersFixture.map(w => w.name === 'w2' ? w : { ...w, runtime: 'antigravity' as const }));
+    expect(screen.getByTestId('member-lead')).toHaveTextContent('账号订阅');
+    expect(screen.getByTestId('member-w1')).not.toHaveTextContent('改模型');
+    await paintBatch('batch-workers', '批量设置模型 - Workers 批', 'worker-batch');
+    fireEvent.click(screen.getByTestId('members-save'));
+    await waitFor(() => expect(mocks.updateWorkerAsync).toHaveBeenCalledTimes(1));
+    expect(mocks.updateWorkerAsync.mock.calls[0][0].name).toBe('w2');
   });
 
   it('Workers 批量只刷 worker 行', async () => {

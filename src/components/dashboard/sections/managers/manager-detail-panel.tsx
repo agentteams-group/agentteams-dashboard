@@ -1,5 +1,7 @@
 'use client';
 
+import { memberSubscription } from '@/lib/native-subscriptions';
+
 // Manager 详情面板：ManagerDrawer 与平台助手设置
 // 共用本组件。1:1 移植工作台插件「管理页 · Manager 详情面板」
 // （ManagerDetailPane / ManagerLogsCard）。
@@ -177,6 +179,7 @@ export function ManagerDetailPanel({
   const [cfg, setCfg] = useState<ManagerConfigDraft>(() => configDraftFrom(manager.config));
 
   const view = detail?.name === managerName ? detail : manager;
+  const subscription = memberSubscription(view?.runtime);
   const specReadable = managerSpecReadable(detail);
   const asleep = isManagerAsleep(view.state);
   const dm = dmTargetFor(view);
@@ -257,7 +260,7 @@ export function ManagerDetailPanel({
       setSaving('model');
       setActionError(null);
       try {
-        await updateManager.mutateAsync({ name: managerName, data: { model, ...(provider ? { modelProvider: provider } : {}), runtime, image, approvalMode } });
+        await updateManager.mutateAsync({ name: managerName, data: { ...(memberSubscription(runtime) ? {} : { model }), ...(provider && !memberSubscription(runtime) ? { modelProvider: provider } : {}), runtime, image, approvalMode } });
         toast.success('已保存');
         setModelOpen(false);
         finishSave();
@@ -412,7 +415,7 @@ export function ManagerDetailPanel({
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           <RuntimeBadge runtime={view.runtime || ''} />
-          {view.model && <span className="font-mono text-muted-foreground">{view.model}</span>}
+          {subscription ? <span className="text-muted-foreground">账号订阅</span> : view.model && <span className="font-mono text-muted-foreground">{view.model}</span>}
           <span className="text-muted-foreground" title={view.image || view.version}>版本 {managerVersionLabel(view.image, view.version)}</span>
         </div>
       </div>
@@ -503,8 +506,8 @@ export function ManagerDetailPanel({
       <ResourceDetailTabs key={managerName} label="平台助手配置" initialTab={initialTab} chrome={chrome} items={[
         { id: 'basic', title: '基础配置', render: () => <section className="space-y-4" aria-label="连接信息">
           <Row label="运行时"><RuntimeBadge runtime={view.runtime || ''} /></Row>
-          <Row label="模型 ID">{view.model || '未设置'}</Row>
-          <Row label="模型连接">{view.modelProvider || '未设置'}</Row>
+          <Row label={subscription ? '模型' : '模型 ID'}>{subscription ? '跟随账号默认模型' : view.model || '未设置'}</Row>
+          <Row label="模型连接">{subscription ? subscription.title + ' · 账号订阅' : view.modelProvider || '未设置'}</Row>
           <Row label="镜像">{view.image || '默认镜像'}</Row>
           <Button size="sm" variant="outline" disabled={!canWrite} onClick={() => setModelOpen(true)}>编辑基础配置</Button>
           <Row label="Matrix 账号">

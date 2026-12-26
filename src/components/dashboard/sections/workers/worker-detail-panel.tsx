@@ -1,5 +1,7 @@
 'use client';
 
+import { memberSubscription } from '@/lib/native-subscriptions';
+
 import { apiUrl } from '@/lib/api-base';
 import { workerDisplayName } from '@/lib/worker-display-name';
 
@@ -151,6 +153,7 @@ export function WorkerDetailPanel({
   const { data: existingSkills = [] } = useWorkerSkills(workerName);
 
   const view = detail?.name === workerName ? detail : worker;
+  const subscription = memberSubscription(view?.runtime);
   const displayName = workerDisplayName(view);
   const dm = dmTargetFor(view);
 
@@ -457,7 +460,7 @@ export function WorkerDetailPanel({
               <StatusDot phase={view.phase} />
               <WorkerPhaseSummary worker={view} />
               <RuntimeBadge runtime={view.runtime} />
-              <span className="truncate font-mono text-muted-foreground">{view.model || '未设置模型'}</span>
+              <span className="truncate font-mono text-muted-foreground">{subscription ? '账号订阅' : view.model || '未设置模型'}</span>
             </div>
           </div>
           {onClose && (
@@ -537,8 +540,8 @@ export function WorkerDetailPanel({
         { id: 'basic', title: '基础配置', render: () => <div className="space-y-4">
         <section className="space-y-2 rounded-lg border p-3" aria-label="基础配置">
           <Row label="运行时" value={runtimeName} />
-          <Row label="模型 ID" value={view.model || '未设置'} />
-          <Row label="模型连接" value={view.modelProvider || providerName || '默认连接'} />
+          <Row label={subscription ? '模型' : '模型 ID'} value={subscription ? '跟随账号默认模型' : view.model || '未设置'} />
+          <Row label="模型连接" value={subscription ? subscription.title + ' · 账号订阅' : view.modelProvider || providerName || '默认连接'} />
           <Row label="镜像" value={view.image || '默认镜像'} />
           <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>编辑基础配置</Button>
         </section>

@@ -1,5 +1,7 @@
 'use client';
 
+import { SubscriptionHint } from '../subscription-hint';
+import { memberSubscription } from '@/lib/native-subscriptions';
 import { useState } from 'react';
 import { useHumans } from '@/hooks/use-agentteams-humans';
 import { Loader2 } from 'lucide-react';
@@ -100,20 +102,20 @@ export function TeamCreateDialog({
   /** 本会话内联新建成功、但父级 workers 查询尚未刷新的条目——并入选项列表，
    *  让 Leader/Workers 下拉立即可选（否则新名字在下拉里缺席，role=leader
    *  自动填入的 Leader 值在 Select 中显示空白）。 */
-  const [createdWorkers, setCreatedWorkers] = useState<{ name: string; model?: string }[]>([]);
+  const [createdWorkers, setCreatedWorkers] = useState<{ name: string; model?: string; runtime?: string }[]>([]);
 
   // 选项条目 = 已有 Worker + 本会话新建（父级刷新前的补充项，携带创建时填的模型）。
   const knownNames = new Set(workers.map((worker) => worker.name));
   const createdExtras = createdWorkers
     .filter((entry) => !knownNames.has(entry.name))
     .map((entry) => entry);
-  const allWorkers: { name: string; model?: string }[] = [
-    ...workers.map((worker) => ({ name: worker.name, model: worker.model })),
+  const allWorkers: { name: string; model?: string; runtime?: string }[] = [
+    ...workers.map((worker) => ({ name: worker.name, runtime: worker.runtime, model: worker.model })),
     ...createdExtras,
   ];
 
   const selectedWorkers = allWorkers.filter((worker) => workerNames.includes(worker.name));
-  const workersWithoutModel = selectedWorkers.filter((worker) => !worker.model?.trim());
+  const workersWithoutModel = selectedWorkers.filter((worker) => !memberSubscription(worker.runtime) && !worker.model?.trim());
   // Leader 从已有（或本会话新建）Worker 里选；Worker 选项排除当前 Leader（不重复编入）。
   const workerOptions = allWorkers
     .filter((worker) => worker.name !== value.leader?.name)
@@ -161,7 +163,7 @@ export function TeamCreateDialog({
       });
       setCreatedWorkers((prev) => [
         ...prev,
-        { name, model: nw.model.trim() || undefined },
+        { name, runtime: nw.runtime, model: nw.model.trim() || undefined },
       ]);
       onWorkerCreated?.(name);
       setNw(EMPTY_NEW_WORKER);
@@ -299,7 +301,7 @@ export function TeamCreateDialog({
                   <Label className="text-xs">运行时</Label>
                   <Select
                     value={nw.runtime}
-                    onValueChange={(v) => setNw((p) => ({ ...p, runtime: v as WorkerRuntime }))}
+                    onValueChange={(v) => setNw((p) => ({ ...p, ...(memberSubscription(v) ? { model: '', modelProvider: '' } : {}), runtime: v as WorkerRuntime }))}
                   >
                     <SelectTrigger className="w-full min-w-0">
                       <SelectValue />
@@ -313,6 +315,7 @@ export function TeamCreateDialog({
                     </SelectContent>
                   </Select>
                 </div>
+                {memberSubscription(nw.runtime) ? <SubscriptionHint runtime={nw.runtime} creating /> : <>
                 <div className="space-y-1">
                   <div className="flex items-center gap-1">
                     <Label className="text-xs">请求模型</Label>
@@ -340,6 +343,7 @@ export function TeamCreateDialog({
                     </p>
                   ) : null}
                 </div>
+                </>}
                 <div className="space-y-1">
                   <Label className="text-xs">SOUL</Label>
                   <SoulField

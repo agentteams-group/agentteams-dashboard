@@ -1,5 +1,7 @@
 'use client';
 
+import { SubscriptionHint } from '../subscription-hint';
+import { memberSubscription } from '@/lib/native-subscriptions';
 import { useEffect, useId, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -133,6 +135,7 @@ export function WorkerCreateDialog({
         name: mapping.name,
         image: mapping.image || value.image,
         runtime: mapping.runtime,
+        ...(memberSubscription(mapping.runtime) ? { model: undefined, modelProvider: undefined, image: undefined } : {}),
         soul: mapping.soul || value.soul,
       });
       const parts: string[] = [];
@@ -217,7 +220,7 @@ export function WorkerCreateDialog({
             </div>
             <Select
               value={value.runtime}
-              onValueChange={(v) => onChange({ ...value, runtime: v as CreateWorkerRequest['runtime'] })}
+              onValueChange={(v) => onChange({ ...value, ...(memberSubscription(v) ? { model: undefined, modelProvider: undefined, image: undefined } : {}), runtime: v as CreateWorkerRequest['runtime'] })}
             >
               <SelectTrigger className="w-full min-w-0">
                 <SelectValue />
@@ -232,6 +235,7 @@ export function WorkerCreateDialog({
             </Select>
           </div>
 
+          {memberSubscription(value.runtime) ? <SubscriptionHint runtime={value.runtime} creating /> : <>
           <div className="space-y-2 min-w-0">
             <Label htmlFor={connectionId}>模型连接 *</Label>
             <Select
@@ -319,6 +323,7 @@ export function WorkerCreateDialog({
               <p className="text-xs text-muted-foreground">仅显示所选连接下已配置的模型。</p>
             )}
           </div>
+          </>}
 
           <div className="space-y-2 min-w-0">
             <Label>镜像</Label>
@@ -381,7 +386,7 @@ export function WorkerCreateDialog({
             </Button>
             <Button
               onClick={onSubmit}
-              disabled={!value.name || !!nameError || isPending || !!modelIssue || !selected}
+              disabled={!value.name || !!nameError || isPending || (!memberSubscription(value.runtime) && (!!modelIssue || !selected))}
             >
               {isPending ? '创建中...' : '创建'}
             </Button>

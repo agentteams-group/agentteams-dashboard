@@ -88,6 +88,16 @@ describe('ManagerModelDialog Provider → Model', () => {
     vi.clearAllMocks();
   });
 
+  it('切换到账号订阅后隐藏网关表单且不提交原模型、连接和镜像', () => {
+    const { onSubmit } = renderDialog({ model: 'team-chat', modelProvider: 'provider-a' });
+    fireEvent.change(screen.getByLabelText('运行时'), { target: { value: 'antigravity' } });
+    expect(screen.queryByLabelText('模型连接')).toBeNull();
+    expect(screen.queryByLabelText('镜像')).toBeNull();
+    expect(screen.getByText(/账号订阅/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    expect(onSubmit).toHaveBeenCalledWith('', '', 'antigravity', '', undefined);
+  });
+
   it('Provider 在 Model 之前', () => {
     renderDialog();
 
