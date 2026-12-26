@@ -4,6 +4,7 @@ import { lazy } from 'react';
 import type { BoardTask } from '@/hooks/use-task-board';
 import type { TaskMetaDetail } from '../task-detail-sheet';
 import { hasTaskMeta } from '../task-detail-nodes';
+import { reviewDecks } from './ppt/decks';
 import { isVideoFile, useNodeFiles } from '../task-node-artifacts';
 
 const SlideReview = lazy(() => import('./ppt'));
@@ -44,8 +45,7 @@ export function useTaskWorkbenches({ task, graphNodes, filesNodes, meta, isPendi
   const { files } = useNodeFiles(filesNodes.filter(hasTaskMeta), view === 'slides' || view === 'review' || view === 'music' ? 'live' : discover ? 'discover' : 'cache');
   const locators = files.filter(entry => entry.file.name === 'preview/current.json');
   const reviewers = [task, ...graphNodes].map(node => node.assignedTo).filter(Boolean);
-  const decks = files.filter(({ file }) => /\.pptx?$/i.test(file.name))
-    .sort((a, b) => Number(a.file.name.includes('/')) - Number(b.file.name.includes('/')));
+  const decks = reviewDecks(files, meta?.task_completion?.artifacts);
   const videos = files.filter(({ file }) => isVideoFile(file.name))
     .sort((a, b) => Number(a.file.name.includes('/')) - Number(b.file.name.includes('/')));
   const storyboard = files.find(({ file }) => !file.sensitive && /(?:storyboard|分镜).*\.md$/i.test(file.name) && !/prompt|提示词/i.test(file.name));
