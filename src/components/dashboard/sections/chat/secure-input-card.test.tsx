@@ -253,3 +253,24 @@ it.each(['accounts.google.com', 'accounts.google.com.invalid'])('keeps the Googl
   if (host === 'accounts.google.com') expect(screen.getByRole('link')).toHaveAttribute('href', verificationURL);
   else expect(screen.queryByRole('link')).toBeNull();
 });
+
+it('distinguishes a paused account from confirmed sign-out', async () => {
+  const card = { ...info, name: 'dev', target: 'dev', provider: 'antigravity-worker', endpoint: 'native://antigravity-worker/dev' };
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(card))
+    .mockResolvedValueOnce(Response.json({ authenticated: false }))
+    .mockResolvedValueOnce(new Response(null, { status: 409 }))
+    .mockResolvedValueOnce(Response.json({ authenticated: false })));
+  try {
+    const reply = mount();
+    fireEvent.click(await screen.findByText('检查状态'));
+    await screen.findByText(/未登录或已暂停/);
+    fireEvent.click(screen.getByText('退出账号'));
+    await screen.findByText(/未能确认退出/);
+    fireEvent.click(screen.getByText('退出账号'));
+    await screen.findByText(/已退出，成员已暂停/);
+    expect(reply).not.toHaveBeenCalled();
+  } finally {
+    confirm.mockRestore();
+  }
+});

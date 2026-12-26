@@ -25,11 +25,16 @@ export function NativeActions({ id, token }: { id: string; token: string }) {
         if (url.origin !== 'https://accounts.google.com' || url.username || url.password ||
             !url.pathname.startsWith('/o/oauth2/')) throw new Error();
         setLink(url.href);
+      } else if (action === 'logout') {
+        if (result.authenticated !== false) throw new Error();
+        setMessage('已退出，成员已暂停。');
       } else {
-        setMessage(result.authenticated ? '已登录' : '未登录');
+        setMessage(result.authenticated ? '已登录' : '未登录或已暂停。请重新授权以恢复使用。');
       }
     } catch {
-      setMessage('无法连接授权服务。请确认成员容器已启动，并关闭其他登录请求。');
+      setMessage(action === 'logout'
+        ? '未能确认退出。请检查成员容器并重试退出，再移除成员。'
+        : '无法连接授权服务。请确认成员容器已启动，并关闭其他登录请求。');
     } finally {
       setBusy(false);
     }
