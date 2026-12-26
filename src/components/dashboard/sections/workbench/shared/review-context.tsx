@@ -24,7 +24,7 @@ export type WorkbenchReview = {
 };
 
 export const WorkbenchReviewContext = createContext<WorkbenchReview | null>(null);
-export const WorkbenchTaskContext = createContext<string | null>(null);
+export const WorkbenchTaskContext = createContext<{ id: string; title: string; focus: string } | null>(null);
 
 export function ReviewLinks({ text }: { text: string }) {
   const review = useContext(WorkbenchReviewContext);

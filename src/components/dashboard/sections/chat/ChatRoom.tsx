@@ -1460,6 +1460,10 @@ export function ChatRoom({
           {membershipDenied && <p role="status" className="px-5 py-2 text-sm text-muted-foreground">你尚未加入此房间。请让团队管理员将你添加为团队成员后再聊天。</p>}
           <ChatComposer
             voiceToken={accessToken}
+            voiceHistory={encrypted || membershipDenied ? undefined : () => messagesWithReplyCounts.slice(-12)
+              .filter(m => m.isMe && m.eventId && !m.status && !m.threadId && m.rawContent?.msgtype === 'm.text'
+                && !m.rawContent['m.relates_to'] && m.content?.trim())
+              .slice(-2).map(m => Array.from(m.content).slice(0, 80).join(''))}
             aboveInput={!review && taskRoom && !membershipDenied && <RoomTaskDetailsLink persistOnly roomId={roomId} taskId={taskId} roomTaskData={roomTaskData} />}
             contextUsage={!review && isLoggedIn && !membershipDenied && userId && accessToken && contextAgents.length > 0 && (
               <ContextUsage key={queueKey} room={roomId} user={userId} token={accessToken}

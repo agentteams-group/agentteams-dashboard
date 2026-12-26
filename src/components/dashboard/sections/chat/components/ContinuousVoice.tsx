@@ -9,9 +9,10 @@ import { SPEECH_SAMPLE_RATE, decodeSpeechRecording } from '@/lib/speech-audio';
 import { normalizeSpeechTranscript } from '@/lib/speech-transcript';
 
 export type CommandHandler = (_text: string, _action: string) => boolean;
-export type Destination = { action: string; target?: string; scope?: string };
+export type Destination = { action: string; target?: string; scope?: string; correctedText?: string };
 interface Props {
   workbench?: boolean;
+  context?: () => { task: string; focus: string; recent: string[] };
   anchor?: HTMLDivElement | null;
   choose?: (_words: string) => void;
   route?: string;
@@ -156,6 +157,8 @@ export function ContinuousVoice(props: Props) {
       if (ended || version !== revision || origin !== page || document.hidden) return;
 
       let result: Destination;
+      const context = latest.current.workbench && language === 'zh' && latest.current.context
+        ? { language, ...latest.current.context() } : undefined;
       if (local === '停止当前执行') {
         if (!run || run !== latest.current.run || latest.current.navigationOnly) {
           pending.current = '';
@@ -169,7 +172,7 @@ export function ContinuousVoice(props: Props) {
           const response = await fetch(apiUrl('/api/agentteams/navigation/resolve'), {
             method: 'POST', signal: request.signal,
             headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-            body: JSON.stringify({ text: words, page: 'chat', mode: latest.current.workbench ? 'composer' : 'continuous', running: !!run }),
+            body: JSON.stringify({ text: words, page: 'chat', mode: latest.current.workbench ? 'composer' : 'continuous', running: !!run, context }),
           });
           if (!response.ok) throw new Error();
           result = await response.json();
@@ -201,7 +204,8 @@ export function ContinuousVoice(props: Props) {
           suspend('请核对 · ' + words);
           return;
         }
-        if (!latest.current.command(words, action)) return suspend((latest.current.workbench
+        const message = context && result.correctedText ? result.correctedText : words;
+        if (!latest.current.command(message, action)) return suspend((latest.current.workbench
           ? '请检查草稿和发送状态，未发送 · ' : '会话状态变化，未发送 · ') + words);
       }
       pending.current = '';

@@ -472,7 +472,7 @@ describe('continuous assistant voice', () => {
   });
 
   it('keeps a short press in the workbench on the existing draft path', async () => {
-    render(<WorkbenchTaskContext.Provider value="task">
+    render(<WorkbenchTaskContext.Provider value={{ id: 'task', title: '演示', focus: 'PPT' }}>
       <ChatComposer roomId="room" voiceToken="test" value="已有草稿" onChange={vi.fn()} onSend={onSend}
         disabled={false} placeholder="消息" isSending={false} sendError={null} />
     </WorkbenchTaskContext.Provider>);
@@ -496,8 +496,8 @@ describe('continuous assistant voice', () => {
     });
     vi.useFakeTimers();
     const advance = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-    render(<WorkbenchTaskContext.Provider value="task">
-      <ChatComposer roomId="room" voiceToken="test" value="" onChange={vi.fn()} onSend={onSend}
+    render(<WorkbenchTaskContext.Provider value={{ id: 'task', title: '演示', focus: 'PPT 第3页' }}>
+      <ChatComposer roomId="room" voiceToken="test" voiceHistory={() => ['改标题']} value="" onChange={vi.fn()} onSend={onSend}
         disabled={false} placeholder="消息" isSending={false} sendError={null} />
     </WorkbenchTaskContext.Provider>);
     const mic = screen.getByRole('button', { name: '开始录音' });
@@ -509,8 +509,8 @@ describe('continuous assistant voice', () => {
     fireEvent.pointerUp(mic);
     const classify = vi.fn();
     vi.stubGlobal('fetch', classify);
-    async function say(text: string, action: string) {
-      classify.mockResolvedValueOnce(Response.json({ action }));
+    async function say(text: string, action: string, correctedText?: string) {
+      classify.mockResolvedValueOnce(Response.json({ action, correctedText }));
       amplitude = 0.2;
       await advance(100);
       amplitude = 0;
@@ -523,12 +523,14 @@ describe('continuous assistant voice', () => {
     expect(onSend).not.toHaveBeenCalled();
     await say('换成蓝色', 'send');
     expect(onSend).toHaveBeenCalledWith([], '第三页标题 换成蓝色');
-    await say('再大一点', 'send');
+    await say('字号掉大一点', 'send', '字号调大一点');
+    expect(onSend).toHaveBeenLastCalledWith([], '字号调大一点');
     expect(onSend).toHaveBeenCalledTimes(2);
     await say(suspect, 'confirm');
     expect(classify).toHaveBeenCalledTimes(5);
     expect(JSON.parse(classify.mock.calls[4][1].body)).toEqual({
       text: suspect, mode: 'composer', page: 'chat', running: false,
+      context: { language: 'zh', task: '演示', focus: 'PPT 第3页', recent: ['改标题'] },
     });
     expect(screen.getByRole('button', { name: '确认发送' })).toBeInTheDocument();
     expect(onSend).toHaveBeenCalledTimes(2);

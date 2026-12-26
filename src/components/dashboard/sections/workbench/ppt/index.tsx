@@ -119,7 +119,7 @@ export default function SlideReview({ task, reviewers, locators, decks, roomId, 
             </div>
             </>}
           </section>
-          <ReviewRoom task={task} roomId={roomId} review={review} />
+          <ReviewRoom task={task} roomId={roomId} review={review} focus={count ? 'PPT 第' + (visiblePage + 1) + '页' : 'PPT'} />
         </div>
       </Dialog.Content>
     </Dialog.Portal>

@@ -60,6 +60,7 @@ const SLASH_COMMANDS: SlashCommand[] = [
 
 interface ChatComposerProps {
   voiceToken?: string | null;
+  voiceHistory?: () => string[];
   aboveInput?: ReactNode;
   contextUsage?: ReactNode;
   replyTo?: DisplayMessage | null;
@@ -102,6 +103,7 @@ interface ChatComposerProps {
 
 export function ChatComposer({
   voiceToken,
+  voiceHistory,
   aboveInput,
   contextUsage,
   replyTo,
@@ -728,7 +730,12 @@ export function ChatComposer({
 
           <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-3">
             {available && listening && voiceToken ? <ContinuousVoice workbench token={voiceToken}
-              route={JSON.stringify([task, roomId, mark && mark.request, review?.recipient])}
+              route={JSON.stringify([task?.id, roomId, mark && mark.request, review?.recipient])}
+              context={task && voiceHistory ? () => ({
+                task: Array.from(task.title || '').slice(0, 160).join(''),
+                focus: Array.from(mark ? mark.caption : task.focus).slice(0, 80).join(''),
+                recent: voiceHistory(),
+              }) : undefined}
               close={() => setListening(false)}
               navigate={() => {}}
               fill={text => { onChange(value ? value + ' ' + text : text); return true; }}
