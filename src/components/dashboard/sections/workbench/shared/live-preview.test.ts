@@ -34,3 +34,15 @@ it('reads only a valid location bound to the exact snapshot', () => {
     { page: 1, version: 'v1' }, { page: 2, name: 'different' }]) expect(position(invalid)).toBeUndefined();
   expect(readPosition('{', file)).toBeUndefined();
 });
+
+it('keeps valid pages but drops invalid editing coordinates', () => {
+  const file = entry('a', 'v2');
+  const edit = { startedAt: 1000, x: 0, y: 0.3, width: 1, height: 0.5 };
+  const read = (editing: object) => readPosition(JSON.stringify({
+    name: file.file.name, version: 'v2', location: { page: 2, editing },
+  }), file);
+  expect(read(edit)).toEqual({ page: 2, editing: edit });
+  for (const bad of [{ x: -1 }, { height: 1 }, { width: 0 }, { y: '0' }, { startedAt: null }]) {
+    expect(read({ ...edit, ...bad })).toEqual({ page: 2 });
+  }
+});

@@ -12,7 +12,17 @@ export function liveDraft(entries: NodeFile[], selected?: NodeFile) {
   return same ?? (candidates.length === 1 ? candidates[0] : undefined);
 }
 
-export function readPosition(text: string, entry: NodeFile) {
+export type EditRegion = { x: number; y: number; width: number; height: number; startedAt: number };
+
+function readRegion(value: unknown): EditRegion | undefined {
+  if (!value || typeof value !== 'object') return;
+  const { x, y, width, height, startedAt } = value as EditRegion;
+  if (![x, y, width, height].every(Number.isFinite) || x < 0 || y < 0 || width <= 0 || height <= 0
+    || x + width > 1 || y + height > 1 || !Number.isSafeInteger(startedAt) || startedAt <= 0) return;
+  return { x, y, width, height, startedAt };
+}
+
+export function readPosition(text: string, entry: NodeFile): { page?: number; editing?: EditRegion; seconds?: number; endSeconds?: number } | undefined {
   if (!text || text.length > 4096 || !entry.file.version) return;
   try {
     const data = JSON.parse(text);
@@ -22,7 +32,8 @@ export function readPosition(text: string, entry: NodeFile) {
     if (!location || typeof location !== 'object' || Array.isArray(location)) return;
     const { page, seconds, endSeconds } = location;
     if (Number.isSafeInteger(page) && page > 0 && seconds === undefined && endSeconds === undefined) {
-      return { page: Number(page) };
+      const editing = readRegion(location.editing);
+      return { page: Number(page), ...(editing && { editing }) };
     }
     if (!Number.isFinite(seconds) || seconds < 0 || page !== undefined) return;
     if (endSeconds === undefined) return { seconds: Number(seconds) };
