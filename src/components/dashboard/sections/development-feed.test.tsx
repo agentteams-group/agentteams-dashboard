@@ -40,6 +40,7 @@ it('follows the next write, keeps saved paths unique and lets viewers inspect a 
   expect(screen.getByRole('status').textContent).toBe('正在编辑');
   view.rerender(feed([saved]));
   expect(screen.getByRole('status').textContent).toBe('已保存');
+  expect(screen.getByRole('status').closest('section')?.dataset.recentSave).toBe('true');
   view.rerender(feed([saved, { ...saved, id: 'repeat' }, next]));
   expect(screen.getByText('1 个已保存 · 2 位 Agent')).toBeTruthy();
   expect(screen.getByText('next change')).toBeTruthy();
@@ -49,4 +50,15 @@ it('follows the next write, keeps saved paths unique and lets viewers inspect a 
   expect(screen.getByText('first change')).toBeTruthy();
   fireEvent.click(screen.getByText('恢复跟随'));
   expect(screen.getByText('next change')).toBeTruthy();
+});
+
+it('highlights a fast write received already saved without inventing a running state', () => {
+  const calls: TaskCall[] = [{ id: 'batch', sender: '@dev:local', run: 'r', tool: 'write_file',
+    start: 1000, finish: 1010, status: 'succeeded', file: { path: 'file.txt' } }];
+  const view = render(<DevelopmentFeed calls={calls} now={1012} />);
+  expect(screen.getByRole('status').textContent).toBe('已保存');
+  expect(screen.queryByText('正在编辑')).toBeNull();
+  expect(view.container.querySelector('[data-recent-save="true"]')).toBeTruthy();
+  view.rerender(<DevelopmentFeed calls={calls} now={20000} />);
+  expect(view.container.querySelector('[data-recent-save="true"]')).toBeNull();
 });

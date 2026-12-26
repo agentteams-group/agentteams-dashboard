@@ -52,12 +52,17 @@
 .entry time { font-size:12px; font-variant-numeric:tabular-nums; color:var(--muted-foreground); }
 .entry strong { max-width:26%; flex:none; }
 @media (prefers-reduced-motion:no-preference) {
+  .editor[data-recent-save=true] .author em,
+  .editor[data-recent-save=true] .lines > div:nth-last-child(-n+5) {
+    animation: saved 1.4s ease-out;
+  }
   [data-live=true] .lines > div:last-child::after, [data-live=true] .empty code::after { animation:blink .85s steps(2) infinite; }
   [data-live=true] .lines > div:nth-last-child(-n+5) :is(code,i) { animation:typeLine .32s steps(18) backwards; animation-delay:inherit; }
   [data-live=true] .lines > div:last-child::after { animation-delay:inherit; animation-fill-mode:backwards; }
   .tree button[data-live=true] svg:last-child { animation:write .8s ease-in-out infinite alternate; }
   .entry:last-child { animation:highlight 1.2s ease-out; }
 }
+@keyframes saved { from { background: color-mix(in srgb,var(--action-primary) 22%,transparent); } }
 @keyframes typeLine { from { max-width:0; overflow:hidden; } to { max-width:80ch; overflow:hidden; } }
 @keyframes blink { 50% { opacity:0; } }
 @keyframes write { to { transform:translate(-3px,2px) rotate(-12deg); } }

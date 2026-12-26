@@ -15,13 +15,17 @@ const action = (edit: Edit, now: number) => live(edit, now) ? '正在编辑' :
 
 function Editor({ edit, now, preview }: { edit: Edit; now: number; preview?: WritePreview }) {
   const active = live(edit, now);
+  // A single sync can contain both start and finish. Highlight the saved
+  // fragment without delaying the receipt or replaying a running state.
+  const recentSave = edit.status === 'succeeded' && edit.finish !== undefined &&
+    now - edit.finish < 10000 && edit.finish - now < 15000;
   const name = nameOf(edit);
   const lines = preview?.text?.replace(/\r?\n$/, '').split(/\r?\n/) ?? preview?.widths;
   const pane = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (active && pane.current) pane.current.scrollTop = pane.current.scrollHeight;
-  }, [active, lines?.length]);
-  return <section className={css.editor} data-live={active}>
+    if ((active || recentSave) && pane.current) pane.current.scrollTop = pane.current.scrollHeight;
+  }, [active, recentSave, lines?.length]);
+  return <section className={css.editor} data-live={active} data-recent-save={recentSave}>
     <div className={css.tab}><FileCode2 size={16} /><code title={edit.file.path}>{edit.file.path}</code>
       {active ? <PencilLine size={15} /> : edit.status === 'succeeded' && <Check size={16} />}</div>
     <div className={css.author}>
@@ -30,7 +34,7 @@ function Editor({ edit, now, preview }: { edit: Edit; now: number; preview?: Wri
       <small>{preview?.widths ? '写入轮廓 · ' + preview.count + ' 行' : lines && '写入片段'}</small>
     </div>
     {lines ? <div ref={pane} className={css.lines} dir="ltr">
-      {lines.map((line, index) => <div key={index} style={{ animationDelay: Math.max(0, index + 5 - lines.length) * 0.32 + 's' }}>
+      {lines.map((line, index) => <div key={index} style={active ? { animationDelay: Math.max(0, index + 5 - lines.length) * 0.32 + 's' } : undefined}>
         <span>{index + 1}</span>
         {typeof line === 'number' ? <i style={{ width: line + 'ch' }} /> : <code>{line}</code>}
       </div>)}
