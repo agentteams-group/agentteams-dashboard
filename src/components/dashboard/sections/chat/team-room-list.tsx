@@ -9,6 +9,7 @@ import { teamHumanMembers } from '@/lib/agentteams-api';
 import { canOpenConversation } from './agent-conversations';
 import { TaskAttention, type ConversationAttention } from './conversation-switcher';
 import type { RoomInfo } from './room-info';
+import { RoomUnreadBadge } from './room-unread-badge';
 
 function uniqueNames(names: (string | undefined)[]) {
   return [...new Set(names.filter((name): name is string => Boolean(name)))];
@@ -52,7 +53,7 @@ export function TeamRoomList({ rooms, selectedRoomId, onSelectRoom, isLoading, a
                 </span>
                 {members.length > 3 && <span className="text-xs text-muted-foreground">…</span>}
               </span>}
-              {!!room.unreadCount && <span aria-label={`${room.unreadCount} 条未读消息`} className="shrink-0 rounded-full bg-muted px-1.5 text-xs">{room.unreadCount}</span>}
+              <RoomUnreadBadge room={room} />
             </span>
             <TaskAttention counts={attention[room.id]} />
           </Button></li>;

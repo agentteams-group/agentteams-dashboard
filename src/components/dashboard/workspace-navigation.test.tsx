@@ -25,6 +25,27 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('compact workspace navigation', () => {
+  it('shows totals only for hidden lists and keeps invitations separate', () => {
+    render(<Sidebar {...props} activeSection="chat" countMap={{ chat: 2, 'my-teams': 1, invites: 3 }}
+      conversationListRefs={{ chat: { current: null }, 'my-teams': { current: null } }} collapsed={false} onToggleCollapse={vi.fn()} />);
+    const assistants = screen.getByRole('button', { name: '助手' });
+    const teams = screen.getByRole('button', { name: '团队' });
+    expect(within(assistants).queryByText('2')).toBeNull();
+    expect(within(teams).getByText('1')).toBeVisible();
+    fireEvent.click(teams);
+    fireEvent.click(assistants);
+    expect(within(teams).queryByText('1')).toBeNull();
+    expect(within(assistants).getByText('2')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '3 个待处理邀请' }));
+    expect(props.onNavClick).toHaveBeenCalledWith('invites');
+  });
+
+  it('keeps the unread total when mobile topics replace the assistant list', () => {
+    render(<MobileSidebar {...props} activeSection="chat" countMap={{ chat: 2 }} open onClose={vi.fn()}
+      conversationListRefs={{ chat: { current: null }, 'my-teams': { current: null }, showingTopics: true }} />);
+    expect(within(screen.getByRole('button', { name: '助手' })).getByText('2')).toBeVisible();
+  });
+
   it.each(['desktop', 'collapsed', 'mobile'] as const)('opens an installed plugin from the %s sidebar and removes its entry on deactivation', (layout) => {
     const id = 'workbench-monitor';
     const label = '工作台监控';

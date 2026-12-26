@@ -317,7 +317,7 @@ export function AgentTeamsDashboard() {
   const invitePending = useInviteStore((s) => s.invites);
   const inviteCount = Object.keys(invitePending).length;
   const chatCount = unreadRoomCount;
-  const teamChatCount = (teams ?? []).filter(team => conversationAccess.joinedRooms?.includes(team.teamRoomID) && (roomMeta[team.teamRoomID]?.unreadCount ?? 0) > 0).length + inviteCount;
+  const teamChatCount = (teams ?? []).filter(team => conversationAccess.joinedRooms?.includes(team.teamRoomID) && (roomMeta[team.teamRoomID]?.unreadCount ?? 0) > 0).length;
   // 「等我」徽标走统一口径（C-1），与待办横幅、我的工作台同一个数。
   const workbenchCount = usePendingTally().total;
 
@@ -327,8 +327,9 @@ export function AgentTeamsDashboard() {
     teams: teamCount,
     chat: chatCount,
     'my-teams': teamChatCount,
+    invites: inviteCount,
     'my-workbench': workbenchCount,
-  }), [workerCount, humanCount, teamCount, chatCount, teamChatCount, workbenchCount]);
+  }), [workerCount, humanCount, teamCount, chatCount, teamChatCount, inviteCount, workbenchCount]);
 
   const sectionsWithNotifications = useMemo(() => {
     const sectionSet = new Set<string>();
@@ -348,7 +349,7 @@ export function AgentTeamsDashboard() {
   }, [notifications]);
 
   const handleNavClick = useCallback((sectionId: string) => {
-    setActiveSection(sectionId);
+    setActiveSection(sectionId === 'invites' ? 'my-teams' : sectionId);
     setMobileMenuOpen(false);
   }, [setActiveSection]);
 
@@ -402,7 +403,7 @@ export function AgentTeamsDashboard() {
           />
 
           <MobileSidebar
-            conversationListRefs={showConversationLists ? { chat: setMobileAssistants, archive: setMobileArchive, 'my-teams': setMobileTeams } : undefined}
+            conversationListRefs={showConversationLists ? { chat: setMobileAssistants, archive: setMobileArchive, 'my-teams': setMobileTeams, showingTopics: topicFocused } : undefined}
             agentRooms={agentRooms}
             open={mobileMenuOpen}
             activeSection={navigationSection}
