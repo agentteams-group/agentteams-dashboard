@@ -24,6 +24,19 @@ afterEach(() => {
 });
 
 describe('MarkdownMessage', () => {
+  it('preserves a partial selection below a table when the conversation rerenders', () => {
+    const content = '| 无关内容 |\n| --- |\n| 上文 |\n\n前缀 **需要复制** 的文字 后缀';
+    const { rerender } = render(<MarkdownMessage content={content} />);
+    const start = screen.getByText('需要复制').firstChild!;
+    const end = start.parentElement!.nextSibling!;
+    const selection = window.getSelection()!;
+    selection.setBaseAndExtent(start, 0, end, 4);
+    expect(selection.toString()).toBe('需要复制 的文字');
+
+    rerender(<MarkdownMessage content={content} memberMap={{}} />);
+    expect(selection.toString()).toBe('需要复制 的文字');
+  });
+
   it('keeps expanded instructions open when the conversation rerenders', () => {
     const content = '<details>\n<summary>查看步骤</summary>\n\n- 第一步\n\n</details>';
     const { container, rerender } = render(<MarkdownMessage content={content} />);
@@ -112,7 +125,7 @@ describe('MarkdownMessage', () => {
     expect(container.querySelector('pre code')).not.toBeNull();
   });
 
-  it('preserves highlighted command text for display and copying', () => {
+  it('preserves highlighted command text for display and copying', async () => {
     const command = 'agt tracing worker demo-hermes --limit 5 --output table';
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
@@ -121,6 +134,35 @@ describe('MarkdownMessage', () => {
     expect(screen.getByText('bash')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '复制代码' }));
     expect(writeText).toHaveBeenCalledWith(command);
+    expect(await screen.findByRole('button', { name: '已复制' })).toBeInTheDocument();
+  });
+
+  it('copies only the code via the fallback on HTTP', async () => {
+    vi.stubGlobal('navigator', {});
+    const command = 'if true; then\n  echo "hello"\nfi';
+    let copied = '';
+    const original = document.execCommand;
+    document.execCommand = (action) => {
+      copied = document.querySelector('textarea')!.value;
+      return action === 'copy';
+    };
+    try {
+      render(<MarkdownMessage content={'上文\n\n```bash\n' + command + '\n```\n\n下文'} />);
+      fireEvent.click(screen.getByRole('button', { name: '复制代码' }));
+      expect(await screen.findByRole('button', { name: '已复制' })).toBeInTheDocument();
+      expect(copied).toBe(command);
+    } finally {
+      document.execCommand = original;
+    }
+  });
+
+  it('reports failure without claiming success when both copy methods fail', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
+    render(<MarkdownMessage content={'```bash\necho hello\n```'} />);
+    fireEvent.click(screen.getByRole('button', { name: '复制代码' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('复制失败');
+    expect(screen.queryByRole('button', { name: '已复制' })).toBeNull();
+    expect(document.querySelector('textarea')).toBeNull();
   });
 
   it.each([

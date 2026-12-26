@@ -32,17 +32,19 @@ async function writeClipboardText(text: string): Promise<boolean> {
     ta.style.position = 'fixed';
     ta.style.top = '-1000px';
     document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(ta);
-    return ok;
+    try {
+      ta.select();
+      return document.execCommand('copy');
+    } finally {
+      ta.remove();
+    }
   } catch {
     return false;
   }
 }
 
 export function useCopyToClipboard({ resetMs = 2000, onCopy }: UseCopyToClipboardOptions = {}) {
-  const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -54,18 +56,14 @@ export function useCopyToClipboard({ resetMs = 2000, onCopy }: UseCopyToClipboar
   const copy = useCallback(
     async (text: string) => {
       const ok = await writeClipboardText(text);
-      if (!ok) {
-        setCopied(false);
-        return false;
-      }
-      setCopied(true);
+      setStatus(ok ? 'copied' : 'failed');
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      timeoutRef.current = setTimeout(() => setCopied(false), resetMs);
-      onCopy?.(text);
-      return true;
+      timeoutRef.current = setTimeout(() => setStatus('idle'), resetMs);
+      if (ok) onCopy?.(text);
+      return ok;
     },
     [resetMs, onCopy]
   );
 
-  return { copied, copy };
+  return { copied: status === 'copied', failed: status === 'failed', copy };
 }

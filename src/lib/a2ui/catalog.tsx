@@ -25,6 +25,7 @@ import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
+import { useCopyToClipboard } from '@/lib/use-copy-to-clipboard';
 
 // ─── Helper: Create component API with permissive typing ─────────────────────
 // A2UI uses Zod v3 internally, but the project uses Zod v4.
@@ -126,17 +127,11 @@ const ToolCallBlock = createComponentImplementation(
     const status = (props.status as string) ?? 'success';
     const isStreaming = props.isStreaming === true;
     const [userOpen, setUserOpen] = useState<boolean | null>(null);
-    const [copied, setCopied] = useState(false);
+    const { copy, copied, failed } = useCopyToClipboard();
 
     const argsStr = formatJson(props.arguments);
     const resultStr = formatJson(props.result);
     const open = userOpen ?? (isStreaming || status === 'running');
-
-    const copyResult = () => {
-      navigator.clipboard.writeText(resultStr);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    };
 
     const statusBadge: Record<string, React.ReactNode> = {
       success: (
@@ -195,8 +190,10 @@ const ToolCallBlock = createComponentImplementation(
                   <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3" /> 结果
                   </p>
+                  {failed && <span role="status" className="text-xs text-destructive">复制失败，请手动选择结果</span>}
                   <button
-                    onClick={copyResult}
+                    type="button"
+                    onClick={() => void copy(resultStr)}
                     className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
                   >
                     {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
