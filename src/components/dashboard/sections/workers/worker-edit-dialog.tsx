@@ -1,5 +1,6 @@
 'use client';
 
+import { memberSubscription } from '@/lib/native-subscriptions';
 import { useRef, useState } from 'react';
 import { AgentApprovalMode } from '../shared/agent-approval-mode';
 import { WorkerEnvEditor } from './worker-env-editor';
@@ -109,7 +110,7 @@ export function WorkerEditDialog({
           <DialogTitle>编辑 Worker - {workerName}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
-          {value.runtime === 'antigravity' ? <p className="text-sm text-muted-foreground">使用 Google 账号的默认模型。请在「模型连接」管理授权。</p> : <div className="space-y-2">
+          {memberSubscription(value.runtime) ? <p className="text-sm text-muted-foreground">使用 {memberSubscription(value.runtime)?.account} 账号的默认模型。请在「模型连接」管理授权。</p> : <div className="space-y-2">
             <div className="flex items-center gap-1">
               <Label>请求模型别名</Label>
               <InfoTip label="模型访问与验证说明">

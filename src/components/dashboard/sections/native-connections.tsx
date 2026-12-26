@@ -1,5 +1,6 @@
 'use client';
 
+import { subscriptions } from '@/lib/native-subscriptions';
 import { useState } from 'react';
 import { useManagers } from '@/hooks/use-agentteams-managers';
 import { useWorkers } from '@/hooks/use-agentteams-workers';
@@ -8,7 +9,7 @@ import { apiUrl } from '@/lib/api-base';
 import { Button } from '@/components/ui/button';
 import { SecureInputCard } from './chat/secure-input-card';
 
-function Account({ name, kind }: { name: string; kind: 'manager' | 'worker' }) {
+function Account({ name, kind, provider }: { provider: string; name: string; kind: 'manager' | 'worker' }) {
   const user = useMatrixStore(state => state.userId);
   const token = useMatrixStore(state => state.accessToken);
   const [id, setId] = useState('');
@@ -28,7 +29,7 @@ function Account({ name, kind }: { name: string; kind: 'manager' | 'worker' }) {
       const res = await fetch(apiUrl('/api/agentteams/secure-inputs'), {
         method: 'POST', cache: 'no-store', redirect: 'error',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recipient: user, provider: 'antigravity-' + kind, name }),
+        body: JSON.stringify({ recipient: user, provider, name }),
       });
       if (!res.ok) throw new Error();
       const data = await res.json();
@@ -58,11 +59,14 @@ export function NativeConnections() {
   const members = [
     ...managers.map(m => ({ ...m, kind: 'manager' as const })),
     ...workers.map(w => ({ ...w, kind: 'worker' as const })),
-  ].filter(m => m.runtime === 'antigravity');
-  if (!members.length) return null;
-  return <section className="mb-4 space-y-3 rounded-xl border bg-card p-4">
-    <h3 className="font-medium">Google Antigravity · 订阅连接</h3>
-    <p className="text-sm text-muted-foreground">每位成员单独授权，使用 Google 账号的模型和额度。</p>
-    {members.map(m => <Account key={m.kind + '/' + m.name} name={m.name} kind={m.kind} />)}
-  </section>;
+  ];
+  return <>{subscriptions.map(subscription => {
+    const matching = members.filter(m => m.runtime === subscription.runtime);
+    if (!matching.length) return null;
+    return <section key={subscription.runtime} className="mb-4 space-y-3 rounded-xl border bg-card p-4">
+      <h3 className="font-medium">{subscription.title} · 订阅连接</h3>
+      <p className="text-sm text-muted-foreground">每位成员单独授权，使用 {subscription.account} 账号的模型和额度。</p>
+      {matching.map(m => <Account key={m.kind + '/' + m.name} name={m.name} kind={m.kind} provider={subscription[m.kind]} />)}
+    </section>;
+  })}</>;
 }

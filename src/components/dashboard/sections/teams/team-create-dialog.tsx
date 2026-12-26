@@ -1,5 +1,6 @@
 'use client';
 
+import { memberSubscription } from '@/lib/native-subscriptions';
 import { useState } from 'react';
 import { useHumans } from '@/hooks/use-agentteams-humans';
 import { Loader2 } from 'lucide-react';
@@ -113,7 +114,7 @@ export function TeamCreateDialog({
   ];
 
   const selectedWorkers = allWorkers.filter((worker) => workerNames.includes(worker.name));
-  const workersWithoutModel = selectedWorkers.filter((worker) => worker.runtime !== 'antigravity' && !worker.model?.trim());
+  const workersWithoutModel = selectedWorkers.filter((worker) => !memberSubscription(worker.runtime) && !worker.model?.trim());
   // Leader 从已有（或本会话新建）Worker 里选；Worker 选项排除当前 Leader（不重复编入）。
   const workerOptions = allWorkers
     .filter((worker) => worker.name !== value.leader?.name)
@@ -299,7 +300,7 @@ export function TeamCreateDialog({
                   <Label className="text-xs">运行时</Label>
                   <Select
                     value={nw.runtime}
-                    onValueChange={(v) => setNw((p) => ({ ...p, ...(v === 'antigravity' ? { model: '', modelProvider: '' } : {}), runtime: v as WorkerRuntime }))}
+                    onValueChange={(v) => setNw((p) => ({ ...p, ...(memberSubscription(v) ? { model: '', modelProvider: '' } : {}), runtime: v as WorkerRuntime }))}
                   >
                     <SelectTrigger className="w-full min-w-0">
                       <SelectValue />
@@ -313,7 +314,7 @@ export function TeamCreateDialog({
                     </SelectContent>
                   </Select>
                 </div>
-                {nw.runtime === 'antigravity' ? <p className="text-sm text-muted-foreground">使用 Google 账号的默认模型。创建后请在「模型连接」完成授权。</p> : <>
+                {memberSubscription(nw.runtime) ? <p className="text-sm text-muted-foreground">使用 {memberSubscription(nw.runtime)?.account} 账号的默认模型。创建后请在「模型连接」完成授权。</p> : <>
                 <div className="space-y-1">
                   <div className="flex items-center gap-1">
                     <Label className="text-xs">请求模型</Label>

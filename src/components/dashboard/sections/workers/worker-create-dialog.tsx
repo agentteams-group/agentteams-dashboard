@@ -1,5 +1,6 @@
 'use client';
 
+import { memberSubscription } from '@/lib/native-subscriptions';
 import { useEffect, useId, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -217,7 +218,7 @@ export function WorkerCreateDialog({
             </div>
             <Select
               value={value.runtime}
-              onValueChange={(v) => onChange({ ...value, ...(v === 'antigravity' ? { model: undefined, modelProvider: undefined } : {}), runtime: v as CreateWorkerRequest['runtime'] })}
+              onValueChange={(v) => onChange({ ...value, ...(memberSubscription(v) ? { model: undefined, modelProvider: undefined } : {}), runtime: v as CreateWorkerRequest['runtime'] })}
             >
               <SelectTrigger className="w-full min-w-0">
                 <SelectValue />
@@ -232,7 +233,7 @@ export function WorkerCreateDialog({
             </Select>
           </div>
 
-          {value.runtime === 'antigravity' ? <p className="text-sm text-muted-foreground">使用 Google 账号的默认模型。创建后请在「模型连接」完成授权。</p> : <>
+          {memberSubscription(value.runtime) ? <p className="text-sm text-muted-foreground">使用 {memberSubscription(value.runtime)?.account} 账号的默认模型。创建后请在「模型连接」完成授权。</p> : <>
           <div className="space-y-2 min-w-0">
             <Label htmlFor={connectionId}>模型连接 *</Label>
             <Select
@@ -383,7 +384,7 @@ export function WorkerCreateDialog({
             </Button>
             <Button
               onClick={onSubmit}
-              disabled={!value.name || !!nameError || isPending || (value.runtime !== 'antigravity' && (!!modelIssue || !selected))}
+              disabled={!value.name || !!nameError || isPending || (!memberSubscription(value.runtime) && (!!modelIssue || !selected))}
             >
               {isPending ? '创建中...' : '创建'}
             </Button>

@@ -1,5 +1,6 @@
 'use client';
 
+import { memberSubscription } from '@/lib/native-subscriptions';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { v4 as uuid } from 'uuid';
 import { Button } from '@/components/ui/button';
@@ -139,6 +140,7 @@ export function WorkerRuntimeHandoff({ name, runtime, ref }: {
       {readError && <Button type="button" size="sm" variant="outline" onClick={() => setRefresh((n) => n + 1)}>重新读取交接状态</Button>}
       {!busy && target && target !== current && <p className="text-xs text-muted-foreground">
         保存后将停止当前实例，并切换为 {runtimeLabel(target)}。
+        {memberSubscription(target) && '切换后请在「模型连接」检查授权。首次使用需登录，原有网关模型配置将清空。'}
       </p>}
     </div>
   );

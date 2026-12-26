@@ -3,6 +3,7 @@
 import { createContext, useContext, useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LockKeyhole } from 'lucide-react';
+import { subscriptionProvider } from '@/lib/native-subscriptions';
 import { NativeActions } from './native-actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -78,7 +79,7 @@ type Card = {
 
 function validBinding(card: Card) {
   const { provider, field, name, endpoint, target } = card;
-  if (provider === 'antigravity-worker' || provider === 'antigravity-manager') {
+  if (subscriptionProvider(provider)) {
     return !field && name === target && endpoint === 'native://' + provider + '/' + name;
   }
   if (!['agent-env', 'mcp-header', 'model-key'].includes(provider ?? '')) return true;
@@ -197,7 +198,7 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
     <button className="ml-2 underline" onClick={() => void refetch()}>刷新</button></div>;
   if (!data) return <span role="status">正在读取安全申请…</span>;
   const display = data.display;
-  const native = data.provider === 'antigravity-worker' || data.provider === 'antigravity-manager';
+  const native = subscriptionProvider(data.provider);
   const label = display?.label || '凭证';
   const isMCPUpdate = data.provider === 'mcp';
   const preserveValue = (isMCPUpdate && data.credentialType === 'basic') || data.provider === 'agent-env' || data.provider === 'mcp-header';
