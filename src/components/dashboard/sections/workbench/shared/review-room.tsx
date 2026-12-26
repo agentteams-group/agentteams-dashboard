@@ -2,7 +2,8 @@
 
 import { useChatRoomAccess } from '@/hooks/use-chat-room-access';
 import { useMemo } from 'react';
-import { Film, Presentation } from 'lucide-react';
+import { ArrowUpRight, Film, Presentation } from 'lucide-react';
+import { openChatRoom } from '@/lib/open-chat-room';
 import { useWorkers } from '@/hooks/use-agentteams-workers';
 import { useManagers } from '@/hooks/use-agentteams-managers';
 import { RuntimeMapProvider } from '../../chat/runtime-map-context';
@@ -46,10 +47,18 @@ export function ReviewRoom({ task, roomId, review, activity }: {
 }) {
   const access = useChatRoomAccess();
   const room = roomId?.replace(/^room:/, '');
+  const joined = room && access.state === 'joined' && access.joinedRooms?.includes(room);
   return <aside className={styles.chat} data-review={review ? 'true' : undefined}>
-    <div className={styles.row}><b>任务群聊</b><small>{TASK_STATUS_COLUMNS.find(column => column.key === task.status)?.label}</small></div>
+    <div className={styles.row}>
+      <b>任务群聊</b>
+      <small>{TASK_STATUS_COLUMNS.find(column => column.key === task.status)?.label}</small>
+      <button type="button" disabled={!joined} onClick={() => openChatRoom(room, task.runId)}
+        className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-50">
+        原生任务协作<ArrowUpRight aria-hidden size={14} />
+      </button>
+    </div>
     <div className="min-h-0 flex-1">
-      {room && access.state === 'joined' && access.joinedRooms?.includes(room) ?
+      {joined ?
         <WorkbenchReviewContext.Provider value={review}>
           <RoomActivityContext.Provider value={activity ?? null}>
             <ReviewChat room={room} taskId={task.runId} />
