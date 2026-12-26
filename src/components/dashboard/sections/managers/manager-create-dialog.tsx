@@ -63,6 +63,7 @@ export function ManagerCreateDialog({
               placeholder="manager-name"
             />
           </div>
+          {value.runtime === 'antigravity' ? <p className="text-sm text-muted-foreground">使用 Google 账号的默认模型。创建后请在「模型连接」完成授权。</p> : <>
           <div className="space-y-2">
             <div className="flex items-center gap-1">
               <Label>请求模型别名</Label>
@@ -89,6 +90,7 @@ export function ManagerCreateDialog({
               </p>
             ) : null}
           </div>
+          </>}
           <div className="space-y-2">
             <div className="flex items-center gap-1">
               <Label>运行时</Label>
@@ -96,7 +98,7 @@ export function ManagerCreateDialog({
             </div>
             <Select
               value={value.runtime || 'qwenpaw'}
-              onValueChange={(runtime) => onChange({ ...value, runtime })}
+              onValueChange={(runtime) => onChange({ ...value, runtime, ...(runtime === 'antigravity' ? { model: undefined, modelProvider: undefined } : {}) })}
             >
               <SelectTrigger className="w-full min-w-0">
                 <SelectValue placeholder="选择运行时" />

@@ -217,7 +217,7 @@ export function WorkerCreateDialog({
             </div>
             <Select
               value={value.runtime}
-              onValueChange={(v) => onChange({ ...value, runtime: v as CreateWorkerRequest['runtime'] })}
+              onValueChange={(v) => onChange({ ...value, ...(v === 'antigravity' ? { model: undefined, modelProvider: undefined } : {}), runtime: v as CreateWorkerRequest['runtime'] })}
             >
               <SelectTrigger className="w-full min-w-0">
                 <SelectValue />
@@ -232,6 +232,7 @@ export function WorkerCreateDialog({
             </Select>
           </div>
 
+          {value.runtime === 'antigravity' ? <p className="text-sm text-muted-foreground">使用 Google 账号的默认模型。创建后请在「模型连接」完成授权。</p> : <>
           <div className="space-y-2 min-w-0">
             <Label htmlFor={connectionId}>模型连接 *</Label>
             <Select
@@ -319,6 +320,7 @@ export function WorkerCreateDialog({
               <p className="text-xs text-muted-foreground">仅显示所选连接下已配置的模型。</p>
             )}
           </div>
+          </>}
 
           <div className="space-y-2 min-w-0">
             <Label>镜像</Label>
@@ -381,7 +383,7 @@ export function WorkerCreateDialog({
             </Button>
             <Button
               onClick={onSubmit}
-              disabled={!value.name || !!nameError || isPending || !!modelIssue || !selected}
+              disabled={!value.name || !!nameError || isPending || (value.runtime !== 'antigravity' && (!!modelIssue || !selected))}
             >
               {isPending ? '创建中...' : '创建'}
             </Button>

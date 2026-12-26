@@ -1,6 +1,7 @@
 'use client';
 
 import { NativeSelect } from '@/components/ui/native-select';
+import { NativeConnections } from './native-connections';
 import { OverflowText } from '@/components/dashboard/overflow-text';
 import { useState, useCallback, useRef, type ReactNode } from 'react';
 import { AlertTriangle, ArrowLeftRight, ArrowRight, ChevronDown, ChevronRight, Clock, Gauge, Globe, Info, Key, Link2, Loader2, Monitor, Pencil, Play, Plus, Route, Save, Server, ToggleLeft, ToggleRight, Trash2, Users, Zap } from 'lucide-react';
@@ -592,7 +593,7 @@ export function ModelsSection() {
     if (deleteTarget.type === 'provider') deleteProvider.mutate(deleteTarget.name, { onSuccess, onError });
     else deleteRoute.mutate(deleteTarget.name, { onSuccess, onError });
   };
-  if (!consoleAccess.canManage) return <ModelsSessionFallback reason={consoleAccess.reason} isLoading={consoleAccess.isLoading} />;
+  if (!consoleAccess.canManage) return <><NativeConnections /><ModelsSessionFallback reason={consoleAccess.reason} isLoading={consoleAccess.isLoading} /></>;
   return <div className="space-y-4">
     <SectionHeader title="模型管理" meta={
       <div className="flex flex-wrap items-center gap-3">
@@ -610,6 +611,7 @@ export function ModelsSection() {
         <TabsTrigger value="network">内网白名单</TabsTrigger>
       </TabsList>
       <TabsContent value="providers">
+      <NativeConnections />
     <Card className="gap-0 py-0 shadow-none"><CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b px-4 py-3"><div className="space-y-1"><CardTitle className="flex flex-wrap items-center gap-3 text-base">模型连接<span className="text-sm font-normal text-muted-foreground">共 {providers.length} 个模型连接</span></CardTitle><CardDescription>连接模型服务：地址、协议和密钥</CardDescription></div><Button variant="outline" size="sm" disabled={deleting} onClick={() => setProviderDialog(null)}>添加连接</Button></CardHeader><CardContent className="space-y-4 p-4"><ResourceError error={providersQuery.error} /><ProviderTable loading={providersQuery.isLoading} providers={providers} pending={deleting} onEdit={setProviderDialog} onTest={setTestProvider} onDelete={(name) => setDeleteTarget({ type: 'provider', name })} /></CardContent></Card>
       </TabsContent>
       <TabsContent value="routes">

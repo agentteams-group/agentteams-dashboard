@@ -3,6 +3,7 @@
 import { createContext, useContext, useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LockKeyhole } from 'lucide-react';
+import { NativeActions } from './native-actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { apiUrl } from '@/lib/api-base';
@@ -71,11 +72,14 @@ type Card = {
   display?: {
     title?: string; description?: string; label?: string; placeholder?: string; submitLabel?: string;
   };
-  status: 'pending' | 'processing' | 'saved' | 'failed' | 'conflict' | 'cancelled';
+  status: 'pending' | 'processing' | 'saved' | 'failed' | 'region_unavailable' | 'conflict' | 'cancelled';
 };
 
 function validBinding(card: Card) {
   const { provider, field, name, endpoint, target } = card;
+  if (provider === 'antigravity-worker' || provider === 'antigravity-manager') {
+    return !field && name === target && endpoint === 'native://' + provider + '/' + name;
+  }
   if (!['agent-env', 'mcp-header', 'model-key'].includes(provider ?? '')) return true;
   if (!field || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(name) || target !== name + ' · ' + field) return false;
   if (provider === 'agent-env') return /^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(field) && endpoint === 'agent-env://' + name + '/' + field;
@@ -92,6 +96,7 @@ function validBinding(card: Card) {
 
 const results = {
   saved: '已保存，待验证', cancelled: '已取消', processing: '正在保存…',
+  region_unavailable: 'Google 提示当前地区无法使用 Antigravity，请检查 Google 服务条款中的国家/地区版本。',
   failed: '未完成，请检查处理结果', conflict: '同名资源已存在，未覆盖',
 };
 
@@ -182,6 +187,7 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
     <button className="ml-2 underline" onClick={() => void refetch()}>刷新</button></div>;
   if (!data) return <span role="status">正在读取安全申请…</span>;
   const display = data.display;
+  const native = data.provider === 'antigravity-worker' || data.provider === 'antigravity-manager';
   const label = display?.label || '凭证';
   const isMCPUpdate = data.provider === 'mcp';
   const preserveValue = (isMCPUpdate && data.credentialType === 'basic') || data.provider === 'agent-env' || data.provider === 'mcp-header';
@@ -209,7 +215,8 @@ export function SecureInputCard({ id, onReply }: { id: string; onReply: (_messag
       <p><bdi>{purpose}</bdi></p>
       <div className="text-xs text-muted-foreground">
         <div>目标 · <bdi>{data.target || data.name}</bdi></div>
-        {data.provider !== 'agent-env' && <div dir="ltr" className="break-all">{data.endpoint}</div>}
+        {!native && data.provider !== 'agent-env' && <div dir="ltr" className="break-all">{data.endpoint}</div>}
+        {native && <NativeActions id={id} token={token} />}
       </div>
       {globalThis.crypto?.subtle && data.publicKey ?
         <>

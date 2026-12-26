@@ -109,7 +109,7 @@ export function WorkerEditDialog({
           <DialogTitle>编辑 Worker - {workerName}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
-          <div className="space-y-2">
+          {value.runtime === 'antigravity' ? <p className="text-sm text-muted-foreground">使用 Google 账号的默认模型。请在「模型连接」管理授权。</p> : <div className="space-y-2">
             <div className="flex items-center gap-1">
               <Label>请求模型别名</Label>
               <InfoTip label="模型访问与验证说明">
@@ -132,7 +132,7 @@ export function WorkerEditDialog({
                 模型别名组暂不可用：{sessionIssue}。内置模型与自定义输入仍可使用。
               </p>
             ) : null}
-          </div>
+          </div>}
           <AgentApprovalMode value={value.approvalMode} disabled={isPending || savingRuntime} onChange={(approvalMode) => onChange({ ...value, approvalMode })} />
           {open && workerName && <WorkerRuntimeHandoff ref={runtimeHandoff} key={workerName} name={workerName} runtime={currentRuntime} />}
           {isLegacyCopaw(currentRuntime) && <p className="text-xs text-muted-foreground">CoPaw 已停止新建，可选择 QwenPaw 作为目标运行时。</p>}

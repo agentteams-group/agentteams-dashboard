@@ -79,7 +79,7 @@ export function ManagerEditDialog({
           <DialogTitle>编辑 Manager - {managerName}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
-          <div className="space-y-2">
+          {value.runtime === 'antigravity' ? <p className="text-sm text-muted-foreground">使用 Google 账号的默认模型。请在「模型连接」管理授权。</p> : <div className="space-y-2">
             <div className="flex items-center gap-1">
               <Label>请求模型别名</Label>
               <InfoTip label="模型访问与验证说明">
@@ -101,7 +101,7 @@ export function ManagerEditDialog({
                 模型别名组暂不可用：{sessionIssue}。内置模型与自定义输入仍可使用。
               </p>
             ) : null}
-          </div>
+          </div>}
           <div className="space-y-2">
             <Label>运行时</Label>
             <Select

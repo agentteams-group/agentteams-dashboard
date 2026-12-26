@@ -222,3 +222,19 @@ it('folds only linked receipts for the correct sender and loaded request', () =>
   expect([...result.hidden]).toEqual(['$native','$web']);
   expect(result.receipts.get(id)?.target).toBe('demo · API_KEY');
 });
+
+it.each(['https://accounts.google.com/o/oauth2/auth?state=unique', 'https://accounts.google.com.evil.test/o/oauth2/auth'])('restricts native login links to Google %s', async url => {
+  useMatrixStore.setState({ accessToken: 'local', userId: info.recipient });
+  const onReply = vi.fn();
+  const card = { ...info, name: 'dev', target: 'dev', provider: 'antigravity-worker', endpoint: 'native://antigravity-worker/dev' };
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => Response.json(path.endsWith('/start/') ? { url } : card)));
+  render(<QueryClientProvider client={new QueryClient()}><SecureInputCard id={id} onReply={onReply} /></QueryClientProvider>);
+  fireEvent.click(await screen.findByText('获取登录链接'));
+  if (new URL(url).hostname === 'accounts.google.com') {
+    expect(await screen.findByRole('link')).toHaveAttribute('href', url);
+  } else {
+    await screen.findByText(/无法连接授权服务/);
+    expect(screen.queryByRole('link')).toBeNull();
+  }
+  expect(onReply).not.toHaveBeenCalled();
+});
