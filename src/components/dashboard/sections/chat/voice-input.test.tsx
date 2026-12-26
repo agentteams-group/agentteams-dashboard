@@ -529,7 +529,7 @@ describe('continuous assistant voice', () => {
     await say(suspect, 'confirm');
     expect(classify).toHaveBeenCalledTimes(5);
     expect(JSON.parse(classify.mock.calls[4][1].body)).toEqual({
-      text: suspect, mode: 'composer', page: 'chat', running: false,
+      text: suspect, mode: 'composer', conversation: 'task', page: 'chat', running: false,
       context: { language: 'zh', task: '演示', focus: 'PPT 第3页', recent: ['改标题'] },
     });
     expect(screen.getByRole('button', { name: '确认发送' })).toBeInTheDocument();
@@ -537,6 +537,40 @@ describe('continuous assistant voice', () => {
     fireEvent.click(screen.getByRole('button', { name: '停止持续语音' }));
     expect(stopTrack).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: '开始录音' })).toBeInTheDocument();
+  });
+
+  it('routes casual speech to the assistant without applying task filtering', async () => {
+    let amplitude = 0;
+    vi.stubGlobal('AudioContext', class {
+      resume = async () => {};
+      close = async () => {};
+      createMediaStreamSource = () => ({ connect: vi.fn() });
+      createAnalyser = () => ({ getFloatTimeDomainData: (data: Float32Array) => data.fill(amplitude) });
+    });
+    vi.useFakeTimers();
+    const advance = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    const command = vi.fn().mockReturnValue(true);
+    const classify = vi.fn().mockResolvedValue(Response.json({ action: 'send' }));
+    try {
+      render(<ChatComposer roomId="dm" voiceToken="test" voiceHistory={() => []}
+        voiceChat={{ kind: 'assistant', title: '个人助手', command }}
+        value="" onChange={vi.fn()} onSend={onSend} disabled={false} placeholder="消息" isSending={false} sendError={null} />);
+      const mic = screen.getByRole('button', { name: '开始录音' });
+      fireEvent.pointerDown(mic, { button: 0 });
+      await advance(550);
+      fireEvent.pointerUp(mic);
+      vi.stubGlobal('fetch', classify);
+      amplitude = 0.2;
+      await advance(100);
+      amplitude = 0;
+      await advance(350);
+      const text = '外面是不是下雨了';
+      await act(async () => FakeWorker.instances[0].onmessage?.({ data: { type: 'result', text } }));
+      await advance(650);
+      expect(JSON.parse(classify.mock.calls[0][1].body)).toMatchObject({ mode: 'composer', conversation: 'assistant', text });
+      expect(command).toHaveBeenCalledWith(text, 'send');
+      expect(onSend).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
   });
 
   it('waits for silence, discards a stale decision, then requires review before external delivery', async () => {

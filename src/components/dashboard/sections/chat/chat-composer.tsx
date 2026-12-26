@@ -1,7 +1,7 @@
 'use client';
 
 import { WorkbenchReviewContext, WorkbenchTaskContext } from '../workbench/shared/review-context';
-import { ContinuousVoice } from './components/ContinuousVoice';
+import { ContinuousVoice, type CommandHandler } from './components/ContinuousVoice';
 import { useContext, type ReactNode, useRef, useState, useCallback, useMemo, useEffect } from 'react';
 import { RefreshCw, Send, Paperclip, FolderOpen, HelpCircle, Trash2, Users, Hash, Pencil, X, Drama, PersonStanding, ListPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -60,6 +60,7 @@ const SLASH_COMMANDS: SlashCommand[] = [
 
 interface ChatComposerProps {
   voiceToken?: string | null;
+  voiceChat?: { kind: 'task'; title: string } | { kind: 'assistant'; title: string; run?: string; command: CommandHandler };
   voiceHistory?: () => string[];
   aboveInput?: ReactNode;
   contextUsage?: ReactNode;
@@ -103,6 +104,7 @@ interface ChatComposerProps {
 
 export function ChatComposer({
   voiceToken,
+  voiceChat,
   voiceHistory,
   aboveInput,
   contextUsage,
@@ -181,7 +183,8 @@ export function ChatComposer({
   const [fileRefs, setFileRefs] = useState<FileRef[]>([]);
   const task = useContext(WorkbenchTaskContext);
   const [listening, setListening] = useState(false);
-  const available = Boolean(task && roomId && voiceToken && !disabled && !editSession);
+  const assistant = !task && voiceChat?.kind === 'assistant' ? voiceChat : undefined;
+  const available = Boolean((task || voiceChat) && roomId && voiceToken && !disabled && !editSession);
   useEffect(() => { if (!available) setListening(false); }, [available]);
   const hasDraft = !!(value || replyTo || attachments.length || fileRefs.length || mentions.length || isUploading);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -729,18 +732,21 @@ export function ChatComposer({
           </p>}
 
           <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-3">
-            {available && listening && voiceToken ? <ContinuousVoice workbench token={voiceToken}
-              route={JSON.stringify([task?.id, roomId, mark && mark.request, review?.recipient])}
-              context={task && voiceHistory ? () => ({
-                task: Array.from(task.title || '').slice(0, 160).join(''),
-                focus: Array.from(mark ? mark.caption : task.focus).slice(0, 80).join(''),
+            {available && listening && voiceToken ? <ContinuousVoice composer={assistant ? 'assistant' : 'task'}
+              token={voiceToken} run={assistant?.run}
+              route={JSON.stringify([task?.id, roomId, assistant?.kind, mark && mark.request, review?.recipient])}
+              context={voiceHistory ? () => ({
+                task: Array.from(task?.title || voiceChat?.title || '').slice(0, 160).join(''),
+                focus: Array.from(mark ? mark.caption : task?.focus || '').slice(0, 80).join(''),
                 recent: voiceHistory(),
               }) : undefined}
               close={() => setListening(false)}
               navigate={() => {}}
               fill={text => { onChange(value ? value + ' ' + text : text); return true; }}
               command={(text, action) => {
-                if (action !== 'send' || hasDraft || isSending || text.trimStart().startsWith('/')) return false;
+                if (hasDraft || isSending || text.trimStart().startsWith('/')) return false;
+                if (assistant) return assistant.command(text, action);
+                if (action !== 'send') return false;
                 void onSend([], text);
                 return true;
               }}

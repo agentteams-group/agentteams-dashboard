@@ -86,7 +86,7 @@ export function draftContent(words: string): string | undefined {
   if (prefix) return text.slice(prefix[0].length);
   const suffix = text.match(/^(?:请你?|麻烦你?)?(?:帮我|给我)?把(.+?)(?:填入|填到|写入|写到|放到|输入到)(?:当前)?(?:助手|聊天|消息)?输入框(?:里|中)?[。！!]*$/u);
   if (suffix) return suffix[1];
-  if (/输入框|填入|填到|只填|仅填|只输入|只写草稿|不要发送|别发送|先别发|不要发出去|不发送|别发出去/u.test(text.replace(/[\s，,。]/gu,''))) return '';
+  if (/输入框[里中]?(?:写上|写入|填写|填上|输入)|(?:放到|写到|输入到)(?:当前)?(?:助手|消息|聊天)?输入框|填入|填到|只填|仅填|只输入|只写草稿|不要发送|别发送|先别发|不要发出去|不发送|别发出去/u.test(text.replace(/[\s，,。]/gu,''))) return '';
 }
 
 export function quickNavigation(text: string): Destination | undefined {

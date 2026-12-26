@@ -11,7 +11,7 @@ import { normalizeSpeechTranscript } from '@/lib/speech-transcript';
 export type CommandHandler = (_text: string, _action: string) => boolean;
 export type Destination = { action: string; target?: string; scope?: string; correctedText?: string };
 interface Props {
-  workbench?: boolean;
+  composer?: 'assistant' | 'task';
   context?: () => { task: string; focus: string; recent: string[] };
   anchor?: HTMLDivElement | null;
   choose?: (_words: string) => void;
@@ -130,7 +130,7 @@ export function ContinuousVoice(props: Props) {
       if (content !== undefined) {
         pending.current = '';
         if (content && !latest.current.navigationOnly && latest.current.fill?.(content)) {
-          if (latest.current.workbench) setStatus('已填入草稿，未发送');
+          if (latest.current.composer) setStatus('已填入草稿，未发送');
           else latest.current.close();
         }
         else suspend('请在可用的助手输入框中填入内容，未发送。');
@@ -142,7 +142,7 @@ export function ContinuousVoice(props: Props) {
         latest.current.choose(words);
         return;
       }
-      const quick = latest.current.workbench ? undefined : quickNavigation(words);
+      const quick = latest.current.composer ? undefined : quickNavigation(words);
       if (quick) {
         pending.current = '';
         setStatus(listening());
@@ -157,7 +157,7 @@ export function ContinuousVoice(props: Props) {
       if (ended || version !== revision || origin !== page || document.hidden) return;
 
       let result: Destination;
-      const context = latest.current.workbench && language === 'zh' && latest.current.context
+      const context = latest.current.composer && language === 'zh' && latest.current.context
         ? { language, ...latest.current.context() } : undefined;
       if (local === '停止当前执行') {
         if (!run || run !== latest.current.run || latest.current.navigationOnly) {
@@ -172,7 +172,7 @@ export function ContinuousVoice(props: Props) {
           const response = await fetch(apiUrl('/api/agentteams/navigation/resolve'), {
             method: 'POST', signal: request.signal,
             headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-            body: JSON.stringify({ text: words, page: 'chat', mode: latest.current.workbench ? 'composer' : 'continuous', running: !!run, context }),
+            body: JSON.stringify({ text: words, page: 'chat', mode: latest.current.composer ? 'composer' : 'continuous', conversation: latest.current.composer, running: !!run, context }),
           });
           if (!response.ok) throw new Error();
           result = await response.json();
@@ -205,7 +205,7 @@ export function ContinuousVoice(props: Props) {
           return;
         }
         const message = context && result.correctedText ? result.correctedText : words;
-        if (!latest.current.command(message, action)) return suspend((latest.current.workbench
+        if (!latest.current.command(message, action)) return suspend((latest.current.composer
           ? '请检查草稿和发送状态，未发送 · ' : '会话状态变化，未发送 · ') + words);
       }
       pending.current = '';
@@ -282,8 +282,8 @@ export function ContinuousVoice(props: Props) {
   }, [paused, language, token]);
   const visible = expanded || paused;
   const feedback = !paused && !props.choose && ['正在听…','正在本地识别…','正在理解','请继续说'].includes(status.split(' · ')[0]);
-  const controls = <div className={props.workbench ? 'relative flex items-center' : props.anchor ? 'relative' : 'fixed right-2 top-1/3 z-50 rounded-full border bg-background shadow-sm'}>
-    {props.workbench && <button type="button" aria-label="停止持续语音" title="停止持续语音" onClick={props.close}
+  const controls = <div className={props.composer ? 'relative flex items-center' : props.anchor ? 'relative' : 'fixed right-2 top-1/3 z-50 rounded-full border bg-background shadow-sm'}>
+    {props.composer && <button type="button" aria-label="停止持续语音" title="停止持续语音" onClick={props.close}
       className="grid size-8 place-items-center rounded-full bg-destructive/10 text-destructive"><Square size={14} fill="currentColor" /></button>}
     <button type="button" aria-label={paused ? '持续语音已暂停' : '持续语音'} aria-expanded={visible}
       title={status} onClick={() => expand(!expanded)}
@@ -293,7 +293,7 @@ export function ContinuousVoice(props: Props) {
         : 'absolute inset-1 rounded-full border-2 border-emerald-500 border-l-emerald-500/20 motion-safe:animate-spin motion-safe:[animation-duration:1.5s]'} />
       {paused ? <Pause size={14} className="text-muted-foreground"/> : <Mic size={16} className="text-emerald-600"/>}
     </button>
-    {visible && <div className={`absolute z-50 w-60 max-w-[70vw] rounded-2xl border bg-background p-3 text-xs shadow-lg ${props.workbench
+    {visible && <div className={`absolute z-50 w-60 max-w-[70vw] rounded-2xl border bg-background p-3 text-xs shadow-lg ${props.composer
       ? 'bottom-full right-0 mb-2' : 'right-11 top-1/2 -translate-y-1/2'}`}>
       <div role="status" className="max-h-28 overflow-auto break-words text-muted-foreground">{status}</div>
       <div className="mt-2 flex items-center justify-between gap-2">
