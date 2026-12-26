@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { activeWorkers, taskCalls } from './task-activity';
+import { activeWorkers, taskCalls, type WritePreview } from './task-activity';
 
 const sender = '@agent:local';
 function message(...blocks: unknown[]) {
@@ -9,6 +9,18 @@ function message(...blocks: unknown[]) {
 const call = { type: 'tool_call', tool_name: 'tool', tool_call_id: 'one', status: 'running', started_at: 100,
   arguments: { command: 'private' } };
 const done = { ...call, status: 'succeeded', finished_at: 230, result: 'private' };
+
+it('uses bounded line layout for truncated writes and never previews raw tool output', () => {
+  const previews = new Map<string, WritePreview>();
+  const file = { path: 'notes.txt', line_count: 3, line_widths: [1, 0, 3] };
+  const activity = (file_activity: typeof file) => taskCalls([message({ ...done, file_activity,
+    arguments: { preview: 'private', truncated: true } })], [sender], previews)[0];
+  activity({ ...file, line_widths: [-1] });
+  expect(previews.size).toBe(0);
+  const edit = activity(file);
+  expect(previews.get(edit.id)).toEqual({ widths: [1, 0, 3], count: 3 });
+  expect(JSON.stringify(edit)).not.toContain('private');
+});
 
 it('keeps checkout context across Matrix edits in either order and isolates identical IDs by worker', () => {
   const file = { path: 'src/login.ts', workspace: 'web', branch: 'feat/login' };

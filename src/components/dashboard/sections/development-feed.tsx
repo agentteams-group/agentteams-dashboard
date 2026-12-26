@@ -1,83 +1,139 @@
-import { Activity, GitBranch, FolderGit2, FileCode2, ArrowDown } from 'lucide-react';
+import { Activity, GitBranch, Folder, FileCode2, ArrowDown, Check, PencilLine, Radio } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AccountAvatar } from '../account-avatar';
-import type { TaskCall } from './task-activity';
+import type { TaskCall, WritePreview } from './task-activity';
 import css from './task-development.module.css';
 
 type Edit = TaskCall & { file: NonNullable<TaskCall['file']> };
-const nameOf = (edit: Edit) => edit.sender.split(':')[0].replace(/^@/, '');
-const laneOf = ({ sender, file }: Edit) => JSON.stringify([sender, file.workspace, file.branch]);
+const nameOf = (edit: TaskCall) => edit.sender.split(':')[0].replace(/^@/, '');
+const checkout = ({ sender, file }: Edit) =>
+  JSON.stringify([file.workspace, file.branch, file.workspace && file.branch ? null : sender]);
 const live = (edit: TaskCall, now: number) => edit.status === 'running' && now - edit.start < 120000 && now >= edit.start - 15000;
 const action = (edit: Edit, now: number) => live(edit, now) ? '正在编辑' :
-  edit.status === 'failed' ? '编辑失败' : edit.status === 'succeeded' ? '已编辑' : '状态未知';
+  edit.status === 'failed' ? '编辑失败' : edit.status === 'succeeded' ? '已保存' : '状态未知';
 
-export function DevelopmentFeed({ calls, now }: { calls: TaskCall[]; now: number }) {
+function Editor({ edit, now, preview }: { edit: Edit; now: number; preview?: WritePreview }) {
+  const active = live(edit, now);
+  const name = nameOf(edit);
+  const lines = preview?.text?.replace(/\r?\n$/, '').split(/\r?\n/) ?? preview?.widths;
+  const pane = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (active && pane.current) pane.current.scrollTop = pane.current.scrollHeight;
+  }, [active, lines?.length]);
+  return <section className={css.editor} data-live={active}>
+    <div className={css.tab}><FileCode2 size={16} /><code title={edit.file.path}>{edit.file.path}</code>
+      {active ? <PencilLine size={15} /> : edit.status === 'succeeded' && <Check size={16} />}</div>
+    <div className={css.author}>
+      <AccountAvatar kind="agent" name={name} activity={active ? 'working' : undefined} className="size-8 shrink-0 rounded-full" />
+      <strong>{name}</strong><em role="status">{action(edit, now)}</em>
+      <small>{preview?.widths ? '写入轮廓 · ' + preview.count + ' 行' : lines && '写入片段'}</small>
+    </div>
+    {lines ? <div ref={pane} className={css.lines} dir="ltr">
+      {lines.map((line, index) => <div key={index} style={{ animationDelay: Math.max(0, index + 5 - lines.length) * 0.32 + 's' }}>
+        <span>{index + 1}</span>
+        {typeof line === 'number' ? <i style={{ width: line + 'ch' }} /> : <code>{line}</code>}
+      </div>)}
+    </div> : <div className={css.empty}><FileCode2 size={32} /><code>{edit.file.path}</code>
+      <small>未上报写入片段</small></div>}
+  </section>;
+}
+
+export function DevelopmentFeed({ calls, now, branchHost, previews }: {
+  calls: TaskCall[]; now: number; branchHost?: HTMLElement | null; previews?: Map<string, WritePreview>;
+}) {
   const edits = calls.filter((call): call is Edit => !!call.file);
-  const lanes = new Map<string, Edit[]>();
-  for (const edit of edits) {
-    const key = laneOf(edit);
-    const history = lanes.get(key);
-    if (history) history.push(edit);
-    else lanes.set(key, [edit]);
-  }
+  const branches = new Map(edits.map(edit => [checkout(edit), edit]));
   const [selected, select] = useState('');
+  const [pinned, pin] = useState('');
   const [following, follow] = useState(true);
   const log = useRef<HTMLDivElement>(null);
-  const rows = lanes.get(selected) ?? edits;
+  const tree = useRef<HTMLElement>(null);
+  const rows = branches.has(selected) ? edits.filter(edit => checkout(edit) === selected) : edits;
   const last = rows.at(-1);
+  const current = rows.find(edit => edit.id === pinned) ?? rows.findLast(edit => live(edit, now)) ?? last;
+  useEffect(() => {
+    const container = tree.current;
+    const file = container?.querySelector<HTMLElement>('button[aria-pressed=true]');
+    if (!container || !file) return;
+    const frame = container.getBoundingClientRect();
+    const item = file.getBoundingClientRect();
+    if (item.top < frame.top || item.bottom > frame.bottom) {
+      container.scrollTop += item.top - frame.top - frame.height / 2;
+    }
+  }, [current?.id]);
+  const group = current ? edits.filter(edit => checkout(edit) === checkout(current)) : [];
+  const files = new Map<string, Edit>();
+  const saved = new Set<string>();
+  for (const edit of group) {
+    const path = edit.file.path;
+    if (edit.status === 'succeeded') saved.add(path);
+    const prev = files.get(path);
+    if (!prev || !live(prev, now) || live(edit, now)) files.set(path, edit);
+  }
+  const folders = new Map<string, Edit[]>();
+  for (const [path, edit] of [...files].sort(([a], [b]) => a.localeCompare(b))) {
+    const dir = path.slice(0, path.lastIndexOf('/') + 1);
+    if (!folders.has(dir)) folders.set(dir, []);
+    folders.get(dir)!.push(edit);
+  }
   useEffect(() => {
     if (following && log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [following, selected, last?.id, last?.status, rows.length]);
 
-  return <section className={css.feed}>
-    <header><GitBranch size={17} />工作区与分支
-      <small>{edits.filter(edit => live(edit, now)).length} 个文件操作进行中</small>
-    </header>
-    <div className={css.graph}>
-      {!lanes.size && <div className={css.empty}><FolderGit2 size={32} />
-        <strong>等待文件编辑事件</strong>
-        <small>工具上报写入后，这里会显示对应的 Agent、工作区和分支</small>
-        {calls.filter(call => live(call, now)).map(call => <span key={call.id}>{call.sender.split(':')[0]} · {call.tool} 执行中</span>)}
-      </div>}
-      {[...lanes].map(([key, history], index) => {
-        const active = history.filter(item => live(item, now));
-        const edit = active.at(-1) ?? history[history.length - 1];
-        const name = nameOf(edit);
-        return <button type="button" key={key} className={css.lane} data-live={!!active.length}
-          data-tone={index % 4} aria-pressed={selected === key} onClick={() => { select(selected === key ? '' : key); follow(true); }}>
-          <span className={css.repo}>
-            <strong><FolderGit2 size={15} />{edit.file.workspace || '工作区未上报'}</strong>
-            <span><GitBranch size={14} />{edit.file.branch || '分支未上报'}</span>
-          </span>
-          <span className={css.track} aria-hidden>
-            {history.slice(-5).map(item => <i key={item.id} />)}
-          </span>
-          <AccountAvatar kind="agent" name={name} activity={active.length ? 'working' : undefined} className="size-9 shrink-0 rounded-full" />
-          <span className={css.owner}>
-            <strong>{name} <em>{action(edit, now)}</em></strong>
-            {(active.length ? active : [edit]).map(item => <code key={item.id}>{item.file.path}</code>)}
-          </span>
-        </button>;
-      })}
-    </div>
-    <header><Activity size={16} />编辑动态
-      {lanes.has(selected) && <button type="button" onClick={() => { select(''); follow(true); }}>显示全部</button>}
-      {!following ? <button type="button" onClick={() => follow(true)}><ArrowDown size={14} />回到最新</button> : <small>跟随最新</small>}
-    </header>
-    <div className={css.log} ref={log} onScroll={event => {
-      const el = event.currentTarget;
-      follow(el.scrollHeight - el.scrollTop - el.clientHeight < 24);
+  const picker = <div className={css.picker}>
+    <small>开发分支</small>
+    <strong><GitBranch size={15} />{current?.file.branch || '分支未上报'}</strong>
+    <small>{current?.file.workspace || '工作区未上报'}</small>
+    {branches.size > 1 && <select aria-label="选择开发分支" value={selected} onChange={event => {
+      select(event.target.value); pin(''); follow(true);
     }}>
-      {!rows.length && <small>暂无编辑记录</small>}
-      {rows.map(edit => {
-        const date = new Date(edit.finish ?? edit.start);
-        return <div key={edit.id} className={css.entry} data-live={live(edit, now)}>
-          <time title={date.toLocaleString()}>{date.toLocaleTimeString('zh-CN', { hour12: false })}</time>
-          <strong>{nameOf(edit)}</strong><em>{action(edit, now)}</em>
-          <span><FileCode2 size={14} /><code>{edit.file.path}</code></span>
-          <small>{[edit.file.workspace, edit.file.branch].filter(Boolean).join(' / ')}</small>
-        </div>;
-      })}
+      <option value="">自动跟随全部分支</option>
+      {[...branches].map(([key, edit]) => <option key={key} value={key}>
+        {edit.file.workspace || nameOf(edit)} / {edit.file.branch || '分支未上报'}
+      </option>)}
+    </select>}
+  </div>;
+
+  return <section className={css.feed}>
+    {branchHost && createPortal(picker, branchHost)}
+    <header><GitBranch size={16} />{current?.file.branch || '工作区'}
+      {pinned && <button type="button" onClick={() => pin('')}><Radio size={15} />恢复跟随</button>}
+      <small>{rows.filter(edit => live(edit, now)).length} 项编辑中</small>
+    </header>
+    {current ? <div className={css.stage}>
+      <aside className={css.tree} ref={tree}>
+        <strong>文件变更 · {files.size}</strong>
+        <small>{saved.size} 个已保存 · {new Set(group.map(edit => edit.sender)).size} 位 Agent</small>
+        {[...folders].map(([dir, items]) => <div key={dir}>
+          {dir && <div className={css.folder}><Folder size={15} />{dir.slice(0, -1)}</div>}
+          {items.map(edit => <button key={edit.file.path} type="button" title={edit.file.path}
+            data-live={live(edit, now)} aria-pressed={current.file.path === edit.file.path}
+            onClick={() => pin(pinned === edit.id ? '' : edit.id)}>
+            <FileCode2 size={14} /><code>{edit.file.path.slice(dir.length)}</code>
+            {live(edit, now) ? <PencilLine size={13} /> : edit.status === 'succeeded' ? <Check size={13} /> : '!' }
+          </button>)}
+        </div>)}
+      </aside>
+      <Editor key={current.id} edit={current} preview={previews?.get(current.id)} now={now} />
+    </div> : <div className={css.empty}><Folder size={32} />等待文件编辑事件
+      {calls.filter(call => live(call, now)).map(call => <small key={call.id}>{nameOf(call)} · {call.tool} 执行中</small>)}
+    </div>}
+    <div className={css.activity}>
+      <header><Activity size={15} />编辑动态
+        {!following ? <button type="button" onClick={() => follow(true)}><ArrowDown size={14} />回到最新</button> : <small>跟随最新</small>}
+      </header>
+      <div className={css.log} ref={log} onScroll={event => {
+        const el = event.currentTarget;
+        follow(el.scrollHeight - el.scrollTop - el.clientHeight < 24);
+      }}>
+        {!rows.length && <small>暂无编辑记录</small>}
+        {rows.map(edit => <button type="button" key={edit.id} className={css.entry} data-live={live(edit, now)}
+          onClick={() => pin(edit.id)} title={[edit.file.workspace, edit.file.branch, edit.file.path].filter(Boolean).join(' / ')}>
+          <time>{new Date(edit.finish ?? edit.start).toLocaleTimeString('zh-CN', { hour12: false })}</time>
+          <strong>{nameOf(edit)}</strong><em>{action(edit, now)}</em><code>{edit.file.path}</code>
+        </button>)}
+      </div>
     </div>
   </section>;
 }

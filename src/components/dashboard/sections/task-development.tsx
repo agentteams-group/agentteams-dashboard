@@ -8,14 +8,19 @@ import type { BoardTask } from '@/hooks/use-task-board';
 import type { MatrixEvent } from '@/lib/matrix-api';
 import { ReviewRoom } from './review-room';
 import { StatusBadge } from './task-detail-sheet';
-import { taskCalls } from './task-activity';
+import { taskCalls, type WritePreview } from './task-activity';
 import { DevelopmentFeed } from './development-feed';
 import styles from './task-video-review.module.css';
 import css from './task-development.module.css';
 
-function RoomFeed({ events, workers, now }: { events: MatrixEvent[]; workers: string[]; now: number }) {
-  const calls = useMemo(() => taskCalls(events, workers), [events, workers]);
-  return <DevelopmentFeed calls={calls} now={now} />;
+function RoomFeed({ events, workers, now, branchHost }: {
+  events: MatrixEvent[]; workers: string[]; now: number; branchHost: HTMLElement | null;
+}) {
+  const data = useMemo(() => {
+    const previews = new Map<string, WritePreview>();
+    return { calls: taskCalls(events, workers, previews), previews };
+  }, [events, workers]);
+  return <DevelopmentFeed {...data} now={now} branchHost={branchHost} />;
 }
 
 export default function Development({ task, description, plan, reviewers, roomId, onClose }: {
@@ -23,11 +28,12 @@ export default function Development({ task, description, plan, reviewers, roomId
   roomId?: string; onClose: () => void;
 }) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const [branchHost, setBranchHost] = useState<HTMLDivElement | null>(null);
   const review = useMemo(() => ({
     kind: 'waiting' as const, reviewers, activityHost: null, clear: () => {},
     renderActivity: (events: MatrixEvent[], workers: string[], now: number) =>
-      host && createPortal(<RoomFeed key={roomId} events={events} workers={workers} now={now} />, host),
-  }), [host, reviewers, roomId]);
+      host && createPortal(<RoomFeed key={roomId} events={events} workers={workers} now={now} branchHost={branchHost} />, host),
+  }), [host, reviewers, roomId, branchHost]);
   const done = plan.filter(item => item.status === 'completed').length;
   return <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
     <Dialog.Portal>
@@ -44,6 +50,7 @@ export default function Development({ task, description, plan, reviewers, roomId
             <strong>{task.title}</strong>
             <div className="my-3 flex flex-wrap items-center gap-2"><StatusBadge status={task.status} />{task.assignedTo}</div>
             {description && description !== task.title && <p className="whitespace-pre-wrap text-muted-foreground">{description}</p>}
+            <div ref={setBranchHost} className={css.branchHost} />
             <h3>开发计划 {!!plan.length && <small>{done} / {plan.length}</small>}</h3>
             {plan.length ? <progress value={done} max={plan.length} aria-label="开发计划进度" /> : <small>尚未拆分子任务</small>}
             {plan.map((item, i) => <details key={item.runId}>

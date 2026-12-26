@@ -2,10 +2,11 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChatComposer } from './chat-composer';
+import { VideoReviewContext } from '../video-review-chat';
 
 vi.mock('./components/FileRefPickerDialog', () => ({ FileRefPickerDialog: ({ onSendPersonalFile }: { onSendPersonalFile: (_file: File) => void }) => <button onClick={() => onSendPersonalFile(new File(['hello'], 'mine.txt'))}>发送我的文件</button> }));
 
-vi.mock('./voice-input', () => ({ VoiceInput: () => null }));
+vi.mock('./voice-input', () => ({ VoiceInput: () => <span>语音输入</span> }));
 
 afterEach(cleanup);
 
@@ -152,6 +153,16 @@ describe('room member autocomplete', () => {
       isSending={false} sendError={null} placeholder="消息" disabled={false}
       members={members.slice(0, count)} onMentionsChange={onMentionsChange} />;
   }
+
+  it('keeps voice and room mentions in an embedded activity view', () => {
+    render(<VideoReviewContext.Provider value={{ kind: 'waiting', reviewers: [], activityHost: null,
+      clear: vi.fn(), renderActivity: () => null }}>
+      <RoomInput />
+    </VideoReviewContext.Provider>);
+    expect(screen.getByText('语音输入')).toBeTruthy();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '@' } });
+    expect(screen.getAllByText(/^Worker /)).toHaveLength(12);
+  });
 
   it('offers every member on bare @ and inserts a late match with its Matrix ID', () => {
     const onMentionsChange = vi.fn();

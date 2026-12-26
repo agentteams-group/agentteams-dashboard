@@ -36,8 +36,10 @@ function runtimeContent(content: MatrixEvent['content']) {
   return content;
 }
 
-// Match the runtime's call IDs and project only file labels, never tool bodies or results.
-export function taskCalls(events: MatrixEvent[], workers: string[]) {
+// Keep optional write fragments separate from shared task activity and tool results.
+export type WritePreview = { text?: string; widths?: number[]; count?: number };
+
+export function taskCalls(events: MatrixEvent[], workers: string[], previews?: Map<string, WritePreview>) {
   const calls = new Map<string, TaskCall>();
   const checkouts = new Map<string, NonNullable<TaskCall['file']>>();
   const ended = new Set<string>();
@@ -64,6 +66,16 @@ export function taskCalls(events: MatrixEvent[], workers: string[]) {
       const previous = calls.get(id);
       if (checkout && (call.status !== 'running' || !checkouts.has(id))) checkouts.set(id, checkout);
       const file = checkouts.get(id) ?? previous?.file ?? fileTarget(call.tool_name, call.arguments);
+      // Only the open workspace requests a fragment already visible in the room.
+      if (file && previews && !previews.has(id)) {
+        const args = call.arguments;
+        const text = args.content ?? args.new_text ?? args.new_string ?? args.new_str ?? args.newString ?? args.text;
+        if (typeof text === 'string' && text && !args.truncated && !text.includes('\0')) {
+          previews.set(id, { text: text.length > 2400 ? text.slice(0, 2400) + '…' : text });
+        } else if (call.file_activity?.line_widths) {
+          previews.set(id, { widths: call.file_activity.line_widths, count: call.file_activity.line_count });
+        }
+      }
       if (call.status === 'running' && previous) {
         previous.file = file;
         continue;
