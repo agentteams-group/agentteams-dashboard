@@ -34,7 +34,14 @@
 .origin { color:var(--muted-foreground); font-size:13px; font-weight:400; }
 .branch { color:var(--action-primary); }
 .feed svg, .picker svg { flex:none; }
-.stage { display:grid; grid-template-columns:clamp(155px,30%,250px) minmax(0,1fr); min-height:0; }
+.stage { display:grid; min-height:0; }
+@container (width > 500px) {
+  .feed:has(> .stage) { grid-template-columns:clamp(155px,25%,220px) minmax(0,1fr); }
+  .feed > header { grid-column:1/-1; }
+  .stage { display:contents; }
+  .tree { grid-row:2/4; }
+  .panes, .feed:has(> .stage) > .activity { grid-column:2; }
+}
 .tree { padding:16px 8px; background:color-mix(in srgb,var(--muted-foreground) 4%,transparent); border-right:var(--line); overflow:auto; }
 .tree > strong, .tree > small { display:block; margin:0 6px 6px; }
 .tree > small { margin-bottom:18px; }

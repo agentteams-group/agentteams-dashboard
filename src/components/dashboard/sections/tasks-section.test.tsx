@@ -542,7 +542,13 @@ describe('task collaboration room entry', () => {
     fireEvent.click(taskCard(/开发登录功能/));
     fireEvent.mouseDown(await screen.findByRole('tab', { name: '研发工作台' }), { button: 0 });
     const dialog = within(await screen.findByRole('dialog'));
-    expect(await dialog.findByText(/校验会话/, { selector: 'summary' })).toBeInTheDocument();
+    expect(await dialog.findByText(/校验会话/, { selector: 'summary' })).toBeVisible();
+    const overview = dialog.getByRole('heading', { name: '任务概要' });
+    expect(overview).toBeVisible();
+    fireEvent.click(dialog.getByLabelText('收起开发计划'));
+    expect(overview).not.toBeVisible();
+    fireEvent.click(dialog.getByLabelText('展开开发计划'));
+    expect(overview).toBeVisible();
     expect(dialog.getByText('任务群聊')).toBeInTheDocument();
     fireEvent.click(dialog.getByLabelText('关闭研发工作台'));
     expect(screen.getByRole('tab', { name: '任务概要' })).toHaveAttribute('aria-selected', 'true');
