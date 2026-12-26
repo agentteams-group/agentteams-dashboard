@@ -64,7 +64,7 @@ export default function Development({ task, description, plan, reviewers, roomId
   task: BoardTask; description?: string; plan: BoardTask[]; reviewers: string[];
   roomId?: string; onClose: () => void;
 }) {
-  const [showPlan, setShowPlan] = useState(false);
+  const [showPlan, setShowPlan] = useState(true);
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [branchHost, setBranchHost] = useState<HTMLDivElement | null>(null);
   const activity = useMemo(() => ({
@@ -89,7 +89,7 @@ export default function Development({ task, description, plan, reviewers, roomId
         </header>
         <div className={styles.workspace} data-layout={showPlan ? 'list' : undefined}>
           <aside hidden={!showPlan} className={styles.scenes + ' ' + css.plan}>
-            <h3>开发任务</h3>
+            <h3>任务概要</h3>
             <strong>{task.title}</strong>
             <div className={css.owner}><Assignee id={task.assignedTo} team={task.teamId} />
               <StatusBadge status={task.status} progress={{ total: plan.length, completed: done }} />
