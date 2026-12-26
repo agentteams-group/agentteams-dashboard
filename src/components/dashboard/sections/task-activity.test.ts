@@ -10,6 +10,17 @@ const call = { type: 'tool_call', tool_name: 'tool', tool_call_id: 'one', status
   arguments: { command: 'private' } };
 const done = { ...call, status: 'succeeded', finished_at: 230, result: 'private' };
 
+it('shows a command only after a confirmed file change and never treats stdout as code', () => {
+  const previews = new Map<string, WritePreview>();
+  const shell = { ...done, tool_name: 'execute_command', arguments: { command: 'run.sh' } };
+  expect(taskCalls([message(shell)], [sender], previews)[0].file).toBeUndefined();
+  expect(previews.size).toBe(0);
+  const [write] = taskCalls([message({ ...shell, file_activity: { path: 'a.py' },
+    additional_files: [{ path: 'b.py' }] })], [sender], previews);
+  expect(previews.get(write.id)).toEqual({ command: true, text: 'run.sh' });
+  expect(previews.get(write.id + '/0')).toEqual(previews.get(write.id));
+});
+
 it('matches the native patch to the reported path and keeps delivery separate from writes', () => {
   const previews = new Map<string, WritePreview>();
   const [edit] = taskCalls([message({ ...done, file_activity: { path: 'src/mod.py' },

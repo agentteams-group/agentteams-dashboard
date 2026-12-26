@@ -39,20 +39,30 @@ function Editor({ edit, now, preview, showBranch }: { edit: Edit; now: number; p
   const text = preview?.text;
   const lines = text?.replace(/\r?\n$/, '').split(/\r?\n/) ?? preview?.widths;
   const pane = useRef<HTMLDivElement>(null);
+  // One command may touch several files. Scroll within the public command,
+  // using the confirmed target only for navigation, never for attribution.
+  const targetLine = preview?.command ? lines?.findIndex(line =>
+    typeof line === 'string' && line.includes(edit.file.path)) : undefined;
   useLayoutEffect(() => {
-    if ((active || recentSave) && pane.current) pane.current.scrollTop = pane.current.scrollHeight;
-  }, [active, recentSave, lines?.length]);
+    if (!pane.current) return;
+    if (targetLine !== undefined && targetLine >= 0) {
+      const row = pane.current.children[targetLine] as HTMLElement;
+      pane.current.scrollTop = row.offsetTop - (pane.current.firstElementChild as HTMLElement).offsetTop;
+    } else if (!preview?.command && (active || recentSave)) {
+      pane.current.scrollTop = pane.current.scrollHeight;
+    }
+  }, [active, recentSave, lines?.length, targetLine, preview?.command]);
   return <section className={css.editor} data-live={active} data-recent-save={recentSave}>
     <div className={css.tab}><FileCode2 size={16} />{showBranch && <small title={edit.file.workspace}>{edit.file.branch || edit.file.workspace || '分支未上报'}</small>}<code title={edit.file.path}>{edit.file.path}</code>
       {active ? <PencilLine size={15} /> : edit.status === 'succeeded' && <Check size={16} />}</div>
     <div className={css.author}>
       <AccountAvatar kind="agent" name={name} activity={active ? 'working' : undefined} className="size-8 shrink-0 rounded-full" />
       <strong>{name}</strong><em role="status">{action(edit, now)}</em>
-      <small>{preview?.widths ? '写入轮廓 · ' + preview.count + ' 行' : lines && (url ? '交付片段' : '写入片段')}</small>
+      <small>{preview?.widths ? '写入轮廓 · ' + preview.count + ' 行' : lines && (url ? '交付片段' : preview?.command ? '写入命令' : '写入片段')}</small>
     </div>
-    {lines ? <div ref={pane} className={css.lines} dir="ltr">
+    {lines ? <div ref={pane} className={css.lines} data-command={preview?.command} dir="ltr">
       {lines.map((line, index) => <div key={index} style={active ? { animationDelay: Math.max(0, index + 5 - lines.length) * 0.32 + 's' } : undefined}>
-        <span>{index + 1}</span>
+        <span aria-current={index === targetLine ? 'location' : undefined}>{index + 1}</span>
         {typeof line === 'number' ? <i style={{ width: line + 'ch' }} /> : <code>{line}</code>}
       </div>)}
     </div> : <div className={css.empty}><FileCode2 size={32} /><code>{edit.file.path}</code>

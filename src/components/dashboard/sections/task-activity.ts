@@ -39,7 +39,7 @@ function runtimeContent(content: MatrixEvent['content']) {
 }
 
 // Keep optional write fragments separate from shared task activity and tool results.
-export type WritePreview = { url?: string; text?: string; widths?: number[]; count?: number };
+export type WritePreview = { url?: string; text?: string; command?: boolean; widths?: number[]; count?: number };
 
 export function taskCalls(events: MatrixEvent[], workers: string[], previews?: Map<string, WritePreview>) {
   const calls = new Map<string, TaskCall>();
@@ -80,6 +80,12 @@ export function taskCalls(events: MatrixEvent[], workers: string[], previews?: M
           previews.set(id, { text: text.length > 2400 ? text.slice(0, 2400) + '…' : text });
         } else if (call.file_activity?.line_widths) {
           previews.set(id, { widths: call.file_activity.line_widths, count: call.file_activity.line_count });
+        } else if (call.file_activity && call.status === 'succeeded' && !args.truncated &&
+          typeof args.command === 'string' && args.command && !args.command.includes('\0')) {
+          // Show only an already public command, never stdout or a guessed file body.
+          const preview = { command: true, text: args.command.slice(0, 4096) };
+          previews.set(id, preview);
+          additionalFiles?.forEach((_, i) => previews.set(id + '/' + i, preview));
         }
       }
       if (call.status === 'running' && previous) {

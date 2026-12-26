@@ -32,7 +32,10 @@ function RoomFeed({ events, workers, now, branchHost, plan }: {
 }) {
   const data = useMemo(() => {
     const previews = new Map<string, WritePreview>();
-    return { calls: taskCalls(events, workers, previews), previews };
+    const calls = taskCalls(events, workers, previews);
+    const writes = calls.flatMap(call => call.file ? [call, ...(call.additionalFiles ?? []).map(
+      (file, index) => ({ ...call, id: call.id + '/' + index, file }))] : []);
+    return { calls, writes, previews };
   }, [events, workers]);
   // Read only the submitted nodes' versioned catalogs. Never infer a write from a shell command.
   const submitted = new Set(data.calls.map(call => call.submission?.taskId).filter(Boolean));
@@ -44,11 +47,13 @@ function RoomFeed({ events, workers, now, branchHost, plan }: {
     return files.filter(({ task, file }) => task.runId === taskId &&
       task.assignedTo === call.sender.split(':')[0].replace(/^@/, '') && file.kind === 'output' &&
       !file.sensitive && file.version && paths.includes(file.name)).flatMap(({ task, file }) => {
-      const write = data.calls.findLast(other => other.sender === call.sender && other.run === call.run &&
+      const write = data.writes.findLast(other => other.sender === call.sender && other.run === call.run &&
         other.status === 'succeeded' && other.file && (other.file.path === file.name ||
           other.file.workspace + '/' + other.file.path === file.name));
       const id = write?.id ?? JSON.stringify([call.id, file.name]);
-      if (!previews.has(id)) previews.set(id, { url: fileUrl(task, file, true) + '&limit=4096' });
+      if (!previews.has(id) || previews.get(id)?.command) {
+        previews.set(id, { url: fileUrl(task, file, true) + '&limit=4096' });
+      }
       return write ? [] : [{ ...call, id, file: { path: file.name } }];
     });
   });
