@@ -761,6 +761,7 @@ export function MessageBubble({
                   return (
                     <div key={idx} className="w-full">
                       <ConfirmationCard
+                        receipt={confirmation.runtimeApproval ? message.approvalReceipt : undefined}
                         payload={{ ...confirmation, sourceEventId,
                           ...(confirmation.runtimeApproval || !confirmation.requestId ? { resolutionKey: sourceEventId } : {}),
                         }}

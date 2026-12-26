@@ -1200,6 +1200,25 @@ describe('ChatRoom HITL reply correlation', () => {
     expect(screen.queryByText('已超时', { exact: true })).not.toBeInTheDocument();
   });
 
+  it('keeps old Antigravity decisions after the shared inbox evicts their receipts', () => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    useHitlInboxStore.setState({ confirmations: {}, resolutions: {} });
+    const request = { version: 1, runtime: 'antigravity', request_id: 'old', context_id: 'ctx',
+      reply_format: 'com.agentteams.answer', tool_name: 'write_text', expires_at: 4000 };
+    for (const [i, status] of ['pending', 'approved'].entries()) {
+      mocks.roomMessagesChunk.push({ event_id: '$old-' + status, sender: '@agent:test', type: 'm.room.message',
+        origin_server_ts: 3000 + i, content: { msgtype: 'm.text', body: 'Approval',
+          [RUNTIME_APPROVAL_KEY]: { ...request, status } } });
+    }
+    renderChatRoom();
+    act(() => {
+      for (let i = 0; i < 60; i++) useHitlInboxStore.getState().resolveConfirmation('another-' + i, '@other:test', 'approved');
+    });
+    expect(useHitlInboxStore.getState().resolutions['$old-pending']).toBeUndefined();
+    expect(screen.getByText('已批准', { exact: true })).toBeInTheDocument();
+    expect(screen.queryByText('已超时', { exact: true })).not.toBeInTheDocument();
+  });
+
   it('sends the intervention answer with an m.reference to its card event', () => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true, homeserver: 'https://hs.test', accessToken: 'tok' });
     mocks.roomMessagesChunk.push({
