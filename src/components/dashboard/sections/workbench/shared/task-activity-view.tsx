@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import type { MatrixEvent } from '@/lib/matrix-api';
-import { AccountAvatar } from '../account-avatar';
+import { AccountAvatar } from '../../../account-avatar';
 import { taskCalls, type TaskCall } from './task-activity';
 
 function ActivityCard({ sender, call }: { sender: string; call?: TaskCall }) {

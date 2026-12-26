@@ -4,11 +4,13 @@ import { useCallback, useState, type SetStateAction } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Button } from '@/components/ui/button';
 import type { BoardTask } from '@/hooks/use-task-board';
-import { DocumentPreview } from '../document-preview';
-import { fileUrl, type NodeFile } from './task-node-artifacts';
-import { liveDraft, useLivePosition } from './live-preview';
-import { ReviewRoom, WaitingPreview } from './review-room';
-import styles from './task-video-review.module.css';
+import { DocumentPreview } from '../../../document-preview';
+import { fileUrl, type NodeFile } from '../../task-node-artifacts';
+import { liveDraft, useLivePosition } from '../shared/live-preview';
+import { ReviewRoom, WaitingPreview } from '../shared/review-room';
+import { pptLinks, pptMark } from './review';
+import styles from '../shared/studio.module.css';
+import css from './index.module.css';
 
 function label({ file }: NodeFile) {
   return (file.kind === 'intermediate' ? '草稿 · ' : '') + file.name + (file.version ? ' · ' + file.version.slice(0, 7) : '');
@@ -64,10 +66,11 @@ export default function SlideReview({ task, reviewers, locators, decks, roomId, 
   }
   const review = active ? {
     reviewers, activityHost,
-    kind: 'slides' as const, decks, active, mark, label, go,
+    mark: pptMark({ active, mark, label }),
+    renderLinks: (text: string) => pptLinks(text, { active, label, decks, go }),
     recipient: task.kind === 'main' ? task.assignedTo : undefined,
     clear: () => setMark(undefined),
-  } : { kind: 'waiting' as const, reviewers, activityHost, clear: () => setMark(undefined) };
+  } : { reviewers, activityHost, clear: () => setMark(undefined) };
   return <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
     <Dialog.Portal>
       <Dialog.Content aria-describedby={undefined} className={styles.studio}>
@@ -83,14 +86,14 @@ export default function SlideReview({ task, reviewers, locators, decks, roomId, 
           </nav>
           <small>任务协作 · 消息发送至原房间</small>
         </header>
-        <div className={styles.workspace} data-layout={focus ? 'focus' : 'list'} data-deck="">
-          {!focus && <aside className={styles.scenes} ref={setNavigation}>
-            {!active && <><div className={styles.row}><b>页面列表</b></div>
+        <div className={styles.workspace + ' ' + css.workspace} data-layout={focus ? 'focus' : 'list'} data-deck="">
+          {!focus && <aside className={styles.scenes + ' ' + css.scenes} ref={setNavigation}>
+            {!active && <><div className={styles.row + ' ' + css.row}><b>页面列表</b></div>
               <small className={styles.pendingList}>暂无页面</small></>}
           </aside>}
-          <section className={styles.preview}>
+          <section className={styles.preview + ' ' + css.preview}>
             {!active ? <WaitingPreview slides host={setActivityHost} /> : <>
-            <div className={styles.row}>
+            <div className={styles.row + ' ' + css.row}>
               <b>{count ? '第 ' + (visiblePage + 1) + ' 页 / ' + count : '演示稿'}</b>
               {draft && <button type="button" className={styles.compare} disabled={!!mark}
                 onClick={() => { setSelection(active); setPage(visiblePage); setFollow(!follow); }}>
@@ -101,14 +104,14 @@ export default function SlideReview({ task, reviewers, locators, decks, roomId, 
                 {!decks.some(entry => entry.key === active.key) && <option value={active.key} disabled>{label(active)}</option>}
               </select>
             </div>
-            <div className={styles.deck}>
-                <div ref={setActivityHost} className={styles.activityHost} />
+            <div className={css.deck}>
+                <div ref={setActivityHost} className={styles.activityHost + ' ' + css.activityHost} />
               {allowed ? <DocumentPreview url={fileUrl(active.task, active.file)} filename={active.file.name}
                 navigationHost={navigation} controlledPage={visiblePage} onTurn={turn} onCount={onCount} />
                 : <div className="space-y-3 p-5 text-sm">可能含有敏感信息，请确认后查看。
                   <Button size="sm" onClick={() => setConfirmed(active.key)}>确认查看</Button></div>}
             </div>
-            <div className={styles.row}>
+            <div className={styles.row + ' ' + css.row}>
               <button type="button" disabled={!count || !visiblePage} onClick={() => turn(visiblePage - 1)}>上一页</button>
               <button type="button" disabled={visiblePage + 1 >= count} onClick={() => turn(visiblePage + 1)}>下一页</button>
               <button type="button" disabled={!allowed || !count} className={styles.compare}

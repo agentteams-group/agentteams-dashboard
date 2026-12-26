@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { requestJson } from '@/lib/api-base';
-import { fileUrl, type NodeFile } from './task-node-artifacts';
+import { fileUrl, type NodeFile } from '../../task-node-artifacts';
 
 export function isDraft(entry: NodeFile) {
   return entry.file.kind === 'intermediate' && entry.file.name.startsWith('preview/');

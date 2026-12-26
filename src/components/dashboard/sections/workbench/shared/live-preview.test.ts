@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { NodeFile } from './task-node-artifacts';
+import type { NodeFile } from '../../task-node-artifacts';
 import { liveDraft, readPosition } from './live-preview';
 
 function entry(runId: string, version: string) {

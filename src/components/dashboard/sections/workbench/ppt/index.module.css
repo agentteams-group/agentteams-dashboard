@@ -1,0 +1,12 @@
+.workspace[data-deck] .preview { padding-bottom: 0; }
+.workspace .row select { width: 60%; max-width: 420px; }
+.workspace button:disabled { opacity: .4; }
+.deck { flex: 1; min-height: 0; position: relative; margin: 0 12px; }
+@media (max-width: 820px) {
+  .workspace .scenes { display: none; }
+  .deck { flex: none; height: min(61vw, 46dvh); margin: 0; }
+}
+.workspace .activityHost { left: -10px; }
+@media (max-width: 820px) {
+  .activityHost, .workspace .activityHost { left: 0; }
+}
