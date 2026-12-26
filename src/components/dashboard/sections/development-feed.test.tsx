@@ -5,6 +5,17 @@ import type { TaskCall } from './task-activity';
 
 afterEach(cleanup);
 
+it('keeps the waiting area unchanged across short command invocations', () => {
+  const command: TaskCall = { id: 'cli', sender: '@dev:local', run: 'one',
+    tool: 'execute_command', start: 1, status: 'running' };
+  const view = render(<DevelopmentFeed calls={[]} now={1} />);
+  const waiting = view.container.innerHTML;
+  view.rerender(<DevelopmentFeed calls={[command, { ...command, id: 'other' }]} now={2} />);
+  expect(view.container.innerHTML).toBe(waiting);
+  view.rerender(<DevelopmentFeed calls={[{ ...command, status: 'succeeded', finish: 3 }]} now={4} />);
+  expect(view.container.innerHTML).toBe(waiting);
+});
+
 it('filters the timeline by checkout and stops animating stale writes', () => {
   const edit: TaskCall = {
     id: 'a', sender: '@alice:local', tool: 'edit_file', status: 'running', run: 'r', start: 100,

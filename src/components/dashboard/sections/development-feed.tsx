@@ -1,5 +1,5 @@
 import { Activity, GitBranch, Folder, FileCode2, ArrowDown, Check, PencilLine, Radio } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { requestJson } from '@/lib/api-base';
@@ -39,7 +39,7 @@ function Editor({ edit, now, preview, showBranch }: { edit: Edit; now: number; p
   const text = preview?.text;
   const lines = text?.replace(/\r?\n$/, '').split(/\r?\n/) ?? preview?.widths;
   const pane = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if ((active || recentSave) && pane.current) pane.current.scrollTop = pane.current.scrollHeight;
   }, [active, recentSave, lines?.length]);
   return <section className={css.editor} data-live={active} data-recent-save={recentSave}>
@@ -168,7 +168,6 @@ export function DevelopmentFeed({ calls, now, branchHost, previews }: {
         {panes.map(edit => <Pane key={edit.id} edit={edit} showBranch={mixed} preview={previews?.get(edit.id)} now={now} />)}
       </div>
     </div> : <div className={css.empty}><Folder size={32} />等待文件编辑事件
-      {calls.filter(call => live(call, now)).map(call => <small key={call.id}>{nameOf(call)} · {call.tool} 执行中</small>)}
     </div>}
     <div className={css.activity}>
       <header><Activity size={15} />编辑动态

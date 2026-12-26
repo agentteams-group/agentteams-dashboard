@@ -1,7 +1,7 @@
 'use client';
 
 import * as Dialog from '@radix-ui/react-dialog';
-import { GitBranch, X } from 'lucide-react';
+import { GitBranch, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { BoardTask } from '@/hooks/use-task-board';
@@ -59,6 +59,7 @@ export default function Development({ task, description, plan, reviewers, roomId
   task: BoardTask; description?: string; plan: BoardTask[]; reviewers: string[];
   roomId?: string; onClose: () => void;
 }) {
+  const [showPlan, setShowPlan] = useState(false);
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [branchHost, setBranchHost] = useState<HTMLDivElement | null>(null);
   const activity = useMemo(() => ({
@@ -74,10 +75,15 @@ export default function Development({ task, description, plan, reviewers, roomId
           <span className={styles.logo} style={{ backgroundImage: 'url(' + (process.env.NEXT_PUBLIC_BASE_PATH || '') + '/agentteams-logo.svg)' }} />
           <button type="button" onClick={onClose}>任务详情</button> / <strong className="text-foreground">研发工作台</strong> /
           <Dialog.Title className="min-w-0 flex-1">{task.title}</Dialog.Title>
+          <button type="button" className={css.toggle} aria-expanded={showPlan}
+            aria-label={showPlan ? '收起开发计划' : '展开开发计划'} onClick={() => setShowPlan(value => !value)}>
+            {showPlan ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
+            <span>开发计划</span>{plan.length > 0 && <small>{done}/{plan.length}</small>}
+          </button>
           <Dialog.Close aria-label="关闭研发工作台"><X size={18} /></Dialog.Close>
         </header>
-        <div className={styles.workspace} data-layout="list">
-          <aside className={styles.scenes + ' ' + css.plan}>
+        <div className={styles.workspace} data-layout={showPlan ? 'list' : undefined}>
+          <aside hidden={!showPlan} className={styles.scenes + ' ' + css.plan}>
             <h3>开发任务</h3>
             <strong>{task.title}</strong>
             <div className={css.owner}><Assignee id={task.assignedTo} team={task.teamId} />

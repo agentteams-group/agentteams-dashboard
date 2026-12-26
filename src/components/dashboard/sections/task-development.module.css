@@ -1,4 +1,9 @@
 .studio { --preview-steps: 4; }
+.studio .plan[hidden] { display: none; }
+.toggle { display:flex; align-items:center; gap:7px; padding:5px 9px; border:var(--line); border-radius:7px; font-size:13px; }
+.toggle:hover, .toggle[aria-expanded=true] { color:var(--foreground); background:var(--muted); }
+.toggle small { font-variant-numeric:tabular-nums; }
+@media (max-width:650px) { .toggle span, .toggle small { display:none; } }
 .plan { --task-active-color: var(--status-running); }
 .plan > * { flex-shrink: 0; }
 .owner, .assignee { display: flex; align-items: center; gap: 6px; min-width: 0; }
