@@ -10,6 +10,7 @@ import { decodeSpeechRecording } from '@/lib/speech-audio';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { useSectionStore } from '@/lib/section-store';
 import { hashForSection } from '@/lib/nav-hash';
+import { agentteamsApi, type WorkerResponse, type ManagerResponse } from '@/lib/agentteams-api';
 
 vi.mock('@/lib/speech-audio', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/speech-audio')>(),
@@ -334,6 +335,43 @@ it.each(['打开首页', '跳到首页', '前往首页', '按项目展示', '查
   expect(window.location.hash).toBe('#' + expected);
   expect(command).not.toHaveBeenCalled();
   window.history.replaceState(null, '', '/');
+});
+
+it.each([1, 3])('reports sleep separately from offline without sending chat at level %i', async userLevel => {
+  const previous = useAgentTeamsStore.getState().userLevel;
+  useAgentTeamsStore.setState({ userLevel });
+  const workers = vi.spyOn(agentteamsApi, 'listWorkerSummaries').mockResolvedValue([
+    { name: 'A', phase: 'Running', state: 'Running' },
+    { name: 'B', phase: 'Sleeping', state: 'Running' },
+    { name: 'D', phase: 'Running', state: 'Stopped' },
+    { name: 'E', phase: 'Failed', state: 'Running' },
+  ] as WorkerResponse[]);
+  const managers = vi.spyOn(agentteamsApi, 'listManagers').mockResolvedValue([
+    { name: 'C', phase: 'Running', state: 'Sleeping' },
+  ] as ManagerResponse[]);
+  const before = window.location.hash;
+  try {
+    const text = '查看哪些助手不在线';
+    const command = vi.fn();
+    render(<DashboardVoice section="chat" token="test">
+      <AssistantRail roomId="room" token="test" showWeb={false} active={null}
+        command={command} onPanel={vi.fn()} onSearch={vi.fn()} />
+    </DashboardVoice>);
+    fireEvent.click(screen.getByRole('button', { name: '语音导航' }));
+    fireEvent.click(await screen.findByRole('button', { name: '完成语音导航' }));
+    const worker = FakeWorker.instances[0];
+    await waitFor(() => expect(worker.postMessage.mock.calls[1]?.[0].audio).toBeDefined());
+    await act(async () => worker.onmessage?.({ data: { type: 'result', text } }));
+    expect(await screen.findByText(userLevel >= 3 ? '离线助手：D、E。休眠中：B、C' : '离线助手：D、E。休眠中：B')).toBeVisible();
+    expect(managers).toHaveBeenCalledTimes(userLevel >= 3 ? 1 : 0);
+    expect(command).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe(before);
+  } finally {
+    workers.mockRestore();
+    managers.mockRestore();
+    useAgentTeamsStore.setState({ userLevel: previous });
+    window.history.replaceState(null, '', '/');
+  }
 });
 
 it('keeps the spoken command visible across a single voice navigation without blocking the destination', async () => {
