@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { TimezonePreference } from './timezone-preference';
 
 vi.mock('@/lib/matrix-store', () => ({
-  useMatrixStore: (select: (state: object) => unknown) => select({ userId: '@a:s', accessToken: 'matrix' }),
+  useMatrixStore: (select: (_state: object) => unknown) => select({ userId: '@a:s', accessToken: 'matrix' }),
 }));
 
 afterEach(() => vi.unstubAllGlobals());
