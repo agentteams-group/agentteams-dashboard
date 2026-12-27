@@ -1,7 +1,7 @@
 'use client';
 
 import { subscriptionLink, type Subscription } from '@/lib/native-subscriptions';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { apiUrl } from '@/lib/api-base';
 
@@ -13,7 +13,7 @@ export function NativeActions({ id, token, adapter, disabled, onBusy, onAuthenti
   const checkOnReturn = useEffectEvent(() => {
     if (document.visibilityState === 'visible' && (deviceCode || (adapter.linkLogin && link))) void perform('status');
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!adapter.linkLogin || !link) return;
     document.addEventListener('visibilitychange', checkOnReturn);
     const timer = window.setInterval(checkOnReturn, 4000);
