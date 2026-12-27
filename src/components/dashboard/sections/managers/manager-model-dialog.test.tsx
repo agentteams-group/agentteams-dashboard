@@ -193,6 +193,20 @@ describe('ManagerModelDialog Provider → Model', () => {
   });
 });
 
+afterEach(cleanup);
+
+it('discards Google drafts when moving to the ChatGPT subscription', () => {
+  const { onSubmit } = renderDialog({ model: 'team-chat' });
+  fireEvent.change(screen.getByLabelText('运行时'), { target: { value: 'antigravity' } });
+  fireEvent.change(screen.getByLabelText('订阅模型'), { target: { value: 'gemini-helium' } });
+  fireEvent.change(screen.getByLabelText('运行时'), { target: { value: 'codex-chatgpt' } });
+  expect(screen.getByLabelText('订阅模型')).toHaveValue('');
+  fireEvent.change(screen.getByLabelText('订阅模型'), { target: { value: 'gpt-6.3-astra' } });
+  fireEvent.change(screen.getByLabelText('思考强度'), { target: { value: 'high' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  expect(onSubmit).toHaveBeenCalledWith('', '', 'codex-chatgpt', '', undefined, { nativeModel: 'gpt-6.3-astra', nativeEffort: 'high' });
+});
+
 it('switches a Manager from gateway to an independent subscription model and effort', () => {
   const { onSubmit } = renderDialog({ model: 'team-chat' });
   fireEvent.change(screen.getByLabelText('运行时'), { target: { value: 'antigravity' } });

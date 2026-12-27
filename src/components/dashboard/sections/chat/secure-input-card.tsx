@@ -233,9 +233,10 @@ export function SecureInputCard({ id, onReply, expected }: { expected?: { provid
       <div className="text-xs text-muted-foreground">
         <div>目标 · <bdi>{data.target || data.name}</bdi></div>
         {!native && data.provider !== 'agent-env' && <div dir="ltr" className="break-all">{data.endpoint}</div>}
-        {native && <NativeActions onAuthenticated={setSignedIn} adapter={native} disabled={busy} id={id} token={token} />}
+        {native && <NativeActions key={id} onAuthenticated={setSignedIn} adapter={native} disabled={busy} id={id} token={token} />}
       </div>
-      {(!native || !signedIn) && <>
+      {native?.deviceLogin && !signedIn && <Button type="button" variant="outline" disabled={busy} onClick={() => void finish('cancel')}>取消</Button>}
+      {!native?.deviceLogin && (!native || !signedIn) && <>
       {globalThis.crypto?.subtle && data.publicKey ?
         <>
           <label className="flex flex-col gap-1 text-xs">

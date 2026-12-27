@@ -223,6 +223,30 @@ it('folds only linked receipts for the correct sender and loaded request', () =>
   expect(result.receipts.get(id)?.target).toBe('demo · API_KEY');
 });
 
+it.each(['chatgpt-manager', 'chatgpt-worker'])('displays the device challenge privately for %s', async provider => {
+  useMatrixStore.setState({ accessToken: 'local', userId: info.recipient });
+  const onReply = vi.fn();
+  const card = { ...info, name: 'dev', target: 'dev', provider, endpoint: 'native://' + provider + '/dev' };
+  const url = 'https://auth.openai.com/codex/device';
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => Response.json(path.endsWith('/start/')
+    ? { url, deviceCode: 'ABCD-12345' } : path.endsWith('/status/') ? { authenticated: true } : card)));
+  render(<QueryClientProvider client={new QueryClient()}><SecureInputCard id={id} onReply={onReply} /></QueryClientProvider>);
+  fireEvent.click(await screen.findByText('获取设备码'));
+  expect(await screen.findByRole('link')).toHaveAttribute('href', url);
+  expect(screen.getByText('ABCD-12345')).toBeVisible();
+  expect(document.querySelector('input[name=credential]')).toBeNull();
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+  expect(writeText).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('复制设备码'));
+  await screen.findByText(/已复制/);
+  expect(writeText).toHaveBeenCalledWith('ABCD-12345');
+  fireEvent(document, new Event('visibilitychange'));
+  await screen.findByText('已登录');
+  expect(screen.queryByText('ABCD-12345')).toBeNull();
+  expect(onReply).not.toHaveBeenCalled();
+});
+
 it.each(['https://accounts.google.com/o/oauth2/auth?state=unique', 'https://accounts.google.com.evil.test/o/oauth2/auth'])('restricts native login links to Google %s', async url => {
   useMatrixStore.setState({ accessToken: 'local', userId: info.recipient });
   const onReply = vi.fn();

@@ -111,14 +111,9 @@ describe('ModelsSection', { timeout: 20_000 }, () => {
     fireEvent.click(trigger);
     expect(screen.getByRole('dialog', { name: '运行时模型访问方式' }).textContent).toContain('Console 管理端');
   });
-  it('uses the same add dialog without submitting subscription members to the gateway', () => {
+  it('only creates gateway connections from the add dialog', () => {
     renderSection();
     fireEvent.click(screen.getByRole('button', { name: '添加连接' }));
-    fireEvent.click(screen.getByRole('button', { name: '账号订阅' }));
-    expect(screen.queryByLabelText(/连接标识/)).toBeNull();
-    expect(screen.getByLabelText('订阅服务')).toBeTruthy();
-    expect(screen.getByText(/请先创建使用 Google Antigravity/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'API 密钥' }));
     expect(screen.queryByLabelText('订阅服务')).toBeNull();
     expect(screen.getByLabelText(/连接标识/)).toBeTruthy();
     expect(mutations.createProvider).not.toHaveBeenCalled();

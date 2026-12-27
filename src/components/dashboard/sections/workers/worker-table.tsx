@@ -8,6 +8,8 @@ import { ResourceListMenu } from '@/components/dashboard/resource-list-menu';
 import { StatusDot } from '@/components/dashboard/status-dot';
 import { WorkerSessionName } from './worker-session-name';
 import { WorkerPhaseSummary } from './worker-phase-summary';
+import { WorkerSubscription } from './worker-subscription';
+import { memberSubscription } from '@/lib/native-subscriptions';
 import { RuntimeBadge } from '@/components/dashboard/phase-badge';
 import {
   Table,
@@ -68,6 +70,7 @@ export function WorkerTable({
         <TableBody>
           {workers.map((worker) => {
             const isDeleting = deletingWorkerNames.has(worker.name);
+            const subscription = memberSubscription(worker.runtime);
             return (
               <TableRow
                 key={worker.name}
@@ -104,6 +107,7 @@ export function WorkerTable({
               </TableCell>
               <TableCell>
                 <RuntimeBadge runtime={worker.runtime} withTooltip />
+                {subscription?.worker && !isDeleting && <WorkerSubscription key={subscription.worker + worker.name} provider={subscription.worker} worker={worker} />}
               </TableCell>
               {!compact && (
                 <TableCell>

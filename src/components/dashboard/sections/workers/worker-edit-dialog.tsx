@@ -1,5 +1,6 @@
 'use client';
 
+import { MemberAuthorization } from '../member-authorization';
 import { SubscriptionHint } from '../subscription-hint';
 import { memberSubscription, subscriptions, type NativeSelection } from '@/lib/native-subscriptions';
 import { useRef, useState } from 'react';
@@ -133,6 +134,7 @@ export function WorkerEditDialog({
                 {accounts.map(a => <option key={a.runtime} value={a.runtime}>{a.title} · 账号订阅</option>)}
               </NativeSelect>
             </div>
+            {!switching && workerName && account.worker && <MemberAuthorization key={account.worker + workerName} provider={account.worker} name={workerName} />}
             <SubscriptionHint hideTitle key={chosen} runtime={chosen} kind="worker" name={switching ? undefined : workerName ?? undefined}
               value={switching ? preferences : value} onChange={patch => switching
                 ? setPreferences(prev => ({ ...prev, ...patch })) : onChange({ ...value, ...patch })} />
