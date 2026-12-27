@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
-import type { NodeFile } from './task-node-artifacts';
-import { annotation, clipShotId, clock, parseAnnotation, readShots, segments, storyboardShots } from './video-review-model';
+import type { NodeFile } from '../../task-node-artifacts';
+import { clock } from '../shared/media';
+import { annotation, clipShotId, parseAnnotation, readShots, segments, storyboardShots } from './video-review-model';
 
 const board = '### S01｜第一镜 · 00:00–00:04｜4.0s\n### S02｜第二镜（00:04–00:09，5.0 秒）';
 it('shows a storyboard before playback and only binds explicitly named clips', () => {

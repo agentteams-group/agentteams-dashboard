@@ -1,10 +1,9 @@
 'use client';
 
-import { activeWorkers } from '../task-activity';
-import { TaskActivityView } from '../task-activity-view';
-import { RoomActivityContext } from './room-activity-context';
-import { VideoReviewContext } from '../video-review-chat';
-import { annotation, reference } from '../video-review-model';
+import { activeWorkers } from '../workbench/shared/task-activity';
+import { TaskActivityView } from '../workbench/shared/task-activity-view';
+import { RoomActivityContext } from '../workbench/shared/room-activity-context';
+import { WorkbenchReviewContext } from '../workbench/shared/review-context';
 import { RoomUsage } from './RoomUsage';
 import { historyPull } from './history-pull';
 import { useContext, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -268,7 +267,7 @@ export function ChatRoom({
   const [threadMention, setThreadMention] = useState<DisplayMessage | null>(null);
   const [landing, setLanding] = useState<MatrixEvent | null>(null);
   const [focusedMentionId, setFocusedMentionId] = useState<string | null>(null);
-  const review = useContext(VideoReviewContext);
+  const review = useContext(WorkbenchReviewContext);
   const activity = useContext(RoomActivityContext);
   const timeline = activity ?? review;
   const [mentions, setMentions] = useState<MentionEntry[]>([]);
@@ -817,18 +816,24 @@ export function ChatRoom({
     setAttachmentDraft(prev => ({ scope: queueKey, files: [...(prev?.scope === queueKey ? prev.files : []), ...added] }));
   };
 
+  const registerDraft = review?.registerDraft;
+  useEffect(() => {
+    if (!registerDraft || !canSend || !isLoggedIn || membershipDenied || editSession || replyTo ||
+      inputValue || draftAttachments.length || sendingAttachments || sendMutation.isPending) return;
+    registerDraft(setInputValue);
+    return () => registerDraft(null);
+  }, [registerDraft, canSend, isLoggedIn, membershipDenied, editSession, replyTo, inputValue,
+    draftAttachments.length, sendingAttachments, sendMutation.isPending, setInputValue]);
+
   const sendComposer = async (refs?: FileRef[], mode: 'send' | 'queue' = 'send', text = inputValue) => {
     if (!canSend || !isLoggedIn || membershipDenied || attachmentSendLock.current) return false;
     let addressed = mentions;
     if (review?.mark && !editSession && text.trim()) {
-      const { active, mark, recipient } = review;
+      const { mark, recipient } = review;
       const target = roomMembers.find(member => member.userId === recipient);
-      const shot = review.kind === 'video' && 'seconds' in mark && review.shots.find(s => mark.seconds >= s.start && mark.seconds < s.end);
-      const tag = 'page' in mark ? '【审稿 第' + mark.page + '页 · ' + reference(active) + '】' : annotation(active, mark);
       const prefix = target && !mentions.length ? '@' + target.userId.split(':')[0].slice(1) : '';
       if (target && prefix) addressed = [{ userId: target.userId, displayName: prefix.slice(1), placeholder: prefix }];
-      text = (prefix ? prefix + ' ' : '') + tag
-        + ' 请安排返工' + (shot ? '（' + shot.id + ' ' + shot.title + '）' : '') + '：' + text.trim();
+      text = (prefix ? prefix + ' ' : '') + mark.request + text.trim();
     }
     if (!draftAttachments.length) {
       handleSend(text, undefined, addressed, refs, mode);
@@ -1237,6 +1242,24 @@ export function ChatRoom({
     setContextPanel(contextPanel === panel ? null : panel);
   }, [contextPanel, setContextPanel]);
 
+  function assistantCommand(text: string, action: string) {
+    if (draftContent(text) !== undefined) return false;
+    if (!canSend || membershipDenied || !isLoggedIn || onSendMessage || replyTo || text.startsWith('/')) return false;
+    if (action === 'stop' && directExecution?.status === 'running') { handleStopExecution(); return true; }
+    if (action === 'queue' && directExecution?.status === 'running') {
+      const request = buildOutboundRequest(roomId, { content: text, implicitRecipientId });
+      useChatMessageQueue.getState().enqueue({ homeserver, userId, roomId, agentId: directExecution.agentId }, request, []);
+      return true;
+    }
+    if (action === 'supplement' && directExecution?.status === 'running') {
+      sendOutbound({ content: text, implicitRecipientId, control: executionControl(directExecution, 'steer') });
+      return true;
+    }
+    if (action !== 'send' || canRedirect) return false;
+    sendOutbound({ content: text, implicitRecipientId });
+    return true;
+  }
+
   return (
     <ImplicitRecipientContext.Provider value={implicitRecipientId}>
     <SecureReceipts.Provider value={inputs.receipts}>
@@ -1289,23 +1312,7 @@ export function ChatRoom({
               }
               return (scope === 'latest_reply' || scope === 'readers') && !!scrollRef.current?.scrollToEvent(last.id);
             }}
-            command={(text, action) => {
-              if (draftContent(text) !== undefined) return false;
-              if (!canSend || membershipDenied || !isLoggedIn || onSendMessage || replyTo || text.startsWith('/')) return false;
-              if (action === 'stop' && directExecution?.status === 'running') { handleStopExecution(); return true; }
-              if (action === 'queue' && directExecution?.status === 'running') {
-                const request = buildOutboundRequest(roomId, { content: text, implicitRecipientId });
-                useChatMessageQueue.getState().enqueue({ homeserver, userId, roomId, agentId: directExecution.agentId }, request, []);
-                return true;
-              }
-              if (action === 'supplement' && directExecution?.status === 'running') {
-                sendOutbound({ content: text, implicitRecipientId, control: executionControl(directExecution, 'steer') });
-                return true;
-              }
-              if (action !== 'send' || canRedirect) return false;
-              sendOutbound({ content: text, implicitRecipientId });
-              return true;
-            }}
+            command={assistantCommand}
             onPanel={setContextPanel} onSearch={term => { setDeepLinkTerm(term); setSearchOpen(true); }} />
         )}
         {activity
@@ -1454,6 +1461,15 @@ export function ChatRoom({
           <AgentActivityTrack roomId={roomId} />
           {membershipDenied && <p role="status" className="px-5 py-2 text-sm text-muted-foreground">你尚未加入此房间。请让团队管理员将你添加为团队成员后再聊天。</p>}
           <ChatComposer
+            voiceToken={searchOpen || activeThread || contextPanel === 'attachment-preview' || contextPanel === 'web'
+              ? undefined : accessToken}
+            voiceChat={encrypted || membershipDenied ? undefined : taskRoom
+              ? { kind: 'task', title: roomName }
+              : directAssistantId ? { kind: 'assistant', title: roomName, run: voiceExecutionKey(directExecution), command: assistantCommand } : undefined}
+            voiceHistory={encrypted || membershipDenied ? undefined : () => messagesWithReplyCounts.slice(-12)
+              .filter(m => m.isMe && m.eventId && !m.status && !m.threadId && m.rawContent?.msgtype === 'm.text'
+                && !m.rawContent['m.relates_to'] && m.content?.trim())
+              .slice(-2).map(m => Array.from(m.content).slice(0, 80).join(''))}
             aboveInput={!review && taskRoom && !membershipDenied && <RoomTaskDetailsLink persistOnly roomId={roomId} taskId={taskId} roomTaskData={roomTaskData} />}
             contextUsage={!review && isLoggedIn && !membershipDenied && userId && accessToken && contextAgents.length > 0 && (
               <ContextUsage key={queueKey} room={roomId} user={userId} token={accessToken}

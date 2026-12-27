@@ -1,6 +1,6 @@
 'use client';
 
-import { ReviewLinks } from '../../video-review-chat';
+import { ReviewLinks } from '../../workbench/shared/review-context';
 import { CollapsibleText } from '../collapsible-text';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { SecureInputCard, SecureInputSender, secureInputMessage } from '../secure-input-card';

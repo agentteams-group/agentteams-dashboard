@@ -9,6 +9,7 @@ import {
   TooltipProvider,
 } from '@/components/ui/tooltip';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
+import { TaskNavigation } from './task-navigation';
 import { useSectionStore } from '@/lib/section-store';
 import { useNotificationStore } from '@/lib/notification-store';
 import { useSearch } from '@/lib/search-context';
@@ -138,6 +139,13 @@ export function AgentTeamsDashboard() {
   const { mode, isLoading: modeLoading } = useDeploymentMode();
   const [topicFocused, setTopicFocused] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [taskFocused, setTaskFocused] = useState(false);
+  const [taskCollapsed, setTaskCollapsed] = useState(true);
+  const focusTask = useCallback((focused: boolean) => {
+    setTaskFocused(focused);
+    if (!focused) setTaskCollapsed(true);
+  }, []);
+  const compactNavigation = taskFocused ? taskCollapsed : sidebarCollapsed || topicFocused;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [desktopArchive, setDesktopArchive] = useState<HTMLDivElement | null>(null);
   const [mobileArchive, setMobileArchive] = useState<HTMLDivElement | null>(null);
@@ -396,9 +404,9 @@ export function AgentTeamsDashboard() {
             activeSection={navigationSection}
             countMap={countMap}
             sectionsWithNotifications={sectionsWithNotifications}
-            collapsed={sidebarCollapsed || topicFocused}
+            collapsed={compactNavigation}
             onNavClick={handleNavClick}
-            onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
+            onToggleCollapse={() => taskFocused ? setTaskCollapsed(!taskCollapsed) : setSidebarCollapsed(!sidebarCollapsed)}
             mode={mode}
           />
 
@@ -421,7 +429,7 @@ export function AgentTeamsDashboard() {
           <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-background pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
             <DashboardHeader
               sidebarAccount={sidebarAccount}
-              sidebarCollapsed={sidebarCollapsed}
+              sidebarCollapsed={compactNavigation}
               collapsed={collapseWorkspaceHeader}
               accountControlsTarget={accountControlsTarget}
               onRevealSearch={collapseWorkspaceHeader ? revealWorkspaceHeader : undefined}
@@ -493,7 +501,9 @@ export function AgentTeamsDashboard() {
                           {isPluginSection ? (
                             <PluginRouteView sectionId={activeSection} />
                           ) : (
-                            <ActiveSectionComponent />
+                            <TaskNavigation.Provider value={focusTask}>
+                              <ActiveSectionComponent />
+                            </TaskNavigation.Provider>
                           )}
                         </Suspense>
                       </SectionErrorBoundary>

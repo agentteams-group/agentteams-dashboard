@@ -40,6 +40,7 @@ import { SpeechSettings } from './settings/speech-settings';
 import { ClientConfigTab } from './settings/client-config-tab';
 import { ChatInputSettings } from './settings/chat-input-settings';
 import { SpeechInputPreferences } from './settings/speech-input-preferences';
+import { TimezonePreference } from './settings/timezone-preference';
 import { UpdateTab } from './settings/update-tab';
 import { ExperimentalTab } from './settings/experimental-tab';
 
@@ -170,6 +171,7 @@ export function SettingsPage() {
 
           <TabsContent value="chat" className="space-y-4 py-4">
             <ChatInputSettings />
+            <TimezonePreference />
             <div className="space-y-3 rounded-lg border p-4">
               <SpeechInputPreferences key={speechConfigRevision} className="space-y-3" />
               {isL1 && (

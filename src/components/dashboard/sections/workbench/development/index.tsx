@@ -6,15 +6,15 @@ import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { BoardTask } from '@/hooks/use-task-board';
 import type { MatrixEvent } from '@/lib/matrix-api';
-import { AccountAvatar } from '../account-avatar';
-import { CollapsibleText } from './chat/collapsible-text';
-import { ReviewRoom } from './review-room';
-import { StatusBadge } from './task-detail-sheet';
-import { taskCalls, type WritePreview } from './task-activity';
-import { fileUrl, useNodeFiles } from './task-node-artifacts';
+import { AccountAvatar } from '../../../account-avatar';
+import { CollapsibleText } from '../../chat/collapsible-text';
+import { ReviewRoom } from '../shared/review-room';
+import { StatusBadge } from '../../task-detail-sheet';
+import { taskCalls, type WritePreview } from '../shared/task-activity';
+import { fileUrl, useNodeFiles } from '../../task-node-artifacts';
 import { DevelopmentFeed } from './development-feed';
-import styles from './task-video-review.module.css';
-import css from './task-development.module.css';
+import styles from '../shared/studio.module.css';
+import css from './index.module.css';
 
 function Assignee({ id, team }: { id: string; team?: string }) {
   const name = id?.split(':')[0].replace(/^@/, '');
@@ -112,7 +112,7 @@ export default function Development({ task, description, plan, reviewers, roomId
           <div ref={setHost} className={css.host}>
             <div className={css.placeholder}><GitBranch />等待任务房间连接</div>
           </div>
-          <ReviewRoom task={task} roomId={roomId} review={null} activity={activity} />
+          <ReviewRoom task={task} roomId={roomId} review={null} activity={activity} focus="研发工作台" />
         </div>
       </Dialog.Content>
     </Dialog.Portal>

@@ -3,9 +3,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { requestJson } from '@/lib/api-base';
-import { AccountAvatar } from '../account-avatar';
-import type { TaskCall, WritePreview } from './task-activity';
-import css from './task-development.module.css';
+import { AccountAvatar } from '../../../account-avatar';
+import type { TaskCall, WritePreview } from '../shared/task-activity';
+import css from './index.module.css';
 
 type Edit = TaskCall & { file: NonNullable<TaskCall['file']> };
 const nameOf = (edit: TaskCall) => edit.sender.split(':')[0].replace(/^@/, '');

@@ -1,11 +1,27 @@
-import { render, screen } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { openChatRoom } from '@/lib/open-chat-room';
 import { formatMatrixEvents } from '@/hooks/use-matrix';
 import { assembleChatTimeline } from '@/lib/chat-ir/assemble';
 import type { MatrixEvent } from '@/lib/matrix-api';
 import type { BoardTask } from '@/hooks/use-task-board';
-import { useRuntimeMap } from './chat/runtime-map-context';
+import { useRuntimeMap } from '../../chat/runtime-map-context';
 import { ReviewRoom } from './review-room';
+
+afterEach(cleanup);
+vi.mock('@/lib/open-chat-room', () => ({ openChatRoom: vi.fn() }));
+
+it('opens native collaboration for the displayed execution room and task', () => {
+  const task = { runId: 'example', roomId: '!source:host' } as BoardTask;
+  const { rerender } = render(<ReviewRoom task={task} review={null} />);
+  const button = screen.getByRole('button', { name: '原生任务协作' }) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  rerender(<ReviewRoom task={task} roomId="!other:host" review={null} />);
+  expect(button.disabled).toBe(true);
+  rerender(<ReviewRoom task={task} roomId="room:!task:host" review={null} />);
+  fireEvent.click(button);
+  expect(openChatRoom).toHaveBeenCalledWith('!task:host', 'example');
+});
 
 vi.mock('@/hooks/use-chat-room-access', () => ({
   useChatRoomAccess: () => ({ state: 'joined', joinedRooms: ['!task:host'] }),
@@ -14,9 +30,9 @@ vi.mock('@/hooks/use-agentteams-workers', () => ({
   useWorkers: () => ({ data: [{ matrixUserID: '@worker:host', name: 'worker', runtime: 'codex' }] }),
 }));
 vi.mock('@/hooks/use-agentteams-managers', () => ({ useManagers: () => ({}) }));
-vi.mock('./task-detail-sheet', () => ({ TASK_STATUS_COLUMNS: [] }));
-vi.mock('./chat/ChatStore', () => ({ ChatProvider: ({ children }: React.PropsWithChildren) => children }));
-vi.mock('./chat/ChatPanel', () => ({
+vi.mock('../../task-detail-sheet', () => ({ TASK_STATUS_COLUMNS: [] }));
+vi.mock('../../chat/ChatStore', () => ({ ChatProvider: ({ children }: React.PropsWithChildren) => children }));
+vi.mock('../../chat/ChatPanel', () => ({
   ChatPanel: function Panel() {
     const runtimeMap = useRuntimeMap();
     const currentUserId = '@me:host';

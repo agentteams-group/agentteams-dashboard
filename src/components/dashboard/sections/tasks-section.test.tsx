@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { TaskNavigation } from '../task-navigation';
 
 // 9/17 装验反馈回归：任务看板项目视图**右栏详情独立滚动**——
 // 详情卡内层必须有 overflow-y-auto + max-h 容器（滚动只动详情，
@@ -87,10 +88,10 @@ const makeQueryClient = () =>
   new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-const renderSection = (qc = makeQueryClient()) => {
+const renderSection = (qc = makeQueryClient(), focus: ((_focused: boolean) => void) | null = null) => {
   return render(
     <QueryClientProvider client={qc}>
-      <TooltipProvider><TasksSection /></TooltipProvider>
+      <TaskNavigation.Provider value={focus}><TooltipProvider><TasksSection /></TooltipProvider></TaskNavigation.Provider>
     </QueryClientProvider>,
   );
 };
@@ -108,6 +109,19 @@ describe('任务看板项目视图：右栏详情独立滚动（9/17 验收反�
     viewPreference.live = { analysis: { runId: 'analysis', title: '已验收的需求', status: 'submitted', roomId: '!task:test', senderMatrixUserId: 'worker', subagents: [], steps: [], createdAt: 1, updatedAt: 1 } };
     renderSection();
     expect(screen.getByRole('region', { name: '任务流程' })).toHaveTextContent('子任务 1/1 已完成');
+  });
+  it('requests compact navigation only while viewing a single task', async () => {
+    viewPreference.value = 'kanban';
+    viewPreference.tasks = [{ runId: 'task-nav', title: '查看单个任务', status: 'in_progress',
+      projectId: 'proj-1', assignedTo: 'worker', roomId: '', dependsOn: [], createdAt: 0, outcome: null, source: 'api' }];
+    const focus = vi.fn();
+    renderSection(makeQueryClient(), focus);
+    expect(focus).not.toHaveBeenCalled();
+    fireEvent.click(taskCard(/查看单个任务/));
+    const detail = await screen.findByRole('region', { name: '查看单个任务' });
+    expect(focus).toHaveBeenLastCalledWith(true);
+    fireEvent.click(within(detail).getByRole('button', { name: '返回看板' }));
+    expect(focus).toHaveBeenLastCalledWith(false);
   });
   it('shows only main tasks on the board, then opens their subtasks and execution details', async () => {
     viewPreference.value = 'kanban';
@@ -516,6 +530,8 @@ describe('task collaboration room entry', () => {
   it.each([
     { title: '整理清单', workbenches: ['development'], visible: ['研发工作台'] },
     { title: '开发视频剪辑', workbenches: ['ppt'], visible: ['PPT 审稿'] },
+    { title: '短片配乐', workbenches: ['video', 'music'], visible: ['视频审片', '音乐制作'] },
+    { title: '写歌', workbenches: [], visible: [] },
     { title: '准备发布', workbenches: ['ppt', 'video'], visible: ['PPT 审稿', '视频审片'] },
     { title: '开发 PPT 视频剪辑', workbenches: [], visible: [] },
   ])('uses the Leader selection for $title without probing file catalogs', async ({ title, workbenches, visible }) => {
@@ -526,7 +542,7 @@ describe('task collaboration room entry', () => {
     renderSection();
     fireEvent.click(taskCard(new RegExp(title)));
     await screen.findByText('计划已加载');
-    for (const name of ['研发工作台', 'PPT 审稿', '视频审片']) {
+    for (const name of ['研发工作台', 'PPT 审稿', '视频审片', '音乐制作']) {
       expect(!!screen.queryByRole('tab', { name })).toBe(visible.includes(name));
     }
     expect(fetch.mock.calls.some(args => String(args[0]).includes('/files/'))).toBe(false);
@@ -541,7 +557,7 @@ describe('task collaboration room entry', () => {
     renderSection();
     fireEvent.click(taskCard(/开发登录功能/));
     fireEvent.mouseDown(await screen.findByRole('tab', { name: '研发工作台' }), { button: 0 });
-    const dialog = within(await screen.findByRole('dialog'));
+    const dialog = within(await screen.findByRole('dialog', { name: '开发登录功能' }, { timeout: 5000 }));
     expect(await dialog.findByText(/校验会话/, { selector: 'summary' })).toBeVisible();
     const overview = dialog.getByRole('heading', { name: '任务概要' });
     expect(overview).toBeVisible();

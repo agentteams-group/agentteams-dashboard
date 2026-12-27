@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssistantRail, DashboardVoice } from './components/AssistantRail';
 import { ContinuousVoice } from './components/ContinuousVoice';
 import { ChatComposer } from './chat-composer';
+import { WorkbenchTaskContext } from '../workbench/shared/review-context';
 import { decodeSpeechRecording } from '@/lib/speech-audio';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
+import { useSectionStore } from '@/lib/section-store';
 import { hashForSection } from '@/lib/nav-hash';
 
 vi.mock('@/lib/speech-audio', async importOriginal => ({
@@ -51,6 +53,7 @@ function Composer({ roomId = 'room-a' }: { roomId?: string }) {
 }
 
 beforeEach(() => {
+  useSectionStore.setState({ voiceSession: null });
   useAgentTeamsStore.setState({ speechRecognitionProvider: 'local', speechRecognitionLanguage: 'zh' });
   FakeWorker.instances = [];
   FakeRecorder.instances = [];
@@ -351,6 +354,50 @@ it('keeps the spoken command visible across a single voice navigation without bl
 });
 
 describe('continuous assistant voice', () => {
+  it('cancels paid transcription away from the starting room and resumes with no pending words', async () => {
+    useAgentTeamsStore.setState({ speechRecognitionProvider: 'dashscope' });
+    let amplitude = 0;
+    vi.stubGlobal('AudioContext', class {
+      resume = async () => {};
+      close = async () => {};
+      createMediaStreamSource = () => ({ connect: vi.fn() });
+      createAnalyser = () => ({ getFloatTimeDomainData: (data: Float32Array) => data.fill(amplitude) });
+    });
+    vi.useFakeTimers();
+    const advance = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    const room = (id: string) => <ChatComposer key={id} roomId={id} voiceToken="test" value=""
+      voiceChat={{ kind: 'task', title: '演示' }} onChange={vi.fn()} onSend={onSend}
+      disabled={false} placeholder="消息" isSending={false} sendError={null} />;
+    const view = render(room('a'));
+    fireEvent.pointerDown(screen.getByRole('button', { name: '开始录音' }), { button: 0 });
+    await advance(550);
+    let resolve!: (_response: Response) => void;
+    const fetch = vi.fn().mockReturnValueOnce(new Promise<Response>(done => { resolve = done; }));
+    vi.stubGlobal('fetch', fetch);
+    amplitude = 0.2;
+    await advance(150);
+    amplitude = 0;
+    await advance(750);
+    expect(fetch.mock.calls[0][0]).toContain('speech');
+    expect(FakeWorker.instances).toHaveLength(0);
+    view.rerender(room('b'));
+    expect(stopTrack).toHaveBeenCalled();
+    expect(fetch.mock.calls[0][1].signal.aborted).toBe(true);
+    resolve(Response.json({ text: '不要带到新会话' }));
+    await advance(1200);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(onSend).not.toHaveBeenCalled();
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    view.rerender(room('a'));
+    await advance(1);
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: '停止持续语音' }));
+    view.rerender(room('b'));
+    view.rerender(room('a'));
+    await advance(1000);
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+  });
+
   it('mounts the active mic in the rail and opens controls without moving the recorder', async () => {
     vi.stubGlobal('AudioContext', class {
       resume = async () => {};
@@ -470,6 +517,108 @@ describe('continuous assistant voice', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it('keeps a short press in the workbench on the existing draft path', async () => {
+    render(<WorkbenchTaskContext.Provider value={{ id: 'task', title: '演示', focus: 'PPT' }}>
+      <ChatComposer roomId="room" voiceToken="test" value="已有草稿" onChange={vi.fn()} onSend={onSend}
+        disabled={false} placeholder="消息" isSending={false} sendError={null} />
+    </WorkbenchTaskContext.Provider>);
+    const mic = screen.getByRole('button', { name: '开始录音' });
+    fireEvent.pointerDown(mic, { button: 0 });
+    fireEvent.pointerUp(mic);
+    fireEvent.click(mic);
+    expect(await screen.findByRole('button', { name: '完成录音' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '停止持续语音' })).toBeNull();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it.each(['甜入，先把标题改为1.8', '天入,先把标题改为意点', '8.2.8.2.8.2的飙体 改成红色'])(
+    'latches the task mic, sends consecutive requests and pauses for suspicious ASR: %s', async suspect => {
+    let amplitude = 0;
+    vi.stubGlobal('AudioContext', class {
+      resume = async () => {};
+      close = async () => {};
+      createMediaStreamSource = () => ({ connect: vi.fn() });
+      createAnalyser = () => ({ getFloatTimeDomainData: (data: Float32Array) => data.fill(amplitude) });
+    });
+    vi.useFakeTimers();
+    const advance = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    render(<WorkbenchTaskContext.Provider value={{ id: 'task', title: '演示', focus: 'PPT 第3页' }}>
+      <ChatComposer roomId="room" voiceToken="test" voiceHistory={() => ['改标题']} value="" onChange={vi.fn()} onSend={onSend}
+        disabled={false} placeholder="消息" isSending={false} sendError={null} />
+    </WorkbenchTaskContext.Provider>);
+    const mic = screen.getByRole('button', { name: '开始录音' });
+    fireEvent.pointerDown(mic, { button: 0 });
+    await advance(549);
+    expect(getUserMedia).not.toHaveBeenCalled();
+    await advance(1);
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    fireEvent.pointerUp(mic);
+    const classify = vi.fn();
+    vi.stubGlobal('fetch', classify);
+    async function say(text: string, action: string, correctedText?: string) {
+      classify.mockResolvedValueOnce(Response.json({ action, correctedText }));
+      amplitude = 0.2;
+      await advance(100);
+      amplitude = 0;
+      await advance(350);
+      await act(async () => FakeWorker.instances[0].onmessage?.({ data: { type: 'result', text } }));
+      await advance(650);
+    }
+    await say('嗯', 'ignore');
+    await say('第三页标题', 'hold');
+    expect(onSend).not.toHaveBeenCalled();
+    await say('换成蓝色', 'send');
+    expect(onSend).toHaveBeenCalledWith([], '第三页标题 换成蓝色');
+    await say('字号掉大一点', 'send', '字号调大一点');
+    expect(onSend).toHaveBeenLastCalledWith([], '字号调大一点');
+    expect(onSend).toHaveBeenCalledTimes(2);
+    await say(suspect, 'confirm');
+    expect(classify).toHaveBeenCalledTimes(5);
+    expect(JSON.parse(classify.mock.calls[4][1].body)).toEqual({
+      text: suspect, mode: 'composer', conversation: 'task', page: 'chat', running: false,
+      context: { language: 'zh', task: '演示', focus: 'PPT 第3页', recent: ['改标题'] },
+    });
+    expect(screen.getByRole('button', { name: '确认发送' })).toBeInTheDocument();
+    expect(onSend).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: '停止持续语音' }));
+    expect(stopTrack).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: '开始录音' })).toBeInTheDocument();
+  });
+
+  it('routes casual speech to the assistant without applying task filtering', async () => {
+    let amplitude = 0;
+    vi.stubGlobal('AudioContext', class {
+      resume = async () => {};
+      close = async () => {};
+      createMediaStreamSource = () => ({ connect: vi.fn() });
+      createAnalyser = () => ({ getFloatTimeDomainData: (data: Float32Array) => data.fill(amplitude) });
+    });
+    vi.useFakeTimers();
+    const advance = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    const command = vi.fn().mockReturnValue(true);
+    const classify = vi.fn().mockResolvedValue(Response.json({ action: 'send' }));
+    try {
+      render(<ChatComposer roomId="dm" voiceToken="test" voiceHistory={() => []}
+        voiceChat={{ kind: 'assistant', title: '个人助手', command }}
+        value="" onChange={vi.fn()} onSend={onSend} disabled={false} placeholder="消息" isSending={false} sendError={null} />);
+      const mic = screen.getByRole('button', { name: '开始录音' });
+      fireEvent.pointerDown(mic, { button: 0 });
+      await advance(550);
+      fireEvent.pointerUp(mic);
+      vi.stubGlobal('fetch', classify);
+      amplitude = 0.2;
+      await advance(100);
+      amplitude = 0;
+      await advance(350);
+      const text = '外面是不是下雨了';
+      await act(async () => FakeWorker.instances[0].onmessage?.({ data: { type: 'result', text } }));
+      await advance(650);
+      expect(JSON.parse(classify.mock.calls[0][1].body)).toMatchObject({ mode: 'composer', conversation: 'assistant', text });
+      expect(command).toHaveBeenCalledWith(text, 'send');
+      expect(onSend).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+
   it('waits for silence, discards a stale decision, then requires review before external delivery', async () => {
     let amplitude = 0.2;
     vi.stubGlobal('AudioContext', class {
@@ -502,6 +651,7 @@ describe('continuous assistant voice', () => {
       await advance(650);
       expect(classify).toHaveBeenCalledTimes(1);
       amplitude = 0.2;
+      expect(JSON.parse(classify.mock.calls[0][1].body).mode).toBe('continuous');
       await advance(100);
       expect(classify.mock.calls[0][1].signal.aborted).toBe(true);
       resolve(Response.json({ action: 'send' }));

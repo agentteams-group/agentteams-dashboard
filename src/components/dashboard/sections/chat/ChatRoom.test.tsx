@@ -6,7 +6,7 @@ import type { ForwardedRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { RuntimeMapProvider } from './runtime-map-context';
-import { RoomActivityContext, type RoomActivity } from './room-activity-context';
+import { RoomActivityContext, type RoomActivity } from '../workbench/shared/room-activity-context';
 import { ChatProvider } from './ChatStore';
 import {
   ChatRoom,

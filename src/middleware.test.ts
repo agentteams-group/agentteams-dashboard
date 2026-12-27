@@ -64,6 +64,28 @@ describe('middleware auth gate (M19 dashboard session)', () => {
     await expect(res.json()).resolves.toEqual({ error: 'Unauthorized' });
   });
 
+  it('verifies native speech requests with the configured Controller and keeps configuration private', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json({ name: 'qa', permissionLevel: 2 }))
+      .mockResolvedValueOnce(Response.json({ name: 'qa', permissionLevel: 2 }))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }));
+    vi.stubGlobal('fetch', fetch);
+    const speech = (method: string, suffix = '') => middleware(new NextRequest(
+      'http://dashboard.test/api/agentteams/speech/' + suffix,
+      { method, headers: { authorization: 'Bearer fixture', 'x-agentteams-user-level': '3' } },
+    ));
+    try {
+      expect((await speech('GET')).status).toBe(200);
+      expect((await speech('POST', '?language=zh')).status).toBe(200);
+      expect(fetch.mock.calls[1][0]).toMatch(/\/api\/v1\/me$/);
+      expect(fetch.mock.calls[1][1].headers.Authorization).toBe('Bearer fixture');
+      expect((await speech('POST')).status).toBe(401);
+      expect((await speech('GET', 'config/')).status).toBe(401);
+      expect((await speech('PUT')).status).toBe(401);
+      expect((await speech('POST', '?controllerUrl=http://example.org')).status).toBe(401);
+      expect(fetch).toHaveBeenCalledTimes(3);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it('401 on a forged (tampered) session cookie', async () => {
     const cookieValue = l2Cookie();
     const tampered = cookieValue.slice(0, -4) + 'xxxx';

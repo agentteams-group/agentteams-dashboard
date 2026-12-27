@@ -89,6 +89,7 @@ describe('SettingsPage · 模块更新已迁出', () => {
     fireEvent.mouseDown(screen.getByRole('tab', { name: '聊天' }), { button: 0, ctrlKey: false });
     expect(screen.getByRole('combobox', { name: '回复中按 Enter' })).toHaveTextContent('立即发送');
     expect(screen.getByRole('region', { name: '语音输入偏好' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Agent 回复时区' })).toBeInTheDocument();
     expect(screen.getByText('语音识别配置')).toBeInTheDocument();
     fireEvent.mouseDown(screen.getByRole('tab', { name: '后端' }), { button: 0, ctrlKey: false });
     expect(screen.queryByText('语音识别配置')).not.toBeInTheDocument();

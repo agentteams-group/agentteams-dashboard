@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { DevelopmentFeed } from './development-feed';
-import type { TaskCall } from './task-activity';
+import type { TaskCall } from '../shared/task-activity';
 
 afterEach(cleanup);
 

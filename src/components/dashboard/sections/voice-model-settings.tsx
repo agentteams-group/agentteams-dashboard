@@ -55,7 +55,7 @@ export function VoiceModelSettings({ options }: { options: ModelSelectionOption[
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>语音导航模型</DialogTitle>
-          <DialogDescription>用于理解语音转写后的指令，对当前工作区生效。不会更改助手和成员的对话模型。</DialogDescription>
+          <DialogDescription>语音导航和输入框持续语音共用此模型，用于理解转写后的文字。设置对当前工作区生效，不影响语音转写或助手和成员的对话模型。</DialogDescription>
         </DialogHeader>
         {current && draft ? <>
           <div className="rounded-lg bg-muted/50 px-3 py-2 text-sm break-all">

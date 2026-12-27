@@ -5,8 +5,8 @@ import { ChevronDown, Loader2, Mic, Square, X } from 'lucide-react';
 import { VoiceFeedback } from './components/VoiceFeedback';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { apiUrl } from '@/lib/api-base';
-import { decodeSpeechRecording, encodeSpeechWav, MAX_SPEECH_SECONDS } from '@/lib/speech-audio';
+import { transcribeCloud } from './cloud-speech';
+import { decodeSpeechRecording, MAX_SPEECH_SECONDS } from '@/lib/speech-audio';
 import { normalizeSpeechTranscript } from '@/lib/speech-transcript';
 import { ChatInputSettings } from '@/components/dashboard/settings/chat-input-settings';
 import { SpeechInputPreferences } from '@/components/dashboard/settings/speech-input-preferences';
@@ -199,18 +199,7 @@ export function VoiceInput({ navigation, onContinuous, disabled, onTranscript, o
             setProgress('正在识别语音…');
             const controller = new AbortController();
             request.current = controller;
-            const timeout = setTimeout(() => controller.abort(), 65000);
-            try {
-              const response = await fetch(apiUrl(`/api/agentteams/speech?language=${language}`), {
-                method: 'POST', headers: { 'Content-Type': 'audio/wav' },
-                body: encodeSpeechWav(audio), signal: controller.signal,
-              });
-              const result = await response.json();
-              if (!response.ok) throw new Error(result.error || '语音识别失败，请重试');
-              await accept(result.text);
-            } finally {
-              clearTimeout(timeout);
-            }
+            await accept(await transcribeCloud(audio, language, controller));
           } else {
             setProgress('正在加载本地语音模型，首次使用需要稍等…');
             worker.current ??= new Worker(new URL('./speech.worker.ts', import.meta.url), { type: 'module' });
@@ -243,6 +232,26 @@ export function VoiceInput({ navigation, onContinuous, disabled, onTranscript, o
   const recording = phase === 'recording';
   const processing = phase === 'requesting' || phase === 'transcribing';
   const actionLabel = recording ? '完成录音' : processing ? '语音处理中' : '开始录音';
+  const cancelHold = () => clearTimeout(hold.current);
+  const gesture = {
+    onPointerDown: (e: React.PointerEvent) => {
+      cancelHold();
+      held.current = false;
+      if (e.button !== 0 || phase !== 'idle' || disabled || !onContinuous) return;
+      hold.current = setTimeout(() => { held.current = true; onContinuous(); }, 550);
+    },
+    onPointerUp: cancelHold,
+    onPointerLeave: cancelHold,
+    onPointerCancel: cancelHold,
+    onContextMenu: (e: React.MouseEvent) => { if (onContinuous) e.preventDefault(); },
+    onClick: (e: React.MouseEvent) => {
+      if (held.current && e.detail) return;
+      if (recording) finishRecording();
+      else if (processing) { if (navigation) cancel(); }
+      else if (e.shiftKey && onContinuous) onContinuous();
+      else void start();
+    },
+  };
 
   if (navigation) {
     const label = phase === 'idle' ? '语音导航' : recording ? '完成语音导航' : '取消语音导航';
@@ -250,22 +259,7 @@ export function VoiceInput({ navigation, onContinuous, disabled, onTranscript, o
       <div className="relative">
         <button type="button" className="grid size-9 place-items-center rounded-full hover:bg-muted disabled:opacity-40"
           disabled={phase === 'idle' && disabled} aria-label={label} title={onContinuous && phase === 'idle' ? '语音导航 · 长按或 Shift 点击开启持续语音，自动发送指令' : label}
-          onPointerDown={e => {
-            held.current = false;
-            if (e.button !== 0 || phase !== 'idle' || !onContinuous) return;
-            hold.current = setTimeout(() => { held.current = true; onContinuous(); }, 550);
-          }}
-          onPointerUp={() => clearTimeout(hold.current)}
-          onPointerLeave={() => clearTimeout(hold.current)}
-          onPointerCancel={() => clearTimeout(hold.current)}
-          onContextMenu={e => e.preventDefault()}
-          onClick={e => {
-            if (held.current && e.detail) return;
-            if (recording) finishRecording();
-            else if (processing) cancel();
-            else if (e.shiftKey && onContinuous) onContinuous();
-            else void start();
-          }}>
+          {...gesture}>
           {recording ? <Square className="size-3 fill-current text-emerald-600" />
             : processing ? <Loader2 className="size-4 motion-safe:animate-spin" /> : <Mic className="size-4" />}
         </button>
@@ -310,8 +304,8 @@ export function VoiceInput({ navigation, onContinuous, disabled, onTranscript, o
       <Button ref={voiceTrigger} type="button" variant="ghost" size="sm"
         className={`h-8 w-8 shrink-0 p-0 ${recording ? 'rounded-full bg-neutral-200 text-black hover:bg-neutral-300 hover:text-black dark:hover:bg-neutral-300' : 'text-muted-foreground'}`}
         disabled={phase === 'idle' && disabled} aria-disabled={processing || undefined} aria-busy={processing || undefined}
-        aria-label={actionLabel} title={actionLabel}
-        onClick={recording ? () => finishRecording() : start}>
+        aria-label={actionLabel} title={onContinuous && phase === 'idle' ? '点击转写 · 长按开启持续语音，明确指令自动发送' : actionLabel}
+        {...gesture}>
         {recording ? <Square className="size-3 fill-current" aria-hidden="true" />
           : processing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           : <Mic className="h-4 w-4" aria-hidden="true" />}

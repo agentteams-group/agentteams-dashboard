@@ -1,4 +1,5 @@
 import { clearHistory, newHistorySession } from './matrix-history';
+import { useSectionStore } from './section-store';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { matrixApi } from './matrix-api';
@@ -108,6 +109,7 @@ export const useMatrixStore = create<MatrixState>()(
       },
 
       logout: () => {
+        useSectionStore.setState({ voiceSession: null });
         void clearHistory(get().historySession);
         set((state) => ({
           historySession: '',
