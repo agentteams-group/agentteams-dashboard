@@ -43,6 +43,10 @@ describe('coalesceWorkerTurns', () => {
     expect(result.map(m => m.id)).toEqual(['$card', '$question', '$other']);
     expect(result[0].sourceEventIds).toEqual(expect.arrayContaining(['$submit', '$receipt']));
     expect(card.sourceEventIds).toBeUndefined();
+    expect(result[0].approvalReceipt).toMatchObject({ status: 'answered', answer: 'approved', actor: card.sender });
+    expect(coalesceWorkerTurns([card, answer, other])[0].approvalReceipt).toBeUndefined();
+    const wrong = { ...receipt, rawContent: { 'org.agentteams.approval': { ...scope, runtime: 'qwenpaw', status: 'approved' } } };
+    expect(coalesceWorkerTurns([card, wrong])).toEqual([card, wrong]);
     expect(coalesceWorkerTurns([answer, receipt])).toEqual([answer, receipt]);
     expect(coalesceWorkerTurns([card, { ...answer, status: 'error' }])).toHaveLength(2);
   });

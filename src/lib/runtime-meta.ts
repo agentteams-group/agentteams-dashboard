@@ -14,6 +14,10 @@ export interface RuntimeMeta {
 }
 
 export const RUNTIME_META: Record<WorkerRuntime, RuntimeMeta> = {
+  antigravity: {
+    logo: '/runtime-logos/antigravity.svg',
+    description: '通过个人 Google 账号使用 Antigravity 原生模型',
+  },
   claudecode: {
     supportsAutonomousHeartbeat: true,
     logo: '/runtime-logos/claudecode.svg',

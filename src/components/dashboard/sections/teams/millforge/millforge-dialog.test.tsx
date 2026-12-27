@@ -670,6 +670,7 @@ describe('MillforgeDialog · 枚举/模型字段控件形态', () => {
       'codex',
       'qwenpaw',
       'claudecode',
+      'antigravity',
       'hermes',
       'deepseek-harness',
       'openhuman',

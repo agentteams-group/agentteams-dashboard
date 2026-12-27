@@ -170,6 +170,8 @@ export function ManagersSection({ compact = false, selectedManager }: { compact?
     setEditForm({
       name: manager.name,
       model: manager.model || '',
+      nativeModel: manager.nativeModel,
+      nativeEffort: manager.nativeEffort,
       runtime: manager.runtime || '',
       image: manager.image || '',
     });

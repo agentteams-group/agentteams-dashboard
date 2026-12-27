@@ -1,5 +1,9 @@
 'use client';
 
+import { SubscriptionEditor } from '../subscription-editor';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { memberSubscription, selectionLabel } from '@/lib/native-subscriptions';
+
 // 团队成员分区（团队设置抽屉 B3）：Leader + Worker 行、批量模型画笔、
 // 添加/移除成员。保存 = 团队 PUT（workerMembers 全量替换）+ 只对改动的行
 // 逐条 PUT /workers 写模型——行内「改模型」走统一 WorkerModelDialog（直写）。
@@ -81,7 +85,12 @@ export function TeamMembersPanel({
 
   const missing = missingMemberNames(rows);
   const hasLeader = rows.some((row) => row.role === 'team_leader');
-  const modelChanges = changedMemberModels(rows);
+  // Use current runtime metadata even when the team draft predates a handoff.
+  const subscriptions = new Map(workers.map(w => [w.name, memberSubscription(w.runtime)]));
+  const targetMember = modelTarget && subscriptions.get(modelTarget.name)
+    ? workers.find(w => w.name === modelTarget.name) : undefined;
+  const editable = rows.filter(row => !subscriptions.get(row.name));
+  const modelChanges = changedMemberModels(editable);
   const memberNames = useMemo(() => rows.map((row) => row.name), [rows]);
   const addOptions = useMemo(
     () => (hasLeader ? getAvailableWorkers(workers, team.name, memberNames) : []),
@@ -99,8 +108,8 @@ export function TeamMembersPanel({
     );
   const dirty = memberChanged || modelChanges.length > 0;
   const blocked = missing.length > 0 || !hasLeader;
-  const leaderCount = rows.filter((row) => row.role === 'team_leader').length;
-  const workerCount = rows.filter((row) => row.role === 'worker').length;
+  const leaderCount = editable.filter((row) => row.role === 'team_leader').length;
+  const workerCount = editable.filter((row) => row.role === 'worker').length;
   const leaderSummary = batchSummary(leaderBatch);
   const workerSummary = batchSummary(workerBatch);
 
@@ -191,7 +200,8 @@ export function TeamMembersPanel({
     }
     if (role === 'team_leader') setLeaderBatch({ provider, model });
     else setWorkerBatch({ provider, model });
-    setRows((previous) => applyBatchModel(previous, role, model, provider));
+    setRows(previous => applyBatchModel(previous, role, model, provider)
+      .map((row, index) => subscriptions.get(row.name) ? previous[index] : row));
   };
 
   return (
@@ -213,18 +223,21 @@ export function TeamMembersPanel({
             <tr><th className="p-3 font-medium">Agent</th><th className="w-20 p-3 font-medium">角色</th><th className="hidden p-3 font-medium sm:table-cell">模型</th><th className="w-32 p-3 font-medium">操作</th></tr>
           </thead>
           <tbody>{rows.map((row) => {
-            const changed = row.model.trim() && row.model.trim() !== row.baseModel.trim();
+            const subscription = subscriptions.get(row.name);
+            const member = workers.find(w => w.name === row.name);
+            const label = subscription && member ? subscription.title + ' · 账号订阅 · ' + selectionLabel(member) : row.model || '未设置模型';
+            const changed = !subscription && row.model.trim() && row.model.trim() !== row.baseModel.trim();
             return <tr key={row.name} data-testid={`member-${row.name}`} className={`border-t ${row.missing ? 'bg-destructive/5' : ''}`}>
               <td className="p-3">
                 <div className="flex min-w-0 items-center gap-2">
                   {row.role === 'team_leader' ? <Crown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /> : <Bot className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
                   <span className="truncate font-medium" title={row.name}>{row.name}</span>
                 </div>
-                <p className="mt-1 truncate text-muted-foreground sm:hidden" title={row.model}>{row.model || '未设置模型'}</p>
+                <p className="mt-1 truncate text-muted-foreground sm:hidden" title={label}>{label}</p>
                 {row.missing && <Badge variant="destructive" className="mt-1 text-xs">不存在</Badge>}
               </td>
               <td className="p-3"><Badge variant="outline" className="text-xs">{ROLE_LABEL[row.role]}</Badge></td>
-              <td className="hidden min-w-0 p-3 sm:table-cell"><p className="truncate font-mono text-muted-foreground" title={row.model}>{row.model || '未设置模型'}</p>{changed && <span className="text-amber-600">待保存</span>}</td>
+              <td className="hidden min-w-0 p-3 sm:table-cell"><p className="truncate font-mono text-muted-foreground" title={label}>{label}</p>{changed && <span className="text-amber-600">待保存</span>}</td>
               <td className="p-2"><div className="flex flex-wrap gap-1">
                 <Button variant="ghost" size="sm" className="px-2 text-xs" disabled={row.missing} onClick={() => setModelTarget(row)}>改模型</Button>
                 {row.role === 'worker' && <Button variant="ghost" size="sm" className="px-2 text-xs text-muted-foreground" onClick={() => removeMember(row.name)} aria-label={`移除 ${row.name}`}><X className="size-3" aria-hidden="true" />移除</Button>}
@@ -278,11 +291,11 @@ export function TeamMembersPanel({
         </p>
       )}
 
-      <details className="rounded-lg border p-3">
+      {editable.length > 0 && <details className="rounded-lg border p-3">
         <summary className="cursor-pointer text-sm">批量设置模型</summary>
       <div className="mt-3 space-y-2">
         <p className="text-xs font-semibold text-muted-foreground">
-          为 Leader 或 Worker 批量选择模型
+          为 Leader 或 Worker 批量选择模型{editable.length < rows.length && '（自动跳过账号订阅成员）'}
         </p>
         <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="min-w-0 space-y-1" data-testid="batch-leader">
@@ -298,6 +311,7 @@ export function TeamMembersPanel({
                 variant="outline"
                 size="sm"
                 className="min-h-11 shrink-0 text-xs sm:min-h-9"
+                disabled={leaderCount === 0}
                 onClick={() => setBatchDialog('team_leader')}
               >
                 <SlidersHorizontal className="size-3.5" aria-hidden="true" />
@@ -318,6 +332,7 @@ export function TeamMembersPanel({
                 variant="outline"
                 size="sm"
                 className="min-h-11 shrink-0 text-xs sm:min-h-9"
+                disabled={workerCount === 0}
                 onClick={() => setBatchDialog('worker')}
               >
                 <SlidersHorizontal className="size-3.5" aria-hidden="true" />
@@ -336,7 +351,7 @@ export function TeamMembersPanel({
         ) : null}
       </div>
 
-      </details>
+      </details>}
 
       <div className="flex items-center gap-2">
         <Button
@@ -360,8 +375,15 @@ export function TeamMembersPanel({
         </span>
       </div>
 
+      {targetMember && <Dialog open onOpenChange={open => { if (!open) setModelTarget(null); }}>
+        <DialogContent className="max-w-[95vw] sm:max-w-md">
+          <DialogHeader><DialogTitle>编辑模型 - {targetMember.name}</DialogTitle></DialogHeader>
+          <SubscriptionEditor key={targetMember.name} kind="worker" member={targetMember}
+            onSaved={() => { setModelTarget(null); onChanged?.(); }} />
+        </DialogContent>
+      </Dialog>}
       <WorkerModelDialog
-        open={!!modelTarget}
+        open={!!modelTarget && !subscriptions.get(modelTarget.name)}
         workerName={modelTarget?.name ?? ''}
         model={modelTarget?.model ?? ''}
         modelProvider={modelTarget?.provider || modelTarget?.baseProvider || ''}

@@ -8,7 +8,7 @@ import { apiUrl } from '@/lib/api-base';
 import { buildApprovalFeedback } from '@/lib/approval-feedback';
 import { ApprovalSeverityBadge } from '@/components/dashboard/approval-severity-badge';
 import { useMatrixStore } from '@/lib/matrix-store';
-import { useHitlInboxStore } from '@/lib/hitl-inbox';
+import { useHitlInboxStore, type HitlResolution } from '@/lib/hitl-inbox';
 import type { AnswerSendResult, ConfirmationAnswerField } from './confirmation-reply';
 import { GitHubMark } from './github-mark';
 
@@ -43,6 +43,7 @@ export interface ConfirmationCardPayload {
 }
 
 interface ConfirmationCardProps {
+  receipt?: HitlResolution;
   payload: ConfirmationCardPayload;
   onApprove: (_reply: string, _answer?: ConfirmationAnswerField) => AnswerSendResult;
   onReject: (_reply: string, _answer?: ConfirmationAnswerField) => AnswerSendResult;
@@ -133,7 +134,7 @@ function mcpSummary(parameters: Record<string, unknown>) {
   return { title: description || message || 'MCP 工具调用', Icon: Shield, source, description: '', fields };
 }
 
-export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: ConfirmationCardProps) {
+export function ConfirmationCard({ payload, receipt, onApprove, onReject, onCancel }: ConfirmationCardProps) {
   const currentUserId = useMatrixStore((s) => s.userId);
   const chatToken = useMatrixStore((s) => s.accessToken);
   const resolutionKey = payload.resolutionKey ?? payload.requestId;
@@ -141,7 +142,7 @@ export function ConfirmationCard({ payload, onApprove, onReject, onCancel }: Con
   const awaitsReceipt = !feedbackOnly && (payload.runtimeApproval === true || /^\/approval\s/.test(payload.approveReply));
   // 带请求 ID 时与收件箱互通：别处（或别的客户端）处理掉，本卡同步只读。
   const resolution = useHitlInboxStore((s) =>
-    resolutionKey ? s.resolutions[resolutionKey] : undefined,
+    receipt ?? (resolutionKey ? s.resolutions[resolutionKey] : undefined),
   );
 
   const [decision, setDecision] = useState<Decision | null>(null);

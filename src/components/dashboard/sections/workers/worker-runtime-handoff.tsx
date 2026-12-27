@@ -1,5 +1,6 @@
 'use client';
 
+import { memberSubscription, type NativeSelection } from '@/lib/native-subscriptions';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { v4 as uuid } from 'uuid';
 import { Button } from '@/components/ui/button';
@@ -47,7 +48,10 @@ export interface WorkerRuntimeHandoffHandle {
   submit: () => Promise<boolean> | undefined;
 }
 
-export function WorkerRuntimeHandoff({ name, runtime, ref }: {
+export function WorkerRuntimeHandoff({ name, runtime, ref, draft, onTargetChange, selection }: {
+  draft?: string;
+  onTargetChange?: (_runtime: string) => void;
+  selection?: NativeSelection;
   name: string;
   runtime: string;
   ref?: Ref<WorkerRuntimeHandoffHandle>;
@@ -85,14 +89,16 @@ export function WorkerRuntimeHandoff({ name, runtime, ref }: {
   const failedTarget = Boolean(snapshot?.target_failure && op && ['creating', 'recovering'].includes(op.phase));
   const busy = Boolean(op && op.phase !== 'completed' && !failedTarget);
   const current = (failedTarget && op ? op.target_runtime : '') || snapshot?.active_start?.runtime || (op?.phase === 'completed' ? op.target_runtime : runtime);
-  const target = busy && op ? op.target_runtime : selected || current;
+  const target = busy && op ? op.target_runtime : draft || selected || current;
   const disabled = !snapshot || Boolean(readError) || busy || posting;
   const unknown = current && !CREATABLE_WORKER_RUNTIMES.some((r) => r.value === current);
 
   async function switchRuntime() {
     if (!snapshot || readError || busy || posting || !target || target === current) return false;
-    if (request.current?.target !== target || request.current.id === op?.id) {
-      request.current = { target, id: uuid() };
+    const preferences = memberSubscription(target) ? selection : undefined;
+    const signature = JSON.stringify([target, preferences]);
+    if (request.current?.target !== signature || request.current.id === op?.id) {
+      request.current = { target: signature, id: uuid() };
     }
     setPosting(true);
     setWriteError('');
@@ -100,7 +106,7 @@ export function WorkerRuntimeHandoff({ name, runtime, ref }: {
       const result = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(snapshot.etag ? { 'If-Match': snapshot.etag } : { 'If-None-Match': '*' }) },
-        body: JSON.stringify({ request_id: request.current.id, target_runtime: target }),
+        body: JSON.stringify({ request_id: request.current.id, target_runtime: target, ...preferences }),
       });
       const state = await readSnapshot(result);
       setSnapshot(state);
@@ -115,14 +121,22 @@ export function WorkerRuntimeHandoff({ name, runtime, ref }: {
   }
 
   useImperativeHandle(ref, () => ({
-    submit: () => target && target !== current && !busy ? switchRuntime() : undefined,
+    submit: () => {
+      if (draft && draft !== runtime && (memberSubscription(draft) || memberSubscription(runtime))) {
+        if (disabled || (!failedTarget && current !== runtime) || target === current) {
+          setWriteError(disabled ? '请等待交接状态就绪后重试。' : '运行时已变更，请重新打开编辑窗口。');
+          return Promise.resolve(false);
+        }
+      }
+      return target && target !== current && !busy ? switchRuntime() : undefined;
+    },
   }));
 
   return (
     <div className="space-y-2">
       <Label htmlFor={`handoff-${name}`}>运行时</Label>
       <p className="text-xs text-muted-foreground">当前运行时为 {current ? runtimeLabel(current) : '未指定'}</p>
-      <Select value={target} disabled={disabled} onValueChange={(value) => { if (!disabled) setSelected(value); }}>
+      <Select value={target} disabled={disabled} onValueChange={(value) => { if (!disabled) { setSelected(value); onTargetChange?.(value); } }}>
         <SelectTrigger id={`handoff-${name}`} className="w-full"><SelectValue placeholder="选择目标运行时" /></SelectTrigger>
         <SelectContent>
           {unknown && <SelectItem value={current} disabled>{runtimeLabel(current)}（存量）</SelectItem>}
@@ -139,6 +153,7 @@ export function WorkerRuntimeHandoff({ name, runtime, ref }: {
       {readError && <Button type="button" size="sm" variant="outline" onClick={() => setRefresh((n) => n + 1)}>重新读取交接状态</Button>}
       {!busy && target && target !== current && <p className="text-xs text-muted-foreground">
         保存后将停止当前实例，并切换为 {runtimeLabel(target)}。
+        {memberSubscription(target) && '切换后请在「模型连接」检查授权。首次使用需登录，原有网关模型配置将清空。'}
       </p>}
     </div>
   );

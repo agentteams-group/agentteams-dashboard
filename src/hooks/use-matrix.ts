@@ -809,6 +809,8 @@ export interface DisplayMessage {
   precomputedBlocks?: ParsedA2uiBlock[];
   /** Matrix event ids folded into this display message (read-marker lookup). */
   sourceEventIds?: string[];
+  /** Agent receipt folded into this card in the currently loaded room history. */
+  approvalReceipt?: import('@/lib/hitl-inbox').HitlResolution;
   /** Original event.content (after m.replace merge), for normalizeToBlocks. */
   rawContent?: Record<string, unknown>;
   /** A grouped turn can start with a progress event and end with a different answer. */

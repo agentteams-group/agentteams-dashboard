@@ -222,3 +222,86 @@ it('folds only linked receipts for the correct sender and loaded request', () =>
   expect([...result.hidden]).toEqual(['$native','$web']);
   expect(result.receipts.get(id)?.target).toBe('demo · API_KEY');
 });
+
+it.each(['https://accounts.google.com/o/oauth2/auth?state=unique', 'https://accounts.google.com.evil.test/o/oauth2/auth'])('restricts native login links to Google %s', async url => {
+  useMatrixStore.setState({ accessToken: 'local', userId: info.recipient });
+  const onReply = vi.fn();
+  const card = { ...info, name: 'dev', target: 'dev', provider: 'antigravity-worker', endpoint: 'native://antigravity-worker/dev' };
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => Response.json(path.endsWith('/start/') ? { url } : card)));
+  render(<QueryClientProvider client={new QueryClient()}><SecureInputCard id={id} onReply={onReply} /></QueryClientProvider>);
+  fireEvent.click(await screen.findByText('获取登录链接'));
+  if (new URL(url).hostname === 'accounts.google.com') {
+    expect(await screen.findByRole('link')).toHaveAttribute('href', url);
+  } else {
+    await screen.findByText(/无法连接授权服务/);
+    expect(screen.queryByRole('link')).toBeNull();
+  }
+  expect(onReply).not.toHaveBeenCalled();
+});
+
+it.each(['accounts.google.com', 'accounts.google.com.invalid'])('keeps the Google verification challenge out of receipts for %s', async host => {
+  vi.stubGlobal('crypto', webcrypto);
+  const card = { ...info, name: 'dev', target: 'dev', provider: 'antigravity-worker', endpoint: 'native://antigravity-worker/dev' };
+  const verificationURL = 'https://' + host + '/v3/signin/example?request=private';
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(card))
+    .mockResolvedValueOnce(Response.json({ ...card, status: 'verification_required', verificationURL })));
+  const reply = mount();
+  fireEvent.change(await screen.findByLabelText('API Key'), { target: { value: 'test-code' } });
+  fireEvent.click(screen.getByText('保存连接'));
+  await screen.findByText(/Google 要求验证账号/);
+  expect(reply).toHaveBeenCalledWith('安全输入 · dev · 需要本人完成 Google 验证。');
+  if (host === 'accounts.google.com') expect(screen.getByRole('link')).toHaveAttribute('href', verificationURL);
+  else expect(screen.queryByRole('link')).toBeNull();
+});
+
+it('distinguishes a paused account from confirmed sign-out', async () => {
+  const card = { ...info, name: 'dev', target: 'dev', provider: 'antigravity-worker', endpoint: 'native://antigravity-worker/dev' };
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(card))
+    .mockResolvedValueOnce(Response.json({ authenticated: false }))
+    .mockResolvedValueOnce(new Response(null, { status: 409 }))
+    .mockResolvedValueOnce(Response.json({ authenticated: false })));
+  try {
+    const reply = mount();
+    fireEvent.click(await screen.findByText('检查状态'));
+    await screen.findByText(/未登录或已暂停/);
+    fireEvent.click(screen.getByText('退出账号'));
+    await screen.findByText(/未能确认退出/);
+    fireEvent.click(screen.getByText('退出账号'));
+    await screen.findByText(/已退出，成员已暂停/);
+    expect(reply).not.toHaveBeenCalled();
+  } finally {
+    confirm.mockRestore();
+  }
+});
+
+it('collapses code entry after login and preserves the login link during a status check', async () => {
+  const card = { ...info, name: 'dev', target: 'dev', provider: 'antigravity-worker', endpoint: 'native://antigravity-worker/dev' };
+  const url = 'https://accounts.google.com/o/oauth2/auth?state=unique';
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => Response.json(
+    path.endsWith('/start/') ? { url } : path.endsWith('/status/') ? { authenticated: true } : card,
+  )));
+  const reply = mount();
+  fireEvent.click(await screen.findByText('检查状态'));
+  await screen.findByText('已登录');
+  expect(screen.queryByLabelText('API Key')).toBeNull();
+  fireEvent.click(screen.getByText('获取登录链接'));
+  expect(await screen.findByRole('link')).toHaveAttribute('href', url);
+  fireEvent.click(screen.getByText('检查状态'));
+  await screen.findByText('已登录');
+  expect(screen.getByRole('link')).toHaveAttribute('href', url);
+  expect(screen.getByLabelText('API Key')).toBeInTheDocument();
+  expect(reply).not.toHaveBeenCalled();
+});
+
+it.each(['antigravity-manager', 'unknown-worker'])('rejects a mismatched subscription ticket for %s', async provider => {
+  useMatrixStore.setState({ accessToken: 'local', userId: info.recipient });
+  const card = { ...info, name: 'dev', target: 'dev', provider, endpoint: 'native://' + provider + '/dev' };
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json(card)));
+  render(<QueryClientProvider client={new QueryClient()}>
+    <SecureInputCard id={id} expected={{ provider: 'antigravity-worker', name: 'dev' }} onReply={vi.fn()} />
+  </QueryClientProvider>);
+  await screen.findByText(/当前账号无权填写/);
+  expect(screen.queryByText('获取登录链接')).toBeNull();
+  expect(screen.queryByLabelText('API Key')).toBeNull();
+});

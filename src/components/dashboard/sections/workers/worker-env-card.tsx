@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { WorkerEnvEditor } from './worker-env-editor';
+import { memberSubscription } from '@/lib/native-subscriptions';
 import { WorkerGatewayProbe } from './worker-gateway-probe';
 import { useUpdateWorker } from '@/hooks/use-agentteams-mutations';
 import type { WorkerResponse } from '@/lib/agentteams-api';
@@ -19,7 +20,7 @@ export function WorkerEnvCard({ worker, onSaved }: { worker: WorkerResponse; onS
     return (
       <div className="space-y-2 text-xs text-muted-foreground">
         <p>当前 Controller 或账号不支持编辑环境变量。</p>
-        <WorkerGatewayProbe key={worker.name} workerName={worker.name} />
+        {!memberSubscription(worker.runtime) && <WorkerGatewayProbe key={worker.name} workerName={worker.name} />}
       </div>
     );
   }
@@ -56,7 +57,7 @@ export function WorkerEnvCard({ worker, onSaved }: { worker: WorkerResponse; onS
         </Button>
         {changed && <span className="text-xs text-amber-600">有未保存的修改</span>}
       </div>
-      <WorkerGatewayProbe key={worker.name} workerName={worker.name} />
+      {!memberSubscription(worker.runtime) && <WorkerGatewayProbe key={worker.name} workerName={worker.name} />}
     </div>
   );
 }

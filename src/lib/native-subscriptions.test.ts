@@ -1,0 +1,27 @@
+import { expect, it } from 'vitest';
+import { memberSubscription, subscriptionLink, subscriptionProvider } from './native-subscriptions';
+
+it('only exposes compatible, explicitly registered resource kinds', () => {
+  const agy = memberSubscription('antigravity');
+  expect(agy).toBeDefined();
+  expect(subscriptionProvider('antigravity-manager')).toBe(agy);
+  expect(subscriptionProvider('antigravity-worker')).toBe(agy);
+  for (const unknown of ['antigravity-other', 'codex', 'codex-manager', 'constructor', '', undefined]) {
+    expect(memberSubscription(unknown)).toBeUndefined();
+    expect(subscriptionProvider(unknown)).toBeUndefined();
+  }
+});
+
+it('keeps login and verification links scoped to their own service and action', () => {
+  const agy = memberSubscription('antigravity')!;
+  const other = { ...agy, login: { origin: 'https://login.example.org', path: '/authorize/' }, verification: undefined };
+  const login = 'https://login.example.org/authorize/start';
+  expect(subscriptionLink(other, 'login', login)).toBe(login);
+  expect(subscriptionLink(agy, 'login', login)).toBeUndefined();
+  expect(subscriptionLink(other, 'verification', login)).toBeUndefined();
+  for (const value of ['http://login.example.org/authorize/start', 'https://login.example.org@evil.org/authorize/start',
+    'https://user@login.example.org/authorize/start', 'https://login.example.org/authorize/../other',
+    'https://accounts.google.com/o/oauth2/auth', null]) {
+    expect(subscriptionLink(other, 'login', value)).toBeUndefined();
+  }
+});

@@ -10,7 +10,7 @@ import {
 describe('runtime options', () => {
   it('does not offer copaw when creating a worker', () => {
     expect(CREATABLE_WORKER_RUNTIMES.map((item) => item.value)).toEqual([
-      'codex', 'qwenpaw', 'claudecode', 'hermes', 'deepseek-harness', 'openhuman', 'openclaw',
+      'codex', 'qwenpaw', 'claudecode', 'antigravity', 'hermes', 'deepseek-harness', 'openhuman', 'openclaw',
     ]);
   });
 
@@ -20,7 +20,7 @@ describe('runtime options', () => {
   });
 
   it('does not offer copaw when creating a manager', () => {
-    expect(CREATABLE_MANAGER_RUNTIMES.map((item) => item.value)).toEqual(['qwenpaw', 'deepseek-harness', 'codex', 'hermes', 'claudecode']);
+    expect(CREATABLE_MANAGER_RUNTIMES.map((item) => item.value)).toEqual(['qwenpaw', 'deepseek-harness', 'codex', 'hermes', 'claudecode', 'antigravity']);
   });
 
   it('recognises leftover copaw instances as legacy', () => {

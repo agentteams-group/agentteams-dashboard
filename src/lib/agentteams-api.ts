@@ -35,7 +35,7 @@ export interface WorkerMcpServer {
   approvals?: { tools: '*'; mode: 'allow' | 'ask' };
 }
 
-export type WorkerRuntime = 'openclaw' | 'copaw' | 'hermes' | 'openhuman' | 'qwenpaw' | 'deepseek-harness' | 'codex' | 'claudecode';
+export type WorkerRuntime = 'openclaw' | 'copaw' | 'hermes' | 'openhuman' | 'qwenpaw' | 'deepseek-harness' | 'codex' | 'claudecode' | 'antigravity';
 export type TeamPhase = 'Pending' | 'Active' | 'Degraded' | 'Failed';
 export type HumanPhase = 'Pending' | 'Active' | 'Failed';
 export type ManagerPhase = 'Running' | 'Pending' | 'Failed';
@@ -85,6 +85,8 @@ export interface WorkerResponse extends LlmTuningFields {
   model: RequestModelAlias;
   /** APIG Model API name（per-worker LLM provider）；列表投影可能缺省。 */
   modelProvider?: string;
+  nativeModel?: string;
+  nativeEffort?: string;
   runtime: WorkerRuntime;
   image: string;
   containerState: string;
@@ -310,6 +312,8 @@ export interface ManagerResponse {
   model: RequestModelAlias;
   /** APIG Model API 名（spec.modelProvider）；空 = 跟随默认。 */
   modelProvider?: string;
+  nativeModel?: string;
+  nativeEffort?: string;
   runtime: string;
   image: string;
   matrixUserID: string;
@@ -718,6 +722,8 @@ export interface CreateWorkerRequest {
   model?: RequestModelAlias;
   /** APIG Model API name；空 = 跟随默认。 */
   modelProvider?: string;
+  nativeModel?: string;
+  nativeEffort?: string;
   runtime: WorkerRuntime;
   image?: string;
   soul?: string;
@@ -738,6 +744,8 @@ export interface UpdateWorkerRequest extends LlmTuningFields {
   model?: RequestModelAlias;
   /** APIG Model API name；缺省 = 保持控制器现值（合并语义）。 */
   modelProvider?: string;
+  nativeModel?: string;
+  nativeEffort?: string;
   runtime?: WorkerRuntime;
   image?: string;
   soul?: string;
@@ -873,6 +881,8 @@ export interface CreateManagerRequest {
   model?: RequestModelAlias;
   /** APIG Model API name；空 = 跟随默认。 */
   modelProvider?: string;
+  nativeModel?: string;
+  nativeEffort?: string;
   runtime?: string;
   image?: string;
 }
@@ -881,6 +891,8 @@ export interface UpdateManagerRequest {
   approvalMode?: 'ask' | 'allow';
   model?: RequestModelAlias;
   modelProvider?: string;
+  nativeModel?: string;
+  nativeEffort?: string;
   runtime?: string;
   image?: string;
   /** 文档（Controller 仅应用非空值——空串无法清除既有内容）。 */

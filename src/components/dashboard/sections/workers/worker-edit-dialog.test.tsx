@@ -438,3 +438,27 @@ describe('WorkerEditDialog configuration regression', () => {
     expect(screen.queryByText('MCP Servers')).not.toBeInTheDocument();
   });
 });
+
+it('selecting an account connection submits model and effort with the conditional handoff only', async () => {
+  const save = vi.fn();
+  const writes: RequestInit[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+    if (init.method === 'POST') writes.push(init);
+    return Response.json({ kind: 'WorkerRuntimeState', schema_version: 1 }, { headers: { ETag: '"current"' } });
+  }));
+  try {
+    render(<Harness basicOnly initial={{ name: 'dev', runtime: 'qwenpaw' }} onSubmit={save} />);
+    await waitFor(() => expect(screen.getByText('当前运行时为 QwenPaw')).toBeInTheDocument());
+    chooseOption(providerInput(), 'Google Antigravity · 账号订阅');
+    fireEvent.change(screen.getByLabelText('订阅模型'), { target: { value: 'gemini-helium' } });
+    fireEvent.change(screen.getByLabelText('思考强度'), { target: { value: 'low' } });
+    expect(writes).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0].headers).toMatchObject({ 'If-Match': '"current"' });
+    expect(JSON.parse(String(writes[0].body))).toEqual({
+      request_id: expect.any(String), target_runtime: 'antigravity', nativeModel: 'gemini-helium', nativeEffort: 'low',
+    });
+    expect(save).not.toHaveBeenCalled();
+  } finally { vi.unstubAllGlobals(); cleanup(); }
+});

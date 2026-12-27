@@ -65,3 +65,18 @@ it('keeps external lifecycle controls disabled when detail loads', async () => {
     expect(screen.getByRole('button', { name })).toBeDisabled();
   }
 });
+
+it('merges delayed account details without replacing an edited thinking level', async () => {
+  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+  const worker: WorkerResponse = { name: 'member', phase: 'Running', state: 'Running', runtime: 'antigravity',
+    model: '', containerState: 'running', containerManaged: true, skills: [], image: '',
+    matrixUserID: '', roomID: '', message: '', team: '', role: 'worker' };
+  let resolve!: (_member: WorkerResponse) => void;
+  vi.mocked(fetchWorkerDetail).mockReturnValueOnce(new Promise<WorkerResponse>(done => { resolve = done; }));
+  render(<QueryProvider><TooltipProvider><WorkerDetailPanel worker={worker} modelOptions={[]} userLevel={3} /></TooltipProvider></QueryProvider>);
+  fireEvent.click(screen.getByRole('button', { name: '编辑基础配置' }));
+  fireEvent.change(screen.getByLabelText('思考强度'), { target: { value: 'low' } });
+  resolve({ ...worker, nativeModel: 'gemini-helium', nativeEffort: 'high' });
+  await waitFor(() => expect(screen.getByLabelText('订阅模型')).toHaveValue('gemini-helium'));
+  expect(screen.getByLabelText('思考强度')).toHaveValue('low');
+});

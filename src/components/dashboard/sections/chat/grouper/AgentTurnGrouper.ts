@@ -191,8 +191,28 @@ export function coalesceWorkerTurns(messages: DisplayMessage[], { topic = false 
         const position = approvals.get(key);
         if (position !== undefined) {
           const card = result[position];
+          // The inbox only retains a bounded window. Keep the first matching
+          // agent receipt on the rendered card even when that window rolls over.
+          // A human submission alone does not confirm execution.
+          const pending = parseRuntimeApproval(card.rawContent?.[RUNTIME_APPROVAL_KEY]);
+          if (approval && (!pending || approval.runtime !== pending.runtime ||
+              (approval.tool_name && approval.tool_name !== pending.tool_name))) {
+            result.push(anchor);
+            index += 1;
+            continue;
+          }
+          const folded = { ...card };
+          if (approval && !card.approvalReceipt) {
+            folded.approvalReceipt = {
+              id: card.eventId ?? card.id,
+              status: approval.status === 'expired' ? 'expired' : 'answered',
+              answer: approval.status,
+              actor: anchor.sender,
+              timestamp: anchor.timestamp,
+            };
+          }
           result[position] = {
-            ...card,
+            ...folded,
             sourceEventIds: [...(card.sourceEventIds ?? [card.eventId ?? card.id]), anchor.eventId ?? anchor.id],
           };
           index += 1;
