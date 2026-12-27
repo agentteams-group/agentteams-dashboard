@@ -137,6 +137,7 @@ export function SecureInputCard({ id, onReply, expected }: { expected?: { provid
   </div>;
   const privacyNoteId = useId();
   const queryKey = ['secure-input', user, id, expected?.provider, expected?.name];
+  const [nativeBusy, setNativeBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [challenge, setChallenge] = useState<{ id: string; user: string; href: string }>();
@@ -162,7 +163,7 @@ export function SecureInputCard({ id, onReply, expected }: { expected?: { provid
   });
 
   async function finish(action: 'submit' | 'cancel', secret = '') {
-    if (!data || busy) return;
+    if (!data || busy || nativeBusy) return;
     setBusy(true);
     setNotice('');
     try {
@@ -187,7 +188,7 @@ export function SecureInputCard({ id, onReply, expected }: { expected?: { provid
         setNotice('未能通知平台助手，请在会话中告知处理结果。');
       }
     } catch {
-      setNotice('未确认提交结果，已重新查询。请勿在聊天中粘贴密钥。');
+      setNotice(action === 'cancel' ? '未确认取消，请检查登录状态后重试。' : '未确认提交结果，已重新查询。请勿在聊天中粘贴密钥。');
       await refetch();
     } finally {
       setBusy(false);
@@ -233,16 +234,16 @@ export function SecureInputCard({ id, onReply, expected }: { expected?: { provid
       <div className="text-xs text-muted-foreground">
         <div>目标 · <bdi>{data.target || data.name}</bdi></div>
         {!native && data.provider !== 'agent-env' && <div dir="ltr" className="break-all">{data.endpoint}</div>}
-        {native && <NativeActions key={id} onAuthenticated={setSignedIn} adapter={native} disabled={busy} id={id} token={token} />}
+        {native && <NativeActions key={id} sealCallback={data.publicKey ? value => seal(id, data.publicKey!, value) : undefined} onBusy={setNativeBusy} onAuthenticated={setSignedIn} adapter={native} disabled={busy} id={id} token={token} />}
       </div>
-      {native?.deviceLogin && !signedIn && <Button type="button" variant="outline" disabled={busy} onClick={() => void finish('cancel')}>取消</Button>}
-      {!native?.deviceLogin && (!native || !signedIn) && <>
+      {(native?.deviceLogin || native?.browserLogin) && !signedIn && <Button type="button" variant="outline" disabled={busy || nativeBusy} onClick={() => void finish('cancel')}>取消</Button>}
+      {!native?.deviceLogin && !native?.browserLogin && (!native || !signedIn) && <>
       {globalThis.crypto?.subtle && data.publicKey ?
         <>
           <label className="flex flex-col gap-1 text-xs">
             <bdi>{label}</bdi>
             <Input type="password" name="credential" placeholder={display?.placeholder || (native ? '粘贴一次性授权码' : '请输入凭证')} autoComplete="off"
-              aria-describedby={privacyNoteId} required maxLength={4096} disabled={busy} className="h-8" />
+              aria-describedby={privacyNoteId} required maxLength={4096} disabled={busy || nativeBusy} className="h-8" />
           </label>
           <p id={privacyNoteId} className="text-xs text-muted-foreground">凭证加密提交，不会发到聊天，也不会作为模型输入。</p>
         </> : <>
@@ -252,8 +253,8 @@ export function SecureInputCard({ id, onReply, expected }: { expected?: { provid
           {!data.publicKey && <p role="alert">申请缺少加密公钥，请让平台助手重新发起。</p>}
         </>}
       <div className="flex items-center justify-end gap-2">
-        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void finish('cancel')}>取消</Button>
-        <Button size="sm" type="submit" disabled={busy || !globalThis.crypto?.subtle || !data.publicKey}
+        <Button type="button" size="sm" variant="outline" disabled={busy || nativeBusy} onClick={() => void finish('cancel')}>取消</Button>
+        <Button size="sm" type="submit" disabled={busy || nativeBusy || !globalThis.crypto?.subtle || !data.publicKey}
           className="h-auto max-w-[45%] whitespace-normal py-1.5 sm:min-h-8">
           <bdi>{display?.submitLabel || '确认提交'}</bdi>
         </Button>

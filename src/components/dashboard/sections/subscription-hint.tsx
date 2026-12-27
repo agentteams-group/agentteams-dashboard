@@ -86,8 +86,9 @@ function SelectionFields({ runtime, name, value, onChange, hideTitle, models: av
     <p className="text-xs leading-relaxed text-muted-foreground">
       {!name ? '授权前默认跟随账号。预设选项以账号实际支持为准。' :
         loading ? '正在读取账号可用模型…' :
-          error ? '暂时无法读取账号，当前显示预设。请在「模型连接」检查授权。' :
-            subscription.deviceLogin ? '模型列表由 Codex 提供，实际权限以 ChatGPT 响应为准。配置从下一轮生效。' :
+          error ? (subscription.browserLogin ? '暂时无法读取账号，当前显示预设。请在 Agent 详情检查授权。' :
+            '暂时无法读取账号，当前显示预设。请在「模型连接」检查授权。') :
+            subscription.browserLogin ? '每个 Worker 独立登录 ChatGPT，模型权限以账号返回结果为准。' : subscription.deviceLogin ? '模型列表由 Codex 提供，实际权限以 ChatGPT 响应为准。配置从下一轮生效。' :
             '使用此成员的订阅额度。配置同步后从下一轮生效。'}
     </p>
     {available && unavailable && <p role="alert" className="text-xs text-destructive">账号不支持已保存的配置，请重新选择或恢复跟随账号。</p>}

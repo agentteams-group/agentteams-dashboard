@@ -36,3 +36,15 @@ it('keeps login and verification links scoped to their own service and action', 
     expect(subscriptionLink(other, 'login', value)).toBeUndefined();
   }
 });
+
+it.each(['qwenpaw-chatgpt', 'deepseek-harness-chatgpt'])('binds %s to a Worker browser grant', runtime => {
+  const adapter = memberSubscription(runtime)!;
+  expect(subscriptionProvider(runtime + '-worker')).toBe(adapter);
+  expect(adapter.manager).toBeUndefined();
+  const page = 'https://auth.openai.com/api/accounts/authorize?state=' + 'a'.repeat(43) + '&code_challenge_method=S256';
+  expect(subscriptionLink(adapter, 'login', page)).toBe(page);
+  for (const bad of [page.replace('S256', 'plain'), page.replace('authorize', 'authorize/other'),
+    page.replace('openai.com', 'openai.com.example.org'), page + '#other', 'https://auth.openai.com/codex/device']) {
+    expect(subscriptionLink(adapter, 'login', bad)).toBeUndefined();
+  }
+});
