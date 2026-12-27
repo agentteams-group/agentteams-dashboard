@@ -4,6 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { IndexedTask } from '@/hooks/use-projects';
 import { apiUrl, requestJson } from '@/lib/api-base';
+import { agentteamsApi } from '@/lib/agentteams-api';
+import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { hashForSection, taskDetailHash } from '@/lib/nav-hash';
 import { VoiceFeedback } from './VoiceFeedback';
 import { quickNavigation, draftContent } from './quick-navigation';
@@ -124,6 +126,32 @@ export function DashboardVoice({ token, section, children, prepare = ignoreVoice
       if (current === generation.current) setNotice('读取任务失败，请重试');
     }
   }
+  async function reportOffline(words: string) {
+    dismiss();
+    setQuery(words);
+    setNotice('正在查看助手状态…');
+    const current = generation.current;
+    const level = useAgentTeamsStore.getState().userLevel;
+    try {
+      const [workers, managers] = await Promise.all([
+        agentteamsApi.listWorkerSummaries(),
+        level >= 3 ? agentteamsApi.listManagers() : [],
+      ]);
+      if (current !== generation.current) return;
+      const offline: string[] = [];
+      const sleeping: string[] = [];
+      for (const agent of [...workers, ...(useAgentTeamsStore.getState().userLevel >= 3 ? managers : [])]) {
+        if (agent.phase === 'Sleeping' || agent.state === 'Sleeping') sleeping.push(agent.name);
+        else if (agent.phase !== 'Running' || agent.state === 'Stopped') offline.push(agent.name);
+      }
+      const names = (items: string[]) => items.length > 5
+        ? items.slice(0, 5).join('、') + '等 ' + items.length + ' 位' : items.join('、');
+      const summary = offline.length ? '离线助手：' + names(offline) : '暂无离线助手';
+      setNotice(sleeping.length ? summary + '。休眠中：' + names(sleeping) : summary);
+    } catch {
+      if (current === generation.current) setNotice('读取助手状态失败，请重试');
+    }
+  }
   const recentRooms = useRef<string[]>([]);
   const trail = useRef<string[]>([]);
   const lastEvent = useRef<Record<string,string>>({});
@@ -190,8 +218,10 @@ export function DashboardVoice({ token, section, children, prepare = ignoreVoice
       voiceHash(hashForSection('artifacts') + '?' + new URLSearchParams({voice:scope,format:target}));
     } else if (['folder','root_folder','up_folder','recent_file'].includes(scope)) {
       voiceHash(hashForSection('files') + '?' + new URLSearchParams({ voice:scope, name:target }));
-    } else if (scope === 'offline') window.location.hash = hashForSection('team-agents');
-    else if (scope === 'team_members') window.location.hash = hashForSection('my-teams');
+    } else if (scope === 'offline') {
+      void reportOffline(words);
+      return true;
+    } else if (scope === 'team_members') window.location.hash = hashForSection('my-teams');
     else if (scope === 'all_messages' && !room) window.location.hash = hashForSection('chat');
     else if (room && localRoomAction(room.id, destination)) return true;
     else return false;
