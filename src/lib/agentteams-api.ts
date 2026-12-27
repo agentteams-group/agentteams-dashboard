@@ -35,7 +35,7 @@ export interface WorkerMcpServer {
   approvals?: { tools: '*'; mode: 'allow' | 'ask' };
 }
 
-export type WorkerRuntime = 'openclaw' | 'copaw' | 'hermes' | 'openhuman' | 'qwenpaw' | 'deepseek-harness' | 'codex' | 'claudecode' | 'antigravity' | 'codex-chatgpt' | 'qwenpaw-chatgpt' | 'deepseek-harness-chatgpt';
+export type WorkerRuntime = 'openclaw' | 'copaw' | 'hermes' | 'openhuman' | 'qwenpaw' | 'deepseek-harness' | 'codex' | 'claudecode' | 'antigravity' | 'codex-chatgpt' | 'qwenpaw-chatgpt' | 'deepseek-harness-chatgpt' | 'qoder-subscription';
 export type TeamPhase = 'Pending' | 'Active' | 'Degraded' | 'Failed';
 export type HumanPhase = 'Pending' | 'Active' | 'Failed';
 export type ManagerPhase = 'Running' | 'Pending' | 'Failed';

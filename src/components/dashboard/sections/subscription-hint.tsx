@@ -18,6 +18,16 @@ type Props = {
 };
 
 export function SubscriptionHint(props: Props) {
+  const adapter = memberSubscription(props.runtime);
+  if (adapter?.linkLogin && props.kind === 'worker') {
+    return <div className="space-y-2 rounded-lg border bg-muted/30 p-3 text-sm">
+      {!props.hideTitle && <p className="flex items-center gap-2 font-medium">
+        <ShieldCheck className="size-4 shrink-0" aria-hidden />{adapter.title} · 账号订阅
+      </p>}
+      <p>使用 {adapter.account} 账号的默认模型，消耗该账号的订阅额度。</p>
+      <p className="text-xs leading-relaxed text-muted-foreground">每个 Worker 单独授权。启动后，可在手机上打开授权卡片中的官方登录链接。</p>
+    </div>;
+  }
   if (!props.name) return <SelectionFields {...props} />;
   return <ExistingMember key={props.kind + '/' + props.name} {...props} name={props.name} />;
 }

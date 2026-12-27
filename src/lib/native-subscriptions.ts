@@ -9,6 +9,7 @@ export interface Subscription {
   presets: NativeModel[];
   runtime: string;
   deviceLogin?: boolean;
+  linkLogin?: boolean;
   browserLogin?: boolean;
   title: string;
   account: string;
@@ -29,6 +30,10 @@ function browserWorker(runtime: string, name: string): Subscription {
 
 export const subscriptions: readonly Subscription[] = [browserWorker('qwenpaw-chatgpt', 'QwenPaw'),
   browserWorker('deepseek-harness-chatgpt', 'DeepSeek Harness'), {
+  runtime: 'qoder-subscription', worker: 'qoder-subscription-worker', title: 'Qoder', account: 'Qoder',
+  linkLogin: true, presets: [{ id: 'auto', name: 'Auto', efforts: [] }],
+  login: { origin: 'https://qoder.com', path: '/device/selectAccounts' },
+}, {
   runtime: 'antigravity',
   title: 'Google Antigravity',
   account: 'Google',
@@ -75,6 +80,11 @@ export function subscriptionLink(adapter: Subscription, action: 'login' | 'verif
   if (!rule || typeof raw !== 'string' || !URL.canParse(raw)) return;
   if (adapter.deviceLogin && raw !== rule.origin + rule.path) return;
   const url = new URL(raw);
+  if (adapter.linkLogin) {
+    const fields = ['challenge', 'challenge_method', 'nonce', 'machine_id', 'client_id'];
+    if (url.pathname !== rule.path || url.hash || raw.length > 4096 ||
+      url.searchParams.get('challenge_method') !== 'S256' || url.searchParams.size !== fields.length || fields.some(key => !url.searchParams.get(key))) return;
+  }
   if (adapter.browserLogin && (url.pathname !== rule.path || url.hash ||
       !/^[A-Za-z0-9_-]{32,96}$/.test(url.searchParams.get('state') || '') ||
       url.searchParams.get('code_challenge_method') !== 'S256')) return;

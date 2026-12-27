@@ -234,7 +234,7 @@ export function WorkerCreateDialog({
           </div>
           {subscription ? <div className="space-y-2">
             <p className="text-sm text-muted-foreground">无需预先创建模型连接。Worker 启动后，在成员卡片上点击「待授权」，
-              {subscription.browserLogin ? '请在本机 127.0.0.1 的 Dashboard 打开授权卡片，登录 ChatGPT。' : subscription.deviceLogin ? '复制设备码并前往 OpenAI 完成登录。' : '前往 Google 登录，再将授权码填回卡片。'}</p>
+              {subscription.linkLogin ? 'Worker 启动后，打开授权卡片，在 Qoder 官网登录。每个 Worker 单独授权。' : subscription.browserLogin ? '请在本机 127.0.0.1 的 Dashboard 打开授权卡片，登录 ChatGPT。' : subscription.deviceLogin ? '复制设备码并前往 OpenAI 完成登录。' : '前往 Google 登录，再将授权码填回卡片。'}</p>
             <details>
               <summary className="cursor-pointer text-sm">模型和思考强度（可选）</summary>
               <SubscriptionHint hideTitle runtime={value.runtime} kind="worker" value={value} onChange={patch => onChange({ ...value, ...patch })} />
