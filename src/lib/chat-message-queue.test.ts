@@ -40,6 +40,21 @@ it.each(['running', 'stopping', 'stopped', 'failed', 'unavailable'] as const)('d
   expect(messages()).toHaveLength(1);
 });
 
+it.each(['stopped', 'failed', 'unavailable'] as const)('keeps all pending messages manual after %s even when a new run succeeds', async status => {
+  const first = enqueue('first'); const second = enqueue('second');
+  const send = vi.fn().mockResolvedValue({ event_id: '$manual' });
+  await sendQueuedMessage(key, first, { ...execution, status }, send, true);
+  const next = { ...execution, runId: '$unrelated' };
+  expect(await sendQueuedMessage(key, first, next, send, true)).toBe(false);
+  expect(send).not.toHaveBeenCalled();
+  expect(await sendQueuedMessage(key, first, next, send)).toBe(true);
+  expect(await sendQueuedMessage(key, second, { ...next, runId: '$manual' }, send, true)).toBe(false);
+  expect(send).toHaveBeenCalledTimes(1);
+  useChatMessageQueue.getState().remove(key, second);
+  const fresh = enqueue('fresh');
+  expect(await sendQueuedMessage(key, fresh, { ...next, runId: '$fresh' }, send, true)).toBe(true);
+});
+
 it('sends a selected later input independently and keeps the remaining order', async () => {
   enqueue('first'); const id = enqueue('correction'); enqueue('third');
   const send = vi.fn().mockResolvedValue({ event_id: '$sent' });

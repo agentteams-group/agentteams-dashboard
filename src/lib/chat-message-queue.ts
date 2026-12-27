@@ -17,6 +17,7 @@ export interface QueuedChatMessage {
   request: QueuedMessageRequest;
   attachments?: QueuedMessageRequest[];
   error?: string;
+  manualOnly?: boolean;
 }
 export interface ChatMessageQueue extends ChatQueueScope {
   messages: QueuedChatMessage[];
@@ -67,9 +68,19 @@ export async function sendQueuedMessage(
 ): Promise<boolean> {
   const queue = useChatMessageQueue.getState().queues[key];
   const message = queue?.messages.find(item => item.id === id);
-  if (!queue || !message || queue.sendingId || queue.agentId !== execution.agentId) return false;
+  if (!queue || !message || queue.agentId !== execution.agentId) return false;
+  // A later, unrelated completion must not release input left by an interrupted run.
+  if (automatic && ['stopped', 'failed', 'unavailable'].includes(execution.status)) {
+    if (queue.messages.some(item => !item.manualOnly)) {
+      useChatMessageQueue.setState(({ queues }) => ({ queues: { ...queues, [key]: {
+        ...queue, messages: queue.messages.map(item => ({ ...item, manualOnly: true })),
+      } } }));
+    }
+    return false;
+  }
+  if (queue.sendingId) return false;
   if (automatic && (execution.status !== 'completed' || queue.lastReleasedRunId === execution.runId
-    || queue.messages[0].id !== id || message.error)) return false;
+    || queue.messages[0].id !== id || message.error || message.manualOnly)) return false;
 
   // Consume the completion before awaiting delivery. Its old receipt must not
   // release another entry while the next Agent run is still starting.
