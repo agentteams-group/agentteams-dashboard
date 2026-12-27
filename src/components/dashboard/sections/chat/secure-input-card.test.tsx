@@ -334,7 +334,7 @@ it('waits for device login to start and never reports a rejected cancellation as
   useMatrixStore.setState({ accessToken: 'local', userId: info.recipient });
   const onReply = vi.fn();
   const card = { ...info, name: 'dev', target: 'dev', provider: 'chatgpt-worker', endpoint: 'native://chatgpt-worker/dev' };
-  let ready!: (response: Response) => void;
+  let ready!: (_response: Response) => void;
   const start = new Promise<Response>(resolve => { ready = resolve; });
   vi.stubGlobal('fetch', vi.fn(async (path: string) => {
     if (path.endsWith('/start/')) return start;
@@ -356,7 +356,7 @@ it.each(['qwenpaw-chatgpt-worker', 'deepseek-harness-chatgpt-worker'])('seals th
   vi.stubGlobal('crypto', webcrypto);
   const origin = 'http://127.0.0.1:52176';
   vi.stubGlobal('location', new URL(origin));
-  let receive: (e: {origin: string; data: string}) => void;
+  let receive: (_e: {origin: string; data: string}) => void;
   vi.stubGlobal('BroadcastChannel', class {
     set onmessage(fn: typeof receive) { receive = fn; }
     close() {}

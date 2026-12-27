@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { apiUrl } from '@/lib/api-base';
 
-export function NativeActions({ id, token, adapter, disabled, onBusy, onAuthenticated, sealCallback }: { sealCallback?: (value: string) => Promise<unknown>; onBusy?: (value: boolean) => void; onAuthenticated: (_value: boolean) => void; adapter: Subscription; disabled: boolean; id: string; token: string }) {
+export function NativeActions({ id, token, adapter, disabled, onBusy, onAuthenticated, sealCallback }: { sealCallback?: (_value: string) => Promise<unknown>; onBusy?: (_value: boolean) => void; onAuthenticated: (_value: boolean) => void; adapter: Subscription; disabled: boolean; id: string; token: string }) {
   const [busy, setBusy] = useState(false);
   const [deviceCode, setDeviceCode] = useState('');
   const [link, setLink] = useState('');
