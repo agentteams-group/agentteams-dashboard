@@ -14,6 +14,10 @@ export interface RuntimeMeta {
 }
 
 export const RUNTIME_META: Record<WorkerRuntime, RuntimeMeta> = {
+  'codex-chatgpt': {
+    logo: '/runtime-logos/codex.svg',
+    description: '通过 ChatGPT 账号使用 Codex 订阅额度',
+  },
   antigravity: {
     logo: '/runtime-logos/antigravity.svg',
     description: '通过个人 Google 账号使用 Antigravity 原生模型',

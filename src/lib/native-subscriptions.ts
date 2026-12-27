@@ -2,11 +2,13 @@
 // message nor a secure-input payload can add a provider or redirect origin.
 export type NativeSelection = { nativeModel?: string; nativeEffort?: string };
 export type NativeModel = { id: string; name: string; efforts: string[] };
-export const effortLabels: Record<string, string> = { low: '低', medium: '中', high: '高', xhigh: '极高' };
+export const effortLabels: Record<string, string> = { low: '低', medium: '中', high: '高', xhigh: '极高', max: '最高（max）', ultra: '超高（ultra）', persistent: '持续（persistent）' };
+const commonEfforts = ['low', 'medium', 'high', 'xhigh'];
 
 export interface Subscription {
   presets: NativeModel[];
   runtime: string;
+  deviceLogin?: boolean;
   title: string;
   account: string;
   manager?: string;
@@ -21,16 +23,33 @@ export const subscriptions: readonly Subscription[] = [{
   title: 'Google Antigravity',
   account: 'Google',
   presets: [
-    { id: 'gemini-4-neon', name: 'Gemini Neon', efforts: Object.keys(effortLabels) },
+    { id: 'gemini-4-neon', name: 'Gemini Neon', efforts: commonEfforts },
     { id: 'gemini-4-carbon', name: 'Gemini Carbon', efforts: ['low', 'medium', 'high'] },
-    { id: 'gemini-helium', name: 'Gemini Helium', efforts: Object.keys(effortLabels) },
-    { id: 'gemini-4-hydrogen', name: 'Gemini Hydrogen', efforts: Object.keys(effortLabels) },
+    { id: 'gemini-helium', name: 'Gemini Helium', efforts: commonEfforts },
+    { id: 'gemini-4-hydrogen', name: 'Gemini Hydrogen', efforts: commonEfforts },
   ],
   manager: 'antigravity-manager',
   worker: 'antigravity-worker',
   login: { origin: 'https://accounts.google.com', path: '/o/oauth2/' },
   verification: { origin: 'https://accounts.google.com', path: '/v3/signin/' },
   regionNotice: 'Google 提示当前地区无法使用 Antigravity，请检查 Google 服务条款中的国家/地区版本。',
+}, {
+  runtime: 'codex-chatgpt',
+  title: 'ChatGPT',
+  account: 'ChatGPT',
+  // Suggestions from the pinned CLI. A signed-in member's catalog takes precedence.
+  presets: ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.1-terra',
+    'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-5.5']
+    .map(id => ({ id, name: id, efforts: [
+      ...commonEfforts,
+      ...(id === 'gpt-5.5' ? [] : ['max']),
+      ...(id === 'gpt-5.5' || id.endsWith('-luna') ? [] : ['ultra']),
+      ...(id === 'gpt-6.3-astra' ? ['persistent'] : []),
+    ] })),
+  manager: 'chatgpt-manager',
+  worker: 'chatgpt-worker',
+  deviceLogin: true,
+  login: { origin: 'https://auth.openai.com', path: '/codex/device' },
 }];
 
 export function memberSubscription(runtime?: string | null) {
@@ -44,6 +63,7 @@ export function subscriptionProvider(provider?: string) {
 export function subscriptionLink(adapter: Subscription, action: 'login' | 'verification', raw: unknown) {
   const rule = adapter[action];
   if (!rule || typeof raw !== 'string' || !URL.canParse(raw)) return;
+  if (adapter.deviceLogin && raw !== rule.origin + rule.path) return;
   const url = new URL(raw);
   if (url.protocol === 'https:' && url.origin === rule.origin && !url.username && !url.password &&
       url.pathname.startsWith(rule.path)) return url.href;

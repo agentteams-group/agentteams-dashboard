@@ -267,7 +267,7 @@ function ConnectionTestDialog({ provider, onClose, onEdit }: { provider: LlmProv
 }
 
 function ProviderDialog({ open, provider, onOpenChange, initial }: { initial?: Subscription; open: boolean; provider: LlmProviderResponse | null; onOpenChange: (_open: boolean) => void }) {
-  const [subscription, setSubscription] = useState(!!initial);
+  const subscription = !!initial;
   const titleRef = useRef<HTMLHeadingElement>(null);
   const create = useCreateModel();
   const update = useUpdateModel();
@@ -369,15 +369,9 @@ function ProviderDialog({ open, provider, onOpenChange, initial }: { initial?: S
       } : undefined}
     >
       <DialogHeader>
-        <DialogTitle ref={titleRef} tabIndex={-1}>{editing ? '编辑模型连接 - ' + provider?.name : initial ? '管理订阅连接' : '新增模型连接'}</DialogTitle>
+        <DialogTitle ref={titleRef} tabIndex={-1}>{editing ? '编辑模型连接 - ' + provider?.name : initial ? '管理成员授权' : '新增模型连接'}</DialogTitle>
         <DialogDescription>{subscription ? '选择订阅服务与成员，管理登录和授权状态。' : '保存 API 地址和密钥，再添加要使用的模型 ID。'}</DialogDescription>
       </DialogHeader>
-      {!editing && !initial && <div role="group" aria-label="连接类型" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
-        {['API 密钥', '账号订阅'].map((label, i) => <Button key={label} type="button" size="sm"
-          disabled={pending || testing} aria-pressed={subscription === (i === 1)}
-          variant="ghost" className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
-          onClick={() => setSubscription(i === 1)}>{label}</Button>)}
-      </div>}
       {subscription ? <NativeConnections initial={initial} /> : <>
       <fieldset disabled={pending || testing} className="min-w-0 space-y-4 py-2">
         <div className="grid gap-4 sm:grid-cols-2">

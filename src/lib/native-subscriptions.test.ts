@@ -1,6 +1,17 @@
 import { expect, it } from 'vitest';
 import { memberSubscription, subscriptionLink, subscriptionProvider } from './native-subscriptions';
 
+it('keeps gateway Codex separate and accepts only the exact OpenAI device page', () => {
+  const adapter = memberSubscription('codex-chatgpt')!;
+  expect(subscriptionProvider('chatgpt-worker')).toBe(adapter);
+  expect(subscriptionProvider('chatgpt-manager')).toBe(adapter);
+  const page = 'https://auth.openai.com/codex/device';
+  expect(subscriptionLink(adapter, 'login', page)).toBe(page);
+  for (const value of [page + '?redirect=bad', page + '/other', 'https://auth.openai.com.invalid/codex/device']) {
+    expect(subscriptionLink(adapter, 'login', value)).toBeUndefined();
+  }
+});
+
 it('only exposes compatible, explicitly registered resource kinds', () => {
   const agy = memberSubscription('antigravity');
   expect(agy).toBeDefined();

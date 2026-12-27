@@ -59,6 +59,7 @@ export const HUMAN_PHASE_LABELS: Record<string, string> = {
 };
 
 export const RUNTIME_LABELS: Record<string, string> = {
+  'codex-chatgpt': 'Codex（ChatGPT）',
   antigravity: 'Antigravity',
   claudecode: 'Claude Code',
   codex: 'Codex',

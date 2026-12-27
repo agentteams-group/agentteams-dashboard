@@ -7,51 +7,7 @@ import { selectionLabel, subscriptions, type Subscription } from '@/lib/native-s
 import { useState } from 'react';
 import { useManagers } from '@/hooks/use-agentteams-managers';
 import { useWorkers } from '@/hooks/use-agentteams-workers';
-import { useMatrixStore } from '@/lib/matrix-store';
-import { apiUrl } from '@/lib/api-base';
-import { Button } from '@/components/ui/button';
-import { SecureInputCard } from './chat/secure-input-card';
-
-function Account({ name, provider }: { provider: string; name: string }) {
-  const user = useMatrixStore(state => state.userId);
-  const token = useMatrixStore(state => state.accessToken);
-  const [id, setId] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-  async function begin() {
-    setBusy(true);
-    setError(false);
-    try {
-      if (id) {
-        const previous = await fetch(apiUrl('/api/agentteams/secure-inputs/' + id + '/cancel'), {
-          method: 'POST', cache: 'no-store', redirect: 'error', headers: { Authorization: 'Bearer ' + token },
-        });
-        if (!previous.ok && ![409, 410].includes(previous.status)) throw new Error();
-        setId('');
-      }
-      const res = await fetch(apiUrl('/api/agentteams/secure-inputs'), {
-        method: 'POST', cache: 'no-store', redirect: 'error',
-        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recipient: user, provider, name }),
-      });
-      if (!res.ok) throw new Error();
-      const data = await res.json();
-      if (!/^[0-9a-f]{32}$/.test(data.id) || data.recipient !== user) throw new Error();
-      setId(data.id);
-    } catch {
-      setError(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return <div className="space-y-3">
-    {error && <p role="alert" className="text-sm text-destructive">无法发起授权，请检查管理员身份和成员状态。</p>}
-    {id && <SecureInputCard key={id} id={id} expected={{ provider, name }} onReply={() => true} />}
-    <Button variant={id ? 'ghost' : 'default'} className={id ? 'text-muted-foreground' : ''} size="sm" disabled={busy || !token || !user} onClick={() => void begin()}>
-      {busy ? '申请中…' : id ? '重新申请' : '管理授权'}
-    </Button>
-  </div>;
-}
+import { MemberAuthorization } from './member-authorization';
 
 // A group represents compatible members, never a shared credential or a claim
 // that any of them is signed in. Status is queried for one binding at a time.
@@ -104,7 +60,7 @@ export function NativeConnections({ initial }: { initial?: Subscription }) {
       {!loading && !error && !members.length && <p>请先创建使用 {adapter.title} 的成员，或将已有成员切换到该运行时。</p>}
       {member && <SubscriptionEditor key={member.id + '/settings'} member={member}
         kind={member.provider === adapter.manager ? 'manager' : 'worker'} />}
-      {member && <Account key={member.id} name={member.name} provider={member.provider} />}
+      {member && <MemberAuthorization key={member.id} name={member.name} provider={member.provider} />}
     </div>
   </div>;
 }

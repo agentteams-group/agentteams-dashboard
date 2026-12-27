@@ -8,11 +8,25 @@ import type { NativeSelection } from '@/lib/native-subscriptions';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-function Member({ name, kind = 'worker' }: { name?: string; kind?: 'manager' | 'worker' }) {
+function Member({ runtime = 'antigravity', name, kind = 'worker' }: { runtime?: string; name?: string; kind?: 'manager' | 'worker' }) {
   const [value, setValue] = useState<NativeSelection>({});
-  return <SubscriptionHint runtime="antigravity" kind={kind} name={name} value={value}
+  return <SubscriptionHint runtime={runtime} kind={kind} name={name} value={value}
     onChange={patch => setValue(prev => ({ ...prev, ...patch }))} />;
 }
+
+it.each(['manager', 'worker'] as const)('keeps ChatGPT %s models scoped to the selected resource', async kind => {
+  const fetcher = vi.fn(async () => Response.json([{ id: 'gpt-test', name: 'Private model', efforts: ['high'] }]));
+  vi.stubGlobal('fetch', fetcher);
+  render(<QueryClientProvider client={new QueryClient()}><Member runtime="codex-chatgpt" name="alpha" kind={kind} /></QueryClientProvider>);
+  await screen.findByText('Private model');
+  expect(fetcher).toHaveBeenCalledWith(expect.stringContaining('/native-models/chatgpt-' + kind + '/alpha/'), expect.anything());
+  const model = screen.getByLabelText('订阅模型');
+  expect(model).toHaveValue('');
+  fireEvent.change(model, { target: { value: 'gpt-test' } });
+  expect(screen.queryByText('极高')).toBeNull();
+  fireEvent.change(model, { target: { value: '' } });
+  expect(model).toHaveValue('');
+});
 
 it('allows independent overrides, drops incompatible levels and restores defaults', () => {
   render(<Member />);

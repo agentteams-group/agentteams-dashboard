@@ -7,6 +7,7 @@
 
 export function runtimeLabel(runtime: string | null | undefined): string {
   switch ((runtime || '').toLowerCase()) {
+    case 'codex-chatgpt': return 'Codex（ChatGPT 订阅）';
     case 'antigravity':
       return 'Google Antigravity';
     case 'claudecode':
