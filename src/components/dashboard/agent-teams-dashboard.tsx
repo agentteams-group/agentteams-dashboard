@@ -1,5 +1,6 @@
 'use client';
 
+import { useNavigationCollapse } from './use-navigation-collapse';
 import { useState, useEffect, useRef, useCallback, useMemo, Suspense, lazy } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -137,15 +138,7 @@ export function AgentTeamsDashboard() {
   const taskCollaboration = useSectionStore((s) => s.taskCollaboration);
   const navigationSection = activeSection === 'chat' && taskCollaboration ? 'tasks' : activeSection;
   const { mode, isLoading: modeLoading } = useDeploymentMode();
-  const [topicFocused, setTopicFocused] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [taskFocused, setTaskFocused] = useState(false);
-  const [taskCollapsed, setTaskCollapsed] = useState(true);
-  const focusTask = useCallback((focused: boolean) => {
-    setTaskFocused(focused);
-    if (!focused) setTaskCollapsed(true);
-  }, []);
-  const compactNavigation = taskFocused ? taskCollapsed : sidebarCollapsed || topicFocused;
+  const { compactNavigation, toggleNavigation, topicFocused, focusTopic, focusTask } = useNavigationCollapse();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [desktopArchive, setDesktopArchive] = useState<HTMLDivElement | null>(null);
   const [mobileArchive, setMobileArchive] = useState<HTMLDivElement | null>(null);
@@ -406,7 +399,7 @@ export function AgentTeamsDashboard() {
             sectionsWithNotifications={sectionsWithNotifications}
             collapsed={compactNavigation}
             onNavClick={handleNavClick}
-            onToggleCollapse={() => taskFocused ? setTaskCollapsed(!taskCollapsed) : setSidebarCollapsed(!sidebarCollapsed)}
+            onToggleCollapse={toggleNavigation}
             mode={mode}
           />
 
@@ -476,7 +469,7 @@ export function AgentTeamsDashboard() {
                   <SectionErrorBoundary sectionName={activeLabel}>
                     <Suspense fallback={<SectionSkeleton />}>
                       <ChatSection key={activeSection} view={taskCollaboration ? 'all' : activeSection === 'my-teams' ? 'teams' : 'assistants'}
-                        onTopicFocus={setTopicFocused}
+                        onTopicFocus={focusTopic}
                         desktopConversationLists={{ assistants: desktopAssistants, archive: desktopArchive, teams: desktopTeams }}
                         mobileConversationLists={{ assistants: mobileAssistants, archive: mobileArchive, teams: mobileTeams }}
                         workspaceHeaderToggle={workspaceHeaderToggle}

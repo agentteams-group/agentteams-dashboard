@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
+import { useNavigationCollapse } from './use-navigation-collapse';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
@@ -254,5 +255,42 @@ describe('compact workspace navigation', () => {
     fireEvent.click(screen.getByRole('button', { name: '助手' }));
     expect(props.onNavClick).toHaveBeenCalledWith('chat');
     expect(useHitlInboxStore.getState().pendingChatRoomId).toBeNull();
+  });
+});
+
+describe('focused navigation', () => {
+  it.each(['展开导航', '工作台', '团队', '资产中心'])('expands from %s inside a topic', (name) => {
+    const { result } = renderHook(useNavigationCollapse);
+    act(() => result.current.focusTopic(true));
+    const sidebar = () => <Sidebar {...props} activeSection="chat" conversationListRefs={{ chat: { current: null }, 'my-teams': { current: null } }}
+      collapsed={result.current.compactNavigation}
+      onToggleCollapse={result.current.toggleNavigation} />;
+    const view = render(sidebar());
+    expect(screen.getByRole('button', { name: '展开导航' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name }));
+    view.rerender(sidebar());
+    expect(result.current.topicFocused).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '收起导航' }));
+    expect(result.current.compactNavigation).toBe(true);
+    act(() => result.current.focusTopic(false));
+    expect(result.current.compactNavigation).toBe(false);
+  });
+
+  it('keeps task, topic and normal collapse preferences independent and resets on exit', () => {
+    const { result } = renderHook(useNavigationCollapse);
+    act(() => result.current.toggleNavigation());
+    act(() => result.current.focusTopic(true));
+    act(() => result.current.toggleNavigation());
+    act(() => result.current.focusTask(true));
+    expect(result.current.compactNavigation).toBe(true);
+    act(() => result.current.toggleNavigation());
+    expect(result.current.compactNavigation).toBe(false);
+    act(() => result.current.focusTask(false));
+    expect(result.current.compactNavigation).toBe(false);
+    act(() => result.current.focusTopic(false));
+    expect(result.current.compactNavigation).toBe(true);
+    act(() => result.current.toggleNavigation());
+    act(() => result.current.focusTopic(true));
+    expect(result.current.compactNavigation).toBe(true);
   });
 });
