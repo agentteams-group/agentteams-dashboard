@@ -24,6 +24,13 @@ interface Snapshot {
   target_failure?: string;
 }
 
+// These subscriptions register the underlying process name on startup.
+const registeredRuntime: Record<string, string> = {
+  'qoder-subscription': 'qoder',
+  'deepseek-harness-chatgpt': 'deepseek-harness',
+  'qwenpaw-chatgpt': 'qwenpaw',
+};
+
 const phases: Record<string, string> = {
   preflight: '预检中', draining: '停止领取新工作', checkpointed: '已保存检查点',
   stopping: '正在停止旧实例', stopped: '已确认旧实例停止', creating: '正在创建目标实例',
@@ -88,7 +95,10 @@ export function WorkerRuntimeHandoff({ name, runtime, ref, draft, onTargetChange
   const op = snapshot?.handoff;
   const failedTarget = Boolean(snapshot?.target_failure && op && ['creating', 'recovering'].includes(op.phase));
   const busy = Boolean(op && op.phase !== 'completed' && !failedTarget);
-  const current = (failedTarget && op ? op.target_runtime : '') || snapshot?.active_start?.runtime || (op?.phase === 'completed' ? op.target_runtime : runtime);
+  const deployed = op?.phase === 'completed' ? op.target_runtime : runtime;
+  const active = snapshot?.active_start?.runtime;
+  const current = failedTarget && op ? op.target_runtime
+    : active && (!deployed || registeredRuntime[deployed] !== active) ? active : deployed;
   const target = busy && op ? op.target_runtime : draft || selected || current;
   const disabled = !snapshot || Boolean(readError) || busy || posting;
   const unknown = current && !CREATABLE_WORKER_RUNTIMES.some((r) => r.value === current);
