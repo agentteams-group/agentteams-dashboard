@@ -1,5 +1,6 @@
 'use client';
 
+import { WorkerSubscription } from './worker-subscription';
 import { memberSubscription, selectionLabel } from '@/lib/native-subscriptions';
 
 import { apiUrl } from '@/lib/api-base';
@@ -460,6 +461,7 @@ export function WorkerDetailPanel({
               <StatusDot phase={view.phase} />
               <WorkerPhaseSummary worker={view} />
               <RuntimeBadge runtime={view.runtime} />
+              {subscription?.worker && <WorkerSubscription key={subscription.worker + view.name} provider={subscription.worker} worker={view} />}
               <span className="truncate font-mono text-muted-foreground">{subscription ? '账号订阅' : view.model || '未设置模型'}</span>
             </div>
           </div>

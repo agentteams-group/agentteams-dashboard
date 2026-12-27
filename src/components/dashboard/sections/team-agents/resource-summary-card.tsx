@@ -4,13 +4,15 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { PhaseBadge } from '@/components/dashboard/phase-badge';
 import { OverflowText } from '@/components/dashboard/overflow-text';
+import { memberSubscription, selectionLabel, type NativeSelection } from '@/lib/native-subscriptions';
+import { WorkerSubscription } from '../workers/worker-subscription';
 import { runtimeLabel } from '@/lib/runtime-labels';
 import { workerDisplayName } from '@/lib/worker-display-name';
 import type { HumanResponse } from '@/lib/agentteams-api';
 import { PERMISSION_LABELS } from '../humans/human-types';
 import { Users } from 'lucide-react';
 
-export interface AgentSummary {
+export interface AgentSummary extends NativeSelection {
   name: string;
   identity?: string;
   model: string;
@@ -48,6 +50,7 @@ export function ResourceIdentity({ name, resourceId, role, kind, phase, onView }
 export function AgentSummaryCard({ agent, onView, onEdit }: {
   agent: AgentSummary; onView: () => void; onEdit: () => void;
 }) {
+  const subscription = agent.kind === 'agent' ? memberSubscription(agent.runtime) : undefined;
   return <Card className="h-[300px] min-w-0 w-full max-w-[360px] gap-0 overflow-hidden rounded-2xl border-border/80 py-0 shadow-sm transition-shadow hover:shadow-md sm:h-[280px]">
     <CardContent className="flex flex-1 flex-col gap-3 p-5">
       <ResourceIdentity
@@ -60,7 +63,7 @@ export function AgentSummaryCard({ agent, onView, onEdit }: {
       />
       <div className="flex min-w-0 items-center gap-3 rounded-xl bg-muted/40 px-3.5 py-3">
         <span className="shrink-0 text-xs text-muted-foreground">模型</span>
-        <OverflowText text={agent.model || '未设置'} className="flex-1 text-sm font-medium" />
+        <OverflowText text={subscription ? selectionLabel(agent) : agent.model || '未设置'} className="flex-1 text-sm font-medium" />
       </div>
       <dl className="mt-auto grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
         <dt className="text-muted-foreground">运行时</dt><dd className="min-w-0"><OverflowText text={runtimeLabel(agent.runtime)} className="text-right" /></dd>
@@ -68,6 +71,7 @@ export function AgentSummaryCard({ agent, onView, onEdit }: {
       </dl>
     </CardContent>
     <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border/60 px-5 py-3">
+      {subscription?.worker && <div className="mr-auto"><WorkerSubscription key={subscription.worker + agent.name} provider={subscription.worker} worker={agent} /></div>}
       <Button variant="outline" size="sm" onClick={onView}>详情</Button>
       <Button variant="outline" size="sm" onClick={onEdit}>编辑</Button>
     </div>

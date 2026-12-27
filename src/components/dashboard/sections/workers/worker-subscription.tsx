@@ -5,11 +5,10 @@ import { useQuery } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useMatrixStore } from '@/lib/matrix-store';
 import { apiUrl } from '@/lib/api-base';
-import type { WorkerResponse } from '@/lib/agentteams-api';
 import { SecureInputCard } from '../chat/secure-input-card';
 import { useMemberAuthorization } from '../member-authorization';
 
-export function WorkerSubscription({ worker, provider }: { worker: WorkerResponse; provider: string }) {
+export function WorkerSubscription({ worker, provider }: { worker: { name: string; phase: string }; provider: string }) {
   const [open, setOpen] = useState(false);
   const { name, phase } = worker;
   const token = useMatrixStore(state => state.accessToken);

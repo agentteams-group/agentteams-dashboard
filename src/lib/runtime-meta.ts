@@ -14,6 +14,8 @@ export interface RuntimeMeta {
 }
 
 export const RUNTIME_META: Record<WorkerRuntime, RuntimeMeta> = {
+  'qwenpaw-chatgpt': { logo: '/runtime-logos/qwenpaw.svg', description: '使用个人 ChatGPT 套餐运行 QwenPaw' },
+  'deepseek-harness-chatgpt': { logo: '/runtime-logos/deepseek-harness.svg', description: '使用个人 ChatGPT 套餐运行 DeepSeek Harness' },
   'codex-chatgpt': {
     logo: '/runtime-logos/codex.svg',
     description: '通过 ChatGPT 账号使用 Codex 订阅额度',

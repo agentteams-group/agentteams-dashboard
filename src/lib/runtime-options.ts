@@ -5,6 +5,8 @@ export const CREATABLE_WORKER_RUNTIMES: { value: WorkerRuntime; label: string }[
   { value: 'codex', label: 'Codex' },
   { value: 'qwenpaw', label: 'QwenPaw' },
   { value: 'claudecode', label: 'Claude Code' },
+  { value: 'qwenpaw-chatgpt', label: 'QwenPaw（ChatGPT 订阅）' },
+  { value: 'deepseek-harness-chatgpt', label: 'DeepSeek Harness（ChatGPT 订阅）' },
   { value: 'codex-chatgpt', label: 'Codex（ChatGPT 订阅）' },
   { value: 'antigravity', label: 'Google Antigravity' },
   { value: 'hermes', label: 'Hermes' },

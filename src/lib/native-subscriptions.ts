@@ -9,6 +9,7 @@ export interface Subscription {
   presets: NativeModel[];
   runtime: string;
   deviceLogin?: boolean;
+  browserLogin?: boolean;
   title: string;
   account: string;
   manager?: string;
@@ -18,7 +19,16 @@ export interface Subscription {
   regionNotice?: string;
 }
 
-export const subscriptions: readonly Subscription[] = [{
+function browserWorker(runtime: string, name: string): Subscription {
+  return {
+    runtime, worker: runtime + '-worker', title: name + ' · ChatGPT', account: 'ChatGPT', browserLogin: true,
+    presets: [{ id: 'gpt-6.3-astra', name: 'gpt-6.3-astra', efforts: [] }],
+    login: { origin: 'https://auth.openai.com', path: '/api/accounts/authorize' },
+  };
+}
+
+export const subscriptions: readonly Subscription[] = [browserWorker('qwenpaw-chatgpt', 'QwenPaw'),
+  browserWorker('deepseek-harness-chatgpt', 'DeepSeek Harness'), {
   runtime: 'antigravity',
   title: 'Google Antigravity',
   account: 'Google',
@@ -65,6 +75,9 @@ export function subscriptionLink(adapter: Subscription, action: 'login' | 'verif
   if (!rule || typeof raw !== 'string' || !URL.canParse(raw)) return;
   if (adapter.deviceLogin && raw !== rule.origin + rule.path) return;
   const url = new URL(raw);
+  if (adapter.browserLogin && (url.pathname !== rule.path || url.hash ||
+      !/^[A-Za-z0-9_-]{32,96}$/.test(url.searchParams.get('state') || '') ||
+      url.searchParams.get('code_challenge_method') !== 'S256')) return;
   if (url.protocol === 'https:' && url.origin === rule.origin && !url.username && !url.password &&
       url.pathname.startsWith(rule.path)) return url.href;
 }

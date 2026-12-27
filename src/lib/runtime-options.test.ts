@@ -10,7 +10,7 @@ import {
 describe('runtime options', () => {
   it('does not offer copaw when creating a worker', () => {
     expect(CREATABLE_WORKER_RUNTIMES.map((item) => item.value)).toEqual([
-      'codex', 'qwenpaw', 'claudecode', 'codex-chatgpt', 'antigravity', 'hermes', 'deepseek-harness', 'openhuman', 'openclaw',
+      'codex', 'qwenpaw', 'claudecode', 'qwenpaw-chatgpt', 'deepseek-harness-chatgpt', 'codex-chatgpt', 'antigravity', 'hermes', 'deepseek-harness', 'openhuman', 'openclaw',
     ]);
   });
 

@@ -329,3 +329,54 @@ it.each(['antigravity-manager', 'unknown-worker'])('rejects a mismatched subscri
   expect(screen.queryByText('获取登录链接')).toBeNull();
   expect(screen.queryByLabelText('API Key')).toBeNull();
 });
+
+it('waits for device login to start and never reports a rejected cancellation as successful', async () => {
+  useMatrixStore.setState({ accessToken: 'local', userId: info.recipient });
+  const onReply = vi.fn();
+  const card = { ...info, name: 'dev', target: 'dev', provider: 'chatgpt-worker', endpoint: 'native://chatgpt-worker/dev' };
+  let ready!: (response: Response) => void;
+  const start = new Promise<Response>(resolve => { ready = resolve; });
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    if (path.endsWith('/start/')) return start;
+    if (path.endsWith('/cancel/')) return new Response(null, { status: 409 });
+    return Response.json(card);
+  }));
+  render(<QueryClientProvider client={new QueryClient()}><SecureInputCard id={id} onReply={onReply} /></QueryClientProvider>);
+  fireEvent.click(await screen.findByText('获取设备码'));
+  expect(screen.getByText('取消')).toBeDisabled();
+  ready(Response.json({ url: 'https://auth.openai.com/codex/device', deviceCode: 'ABCD-12345' }));
+  await screen.findByText('ABCD-12345');
+  fireEvent.click(screen.getByText('取消'));
+  await screen.findByText(/未确认取消/);
+  expect(screen.queryByText('已取消')).toBeNull();
+  expect(onReply).not.toHaveBeenCalled();
+});
+
+it.each(['qwenpaw-chatgpt-worker', 'deepseek-harness-chatgpt-worker'])('seals the browser callback for %s without sending it to chat', async provider => {
+  vi.stubGlobal('crypto', webcrypto);
+  const origin = 'http://127.0.0.1:52176';
+  vi.stubGlobal('location', new URL(origin));
+  let receive: (e: {origin: string; data: string}) => void;
+  vi.stubGlobal('BroadcastChannel', class {
+    set onmessage(fn: typeof receive) { receive = fn; }
+    close() {}
+  });
+  const state = 'a'.repeat(43);
+  const query = 'code=private&state=' + state;
+  const url = 'https://auth.openai.com/api/accounts/authorize?state=' + state +
+    '&code_challenge_method=S256&redirect_uri=' + encodeURIComponent(origin + '/subscription-callback.html');
+  const mock = vi.fn().mockResolvedValueOnce(Response.json({ ...info, provider, target: info.name, endpoint: 'native://' + provider + '/' + info.name }))
+    .mockResolvedValueOnce(Response.json({ url })).mockResolvedValueOnce(Response.json({ authenticated: true }));
+  vi.stubGlobal('fetch', mock);
+  const reply = mount();
+  fireEvent.click(await screen.findByText('获取登录链接'));
+  await screen.findByRole('link', { name: /前往 ChatGPT/ });
+  await waitFor(() => expect(receive).toBeTypeOf('function'));
+  receive!({origin: 'https://bad.example', data: query});
+  receive!({origin, data: 'state=wrong'});
+  expect(mock).toHaveBeenCalledTimes(2);
+  receive!({origin, data: query});
+  await screen.findByText('已登录');
+  expect(openEnvelope(mock.mock.calls[2][1].body)).toBe(query);
+  expect(reply).not.toHaveBeenCalled();
+});
