@@ -20,6 +20,9 @@ export function SubscriptionEditor({ member, kind, onSaved }: Props) {
   const manager = useUpdateManager();
   const update = kind === 'worker' ? worker : manager;
   const value = { ...member, ...patch };
+  if (member.runtime === 'qoder-subscription' && kind === 'worker') {
+    return <SubscriptionHint kind={kind} runtime={member.runtime} name={member.name} value={value} onChange={setPatch} />;
+  }
   const data: NativeSelection = {};
   if ((value.nativeModel ?? '') !== (member.nativeModel ?? '')) data.nativeModel = value.nativeModel;
   if ((value.nativeEffort ?? '') !== (member.nativeEffort ?? '')) data.nativeEffort = value.nativeEffort;

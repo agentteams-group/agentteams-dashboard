@@ -48,3 +48,16 @@ it.each(['qwenpaw-chatgpt', 'deepseek-harness-chatgpt'])('binds %s to a Worker b
     expect(subscriptionLink(adapter, 'login', bad)).toBeUndefined();
   }
 });
+
+it('accepts only the official Qoder device link for a subscription Worker', () => {
+  const adapter = memberSubscription('qoder-subscription')!;
+  expect(subscriptionProvider('qoder-subscription-worker')).toBe(adapter);
+  expect(subscriptionProvider('qoder-subscription-manager')).toBeUndefined();
+  expect(memberSubscription('qoder')).toBeUndefined();
+  const url = 'https://qoder.com/device/selectAccounts?challenge=a&challenge_method=S256&nonce=c&machine_id=d&client_id=e';
+  expect(subscriptionLink(adapter, 'login', url)).toBe(url);
+  for (const bad of [url + '#other', url + '&redirect_uri=x', url + '&nonce=d',
+    url.replace('nonce=c', 'nonce='), url.replace('qoder.com', 'qoder.com.invalid'), url.replace('Accounts', 'Accounts/sub')]) {
+    expect(subscriptionLink(adapter, 'login', bad)).toBeUndefined();
+  }
+});

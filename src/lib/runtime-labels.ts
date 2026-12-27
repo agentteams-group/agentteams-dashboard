@@ -9,6 +9,7 @@ export function runtimeLabel(runtime: string | null | undefined): string {
   switch ((runtime || '').toLowerCase()) {
     case 'qwenpaw-chatgpt': return 'QwenPaw（ChatGPT 订阅）';
     case 'deepseek-harness-chatgpt': return 'DeepSeek Harness（ChatGPT 订阅）';
+    case 'qoder-subscription': return 'Qoder（账号 订阅）';
     case 'codex-chatgpt': return 'Codex（ChatGPT 订阅）';
     case 'antigravity':
       return 'Google Antigravity';

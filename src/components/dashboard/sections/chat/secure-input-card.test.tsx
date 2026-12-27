@@ -380,3 +380,22 @@ it.each(['qwenpaw-chatgpt-worker', 'deepseek-harness-chatgpt-worker'])('seals th
   expect(openEnvelope(mock.mock.calls[2][1].body)).toBe(query);
   expect(reply).not.toHaveBeenCalled();
 });
+
+it('keeps Qoder sign-in inside the card and checks the returning phone session', async () => {
+  useMatrixStore.setState({ accessToken: 'local', userId: info.recipient });
+  const onReply = vi.fn();
+  const provider = 'qoder-subscription-worker';
+  const card = { ...info, name: 'dev', target: 'dev', provider, endpoint: 'native://' + provider + '/dev' };
+  const url = 'https://qoder.com/device/selectAccounts?challenge=a&challenge_method=S256&nonce=c&machine_id=d&client_id=e';
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => Response.json(path.endsWith('/start/')
+    ? { url } : path.endsWith('/status/') ? { authenticated: true } : card)));
+  render(<QueryClientProvider client={new QueryClient()}><SecureInputCard id={id} onReply={onReply} /></QueryClientProvider>);
+  fireEvent.click(await screen.findByText('获取登录链接'));
+  expect(await screen.findByRole('link', { name: /前往 Qoder/ })).toHaveAttribute('href', url);
+  expect(document.querySelector('input[name=credential]')).toBeNull();
+  expect(screen.queryByText('复制设备码')).toBeNull();
+  fireEvent(document, new Event('visibilitychange'));
+  await screen.findByText('已登录');
+  expect(screen.queryByRole('link')).toBeNull();
+  expect(onReply).not.toHaveBeenCalled();
+});

@@ -11,8 +11,17 @@ export function NativeActions({ id, token, adapter, disabled, onBusy, onAuthenti
   const [link, setLink] = useState('');
   const [message, setMessage] = useState('');
   const checkOnReturn = useEffectEvent(() => {
-    if (document.visibilityState === 'visible' && deviceCode) void perform('status');
+    if (document.visibilityState === 'visible' && (deviceCode || (adapter.linkLogin && link))) void perform('status');
   });
+  useEffect(() => {
+    if (!adapter.linkLogin || !link) return;
+    document.addEventListener('visibilitychange', checkOnReturn);
+    const timer = window.setInterval(checkOnReturn, 4000);
+    return () => {
+      document.removeEventListener('visibilitychange', checkOnReturn);
+      window.clearInterval(timer);
+    };
+  }, [adapter.linkLogin, link]);
   useEffect(() => {
     if (!deviceCode) return;
     document.addEventListener('visibilitychange', checkOnReturn);
@@ -109,11 +118,15 @@ export function NativeActions({ id, token, adapter, disabled, onBusy, onAuthenti
         setMessage('已退出，成员已暂停。');
       } else {
         if (typeof result.authenticated !== 'boolean') throw new Error();
-        if ((adapter.deviceLogin || adapter.browserLogin) && (result.authenticated || result.reason !== 'pending')) {
+        if ((adapter.deviceLogin || adapter.linkLogin || adapter.browserLogin) && (result.authenticated || result.reason !== 'pending')) {
           setLink('');
           setDeviceCode('');
         }
-        onAuthenticated(result.authenticated && (adapter.deviceLogin || adapter.browserLogin || !link));
+        onAuthenticated(result.authenticated && (adapter.deviceLogin || adapter.linkLogin || adapter.browserLogin || !link));
+        if (adapter.linkLogin && result.reason === 'pending') {
+          setMessage('等待 Qoder 授权，完成后会自动检查。');
+          return;
+        }
         if (adapter.browserLogin && result.reason === 'pending') {
           setMessage('等待 OpenAI 登录，请保持此卡片打开。');
           return;
@@ -134,6 +147,7 @@ export function NativeActions({ id, token, adapter, disabled, onBusy, onAuthenti
     }
   }
   return <div className="mt-3 flex flex-wrap items-center gap-1 text-foreground [&>button]:px-2">
+    {adapter.linkLogin && link && <p className="basis-full text-sm">在 Qoder 官网登录后返回此页。链接仅供本人使用，请勿转发。</p>}
     {adapter.deviceLogin && <strong className="basis-full text-sm">设备码授权</strong>}
     {deviceCode && <div className="basis-full space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -142,8 +156,9 @@ export function NativeActions({ id, token, adapter, disabled, onBusy, onAuthenti
       </div>
       <p>仅在 OpenAI 官方页面输入，请勿转发。授权后返回此页，会自动检查状态。</p>
     </div>}
-    {(!adapter.browserLogin || message !== '已登录') && (link ? <Button size="sm" asChild><a href={link} target="_blank" rel="noopener noreferrer">前往 {adapter.account} 授权 ↗</a></Button>
+    {(!(adapter.browserLogin || adapter.linkLogin) || message !== '已登录') && (link ? <Button size="sm" asChild><a href={link} target="_blank" rel="noopener noreferrer">前往 {adapter.account} 授权 ↗</a></Button>
       : <Button size="sm" type="button" disabled={busy || disabled} onClick={() => void perform('start')}>{adapter.deviceLogin ? '获取设备码' : '获取登录链接'}</Button>)}
+    {adapter.linkLogin && link && <Button size="sm" variant="outline" type="button" disabled={busy || disabled} onClick={() => void perform('start')}>重新获取登录链接</Button>}
     <Button size="sm" variant="ghost" type="button" disabled={busy || disabled} onClick={() => void perform('status')}>检查状态</Button>
     <Button size="sm" variant="ghost" className="text-destructive sm:ml-auto" type="button" disabled={busy || disabled} onClick={() => void perform('logout')}>退出账号</Button>
     <span role="status" className={message === '已登录' ? 'basis-full pt-1 font-medium text-emerald-700 dark:text-emerald-400' : 'basis-full text-muted-foreground empty:hidden'}>{busy ? '连接中…' : message}</span>
