@@ -219,7 +219,7 @@ export interface TaskMetaDetail {
     interrupted_operation?: unknown;
     checkpoint?: { operation?: { state?: string }; result?: unknown; delivery?: string };
   };
-  tasks?: Array<{ task_id: string; title?: string; status: string; assigned_to?: string; depends_on?: string[]; spec?: string; rework_of?: string }>;
+  tasks?: Array<{ task_id: string; title?: string; status: string; assigned_to?: string; depends_on?: string[]; accepted_input_ids?: string[]; spec?: string; rework_of?: string }>;
   created_at?: string | number;
   completed_at?: string | number;
   history?: TaskTransition[];

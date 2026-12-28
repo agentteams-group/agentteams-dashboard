@@ -61,6 +61,8 @@ export function ProjectDagSvg({
   onStuckNodeClick,
   currentNodeId,
   selectedNodeId,
+  focus,
+  taskRoutes,
   neutral = false,
   colorByStatus = false,
   statusLabels,
@@ -80,6 +82,8 @@ export function ProjectDagSvg({
   onStuckNodeClick?: (_nodeId: string) => void;
   currentNodeId?: string;
   selectedNodeId?: string;
+  focus?: { nodes: ReadonlySet<string>; edges: ReadonlySet<ProjectDag['edges'][number]> };
+  taskRoutes?: boolean;
   neutral?: boolean;
   colorByStatus?: boolean;
   statusLabels?: Record<string, string>;
@@ -129,7 +133,15 @@ export function ProjectDagSvg({
         const horizontalPath = curve
           ? `M ${a.x + W} ${sourceY} H ${midX - 10} Q ${midX} ${sourceY} ${midX} ${sourceY + curve} V ${targetY - curve} Q ${midX} ${targetY} ${midX + 10} ${targetY} H ${b.x}`
           : `M ${a.x + W} ${sourceY} H ${b.x}`;
-        const edgePath = horizontal ? horizontalPath
+        // Fan adjacent edges out smoothly. Route long links above the
+        // columns so intermediate cards cannot cover the dependency line.
+        const right = a.x + W;
+        const lane = 3 + (i % 7) * 2;
+        const route = b.x - right === 96
+          ? `M ${right} ${sourceY} C ${right + 44} ${sourceY}, ${b.x - 44} ${targetY}, ${b.x} ${targetY}`
+          : `M ${right} ${sourceY} h ${lane} V ${lane} H ${b.x - lane} V ${targetY} H ${b.x}`;
+        const highlighted = focus?.edges.has(e);
+        const edgePath = horizontal ? (taskRoutes ? route : horizontalPath)
           : neutral ? `M ${x1} ${y1} V ${my} H ${x2} V ${y2}` : `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}`;
         const onCritical = !neutral && critical.has(e.source) && critical.has(e.target);
         return (
@@ -137,11 +149,12 @@ export function ProjectDagSvg({
             key={`edge-${i}`}
             d={edgePath}
             fill="none"
-            stroke={neutral ? 'var(--muted-foreground)' : onCritical ? CRITICAL_STROKE : 'rgba(148,163,184,0.55)'}
-            strokeWidth={onCritical ? 2 : 1.2}
-            strokeDasharray={!neutral && e.conditional ? '4 3' : undefined}
+            stroke={highlighted ? 'var(--action-primary)' : neutral ? 'var(--muted-foreground)' : onCritical ? CRITICAL_STROKE : 'rgba(148,163,184,0.55)'}
+            strokeWidth={highlighted || onCritical ? 2 : 1.2}
+            data-input-link={e.inputOnly || undefined}
+            strokeDasharray={e.inputOnly || (!neutral && e.conditional) ? '4 3' : undefined}
             markerEnd={`url(#${markerId})`}
-            opacity={onCritical ? 0.95 : undefined}
+            opacity={highlighted === false ? 0.14 : onCritical ? 0.95 : undefined}
           />
         );
       })}
@@ -176,6 +189,7 @@ export function ProjectDagSvg({
         const node = (
           <g
             key={n.id}
+            opacity={focus && !focus.nodes.has(n.id) ? 0.32 : undefined}
             onClick={clickable ? handleClick : undefined}
             role={clickable ? 'button' : undefined}
             tabIndex={clickable ? 0 : undefined}
@@ -188,13 +202,14 @@ export function ProjectDagSvg({
             {horizontal ? <>
               {!clickable && <title>{n.title}</title>}
               <rect x={p.x} y={p.y} width={W} height={H} rx={10} fill="var(--card)"
+                stroke={focus?.nodes.has(n.id) ? 'var(--action-primary)' : undefined} strokeWidth={selected ? 2 : 1}
                 style={{ filter: `drop-shadow(-3px 0 0 ${accent}) drop-shadow(0 2px 2px #23424316)` }} />
               <foreignObject x={p.x + 14} y={p.y} width={W - 28} height={H}>
                 <div className="flex h-full min-w-0 flex-col justify-center gap-0.5 overflow-hidden text-foreground">
                   <div className={`flex min-w-0 items-center gap-1.5${selected ? ' pr-3' : ''}`}>
                     <HorizontalIcon className={`size-3.5 shrink-0 dark:brightness-150${running ? ' motion-safe:animate-spin' : ''}`}
                       style={{ color: ink }} aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate text-sm leading-4 font-semibold">{n.title}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm leading-4 font-semibold">{taskRoutes ? n.title.replace(/^[^｜|]{1,80}#\d+\s*[｜|]\s*(?=\S)/, '') : n.title}</span>
                     {n.status !== 'completed' && presentation && <span className="max-w-24 shrink-0 truncate rounded-full px-1.5 text-xs leading-4 dark:brightness-150"
                       style={{ color: ink, backgroundColor: `color-mix(in srgb, ${accent} 14%, var(--card))` }}>{presentation}</span>}
                   </div>

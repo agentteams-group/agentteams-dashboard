@@ -1,4 +1,5 @@
 // POST /api/matrix/login - Login to Matrix homeserver
+import { matrixLoginDelay } from '@/lib/matrix-login-delay';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   HomeserverValidationError,
@@ -50,6 +51,13 @@ export async function POST(request: NextRequest) {
         }),
       });
 
+      if (res.status === 429) {
+        const retryAfterMs = await matrixLoginDelay(res);
+        return NextResponse.json(
+          { error: 'Matrix 登录频率过高', errcode: 'M_LIMIT_EXCEEDED', retry_after_ms: retryAfterMs },
+          { status: 429, headers: { 'Retry-After': String(Math.ceil(retryAfterMs / 1000)) } },
+        );
+      }
       const data = await res.json();
 
       if (!res.ok) {

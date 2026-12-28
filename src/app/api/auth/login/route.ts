@@ -19,6 +19,7 @@
 // External Console-only deployments retain their existing login path:
 // Console only, no Matrix token/URL to the client.
 
+import { matrixLoginDelay } from '@/lib/matrix-login-delay';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   callHigressConsole,
@@ -171,7 +172,7 @@ async function probeLegacyOwnToken(request: NextRequest, token: string): Promise
 type MatrixLoginResult =
   | { kind: 'ok'; data: Record<string, unknown> }
   | { kind: 'invalid'; detail: string } // 401/403 only — the credentials are wrong
-  | { kind: 'unavailable'; detail: string }; // timeout / network / 429 / 5xx
+  | { kind: 'unavailable'; detail: string; retryAfterMs?: number }; // timeout / network / 429 / 5xx
 
 // Logins are human-paced; a 5s timeout is too tight for a multi-node
 // homeserver under load, and a timeout must never be reported as a bad
@@ -230,7 +231,12 @@ async function matrixLoginAttempt(
       console.warn(`[auth/login] matrix attempt ${attempt} ${host} HTTP ${res.status} (${elapsed}ms) -> invalid`);
       return { kind: 'invalid', detail: `HTTP ${res.status}` };
     }
-    // 429 / 5xx (and anything else non-2xx): the homeserver is reachable but
+    if (res.status === 429) {
+      const retryAfterMs = await matrixLoginDelay(res);
+      console.warn(`[auth/login] matrix HTTP 429, retry after ${retryAfterMs}ms`);
+      return { kind: 'unavailable', detail: 'HTTP 429', retryAfterMs };
+    }
+    // 5xx (and anything else non-2xx): the homeserver is reachable but
     // cannot answer right now — transient, never a credential verdict.
     console.warn(`[auth/login] matrix attempt ${attempt} ${host} HTTP ${res.status} (${elapsed}ms) -> transient`);
     return { kind: 'unavailable', detail: `HTTP ${res.status}` };
@@ -243,9 +249,8 @@ async function matrixLoginAttempt(
 
 /**
  * Attempt Matrix login with the given credentials.
- * Only 401/403 mean "wrong credentials". Timeouts, network errors, 429 and
- * 5xx are transient: retried once, and reported as 503 by the caller so a
- * temporarily unavailable homeserver is never presented as a bad password.
+ * Retry timeouts, network errors and 5xx once. Pass throttling back to the
+ * client immediately. Only 401/403 mean "wrong credentials".
  */
 async function tryMatrixLogin(username: string, password: string): Promise<MatrixLoginResult> {
   const homeserver = resolveMatrixHomeserver();
@@ -258,7 +263,7 @@ async function tryMatrixLogin(username: string, password: string): Promise<Matri
   }
 
   const first = await matrixLoginAttempt(username, password, homeserver, 1);
-  if (first.kind !== 'unavailable') return first;
+  if (first.kind !== 'unavailable' || first.retryAfterMs) return first;
   await sleep(LOGIN_RETRY_DELAY_MS);
   return matrixLoginAttempt(username, password, homeserver, 2);
 }
@@ -528,6 +533,8 @@ async function attemptConsoleLogin(
         user: { username, level: 3 },
         mode: 'higress',
         matrix,
+        ...(matrixAttempt?.kind === 'unavailable' && matrixAttempt.retryAfterMs
+          ? { matrixRetryAfterMs: matrixAttempt.retryAfterMs } : {}),
       }),
       { status: 200, headers: responseHeaders },
     ),
@@ -670,7 +677,8 @@ async function attemptMatrixLogin(
       response: NextResponse.json(
         {
           success: false,
-          error: '认证服务暂时不可用（Matrix 登录超时/不可达），请稍后重试',
+          error: matrix.retryAfterMs ? 'Matrix 登录频率过高' : '认证服务暂时不可用（Matrix 登录超时/不可达），请稍后重试',
+          matrixRetryAfterMs: matrix.retryAfterMs,
           retryable: true,
         },
         { status: 503 },

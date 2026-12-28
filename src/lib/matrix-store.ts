@@ -2,7 +2,7 @@ import { clearHistory, newHistorySession } from './matrix-history';
 import { useSectionStore } from './section-store';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { matrixApi } from './matrix-api';
+import { matrixApi, MatrixRequestError } from './matrix-api';
 import { formatErrorMessage } from './api-error';
 
 function recordLogin(server:string, user:string) {
@@ -25,6 +25,7 @@ interface MatrixState {
   isLoggedIn: boolean;
   isLoggingIn: boolean;
   loginError: string | null;
+  loginRetryAt: number;
 
   // Sync
   syncToken: string | null;
@@ -59,11 +60,13 @@ export const useMatrixStore = create<MatrixState>()(
       isLoggedIn: false,
       isLoggingIn: false,
       loginError: null,
+      loginRetryAt: 0,
       syncToken: null,
       isSyncing: false,
       syncGeneration: 0,
 
       login: async (homeserver: string, username: string, password: string) => {
+        if (get().isLoggingIn || get().loginRetryAt > Date.now()) return false;
         set({ isLoggingIn: true, loginError: null });
         try {
           const result = await matrixApi.login(homeserver, username, password);
@@ -78,6 +81,7 @@ export const useMatrixStore = create<MatrixState>()(
             isLoggedIn: true,
             isLoggingIn: false,
             loginError: null,
+            loginRetryAt: 0,
             syncToken: null,
           });
           return true;
@@ -86,6 +90,8 @@ export const useMatrixStore = create<MatrixState>()(
           set({
             isLoggingIn: false,
             loginError: message,
+            loginRetryAt: err instanceof MatrixRequestError && err.isRateLimited
+              ? Date.now() + (err.retryAfterMs || 30_000) : 0,
             isLoggedIn: false,
           });
           return false;
@@ -104,6 +110,7 @@ export const useMatrixStore = create<MatrixState>()(
           deviceId: data.deviceId,
           isLoggedIn: true,
           loginError: null,
+          loginRetryAt: 0,
           syncToken: null,
         });
       },
@@ -118,6 +125,7 @@ export const useMatrixStore = create<MatrixState>()(
           deviceId: '',
           isLoggedIn: false,
           loginError: null,
+          loginRetryAt: 0,
           syncToken: null,
           isSyncing: false,
           // Invalidate any in-flight sync loops (see syncGeneration).
@@ -134,6 +142,7 @@ export const useMatrixStore = create<MatrixState>()(
       name: PERSISTED_KEY,
       partialize: (state) => ({
         previousLogin: state.previousLogin,
+        loginRetryAt: state.loginRetryAt,
         historySession: state.historySession,
         homeserver: state.homeserver,
         accessToken: state.accessToken,

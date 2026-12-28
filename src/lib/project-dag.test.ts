@@ -1,6 +1,7 @@
 // @vitest-environment node
+import { taskDisplayDag, taskGraphFocus, taskGraphViews } from './task-graph';
 import { describe, it, expect } from 'vitest';
-import { buildProjectDag, buildWorkflowDag, layoutProjectDag, criticalPathOf, type ProjectDag } from './project-dag';
+import { buildTaskDag, buildProjectDag, buildWorkflowDag, layoutProjectDag, criticalPathOf, type ProjectDag } from './project-dag';
 import type { BoardTask } from '@/hooks/use-task-board';
 
 function task(
@@ -283,4 +284,62 @@ describe('criticalPathOf（F5.1 关键路径）', () => {
   it('空图返回空集', () => {
     expect(criticalPathOf({ nodes: [], edges: [], externalDeps: [] }).size).toBe(0);
   });
+});
+
+function topology(deps: number[][]) {
+  return buildTaskDag(deps.map((row, i) => task(String(i), { dependsOn: row.map(String) })));
+}
+
+// Independent transitive closure, including non-empty paths back to self.
+function reachability({ nodes, edges }: ProjectDag) {
+  const matrix = nodes.map(a => nodes.map(b => edges.some(e => e.source === a.id && e.target === b.id)));
+  for (const k of matrix.keys()) {
+    for (const row of matrix) {
+      if (row[k]) matrix[k].forEach((reachable, j) => { row[j] ||= reachable; });
+    }
+  }
+  return matrix;
+}
+
+it('reduces only the drawing and preserves every ordered pair', () => {
+  const dag = topology([[], [], [0,1], [0,1], [0,1,2], [0,1,2,4], [0,1,2,3,4,5],
+    [0,1,2,3,4,5], [0,1,2,3,4,5,6], [0,1,2,3,4,5,6,7,8], [0,1,2,3,4,5,6,7,8]]);
+  const before = structuredClone(dag);
+  const { compact, full } = taskGraphViews(dag);
+  expect(full.nodes).toHaveLength(11);
+  expect(full.edges).toHaveLength(48);
+  expect(compact.edges).toHaveLength(15);
+  expect(reachability(compact)).toEqual(reachability(full));
+  expect(dag).toEqual(before);
+  expect(compact.nodes).toBe(dag.nodes);
+});
+
+it('keeps cycles reachable, ignores missing endpoints and terminates on self loops', () => {
+  const dag = topology([[1], [0], [0,1], [3,99]]);
+  dag.edges.push({ source: '99', target: '3' });
+  const { full, compact } = taskGraphViews(dag);
+  expect(full.edges).toHaveLength(5);
+  expect(reachability(compact)).toEqual(reachability(dag));
+  expect(taskGraphFocus(compact, '0')?.nodes).toEqual(new Set(['0','1','2']));
+  expect(taskGraphFocus(full, '99')).toBeUndefined();
+});
+
+it('excludes parallel branches and shortcuts bypassing the selected node', () => {
+  const dag = topology([[], [0], [0], [0,1,2]]);
+  const focus = taskGraphFocus(dag, '1');
+  expect(focus?.nodes).toEqual(new Set(['0','1','3']));
+  expect(focus?.edges).toEqual(new Set([{ source: '0', target: '1' }, { source: '1', target: '3' }]));
+});
+
+it('layers accepted analysis before parallel work without changing scheduler readiness', () => {
+  const tasks = [task('design'), task('qa'), task('dev'), task('verify', {dependsOn: ['qa','dev']})];
+  const dag = taskDisplayDag(tasks, ['qa','dev','verify'].map(task_id => ({
+    task_id, accepted_input_ids: ['design','design','missing',task_id],
+  })));
+  expect(dag.nodes.map(n => n.layer)).toEqual([0,1,1,2]);
+  expect(dag.nodes.map(n => n.ready)).toEqual(buildTaskDag(tasks).nodes.map(n => n.ready));
+  const { compact, full } = taskGraphViews(dag);
+  expect(full.edges).toHaveLength(5);
+  expect(compact.edges.filter(e => e.inputOnly).map(e => e.target)).toEqual(['qa','dev']);
+  expect(compact.edges.filter(e => !e.inputOnly)).toEqual(buildTaskDag(tasks).edges);
 });

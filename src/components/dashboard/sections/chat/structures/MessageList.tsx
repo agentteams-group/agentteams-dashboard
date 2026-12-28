@@ -5,7 +5,7 @@ import type { MatrixImage } from '@/lib/matrix-api';
 import { useCallback, useEffect, useMemo, useRef, useState, forwardRef, useImperativeHandle, type ReactNode } from 'react';
 import { TimelinePanel, buildTimelineItems } from './TimelinePanel';
 import type { ScrollPanelHandle } from './ScrollPanel';
-import { buildGroupedMessages, type GroupedMessage } from '../grouper/MainGrouper';
+import { buildGroupedMessages, historicalMessages, type GroupedMessage } from '../grouper/MainGrouper';
 import { ReplyQuote } from '../views/ReplyQuote';
 import { coalesceWorkerTurns } from '../grouper/AgentTurnGrouper';
 import { EventTile } from '../views/EventTile';
@@ -261,11 +261,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
   // disconnected bubbles.
   const displayMessages = useMemo(() => coalesceWorkerTurns(messages), [messages]);
   const grouped = useMemo(() => buildGroupedMessages(displayMessages), [displayMessages]);
-  const historical = useMemo(() => {
-    const boundary = displayMessages.findLastIndex(message =>
-      (groupChat || message.isMe) && message.status !== 'error' && message.status !== 'sending');
-    return new Set(displayMessages.slice(0, Math.max(0, boundary)).map(message => message.id));
-  }, [displayMessages, groupChat]);
+  const historical = useMemo(() => historicalMessages(displayMessages, groupChat), [displayMessages, groupChat]);
   const messagesByEventId = useMemo(() => {
     const index = new Map<string, DisplayMessage>();
     for (const message of displayMessages) {

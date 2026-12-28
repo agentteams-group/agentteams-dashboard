@@ -33,6 +33,7 @@ export interface DagNode {
 }
 
 export interface DagEdge {
+  inputOnly?: boolean;
   /** The dependency (upstream) node id. */
   source: string;
   /** The depending (downstream) node id. */

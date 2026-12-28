@@ -1,8 +1,8 @@
 'use client';
 
 import * as Dialog from '@radix-ui/react-dialog';
-import { GitBranch, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Network, GitBranch, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { BoardTask } from '@/hooks/use-task-board';
 import type { MatrixEvent } from '@/lib/matrix-api';
@@ -11,8 +11,8 @@ import { CollapsibleText } from '../../chat/collapsible-text';
 import { ReviewRoom } from '../shared/review-room';
 import { StatusBadge } from '../../task-detail-sheet';
 import { taskCalls, type WritePreview } from '../shared/task-activity';
-import { fileUrl, useNodeFiles } from '../../task-node-artifacts';
 import { DevelopmentFeed } from './development-feed';
+import { PublicationView } from './publication-view';
 import styles from '../shared/studio.module.css';
 import css from './index.module.css';
 
@@ -26,52 +26,41 @@ function Assignee({ id, team }: { id: string; team?: string }) {
   </span>;
 }
 
-function RoomFeed({ events, workers, now, branchHost, plan }: {
-  plan: BoardTask[];
-  events: MatrixEvent[]; workers: string[]; now: number; branchHost: HTMLElement | null;
+function RoomFeed({ events, workers, now }: {
+  events: MatrixEvent[]; workers: string[]; now: number;
 }) {
-  const data = useMemo(() => {
+  const { calls, previews } = useMemo(() => {
     const previews = new Map<string, WritePreview>();
     const calls = taskCalls(events, workers, previews);
-    const writes = calls.flatMap(call => call.file ? [call, ...(call.additionalFiles ?? []).map(
-      (file, index) => ({ ...call, id: call.id + '/' + index, file }))] : []);
-    return { calls, writes, previews };
+    return { calls, previews };
   }, [events, workers]);
-  // Read only the submitted nodes' versioned catalogs. Never infer a write from a shell command.
-  const submitted = new Set(data.calls.map(call => call.submission?.taskId).filter(Boolean));
-  const { files } = useNodeFiles(plan.filter(node => submitted.has(node.runId) && node.status === 'completed'));
-  const previews = new Map(data.previews);
-  const calls = data.calls.flatMap(call => {
-    if (!call.submission || call.file) return [call];
-    const { taskId, paths } = call.submission;
-    return files.filter(({ task, file }) => task.runId === taskId &&
-      task.assignedTo === call.sender.split(':')[0].replace(/^@/, '') && file.kind === 'output' &&
-      !file.sensitive && file.version && paths.includes(file.name)).flatMap(({ task, file }) => {
-      const write = data.writes.findLast(other => other.sender === call.sender && other.run === call.run &&
-        other.status === 'succeeded' && other.file && (other.file.path === file.name ||
-          other.file.workspace + '/' + other.file.path === file.name));
-      const id = write?.id ?? JSON.stringify([call.id, file.name]);
-      if (!previews.has(id) || previews.get(id)?.command) {
-        previews.set(id, { url: fileUrl(task, file, true) + '&limit=4096' });
-      }
-      return write ? [] : [{ ...call, id, file: { path: file.name } }];
-    });
-  });
-  return <DevelopmentFeed calls={calls} previews={previews} now={now} branchHost={branchHost} />;
+  return <DevelopmentFeed calls={calls} previews={previews} now={now} />;
 }
 
-export default function Development({ task, description, plan, reviewers, roomId, onClose }: {
-  task: BoardTask; description?: string; plan: BoardTask[]; reviewers: string[];
+type DevelopmentProps = {
+  topology?: ReactNode; task: BoardTask; description?: string; plan: BoardTask[]; reviewers: string[];
   roomId?: string; onClose: () => void;
-}) {
+};
+
+export default function Development(props: DevelopmentProps) {
+  const { task, roomId } = props;
+  return <DevelopmentSession key={JSON.stringify([task.teamId, task.runId, roomId])} {...props} />;
+}
+
+function DevelopmentSession({ topology, task, description, plan, reviewers, roomId, onClose }: DevelopmentProps) {
   const [showPlan, setShowPlan] = useState(true);
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [branchHost, setBranchHost] = useState<HTMLDivElement | null>(null);
   const activity = useMemo(() => ({
     reviewers,
     renderActivity: (events: MatrixEvent[], workers: string[], now: number) =>
-      host && createPortal(<RoomFeed plan={plan} key={roomId} events={events} workers={workers} now={now} branchHost={branchHost} />, host),
-  }), [host, reviewers, roomId, branchHost, plan]);
+      host && createPortal(<RoomFeed key={roomId} events={events} workers={workers} now={now} />, host),
+  }), [host, reviewers, roomId]);
+  // Only the portal target changes on view switches. Fresh chat arrays stay
+  // inside RoomFeed and never become state in the component owning ReviewRoom.
+  const feed = <div ref={setHost} className={css.feedHost}>
+    <div className={css.placeholder}><GitBranch />等待任务房间连接</div>
+  </div>;
   const done = plan.filter(item => item.status === 'completed').length;
   return <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
     <Dialog.Portal>
@@ -89,7 +78,22 @@ export default function Development({ task, description, plan, reviewers, roomId
         </header>
         <div className={styles.workspace} data-layout={showPlan ? 'list' : undefined}>
           <aside hidden={!showPlan} className={styles.scenes + ' ' + css.plan}>
-            <h3>任务概要</h3>
+            <div className="mb-3 flex items-center"><h3 style={{ marginBottom: 0 }}>任务概要</h3>
+              {topology && <Dialog.Root>
+                <Dialog.Trigger type="button" className={css.graphButton}><Network size={14} />拓扑图</Dialog.Trigger>
+                <Dialog.Portal>
+                  <Dialog.Overlay className="fixed inset-0 z-50 bg-black/35" />
+                  <Dialog.Content aria-describedby={undefined} className="fixed left-1/2 top-1/2 z-50 max-h-[88dvh] w-[94vw] max-w-[1600px] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-xl border border-border bg-background p-4 text-foreground shadow-xl">
+                    <div className="mb-4 flex items-center gap-3">
+                      <Dialog.Title className="font-semibold">任务拓扑图</Dialog.Title>
+                      <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{task.title}</span>
+                      <Dialog.Close aria-label="关闭拓扑图" className="rounded-md p-1.5 hover:bg-muted"><X size={18} /></Dialog.Close>
+                    </div>
+                    {topology}
+                  </Dialog.Content>
+                </Dialog.Portal>
+              </Dialog.Root>}
+            </div>
             <strong>{task.title}</strong>
             <div className={css.owner}><Assignee id={task.assignedTo} team={task.teamId} />
               <StatusBadge status={task.status} progress={{ total: plan.length, completed: done }} />
@@ -109,8 +113,9 @@ export default function Development({ task, description, plan, reviewers, roomId
               </CollapsibleText></div>
             </details>)}
           </aside>
-          <div ref={setHost} className={css.host}>
-            <div className={css.placeholder}><GitBranch />等待任务房间连接</div>
+          <div className={css.host}>
+            {task.teamId ? <PublicationView key={task.status} branchHost={branchHost}
+              plan={plan} team={task.teamId} taskId={task.runId}>{feed}</PublicationView> : feed}
           </div>
           <ReviewRoom task={task} roomId={roomId} review={null} activity={activity} focus="研发工作台" />
         </div>
