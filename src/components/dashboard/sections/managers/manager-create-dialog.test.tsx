@@ -113,6 +113,17 @@ describe('ManagerCreateDialog Provider → Model', () => {
     vi.clearAllMocks();
   });
 
+  it('allows a Manager to use ChatGPT without a gateway or a custom image', () => {
+    const onSubmit = vi.fn();
+    render(<Harness initial={{ name: 'manager-1', runtime: 'qwenpaw', image: 'old', model: 'team-chat', modelProvider: 'provider-a' }} onSubmit={onSubmit} />);
+    chooseOption(providerInput(), 'ChatGPT 订阅');
+    expect(screen.getByLabelText('运行时')).toHaveValue('codex');
+    fireEvent.click(screen.getByRole('button', { name: '创建' }));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      runtime: 'codex-chatgpt', model: undefined, modelProvider: undefined, image: undefined,
+    });
+  });
+
   it('渲染 Provider 与 Model 两个控件，Provider 在上', () => {
     render(<Harness initial={{ name: 'manager-1' }} onSubmit={() => {}} />);
 

@@ -19,7 +19,7 @@ export function SubscriptionConnection({ kind, runtime, original, onChange }: {
       value={runtime} onChange={e => onChange(e.target.value)}>
       {original && !memberSubscription(original) && original !== gateway && <option value={original}>保留原模型连接</option>}
       {gateway && <option value={gateway}>AI 网关</option>}
-      {connectionOptions(kind, runtime).map(a => <option key={a.runtime} value={a.runtime}>{a.title} · 账号订阅</option>)}
+      {connectionOptions(kind, runtime).map(a => <option key={a.runtime} value={a.runtime}>{a.title} 订阅</option>)}
     </NativeSelect>
   </div>;
 }

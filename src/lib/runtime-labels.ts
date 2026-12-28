@@ -12,7 +12,7 @@ export function runtimeLabel(runtime: string | null | undefined): string {
     case 'qoder': return 'Qoder';
     case 'codex-chatgpt': return 'Codex';
     case 'antigravity':
-      return 'Google Antigravity';
+      return 'Antigravity';
     case 'claudecode':
       return 'Claude Code';
     case 'codex':

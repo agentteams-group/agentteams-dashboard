@@ -451,7 +451,7 @@ it.each([
   try {
     render(<Harness basicOnly initial={{ name: 'dev', runtime: runtime as WorkerEditForm['runtime'] }} onSubmit={save} />);
     await waitFor(() => expect(screen.getByText(/当前运行时为/)).toBeInTheDocument());
-    chooseOption(providerInput(), 'ChatGPT · 账号订阅');
+    chooseOption(providerInput(), 'ChatGPT 订阅');
     fireEvent.change(screen.getByLabelText('订阅模型'), { target: { value: 'gpt-6.3-astra' } });
     if (effort) fireEvent.change(screen.getByLabelText('思考强度'), { target: { value: effort } });
     expect(writes).toHaveLength(0);
@@ -475,7 +475,7 @@ it('selecting an account connection submits model and effort with the conditiona
   try {
     render(<Harness basicOnly initial={{ name: 'dev', runtime: 'qwenpaw' }} onSubmit={save} />);
     await waitFor(() => expect(screen.getByText('当前运行时为 QwenPaw')).toBeInTheDocument());
-    chooseOption(providerInput(), 'Google Antigravity · 账号订阅');
+    chooseOption(providerInput(), 'Google AI 订阅');
     fireEvent.change(screen.getByLabelText('订阅模型'), { target: { value: 'gemini-helium' } });
     fireEvent.change(screen.getByLabelText('思考强度'), { target: { value: 'low' } });
     expect(writes).toHaveLength(0);

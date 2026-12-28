@@ -31,7 +31,7 @@ it('groups three services, checks each live binding and isolates same-name ticke
   vi.stubGlobal('fetch', request);
   render(<QueryClientProvider client={new QueryClient()}><NativeConnections /></QueryClientProvider>);
   const service = screen.getByLabelText('订阅服务');
-  expect(within(service).getAllByRole('option').map(o => o.textContent)).toEqual(['ChatGPT', 'Qoder', 'Google Antigravity']);
+  expect(within(service).getAllByRole('option').map(o => o.textContent)).toEqual(['ChatGPT', 'Qoder', 'Google AI']);
   await screen.findByText('已授权 1 / 4');
   expect(request.mock.calls.map(([url]) => url.split('/native-status/')[1].slice(0, -1)).sort()).toEqual([
     'chatgpt-manager/same', 'deepseek-harness-chatgpt-worker/failed', 'qwenpaw-chatgpt-worker/same',

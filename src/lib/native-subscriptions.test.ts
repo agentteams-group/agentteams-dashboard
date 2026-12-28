@@ -65,7 +65,7 @@ it('accepts only the official Qoder device link for a subscription Worker', () =
 it('keeps compatible Harnesses on the selected account without duplicating services', () => {
   for (const runtime of ['codex', 'deepseek-harness', 'qwenpaw']) {
     const options = connectionOptions('worker', runtime);
-    expect(options.map(a => a.title)).toEqual(['ChatGPT', 'Qoder', 'Google Antigravity']);
+    expect(options.map(a => a.title)).toEqual(['ChatGPT', 'Qoder', 'Google AI']);
     const adapter = adapterKey(runtime, 'chatgpt');
     expect(options[0].runtime).toBe(adapter);
     expect(harnessRuntime(adapter)).toBe(runtime);

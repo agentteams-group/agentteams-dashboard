@@ -93,7 +93,7 @@ describe('ManagerModelDialog Provider → Model', () => {
     fireEvent.change(screen.getByLabelText('运行时'), { target: { value: 'antigravity' } });
     expect(providerInput()).toHaveValue('antigravity');
     expect(screen.queryByLabelText('镜像')).toBeNull();
-    expect(providerInput()).toHaveDisplayValue('Google Antigravity · 账号订阅');
+    expect(providerInput()).toHaveDisplayValue('Google AI 订阅');
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     expect(onSubmit).toHaveBeenCalledWith('', '', 'antigravity', '', undefined);
   });

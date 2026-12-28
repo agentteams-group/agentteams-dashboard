@@ -482,7 +482,7 @@ describe('TeamDrawer · 团队成员', () => {
 
   it('跳过订阅 Leader 和 Worker，只向网关成员写入批量模型', async () => {
     renderDrawer(3, 'Agent 管理', workersFixture.map(w => w.name === 'w2' ? w : { ...w, runtime: 'antigravity' as const }));
-    expect(screen.getByTestId('member-lead')).toHaveTextContent('账号订阅');
+    expect(screen.getByTestId('member-lead')).toHaveTextContent('Google AI 订阅');
     expect(screen.getByTestId('member-w1')).toHaveTextContent('改模型');
     await paintBatch('batch-workers', '批量设置模型 - Workers 批', 'worker-batch');
     fireEvent.click(screen.getByTestId('members-save'));

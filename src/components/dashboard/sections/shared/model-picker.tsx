@@ -91,7 +91,7 @@ export function ModelPicker({
   const providerDisplay = currentProvider || (requireProvider ? "" : localProviderLabel);
   // Keep account labels out of gateway payloads and preserve real provider names.
   const accounts = new Map(subscriptionKind && onSubscription
-    ? connectionOptions(subscriptionKind, runtime).map(item => [item.title + ' · 账号订阅', item.runtime] as const)
+    ? connectionOptions(subscriptionKind, runtime).map(item => [item.title + ' 订阅', item.runtime] as const)
     : []);
   for (const name of providers) accounts.delete(name);
   if (currentProvider) accounts.delete(currentProvider);

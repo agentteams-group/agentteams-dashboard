@@ -22,7 +22,7 @@ export function SubscriptionHint(props: Props) {
   if (adapter?.accountDefaultsOnly) {
     return <div className="space-y-2 rounded-lg border bg-muted/30 p-3 text-sm">
       {!props.hideTitle && <p className="flex items-center gap-2 font-medium">
-        <ShieldCheck className="size-4 shrink-0" aria-hidden />{adapter.title} · 账号订阅
+        <ShieldCheck className="size-4 shrink-0" aria-hidden />{adapter.title} 订阅
       </p>}
       <p>使用 {adapter.account} 账号的默认模型，消耗该账号的订阅额度。</p>
       <p className="text-xs leading-relaxed text-muted-foreground">每个 Worker 单独授权。启动后，可在手机上打开授权卡片中的官方登录链接。</p>
@@ -68,7 +68,7 @@ function SelectionFields({ runtime, name, value, onChange, hideTitle, models: av
   const control = 'h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm';
   return <div className="min-w-0 space-y-3 rounded-lg border bg-muted/30 p-3 text-sm">
     {!hideTitle && <p className="flex items-center gap-2 font-medium"><ShieldCheck className="size-4 shrink-0" aria-hidden />
-      {subscription.title} · 账号订阅
+      {subscription.title} 订阅
     </p>}
     <div className="grid gap-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="min-w-0 space-y-1.5">

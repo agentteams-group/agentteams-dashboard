@@ -6,7 +6,7 @@ export const CREATABLE_WORKER_RUNTIMES: { value: WorkerRuntime; label: string }[
   { value: 'qwenpaw', label: 'QwenPaw' },
   { value: 'claudecode', label: 'Claude Code' },
   { value: 'qoder', label: 'Qoder' },
-  { value: 'antigravity', label: 'Google Antigravity' },
+  { value: 'antigravity', label: 'Antigravity' },
   { value: 'hermes', label: 'Hermes' },
   { value: 'deepseek-harness', label: 'DeepSeek Harness' },
 ];
@@ -26,7 +26,7 @@ export const CREATABLE_MANAGER_RUNTIMES: { value: string; label: string }[] = [
   { value: 'codex', label: 'Codex' },
   { value: 'hermes', label: 'Hermes' },
   { value: 'claudecode', label: 'Claude Code' },
-  { value: 'antigravity', label: 'Google Antigravity' },
+  { value: 'antigravity', label: 'Antigravity' },
 ];
 
 

@@ -25,22 +25,22 @@ export interface Subscription {
   regionNotice?: string;
 }
 
-function browserWorker(runtime: string, gatewayRuntime: string, name: string): Subscription {
+function browserWorker(runtime: string, gatewayRuntime: string): Subscription {
   return {
-    service: 'chatgpt', gatewayRuntime, runtime, worker: runtime + '-worker', title: name + ' · ChatGPT', account: 'ChatGPT', browserLogin: true,
+    service: 'chatgpt', gatewayRuntime, runtime, worker: runtime + '-worker', title: 'ChatGPT', account: 'ChatGPT', browserLogin: true,
     presets: [{ id: 'gpt-6.3-astra', name: 'gpt-6.3-astra', efforts: [] }],
     login: { origin: 'https://auth.openai.com', path: '/api/accounts/authorize' },
   };
 }
 
-export const subscriptions: readonly Subscription[] = [browserWorker('qwenpaw-chatgpt', 'qwenpaw', 'QwenPaw'),
-  browserWorker('deepseek-harness-chatgpt', 'deepseek-harness', 'DeepSeek Harness'), {
+export const subscriptions: readonly Subscription[] = [browserWorker('qwenpaw-chatgpt', 'qwenpaw'),
+  browserWorker('deepseek-harness-chatgpt', 'deepseek-harness'), {
   service: 'qoder', runtime: 'qoder', worker: 'qoder-subscription-worker', title: 'Qoder', account: 'Qoder',
   linkLogin: true, accountDefaultsOnly: true, presets: [{ id: 'auto', name: 'Auto', efforts: [] }],
   login: { origin: 'https://qoder.com', path: '/device/selectAccounts' },
 }, {
   service: 'antigravity', runtime: 'antigravity',
-  title: 'Google Antigravity',
+  title: 'Google AI',
   account: 'Google',
   presets: [
     { id: 'gemini-4-neon', name: 'Gemini Neon', efforts: commonEfforts },
@@ -75,7 +75,7 @@ export const subscriptions: readonly Subscription[] = [browserWorker('qwenpaw-ch
 export const subscriptionServices = [
   { id: 'chatgpt', title: 'ChatGPT', defaultRuntime: 'codex-chatgpt' },
   { id: 'qoder', title: 'Qoder', defaultRuntime: 'qoder' },
-  { id: 'antigravity', title: 'Google Antigravity', defaultRuntime: 'antigravity' },
+  { id: 'antigravity', title: 'Google AI', defaultRuntime: 'antigravity' },
 ] as const;
 
 export function memberSubscription(runtime?: string | null) {
