@@ -828,3 +828,20 @@ html[data-surface-transparency]:not([data-surface-transparency="1"]) [class*="bg
   max-height: none;
   object-fit: contain;
 }
+
+/* Align single-line native dropdowns with the 16px SelectTrigger chevron.
+   Leave list boxes and forced-colour controls to the browser. */
+@media (forced-colors: none) {
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
+    appearance: none;
+    padding-inline-end: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23868b92' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem 1rem;
+  }
+
+  select:dir(rtl):not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
+    background-position: left 0.75rem center;
+  }
+}

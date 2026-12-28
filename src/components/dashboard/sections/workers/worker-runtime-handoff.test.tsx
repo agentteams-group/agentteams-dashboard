@@ -41,6 +41,6 @@ it('shows the completed subscription even when the process reports the base harn
     handoff: { id: 'switch-2', phase: 'completed', source: { runtime: 'codex' }, target_runtime: 'qoder-subscription' },
   })));
   render(<WorkerRuntimeHandoff name="alice" runtime="codex" />);
-  expect(await screen.findByText(/当前运行时为 Qoder（账号订阅）/)).toBeVisible();
+  expect(await screen.findByText(/当前运行时为 Qoder/)).toBeVisible();
   expect(screen.getByRole('combobox')).toBeEnabled();
 });

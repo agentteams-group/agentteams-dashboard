@@ -1,7 +1,7 @@
 'use client';
 
 import { SubscriptionHint } from '../subscription-hint';
-import { memberSubscription } from '@/lib/native-subscriptions';
+import { harnessRuntime, memberSubscription } from '@/lib/native-subscriptions';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -107,7 +107,7 @@ export function ManagerEditDialog({
           <div className="space-y-2">
             <Label>运行时</Label>
             <Select
-              value={value.runtime || ''}
+              value={harnessRuntime(value.runtime || '')}
               disabled
             >
               <SelectTrigger className="w-full min-w-0">

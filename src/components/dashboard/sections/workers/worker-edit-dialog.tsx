@@ -2,12 +2,12 @@
 
 import { MemberAuthorization } from '../member-authorization';
 import { SubscriptionHint } from '../subscription-hint';
-import { memberSubscription, subscriptions, type NativeSelection } from '@/lib/native-subscriptions';
+import { memberSubscription, type NativeSelection } from '@/lib/native-subscriptions';
 import { useRef, useState } from 'react';
 import { AgentApprovalMode } from '../shared/agent-approval-mode';
 import { WorkerEnvEditor } from './worker-env-editor';
 import { WorkerGatewayProbe } from './worker-gateway-probe';
-import { NativeSelect } from '@/components/ui/native-select';
+import { SubscriptionConnection } from '../shared/subscription-connection';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkerHeartbeatControl } from './worker-heartbeat-control';
@@ -91,7 +91,6 @@ export function WorkerEditDialog({
   const chosen = target || currentRuntime;
   const switching = chosen !== currentRuntime;
   const account = memberSubscription(chosen);
-  const accounts = subscriptions.filter(a => a.worker);
   const switchingAccount = switching && !!(account || memberSubscription(currentRuntime));
   const model = value.model?.trim() ?? '';
   const modelChanged = model !== (originalModel?.trim() ?? '') || provider.trim() !== initialProvider;
@@ -126,14 +125,7 @@ export function WorkerEditDialog({
         </DialogHeader>
         <div className="space-y-4 py-4">
           {account ? <>
-            <div className="space-y-2">
-              <Label htmlFor="worker-account-connection">模型连接</Label>
-              <NativeSelect id="worker-account-connection" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-                value={chosen} onChange={e => selectRuntime(e.target.value)}>
-                {!memberSubscription(currentRuntime) && <option value={currentRuntime}>保留原模型连接</option>}
-                {accounts.map(a => <option key={a.runtime} value={a.runtime}>{a.title} · 账号订阅</option>)}
-              </NativeSelect>
-            </div>
+            <SubscriptionConnection kind="worker" runtime={chosen} original={currentRuntime} onChange={selectRuntime} />
             {!switching && workerName && account.worker && <MemberAuthorization key={account.worker + workerName} provider={account.worker} name={workerName} />}
             <SubscriptionHint hideTitle key={chosen} runtime={chosen} kind="worker" name={switching ? undefined : workerName ?? undefined}
               value={switching ? preferences : value} onChange={patch => switching
@@ -148,7 +140,7 @@ export function WorkerEditDialog({
             <ModelPicker
               requireProvider
               providers={modelCatalog.providers}
-              subscriptionKind="worker" onSubscription={selectRuntime}
+              runtime={chosen} subscriptionKind="worker" onSubscription={selectRuntime}
               provider={provider}
               model={value.model ?? ''}
               modelsByProvider={modelCatalog.modelsByProvider}

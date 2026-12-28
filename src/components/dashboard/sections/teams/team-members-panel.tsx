@@ -225,7 +225,7 @@ export function TeamMembersPanel({
           <tbody>{rows.map((row) => {
             const subscription = subscriptions.get(row.name);
             const member = workers.find(w => w.name === row.name);
-            const label = subscription && member ? subscription.title + ' · 账号订阅 · ' + selectionLabel(member) : row.model || '未设置模型';
+            const label = subscription && member ? subscription.title + ' 订阅 · ' + selectionLabel(member) : row.model || '未设置模型';
             const changed = !subscription && row.model.trim() && row.model.trim() !== row.baseModel.trim();
             return <tr key={row.name} data-testid={`member-${row.name}`} className={`border-t ${row.missing ? 'bg-destructive/5' : ''}`}>
               <td className="p-3">

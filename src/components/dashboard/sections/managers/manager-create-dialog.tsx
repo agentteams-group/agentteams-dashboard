@@ -1,7 +1,8 @@
 'use client';
 
 import { SubscriptionHint } from '../subscription-hint';
-import { memberSubscription } from '@/lib/native-subscriptions';
+import { SubscriptionConnection } from '../shared/subscription-connection';
+import { harnessRuntime, memberSubscription } from '@/lib/native-subscriptions';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -65,7 +66,9 @@ export function ManagerCreateDialog({
               placeholder="manager-name"
             />
           </div>
-          {memberSubscription(value.runtime) ? <SubscriptionHint runtime={value.runtime} kind="manager" value={value} onChange={patch => onChange({ ...value, ...patch })} /> : <>
+          {value.runtime && memberSubscription(value.runtime) && <SubscriptionConnection kind="manager" runtime={value.runtime}
+            onChange={runtime => onChange({ ...value, runtime, nativeModel: undefined, nativeEffort: undefined })} />}
+          {memberSubscription(value.runtime) ? <SubscriptionHint hideTitle runtime={value.runtime} kind="manager" value={value} onChange={patch => onChange({ ...value, ...patch })} /> : <>
           <div className="space-y-2">
             <div className="flex items-center gap-1">
               <Label>请求模型别名</Label>
@@ -101,8 +104,8 @@ export function ManagerCreateDialog({
               <InfoTip label="运行时选择说明">推荐 QwenPaw。CoPaw 已停止新建。</InfoTip>
             </div>
             <Select
-              value={value.runtime || 'qwenpaw'}
-              onValueChange={(runtime) => onChange({ ...value, runtime, nativeModel: undefined, nativeEffort: undefined, ...(memberSubscription(runtime) ? { model: undefined, modelProvider: undefined, image: undefined } : {}) })}
+              value={harnessRuntime(value.runtime || 'qwenpaw')}
+              onValueChange={runtime => runtime !== harnessRuntime(value.runtime || 'qwenpaw') && onChange({ ...value, runtime, nativeModel: undefined, nativeEffort: undefined, ...(memberSubscription(runtime) ? { model: undefined, modelProvider: undefined, image: undefined } : {}) })}
             >
               <SelectTrigger className="w-full min-w-0">
                 <SelectValue placeholder="选择运行时" />

@@ -10,7 +10,7 @@
 //
 // 两个框都复用项目已有的 Combobox（可搜索 + 可自由输入），不另造选择器。
 
-import { subscriptions } from '@/lib/native-subscriptions';
+import { connectionOptions } from '@/lib/native-subscriptions';
 import { useId } from 'react';
 import { Combobox } from '@/components/ui/combobox';
 import { Label } from '@/components/ui/label';
@@ -21,6 +21,7 @@ export const LOCAL_PROVIDER = '跟随默认连接';
 export interface ModelPickerProps {
   /** 网关 provider 名（来自 buildModelCandidateCatalog(...).providers）。 */
   providers: string[];
+  runtime?: string;
   subscriptionKind?: 'manager' | 'worker';
   onSubscription?: (_runtime: string) => void;
   requireProvider?: boolean;
@@ -66,7 +67,7 @@ export function keepModelForProvider(
 }
 
 export function ModelPicker({
-  providers, subscriptionKind, onSubscription,
+  providers, runtime, subscriptionKind, onSubscription,
   provider,
   model,
   modelsByProvider,
@@ -90,7 +91,7 @@ export function ModelPicker({
   const providerDisplay = currentProvider || (requireProvider ? "" : localProviderLabel);
   // Keep account labels out of gateway payloads and preserve real provider names.
   const accounts = new Map(subscriptionKind && onSubscription
-    ? subscriptions.filter(item => item[subscriptionKind]).map(item => [item.title + ' · 账号订阅', item.runtime] as const)
+    ? connectionOptions(subscriptionKind, runtime).map(item => [item.title + ' 订阅', item.runtime] as const)
     : []);
   for (const name of providers) accounts.delete(name);
   if (currentProvider) accounts.delete(currentProvider);

@@ -1,7 +1,6 @@
 'use client';
 
 import { NativeSelect } from '@/components/ui/native-select';
-import { type Subscription } from '@/lib/native-subscriptions';
 import { RuntimeBadge } from '../phase-badge';
 import { NativeConnections, useSubscriptionGroups, type SubscriptionGroup } from './native-connections';
 import { OverflowText } from '@/components/dashboard/overflow-text';
@@ -266,7 +265,7 @@ function ConnectionTestDialog({ provider, onClose, onEdit }: { provider: LlmProv
   </DialogContent></Dialog>;
 }
 
-function ProviderDialog({ open, provider, onOpenChange, initial }: { initial?: Subscription; open: boolean; provider: LlmProviderResponse | null; onOpenChange: (_open: boolean) => void }) {
+function ProviderDialog({ open, provider, onOpenChange, initial }: { initial?: SubscriptionGroup['service']; open: boolean; provider: LlmProviderResponse | null; onOpenChange: (_open: boolean) => void }) {
   const subscription = !!initial;
   const titleRef = useRef<HTMLHeadingElement>(null);
   const create = useCreateModel();
@@ -370,7 +369,7 @@ function ProviderDialog({ open, provider, onOpenChange, initial }: { initial?: S
     >
       <DialogHeader>
         <DialogTitle ref={titleRef} tabIndex={-1}>{editing ? '编辑模型连接 - ' + provider?.name : initial ? '管理成员授权' : '新增模型连接'}</DialogTitle>
-        <DialogDescription>{subscription ? '选择订阅服务与成员，管理登录和授权状态。' : '保存 API 地址和密钥，再添加要使用的模型 ID。'}</DialogDescription>
+        <DialogDescription>{subscription ? '查看已授权成员，或选择成员管理登录状态。' : '保存 API 地址和密钥，再添加要使用的模型 ID。'}</DialogDescription>
       </DialogHeader>
       {subscription ? <NativeConnections initial={initial} /> : <>
       <fieldset disabled={pending || testing} className="min-w-0 space-y-4 py-2">
@@ -588,7 +587,7 @@ export function ModelsSection() {
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'provider' | 'route'; name: string } | null>(null);
   const providers = providersQuery.data ?? [];
   const groups = useSubscriptionGroups().filter(group => group.members.length);
-  const [manage, setManage] = useState<Subscription>();
+  const [manage, setManage] = useState<SubscriptionGroup['service']>();
   const routes = routesQuery.data ?? [];
   const providerNames = providers.map((provider) => provider.name);
   const providerInUse = deleteTarget?.type === 'provider' ? routes.filter((route) => route.upstreams.some((upstream) => upstream.provider === deleteTarget.name)).map((route) => route.name) : [];
@@ -654,7 +653,7 @@ function ModelsSessionFallback({ reason, isLoading }: { reason?: string; isLoadi
 
 function ResourceError({ error }: { error: Error | null }) { return error ? <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">加载失败：{error.message}</p> : null; }
 
-function ProviderTable({ groups, onManage, loading, providers, pending, onEdit, onTest, onDelete }: { groups: SubscriptionGroup[]; onManage: (_adapter: Subscription) => void; loading: boolean; providers: LlmProviderResponse[]; pending: boolean; onEdit: (_provider: LlmProviderResponse) => void; onTest: (_provider: LlmProviderResponse) => void; onDelete: (_name: string) => void }) {
+function ProviderTable({ groups, onManage, loading, providers, pending, onEdit, onTest, onDelete }: { groups: SubscriptionGroup[]; onManage: (_service: SubscriptionGroup['service']) => void; loading: boolean; providers: LlmProviderResponse[]; pending: boolean; onEdit: (_provider: LlmProviderResponse) => void; onTest: (_provider: LlmProviderResponse) => void; onDelete: (_name: string) => void }) {
   return <Table className="table-fixed">
     <TableHeader><TableRow>
       <TableHead>名称</TableHead><TableHead className="hidden sm:table-cell">连接类型</TableHead>
@@ -663,15 +662,18 @@ function ProviderTable({ groups, onManage, loading, providers, pending, onEdit, 
       <TableHead className="w-40 pr-4 text-right">操作</TableHead>
     </TableRow></TableHeader>
     <TableBody>
-      {groups.map(({ adapter, members }) => <TableRow key={'subscription/' + adapter.runtime}>
+      {groups.map(({ service, members }) => <TableRow key={'subscription/' + service.id}>
         <TableCell className="whitespace-normal font-medium">
-          <span className="wrap-anywhere">{adapter.title}</span>
+          <span className="wrap-anywhere">{service.title}</span>
           <div className="text-xs text-muted-foreground md:hidden">账号订阅 · {members.length} 位成员</div>
         </TableCell>
         <TableCell className="hidden sm:table-cell"><Badge variant="secondary">账号订阅</Badge></TableCell>
-        <TableCell className="hidden lg:table-cell"><RuntimeBadge runtime={adapter.runtime} /></TableCell>
+        <TableCell className="hidden whitespace-normal lg:table-cell">
+          <div className="flex flex-wrap gap-1">{Array.from(new Set(members.map(m => m.runtime))).map(runtime =>
+            <RuntimeBadge key={runtime} runtime={runtime} />)}</div>
+        </TableCell>
         <TableCell className="hidden text-xs md:table-cell">{members.length} 位成员</TableCell>
-        <TableCell className="pr-4 text-right"><Button variant="outline" size="sm" onClick={() => onManage(adapter)}>管理授权</Button></TableCell>
+        <TableCell className="pr-4 text-right"><Button variant="outline" size="sm" onClick={() => onManage(service)}>管理授权</Button></TableCell>
       </TableRow>)}
       {loading ? <LoadingRow /> : providers.length === 0 ? groups.length ? null : <EmptyRow icon={<Server className="mx-auto mb-2 size-8 text-muted-foreground/50" />} text="暂无 AI 模型连接配置" /> : providers.map((provider) => <TableRow key={provider.name}><TableCell className="font-medium"><div className="flex items-center gap-2"><Server className="size-3.5 shrink-0 text-muted-foreground" /><OverflowText text={provider.name} /></div>{provider.description && <div className="mt-1 text-xs text-muted-foreground"><OverflowText text={provider.description} /></div>}<div className="whitespace-normal text-xs text-muted-foreground lg:hidden">
           <span className="sm:hidden">API 密钥 · </span>{provider.protocol || 'openai/v1'}<span className="md:hidden"> · {provider.tokenCount} 个密钥</span>

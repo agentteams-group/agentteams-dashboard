@@ -6,10 +6,15 @@ export const effortLabels: Record<string, string> = { low: '低', medium: '中',
 const commonEfforts = ['low', 'medium', 'high', 'xhigh'];
 
 export interface Subscription {
+  // A service can have several runtimes with distinct login flows.
+  service: typeof subscriptionServices[number]['id'];
+  // When a gateway and subscription share a Harness, only the login adapter changes.
+  gatewayRuntime?: string;
   presets: NativeModel[];
   runtime: string;
   deviceLogin?: boolean;
   linkLogin?: boolean;
+  accountDefaultsOnly?: boolean;
   browserLogin?: boolean;
   title: string;
   account: string;
@@ -20,22 +25,22 @@ export interface Subscription {
   regionNotice?: string;
 }
 
-function browserWorker(runtime: string, name: string): Subscription {
+function browserWorker(runtime: string, gatewayRuntime: string): Subscription {
   return {
-    runtime, worker: runtime + '-worker', title: name + ' · ChatGPT', account: 'ChatGPT', browserLogin: true,
+    service: 'chatgpt', gatewayRuntime, runtime, worker: runtime + '-worker', title: 'ChatGPT', account: 'ChatGPT', browserLogin: true,
     presets: [{ id: 'gpt-6.3-astra', name: 'gpt-6.3-astra', efforts: [] }],
     login: { origin: 'https://auth.openai.com', path: '/api/accounts/authorize' },
   };
 }
 
-export const subscriptions: readonly Subscription[] = [browserWorker('qwenpaw-chatgpt', 'QwenPaw'),
-  browserWorker('deepseek-harness-chatgpt', 'DeepSeek Harness'), {
-  runtime: 'qoder-subscription', worker: 'qoder-subscription-worker', title: 'Qoder', account: 'Qoder',
-  linkLogin: true, presets: [{ id: 'auto', name: 'Auto', efforts: [] }],
+export const subscriptions: readonly Subscription[] = [browserWorker('qwenpaw-chatgpt', 'qwenpaw'),
+  browserWorker('deepseek-harness-chatgpt', 'deepseek-harness'), {
+  service: 'qoder', runtime: 'qoder', worker: 'qoder-subscription-worker', title: 'Qoder', account: 'Qoder',
+  linkLogin: true, accountDefaultsOnly: true, presets: [{ id: 'auto', name: 'Auto', efforts: [] }],
   login: { origin: 'https://qoder.com', path: '/device/selectAccounts' },
 }, {
-  runtime: 'antigravity',
-  title: 'Google Antigravity',
+  service: 'google-ai', runtime: 'antigravity',
+  title: 'Google AI',
   account: 'Google',
   presets: [
     { id: 'gemini-4-neon', name: 'Gemini Neon', efforts: commonEfforts },
@@ -49,7 +54,7 @@ export const subscriptions: readonly Subscription[] = [browserWorker('qwenpaw-ch
   verification: { origin: 'https://accounts.google.com', path: '/v3/signin/' },
   regionNotice: 'Google 提示当前地区无法使用 Antigravity，请检查 Google 服务条款中的国家/地区版本。',
 }, {
-  runtime: 'codex-chatgpt',
+  service: 'chatgpt', gatewayRuntime: 'codex', runtime: 'codex-chatgpt',
   title: 'ChatGPT',
   account: 'ChatGPT',
   // Suggestions from the pinned CLI. A signed-in member's catalog takes precedence.
@@ -67,8 +72,60 @@ export const subscriptions: readonly Subscription[] = [browserWorker('qwenpaw-ch
   login: { origin: 'https://auth.openai.com', path: '/codex/device' },
 }];
 
+export const subscriptionServices = [
+  { id: 'chatgpt', title: 'ChatGPT', defaultRuntime: 'codex-chatgpt' },
+  { id: 'qoder', title: 'Qoder', defaultRuntime: 'qoder' },
+  { id: 'google-ai', title: 'Google AI', defaultRuntime: 'antigravity' },
+] as const;
+
 export function memberSubscription(runtime?: string | null) {
   return subscriptions.find(item => item.runtime === runtime);
+}
+
+export function harnessRuntime(runtime: string) {
+  return memberSubscription(runtime)?.gatewayRuntime ?? runtime;
+}
+
+// The forms use a private adapter key for the matching login flow. Only
+// Harness and account service cross the member API boundary.
+export function adapterKey(runtime: string, subscription?: string) {
+  if (!subscription) return runtime;
+  const adapter = subscriptions.find(a => a.service === subscription && harnessRuntime(a.runtime) === runtime);
+  if (!adapter) throw new Error('当前版本不支持此运行时和订阅服务组合');
+  return adapter.runtime;
+}
+
+export function withAdapter<T extends { runtime: string; subscription?: string }>(member: T): T {
+  if (!member) return member;
+  const { subscription, ...rest } = member;
+  return { ...rest, runtime: adapterKey(member.runtime, subscription) } as T;
+}
+
+export function connectionFields<T extends { runtime?: string }>(data: T, updating = false) {
+  if (!data.runtime) return data;
+  const service = memberSubscription(data.runtime)?.service;
+  return { ...data, runtime: harnessRuntime(data.runtime), subscription: service ?? (updating ? '' : undefined) };
+}
+
+type MemberKind = 'worker' | 'manager';
+
+// Keep a compatible Harness when choosing a service and vice versa. Preserve
+// the exact adapter on a no-op, including existing subscription bindings.
+export function connectionOptions(kind: MemberKind, runtime = '') {
+  const harness = harnessRuntime(runtime);
+  return subscriptionServices.flatMap(service => {
+    const adapters = subscriptions.filter(a => a.service === service.id && a[kind]);
+    const adapter = adapters.find(a => harnessRuntime(a.runtime) === harness)
+      ?? adapters.find(a => a.runtime === service.defaultRuntime);
+    return adapter ? [{ title: service.title, runtime: adapter.runtime }] : [];
+  });
+}
+
+export function selectHarness(kind: MemberKind, current: string, harness: string) {
+  const subscription = memberSubscription(current);
+  if (!subscription) return harness;
+  return subscriptions.find(a => a[kind] && a.service === subscription.service &&
+    harnessRuntime(a.runtime) === harness)?.runtime ?? harness;
 }
 
 export function subscriptionProvider(provider?: string) {

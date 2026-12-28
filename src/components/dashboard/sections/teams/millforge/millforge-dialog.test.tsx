@@ -670,15 +670,10 @@ describe('MillforgeDialog · 枚举/模型字段控件形态', () => {
       'codex',
       'qwenpaw',
       'claudecode',
-      'qwenpaw-chatgpt',
-      'deepseek-harness-chatgpt',
-      'qoder-subscription',
-      'codex-chatgpt',
+      'qoder',
       'antigravity',
       'hermes',
       'deepseek-harness',
-      'openhuman',
-      'openclaw',
     ]);
 
     fireEvent.change(runtime, { target: { value: 'custom-runtime' } });

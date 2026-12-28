@@ -543,7 +543,7 @@ export function WorkerDetailPanel({
         <section className="space-y-2 rounded-lg border p-3" aria-label="基础配置">
           <Row label="运行时" value={runtimeName} />
           <Row label={subscription ? '模型' : '模型 ID'} value={subscription ? selectionLabel(view) : view.model || '未设置'} />
-          <Row label="模型连接" value={subscription ? subscription.title + ' · 账号订阅' : view.modelProvider || providerName || '默认连接'} />
+          <Row label="模型连接" value={subscription ? subscription.title + ' 订阅' : view.modelProvider || providerName || '默认连接'} />
           <Row label="镜像" value={view.image || '默认镜像'} />
           <Button size="sm" variant="outline" disabled={userLevel < 3} onClick={() => setEditForm({ model: view.model || '', runtime: view.runtime, image: view.image || '', approvalMode: view.approvalMode })}>编辑基础配置</Button>
         </section>

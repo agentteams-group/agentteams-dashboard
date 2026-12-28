@@ -1,6 +1,7 @@
 'use client';
 
-import { memberSubscription, type NativeSelection } from '@/lib/native-subscriptions';
+import { SubscriptionConnection } from '../shared/subscription-connection';
+import { harnessRuntime, memberSubscription, type NativeSelection } from '@/lib/native-subscriptions';
 
 // Manager 模型配置弹窗：Provider → Model（与工作台插件 / Worker 模型卡同一
 // ModelPicker，provider-first）。
@@ -92,6 +93,12 @@ export function ManagerModelDialog({
   const savedProvider = modelProvider?.trim() || connections.providerByModel[model.trim()] || '';
   const currentProvider = providerOverride ?? savedProvider;
   const modelChanged = draft.trim() !== model.trim() || currentProvider !== savedProvider;
+  function changeConnection(next: string) {
+    if (next === draftRuntime) return;
+    setDraftRuntime(next);
+    setDraftImage(next === runtime ? image : '');
+    setSelection(next === runtime ? { nativeModel, nativeEffort } : {});
+  }
   const subscription = memberSubscription(draftRuntime);
   const modelInvalid = !subscription && (modelChanged || !!memberSubscription(runtime)) && (!draft.trim() || !currentProvider);
   const selectionChanged = subscription && (selection.nativeModel !== nativeModel || selection.nativeEffort !== nativeEffort);
@@ -108,9 +115,10 @@ export function ManagerModelDialog({
         </DialogHeader>
 
         <div className="space-y-3 py-2">
-          {subscription ? <SubscriptionHint runtime={draftRuntime} kind="manager" name={runtime === draftRuntime ? managerName : undefined} value={selection} onChange={patch => setSelection({ ...selection, ...patch })} /> : <ModelPicker
+          {subscription && <SubscriptionConnection kind="manager" runtime={draftRuntime} original={runtime} onChange={changeConnection} />}
+          {subscription ? <SubscriptionHint hideTitle runtime={draftRuntime} kind="manager" name={runtime === draftRuntime ? managerName : undefined} value={selection} onChange={patch => setSelection({ ...selection, ...patch })} /> : <ModelPicker
             requireProvider
-            subscriptionKind="manager" onSubscription={next => { setDraftRuntime(next); setDraftImage(''); setSelection({}); }}
+            subscriptionKind="manager" onSubscription={changeConnection}
             providers={connections.providers}
             provider={currentProvider}
             model={draft}
@@ -129,7 +137,9 @@ export function ManagerModelDialog({
           <AgentApprovalMode value={draftApprovalMode} disabled={saving} onChange={setDraftApprovalMode} />
           <div className="space-y-2">
             <Label>运行时</Label>
-            <Select value={draftRuntime} onValueChange={(next) => { setDraftRuntime(next); setDraftImage(""); setSelection(next === runtime ? { nativeModel, nativeEffort } : {}); }}>
+            <Select value={harnessRuntime(draftRuntime)} onValueChange={next => {
+              if (next !== harnessRuntime(draftRuntime)) changeConnection(next);
+            }}>
               <SelectTrigger aria-label="运行时"><SelectValue placeholder="选择运行时" /></SelectTrigger>
               <SelectContent>{CREATABLE_MANAGER_RUNTIMES.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
             </Select>

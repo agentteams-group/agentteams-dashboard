@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useUpdateManager, useUpdateWorker } from '@/hooks/use-agentteams-mutations';
-import type { NativeSelection } from '@/lib/native-subscriptions';
+import { memberSubscription, type NativeSelection } from '@/lib/native-subscriptions';
 import { SubscriptionHint } from './subscription-hint';
 
 interface Props {
@@ -20,7 +20,7 @@ export function SubscriptionEditor({ member, kind, onSaved }: Props) {
   const manager = useUpdateManager();
   const update = kind === 'worker' ? worker : manager;
   const value = { ...member, ...patch };
-  if (member.runtime === 'qoder-subscription' && kind === 'worker') {
+  if (memberSubscription(member.runtime)?.accountDefaultsOnly) {
     return <SubscriptionHint kind={kind} runtime={member.runtime} name={member.name} value={value} onChange={setPatch} />;
   }
   const data: NativeSelection = {};

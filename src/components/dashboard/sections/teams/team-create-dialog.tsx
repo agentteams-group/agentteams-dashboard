@@ -1,7 +1,9 @@
 'use client';
 
+import { connectionOptions, harnessRuntime, memberSubscription, selectHarness } from '@/lib/native-subscriptions';
+import { NativeSelect } from '@/components/ui/native-select';
+
 import { SubscriptionHint } from '../subscription-hint';
-import { memberSubscription } from '@/lib/native-subscriptions';
 import { useState } from 'react';
 import { useHumans } from '@/hooks/use-agentteams-humans';
 import { Loader2 } from 'lucide-react';
@@ -33,7 +35,7 @@ import {
   MemberPicker,
   workerPickerLabel,
 } from '@/components/dashboard/sections/shared/member-picker';
-import { CREATABLE_WORKER_RUNTIMES, rejectCopawCreate } from '@/lib/runtime-options';
+import { CREATABLE_WORKER_RUNTIMES, rejectWorkerCreate } from '@/lib/runtime-options';
 import { InfoTip } from '@/components/dashboard/info-tip';
 
 export function parseWorkerNames(value: string): string[] {
@@ -140,7 +142,7 @@ export function TeamCreateDialog({
       setNwError('该 Worker 已存在，请从下方 Workers 列表选择');
       return;
     }
-    const blocked = rejectCopawCreate(nw.runtime);
+    const blocked = rejectWorkerCreate(nw.runtime);
     if (blocked) {
       setNwError(blocked);
       return;
@@ -302,8 +304,13 @@ export function TeamCreateDialog({
                 <div className="space-y-1">
                   <Label className="text-xs">运行时</Label>
                   <Select
-                    value={nw.runtime}
-                    onValueChange={(v) => setNw((p) => ({ ...p, nativeModel: undefined, nativeEffort: undefined, ...(memberSubscription(v) ? { model: '', modelProvider: '' } : {}), runtime: v as WorkerRuntime }))}
+                    value={harnessRuntime(nw.runtime)}
+                    onValueChange={v => setNw(p => {
+                      const runtime = selectHarness('worker', p.runtime, v) as WorkerRuntime;
+                      if (runtime === p.runtime) return p;
+                      return { ...p, runtime, nativeModel: undefined, nativeEffort: undefined,
+                        ...(memberSubscription(runtime) ? { model: '', modelProvider: '' } : {}) };
+                    })}
                   >
                     <SelectTrigger className="w-full min-w-0">
                       <SelectValue />
@@ -317,6 +324,19 @@ export function TeamCreateDialog({
                     </SelectContent>
                   </Select>
                 </div>
+                <div className="space-y-1">
+                  <Label className="text-xs" htmlFor="team-worker-access">模型访问方式</Label>
+                  <NativeSelect id="team-worker-access" className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                    value={memberSubscription(nw.runtime) ? nw.runtime : 'gateway'}
+                    onChange={event => {
+                      const next = event.target.value;
+                      setNw(p => ({ ...p, nativeModel: undefined, nativeEffort: undefined, model: '', modelProvider: '',
+                        runtime: (next === 'gateway' ? memberSubscription(p.runtime)?.gatewayRuntime ?? 'codex' : next) as WorkerRuntime }));
+                    }}>
+                    <option value="gateway">AI 网关</option>
+                    {connectionOptions('worker', nw.runtime).map(a => <option key={a.runtime} value={a.runtime}>{a.title} 订阅</option>)}
+                  </NativeSelect>
+                </div>
                 {memberSubscription(nw.runtime) ? <SubscriptionHint runtime={nw.runtime} kind="worker" value={nw} onChange={patch => setNw(p => ({ ...p, ...patch }))} /> : <>
                 <div className="space-y-1">
                   <div className="flex items-center gap-1">
@@ -328,8 +348,6 @@ export function TeamCreateDialog({
                   {/* 内联新建 Worker 实际走 POST /workers，CreateWorkerRequest 支持
                       modelProvider；与 Worker 创建页同用 provider-first 选择。 */}
                   <ModelPicker
-                    subscriptionKind="worker" onSubscription={runtime => setNw(p => ({ ...p, runtime: runtime as WorkerRuntime,
-                      model: '', modelProvider: '', nativeModel: undefined, nativeEffort: undefined }))}
                     providers={modelCatalog.providers}
                     provider={nw.modelProvider}
                     model={nw.model}

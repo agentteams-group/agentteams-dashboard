@@ -3,32 +3,20 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useMatrixStore } from '@/lib/matrix-store';
-import { apiUrl } from '@/lib/api-base';
+import { authorizationStopped, useNativeStatusOptions } from '@/hooks/use-native-status';
 import { SecureInputCard } from '../chat/secure-input-card';
 import { useMemberAuthorization } from '../member-authorization';
 
 export function WorkerSubscription({ worker, provider }: { worker: { name: string; phase: string }; provider: string }) {
   const [open, setOpen] = useState(false);
   const { name, phase } = worker;
-  const token = useMatrixStore(state => state.accessToken);
-  const user = useMatrixStore(state => state.userId);
+  const options = useNativeStatusOptions();
   const card = useMemberAuthorization(name, provider);
-  const stopped = phase === 'Sleeping' || phase === 'Stopped' || phase === 'Failed';
+  const stopped = authorizationStopped(phase);
   const status = useQuery({
-    queryKey: ['native-status', user, provider, name, phase],
+    ...options({ name, provider, phase }),
     enabled: !stopped && !open,
-    retry: false,
-    gcTime: 0,
     refetchInterval: query => query.state.data === true ? 60000 : 10000,
-    queryFn: async ({ signal }) => {
-      const response = await fetch(apiUrl('/api/agentteams/native-status/' + provider + '/' + encodeURIComponent(name)),
-        { signal, headers: token ? { Authorization: 'Bearer ' + token } : {}, cache: 'no-store', redirect: 'error' });
-      if (!response.ok) throw new Error(String(response.status));
-      const result = await response.json();
-      if (typeof result.authenticated !== 'boolean') throw new Error('invalid status');
-      return result.authenticated as boolean;
-    },
   });
   if (stopped) return <span className="text-xs">授权服务未运行</span>;
   if (!open && status.isPending) return <span className="text-xs">检查授权中…</span>;
