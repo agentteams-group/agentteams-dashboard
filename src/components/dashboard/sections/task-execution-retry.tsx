@@ -38,7 +38,8 @@ function EligibleRetry({ node, meta }: { node: BoardTask; meta?: TaskMetaDetail 
     meta.main_task_id !== parentTaskId || meta.team_id !== teamId || meta.status !== 'in_progress' ||
     !execution || execution.state !== 'active' || !Number.isSafeInteger(execution.generation) || execution.generation < 1) return null;
   const cp = execution.checkpoint;
-  if (cp?.result || cp?.delivery === 'pending' || (cp?.operation && cp.operation.state !== 'verified')) {
+  if (execution.interrupted_operation || node.executionIssue?.kind === 'EXECUTION_INTERRUPTED' ||
+    cp?.result || cp?.delivery === 'pending' || (cp?.operation && cp.operation.state !== 'verified')) {
     return <p className="text-sm text-muted-foreground">请先核实工具操作或已保存的结果，再重新执行。</p>;
   }
   return <RetryDialog key={JSON.stringify([teamId, parentTaskId, runId, execution.generation])}

@@ -216,6 +216,7 @@ export interface TaskMetaDetail {
   execution?: {
     state: string;
     generation: number;
+    interrupted_operation?: unknown;
     checkpoint?: { operation?: { state?: string }; result?: unknown; delivery?: string };
   };
   tasks?: Array<{ task_id: string; title?: string; status: string; assigned_to?: string; depends_on?: string[]; spec?: string; rework_of?: string }>;

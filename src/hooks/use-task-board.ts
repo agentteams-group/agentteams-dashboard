@@ -38,6 +38,7 @@ export type ProjectStatus = 'planning' | 'active' | 'paused' | 'completed' | 'un
 export type TaskOutcome = 'SUCCESS' | 'SUCCESS_WITH_NOTES' | 'REVISION_NEEDED' | 'BLOCKED' | null;
 
 export interface BoardTask {
+  executionIssue?: { kind: string; attempts?: number };
   runId: string;
   parentTaskId?: string;
   kind?: 'main' | 'project-summary';
