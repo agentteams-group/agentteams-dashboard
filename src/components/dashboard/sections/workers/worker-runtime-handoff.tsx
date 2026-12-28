@@ -1,6 +1,6 @@
 'use client';
 
-import { memberSubscription, type NativeSelection } from '@/lib/native-subscriptions';
+import { adapterKey, harnessRuntime, selectHarness, memberSubscription, type NativeSelection } from '@/lib/native-subscriptions';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { v4 as uuid } from 'uuid';
 import { Button } from '@/components/ui/button';
@@ -24,13 +24,6 @@ interface Snapshot {
   target_failure?: string;
 }
 
-// These subscriptions register the underlying process name on startup.
-const registeredRuntime: Record<string, string> = {
-  'qoder-subscription': 'qoder',
-  'deepseek-harness-chatgpt': 'deepseek-harness',
-  'qwenpaw-chatgpt': 'qwenpaw',
-};
-
 const phases: Record<string, string> = {
   preflight: '预检中', draining: '停止领取新工作', checkpointed: '已保存检查点',
   stopping: '正在停止旧实例', stopped: '已确认旧实例停止', creating: '正在创建目标实例',
@@ -47,7 +40,8 @@ async function readSnapshot(response: Response): Promise<Snapshot> {
   if (state?.kind !== 'WorkerRuntimeState' || state.schema_version !== 1) {
     throw new Error('Controller 未返回支持的运行时交接状态。');
   }
-  return { active_start: state.active_start, handoff: state.handoff,
+  return { active_start: state.active_start, handoff: state.handoff && { ...state.handoff,
+      target_runtime: adapterKey(state.handoff.target_runtime, state.handoff.target_subscription) },
     target_failure: state.target_failure, etag: response.headers.get('ETag') };
 }
 
@@ -98,10 +92,10 @@ export function WorkerRuntimeHandoff({ name, runtime, ref, draft, onTargetChange
   const deployed = op?.phase === 'completed' ? op.target_runtime : runtime;
   const active = snapshot?.active_start?.runtime;
   const current = failedTarget && op ? op.target_runtime
-    : active && (!deployed || registeredRuntime[deployed] !== active) ? active : deployed;
+    : active && (!deployed || harnessRuntime(deployed) !== active) ? active : deployed;
   const target = busy && op ? op.target_runtime : draft || selected || current;
   const disabled = !snapshot || Boolean(readError) || busy || posting;
-  const unknown = current && !CREATABLE_WORKER_RUNTIMES.some((r) => r.value === current);
+  const unknown = current && !CREATABLE_WORKER_RUNTIMES.some((r) => r.value === harnessRuntime(current));
 
   async function switchRuntime() {
     if (!snapshot || readError || busy || posting || !target || target === current) return false;
@@ -116,7 +110,8 @@ export function WorkerRuntimeHandoff({ name, runtime, ref, draft, onTargetChange
       const result = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(snapshot.etag ? { 'If-Match': snapshot.etag } : { 'If-None-Match': '*' }) },
-        body: JSON.stringify({ request_id: request.current.id, target_runtime: target, ...preferences }),
+        body: JSON.stringify({ request_id: request.current.id, target_runtime: harnessRuntime(target),
+          target_subscription: memberSubscription(target)?.service, ...preferences }),
       });
       const state = await readSnapshot(result);
       setSnapshot(state);
@@ -146,7 +141,11 @@ export function WorkerRuntimeHandoff({ name, runtime, ref, draft, onTargetChange
     <div className="space-y-2">
       <Label htmlFor={`handoff-${name}`}>运行时</Label>
       <p className="text-xs text-muted-foreground">当前运行时为 {current ? runtimeLabel(current) : '未指定'}</p>
-      <Select value={target} disabled={disabled} onValueChange={(value) => { if (!disabled) { setSelected(value); onTargetChange?.(value); } }}>
+      <Select value={harnessRuntime(target)} disabled={disabled} onValueChange={value => {
+        if (disabled) return;
+        const next = selectHarness('worker', target, value);
+        if (next !== target) { setSelected(next); onTargetChange?.(next); }
+      }}>
         <SelectTrigger id={`handoff-${name}`} className="w-full"><SelectValue placeholder="选择目标运行时" /></SelectTrigger>
         <SelectContent>
           {unknown && <SelectItem value={current} disabled>{runtimeLabel(current)}（存量）</SelectItem>}
@@ -154,7 +153,7 @@ export function WorkerRuntimeHandoff({ name, runtime, ref, draft, onTargetChange
         </SelectContent>
       </Select>
       {op && <p role="status" className="text-xs text-muted-foreground">
-        {runtimeLabel(op.source.runtime)} → {runtimeLabel(op.target_runtime)} · {phases[op.phase] || op.phase}
+        {runtimeLabel(op.source.runtime)} → {runtimeLabel(op.target_runtime)}{memberSubscription(op.target_runtime) && `（${memberSubscription(op.target_runtime)?.account}）`} · {phases[op.phase] || op.phase}
         <span className="block break-all">请求 {op.id}</span>
       </p>}
       {snapshot?.target_failure && <p role="alert" className="text-xs text-destructive">目标实例启动异常。{snapshot.target_failure}</p>}
@@ -162,7 +161,7 @@ export function WorkerRuntimeHandoff({ name, runtime, ref, draft, onTargetChange
       {writeError && <p role="alert" className="text-xs text-destructive">{writeError}</p>}
       {readError && <Button type="button" size="sm" variant="outline" onClick={() => setRefresh((n) => n + 1)}>重新读取交接状态</Button>}
       {!busy && target && target !== current && <p className="text-xs text-muted-foreground">
-        保存后将停止当前实例，并切换为 {runtimeLabel(target)}。
+        保存后将停止当前实例，并切换为 {runtimeLabel(target)}{memberSubscription(target) ? '（' + memberSubscription(target)?.account + '）' : ''}。
         {memberSubscription(target) && '切换后请在「模型连接」检查授权。首次使用需登录，原有网关模型配置将清空。'}
       </p>}
     </div>

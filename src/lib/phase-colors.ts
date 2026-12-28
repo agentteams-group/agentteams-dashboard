@@ -59,10 +59,10 @@ export const HUMAN_PHASE_LABELS: Record<string, string> = {
 };
 
 export const RUNTIME_LABELS: Record<string, string> = {
-  'qwenpaw-chatgpt': 'QwenPaw（ChatGPT）',
-  'deepseek-harness-chatgpt': 'DeepSeek Harness（ChatGPT）',
-  'qoder-subscription': 'Qoder（账号）',
-  'codex-chatgpt': 'Codex（ChatGPT）',
+  'qwenpaw-chatgpt': 'QwenPaw',
+  'deepseek-harness-chatgpt': 'DeepSeek Harness',
+  'qoder': 'Qoder',
+  'codex-chatgpt': 'Codex',
   antigravity: 'Antigravity',
   claudecode: 'Claude Code',
   codex: 'Codex',

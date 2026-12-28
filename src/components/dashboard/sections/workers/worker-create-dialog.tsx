@@ -2,7 +2,7 @@
 
 import { NativeSelect } from '@/components/ui/native-select';
 import { SubscriptionHint } from '../subscription-hint';
-import { memberSubscription, subscriptions } from '@/lib/native-subscriptions';
+import { memberSubscription, connectionOptions, harnessRuntime, selectHarness } from '@/lib/native-subscriptions';
 import { useEffect, useId, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -103,7 +103,7 @@ export function WorkerCreateDialog({
     ? externalConnection || selections.find((selection) => selection.model === value.model)?.provider || ''
     : value.modelProvider || '';
   const subscription = memberSubscription(value.runtime);
-  const accounts = subscriptions.filter(item => item.worker);
+  const accounts = connectionOptions('worker', value.runtime);
   const [gatewayRuntime, setGatewayRuntime] = useState<CreateWorkerRequest['runtime']>('codex');
   const connectionModels = selections.filter((selection) => selection.provider === connection);
   const selected = selections.find((selection) =>
@@ -216,6 +216,36 @@ export function WorkerCreateDialog({
           </div>
 
           <div className="space-y-2 min-w-0">
+            <div className="flex items-center gap-1">
+              <Label>运行时 *</Label>
+              <InfoTip label="运行时选择说明">
+                推荐 QwenPaw。CoPaw 已停止新建；存量实例请在 Worker 卡片上升级。
+              </InfoTip>
+            </div>
+            <Select
+              value={harnessRuntime(value.runtime ?? '')}
+              onValueChange={v => {
+                const next = selectHarness('worker', value.runtime ?? '', v) as CreateWorkerRequest['runtime'];
+                if (next === value.runtime) return;
+                if (!subscription) setGatewayRuntime(value.runtime);
+                if (subscription || memberSubscription(next)) setExternalConnection('');
+                onChange({ ...value, nativeModel: undefined, nativeEffort: undefined,
+                  ...(memberSubscription(next) ? { model: undefined, modelProvider: undefined, image: undefined } : {}), runtime: next });
+              }}
+            >
+              <SelectTrigger className="w-full min-w-0">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {CREATABLE_WORKER_RUNTIMES.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2 min-w-0">
             <Label htmlFor={connectionId + '-mode'}>模型访问方式 *</Label>
             <NativeSelect id={connectionId + '-mode'} aria-label="模型访问方式"
               className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
@@ -224,7 +254,7 @@ export function WorkerCreateDialog({
                 const account = accounts.find(a => a.runtime === event.target.value);
                 if (!subscription) setGatewayRuntime(value.runtime);
                 setExternalConnection('');
-                onChange({ ...value, runtime: account ? account.runtime as CreateWorkerRequest['runtime'] : gatewayRuntime,
+                onChange({ ...value, runtime: account ? account.runtime as CreateWorkerRequest['runtime'] : (subscription?.gatewayRuntime ?? gatewayRuntime) as CreateWorkerRequest['runtime'],
                   model: undefined, modelProvider: undefined, image: undefined,
                   nativeModel: undefined, nativeEffort: undefined });
               }}>
@@ -234,35 +264,12 @@ export function WorkerCreateDialog({
           </div>
           {subscription ? <div className="space-y-2">
             <p className="text-sm text-muted-foreground">无需预先创建模型连接。Worker 启动后，在成员卡片上点击「待授权」，
-              {subscription.linkLogin ? 'Worker 启动后，打开授权卡片，在 Qoder 官网登录。每个 Worker 单独授权。' : subscription.browserLogin ? '请在本机 127.0.0.1 的 Dashboard 打开授权卡片，登录 ChatGPT。' : subscription.deviceLogin ? '复制设备码并前往 OpenAI 完成登录。' : '前往 Google 登录，再将授权码填回卡片。'}</p>
+              {subscription.linkLogin ? '在 Qoder 官网登录。每个 Worker 单独授权。' : subscription.browserLogin ? '请在本机 127.0.0.1 的 Dashboard 打开授权卡片，登录 ChatGPT。' : subscription.deviceLogin ? '复制设备码并前往 OpenAI 完成登录。' : '前往 Google 登录，再将授权码填回卡片。'}</p>
             <details>
               <summary className="cursor-pointer text-sm">模型和思考强度（可选）</summary>
               <SubscriptionHint hideTitle runtime={value.runtime} kind="worker" value={value} onChange={patch => onChange({ ...value, ...patch })} />
             </details>
           </div> : <>
-          <div className="space-y-2 min-w-0">
-            <div className="flex items-center gap-1">
-              <Label>运行时 *</Label>
-              <InfoTip label="运行时选择说明">
-                推荐 QwenPaw。CoPaw 已停止新建；存量实例请在 Worker 卡片上升级。
-              </InfoTip>
-            </div>
-            <Select
-              value={value.runtime}
-              onValueChange={(v) => onChange({ ...value, nativeModel: undefined, nativeEffort: undefined, ...(memberSubscription(v) ? { model: undefined, modelProvider: undefined, image: undefined } : {}), runtime: v as CreateWorkerRequest['runtime'] })}
-            >
-              <SelectTrigger className="w-full min-w-0">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CREATABLE_WORKER_RUNTIMES.filter(option => !memberSubscription(option.value)).map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
 
           <div className="space-y-2 min-w-0">
             <Label htmlFor={connectionId}>模型连接 *</Label>

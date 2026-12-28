@@ -91,9 +91,9 @@ describe('ManagerModelDialog Provider → Model', () => {
   it('切换到账号订阅后隐藏网关表单且不提交原模型、连接和镜像', () => {
     const { onSubmit } = renderDialog({ model: 'team-chat', modelProvider: 'provider-a' });
     fireEvent.change(screen.getByLabelText('运行时'), { target: { value: 'antigravity' } });
-    expect(screen.queryByLabelText('模型连接')).toBeNull();
+    expect(providerInput()).toHaveValue('antigravity');
     expect(screen.queryByLabelText('镜像')).toBeNull();
-    expect(screen.getByText(/账号订阅/)).toBeInTheDocument();
+    expect(providerInput()).toHaveDisplayValue('Google Antigravity · 账号订阅');
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     expect(onSubmit).toHaveBeenCalledWith('', '', 'antigravity', '', undefined);
   });
@@ -199,7 +199,7 @@ it('discards Google drafts when moving to the ChatGPT subscription', () => {
   const { onSubmit } = renderDialog({ model: 'team-chat' });
   fireEvent.change(screen.getByLabelText('运行时'), { target: { value: 'antigravity' } });
   fireEvent.change(screen.getByLabelText('订阅模型'), { target: { value: 'gemini-helium' } });
-  fireEvent.change(screen.getByLabelText('运行时'), { target: { value: 'codex-chatgpt' } });
+  fireEvent.change(providerInput(), { target: { value: 'codex-chatgpt' } });
   expect(screen.getByLabelText('订阅模型')).toHaveValue('');
   fireEvent.change(screen.getByLabelText('订阅模型'), { target: { value: 'gpt-6.3-astra' } });
   fireEvent.change(screen.getByLabelText('思考强度'), { target: { value: 'high' } });

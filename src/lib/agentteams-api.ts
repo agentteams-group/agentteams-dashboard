@@ -1,6 +1,7 @@
 // AgentTeams API Client - Complete TypeScript API layer
 // All requests go through Next.js API proxy routes
 
+import { connectionFields, withAdapter } from './native-subscriptions';
 import { ApiError, NetworkError } from '@/lib/api-error';
 import { apiUrl, extractErrorDetail } from '@/lib/api-base';
 import { conditionalFetch, currentReadScope } from '@/lib/conditional-fetch';
@@ -35,7 +36,7 @@ export interface WorkerMcpServer {
   approvals?: { tools: '*'; mode: 'allow' | 'ask' };
 }
 
-export type WorkerRuntime = 'openclaw' | 'copaw' | 'hermes' | 'openhuman' | 'qwenpaw' | 'deepseek-harness' | 'codex' | 'claudecode' | 'antigravity' | 'codex-chatgpt' | 'qwenpaw-chatgpt' | 'deepseek-harness-chatgpt' | 'qoder-subscription';
+export type WorkerRuntime = 'openclaw' | 'copaw' | 'hermes' | 'openhuman' | 'qwenpaw' | 'deepseek-harness' | 'codex' | 'claudecode' | 'antigravity' | 'codex-chatgpt' | 'qwenpaw-chatgpt' | 'deepseek-harness-chatgpt' | 'qoder';
 export type TeamPhase = 'Pending' | 'Active' | 'Degraded' | 'Failed';
 export type HumanPhase = 'Pending' | 'Active' | 'Failed';
 export type ManagerPhase = 'Running' | 'Pending' | 'Failed';
@@ -852,7 +853,7 @@ export async function ensureWorkersExist(
     if (options.defaultModel) payload.model = options.defaultModel;
     await proxyRequest<WorkerResponse>('/workers', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify(connectionFields(payload)),
     });
   }
 }
@@ -1400,7 +1401,7 @@ export const agentteamsApi = {
   listWorkers: async (): Promise<WorkerResponse[]> => {
     const result = await proxyRequest<WorkerResponse[] | { workers: WorkerResponse[]; total: number }>('/workers');
     if (!result || typeof result !== 'object') return [];
-    return Array.isArray(result) ? result : (result.workers ?? []);
+    return (Array.isArray(result) ? result : (result.workers ?? [])).map(withAdapter);
   },
 
   // Poll projections only; full configuration stays on listWorkers/getWorker.
@@ -1418,11 +1419,11 @@ export const agentteamsApi = {
         const fresh = await proxyRequest<Rows>('/workers?fields=spec', { cache: 'reload' });
         byName = new Map(rows(fresh).map((worker) => [worker.name, worker]));
         if (live.some((worker) => !byName.has(worker.name))) {
-          return rows(await proxyRequest<Rows>('/workers?fields=spec,status'));
+          return rows(await proxyRequest<Rows>('/workers?fields=spec,status')).map(withAdapter);
         }
       }
       // Status is authoritative for membership: removed Workers must disappear.
-      return live.map((worker) => ({ ...byName.get(worker.name), ...worker }));
+      return live.map((worker) => withAdapter({ ...byName.get(worker.name), ...worker }));
     } catch (error) {
       // Old Controllers either ignore fields (already compatible above) or reject it.
       if (error instanceof ApiError && error.status === 400) return agentteamsApi.listWorkers();
@@ -1430,7 +1431,7 @@ export const agentteamsApi = {
     }
   },
 
-  getWorker: (name: string) => proxyRequest<WorkerResponse>(`/workers/${encodeURIComponent(name)}`),
+  getWorker: (name: string) => proxyRequest<WorkerResponse>(`/workers/${encodeURIComponent(name)}`).then(withAdapter),
 
   getAgentPrompt: (kind: 'workers' | 'managers', name: string) =>
     proxyRequest<AgentPrompt>(`/${kind}/${encodeURIComponent(name)}/prompt`, { cache: 'no-store' }),
@@ -1439,10 +1440,10 @@ export const agentteamsApi = {
     proxyRequest<void>(`/${kind}/${encodeURIComponent(name)}/prompt`, { method: 'PUT', body: JSON.stringify({ content, etag }) }),
 
   createWorker: (data: CreateWorkerRequest) =>
-    proxyRequest<WorkerResponse>('/workers', { method: 'POST', body: JSON.stringify(data) }),
+    proxyRequest<WorkerResponse>('/workers', { method: 'POST', body: JSON.stringify(connectionFields(data)) }).then(withAdapter),
 
   updateWorker: (name: string, data: UpdateWorkerRequest) =>
-    proxyRequest<WorkerResponse>(`/workers/${encodeURIComponent(name)}`, { method: 'PUT', body: JSON.stringify(data) }),
+    proxyRequest<WorkerResponse>(`/workers/${encodeURIComponent(name)}`, { method: 'PUT', body: JSON.stringify(connectionFields(data, true)) }).then(withAdapter),
 
   deleteWorker: (name: string) =>
     proxyRequest<void>(`/workers/${encodeURIComponent(name)}`, { method: 'DELETE' }),
@@ -1457,7 +1458,7 @@ export const agentteamsApi = {
     proxyRequest<{ name: string; phase: string }>(`/workers/${encodeURIComponent(name)}/ensure-ready`, { method: 'POST' }),
 
   getWorkerStatus: (name: string) =>
-    proxyRequest<WorkerResponse>(`/workers/${encodeURIComponent(name)}/status`),
+    proxyRequest<WorkerResponse>(`/workers/${encodeURIComponent(name)}/status`).then(withAdapter),
 
   // Teams
   listTeams: async (): Promise<TeamResponse[]> => {
@@ -1624,16 +1625,16 @@ export const agentteamsApi = {
   listManagers: async (): Promise<ManagerResponse[]> => {
     const result = await proxyRequest<ManagerResponse[] | { managers: ManagerResponse[] }>('/managers');
     if (!result || typeof result !== 'object') return [];
-    return Array.isArray(result) ? result : (result as { managers: ManagerResponse[] }).managers ?? [];
+    return (Array.isArray(result) ? result : result.managers ?? []).map(withAdapter);
   },
 
-  getManager: (name: string) => proxyRequest<ManagerResponse>(`/managers/${encodeURIComponent(name)}`),
+  getManager: (name: string) => proxyRequest<ManagerResponse>(`/managers/${encodeURIComponent(name)}`).then(withAdapter),
 
   createManager: (data: CreateManagerRequest) =>
-    proxyRequest<ManagerResponse>('/managers', { method: 'POST', body: JSON.stringify(data) }),
+    proxyRequest<ManagerResponse>('/managers', { method: 'POST', body: JSON.stringify(connectionFields(data)) }).then(withAdapter),
 
   updateManager: (name: string, data: UpdateManagerRequest) =>
-    proxyRequest<ManagerResponse>(`/managers/${encodeURIComponent(name)}`, { method: 'PUT', body: JSON.stringify(data) }),
+    proxyRequest<ManagerResponse>(`/managers/${encodeURIComponent(name)}`, { method: 'PUT', body: JSON.stringify(connectionFields(data, true)) }).then(withAdapter),
 
   /** 只改模型（PUT /managers/{name} 合并语义——Controller 仅在 model 非空时
    * 写 spec）。多 provider 部署下同时下发 provider；空 provider 永不下发，
@@ -1644,7 +1645,7 @@ export const agentteamsApi = {
     return proxyRequest<ManagerResponse>(`/managers/${encodeURIComponent(name)}`, {
       method: 'PUT',
       body: JSON.stringify(body),
-    });
+    }).then(withAdapter);
   },
 
   /** 重启 Manager（Controller POST /managers/{name}/restart，#1473）。 */

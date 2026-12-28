@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { memberSubscription, subscriptionLink, subscriptionProvider } from './native-subscriptions';
+import { adapterKey, connectionOptions, harnessRuntime, selectHarness, memberSubscription, subscriptionLink, subscriptionProvider } from './native-subscriptions';
 
 it('keeps gateway Codex separate and accepts only the exact OpenAI device page', () => {
   const adapter = memberSubscription('codex-chatgpt')!;
@@ -50,14 +50,29 @@ it.each(['qwenpaw-chatgpt', 'deepseek-harness-chatgpt'])('binds %s to a Worker b
 });
 
 it('accepts only the official Qoder device link for a subscription Worker', () => {
-  const adapter = memberSubscription('qoder-subscription')!;
+  const adapter = memberSubscription('qoder')!;
   expect(subscriptionProvider('qoder-subscription-worker')).toBe(adapter);
   expect(subscriptionProvider('qoder-subscription-manager')).toBeUndefined();
-  expect(memberSubscription('qoder')).toBeUndefined();
+  expect(memberSubscription('qoder-subscription')).toBeUndefined();
   const url = 'https://qoder.com/device/selectAccounts?challenge=a&challenge_method=S256&nonce=c&machine_id=d&client_id=e';
   expect(subscriptionLink(adapter, 'login', url)).toBe(url);
   for (const bad of [url + '#other', url + '&redirect_uri=x', url + '&nonce=d',
     url.replace('nonce=c', 'nonce='), url.replace('qoder.com', 'qoder.com.invalid'), url.replace('Accounts', 'Accounts/sub')]) {
     expect(subscriptionLink(adapter, 'login', bad)).toBeUndefined();
   }
+});
+
+it('keeps compatible Harnesses on the selected account without duplicating services', () => {
+  for (const runtime of ['codex', 'deepseek-harness', 'qwenpaw']) {
+    const options = connectionOptions('worker', runtime);
+    expect(options.map(a => a.title)).toEqual(['ChatGPT', 'Qoder', 'Google Antigravity']);
+    const adapter = adapterKey(runtime, 'chatgpt');
+    expect(options[0].runtime).toBe(adapter);
+    expect(harnessRuntime(adapter)).toBe(runtime);
+    expect(selectHarness('worker', 'codex-chatgpt', runtime)).toBe(adapter);
+  }
+  expect(connectionOptions('manager', 'qwenpaw').map(a => a.runtime)).toEqual(['codex-chatgpt', 'antigravity']);
+  expect(selectHarness('worker', 'codex-chatgpt', 'hermes')).toBe('hermes');
+  expect(adapterKey('qoder-subscription')).toBe('qoder');
+  expect(() => adapterKey('hermes', 'chatgpt')).toThrow();
 });

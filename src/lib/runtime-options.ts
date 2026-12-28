@@ -5,10 +5,7 @@ export const CREATABLE_WORKER_RUNTIMES: { value: WorkerRuntime; label: string }[
   { value: 'codex', label: 'Codex' },
   { value: 'qwenpaw', label: 'QwenPaw' },
   { value: 'claudecode', label: 'Claude Code' },
-  { value: 'qwenpaw-chatgpt', label: 'QwenPaw（ChatGPT 订阅）' },
-  { value: 'deepseek-harness-chatgpt', label: 'DeepSeek Harness（ChatGPT 订阅）' },
-  { value: 'qoder-subscription', label: 'Qoder（账号订阅）' },
-  { value: 'codex-chatgpt', label: 'Codex（ChatGPT 订阅）' },
+  { value: 'qoder', label: 'Qoder' },
   { value: 'antigravity', label: 'Google Antigravity' },
   { value: 'hermes', label: 'Hermes' },
   { value: 'deepseek-harness', label: 'DeepSeek Harness' },
@@ -23,9 +20,9 @@ export const CREATABLE_MANAGER_RUNTIMES: { value: string; label: string }[] = [
   { value: 'codex', label: 'Codex' },
   { value: 'hermes', label: 'Hermes' },
   { value: 'claudecode', label: 'Claude Code' },
-  { value: 'codex-chatgpt', label: 'Codex（ChatGPT 订阅）' },
   { value: 'antigravity', label: 'Google Antigravity' },
 ];
+
 
 export const COPAW_MIGRATION_HINT =
   'CoPaw 已停止新建。请将运行时改为 QwenPaw；升级前请备份持久化数据，并避免在任务执行中切换。';

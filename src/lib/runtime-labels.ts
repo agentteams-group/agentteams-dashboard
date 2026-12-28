@@ -7,10 +7,10 @@
 
 export function runtimeLabel(runtime: string | null | undefined): string {
   switch ((runtime || '').toLowerCase()) {
-    case 'qwenpaw-chatgpt': return 'QwenPaw（ChatGPT 订阅）';
-    case 'deepseek-harness-chatgpt': return 'DeepSeek Harness（ChatGPT 订阅）';
-    case 'qoder-subscription': return 'Qoder（账号订阅）';
-    case 'codex-chatgpt': return 'Codex（ChatGPT 订阅）';
+    case 'qwenpaw-chatgpt': return 'QwenPaw';
+    case 'deepseek-harness-chatgpt': return 'DeepSeek Harness';
+    case 'qoder': return 'Qoder';
+    case 'codex-chatgpt': return 'Codex';
     case 'antigravity':
       return 'Google Antigravity';
     case 'claudecode':

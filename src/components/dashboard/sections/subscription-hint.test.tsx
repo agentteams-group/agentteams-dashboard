@@ -56,7 +56,7 @@ it.each(['worker', 'manager'] as const)('uses only the selected %s catalog, incl
 });
 
 it('shows phone sign-in without manual model selection for a Qoder Worker', () => {
-  render(<Member runtime="qoder-subscription" name="writer" />);
+  render(<Member runtime="qoder" name="writer" />);
   expect(screen.getByText(/Qoder 账号的默认模型/)).toBeVisible();
   expect(screen.getByText(/每个 Worker 单独授权/)).toBeVisible();
   expect(screen.queryByRole('combobox')).toBeNull();

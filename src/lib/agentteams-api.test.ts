@@ -120,3 +120,33 @@ describe('agentteamsApi.getTeamAttention', () => {
     await expect(agentteamsApi.getTeamAttention('ghost')).rejects.toMatchObject({ status: 404 });
   });
 });
+
+describe('Harness and subscription fields', () => {
+  it.each([
+    ['codex-chatgpt', 'codex', 'chatgpt'],
+    ['qwenpaw-chatgpt', 'qwenpaw', 'chatgpt'],
+    ['deepseek-harness-chatgpt', 'deepseek-harness', 'chatgpt'],
+    ['qoder', 'qoder', 'qoder'],
+    ['antigravity', 'antigravity', 'antigravity'],
+  ] as const)('round-trips %s without sending an adapter key as runtime', async (adapter, runtime, subscription) => {
+    const member = { name: 'writer', runtime, subscription };
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => Response.json(member));
+    globalThis.fetch = fetchMock;
+    const created = await agentteamsApi.createWorker({ name: 'writer', runtime: adapter });
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual(member);
+    expect(created.runtime).toBe(adapter);
+    expect((await agentteamsApi.getWorker('writer')).runtime).toBe(adapter);
+  });
+
+  it('clears a subscription explicitly only for a connection change', async () => {
+    const bodies: unknown[] = [];
+    globalThis.fetch = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return Response.json({ name: 'controller', runtime: 'codex' });
+    });
+    await agentteamsApi.updateManager('controller', { runtime: 'codex-chatgpt' });
+    await agentteamsApi.updateManager('controller', { nativeEffort: 'low' });
+    await agentteamsApi.updateManager('controller', { runtime: 'codex' });
+    expect(bodies).toEqual([{ runtime: 'codex', subscription: 'chatgpt' }, { nativeEffort: 'low' }, { runtime: 'codex', subscription: '' }]);
+  });
+});
