@@ -27,6 +27,7 @@ function Changes({ repo, path, select }: {
     removed += file.deletions;
   }
   const current = repo.files.find(file => file.path === path) ?? repo.files[0];
+  if (!current) return <div className={css.empty}>分支已登记，暂无文件变更</div>;
   const patch = current.patchName ?? repo.patchName;
   return <div className={css.stage}>
     <aside className={css.tree}>
@@ -66,7 +67,7 @@ export function PublicationView({ team, ...props }: SnapshotProps & { team: stri
   return <Snapshot team={team} key={url} url={url} {...props} />;
 }
 
-const identity = (repo: Repository) => JSON.stringify([repo.repo, repo.branch]);
+const identity = (repo: Repository) => JSON.stringify(repo.executionId ? [repo.repo, repo.branch, repo.executionId] : [repo.repo, repo.branch]);
 const labels = { local: '本地分支', draft: '草稿', candidate: '候选' };
 
 function Snapshot({ url, team, plan, taskId, branchHost, children }: SnapshotProps & { url: string; team: string }) {
@@ -75,7 +76,8 @@ function Snapshot({ url, team, plan, taskId, branchHost, children }: SnapshotPro
   const [source, setSource] = useState({ repo: '', path: '' });
   const [view, setView] = useState<'snapshot' | 'activity' | 'docs'>('snapshot');
   const [refresh, reload] = useState(0);
-  useEffect(() => watchPublication(url, taskId, setRepos), [url, taskId, refresh]);
+  const hasPlan = Boolean(plan);
+  useEffect(() => watchPublication(url, taskId, setRepos, hasPlan), [url, taskId, refresh, hasPlan]);
 
   if (!repos && !plan) return children;
   const activity = view === 'activity';
@@ -91,7 +93,7 @@ function Snapshot({ url, team, plan, taskId, branchHost, children }: SnapshotPro
       <small>开发分支</small>
       {repos.map((item) => <button className={css.snapshotBranch} type="button"
         key={identity(item)} aria-pressed={repo === item} onClick={() => select(identity(item))}>
-        <small>{item.repo}</small>
+        <small>{item.worker && item.worker + ' · '}{item.repo}</small>
         <strong>{item.branch}</strong>
       </button>)}
     </div>, branchHost) : null}
@@ -115,7 +117,7 @@ function Snapshot({ url, team, plan, taskId, branchHost, children }: SnapshotPro
           </div>
           {repo.url && <a href={repo.url} target="_blank" rel="noopener noreferrer">PR #{repo.url.split('/').filter(Boolean).at(-1)} ↗</a>}
           <small>{repos.length} 个仓库 · {total} 个文件</small>
-          <small>来自团队文件的分支快照</small>
+          <small>{repo.worker || '来自团队文件的分支快照'}{repo.dirty && ' · 含未提交变更'}</small>
         </div>
       </div>
       <Changes key={identity(repo)} repo={repo} path={source.repo === identity(repo) ? source.path : ''}

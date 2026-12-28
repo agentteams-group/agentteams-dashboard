@@ -31,6 +31,7 @@ function attachmentName(filename: string) {
   return base === '.' || base === '..' ? '附件' : base;
 }
 
+const TEXT_ACTION = 'min-h-8 justify-center gap-1.5 text-primary leading-4 hover:underline disabled:no-underline [&>svg]:size-4 [&>svg]:shrink-0';
 const ICON_ACTION = 'size-8 justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring';
 const VIDEO_DESTINATION = 'min-h-8 w-full rounded-md px-2 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring';
 const ICON_ERROR = 'absolute right-0 top-full z-10 mt-1 w-48 rounded-md border bg-popover p-2 shadow';
@@ -87,9 +88,9 @@ export function SaveToHumanFiles({ filename, mediaUrl, homeserver, iconsOnly, st
     <div className={cn('flex', stacked ? 'flex-col gap-0.5 border-t pt-1' : 'items-center', iconsOnly ? 'gap-0.5' : 'flex-wrap gap-x-3 gap-y-1')}>
     <button type="button" onClick={event => { event.stopPropagation(); void save(); }} disabled={saving || !!savedPath || !sessionUser || !userId}
       aria-label={label} title={savedPath || '添加到个人文件区'}
-      className={cn('inline-flex items-center gap-1.5 disabled:cursor-default', iconsOnly ? ICON_ACTION : stacked ? VIDEO_DESTINATION : 'text-primary hover:underline disabled:no-underline')}>
+      className={cn('inline-flex items-center gap-1.5 disabled:cursor-default', iconsOnly ? ICON_ACTION : stacked ? VIDEO_DESTINATION : TEXT_ACTION)}>
       {saving ? <Loader2 className="size-4 animate-spin" /> : savedPath ? <Check className="size-4 text-emerald-600" /> : <FolderPlus className="size-4" />}
-      {!iconsOnly && label}
+      {!iconsOnly && <span>{label}</span>}
     </button>
       <SaveToTeamFiles filename={filename} mediaUrl={mediaUrl} homeserver={homeserver} iconsOnly={iconsOnly} chooseTeam={stacked} destination={destination} />
     </div>
@@ -133,9 +134,9 @@ function SaveToTeamFiles({ filename, mediaUrl, homeserver, iconsOnly, chooseTeam
   const label = saving ? '正在保存到团队…' : savedTeam ? `已保存到 ${savedTeam}` : chooseTeam ? '团队文件区' : '保存到团队文件区';
   const button = <button type="button" disabled={saving || !!savedTeam} aria-label={label} title={savedTeam ? label : '添加到团队文件区'}
     onClick={event => { event.stopPropagation(); if (target) void save(target); }}
-    className={cn('inline-flex items-center gap-1.5 disabled:cursor-default', iconsOnly ? ICON_ACTION : chooseTeam ? VIDEO_DESTINATION : 'text-primary hover:underline disabled:no-underline')}>
+    className={cn('inline-flex items-center gap-1.5 disabled:cursor-default', iconsOnly ? ICON_ACTION : chooseTeam ? VIDEO_DESTINATION : TEXT_ACTION)}>
     {saving ? <Loader2 className="size-4 animate-spin" /> : savedTeam ? <Check className="size-4 text-emerald-600" /> : <Users className="size-4" />}
-    {!iconsOnly && label}
+    {!iconsOnly && <span>{label}</span>}
     {chooseTeam && !savedTeam && <ChevronRight className="ml-auto size-4" />}
   </button>;
   return <div className="relative">
