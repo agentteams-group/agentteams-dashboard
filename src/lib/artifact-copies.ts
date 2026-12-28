@@ -1,3 +1,4 @@
+import { fileDigest } from './file-digest';
 import { isSensitiveObjectKey } from './sensitive-files';
 import { humanFileDownloadUrl, humanFilesApi } from './human-files-api';
 import { collaborationFilesUrl, listCollaborationFiles } from './collaboration-files';
@@ -31,8 +32,7 @@ const limit = 32 * 1024 * 1024;
 async function fingerprint(url: string, signal: AbortSignal) {
   const blob = await readBounded(url, limit, signal);
   if (!blob.size) return;
-  const bytes = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
-  return { size: blob.size, hash: Array.from(new Uint8Array(bytes)).join(',') };
+  return { size: blob.size, hash: await fileDigest(blob) };
 }
 
 // Only inspect authorized files for the selected task. No persistent content index.
