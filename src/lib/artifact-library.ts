@@ -1,3 +1,4 @@
+import { fileDigest } from './file-digest';
 import { apiUrl } from './api-base';
 
 export type Library = { folders: string[]; locations: Record<string, string>; uploads: string[]; removed?: string[] };
@@ -11,8 +12,7 @@ export const safeName = (s: string) =>
   new TextEncoder().encode(s).length <= 150;
 
 export async function digest(...fields: string[]) {
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(fields.join('\0')));
-  return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('');
+  return fileDigest(new TextEncoder().encode(fields.join('\0')));
 }
 
 export function moveItem(lib: Library, key: string, target: string): Library | undefined {

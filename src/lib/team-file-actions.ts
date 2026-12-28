@@ -1,14 +1,10 @@
+import { fileDigest as digest } from './file-digest';
 import { collaborationFilesUrl, listCollaborationFiles } from './collaboration-files';
 
 export type TeamAction = '新建文件夹' | '复制' | '移动' | '删除' | '上传';
 
 export function editablePath(key: string) {
   return !/^(tasks|projects)(\/|$)/.test(key);
-}
-
-async function digest(data: Blob) {
-  const bytes = await crypto.subtle.digest('SHA-256', await data.arrayBuffer());
-  return Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, '0')).join('');
 }
 
 export async function changeTeamFile(team: string, action: TeamAction, source: string, input: string, file?: File) {

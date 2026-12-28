@@ -1,5 +1,6 @@
 'use client';
 
+import { fileDigest as digest } from '@/lib/file-digest';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isSlideDocument } from '@/lib/document-preview';
@@ -1176,11 +1177,6 @@ function PersonalFilesSection({ initialHuman, agentFilter, active, searchRaw, se
         else files.push(child);
       }
     }
-    const digest = async (blob: Blob) => {
-      if (!crypto.subtle) throw new Error('请使用 HTTPS 连接以校验文件');
-      const bytes = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
-      return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
-    };
     const verified = [];
     for (const file of files) {
       const target = to + file.slice(from.length);
