@@ -1,3 +1,4 @@
+import { isMissingObject } from '@/lib/server/storage-errors';
 import { NextRequest, NextResponse } from 'next/server';
 import { Readable } from 'node:stream';
 import { createMinioClient } from '@/lib/minio-client';
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
 
     return new NextResponse(webStream, { headers: responseHeaders });
   } catch (err: unknown) {
-    if (err && typeof err === 'object' && 'code' in err && (err.code === 'NoSuchKey' || err.code === 'NotFound')) {
+    if (isMissingObject(err)) {
       return NextResponse.json({ error: '文件不存在' }, { status: 404 });
     }
     const message = err instanceof Error ? err.message : 'Unknown storage error';

@@ -19,6 +19,8 @@ const FAKE_PROJECT = {
   source: 'minio', // minio 源 → 右栏渲染任务网格（不拉 WorkflowDetail API）
 };
 
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+
 vi.mock('@/lib/matrix-store', () => ({
   useMatrixStore: (fn?: (_s: unknown) => unknown) => fn ? fn({ isLoggedIn: true }) : { isLoggedIn: true },
 }));
@@ -430,7 +432,7 @@ describe('task collaboration room entry', () => {
     expect(confirm).toBeDisabled();
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: ' 需求变更 ' } });
     fireEvent.click(confirm);
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/agentteams/tasks/task-room/cancel/?team=team',
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(`${basePath}/api/agentteams/tasks/task-room/cancel/?team=team`,
       expect.objectContaining({ method: 'POST', body: '{"reason":"需求变更"}' })));
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: '归档任务 执行分析' }));
@@ -456,7 +458,7 @@ describe('task collaboration room entry', () => {
     const dialog = screen.getByRole('dialog', { name: '取消项目任务' });
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: '项目调整' } });
     fireEvent.click(within(dialog).getByRole('button', { name: '确认取消' }));
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/agentteams/projects/proj-1/tasks/active/cancel?team=team',
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(`${basePath}/api/agentteams/projects/proj-1/tasks/active/cancel?team=team`,
       expect.objectContaining({ method: 'POST', body: '{"reason":"项目调整","submissionId":"submission-1"}' })));
     expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1);
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
@@ -506,9 +508,9 @@ describe('task collaboration room entry', () => {
     expect(await within(detail).findByRole('button', { name: '迁移.sql' })).toBeInTheDocument();
     expect(within(detail).getByRole('button', { name: '报告.md' })).toBeInTheDocument();
     expect(await within(detail).findByText('SQL 内容')).toBeInTheDocument();
-    expect(fetch).toHaveBeenCalledWith('/api/agentteams/tasks/new-db/files/?team=team&artifactId=migration&version=saved&view=text', expect.anything());
+    expect(fetch).toHaveBeenCalledWith(`${basePath}/api/agentteams/tasks/new-db/files/?team=team&artifactId=migration&version=saved&view=text`, expect.anything());
     fireEvent.click(within(detail).getByRole('button', { name: '报告.md' }));
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/agentteams/tasks/new-db/files/?team=team&name=%E6%8A%A5%E5%91%8A.md&version=v1&view=text', expect.anything()));
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(`${basePath}/api/agentteams/tasks/new-db/files/?team=team&name=%E6%8A%A5%E5%91%8A.md&version=v1&view=text`, expect.anything()));
     expect(within(detail).getByRole('link', { name: '下载' })).toHaveAttribute('download', '报告.md');
   });
   it.each([200, 503])('keeps the ordinary task view available without a preview (catalog %i)', async status => {
@@ -636,7 +638,7 @@ describe('task collaboration room entry', () => {
     expect(screen.queryByText(/input.mp4/)).toBeNull();
     expect(fetch.mock.calls.some(([url]) => url.includes('artifactId='))).toBe(false);
     fireEvent.click(confirm);
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/agentteams/tasks/cut/files/?team=studio&artifactId=movie&version=v2', expect.anything()));
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(`${basePath}/api/agentteams/tasks/cut/files/?team=studio&artifactId=movie&version=v2`, expect.anything()));
     fireEvent.click(screen.getByRole('button', { name: '任务详情' }));
     expect(screen.queryByLabelText('视频产物及版本')).toBeNull();
   });
