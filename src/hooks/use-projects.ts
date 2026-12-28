@@ -352,6 +352,7 @@ export function groupLegacyProjectTasks(tasks: BoardTask[], projects: BoardProje
 }
 
 export interface IndexedTask {
+  execution_issue?: BoardTask['executionIssue'];
   task_id: string;
   main_task_id?: string;
   parent_task_id?: string;
@@ -373,6 +374,7 @@ export function mergeMainTaskIndex(tasks: BoardTask[], index: IndexedTask[]): Bo
     if (!task.main_task_id) continue;
     merged.set(`${task.team_id ?? ''}/${task.task_id}`, {
       runId: task.task_id,
+      executionIssue: task.execution_issue,
       kind: task.main_task_id === task.task_id ? 'main' : undefined,
       parentTaskId: task.parent_task_id || (task.main_task_id !== task.task_id ? task.main_task_id : undefined),
       projectId: task.project_id || undefined,

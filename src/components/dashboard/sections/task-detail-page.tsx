@@ -108,6 +108,22 @@ function TaskGraph({ dag, nodeDetails, selected, onSelect }: {
 
 const tabClass = 'border-b-2 border-transparent px-1 pb-2.5 pt-1 text-sm font-medium text-muted-foreground focus-visible:outline-ring data-[state=active]:border-[var(--action-primary)] data-[state=active]:text-foreground';
 
+function ExecutionIssue({ task }: { task: BoardTask }) {
+  const issue = task.executionIssue;
+  if (!issue) return null;
+  const labels: Record<string, string> = {
+    PREPARATION_FAILED: '任务准备失败，模型尚未启动',
+    EXECUTION_INTERRUPTED: '执行中断，请核对之前的操作结果',
+    VERIFICATION_REQUIRED: '工具结果待核验，请勿重复执行',
+    RETRY_EXHAUSTED: '执行连续失败，已限制重复尝试',
+    NO_PROGRESS: '至少 10 分钟未观察到执行进展',
+  };
+  return <span role="status" className="block text-xs leading-5 text-amber-700 dark:text-amber-300">
+    {labels[issue.kind] ?? '执行异常'}{issue.attempts ? `（${issue.attempts} 次）` : ''}
+    {task.status === 'submitted' && '，等待 Leader 核验'}
+  </span>;
+}
+
 function TaskSummary({ task, tasks, meta }: { task: BoardTask; tasks: BoardTask[]; meta?: TaskMetaDetail }) {
   const duration = completedTaskDuration(task, meta);
   const admin = useTeams().data?.find(team => task.teamId && (team.name === task.teamId || team.teamName === task.teamId))?.admin;
@@ -131,6 +147,7 @@ function TaskSummary({ task, tasks, meta }: { task: BoardTask; tasks: BoardTask[
     {task.assignedTo.trim() && !task.kind && (
       <TaskWorkerDiagnostics key={JSON.stringify([task.teamId, task.runId, task.assignedTo])} worker={task.assignedTo.trim()} />
     )}
+    <ExecutionIssue task={task} />
     {statement && <section className="space-y-2"><h2 className="text-sm font-semibold">任务说明</h2><p className="whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">{statement}</p></section>}
     {result && <section className="space-y-2"><h2 className="text-sm font-semibold">执行结果</h2><p className="whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">{result}</p></section>}
   </>;
@@ -262,7 +279,7 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
         {!!children.length && onOpenTask && <section className="space-y-2"><h2 className="text-sm font-semibold">子任务</h2><ul className="divide-y divide-border rounded-lg border border-border">
           {children.map(child => <li key={child.runId}>
             {linkable.has(child.runId) ? <button type="button" onClick={() => onOpenTask(child)} className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-muted">
-              <span className="min-w-0 break-words">{child.title}</span><StatusBadge status={child.status} />
+              <span className="min-w-0 break-words">{child.title}<ExecutionIssue task={child} /></span><StatusBadge status={child.status} />
             </button> : <div className="flex items-center justify-between gap-2 px-3 py-2 text-sm"><span>{child.title}</span><StatusBadge status={child.status} /></div>}
           </li>)}
         </ul></section>}

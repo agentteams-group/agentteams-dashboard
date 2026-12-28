@@ -119,6 +119,7 @@ it.each([
   { main_task_id: 'wrong' }, { team_id: 'elsewhere' }, { task_id: 'other' }, { execution: null },
   { execution: { ...running.execution, checkpoint: { operation: { state: 'started' } } } },
   { execution: { ...running.execution, checkpoint: { delivery: 'pending' } } },
+  { execution: { ...running.execution, interrupted_operation: { state: 'unknown' } } },
   { execution: { state: 'needs_verification', generation: 1 } },
 ])('does not offer unsafe retries %#', async (patch) => {
   if ('level' in patch) useAgentTeamsStore.setState({ userLevel: patch.level });

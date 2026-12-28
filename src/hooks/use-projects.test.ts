@@ -4,6 +4,16 @@ import { workflowToBoard, mergeMainTaskIndex, groupLegacyProjectTasks } from './
 import { mainTasks, subtaskProgress } from '@/lib/task-hierarchy';
 import type { WorkflowResponse, ProjectSummary, WorkflowNodeStatus } from '@/lib/agentteams-projects-api';
 
+it('keeps recovery evidence on the affected execution only', () => {
+  const issue = { kind: 'PREPARATION_FAILED', attempts: 3 };
+  const tasks = mergeMainTaskIndex([], [
+    { task_id: 'main', main_task_id: 'main', title: 'Plan', status: 'in_progress' },
+    { task_id: 'exec', main_task_id: 'main', title: 'Step', status: 'submitted', execution_issue: issue },
+  ]);
+  expect(tasks[0].executionIssue).toBeUndefined();
+  expect(tasks[1].executionIssue).toEqual(issue);
+});
+
 function proj(overrides: Partial<ProjectSummary> = {}): ProjectSummary {
   return {
     project_id: 'p1',
