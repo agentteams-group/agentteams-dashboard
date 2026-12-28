@@ -39,7 +39,7 @@ export const subscriptions: readonly Subscription[] = [browserWorker('qwenpaw-ch
   linkLogin: true, accountDefaultsOnly: true, presets: [{ id: 'auto', name: 'Auto', efforts: [] }],
   login: { origin: 'https://qoder.com', path: '/device/selectAccounts' },
 }, {
-  service: 'antigravity', runtime: 'antigravity',
+  service: 'google-ai', runtime: 'antigravity',
   title: 'Google AI',
   account: 'Google',
   presets: [
@@ -75,7 +75,7 @@ export const subscriptions: readonly Subscription[] = [browserWorker('qwenpaw-ch
 export const subscriptionServices = [
   { id: 'chatgpt', title: 'ChatGPT', defaultRuntime: 'codex-chatgpt' },
   { id: 'qoder', title: 'Qoder', defaultRuntime: 'qoder' },
-  { id: 'antigravity', title: 'Google AI', defaultRuntime: 'antigravity' },
+  { id: 'google-ai', title: 'Google AI', defaultRuntime: 'antigravity' },
 ] as const;
 
 export function memberSubscription(runtime?: string | null) {
@@ -89,7 +89,6 @@ export function harnessRuntime(runtime: string) {
 // The forms use a private adapter key for the matching login flow. Only
 // Harness and account service cross the member API boundary.
 export function adapterKey(runtime: string, subscription?: string) {
-  if (runtime === 'qoder-subscription') return 'qoder';
   if (!subscription) return runtime;
   const adapter = subscriptions.find(a => a.service === subscription && harnessRuntime(a.runtime) === runtime);
   if (!adapter) throw new Error('当前版本不支持此运行时和订阅服务组合');

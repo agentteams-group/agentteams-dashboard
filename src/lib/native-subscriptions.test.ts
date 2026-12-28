@@ -73,6 +73,6 @@ it('keeps compatible Harnesses on the selected account without duplicating servi
   }
   expect(connectionOptions('manager', 'qwenpaw').map(a => a.runtime)).toEqual(['codex-chatgpt', 'antigravity']);
   expect(selectHarness('worker', 'codex-chatgpt', 'hermes')).toBe('hermes');
-  expect(adapterKey('qoder-subscription')).toBe('qoder');
+  expect(adapterKey('antigravity', 'google-ai')).toBe('antigravity');
   expect(() => adapterKey('hermes', 'chatgpt')).toThrow();
 });

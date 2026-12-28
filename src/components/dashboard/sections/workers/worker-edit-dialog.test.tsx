@@ -483,7 +483,7 @@ it('selecting an account connection submits model and effort with the conditiona
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0].headers).toMatchObject({ 'If-Match': '"current"' });
     expect(JSON.parse(String(writes[0].body))).toEqual({
-      request_id: expect.any(String), target_runtime: 'antigravity', target_subscription: 'antigravity', nativeModel: 'gemini-helium', nativeEffort: 'low',
+      request_id: expect.any(String), target_runtime: 'antigravity', target_subscription: 'google-ai', nativeModel: 'gemini-helium', nativeEffort: 'low',
     });
     expect(save).not.toHaveBeenCalled();
   } finally { vi.unstubAllGlobals(); cleanup(); }

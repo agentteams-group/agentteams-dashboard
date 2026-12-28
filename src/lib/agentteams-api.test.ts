@@ -127,7 +127,7 @@ describe('Harness and subscription fields', () => {
     ['qwenpaw-chatgpt', 'qwenpaw', 'chatgpt'],
     ['deepseek-harness-chatgpt', 'deepseek-harness', 'chatgpt'],
     ['qoder', 'qoder', 'qoder'],
-    ['antigravity', 'antigravity', 'antigravity'],
+    ['antigravity', 'antigravity', 'google-ai'],
   ] as const)('round-trips %s without sending an adapter key as runtime', async (adapter, runtime, subscription) => {
     const member = { name: 'writer', runtime, subscription };
     const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => Response.json(member));
