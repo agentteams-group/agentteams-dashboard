@@ -5,7 +5,7 @@ import { ContinuousVoice, type CommandHandler } from './components/ContinuousVoi
 import { useSectionStore } from '@/lib/section-store';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { useContext, type ReactNode, useRef, useState, useCallback, useMemo, useEffect } from 'react';
-import { RefreshCw, Send, Paperclip, FolderOpen, HelpCircle, Trash2, Users, Hash, Pencil, X, Drama, PersonStanding, ListPlus } from 'lucide-react';
+import { RefreshCw, Send, Plus, Paperclip, FolderOpen, HelpCircle, Trash2, Users, Hash, Pencil, X, Drama, PersonStanding, ListPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -184,6 +184,8 @@ export function ChatComposer({
   // Workspace file references attached to the next message (#87)
   const [fileRefs, setFileRefs] = useState<FileRef[]>([]);
   const task = useContext(WorkbenchTaskContext);
+  const compactToolbar = Boolean(task && !review);
+  const shortcutHint = `Enter ${editSession ? '保存' : enterQueues ? '排队' : '发送'} · Shift+Enter 换行`;
   const session = useSectionStore(state => state.voiceSession);
   const section = useSectionStore(state => state.activeSection);
   const covered = useAgentTeamsStore(state => state.settingsOpen);
@@ -700,43 +702,66 @@ export function ChatComposer({
           rows={1}
           style={{ height: 'auto', overflow: 'hidden' }}
         />
-        <div className="flex flex-wrap items-center gap-y-1 px-2 pb-2 pt-0.5">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 w-8 p-0 shrink-0 text-muted-foreground hover:text-foreground"
-            onClick={handleFileClick}
-            disabled={disabled || isUploading}
-            title="上传文件（也可直接粘贴或拖拽）"
-          >
-            {isUploading ? (
-              <RefreshCw className="w-4 h-4 animate-spin" />
-            ) : (
-              <Paperclip className="w-4 h-4" />
-            )}
-          </Button>
+        <div className={`flex flex-wrap items-center gap-y-1 px-2 pb-2 pt-0.5 ${compactToolbar ? "@container/toolbar" : ""}`}>
+          {compactToolbar ? (
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="ghost" size="sm" aria-label="添加附件" title="添加附件"
+                  className="size-8 shrink-0 rounded-full p-0 text-muted-foreground" disabled={disabled || isUploading}>
+                  {isUploading ? <RefreshCw className="size-4 animate-spin" /> : <Plus className="size-4" />}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="start" sideOffset={6}>
+                <DropdownMenuItem onSelect={handleFileClick}>
+                  <Paperclip className="size-4" />上传文件
+                </DropdownMenuItem>
+                {(fileRefTarget || onAttachFiles) && (
+                  <DropdownMenuItem disabled={isSending} onSelect={() => setPickerOpen(true)}>
+                    <FolderOpen className="size-4" />选择文件
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 w-8 p-0 shrink-0 text-muted-foreground hover:text-foreground"
+                onClick={handleFileClick}
+                disabled={disabled || isUploading}
+                title="上传文件（也可直接粘贴或拖拽）"
+              >
+                {isUploading ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Paperclip className="w-4 h-4" />
+                )}
+              </Button>
 
-          {!review && (fileRefTarget || onAttachFiles) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 w-8 p-0 shrink-0 text-muted-foreground hover:text-foreground"
-              onClick={() => setPickerOpen(true)}
-              disabled={disabled || isUploading || isSending}
-              title="选择文件（我的文件或工作空间）"
-            >
-              <FolderOpen className="w-4 h-4" />
-            </Button>
+              {!review && (fileRefTarget || onAttachFiles) && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 w-8 p-0 shrink-0 text-muted-foreground hover:text-foreground"
+                  onClick={() => setPickerOpen(true)}
+                  disabled={disabled || isUploading || isSending}
+                  title="选择文件（我的文件或工作空间）"
+                >
+                  <FolderOpen className="w-4 h-4" />
+                </Button>
+              )}
+            </>
           )}
 
           {contextUsage}
           {mark && review?.recipient && !mentions.length && members.some(m => m.userId === review.recipient) &&
             <span className="max-w-[48%] truncate px-1.5 text-sm text-status-done">{review.recipient.split(':')[0]}</span>}
-          {!review && <p className="ml-1 hidden min-w-0 truncate text-xs text-muted-foreground sm:block" title="↑ 编辑上一条 · @ 提及 · : 表情 · / 命令">
-            Enter {editSession ? '保存' : enterQueues ? '排队' : '发送'} · Shift+Enter 换行
+          {!review && !compactToolbar && <p className="ml-1 hidden min-w-0 truncate text-xs text-muted-foreground sm:block" title="↑ 编辑上一条 · @ 提及 · : 表情 · / 命令">
+            {shortcutHint}
           </p>}
 
-          <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-3">
+          <div className={`ml-auto flex min-w-0 items-center ${compactToolbar ? "gap-0 @[20rem]/toolbar:gap-2" : "gap-1 sm:gap-3"}`}>
             {available && listening && !covered && voiceToken ? <ContinuousVoice composer={assistant ? 'assistant' : 'task'}
               key={room} initiallyPaused={session.paused}
               onPause={paused => useSectionStore.setState({ voiceSession: { ...session, paused } })}
@@ -758,6 +783,7 @@ export function ChatComposer({
                 return true;
               }}
             /> : <VoiceInput
+              shortcutHint={compactToolbar ? shortcutHint : undefined}
               onContinuous={available && voiceToken ? () => useSectionStore.setState({
                 voiceSession: { section, room, token: voiceToken, paused: false },
               }) : undefined}
@@ -805,11 +831,11 @@ export function ChatComposer({
                 <span className="hidden sm:inline">保存</span>
               </Button>
             ) : (
-              <div className="flex items-center gap-1.5">
+              <div className={compactToolbar ? "flex items-center gap-1 @max-[20rem]/toolbar:[&>button]:size-8 @max-[20rem]/toolbar:[&>button]:p-0 @max-[20rem]/toolbar:[&>button>span]:sr-only" : "flex items-center gap-1.5"}>
               {working && onQueue && <Button variant="ghost" size="sm" className="h-7 shrink-0 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground"
                 aria-label="加入消息队列" title="排队，当前回复结束后发送" onClick={() => handleSend('queue')}
                 disabled={disabled || (!value.trim() && fileRefs.length === 0 && attachments.length === 0) || isSending || isUploading || voiceBusy}>
-                <ListPlus className="h-3.5 w-3.5" aria-hidden="true" />排队
+                <ListPlus className="h-3.5 w-3.5" aria-hidden="true" /><span>排队</span>
               </Button>}
               <Button
                 size="sm"

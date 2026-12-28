@@ -1,6 +1,6 @@
 'use client';
 
-import { lazy } from 'react';
+import { lazy, type ReactNode } from 'react';
 import type { BoardTask } from '@/hooks/use-task-board';
 import type { TaskMetaDetail } from '../task-detail-sheet';
 import { hasTaskMeta } from '../task-detail-nodes';
@@ -13,6 +13,7 @@ const Music = lazy(() => import('./music'));
 const VideoReview = lazy(() => import('./video'));
 
 type Props = {
+  topology?: ReactNode;
   task: BoardTask;
   graphNodes: BoardTask[];
   filesNodes: BoardTask[];
@@ -22,7 +23,7 @@ type Props = {
   onClose: () => void;
 };
 
-export function useTaskWorkbenches({ task, graphNodes, filesNodes, meta, isPending, view, onClose }: Props) {
+export function useTaskWorkbenches({ topology, task, graphNodes, filesNodes, meta, isPending, view, onClose }: Props) {
   // Probe node catalogs only for likely media work. Other tasks can still expose
   // media through the shared file cache when the user browses node outputs.
   const metaFiles = Object.values(meta?.task_files?.artifacts ?? {});
@@ -72,6 +73,6 @@ export function useTaskWorkbenches({ task, graphNodes, filesNodes, meta, isPendi
     { visible: showMusic, view: 'music', label: '音乐制作', loading: '正在打开音乐制作工作台…',
       content: <Music {...common} tracks={tracks} /> },
     { visible: showDevelopment, view: 'development', label: '研发工作台', loading: '正在打开研发工作台…',
-      content: <Development {...common} plan={plan} description={meta?.description || meta?.spec || task.spec} /> },
+      content: <Development {...common} topology={topology} plan={plan} description={meta?.description || meta?.spec || task.spec} /> },
   ].filter(item => item.visible);
 }

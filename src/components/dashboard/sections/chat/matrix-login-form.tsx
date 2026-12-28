@@ -1,5 +1,6 @@
 'use client';
 
+import { useChatLoginDelay } from '@/hooks/use-chat-login-delay';
 import { useState } from 'react';
 import { Lock, LogIn, RefreshCw, AlertCircle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -9,6 +10,7 @@ import { useMatrixLogin } from '@/hooks/use-matrix';
 import { useInfrastructure } from '@/hooks/use-agentteams-infrastructure';
 
 export function MatrixLoginForm({ onLoginSuccess }: { onLoginSuccess?: () => void }) {
+  const seconds = useChatLoginDelay();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [homeserverUrl, setHomeserverUrl] = useState('');
@@ -18,7 +20,7 @@ export function MatrixLoginForm({ onLoginSuccess }: { onLoginSuccess?: () => voi
   const effectiveHomeserverUrl = homeserverUrl || infrastructure?.matrix?.homeserver || '';
 
   const handleLogin = () => {
-    if (!username || !password || !effectiveHomeserverUrl) return;
+    if (seconds || loginMutation.isPending || !username || !password || !effectiveHomeserverUrl) return;
     loginMutation.mutate(
       { homeserver: effectiveHomeserverUrl, username, password },
       { onSuccess: () => onLoginSuccess?.() }
@@ -75,7 +77,8 @@ export function MatrixLoginForm({ onLoginSuccess }: { onLoginSuccess?: () => voi
               onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
             />
           </div>
-          {loginMutation.isError && (
+          {seconds > 0 && <p role="status">Matrix 登录频率过高，请在 {seconds} 秒后重试。</p>}
+          {!seconds && loginMutation.isError && (
             <div className="flex items-center gap-2 text-red-500 text-xs">
               <AlertCircle className="w-3 h-3 shrink-0" />
               <span>{loginMutation.error?.message || '登录失败'}</span>
@@ -83,7 +86,7 @@ export function MatrixLoginForm({ onLoginSuccess }: { onLoginSuccess?: () => voi
           )}
           <Button
             onClick={handleLogin}
-            disabled={loginMutation.isPending || !username || !password || !effectiveHomeserverUrl}
+            disabled={seconds > 0 || loginMutation.isPending || !username || !password || !effectiveHomeserverUrl}
             className="w-full h-9"
           >
             {loginMutation.isPending ? (

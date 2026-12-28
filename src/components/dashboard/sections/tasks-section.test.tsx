@@ -148,6 +148,10 @@ describe('任务看板项目视图：右栏详情独立滚动（9/17 验收反�
     const detail = await screen.findByRole('region', { name: '交付优先级筛选' });
     fireEvent.mouseDown(within(detail).getByRole('tab', { name: '拓扑图' }), { button: 0 });
     const graph = within(detail).getByRole('group', { name: '任务依赖图' });
+    const toggle = within(detail).getByRole('button', { name: /完整依赖/ });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
     expect(graph).toHaveTextContent('分析筛选规则');
     const node = within(graph).getByRole('button', { name: /实现筛选接口/ });
     const canvas = within(detail).getByRole('region', { name: '拖动平移拓扑图' });
@@ -563,6 +567,10 @@ describe('task collaboration room entry', () => {
     expect(await dialog.findByText(/校验会话/, { selector: 'summary' })).toBeVisible();
     const overview = dialog.getByRole('heading', { name: '任务概要' });
     expect(overview).toBeVisible();
+    fireEvent.click(dialog.getByRole('button', { name: '拓扑图' }));
+    const graph = within(screen.getByRole('dialog', { name: '任务拓扑图' }));
+    expect(graph.getByLabelText('拖动平移拓扑图')).toBeVisible();
+    fireEvent.click(graph.getByLabelText('关闭拓扑图'));
     fireEvent.click(dialog.getByLabelText('收起开发计划'));
     expect(overview).not.toBeVisible();
     fireEvent.click(dialog.getByLabelText('展开开发计划'));

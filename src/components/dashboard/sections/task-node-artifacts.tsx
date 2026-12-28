@@ -13,6 +13,8 @@ import { MarkdownMessage } from './chat/markdown-message';
 import { DocumentPreview } from '@/components/dashboard/document-preview';
 import { isSlideDocument } from '@/lib/document-preview';
 import { apiUrl, requestJson } from '@/lib/api-base';
+import { readBounded } from '@/lib/artifact-copies';
+import { previewMaxBytes } from '@/lib/preview-limit';
 import { ApiError } from '@/lib/api-error';
 import type { BoardTask } from '@/hooks/use-task-board';
 
@@ -55,14 +57,34 @@ function formatJson(text: string) {
 
 const previewTabClass = 'border-b-2 border-transparent px-2 py-1.5 text-sm text-muted-foreground data-[state=active]:border-primary data-[state=active]:font-medium data-[state=active]:text-foreground focus-visible:outline-ring';
 
-function TaskFilePreview({ file, task, expanded, onExpand }: {
-  file: TaskFile;
-  task: BoardTask;
+type PreviewSource = Pick<NodeFile, 'task' | 'file'> | { name: string; url: string; team: string };
+type TextPreview = { text: string; truncated: boolean; sensitive?: boolean };
+
+async function teamText(url: string, signal: AbortSignal): Promise<TextPreview> {
+  const blob = await readBounded(url, previewMaxBytes(), signal);
+  const text = await blob.text();
+  if (text.includes('\0')) throw new ApiError('二进制文件', 415, url);
+  return { text, truncated: false };
+}
+
+export function ArtifactPreviewDialog({ source, onClose }: { source: PreviewSource; onClose: () => void }) {
+  return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+    <DialogContent aria-describedby={undefined} className="max-h-[95dvh] overflow-auto p-2 pt-12 sm:max-w-[min(94vw,80rem)]">
+      <DialogTitle className="sr-only">{'file' in source ? source.file.name : source.name}</DialogTitle>
+      <TaskFilePreview source={source} expanded />
+    </DialogContent>
+  </Dialog>;
+}
+
+function TaskFilePreview({ source, expanded, onExpand }: {
+  source: PreviewSource;
   expanded: boolean;
   onExpand?: () => void;
 }) {
-  const url = fileUrl(task, file);
-  const textUrl = fileUrl(task, file, true);
+  const file = 'file' in source ? source.file : { name: source.name, sensitive: false };
+  const url = 'task' in source ? fileUrl(source.task, source.file) : source.url;
+  const textUrl = 'task' in source ? fileUrl(source.task, source.file, true) : url;
+  const team = 'task' in source ? source.task.teamId : source.team;
   const image = /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(file.name);
   const video = isVideoFile(file.name);
   const document = isSlideDocument(file.name);
@@ -73,7 +95,7 @@ function TaskFilePreview({ file, task, expanded, onExpand }: {
   const [confirmed, setConfirmed] = useState(false);
   const preview = useQuery({
     queryKey: ['task-file-text', textUrl],
-    queryFn: ({ signal }) => requestJson<{ text: string; truncated: boolean; sensitive?: boolean }>(textUrl, signal),
+    queryFn: ({ signal }) => 'task' in source ? requestJson<TextPreview>(textUrl, signal) : teamText(url, signal),
     enabled: !image && !video && !document && (!file.sensitive || confirmed),
     retry: false,
   });
@@ -100,7 +122,7 @@ function TaskFilePreview({ file, task, expanded, onExpand }: {
       </Button>}
       <Button asChild size="sm" variant="outline"><a href={url} download={file.name}><Download className="size-3.5" />下载</a></Button>
     </div>
-    <div className="mb-3"><SaveTaskFile filename={file.name} url={url} team={task.teamId} /></div>
+    <div className="mb-3"><SaveTaskFile filename={file.name} url={url} team={team} /></div>
     {document ? <div className={`${height} overflow-hidden rounded-lg border border-border/70`}><DocumentPreview filename={file.name} url={url} /></div>
       : image ? <div className={`${height} flex items-center justify-center rounded-lg bg-muted/45 p-3`}>
         <img src={url} alt={file.name} className="max-h-full max-w-full object-contain" /></div>
@@ -221,12 +243,8 @@ export function TaskNodeArtifacts({ task, nodes, scope, onScope, compact = false
         </li>)}
       </ul>
     </section>
-    {compact ? selected && <Dialog open onOpenChange={open => { if (!open) setSelectedFileKey(null); }}>
-      <DialogContent aria-describedby={undefined} className="max-h-[95dvh] overflow-auto p-2 pt-12 sm:max-w-[min(94vw,80rem)]">
-        <DialogTitle className="sr-only">{selected.file.name}</DialogTitle>
-        <TaskFilePreview key={selected.key} file={selected.file} task={selected.task} expanded />
-      </DialogContent>
-    </Dialog> : selected ? <TaskFilePreview key={selected.key} file={selected.file} task={selected.task} expanded={expanded}
+    {compact ? selected && <ArtifactPreviewDialog key={selected.key} source={selected} onClose={() => setSelectedFileKey(null)} />
+      : selected ? <TaskFilePreview key={selected.key} source={selected} expanded={expanded}
       onExpand={() => setExpandedFileKey(expanded ? null : selected.key)} />
       : <section aria-label="文件预览" className="flex min-h-40 items-center justify-center rounded-xl border border-border/70 bg-card p-4 text-sm text-muted-foreground">选择文件后可在此预览</section>}
   </div>;

@@ -93,7 +93,7 @@ describe('sendReadReceipt', () => {
 
     const [url, options] = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0];
     expect(url).toBe(
-      '/api/matrix/rooms/!room%3Atest/receipt/?homeserver=' +
+      `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/api/matrix/rooms/!room%3Atest/receipt/?homeserver=` +
         encodeURIComponent('https://hs.test')
     );
     expect(options.method).toBe('POST');

@@ -647,6 +647,15 @@ describe('Human login through Controller', () => {
     expect(res.headers.get('set-cookie')).toBeNull();
   });
 
+  it('preserves console access without immediately retrying a Matrix rate limit', async () => {
+    consoleOk();
+    const fetchMock = installFetch({ matrixLoginSequence: [429, 200] });
+    const res = await POST(request());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ matrix: null, matrixRetryAfterMs: 30000 });
+    expect(matrixLoginCalls(fetchMock)).toBe(1);
+  });
+
   // ── Transient upstream failures are 503, never a false 401 ───────────
 
   it('answers 503 (retryable) when the Matrix homeserver stays unavailable', async () => {
@@ -659,7 +668,7 @@ describe('Human login through Controller', () => {
     expect(data.retryable).toBe(true);
     expect(data.error).toContain('Matrix');
     expect(res.headers.get('set-cookie')).toBeNull();
-    // 429/5xx/timeout is retried exactly once.
+    // 5xx/timeout is retried exactly once.
     expect(matrixLoginCalls(fetchMock)).toBe(2);
   });
 

@@ -23,8 +23,8 @@ it('filters the timeline by checkout and stops animating stale writes', () => {
   };
   const calls: TaskCall[] = [edit, { ...edit, id: 'b', status: 'failed', finish: 110,
     file: { path: 'test.ts', workspace: 'qa', branch: 'test/login' } }];
-  const view = render(<DevelopmentFeed calls={calls} now={120} branchHost={document.body} />);
-  expect(screen.getByText('来源未确认')).toBeTruthy();
+  const view = render(<DevelopmentFeed calls={calls} now={120} />);
+  expect(screen.getByText('工作区')).toBeTruthy();
   expect(screen.getByText('test.ts')).toBeTruthy();
   const picker = screen.getByRole('combobox') as HTMLSelectElement;
   fireEvent.change(picker, { target: { value: picker.options[1].value } });
@@ -94,10 +94,34 @@ it('shows live peers across branches until the viewer filters a checkout', () =>
   const first: TaskCall = { id: 'a', sender: '@dev:local', run: 'r', tool: 'edit',
     start: 10, status: 'running', file: { path: 'index', workspace: 'web', branch: 'feat/web' } };
   const second = { ...first, id: 'b', sender: '@api:local', file: { path: 'index', workspace: 'api', branch: 'feat/api' } };
-  render(<DevelopmentFeed calls={[first, second]} now={15} branchHost={document.body} />);
+  render(<DevelopmentFeed calls={[first, second]} now={15} />);
   expect(screen.getAllByRole('status')).toHaveLength(2);
   const picker = screen.getByRole('combobox') as HTMLSelectElement;
   fireEvent.change(picker, { target: { value: picker.options[1].value } });
   expect(screen.getAllByRole('status')).toHaveLength(1);
   expect(screen.queryByText(/并行编辑/)).toBeNull();
+});
+
+it('orders the activity log by displayed time and excludes submission-only events', () => {
+  const base: TaskCall = { id: 'a', sender: '@dev:test', tool: 'edit_file', run: 'r', start: 10, status: 'succeeded' };
+  const { container } = render(<DevelopmentFeed now={100} calls={[
+    { ...base, file: { path: 'last.go' }, finish: 80 },
+    { ...base, id: 'b', file: { path: 'first.go' }, finish: 20 },
+    { ...base, id: 'c', submission: { taskId: 'qa', paths: ['report.md'] } },
+    { ...base, id: 'd', file: { path: 'middle.go' }, finish: 50 },
+  ]} />);
+  expect(Array.from(container.querySelectorAll('time'), t => t.parentElement?.querySelector('code')?.textContent))
+    .toEqual(['last.go', 'middle.go', 'first.go']);
+  expect(screen.queryByText('report.md')).toBeNull();
+});
+
+it('only offers reported branches, keeping unbound edits in the unfiltered timeline', () => {
+  const one: TaskCall = { id: '1', sender: '@qa:test', run: 'r', tool: 'edit', status: 'running', start: 1, file: { path: 'a' } };
+  const two = { ...one, id: '2', file: { path: 'b', workspace: 'workspace' } };
+  const view = render(<DevelopmentFeed calls={[one, two]} now={2} />);
+  expect(screen.queryByRole('combobox')).toBeNull();
+  const dev = { ...one, id: '3', file: { path: 'c', workspace: 'core', branch: 'fix/x' } };
+  view.rerender(<DevelopmentFeed calls={[one, two, dev]} now={2} />);
+  expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual(['自动跟随全部分支', 'core / fix/x']);
+  expect(view.container.querySelectorAll('time')).toHaveLength(3);
 });

@@ -1,6 +1,5 @@
-import { Activity, GitBranch, Folder, FileCode2, ArrowDown, Check, PencilLine, Radio } from 'lucide-react';
+import { Activity, GitBranch, Folder, FileCode2, ArrowUp, Check, PencilLine, Radio } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { requestJson } from '@/lib/api-base';
 import { AccountAvatar } from '../../../account-avatar';
@@ -70,8 +69,8 @@ function Editor({ edit, now, preview, showBranch }: { edit: Edit; now: number; p
   </section>;
 }
 
-export function DevelopmentFeed({ calls, now, branchHost, previews }: {
-  calls: TaskCall[]; now: number; branchHost?: HTMLElement | null; previews?: Map<string, WritePreview>;
+export function DevelopmentFeed({ calls, now, previews }: {
+  calls: TaskCall[]; now: number; previews?: Map<string, WritePreview>;
 }) {
   const { edits, groups } = useMemo(() => {
     const edits = calls.filter((call): call is Edit => !!call.file).flatMap(call => [
@@ -133,36 +132,31 @@ export function DevelopmentFeed({ calls, now, branchHost, previews }: {
     folders.get(dir)!.push(edit);
   }
   useEffect(() => {
-    if (following && log.current) log.current.scrollTop = log.current.scrollHeight;
+    if (following && log.current) log.current.scrollTop = 0;
   }, [following, selected, last?.id, last?.status, rows.length]);
 
-  const picker = <div className={css.picker}>
-    <small>开发分支</small>
-    <strong><GitBranch size={15} />{current?.file.branch || '分支未上报'}</strong>
-    <small>{current?.file.workspace || '工作区未上报'}</small>
-    {groups.size > 1 && <select aria-label="选择开发分支" value={selected} onChange={event => {
+  const branches = [...groups].filter(([, [edit]]) => edit.file.branch?.trim());
+  const branchSelect = branches.length > 0 && groups.size > 1 && <select aria-label="选择开发分支" value={groups.has(selected) ? selected : ''} onChange={event => {
       select(event.target.value); pin(''); follow(true);
     }}>
       <option value="">自动跟随全部分支</option>
-      {[...groups].map(([key, [edit]]) => <option key={key} value={key}>
-        {edit.file.workspace || nameOf(edit)} / {edit.file.branch || '分支未上报'}
+      {branches.map(([key, [edit]]) => <option key={key} value={key}>
+        {edit.file.workspace || nameOf(edit)} / {edit.file.branch}
       </option>)}
-    </select>}
-  </div>;
-
+    </select>;
   return <section className={css.feed}>
-    {branchHost && createPortal(picker, branchHost)}
     <header><GitBranch size={16} />
       <span className={css.origin} title={current?.file.base_branch}>
-        {current?.file.base_branch ? '基于 ' + current.file.base_branch : '来源未确认'}
+        {current?.file.base_branch ? '基于 ' + current.file.base_branch : '工作区'}
       </span>→
       <span className={css.branch} title={current?.file.branch}>当前 {current?.file.branch || '分支未上报'}</span>
+      {branchSelect}
       {pinned && <button type="button" onClick={() => pin('')}><Radio size={15} />恢复跟随</button>}
       <small>{active.size > 1 ? active.size + ' 位 Agent 并行编辑' : active.size ? '1 位编辑中' : '暂无编辑'}</small>
     </header>
     {current ? <div className={css.stage}>
       <aside className={css.tree} ref={tree}>
-        <strong>文件变更 · {files.size}</strong>
+        <strong>编辑文件 · {files.size}</strong>
         <small>{saved.size} 个已保存 · {new Set(group.map(edit => edit.sender)).size} 位 Agent</small>
         {[...folders].map(([dir, items]) => <div key={dir}>
           {dir && <div className={css.folder}><Folder size={15} />{dir.slice(0, -1)}</div>}
@@ -180,15 +174,15 @@ export function DevelopmentFeed({ calls, now, branchHost, previews }: {
     </div> : <div className={css.empty}><Folder size={32} />等待文件编辑事件
     </div>}
     <div className={css.activity}>
-      <header><Activity size={15} />编辑动态
-        {!following ? <button type="button" onClick={() => follow(true)}><ArrowDown size={14} />回到最新</button> : <small>跟随最新</small>}
+      <header><Activity size={15} />编辑记录
+        {!following ? <button type="button" onClick={() => follow(true)}><ArrowUp size={14} />回到最新</button> : <small>跟随最新</small>}
       </header>
       <div className={css.log} ref={log} onScroll={event => {
         const el = event.currentTarget;
-        follow(el.scrollHeight - el.scrollTop - el.clientHeight < 24);
+        follow(el.scrollTop < 24);
       }}>
         {!rows.length && <small>暂无编辑记录</small>}
-        {rows.slice(-100).map(edit => <button type="button" key={edit.id} className={css.entry} data-live={live(edit, now)}
+        {rows.slice().sort((a, b) => (b.finish ?? b.start) - (a.finish ?? a.start)).slice(0, 100).map(edit => <button type="button" key={edit.id} className={css.entry} data-live={live(edit, now)}
           onClick={() => pin(edit.id)} title={[edit.file.workspace, edit.file.branch, edit.file.path].filter(Boolean).join(' / ')}>
           <time>{new Date(edit.finish ?? edit.start).toLocaleTimeString('zh-CN', { hour12: false })}</time>
           <strong>{nameOf(edit)}</strong><em>{action(edit, now)}</em><code>{edit.file.path}</code>

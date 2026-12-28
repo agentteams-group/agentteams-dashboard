@@ -70,3 +70,15 @@ export function getMessageDateKey(timestamp: number): string {
     day: '2-digit',
   });
 }
+
+// A team assistant can deliver multiple reports without another user turn.
+// Keep the newest answer open until a new prompt or completed reply arrives.
+export function historicalMessages(messages: DisplayMessage[], groupChat: boolean) {
+  const boundary = messages.findLastIndex(message => {
+    if (message.status === 'error' || message.status === 'sending') return false;
+    if (groupChat || message.isMe) return true;
+    return message.type === 'm.text' && !!message.content.trim() && !message.isStreaming
+      && (!message.turnState || message.turnState === 'finalized');
+  });
+  return new Set(messages.slice(0, Math.max(0, boundary)).map(message => message.id));
+}

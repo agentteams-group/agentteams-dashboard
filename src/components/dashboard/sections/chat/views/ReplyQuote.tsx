@@ -92,6 +92,15 @@ export function ReplyQuote({ roomId, eventId, target, memberMap, replyingUserId,
     retry: false,
   });
   const original = target ?? (query.data ? formatMatrixEvent(query.data, userId) : null);
+  // Internal coordination events intentionally have no ordinary chat bubble.
+  // Show only a static label, never the internal payload or a dead jump link.
+  if (!original && query.data?.type === 'org.agentteams.coordination') {
+    const packet = query.data.content?.['org.agentteams.coordination'] as
+      { channel_meta?: { teamharness_coordination?: { kind?: string } } } | undefined;
+    if (packet?.channel_meta?.teamharness_coordination?.kind === 'main_task_ready') {
+      return <QuoteLine sender="" text="任务验收提醒" />;
+    }
+  }
   const sender = original ? memberMap?.[original.sender] || original.senderShort : '';
   const text = original ? originalText(original) : query.isFetching ? '正在载入原消息…' : '原消息不可用';
   return <QuoteLine sender={sender} text={text} preview={original ? replyPreview(text, original, memberMap, replyingUserId) : text}

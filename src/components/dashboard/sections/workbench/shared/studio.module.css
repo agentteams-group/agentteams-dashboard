@@ -2,7 +2,8 @@
   --studio-row-height: 60px;
   position: fixed;
   inset: 0;
-  z-index: 60;
+  /* Above page panels (z-40), below chat dialog portals and their overlays (z-50). */
+  z-index: 49;
   display: flex;
   flex-direction: column;
   background: var(--background);

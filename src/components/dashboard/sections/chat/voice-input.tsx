@@ -60,6 +60,7 @@ export interface VoiceState {
 }
 
 interface VoiceInputProps {
+  shortcutHint?: string;
   navigation?: boolean;
   onContinuous?: () => void;
   disabled: boolean;
@@ -67,7 +68,7 @@ interface VoiceInputProps {
   onStateChange: (_state: VoiceState) => void;
 }
 
-export function VoiceInput({ navigation, onContinuous, disabled, onTranscript, onStateChange }: VoiceInputProps) {
+export function VoiceInput({ shortcutHint, navigation, onContinuous, disabled, onTranscript, onStateChange }: VoiceInputProps) {
   const [phase, setPhase] = useState<Phase>('idle');
   const sendAfterRecording = useRef(false);
   const transcriptHandler = useRef(onTranscript);
@@ -283,6 +284,7 @@ export function VoiceInput({ navigation, onContinuous, disabled, onTranscript, o
             onInteractOutside={event => { if (event.target instanceof Node && voiceTrigger.current?.contains(event.target)) event.preventDefault(); }}
             className="max-h-[min(32rem,75dvh)] w-[min(22rem,calc(100vw-2rem))] space-y-3 overflow-y-auto rounded-xl p-4 text-xs">
             <p className="text-sm font-medium">聊天输入</p>
+            {shortcutHint && <p className="text-muted-foreground">{shortcutHint}</p>}
             <ChatInputSettings className="space-y-3" />
             <SpeechInputPreferences className="space-y-3 border-t border-border/60 pt-3" />
           </PopoverContent>

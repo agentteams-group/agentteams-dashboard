@@ -1,5 +1,6 @@
 'use client';
 
+import { useLoginCountdown } from '@/hooks/use-chat-login-delay';
 import { useEffect, useState } from 'react';
 import { apiUrl } from '@/lib/api-base';
 import { useMatrixStore } from '@/lib/matrix-store';
@@ -29,6 +30,8 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
   const [tokenOnlyVisible, setTokenOnlyVisible] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [throttle, setThrottle] = useState<{ user: string; until: number }>();
+  const seconds = useLoginCountdown(throttle?.user === username ? throttle.until : 0);
   const setMatrixAuth = useMatrixStore((s) => s.setMatrixAuth);
   useEffect(() => {
     const installedUsername = new URLSearchParams(window.location.search).get('username');
@@ -36,7 +39,7 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
   }, []);
 
   const handleLogin = async () => {
-    if (!username || !password) return;
+    if (seconds || isLoading || !username || !password) return;
     setIsLoading(true);
     setError(null);
 
@@ -57,10 +60,16 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
 
       const data = await res.json();
       if (!res.ok || !data.success) {
+        if (data.matrixRetryAfterMs) {
+          setThrottle({ user: username, until: Date.now() + data.matrixRetryAfterMs });
+          return;
+        }
         throw new Error(data.error || 'Login failed');
       }
 
-      // Store Matrix auto-login result if available
+      if (data.matrixRetryAfterMs) {
+        useMatrixStore.setState({ loginRetryAt: Date.now() + data.matrixRetryAfterMs });
+      }
       if (data.matrix?.accessToken) {
         setMatrixAuth(data.matrix);
       }
@@ -235,6 +244,7 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
             )}
           </div>
 
+          {seconds > 0 && <p role="status">Matrix 登录频率过高，请在 {seconds} 秒后重试。</p>}
           {error && (
             <div className="flex items-center gap-2 text-destructive text-sm">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -243,7 +253,7 @@ export function LoginPage({ onLoginSuccess, defaultUsername = '', dataPlaneRejec
           )}
           <Button
             onClick={handleLogin}
-            disabled={isLoading || !username || !password}
+            disabled={seconds > 0 || isLoading || !username || !password}
             className="w-full h-11 rounded-xl bg-[#1bc67b] text-[#092b20] hover:bg-[#6cdda8]"
           >
             {isLoading ? (

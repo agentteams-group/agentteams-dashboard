@@ -703,3 +703,24 @@ describe('continuous assistant voice', () => {
     } finally { vi.useRealTimers(); }
   });
 });
+
+it('keeps workbench attachments and keyboard hints inside their menus', async () => {
+  const send = vi.fn();
+  render(<WorkbenchTaskContext.Provider value={{ id: 'task', title: '测试', focus: '研发工作台' }}>
+    <ChatComposer value="草稿" onChange={vi.fn()} onSend={send} isSending={false}
+      sendError={null} placeholder="消息" disabled={false} onAttachFiles={vi.fn()} />
+  </WorkbenchTaskContext.Provider>);
+  expect(screen.queryByText(/Enter 发送 · Shift\+Enter 换行/)).toBeNull();
+  const add = screen.getByRole('button', { name: '添加附件' });
+  fireEvent.keyDown(add, { key: 'Enter' });
+  expect(await screen.findByRole('menuitem', { name: '选择文件' })).toBeVisible();
+  expect(screen.getByRole('menuitem', { name: '上传文件' })).toBeVisible();
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  fireEvent.click(screen.getByRole('button', { name: '聊天输入设置' }));
+  expect(await screen.findByText('Enter 发送 · Shift+Enter 换行')).toBeVisible();
+  const editor = screen.getByRole('textbox', { name: '消息' });
+  fireEvent.keyDown(editor, { key: 'Enter', shiftKey: true });
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.keyDown(editor, { key: 'Enter' });
+  expect(send).toHaveBeenCalledTimes(1);
+});

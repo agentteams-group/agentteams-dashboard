@@ -76,7 +76,7 @@ describe('LoginPage Controller token-only login', () => {
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('/api/auth/login/');
+    expect(url).toBe(`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/api/auth/login/`);
     expect(init.method).toBe('POST');
     expect(JSON.parse(String(init.body))).toEqual({ controllerToken: 'admin-token-1' });
 

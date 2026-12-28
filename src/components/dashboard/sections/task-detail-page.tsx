@@ -10,7 +10,8 @@ import { ArrowLeft, CircleCheck, Layers, Maximize, Minus, Plus, Users } from 'lu
 import { Button } from '@/components/ui/button';
 import { ProjectDagSvg, type DagNodeDetails } from '@/components/dashboard/project-dag-svg';
 import type { BoardTask } from '@/hooks/use-task-board';
-import { buildTaskDag, layoutProjectDag, type ProjectDag } from '@/lib/project-dag';
+import { taskDisplayDag, taskGraphFocus, taskGraphViews } from '@/lib/task-graph';
+import { layoutProjectDag, type ProjectDag } from '@/lib/project-dag';
 import { subtasksOf, subtaskProgress } from '@/lib/task-hierarchy';
 import { DAG_NODE_FILL, OutcomeBadge, StatusBadge, TASK_STATUS_COLUMNS, TaskRoomActions, TaskTraceLink, completedTaskDuration, taskMetaQuery, taskSummaryText, type TaskMetaDetail } from './task-detail-sheet';
 import { TaskEventTimeline } from './task-event-timeline';
@@ -74,12 +75,23 @@ function TaskGraph({ dag, nodeDetails, selected, onSelect }: {
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+  const [showAll, setShowAll] = useState(false);
+  const { full, compact } = useMemo(() => taskGraphViews(dag), [dag]);
+  const drawing = showAll ? full : compact;
+  const focus = useMemo(() => taskGraphFocus(drawing, selected), [drawing, selected]);
   const graph = useMemo(() => layoutProjectDag(dag, { direction: 'horizontal', nodeWidth, nodeHeight, gapX: 96, gapY: rowGap, padding: 20 }), [dag]);
   const fit = viewport.width ? Math.min(1, (viewport.width - 24) / graph.width, (viewport.height - 24) / graph.height) : 1;
   const scale = zoom ?? Math.max(.35, fit);
   const change = (delta: number) => setZoom(Math.min(2, Math.max(.35, Math.round((scale + delta) * 100) / 100)));
   return <section aria-label="任务拓扑" className="relative min-w-0 rounded-xl border border-border/80 bg-card bg-[radial-gradient(circle,var(--border)_0.65px,transparent_0.65px)] bg-size-[16px_16px]">
-    <div className="absolute right-3 top-3 z-10 flex flex-wrap justify-end gap-2">
+    <div className="flex flex-wrap justify-end gap-2 p-3">
+      {full.edges.some(edge => edge.inputOnly) && <span className="mr-auto flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="w-5 border-t border-current" />调度依赖
+        <span className="ml-2 w-5 border-t border-dashed border-current" />产物引用
+      </span>}
+      <Button size="sm" variant="outline" className="h-8" aria-pressed={showAll} onClick={() => setShowAll(value => !value)}>
+        完整依赖 {drawing.edges.length}/{full.edges.length} 条
+      </Button>
       <Button size="sm" variant="outline" className="h-8" onClick={() => { setZoom(null); resetPan(); }}><Maximize className="size-3.5" />适配</Button>
       <div className="flex h-8 items-center rounded-md border border-border bg-background">
         <Button size="icon" variant="ghost" className="size-8" aria-label="缩小拓扑" disabled={scale <= .35} onClick={() => change(-.15)}><Minus className="size-4" /></Button>
@@ -88,7 +100,7 @@ function TaskGraph({ dag, nodeDetails, selected, onSelect }: {
       </div>
     </div>
     <div ref={scroll} aria-label="拖动平移拓扑图" role="region"
-      className="mt-12 h-56 cursor-grab touch-none overflow-auto overscroll-contain rounded-b-xl select-none active:cursor-grabbing sm:h-64 xl:h-[17.25rem]"
+      className="h-56 cursor-grab touch-none overflow-auto overscroll-contain rounded-b-xl select-none active:cursor-grabbing sm:h-64 xl:h-[17.25rem]"
       onPointerDown={startPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan}
       onLostPointerCapture={event => { if (event.target === event.currentTarget) endPan(event); }} onPointerLeave={event => { if (!drag.current?.moved) endPan(event); }}
       onDragStart={event => event.preventDefault()}
@@ -99,7 +111,7 @@ function TaskGraph({ dag, nodeDetails, selected, onSelect }: {
         padding: panMargin + 12, width: graph.width * scale + 2 * (panMargin + 12),
         minWidth: `calc(100% + ${2 * panMargin}px)`, minHeight: `calc(100% + ${2 * panMargin}px)`,
       }}>
-        <ProjectDagSvg dag={dag} nodeColors={DAG_NODE_FILL} horizontalDetails={nodeDetails} nodeWidth={nodeWidth} nodeHeight={nodeHeight}
+        <ProjectDagSvg dag={drawing} focus={focus} taskRoutes nodeColors={DAG_NODE_FILL} horizontalDetails={nodeDetails} nodeWidth={nodeWidth} nodeHeight={nodeHeight}
           gapY={rowGap} neutral selectedNodeId={selected ?? undefined} scale={scale} onNodeClick={onSelect} title="任务依赖图" />
       </div>
     </div>
@@ -198,13 +210,9 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
     throwOnError: false,
   });
   const graphNodes = useMemo(() => detailNodes(task, tasks, detail.data), [task, tasks, detail.data]);
-  const dag = useMemo(() => buildTaskDag(graphNodes), [graphNodes]);
+  const dag = useMemo(() => taskDisplayDag(graphNodes, detail.data?.tasks), [graphNodes, detail.data?.tasks]);
   const detailsTasks = task.kind === 'main' && detail.data?.tasks?.length ? [task, ...graphNodes] : tasks;
   const filesNodes = taskFileNodes(task, graphNodes, teamId);
-  const workbenches = useTaskWorkbenches({
-    task, graphNodes, filesNodes, meta: detail.data, isPending: detail.isPending, view,
-    onClose: () => setView('overview'),
-  });
   const selectedNode = filesNodes.find(node => node.runId === scope);
   const activeScope = selectedNode?.runId ?? null;
   const nodeDetails = useMemo(() => {
@@ -212,17 +220,42 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
     const reworked = new Set(meta?.tasks?.filter(node => node.rework_of).map(node => node.task_id));
     const descriptions = new Map(graphNodes.map(node => [node.runId, node.spec?.trim()]));
     return new Map(dag.nodes.map(node => {
-      const status = node.status === 'pending' && dag.edges.some(edge => edge.target === node.id) && !node.ready
+      const status = node.status === 'pending' && dag.edges.some(edge => !edge.inputOnly && edge.target === node.id) && !node.ready
         ? '等待上游验收'
         : node.status === 'pending' && reworked.has(node.id)
           ? '待返工'
           : TASK_STATUS_COLUMNS.find(column => column.key === node.status)?.label ?? '状态未知';
-      const description = (node.id === task.runId ? meta?.description || meta?.spec || meta?.summary : undefined)
+      const raw = (node.id === task.runId ? meta?.description || meta?.spec || meta?.summary : undefined)
         || descriptions.get(node.id) || '';
+      const description = raw.split(/^# Your assignment\s*$/m).at(-1)?.replace(/^https?:\/\/\S+.*$/gm, '').trim() || raw;
       const summary = taskSummaryText(node.id === task.runId ? meta?.summary || description : description);
       return [node.id, { status, summary, description }];
     }));
   }, [dag, detail.data, graphNodes, task.runId]);
+  const topology = <div className="space-y-3">
+    {dag.nodes.length > 0 && <TaskGraph dag={dag} nodeDetails={nodeDetails} selected={activeScope} onSelect={id => {
+      setScope(id);
+      setNodeTab('overview');
+    }} />}
+    <Tabs.Root value={nodeTab} onValueChange={setNodeTab} activationMode="manual">
+      <Tabs.List aria-label="拓扑节点详情" className="mb-3 flex gap-5 border-b border-border">
+        <Tabs.Trigger value="overview" className={tabClass}>子任务概要</Tabs.Trigger>
+        <Tabs.Trigger value="artifacts" className={tabClass}>节点产物</Tabs.Trigger>
+      </Tabs.List>
+      <Tabs.Content value="overview">
+        {selectedNode && dag.nodes.some(node => node.id === selectedNode.runId)
+          ? <NodeOverview node={selectedNode} nodes={filesNodes} statusLabel={nodeDetails.get(selectedNode.runId)?.status} />
+          : <p className="rounded-xl border border-border/70 bg-card p-4 text-sm text-muted-foreground">选择拓扑节点查看子任务概要。</p>}
+      </Tabs.Content>
+      <Tabs.Content value="artifacts">
+        <TaskNodeArtifacts task={task} nodes={filesNodes} scope={activeScope} onScope={setScope} />
+      </Tabs.Content>
+    </Tabs.Root>
+  </div>;
+  const workbenches = useTaskWorkbenches({
+    task, topology, graphNodes, filesNodes, meta: detail.data, isPending: detail.isPending, view,
+    onClose: () => setView('overview'),
+  });
   const progress = subtaskProgress(task, detailsTasks);
   const meta = detail.data;
   const children = graphNodes.filter(node => node.runId !== task.runId);
@@ -291,24 +324,7 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
         <Suspense fallback={<p role="status">{item.loading}</p>}>{item.content}</Suspense>
       </Tabs.Content>)}
       <Tabs.Content value="topology" forceMount={keepTopology ? true : undefined} className="space-y-3 data-[state=inactive]:hidden">
-        {dag.nodes.length > 0 && <TaskGraph dag={dag} nodeDetails={nodeDetails} selected={activeScope} onSelect={id => {
-          setScope(id);
-          setNodeTab('overview');
-        }} />}
-        <Tabs.Root value={nodeTab} onValueChange={setNodeTab} activationMode="manual">
-          <Tabs.List aria-label="拓扑节点详情" className="mb-3 flex gap-5 border-b border-border">
-            <Tabs.Trigger value="overview" className={tabClass}>子任务概要</Tabs.Trigger>
-            <Tabs.Trigger value="artifacts" className={tabClass}>节点产物</Tabs.Trigger>
-          </Tabs.List>
-          <Tabs.Content value="overview">
-            {selectedNode && dag.nodes.some(node => node.id === selectedNode.runId)
-              ? <NodeOverview node={selectedNode} nodes={filesNodes} statusLabel={nodeDetails.get(selectedNode.runId)?.status} />
-              : <p className="rounded-xl border border-border/70 bg-card p-4 text-sm text-muted-foreground">选择拓扑节点查看子任务概要。</p>}
-          </Tabs.Content>
-          <Tabs.Content value="artifacts">
-            <TaskNodeArtifacts task={task} nodes={filesNodes} scope={activeScope} onScope={setScope} />
-          </Tabs.Content>
-        </Tabs.Root>
+        {topology}
       </Tabs.Content>
       <Tabs.Content value="events" className="py-3">
         <TaskEventTimeline task={task} meta={meta} nodeTasks={children.map(node => node.teamId || !teamId ? node : { ...node, teamId })}
