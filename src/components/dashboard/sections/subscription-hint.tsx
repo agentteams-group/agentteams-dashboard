@@ -19,7 +19,7 @@ type Props = {
 
 export function SubscriptionHint(props: Props) {
   const adapter = memberSubscription(props.runtime);
-  if (adapter?.linkLogin && props.kind === 'worker') {
+  if (adapter?.accountDefaultsOnly) {
     return <div className="space-y-2 rounded-lg border bg-muted/30 p-3 text-sm">
       {!props.hideTitle && <p className="flex items-center gap-2 font-medium">
         <ShieldCheck className="size-4 shrink-0" aria-hidden />{adapter.title} · 账号订阅

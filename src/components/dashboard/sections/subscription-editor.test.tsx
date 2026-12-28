@@ -34,3 +34,10 @@ it.each(['manager', 'worker'] as const)('writes only the selected %s preference 
   expect(writes[kind]).toHaveBeenCalledWith({ name: 'same', data: { nativeEffort: '' } }, expect.anything());
   expect(writes[kind === 'worker' ? 'manager' : 'worker']).not.toHaveBeenCalled();
 });
+
+it('shows account defaults without an unusable save action for Qoder', () => {
+  render(<SubscriptionEditor kind="worker" member={{ name: 'writer', runtime: 'qoder' }} />);
+  expect(screen.getByText(/Qoder 账号的默认模型/)).toBeTruthy();
+  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
+});

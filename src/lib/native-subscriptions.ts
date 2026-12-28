@@ -14,6 +14,7 @@ export interface Subscription {
   runtime: string;
   deviceLogin?: boolean;
   linkLogin?: boolean;
+  accountDefaultsOnly?: boolean;
   browserLogin?: boolean;
   title: string;
   account: string;
@@ -35,7 +36,7 @@ function browserWorker(runtime: string, gatewayRuntime: string, name: string): S
 export const subscriptions: readonly Subscription[] = [browserWorker('qwenpaw-chatgpt', 'qwenpaw', 'QwenPaw'),
   browserWorker('deepseek-harness-chatgpt', 'deepseek-harness', 'DeepSeek Harness'), {
   service: 'qoder', runtime: 'qoder', worker: 'qoder-subscription-worker', title: 'Qoder', account: 'Qoder',
-  linkLogin: true, presets: [{ id: 'auto', name: 'Auto', efforts: [] }],
+  linkLogin: true, accountDefaultsOnly: true, presets: [{ id: 'auto', name: 'Auto', efforts: [] }],
   login: { origin: 'https://qoder.com', path: '/device/selectAccounts' },
 }, {
   service: 'antigravity', runtime: 'antigravity',
