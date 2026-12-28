@@ -138,3 +138,22 @@ it('rejects invalid extended metadata', () => {
     expect(publication({ ...data, repositories: [{ ...repo, ...fields }] }, data.taskId)).toBeNull();
   }
 });
+
+it('picks up an empty registered branch after the workflow opens and then shows the first change', async () => {
+  vi.useFakeTimers();
+  const initial = { ...repo, executionId: 'exec-1', worker: 'dev', baseSha: 'a'.repeat(40),
+    head: 'a'.repeat(40), files: [], status: 'local' };
+  const request = vi.fn().mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(Response.json({ ...data, repositories: [initial] }))
+    .mockResolvedValueOnce(Response.json({ ...data, repositories: [{ ...initial, files: [file], dirty: true }] }));
+  vi.stubGlobal('fetch', request);
+  render(<PublicationView team="a+b" taskId="task-1" plan={[]}>编辑动态内容</PublicationView>);
+  const tick = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
+  await tick(0);
+  expect(screen.getByText('等待分支上报')).toBeTruthy();
+  await tick(30_000);
+  expect(screen.getByText('分支已登记，暂无文件变更')).toBeTruthy();
+  await tick(30_000);
+  expect(screen.getByText('foo.ts')).toBeTruthy();
+  expect(screen.getByText('dev · 含未提交变更')).toBeTruthy();
+});
