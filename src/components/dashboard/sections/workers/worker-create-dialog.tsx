@@ -32,7 +32,7 @@ import { SoulField } from '@/components/dashboard/sections/shared/soul-field';
 import { isPathLikeModel } from '@/lib/model-verdict';
 import { SkillSelector } from '@/components/dashboard/sections/skills/skill-selector';
 import { McpSelector } from '@/components/dashboard/sections/mcps/mcp-selector';
-import { CREATABLE_WORKER_RUNTIMES } from '@/lib/runtime-options';
+import { CREATABLE_WORKER_RUNTIMES, isLegacyRuntime } from '@/lib/runtime-options';
 import { InfoTip } from '@/components/dashboard/info-tip';
 
 export interface AgentSpecTemplateOption {
@@ -134,15 +134,21 @@ export function WorkerCreateDialog({
     setTemplateLoading(true);
     try {
       const mapping = await agentteamsApi.getAgentSpecDetail(templateName, spec.version);
+      // Older templates can bundle a runtime-specific image. Import only
+      // portable fields when that runtime is unavailable for new Workers.
+      const portableOnly = isLegacyRuntime(mapping.runtime);
       onChange({
         ...value,
         name: mapping.name,
-        image: mapping.image || value.image,
-        runtime: mapping.runtime, nativeModel: undefined, nativeEffort: undefined,
-        ...(memberSubscription(mapping.runtime) ? { model: undefined, modelProvider: undefined, image: undefined } : {}),
+        ...(!portableOnly && {
+          image: mapping.image || value.image,
+          runtime: mapping.runtime, nativeModel: undefined, nativeEffort: undefined,
+          ...(memberSubscription(mapping.runtime) ? { model: undefined, modelProvider: undefined, image: undefined } : {}),
+        }),
         soul: mapping.soul || value.soul,
       });
       const parts: string[] = [];
+      if (portableOnly) parts.push('已保留当前运行时和模型连接，未导入模板的运行时和镜像。');
       if (mapping.description) parts.push(mapping.description);
       if (mapping.from) parts.push(`来源 ${mapping.from}`);
       setTemplateNote(parts.join(' · ') || null);

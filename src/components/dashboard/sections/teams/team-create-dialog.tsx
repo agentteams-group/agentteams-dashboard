@@ -35,7 +35,7 @@ import {
   MemberPicker,
   workerPickerLabel,
 } from '@/components/dashboard/sections/shared/member-picker';
-import { CREATABLE_WORKER_RUNTIMES, rejectCopawCreate } from '@/lib/runtime-options';
+import { CREATABLE_WORKER_RUNTIMES, rejectWorkerCreate } from '@/lib/runtime-options';
 import { InfoTip } from '@/components/dashboard/info-tip';
 
 export function parseWorkerNames(value: string): string[] {
@@ -142,7 +142,7 @@ export function TeamCreateDialog({
       setNwError('该 Worker 已存在，请从下方 Workers 列表选择');
       return;
     }
-    const blocked = rejectCopawCreate(nw.runtime);
+    const blocked = rejectWorkerCreate(nw.runtime);
     if (blocked) {
       setNwError(blocked);
       return;

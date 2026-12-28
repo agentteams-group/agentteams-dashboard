@@ -80,7 +80,7 @@ const MODEL_OPTIONS: ModelSelectionOption[] = [
 ];
 
 const renderDialog = (
-  value: CreateWorkerRequest = { name: 'worker-1', runtime: 'openclaw' },
+  value: CreateWorkerRequest = { name: 'worker-1', runtime: 'codex' },
   props: Partial<React.ComponentProps<typeof WorkerCreateDialog>> = {},
 ) => {
   const onChange = vi.fn((_next: unknown) => {});
@@ -141,7 +141,7 @@ describe('WorkerCreateDialog connection then model selection', () => {
   });
 
   it('requires a connection before showing only its configured models', () => {
-    render(<Harness initial={{ name: 'worker-1', runtime: 'openclaw' }} onSubmit={() => {}} />);
+    render(<Harness initial={{ name: 'worker-1', runtime: 'codex' }} onSubmit={() => {}} />);
     const connection = screen.getByLabelText('模型连接');
     expect(within(connection).getByRole('option', { name: 'provider-a' })).toBeInTheDocument();
     expect(within(connection).getByRole('option', { name: 'provider-b' })).toBeInTheDocument();
@@ -156,7 +156,7 @@ describe('WorkerCreateDialog connection then model selection', () => {
   });
 
   it('starts without an implicit connection or model and requires a model selection', () => {
-    render(<Harness initial={{ name: 'worker-1', runtime: 'openclaw' }} onSubmit={() => {}} />);
+    render(<Harness initial={{ name: 'worker-1', runtime: 'codex' }} onSubmit={() => {}} />);
     expect(screen.queryByText('跟随默认连接')).toBeNull();
     expect(screen.queryByText('自动匹配连接')).toBeNull();
     expect(screen.getByRole('button', { name: '创建' })).toBeDisabled();
@@ -164,7 +164,7 @@ describe('WorkerCreateDialog connection then model selection', () => {
 
   it('创建 payload 带 modelProvider（非空）', () => {
     const onSubmit = vi.fn((_form: CreateWorkerRequest) => {});
-    render(<Harness initial={{ name: 'worker-1', runtime: 'openclaw' }} onSubmit={onSubmit} />);
+    render(<Harness initial={{ name: 'worker-1', runtime: 'codex' }} onSubmit={onSubmit} />);
 
     chooseModel('provider-a', 'team-chat');
     fireEvent.click(screen.getByRole('button', { name: '创建' }));
@@ -179,7 +179,7 @@ describe('WorkerCreateDialog connection then model selection', () => {
   it('keeps external gateway requests alias-only while displaying their resolved connection', () => {
     gateway.mode = 'external';
     const onSubmit = vi.fn((_form: CreateWorkerRequest) => {});
-    render(<Harness initial={{ name: 'worker-1', runtime: 'openclaw' }} onSubmit={onSubmit} />);
+    render(<Harness initial={{ name: 'worker-1', runtime: 'codex' }} onSubmit={onSubmit} />);
 
     chooseModel('provider-a', 'team-chat');
     expect(screen.getByLabelText('模型连接')).toHaveValue('provider-a');
@@ -195,7 +195,7 @@ describe('WorkerCreateDialog connection then model selection', () => {
     const onSubmit = vi.fn((_form: CreateWorkerRequest) => {});
     render(
       <Harness
-        initial={{ name: 'worker-1', runtime: 'openclaw', model: 'team-chat', modelProvider: 'provider-a' }}
+        initial={{ name: 'worker-1', runtime: 'codex', model: 'team-chat', modelProvider: 'provider-a' }}
         onSubmit={onSubmit}
       />,
     );
@@ -211,7 +211,7 @@ describe('WorkerCreateDialog connection then model selection', () => {
 
   it('distinguishes the same model name on different direct connections', () => {
     const onSubmit = vi.fn();
-    render(<Harness initial={{ name: 'worker-1', runtime: 'openclaw' }} onSubmit={onSubmit}
+    render(<Harness initial={{ name: 'worker-1', runtime: 'codex' }} onSubmit={onSubmit}
       modelOptions={[boundOption('shared-model', 'provider-a'), boundOption('shared-model', 'provider-b')]} />);
     chooseModel('provider-b', 'shared-model');
     expect(screen.getByLabelText('模型连接')).toHaveValue('provider-b');
@@ -220,7 +220,7 @@ describe('WorkerCreateDialog connection then model selection', () => {
   });
 
   it('requires selecting the model again even when both connections offer the same alias', () => {
-    render(<Harness initial={{ name: 'worker-1', runtime: 'openclaw', model: 'shared-model', modelProvider: 'provider-a' }} onSubmit={() => {}}
+    render(<Harness initial={{ name: 'worker-1', runtime: 'codex', model: 'shared-model', modelProvider: 'provider-a' }} onSubmit={() => {}}
       modelOptions={[boundOption('shared-model', 'provider-a'), boundOption('shared-model', 'provider-b')]} />);
     fireEvent.change(screen.getByLabelText('模型连接'), { target: { value: 'provider-b' } });
     expect(screen.getByLabelText('模型')).toHaveValue('');
@@ -228,7 +228,7 @@ describe('WorkerCreateDialog connection then model selection', () => {
   });
 
   it('does not infer a direct connection from a prefilled model alias', () => {
-    renderDialog({ name: 'worker-1', runtime: 'openclaw', model: 'team-chat' });
+    renderDialog({ name: 'worker-1', runtime: 'codex', model: 'team-chat' });
     expect(screen.getByLabelText('模型连接')).toHaveValue('');
     expect(screen.getByLabelText('模型')).toBeDisabled();
     expect(screen.getByRole('button', { name: '创建' })).toBeDisabled();
@@ -237,7 +237,7 @@ describe('WorkerCreateDialog connection then model selection', () => {
   it('shows all connections for a shared external alias without pretending to pin one', () => {
     gateway.mode = 'external';
     const onSubmit = vi.fn();
-    render(<Harness initial={{ name: 'worker-1', runtime: 'openclaw' }} onSubmit={onSubmit}
+    render(<Harness initial={{ name: 'worker-1', runtime: 'codex' }} onSubmit={onSubmit}
       modelOptions={[boundOption('shared-model', 'provider-a'), boundOption('shared-model', 'provider-b')]} />);
     chooseModel('provider-a / provider-b', 'shared-model');
     expect(screen.getByLabelText('模型连接')).toHaveValue('provider-a / provider-b');
@@ -248,7 +248,7 @@ describe('WorkerCreateDialog connection then model selection', () => {
   });
 
   it('deduplicates the same connection and model returned by multiple routes', () => {
-    renderDialog({ name: 'worker-1', runtime: 'openclaw', modelProvider: 'provider-a' }, { modelOptions: [boundOption('team-chat', 'provider-a'), boundOption('team-chat', 'provider-a')] });
+    renderDialog({ name: 'worker-1', runtime: 'codex', modelProvider: 'provider-a' }, { modelOptions: [boundOption('team-chat', 'provider-a'), boundOption('team-chat', 'provider-a')] });
     expect(within(screen.getByLabelText('模型连接')).getAllByRole('option', { name: 'provider-a' })).toHaveLength(1);
     expect(within(screen.getByLabelText('模型')).getAllByRole('option', { name: 'team-chat' })).toHaveLength(1);
   });
@@ -260,12 +260,12 @@ describe('WorkerCreateDialog creation checks', () => {
     vi.clearAllMocks();
   });
 
-  it('does not offer CoPaw when creating a worker', () => {
+  it('omits CoPaw, OpenHuman and OpenClaw from new Workers', () => {
     renderDialog();
     expect(screen.queryByRole('option', { name: 'CoPaw' })).toBeNull();
     expect(screen.getByRole('option', { name: 'QwenPaw' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Codex' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'OpenHuman' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /OpenHuman|OpenClaw/ })).toBeNull();
     // 运行时推荐与迁移说明都收进 ⓘ，默认视图不展示技术文案。
     expect(screen.getByLabelText('运行时选择说明')).toBeInTheDocument();
     expect(screen.queryByText(/CoPaw 已停止新建/)).not.toBeInTheDocument();
@@ -287,20 +287,20 @@ describe('WorkerCreateDialog creation checks', () => {
   });
 
   it('does not silently submit an empty model as the cluster default', () => {
-    renderDialog({ name: 'worker-1', runtime: 'openclaw' });
+    renderDialog({ name: 'worker-1', runtime: 'codex' });
     expect(screen.queryByText(/跟随集群默认/)).toBeNull();
     expect(screen.getByRole('button', { name: '创建' })).toBeDisabled();
   });
 
   it('accepts a configured model without a force-write step', () => {
-    renderDialog({ name: 'worker-1', runtime: 'openclaw', model: 'team-chat', modelProvider: 'provider-a' });
+    renderDialog({ name: 'worker-1', runtime: 'codex', model: 'team-chat', modelProvider: 'provider-a' });
     expect(screen.getByLabelText('模型')).toHaveValue('team-chat');
     fireEvent.click(screen.getByRole('button', { name: '创建' }));
     expect(screen.queryByRole('button', { name: '确认强写' })).toBeNull();
   });
 
   it('requires an unconfigured draft model to be selected again', () => {
-    const { onSubmit } = renderDialog({ name: 'worker-1', runtime: 'openclaw', model: 'custom-x' });
+    const { onSubmit } = renderDialog({ name: 'worker-1', runtime: 'codex', model: 'custom-x' });
     expect(screen.getByText(/请先选择模型连接，再选择该连接下的模型/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '创建' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: '创建' }));
@@ -322,14 +322,14 @@ describe('WorkerCreateDialog creation checks', () => {
   });
 
   it('does not submit a stale selection when model configuration cannot be read', () => {
-    renderDialog({ name: 'worker-1', runtime: 'openclaw', model: 'team-chat' }, { sessionIssue: '连接列表加载失败' });
+    renderDialog({ name: 'worker-1', runtime: 'codex', model: 'team-chat' }, { sessionIssue: '连接列表加载失败' });
     expect(screen.getByRole('button', { name: '创建' })).toBeDisabled();
   });
 
   it('waits for gateway mode instead of sending a provider before it is known', () => {
     gateway.mode = undefined;
     gateway.isLoading = true;
-    renderDialog({ name: 'worker-1', runtime: 'openclaw', model: 'team-chat' });
+    renderDialog({ name: 'worker-1', runtime: 'codex', model: 'team-chat' });
     expect(screen.getByText('正在读取模型连接设置，请稍候。')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '创建' })).toBeDisabled();
   });
@@ -349,18 +349,18 @@ describe('WorkerCreateDialog creation checks', () => {
   });
 
   it('does not offer malformed names even when returned as configured models', () => {
-    renderDialog({ name: 'worker-1', runtime: 'openclaw', modelProvider: 'provider-a' }, { modelOptions: [boundOption('/models', 'provider-a'), boundOption('team-chat', 'provider-a')] });
+    renderDialog({ name: 'worker-1', runtime: 'codex', modelProvider: 'provider-a' }, { modelOptions: [boundOption('/models', 'provider-a'), boundOption('team-chat', 'provider-a')] });
     expect(within(screen.getByLabelText('模型')).queryByRole('option', { name: '/models' })).toBeNull();
     expect(within(screen.getByLabelText('模型')).getByRole('option', { name: 'team-chat' })).toBeInTheDocument();
   });
 
   it('路径形态（/models，9/2 事故值）= ✗ 禁提交', () => {
-    renderDialog({ name: 'worker-1', runtime: 'openclaw', model: '/models' });
+    renderDialog({ name: 'worker-1', runtime: 'codex', model: '/models' });
     expect(screen.getByRole('button', { name: '创建' })).toBeDisabled();
   });
 
   it('含空格模型名 = ✗ 禁提交', () => {
-    renderDialog({ name: 'worker-1', runtime: 'openclaw', model: 'a b' });
+    renderDialog({ name: 'worker-1', runtime: 'codex', model: 'a b' });
     expect(screen.getByRole('button', { name: '创建' })).toBeDisabled();
   });
 });
@@ -395,7 +395,7 @@ describe('WorkerCreateDialog SOUL 上传（参考插件 📎）', () => {
 
   it('超过 150 行 → 行数预算提示（不阻断）', () => {
     const bigSoul = Array.from({ length: 151 }, (_, i) => `line-${i}`).join('\n');
-    renderDialog({ name: 'worker-1', runtime: 'openclaw', model: 'team-chat', modelProvider: 'provider-a', soul: bigSoul });
+    renderDialog({ name: 'worker-1', runtime: 'codex', model: 'team-chat', modelProvider: 'provider-a', soul: bigSoul });
     expect(screen.getByText(/SOUL 建议 ≤150 行（当前 151 行）/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '创建' })).toBeEnabled();
   });
@@ -407,7 +407,7 @@ describe('subscription connection in the worker form', () => {
   it('ChatGPT: shows native model and effort even without a usable gateway, with no binding in the payload', () => {
     const save = vi.fn();
     gateway.mode = undefined;
-    render(<Harness initial={{ name: 'alice', runtime: 'openclaw', model: 'old', modelProvider: 'old', image: 'custom' }}
+    render(<Harness initial={{ name: 'alice', runtime: 'codex', model: 'old', modelProvider: 'old', image: 'custom' }}
       modelOptions={[]} onSubmit={save} />);
     fireEvent.change(screen.getByLabelText('模型访问方式'), { target: { value: 'antigravity' } });
     fireEvent.change(screen.getByLabelText('订阅模型'), { target: { value: 'gemini-helium' } });
@@ -426,7 +426,7 @@ describe('subscription connection in the worker form', () => {
   it('shows native model and effort even without a usable gateway, with no binding in the payload', () => {
     const save = vi.fn();
     gateway.mode = undefined;
-    render(<Harness initial={{ name: 'alice', runtime: 'openclaw', model: 'old', modelProvider: 'old', image: 'custom' }}
+    render(<Harness initial={{ name: 'alice', runtime: 'codex', model: 'old', modelProvider: 'old', image: 'custom' }}
       modelOptions={[]} onSubmit={save} />);
     fireEvent.change(screen.getByLabelText('模型访问方式'), { target: { value: 'antigravity' } });
     expect(screen.getByLabelText('订阅模型')).toHaveValue('');

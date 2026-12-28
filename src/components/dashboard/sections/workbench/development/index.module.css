@@ -11,9 +11,10 @@
 .assignee { font-size: 12px; font-weight: 500; }
 .description { margin-top: 12px; color: var(--muted-foreground); font-size: 13px; line-height: 21px; }
 .description button { margin-top: 4px; color: var(--action-primary); }
-.plan { padding: 18px 16px; overflow: auto; line-height: 1.65; overflow-wrap: anywhere; }
+.plan { padding: 0 16px 18px; overflow: auto; line-height: 1.65; overflow-wrap: anywhere; }
 .plan h3, .feed header { display: flex; align-items: center; gap: 9px; font-weight: 600; }
 .plan h3 { margin-bottom: 12px; }
+.plan > :first-child { display:flex; align-items:center; min-height:var(--studio-row-height); margin-bottom:0; }
 .plan h3:not(:first-child) { border-top: var(--line); padding-top: 22px; margin: 24px 0 8px; }
 .plan progress { width: 100%; accent-color: var(--action-primary); height: 7px; }
 .plan details { border-bottom: var(--line); padding: 12px 0; font-size: 13px; }
@@ -26,7 +27,7 @@
 .picker strong, .folder, .tree button, .tab, .author, .entry, .feed header button { display:flex; align-items:center; gap:8px; min-width:0; }
 .picker strong, .feed svg, .feed header button, .feed [data-live=true] em { color:var(--action-primary); }
 .picker select { width:100%; min-width:0; padding:6px; border:var(--line); background:var(--background); border-radius:6px; font-size:12px; }
-.feed { height:100%; display:grid; grid-template-rows:46px minmax(0,1fr) clamp(108px,21%,168px); --wash:color-mix(in srgb,var(--action-primary) 9%,transparent); }
+.feed { height:100%; display:grid; grid-template-rows:var(--studio-row-height) minmax(0,1fr) clamp(108px,21%,168px); --wash:color-mix(in srgb,var(--action-primary) 9%,transparent); }
 .feed header { padding:0 16px; border-bottom:var(--line); overflow:hidden; overflow-wrap:anywhere; }
 .feed header small, .author small, .feed header button, .plan h3 small { margin-left:auto; font-weight:400; white-space:nowrap; }
 .feed header button { font-size:12px; }

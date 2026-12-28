@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { apiUrl, extractErrorDetail } from '@/lib/api-base';
-import { CREATABLE_WORKER_RUNTIMES } from '@/lib/runtime-options';
+import { WORKER_HANDOFF_RUNTIMES } from '@/lib/runtime-options';
 import { runtimeLabel } from '@/lib/runtime-labels';
 
 interface Handoff {
@@ -95,7 +95,7 @@ export function WorkerRuntimeHandoff({ name, runtime, ref, draft, onTargetChange
     : active && (!deployed || harnessRuntime(deployed) !== active) ? active : deployed;
   const target = busy && op ? op.target_runtime : draft || selected || current;
   const disabled = !snapshot || Boolean(readError) || busy || posting;
-  const unknown = current && !CREATABLE_WORKER_RUNTIMES.some((r) => r.value === harnessRuntime(current));
+  const unknown = current && !WORKER_HANDOFF_RUNTIMES.some((r) => r.value === harnessRuntime(current));
 
   async function switchRuntime() {
     if (!snapshot || readError || busy || posting || !target || target === current) return false;
@@ -149,7 +149,7 @@ export function WorkerRuntimeHandoff({ name, runtime, ref, draft, onTargetChange
         <SelectTrigger id={`handoff-${name}`} className="w-full"><SelectValue placeholder="选择目标运行时" /></SelectTrigger>
         <SelectContent>
           {unknown && <SelectItem value={current} disabled>{runtimeLabel(current)}（存量）</SelectItem>}
-          {CREATABLE_WORKER_RUNTIMES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+          {WORKER_HANDOFF_RUNTIMES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
         </SelectContent>
       </Select>
       {op && <p role="status" className="text-xs text-muted-foreground">

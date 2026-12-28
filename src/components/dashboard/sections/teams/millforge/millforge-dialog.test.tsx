@@ -674,8 +674,6 @@ describe('MillforgeDialog · 枚举/模型字段控件形态', () => {
       'antigravity',
       'hermes',
       'deepseek-harness',
-      'openhuman',
-      'openclaw',
     ]);
 
     fireEvent.change(runtime, { target: { value: 'custom-runtime' } });

@@ -150,3 +150,12 @@ describe('Harness and subscription fields', () => {
     expect(bodies).toEqual([{ runtime: 'codex', subscription: 'chatgpt' }, { nativeEffort: 'low' }, { runtime: 'codex', subscription: '' }]);
   });
 });
+
+it.each(['openclaw', 'openhuman'] as const)('blocks new %s Workers without restricting existing Workers', async runtime => {
+  const request = vi.fn(async () => Response.json({ name: 'existing', runtime }));
+  globalThis.fetch = request;
+  await expect(agentteamsApi.createWorker({ name: 'new', runtime })).rejects.toThrow('已停止新建');
+  expect(request).not.toHaveBeenCalled();
+  expect((await agentteamsApi.getWorker('existing')).runtime).toBe(runtime);
+  expect((await agentteamsApi.updateWorker('existing', { approvalMode: 'ask' })).runtime).toBe(runtime);
+});

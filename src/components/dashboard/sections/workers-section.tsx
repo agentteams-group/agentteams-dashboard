@@ -36,7 +36,8 @@ import { describeWorkerDeleteError, formatErrorMessage } from '@/lib/api-error';
 import { openChatRoom } from '@/lib/open-chat-room';
 import { toast } from 'sonner';
 import type { CreateWorkerRequest, UpdateWorkerRequest, WorkerResponse } from '@/lib/agentteams-api';
-import { rejectCopawCreate } from '@/lib/runtime-options';
+import { adapterKey } from '@/lib/native-subscriptions';
+import { rejectWorkerCreate } from '@/lib/runtime-options';
 import { SORT_OPTIONS, ITEMS_PER_PAGE, type SortKey } from './workers/worker-types';
 import {
   filterWorkers,
@@ -433,7 +434,7 @@ export function WorkersSection() {
   }, [workers]);
 
   const handleCreate = useCallback(() => {
-    const blocked = rejectCopawCreate(newWorker.runtime);
+    const blocked = rejectWorkerCreate(newWorker.runtime);
     if (blocked) {
       toast.error(blocked);
       return;
@@ -622,8 +623,8 @@ export function WorkersSection() {
     setConfigError(null);
     try {
       const parsed = JSON.parse(configText);
-      const runtime = parsed.runtime || 'codex';
-      const blocked = rejectCopawCreate(runtime);
+      const runtime = adapterKey(parsed.runtime || 'codex', parsed.subscription) as CreateWorkerRequest['runtime'];
+      const blocked = rejectWorkerCreate(runtime);
       if (blocked) {
         setConfigError(blocked);
         return;

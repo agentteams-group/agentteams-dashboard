@@ -1,6 +1,7 @@
 // AgentTeams API Client - Complete TypeScript API layer
 // All requests go through Next.js API proxy routes
 
+import { rejectWorkerCreate } from './runtime-options';
 import { connectionFields, withAdapter } from './native-subscriptions';
 import { ApiError, NetworkError } from '@/lib/api-error';
 import { apiUrl, extractErrorDetail } from '@/lib/api-base';
@@ -851,10 +852,7 @@ export async function ensureWorkersExist(
       runtime,
     };
     if (options.defaultModel) payload.model = options.defaultModel;
-    await proxyRequest<WorkerResponse>('/workers', {
-      method: 'POST',
-      body: JSON.stringify(connectionFields(payload)),
-    });
+    await agentteamsApi.createWorker(payload);
   }
 }
 
@@ -1439,8 +1437,11 @@ export const agentteamsApi = {
   saveAgentPrompt: (kind: 'workers' | 'managers', name: string, content: string, etag: string) =>
     proxyRequest<void>(`/${kind}/${encodeURIComponent(name)}/prompt`, { method: 'PUT', body: JSON.stringify({ content, etag }) }),
 
-  createWorker: (data: CreateWorkerRequest) =>
-    proxyRequest<WorkerResponse>('/workers', { method: 'POST', body: JSON.stringify(connectionFields(data)) }).then(withAdapter),
+  createWorker: async (data: CreateWorkerRequest) => {
+    const blocked = rejectWorkerCreate(data.runtime);
+    if (blocked) throw new Error(blocked);
+    return proxyRequest<WorkerResponse>('/workers', { method: 'POST', body: JSON.stringify(connectionFields(data)) }).then(withAdapter);
+  },
 
   updateWorker: (name: string, data: UpdateWorkerRequest) =>
     proxyRequest<WorkerResponse>(`/workers/${encodeURIComponent(name)}`, { method: 'PUT', body: JSON.stringify(connectionFields(data, true)) }).then(withAdapter),
