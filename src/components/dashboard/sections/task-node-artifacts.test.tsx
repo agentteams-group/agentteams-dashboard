@@ -6,6 +6,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { BoardTask } from '@/hooks/use-task-board';
 import { TaskNodeArtifacts } from './task-node-artifacts';
 
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+
 vi.mock('./chat/save-to-human-files', () => ({ SaveTaskFile: () => null }));
 vi.mock('@/components/dashboard/document-preview', () => ({
   DocumentPreview: function DocumentStub({ url, filename }: { url: string; filename: string }) {
@@ -96,7 +98,7 @@ it.each(['slides.pptx', 'report.pdf'])('uses the shared paginated preview for %s
   await screen.findByRole('heading', { name: filename });
   const preview = within(screen.getByRole('region', { name: '文件预览' }));
   const pages = within(preview.getByRole('region', { name: `${filename} 分页预览` }));
-  expect(pages.getByText(`/api/agentteams/tasks/node-1/files/?team=demo&name=${filename}&version=v1`)).toBeVisible();
+  expect(pages.getByText(`${basePath}/api/agentteams/tasks/node-1/files/?team=demo&name=${filename}&version=v1`)).toBeVisible();
   expect(preview.queryByRole('tab', { name: '源码' })).not.toBeInTheDocument();
   fireEvent.click(pages.getByRole('button', { name: '下一页' }));
   fireEvent.click(preview.getByRole('button', { name: '放大预览' }));
@@ -123,7 +125,7 @@ it('shows outputs from all nodes in the room and opens only the chosen version o
   expect(read).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByText('deliverable.mp4'));
   const dialog = await screen.findByRole('dialog');
-  const url = '/api/agentteams/tasks/node-2/files/?team=demo&artifactId=delivery&version=v2';
+  const url = `${basePath}/api/agentteams/tasks/node-2/files/?team=demo&artifactId=delivery&version=v2`;
   expect(within(dialog).getByRole('link', { name: '下载' })).toHaveAttribute('href', url);
   expect(dialog.querySelector('video')).toHaveAttribute('src', url);
   fireEvent.keyDown(document, { key: 'Escape' });

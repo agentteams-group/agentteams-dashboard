@@ -118,3 +118,24 @@ it('restricts shared changes to admins with version checks outside managed trees
   expect(mock.proxy).toHaveBeenCalledWith(expect.anything(),'','/api/v1/teams/travel/shared-files/%E6%96%87%E6%A1%A3/test.md',
     expect.objectContaining({rawBody:true,forwardRequestHeaders:['if-none-match']}));
 });
+
+it.each(['NoSuchKey', 'NotFound', 'NoSuchObject'])('returns 404 for missing files (%s) without disclosing storage details', async code => {
+  mock.stat.mockRejectedValueOnce(Object.assign(new Error('private bucket path'), { code }));
+  const result = await GET(request({ team: 'travel', key: '报告.md' }));
+  expect(result.status).toBe(404);
+  expect(await result.json()).toEqual({ error: '文件不存在' });
+  expect(mock.get).not.toHaveBeenCalled();
+});
+
+it('handles deletion between stat and download but preserves storage failures', async () => {
+  mock.stat.mockResolvedValueOnce({ size: 12 });
+  mock.get.mockRejectedValueOnce({ code: 'NoSuchKey' });
+  const read = () => GET(request({ team: 'travel', key: '报告.md' }));
+  expect((await read()).status).toBe(404);
+  for (const code of ['AccessDenied', 'NoSuchBucket', 'ECONNRESET']) {
+    mock.stat.mockRejectedValueOnce({ code });
+    expect((await read()).status).toBe(502);
+  }
+  mock.list.mockImplementationOnce(() => { throw { code: 'NotFound' }; });
+  expect((await GET(request({ team: 'travel' }))).status).toBe(502);
+});

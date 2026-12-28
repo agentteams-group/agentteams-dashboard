@@ -1,3 +1,4 @@
+import { isMissingObject } from '@/lib/server/storage-errors';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { NextRequest, NextResponse } from 'next/server';
@@ -135,7 +136,8 @@ export async function GET(request: NextRequest) {
     }
     const base = root + (prefix ? prefix.replace(/\/$/, '') + '/' : '');
     return NextResponse.json({ root, objects: await listFiles(client, bucket, root, base, !request.nextUrl.searchParams.has('team')) });
-  } catch {
+  } catch (err) {
+    if (key !== null && isMissingObject(err)) return error('文件不存在', 404);
     return error(key === null ? '无法读取文件列表' : '无法读取该文件', 502);
   }
 }

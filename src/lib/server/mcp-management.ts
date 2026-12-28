@@ -1,3 +1,4 @@
+import { isMissingObject } from '@/lib/server/storage-errors';
 import { randomBytes } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { parse, stringify } from 'yaml';
@@ -89,7 +90,7 @@ export async function readMcpRecord(name: string): Promise<ManagedMcpRecord | nu
     for await (const chunk of stream) chunks.push(Buffer.from(chunk));
     return JSON.parse(Buffer.concat(chunks).toString()) as ManagedMcpRecord;
   } catch (error) {
-    if (isRecord(error) && ['NoSuchKey', 'NotFound', 'NoSuchObject'].includes(String(error.code))) return null;
+    if (isMissingObject(error)) return null;
     throw error;
   }
 }
