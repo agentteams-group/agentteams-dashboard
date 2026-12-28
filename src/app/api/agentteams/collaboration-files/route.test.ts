@@ -114,7 +114,7 @@ it('restricts shared changes to admins with version checks outside managed trees
   }
   expect((await DELETE(write('notes'))).status).toBe(428);
   expect(mock.proxy).not.toHaveBeenCalled();
-  await PUT(write('文档/test.md'));
-  expect(mock.proxy).toHaveBeenCalledWith(expect.anything(),'','/api/v1/teams/travel/shared-files/%E6%96%87%E6%A1%A3/test.md',
+  await PUT(write('文档/报告 +#.md'));
+  expect(mock.proxy).toHaveBeenCalledWith(expect.anything(),'','/api/v1/teams/travel/shared-files/%E6%96%87%E6%A1%A3/%E6%8A%A5%E5%91%8A%20%2B%23.md',
     expect.objectContaining({rawBody:true,forwardRequestHeaders:['if-none-match']}));
 });

@@ -11,6 +11,19 @@ async function digest(data: Blob) {
   return Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, '0')).join('');
 }
 
+// LAN HTTP may lack SubtleCrypto. Direct writes can verify against the
+// original Blob without a server-side deletion precondition.
+async function sameBytes(a: Blob, b: Blob) {
+  if (a.size !== b.size) return false;
+  const chunk = 1024 * 1024;
+  for (let start = 0; start < a.size; start += chunk) {
+    const left = new Uint8Array(await a.slice(start, start + chunk).arrayBuffer());
+    const right = new Uint8Array(await b.slice(start, start + chunk).arrayBuffer());
+    if (!left.every((byte, i) => byte === right[i])) return false;
+  }
+  return true;
+}
+
 export async function changeTeamFile(team: string, action: TeamAction, source: string, input: string, file?: File) {
   const scope = { team };
   const folder = source.endsWith('/');
@@ -31,16 +44,18 @@ export async function changeTeamFile(team: string, action: TeamAction, source: s
     if (!r.ok) throw new Error(r.status === 412 ? '重名或原件已变化，请刷新后重试' : `操作失败（${r.status}）`);
     return r;
   }
-  async function write(key: string, data: Blob, hash: string) {
+  async function write(key: string, data: Blob, hash?: string) {
     await request(key, { method:'PUT', body:data, headers:{'If-None-Match':'*', 'Content-Type':'application/octet-stream'} });
-    if (await digest(await (await request(key)).blob()) !== hash) throw new Error('副本校验失败，原件已保留');
+    const copy = await (await request(key)).blob();
+    const matches = hash === undefined ? await sameBytes(data, copy) : await digest(copy) === hash;
+    if (!matches) throw new Error('副本校验失败，原件已保留');
   }
   if (action === '上传' || action === '新建文件夹') {
     if (!valid(input) || (action === '上传' && !file)) throw new Error('名称无效');
     const data = file ?? new Blob();
     const key = action === '上传' ? input : input + '/.keep';
     await ensureFree(input);
-    return write(key, data, await digest(data));
+    return write(key, data);
   }
   if (!valid(base)) throw new Error('路径无效');
   const name = base.split('/').pop()!;
