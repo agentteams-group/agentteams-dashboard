@@ -35,7 +35,7 @@ describe('shared HITL controls', () => {
     expect(useHitlInboxStore.getState().confirmations['question-1']).toBeDefined();
     ingestHitlTimelineEvents('!room:s', [question('answered')], '@human:s');
     expect(useHitlInboxStore.getState().confirmations['question-1']).toBeUndefined();
-    expect(useHitlInboxStore.getState().resolutions['question-1'].answer).toBe('answered');
+    expect(useHitlInboxStore.getState().resolutions['question-1'].answer).toBe('A');
   });
   it.each(['answered', 'cancelled', 'expired'])('retains %s receipts across history loading', status => {
     ingestHitlTimelineEvents('!room:s', [question(status)], '@human:s');

@@ -239,12 +239,14 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
           <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           {resolution?.answer === 'cancelled' ? '请求已取消' : payload.reply_format && resolution?.status === 'answered' ? 'Agent 已确认答案' : '已提交选择'}
         </div>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {resolution?.answer?.replace(/^【干预答复】\s*/, '').replace(/A\d+：/g, '').replace(/\n/g, '；')}
-        </p>
-        {/* 降级可见（方案 v3 C-3）：答复进的是房间，而运行时至今没有确认通道，
-            所以「已答复」不等于「任务已按所选继续跑」——这一条得写在卡上。 */}
-        <p className="mt-2 text-xs text-muted-foreground">答案已发送，等待 Agent 继续处理。</p>
+        {resolution?.answer && resolution.answer !== 'cancelled' && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {resolution.answer.replace(/^【干预答复】\s*/, '').replace(/A\d+：/g, '').replace(/\n/g, '；')}
+          </p>
+        )}
+        {resolution?.answer !== 'cancelled' && !(payload.reply_format && resolution?.status === 'answered') && (
+          <p className="mt-2 text-xs text-muted-foreground">答案已发送，等待 Agent 继续处理。</p>
+        )}
       </div>
     );
   }

@@ -505,11 +505,11 @@ export function ingestHitlTimelineEvents(
       for (const receipt of receipts) {
         const key = `question:${runtimeReceiptKey(roomId, event.sender, receipt.id)}`;
         if (receipt.status === 'expired') store.expireConfirmation(key, event.sender);
-        else store.resolveConfirmation(key, event.sender, receipt.status);
+        else store.resolveConfirmation(key, event.sender, receipt.status === 'cancelled' ? 'cancelled' : useHitlInboxStore.getState().resolutions[key]?.answer);
         for (const item of Object.values(useHitlInboxStore.getState().confirmations)) {
           if (!item.awaitsReceipt || item.roomId !== roomId || item.sender !== event.sender || item.requestId !== receipt.id) continue;
           if (receipt.status === 'expired') store.expireConfirmation(item.id, event.sender);
-          else store.resolveConfirmation(item.id, event.sender, receipt.status);
+          else store.resolveConfirmation(item.id, event.sender, receipt.status === 'cancelled' ? 'cancelled' : useHitlInboxStore.getState().resolutions[item.id]?.answer);
         }
       }
       continue;

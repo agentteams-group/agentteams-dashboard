@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useId, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LockKeyhole } from 'lucide-react';
 import { subscriptionLink, subscriptionProvider } from '@/lib/native-subscriptions';
@@ -97,6 +97,8 @@ function validBinding(card: Card) {
   } catch { return false; }
 }
 
+class TemporaryCardError extends Error {}
+
 const results = {
   saved: '已保存，待验证', cancelled: '已取消', processing: '正在保存…',
   verification_required: '要求验证账号。请完成验证后重新申请登录。如链接失效，请重新申请。',
@@ -149,6 +151,7 @@ export function SecureInputCard({ id, onReply, expected }: { expected?: { provid
     });
     if (res.status === 410) throw new Error('申请已过期，请让平台助手重新发起。');
     if (res.status === 403) throw new Error('当前账号无权填写。');
+    if (res.status >= 500) throw new TemporaryCardError('暂时无法读取安全申请，稍后自动重试。');
     if (!res.ok) throw new Error('暂时无法读取安全申请，请检查登录和服务版本。');
     const data: Card = await res.json();
     if (data.id !== id || data.recipient !== user || !data.endpoint || !data.name || !validBinding(data) ||
@@ -159,8 +162,31 @@ export function SecureInputCard({ id, onReply, expected }: { expected?: { provid
   }
   const { data, error, refetch } = useQuery({
     queryKey, queryFn: () => request(), enabled: !!token && !!user, retry: false, gcTime: 0,
-    refetchInterval: query => ['pending', 'processing'].includes(query.state.data?.status ?? '') && !query.state.error ? 5000 : false,
+    refetchOnWindowFocus: query => !subscriptionProvider(query.state.data?.provider)?.deviceLogin,
+    refetchInterval: query => {
+      const { data, error } = query.state;
+      if (!data || !['pending', 'processing'].includes(data.status)) return false;
+      if (!error) return 5000;
+      return subscriptionProvider(data.provider)?.deviceLogin && (error instanceof TemporaryCardError || error instanceof TypeError) ? 5000 : false;
+    },
   });
+
+  const waitingForDevice = !!token && !!user && data?.status === 'pending' && subscriptionProvider(data.provider)?.deviceLogin &&
+    (!error || error instanceof TemporaryCardError || error instanceof TypeError);
+  useEffect(() => {
+    if (!waitingForDevice) return;
+    // The controller settles the original card even if this page was closed.
+    // The regular five-second query continues while the login is pending.
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void refetch({ cancelRefetch: false });
+    };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [waitingForDevice, refetch]);
 
   async function finish(action: 'submit' | 'cancel', secret = '') {
     if (!data || busy || nativeBusy) return;
@@ -213,7 +239,8 @@ export function SecureInputCard({ id, onReply, expected }: { expected?: { provid
         <bdi>{display?.title || '安全输入'}</bdi>
       </span>
       {data.status !== 'pending' && <span role="status" className="text-xs text-muted-foreground">
-        {data.field && data.status === 'conflict' ? '目标已变化，请重新发起。' : isMCPUpdate && data.status === 'conflict' ? '连接已变化，请重新发起。' :
+        {native?.deviceLogin && data.status === 'saved' ? <><bdi>{data.name}</bdi> · 已完成授权</> :
+          data.field && data.status === 'conflict' ? '目标已变化，请重新发起。' : isMCPUpdate && data.status === 'conflict' ? '连接已变化，请重新发起。' :
           native && data.status === 'verification_required' ? native.account + ' ' + results[data.status] :
           native?.regionNotice && data.status === 'region_unavailable' ? native.regionNotice : results[data.status]}
       </span>}
@@ -236,6 +263,7 @@ export function SecureInputCard({ id, onReply, expected }: { expected?: { provid
         {!native && data.provider !== 'agent-env' && <div dir="ltr" className="break-all">{data.endpoint}</div>}
         {native && <NativeActions key={id} sealCallback={data.publicKey ? value => seal(id, data.publicKey!, value) : undefined} onBusy={setNativeBusy} onAuthenticated={authenticated => {
           setSignedIn(authenticated);
+          if (native.deviceLogin && authenticated) void refetch();
           void client.invalidateQueries({ queryKey: ['native-status', user, data.provider, data.name] });
         }} adapter={native} disabled={busy} id={id} token={token} />}
       </div>
