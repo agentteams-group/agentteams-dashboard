@@ -17,6 +17,13 @@ vi.mock('./mermaid-renderer', () => ({
   MermaidRenderer: () => null,
 }));
 
+it('renders a stage change as one line break inside the same paragraph', () => {
+  const { container } = render(<MarkdownMessage content={'已校验  \n正在创建 `music-team`'} />);
+  expect(container.querySelectorAll('p')).toHaveLength(1);
+  expect(container.querySelectorAll('p > br')).toHaveLength(1);
+  expect(container.querySelector('code')).toHaveTextContent('music-team');
+});
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();

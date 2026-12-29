@@ -844,6 +844,8 @@ export interface DisplayMessage {
   executionStartId?: string;
   /** The turn has an answer preview sent in periodic Matrix edits. */
   hasAnswerPreview?: boolean;
+  /** Render-only Markdown with hard breaks between native answer segments. */
+  stageMarkdown?: string;
   /** Reply anchor: the root event a thread participates in (or own event). */
   canonicalEventId?: string;
   /** Latest raw Matrix event of this turn (edit revisions included) — m.fully_read. */

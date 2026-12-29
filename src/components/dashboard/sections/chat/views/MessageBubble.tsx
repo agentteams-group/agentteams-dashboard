@@ -945,7 +945,7 @@ export function MessageBubble({
                   const assistantAnswer = (isDirectAssistant || (groupChat && !message.isMe)) && answerText;
                   const body = (
                     <ProgressiveMarkdownMessage
-                        content={block.text}
+                        content={idx === answerIndex && block.text === message.content ? message.stageMarkdown ?? block.text : block.text}
                         animate={Boolean((animateAnswer || smoothAnswer) && idx === answerIndex)}
                         live={Boolean(smoothAnswer)}
                         streamKey={idx === answerIndex && message.runId
