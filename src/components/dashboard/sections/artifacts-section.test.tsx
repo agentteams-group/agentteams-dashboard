@@ -5,8 +5,8 @@ import { ArtifactsSection } from './artifacts-section';
 import type { ProjectSummary, WorkflowResponse } from '@/lib/agentteams-projects-api';
 
 const mocks = vi.hoisted(() => ({
-  listProjects: vi.fn(),
-  getProjectWorkflow: vi.fn(),
+  listTaskGroups: vi.fn(),
+  listFiles: vi.fn(),
   getTaskArtifactUrl: vi.fn(),
   listTeams: vi.fn(),
   fetch: vi.fn(),
@@ -37,9 +37,18 @@ function workflowFixture(): WorkflowResponse {
   };
 }
 
+vi.mock('@/lib/api-base', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/api-base')>(),
+  requestJson: async () => {
+    const wf = await mocks.listFiles();
+    const row = wf.tasks_detail[0];
+    return { files: [row.result_path, ...row.deliverables].map((name: string) => ({ name })) };
+  },
+}));
+
 vi.mock('@/lib/agentteams-projects-api', () => ({
-  listProjects: (...a: unknown[]) => mocks.listProjects(...a),
-  getProjectWorkflow: (...a: unknown[]) => mocks.getProjectWorkflow(...a),
+  listTaskGroups: (...a: unknown[]) => mocks.listTaskGroups(...a),
+  listFiles: (...a: unknown[]) => mocks.listFiles(...a),
   getTaskArtifactUrl: (...a: unknown[]) => mocks.getTaskArtifactUrl(...a),
 }));
 
@@ -62,11 +71,11 @@ vi.mock('@/components/dashboard/document-preview', () => ({
 describe('ArtifactsSection（9/14 UX 对齐插件）', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.listProjects.mockResolvedValue({ projects: PROJECTS, total: PROJECTS.length });
-    mocks.getProjectWorkflow.mockResolvedValue(workflowFixture());
+    mocks.listTaskGroups.mockResolvedValue({ projects: PROJECTS.map(p => ({...p, rows:[{task_id:"t1",team_id:p.team_id,assigned_to:"w1"}]})), total: PROJECTS.length });
+    mocks.listFiles.mockResolvedValue(workflowFixture());
     mocks.getTaskArtifactUrl.mockImplementation(
       (pid: string, tid: string, path?: string) =>
-        `/api/agentteams/projects/${encodeURIComponent(pid)}/tasks/${encodeURIComponent(tid)}/artifact${path ? `?path=${encodeURIComponent(path)}` : ''}`,
+        `/api/agentteams/tasks/${encodeURIComponent(tid)}/files${path ? `?name=${encodeURIComponent(path)}` : ''}`,
     );
     mocks.listTeams.mockResolvedValue([]);
     mocks.fetch.mockImplementation((_url: string) =>
@@ -100,7 +109,7 @@ describe('ArtifactsSection（9/14 UX 对齐插件）', () => {
   it('opens PDF artifacts as slides instead of decoding them as text', async () => {
     const workflow = workflowFixture();
     workflow.tasks_detail![0].deliverables = ['report.pdf'];
-    mocks.getProjectWorkflow.mockResolvedValue(workflow);
+    mocks.listFiles.mockResolvedValue(workflow);
     render(<ArtifactsSection />);
     fireEvent.click((await screen.findAllByTitle('report.pdf'))[0]);
     expect(await screen.findByRole('dialog')).toHaveTextContent('分页预览 report.pdf');
@@ -111,7 +120,7 @@ describe('ArtifactsSection（9/14 UX 对齐插件）', () => {
     render(<ArtifactsSection />);
     // 自动预取：两个项目的产物无需手动展开即已加载
     await waitFor(() => {
-      expect(mocks.getProjectWorkflow).toHaveBeenCalledTimes(2);
+      expect(mocks.listFiles).toHaveBeenCalledTimes(2);
     });
     // 「图片」现有多处（右栏文件行也有 kind 徽章）——取树分类节点（非 badge）
     const treeNode = (await screen.findAllByText('图片')).find(
@@ -136,7 +145,7 @@ describe('ArtifactsSection（9/14 UX 对齐插件）', () => {
     render(<ArtifactsSection />);
     await screen.findByText('B 项目');
     await waitFor(() => {
-      expect(mocks.getProjectWorkflow).toHaveBeenCalledTimes(2);
+      expect(mocks.listFiles).toHaveBeenCalledTimes(2);
     });
     // 分类计数 = 两项目合计（文档 4：report.md×2 + result.md×2）
     const treeRow = screen
@@ -146,7 +155,7 @@ describe('ArtifactsSection（9/14 UX 对齐插件）', () => {
     // 展开项目 = 缓存命中，不重复拉取
     fireEvent.click(screen.getAllByLabelText('展开')[0]);
     await screen.findByText('t1');
-    expect(mocks.getProjectWorkflow).toHaveBeenCalledTimes(2);
+    expect(mocks.listFiles).toHaveBeenCalledTimes(2);
   });
 
   it('② 点文件行直接开预览（不再只选中）', async () => {
@@ -157,7 +166,7 @@ describe('ArtifactsSection（9/14 UX 对齐插件）', () => {
       expect(mocks.fetch).toHaveBeenCalled();
       const url = (mocks.fetch.mock.calls[0] as unknown[])[0] as string;
       expect(url).toBe(
-        '/api/agentteams/projects/proj-20260914-bbb/tasks/t1/artifact?path=docs%2Freport.md',
+        '/api/agentteams/tasks/t1/files?name=docs%2Freport.md',
       );
     });
     await screen.findByText('report.md — 预览');

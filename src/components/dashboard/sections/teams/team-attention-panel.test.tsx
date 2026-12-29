@@ -160,12 +160,12 @@ describe('TeamAttentionPanel', () => {
     expect(screen.getByText(/通知缺口 1/)).toBeInTheDocument();
   });
 
-  it('maps type / project / task / time into each row (列表映射)', async () => {
+  it('maps type / team / task / time into each row (列表映射)', async () => {
     mockAttention.mockResolvedValue(response);
     renderPanel();
 
     await waitFor(() => expect(screen.getByText(/approval · 2 个选项/)).toBeInTheDocument());
-    expect(screen.getByText('p1')).toBeInTheDocument();
+    expect(screen.getAllByText('biz-team').length).toBeGreaterThan(0);
     expect(screen.getByText('· t1')).toBeInTheDocument();
     // Relative time is computed against the local clock; assert the shape
     // instead of a fixed day count so the test stays date-independent.
@@ -189,7 +189,7 @@ describe('TeamAttentionPanel', () => {
     const row = await screen.findByRole('button', { name: /选哪个方案/ });
     fireEvent.click(row);
     expect(openChatRoom).not.toHaveBeenCalled();
-    expect(setPendingProjectKey).toHaveBeenCalledWith({ id: 'p2', team: 'biz-team' });
+    expect(window.location.hash).toBe('#workbench/tasks?task=t2&team=biz-team');
     expect(setActiveSection).toHaveBeenCalledWith('tasks');
   });
 

@@ -2,10 +2,9 @@
 
 import { NativeSelect } from '@/components/ui/native-select';
 import { useMemo, useState } from 'react';
-import { ShieldAlert, PauseCircle, MessageSquare, GitBranch, ChevronDown, ChevronRight, TimerReset } from 'lucide-react';
+import { ShieldAlert, MessageSquare, ChevronDown, ChevronRight, TimerReset } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { useProjects } from '@/hooks/use-projects';
 import { useWorkers } from '@/hooks/use-agentteams-workers';
 import { useTeams } from '@/hooks/use-agentteams-teams';
 import { useManagers } from '@/hooks/use-agentteams-managers';
@@ -15,7 +14,6 @@ import {
   selectConfirmationList,
   useHitlInboxStore,
   type HitlConfirmation,
-  type PendingProjectKey,
 } from '@/lib/hitl-inbox';
 import { useInviteStore } from '@/lib/matrix-invite-store';
 import { ApprovalSeverityBadge } from '@/components/dashboard/approval-severity-badge';
@@ -26,7 +24,6 @@ import {
   setInterventionTimeoutMs,
   useInterventionTimeoutMs,
 } from '@/lib/intervention-timeout';
-import type { ProjectSummary } from '@/lib/agentteams-projects-api';
 
 function formatRelativeTime(timestamp: number): string {
   const diff = Date.now() - timestamp;
@@ -34,13 +31,6 @@ function formatRelativeTime(timestamp: number): string {
   if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`;
   if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`;
   return `${Math.floor(diff / 86400000)}天前`;
-}
-
-function openProject(key: PendingProjectKey) {
-  useHitlInboxStore.getState().setPendingProjectKey(key);
-  // The projects section was merged into the task board (项目 view); the
-  // pending key is consumed there to open the selected project's workflow.
-  useSectionStore.getState().setActiveSection('tasks');
 }
 
 export function HitlInboxCard() {
@@ -57,15 +47,9 @@ export function HitlInboxCard() {
     () => partitionByAge(confirmations, timeoutMs),
     [confirmations, timeoutMs],
   );
-  const { data: projectList } = useProjects();
   const { data: workers } = useWorkers();
   const { data: teams } = useTeams();
   const { data: managers } = useManagers();
-
-  const pausedProjects = useMemo(
-    () => (projectList?.projects ?? []).filter((p) => p.status === 'paused'),
-    [projectList],
-  );
 
   // F-5 / 需求 3.6: the inbox card stays mounted even when confirmations
   // and paused projects are empty, as long as there are pending Matrix
@@ -91,7 +75,7 @@ export function HitlInboxCard() {
     return labels;
   }, [workers, teams, managers]);
 
-  if (confirmations.length === 0 && pausedProjects.length === 0 && pendingInvites.length === 0) return null;
+  if (confirmations.length === 0 && pendingInvites.length === 0) return null;
 
   return (
     <Card className="glass-card border-amber-500/20">
@@ -101,7 +85,7 @@ export function HitlInboxCard() {
           <ShieldAlert className="w-4 h-4 text-amber-500" />
           待决策
           <Badge variant="outline" className="text-xs h-4 px-1.5 border-amber-500/30 text-amber-600 dark:text-amber-400">
-            {confirmations.length + pausedProjects.length}
+            {confirmations.length}
           </Badge>
           {pendingInvites.length > 0 && (
             <Badge variant="outline" className="text-xs h-4 px-1.5 border-sky-500/30 text-sky-600 dark:text-sky-400">
@@ -165,9 +149,6 @@ export function HitlInboxCard() {
               ))}
           </>
         )}
-        {pausedProjects.map((project) => (
-          <PausedProjectRow key={`${project.team_id ?? ''}:${project.project_id}`} project={project} />
-        ))}
       </CardContent>
     </Card>
   );
@@ -224,31 +205,6 @@ function ConfirmationRow({ item, roomLabel }: { item: HitlConfirmation; roomLabe
         <MessageSquare className="w-3 h-3 shrink-0" />
         <span className="truncate">{roomLabel}</span>
         {item.triggeredBy && <span className="truncate">· {item.triggeredBy}</span>}
-      </div>
-    </button>
-  );
-}
-
-function PausedProjectRow({ project }: { project: ProjectSummary }) {
-  return (
-    <button
-      type="button"
-      onClick={() => openProject({ id: project.project_id, team: project.team_id })}
-      className="w-full text-left rounded-lg border border-violet-500/20 bg-violet-500/5 hover:bg-violet-500/10 px-3 py-2 transition-colors"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium truncate flex items-center gap-1.5">
-          <PauseCircle className="w-3.5 h-3.5 text-violet-500 shrink-0" />
-          {project.title}
-        </span>
-        <Badge variant="outline" className="text-xs h-4 px-1.5 border-violet-500/30 text-violet-600 dark:text-violet-400">
-          已暂停
-        </Badge>
-      </div>
-      <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-        <GitBranch className="w-3 h-3 shrink-0" />
-        <span className="truncate font-mono">{project.project_id}</span>
-        {project.team_id && <span className="truncate">· {project.team_id}</span>}
       </div>
     </button>
   );

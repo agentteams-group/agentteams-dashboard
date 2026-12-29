@@ -187,38 +187,12 @@ describe('任务看板项目视图：右栏详情独立滚动（9/17 验收反�
     vi.unstubAllGlobals();
   });
 
-  it('详情卡内容包在 overflow-y-auto + max-h 容器内（滚动不带动整页）', async () => {
+  it('ignores retired project links and saved project views', () => {
+    window.history.replaceState(null, '', '#workbench/tasks?view=projects&project=proj-1');
     renderSection();
-    // 右栏详情落地（项目名多处出现：左栏看板卡 + 右栏详情 h3——取 h3）
-    const all = await screen.findAllByText('测试项目');
-    const h3 = all.find((el) => el.tagName === 'H3');
-    expect(h3).toBeDefined();
-    const card = (h3 as Element).closest('[class*="glass-card"]') as HTMLElement | null;
-    expect(card).not.toBeNull();
-    // 卡片内层滚动容器：overflow-y-auto 且 max-h 封顶（100vh-260px）
-    const scroller = card!.querySelector(
-      '[class*="overflow-y-auto"][class*="max-h-[calc(100vh-260px)]"]',
-    );
-    expect(scroller).not.toBeNull();
-    // 详情内容在滚动容器内部
-    expect(scroller!.contains(h3 as Element)).toBe(true);
-  });
-
-  it('项目视图 grid 有显式行轨道 minmax(0,1fr)：h-full 子元素才解析为定高、右栏可滚动（验收第六轮「右边无法滚动」根因回归）', async () => {
-    renderSection();
-    await screen.findAllByText('测试项目');
-    // 外层 grid 容器：固定剩余屏高
-    const grid = document.querySelector(
-      '[class*="lg:h-[calc(100vh-220px)]"]',
-    ) as HTMLElement | null;
-    expect(grid).not.toBeNull();
-    // 显式单行轨道（缺了它，隐式 auto 轨道让 h-full 百分比解析失败）
-    expect(grid!.className).toContain('lg:grid-rows-[minmax(0,1fr)]');
-    // 右栏 scroller：lg 下定高滚动（h-full + max-h-none），非 max-h 封顶
-    const scroller = grid!.querySelector(
-      '[class*="lg:max-h-none"][class*="lg:h-full"][class*="overflow-y-auto"]',
-    ) as HTMLElement | null;
-    expect(scroller).not.toBeNull();
+    expect(screen.getByText('暂无任务')).toBeInTheDocument();
+    expect(screen.queryByText('项目')).toBeNull();
+    expect(screen.queryByText('测试项目')).toBeNull();
   });
 });
 
@@ -444,33 +418,6 @@ describe('task collaboration room entry', () => {
     expect(archive).toHaveTextContent('任务仍在进行');
     fireEvent.click(within(archive).getByRole('button', { name: '确认归档' }));
     await waitFor(() => expect(roomNavigation.archive).toHaveBeenCalledWith({ roomId: '!execution:test', archived: true }));
-  });
-  it('cancels only eligible executions of a project card and archives its task rooms', async () => {
-    task();
-    viewPreference.value = 'kanban';
-    const base = { ...viewPreference.tasks[0], teamId: 'team', projectId: 'proj-1' };
-    viewPreference.tasks = [
-      { ...base, runId: 'proj-1', kind: 'project-summary', title: '项目交付' },
-      { ...base, runId: 'active', parentTaskId: 'proj-1', executionRoomId: '!execution:test' },
-      { ...base, runId: 'done', status: 'completed', parentTaskId: 'proj-1', executionRoomId: '!done:test' },
-    ];
-    const fetch = vi.fn().mockImplementation(async (_url: string, options: RequestInit) =>
-      Response.json(options.method === 'POST' ? {} : { submission_id: 'submission-1' }));
-    vi.stubGlobal('fetch', fetch);
-    renderSection();
-    fireEvent.click(screen.getByRole('button', { name: '取消任务 项目交付' }));
-    const dialog = screen.getByRole('dialog', { name: '取消项目任务' });
-    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: '项目调整' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: '确认取消' }));
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith(`${basePath}/api/agentteams/projects/proj-1/tasks/active/cancel?team=team`,
-      expect.objectContaining({ method: 'POST', body: '{"reason":"项目调整","submissionId":"submission-1"}' })));
-    expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1);
-    await waitFor(() => expect(dialog).not.toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: '归档任务 项目交付' }));
-    fireEvent.click(within(screen.getByRole('alertdialog', { name: '归档任务？' })).getByRole('button', { name: '确认归档' }));
-    await waitFor(() => expect(roomNavigation.archive).toHaveBeenCalledTimes(2));
-    expect(roomNavigation.archive).toHaveBeenCalledWith({ roomId: '!execution:test', archived: true });
-    expect(roomNavigation.archive).toHaveBeenCalledWith({ roomId: '!done:test', archived: true });
   });
   it('switches to a reworked node and previews the selected file by team and version', async () => {
     task();

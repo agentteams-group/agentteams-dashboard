@@ -27,7 +27,7 @@ describe('assistant task notes', () => {
     const own = workflow({ source_room_id: room.id, tasks_detail: [{ task_id: 'task', status: 'in_progress', room_id: '!execution:test' }] });
     const other = workflow({ project_id: 'other', source_room_id: '!other:test' });
     expect(conversationTaskNotes(ops, [own, other])).toEqual([
-      expect.objectContaining({ projectId: 'project', group: 'running', roomId: '!execution:test' }),
+      expect.objectContaining({ mainTaskId: 'project', group: 'running', roomId: '!execution:test' }),
     ]);
   });
 
@@ -62,7 +62,7 @@ describe('assistant task notes', () => {
 
   it('uses raw submitted state as awaiting acceptance despite a successful result and normalized running node', () => {
     const [item] = assistantTaskNotes(room, [room], [workflow()], {});
-    expect(item).toMatchObject({ group: 'review', title: '首页设计', assignee: 'designer', projectId: 'project', teamId: 'design' });
+    expect(item).toMatchObject({ group: 'review', title: '首页设计', assignee: 'designer', mainTaskId: 'project', teamId: 'design' });
   });
 
   it.each([['failed', 'failed'], ['completed', 'completed'], ['revision', 'revision'], ['blocked', 'blocked'], ['cancelled', 'cancelled'], ['assigned', 'running']])('keeps %s distinct', (status, group) => {
@@ -79,7 +79,7 @@ describe('assistant task notes', () => {
     const confirmation = (id: string, roomId: string): HitlConfirmation => ({ id, roomId, eventId: id, sender: '@leader:test', toolName: 'deploy', approveReply: 'yes', rejectReply: 'no', timestamp: 1 });
     const items = assistantTaskNotes(room, [room], [workflow(), workflow({ project_id: 'secret', team_id: 'other', source_room_id: '!other:test' })], { own: confirmation('own', '!project:test'), other: confirmation('other', '!other:test') });
     expect(items.filter(item => item.group === 'confirmation').map(item => item.confirmationId)).toEqual(['own']);
-    expect(items.filter(item => item.projectId === 'secret')).toHaveLength(0);
+    expect(items.filter(item => item.mainTaskId === 'secret')).toHaveLength(0);
   });
 
   it('preserves team identity for duplicate project and task ids', () => {
@@ -91,6 +91,6 @@ describe('assistant task notes', () => {
 
   it('surfaces project interrupts without automatically approving them', () => {
     const items = assistantTaskNotes(room, [room], [workflow({ interrupts: [{ id: 'pause', value: '确认发布窗口', description: '等待你的决定' }] })], {});
-    expect(items.find(item => item.group === 'confirmation')).toMatchObject({ title: '等待你的决定', projectId: 'project' });
+    expect(items.find(item => item.group === 'confirmation')).toMatchObject({ title: '等待你的决定', mainTaskId: 'project' });
   });
 });

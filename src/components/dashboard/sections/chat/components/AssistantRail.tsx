@@ -113,10 +113,10 @@ export function DashboardVoice({ token, section, children, prepare = ignoreVoice
       ]);
       if (current !== generation.current) return;
       const found = destination && destination.action !== 'open_task_artifacts' ? locateTasks(data.tasks, destination, new URLSearchParams(window.location.hash.split('?')[1])) : taskMatches(target, data.tasks);
-      if (found.length === 1 && destination?.action === 'open_task_artifacts' && found[0].project_id) {
+      if (found.length === 1 && destination?.action === 'open_task_artifacts') {
         const task = found[0];
         dismiss();
-        voiceHash(hashForSection('artifacts') + '?' + new URLSearchParams({voiceTask:task.task_id,voiceProject:task.project_id!}));
+        voiceHash(hashForSection('artifacts') + '?' + new URLSearchParams({voiceTask:task.task_id,voiceRoot:task.main_task_id || task.task_id,voiceTeam:task.team_id || ''}));
         return;
       }
       if (found.length === 1) return openTask(found[0], text);
@@ -212,8 +212,8 @@ export function DashboardVoice({ token, section, children, prepare = ignoreVoice
       lastEvent.current[scope] = item.id;
       useSectionStore.setState({ reminderTarget:{ roomId:item.roomId,eventId:item.eventId } });
       openChatRoom(item.roomId);
-    } else if (['by_status','by_project','reset_board'].includes(scope)) {
-      voiceHash(hashForSection('tasks') + '?view=' + (scope === 'by_project' ? 'projects' : 'kanban'));
+    } else if (['by_status','reset_board'].includes(scope)) {
+      voiceHash(hashForSection('tasks'));
     } else if (['latest_artifact','artifact_type','node_outputs'].includes(scope)) {
       voiceHash(hashForSection('artifacts') + '?' + new URLSearchParams({voice:scope,format:target}));
     } else if (['folder','root_folder','up_folder','recent_file'].includes(scope)) {

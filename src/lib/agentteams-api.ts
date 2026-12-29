@@ -9,9 +9,7 @@ import { conditionalFetch, currentReadScope } from '@/lib/conditional-fetch';
 import { normalizeWorkerMcpItems, type WorkerMcpResult } from '@/lib/worker-mcp';
 import { MANAGER_LOG_TAIL, clampLogTail } from '@/lib/manager-logs';
 import {
-  getProjectMeta as fetchProjectMeta,
   getTaskMeta as fetchTaskMeta,
-  saveProjectMeta as putProjectMeta,
   saveTaskMeta as putTaskMeta,
   type MetaReadResult,
 } from '@/lib/meta-api';
@@ -198,7 +196,7 @@ export interface TeamAttentionItem {
   /** Matrix event id of the room message that raised the record (`null` when the notification was withheld). */
   eventId: string | null;
   teamId: string;
-  projectId: string;
+  projectId?: string;
   kind: string;
   question: string;
   options: TeamAttentionOption[];
@@ -2250,13 +2248,10 @@ export const agentteamsApi = {
 
   // 项目/任务 meta（meta.json）：GET 返回 {raw, etag}；保存 PUT + If-Match。
   // 契约与错误分类在 @/lib/meta-api（405/404 = 端点不可用 → 入口隐藏）。
-  getProjectMeta: (id: string): Promise<MetaReadResult> => fetchProjectMeta(id),
 
   getTaskMeta: (id: string, team?: string): Promise<MetaReadResult> =>
     fetchTaskMeta(id, team),
 
-  saveProjectMeta: (id: string, raw: string, etag: string): Promise<MetaReadResult> =>
-    putProjectMeta(id, raw, etag),
 
   saveTaskMeta: (
     id: string,

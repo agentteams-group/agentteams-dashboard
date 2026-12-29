@@ -58,8 +58,7 @@ it('lists only the exact task directory, using the persisted room and storage te
   expect(mock.list).toHaveBeenCalledWith('bucket', 'teams/旅行团队/shared/tasks/t1/', false);
 });
 
-it('supports legacy task room bindings and standalone tasks with no owning team', async () => {
-  expect((await (await GET(request({ room: '!legacy:test', taskId: 'legacy' }))).json()).root).toBe('teams/旅行团队/shared/tasks/legacy/');
+it('supports standalone tasks with no owning team', async () => {
   expect((await (await GET(request({ room: '!solo:test' }))).json()).root).toBe('shared/tasks/solo/');
 });
 

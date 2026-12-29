@@ -162,7 +162,6 @@ export function OutcomeBadge({ outcome }: { outcome: BoardTask['outcome'] }) {
 }
 
 export function TaskTraceLink({ task, teamId = task.teamId }: { task: BoardTask; teamId?: string }) {
-  if (task.kind === 'project-summary') return null;
   const query = new URLSearchParams({ task: task.parentTaskId || task.runId });
   if (teamId) query.set('team', teamId);
   return <Button asChild variant="ghost" size="icon" className="size-8 text-muted-foreground">
@@ -176,21 +175,18 @@ export function TaskTraceLink({ task, teamId = task.teamId }: { task: BoardTask;
 export function TaskRoomActions({ task, tasks = [], compact = false, onArchived }: { onArchived?: () => void; task: BoardTask; tasks?: BoardTask[]; compact?: boolean }) {
   const queryClient = useQueryClient();
   const children = subtasksOf(task, tasks);
-  const projectSummary = task.kind === 'project-summary';
   const cancellable = (item: BoardTask) => item.status !== 'unknown' && !UNCANCELLABLE_STATUSES.has(item.status);
-  const projectTasks = (projectSummary ? children : [task]).filter(cancellable);
   const cancelTarget = task.kind === 'main' && cancellable(task) ? { taskId: task.runId, teamId: task.teamId }
-    : task.kind !== 'main' && task.projectId && projectTasks.length ? { projectId: task.projectId, taskIds: projectTasks.map(item => item.runId), teamId: task.teamId }
     : null;
   const executionTasks = [
-    ...((task.executionRoomId || (!children.length && !projectSummary)) ? [task] : []),
+    ...((task.executionRoomId || (!children.length)) ? [task] : []),
     ...children,
   ].filter(item => item.executionRoomId || item.status !== 'pending');
 
   return <TaskCollaborationActions task={task} tasks={tasks} compact={compact}>
       {task.roomId && <Button variant="ghost" size={compact ? 'icon' : 'sm'} className={compact ? 'size-8 text-muted-foreground' : 'text-xs text-muted-foreground'} aria-label="查看来源会话" title="查看来源会话" onKeyDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); openChatRoom(task.roomId); }}><MessageSquareReply className="size-3.5" />{!compact && '查看来源会话'}</Button>}
       {compact && <TaskTraceLink task={task} />}
-      {cancelTarget && <TaskCancelAction key={task.runId} title={task.title} target={cancelTarget} compact={compact} projectSummary={projectSummary} />}
+      {cancelTarget && <TaskCancelAction key={task.runId} title={task.title} target={cancelTarget} compact={compact} />}
       {executionTasks.length > 0 && <TaskArchiveAction title={task.title} onArchived={onArchived}
         record={task.kind === 'main' && !task.executionRoomId && !children.length ? { id: task.runId, team: task.teamId } : undefined} active={task.status === 'in_progress' || children.some(child => child.status === 'in_progress')} resolveRooms={async () => {
         const rooms = await Promise.all(executionTasks.map(async item => {

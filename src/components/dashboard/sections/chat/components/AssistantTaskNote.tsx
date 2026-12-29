@@ -1,4 +1,5 @@
 'use client';
+import { taskDetailHash as detailLink } from '@/lib/nav-hash';
 
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, RefreshCw, Hand } from 'lucide-react';
@@ -15,8 +16,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 function openItem(item: AssistantTaskNoteItem) {
   if (item.confirmationId) {
     openChatRoom(item.roomId);
-  } else if (item.projectId) {
-    useHitlInboxStore.getState().setPendingProjectKey({ id: item.projectId, ...(item.teamId ? { team: item.teamId } : {}) });
+  } else if (item.mainTaskId) {
+    window.location.hash = detailLink(item.mainTaskId, item.teamId);
     useSectionStore.getState().setActiveSection('tasks');
   }
 }

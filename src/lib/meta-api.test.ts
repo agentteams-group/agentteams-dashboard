@@ -5,10 +5,8 @@ import {
   buildMetaHeaders,
   classifyMetaError,
   formatMetaText,
-  getProjectMeta,
   getTaskMeta,
   isMetaEndpointUnavailable,
-  saveProjectMeta,
   saveTaskMeta,
   validateMetaJson,
 } from './meta-api';
@@ -66,8 +64,8 @@ describe('formatMetaText', () => {
 
 describe('classifyMetaError', () => {
   it('405 = unsupported（老 Controller），404 = not_found，均视为端点不可用', () => {
-    const unsupported = new MetaApiError('HTTP 405', 405, '/projects/p/meta');
-    const notFound = new MetaApiError('HTTP 404', 404, '/projects/p/meta');
+    const unsupported = new MetaApiError('HTTP 405', 405, '/tasks/p/meta');
+    const notFound = new MetaApiError('HTTP 404', 404, '/tasks/p/meta');
     expect(classifyMetaError(unsupported)).toBe('unsupported');
     expect(classifyMetaError(notFound)).toBe('not_found');
     expect(isMetaEndpointUnavailable(unsupported)).toBe(true);
@@ -100,11 +98,11 @@ describe('meta 传输：GET 原文 + ETag', () => {
         }),
     );
 
-    const result = await getProjectMeta('p/1');
+    const result = await getTaskMeta('p/1');
 
     expect(result).toEqual({ raw: '{\n  "team": "biz"\n}', etag: 'W/"v1"' });
     const [url, init] = fetchMock.mock.calls[0];
-    expect(String(url)).toContain('/api/agentteams/projects/p%2F1/meta');
+    expect(String(url)).toContain('/api/agentteams/tasks/p%2F1/meta');
     expect(init?.method).toBe('GET');
     expect(init?.headers).toEqual({});
   });
@@ -128,11 +126,11 @@ describe('meta 传输：PUT + If-Match', () => {
       () => new Response('{"a":2}', { status: 200, headers: { ETag: 'W/"v2"' } }),
     );
 
-    const result = await saveProjectMeta('p1', '{"a":2}', 'W/"v1"');
+    const result = await saveTaskMeta('p1', '{"a":2}', 'W/"v1"');
 
     expect(result).toEqual({ raw: '{"a":2}', etag: 'W/"v2"' });
     const [url, init] = fetchMock.mock.calls[0];
-    expect(String(url)).toContain('/api/agentteams/projects/p1/meta');
+    expect(String(url)).toContain('/api/agentteams/tasks/p1/meta');
     expect(init?.method).toBe('PUT');
     expect(init?.body).toBe('{"a":2}');
     expect((init?.headers as Record<string, string>)['If-Match']).toBe('W/"v1"');
@@ -153,7 +151,7 @@ describe('meta 传输：错误码原样', () => {
   it('405 → MetaApiError(405)，分类 unsupported', async () => {
     stubFetch(() => new Response('', { status: 405 }));
 
-    const error = await getProjectMeta('p1').catch((e: unknown) => e);
+    const error = await getTaskMeta('p1').catch((e: unknown) => e);
     expect(error).toBeInstanceOf(MetaApiError);
     expect((error as MetaApiError).status).toBe(405);
     expect(classifyMetaError(error)).toBe('unsupported');
@@ -168,7 +166,7 @@ describe('meta 传输：错误码原样', () => {
         }),
     );
 
-    const error = await saveProjectMeta('p1', '{}', 'W/"old"').catch((e: unknown) => e);
+    const error = await saveTaskMeta('p1', '{}', 'W/"old"').catch((e: unknown) => e);
     expect(error).toBeInstanceOf(MetaApiError);
     expect((error as MetaApiError).code).toBe('conflict');
     expect(classifyMetaError(error)).toBe('conflict');

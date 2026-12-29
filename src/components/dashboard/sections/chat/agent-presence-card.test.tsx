@@ -3,7 +3,7 @@
  *
  * 钉的全是诚实性那几条：有数据才出一行、任务归属不上就带「房间级」徽标、
  * 四项全缺只剩一句「这个服务端没有回报该 Agent 的运行状态」、直达链接写的
- * 是 tasksHash(...)；另外钉住「人类发送者不挂卡、头像本来不可点没被改坏」。
+ * 是 taskDetailHash(...)；另外钉住「人类发送者不挂卡、头像本来不可点没被改坏」。
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -15,7 +15,7 @@ import { AgentPresenceCard, buildPresenceRows, pickAgentNode } from './agent-pre
 import type { AgentPresenceCardProps } from './agent-presence-card';
 import { MessageBubble } from './views/MessageBubble';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { tasksHash } from '@/lib/nav-hash';
+import { taskDetailHash } from '@/lib/nav-hash';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { useTaskStore } from '@/lib/task-store';
 import type { WorkerAgentStatusInfo } from '@/lib/worker-session-state';
@@ -50,7 +50,7 @@ vi.mock('@/hooks/use-matrix', async (importOriginal) => ({
 const mockGetProjectWorkflow = vi.fn();
 vi.mock('@/lib/agentteams-projects-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/agentteams-projects-api')>()),
-  getProjectWorkflow: (...args: unknown[]) => mockGetProjectWorkflow(...args),
+  getTaskGraph: (...args: unknown[]) => mockGetProjectWorkflow(...args),
 }));
 
 // 种 HITL 待办会 fire-and-forget 上报审计（真 fetch）；测试里掐掉。
@@ -173,7 +173,7 @@ describe('AgentPresenceCard（C-5 此刻在做什么）', () => {
     window.location.hash = '';
   });
 
-  it('四项齐全：逐行渲染，直达链接写的是 tasksHash(project)', async () => {
+  it('四项齐全：逐行渲染，直达链接写的是 taskDetailHash(project)', async () => {
     seedHeartbeat({
       agentStatus: 'running',
       runningTaskCount: 2,
@@ -204,9 +204,9 @@ describe('AgentPresenceCard（C-5 此刻在做什么）', () => {
     await waitFor(() => expect(mockGetProjectWorkflow).toHaveBeenCalledWith('proj-1', { includeTasks: true }));
 
     const link = screen.getByRole('link', { name: /在任务看板打开/ });
-    expect(link).toHaveAttribute('href', tasksHash('proj-1'));
+    expect(link).toHaveAttribute('href', taskDetailHash('proj-1'));
     fireEvent.click(link);
-    expect(window.location.hash).toBe(tasksHash('proj-1'));
+    expect(window.location.hash).toBe(taskDetailHash('proj-1'));
     // 关卡收尾 + 头像本体不受影响。
     expect(card()).toBeNull();
     expect(avatar).toBeEnabled();

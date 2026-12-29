@@ -1,9 +1,7 @@
 // 项目/任务 meta（meta.json）读写域 — 对齐工作台插件 16.113 契约。
 //
 // 端点（Controller，逐字）：
-//   GET /api/v1/projects/{id}/meta   200 = meta.json 原文（不重排）+ ETag 响应头
 //                                    404 = 项目不存在/无权（W4 不泄露）
-//   PUT /api/v1/projects/{id}/meta   必带 If-Match（缺失 → 428）；不匹配 → 409
 //                                    {"code":"conflict"}；200 → 新内容 ETag
 //   GET/PUT /api/v1/tasks/{id}/meta  同项目契约；同 id 跨多团队 →
 //                                    409 {"code":"ambiguous_task"}，需 ?team= 重试
@@ -173,20 +171,6 @@ async function metaRequest(
   }
 
   return { raw, etag };
-}
-
-/** GET 项目 meta。 */
-export function getProjectMeta(id: string): Promise<MetaReadResult> {
-  return metaRequest(`/projects/${encodeURIComponent(id)}/meta`, { method: 'GET' });
-}
-
-/** PUT 项目 meta（body = 新原文；If-Match = GET 读回的 ETag）。 */
-export function saveProjectMeta(id: string, raw: string, etag: string): Promise<MetaReadResult> {
-  return metaRequest(`/projects/${encodeURIComponent(id)}/meta`, {
-    method: 'PUT',
-    body: raw,
-    ifMatch: etag,
-  });
 }
 
 /** GET 任务 meta（?team= 消歧：同 id 跨多团队时 409 ambiguous_task）。 */

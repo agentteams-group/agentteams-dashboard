@@ -183,7 +183,7 @@ function NodeOverview({ node, nodes, statusLabel }: { node: BoardTask; nodes: Bo
   </section>;
 }
 
-export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHref, onClose, onOpenTask, onOpenProject }: {
+export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHref, onClose, onOpenTask }: {
   task: BoardTask;
   tasks: BoardTask[];
   teamId?: string;
@@ -191,7 +191,6 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
   collaborationHref?: string;
   onClose: () => void;
   onOpenTask?: (_task: BoardTask) => void;
-  onOpenProject?: () => void;
 }) {
   const focusTask = useContext(TaskNavigation);
   useLayoutEffect(() => {
@@ -314,10 +313,9 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
         </div>
       </div>
       <Tabs.Content value="overview" className="max-w-4xl space-y-5 py-3">
-        {(task.outcome || (parent && onOpenTask) || onOpenProject) && <div className="flex flex-wrap items-center gap-3">
+        {(task.outcome || (parent && onOpenTask)) && <div className="flex flex-wrap items-center gap-3">
           {task.outcome && <OutcomeBadge outcome={task.outcome} />}
           {parent && onOpenTask && <Button variant="outline" size="sm" onClick={() => onOpenTask(parent)}>返回主任务</Button>}
-          {onOpenProject && <Button variant="outline" size="sm" onClick={onOpenProject}>查看项目详情</Button>}
         </div>}
         {task.kind === 'main' && meta && !['completed', 'cancelled', 'revision'].includes(meta.status ?? task.status) &&
           <TaskPersist key={task.runId + task.teamId} id={task.runId} team={task.teamId ?? teamId} meta={meta} />}

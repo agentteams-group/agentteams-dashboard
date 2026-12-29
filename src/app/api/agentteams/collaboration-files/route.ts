@@ -7,7 +7,6 @@ import { createMinioClient, getMinioBucket } from '@/lib/minio-client';
 import { readServerIdentity } from '@/lib/server-auth';
 import { isSensitiveObjectKey } from '@/lib/sensitive-files';
 import type { StorageObject, TeamResponse } from '@/lib/agentteams-api';
-import type { WorkflowResponse } from '@/lib/agentteams-projects-api';
 import { belongsToTeam, CHAT_ATTACHMENT_DIRECTORY, TASK_SAVED_FILES_DIRECTORY } from '@/lib/collaboration-files';
 import type { IndexedTask } from '@/hooks/use-projects';
 import { getControllerUrl, proxyToAgentTeams } from '../proxy-helper';
@@ -38,7 +37,7 @@ async function resolveTeam(request: NextRequest, name: string) {
   return safeSegment(team.teamName || team.name) ? team : error('团队文件目录无效', 400);
 }
 
-function taskRoot(team: string | undefined, kind: 'tasks' | 'projects', id: string) {
+function taskRoot(team: string | undefined, kind: 'tasks', id: string) {
   return safeSegment(id) && (!team || safeSegment(team))
     ? `${team ? `teams/${team}/` : ''}shared/${kind}/${id}/` : null;
 }
@@ -50,10 +49,8 @@ async function resolveRoot(request: NextRequest): Promise<string | NextResponse>
     return team instanceof NextResponse ? team : `teams/${team.teamName || team.name}/shared/`;
   }
   const room = request.nextUrl.searchParams.get('room') || '';
-  const id = request.nextUrl.searchParams.get('taskId') || '';
   if (!/^![^:\s]+:[^\s/]+$/.test(room)) return error('任务房间无效', 400);
   const matchesRoom = (value?: string) => value?.replace(/^room:/, '') === room;
-  const candidates = new Map<string, IndexedTask>();
   let from = 0;
   while (true) {
     const data = await controllerGet<{ tasks: IndexedTask[]; has_more?: boolean; next_from?: number | null }>(
@@ -64,9 +61,6 @@ async function resolveRoot(request: NextRequest): Promise<string | NextResponse>
       if (task.task_id === task.main_task_id && matchesRoom(task.room_id)) {
         return taskRoot(task.team_id, 'tasks', task.task_id) ?? error('任务目录无效', 400);
       }
-      if (task.project_id && (task.task_id === id || task.project_id === id)) {
-        candidates.set(JSON.stringify([task.team_id, task.project_id]), task);
-      }
     }
     if (!data.has_more) break;
     if (typeof data.next_from !== 'number' || !Number.isSafeInteger(data.next_from) || data.next_from <= from) {
@@ -75,22 +69,6 @@ async function resolveRoot(request: NextRequest): Promise<string | NextResponse>
     from = data.next_from;
   }
 
-  // Older project tasks only expose their room on workflow task details.
-  if (safeSegment(id)) {
-    for (const task of candidates.values()) {
-      const query = new URLSearchParams({ includeTasks: 'true' });
-      if (task.team_id) query.set('teamId', task.team_id);
-      const workflow = await controllerGet<WorkflowResponse>(request, `/api/v1/projects/${encodeURIComponent(task.project_id!)}/workflow?${query}`);
-      if (workflow instanceof NextResponse) continue;
-      const details = workflow.tasks_detail ?? [];
-      if (workflow.project_id === id && details.some(detail => matchesRoom(detail.room_id))) {
-        return taskRoot(task.team_id, 'projects', id) ?? error('项目目录无效', 400);
-      }
-      if (details.some(detail => detail.task_id === id && matchesRoom(detail.room_id))) {
-        return taskRoot(task.team_id, 'tasks', id) ?? error('任务目录无效', 400);
-      }
-    }
-  }
   return error('尚未找到此房间的任务目录', 404);
 }
 
