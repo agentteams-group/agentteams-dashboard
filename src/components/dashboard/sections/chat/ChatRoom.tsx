@@ -88,6 +88,7 @@ import type { RoomInfo } from './room-info';
 import { GroupReadReceiptsContext, MessageReadRoomContext } from './message-read-status';
 import { groupReadReceipts } from '@/lib/message-read-status';
 import { ingestHitlTimelineEvents, useHitlInboxStore } from '@/lib/hitl-inbox';
+import { useShallow } from 'zustand/react/shallow';
 import { chatQueueKey, sendQueuedMessage, useChatMessageQueue } from '@/lib/chat-message-queue';
 
 /** Window within which ArrowUp recovers the latest own message for editing. */
@@ -450,7 +451,13 @@ export function ChatRoom({
   );
   const secureManager = agentRole === 'operations' && oneToOne && !taskRoom ? workerMatrixUserIds?.[0] : undefined;
   const inputs = useMemo(() => secureReceipts(displayEvents,secureManager,currentUserId),[displayEvents,secureManager,currentUserId]);
-  const resolutions = useHitlInboxStore(state => state.resolutions);
+  const choiceIds = useMemo(() => chatIr.messages.flatMap(message => {
+    const answer = message.rawContent?.['com.agentteams.answer'] as { kind?: string; confirmation_id?: string } | undefined;
+    return message.isMe && answer?.kind === 'ask_user' && answer.confirmation_id ? [answer.confirmation_id] : [];
+  }), [chatIr.messages]);
+  const resolutions = useHitlInboxStore(useShallow(state =>
+    Object.fromEntries(choiceIds.map(id => [id, state.resolutions[id]]))
+  ));
   const formattedMessages = useMemo(() => foldChoiceReceipts(markStoppedMessages(
     assistantTimeline(chatIr.messages, !(agentRole && oneToOne)), displayEvents, workerMatrixUserIds,
   ).filter(m => !inputs.hidden.has(m.eventId ?? m.id)), resolutions), [chatIr.messages, displayEvents, workerMatrixUserIds, agentRole, oneToOne, inputs, resolutions]);
