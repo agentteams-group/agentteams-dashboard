@@ -548,10 +548,45 @@ describe('task collaboration room entry', () => {
     renderSection();
     fireEvent.click(taskCard(new RegExp(title)));
     await screen.findByText('计划已加载');
+    expect(screen.queryByRole('button', { name: '更多工作台' })).not.toBeInTheDocument();
     for (const name of ['研发工作台', 'PPT 审稿', '视频审片', '音乐制作']) {
       expect(!!screen.queryByRole('tab', { name })).toBe(visible.includes(name));
     }
     expect(fetch.mock.calls.some(args => String(args[0]).includes('/files/'))).toBe(false);
+  });
+
+  it.each([
+    ['短片配乐', ['音乐制作']],
+    ['为发布会写一首歌', ['音乐制作']],
+    ['修复登录崩溃', ['研发工作台']],
+    ['制作 PPT 和视频并配乐', ['PPT 审稿', '视频审片', '音乐制作']],
+    ['整理清单', []],
+  ] as const)('discovers workbenches for an untagged plan: %s', async (title, visible) => {
+    task();
+    Object.assign(viewPreference.tasks[0], { kind: 'main', teamId: 'studio', title });
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ tasks: [], description: '计划已加载' })));
+    renderSection();
+    fireEvent.click(taskCard(new RegExp(title)));
+    await screen.findByText('计划已加载');
+    const labels = ['研发工作台', 'PPT 审稿', '视频审片', '音乐制作'];
+    expect(labels.filter(name => screen.queryByRole('tab', { name }))).toEqual(visible);
+  });
+
+  it.each([
+    ['音乐制作', '关闭音乐制作'],
+    ['研发工作台', '关闭研发工作台'],
+  ])('opens %s manually when discovery misses the intended output', async (label, close) => {
+    task();
+    Object.assign(viewPreference.tasks[0], { kind: 'main', teamId: 'studio', title: '准备发布' });
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ tasks: [], files: [] })));
+    renderSection();
+    fireEvent.click(taskCard(/准备发布/));
+    const trigger = await screen.findByRole('button', { name: '更多工作台' });
+    expect(screen.queryByRole('tab', { name: label })).not.toBeInTheDocument();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('menuitem', { name: label }));
+    fireEvent.click(await screen.findByLabelText(close, {}, { timeout: 5000 }));
+    expect(screen.getByRole('tab', { name: '任务概要' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('opens a development plan and room directly from task details before any edits', async () => {
