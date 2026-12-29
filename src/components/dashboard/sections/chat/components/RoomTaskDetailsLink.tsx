@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
+import { musicTitle } from '../../workbench/music/discovery';
+import { Music } from 'lucide-react';
 import { taskMetaQuery } from '../../task-detail-sheet';
 import { ChevronRight, Layers, RefreshCw } from 'lucide-react';
 import type { BoardTask } from '@/hooks/use-task-board';
@@ -37,6 +39,14 @@ export function roomTaskRoot(roomId: string, taskId?: string, roomTaskData?: Roo
   return current ? roots.find(task => task === current || subtasksOf(task, tasks).includes(current)) ?? current : roots[0];
 }
 
+function RoomMusicLink({ root, href }: { root: BoardTask; href: string }) {
+  const { data } = useQuery(taskMetaQuery(root.runId, root.teamId));
+  if (!data || !(data.workbenches?.includes('music') ?? musicTitle(root.title))) return null;
+  return <Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 px-2 text-sm">
+    <a href={href + '&workbench=music'} aria-label="音乐制作"><Music className="size-4" /><span className="hidden md:inline">音乐制作</span></a>
+  </Button>;
+}
+
 export function RoomTaskDetailsLink({ roomId, taskId, roomTaskData, persistOnly }: {
   persistOnly?: boolean;
   roomId: string;
@@ -50,7 +60,9 @@ export function RoomTaskDetailsLink({ roomId, taskId, roomTaskData, persistOnly 
   const params = new URLSearchParams({ fromRoom: roomId, fromTask: taskId ?? detailId });
   const href = taskDetailHash(detailId, root?.teamId, params);
   if (persistOnly) return root?.kind === 'main' ? <RoomPersist root={root} href={href} /> : null;
-  return <Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 px-2 text-sm">
+  return <>
+  {root?.kind === 'main' && <RoomMusicLink root={root} href={href} />}
+  <Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 px-2 text-sm">
     <a href={href}><Layers className="size-4" />任务详情</a>
-  </Button>;
+  </Button></>;
 }

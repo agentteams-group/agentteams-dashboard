@@ -56,7 +56,7 @@ import {
   type RoomMember,
 } from '@/hooks/use-matrix';
 import { matrixApi, MatrixRequestError, type MatrixEvent, type MatrixImage } from '@/lib/matrix-api';
-import { assembleChatTimeline, assistantTimeline } from '@/lib/chat-ir/assemble';
+import { assembleChatTimeline, assistantTimeline, foldChoiceReceipts } from '@/lib/chat-ir/assemble';
 import { useMatrixReadReceipts, useRoomMetaStore } from '@/hooks/use-matrix';
 import { AgentInfoDialog } from './agent-info-dialog';
 import { PanelRightClose, PanelRightOpen, ArrowDown } from 'lucide-react';
@@ -87,7 +87,8 @@ import type { TeamResponse } from '@/lib/agentteams-api';
 import type { RoomInfo } from './room-info';
 import { GroupReadReceiptsContext, MessageReadRoomContext } from './message-read-status';
 import { groupReadReceipts } from '@/lib/message-read-status';
-import { ingestHitlTimelineEvents } from '@/lib/hitl-inbox';
+import { ingestHitlTimelineEvents, useHitlInboxStore } from '@/lib/hitl-inbox';
+import { useShallow } from 'zustand/react/shallow';
 import { chatQueueKey, sendQueuedMessage, useChatMessageQueue } from '@/lib/chat-message-queue';
 
 /** Window within which ArrowUp recovers the latest own message for editing. */
@@ -450,9 +451,16 @@ export function ChatRoom({
   );
   const secureManager = agentRole === 'operations' && oneToOne && !taskRoom ? workerMatrixUserIds?.[0] : undefined;
   const inputs = useMemo(() => secureReceipts(displayEvents,secureManager,currentUserId),[displayEvents,secureManager,currentUserId]);
-  const formattedMessages = useMemo(() => markStoppedMessages(
+  const choiceIds = useMemo(() => chatIr.messages.flatMap(message => {
+    const answer = message.rawContent?.['com.agentteams.answer'] as { kind?: string; confirmation_id?: string } | undefined;
+    return message.isMe && answer?.kind === 'ask_user' && answer.confirmation_id ? [answer.confirmation_id] : [];
+  }), [chatIr.messages]);
+  const resolutions = useHitlInboxStore(useShallow(state =>
+    Object.fromEntries(choiceIds.map(id => [id, state.resolutions[id]]))
+  ));
+  const formattedMessages = useMemo(() => foldChoiceReceipts(markStoppedMessages(
     assistantTimeline(chatIr.messages, !(agentRole && oneToOne)), displayEvents, workerMatrixUserIds,
-  ).filter(m => !inputs.hidden.has(m.eventId ?? m.id)), [chatIr.messages, displayEvents, workerMatrixUserIds, agentRole, oneToOne, inputs]);
+  ).filter(m => !inputs.hidden.has(m.eventId ?? m.id)), resolutions), [chatIr.messages, displayEvents, workerMatrixUserIds, agentRole, oneToOne, inputs, resolutions]);
 
   const roomReplies = useMemo(
     () => indexRoomReplies(formattedMessages, displayEvents), [formattedMessages, displayEvents],

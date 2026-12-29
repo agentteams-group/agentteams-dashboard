@@ -1,4 +1,5 @@
 'use client';
+import { AudioPreview, isAudioName } from '@/components/dashboard/sections/files/audio-preview';
 
 import { useEffect, useRef, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
@@ -87,6 +88,7 @@ function TaskFilePreview({ source, expanded, onExpand }: {
   const team = 'task' in source ? source.task.teamId : source.team;
   const image = /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(file.name);
   const video = isVideoFile(file.name);
+  const audio = isAudioName(file.name);
   const document = isSlideDocument(file.name);
   const html = /\.html?$/i.test(file.name);
   const markdown = /\.(md|markdown)$/i.test(file.name);
@@ -96,7 +98,7 @@ function TaskFilePreview({ source, expanded, onExpand }: {
   const preview = useQuery({
     queryKey: ['task-file-text', textUrl],
     queryFn: ({ signal }) => 'task' in source ? requestJson<TextPreview>(textUrl, signal) : teamText(url, signal),
-    enabled: !image && !video && !document && (!file.sensitive || confirmed),
+    enabled: !image && !video && !audio && !document && (!file.sensitive || confirmed),
     retry: false,
   });
   if (!confirmed && (file.sensitive || preview.data?.sensitive)) {
@@ -127,6 +129,7 @@ function TaskFilePreview({ source, expanded, onExpand }: {
       : image ? <div className={`${height} flex items-center justify-center rounded-lg bg-muted/45 p-3`}>
         <img src={url} alt={file.name} className="max-h-full max-w-full object-contain" /></div>
       : video ? <video controls preload="metadata" className={`${height} w-full rounded-lg bg-black object-contain`} src={url} />
+      : audio ? <AudioPreview name={file.name} src={url} />
       : preview.isPending ? <p role="status" className="p-3 text-sm text-muted-foreground">正在加载预览…</p>
       : failed ? <p className="p-3 text-sm text-muted-foreground">此文件可下载查看。</p>
       : preview.isError ? <p role="alert" className="p-3 text-sm text-muted-foreground">预览加载失败。<Button size="sm" variant="ghost" onClick={() => void preview.refetch()}>重试</Button></p>

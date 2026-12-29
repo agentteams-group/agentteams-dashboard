@@ -2,7 +2,25 @@ import { describe, expect, it } from 'vitest';
 import quietTaskHandoff from './__fixtures__/quiet-task-handoff.json';
 import { formatMatrixEvents } from '@/hooks/use-matrix';
 import type { MatrixEvent } from '@/lib/matrix-api';
-import { assistantTimeline, assembleChatTimeline, NO_ANSWER_STALE_MS } from './assemble';
+import { assistantTimeline, assembleChatTimeline, foldChoiceReceipts, NO_ANSWER_STALE_MS } from './assemble';
+
+it('folds only a delivered choice already visible on the referenced question', () => {
+  const card = ev('$ask', '@w:server', '请选择', 1, {
+    'org.agentteams.run': { version: '1', blocks: [{ type: 'confirmation', tool_name: 'ask_human',
+      confirmation_id: 'q', reply_format: 'com.agentteams.answer', status: 'pending',
+      questions: [{ id: 'one', question: '请选择', options: [{ id: 'a', label: '新增' }] }] }] },
+  });
+  const reply = ev('$choice', ME, '新增', 2, {
+    'm.relates_to': { rel_type: 'm.reference', event_id: '$ask' },
+    'com.agentteams.answer': { kind: 'ask_user', agent_id: card.sender, actor: ME, confirmation_id: 'q', answer: '新增' },
+  });
+  const messages = assistantTimeline(assemble([card, reply], 'codex').messages);
+  const resolutions = { q: { id: 'q', status: 'answered' as const, timestamp: 3, answer: '新增' } };
+  expect(foldChoiceReceipts(messages, resolutions)).toMatchObject([{ sourceEventIds: ['$ask', '$choice'] }]);
+  expect(foldChoiceReceipts(messages, {})).toHaveLength(2);
+  expect(foldChoiceReceipts(messages.slice(1), resolutions)).toEqual(messages.slice(1));
+  expect(foldChoiceReceipts([messages[0], { ...messages[1], status: 'error' }], resolutions)).toHaveLength(2);
+});
 
 const ME = '@me:server';
 const BASE_TS = 1_700_000_000_000;
@@ -124,7 +142,12 @@ describe('ChatIR turn assembly', () => {
       notice('$b', worker, '', 30, preview('结论')),
     ];
     const body = '先看一下。\n\n结论';
-    expect(assemble(events, 'codex').messages).toMatchObject([{ content: body, turnState: 'running',
+    const stages = events.filter(event => event.event_id !== '$edit');
+    const compact = { content: '先看\n结论', stageMarkdown: '先看  \n结论' };
+    expect(assemble(stages, 'codex').messages).toMatchObject([compact]);
+    const final = ev('$done', worker, compact.content, 40, { 'org.agentteams.run_id': runId });
+    expect(assemble([...stages, final], 'codex').messages).toMatchObject([{ ...compact, turnState: 'finalized' }]);
+    expect(assemble(events, 'codex').messages).toMatchObject([{ content: body, stageMarkdown: '先看一下。  \n结论', turnState: 'running',
       precomputedBlocks: [{ type: 'tool_call' }, { type: 'text', text: body }] }]);
     const edit = notice('$last', worker, '', 35, {
       'm.relates_to': { rel_type: 'm.replace', event_id: '$b' },

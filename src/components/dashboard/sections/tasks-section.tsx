@@ -277,6 +277,7 @@ export function TasksSection() {
     params.delete('team');
     params.delete('fromRoom');
     params.delete('fromTask');
+    params.delete('workbench');
     window.history.replaceState(window.history.state, '', params.size ? `${tasksHash()}?${params}` : tasksHash());
   };
   const [reloadKey, setReloadKey] = useState(0);

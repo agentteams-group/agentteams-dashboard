@@ -1,4 +1,5 @@
 'use client';
+import { AudioPreview, isAudioName } from '@/components/dashboard/sections/files/audio-preview';
 
 import { useEffect, useState } from 'react';
 import {
@@ -69,7 +70,7 @@ type PreviewState =
   | { kind: 'error'; message: string };
 
 export function canPreviewFile(entry: HumanFileEntry) {
-  return entry.type !== 'directory' && (isSlideDocument(entry.name) || isVideoName(entry.name) ||
+  return entry.type !== 'directory' && (isSlideDocument(entry.name) || isVideoName(entry.name) || isAudioName(entry.name) ||
     isImageName(entry.name) || isEditableText(entry.name, entry.size));
 }
 
@@ -92,7 +93,7 @@ export function PreviewDialog({
   const [state, setState] = useState<PreviewState>({ kind: 'idle' });
 
   useEffect(() => {
-    if (!open || !entry || isSlideDocument(entry.name) || isVideoName(entry.name)) {
+    if (!open || !entry || isSlideDocument(entry.name) || isVideoName(entry.name) || isAudioName(entry.name)) {
       setState({ kind: 'idle' });
       return;
     }
@@ -136,7 +137,8 @@ export function PreviewDialog({
           <DocumentPreview navigationHost={navigationHost} url={humanFileDownloadUrl(humanName, path)} filename={entry.name} />
         </div>}
         {entry && isVideoName(entry.name) && <FileVideo key={path} file={{name:entry.name,key:path,size:entry.size,url:humanFileDownloadUrl(humanName,path)}} />}
-        {!(entry && (isSlideDocument(entry.name) || isVideoName(entry.name))) && (
+        {entry && isAudioName(entry.name) && <AudioPreview name={entry.name} src={humanFileDownloadUrl(humanName,path)} />}
+        {!(entry && (isSlideDocument(entry.name) || isVideoName(entry.name) || isAudioName(entry.name))) && (
         <div className="min-h-0 flex-1 overflow-auto rounded-lg border bg-muted/20 p-2">
           {state.kind === 'loading' && (
             <p className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">

@@ -325,6 +325,35 @@ export function assistantTimeline(messages: DisplayMessage[], group = false): Di
   return moved.size ? result.filter(message => !moved.has(message)) : result;
 }
 
+/** Keep standalone receipts when the referenced card or its answer isn't visible. */
+export function foldChoiceReceipts(messages: DisplayMessage[], resolutions: Record<string, import('../hitl-inbox').HitlResolution>) {
+  const cards = new Map<string, number>();
+  const result: DisplayMessage[] = [];
+  for (const message of messages) {
+    const answer = message.rawContent?.['com.agentteams.answer'] as
+      { kind?: string; actor?: string; agent_id?: string; confirmation_id?: string; answer?: string } | undefined;
+    const ref = message.rawContent?.['m.relates_to'] as { rel_type?: string; event_id?: string } | undefined;
+    if (message.isMe && message.status !== 'error' && message.status !== 'sending' &&
+        answer?.kind === 'ask_user' && answer.confirmation_id && answer.answer &&
+        (!answer.actor || answer.actor === message.sender) && ref?.rel_type === 'm.reference' && ref.event_id) {
+      const index = cards.get(ref.event_id);
+      const resolution = resolutions[answer.confirmation_id];
+      if (index !== undefined && resolution?.answer === answer.answer && resolution.status !== 'expired') {
+        const card = result[index];
+        if (card.sender === answer.agent_id && card.threadId === message.threadId &&
+            (card.precomputedBlocks ?? allBlocksOf(card)).some(block => block.type === 'confirmation' &&
+              block.payload?.confirmation_id === answer.confirmation_id && block.payload?.reply_format === 'com.agentteams.answer')) {
+          result[index] = { ...card, sourceEventIds: [...new Set([...messageEventIds(card), ...messageEventIds(message)])] };
+          continue;
+        }
+      }
+    }
+    if (!message.isMe) for (const id of messageEventIds(message)) cards.set(id, result.length);
+    result.push(message);
+  }
+  return result;
+}
+
 function laneOf(message: DisplayMessage): string {
   if (message.runId) {
     const supplement = supplementOf(message);
@@ -368,13 +397,14 @@ function isAnswerPreview(message: DisplayMessage): boolean {
 }
 
 // Normalize only joins. Markdown within a segment, including code, stays verbatim.
-function previewText(parts: string[]): string {
+function previewText(parts: string[], separator = '\n'): string {
   let text = '';
   for (const part of parts) {
     if (!part) continue;
     if (text) {
       const paragraph = /[\r\n]$/.test(text) || /^[\r\n]/.test(part);
-      text = text.replace(/[\r\n]+$/, '') + (paragraph ? '\n\n' : '\n');
+      // Keep the original body for history matching, compact only the rendered stage boundary.
+      text = text.replace(/[\r\n]+$/, '') + (paragraph && separator === '\n' ? '\n\n' : separator);
     }
     text += part.replace(/^[\r\n]+/, '');
   }
@@ -915,8 +945,10 @@ function projectTurn(
   const answer = candidate && isAnswerPreview(candidate.message)
     && showEnding ? null : candidate;
   // Matrix edits already resolve to one entry per segment.
+  const segments = entries.filter(entry => isAnswerSegment(entry.message)).map(entry => entry.message.content);
+  const preview = previewText(segments);
   let answerText = answer && isAnswerSegment(answer.message)
-    ? previewText(entries.filter(entry => isAnswerSegment(entry.message)).map(entry => entry.message.content))
+    ? preview
     : answer?.text ?? '';
 
   const completedContinuation = answer && !answer.message.isStreaming && supplementOf(answer.message);
@@ -926,6 +958,10 @@ function projectTurn(
     if (answerText.startsWith(prefix)) answerText = answerText.slice(prefix.length).trim() || answerText;
   }
 
+  // Only format confirmed boundaries. A final reply can replace the preview entirely.
+  const stageMarkdown = preview && (answerText === preview || answerText.startsWith(preview + '\n'))
+    ? previewText(segments, '  \n') + answerText.slice(preview.length).replace(/^\n(?!\n)/, '  \n')
+    : undefined;
   const processBlocks: ParsedA2uiBlock[] = [];
   const answerVideos: ParsedA2uiBlock[] = [];
   let previewPosition: number | undefined;
@@ -1051,6 +1087,7 @@ function projectTurn(
     turnTiming,
     detached,
     content: answerText,
+    stageMarkdown: stageMarkdown !== answerText ? stageMarkdown : undefined,
     answerRawContent: answer?.message.rawContent,
     formattedContent: undefined,
     timestamp: superseded || supplementOf(rootMessage) ? observedStart : answer?.message.timestamp ?? lastEventAt,

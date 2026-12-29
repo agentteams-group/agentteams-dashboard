@@ -48,6 +48,24 @@ function expandProcess() {
 }
 
 describe('MessageBubble runtime chrome (AC-C7)', () => {
+  it('renders stage breaks without adding Markdown spaces to the copied reply', async () => {
+    const content = '校验完成\n创建团队';
+    const stageMarkdown = '校验完成  \n创建团队';
+    const onCopy = vi.fn();
+    const message = makeMessage({
+      runtime: 'codex', turnState: 'finalized', content, stageMarkdown,
+      precomputedBlocks: [{ type: 'text', text: content }],
+    });
+    render(<QueryClientProvider client={new QueryClient()}>
+      <TooltipProvider>
+        <MessageBubble message={message} showSender={false} isContinuation={false} onCopy={onCopy} />
+      </TooltipProvider>
+    </QueryClientProvider>);
+    expect(markdownMock).toHaveBeenCalledWith(expect.objectContaining({ content: stageMarkdown }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '复制' })); });
+    expect(onCopy).toHaveBeenCalledWith(expect.objectContaining({ content }));
+  });
+
   it('keeps a completed Codex summary behind the lightbulb beside the time', () => {
     renderBubble(makeMessage({
       runtime: 'codex', turnState: 'finalized', content: '答复',

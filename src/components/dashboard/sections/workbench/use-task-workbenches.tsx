@@ -1,4 +1,5 @@
 'use client';
+import { musicTitle } from './music/discovery';
 
 import { lazy, type ReactNode } from 'react';
 import type { BoardTask } from '@/hooks/use-task-board';
@@ -53,7 +54,7 @@ export function useTaskWorkbenches({ topology, task, graphNodes, filesNodes, met
   const isAudio = (name: string) => /\.(mp3|wav|flac|m4a|ogg|aac)$/i.test(name);
   const tracks = files.filter(({ file }) => !file.sensitive && isAudio(file.name));
   const showMusic = tagged ? selection.includes('music') : automatic && task.kind !== 'project-summary' &&
-    (view === 'music' || tracks.length > 0 || expected.some(isAudio) || titles.some(title => /音乐制作|写歌|改歌|配乐|编曲|作曲|(?:创作|生成|制作|改编|写).{0,10}(?:歌曲|音乐|首歌)|\b(?:music production|(?:write|compose|produce|make) (?:a |an )?(?:song|soundtrack|score|music))\b/i.test(title)));
+    (view === 'music' || tracks.length > 0 || expected.some(isAudio) || titles.some(musicTitle));
   const showSlides = tagged ? selection.includes('ppt') : automatic && (decks.length > 0 || (pendingReview && wantsSlides) || view === 'slides');
   const showVideo = tagged ? selection.includes('video') : automatic && (videos.length > 0 || (pendingReview && (wantsVideo || !!storyboard)) || view === 'review');
   const showDevelopment = task.kind !== 'project-summary' && (tagged ? selection.includes('development') :

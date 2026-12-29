@@ -1,0 +1,1 @@
+export const musicTitle = (title: string) => /音乐制作|(?:创作|生成|制作|改编)[^。！？\n]*纯音乐|写歌|改歌|配乐|编曲|作曲|(?:创作|生成|制作|改编|写).{0,10}(?:歌曲|音乐|首歌)|\b(?:music production|(?:write|compose|produce|make) (?:a |an )?(?:song|soundtrack|score|music))\b/i.test(title);

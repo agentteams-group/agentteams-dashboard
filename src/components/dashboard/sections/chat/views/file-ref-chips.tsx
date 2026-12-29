@@ -1,4 +1,5 @@
 'use client';
+import { AudioPreview, isAudioName } from '@/components/dashboard/sections/files/audio-preview';
 
 import { useContext, useRef, useState } from 'react';
 import { mxcToDownloadUrl } from '@/lib/matrix-media';
@@ -171,7 +172,10 @@ export function FileRefChips({ refs, className }: { refs: FileRef[]; className?:
     {photos.length > 0 && <Gallery images={photos} />}
     {videos.map(file => <Video key={file.url} file={file} />)}
     {files.length > 0 && <div className="w-full max-w-lg divide-y rounded-xl border bg-card">
-      {files.slice(0,expanded ? files.length : 3).map(file => <FileRow key={file.url ?? file.key} file={file} />)}
+      {files.slice(0,expanded ? files.length : 3).map(file => <div key={file.url ?? file.key}>
+        <FileRow file={file} />
+        {file.url && isAudioName(file.name) && <AudioPreview name={file.name} src={file.url} />}
+      </div>)}
       {files.length > 3 && <button type="button" aria-expanded={expanded} onClick={() => expand(!expanded)}
         className="w-full py-2 text-sm text-emerald-800 dark:text-emerald-200">{expanded ? '收起文件' : '展开其余 '+(files.length-3)+' 个文件'}</button>}
     </div>}

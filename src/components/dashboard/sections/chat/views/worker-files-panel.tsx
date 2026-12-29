@@ -1,4 +1,5 @@
 'use client';
+import { AudioPreview, isAudioName } from '@/components/dashboard/sections/files/audio-preview';
 
 import { useQueryClient } from '@tanstack/react-query';
 import { changeTeamFile, editablePath, type TeamAction } from '@/lib/team-file-actions';
@@ -392,6 +393,7 @@ export function FilePreview({ url, objectKey }: { url: string; objectKey: string
   const isTextFile = ['md', 'markdown', 'txt', 'json', 'yaml', 'yml', 'toml', 'xml', 'html', 'htm', 'js', 'ts', 'jsx', 'tsx', 'py', 'sh', 'bash', 'log', 'csv', 'mermaid', 'mmd', 'mm'].includes(ext || '');
   const isImage = ['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext || '');
 
+  if (isAudioName(objectKey)) return <AudioPreview name={objectKey.split('/').pop() || objectKey} src={url} />;
   if (isVideoName(objectKey)) return <FileVideo file={{url, key:objectKey, name:objectKey.split('/').pop() || objectKey}} />;
   if (isSlideDocument(objectKey)) {
     return <DocumentPreview url={url} filename={objectKey.split('/').pop() || objectKey} />;
