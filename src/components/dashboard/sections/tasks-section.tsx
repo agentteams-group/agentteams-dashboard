@@ -146,7 +146,7 @@ function TaskPreview({ task, tasks, team, onOpenDetails }: { task: BoardTask; ta
   const progress = subtaskProgress(task, tasks);
   const summary = taskSummaryText(task.spec);
   return <div className="space-y-2">
-    <div className="flex items-start justify-between gap-2"><h3 className="line-clamp-2 text-sm font-semibold">{task.title}</h3><StatusBadge status={task.status} progress={progress} /></div>
+    <div className="flex items-start justify-between gap-2"><h3 className="line-clamp-2 text-sm font-semibold">{task.title}</h3><StatusBadge status={task.status} reason={task.pauseReason} progress={progress} /></div>
     {(team || task.assignedTo) && <p className="truncate text-xs text-muted-foreground">{team || task.assignedTo.replace(/^@([^:]+):.+$/, '$1')}</p>}
     {summary && <p className="line-clamp-2 break-words text-xs leading-5 text-muted-foreground">{summary}</p>}
     <SubtaskProgress task={task} tasks={tasks} />
@@ -242,7 +242,7 @@ function TaskCard({
         </div>
         <SubtaskProgress task={task} tasks={tasks} />
         {(showStatus || task.outcome || task.dependsOn.length > 0) && <div className="flex items-start gap-2">
-          {showStatus && <StatusBadge status={task.status} progress={subtaskProgress(task, tasks)} />}
+          {(showStatus || task.status === 'paused') && <StatusBadge status={task.status} reason={task.pauseReason} progress={subtaskProgress(task, tasks)} />}
           {task.outcome && <OutcomeBadge outcome={task.outcome} />}
           {task.dependsOn.length > 0 && (
             <Badge
@@ -819,7 +819,7 @@ export function TasksSection() {
         <div className="space-y-5">
           {[
             { title: '任务流程', keys: ['pending', 'assigned', 'in_progress', 'submitted', 'completed'], layout: 'grid-cols-1 md:grid-cols-3 xl:grid-cols-5' },
-            { title: '需要关注', keys: ['blocked', 'revision', 'failed', ...(tasksByStatus.get('unknown')?.length ? ['unknown'] : [])], layout: 'grid-cols-1 md:grid-cols-3' },
+            { title: '需要关注', keys: [...(tasksByStatus.get('paused')?.length ? ['paused'] : []), 'blocked', 'revision', 'failed', ...(tasksByStatus.get('unknown')?.length ? ['unknown'] : [])], layout: 'grid-cols-1 md:grid-cols-3' },
             ...(tasksByStatus.get('cancelled')?.length ? [{ title: '已取消', keys: ['cancelled'], layout: 'grid-cols-1' }] : []),
           ].map((group) => (
             <section key={group.title} className="space-y-3" aria-label={group.title}>

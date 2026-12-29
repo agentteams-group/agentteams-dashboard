@@ -4,6 +4,15 @@ import { workflowToBoard, mergeMainTaskIndex, groupLegacyProjectTasks } from './
 import { mainTasks, subtaskProgress } from '@/lib/task-hierarchy';
 import type { WorkflowResponse, ProjectSummary, WorkflowNodeStatus } from '@/lib/agentteams-projects-api';
 
+it('keeps a monitoring pause distinct from a blocked execution', () => {
+  const [main, step] = mergeMainTaskIndex([], [
+    { task_id: 'm', main_task_id: 'm', title: 'Plan', status: 'paused', persist: { state: 'expired' } },
+    { task_id: 'e', main_task_id: 'm', title: 'Step', status: 'blocked' },
+  ]);
+  expect(main).toMatchObject({ status: 'paused', pauseReason: 'expired' });
+  expect(step.status).toBe('blocked');
+});
+
 it('keeps recovery evidence on the affected execution only', () => {
   const issue = { kind: 'PREPARATION_FAILED', attempts: 3 };
   const tasks = mergeMainTaskIndex([], [

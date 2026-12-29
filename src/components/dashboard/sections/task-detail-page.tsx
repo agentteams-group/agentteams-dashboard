@@ -20,7 +20,7 @@ import { detailNodes, hasTaskMeta, taskFileNodes } from './task-detail-nodes';
 import { TaskNodeArtifacts } from './task-node-artifacts';
 import { TaskExecutionRetry } from './task-execution-retry';
 import { TaskWorkerDiagnostics } from './task-worker-diagnostics';
-import { TaskPersist } from './task-persist';
+import { pauseReason, TaskPersist } from './task-persist';
 import { TaskHandoffRetry } from './task-handoff-retry';
 import { useTaskWorkbenches } from './workbench/use-task-workbenches';
 
@@ -259,6 +259,8 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
   });
   const progress = subtaskProgress(task, detailsTasks);
   const meta = detail.data;
+  const paused = task.kind === 'main' && !['cancelled', 'completed', 'blocked', 'revision'].includes(meta?.status ?? task.status)
+    ? pauseReason(meta?.persist) ?? task.pauseReason : undefined;
   const children = graphNodes.filter(node => node.runId !== task.runId);
   const linkable = new Set(subtasksOf(task, tasks).map(node => node.runId));
   const parent = tasks.find(node => node.runId === task.parentTaskId && node.teamId === task.teamId && node.projectId === task.projectId);
@@ -274,7 +276,7 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
         {(teamName || task.teamId || teamId) && <span className="inline-flex items-center gap-1.5"><Users className="size-4" />{teamName || task.teamId || teamId}</span>}
-        <StatusBadge status={meta?.status === 'submitted' && task.status !== 'completed' ? 'submitted' : task.status} progress={progress} />
+        <StatusBadge status={paused ? 'paused' : meta?.status === 'submitted' && task.status !== 'completed' ? 'submitted' : task.status} reason={paused} progress={progress} />
         {task.kind === 'main' && <RoomUsage room={(task.executionRoomId || meta?.room_id)?.replace(/^room:/, '')} />}
         {!!progress.total && <span className="inline-flex items-center gap-1.5 tabular-nums" aria-label={`已完成 ${progress.completed} / ${progress.total} 个子任务`}><CircleCheck className="size-4" />{progress.completed} / {progress.total}</span>}
       </div>

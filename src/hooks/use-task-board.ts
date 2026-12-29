@@ -31,6 +31,7 @@ export type TaskStatus =
   | 'failed'
   | 'cancelled'
   | 'blocked'
+  | 'paused'
   | 'unknown';
 
 export type ProjectStatus = 'planning' | 'active' | 'paused' | 'completed' | 'unknown';
@@ -38,6 +39,7 @@ export type ProjectStatus = 'planning' | 'active' | 'paused' | 'completed' | 'un
 export type TaskOutcome = 'SUCCESS' | 'SUCCESS_WITH_NOTES' | 'REVISION_NEEDED' | 'BLOCKED' | null;
 
 export interface BoardTask {
+  pauseReason?: string;
   executionIssue?: { kind: string; attempts?: number };
   runId: string;
   parentTaskId?: string;
