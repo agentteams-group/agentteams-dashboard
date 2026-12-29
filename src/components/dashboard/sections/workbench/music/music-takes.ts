@@ -1,5 +1,17 @@
 import type { NodeFile } from '../../task-node-artifacts';
 
+// Publishing an existing preview as output changes its artifact ID, but not its bytes.
+export function playbackKey(entry: NodeFile) {
+  const { task, file } = entry;
+  return file.version && /^music-v\d+-[\w-]+\.(mp3|wav)$/.test(file.name)
+    ? JSON.stringify([task.runId, file.name, file.version]) : entry.key;
+}
+
+export function takeTitle(entry: NodeFile) {
+  const version = entry.file.name.match(/^music-v(\d+)-[\w-]+\.(mp3|wav)$/)?.[1];
+  return version ? '第 ' + Number(version) + ' 版' : entry.file.name.split('/').pop() || entry.file.name;
+}
+
 // Only pair exports produced by the same HappyShrimp job in the same task.
 // Unrelated audio files may share a basename or have distinct versions.
 export function musicTakes(files: NodeFile[]) {

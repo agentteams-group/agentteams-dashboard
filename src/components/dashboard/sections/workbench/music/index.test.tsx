@@ -3,7 +3,17 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ReviewLinks, WorkbenchReviewContext } from '../shared/review-context';
 import type { NodeFile } from '../../task-node-artifacts';
 import { musicLinks, musicMark } from './review';
-import { musicTakes } from './music-takes';
+import { musicTakes, playbackKey, takeTitle } from './music-takes';
+
+it('keeps the selected take when an identical preview becomes a deliverable', () => {
+  const draft = { task: { runId: 't1' }, key: 'draft', file: {
+    name: 'music-v02-job.mp3', version: 'digest', kind: 'intermediate',
+  } } as NodeFile;
+  const output = { ...draft, key: 'published', file: { ...draft.file, kind: 'output' } };
+  expect(takeTitle(output)).toBe('第 2 版');
+  expect(playbackKey(draft)).toBe(playbackKey(output));
+  expect(playbackKey(draft)).not.toBe(playbackKey({ ...output, file: { ...output.file, version: 'changed' } }));
+});
 
 afterEach(cleanup);
 const take = { task: { runId: 'score' }, file: { name: 'demo.wav', version: 'v1' } } as NodeFile;

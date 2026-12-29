@@ -54,3 +54,9 @@
   .row button, .tools button { padding: 9px; }
   .wave i:nth-child(even) { display: none; }
 }
+.mix { background: var(--muted); padding: 12px 14px; border-radius: 12px; margin-top: 12px; }
+.mix label { display: flex; align-items: center; gap: 10px; margin-right: auto; font-size: 13px; }
+.mix input { accent-color: var(--green); width: clamp(90px,12vw,190px); }
+.mix b { min-width: 38px; }
+.mix small { display: block; margin-top: 6px; }
+.mix button[aria-pressed=true] { background: var(--background); box-shadow: 0 1px 4px #0001; }
