@@ -12,6 +12,7 @@ const commands = (target, ...args) => execFileSync('make', [
 for (const arch of ['amd64', 'arm64']) {
   test(`${arch} builds only its platform without publishing canonical tags`, () => {
     const output = commands('push-platform', `ARCH=${arch}`, 'VERSION=v1.4.0');
+    assert.ok(output.includes('--build-arg DASHBOARD_BUILD_ID=v1.4.0'));
     assert.match(output, new RegExp(`--platform linux/${arch}\\s`));
     assert.match(output, new RegExp(`-t ${image}:v1\\.4\\.0-${arch}\\s`));
     assert.doesNotMatch(output, new RegExp(`-t ${image}:(?:latest|v1\\.4\\.0)\\s`));
@@ -39,18 +40,13 @@ test('manual image builds publish the requested version without moving latest', 
   assert.doesNotMatch(output, /:latest/);
 });
 
-test('unified entry publishes a separate /dashboard image without changing the root image tag', () => {
+test('one release tag serves /dashboard through the gateway', () => {
   const workflow = readFileSync(new URL('.github/workflows/build.yml', root), 'utf8');
-  const unified = workflow.slice(workflow.indexOf('  publish-unified:'));
-  assert.match(unified, /NEXT_PUBLIC_BASE_PATH=\/dashboard/);
-  assert.match(unified, /-unified-\$\{\{ matrix\.arch \}\}/);
-  assert.match(unified, /needs: \[version, publish-unified\]/);
-  const output = commands('push-manifest', 'VERSION=v1.4.2-unified', 'PUSH_LATEST=');
-  assert.ok(output.includes(`${image}:v1.4.2-unified-amd64`));
-  assert.ok(output.includes(`${image}:v1.4.2-unified-arm64`));
-  assert.ok(output.includes(`-t ${image}:v1.4.2-unified`));
-  assert.ok(!output.includes(`-t ${image}:latest`));
+  assert.equal(workflow.match(/docker\/build-push-action/g)?.length, 1);
+  assert.match(workflow, /NEXT_PUBLIC_BASE_PATH=\/dashboard/);
+  assert.doesNotMatch(workflow, /publish-unified|merge-unified|unified_ready/);
   const dockerfile = readFileSync(new URL('Dockerfile', root), 'utf8');
+  assert.equal(dockerfile.match(/^ARG NEXT_PUBLIC_BASE_PATH=\/dashboard$/gm)?.length, 2);
   assert.match(dockerfile, /LABEL io\.agentteams\.dashboard-base-path=\$\{NEXT_PUBLIC_BASE_PATH\}/);
 });
 

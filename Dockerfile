@@ -4,7 +4,7 @@
 # Build:
 #   docker build -t agentteams-dashboard:latest .
 # Run:
-#   docker run -p 3000:3000 \
+#   docker run --network agentteams \
 #     -e AGENTTEAMS_CONTROLLER_URL=http://agentteams-controller:8090 \
 #     -e AGENTTEAMS_AI_GATEWAY_ADMIN_URL=http://agentteams-controller:8001 \
 #     -e NEXT_PUBLIC_MATRIX_API_URL=http://matrix-local.agentteams.io:6167 \
@@ -13,9 +13,8 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
 
-# Default basePath is empty for standalone deployment (served at root).
-# Override at build time with --build-arg NEXT_PUBLIC_BASE_PATH=/dashboard for embedding.
-ARG NEXT_PUBLIC_BASE_PATH=
+# The standard image is served by the gateway under /dashboard.
+ARG NEXT_PUBLIC_BASE_PATH=/dashboard
 ENV NEXT_PUBLIC_BASE_PATH=${NEXT_PUBLIC_BASE_PATH}
 
 # Optional build-time default for the browser-side controller URL.
@@ -53,7 +52,7 @@ RUN npm run build
 FROM node:22-alpine AS runner
 WORKDIR /app
 
-ARG NEXT_PUBLIC_BASE_PATH=
+ARG NEXT_PUBLIC_BASE_PATH=/dashboard
 LABEL io.agentteams.dashboard-base-path=${NEXT_PUBLIC_BASE_PATH}
 
 ENV NODE_ENV=production
