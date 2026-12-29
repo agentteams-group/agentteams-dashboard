@@ -176,9 +176,10 @@ describe('Human login through Controller', () => {
 
   // ── Embedded dual track: Console first, then Matrix ──────────────────
 
-  it('logs the Console admin in without running the Matrix identity track', async () => {
+  it('keeps the configured SA without probing a matching Matrix login', async () => {
     consoleOk();
-    const fetchMock = installFetch();
+    vi.mocked(getAuthToken).mockResolvedValue('configured-sa');
+    const fetchMock = installFetch({ matrixUserId: '@admin:matrix.local' });
     const res = await POST(request({ username: 'admin' }));
     expect(res.status).toBe(200);
     const data = await res.json();
@@ -193,6 +194,37 @@ describe('Human login through Controller', () => {
     const urls = fetchMock.mock.calls.map((c) => String(c[0]));
     expect(urls).toHaveLength(1);
     expect(urls[0]).toContain('/_matrix/client/v3/login');
+  });
+
+  it.each([
+    { status: 200, body: { name: 'admin', permissionLevel: 2 } },
+    { status: 200, body: { name: 'other', permissionLevel: 1 } },
+    { status: 401 }, { status: 404 }, { status: 503 },
+  ])('does not bind an unverified Matrix admin to the Console session: %j', async (me) => {
+    consoleOk();
+    const calls = installFetch({ matrixUserId: '@admin:matrix.local', me });
+    const res = await POST(request({ username: 'admin' }));
+    expect(res.status).toBe(200);
+    expect(sessionFrom(res)?.credential).toEqual({ kind: 'sa' });
+    expect(calls.mock.calls.some(([url]) => String(url).endsWith('/api/v1/me'))).toBe(true);
+  });
+
+  it('does not probe a different Matrix user after Console login', async () => {
+    consoleOk();
+    const calls = installFetch({ matrixUserId: '@other:matrix.local', me: { status: 200, body: HUMAN(1) } });
+    const res = await POST(request({ username: 'admin' }));
+    expect(sessionFrom(res)?.credential).toEqual({ kind: 'sa' });
+    expect(calls).toHaveBeenCalledTimes(1);
+  });
+
+  it('never sends the Console login token to a request-selected Controller', async () => {
+    consoleOk();
+    const calls = installFetch({ matrixUserId: '@admin:matrix.local' });
+    const res = await POST(new NextRequest('http://dashboard.test/api/auth/login?controllerUrl=http://other.local', {
+      method: 'POST', body: JSON.stringify({ username: 'admin', password: 'password' }),
+    }));
+    expect(sessionFrom(res)?.credential).toEqual({ kind: 'sa' });
+    expect(calls).toHaveBeenCalledTimes(1);
   });
 
   it('falls through to the Matrix track after a Console 401', async () => {

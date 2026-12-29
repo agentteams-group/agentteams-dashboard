@@ -1,6 +1,6 @@
 // POST /api/auth/login — dual-track login (embedded/default mode):
 //   1. Console admin account (Higress Console /session/login) — the Console
-//      admin has no Human CR; success returns a level-3 'sa' session.
+//      admin may also have a Controller-verified Matrix identity.
 //   2. Matrix Human account — Matrix password login → own token →
 //      GET /api/v1/me (modern Controllers, #214 own-token semantics). On a
 //      pre-1.4 Controller without /me (404/405) the legacy fallback runs:
@@ -29,7 +29,7 @@ import {
   HigressConsoleConfigurationError,
 } from '../../higress/proxy-helper';
 import { getAuthToken, getControllerUrl } from '../../agentteams/proxy-helper';
-import { createSession, sessionCookieHeader } from '@/lib/dashboard-session';
+import { type ControllerCredential, createSession, sessionCookieHeader } from '@/lib/dashboard-session';
 import { backendAuthHeader, orderedCandidates, pickBackendUrl } from '@/lib/backend-config';
 import { validateHomeserverUrl } from '@/lib/homeserver-allowlist';
 
@@ -406,10 +406,29 @@ async function consoleLoginAttempt(
   }
 }
 
-/**
- * Console track: admin login → level-3 session with the SA credential.
- * Forwards the Console session cookie so the gateway tab keeps working.
- */
+// Some Kubernetes installations have no Dashboard service account. Bind only
+// the matching admin's own Matrix credential, verified by the Controller.
+// A Console login alone proves neither a Human identity nor its permissions.
+async function consoleCredential(
+  request: NextRequest, username: string, matrix: Record<string, unknown> | null,
+): Promise<ControllerCredential> {
+  const fallback: ControllerCredential = { kind: 'sa' };
+  const token = matrix?.accessToken;
+  const id = matrix?.userId;
+  if (typeof token !== 'string' || !token || typeof id !== 'string' ||
+      !id.startsWith(`@${username}:`) || request.nextUrl.searchParams.has('controllerUrl')) return fallback;
+  try {
+    if (await getAuthToken()) return fallback;
+    const me = await fetchCurrentHuman(request, token);
+    if (me.kind === 'human' && me.human?.permissionLevel === 1 && me.human.name === username) {
+      return { kind: 'matrix', token };
+    }
+  } catch {
+    // Keep Console-only access available when the Controller is unavailable.
+  }
+  return fallback;
+}
+
 async function attemptConsoleLogin(
   request: NextRequest,
   username: string,
@@ -488,16 +507,17 @@ async function attemptConsoleLogin(
   }
   const consoleRes = consoleCall.response;
 
-  // Identity = the Console username itself. The Console admin account and the
-  // Human CRs are different accounts (the Console admin may have no CR):
-  // no CR lookup here.
+  // External Console-only logins must never contact Matrix or return its token.
+  const matrixAttempt = opts.allowMatrix ? await tryMatrixLogin(username, password) : null;
+  const matrix = matrixAttempt?.kind === 'ok' ? matrixAttempt.data : null;
+
   let cookieValue: string;
   try {
     ({ cookieValue } = createSession({
       user: username,
       crLevel: 1,
       teams: [],
-      credential: { kind: 'sa' },
+      credential: await consoleCredential(request, username, matrix),
     }));
   } catch (err) {
     return {
@@ -508,13 +528,6 @@ async function attemptConsoleLogin(
       ),
     };
   }
-
-  // Chat convenience: L1's own Matrix token (client-side, chat only).
-  // External mode must not return an internal homeserver URL or Matrix access
-  // token to the remote client (upstream #76). A transient Matrix failure here
-  // is not fatal — the Console session is already established.
-  const matrixAttempt = opts.allowMatrix ? await tryMatrixLogin(username, password) : null;
-  const matrix = matrixAttempt?.kind === 'ok' ? matrixAttempt.data : null;
 
   const responseHeaders = new Headers();
   responseHeaders.set('content-type', 'application/json');
