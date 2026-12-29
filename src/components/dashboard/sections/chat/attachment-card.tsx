@@ -1,4 +1,5 @@
 'use client';
+import { AudioPreview, isAudioName } from '@/components/dashboard/sections/files/audio-preview';
 
 import { downloadOriginal } from '@/lib/chat-media-client';
 import { useContext, useState, type ReactNode } from 'react';
@@ -65,12 +66,13 @@ export function AttachmentCard({ payload, homeserver, compact, chat, outgoing }:
     const query = new URLSearchParams({ team, artifactId, version });
     const href = apiUrl(`/api/agentteams/tasks/${encodeURIComponent(taskId)}/files?${query}`);
     if (payload.referenceOnly) {
-      return <a href={href} download={payload.filename}
+      return <><a href={href} download={payload.filename}
         className="my-2 flex items-center gap-3 rounded-xl border bg-muted/30 p-3 hover:bg-muted/60">
         <FileText aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate text-sm font-medium" title={payload.filename}>{payload.filename}</span>
         <Download aria-label="下载任务文件" className="size-4 shrink-0" />
-      </a>;
+      </a>
+      {isAudioName(payload.filename) && <AudioPreview name={payload.filename} src={href} />}</>;
     }
     return <div className="my-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3">
       <AlertTriangle aria-hidden="true" className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -83,6 +85,8 @@ export function AttachmentCard({ payload, homeserver, compact, chat, outgoing }:
   }
   const file = { ...payload, homeserver: homeserver || storeHomeserver };
   const download = mxcToDownloadUrl(file.url, file.homeserver, { download: true });
+  const audioUrl = isAudioName(file.filename, file.mimetype) && mxcToDownloadUrl(file.url, file.homeserver);
+  const player = audioUrl && <AudioPreview src={audioUrl} name={file.filename} />;
   const kind = attachmentPreviewKind(file);
   const ext = file.filename.split('.').pop()?.toUpperCase() ?? '';
   const badge = /^(PPTX?|PDF|DOCX?|XLSX?|CSV)$/.test(ext) && file.filename.includes('.') ? ext : '';
@@ -114,7 +118,7 @@ export function AttachmentCard({ payload, homeserver, compact, chat, outgoing }:
       </>
     );
     return (
-      <div data-outgoing-file={outgoing || undefined} className={cn('flex max-w-full gap-1 rounded-xl border bg-card p-2',
+      <div data-outgoing-file={outgoing || undefined} className={cn('flex flex-wrap max-w-full gap-1 rounded-xl border bg-card p-2',
         'items-center', outgoing ? 'ml-auto w-80' : 'w-[min(100%,23rem)]')}>
         {kind ? (
           <button type="button" aria-label={`查看 ${file.filename}`} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg focus-visible:ring-2 focus-visible:ring-ring" onClick={showPreview}>
@@ -127,6 +131,7 @@ export function AttachmentCard({ payload, homeserver, compact, chat, outgoing }:
           <a className="text-foreground" href={download} onClick={event => downloadOriginal(event, file.filename)} download target="_blank" rel="noopener noreferrer"
             aria-label={`下载 ${file.filename}`}><Download aria-hidden="true" />下载文件</a>
         </ChatAttachmentActions>}
+        {player}
         {standalonePreview && <AttachmentPreviewDrawer file={file} onClose={() => setStandalonePreview(false)} />}
       </div>
     );
@@ -134,6 +139,7 @@ export function AttachmentCard({ payload, homeserver, compact, chat, outgoing }:
 
   return (
     <div className={cn('group/attachment my-2 max-w-full rounded-xl border border-border/70 bg-card transition-colors hover:border-border focus-within:border-border', compact && 'my-1 rounded-lg')}>
+      {player}
       <div className={cn('flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 p-3', compact && 'gap-x-2 p-2')}>
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted/70 text-muted-foreground', compact && 'size-8')}>

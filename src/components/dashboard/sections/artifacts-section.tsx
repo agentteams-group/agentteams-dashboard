@@ -1,4 +1,5 @@
 'use client';
+import { AudioPreview, isAudioName } from '@/components/dashboard/sections/files/audio-preview';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
@@ -398,7 +399,7 @@ export function ArtifactsSection() {
   const visibleFiles = format ? inFolder.filter(f => allowed.some(ext => f.name.toLowerCase().endsWith('.' + ext))) :
   activeKind ? inFolder.filter(f=>f.kind===activeKind) : inFolder;
   const openPreview = useCallback((entry: FileEntry) => {
-    if (isVideoName(entry.name)) {
+    if (isVideoName(entry.name) || isAudioName(entry.name)) {
       setPreview({entry,status:'ready'});
       return;
     }
@@ -842,7 +843,8 @@ export function ArtifactsSection() {
                 </p>
               )}
               {preview.status === 'ready' &&
-                (isVideoName(preview.entry.name) ? <FileVideo file={{key:preview.entry.key,name:preview.entry.name,
+                (isAudioName(preview.entry.name) ? <AudioPreview name={preview.entry.name} src={artifactUrl(preview.entry)} />
+                : isVideoName(preview.entry.name) ? <FileVideo file={{key:preview.entry.key,name:preview.entry.name,
                   url:artifactUrl(preview.entry)}} /> : preview.entry.kind === 'image' ? (
                   <img
                     src={artifactUrl(preview.entry)}

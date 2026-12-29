@@ -21,6 +21,13 @@ const child: BoardTask = {
 
 afterEach(cleanup);
 
+it('opens the music workbench directly from an instrumental task room', () => {
+  const song = { ...main, title: '创作 60 秒抒情慢歌风原创纯音乐' };
+  render(<RoomTaskDetailsLink roomId={roomId} taskId={song.runId}
+    roomTaskData={{ board: { tasks: [song] }, roots: [song], snapshots: [], count: 1 }} />);
+  expect(screen.getByRole('link', { name: '音乐制作' }).getAttribute('href')).toContain('&workbench=music');
+});
+
 it('links a child execution room to the main task page and preserves the original room', () => {
   const other = { ...child, teamId: 'another-team', executionRoomId: '!other:test' };
   render(<RoomTaskDetailsLink roomId={roomId} taskId={child.runId}

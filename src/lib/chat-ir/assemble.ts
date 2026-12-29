@@ -342,7 +342,7 @@ export function foldChoiceReceipts(messages: DisplayMessage[], resolutions: Reco
         const card = result[index];
         if (card.sender === answer.agent_id && card.threadId === message.threadId &&
             (card.precomputedBlocks ?? allBlocksOf(card)).some(block => block.type === 'confirmation' &&
-              block.payload?.confirmation_id === answer.confirmation_id && block.payload.reply_format === 'com.agentteams.answer')) {
+              block.payload?.confirmation_id === answer.confirmation_id && block.payload?.reply_format === 'com.agentteams.answer')) {
           result[index] = { ...card, sourceEventIds: [...new Set([...messageEventIds(card), ...messageEventIds(message)])] };
           continue;
         }

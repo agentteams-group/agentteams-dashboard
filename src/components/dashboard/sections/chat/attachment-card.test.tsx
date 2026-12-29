@@ -31,6 +31,13 @@ function makePayload(overrides: Partial<{ url: string; filename: string; mimetyp
 }
 
 describe('AttachmentCard', () => {
+  it.each([true, false])('plays MP3 file messages inline without preloading (chat=%s)', chat => {
+    render(<AttachmentCard chat={chat} payload={makePayload({ filename: 'mix.MP3', mimetype: 'application/octet-stream' })} />);
+    const audio = screen.getByLabelText('播放 mix.MP3');
+    expect(audio).toHaveAttribute('controls');
+    expect(audio).toHaveAttribute('preload', 'none');
+    expect(audio.getAttribute('src')).toContain('abc123');
+  });
   it('keeps my saved HTML compact and opens the preview only on click', () => {
     const open = vi.fn();
     const payload = { ...makePayload({ filename: '控制台.html', mimetype: 'text/html' }), size: 3200000 };

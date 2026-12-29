@@ -1,4 +1,5 @@
 'use client';
+import { currentHashParams } from '@/lib/nav-hash';
 
 import { useTeams } from '@/hooks/use-agentteams-teams';
 import { RoomUsage } from './chat/RoomUsage';
@@ -257,6 +258,12 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
     onClose: () => setView('overview'),
   });
   const progress = subtaskProgress(task, detailsTasks);
+  const initialMusic = useRef(currentHashParams()?.get('workbench') === 'music');
+  useEffect(() => {
+    if (!initialMusic.current || detail.isPending) return;
+    initialMusic.current = false;
+    if (workbenches.some(item => item.view === 'music')) setView('music');
+  }, [detail.isPending, workbenches]);
   const meta = detail.data;
   const paused = task.kind === 'main' && !['cancelled', 'completed', 'blocked', 'revision'].includes(meta?.status ?? task.status)
     ? pauseReason(meta?.persist) ?? task.pauseReason : undefined;
