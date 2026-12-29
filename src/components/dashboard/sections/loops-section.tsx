@@ -1,4 +1,5 @@
 'use client';
+import { taskDetailHash as detailLink } from '@/lib/nav-hash';
 
 import { NativeSelect } from '@/components/ui/native-select';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
@@ -21,10 +22,9 @@ import {
   type LoopEdge,
   type LoopNode,
 } from '@/lib/loop-definition';
-import { listProjects, getProjectWorkflow } from '@/lib/agentteams-projects-api';
+import { listTaskGroups, getTaskGraph } from '@/lib/agentteams-projects-api';
 import { matrixProxyFetch } from '@/lib/matrix-write';
 import { useSectionStore } from '@/lib/section-store';
-import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { useCapabilityStore, capabilityNote } from '@/lib/capability-probe';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { useMatrixStore } from '@/lib/matrix-store';
@@ -247,11 +247,11 @@ export function LoopsSection() {
 
   const rooms = roomOptions.length > 0 ? roomOptions : Object.entries(roomMeta).map(([id]) => ({ id, name: id }));
 
-  // ── F5.4 运行实例：项目列表 + 从历史运行另存为循环（F5.5 复用）──
+  // ── F5.4 运行实例：主任务列表 + 从历史运行另存为循环（F5.5 复用）──
   const [showRuns, setShowRuns] = useState(false);
   const projectsQuery = useQuery({
     queryKey: ['loops-run-instances'],
-    queryFn: listProjects,
+    queryFn: listTaskGroups,
     enabled: showRuns,
     refetchInterval: 15000,
     staleTime: 5000,
@@ -259,7 +259,7 @@ export function LoopsSection() {
 
   const saveRunAsLoop = async (runId: string, teamId?: string) => {
     try {
-      const wf = await getProjectWorkflow(runId, { includeTasks: true, teamId });
+      const wf = await getTaskGraph(runId, { includeTasks: true, teamId });
       const nodesById = new Map(wf.nodes.map((n) => [n.id, n]));
       const loopNodes: LoopNode[] = wf.nodes.map((n) => ({
         id: n.id,
@@ -282,7 +282,7 @@ export function LoopsSection() {
       const def: LoopDefinition = {
         id: `loop-${runId}`,
         name: `${wf.title || runId}（来自运行）`,
-        description: '从历史项目运行另存的循环草稿（F5.5）',
+        description: '从历史任务另存的循环草稿',
         version: 1,
         status: 'draft',
         nodes: loopNodes,
@@ -302,7 +302,7 @@ export function LoopsSection() {
   };
 
   const openRunInTaskCenter = (runId: string, teamId?: string) => {
-    useHitlInboxStore.getState().setPendingProjectKey({ id: runId, ...(teamId ? { team: teamId } : {}) });
+    window.location.assign(detailLink(runId, teamId));
     useSectionStore.getState().setActiveSection('tasks');
   };
 
@@ -387,7 +387,7 @@ export function LoopsSection() {
             </CardContent>
           </Card>
 
-          {/* F5.4 运行实例（P0 只读子项）：项目列表 → 任务中心详情 / 另存为循环 */}
+          {/* F5.4 运行实例（P0 只读子项）：主任务列表 → 任务中心详情 / 另存为循环 */}
           <Card className="py-3">
             <CardContent className="px-3 space-y-2">
               <button
@@ -435,7 +435,7 @@ export function LoopsSection() {
                     </div>
                   ))}
                   {projectsQuery.data?.projects.length === 0 && (
-                    <p className="text-xs text-muted-foreground">暂无运行中的项目。</p>
+                    <p className="text-xs text-muted-foreground">暂无运行中的任务。</p>
                   )}
                 </div>
               )}

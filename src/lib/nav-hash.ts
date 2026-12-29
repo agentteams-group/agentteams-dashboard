@@ -16,7 +16,7 @@ export interface ResolvedHash {
   /** Room id for `#workbench/space/<roomId>` deep links. */
   roomId?: string;
   taskId?: string;
-  /** Query params (e.g. `project=<id>` on task deep links). */
+  /** Query params (e.g. `task=<id>` on task deep links). */
   params?: URLSearchParams;
 }
 
@@ -135,13 +135,8 @@ export function platformAssistantSettingsHash(managerName?: string): string {
   return managerName ? `${base}?manager=${encodeURIComponent(managerName)}` : base;
 }
 
-/**
- * 深链：任务看板并选中某个项目（`#workbench/tasks?project=<runId>`）。
- * 项目就是看板上的选中单元，所以参数名与 `TasksSection` 读的保持一致。
- */
-export function tasksHash(projectRunId?: string): string {
-  const base = `#${SECTION_TO_HASH.tasks}`;
-  return projectRunId ? `${base}?project=${encodeURIComponent(projectRunId)}` : base;
+export function tasksHash(): string {
+  return '#' + SECTION_TO_HASH.tasks;
 }
 
 export function taskDetailHash(taskId: string, teamId?: string, params?: URLSearchParams): string {
@@ -190,7 +185,7 @@ export function currentHashParams(): URLSearchParams | null {
  * tabs, so keep it when it names a known tab.
  *
  * The query segment is kept only when the current hash already sits under the
- * target section (`workbench/tasks?project=…`, `workbench/space/!room?q=…`):
+ * target section (`workbench/tasks?task=…`, `workbench/space/!room?q=…`):
  * the shell rewrites the hash on every section change, and dropping a query
  * that belongs to the page we land on is what killed the C-2 / B-1 deep links
  * on reload. A query from a different section is dropped instead of drifting

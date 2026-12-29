@@ -13,7 +13,6 @@ const {
   normalizeStatus,
   normalizeProjectStatus,
   collectSharedTasks,
-  collectSharedProjects,
   listTeamScopes,
   mergeTasks,
 } = __test__;
@@ -498,53 +497,5 @@ describe('collectSharedTasks (dual-track)', () => {
     const out = await collectSharedTasks(client, 'bucket', NOW, listAt);
     expect(out.tasks).toEqual([]);
     expect(out.scannedKeys).toEqual([]);
-  });
-});
-
-// ----- collectSharedProjects (dual-track) -----
-
-describe('collectSharedProjects (dual-track)', () => {
-  it('collects root and team-scoped projects together', async () => {
-    const metaByKey = {
-      'shared/projects/root-proj/meta.json': {
-        project_id: 'proj-root',
-        project_name: 'Root Proj',
-      },
-      'teams/sysdev/shared/projects/team-proj/meta.json': {
-        project_id: 'proj-team',
-        project_name: 'Team Proj',
-      },
-    };
-    const client = makeClient(metaByKey);
-    const listAt = makeListAt({
-      'shared/projects/': { prefixes: ['shared/projects/root-proj/'] },
-      'teams/': { prefixes: ['teams/sysdev/'] },
-      'teams/sysdev/shared/projects/': {
-        prefixes: ['teams/sysdev/shared/projects/team-proj/'],
-      },
-    });
-    const out = await collectSharedProjects(client, 'bucket', NOW, listAt);
-    expect(out.projects).toHaveLength(2);
-    const ids = out.projects.map((p) => p.runId).sort();
-    expect(ids).toEqual(['proj-root', 'proj-team']);
-    const teamProj = out.projects.find((p) => p.runId === 'proj-team');
-    expect(teamProj?.source).toBe('teams/sysdev/shared/projects/team-proj');
-  });
-
-  it('degrades to root only when teams/ has no entries', async () => {
-    const metaByKey = {
-      'shared/projects/root-proj/meta.json': {
-        project_id: 'proj-root',
-        project_name: 'Root Proj',
-      },
-    };
-    const client = makeClient(metaByKey);
-    const listAt = makeListAt({
-      'shared/projects/': { prefixes: ['shared/projects/root-proj/'] },
-      'teams/': { prefixes: [] },
-    });
-    const out = await collectSharedProjects(client, 'bucket', NOW, listAt);
-    expect(out.projects).toHaveLength(1);
-    expect(out.projects[0].runId).toBe('proj-root');
   });
 });

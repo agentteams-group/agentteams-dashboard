@@ -1,4 +1,5 @@
 'use client';
+import { taskDetailHash as detailLink } from '@/lib/nav-hash';
 
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -8,9 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { selectTasksByRooms, useTaskStore, type TaskEntry } from '@/lib/task-store';
-import { getProjectWorkflow } from '@/lib/agentteams-projects-api';
+import { getTaskGraph } from '@/lib/agentteams-projects-api';
 import { isProjectMiss, workflowLiveFromProject } from '@/lib/chat-workflow-live';
-import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { useSectionStore } from '@/lib/section-store';
 import { taskDetailHash } from '@/lib/nav-hash';
 import type { BoardTask } from '@/hooks/use-task-board';
@@ -108,7 +108,7 @@ function RoomTaskTiming({ createdAt, elapsed }: { createdAt: number; elapsed?: s
 function RoomTaskCard({ task, now, filter }: { task: TaskEntry; now: number; filter: TaskFilter }) {
   const { data, isError, error } = useQuery({
     queryKey: ['chat-workflow-live', String(task.runId)],
-    queryFn: () => getProjectWorkflow(task.runId, { includeTasks: true }),
+    queryFn: () => getTaskGraph(task.runId, { includeTasks: true }),
     refetchInterval: (query) => (isProjectMiss(query.state.error) ? false : 15000),
     retry: false,
     staleTime: 5000,
@@ -127,10 +127,7 @@ function RoomTaskCard({ task, now, filter }: { task: TaskEntry; now: number; fil
       : null;
 
   const openProjectDetail = () => {
-    useHitlInboxStore.getState().setPendingProjectKey({
-      id: data?.project_id || task.runId,
-      ...(data?.team_id ? { team: data.team_id } : {}),
-    });
+    window.location.hash = detailLink(task.runId, data?.team_id);
     useSectionStore.getState().setActiveSection('tasks');
   };
 
@@ -159,7 +156,7 @@ function RoomTaskCard({ task, now, filter }: { task: TaskEntry; now: number; fil
           className="shrink-0 gap-1 px-2 text-xs"
           onClick={openProjectDetail}
         >
-          查看项目详情 <ChevronRight className="size-3.5" aria-hidden="true" />
+          查看任务详情 <ChevronRight className="size-3.5" aria-hidden="true" />
         </Button>
       </div>
     </article>

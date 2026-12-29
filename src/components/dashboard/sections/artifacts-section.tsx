@@ -1,41 +1,5 @@
 'use client';
 
-// 产物（9/14 装验反馈：「在左边加个产物的 tab，照搬插件的产物功能」——方向：
-// 插件 Artifacts.tsx → dashboard 侧边栏 section）。
-//
-// 功能对齐插件 Artifacts tab（v0.4.98 再版 9 形态）：
-//   · 正源：Controller 项目产物（#1169 端点，dashboard 走 /api/agentteams/
-//     projects 代理）——项目 → 任务 → 产物文件树，左右分栏
-//   · 排序（时间新→旧/旧→新/名称）+ 团队筛选（纯前端）
-//   · 文件按扩展名分类型（图片/文档/数据/代码/其他）+ 图标
-//   · 预览（md 走 MarkdownMessage、图片 <img>、文本 <pre>）+ 下载
-//     （fetch→blob，代理透传 controller JSON 错误体→显示真实原因）
-//   · 降级横幅：api-not-deployed（404 未升级）/ controller-error（5xx）
-//
-// 9/14 UX 对齐插件（装验反馈五件，插件 Artifacts.tsx 逐项对照落码）：
-//   ① 排序空转修复——上游列表端点 v1.2.3 无 created_at/updated_at（插件注释
-//     实锤），pluginTs 多源兜底同款：真实字段 → project_id 内嵌日期
-//     （YYYYMMDD 段近似）；树节点第二行显 团队·时间，排序结果可感知
-//   ② 点文件 = 直接开预览（插件文件名列即 openPreview 链接）——此前点行只
-//     选中（列表缩成单条，"像打开文件夹要再开一次"）
-//   ③ 面包屑回上级——右栏顶部 全部产物 › 项目 › 任务，段段可点
-//   ④ 预览框加宽——672px（max-w-2xl）→ 1024px（max-w-5xl）+ 内容 70vh
-//   ⑤ 类型分类——左树加 图片/文档/数据/代码/其他 五分类节点（带计数），
-//     选中即按 kind 过滤（插件房间附件按 kind 分组的同款语义）
-//
-// dashboard 版差异（如实记录，非照搬项）：
-//   · 无「房间附件扫描」fallback——插件该 fallback 扫 Matrix 房间 m.file，
-//     dashboard 聊天区有独立的文件浏览，不在此 section 重复；
-//   · 无树宽拖拽（侧边栏空间有限，固定 280px）；
-//   · 插件 projectActivityTs 的第三源（项目房间 last_ts）依赖 Matrix 房间
-//     缓存，dashboard 本 section 不持有 → 仅取 字段 + id 内嵌日期两源。
-//
-// 数据契约（agentteams-projects-api.ts，与 project_handler.go 对齐）：
-//   listProjects()            → { projects, degraded, degradedReason, error }
-//   getProjectWorkflow(id, { includeTasks: true, teamId })
-//                             → tasks_detail[]（deliverables[] + result_path）
-//   getTaskArtifactUrl(id, taskId, path?)  → 下载/预览 URL（白名单在 controller）
-
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { useMatrixStore } from '@/lib/matrix-store';
@@ -80,11 +44,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { SectionHeader } from '@/components/dashboard/section-header';
+import { requestJson } from '@/lib/api-base';
 import { projectTs } from '@/lib/project-time';
 import {
-  getProjectWorkflow,
   getTaskArtifactUrl,
-  listProjects,
+  listTaskGroups,
   type ProjectListResponse,
   type ProjectSummary,
   type WorkflowTaskDetail,
@@ -132,7 +96,7 @@ interface FileEntry {
   key: string;
   name: string;
   kind: ArtifactKind;
-  source: string; // 项目标题
+  source: string; // 主任务标题
   taskLabel: string; // task_id / 指派人
   projectId: string;
   teamId?: string;
@@ -141,6 +105,10 @@ interface FileEntry {
   path?: string;
   sourcePath:string;
   uploadUrl?:string;
+}
+
+function groupKey(group: ProjectSummary) {
+  return JSON.stringify([group.team_id || '', group.project_id]);
 }
 
 function artifactUrl(entry:FileEntry) {
@@ -186,7 +154,7 @@ export function ArtifactsSection() {
   const [data, setData] = useState<ProjectListResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [tasksByProject, setTasksByProject] = useState<Record<string, WorkflowTaskDetail[]>>({});
+  const [tasksByProject, setTasksByProject] = useState<Record<string, (WorkflowTaskDetail & {files: {name:string;version?:string;artifactId?:string}[]})[]>>({});
   const [tasksLoading, setTasksLoading] = useState<Record<string, boolean>>({});
   const [tasksError, setTasksError] = useState<Record<string, string>>({});
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -197,19 +165,19 @@ export function ArtifactsSection() {
   const [teamNames, setTeamNames] = useState<string[]>([]);
   const [preview, setPreview] = useState<PreviewState | null>(null);
 
-  // 已自动加载过 tasks_detail 的项目 id（防重复拉取；手动刷新时清空重拉）。
+  // 已自动加载过 tasks_detail 的主任务 id（防重复拉取；手动刷新时清空重拉）。
   const loadedRef = useRef<Set<string>>(new Set());
 
   const refresh = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const list = await listProjects();
+      const list = await listTaskGroups();
       setData(list);
-      // 手动刷新 = 全量重拉（分类计数跟着刷新，不残留旧项目的 tasks_detail）。
+      // 手动刷新 = 全量重拉（分类计数跟着刷新，不残留旧主任务的 tasks_detail）。
       loadedRef.current.clear();
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : '项目列表加载失败');
+      setLoadError(err instanceof Error ? err.message : '主任务列表加载失败');
     } finally {
       setLoading(false);
     }
@@ -242,44 +210,46 @@ export function ArtifactsSection() {
     });
   }, [projects, sort, teamFilter]);
 
-  /** 展开项目时懒加载 tasks_detail（对齐插件：树节点按需拉取）。 */
+  /** 展开主任务时懒加载 tasks_detail（对齐插件：树节点按需拉取）。 */
   const loadTasks = useCallback(async (project: ProjectSummary) => {
-    setTasksLoading((prev) => ({ ...prev, [project.project_id]: true }));
+    setTasksLoading((prev) => ({ ...prev, [groupKey(project)]: true }));
     setTasksError((prev) => {
       const next = { ...prev };
-      delete next[project.project_id];
+      delete next[groupKey(project)];
       return next;
     });
     try {
-      const wf = await getProjectWorkflow(project.project_id, {
-        includeTasks: true,
-        teamId: project.team_id,
-      });
+      const details: (typeof tasksByProject)[string] = [];
+      for (const row of project.rows ?? []) {
+        const url = getTaskArtifactUrl(project.project_id, row.task_id, undefined, row.team_id);
+        const result = await requestJson<{files: {name:string; version?:string; artifactId?:string}[] | null}>(url);
+        details.push({ ...row, files: result.files ?? [] });
+      }
       setTasksByProject((prev) => ({
         ...prev,
-        [project.project_id]: wf.tasks_detail ?? [],
+        [groupKey(project)]: details,
       }));
     } catch (err) {
       setTasksError((prev) => ({
         ...prev,
-        [project.project_id]: err instanceof Error ? err.message : '任务加载失败',
+        [groupKey(project)]: err instanceof Error ? err.message : '任务加载失败',
       }));
     } finally {
-      setTasksLoading((prev) => ({ ...prev, [project.project_id]: false }));
+      setTasksLoading((prev) => ({ ...prev, [groupKey(project)]: false }));
     }
   }, []);
 
-  // 分类自动加载（9/16 装验反馈：分类计数需展开具体项目后才出现）：项目列表
-  // 就绪后自动拉全部项目的 tasks_detail（并发 3），类型分类计数/全部产物
+  // 分类自动加载（9/16 装验反馈：分类计数需展开具体主任务后才出现）：主任务列表
+  // 就绪后自动拉全部主任务的 tasks_detail（并发 3），类型分类计数/全部产物
   // 立即可用，不再依赖手动展开。
   useEffect(() => {
-    const pending = projects.filter((p) => !loadedRef.current.has(p.project_id));
+    const pending = projects.filter((p) => !loadedRef.current.has(groupKey(p)));
     if (pending.length === 0) return;
     let i = 0;
     const worker = async () => {
       while (i < pending.length) {
         const p = pending[i++];
-        loadedRef.current.add(p.project_id);
+        loadedRef.current.add(groupKey(p));
         await loadTasks(p);
       }
     };
@@ -291,8 +261,8 @@ export function ArtifactsSection() {
   const toggleProject = useCallback(
     (project: ProjectSummary) => {
       setExpanded((prev) => {
-        const next = { ...prev, [project.project_id]: !prev[project.project_id] };
-        if (next[project.project_id] && !tasksByProject[project.project_id]) {
+        const next = { ...prev, [groupKey(project)]: !prev[groupKey(project)] };
+        if (next[groupKey(project)] && !tasksByProject[groupKey(project)]) {
           void loadTasks(project);
         }
         return next;
@@ -301,33 +271,22 @@ export function ArtifactsSection() {
     [loadTasks, tasksByProject],
   );
 
-  /** 全部产物文件条目（仅已展开/已加载的项目——对齐插件按需语义）。 */
+  /** 全部产物文件条目（仅已展开/已加载的主任务——对齐插件按需语义）。 */
   const allFiles = useMemo<FileEntry[]>(() => {
     const out: FileEntry[] = [];
     for (const project of projects) {
-      const tasks = tasksByProject[project.project_id];
+      const tasks = tasksByProject[groupKey(project)];
       if (!tasks) continue;
       const title = project.title || project.project_id;
       for (const task of tasks) {
         const taskLabel = task.assigned_to
           ? `${task.task_id} · ${task.assigned_to}`
           : task.task_id;
-        if (task.result_path) {
-          out.push({
-            key: `${project.project_id}/${task.task_id}/result`,
-            sourcePath: task.result_path,
-            name: task.result_path.split('/').pop() || '结果文件',
-            kind: kindOf(task.result_path.split('/').pop() || 'result'),
-            source: title,
-            taskLabel,
-            projectId: project.project_id,
-            teamId: project.team_id,
-            taskId: task.task_id,
-          });
-        }
-        for (const d of Array.isArray(task.deliverables)
-          ? task.deliverables.filter((x): x is string => typeof x === 'string')
-          : []) {
+        for (const file of task.files) {
+          const d = file.name;
+          const url = new URL(getTaskArtifactUrl(project.project_id,task.task_id,d,project.team_id), window.location.origin);
+          if (file.artifactId) { url.searchParams.delete('name'); url.searchParams.set('artifactId', file.artifactId); }
+          if (file.version) url.searchParams.set('version', file.version);
           const name = d.split('/').pop() || d;
           out.push({
             key: `${project.project_id}/${task.task_id}/${d}`,
@@ -335,11 +294,11 @@ export function ArtifactsSection() {
             kind: kindOf(name),
             source: title,
             taskLabel,
-            projectId: project.project_id,
+            projectId: groupKey(project),
             teamId: project.team_id,
             taskId: task.task_id,
             path: d,
-            sourcePath:d,
+            sourcePath:d, uploadUrl: url.pathname + url.search,
           });
         }
       }
@@ -368,7 +327,8 @@ export function ArtifactsSection() {
       }
       setFormat(value?.toLowerCase() ?? '');
       const taskId = params.get('voiceTask');
-      const projectId = params.get('voiceProject');
+      const root = params.get('voiceRoot');
+      const projectId = root && JSON.stringify([params.get('voiceTeam') || '', root]);
       setVoiceTask(taskId && projectId ? {taskId, projectId} : undefined);
       if (taskId && projectId) setActiveKind('');
     }
@@ -404,8 +364,8 @@ export function ArtifactsSection() {
     return ()=>{disposed=true;};
   },[matrixId,level,session,selected.kind]);
   const task = useMemo(()=>selected.kind==='task' ? {
-    team:projects.find(p=>p.project_id===selected.projectId)?.team_id || '',
-    project:selected.projectId,task:selected.taskId
+    team:projects.find(p=>groupKey(p)===selected.projectId)?.team_id || '',
+    project:projects.find(p=>groupKey(p)===selected.projectId)?.project_id || '',task:selected.taskId
   } : undefined,[projects,selected]);
   const organizer = useTaskFolders(task,scoped,owner);
   const [matches,setMatches] = useState<Record<string,SavedCopy[]>>({});
@@ -418,7 +378,7 @@ export function ArtifactsSection() {
     if (selected.kind !== 'task' || !session || level < 2 || !scoped.length) return;
     const controller = new AbortController();
     void (async () => {
-      const sources = scoped.map(f=>({...f,url:getTaskArtifactUrl(f.projectId,f.taskId,f.path)}));
+      const sources = scoped.map(f=>({...f,url:artifactUrl(f)}));
       const copies = await findCopies(sources,owner || '',teamNames,controller.signal);
       if (!controller.signal.aborted) setMatches(copies);
     })().catch(()=>{ /* Copy detection is optional when the file area is unavailable. */ });
@@ -489,13 +449,13 @@ export function ArtifactsSection() {
 
   const degraded = data?.degraded ? data : null;
 
-  /** 面包屑（回到上一级）：全部产物 › 项目 › 任务，段段可点。 */
+  /** 面包屑（回到上一级）：全部产物 › 主任务 › 任务，段段可点。 */
   const breadcrumb = useMemo(() => {
     const segs: { label: string; onSelect: () => void; active: boolean }[] = [
       { label: '全部产物', onSelect: () => setSelected({ kind: 'root' }), active: selected.kind === 'root' },
     ];
     if (selected.kind === 'task') {
-      const proj = projects.find((p) => p.project_id === selected.projectId);
+      const proj = projects.find((p) => groupKey(p) === selected.projectId);
       segs.push({
         label: proj?.title || proj?.project_id || selected.projectId,
         onSelect: () => setSelected({ kind: 'project', projectId: selected.projectId }),
@@ -508,7 +468,7 @@ export function ArtifactsSection() {
       });
     }
     if (selected.kind === 'project') {
-      const proj = projects.find((p) => p.project_id === selected.projectId);
+      const proj = projects.find((p) => groupKey(p) === selected.projectId);
       segs.push({
         label: proj?.title || proj?.project_id || selected.projectId,
         onSelect: () => setSelected(selected),
@@ -557,7 +517,7 @@ export function ArtifactsSection() {
       {loadError && (
         <div className="flex items-start gap-2 rounded-md border border-red-300 bg-red-50 p-3 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
           <CircleAlert className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-          <span>项目列表加载失败：{loadError}</span>
+          <span>主任务列表加载失败：{loadError}</span>
         </div>
       )}
 
@@ -567,21 +527,21 @@ export function ArtifactsSection() {
           <div>
             <p className="font-medium">
               {degraded.degradedReason === 'api-not-deployed'
-                ? 'Controller 未升级到含项目产物列表的版本（404）'
-                : 'Controller 项目列表请求失败'}
+                ? 'Controller 未升级到含主任务产物列表的版本（404）'
+                : 'Controller 主任务列表请求失败'}
             </p>
             {degraded.error && (
               <p className="mt-1 break-all text-muted-foreground">{degraded.error.slice(0, 220)}</p>
             )}
             <p className="mt-1 text-muted-foreground">
-              产物功能依赖 Controller 项目端点（#1169）——升级 Controller 后刷新即可。
+              产物功能依赖 Controller 主任务端点（#1169）——升级 Controller 后刷新即可。
             </p>
           </div>
         </div>
       )}
 
       <div className="flex flex-col lg:flex-row items-stretch overflow-hidden rounded-lg border bg-background/40" style={{ minHeight: 420 }}>
-        {/* 左栏：产物树（全部 / 类型分类 / 项目→任务）；小屏改横排整宽，详情在下 */}
+        {/* 左栏：产物树（全部 / 类型分类 / 主任务→节点）；小屏改横排整宽，详情在下 */}
         <div className="w-full max-h-44 lg:w-60 shrink-0 overflow-y-auto border-b lg:border-b-0 lg:border-r bg-muted/20 p-2 lg:max-h-[calc(100vh-320px)] lg:min-h-[420px]">
           <TreeRow
             label="全部产物"
@@ -602,7 +562,7 @@ export function ArtifactsSection() {
               <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             )}
             <FolderOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="truncate">项目产物</span>
+            <span className="truncate">主任务产物</span>
             <span className="ml-auto text-xs text-muted-foreground">
               {sortedProjects.length > 0 ? String(sortedProjects.length) : ''}
             </span>
@@ -610,23 +570,23 @@ export function ArtifactsSection() {
           {projectsGroupOpen && (
             <>
               {sortedProjects.length === 0 && !loading && !degraded && (
-                <p className="px-2 py-3 text-xs text-muted-foreground">暂无项目</p>
+                <p className="px-2 py-3 text-xs text-muted-foreground">暂无主任务</p>
               )}
               {sortedProjects.map((project) => {
-                const tasks = tasksByProject[project.project_id];
-                const isExpanded = !!expanded[project.project_id];
+                const tasks = tasksByProject[groupKey(project)];
+                const isExpanded = !!expanded[groupKey(project)];
                 const ts = projectTs(project);
                 const title = project.title || project.project_id;
                 return (
-                  <div key={project.project_id}>
+                  <div key={groupKey(project)}>
                     <div
                       className={`flex items-center gap-1 rounded-md px-1.5 py-1 text-xs cursor-pointer hover:bg-muted ${
-                        selected.kind === 'project' && selected.projectId === project.project_id
+                        selected.kind === 'project' && selected.projectId === groupKey(project)
                           ? 'bg-muted font-medium'
                           : ''
                       }`}
                       onClick={() => {
-                        setSelected({ kind: 'project', projectId: project.project_id });
+                        setSelected({ kind: 'project', projectId: groupKey(project) });
                         if (!isExpanded) void loadTasks(project);
                       }}
                     >
@@ -639,7 +599,7 @@ export function ArtifactsSection() {
                         }}
                         aria-label={isExpanded ? '折叠' : '展开'}
                       >
-                        {tasksLoading[project.project_id] ? (
+                        {tasksLoading[groupKey(project)] ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                         ) : isExpanded ? (
                           <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -669,9 +629,9 @@ export function ArtifactsSection() {
                     </div>
                     {isExpanded && (
                       <div className="ml-4 border-l pl-1">
-                        {tasksError[project.project_id] && (
+                        {tasksError[groupKey(project)] && (
                           <p className="px-1.5 py-1 text-xs text-red-600 dark:text-red-400">
-                            {tasksError[project.project_id].slice(0, 120)}
+                            {tasksError[groupKey(project)].slice(0, 120)}
                           </p>
                         )}
                         {tasks && tasks.length === 0 && (
@@ -679,20 +639,20 @@ export function ArtifactsSection() {
                         )}
                         {tasks?.map((task) => {
                           const taskFiles = allFiles.filter(
-                            (f) => f.projectId === project.project_id && f.taskId === task.task_id,
+                            (f) => f.projectId === groupKey(project) && f.taskId === task.task_id,
                           );
                           return (
                             <div
                               key={task.task_id}
                               className={`flex items-center gap-1 rounded-md px-1.5 py-1 text-xs cursor-pointer hover:bg-muted ${
-                                selected.kind === 'task' && selected.projectId === project.project_id && selected.taskId === task.task_id
+                                selected.kind === 'task' && selected.projectId === groupKey(project) && selected.taskId === task.task_id
                                   ? 'bg-muted font-medium'
                                   : ''
                               }`}
                               onClick={() =>
                                 setSelected({
                                   kind: 'task',
-                                  projectId: project.project_id,
+                                  projectId: groupKey(project),
                                   taskId: task.task_id,
                                 })
                               }
@@ -759,7 +719,7 @@ export function ArtifactsSection() {
               <SearchX className="h-8 w-8" aria-hidden="true" />
               <p className="text-xs">
                 {selected.kind === 'root' && sortedProjects.length > 0
-                  ? '暂无已加载的产物——展开左侧项目加载任务产物'
+                  ? '暂无已加载的产物——展开左侧主任务加载任务产物'
                   : '该分类下还没有文件'}
               </p>
             </div>

@@ -23,7 +23,7 @@ import {
 } from '@/lib/agentteams-api';
 import { isUnsupportedEndpointError, loadErrorMessage } from '@/lib/api-error';
 import { openChatRoom } from '@/lib/open-chat-room';
-import { useHitlInboxStore } from '@/lib/hitl-inbox';
+import { taskDetailHash } from '@/lib/nav-hash';
 import { useSectionStore } from '@/lib/section-store';
 
 type LoadState =
@@ -45,18 +45,6 @@ function formatRelativeTime(timestamp: number): string {
   return `${Math.floor(diff / 86400000)}天前`;
 }
 
-/**
- * Deep-link one row into the task board's project view. Reuses the established
- * pending-project channel (setPendingProjectKey + tasks section), which the
- * chat workflow card and loop cards already use.
- */
-function openProject(projectId: string, teamId: string) {
-  useHitlInboxStore
-    .getState()
-    .setPendingProjectKey(teamId ? { id: projectId, team: teamId } : { id: projectId });
-  useSectionStore.getState().setActiveSection('tasks');
-}
-
 function AttentionRow({ item }: { item: TeamAttentionItem }) {
   const pending = !item.resolved;
   const body = (
@@ -75,7 +63,7 @@ function AttentionRow({ item }: { item: TeamAttentionItem }) {
         {item.question || '（无问题文本）'}
       </div>
       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-        <span className="truncate font-mono">{item.projectId || '-'}</span>
+        <span className="truncate font-mono">{item.teamId || '-'}</span>
         <span className="truncate font-mono">· {item.taskId}</span>
         {item.overdue && pending && (
           <span className="text-red-600 dark:text-red-400">· 已超时</span>
@@ -109,11 +97,11 @@ function AttentionRow({ item }: { item: TeamAttentionItem }) {
       </button>
     );
   }
-  if (item.projectId) {
+  if (item.taskId) {
     return (
       <button
         type="button"
-        onClick={() => openProject(item.projectId, item.teamId)}
+        onClick={() => { useSectionStore.getState().setActiveSection('tasks'); window.location.hash = taskDetailHash(item.taskId, item.teamId); }}
         className={className}
       >
         {body}
@@ -197,13 +185,13 @@ export function TeamAttentionPanel({
       <>
         {items.map((item, i) => (
           <AttentionRow
-            key={`${item.projectId}-${item.taskId}-${item.kind}-${item.eventId ?? i}`}
+            key={`${item.teamId}-${item.taskId}-${item.kind}-${item.eventId ?? i}`}
             item={item}
           />
         ))}
         {truncated && (
           <span className="block pt-1 text-xs text-muted-foreground">
-            还有更多匹配项——收件箱按上限截断，缩小范围请到项目视图查看
+            还有更多匹配项——收件箱按上限截断，请按状态筛选待办
           </span>
         )}
       </>

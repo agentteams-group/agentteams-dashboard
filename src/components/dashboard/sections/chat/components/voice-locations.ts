@@ -2,7 +2,7 @@ import type { IndexedTask } from '@/hooks/use-projects';
 import type { Destination } from './ContinuousVoice';
 
 export const taskScopes = new Set(['today','today_completed','yesterday','pending','completed','cancelled','failed',
-  'recent_task','team_tasks','project_tasks','active_node','failed_node','parent_task','active','blocked','review','assignee']);
+  'recent_task','team_tasks','active_node','failed_node','parent_task','active','blocked','review','assignee']);
 
 export function locateTasks(tasks: IndexedTask[], { scope, target }: Destination, current: URLSearchParams, now = new Date()) {
   const key = target?.toLowerCase();
@@ -19,7 +19,6 @@ export function locateTasks(tasks: IndexedTask[], { scope, target }: Destination
       case 'today': case 'yesterday': return !!t.created_at && new Date(t.created_at).toDateString() === day.toDateString();
       case 'recent_task': return newest > 0 && roots.includes(t) && Date.parse(t.created_at ?? '') === newest;
       case 'team_tasks': return key && t.team_id?.toLowerCase().includes(key);
-      case 'project_tasks': return key && t.project_id?.toLowerCase().includes(key);
       case 'active': return active.includes(t.status);
       case 'blocked': return ['blocked','error','failed'].includes(t.status);
       case 'review': return ['submitted','review'].includes(t.status);

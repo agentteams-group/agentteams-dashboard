@@ -36,13 +36,13 @@ import { useSessionTick, useWorkerAgentStatusMap } from '@/hooks/use-worker-sess
 import type { WorkerAgentStatusInfo, WorkerSessionState } from '@/lib/worker-session-state';
 import { selectTaskList, useTaskStore } from '@/lib/task-store';
 import { selectConfirmationList, useHitlInboxStore } from '@/lib/hitl-inbox';
-import { getProjectWorkflow } from '@/lib/agentteams-projects-api';
+import { getTaskGraph } from '@/lib/agentteams-projects-api';
 import { isProjectMiss, workflowLiveFromProject } from '@/lib/chat-workflow-live';
 import type { WorkflowItem } from '@/lib/a2ui/workflow';
 import { formatAgoZh, formatDurationZh } from '@/lib/worker-activity';
 import { PHASE_STATUS_TOKEN, statusBadgeClass } from '@/lib/status-tokens';
 import type { StatusToken } from '@/lib/status-tokens';
-import { tasksHash } from '@/lib/nav-hash';
+import { taskDetailHash } from '@/lib/nav-hash';
 
 
 /** 卡片里的一行（标签 + 已组好中文措辞的值）；没有数据的行不会进数组。 */
@@ -360,7 +360,7 @@ function PresenceCard({
   // runId 不是项目（404/409/400）→ isProjectMiss 停探，回退消息快照。
   const { data: project } = useQuery({
     queryKey: ['chat-workflow-live', String(roomTask?.runId ?? '')],
-    queryFn: () => getProjectWorkflow(String(roomTask?.runId), { includeTasks: true }),
+    queryFn: () => getTaskGraph(String(roomTask?.runId), { includeTasks: true }),
     enabled: !!roomTask?.runId,
     retry: false,
     staleTime: 5000,
@@ -396,11 +396,8 @@ function PresenceCard({
     [status, enriched.node, pendingToolName, now],
   );
 
-  // 一条直达链接：项目 overlay 认出来的 project_id 最可信，其次用房间任务的
-  // runId（项目工作流卡的 runId 就是项目 id；workerflow 的 run-xxxx 认不出来时，
-  // 任务看板按 isStaleProjectSelection 忽略未知选中，落点是「打开看板」）。
-  const projectTarget = enriched.projectId ?? roomTask?.runId;
-  const boardHash = projectTarget ? tasksHash(projectTarget) : null;
+  const taskTarget = enriched.projectId ?? roomTask?.runId;
+  const boardHash = taskTarget ? taskDetailHash(taskTarget) : null;
 
   const chip = rows.length > 0 ? buildHeaderChip(status, senderStatus) : null;
 

@@ -21,7 +21,6 @@ import { auditHash, hashForSection, loopHash, platformAssistantSettingsHash, roo
 export interface SearchResult {
   entity:
     | 'task'
-    | 'project'
     | 'loop'
     | 'skill'
     | 'tool'
@@ -54,7 +53,6 @@ export interface SearchResult {
 
 const ENTITY_LABELS = {
   task: '任务',
-  project: '项目',
   loop: '自动化',
   skill: '技能',
   tool: '工具',
@@ -73,7 +71,6 @@ const ENTITY_LABELS = {
 const PALETTE_ORDER = [
   'section',
   'task',
-  'project',
   'skill',
   'tool',
   'loop',
@@ -233,20 +230,6 @@ export function useGlobalSearch(
       }
     });
 
-    // 项目（C-2）
-    (taskBoardVisible ? board.projects : []).forEach((p) => {
-      if (p.name.toLowerCase().includes(q) || p.runId.toLowerCase().includes(q)) {
-        results.push({
-          entity: 'project',
-          name: p.name,
-          subtitle: `${p.runId}${p.leader ? ` · 队长 ${p.leader}` : ''}`,
-          phase: p.status,
-          section: 'tasks',
-          hash: tasksHash(p.runId),
-        });
-      }
-    });
-
     // 循环草案（C-2）
     loopDrafts.forEach((draft) => {
       if (
@@ -376,7 +359,7 @@ export function useGlobalSearch(
       return true;
     });
     return capped.slice(0, 24);
-  }, [query, q, sections, taskBoardVisible, userLevel, workers, teams, managers, humans, roomMeta, board.tasks, board.projects, taskIndex.data, skills.data, tools.data, audit.data, loopDrafts, messages.data, messages.isError]);
+  }, [query, q, sections, taskBoardVisible, userLevel, workers, teams, managers, humans, roomMeta, board.tasks, taskIndex.data, skills.data, tools.data, audit.data, loopDrafts, messages.data, messages.isError]);
 }
 
 export function CommandPalette({ results, onSelect, onClose, inputRef, query = '', loading = false }: {

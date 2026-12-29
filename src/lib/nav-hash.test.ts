@@ -9,6 +9,7 @@ import {
   needsHashNormalization,
   resolveHash,
   tasksHash,
+  taskDetailHash,
   taskCollaborationHash,
   teamAgentsHash,
 } from './nav-hash';
@@ -241,7 +242,7 @@ describe('深链构造器与参数读取（方案 v3 C-2）', () => {
 
   it('写出的 hash 能被反向解析回同一 section 与参数（id 带分隔符也不能碎）', () => {
     const cases = [
-      { build: tasksHash('p/1&x'), section: 'tasks', key: 'project', value: 'p/1&x' },
+      { build: taskDetailHash('p/1&x'), section: 'tasks', key: 'task', value: 'p/1&x' },
       { build: loopHash('l 1'), section: 'loops', key: 'loop', value: 'l 1' },
       { build: auditHash('worker'), section: 'audit', key: 'entity', value: 'worker' },
     ];
@@ -253,11 +254,11 @@ describe('深链构造器与参数读取（方案 v3 C-2）', () => {
   });
 
   it('currentHashParams 读的是当前 hash 上的查询参数', () => {
-    window.location.hash = tasksHash('p-9');
-    expect(currentHashParams()?.get('project')).toBe('p-9');
+    window.location.hash = taskDetailHash('p-9');
+    expect(currentHashParams()?.get('task')).toBe('p-9');
     window.location.hash = '#workbench/tasks';
     // URLSearchParams.get 对不存在的 key 返回 undefined（不是 null）
-    expect(currentHashParams()?.get('project')).toBeUndefined();
+    expect(currentHashParams()?.get('task')).toBeUndefined();
   });
 
   it('路径型深链（房间）与查询参数互不干扰', () => {

@@ -44,7 +44,6 @@ const AUDITED = [
   'sections/humans/team-access-field.tsx',
   'sections/shared/member-picker.tsx',
   'settings/backend-tab.tsx',
-  'sections/projects/meta-editor.tsx',
 ];
 
 function readAt(dir: string, rel: string): string {
@@ -208,7 +207,6 @@ describe('横竖屏：375×812 / 812×375 契约', () => {
   it('长表单弹窗有高度上限与内部滚动（创建人员 / 回收站 / meta）', () => {
     expect(read('sections/humans/human-create-dialog.tsx')).toMatch(/max-h-\[90dvh\] overflow-y-auto/);
     expect(read('sections/files/trash-dialog.tsx')).toMatch(/flex max-h-\[85vh\] flex-col/);
-    expect(read('sections/projects/meta-editor.tsx')).toMatch(/max-h-\[85vh\] overflow-y-auto/);
     for (const rel of [
       'sections/humans/human-access-dialog.tsx',
       'sections/humans/human-model-access-dialog.tsx',

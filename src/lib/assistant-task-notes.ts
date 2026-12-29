@@ -80,7 +80,7 @@ export function assistantTaskNotes(
 export function workflowTaskNotes(workflows: WorkflowResponse[]): AssistantTaskNoteItem[] {
   const items: AssistantTaskNoteItem[] = [];
   for (const workflow of workflows) {
-    const base = { projectId: workflow.project_id, projectTitle: workflow.title, teamId: workflow.team_id };
+    const base = { mainTaskId: workflow.project_id, projectTitle: workflow.title, teamId: workflow.team_id };
     const detailById = new Map((workflow.tasks_detail ?? []).map(task => [task.task_id, task]));
     const nodes = new Map((workflow.nodes ?? []).map(node => [node.id, node]));
     const taskIds = new Set([...nodes.keys(), ...detailById.keys()]);
@@ -97,7 +97,7 @@ export function workflowTaskNotes(workflows: WorkflowResponse[]): AssistantTaskN
         ? [...history].reverse().find(event => event.to === status)?.ts : undefined;
       items.push({
         ...base,
-        id: JSON.stringify([workflow.team_id, workflow.project_id, taskId]),
+        id: JSON.stringify([workflow.team_id, undefined, taskId]),
         group: taskGroup(status),
         status,
         createdAt,

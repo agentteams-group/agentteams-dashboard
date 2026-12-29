@@ -8,7 +8,7 @@ import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { useSectionStore } from '@/lib/section-store';
 import { useMatrixStore } from '@/lib/matrix-store';
 
-const getProjectWorkflow = vi.fn();
+const getTaskGraph = vi.fn();
 const board = vi.hoisted(() => ({ tasks: [] as import('@/hooks/use-task-board').BoardTask[] }));
 vi.mock('@/hooks/use-projects', () => ({ useApiTaskBoard: () => ({ tasks: board.tasks }) }));
 vi.mock('@/hooks/use-chat-room-access', () => ({
@@ -17,7 +17,7 @@ vi.mock('@/hooks/use-chat-room-access', () => ({
 
 vi.mock('@/lib/agentteams-projects-api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/agentteams-projects-api')>();
-  return { ...actual, getProjectWorkflow: (...args: unknown[]) => getProjectWorkflow(...args) };
+  return { ...actual, getTaskGraph: (...args: unknown[]) => getTaskGraph(...args) };
 });
 
 function renderPanel(roomId = '!room:test') {
@@ -110,7 +110,7 @@ describe('RoomTasksPanel（房间任务 tab · 底座接线）', () => {
     expect(screen.getByText('暂时无法查询房间的任务')).toBeInTheDocument();
     expect(screen.getByText('未派发任务')).toBeInTheDocument();
     expect(screen.queryByText('已删除任务的消息快照')).not.toBeInTheDocument();
-    expect(getProjectWorkflow).not.toHaveBeenCalled();
+    expect(getTaskGraph).not.toHaveBeenCalled();
   });
   it('opens the task execution room and disables collaboration before dispatch', () => {
     const base = { assignedTo: 'leader', dependsOn: [], roomId: '!room:test', createdAt: 1, outcome: null, source: 'controller' } as const;
@@ -147,7 +147,7 @@ describe('RoomTasksPanel（房间任务 tab · 底座接线）', () => {
     useTaskStore.getState().clearTasks();
     useHitlInboxStore.setState({ pendingProjectKey: null, pendingChatRoomId: null });
     useSectionStore.setState({ activeSection: 'chat', taskCollaboration: null });
-    getProjectWorkflow.mockResolvedValue({
+    getTaskGraph.mockResolvedValue({
       project_id: 'proj-1',
       title: '产品介绍页生产线（正源）',
       status: 'running',
@@ -179,7 +179,7 @@ describe('RoomTasksPanel（房间任务 tab · 底座接线）', () => {
     expect(await screen.findByText('产品介绍页生产线（正源）')).toBeInTheDocument();
     expect(screen.getByText('子任务 1/2 已完成')).toBeInTheDocument();
     expect(screen.getByText('已同步')).toBeInTheDocument();
-    expect(getProjectWorkflow).toHaveBeenCalledWith('proj-1', { includeTasks: true });
+    expect(getTaskGraph).toHaveBeenCalledWith('proj-1', { includeTasks: true });
   });
 
   it('「任务中心」把项目 id 与 team 写入真实深链通道', async () => {
@@ -188,10 +188,10 @@ describe('RoomTasksPanel（房间任务 tab · 底座接线）', () => {
     // 等正源 overlay 落地后再点，deep-link 才能带上 Controller 的 team_id。
     await screen.findByText('已同步');
 
-    fireEvent.click(screen.getByRole('button', { name: '查看项目详情' }));
+    fireEvent.click(screen.getByRole('button', { name: '查看任务详情' }));
 
     await waitFor(() => {
-      expect(useHitlInboxStore.getState().pendingProjectKey).toEqual({ id: 'proj-1', team: 'team-1' });
+      expect(window.location.hash).toBe('#workbench/tasks?task=proj-1&team=team-1');
     });
     expect(useSectionStore.getState().activeSection).toBe('tasks');
   });
@@ -201,6 +201,6 @@ describe('RoomTasksPanel（房间任务 tab · 底座接线）', () => {
 
     expect(screen.getByText('本空间还没有关联任务')).toBeInTheDocument();
     expect(screen.queryByText('产品介绍页生产线')).toBeNull();
-    expect(getProjectWorkflow).not.toHaveBeenCalled();
+    expect(getTaskGraph).not.toHaveBeenCalled();
   });
 });

@@ -1,13 +1,13 @@
+import { taskDetailHash as detailLink } from '@/lib/nav-hash';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { isProjectMiss, workflowLiveFromProject } from '@/lib/chat-workflow-live';
-import { getProjectWorkflow, getTaskArtifactUrl } from '@/lib/agentteams-projects-api';
+import { getTaskGraph, getTaskArtifactUrl } from '@/lib/agentteams-projects-api';
 import { artifactStateFromTask } from '@/lib/artifact-state';
 import { ArtifactStateBadge } from '@/components/dashboard/sections/projects/artifact-state-badge';
 import { ReleaseControls } from '@/components/dashboard/sections/projects/release-controls';
-import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { useSectionStore } from '@/lib/section-store';
 import { useWorkers } from '@/hooks/use-agentteams-workers';
 import { openChatRoom } from '@/lib/open-chat-room';
@@ -184,7 +184,7 @@ export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
   const isWorkerflow = payload.type === 'workerflow';
   const liveQuery = useQuery({
     queryKey: ['chat-workflow-live', String(runId ?? '')],
-    queryFn: () => getProjectWorkflow(String(runId), { includeTasks: true }),
+    queryFn: () => getTaskGraph(String(runId), { includeTasks: true }),
     enabled: !!runId && !isWorkerflow,
     refetchInterval: (q) => (isProjectMiss(q.state.error) ? false : 15000),
     retry: false,
@@ -206,10 +206,10 @@ export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
     : null;
 
   // 接力卡 F1.2 双向跳转（正源确认是项目才显示入口，避免 workerflow 卡误跳）：
-  // 卡片 → 任务中心项目详情，复用 HITL 深链通道（setPendingProjectKey + tasks）。
+  // 卡片 → 任务中心任务详情，复用 HITL 深链通道（setPendingProjectKey + tasks）。
   const openProjectDetail = () => {
     if (!runId) return;
-    useHitlInboxStore.getState().setPendingProjectKey({ id: String(runId) });
+    window.location.hash = detailLink(String(runId), liveQuery.data?.team_id);
     useSectionStore.getState().setActiveSection('tasks');
   };
 
@@ -240,7 +240,7 @@ export function WorkflowCard({ payload }: { payload: WorkflowPayload }) {
                 onClick={openProjectDetail}
               >
                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                项目详情
+                任务详情
               </Button>
             )}
             <StatusBadge status={status} />

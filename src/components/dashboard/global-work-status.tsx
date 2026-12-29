@@ -1,10 +1,9 @@
 'use client';
+import { taskDetailHash as detailLink } from '@/lib/nav-hash';
 
 import { useState } from 'react';
 import { useAssistantTaskFeed } from '@/hooks/use-assistant-task-feed';
 import { workflowTaskNotes } from '@/lib/assistant-task-notes';
-import { hashForSection } from '@/lib/nav-hash';
-import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
@@ -39,11 +38,10 @@ export function GlobalWorkStatus({ onNavClick }: { onNavClick: (_section: string
           {!loading && !unavailable && items.length === 0 && <p className="mt-3 text-sm text-muted-foreground">暂无{group.label}任务</p>}
           <div className="mt-3 max-h-[50vh] space-y-2 overflow-y-auto custom-scrollbar">
             {items.map(task => <button key={task.id} className="block w-full rounded-md border border-border p-3 text-left text-sm hover:bg-muted" onClick={() => {
-              if (!task.projectId) return;
-              useHitlInboxStore.getState().setPendingProjectKey({ id: task.projectId, ...(task.teamId ? { team: task.teamId } : {}) });
+              if (!task.mainTaskId) return;
+              window.location.hash = detailLink(task.mainTaskId, task.teamId);
               setOpen(null);
               onNavClick('tasks');
-              window.location.hash = `#${hashForSection('tasks')}?project=${encodeURIComponent(task.projectId)}`;
             }}>
               <span className="block font-medium">{task.title}</span>
               <span className="mt-1 block text-xs text-muted-foreground">{[task.projectTitle, task.assignee].filter(Boolean).join(' · ')}</span>

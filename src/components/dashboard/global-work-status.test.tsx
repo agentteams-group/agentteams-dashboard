@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, expect, it, vi } from 'vitest';
 import { GlobalWorkStatus } from './global-work-status';
-import { useHitlInboxStore } from '@/lib/hitl-inbox';
 
 const feed = vi.hoisted(() => ({ workflows: [] as unknown[], loading: false, degraded: false, partialError: false }));
 vi.mock('@/hooks/use-assistant-task-feed', () => ({ useAssistantTaskFeed: () => feed }));
@@ -18,9 +17,8 @@ it('counts raw submitted tasks separately and opens the matching team project', 
   expect(screen.queryByText('completed任务')).toBeNull();
   expect(screen.queryByText('running任务')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /submitted任务/ }));
-  expect(useHitlInboxStore.getState().pendingProjectKey).toEqual({ id: 'project', team: 'team' });
   expect(navigate).toHaveBeenCalledWith('tasks');
-  expect(window.location.hash).toBe('#workbench/tasks?project=project');
+  expect(window.location.hash).toBe('#workbench/tasks?task=project&team=team');
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 

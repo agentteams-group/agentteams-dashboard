@@ -143,7 +143,6 @@ export interface TeamTasksResponse {
 // ----- Internals -----
 
 const SHARED_TASKS_PREFIX = 'shared/tasks/';
-const SHARED_PROJECTS_PREFIX = 'shared/projects/';
 const AGENTS_PREFIX = 'agents/';
 const WORKER_HISTORY_FILENAME = 'task-history.json';
 
@@ -315,10 +314,6 @@ function normalizeTask(
       (typeof meta.assigned_to === 'string' && meta.assigned_to) ||
       (typeof meta.owner === 'string' && meta.owner) ||
       '',
-    projectId:
-      (typeof meta.project_id === 'string' && meta.project_id) ||
-      (typeof meta.projectId === 'string' && meta.projectId) ||
-      undefined,
     parentTaskId: typeof meta.parent_task_id === 'string' ? meta.parent_task_id || undefined : undefined,
     roomId:
       (typeof meta.room_id === 'string' && meta.room_id) ||
@@ -573,53 +568,6 @@ async function collectSharedTasks(
   return out;
 }
 
-async function collectSharedProjects(
-  client: Client,
-  bucket: string,
-  now: number,
-  listAt: ListAtFn = listAtPrefix,
-): Promise<{ projects: TaskBoardProject[]; scannedKeys: string[] }> {
-  const out = { projects: [] as TaskBoardProject[], scannedKeys: [] as string[] };
-  // Dual-track scan: root shared/projects/ (legacy) plus
-  // teams/{team}/shared/projects/ (TeamHarness MCP, the primary layout).
-  const teamScopes = await listTeamScopes(client, bucket, listAt);
-  const prefixes = [
-    SHARED_PROJECTS_PREFIX,
-    ...teamScopes.map((scope) => `${scope}${TEAM_SHARED_SUFFIX}projects/`),
-  ];
-  for (const prefix of prefixes) {
-    let list: ListResult;
-    try {
-      list = await listAt(client, bucket, prefix);
-    } catch {
-      continue;
-    }
-    for (const projectPrefix of list.prefixes) {
-      const metaKey = `${projectPrefix}meta.json`;
-      const metaText = await getObjectText(client, bucket, metaKey);
-      if (!metaText) continue;
-      out.scannedKeys.push(metaKey);
-      let meta: RawProjectMeta;
-      try {
-        meta = JSON.parse(metaText);
-      } catch {
-        continue;
-      }
-      const source = projectPrefix.replace(/\/$/, '');
-      const planText = await getObjectText(
-        client,
-        bucket,
-        `${projectPrefix}plan.md`,
-      );
-      if (planText) out.scannedKeys.push(`${projectPrefix}plan.md`);
-      const phases = parsePlan(planText);
-      const project = normalizeProject(meta, source, now, phases);
-      if (project) out.projects.push(project);
-    }
-  }
-  return out;
-}
-
 async function collectWorkerHistories(
   client: Client,
   bucket: string,
@@ -710,9 +658,8 @@ export async function GET() {
   }
 
   const now = Date.now();
-  const [tasksSrc, projectsSrc, historySrc] = await Promise.all([
+  const [tasksSrc, historySrc] = await Promise.all([
     collectSharedTasks(client, bucket, now),
-    collectSharedProjects(client, bucket, now),
     collectWorkerHistories(client, bucket, now),
   ]);
 
@@ -723,37 +670,17 @@ export async function GET() {
     taskById.set(t.runId, t);
   }
 
-  // Project tasks are referenced from their plan.md; back-link tasks to
-  // projects via projectId when both are present.
-  const projectById = new Map<string, TaskBoardProject>();
-  for (const p of projectsSrc.projects) {
-    projectById.set(p.runId, p);
-  }
-  for (const t of taskById.values()) {
-    if (t.projectId && projectById.has(t.projectId)) {
-      const proj = projectById.get(t.projectId);
-      if (proj && !proj.workers.includes(t.assignedTo) && t.assignedTo) {
-        // The task's owner may be missing from the project-level workers
-        // list. Don't auto-merge; plan.md is the source of truth here.
-      }
-    }
-  }
-
   const matchedPrefixes: string[] = [];
   const hasTeamTasks = tasksSrc.scannedKeys.some((k) => k.startsWith(TEAMS_PREFIX));
   if (hasTeamTasks) matchedPrefixes.push(`teams/*/${TEAM_SHARED_SUFFIX}tasks/ (team-scoped)`);
   if (tasksSrc.scannedKeys.length > 0) matchedPrefixes.push(SHARED_TASKS_PREFIX);
-  const hasTeamProjects = projectsSrc.scannedKeys.some((k) => k.startsWith(TEAMS_PREFIX));
-  if (hasTeamProjects) matchedPrefixes.push(`teams/*/${TEAM_SHARED_SUFFIX}projects/ (team-scoped)`);
-  if (projectsSrc.scannedKeys.length > 0) matchedPrefixes.push(SHARED_PROJECTS_PREFIX);
   if (historySrc.scannedKeys.length > 0) matchedPrefixes.push(`${AGENTS_PREFIX} (worker-history)`);
 
   return NextResponse.json({
     tasks: Array.from(taskById.values()).sort((a, b) => b.createdAt - a.createdAt),
-    projects: Array.from(projectById.values()).sort((a, b) => b.createdAt - a.createdAt),
+    projects: [],
     scannedKeys: [
       ...tasksSrc.scannedKeys,
-      ...projectsSrc.scannedKeys,
       ...historySrc.scannedKeys,
     ],
     matchedPrefixes,
@@ -773,10 +700,8 @@ export const __test__ = {
   normalizeStatus,
   normalizeProjectStatus,
   collectSharedTasks,
-  collectSharedProjects,
   listTeamScopes,
   mergeTasks,
   SHARED_TASKS_PREFIX,
-  SHARED_PROJECTS_PREFIX,
   TEAMS_PREFIX,
 };

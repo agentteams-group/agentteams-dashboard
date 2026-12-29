@@ -319,7 +319,7 @@ it('keeps a single voice dock on non-chat pages and preserves collapse without r
   expect(screen.queryByRole('button',{name:'语音导航'})).toBeNull();
 });
 
-it.each(['打开首页', '跳到首页', '前往首页', '按项目展示', '查看待审批'])('navigates from the dock without delivery for %s', async text => {
+it.each(['打开首页', '跳到首页', '前往首页', '查看待审批'])('navigates from the dock without delivery for %s', async text => {
   const command = vi.fn();
   render(<DashboardVoice section="chat" token="test">
     <AssistantRail roomId="room" token="test" showWeb={false} active={null}
@@ -330,7 +330,7 @@ it.each(['打开首页', '跳到首页', '前往首页', '按项目展示', '查
   const worker = FakeWorker.instances[0];
   await waitFor(() => expect(worker.postMessage.mock.calls[1]?.[0].audio).toBeDefined());
   await act(async () => worker.onmessage?.({ data: { type: 'result', text } }));
-  const expected = text === '按项目展示' ? 'workbench/tasks?view=projects' :
+  const expected =
     text === '查看待审批' ? hashForSection('my-workbench') : 'console/system/overview';
   expect(window.location.hash).toBe('#' + expected);
   expect(command).not.toHaveBeenCalled();

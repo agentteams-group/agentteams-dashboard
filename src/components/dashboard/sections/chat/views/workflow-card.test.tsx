@@ -2,7 +2,7 @@
  * 聊天工作流卡片 live 刷新（第 11 轮）单测。
  *
  * 契约（/tmp/dash-live，main 72e3613 起）：
- *   · 项目卡（runId=项目 id，type≠workerflow）→ 轮询 getProjectWorkflow 正源，
+ *   · 项目卡（runId=项目 id，type≠workerflow）→ 轮询 getTaskGraph 正源，
  *     overlay 状态/步骤/参与 Worker，LIVE 徽标显示轮询时间戳
  *   · workerflow 卡（type=workerflow）→ 不探正源（本体靠 m.replace 已 live）
  *   · runId 非项目（404/409/400）→ 停探，渲染快照（无 LIVE 徽标）
@@ -28,7 +28,7 @@ import { useHitlInboxStore } from '@/lib/hitl-inbox';
 const mockWorkflow = vi.fn();
 vi.mock('@/lib/agentteams-projects-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/agentteams-projects-api')>()),
-  getProjectWorkflow: (...args: unknown[]) => mockWorkflow(...args),
+  getTaskGraph: (...args: unknown[]) => mockWorkflow(...args),
 }));
 
 // F1.5：arch-bot 有已知房间 → @name 可点直达；dev-bot 无数据 → 纯文本退化。
@@ -138,7 +138,7 @@ describe('workflowLiveFromProject（正源 → 卡片 overlay 映射）', () => 
     expect(live.subagents).toEqual([]);
   });
 
-  it('③b projectId 透传（接力卡跳转项目详情用）', () => {
+  it('③b projectId 透传（接力卡跳转任务详情用）', () => {
     expect(workflowLiveFromProject(liveResponse).projectId).toBe('proj-42');
   });
 
@@ -279,24 +279,24 @@ describe('RelayCard 接力卡升级（F1.2 渲染契约）', () => {
     expect(screen.getByText('已放行')).toBeInTheDocument();
     // 产物链接走任务产物代理
     const link = screen.getByText('result.md');
-    expect(link).toHaveAttribute('href', '/api/agentteams/projects/proj-relay/tasks/t1/artifact?path=out%2Fresult.md');
+    expect(link).toHaveAttribute('href', '/api/agentteams/tasks/t1/files/?name=result.md');
   });
 
-  it('⑪ 正源接通 → 「项目详情」按钮，点击切任务中心并投递 pendingProjectKey', async () => {
+  it('⑪ 正源接通 → 「任务详情」按钮，点击切任务中心并投递 pendingProjectKey', async () => {
     mockWorkflow.mockResolvedValue(relayResponse);
     renderWithQuery(<WorkflowCard payload={relayPayload} />);
     await screen.findByText(/live \d{2}:\d{2}:\d{2}/);
-    const btn = screen.getByRole('button', { name: /项目详情/ });
+    const btn = screen.getByRole('button', { name: /任务详情/ });
     fireEvent.click(btn);
     expect(useSectionStore.getState().activeSection).toBe('tasks');
-    expect(useHitlInboxStore.getState().takePendingProjectKey()).toEqual({ id: 'proj-relay' });
+    expect(window.location.hash).toContain('#workbench/tasks?task=proj-relay');
   });
 
-  it('⑫ workerflow 卡（停探）→ 不渲染项目详情入口', async () => {
+  it('⑫ workerflow 卡（停探）→ 不渲染任务详情入口', async () => {
     const wfPayload: WorkflowPayload = { ...relayPayload, type: 'workerflow', runId: 'run-abc' };
     mockWorkflow.mockResolvedValue(relayResponse);
     renderWithQuery(<WorkflowCard payload={wfPayload} />);
     await waitFor(() => expect(screen.getByText('产品介绍页生产线')).toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: /项目详情/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /任务详情/ })).not.toBeInTheDocument();
   });
 });

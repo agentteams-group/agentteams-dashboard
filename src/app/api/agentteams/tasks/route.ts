@@ -12,5 +12,9 @@ export async function GET(request: NextRequest) {
     params.set('limit', '200');
     params.set('from', request.nextUrl.searchParams.get('from') || '0');
   }
+  if (request.nextUrl.searchParams.has('from')) {
+    params.set('from', request.nextUrl.searchParams.get('from') || '0');
+    params.set('limit', '200');
+  }
   return proxyToAgentTeams(request, getControllerUrl(request), `/api/v1/tasks${params.size ? `?${params}` : ''}`, { forwardBody: false });
 }
