@@ -6,8 +6,9 @@ import { TaskNavigation } from '../task-navigation';
 import { Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, CircleCheck, Layers, Maximize, Minus, Plus, Users } from 'lucide-react';
+import { ArrowLeft, CircleCheck, Layers, Maximize, Minus, MoreHorizontal, Plus, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ProjectDagSvg, type DagNodeDetails } from '@/components/dashboard/project-dag-svg';
 import type { BoardTask } from '@/hooks/use-task-board';
 import { taskDisplayDag, taskGraphFocus, taskGraphViews } from '@/lib/task-graph';
@@ -252,7 +253,7 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
       </Tabs.Content>
     </Tabs.Root>
   </div>;
-  const workbenches = useTaskWorkbenches({
+  const { workbenches, otherViews } = useTaskWorkbenches({
     task, topology, graphNodes, filesNodes, meta: detail.data, isPending: detail.isPending, view,
     onClose: () => setView('overview'),
   });
@@ -294,6 +295,18 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
           <Tabs.Trigger value="events" className={tabClass}>任务事件</Tabs.Trigger>
         </Tabs.List>
         <div className="flex min-w-0 flex-wrap items-center gap-1 pb-2">
+          {otherViews.length > 0 && <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="size-8 text-muted-foreground" aria-label="更多工作台" title="更多工作台">
+                <MoreHorizontal className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {otherViews.map(item => <DropdownMenuItem key={item.view} onSelect={() => setView(item.view)}>
+                {item.label}
+              </DropdownMenuItem>)}
+            </DropdownMenuContent>
+          </DropdownMenu>}
           <TaskRoomActions onArchived={onClose} task={task} tasks={detailsTasks} />
           <TaskTraceLink task={task} teamId={task.teamId ?? teamId} />
         </div>
