@@ -100,6 +100,10 @@ try {
   /* keep the fallback version */
 }
 
+// Release images share the Core tag. Development and hotfix IDs may be opaque.
+const release = process.env.DASHBOARD_BUILD_ID?.match(/^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/);
+if (release) dashboardAppVersion = release[1];
+
 const nextConfig: NextConfig = {
   // Keep one extra MiB so an oversized upload reaches validation instead of
   // looking like a valid file exactly at the 100 MiB limit.

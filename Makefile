@@ -59,7 +59,7 @@ all: build
 
 build: ## Build native-arch Docker image locally
 	@echo "==> Building agentteams-dashboard: $(LOCAL_IMAGE)"
-	docker build $(PLATFORM_FLAG) $(DOCKER_BUILD_ARGS) \
+	docker build $(PLATFORM_FLAG) $(if $(filter v%,$(VERSION)),--build-arg DASHBOARD_BUILD_ID=$(VERSION)) $(DOCKER_BUILD_ARGS) \
 		-t $(LOCAL_IMAGE) \
 		.
 
@@ -115,7 +115,7 @@ ifeq ($(IS_PODMAN),1)
 	@IFS=',' ; for plat in $(MULTIARCH_PLATFORMS); do \
 		echo "  -> Building agentteams-dashboard for $$plat..."; \
 		podman build --platform $$plat \
-			$(DOCKER_BUILD_ARGS) \
+			$(if $(filter v%,$(VERSION)),--build-arg DASHBOARD_BUILD_ID=$(VERSION)) $(DOCKER_BUILD_ARGS) \
 			--manifest $(IMAGE_TAG) \
 			. ; \
 	done
@@ -127,7 +127,7 @@ else
 	docker buildx build \
 		--builder $(BUILDX_BUILDER) \
 		--platform $(MULTIARCH_PLATFORMS) \
-		$(DOCKER_BUILD_ARGS) \
+		$(if $(filter v%,$(VERSION)),--build-arg DASHBOARD_BUILD_ID=$(VERSION)) $(DOCKER_BUILD_ARGS) \
 		-t $(IMAGE_TAG) \
 		$(if $(PUSH_LATEST),-t $(IMAGE):latest) \
 		--push \
