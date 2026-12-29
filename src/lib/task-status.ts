@@ -10,6 +10,7 @@ export const TASK_STATUS: Record<TaskStatus, { label: string; color: string }> =
   failed: { label: '失败', color: '#CA3D48' },
   cancelled: { label: '已取消', color: '#767D84' },
   blocked: { label: '阻塞', color: '#8B5535' },
+  paused: { label: '已暂停', color: '#97600C' },
   unknown: { label: '未知', color: '#9B9E9B' },
 };
 

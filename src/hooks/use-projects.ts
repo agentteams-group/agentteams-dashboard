@@ -222,6 +222,8 @@ function workflowStatusToTaskStatus(status?: string): TaskStatus {
       return 'cancelled';
     case 'blocked':
       return 'blocked';
+    case 'paused':
+      return 'paused';
     default:
       return 'unknown';
   }
@@ -353,6 +355,7 @@ export function groupLegacyProjectTasks(tasks: BoardTask[], projects: BoardProje
 
 export interface IndexedTask {
   execution_issue?: BoardTask['executionIssue'];
+  persist?: { state?: string };
   task_id: string;
   main_task_id?: string;
   parent_task_id?: string;
@@ -382,6 +385,7 @@ export function mergeMainTaskIndex(tasks: BoardTask[], index: IndexedTask[]): Bo
       title: task.title || task.task_id,
       assignedTo: task.assigned_to ?? '',
       status: workflowStatusToTaskStatus(task.status),
+      pauseReason: task.status === 'paused' ? task.persist?.state : undefined,
       dependsOn: task.depends_on ?? [],
       roomId: (task.source_room_id ?? '').replace(/^room:/, ''),
       executionRoomId: task.room_id?.replace(/^room:/, ''),

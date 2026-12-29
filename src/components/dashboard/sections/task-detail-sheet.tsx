@@ -77,6 +77,13 @@ export const TASK_STATUS_COLUMNS: Array<{
     icon: CircleX,
   },
   {
+    key: 'paused',
+    label: '已暂停',
+    description: '持续模式达到限制，等待调整后继续',
+    color: 'text-status-waiting bg-status-waiting/5 border-status-waiting/15',
+    icon: Clock,
+  },
+  {
     key: 'blocked',
     label: '阻塞',
     description: '等待依赖项完成或外部解锁',
@@ -123,10 +130,11 @@ export const DAG_NODE_FILL: Record<string, DagNodeColor> = {
   completed: { fill: 'rgba(0,150,106,0.12)', stroke: '#00966A', text: '#00966A' },
   failed: { fill: 'rgba(239,68,68,0.14)', stroke: '#ef4444', text: '#f87171' },
   blocked: { fill: 'rgba(249,115,22,0.14)', stroke: '#f97316', text: '#fdba74' },
+  paused: { fill: 'rgba(217,119,6,0.14)', stroke: '#d97706', text: '#b45309' },
   unknown: { fill: 'rgba(148,163,184,0.08)', stroke: '#64748b', text: '#94a3b8' },
 };
 
-export function StatusBadge({ status, progress }: { status: TaskStatus; progress?: { total: number; completed: number } }) {
+export function StatusBadge({ status, progress, reason }: { status: TaskStatus; progress?: { total: number; completed: number }; reason?: string }) {
   const cfg = TASK_STATUS_COLUMNS.find((c) => c.key === status);
   if (!cfg) {
     return <Badge variant="outline" className="text-xs">未知</Badge>;
@@ -139,6 +147,7 @@ export function StatusBadge({ status, progress }: { status: TaskStatus; progress
     <Badge variant="outline" className="text-xs gap-1.5" style={{ color, borderColor: `color-mix(in srgb, ${color} 25%, transparent)`, backgroundColor: `color-mix(in srgb, ${color} 9%, transparent)` }}>
       <Icon className={`h-3 w-3 ${status === 'in_progress' && !reviewing ? 'motion-safe:animate-spin' : ''}`} />
       {presentation.label}
+      {status === 'paused' && (reason === 'expired' ? ' · 已到截止时间' : reason === 'budget_reached' ? ' · Token 预算已用完' : '')}
     </Badge>
   );
 }
@@ -208,6 +217,7 @@ export interface TaskMetaDetail {
   assigned_to?: string;
   task_origin?: { requester?: string };
   persist?: { mode: string; state: string; goal?: string; checkedAt?: string; generation: string;
+    deadline?: string; tokensUsed?: number; maxTokens?: number;
     details?: { done?: number; total?: number } };
   task_id?: string;
   task_kind?: string;
