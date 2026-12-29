@@ -147,7 +147,7 @@ describe('ChatIR turn assembly', () => {
     expect(assemble(stages, 'codex').messages).toMatchObject([compact]);
     const final = ev('$done', worker, compact.content, 40, { 'org.agentteams.run_id': runId });
     expect(assemble([...stages, final], 'codex').messages).toMatchObject([{ ...compact, turnState: 'finalized' }]);
-    expect(assemble(events, 'codex').messages).toMatchObject([{ content: body, turnState: 'running',
+    expect(assemble(events, 'codex').messages).toMatchObject([{ content: body, stageMarkdown: '先看一下。  \n结论', turnState: 'running',
       precomputedBlocks: [{ type: 'tool_call' }, { type: 'text', text: body }] }]);
     const edit = notice('$last', worker, '', 35, {
       'm.relates_to': { rel_type: 'm.replace', event_id: '$b' },

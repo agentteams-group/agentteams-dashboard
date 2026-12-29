@@ -403,7 +403,8 @@ function previewText(parts: string[], separator = '\n'): string {
     if (!part) continue;
     if (text) {
       const paragraph = /[\r\n]$/.test(text) || /^[\r\n]/.test(part);
-      text = text.replace(/[\r\n]+$/, '') + (paragraph ? '\n\n' : separator);
+      // Keep the original body for history matching, compact only the rendered stage boundary.
+      text = text.replace(/[\r\n]+$/, '') + (paragraph && separator === '\n' ? '\n\n' : separator);
     }
     text += part.replace(/^[\r\n]+/, '');
   }
