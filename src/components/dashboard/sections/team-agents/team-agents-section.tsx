@@ -188,10 +188,10 @@ export function TeamAgentsSection({ view }: { view?: TeamAgentsTab } = {}) {
             const teamWorkers = teamMemberWorkers(team, workers).filter((worker) => worker.name !== team.leaderName);
             const humanNames = [...(team.admin?.name ? [team.admin.name] : []), ...members];
             const agentNames = [...(team.leaderName ? [team.leaderName] : []), ...teamWorkers.map(worker => worker.name)];
-            return <Card key={team.name} className="min-w-0 w-full max-w-[360px] gap-0 overflow-hidden rounded-2xl border-border/80 py-0 shadow-sm transition-shadow hover:shadow-md"><CardContent className="space-y-3 p-4">
+            return <Card key={team.name} className="min-w-0 w-full max-w-[360px] self-stretch gap-0 overflow-hidden rounded-2xl border-border/80 py-0 shadow-sm transition-shadow hover:shadow-md"><CardContent className="flex flex-1 flex-col gap-3 p-4">
               <ResourceIdentity name={team.teamName || team.name} role={`团队 · ${members.length + (team.admin?.name ? 1 : 0)} 人 · ${teamWorkers.length + (team.leaderName ? 1 : 0)} Agent`} kind="team" phase={team.phase} onView={() => navigate('teams', 'team', team.name)} />
               {team.description && <OverflowText text={team.description} multiline className="text-xs leading-5 text-muted-foreground" />}
-              <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 text-sm">
+              <dl className="mt-auto grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 text-sm">
                 <dt className="pt-1 text-muted-foreground">成员 · {humanNames.length}</dt><dd className="h-7 min-w-0">{humanNames.length ? memberList(humanNames, humanChip, `${team.teamName || team.name}的成员`, '成员') : '暂无成员'}</dd>
                 <dt className="pt-1 text-muted-foreground">Agent · {agentNames.length}</dt><dd className="h-7 min-w-0">{agentNames.length ? memberList(agentNames, agentChip, `${team.teamName || team.name}的 Agent`, 'Agent') : '暂无 Agent'}</dd>
                 <dt className="pt-1 text-muted-foreground">Team Admin</dt><dd className="h-7 min-w-0">{team.admin?.name ? humanChip(team.admin.name) : '未设置'}</dd>
