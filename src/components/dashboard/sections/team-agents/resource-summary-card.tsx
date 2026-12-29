@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { PhaseBadge } from '@/components/dashboard/phase-badge';
 import { OverflowText } from '@/components/dashboard/overflow-text';
 import { memberSubscription, selectionLabel, type NativeSelection } from '@/lib/native-subscriptions';
-import { WorkerSubscription } from '../workers/worker-subscription';
+import { MemberSubscription } from '../member-subscription';
 import { runtimeLabel } from '@/lib/runtime-labels';
 import { workerDisplayName } from '@/lib/worker-display-name';
 import type { HumanResponse } from '@/lib/agentteams-api';
@@ -71,7 +71,7 @@ export function AgentSummaryCard({ agent, onView, onEdit }: {
       </dl>
     </CardContent>
     <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border/60 px-5 py-3">
-      {subscription?.worker && <div className="mr-auto"><WorkerSubscription key={subscription.worker + agent.name} provider={subscription.worker} worker={agent} /></div>}
+      {subscription?.worker && <div className="mr-auto"><MemberSubscription key={subscription.worker + agent.name} provider={subscription.worker} member={agent} /></div>}
       <Button variant="outline" size="sm" onClick={onView}>详情</Button>
       <Button variant="outline" size="sm" onClick={onEdit}>编辑</Button>
     </div>

@@ -8,7 +8,7 @@ import { ResourceListMenu } from '@/components/dashboard/resource-list-menu';
 import { StatusDot } from '@/components/dashboard/status-dot';
 import { WorkerSessionName } from './worker-session-name';
 import { WorkerPhaseSummary } from './worker-phase-summary';
-import { WorkerSubscription } from './worker-subscription';
+import { MemberSubscription } from '../member-subscription';
 import { memberSubscription } from '@/lib/native-subscriptions';
 import { RuntimeBadge } from '@/components/dashboard/phase-badge';
 import {
@@ -107,7 +107,7 @@ export function WorkerTable({
               </TableCell>
               <TableCell>
                 <RuntimeBadge runtime={worker.runtime} withTooltip />
-                {subscription?.worker && !isDeleting && <WorkerSubscription key={subscription.worker + worker.name} provider={subscription.worker} worker={worker} />}
+                {subscription?.worker && !isDeleting && <MemberSubscription key={subscription.worker + worker.name} provider={subscription.worker} member={worker} />}
               </TableCell>
               {!compact && (
                 <TableCell>

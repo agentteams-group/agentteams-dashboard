@@ -1,6 +1,6 @@
 import { createDecipheriv, generateKeyPairSync, privateDecrypt, webcrypto } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useMatrixStore } from '@/lib/matrix-store';
@@ -421,4 +421,42 @@ it('replaces the Qoder link and clears it after expiry without a chat reply', as
   await waitFor(() => expect(screen.queryByRole('link')).toBeNull());
   expect(screen.getByText('获取登录链接')).toBeEnabled();
   expect(onReply).not.toHaveBeenCalled();
+});
+
+it('refreshes the same ChatGPT card on return and stops checking after confirmation', async () => {
+  useMatrixStore.setState({ accessToken: 'local', userId: info.recipient });
+  const card = { ...info, name: 'dev', target: 'dev', provider: 'chatgpt-worker', endpoint: 'native://chatgpt-worker/dev' };
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json(card)).mockResolvedValueOnce(Response.json({ ...card, status: 'saved' }));
+  vi.stubGlobal('fetch', fetcher);
+  render(<QueryClientProvider client={new QueryClient()}><SecureInputCard id={id} onReply={vi.fn()} /></QueryClientProvider>);
+  await screen.findByText('获取设备码');
+  fireEvent(window, new Event('focus'));
+  await screen.findByText(/已完成授权/);
+  expect(screen.queryByText('获取设备码')).toBeNull();
+  fireEvent(window, new Event('focus'));
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it('polls a pending device card through a temporary outage and stops after success', async () => {
+  vi.useFakeTimers();
+  try {
+    useMatrixStore.setState({ accessToken: 'local', userId: info.recipient });
+    const card = { ...info, provider: 'chatgpt-manager', endpoint: 'native://chatgpt-manager/demo', target: 'demo' };
+    const fetcher = vi.fn().mockResolvedValueOnce(Response.json(card))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ ...card, status: 'saved' }));
+    vi.stubGlobal('fetch', fetcher);
+    render(<QueryClientProvider client={new QueryClient()}><SecureInputCard id={id} onReply={vi.fn()} /></QueryClientProvider>);
+    const tick = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    await tick(50);
+    expect(screen.getByText('获取设备码')).toBeVisible();
+    await tick(5050);
+    expect(screen.getByText(/稍后自动重试/)).toBeVisible();
+    await tick(5050);
+    expect(screen.getByText(/已完成授权/)).toBeVisible();
+    await tick(15000);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.useRealTimers();
+  }
 });

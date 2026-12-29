@@ -339,3 +339,11 @@ describe('InterventionCard（F2.1 交互契约）', () => {
     expect(screen.getByRole('radio', { name: /按角色/ })).toBeEnabled();
   });
 });
+
+it('does not print protocol values or waiting copy after a native receipt', () => {
+  useHitlInboxStore.setState({ confirmations: {}, resolutions: { 'iv-test-1': { id: 'iv-test-1', status: 'answered', timestamp: Date.now(), answer: 'gpt-test' } } });
+  render(<InterventionCard payload={{ ...basePayload, reply_format: 'com.agentteams.answer' }} onAnswer={vi.fn()} />);
+  expect(screen.getByText('Agent 已确认答案')).toBeInTheDocument();
+  expect(screen.getByText('gpt-test')).toBeInTheDocument();
+  expect(screen.queryByText(/等待 Agent 继续处理/)).toBeNull();
+});

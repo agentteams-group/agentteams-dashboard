@@ -8,7 +8,7 @@ import { ResourceListMenu } from '@/components/dashboard/resource-list-menu';
 import { StatusDot } from '@/components/dashboard/status-dot';
 import { WorkerSessionName } from './worker-session-name';
 import { WorkerPhaseSummary } from './worker-phase-summary';
-import { WorkerSubscription } from './worker-subscription';
+import { MemberSubscription } from '../member-subscription';
 import { memberSubscription } from '@/lib/native-subscriptions';
 import { RuntimeBadge } from '@/components/dashboard/phase-badge';
 import type { WorkerResponse } from '@/lib/agentteams-api';
@@ -130,7 +130,7 @@ export function WorkerCard({
 
           <div className="mb-3 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
             <RuntimeBadge runtime={worker.runtime} />
-            {subscription?.worker && !isDeleting && <WorkerSubscription key={subscription.worker + worker.name} provider={subscription.worker} worker={worker} />}
+            {subscription?.worker && !isDeleting && <MemberSubscription key={subscription.worker + worker.name} provider={subscription.worker} member={worker} />}
             <span className="shrink-0">团队</span>
             <span className="truncate" title={worker.team}>{worker.team || '未分组'}</span>
           </div>
