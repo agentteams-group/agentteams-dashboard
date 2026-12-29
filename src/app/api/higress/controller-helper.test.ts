@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { POST as login } from '../auth/login/route';
 import { callControllerAsset, callControllerGateway } from './controller-helper';
 import { callHigressConsole, isFallbackConfigWriteEnabled } from './proxy-helper';
 import { createSession, SESSION_COOKIE_NAME, __resetSessionStoreForTests } from '@/lib/dashboard-session';
@@ -43,6 +44,40 @@ describe('Controller gateway forwarding', () => {
     expect(headers.has('cookie')).toBe(false);
     expect(JSON.stringify(fetchMock.mock.calls)).not.toContain('internal-sa-must-not-be-used');
     expect(JSON.stringify(fetchMock.mock.calls)).not.toContain('injected-token');
+  });
+
+  it('uses a verified admin login for model list and save without a mounted SA', async () => {
+    vi.stubEnv('AGENTTEAMS_AUTH_TOKEN', '');
+    vi.stubEnv('AGENTTEAMS_AUTH_TOKEN_FILE', '');
+    vi.stubEnv('NEXT_PUBLIC_MATRIX_API_URL', 'http://localhost:6167');
+    vi.stubEnv('AGENTTEAMS_AI_GATEWAY_ADMIN_URL', 'http://higress-console:8080');
+    consoleMock.mockResolvedValue({ response: new Response(null, { status: 200 }), body: {} });
+    const upstream = vi.fn<typeof fetch>(async (input, init) => {
+      if (String(input).endsWith('/_matrix/client/v3/login')) {
+        return Response.json({ user_id: '@admin:example.org', access_token: 'own-token' });
+      }
+      if (new Headers(init?.headers).get('authorization') !== 'Bearer own-token') {
+        return Response.json({ error: 'invalid or missing bearer token' }, { status: 401 });
+      }
+      if (String(input).endsWith('/api/v1/me')) return Response.json({ name: 'admin', permissionLevel: 1 });
+      return Response.json({ data: [] });
+    });
+    vi.stubGlobal('fetch', upstream);
+    const res = await login(new NextRequest('http://dashboard.test/api/auth/login', {
+      method: 'POST', body: JSON.stringify({ username: 'admin', password: 'password' }),
+    }));
+    expect(res.status).toBe(200);
+    const cookie = res.headers.get('set-cookie')!.split(';')[0];
+    expect(cookie).not.toContain('own-token');
+    const req = new NextRequest('http://dashboard.test/api/higress/ai-providers', {
+      headers: { cookie, authorization: 'Bearer injected-token' },
+    });
+    const list = await callControllerGateway(req, '/v1/ai/providers', { method: 'GET' });
+    expect(list.response.status).toBe(200);
+    const save = await callControllerGateway(req, '/v1/ai/providers', { method: 'POST', body: { name: 'test' } });
+    expect(save.response.status).toBe(200);
+    expect(upstream.mock.calls.slice(-2).map(([url]) => new URL(String(url)).pathname))
+      .toEqual(['/api/v1/gateway/ai/providers', '/api/v1/gateway/assets/models']);
   });
 
   function saRequest() {
