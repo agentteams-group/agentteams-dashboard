@@ -1,5 +1,6 @@
 'use client';
 
+import { MemberSubscription } from '../member-subscription';
 import { memberSubscription, selectionLabel, type NativeSelection } from '@/lib/native-subscriptions';
 
 // Manager 详情面板：ManagerDrawer 与平台助手设置
@@ -508,6 +509,12 @@ export function ManagerDetailPanel({
           <Row label="运行时"><RuntimeBadge runtime={view.runtime || ''} /></Row>
           <Row label={subscription ? '模型' : '模型 ID'}>{subscription ? selectionLabel(view) : view.model || '未设置'}</Row>
           <Row label="模型连接">{subscription ? subscription.title + ' 订阅' : view.modelProvider || '未设置'}</Row>
+          {canWrite && subscription?.manager && (
+            <Row label="账号授权">
+              <MemberSubscription key={subscription.manager + view.name} member={view}
+                provider={subscription.manager} promptIfDisconnected={subscription.deviceLogin} />
+            </Row>
+          )}
           <Row label="镜像">{view.image || '默认镜像'}</Row>
           <Button size="sm" variant="outline" disabled={!canWrite} onClick={() => setModelOpen(true)}>编辑基础配置</Button>
           <Row label="Matrix 账号">
