@@ -10,7 +10,7 @@ const teamsFixture = [
     name: 'alpha',
     teamName: 'Alpha',
     phase: 'Active',
-    description: '',
+    description: '社区研发团队，负责多个运行时的维护和验证。',
     admin: { name: 'boss' },
     humanMembers: [],
     leaderName: 'lead',
@@ -415,6 +415,19 @@ describe('Team and Agent resource cards', () => {
     expect(within(preview).getByText('团队成员')).toBeInTheDocument();
     fireEvent.keyDown(preview, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('aligns team facts and actions when only one card has a description', () => {
+    renderSection();
+    const grid = screen.getByLabelText('团队卡片');
+    const cards = grid.querySelectorAll('[data-slot="card"]');
+    expect(cards).toHaveLength(2);
+    expect(within(grid).getByText(teamsFixture[0].description)).toHaveClass('line-clamp-2');
+    for (const card of cards) {
+      expect(card).toHaveClass('self-stretch');
+      expect(card.querySelector('[data-slot="card-content"]')).toHaveClass('flex', 'flex-col', 'flex-1');
+      expect(card.querySelector('dl')).toHaveClass('mt-auto');
+    }
   });
 
   it('counts all humans and agents while retaining admin and leader identities', () => {
