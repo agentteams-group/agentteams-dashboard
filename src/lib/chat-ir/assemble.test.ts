@@ -22,6 +22,31 @@ it('folds only a delivered choice already visible on the referenced question', (
   expect(foldChoiceReceipts([messages[0], { ...messages[1], status: 'error' }], resolutions)).toHaveLength(2);
 });
 
+it('folds only the matching standalone Harness receipt before grouping progress', () => {
+  const worker = '@w:server';
+  const card = ev('$ask', worker, '继续吗？', 1, {
+    'org.agentteams.run': { version: '1', blocks: [{ type: 'confirmation', tool_name: 'request_attention',
+      confirmation_id: 'q', reply_format: 'com.agentteams.answer', status: 'pending',
+      questions: [{ id: 'one', question: '继续吗？', options: [{ id: 'a', label: '继续' }] }] }] },
+  });
+  const receipt = ev('$ack', worker, 'Question answered', 2, {
+    'org.agentteams.progress_only': true,
+    'org.agentteams.run': { version: '1', blocks: [{ type: 'confirmation', tool_name: 'request_attention',
+      confirmation_id: 'q', status: 'answered' }] },
+  });
+  const progress = ev('$next', worker, '已收到授权', 3, {
+    'org.agentteams.progress_only': true,
+    'org.agentteams.run': { version: '1', blocks: [{ type: 'text', text: '已收到授权' }] },
+  });
+  const timeline = (...events: MatrixEvent[]) => assemble(events, 'qwenpaw').messages;
+  expect(timeline(card, receipt)).toMatchObject([{ sourceEventIds: ['$ask', '$ack'] }]);
+  const rows = timeline(card, receipt, progress);
+  expect(rows.map(row => row.content)).toEqual(['继续吗？', '已收到授权']);
+  expect(timeline(receipt)).toHaveLength(1);
+  expect(timeline(card, { ...receipt, sender: '@other:server' })).toHaveLength(2);
+  expect(timeline(card, ev('$text', worker, 'Question answered', 3))).toHaveLength(2);
+});
+
 const ME = '@me:server';
 const BASE_TS = 1_700_000_000_000;
 

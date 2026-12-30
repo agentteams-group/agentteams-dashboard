@@ -17,6 +17,7 @@
  * resolved. Message arrival order therefore cannot change the result.
  */
 
+import { questionReceipts } from '@/lib/runtime-hitl';
 import type { DisplayMessage } from '@/hooks/use-matrix';
 import { parseRuntimeApproval, RUNTIME_APPROVAL_KEY } from '@/lib/runtime-approval';
 import type { MatrixEvent } from '@/lib/matrix-api';
@@ -643,6 +644,40 @@ function lifecyclePauses(events: MatrixEvent[]): Map<string, number> {
   return paused;
 }
 
+// A Harness acknowledgement updates the card via the inbox. Fold it before
+// turn assembly so its Matrix fallback cannot become part of a later preview.
+function foldAgentReceipts(messages: DisplayMessage[]) {
+  const cards = new Map<string, number>();
+  const rows: DisplayMessage[] = [];
+  for (const message of messages) {
+    const content = message.rawContent;
+    const run = content?.['org.agentteams.run'] as { blocks?: unknown } | undefined;
+    if (!message.isMe && content && Array.isArray(run?.blocks)) {
+      const key = (id: string) => JSON.stringify([message.sender, message.threadId, id]);
+      const [receipt] = questionReceipts(content);
+      if (receipt?.status === 'answered' && run.blocks.length === 1 &&
+          message.content === 'Question answered' && !message.mediaUrl && !message.fileRefs?.length) {
+        const index = cards.get(key(receipt.id));
+        if (index !== undefined) {
+          const card = rows[index];
+          rows[index] = { ...card, sourceEventIds: [...new Set([...messageEventIds(card), ...messageEventIds(message)])] };
+          continue;
+        }
+      }
+      if (run.blocks.some(block => block?.type === 'confirmation') && !receipt) {
+        for (const block of allBlocksOf(message)) {
+          if (block.type === 'confirmation' && block.payload?.reply_format === 'com.agentteams.answer' &&
+              typeof block.payload.confirmation_id === 'string') {
+            cards.set(key(block.payload.confirmation_id), rows.length);
+          }
+        }
+      }
+    }
+    rows.push(message);
+  }
+  return rows;
+}
+
 export function assembleChatTimeline(
   messages: DisplayMessage[],
   events: MatrixEvent[],
@@ -669,11 +704,11 @@ export function assembleChatTimeline(
       candidate !== message && messageEventIds(candidate).includes(targetId));
   });
 
-  const sorted = [...visible]
+  const sorted = foldAgentReceipts([...visible]
     .map((message, order) => ({ message, order }))
     .sort((a, b) =>
       a.message.timestamp - b.message.timestamp || a.order - b.order)
-    .map(({ message }) => message);
+    .map(({ message }) => message));
 
   const projected: DisplayMessage[] = [];
   const turns: ChatTurn[] = [];
