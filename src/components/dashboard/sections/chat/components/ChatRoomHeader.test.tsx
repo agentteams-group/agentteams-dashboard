@@ -70,13 +70,13 @@ describe('assistant context controls', () => {
     expect(avatar).toHaveAttribute('data-avatar-motion');
   });
 
-  it('anchors deployment to the avatar even while membership is loading', () => {
+  it('anchors reminder settings to the avatar even while membership is loading', () => {
     const { container } = render(<ChatRoomHeader compact agentRole="operations" roomName="平台助手"
-      avatarActions={<div className="assistant-shortcut"><button>部署小队</button></div>}
+      avatarActions={<div className="assistant-shortcut"><button>提醒设置</button></div>}
       sessionDot={{ state: 'idle', runningOnly: false }} memberCount={0} threadCount={0}
       activePanel={null} onTogglePanel={vi.fn()} />);
     const anchor = container.querySelector('.assistant-avatar-anchor')!;
-    expect(anchor).toContainElement(screen.getByRole('button', { name: '部署小队' }));
+    expect(anchor).toContainElement(screen.getByRole('button', { name: '提醒设置' }));
     expect(anchor.querySelector('[tabindex="0"]')).not.toBeNull();
   });
 
