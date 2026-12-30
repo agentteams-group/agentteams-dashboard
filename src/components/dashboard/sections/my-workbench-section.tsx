@@ -1,5 +1,6 @@
 'use client';
 
+import { reviewTitle } from '@/hooks/use-task-reviews';
 import { useMemo, useState } from 'react';
 import {
   Inbox,
@@ -132,12 +133,18 @@ export function MyWorkbenchSection({ onNavigate }: { onNavigate?: () => void }) 
             <button
               key={item.id}
               type="button"
-              onClick={() => { openChatRoom(item.roomId); onNavigate?.(); }}
+              onClick={() => {
+                if (item.reviewTaskId) useSectionStore.setState({ reminderTarget: { roomId: item.roomId, eventId: item.eventId } });
+                openChatRoom(item.roomId);
+                onNavigate?.();
+              }}
               className="w-full text-left rounded-lg border border-status-blocked/20 bg-status-blocked/5 hover:bg-status-blocked/10 px-3 py-2 transition-colors"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium truncate flex items-center gap-1.5">
-                  工具审批 · {item.toolName}
+                  {item.reviewTaskId
+                    ? <span className="line-clamp-2 whitespace-normal text-amber-800 dark:text-amber-300">待审核 · {reviewTitle(item)}</span>
+                    : <>工具审批 · {item.toolName}</>}
                   <ApprovalSeverityBadge severity={item.severity} />
                 </span>
                 <span className="text-xs text-muted-foreground whitespace-nowrap">

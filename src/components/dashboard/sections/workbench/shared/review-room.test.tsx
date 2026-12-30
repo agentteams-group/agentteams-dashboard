@@ -1,4 +1,6 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useHitlInboxStore } from '@/lib/hitl-inbox';
+import { useSectionStore } from '@/lib/section-store';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { openChatRoom } from '@/lib/open-chat-room';
 import { formatMatrixEvents } from '@/hooks/use-matrix';
@@ -54,4 +56,27 @@ vi.mock('../../chat/ChatPanel', () => ({
 it('groups both tool calls in one review chat turn using the room worker identity', () => {
   render(<ReviewRoom task={{ runId: 'example' } as BoardTask} roomId="!task:host" review={null} />);
   expect(screen.getByRole('status').textContent).toBe('2');
+});
+
+it('targets the exact pending delivery in this room and removes its prompt on resolution', () => {
+  const task = { runId: 'example', kind: 'main', status: 'in_progress' } as BoardTask;
+  const card = { id: '$card', eventId: '$card', roomId: '!task:host', sender: '@worker:host', runtimeApproval: true,
+    toolName: '确认任务交付', requestId: 'task-review-v1:123', reviewTaskId: 'exec-a',
+    riskDetails: '是否批准「歌词初稿」这份提交？批准后继续。', timestamp: 1, approveReply: 'approved', rejectReply: 'rejected' };
+  useHitlInboxStore.setState({ resolutions: {}, confirmations: {
+    '$card': card, other: { ...card, id: 'other', roomId: '!other:host' },
+    tool: { ...card, id: 'tool', reviewTaskId: undefined },
+  } });
+  const { rerender } = render(<ReviewRoom task={task} roomId="room:!task:host" review={null} />);
+  expect(screen.getByText('待你审核')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /歌词初稿.*查看审批/ }));
+  expect(useSectionStore.getState().reminderTarget).toEqual({ roomId: '!task:host', eventId: '$card' });
+  expect(useHitlInboxStore.getState().confirmations.$card).toBeTruthy();
+  rerender(<ReviewRoom task={{ ...task, status: 'completed' }} roomId="!task:host" review={null} />);
+  expect(screen.queryByText('待你审核')).toBeNull();
+  rerender(<ReviewRoom task={task} roomId="!task:host" review={null} />);
+  act(() => useHitlInboxStore.getState().resolveConfirmation('$card', '@worker:host', 'approved'));
+  expect(screen.queryByText('待你审核')).toBeNull();
+  useHitlInboxStore.setState({ confirmations: {}, resolutions: {} });
+  useSectionStore.setState({ reminderTarget: null });
 });

@@ -438,6 +438,11 @@ export function extractConfirmationFromEvent(
   if (!confirmation) return null;
 
   const payload = (confirmation.payload ?? {}) as Record<string, unknown>;
+  // Task review cards are visible to the room, but only the named requester has a decision to make.
+  if (payload.reviewTaskId && currentUserId) {
+    const recipients = (content['m.mentions'] as { user_ids?: unknown } | undefined)?.user_ids;
+    if (Array.isArray(recipients) && recipients.length && !recipients.includes(currentUserId)) return null;
+  }
   const toolName = asString(payload.toolName) ?? asString(payload.tool_name) ?? '未知工具';
   // #235：QwenPaw 通道审批（文本模板）带 requestId；v1 结构化块用
   // confirmation_id。两者都是「可精确绑定」的运行时请求标识。

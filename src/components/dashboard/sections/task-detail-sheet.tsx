@@ -134,7 +134,8 @@ export const DAG_NODE_FILL: Record<string, DagNodeColor> = {
   unknown: { fill: 'rgba(148,163,184,0.08)', stroke: '#64748b', text: '#94a3b8' },
 };
 
-export function StatusBadge({ status, progress, reason }: { status: TaskStatus; progress?: { total: number; completed: number }; reason?: string }) {
+export function StatusBadge({ status, progress, reason, needsReview }: { needsReview?: boolean; status: TaskStatus; progress?: { total: number; completed: number }; reason?: string }) {
+  if (needsReview) return <Badge variant="outline" className="shrink-0 border-amber-500/30 bg-amber-500/10 text-xs text-amber-800 dark:text-amber-300">待你审核</Badge>;
   const cfg = TASK_STATUS_COLUMNS.find((c) => c.key === status);
   if (!cfg) {
     return <Badge variant="outline" className="text-xs">未知</Badge>;
