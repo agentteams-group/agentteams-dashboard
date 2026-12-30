@@ -10,6 +10,15 @@ it('discovers domain views from delivered files without changing a Task plan', (
   expect([...discoverWorkbenches({}, ['整理清单'], ['a.pdf', 'x.json'], true)]).toEqual([]);
 });
 
+it('uses the full task specification for untagged development work', () => {
+  const titles = ['请求 ID 全链路追踪'];
+  for (const spec of ['控制台后端增加追踪', '每仓向 master 提一个 PR，不合并', '创建 MR', 'open a PR']) {
+    expect([...discoverWorkbenches({ spec }, titles, [], true)]).toEqual(['development']);
+    expect([...discoverWorkbenches({ spec, workbenches: [] }, titles, [], true)]).toEqual([]);
+  }
+  expect([...discoverWorkbenches({ spec: 'PR 活动，提交 PREMIUM 方案' }, titles, [], true)]).toEqual([]);
+});
+
 it('keeps explicit selections, including opt-out, authoritative', () => {
   for (const tags of [[], ['future'], ['ppt', 'music']]) {
     const selected = discoverWorkbenches({workbenches: tags}, ['开发视频剪辑'], ['x.go'], true);
