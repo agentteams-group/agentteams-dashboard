@@ -1,3 +1,4 @@
+import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
@@ -64,9 +65,6 @@ vi.mock('@/lib/task-store', () => ({
     sel
       ? sel({ tasks: viewPreference.live, clearTasks: vi.fn() })
       : { tasks: viewPreference.live, clearTasks: vi.fn() },
-}));
-vi.mock('@/lib/hitl-inbox', () => ({
-  useHitlInboxStore: { getState: () => ({ takePendingProjectKey: () => null }) },
 }));
 const viewPreference = vi.hoisted(() => ({ value: 'projects', tasks: [] as import('@/hooks/use-task-board').BoardTask[], live: {} as Record<string, import('@/lib/task-store').TaskEntry> }));
 const roomNavigation = vi.hoisted(() => ({ open: vi.fn(), archive: vi.fn().mockResolvedValue(undefined), joined: ['!execution:test'] as string[] }));
@@ -778,4 +776,27 @@ describe('task collaboration room entry', () => {
     expect(await screen.findByText('尚未加入协作房间，请联系团队管理员')).toBeInTheDocument();
     expect(roomNavigation.open).not.toHaveBeenCalled();
   });
+});
+
+it('shows pending human review on the main task and details without moving lifecycle columns', async () => {
+  viewPreference.value = 'kanban';
+  viewPreference.tasks = [{ runId: 'review-main', kind: 'main', title: '审核歌词', status: 'in_progress',
+    teamId: 'team', roomId: '!source:test', executionRoomId: '!execution:test', assignedTo: 'leader',
+    dependsOn: [], createdAt: 0, outcome: null, source: 'api' }];
+  useHitlInboxStore.setState({ confirmations: { card: {
+    id: 'card', eventId: 'card', roomId: '!execution:test', sender: '@leader:test', runtimeApproval: true,
+    toolName: '确认任务交付', requestId: 'task-review-v1:123', reviewTaskId: 'exec-1',
+    timestamp: 1, approveReply: 'approved', rejectReply: 'rejected',
+  } } });
+  try {
+    renderSection();
+    const card = taskCard(/审核歌词/, within(screen.getByRole('region', { name: '任务流程' })));
+    expect(within(card).getByText('待你审核')).toBeVisible();
+    fireEvent.click(card);
+    const detail = await screen.findByRole('region', { name: '审核歌词' });
+    expect(within(detail).getByText('待你审核')).toBeVisible();
+  } finally {
+    cleanup();
+    useHitlInboxStore.setState({ confirmations: {} });
+  }
 });

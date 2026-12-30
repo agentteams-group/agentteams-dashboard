@@ -293,6 +293,20 @@ describe('ChatRoom read-position dual-write', () => {
     }
   });
 
+  it('does not repeat thinking when typing resumes during a visible streaming turn', async () => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    mocks.roomMessagesChunk.push({
+      event_id: '$preview', sender: '@agent:test', type: 'm.room.message', origin_server_ts: Date.now() - 5000,
+      content: { msgtype: 'm.text', body: '已收到授权', 'org.agentteams.streaming': true,
+        'org.agentteams.progress_only': true, 'org.agentteams.answer_preview': true,
+        'org.agentteams.run': { version: '1', blocks: [{ type: 'text', text: '已收到授权' }] } },
+    });
+    renderChatRoom({ workerMatrixUserIds: ['@agent:test'] }, { '@agent:test': { runtime: 'qwenpaw', workerName: 'leader' } });
+    act(() => useTypingStore.getState().setTypingUsers('!room:test', [{ userId: '@agent:test', displayName: 'agent' }]));
+    expect(await screen.findByText('已收到授权')).toBeVisible();
+    expect(screen.queryByText('思考中…')).not.toBeInTheDocument();
+  });
+
   it('shows thinking on the timeline for a typing Agent and clears it when the reply appears', () => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
     const props = { workerMatrixUserIds: ['@agent:test'] };

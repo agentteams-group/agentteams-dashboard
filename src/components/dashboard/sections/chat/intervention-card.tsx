@@ -232,20 +232,33 @@ export function InterventionCard({ payload, onAnswer, sourceRoomId }: Interventi
   };
 
   if (submitted && !expired) {
+    const cancelled = resolution?.answer === 'cancelled';
+    const confirmed = payload.reply_format && resolution?.status === 'answered';
+    const answer = !cancelled && resolution?.answer?.replace(/^【干预答复】\s*/, '').replace(/^A\d+：/gm, '').trim();
     return (
-      <div role="status" className="my-2 w-full max-w-2xl rounded-xl border border-foreground/10 bg-muted/25 px-3 py-2.5 text-sm">
-        <h3 className="mb-2 text-sm font-medium">{questions[0].question}</h3>
-        <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
-          <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          {resolution?.answer === 'cancelled' ? '请求已取消' : payload.reply_format && resolution?.status === 'answered' ? 'Agent 已确认答案' : '已提交选择'}
+      <div role="status" className="my-2 w-full min-w-0 max-w-2xl overflow-hidden rounded-xl border border-foreground/10 bg-card text-sm [overflow-wrap:anywhere]">
+        <div className="px-3.5 py-3">
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1 text-xs">
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <MessageSquare className="size-3.5" aria-hidden="true" />提问
+            </span>
+            {cancelled ? <span className="text-muted-foreground">请求已取消</span> : (
+              <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                <Check className="size-3.5" aria-hidden="true" />
+                {confirmed ? 'Agent 已确认答案' : '已提交选择'}
+              </span>
+            )}
+          </div>
+          <h3 className="whitespace-pre-wrap text-sm font-normal leading-relaxed">{questions[0].question}</h3>
         </div>
-        {resolution?.answer && resolution.answer !== 'cancelled' && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            {resolution.answer.replace(/^【干预答复】\s*/, '').replace(/A\d+：/g, '').replace(/\n/g, '；')}
-          </p>
+        {answer && (
+          <div className="border-t border-foreground/5 bg-emerald-500/[0.055] px-3.5 py-2.5">
+            <div className="mb-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">回复</div>
+            <p className="whitespace-pre-wrap leading-relaxed">{answer}</p>
+          </div>
         )}
-        {resolution?.answer !== 'cancelled' && !(payload.reply_format && resolution?.status === 'answered') && (
-          <p className="mt-2 text-xs text-muted-foreground">答案已发送，等待 Agent 继续处理。</p>
+        {!cancelled && !confirmed && (
+          <p className="px-3.5 py-2 text-xs text-muted-foreground">答案已发送，等待 Agent 继续处理。</p>
         )}
       </div>
     );

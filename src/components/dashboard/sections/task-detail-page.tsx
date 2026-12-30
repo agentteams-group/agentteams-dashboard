@@ -1,4 +1,5 @@
 'use client';
+import { useTaskReviews } from '@/hooks/use-task-reviews';
 import { currentHashParams } from '@/lib/nav-hash';
 
 import { useTeams } from '@/hooks/use-agentteams-teams';
@@ -258,6 +259,7 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
     task, topology, graphNodes, filesNodes, meta: detail.data, isPending: detail.isPending, view,
     onClose: () => setView('overview'),
   });
+  const needsReview = useTaskReviews(task).length > 0;
   const progress = subtaskProgress(task, detailsTasks);
   const requestedView = useRef(workbenchView(currentHashParams()?.get('workbench') ?? null));
   useEffect(() => {
@@ -284,7 +286,7 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
         {(teamName || task.teamId || teamId) && <span className="inline-flex items-center gap-1.5"><Users className="size-4" />{teamName || task.teamId || teamId}</span>}
-        <StatusBadge status={paused ? 'paused' : meta?.status === 'submitted' && task.status !== 'completed' ? 'submitted' : task.status} reason={paused} progress={progress} />
+        <StatusBadge needsReview={needsReview && !paused} status={paused ? 'paused' : meta?.status === 'submitted' && task.status !== 'completed' ? 'submitted' : task.status} reason={paused} progress={progress} />
         {task.kind === 'main' && <RoomUsage room={(task.executionRoomId || meta?.room_id)?.replace(/^room:/, '')} />}
         {!!progress.total && <span className="inline-flex items-center gap-1.5 tabular-nums" aria-label={`已完成 ${progress.completed} / ${progress.total} 个子任务`}><CircleCheck className="size-4" />{progress.completed} / {progress.total}</span>}
       </div>

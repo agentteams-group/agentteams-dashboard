@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { personalSource } from '@/lib/room-file';
 import dynamic from 'next/dynamic';
 import { FileText, X } from 'lucide-react';
 import { DOCUMENT_PREVIEW_MAX_BYTES } from '@/lib/document-preview';
@@ -24,6 +25,7 @@ export function DraftAttachmentCard({ file, onRemove }: { file: File; onRemove: 
   const text = file.type.startsWith('text/') || /\.(txt|md|markdown|csv|tsv|json|log)$/i.test(file.name);
 
   useEffect(() => {
+    if (personalSource(file)) return;
     if (image && URL.createObjectURL) {
       const url = URL.createObjectURL(file);
       setPreview(url);

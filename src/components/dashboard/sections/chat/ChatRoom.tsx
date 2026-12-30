@@ -873,7 +873,12 @@ export function ChatRoom({
         }));
         handleSend(text, undefined, addressed, refs, mode, files);
       } else {
-        for (const { file } of draftAttachments) await handleFileUpload(file);
+        for (const draft of draftAttachments) {
+          if (!await handleFileUpload(draft.file)) return false;
+          setAttachmentDraft(prev => prev?.scope === queueKey
+            ? { ...prev, files: prev.files.filter(file => file !== draft) }
+            : prev);
+        }
         handleSend(text, undefined, addressed, refs);
         if (!text.trim() && !refs?.length) setReplyTo(null);
       }
@@ -1226,7 +1231,8 @@ export function ChatRoom({
     thinking.set(agentId, Math.min(thinking.get(agentId) ?? Infinity, execution.ts));
   }
   const thinkingAgents = [...thinking].filter(([userId, since]) => !formattedMessages.some(
-    message => message.sender === userId && message.timestamp >= since
+    message => message.sender === userId && (message.timestamp >= since || message.isStreaming ||
+      message.turnState === 'running' || message.turnState === 'pending')
   ));
 
   const assistantRunning = canRedirect || sessionDot.state === 'running'

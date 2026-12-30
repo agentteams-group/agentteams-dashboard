@@ -344,6 +344,8 @@ it('does not print protocol values or waiting copy after a native receipt', () =
   useHitlInboxStore.setState({ confirmations: {}, resolutions: { 'iv-test-1': { id: 'iv-test-1', status: 'answered', timestamp: Date.now(), answer: 'gpt-test' } } });
   render(<InterventionCard payload={{ ...basePayload, reply_format: 'com.agentteams.answer' }} onAnswer={vi.fn()} />);
   expect(screen.getByText('Agent 已确认答案')).toBeInTheDocument();
+  expect(screen.getByText('提问')).toBeVisible();
+  expect(screen.getByText('回复')).toBeVisible();
   expect(screen.getByText('gpt-test')).toBeInTheDocument();
   expect(screen.queryByText(/等待 Agent 继续处理/)).toBeNull();
 });

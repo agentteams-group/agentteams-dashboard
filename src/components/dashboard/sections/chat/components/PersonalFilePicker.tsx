@@ -1,5 +1,6 @@
 'use client';
 
+import { personalDraft } from '@/lib/room-file';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { File as FileIcon, Folder, Loader2 } from 'lucide-react';
@@ -41,8 +42,9 @@ export function PersonalFilePicker({ onSend, onDone }: { onSend: (_file: File) =
     setError('');
     try {
       const path = selected.path ?? joinHumanDir(dir, selected.name);
-      const blob = await humanFilesApi.download(identity.data, path, { size: selected.size });
-      await onSend(new File([blob], entryDisplayName(selected), { type: blob.type || 'application/octet-stream' }));
+      await onSend(personalDraft(entryDisplayName(selected), {
+        human: identity.data, path, size: selected.size, etag: selected.etag,
+      }));
       onDone();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '文件发送失败，请重试');
@@ -52,7 +54,7 @@ export function PersonalFilePicker({ onSend, onDone }: { onSend: (_file: File) =
   };
   const loadError = identity.error || listing.error;
   return <div className="space-y-3">
-    <p className="text-xs text-muted-foreground">选中的文件将作为附件发送到当前会话，接收方可以下载。</p>
+    <p className="text-xs text-muted-foreground">发送时会复制所选文件到当前会话。会话成员可以下载副本，原文件权限保持不变。</p>
     <div className="flex items-center gap-2 text-xs text-muted-foreground">
       {dir && <Button variant="ghost" size="sm" disabled={sending} onClick={() => changeDir(parentHumanDir(dir))}>返回上级</Button>}
       <span className="truncate">我的文件 / {dir}</span>

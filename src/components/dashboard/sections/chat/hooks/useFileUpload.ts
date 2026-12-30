@@ -51,7 +51,7 @@ export interface UseFileUploadInput {
 
 export interface UseFileUploadResult {
   isUploading: boolean;
-  upload: (_file: File) => Promise<void>;
+  upload: (_file: File) => Promise<boolean>;
 }
 
 export function fileMessage(roomId: string, file: File, uri: string,
@@ -76,7 +76,7 @@ export function useFileUpload(input: UseFileUploadInput): UseFileUploadResult {
 
   const upload = useCallback(
     async (file: File) => {
-      if (!input.roomId || !input.isLoggedIn || !input.userId) return;
+      if (!input.roomId || !input.isLoggedIn || !input.userId) return false;
       setIsUploading(true);
       const cid = `local-${Date.now()}-${noticeCounter}`;
       input.pushLocal({
@@ -93,6 +93,7 @@ export function useFileUpload(input: UseFileUploadInput): UseFileUploadResult {
         const { content_uri } = await input.upload({ roomId: input.roomId, file });
         await input.send(fileMessage(input.roomId, file, content_uri, input));
         input.removeLocal(cid);
+        return true;
       } catch (err) {
         input.patchLocal(cid, {
           status: 'error',
@@ -101,6 +102,7 @@ export function useFileUpload(input: UseFileUploadInput): UseFileUploadResult {
         const next = noticeCounter + 1;
         setNoticeCounter(next);
         input.pushSystemNotice(input.buildSystemNotice(err, { content: file.name }, next));
+        return false;
       } finally {
         setIsUploading(false);
       }

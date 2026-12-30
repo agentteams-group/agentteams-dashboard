@@ -22,7 +22,10 @@ import {
 } from 'lucide-react';
 import { mxcToDownloadUrl } from '@/lib/matrix-media';
 import { useMatrixStore } from '@/lib/matrix-store';
-import { matrixProxyFetch } from '@/lib/matrix-write';
+import { matrixApi } from '@/lib/matrix-api';
+import { roomAttachment, type RoomAttachment } from '@/lib/room-file';
+import { RoomFileDownload } from './room-file-download';
+import { currentMatrixAuth, matrixProxyFetch } from '@/lib/matrix-write';
 
 // 敏感过滤共享定义（知识库 v2 server 侧同款，见 lib/sensitive-files）
 import { SENSITIVE_PATTERNS } from '@/lib/sensitive-files';
@@ -54,6 +57,7 @@ interface RoomFile {
   timestamp: number;
   contentUri: string;
   downloadUrl?: string;
+  attachment?: RoomAttachment;
 }
 
 function extractFilesFromMessages(
@@ -68,13 +72,14 @@ function extractFilesFromMessages(
   return messages
     .filter((m) => {
       const msgtype = m.content?.msgtype;
-      return msgtype === 'm.file' || msgtype === 'm.image' || msgtype === 'm.audio' || msgtype === 'm.video';
+      return !!roomAttachment(m.content) || msgtype === 'm.file' || msgtype === 'm.image' || msgtype === 'm.audio' || msgtype === 'm.video';
     })
     .map((m) => ({
       eventId: m.event_id,
-      filename: (m.content?.body as string) || m.content?.url?.split('/').pop() || '文件',
+      attachment: roomAttachment(m.content),
+      filename: roomAttachment(m.content)?.name || (m.content?.body as string) || m.content?.url?.split('/').pop() || '文件',
       mimetype: m.content?.info?.mimetype || 'application/octet-stream',
-      size: m.content?.info?.size || 0,
+      size: roomAttachment(m.content)?.size || m.content?.info?.size || 0,
       timestamp: m.origin_server_ts,
       contentUri: m.content?.url || '',
       downloadUrl: m.content?.url ? mxcToDownloadUrl(m.content.url, homeserver) : undefined,
@@ -130,12 +135,11 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
   const queryClient = useQueryClient();
   const uploadMutation = useMutation({
     mutationFn: async (file: File) => {
-      const form = new FormData();
-      form.append('file', file);
-      const url = `/api/matrix/rooms/${encodeURIComponent(roomId)}/upload`;
-      const res = await matrixProxyFetch(url, { method: 'POST', body: form });
-      if (!res.ok) throw new Error(`上传失败: ${res.status}`);
-      return res.json();
+      const auth = currentMatrixAuth();
+      const upload = await matrixApi.uploadMedia(auth.homeserver, auth.accessToken, roomId, file);
+      return matrixApi.sendMessage(auth.homeserver, auth.accessToken, roomId, file.name, {
+        msgtype: 'm.file', url: upload.content_uri, info: { size: file.size, mimetype: file.type },
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['room-files', roomId] });
@@ -220,6 +224,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
       </div>
 
       <div className="flex-1 min-h-0 flex flex-col gap-3">
+        {uploadMutation.error && <p role="alert" className="text-sm text-destructive">{uploadMutation.error.message}</p>}
         {/* File list */}
         <Card className="flex flex-col min-h-0" style={{ flex: '0 0 45%' }}>
           <CardHeader className="py-2 px-3 shrink-0">
@@ -296,7 +301,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
             </CardTitle>
           </CardHeader>
           <CardContent className="flex-1 min-h-0 p-0 overflow-hidden">
-            {selectedFile ? (
+            {selectedFile?.attachment ? <RoomFileDownload item={selectedFile.attachment} /> : selectedFile ? (
               <FilePreview key={selectedFile.eventId} file={selectedFile} expanded={expanded} onExpandChange={setExpanded} />
             ) : (
               <div className="flex items-center justify-center h-full text-muted-foreground text-sm">

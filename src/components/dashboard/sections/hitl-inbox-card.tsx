@@ -1,5 +1,6 @@
 'use client';
 
+import { reviewTitle } from '@/hooks/use-task-reviews';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useMemo, useState } from 'react';
 import { ShieldAlert, MessageSquare, ChevronDown, ChevronRight, TimerReset } from 'lucide-react';
@@ -195,8 +196,10 @@ function ConfirmationRow({ item, roomLabel }: { item: HitlConfirmation; roomLabe
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-medium truncate flex items-center gap-1.5">
-          {isIntervention ? '执行中提问 · ' : '工具审批 · '}
-          {isIntervention ? item.question : item.toolName}
+          {item.reviewTaskId ? <span className="line-clamp-2 whitespace-normal text-amber-800 dark:text-amber-300">待审核 · {reviewTitle(item)}</span> : <>
+            {isIntervention ? '执行中提问 · ' : '工具审批 · '}
+            {isIntervention ? item.question : item.toolName}
+          </>}
           {!isIntervention && <ApprovalSeverityBadge severity={item.severity} />}
         </span>
         <span className="text-xs text-muted-foreground whitespace-nowrap">{formatRelativeTime(item.timestamp)}</span>

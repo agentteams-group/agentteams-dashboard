@@ -1,3 +1,5 @@
+import { mediaLimit } from './chat-media-limit';
+import { personalSource, putRoomFile } from './room-file';
 // Matrix Client-Server API Client
 // All requests go through Next.js API proxy routes to the Matrix homeserver
 
@@ -506,6 +508,9 @@ export const matrixApi = {
     roomId: string,
     file: File
   ): Promise<{ content_uri: string }> => {
+    if (personalSource(file)) return putRoomFile(accessToken, roomId, file);
+    const limit = await mediaLimit({ homeserver, accessToken });
+    if (limit && file.size > limit) return putRoomFile(accessToken, roomId, file);
     const url = buildMatrixUrl(`/api/matrix/rooms/${encodeURIComponent(roomId)}/upload`, { homeserver });
     const formData = new FormData();
     formData.append('file', file);
@@ -514,6 +519,9 @@ export const matrixApi = {
       headers: { 'Authorization': `Bearer ${accessToken}` },
       body: formData,
     });
+    if (res.status === 413 || (!res.ok && (await res.clone().json().catch(() => null))?.errcode === 'M_TOO_LARGE')) {
+      return putRoomFile(accessToken, roomId, file);
+    }
     await throwIfNotOk(res, 'Failed to upload media');
     return res.json();
   },

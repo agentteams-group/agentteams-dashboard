@@ -1,5 +1,7 @@
 'use client';
 
+import { useTaskReviews, reviewTitle } from '@/hooks/use-task-reviews';
+import { useSectionStore } from '@/lib/section-store';
 import { useChatRoomAccess } from '@/hooks/use-chat-room-access';
 import { useMemo } from 'react';
 import { ArrowUpRight, Film, Presentation } from 'lucide-react';
@@ -48,16 +50,27 @@ export function ReviewRoom({ task, roomId, review, activity, focus = '' }: {
 }) {
   const access = useChatRoomAccess();
   const room = roomId?.replace(/^room:/, '');
+  const reviews = useTaskReviews(task, room);
   const joined = room && access.state === 'joined' && access.joinedRooms?.includes(room);
+  const pending = joined && reviews.length > 0;
   return <aside className={styles.chat} data-review={review ? 'true' : undefined}>
     <div className={styles.row}>
       <b>任务群聊</b>
-      <small>{TASK_STATUS_COLUMNS.find(column => column.key === task.status)?.label}</small>
+      {pending ? <span className="rounded-full bg-amber-500/10 px-2 py-1 text-xs font-medium text-amber-800 dark:text-amber-300">待你审核</span>
+        : <small>{TASK_STATUS_COLUMNS.find(column => column.key === task.status)?.label}</small>}
       <button type="button" disabled={!joined} onClick={() => openChatRoom(room, task.runId)}
         className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-50">
         原生任务协作<ArrowUpRight aria-hidden size={14} />
       </button>
     </div>
+    {pending && <div aria-label="待审核的交付" className="mx-4 mb-2 max-h-28 shrink-0 overflow-y-auto rounded-lg border border-amber-500/25 bg-amber-500/10 text-amber-950 dark:text-amber-100">
+      {reviews.map(item => <button type="button" key={item.eventId}
+        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-amber-500/10 focus-visible:outline-offset-[-2px]"
+        onClick={() => useSectionStore.setState({ reminderTarget: { roomId: item.roomId, eventId: item.eventId } })}>
+        <span className="line-clamp-2 min-w-0 flex-1 [overflow-wrap:anywhere]">{reviewTitle(item)}</span>
+        <span className="shrink-0 text-xs font-medium">查看审批 →</span>
+      </button>)}
+    </div>}
     <div className="min-h-0 flex-1">
       {joined ?
         <WorkbenchReviewContext.Provider value={review}>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useTaskReviews } from '@/hooks/use-task-reviews';
 import { awaitsLeaderReview, taskStatus } from '@/lib/task-status';
 
 import { useState, useMemo, useCallback, useEffect, useId } from 'react';
@@ -94,10 +95,11 @@ function findWorkerByName(
 // ----- Sub-components -----
 
 function TaskPreview({ task, tasks, team, onOpenDetails }: { task: BoardTask; tasks: BoardTask[]; team?: string; onOpenDetails: () => void }) {
+  const needsReview = useTaskReviews(task).length > 0;
   const progress = subtaskProgress(task, tasks);
   const summary = taskSummaryText(task.spec);
   return <div className="space-y-2">
-    <div className="flex items-start justify-between gap-2"><h3 className="line-clamp-2 text-sm font-semibold">{task.title}</h3><StatusBadge status={task.status} reason={task.pauseReason} progress={progress} /></div>
+    <div className="flex items-start justify-between gap-2"><h3 className="line-clamp-2 text-sm font-semibold">{task.title}</h3><StatusBadge needsReview={needsReview} status={task.status} reason={task.pauseReason} progress={progress} /></div>
     {(team || task.assignedTo) && <p className="truncate text-xs text-muted-foreground">{team || task.assignedTo.replace(/^@([^:]+):.+$/, '$1')}</p>}
     {summary && <p className="line-clamp-2 break-words text-xs leading-5 text-muted-foreground">{summary}</p>}
     <SubtaskProgress task={task} tasks={tasks} />
@@ -123,6 +125,7 @@ function TaskCard({
   tasks?: BoardTask[];
 }) {
   const expanded = selected ?? false;
+  const needsReview = useTaskReviews(task).length > 0;
   const progress = subtaskProgress(task, tasks);
   const reviewing = awaitsLeaderReview(task.status, progress);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -153,11 +156,11 @@ function TaskCard({
               <Eye className="size-3.5" aria-hidden="true" />
             </Button>
           </PopoverTrigger>
-          {!showStatus && (reviewing ? <StatusBadge status={task.status} progress={progress} /> : task.status === 'in_progress' && <Loader2 aria-label="任务正在执行" className="mt-1 size-3.5 shrink-0 text-status-running motion-safe:animate-spin" />)}
+          {!showStatus && (needsReview || reviewing ? <StatusBadge needsReview={needsReview} status={task.status} progress={progress} /> : task.status === 'in_progress' && <Loader2 aria-label="任务正在执行" className="mt-1 size-3.5 shrink-0 text-status-running motion-safe:animate-spin" />)}
         </div>
         <SubtaskProgress task={task} tasks={tasks} />
         {(showStatus || task.outcome || task.dependsOn.length > 0) && <div className="flex items-start gap-2">
-          {(showStatus || task.status === 'paused') && <StatusBadge status={task.status} reason={task.pauseReason} progress={subtaskProgress(task, tasks)} />}
+          {(showStatus || task.status === 'paused') && <StatusBadge needsReview={needsReview} status={task.status} reason={task.pauseReason} progress={subtaskProgress(task, tasks)} />}
           {task.outcome && <OutcomeBadge outcome={task.outcome} />}
           {task.dependsOn.length > 0 && (
             <Badge

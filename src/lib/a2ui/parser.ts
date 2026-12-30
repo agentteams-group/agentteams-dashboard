@@ -69,13 +69,13 @@ export interface AttachmentPayload {
 /** Flagged artifacts are task references. Never accept a download URL from the notice. */
 export function parseTaskFileWarning(value: unknown): AttachmentPayload | null {
   if (!value || typeof value !== 'object') return null;
-  const { sensitive, referenceOnly, kind, sha256, team, taskId, artifactId, version, name } = value as Record<string, unknown>;
+  const { sensitive, referenceOnly, kind, sha256, team, taskId, artifactId, version, name, size } = value as Record<string, unknown>;
   const largeFile = referenceOnly === true && sensitive !== true && kind === 'output' && sha256 === version;
   if ((!largeFile && sensitive !== true) || typeof name !== 'string' || !name || typeof team !== 'string' || !team ||
       typeof taskId !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(taskId) ||
       typeof artifactId !== 'string' || !/^[a-f0-9]{64}$/.test(artifactId) ||
       typeof version !== 'string' || !/^[a-f0-9]{64}$/.test(version)) return null;
-  return { ...(largeFile && { referenceOnly: true }), url: '', filename: name, mimetype: 'application/octet-stream', taskFile: { team, taskId, artifactId, version } };
+  return { ...(largeFile && { referenceOnly: true }), ...(largeFile && typeof size === "number" && Number.isSafeInteger(size) && size > 0 && { size }), url: '', filename: name, mimetype: 'application/octet-stream', taskFile: { team, taskId, artifactId, version } };
 }
 
 export interface A2uiParseResult {
