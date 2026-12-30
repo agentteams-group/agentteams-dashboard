@@ -26,9 +26,15 @@ describe('WelcomeSteps: 三步引导与示例闭环 (C-7)', () => {
 
     expect(screen.getByText('三步跑通第一个闭环')).toBeInTheDocument();
     expect(screen.getByText('① 打开协作空间')).toBeInTheDocument();
-    expect(screen.getByText('② 挑一个模板循环')).toBeInTheDocument();
+    expect(screen.getByText('② 查看任务示例')).toBeInTheDocument();
     expect(screen.getByText('③ 发第一条任务消息')).toBeInTheDocument();
     expect(screen.getByText('离线体验示例闭环 (免后端)')).toBeInTheDocument();
+  });
+
+  it('从第二步直接打开示例，不再进入循环编辑器', () => {
+    renderWithClient(<WelcomeSteps visible={true} />);
+    fireEvent.click(screen.getByRole('button', { name: '查看示例' }));
+    expect(screen.getByText('示例空间 · 离线全闭环演练')).toBeInTheDocument();
   });
 
   it('允许独立勾选步骤完成态，并持久化到本地存储', () => {

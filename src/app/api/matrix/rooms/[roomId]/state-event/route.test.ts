@@ -36,7 +36,6 @@ describe('auditActionFor', () => {
       'release.revoke'
     );
     expect(auditActionFor('com.agentteams.space', { auto_release: true })).toBe('space.update');
-    expect(auditActionFor('com.agentteams.loop.definition', {})).toBe('loop.update');
   });
 
   it('falls back to state.update for other namespaced events', () => {
@@ -68,16 +67,15 @@ describe('POST state-event audit attribution', () => {
     });
   });
 
-  it('records loop definition writes as loop.update', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } })
-    );
-
-    await POST(
+  it('rejects retired loop definitions before writing to Matrix', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
+    const response = await POST(
       buildRequest('com.agentteams.loop.definition', { id: 'l1', actor: '@me:hs' }),
       { params: Promise.resolve({ roomId: '!room:hs' }) }
     );
 
-    expect(mockAppendAuditEvent.mock.calls[0][0]).toMatchObject({ action: 'loop.update' });
+    expect(response.status).toBe(410);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(mockAppendAuditEvent).not.toHaveBeenCalled();
   });
 });

@@ -43,7 +43,8 @@ export interface BoardTask {
   executionIssue?: { kind: string; attempts?: number };
   runId: string;
   parentTaskId?: string;
-  kind?: 'main' | 'project-summary';
+  kind?: 'main' | 'project-summary' | 'history';
+  legacyStatus?: string;
   title: string;
   status: TaskStatus;
   assignedTo: string;

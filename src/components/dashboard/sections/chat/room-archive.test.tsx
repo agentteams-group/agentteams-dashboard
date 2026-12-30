@@ -2,17 +2,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { ArchivedRoomsDialog, TaskArchiveAction, RoomArchiveAction } from './room-archive';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MatrixRequestError } from '@/lib/matrix-api';
-const mocks = vi.hoisted(() => ({ save: vi.fn(), list: vi.fn(), status: vi.fn(), change: vi.fn(), remove: vi.fn() }));
-vi.mock('@/hooks/use-room-archive', () => ({ useArchivedTaskRecords: () => ({data: []}), useTaskRecordAction: () => ({mutateAsync:mocks.save}), useArchivedRooms: mocks.list, useRoomArchiveStatus: mocks.status, useSetRoomArchived: () => ({ mutate: mocks.change, mutateAsync: mocks.change }), useDeleteArchivedRoom: () => ({ mutate: mocks.remove, mutateAsync: mocks.remove }) }));
+const mocks = vi.hoisted(() => ({ records: vi.fn(), save: vi.fn(), list: vi.fn(), status: vi.fn(), change: vi.fn(), remove: vi.fn() }));
+vi.mock('@/hooks/use-room-archive', () => ({ useArchivedTaskRecords: mocks.records, useTaskRecordAction: () => ({mutateAsync:mocks.save}), useArchivedRooms: mocks.list, useRoomArchiveStatus: mocks.status, useSetRoomArchived: () => ({ mutate: mocks.change, mutateAsync: mocks.change }), useDeleteArchivedRoom: () => ({ mutate: mocks.remove, mutateAsync: mocks.remove }) }));
 vi.mock('@/lib/matrix-store', () => ({ useMatrixStore: (selector: (_state: { userId: string }) => unknown) => selector({ userId: '@me:test' }) }));
 const room = { id: '!task:test', name: '任务', type: 'project' as const, members: [] };
 function status(archived = false, canArchive = false, canDelete = false) {
   mocks.status.mockReturnValue({ data: { is_task_room: true, archived, can_archive: canArchive, can_delete: canDelete } });
 }
-beforeEach(() => { mocks.list.mockReturnValue({ data: { rooms: [] }, isSuccess: true }); status(); });
-afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); });
+beforeEach(() => { mocks.records.mockReturnValue({data: []}); mocks.list.mockReturnValue({ data: { rooms: [] }, isSuccess: true }); status(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); vi.restoreAllMocks(); });
 describe('Controller-authorized task room controls', () => {
+  it('opens archived history as a read-only snapshot even with stale lifecycle rights', async () => {
+    const record = { task_kind: 'history', task_id: 'legacy-a', team_id: 'alpha', title: '旧任务',
+      legacy_status: 'active', can_archive: true, can_delete: true };
+    mocks.records.mockReturnValue({ data: [record] });
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ...record, tasks: null })));
+    render(<QueryClientProvider client={new QueryClient()}><ArchivedRoomsDialog onSelectRoom={vi.fn()} /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole('button', {name: '归档任务'}));
+    fireEvent.click(screen.getByRole('button', {name: /旧任务/}));
+    expect(await screen.findByText(/原状态 active/)).toBeVisible();
+    expect(screen.queryByRole('button', {name: /取消归档|删除/})).toBeNull();
+  });
+
   function confirmArchive() {
     fireEvent.click(screen.getByRole('button', { name: '归档任务 示例任务' }));
     fireEvent.click(screen.getByRole('button', { name: '确认归档' }));

@@ -73,7 +73,6 @@ const TasksSection = lazy(() => loadTasks().then(m => ({ default: m.TasksSection
 
 const ArtifactsSection = lazy(() => import('./sections/artifacts-section').then(m => ({ default: m.ArtifactsSection })));
 const CodingRunsSection = lazy(() => import('./sections/coding-runs-section').then(m => ({ default: m.CodingRunsSection })));
-const LoopsSection = lazy(() => import('./sections/loops-section').then(m => ({ default: m.LoopsSection })));
 const AuditSection = lazy(() => import('./sections/audit-section').then(m => ({ default: m.AuditSection })));
 const TracingSection = lazy(() => import('./sections/tracing-section').then(m => ({ default: m.TracingSection })));
 const KnowledgeSection = lazy(() => import('./sections/knowledge-section').then(m => ({ default: m.KnowledgeSection })));
@@ -86,7 +85,6 @@ export const sectionMap: Record<string, React.ComponentType> = {
   tasks: TasksSection,
   artifacts: ArtifactsSection,
   'coding-runs': CodingRunsSection,
-  loops: LoopsSection,
   resources: AgentsSection,
   'team-agents': TeamsSection,
   workers: AgentsSection,
@@ -111,7 +109,6 @@ export const pageDescriptions: Record<string, string> = {
   tasks: '按状态跟进任务，查看子任务、依赖和协作房间。',
   artifacts: '浏览、预览和下载项目任务的交付文件。',
   'coding-runs': '查看编码执行记录、结果和原始日志。',
-  loops: '定义、发布和复用自动化流程，查看执行记录。',
   models: '管理模型连接、AI 路由、访问凭证和限流策略。',
   tools: '登记和验证 MCP 服务，管理 Agent 的使用授权。',
   skills: '查看、上传和分发工作区技能。',

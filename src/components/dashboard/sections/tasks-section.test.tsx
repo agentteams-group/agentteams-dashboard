@@ -303,6 +303,29 @@ describe('task collaboration room entry', () => {
     viewPreference.value = 'kanban';
     viewPreference.tasks = [{ runId: 'task-room', title: '执行分析', status: 'in_progress', assignedTo: '分析助手', projectId: 'proj-1', roomId: '!source:test', dependsOn: [], createdAt: 0, outcome: null, source: 'api' }];
   }
+  it('keeps history read-only and scoped when node and project IDs collide', async () => {
+    task();
+    const current = viewPreference.tasks[0];
+    const history = { ...current, kind: 'history' as const, runId: 'legacy-1', status: 'blocked' as const, legacyStatus: 'active' };
+    viewPreference.tasks.push({ ...history, teamId: 'alpha', title: '原任务 A' }, { ...history, teamId: 'beta', title: '原任务 B' });
+    const fetch = vi.fn(async (_url: string) => Response.json({
+      task_kind: 'history', task_id: 'legacy-1', team_id: 'alpha', legacy_status: 'active', legacy_project_id: '1',
+      tasks: [{ task_id: current.runId, title: '旧步骤', status: 'assigned' }],
+    }));
+    vi.stubGlobal('fetch', fetch);
+    renderSection();
+    expect(within(screen.getByRole('region', { name: '需要关注' })).queryByText('原任务 A')).toBeNull();
+    fireEvent.click(screen.getByText(/历史任务（只读）/));
+    expect(screen.getByText('原任务 B')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('原任务 A'));
+    const page = within(await screen.findByRole('region', { name: '历史任务详情' }));
+    expect(await page.findByText('旧步骤')).toBeVisible();
+    expect(page.getByText(/原状态 active/)).toBeVisible();
+    expect(page.getAllByRole('button')).toHaveLength(1);
+    expect(page.queryByRole('link')).toBeNull();
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([expect.stringContaining('/tasks/legacy-1/meta/?team=alpha')]);
+  });
+
   it('opens the same board details when following a conversation task link', async () => {
     task();
     viewPreference.tasks[0].teamId = 'travel-crew';
@@ -480,6 +503,30 @@ describe('task collaboration room entry', () => {
     expect(screen.getByRole('tab', { name: '拓扑图' })).toHaveAttribute('aria-selected', 'true');
     expect(fetch.mock.calls.some(([url]) => url.includes('artifactId='))).toBe(false);
   });
+  it.each([
+    ['ppt', 'PPT 审稿'], ['video', '视频审片'], ['music', '音乐制作'], ['development', '研发工作台'],
+  ])('resolves an authorized %s link after loading the plan', async (id, label) => {
+    task();
+    Object.assign(viewPreference.tasks[0], { kind: 'main', teamId: 'studio' });
+    window.history.replaceState(null, '', '#workbench/tasks?task=task-room&team=studio&workbench=' + id);
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ workbenches: [id], tasks: [], files: [] })));
+    renderSection();
+    await waitFor(() => expect(screen.getByRole('tab', { name: label })).toHaveAttribute('aria-selected', 'true'));
+  });
+
+  it.each([{ tags: [] }, { tags: ['ppt'] }])('prevents a URL from overriding $tags', async ({ tags }) => {
+    task();
+    Object.assign(viewPreference.tasks[0], { kind: 'main', teamId: 'studio', title: '写歌' });
+    window.history.replaceState(null, '', '#workbench/tasks?task=task-room&team=studio&workbench=music');
+    const fetch = vi.fn(async (_url: string) => Response.json({ workbenches: tags, tasks: [], description: '计划已加载' }));
+    vi.stubGlobal('fetch', fetch);
+    renderSection();
+    await screen.findByText('计划已加载');
+    expect(screen.getByRole('tab', { name: '任务概要' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('tab', { name: '音乐制作' })).toBeNull();
+    expect(fetch.mock.calls.some(([url]) => url.includes('/files/'))).toBe(false);
+  });
+
   it.each([
     { title: '整理清单', workbenches: ['development'], visible: ['研发工作台'] },
     { title: '开发视频剪辑', workbenches: ['ppt'], visible: ['PPT 审稿'] },

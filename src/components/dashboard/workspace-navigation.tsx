@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState, type Ref } from 'react';
-import { Activity, Bot, ChevronDown, Hammer, Home, Inbox, Library, Settings, Users } from 'lucide-react';
+import { Activity, Bot, ChevronDown, Hammer, Home, Inbox, Library, Users } from 'lucide-react';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import type { RoomInfo } from './sections/chat/room-info';
 import { isNavItemVisible, navItems, type DeploymentMode } from './nav-items';
@@ -22,7 +22,6 @@ export const workspaceMenus = [
 ];
 
 export function workspaceMenuFor(section: string) {
-  if (section === 'loops') return { id: 'settings', label: '设置', icon: Settings, sections: ['loops'] };
   return workspaceMenus.find(menu => menu.sections.includes(section));
 }
 

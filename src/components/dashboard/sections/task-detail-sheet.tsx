@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import type { DagNodeColor } from '@/components/dashboard/project-dag-svg';
 import type { BoardTask, TaskStatus, ProjectStatus } from '@/hooks/use-task-board';
-import { apiUrl, requestJson } from '@/lib/api-base';
+import { taskMetaQuery } from './task-meta-query';
+export { taskMetaQuery } from './task-meta-query';
 import type { TaskTransition } from '@/lib/agentteams-projects-api';
 import { ApiError } from '@/lib/api-error';
 import { openChatRoom } from '@/lib/open-chat-room';
@@ -205,10 +206,12 @@ export function TaskRoomActions({ task, tasks = [], compact = false, onArchived 
 }
 
 export interface TaskMetaDetail {
+  legacy_status?: string;
+  legacy_project_id?: string;
   /** Leader's selection on the main task. Absence keeps legacy discovery. */
   workbenches?: string[];
-  task_completion?: { artifacts?: Array<{ taskId: string; artifactId: string; version: string; name: string }> };
-  task_files?: { artifacts?: Record<string, { name?: string }> };
+  task_completion?: { artifacts?: Array<{ taskId: string; artifactId: string; version: string; name: string; sensitive?: boolean }> };
+  task_files?: { artifacts?: Record<string, { name?: string; sensitive?: boolean }> };
   requester?: string;
   assigned_to?: string;
   task_origin?: { requester?: string };
@@ -239,16 +242,6 @@ export interface TaskMetaDetail {
   result_summary?: string;
   result_path?: string;
   deliverables?: Array<string | { name?: string; path?: string; description?: string }>;
-}
-
-export function taskMetaQuery(taskId: string, teamId?: string) {
-  const query = teamId ? `?team=${encodeURIComponent(teamId)}` : '';
-  return {
-    queryKey: ['task-detail', taskId, teamId],
-    queryFn: ({ signal }: { signal: AbortSignal }) => requestJson<TaskMetaDetail>(apiUrl(`/api/agentteams/tasks/${encodeURIComponent(taskId)}/meta${query}`), signal),
-    staleTime: 15000,
-    retry: false,
-  };
 }
 
 export function completedTaskDuration(task: BoardTask, meta?: TaskMetaDetail) {

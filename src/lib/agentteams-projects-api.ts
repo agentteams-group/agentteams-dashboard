@@ -16,7 +16,7 @@ export interface ProjectSummary {
   project_id: string;
   title: string;
   status: ProjectStatus;
-  plan_type?: 'dag' | 'loop';
+  plan_type?: 'dag';
   team_id?: string;
   mode?: 'project' | 'quick';
   /** 排序用时间戳。注意：当前 controller 的 ListProjects projectSummary
@@ -70,36 +70,11 @@ export interface WorkflowValues {
   project_id: string;
   title: string;
   status: ProjectStatus;
-  plan_type?: 'dag' | 'loop';
+  plan_type?: 'dag';
   team_id?: string;
   mode?: 'project' | 'quick';
   /** Task counts per normalized status, e.g. { "pending": 2, "delegated": 1 }. */
   task_count?: Record<string, number>;
-}
-
-/** Mirrors loopMeta (project_handler.go). */
-export interface WorkflowLoop {
-  goal?: string;
-  stop_condition?: string;
-  iteration_template?: string;
-  current_iteration?: number;
-  max_iterations?: number;
-  status?: string;
-  /** Additive pause gate (#1402/#1431). Non-empty while any source ("user"
-   * or "project") holds the loop paused; the worker-side dispatcher reads
-   * this exact key. Absent on old Controllers. */
-  pause_sources?: string[];
-  tasks?: WorkflowLoopTask[];
-  history?: unknown[];
-}
-
-/** Mirrors projectTaskMeta (the loop's executable graph). */
-export interface WorkflowLoopTask {
-  task_id: string;
-  title: string;
-  assigned_to?: string;
-  depends_on?: string[];
-  status?: string;
 }
 
 /** Mirrors taskTransition: one auditable task state change from the task
@@ -138,7 +113,7 @@ export interface WorkflowResponse {
   project_id: string;
   title: string;
   status: ProjectStatus;
-  plan_type?: 'dag' | 'loop';
+  plan_type?: 'dag';
   team_id?: string;
   mode?: 'project' | 'quick';
   source?: string;
@@ -147,7 +122,6 @@ export interface WorkflowResponse {
   next: string[];
   interrupts: WorkflowInterrupt[];
   values?: WorkflowValues;
-  loop?: WorkflowLoop;
   requester?: string;
   requester_report?: Record<string, unknown>;
   reply_route?: Record<string, unknown>;
@@ -252,6 +226,7 @@ export function taskGraph(root: IndexedTask, rows: IndexedTask[]): WorkflowRespo
 export function groupTasks(tasks: IndexedTask[]) {
   const groups = new Map<string, IndexedTask[]>();
   for (const row of tasks) {
+    if (row.task_kind === 'history') continue;
     const key = JSON.stringify([row.team_id, row.main_task_id || row.task_id]);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(row);

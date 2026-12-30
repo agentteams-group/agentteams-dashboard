@@ -1,5 +1,6 @@
 'use client';
 
+import { TaskHistoryPage } from '../task-history-page';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useId, useState, type ReactElement } from 'react';
 import { Archive, ArchiveRestore, Trash2 } from 'lucide-react';
@@ -24,6 +25,7 @@ export function ArchivedRoomsDialog({ onSelectRoom }: { onSelectRoom: (_id: stri
   const [role, setRole] = useState<'all' | 'team_admin' | 'human_member'>('all');
   const [account, setAccount] = useState('');
   const [filters, setFilters] = useState<ArchivedRoomFilters>({});
+  const [reading, setReading] = useState<string>();
   const [selected, setSelected] = useState<string[]>([]);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
@@ -40,6 +42,7 @@ export function ArchivedRoomsDialog({ onSelectRoom }: { onSelectRoom: (_id: stri
     if (deleting) return;
     setOpen(next);
     if (!next) {
+      setReading(undefined);
       setSelected([]);
       setDeleteError('');
     }
@@ -84,6 +87,17 @@ export function ArchivedRoomsDialog({ onSelectRoom }: { onSelectRoom: (_id: stri
       {list.isSuccess && !records.isFetching && !records.isError && !entries.length && !list.data.rooms.length && <p className="text-sm text-muted-foreground">没有符合条件的归档任务</p>}
       {records.isError && <p role="alert">{archiveError(records.error)}</p>}
       {entries.map(t => {
+        const key = t.team_id + '/' + t.task_id;
+        if (t.task_kind === 'history') return <div key={key} className="space-y-2 rounded-lg border p-3">
+          <button type="button" className="w-full text-left text-sm" aria-expanded={reading === key}
+            onClick={() => setReading(reading === key ? undefined : key)}>
+            <span className="block break-words font-medium">{t.title}</span>
+            <span className="text-xs text-muted-foreground">{t.team_id} · 历史只读 · {t.legacy_status || '未知'}</span>
+          </button>
+          {reading === key && <TaskHistoryPage task={{
+            teamId: t.team_id, runId: t.task_id, title: t.title, legacyStatus: t.legacy_status,
+          }} />}
+        </div>;
         const target = {id: t.task_id, team: t.team_id};
         return <div key={t.team_id + '/' + t.task_id} className="flex items-center gap-2 rounded-lg border p-3">
           <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium" title={t.title}>{t.title}</p>
