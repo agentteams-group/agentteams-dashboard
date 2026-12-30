@@ -349,7 +349,7 @@ describe('role-based assistant landing', () => {
     });
     try {
       renderWithQueryClient('assistants');
-      fireEvent.click(await within(screen.getByRole('navigation', { name: '左侧导航' })).findByText('AgentTeams助手', { selector: 'span' }));
+      fireEvent.click(await within(screen.getByRole('navigation', { name: '左侧导航' })).findByText('Teami', { selector: 'span' }));
       fireEvent.click(await screen.findByText('版本规划'));
       await waitFor(() => expect(chatPanelSpy.lastRoomId).toBe(topic.roomId));
       fireEvent.keyDown(screen.getByLabelText('更多会话操作'), { key: 'Enter' });
@@ -387,7 +387,7 @@ describe('role-based assistant landing', () => {
     });
     try {
       renderWithQueryClient('assistants');
-      fireEvent.click(await within(screen.getByRole('navigation', { name: '左侧导航' })).findByText('AgentTeams助手', { selector: 'span' }));
+      fireEvent.click(await within(screen.getByRole('navigation', { name: '左侧导航' })).findByText('Teami', { selector: 'span' }));
       fireEvent.click(await screen.findByText('版本规划'));
       await waitFor(() => expect(chatPanelSpy.lastRoomId).toBe(topic.roomId));
       fireEvent.keyDown(screen.getByLabelText('更多会话操作'), { key: 'Enter' });
@@ -413,7 +413,7 @@ describe('role-based assistant landing', () => {
     vi.stubGlobal('fetch', fetcher);
     try {
       renderWithQueryClient('assistants');
-      fireEvent.click(await screen.findByLabelText('与AgentTeams助手新建对话'));
+      fireEvent.click(await screen.findByLabelText('与Teami新建对话'));
       expect(await screen.findByText('想聊点什么？')).toBeInTheDocument();
       expect(fetcher).toHaveBeenCalledTimes(1);
     } finally { vi.unstubAllGlobals(); }
@@ -427,7 +427,7 @@ describe('role-based assistant landing', () => {
     vi.stubGlobal('fetch', fetcher);
     try {
       renderWithQueryClient('assistants');
-      fireEvent.click(await within(screen.getByRole('navigation', { name: '左侧导航' })).findByText('AgentTeams助手', { selector: 'span' }));
+      fireEvent.click(await within(screen.getByRole('navigation', { name: '左侧导航' })).findByText('Teami', { selector: 'span' }));
       const searchBox = await screen.findByLabelText('搜索会话');
       fireEvent.change(searchBox, { target: { value: '不存在' } });
       expect(screen.getByText('未找到匹配的会话')).toBeInTheDocument();

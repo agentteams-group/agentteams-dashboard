@@ -96,7 +96,7 @@ export const navItems: NavItem[] = [
   // (initialPassword) that must not be visible to team-level users.
   { id: 'humans', label: '用户', icon: UserCheck, area: 'console', group: 'resources', legacyGroup: 'runtime', minLevel: 3 },
   { id: 'teams', label: '团队', icon: Users, area: 'console', group: 'resources', legacyGroup: 'runtime' },
-  { id: 'platform-assistant-settings', label: '平台助手设置', icon: Bot, area: 'workbench', group: 'space', minLevel: 3 },
+  { id: 'platform-assistant-settings', label: 'Teami 设置', icon: Bot, area: 'workbench', group: 'space', minLevel: 3 },
   { id: 'skills', label: '技能', icon: Sparkles, area: 'console', group: 'resources', legacyGroup: 'resource' },
   { id: 'models', label: '模型', icon: Brain, area: 'console', group: 'resources', legacyGroup: 'resource' },
   { id: 'tools', label: '工具', icon: Wrench, area: 'console', group: 'resources', legacyGroup: 'resource' },

@@ -173,7 +173,7 @@ describe('WorkspaceHome — desktop overview', () => {
   it('prioritizes pending approvals over team shortcuts', async () => {
     useHitlInboxStore.getState().upsertConfirmation(confirmation('c1'));
     renderHome({teams:[{...TEAM,teamRoomID:'!assistant:test'}]});
-    await screen.findByLabelText('向 AgentTeams助手输入指令');
+    await screen.findByLabelText('向 Teami 输入指令');
     expect(screen.getByText('需要你关注')).toBeVisible();
     expect(screen.queryByText('我的团队')).toBeNull();
   });
@@ -231,7 +231,7 @@ describe('WorkspaceHome — desktop overview', () => {
 describe('WorkspaceHome — command composer', () => {
   it('keeps creation examples out of the draft and message payload', async () => {
     renderHome({ managers: [MANAGER] });
-    const input = await screen.findByLabelText('向 AgentTeams助手输入指令');
+    const input = await screen.findByLabelText('向 Teami 输入指令');
     expect(input).toHaveAccessibleDescription(/我想创建一个短视频制作团队.*Tab 或空格填入/);
     expect(input).toHaveValue('');
     fireEvent.submit(input.closest('form')!);
@@ -240,7 +240,7 @@ describe('WorkspaceHome — command composer', () => {
 
   it.each(['Tab', ' '])('accepts only the visible example with %j without sending', async key => {
     renderHome({ managers: [MANAGER] });
-    const input = await screen.findByLabelText<HTMLInputElement>('向 AgentTeams助手输入指令');
+    const input = await screen.findByLabelText<HTMLInputElement>('向 Teami 输入指令');
     input.focus();
     expect(fireEvent.keyDown(input, { key, isComposing: true })).toBe(true);
     expect(fireEvent.keyDown(input, { key, shiftKey: true })).toBe(true);
@@ -259,7 +259,7 @@ describe('WorkspaceHome — command composer', () => {
     vi.mocked(matrixApi.sendMessage).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
     renderHome({ managers: [{ ...MANAGER, name: 'other', roomID: '!other:test' }, MANAGER] });
     localStorage.setItem('agentteams-chat-draft:!assistant:test', '原来的聊天草稿');
-    const input = await screen.findByLabelText('向 AgentTeams助手输入指令');
+    const input = await screen.findByLabelText('向 Teami 输入指令');
     expect(screen.queryByRole('button', { name: '自动分配 Agent' })).toBeNull();
     expect(screen.queryByRole('button', { name: '+ 添加上下文' })).toBeNull();
     expect(screen.getByRole('button', { name: '发送指令' })).toBeDisabled();
@@ -278,7 +278,7 @@ describe('WorkspaceHome — command composer', () => {
   it('keeps the text and does not navigate after a failed send', async () => {
     vi.mocked(matrixApi.sendMessage).mockRejectedValueOnce(new Error('matrix unavailable'));
     renderHome();
-    const input = await screen.findByLabelText('向 AgentTeams助手输入指令');
+    const input = await screen.findByLabelText('向 Teami 输入指令');
     fireEvent.change(input, { target: { value: '保留这句话' } });
     fireEvent.click(screen.getByRole('button', { name: '发送指令' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('内容已保留');
@@ -291,7 +291,7 @@ describe('WorkspaceHome — command composer', () => {
     vi.mocked(matrixApi.getRoomState).mockImplementationOnce(() => new Promise(() => {}));
     renderHome();
     await waitFor(() => expect(matrixApi.getRoomState).toHaveBeenCalled());
-    expect(screen.queryByLabelText('向 AgentTeams助手输入指令')).toBeNull();
+    expect(screen.queryByLabelText('向 Teami 输入指令')).toBeNull();
     expect(screen.queryByRole('button', { name: '今天先做什么' })).toBeNull();
   });
 
@@ -301,7 +301,7 @@ describe('WorkspaceHome — command composer', () => {
     }]);
     renderHome();
     await waitFor(() => expect(matrixApi.getRoomState).toHaveBeenCalled());
-    expect(screen.queryByLabelText('向 AgentTeams助手输入指令')).toBeNull();
+    expect(screen.queryByLabelText('向 Teami 输入指令')).toBeNull();
   });
 
   it('does not fall back to a different Manager if the default room is not joined', async () => {
@@ -309,17 +309,17 @@ describe('WorkspaceHome — command composer', () => {
     renderHome({ managers: [{ ...MANAGER, name: 'other', roomID: '!other:test' }, MANAGER] });
     await waitFor(() => expect(matrixApi.getJoinedRooms).toHaveBeenCalled());
     expect(matrixApi.getRoomState).not.toHaveBeenCalled();
-    expect(screen.queryByLabelText('向 AgentTeams助手输入指令')).toBeNull();
+    expect(screen.queryByLabelText('向 Teami 输入指令')).toBeNull();
   });
 
   it('hides the entry without an assistant or for users below assistant access level', async () => {
     const first = renderHome({ managers: [] });
     await waitFor(() => expect(matrixApi.getJoinedRooms).toHaveBeenCalled());
-    expect(screen.queryByLabelText('向 AgentTeams助手输入指令')).toBeNull();
+    expect(screen.queryByLabelText('向 Teami 输入指令')).toBeNull();
     first.unmount();
     env.userLevel = 2;
     renderHome();
-    expect(screen.queryByLabelText('向 AgentTeams助手输入指令')).toBeNull();
+    expect(screen.queryByLabelText('向 Teami 输入指令')).toBeNull();
     expect(matrixApi.getRoomState).not.toHaveBeenCalled();
   });
 });

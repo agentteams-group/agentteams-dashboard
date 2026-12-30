@@ -117,7 +117,7 @@ export function useGlobalSearch(
     const group = workspaceMenuFor(item.id)?.label ?? '设置';
     return [{
       entity: 'section' as const,
-      name: item.id === 'chat' ? 'AgentTeams助手' : item.label,
+      name: item.id === 'chat' ? 'Teami' : item.label,
       subtitle: group,
       phase: group,
       section: item.id,
@@ -282,13 +282,13 @@ export function useGlobalSearch(
     (userLevel >= 3 ? managers : [])?.forEach((m) => {
       if (
         m.name.toLowerCase().includes(q) ||
-        (m.name === 'default' && 'agentteams助手 at助手'.includes(q)) ||
+        'teami'.includes(q) ||
         m.model?.toLowerCase().includes(q) ||
         m.runtime?.toLowerCase().includes(q)
       ) {
         results.push({
           entity: 'manager',
-          name: m.name === 'default' ? 'AgentTeams助手' : m.name,
+          name: 'Teami',
           subtitle: `${m.runtime || '-'} · ${m.model || '-'}`,
           phase: m.phase,
           section: 'platform-assistant-settings',

@@ -92,7 +92,7 @@ export function usePhaseWatcher(userId: string) {
         if (item.recipient !== userId || !item.id || !Number.isFinite(at)) continue;
         addNotification({
           kind: 'model-health', type: 'warning', origin: 'system',
-          title: manager.name + ' · 模型健康检查失败',
+          title: 'Teami · 模型健康检查失败',
           message: healthReasons[item.reason] ?? '请检查模型配置和网关连接。',
           sourceEventId: item.id, sourceTimestamp: at, recipientId: userId,
           actionUrl: platformAssistantSettingsHash(manager.name),

@@ -4,13 +4,12 @@ import { VoiceModelSettings } from './voice-model-settings';
 import { useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SectionHeader } from '@/components/dashboard/section-header';
 import { ApiErrorState } from '@/components/dashboard/api-error-state';
 import { useManagers } from '@/hooks/use-agentteams-managers';
 import { useModelSelection } from '@/hooks/use-model-selection';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
-import { currentHashParams, hashForSection, platformAssistantSettingsHash } from '@/lib/nav-hash';
+import { currentHashParams, hashForSection } from '@/lib/nav-hash';
 import { openChatRoom } from '@/lib/open-chat-room';
 import { ManagerDetailPanel } from './managers/manager-detail-panel';
 import { ManagersSection } from './managers-section';
@@ -36,23 +35,14 @@ function AssistantSettings({ userLevel }: { userLevel: number }) {
 
   if (isError) return <ApiErrorState onRetry={() => void refetch()} />;
   return <div className="space-y-4">
-    <SectionHeader title="平台助手设置" onRefresh={() => void refetch()} isRefreshing={isRefetching}
+    <SectionHeader title="Teami 设置" onRefresh={() => void refetch()} isRefreshing={isRefetching}
       actions={<><VoiceModelSettings options={modelOptions} />{managers.length === 0 && <ManagersSection compact />}<Button size="sm" variant="outline" onClick={() => {
         if (selected?.roomID) openChatRoom(selected.roomID);
         else window.location.hash = hashForSection('chat');
       }}><ArrowLeft className="size-4" />返回对话</Button></>} />
-    {managers.length > 1 && <div className="flex items-center gap-3">
-      <label id="assistant-instance-label" className="text-sm font-medium">助手实例</label>
-      <Select value={selected?.name ?? ''} onValueChange={name => {
-        setRequestedName(name);
-        window.location.hash = platformAssistantSettingsHash(name);
-      }}><SelectTrigger aria-labelledby="assistant-instance-label" className="w-64"><SelectValue placeholder="选择助手实例" /></SelectTrigger>
-        <SelectContent>{managers.map(manager => <SelectItem key={manager.name} value={manager.name}>{manager.name}</SelectItem>)}</SelectContent>
-      </Select>
-    </div>}
-    {isLoading ? <p role="status" className="p-6 text-sm text-muted-foreground">正在加载平台助手…</p> : selected ?
+    {isLoading ? <p role="status" className="p-6 text-sm text-muted-foreground">正在加载 Teami…</p> : selected ?
       <ManagerDetailPanel key={selected.name} manager={selected} modelOptions={modelOptions} sessionIssue={sessionIssue} userLevel={userLevel}
         onChanged={() => void refetch()} className="h-[calc(100dvh-18rem)] min-h-[420px] overflow-hidden rounded-xl border bg-card" /> :
-      <p role="status" className="rounded-xl border p-6 text-sm text-muted-foreground">{requestedName ? '未找到该助手实例，请从实例管理中选择或创建。' : '尚未配置平台助手，请从实例管理中新建助手。'}</p>}
+      <p role="status" className="rounded-xl border p-6 text-sm text-muted-foreground">{requestedName ? '未找到该助手实例，请重新打开 Teami 设置。' : '尚未配置平台助手，请从实例管理中创建 Teami。'}</p>}
   </div>;
 }

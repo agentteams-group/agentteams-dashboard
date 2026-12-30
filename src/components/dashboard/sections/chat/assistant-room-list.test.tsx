@@ -34,16 +34,16 @@ describe('Assistant private room picker', () => {
   it('separates AT and team assistants and requires confirmed room membership', () => {
     const choose = vi.fn();
     const rooms: RoomInfo[] = [
-      { id: '!ops:test', name: 'AgentTeams助手', type: 'manager', agentRole: 'operations', workerName: 'manager', members: [], access: 'joined' },
+      { id: '!ops:test', name: 'Teami', type: 'manager', agentRole: 'operations', workerName: 'manager', members: [], access: 'joined' },
       { id: '!leader:test', name: '设计团队助手', type: 'manager', agentRole: 'leader', members: [], access: 'not-joined' },
       { id: '!group:test', name: '设计团队群聊', type: 'team', members: [], access: 'joined' },
     ];
     render(<AssistantRoomList rooms={rooms} selectedRoomId="!ops:test" onSelectRoom={choose} />);
-    const platform = within(screen.getByRole('region', { name: 'AgentTeams助手' }));
-    const at = platform.getByRole('button', { name: 'AgentTeams助手' });
+    const platform = within(screen.getByRole('region', { name: 'Teami' }));
+    const at = platform.getByRole('button', { name: 'Teami' });
     expect(platform.queryByRole('heading')).toBeNull();
-    expect(platform.getAllByText('AgentTeams助手')).toHaveLength(1);
-    expect(within(at).getByTitle('AgentTeams助手')).toHaveClass('size-4');
+    expect(platform.getAllByText('Teami')).toHaveLength(1);
+    expect(within(at).getByTitle('Teami')).toHaveClass('size-4');
     fireEvent.pointerEnter(at, { pointerType: 'mouse' });
     expect(choose).not.toHaveBeenCalled();
     fireEvent.click(at);
@@ -55,7 +55,7 @@ describe('Assistant private room picker', () => {
 
   it('explains unavailable assistant types without exposing private room identifiers', () => {
     render(<AssistantRoomList rooms={[]} selectedRoomId={null} onSelectRoom={vi.fn()} />);
-    expect(screen.getByText('当前账号没有可用的 AgentTeams助手私聊。')).toBeInTheDocument();
+    expect(screen.getByText('当前账号没有可用的 Teami私聊。')).toBeInTheDocument();
     expect(screen.getByText('团队助手仅对你担任 Team Admin 的团队开放。')).toBeInTheDocument();
   });
 });
