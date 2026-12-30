@@ -50,3 +50,15 @@ it('uses revisions, hides secrets from examples and confirms revocation', async 
   await screen.findByText('未开启');
   expect(window.confirm).toHaveBeenCalledTimes(2);
 });
+
+it('issues the first usable credential after Teamy publishes the route', async () => {
+  const state = { domain: 'demo.localhost', enabled: true, revision: 'v1', keys: ['placeholder'] };
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(Response.json({ ...state, pendingKey: true }))
+    .mockResolvedValueOnce(Response.json({ ...state, keys: ['new'], apiKey: 'secret' }));
+  vi.stubGlobal('fetch', fetcher);
+  render(<WorkerApiPanel name="demo" />);
+  fireEvent.click(await screen.findByText('生成密钥'));
+  expect(await screen.findByText('secret')).toBeVisible();
+  expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({ action: 'replace', revision: 'v1' });
+});

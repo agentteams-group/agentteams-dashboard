@@ -5,7 +5,7 @@ import { ChevronDown, Code2, Copy, KeyRound, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { apiUrl, extractErrorDetail } from '@/lib/api-base';
 
-type Publication = { enabled: boolean; available?: boolean; domain: string; revision: string; keys: string[]; apiKey?: string };
+type Publication = { enabled: boolean; available?: boolean; pendingKey?: boolean; domain: string; revision: string; keys: string[]; apiKey?: string };
 const confirmations = {
   disable: '关闭 API 并吊销所有调用密钥？重新开启时需使用新密钥。',
   retire: '确认所有调用方已切换至新密钥？旧密钥将失效。',
@@ -52,7 +52,7 @@ export function WorkerApiPanel({ name }: { name: string }) {
   }, [request]);
 
   function change(action: string) {
-    const warning = confirmations[action as keyof typeof confirmations];
+    const warning = state?.pendingKey && action === 'replace' ? undefined : confirmations[action as keyof typeof confirmations];
     if (!busy && (!warning || window.confirm(warning))) void request(action, state?.revision);
   }
 
@@ -102,6 +102,10 @@ print(reply.choices[0].message.content)` : `curl ${local ? '--noproxy "*" ' : ''
           <code className="min-w-0 select-all break-all">{endpoint}</code>
         </div>
       </div>
+      {state.enabled && state.pendingKey && <div className="flex items-center justify-between gap-2 rounded-lg border p-3">
+        <span>尚未生成调用密钥</span>
+        <Button size="sm" disabled={busy} onClick={() => change('replace')}>生成密钥</Button>
+      </div>}
       {state.enabled && state.apiKey && <div className="space-y-2 rounded-lg border p-3">
         <p className="font-medium">新密钥仅显示一次，请立即保存</p>
         <code className="block break-all select-all">{state.apiKey}</code>
@@ -111,7 +115,7 @@ print(reply.choices[0].message.content)` : `curl ${local ? '--noproxy "*" ' : ''
         </div>
       </div>}
       <div className="divide-y rounded-lg border px-3">
-        {state.enabled && <details className="group">
+        {state.enabled && !state.pendingKey && <details className="group">
           <summary className={summary}>
             <KeyRound className="size-4" />密钥管理
             <span className="ml-auto text-xs font-normal text-muted-foreground">{state.keys.length === 2 ? '新旧密钥均有效' : '1 把有效'}</span>{arrow}
