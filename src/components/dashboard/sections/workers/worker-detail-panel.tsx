@@ -1,6 +1,7 @@
 'use client';
 
 import { MemberSubscription } from '../member-subscription';
+import { WorkerApiPanel } from './worker-api-panel';
 import { memberSubscription, selectionLabel } from '@/lib/native-subscriptions';
 
 import { apiUrl } from '@/lib/api-base';
@@ -579,6 +580,8 @@ export function WorkerDetailPanel({
             )}
         />
         </div> },
+        ...(userLevel >= 3 && view.containerManaged !== false
+          ? [{ id: 'worker-api', title: 'API 发布', render: () => <WorkerApiPanel key={workerName} name={workerName} /> }] : []),
         ...tabCards.map(card => ({ ...card, render: () => (
           <div className="space-y-4">
             <h3 className="text-sm font-medium">{card.title}</h3>
