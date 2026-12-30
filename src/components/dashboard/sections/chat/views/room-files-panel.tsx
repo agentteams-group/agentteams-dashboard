@@ -22,7 +22,8 @@ import {
 } from 'lucide-react';
 import { mxcToDownloadUrl } from '@/lib/matrix-media';
 import { useMatrixStore } from '@/lib/matrix-store';
-import { matrixProxyFetch } from '@/lib/matrix-write';
+import { checkMediaSize } from '@/lib/chat-media-limit';
+import { currentMatrixAuth, matrixProxyFetch } from '@/lib/matrix-write';
 
 // 敏感过滤共享定义（知识库 v2 server 侧同款，见 lib/sensitive-files）
 import { SENSITIVE_PATTERNS } from '@/lib/sensitive-files';
@@ -130,6 +131,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
   const queryClient = useQueryClient();
   const uploadMutation = useMutation({
     mutationFn: async (file: File) => {
+      await checkMediaSize(currentMatrixAuth(), file);
       const form = new FormData();
       form.append('file', file);
       const url = `/api/matrix/rooms/${encodeURIComponent(roomId)}/upload`;
@@ -220,6 +222,7 @@ export function RoomFilesPanel({ roomId }: { roomId: string }) {
       </div>
 
       <div className="flex-1 min-h-0 flex flex-col gap-3">
+        {uploadMutation.error && <p role="alert" className="text-sm text-destructive">{uploadMutation.error.message}</p>}
         {/* File list */}
         <Card className="flex flex-col min-h-0" style={{ flex: '0 0 45%' }}>
           <CardHeader className="py-2 px-3 shrink-0">

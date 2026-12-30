@@ -20,7 +20,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import {
-  Link2, MessageCircle, FlaskConical, ChevronRight,
+  Link2, Files, MessageCircle, FlaskConical, ChevronRight,
   Wifi,
   WifiOff,
   Loader2,
@@ -33,6 +33,7 @@ import {
   Puzzle,
 } from 'lucide-react';
 import { useInfrastructure } from '@/hooks/use-agentteams-infrastructure';
+import { TaskFileSettings } from './settings/task-file-settings';
 import { ThemeTab } from './settings/theme-tab';
 import { PluginsTab } from './settings/plugins-tab';
 import { BackendTab } from './settings/backend-tab';
@@ -154,6 +155,7 @@ export function SettingsPage() {
           <TabsList aria-label="设置分类" data-settings-tabs="" className="grid h-auto w-full shrink-0 grid-cols-4 gap-x-1 rounded-none border-b bg-transparent p-0 sm:h-auto md:flex md:flex-wrap md:gap-x-4">
             {([
               ['connection', '连接', Link2],
+              ['files', '任务文件', Files],
               ['chat', '聊天', MessageCircle],
               ['client', '客户端', Cpu],
               ['backends', '后端', Server],
@@ -161,7 +163,7 @@ export function SettingsPage() {
               ['plugins', '插件', Puzzle],
               ['updates', '更新', History],
               ['experimental', '实验性', FlaskConical],
-            ] as const).map(([id, label, Icon]) => (id !== 'client' || isStateless) && (
+            ] as const).map(([id, label, Icon]) => (id !== 'client' || isStateless) && (id !== 'files' || isL1) && (
               <TabsTrigger key={id} value={id}
                 className="h-11 min-w-0 gap-1 rounded-none border-0 border-b-2 border-transparent px-1 max-sm:flex-col max-sm:gap-0 max-sm:text-xs hover:text-emerald-700 focus-visible:ring-inset data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent data-[state=active]:text-emerald-700 data-[state=active]:shadow-none md:h-12 md:min-w-fit md:gap-2 md:px-3 dark:data-[state=active]:border-emerald-400 dark:data-[state=active]:bg-transparent dark:data-[state=active]:text-emerald-400">
                 <Icon className="size-4" />{label}
@@ -169,6 +171,7 @@ export function SettingsPage() {
             ))}
           </TabsList>
 
+          {isL1 && <TabsContent value="files" className="py-4"><TaskFileSettings /></TabsContent>}
           <TabsContent value="chat" className="space-y-4 py-4">
             <ChatInputSettings />
             <TimezonePreference />
