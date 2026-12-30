@@ -86,7 +86,7 @@ export function useDeleteArchivedRoom() {
   });
 }
 
-type RecordTask = { task_id: string; main_task_id: string; team_id: string; title: string; room_id?: string; can_archive?: boolean; can_delete?: boolean };
+type RecordTask = { task_kind?: string; legacy_status?: string; task_id: string; main_task_id: string; team_id: string; title: string; room_id?: string; can_archive?: boolean; can_delete?: boolean };
 export function useArchivedTaskRecords(enabled: boolean) {
   const user = useMatrixStore(state => state.userId);
   return useQuery({

@@ -4,7 +4,7 @@
 // （com.agentteams.release）、空间配置（com.agentteams.space）等协作资产
 // 以 Matrix 房间状态事件承载 —— Stateless 兼容（零服务端存储域）。
 // 仅允许 `com.agentteams.` 前缀的事件类型（防滥用与仿冒核心事件类型），
-// 写动作按事件域落审计（release.* / space.* / loop.*）。
+// 写动作按事件域落审计（release.* / space.*）。
 import { NextRequest, NextResponse } from 'next/server';
 import { HomeserverValidationError } from '@/lib/homeserver-allowlist';
 import { appendAuditEvent } from '@/lib/audit-log';
@@ -27,8 +27,7 @@ function isRoomId(value: string): boolean {
 /**
  * Audit action for a namespaced state write.
  *
- * Audit attribution must follow the event domain: a space-config or loop
- * publish is not a release action. Release records keep their `action`
+ * Audit attribution must follow the event domain: a space-config update is not a release action. Release records keep their `action`
  * (`release` / `revoke`).
  */
 export function auditActionFor(
@@ -40,7 +39,6 @@ export function auditActionFor(
     return `release.${action}`;
   }
   if (eventType === 'com.agentteams.space') return 'space.update';
-  if (eventType === 'com.agentteams.loop.definition') return 'loop.update';
   return 'state.update';
 }
 
@@ -78,6 +76,9 @@ export async function POST(
       : null!;
     if (!eventType || !content) {
       return NextResponse.json({ error: 'Missing eventType or content' }, { status: 400 });
+    }
+    if (eventType === 'com.agentteams.loop.definition') {
+      return NextResponse.json({ error: 'Loop definitions have been retired. Use Task and Persist.' }, { status: 410 });
     }
     if (!eventType.startsWith(ALLOWED_EVENT_PREFIX)) {
       return NextResponse.json(

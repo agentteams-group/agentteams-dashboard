@@ -95,11 +95,11 @@ describe('SettingsPage · 模块更新已迁出', () => {
     expect(screen.queryByText('语音识别配置')).not.toBeInTheDocument();
   });
 
-  it('opens automation from the experimental tab', () => {
+  it('keeps retired automation out of settings and experimental tabs', () => {
     render(<SettingsPage />);
     expect(screen.queryByRole('button', { name: '自动化' })).not.toBeInTheDocument();
     fireEvent.mouseDown(screen.getByRole('tab', { name: '实验性' }), { button: 0, ctrlKey: false });
-    expect(screen.getByRole('button', { name: '自动化' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '自动化' })).not.toBeInTheDocument();
     expect(screen.queryByText('打开观测与治理')).not.toBeInTheDocument();
   });
 

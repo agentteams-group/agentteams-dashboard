@@ -17,11 +17,9 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-it('opens the existing automation page and closes settings', () => {
+it('omits the retired automation page', () => {
   render(<ExperimentalTab />);
-  fireEvent.click(screen.getByRole('button', { name: '自动化' }));
-  expect(useSectionStore.getState().activeSection).toBe('loops');
-  expect(useAgentTeamsStore.getState().settingsOpen).toBe(false);
+  expect(screen.queryByRole('button', { name: '自动化' })).not.toBeInTheDocument();
 });
 
 it('keeps bundled diagnostics reachable without duplicating observability or sidebar plugins', () => {

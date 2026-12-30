@@ -5,7 +5,6 @@ import {
   hashForActiveSection,
   hashForSection,
   isLayeredHash,
-  loopHash,
   needsHashNormalization,
   resolveHash,
   tasksHash,
@@ -15,7 +14,7 @@ import {
 } from './nav-hash';
 
 const allSections = new Set([
-  'overview', 'settings', 'chat', 'my-teams', 'tasks', 'artifacts', 'coding-runs', 'loops', 'my-workbench',
+  'overview', 'settings', 'chat', 'my-teams', 'tasks', 'artifacts', 'coding-runs', 'my-workbench',
   'resources', 'team-agents', 'workers', 'teams', 'platform-assistant-settings', 'humans', 'skills', 'models',
   'knowledge', 'audit', 'tools',
 ]);
@@ -55,7 +54,6 @@ describe('hashForSection', () => {
     expect(hashForSection('tasks')).toBe('workbench/tasks');
     expect(hashForSection('artifacts')).toBe('workbench/tasks/artifacts');
     expect(hashForSection('coding-runs')).toBe('workbench/tasks/coding-runs');
-    expect(hashForSection('loops')).toBe('workbench/loop');
     expect(hashForSection('my-workbench')).toBe('workbench/me');
     expect(hashForSection('resources')).toBe('console/resources');
     expect(hashForSection('team-agents')).toBe('console/resources/team-agents');
@@ -167,8 +165,10 @@ describe('resolveHash — layered hashes', () => {
     expect(resolved?.params?.get('project')).toBe('p1');
   });
 
-  it('maps the loop hash to the loops section (F5.2 作者画布)', () => {
-    expect(resolveHash('workbench/loop/l1', isKnown)?.section).toBe('loops');
+  it('opens the task board for retired loop links without forwarding draft parameters', () => {
+    for (const hash of ['loops', 'workbench/loop/l1', 'workbench/loop?loop=l1']) {
+      expect(resolveHash(hash, isKnown)).toEqual({ section: 'tasks' });
+    }
   });
 
   it('resolves console hashes (附录 A；F7.1 资源路径进容器)', () => {
@@ -233,7 +233,6 @@ describe('resolveHash — legacy flat hashes stay reachable (PRD §5.4)', () => 
 describe('深链构造器与参数读取（方案 v3 C-2）', () => {
   it('不带 id 时只给规范的 section hash（不会留一个空参数）', () => {
     expect(tasksHash()).toBe('#workbench/tasks');
-    expect(loopHash()).toBe('#workbench/loop');
     expect(auditHash()).toBe('#console/governance/audit');
     expect(teamAgentsHash()).toBe('#console/resources/team-agents');
     expect(teamAgentsHash('agents')).toBe('#console/resources/team-agents?tab=agents');
@@ -243,7 +242,6 @@ describe('深链构造器与参数读取（方案 v3 C-2）', () => {
   it('写出的 hash 能被反向解析回同一 section 与参数（id 带分隔符也不能碎）', () => {
     const cases = [
       { build: taskDetailHash('p/1&x'), section: 'tasks', key: 'task', value: 'p/1&x' },
-      { build: loopHash('l 1'), section: 'loops', key: 'loop', value: 'l 1' },
       { build: auditHash('worker'), section: 'audit', key: 'entity', value: 'worker' },
     ];
     for (const { build, section, key, value } of cases) {

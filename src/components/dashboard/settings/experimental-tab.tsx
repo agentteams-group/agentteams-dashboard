@@ -1,6 +1,5 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
 import { PluginNavItems } from '@/components/plugins/plugin-nav-items';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { useSectionStore } from '@/lib/section-store';
@@ -16,7 +15,6 @@ export function ExperimentalTab() {
 
   return (
     <div className="space-y-4">
-      <Button variant="outline" onClick={() => navigateFromSettings('loops')}>自动化</Button>
       <PluginNavItems
         activeSection={activeSection}
         collapsed={false}

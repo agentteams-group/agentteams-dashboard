@@ -111,6 +111,9 @@ describe('normalizeTask', () => {
   it('returns null when no runId is present', () => {
     expect(normalizeTask({ title: 'no id' }, 'src', NOW, null)).toBeNull();
   });
+  it('keeps history snapshots out of the live storage fallback', () => {
+    expect(normalizeTask({ task_id: 'legacy-x', task_kind: 'history' }, 'src', NOW, null)).toBeNull();
+  });
   it('uses task_id as canonical id', () => {
     expect(normalizeTask({ task_id: 'task-20260810-100000' }, 'src', NOW, null)?.runId).toBe(
       'task-20260810-100000',

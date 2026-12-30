@@ -160,6 +160,7 @@ const SPEC_MAX_BYTES = 4 * 1024;
 interface RawMeta {
   parent_task_id?: string;
   task_id?: string;
+  task_kind?: string;
   taskId?: string;
   runId?: string;
   run_id?: string;
@@ -293,7 +294,9 @@ function normalizeTask(
   outcome: TaskOutcome,
   spec?: string,
 ): TaskBoardTask | null {
-  if (!isObject(meta)) return null;
+  // Historical snapshots require the Controller's scoped index. Never turn
+  // their local node IDs into executable tasks in the storage fallback.
+  if (!isObject(meta) || meta.task_kind === 'history') return null;
   const runId = pickRunId(meta);
   if (!runId) return null;
   const created = toEpochMs(

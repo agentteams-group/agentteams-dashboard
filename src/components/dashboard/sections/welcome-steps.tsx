@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, CheckCircle2, MessageSquare, PlayCircle, RefreshCcw, Send, Sparkles } from 'lucide-react';
+import { Check, CheckCircle2, MessageSquare, PlayCircle, Send, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useSectionStore } from '@/lib/section-store';
 import { DemoSpaceDialog } from './demo-space-dialog';
@@ -44,7 +44,7 @@ function saveCompletedSteps(completed: Record<number, boolean>): void {
 
 /**
  * 三步引导（PRD F8.2 / F8.3 / 方案 v3 C-7）：
- * ① 加入/打开协作空间 → ② 挑一个模板循环 → ③ 发第一条任务消息。
+ * ① 加入/打开协作空间 → ② 查看任务示例 → ③ 发第一条任务消息。
  * 每步支持完成态勾选并持久化（localStorage）；内置示例空间提供不依赖
  * 外部资源的离线全闭环演练（接力卡、审查报告卡、人工干预卡）。
  */
@@ -90,11 +90,11 @@ export function WelcomeSteps({ visible }: { visible: boolean }) {
       goLabel: '进入空间',
     },
     {
-      icon: RefreshCcw,
-      title: '② 挑一个模板循环',
-      hint: '流程画一次，复用无数次（可选）',
-      go: 'loops',
-      goLabel: '浏览模板',
+      icon: PlayCircle,
+      title: '② 查看任务示例',
+      hint: '了解任务如何分派、验收和交付',
+      go: 'demo',
+      goLabel: '查看示例',
     },
     {
       icon: Send,
@@ -180,7 +180,8 @@ export function WelcomeSteps({ visible }: { visible: boolean }) {
                     className="h-6 px-2 text-xs"
                     onClick={() => {
                       toggleStep(idx);
-                      setActive(step.go);
+                      if (step.go === 'demo') setDemoOpen(true);
+                      else setActive(step.go);
                     }}
                   >
                     {isDone ? '再次前往' : step.goLabel}
