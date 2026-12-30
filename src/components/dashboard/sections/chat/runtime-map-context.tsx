@@ -15,6 +15,8 @@ import type { WorkerRuntime } from '@/lib/agentteams-api';
 export interface RuntimeMapEntry {
   runtime: WorkerRuntime;
   workerName: string;
+  /** Presentation only. Keep the resource name and MXID for all actions. */
+  displayName?: 'Teami';
 }
 
 export type RuntimeMap = Record<string, RuntimeMapEntry>;

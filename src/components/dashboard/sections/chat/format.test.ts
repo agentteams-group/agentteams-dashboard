@@ -123,6 +123,12 @@ describe('renderFormattedContent', () => {
 });
 
 describe('resolveMentionsToDisplayNames', () => {
+  it('maps legacy mentions without aliasing a different server or an ambiguous account', () => {
+    const members = { '@manager:test': 'Teami' };
+    expect(resolveMentionsToDisplayNames('@manager @manager:test @teami:other', members)).toBe('Teami Teami @teami:other');
+    expect(resolveMentionsToDisplayNames('@manager', { ...members, '@manager:other': 'Other' })).toBe('@manager');
+  });
+
   const memberMap = {
     '@worker:agentteams.io': 'worker',
     '@alice:agentteams.io': 'Alice',

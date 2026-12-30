@@ -42,5 +42,5 @@ export function parseWorkerLifecycleNotice(
 /** The controller's manager bot owns lifecycle announcements. */
 export function isManagerSender(sender: string, label?: string | null): boolean {
   const localpart = sender.startsWith('@') ? sender.slice(1).split(':')[0] : sender;
-  return (localpart === 'teami' && label === 'Teami') || /^manager\b/i.test(localpart) || /^manager\b/i.test(label?.trim() ?? '');
+  return /^manager\b/i.test(localpart) || /^manager\b/i.test(label?.trim() ?? '');
 }

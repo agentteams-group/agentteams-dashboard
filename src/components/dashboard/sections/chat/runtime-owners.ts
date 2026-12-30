@@ -14,6 +14,7 @@ export function runtimeOwners(workers?: WorkerResponse[], managers?: ManagerResp
       map[manager.matrixUserID] = {
         runtime: manager.runtime as RuntimeMap[string]['runtime'],
         workerName: manager.name,
+        displayName: 'Teami',
       };
     }
   }
