@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { personalSource } from '@/lib/room-file';
 import { PersonalFilePicker } from './PersonalFilePicker';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 import { useMatrixStore } from '@/lib/matrix-store';
@@ -25,7 +26,7 @@ function show() {
   return { send, done };
 }
 
-it('browses nested files and sends actual bytes using the verified ordinary Human resource', async () => {
+it('browses nested files and stages a server-side copy using the verified ordinary Human resource', async () => {
   const { send, done } = show();
   const docs = await screen.findByRole('button', { name: 'docs' });
   vi.mocked(humanFilesApi.listDirectory).mockResolvedValue({ path: 'docs', entries: [{ name: '报告.md', path: 'docs/报告.md', type: 'file', size: 6 }] });
@@ -35,11 +36,11 @@ it('browses nested files and sends actual bytes using the verified ordinary Huma
   fireEvent.click(screen.getByRole('button', { name: '发送到当前会话' }));
   await waitFor(() => expect(done).toHaveBeenCalledOnce());
   expect(agentteamsApi.listHumans).not.toHaveBeenCalled();
-  expect(humanFilesApi.download).toHaveBeenCalledWith('alice-resource', 'docs/报告.md', { size: 6 });
+  expect(humanFilesApi.download).not.toHaveBeenCalled();
   const file = send.mock.calls[0][0] as File;
   expect(file.name).toBe('报告.md');
   expect(file.size).toBe(6);
-  expect(file.type).toBe('text/markdown');
+  expect(personalSource(file)).toMatchObject({ human: 'alice-resource', path: 'docs/报告.md', size: 6 });
 });
 
 it('resolves admin by Matrix identity rather than selecting another user', async () => {
@@ -58,14 +59,14 @@ it('does not browse other Humans when the admin identity is missing', async () =
   expect(humanFilesApi.listDirectory).not.toHaveBeenCalled();
 });
 
-it('keeps the dialog open and permits retry after a file download failure', async () => {
+it('keeps the dialog open and permits retry after a staging failure', async () => {
   vi.mocked(humanFilesApi.listDirectory).mockResolvedValue({ path: '', entries: [{ name: 'file.txt', type: 'file', size: 6 }] });
-  vi.mocked(humanFilesApi.download).mockRejectedValueOnce(new Error('读取失败'));
   const { send, done } = show();
+  send.mockRejectedValueOnce(new Error('读取失败'));
   fireEvent.click(await screen.findByRole('radio', { name: 'file.txt' }));
   fireEvent.click(screen.getByRole('button', { name: '发送到当前会话' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('读取失败');
-  expect(send).not.toHaveBeenCalled();
+  expect(send).toHaveBeenCalledOnce();
   expect(done).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: '发送到当前会话' }));
   await waitFor(() => expect(done).toHaveBeenCalledOnce());

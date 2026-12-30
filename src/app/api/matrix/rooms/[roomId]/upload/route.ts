@@ -39,6 +39,7 @@ export async function POST(
         body: fileBuffer,
       });
 
+      if (res.status === 413) return NextResponse.json({ errcode: 'M_TOO_LARGE' }, { status: 413 });
       const data = await res.json();
       return NextResponse.json(data, { status: res.status });
     } finally {

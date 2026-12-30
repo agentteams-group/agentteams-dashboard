@@ -16,8 +16,3 @@ export async function mediaLimit({ homeserver, accessToken }: MatrixAuth): Promi
     return Number.isSafeInteger(bytes) && bytes > 0 ? bytes : null;
   } catch { return null; }
 }
-
-export async function checkMediaSize(auth: MatrixAuth, file: File) {
-  const limit = await mediaLimit(auth);
-  if (limit && file.size > limit) throw new Error('「' + file.name + '」超过聊天附件上限 ' + formatLimit(limit) + '。请压缩文件，或引用对方有权读取的工作区文件。');
-}

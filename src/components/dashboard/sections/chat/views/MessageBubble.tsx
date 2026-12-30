@@ -1,5 +1,7 @@
 'use client';
 
+import { attachmentSuffix, roomAttachment } from '@/lib/room-file';
+import { RoomFileDownload } from './room-file-download';
 import { ReviewLinks } from '../../workbench/shared/review-context';
 import { CollapsibleText } from '../collapsible-text';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -425,7 +427,15 @@ export function MessageBubble({
 
   const mediaFilename = ['m.image', 'm.video', 'm.file'].includes(message.type ?? '') && typeof message.rawContent?.filename === 'string'
     ? message.rawContent.filename : undefined;
+  const roomFile = roomAttachment(message.rawContent);
   const parsedBlocks = useMemo<ParsedA2uiBlock[]>(() => {
+    const attachment = roomAttachment(message.rawContent);
+    if (attachment && message.content?.endsWith(attachmentSuffix(attachment))) {
+      const text = message.content.slice(0, -attachmentSuffix(attachment).length);
+      const refs = message.fileRefs ?? parseFileRefs(message.rawContent?.[FILE_REFS_CONTENT_KEY]);
+      return [...(text && text !== attachment.name ? [{ type: 'text' as const, text: fileReferenceDisplayBody(text, refs) }] : []),
+        ...(refs.length ? [{ type: 'file_refs' as const, refs }] : [])];
+    }
     if (mediaFilename && message.mediaUrl) {
       const refs = message.fileRefs ?? parseFileRefs(message.rawContent?.[FILE_REFS_CONTENT_KEY]);
       const text = fileReferenceDisplayBody(message.content, refs) || mediaFilename;
@@ -728,6 +738,7 @@ export function MessageBubble({
                   <ProcessingLabel />
                 </div>
               )}
+              {roomFile && <RoomFileDownload item={roomFile} />}
               {parsedBlocks.map((block, idx) => {
                 if (block.type === 'text' && secureSender && message.sender === secureSender &&
                     !message.isMe && !liveTurn && !block.isStreaming && !block.isIntermediate && onSendConfirmation &&

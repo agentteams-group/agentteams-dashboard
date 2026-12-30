@@ -868,7 +868,12 @@ export function ChatRoom({
         }));
         handleSend(text, undefined, addressed, refs, mode, files);
       } else {
-        for (const { file } of draftAttachments) await handleFileUpload(file);
+        for (const draft of draftAttachments) {
+          if (!await handleFileUpload(draft.file)) return false;
+          setAttachmentDraft(prev => prev?.scope === queueKey
+            ? { ...prev, files: prev.files.filter(file => file !== draft) }
+            : prev);
+        }
         handleSend(text, undefined, addressed, refs);
         if (!text.trim() && !refs?.length) setReplyTo(null);
       }

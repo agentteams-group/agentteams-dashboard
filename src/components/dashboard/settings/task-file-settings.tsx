@@ -54,7 +54,7 @@ export function TaskFileSettings() {
         <h2 className="font-semibold">任务文件</h2>
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => void sync()}>刷新上限</Button>
       </div>
-      <p className="text-sm text-muted-foreground">适用于所有团队的任务输入、中间产物和最终交付。保存后对新传输生效，已发布的文件仍可下载。</p>
+      <p className="text-sm text-muted-foreground">适用于会话文件区和所有团队的任务输入、中间产物、最终交付。保存后对新传输生效，已发布的文件仍可下载。</p>
       {policy && <>
         <div className="flex flex-wrap items-center gap-3">
           <label htmlFor="task-max-file" className="text-sm font-medium">单文件上限</label>
@@ -77,7 +77,7 @@ export function TaskFileSettings() {
     <div className="space-y-2 border-t p-5">
       <h3 className="text-sm font-medium">聊天附件 · Matrix</h3>
       <p className="text-sm">{matrix ? '单文件上限 ' + formatLimit(matrix) : '暂未获取到服务器上限'}</p>
-      <p className="text-xs text-muted-foreground">由当前聊天服务器决定。任务交付的大文件可通过引用下载，修改任务上限不会改变聊天直传上限。</p>
+      <p className="text-xs text-muted-foreground">超过 Matrix 直传上限的附件和从个人文件区发送的文件会保存到当前会话，沿用上方的单文件上限。仅会话成员可下载。</p>
     </div>
   </section>;
 }

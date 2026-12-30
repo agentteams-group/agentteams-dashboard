@@ -1,4 +1,6 @@
 // PUT /api/matrix/rooms/[roomId]/send - Send message to room
+import { createHash } from 'node:crypto';
+import { ROOM_FILE, ROOM_URI, attachmentSuffix, validRoomRef } from '@/lib/room-file';
 import { NextRequest, NextResponse } from 'next/server';
 import { getMatrixHomeserver, getAccessToken } from '../../../proxy-helper';
 import { READ_AUDIENCE_KEY } from '@/lib/message-read-status';
@@ -35,9 +37,14 @@ export async function PUT(
       return NextResponse.json({ error: 'Invalid execution control' }, { status: 400 });
     }
 
+    const ref = typeof mediaUrl === 'string' && mediaUrl.startsWith(ROOM_URI) ? mediaUrl.slice(ROOM_URI.length) : null;
+    if (ref !== null && (!validRoomRef(ref) || ref.split('/')[0] !== createHash('sha256').update(roomId).digest('hex')
+        || !Number.isSafeInteger(info?.size) || info.size <= 0 || typeof messageBody !== 'string')) {
+      return NextResponse.json({ error: '会话附件与当前房间不匹配' }, { status: 400 });
+    }
     const group = body[GROUP_CONTROL_EVENT];
     const groupMedia = group?.action === 'steer' && ['m.image', 'm.file'].includes(msgtype)
-      && typeof mediaUrl === 'string' && /^mxc:\/\/[^/\s]+\/[^/\s]+$/.test(mediaUrl);
+      && (ref !== null || typeof mediaUrl === 'string' && /^mxc:\/\/[^/\s]+\/[^/\s]+$/.test(mediaUrl));
     if (group !== undefined && (!isGroupControl(group) || control || answer
       || (!groupMedia && (msgtype !== 'm.text' || mediaUrl)) || (fileRefs && group.action !== 'steer')
       || typeof messageBody !== 'string' || !messageBody.trim() || newContent || longMessage || artifactComment)) {
@@ -117,7 +124,14 @@ export async function PUT(
       messageContent.format = format;
       messageContent.formatted_body = formattedBody;
     }
-    if (mediaUrl) {
+    if (ref) {
+      const item = { ref, name: typeof filename === 'string' && filename || messageBody, size: info.size };
+      messageContent[ROOM_FILE] = item;
+      messageContent.msgtype = 'm.text';
+      messageContent.body = messageBody + attachmentSuffix(item);
+      delete messageContent.format;
+      delete messageContent.formatted_body;
+    } else if (mediaUrl) {
       messageContent.url = mediaUrl;
     }
     if (typeof filename === 'string' && filename && ['m.image', 'm.file', 'm.video', 'm.audio'].includes(msgtype)) {

@@ -1,7 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { render, cleanup, screen, fireEvent } from '@testing-library/react';
 import { TaskFileSettings } from './task-file-settings';
-import { checkMediaSize } from '@/lib/chat-media-limit';
 
 const auth = { homeserver: 'https://matrix.test', accessToken: 'fixture' };
 vi.mock('@/lib/matrix-write', () => ({ currentMatrixAuth: () => auth }));
@@ -26,13 +25,4 @@ it('shows independent limits and saves the current revision without changing Mat
   fireEvent.click(screen.getByText(/恢复默认/));
   await screen.findByText('当前生效 256 MiB');
   expect(calls).toEqual([{ revision:'rev0', maxBytes:512 << 20 }, { revision:'rev1', reset:true }]);
-});
-
-it('checks actual Matrix limits, allowing exact size and unknown limits', async () => {
-  const file = new File(['abcd'], 'a.txt');
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ 'm.upload.size': 3 }))
-    .mockResolvedValueOnce(Response.json({ 'm.upload.size': 4 })).mockResolvedValueOnce(Response.json({})));
-  await expect(checkMediaSize(auth, file)).rejects.toThrow('超过聊天附件上限');
-  await expect(checkMediaSize(auth, file)).resolves.toBeUndefined();
-  await expect(checkMediaSize(auth, file)).resolves.toBeUndefined();
 });
