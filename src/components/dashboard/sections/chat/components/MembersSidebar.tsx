@@ -47,7 +47,7 @@ export function MembersPanel({ roomMembers, senderStatusMap }: MembersPanelProps
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-medium">{member.displayName}</p>
                 <p className="truncate font-mono text-xs text-muted-foreground">
-                  {member.userId.split(':')[0].slice(1)}
+                  {runtimeMap[member.userId]?.displayName ? 'AgentTeams 平台助手' : member.userId.split(':')[0].slice(1)}
                 </p>
               </div>
             </div>

@@ -12,7 +12,7 @@ export function AssistantRoomList({ rooms, selectedRoomId, onSelectRoom, roomAct
   rooms: RoomInfo[]; selectedRoomId: string | null; onSelectRoom: (_roomId: string) => void;
 }) {
   const groups = [
-    { label: 'AgentTeams助手', role: 'operations', empty: '当前账号没有可用的 AgentTeams助手私聊。' },
+    { label: 'Teami', role: 'operations', empty: '当前账号没有可用的 Teami私聊。' },
     { label: '团队助手', role: 'leader', empty: '团队助手仅对你担任 Team Admin 的团队开放。' },
   ];
   return <div className="space-y-2 py-1">

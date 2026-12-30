@@ -87,7 +87,7 @@ export function ChatPanel({
           avatarActions={!taskRoom && room.agentRole && <>
             <div className="assistant-shortcut left-full flex gap-1">
               {room.agentRole === 'operations' && managerName && userLevel >= 3 &&
-                <Button size="icon" variant="ghost" className="size-8 rounded-full" aria-label="平台助手设置" title="平台助手设置"
+                <Button size="icon" variant="ghost" className="size-8 rounded-full" aria-label="Teami 设置" title="Teami 设置"
                   onClick={() => { window.location.hash = platformAssistantSettingsHash(managerName); }}>
                   <Wrench className="size-4" aria-hidden="true" />
                 </Button>}

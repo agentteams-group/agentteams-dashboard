@@ -79,6 +79,10 @@ function resolveMention(match: string, memberMap: MemberMap): string | null {
   const lower = match.toLowerCase();
   const byUserId = Object.entries(memberMap).find(([userId]) => userId.toLowerCase() === lower);
   if (byUserId) return byUserId[1];
+  if (match.includes(':')) return null;
+  // Historical messages can use a short Matrix address even after a profile rename.
+  const local = Object.keys(memberMap).filter(id => id.toLowerCase().startsWith(lower + ':'));
+  if (local.length === 1 && memberMap[local[0]] === 'Teami') return 'Teami';
   // Fall back to matching the bare short name against a display name, which
   // also supports non-ASCII display names (e.g. Chinese) because MENTION_PATTERN
   // is Unicode-aware.

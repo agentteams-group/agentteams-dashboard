@@ -18,18 +18,6 @@ export interface RoomMetaInput {
 /** Lookup table for per-room meta. Keys are Matrix room ids. */
 export type RoomMetaByRoomId = Record<string, RoomMetaInput>;
 
-function managerDisplayName(
-  manager: ManagerResponse,
-  rid: string,
-  lookup: RoomMetaByRoomId,
-  multiple: boolean,
-): string {
-  if (rid === manager.roomID) return multiple ? `AgentTeams助手 · ${manager.name}` : 'AgentTeams助手';
-  const named = lookup[rid]?.roomName;
-  if (named) return named === 'AT助手' || named === 'AT 助手' ? 'AgentTeams助手' : named;
-  return `${manager.name} 对话`;
-}
-
 /**
  * Build the sidebar room list from agent/team/manager/human resources.
  *
@@ -150,7 +138,7 @@ export function buildRooms(
     for (const chatRoomId of managerRoomIds(manager)) {
       pushRoom({
         id: chatRoomId,
-        name: managerDisplayName(manager, chatRoomId, lookup, (managers?.length ?? 0) > 1),
+        name: 'Teami',
         type: 'manager',
         agentRole: leadingTeam ? undefined : 'operations',
         members: [manager.matrixUserID].filter(Boolean),

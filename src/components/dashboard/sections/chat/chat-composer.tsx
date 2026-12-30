@@ -33,6 +33,7 @@ export interface MentionEntry {
 }
 
 interface Member {
+  isManager?: boolean;
   userId: string;
   displayName: string;
   avatarUrl?: string;
@@ -569,7 +570,7 @@ export function ChatComposer({
                   </Avatar>
                   <div className="min-w-0">
                     <p className="text-xs font-medium truncate">{member.displayName}</p>
-                    <p className="text-xs text-muted-foreground font-mono truncate">{member.userId}</p>
+                    <p className="text-xs text-muted-foreground font-mono truncate">{member.isManager ? 'AgentTeams 平台助手' : member.userId}</p>
                   </div>
                 </button>
               );
