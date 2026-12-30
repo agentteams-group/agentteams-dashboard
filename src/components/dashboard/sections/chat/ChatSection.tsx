@@ -44,7 +44,6 @@ import { isTeamAdmin } from '@/lib/team-access';
 import { AssistantArchive, NewAssistantTopic, useAssistantTopics } from './assistant-topics';
 import { AssistantRoomList } from './assistant-room-list';
 import { TeamRoomList } from './team-room-list';
-import { SquadLauncher } from '../teams/development-squad-dialog';
 
 function projectionHint(label: string, err: unknown): string {
   const status = err instanceof ApiError ? err.status : undefined;
@@ -500,8 +499,6 @@ export function ChatSection({ view = 'all', desktopConversationLists, mobileConv
                 defaultContextPanel={view === 'assistants' ? assistantPanel : undefined}
                 onContextPanelChange={view === 'assistants' ? rememberAssistantPanel : undefined}
                 headerTitle={taskCollaboration || view !== 'all' ? <span className="block truncate font-semibold" title={selectedRoom.name}>{view === 'teams' ? selectedRoom.team?.teamName || selectedRoom.parentTeam || selectedRoom.name : selectedRoom.name}</span> : roomSelector}
-                squadLauncher={view === 'assistants' && selectedRoom.agentRole === 'operations' &&
-                  <SquadLauncher key={selectedRoom.id} disabled={!isConnected} onRequested={result => openChatRoom(result.roomId)} />}
                 headerActions={<>
                   <RelatedConversationButton rooms={availableRooms.filter(room => !room.archived && canOpenConversation(room))} selectedRoomId={selectedRoomId} onSelectRoom={handleSelectRoom} />
                   {workspaceHeaderToggle}
