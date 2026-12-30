@@ -401,12 +401,13 @@ export function MessageBubble({
   // display name → MXID localpart. In team rooms several workers talk in the
   // same conversation, so surfacing the worker identity (name + runtime badge
   // + stable color) is what makes messages distinguishable.
-  const senderLabel = message.workerName
+  const senderOwner = useRuntimeMap()[message.sender];
+  const senderLabel = senderOwner?.displayName
+    || message.workerName
     || memberMap?.[message.sender]
     || senderShort
     || message.senderShort;
   const senderColor = senderPalette(message.sender).name;
-  const senderOwner = useRuntimeMap()[message.sender];
   const humanName = useHumanNames()[message.sender];
   const ownAccount = useAgentTeamsStore(state => message.isMe ? state.sessionUser : null);
   const avatarWorker = message.workerName ?? senderOwner?.workerName;
@@ -420,10 +421,10 @@ export function MessageBubble({
   const lifecycleNotice = useMemo(() => {
     if (message.isMe || message.isStreaming) return null;
     const label = message.workerName || memberMap?.[message.sender] || senderLabel;
-    return isManagerSender(message.sender, label)
+    return senderOwner?.displayName || isManagerSender(message.sender, label)
       ? parseWorkerLifecycleNotice(message.content)
       : null;
-  }, [message.isMe, message.isStreaming, message.workerName, message.sender, message.content, memberMap, senderLabel]);
+  }, [message.isMe, message.isStreaming, message.workerName, message.sender, message.content, memberMap, senderLabel, senderOwner?.displayName]);
 
   const mediaFilename = ['m.image', 'm.video', 'm.file'].includes(message.type ?? '') && typeof message.rawContent?.filename === 'string'
     ? message.rawContent.filename : undefined;

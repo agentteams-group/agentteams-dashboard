@@ -417,7 +417,7 @@ export function ChatRoom({
     )), currentUserId),
     [displayEvents, currentUserId, workerMatrixUserIds],
   );
-  const roomMembers = useMemo<RoomMember[]>(() => {
+  const rawMembers = useMemo<RoomMember[]>(() => {
     // m.room.member events carry the affected user id in `state_key` (the
     // sender is whoever updated the membership, which is not necessarily the
     // member themselves). Only joined members are shown / mentionable.
@@ -441,6 +441,11 @@ export function ChatRoom({
     }
     return initialMembers;
   }, [membersQuery.data, stateQuery.data, initialMembers]);
+
+  const roomMembers = useMemo(() => rawMembers.map(member => {
+    const displayName = runtimeMap[member.userId]?.displayName;
+    return displayName ? { ...member, displayName } : member;
+  }), [rawMembers, runtimeMap]);
 
   const oneToOne = roomMembers.length === 2
     && roomMembers.some(member => member.userId === userId)
@@ -1426,7 +1431,7 @@ export function ChatRoom({
             localMessages={localMessages}
             pendingReply={thinkingAgents.length > 0 || typingPeople.length > 0 ? <>
               {thinkingAgents.map(([agentId]) => <AgentThinkingIndicator key={agentId}
-                name={agentId === directAssistantId ? undefined : runtimeMap[agentId]?.workerName || memberMap[agentId] || agentId.split(':')[0].replace(/^@/, '')} />)}
+                name={agentId === directAssistantId ? undefined : runtimeMap[agentId]?.displayName || runtimeMap[agentId]?.workerName || memberMap[agentId] || agentId.split(':')[0].replace(/^@/, '')} />)}
               {typingPeople.length > 0 && <TypingIndicator users={typingPeople} />}
             </> : undefined}
             readEventId={unreadAnchor}
@@ -1511,7 +1516,7 @@ export function ChatRoom({
             sendError={sendMutation.error?.message ?? null}
             placeholder={replyTo ? '写下你的回复…' : agentRole === 'operations' ? '描述你的运维目标，或询问平台运行情况…' : agentRole === 'leader' ? '告诉团队助手，你想推进什么…' : `发送消息给 ${roomName}…`}
             disabled={!canSend || !isLoggedIn || membershipDenied}
-            members={roomMembers.map(m => ({ userId: m.userId, displayName: m.displayName }))}
+            members={roomMembers.map(m => ({ userId: m.userId, displayName: m.displayName, isManager: !!runtimeMap[m.userId]?.displayName }))}
             fileRefTarget={fileRefTarget}
             attachments={draftAttachments}
             onAttachFiles={attachFiles}

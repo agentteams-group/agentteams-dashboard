@@ -55,17 +55,10 @@ export function ManagerCreateDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-w-[95vw]">
         <DialogHeader>
-          <DialogTitle>创建 Manager</DialogTitle>
+          <DialogTitle>创建 Teami</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label>名称 *</Label>
-            <Input
-              value={value.name}
-              onChange={(e) => onChange({ ...value, name: e.target.value })}
-              placeholder="manager-name"
-            />
-          </div>
+          <p className="text-sm text-muted-foreground">Teami · AgentTeams 平台助手</p>
           {value.runtime && memberSubscription(value.runtime) && <SubscriptionConnection kind="manager" runtime={value.runtime}
             onChange={runtime => onChange({ ...value, runtime, nativeModel: undefined, nativeEffort: undefined })} />}
           {memberSubscription(value.runtime) ? <SubscriptionHint hideTitle runtime={value.runtime} kind="manager" value={value} onChange={patch => onChange({ ...value, ...patch })} /> : <>
@@ -73,7 +66,7 @@ export function ManagerCreateDialog({
             <div className="flex items-center gap-1">
               <Label>请求模型别名</Label>
               <InfoTip label="模型访问与验证说明">
-                <span className="block">Manager 通过 AI 网关访问模型，使用 Consumer 凭证认证，无需提供真实 API Key。</span>
+                <span className="block">Teami 通过 AI 网关访问模型，使用 Consumer 凭证认证，无需提供真实 API Key。</span>
                 <span className="mt-1 block">已配置别名仅表示存在模型映射。创建后请在编辑页运行「已保存配置的网关验证」。</span>
               </InfoTip>
             </div>

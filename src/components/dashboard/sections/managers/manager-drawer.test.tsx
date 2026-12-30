@@ -198,7 +198,7 @@ describe('ManagerDrawer', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '重启' }));
     const dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByText('重启 Manager manager-a？')).toBeInTheDocument();
+    expect(within(dialog).getByText('重启 Teami？')).toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole('button', { name: '重启' }));
     await waitFor(() => expect(mocks.restartManager).toHaveBeenCalledWith('manager-a'));
@@ -370,7 +370,7 @@ describe('ManagerDrawer', () => {
 
     expect(screen.queryByRole('button', { name: '休眠' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '重启' })).not.toBeInTheDocument();
-    expect(screen.getByText(/只读：编辑 Manager 配置需要 L1 管理员权限/)).toBeInTheDocument();
+    expect(screen.getByText(/只读：编辑 Teami 配置需要 L1 管理员权限/)).toBeInTheDocument();
     selectTab('基础配置');
     expect(screen.getByRole('button', { name: '编辑基础配置' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /容器日志/ })).not.toBeInTheDocument();

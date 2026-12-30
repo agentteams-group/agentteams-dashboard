@@ -85,9 +85,9 @@ function EmptyState({ hasQuery, onCreate }: { hasQuery: boolean; onCreate: () =>
       <CardContent className="p-0">
         <SectionEmptyState
           icon={Crown}
-          title={hasQuery ? '没有匹配的 Manager' : '暂无 Manager'}
+          title={hasQuery ? '没有匹配的 Manager' : '尚未配置 Teami'}
           // 搜不到不等于一个都没有：筛选出来的空页不推「创建第一个」。
-          action={hasQuery ? undefined : { label: '创建第一个 Manager', onClick: onCreate }}
+          action={hasQuery ? undefined : { label: '创建 Teami', onClick: onCreate }}
         />
       </CardContent>
     </Card>
@@ -109,7 +109,7 @@ export function ManagersSection({ compact = false, selectedManager }: { compact?
   const [detailManager, setDetailManager] = useState<ManagerResponse | null>(null);
   const [editManager, setEditManager] = useState<ManagerResponse | null>(null);
 
-  const [newManager, setNewManager] = useState<CreateManagerRequest>({ name: '' });
+  const [newManager, setNewManager] = useState<CreateManagerRequest>({ name: 'default' });
   const [editForm, setEditForm] = useState<ManagerEditForm>({});
   const [upgradeTarget, setUpgradeTarget] = useState<ManagerResponse | null>(null);
 
@@ -152,7 +152,7 @@ export function ManagersSection({ compact = false, selectedManager }: { compact?
     createManager.mutate(newManager, {
       onSuccess: () => {
         setCreateOpen(false);
-        setNewManager({ name: '' });
+        setNewManager({ name: 'default' });
       },
     });
   }, [createManager, newManager, aiRoutes, providers, sessionIssue]);
@@ -234,7 +234,7 @@ export function ManagersSection({ compact = false, selectedManager }: { compact?
       {compact ? <DropdownMenu>
         <DropdownMenuTrigger asChild><Button size="sm" variant="outline"><MoreHorizontal className="size-4" />实例管理</Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setCreateOpen(true)}>新建助手</DropdownMenuItem>
+          {managers?.length === 0 && <DropdownMenuItem onSelect={() => setCreateOpen(true)}>创建 Teami</DropdownMenuItem>}
           <DropdownMenuItem disabled={!selectedManager} onSelect={() => selectedManager && openEdit(selectedManager)}>编辑实例配置</DropdownMenuItem>
           {selectedManager && isLegacyCopaw(selectedManager.runtime) && <DropdownMenuItem onSelect={() => setUpgradeTarget(selectedManager)}>升级到 QwenPaw</DropdownMenuItem>}
           <DropdownMenuSeparator />

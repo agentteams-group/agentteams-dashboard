@@ -127,7 +127,7 @@ export function HomeAssistantComposer({ assistant, children }: { assistant: Assi
 
   return <form className={styles.composer} onSubmit={event => { event.preventDefault(); void send(); }} aria-busy={sending}>
     <div className={styles.composerRow}>
-      <span className={styles.label}>AgentTeams 助手</span>
+      <span className={styles.label}>Teami</span>
       <div className={styles.composerInput} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
         <textarea ref={editor} rows={1} value={draft} onChange={event => setDraft(event.target.value)} readOnly={sending}
           placeholder={example} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
@@ -143,7 +143,7 @@ export function HomeAssistantComposer({ assistant, children }: { assistant: Assi
             event.preventDefault();
             setDraft(example);
           }}
-          aria-label="向 AgentTeams助手输入指令" aria-describedby={draft ? undefined : 'home-assistant-examples'} />
+          aria-label="向 Teami 输入指令" aria-describedby={draft ? undefined : 'home-assistant-examples'} />
         {!draft && <span id="home-assistant-examples" className={styles.exampleHint}>
           <span className="sr-only">{example}，</span>Tab 或空格填入
         </span>}

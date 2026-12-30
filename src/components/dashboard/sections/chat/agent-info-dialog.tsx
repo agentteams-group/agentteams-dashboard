@@ -21,7 +21,7 @@ export function AgentInfoDialog({ name, sender, team, onClose }: {
   const manager = managers?.find(agent => agent.matrixUserID === sender);
   const agent = worker ?? manager;
   const runtime = agent?.runtime || runtimeMap[sender]?.runtime;
-  const role = manager ? '平台助手' : worker?.role === 'team_leader' ? '团队负责人' : worker?.role === 'worker' ? '执行成员' : worker?.role;
+  const role = manager ? 'AgentTeams 平台助手' : worker?.role === 'team_leader' ? '团队负责人' : worker?.role === 'worker' ? '执行成员' : worker?.role;
   const rows = [
     ['角色', role],
     ['所属团队', worker?.team === team?.name ? team?.teamName || worker?.team : worker?.team],
@@ -33,8 +33,8 @@ export function AgentInfoDialog({ name, sender, team, onClose }: {
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-3 pr-6">
-            <AccountAvatar kind="agent" name={name} className="size-9 rounded-lg" />
-            <span className="min-w-0 break-all">{name}</span>
+            <AccountAvatar kind="agent" name={manager ? 'Teami' : name} className="size-9 rounded-lg" />
+            <span className="min-w-0 break-all">{manager ? 'Teami' : name}</span>
           </DialogTitle>
           <DialogDescription className="sr-only">Agent 基本信息</DialogDescription>
         </DialogHeader>

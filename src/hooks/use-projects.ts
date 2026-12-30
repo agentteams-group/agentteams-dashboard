@@ -56,6 +56,8 @@ function workflowStatusToTaskStatus(status?: string): TaskStatus {
   }
 }
 export interface IndexedTask {
+  task_kind?: string;
+  legacy_status?: string;
   execution_issue?: BoardTask['executionIssue'];
   persist?: { state?: string };
   task_id: string;
@@ -80,7 +82,8 @@ export function mergeMainTaskIndex(tasks: BoardTask[], index: IndexedTask[]): Bo
     merged.set(`${task.team_id ?? ''}/${task.task_id}`, {
       runId: task.task_id,
       executionIssue: task.execution_issue,
-      kind: task.main_task_id === task.task_id ? 'main' : undefined,
+      kind: task.task_kind === 'history' ? 'history' : task.main_task_id === task.task_id ? 'main' : undefined,
+      legacyStatus: task.legacy_status,
       parentTaskId: task.parent_task_id || (task.main_task_id !== task.task_id ? task.main_task_id : undefined),
       teamId: task.team_id,
       title: task.title || task.task_id,

@@ -40,7 +40,7 @@ describe('platform assistant settings', () => {
     state.managers.push({ name: 'second', roomID: '!second:test' } as ManagerResponse);
     window.history.replaceState({}, '', '#workbench/assistant/settings?manager=second');
     render(<PlatformAssistantSettingsSection />);
-    expect(screen.getByRole('combobox', { name: '助手实例' })).toHaveTextContent('second');
+    expect(screen.queryByRole('combobox', { name: '助手实例' })).toBeNull();
     expect(screen.getByText('settings:second')).toBeInTheDocument();
     window.history.replaceState({}, '', '#workbench/assistant/settings?manager=default');
     fireEvent(window, new Event('hashchange'));

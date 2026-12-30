@@ -13,15 +13,13 @@ import { workspaceMenus, workspaceMenuFor } from './workspace-navigation';
 import { useRoomMetaStore, useMatrixMessageSearch } from '@/hooks/use-matrix';
 import { useMergedTaskBoard } from '@/hooks/use-task-board';
 import { useAuditEvents } from '@/hooks/use-audit-events';
-import { readDrafts } from './sections/loops-section';
 import { shortUserId } from './sections/chat/format';
 import { highlightSnippet, searchableBody } from '@/lib/matrix-search';
-import { auditHash, hashForSection, loopHash, platformAssistantSettingsHash, roomHash, tasksHash } from '@/lib/nav-hash';
+import { auditHash, hashForSection, platformAssistantSettingsHash, roomHash, tasksHash } from '@/lib/nav-hash';
 
 export interface SearchResult {
   entity:
     | 'task'
-    | 'loop'
     | 'skill'
     | 'tool'
     | 'worker'
@@ -44,8 +42,7 @@ export interface SearchResult {
   /** Set for room hits: the palette deep-links straight into the room. */
   roomId?: string;
   /**
-   * 带参数的分层深链（含 leading '#'）。比 `section` 精细：任务/项目会选中
-   * 所属项目，循环会选中那条循环，审计事件会把实体类型筛选切过去。
+   * 带参数的分层深链（含 leading '#'）。比 `section` 精细：任务链接会选中对应任务。
    * 导航仍然只写 hash，由 `use-active-section` 的 hashchange 解析（C-1 同一约定）。
    */
   hash?: string;
@@ -53,7 +50,6 @@ export interface SearchResult {
 
 const ENTITY_LABELS = {
   task: '任务',
-  loop: '自动化',
   skill: '技能',
   tool: '工具',
   worker: 'Agent',
@@ -73,7 +69,6 @@ const PALETTE_ORDER = [
   'task',
   'skill',
   'tool',
-  'loop',
   'worker',
   'team',
   'manager',
@@ -122,7 +117,7 @@ export function useGlobalSearch(
     const group = workspaceMenuFor(item.id)?.label ?? '设置';
     return [{
       entity: 'section' as const,
-      name: item.id === 'chat' ? 'AgentTeams助手' : item.label,
+      name: item.id === 'chat' ? 'Teami' : item.label,
       subtitle: group,
       phase: group,
       section: item.id,
@@ -139,8 +134,6 @@ export function useGlobalSearch(
   const audit = useAuditEvents({ limit: 100 }, { enabled, refetchInterval: false });
   // 跨房间消息（方案 v3 B-1 的延伸）：只在面板开着、词够长时打 /search（长度门在 hook 里）。
   const messages = useMatrixMessageSearch(query, { enabled });
-  // 循环只存在本地草案里（发布前服务端没有循环列表），面板开一次重读一次。
-  const loopDrafts = useMemo(() => (enabled ? readDrafts() : []), [enabled]);
 
   return useMemo(() => {
     if (!q) return sections.filter(hit => shortcutSections.includes(hit.section));
@@ -230,24 +223,6 @@ export function useGlobalSearch(
       }
     });
 
-    // 循环草案（C-2）
-    loopDrafts.forEach((draft) => {
-      if (
-        draft.name.toLowerCase().includes(q) ||
-        (draft.definition.description ?? '').toLowerCase().includes(q)
-      ) {
-        const status = draft.definition.status;
-        results.push({
-          entity: 'loop',
-          name: draft.name,
-          subtitle: `${draft.definition.nodes.length} 个节点 · ${draft.id}`,
-          phase: status === 'published' ? '已发布' : status === 'archived' ? '已归档' : '草稿',
-          section: 'loops',
-          hash: loopHash(draft.id),
-        });
-      }
-    });
-
     // 审计事件（C-2）：命中后把审计页的实体类型筛选切到那一类（现有筛选维度）。
     (audit.data?.events ?? []).forEach((event) => {
       if (
@@ -307,13 +282,13 @@ export function useGlobalSearch(
     (userLevel >= 3 ? managers : [])?.forEach((m) => {
       if (
         m.name.toLowerCase().includes(q) ||
-        (m.name === 'default' && 'agentteams助手 at助手'.includes(q)) ||
+        'teami'.includes(q) ||
         m.model?.toLowerCase().includes(q) ||
         m.runtime?.toLowerCase().includes(q)
       ) {
         results.push({
           entity: 'manager',
-          name: m.name === 'default' ? 'AgentTeams助手' : m.name,
+          name: 'Teami',
           subtitle: `${m.runtime || '-'} · ${m.model || '-'}`,
           phase: m.phase,
           section: 'platform-assistant-settings',
@@ -359,7 +334,7 @@ export function useGlobalSearch(
       return true;
     });
     return capped.slice(0, 24);
-  }, [query, q, sections, taskBoardVisible, userLevel, workers, teams, managers, humans, roomMeta, board.tasks, taskIndex.data, skills.data, tools.data, audit.data, loopDrafts, messages.data, messages.isError]);
+  }, [query, q, sections, taskBoardVisible, userLevel, workers, teams, managers, humans, roomMeta, board.tasks, taskIndex.data, skills.data, tools.data, audit.data, messages.data, messages.isError]);
 }
 
 export function CommandPalette({ results, onSelect, onClose, inputRef, query = '', loading = false }: {

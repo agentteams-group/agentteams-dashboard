@@ -7,7 +7,7 @@ import { RoomContextTabs } from './RoomContextTabs';
 
 vi.mock('../../task-detail-sheet', () => ({ taskMetaQuery: (id: string, team: string) => ({queryKey: [id, team]}) }));
 vi.mock('@tanstack/react-query', () => ({ useQuery: ({ queryKey }: { queryKey: string[] }) => ({
-  data: queryKey.join('/') === 'main/travel' ? {persist:{mode:'follow_up',state:'tracking',details:{done:0,total:1}}} : {}
+  data: queryKey.join('/') === 'main/travel' ? {persist:{mode:'follow_up',state:'tracking',details:{done:0,total:1}}} : queryKey[0] === 'disabled' ? {workbenches: []} : {}
 }) }));
 
 const roomId = '!room:test';
@@ -55,4 +55,33 @@ it('keeps file and member tabs in task rooms', () => {
   fireEvent.click(screen.getByRole('button', { name: '成员' }));
   expect(select).toHaveBeenCalledWith('members');
   expect(screen.getByRole('button', { name: '文件' })).toBeInTheDocument();
+});
+
+it.each([
+  ['制作演示稿', 'PPT 审稿', 'ppt'],
+  ['交付视频', '视频审片', 'video'],
+  ['修复启动崩溃', '研发工作台', 'development'],
+])('opens %s from its room and preserves the task and team', (title, label, id) => {
+  const root = { ...main, title };
+  render(<RoomTaskDetailsLink roomId={roomId} taskId={root.runId}
+    roomTaskData={{ board: { tasks: [root] }, roots: [root], snapshots: [], count: 1 }} />);
+  expect(screen.getByRole('link', { name: label })).toHaveAttribute('href',
+    '#workbench/tasks?fromRoom=%21room%3Atest&fromTask=main&task=main&team=travel&workbench=' + id);
+});
+
+it('groups multiple workbenches without crowding the room header', async () => {
+  const root = { ...main, title: '制作 PPT 和视频并配乐' };
+  render(<RoomTaskDetailsLink roomId={roomId} taskId={root.runId}
+    roomTaskData={{ board: { tasks: [root] }, roots: [root], snapshots: [], count: 1 }} />);
+  fireEvent.keyDown(screen.getByRole('button', { name: '工作台' }), { key: 'Enter' });
+  expect(await screen.findByRole('menuitem', { name: '视频审片' })).toHaveAttribute('href', expect.stringContaining('&workbench=video'));
+  expect(screen.getAllByRole('menuitem')).toHaveLength(3);
+});
+
+it('shows only the details link when a plan opts out', () => {
+  const root = { ...main, runId: 'disabled', title: '制作视频并配乐' };
+  render(<RoomTaskDetailsLink roomId={roomId} taskId={root.runId}
+    roomTaskData={{ board: { tasks: [root] }, roots: [root], snapshots: [], count: 1 }} />);
+  expect(screen.getAllByRole('link')).toHaveLength(1);
+  expect(screen.queryByRole('button')).toBeNull();
 });

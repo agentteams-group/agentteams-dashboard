@@ -3,7 +3,7 @@
 import { MemberSubscription } from '../member-subscription';
 import { memberSubscription, selectionLabel, type NativeSelection } from '@/lib/native-subscriptions';
 
-// Manager 详情面板：ManagerDrawer 与平台助手设置
+// Manager 详情面板：ManagerDrawer 与 Teami 设置
 // 共用本组件。1:1 移植工作台插件「管理页 · Manager 详情面板」
 // （ManagerDetailPane / ManagerLogsCard）。
 //
@@ -478,7 +478,7 @@ export function ManagerDetailPanel({
 
         {!canWrite ? (
           <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-2.5 text-xs text-amber-700 dark:text-amber-400">
-            只读：编辑 Manager 配置需要 L1 管理员权限（Controller 管理员 token）。
+            只读：编辑 Teami 配置需要 L1 管理员权限（Controller 管理员 token）。
             当前会话仅可查看状态与摘要。
           </p>
         ) : null}
@@ -504,7 +504,7 @@ export function ManagerDetailPanel({
       </div>
 
       </>}
-      <ResourceDetailTabs key={managerName} label="平台助手配置" initialTab={initialTab} chrome={chrome} items={[
+      <ResourceDetailTabs key={managerName} label="Teami 配置" initialTab={initialTab} chrome={chrome} items={[
         { id: 'basic', title: '基础配置', render: () => <section className="space-y-4" aria-label="连接信息">
           <Row label="运行时"><RuntimeBadge runtime={view.runtime || ''} /></Row>
           <Row label={subscription ? '模型' : '模型 ID'}>{subscription ? selectionLabel(view) : view.model || '未设置'}</Row>
@@ -615,10 +615,10 @@ export function ManagerDetailPanel({
         />
         </div> },
         { id: 'config', title: '运行参数', render: () =>
-        <section className="space-y-2.5 rounded-lg border p-2.5" aria-label="Manager 配置">
+        <section className="space-y-2.5 rounded-lg border p-2.5" aria-label="Teami 配置">
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="text-xs font-semibold">Manager 配置</span>
+            <span className="text-xs font-semibold">Teami 配置</span>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="min-w-0 space-y-1">
@@ -653,7 +653,7 @@ export function ManagerDetailPanel({
                 }
               />
               <p id="manager-config-idle-hint" className="text-xs text-muted-foreground">
-                留空默认 30 分钟。可填 15m、1h 或 0 关闭。仅 default Manager 的设置生效，单独配置的 Worker 优先。
+                留空默认 30 分钟。可填 15m、1h 或 0 关闭。单独配置的 Worker 优先。
               </p>
             </div>
             <div className="min-w-0 space-y-1">
@@ -697,7 +697,7 @@ export function ManagerDetailPanel({
       <AlertDialog open={restartOpen} onOpenChange={setRestartOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>重启 Manager {managerName}？</AlertDialogTitle>
+            <AlertDialogTitle>重启 Teami？</AlertDialogTitle>
             <AlertDialogDescription>
               停止并重新启动容器：运行中的进程重新读配置；进行中的任务会被中断。
             </AlertDialogDescription>

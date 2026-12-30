@@ -35,3 +35,10 @@ describe('main Task index', () => {
     expect(mergeMainTaskIndex([], rows)).toHaveLength(2);
   });
 });
+
+it('preserves the original status and does not promote history to an executable main Task', () => {
+  const [entry] = mergeMainTaskIndex([], [
+    { task_id: 'legacy-1', main_task_id: 'legacy-1', task_kind: 'history', title: 'Old', status: 'blocked', legacy_status: 'active' },
+  ]);
+  expect(entry).toMatchObject({ kind: 'history', legacyStatus: 'active' });
+});

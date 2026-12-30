@@ -11,7 +11,6 @@ import {
   ListTodo,
   ScrollText,
   SquareTerminal,
-  RefreshCcw,
   Hammer,
   Wrench,
   FolderOpen,
@@ -34,7 +33,6 @@ export type NavGroup =
   | 'mine'
   | 'space'
   | 'task-center'
-  | 'loop'
   | 'resources'
   | 'governance'
   | 'system'
@@ -88,8 +86,6 @@ export const navItems: NavItem[] = [
   { id: 'files', label: '文件', icon: FolderOpen, area: 'workbench', group: 'task-center', legacyGroup: 'resource', minLevel: 2 },
   // 编码执行记录（#146 缺口 2）：编码 CLI 一次性执行记录 + 原始日志（只读）。
   { id: 'coding-runs', label: '编码执行', icon: SquareTerminal, area: 'workbench', group: 'task-center', legacyGroup: 'runtime' },
-  // 循环（M3 F5.2-F5.5）：定义/发布/复用由 Dashboard 承载，执行在上游。
-  { id: 'loops', label: '自动化', icon: RefreshCcw, area: 'workbench', group: 'loop' },
 
   // ── 控制台（二级：资源与治理合并） ──
   // 成员管理：Agent、用户、团队独立页面；Manager 设置由平台助手进入。
@@ -100,7 +96,7 @@ export const navItems: NavItem[] = [
   // (initialPassword) that must not be visible to team-level users.
   { id: 'humans', label: '用户', icon: UserCheck, area: 'console', group: 'resources', legacyGroup: 'runtime', minLevel: 3 },
   { id: 'teams', label: '团队', icon: Users, area: 'console', group: 'resources', legacyGroup: 'runtime' },
-  { id: 'platform-assistant-settings', label: '平台助手设置', icon: Bot, area: 'workbench', group: 'space', minLevel: 3 },
+  { id: 'platform-assistant-settings', label: 'Teami 设置', icon: Bot, area: 'workbench', group: 'space', minLevel: 3 },
   { id: 'skills', label: '技能', icon: Sparkles, area: 'console', group: 'resources', legacyGroup: 'resource' },
   { id: 'models', label: '模型', icon: Brain, area: 'console', group: 'resources', legacyGroup: 'resource' },
   { id: 'tools', label: '工具', icon: Wrench, area: 'console', group: 'resources', legacyGroup: 'resource' },
@@ -128,7 +124,6 @@ export const navGroups: { area: NavArea; id: NavGroup; label: string }[] = [
   { area: 'workbench', id: 'mine', label: '我的' },
   { area: 'workbench', id: 'space', label: '协作空间' },
   { area: 'workbench', id: 'task-center', label: '任务中心' },
-  { area: 'workbench', id: 'loop', label: '循环' },
   { area: 'console', id: 'resources', label: '资源' },
   { area: 'console', id: 'governance', label: '治理' },
   { area: 'console', id: 'system', label: '系统' },

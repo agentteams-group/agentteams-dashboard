@@ -49,6 +49,7 @@ import {
   TaskRoomActions,
   taskSummaryText,
 } from './task-detail-sheet';
+import { TaskHistoryPage } from './task-history-page';
 import { TaskDetailPage } from './task-detail-page';
 
 // ----- Status config -----
@@ -227,32 +228,29 @@ export function TasksSection() {
   const live = useTaskStore(useShallow((s) => s.tasks));
   const board = useMemo(() => {
     const byId = new Map<string, (typeof primary.tasks)[number]>();
-    for (const t of primary.tasks) byId.set(t.runId, t);
+    const key = (task: BoardTask) => JSON.stringify([task.teamId, task.runId]);
+    for (const t of primary.tasks) byId.set(key(t), t);
+    const indexedIds = new Set(primary.tasks.map(task => task.runId));
     for (const [, e] of Object.entries(live)) {
-      const existing = byId.get(e.runId);
+      if (indexedIds.has(e.runId)) continue;
       const liveTask = {
         runId: e.runId,
         title: e.title,
         status: e.status as TaskStatus,
         assignedTo: e.senderMatrixUserId,
         roomId: e.roomId,
-        dependsOn: existing?.dependsOn ?? [],
+        dependsOn: [],
         createdAt: e.createdAt,
-        completedAt: existing?.completedAt,
-        outcome: existing?.outcome ?? null,
-        spec: existing?.spec,
+        outcome: null,
         source: 'matrix-live',
       };
-      byId.set(
-        e.runId,
-        existing ?? liveTask,
-      );
+      byId.set(key(liveTask), liveTask);
     }
     return {
       ...primary,
       tasks: Array.from(byId.values()).filter(task => {
         if (task.executionRoomId && archivedRoomIds.has(task.executionRoomId)) return false;
-        const children = Array.from(byId.values()).filter(child => child.parentTaskId === task.runId);
+        const children = Array.from(byId.values()).filter(child => child.teamId === task.teamId && child.parentTaskId === task.runId);
         return !children.length || !children.every(child => child.executionRoomId && archivedRoomIds.has(child.executionRoomId));
       }).sort((a, b) => b.createdAt - a.createdAt),
     };
@@ -265,9 +263,10 @@ export function TasksSection() {
   const [selectedTaskKey, setSelectedTaskKey] = useState<{ id: string; team?: string } | null>(null);
   const matchesSelectedTask = (task: BoardTask) => selectedTaskKey && task.runId === selectedTaskKey.id &&
     (!selectedTaskKey.team || task.teamId === selectedTaskKey.team);
-  const boardSelection = board.tasks.find(matchesSelectedTask);
+  const candidates = primary.tasks.filter(matchesSelectedTask);
+  const boardSelection = candidates.length > 1 ? undefined : board.tasks.find(matchesSelectedTask);
   // A conversation can still link to a task hidden from the board by archiving.
-  const selectedTask = boardSelection ?? primary.tasks.find(matchesSelectedTask) ?? null;
+  const selectedTask = boardSelection ?? (candidates.length === 1 ? candidates[0] : null);
   const selectTask = (task: BoardTask) => {
     window.history.pushState(window.history.state, '', taskDetailHash(task.runId, task.teamId, currentHashParams() ?? undefined));
     setSelectedTaskKey({ id: task.runId, team: task.teamId });
@@ -324,17 +323,20 @@ export function TasksSection() {
   }, [board.tasks, search]);
 
   // Group by status for the kanban view
+  const history = filteredTasks.filter(task => task.kind === 'history');
   const tasksByStatus = useMemo(() => {
     const map = new Map<TaskStatus, BoardTask[]>(
       TASK_STATUS_COLUMNS.map((c) => [c.key, [] as BoardTask[]]),
     );
     for (const t of filteredTasks) {
+      if (t.kind === 'history') continue;
       const list = map.get(t.status) ?? map.get('unknown')!;
       list.push(t);
     }
     return map;
   }, [filteredTasks]);
 
+  if (selectedTask?.kind === 'history') return <TaskHistoryPage task={selectedTask} onClose={closeTask} />;
   if (selectedTask) {
     const teamId = selectedTask.teamId;
     const teamName = findWorkerByName(workers ?? [], selectedTask.assignedTo)?.team;
@@ -420,7 +422,7 @@ export function TasksSection() {
       </div>}
 
       {/* Neutral columns; state color is limited to the header indicator. */}
-      {filteredTasks.length > 0 && (
+      {filteredTasks.length > history.length && (
         <div className="space-y-5">
           {[
             { title: '任务流程', keys: ['pending', 'assigned', 'in_progress', 'submitted', 'completed'], layout: 'grid-cols-1 md:grid-cols-3 xl:grid-cols-5' },
@@ -454,7 +456,7 @@ export function TasksSection() {
                         const wk = findWorkerByName(workers ?? [], t.assignedTo);
                         return (
                           <motion.div
-                            key={t.runId}
+                            key={JSON.stringify([t.teamId, t.runId])}
                             layout={reduceMotion ? false : 'position'}
                             initial={{ opacity: 0, y: reduceMotion ? 0 : 6 }}
                             animate={{ opacity: 1, y: 0 }}
@@ -508,6 +510,17 @@ export function TasksSection() {
       )}
 
       <div data-reload-key={reloadKey} hidden />
+      {history.length > 0 && <details className="rounded-xl border p-3">
+        <summary className="cursor-pointer text-sm font-medium">历史任务（只读） · {history.length}</summary>
+        <ul className="mt-2 divide-y">
+          {history.map(task => <li key={JSON.stringify([task.teamId, task.runId])}>
+            <button type="button" onClick={() => selectTask(task)} className="flex w-full justify-between gap-3 py-2 text-left text-sm">
+              <span className="break-words">{task.title}</span>
+              <span className="text-muted-foreground">{task.teamId} · {task.legacyStatus || '未知'}</span>
+            </button>
+          </li>)}
+        </ul>
+      </details>}
     </div>
   );
 }

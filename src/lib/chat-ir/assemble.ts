@@ -58,6 +58,7 @@ const FOLDABLE_BLOCK_TYPES: ReadonlySet<ParsedA2uiBlock['type']> = new Set([
 ]);
 
 export interface RuntimeOwner {
+  displayName?: string;
   runtime?: string | null;
   workerName?: string;
 }
@@ -218,6 +219,7 @@ function stampOwners(
       ...message,
       runtime: (owner.runtime ?? message.runtime) as DisplayMessage['runtime'],
       workerName: owner.workerName ?? message.workerName,
+      senderShort: owner.displayName ?? message.senderShort,
     };
   });
 }
@@ -872,7 +874,7 @@ export function assembleChatTimeline(
     const owner = options.runtimeMap?.[event.sender];
     const workerName = owner?.workerName || event.sender.split(':')[0].replace(/^@/, '');
     projected.push({
-      id, executionStartId: id, runId, sender: event.sender, senderShort: workerName,
+      id, executionStartId: id, runId, sender: event.sender, senderShort: owner?.displayName || workerName,
       workerName, runtime: 'codex', content: '', precomputedBlocks: [], type: 'm.text', isMe: false,
       timestamp: event.origin_server_ts, turnId: id, turnState: 'pending',
       turnTiming: { startedAt: event.origin_server_ts },

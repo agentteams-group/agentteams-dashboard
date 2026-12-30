@@ -126,6 +126,8 @@ describe('ManagerCreateDialog Provider → Model', () => {
 
   it('渲染 Provider 与 Model 两个控件，Provider 在上', () => {
     render(<Harness initial={{ name: 'manager-1' }} onSubmit={() => {}} />);
+    expect(screen.queryByPlaceholderText('manager-name')).toBeNull();
+    expect(screen.getByText('Teami · AgentTeams 平台助手')).toBeInTheDocument();
 
     const provider = providerInput();
     const model = modelInput();

@@ -71,7 +71,7 @@ export function HitlInboxCard() {
       if (team.teamRoomID) labels[team.teamRoomID] = team.teamName || team.name;
     }
     for (const manager of managers ?? []) {
-      if (manager.roomID) labels[manager.roomID] = manager.name;
+      if (manager.roomID) labels[manager.roomID] = 'Teami';
     }
     return labels;
   }, [workers, teams, managers]);

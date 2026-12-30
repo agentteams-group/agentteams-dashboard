@@ -38,8 +38,6 @@ vi.mock('@/hooks/use-projects', async importOriginal => ({
 vi.mock('@/hooks/use-skill-center', () => ({ useSkills: (...args: unknown[]) => mockSkills(...args) }));
 vi.mock('@/hooks/use-agentteams-mcps', () => ({ useMcpServers: (...args: unknown[]) => mockTools(...args) }));
 vi.mock('@/hooks/use-audit-events', () => ({ useAuditEvents: () => mockAudit }));
-// 循环草案读的是 localStorage，面板测试不关心它，也别真去读。
-vi.mock('@/components/dashboard/sections/loops-section', () => ({ readDrafts: () => [] }));
 
 function messageEvent(eventId: string, body: string, roomId?: string): MatrixEvent {
   return {

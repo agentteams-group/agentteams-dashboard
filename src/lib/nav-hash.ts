@@ -36,7 +36,6 @@ const SECTION_TO_HASH: Record<string, string> = {
   tasks: 'workbench/tasks',
   artifacts: 'workbench/tasks/artifacts',
   'coding-runs': 'workbench/tasks/coding-runs',
-  loops: 'workbench/loop',
   resources: 'console/resources',
   'team-agents': 'console/resources/team-agents',
   workers: 'console/resources/workers',
@@ -89,6 +88,7 @@ const LEGACY_HASH_TO_SECTION: Record<string, string> = {
   // The standalone projects section was merged into the task board; the
   // alias predates the Workbench IA and keeps resolving.
   projects: 'tasks',
+  loops: 'tasks',
 };
 
 /** Prefixes of layered hashes this module understands. */
@@ -149,12 +149,6 @@ export function taskDetailHash(taskId: string, teamId?: string, params?: URLSear
 
 export function taskCollaborationHash(taskId: string, roomId: string): string {
   return `#workbench/tasks/${encodeURIComponent(taskId)}/collaboration?room=${encodeURIComponent(roomId)}`;
-}
-
-/** 深链：循环页并选中某个循环草案（`#workbench/loop?loop=<id>`）。 */
-export function loopHash(loopId?: string): string {
-  const base = `#${SECTION_TO_HASH.loops}`;
-  return loopId ? `${base}?loop=${encodeURIComponent(loopId)}` : base;
 }
 
 /** 深链：审计页并按实体类型筛选（`#console/governance/audit?entity=worker`）。 */
@@ -266,7 +260,7 @@ function resolveLayeredHash(hash: string): ResolvedHash | null {
     return null;
   }
 
-  // Workbench: space (chat) / tasks (+ artifacts, coding-runs) / loop
+  // Workbench: space (chat) / tasks (+ artifacts, coding-runs)
   if (segments[0] === 'workbench') {
     if (path === 'workbench/assistant/settings') return { section: 'platform-assistant-settings', params };
     if (segments[1] === 'me') return { section: 'my-workbench' };
@@ -275,6 +269,7 @@ function resolveLayeredHash(hash: string): ResolvedHash | null {
       // `workbench/space` or `workbench/space/<roomId>`
       return { section: 'chat', roomId, params };
     }
+    if (segments[1] === 'loop') return { section: 'tasks' };
     if (segments[1] === 'tasks') {
       if (segments.length === 4 && segments[3] === 'collaboration' && roomId && params?.get('room')) {
         return { section: 'chat', taskId: roomId, roomId: params.get('room')!, params };
@@ -283,8 +278,6 @@ function resolveLayeredHash(hash: string): ResolvedHash | null {
       if (segments[2] === 'coding-runs') return { section: 'coding-runs', params };
       return { section: 'tasks', params };
     }
-    // P1 循环：正式 section（F5.2-F5.5 作者画布/模板库）。
-    if (segments[1] === 'loop') return { section: 'loops', params };
     return null;
   }
 

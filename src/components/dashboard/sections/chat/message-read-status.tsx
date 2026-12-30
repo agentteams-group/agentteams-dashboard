@@ -70,7 +70,7 @@ export function MessageReadStatus({ message }: { message: DisplayMessage }) {
       </PopoverTrigger>
       <PopoverContent ref={detailsRef} side="bottom" sideOffset={0} align={message.isMe ? 'end' : 'start'} onPointerLeave={closeOnPointerLeave} onClick={(event) => event.stopPropagation()} onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()} className="w-max max-w-[calc(100vw-2rem)] border border-border/50 p-1.5 shadow-none">
         <ul aria-label="阅读成员" className="max-h-64 space-y-1.5 overflow-y-auto">
-          {[...read, ...unread].map((member) => <li key={member.userId} className="flex min-w-0 items-center gap-2 text-xs"><span className="min-w-0 break-words">{member.displayName}</span><span className={`shrink-0 ${member.state === 'read' ? 'text-muted-foreground' : 'text-blue-600 dark:text-blue-400'}`}>{member.state === 'read' ? '已读' : '未读'}</span></li>)}
+          {[...read, ...unread].map((member) => <li key={member.userId} className="flex min-w-0 items-center gap-2 text-xs"><span className="min-w-0 break-words">{runtimeMap[member.userId]?.displayName || member.displayName}</span><span className={`shrink-0 ${member.state === 'read' ? 'text-muted-foreground' : 'text-blue-600 dark:text-blue-400'}`}>{member.state === 'read' ? '已读' : '未读'}</span></li>)}
         </ul>
       </PopoverContent>
     </Popover>

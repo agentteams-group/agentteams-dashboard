@@ -24,6 +24,7 @@ import { TaskExecutionRetry } from './task-execution-retry';
 import { TaskWorkerDiagnostics } from './task-worker-diagnostics';
 import { pauseReason, TaskPersist } from './task-persist';
 import { TaskHandoffRetry } from './task-handoff-retry';
+import { workbenchView } from './workbench/discovery';
 import { useTaskWorkbenches } from './workbench/use-task-workbenches';
 
 const nodeWidth = 252;
@@ -260,12 +261,13 @@ export function TaskDetailPage({ task, tasks, teamId, teamName, collaborationHre
   });
   const needsReview = useTaskReviews(task).length > 0;
   const progress = subtaskProgress(task, detailsTasks);
-  const initialMusic = useRef(currentHashParams()?.get('workbench') === 'music');
+  const requestedView = useRef(workbenchView(currentHashParams()?.get('workbench') ?? null));
   useEffect(() => {
-    if (!initialMusic.current || detail.isPending) return;
-    initialMusic.current = false;
-    if (workbenches.some(item => item.view === 'music')) setView('music');
-  }, [detail.isPending, workbenches]);
+    const target = requestedView.current;
+    if (!target || detail.isPending) return;
+    requestedView.current = undefined;
+    if (detail.isSuccess && [...workbenches, ...otherViews].some(item => item.view === target)) setView(target);
+  }, [detail.isPending, detail.isSuccess, workbenches, otherViews]);
   const meta = detail.data;
   const paused = task.kind === 'main' && !['cancelled', 'completed', 'blocked', 'revision'].includes(meta?.status ?? task.status)
     ? pauseReason(meta?.persist) ?? task.pauseReason : undefined;

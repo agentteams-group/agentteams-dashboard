@@ -9,7 +9,7 @@ import {
 } from './nav-items';
 
 describe('Navigation with groups (Workbench IA)', () => {
-  it('exposes the Workbench sections with zero removals (PRD §5.2 + M3 循环)', () => {
+  it('lists the active Workbench sections', () => {
     const ids = navItems.map((item) => item.id);
     expect(ids).toEqual([
       // 工作台
@@ -19,7 +19,6 @@ describe('Navigation with groups (Workbench IA)', () => {
       'artifacts',
       'files',
       'coding-runs',
-      'loops',
       // Separate member pages; assistant settings has no standalone Manager menu.
       'resources',
       'workers',
@@ -46,7 +45,6 @@ describe('Navigation with groups (Workbench IA)', () => {
       'mine',
       'space',
       'task-center',
-      'loop',
       'resources',
       'governance',
       'system',
@@ -60,7 +58,7 @@ describe('Navigation with groups (Workbench IA)', () => {
     expect(byId.get('tasks')).toMatchObject({ area: 'workbench', group: 'task-center' });
     expect(byId.get('artifacts')).toMatchObject({ area: 'workbench', group: 'task-center' });
     expect(byId.get('coding-runs')).toMatchObject({ area: 'workbench', group: 'task-center' });
-    expect(byId.get('loops')).toMatchObject({ area: 'workbench', group: 'loop' });
+    expect(byId.has('loops')).toBe(false);
   });
 
   it('assigns items to console groups (附录 A 归属)', () => {
@@ -88,9 +86,8 @@ describe('Navigation with groups (Workbench IA)', () => {
   it('keeps a legacy grouping for the classic-navigation switch', () => {
     expect(legacyNavGroups.map((g) => g.id)).toEqual(['core', 'runtime', 'resource']);
     // Every pre-Workbench item must keep a legacy home so classic mode shows
-    // all 13 v1.x sections. M3 新增的 loops 在 v1.x 无对应导航，经典模式不显示。
     const withoutM3 = navItems.filter(
-      (item) => !['loops', 'my-workbench', 'resources', 'platform-assistant-settings'].includes(item.id)
+      (item) => !['my-workbench', 'resources', 'platform-assistant-settings'].includes(item.id)
     );
     expect(withoutM3.every((item) => item.legacyGroup)).toBe(true);
   });

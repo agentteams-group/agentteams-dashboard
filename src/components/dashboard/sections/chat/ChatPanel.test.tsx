@@ -59,17 +59,17 @@ describe('chat header actions', () => {
     renderChat({ id: '!ops:test', name: '平台助手 · second', type: 'manager', agentRole: 'operations', members: [] }, 'second');
     expect(screen.getByText('平台助手 · second')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '当前对话的任务' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '平台助手设置' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Teami 设置' }));
     expect(window.location.hash).toBe('#workbench/assistant/settings?manager=second');
   });
   it('hides platform settings from Team accounts and Leader conversations', () => {
     useAgentTeamsStore.setState({ userLevel: 2 });
     const view = renderChat({ id: '!ops:test', name: '平台助手', type: 'manager', agentRole: 'operations', members: [] }, 'default');
-    expect(screen.queryByRole('button', { name: '平台助手设置' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Teami 设置' })).toBeNull();
     view.unmount();
     useAgentTeamsStore.setState({ userLevel: 3 });
     renderChat({ id: '!leader:test', name: '团队助手', type: 'manager', agentRole: 'leader', members: [] }, 'lead');
-    expect(screen.queryByRole('button', { name: '平台助手设置' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Teami 设置' })).toBeNull();
   });
   it('omits the pending action in a Team group while preserving team chat', () => {
     useHitlInboxStore.setState({ confirmations: { approval: { id: 'approval', roomId: teamRoom.id, eventId: '$approval', sender: '@leader:test', toolName: '发布', question: '现在发布吗？', timestamp: 1, approveReply: 'yes', rejectReply: 'no' } } });

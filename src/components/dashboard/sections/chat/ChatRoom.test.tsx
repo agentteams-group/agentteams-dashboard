@@ -5,6 +5,7 @@ import { forwardRef, useImperativeHandle } from 'react';
 import type { ForwardedRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { runtimeOwners } from './runtime-owners';
 import { RuntimeMapProvider } from './runtime-map-context';
 import { RoomActivityContext, type RoomActivity } from '../workbench/shared/room-activity-context';
 import { ChatProvider } from './ChatStore';
@@ -156,6 +157,29 @@ function renderChatRoom(props: Partial<Parameters<typeof ChatRoom>[0]> = {}, run
 }
 
 describe('ChatRoom read-position dual-write', () => {
+  it.each(['@manager:test', '@teami:test'])('shows Teami and addresses replies to %s', async id => {
+    useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
+    mocks.roomMembersChunk.push({ type: 'm.room.member', state_key: id,
+      content: { membership: 'join', displayname: 'Manager' } });
+    mocks.roomMessagesChunk.push({ event_id: '$assistant', sender: id, type: 'm.room.message',
+      origin_server_ts: 3000, content: { msgtype: 'm.text', body: '请查收测试报告' } });
+    const owners = runtimeOwners([], [{ matrixUserID: id, runtime: 'qwenpaw', name: 'default' } as import('@/lib/agentteams-api').ManagerResponse]);
+    expect(owners[id].workerName).toBe('default');
+    expect(owners['@manager:another.test']).toBeUndefined();
+    renderChatRoom({}, owners);
+    const original = (await screen.findByText(/请查收测试报告/)).closest<HTMLElement>('[data-chat-message]')!;
+    expect(original).toHaveTextContent('Teami');
+    fireEvent.mouseEnter(original.querySelector('[data-chat-message-body]')!);
+    fireEvent.click(within(original).getByRole('button', { name: '回复' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '收到' } });
+    fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
+    expect(mocks.sendMutate).toHaveBeenCalledWith(expect.objectContaining({
+      body: '@Teami 收到',
+      extra: { 'm.mentions': { user_ids: [id] } },
+      formattedBody: `<a href="https://matrix.to/#/${encodeURIComponent(id)}">Teami</a> 收到`,
+    }), expect.anything());
+  });
+
   it('previews external message links in the room and returns to the previous panel', async () => {
     const { MarkdownMessage } = await import('./markdown-message');
     const original = await vi.importActual<typeof import('./markdown-message')>('./markdown-message');
