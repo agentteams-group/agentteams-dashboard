@@ -31,7 +31,6 @@ interface ChatPanelProps {
   headerTitle?: ReactNode;
   assistantOnline?: boolean;
   headerActions?: ReactNode;
-  squadLauncher?: ReactNode;
   accountControlsSlot?: ReactNode;
   managerName?: string;
 }
@@ -50,7 +49,6 @@ export function ChatPanel({
   headerTitle,
   assistantOnline,
   headerActions,
-  squadLauncher,
   accountControlsSlot,
   managerName,
 }: ChatPanelProps) {
@@ -87,7 +85,6 @@ export function ChatPanel({
           topic={topic || undefined}
           assistantOnline={assistantOnline}
           avatarActions={!taskRoom && room.agentRole && <>
-            {squadLauncher && <div className="assistant-shortcut right-full">{squadLauncher}</div>}
             <div className="assistant-shortcut left-full flex gap-1">
               {room.agentRole === 'operations' && managerName && userLevel >= 3 &&
                 <Button size="icon" variant="ghost" className="size-8 rounded-full" aria-label="平台助手设置" title="平台助手设置"
