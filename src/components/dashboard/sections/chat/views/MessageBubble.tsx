@@ -911,20 +911,14 @@ export function MessageBubble({
                       ? parseInterventionHeuristic(block.text)
                       : null;
                   if (heuristic && onSendConfirmation) {
-                    return (
-                      <div key={idx} className="w-full space-y-1.5">
-                        {/* 引言（选项块之前）原样保留 */}
-                        {heuristic.before && (
-                          <div data-chat-bubble className={bubbleClasses}>
-                            <MarkdownMessage
-                              content={heuristic.before}
-                              msgType={message.type}
-                              mediaUrl={message.mediaUrl}
-                              mediaInfo={message.mediaInfo}
-                              memberMap={memberMap}
-                            />
-                          </div>
-                        )}
+                    const lead = heuristic.before && (
+                      <div data-chat-bubble className={bubbleClasses}>
+                        <MarkdownMessage content={heuristic.before} msgType={message.type}
+                          mediaUrl={message.mediaUrl} mediaInfo={message.mediaInfo} memberMap={memberMap} />
+                      </div>
+                    );
+                    const choices = (
+                      <>
                         <InterventionCard
                           payload={heuristicToInterventionPayload(
                             heuristic,
@@ -944,6 +938,14 @@ export function MessageBubble({
                             />
                           </div>
                         )}
+                      </>
+                    );
+                    // Measure only the report. A short reminder with a tall choice list stays actionable.
+                    return (
+                      <div key={idx} className="w-full space-y-1.5">
+                        {lead && canFoldReply && historicalAnswer
+                          ? <CollapsibleText answer trailing={choices}>{lead}</CollapsibleText>
+                          : <>{lead}{choices}</>}
                       </div>
                     );
                   }

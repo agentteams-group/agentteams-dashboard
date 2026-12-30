@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render as renderComponent, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { parseTaskFileWarning } from '@/lib/a2ui/parser';
 import { AttachmentCard } from './attachment-card';
 import { AttachmentPreviewContext } from './attachment-preview';
 
@@ -31,6 +32,23 @@ function makePayload(overrides: Partial<{ url: string; filename: string; mimetyp
 }
 
 describe('AttachmentCard', () => {
+  it('groups task WAV metadata, playback and download and retains sensitive confirmation', () => {
+    const file = { referenceOnly: true, kind: 'output', team: 'music', taskId: 'exec-1',
+      name: 'v05.WAV', size: 46080044, version: 'a'.repeat(64), sha256: 'a'.repeat(64), artifactId: 'b'.repeat(64) };
+    const view = render(<AttachmentCard payload={parseTaskFileWarning(file)!} />);
+    expect(screen.getByText('WAV · 43.9 MB')).toBeInTheDocument();
+    const player = screen.getByLabelText('播放 v05.WAV');
+    expect(player).not.toBeVisible();
+    expect(screen.getByLabelText('下载 v05.WAV').getAttribute('href')).toEqual(player.getAttribute('src'));
+    fireEvent.loadedMetadata(player);
+    expect(player).toBeVisible();
+    fireEvent.error(player);
+    expect(screen.getByRole('alert')).toHaveTextContent('试听失败');
+    view.unmount();
+    render(<AttachmentCard payload={parseTaskFileWarning({ ...file, sensitive: true })!} />);
+    expect(screen.queryByLabelText('试听 v05.WAV')).toBeNull();
+    expect(screen.getByText('确认下载')).toBeInTheDocument();
+  });
   it.each([true, false])('plays MP3 file messages inline without preloading (chat=%s)', chat => {
     render(<AttachmentCard chat={chat} payload={makePayload({ filename: 'mix.MP3', mimetype: 'application/octet-stream' })} />);
     const audio = screen.getByLabelText('播放 mix.MP3');

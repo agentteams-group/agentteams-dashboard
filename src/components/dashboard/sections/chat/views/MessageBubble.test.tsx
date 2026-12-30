@@ -1174,6 +1174,37 @@ describe('MessageBubble — 干预启发式升格（F2.1 降级完整形态）',
     isMe: false,
   };
 
+  it('folds long historical reports with their choices and preserves selection across toggles', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private _measure: () => void) {}
+      observe(node: HTMLElement) {
+        if (!node.parentElement?.hasAttribute('data-history-answer')) return;
+        node.style.lineHeight = '20px';
+        Object.defineProperty(node, 'offsetHeight', { value: 300 });
+        this._measure();
+      }
+      disconnect() {}
+    });
+    try {
+      renderWithProvider(<DirectAssistantContext.Provider value={baseMessage.sender}>
+        <MessageBubble message={{ ...baseMessage,
+          content: '历史报告。'.repeat(80) + '\n\n是否授权新一轮生成？\n1）授权方案一\n2）暂不授权' }}
+          historicalAnswer showSender={false} isContinuation={false} onSendConfirmation={vi.fn()} />
+      </DirectAssistantContext.Provider>);
+      expect(screen.queryByRole('radio')).toBeNull();
+      fireEvent.click(screen.getByText('展开全文'));
+      const choice = screen.getByRole('radio', { name: '暂不授权' });
+      fireEvent.click(choice);
+      fireEvent.click(screen.getByText('收起'));
+      expect(choice).not.toBeVisible();
+      fireEvent.click(screen.getByText('展开全文'));
+      expect(choice).toBeChecked();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('Agent 回复「问句 + 编号选项」→ 渲染干预卡（不再渲染原文本）', () => {
     renderWithProvider(
       <MessageBubble

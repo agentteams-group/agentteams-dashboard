@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-export function CollapsibleText({ children, answer = false }: { children: React.ReactNode; answer?: boolean }) {
+export function CollapsibleText({ children, answer = false, trailing }: { children: React.ReactNode; answer?: boolean; trailing?: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [long, setLong] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -23,6 +23,7 @@ export function CollapsibleText({ children, answer = false }: { children: React.
       onFocusCapture={() => setExpanded(true)}>
       <div ref={ref} className="flow-root">{children}</div>
     </div>
+    {trailing && <div hidden={long && !expanded} className="space-y-1.5">{trailing}</div>}
     {long && <button type="button" aria-expanded={expanded} className="text-xs font-medium text-emerald-800 dark:text-emerald-200"
       onClick={() => setExpanded(!expanded)}>{expanded ? '收起' : '展开全文'}</button>}
   </>;

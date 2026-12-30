@@ -28,9 +28,9 @@ export function personalDraft(name: string, source: PersonalSource) {
 }
 export function personalSource(file: File) { return sources.get(file); }
 
-async function transfer(token: string, query: URLSearchParams, body?: BodyInit) {
+async function transfer(token: string, query: URLSearchParams, body?: BodyInit, signal?: AbortSignal) {
   const res = await fetch(apiUrl('/api/matrix/room-file') + '?' + query, {
-    method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + token }, body, cache: 'no-store',
+    method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + token }, body, signal, cache: 'no-store',
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -46,11 +46,15 @@ export async function putRoomFile(token: string, room: string, file: File) {
   if (!validRoomRef(result.ref) || result.size !== file.size) throw new Error('会话附件未完整保存');
   return { content_uri: ROOM_URI + result.ref };
 }
-export async function downloadRoomFile(token: string, item: RoomAttachment) {
+export async function readRoomFile(token: string, item: RoomAttachment, signal?: AbortSignal) {
   if (!validRoomRef(item.ref)) throw new Error('附件引用无效');
-  const res = await transfer(token, new URLSearchParams({ ref: item.ref }));
+  const res = await transfer(token, new URLSearchParams({ ref: item.ref }), undefined, signal);
   const blob = await res.blob();
   if (blob.size !== item.size) throw new Error('文件未完整下载');
+  return blob;
+}
+export async function downloadRoomFile(token: string, item: RoomAttachment) {
+  const blob = await readRoomFile(token, item);
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
   link.download = item.name;
