@@ -5,6 +5,14 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { WorkerTable } from './worker-table';
 import type { WorkerResponse } from '@/lib/agentteams-api';
 
+// The A17 session indicator now derives from the polled worker list
+// (heartbeat-first); these component tests stay store-driven, so the worker
+// poll is stubbed empty (typing / last-message fallback unchanged).
+vi.mock('@/hooks/use-agentteams-workers', () => ({
+  useWorkers: () => ({ data: [] }),
+}));
+
+
 function makeWorker(overrides: Partial<WorkerResponse> = {}): WorkerResponse {
   return {
     name: 'worker-a',

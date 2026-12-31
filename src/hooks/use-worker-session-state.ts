@@ -7,9 +7,7 @@ import { useWorkers } from '@/hooks/use-agentteams-workers';
 import { useHitlInboxStore } from '@/lib/hitl-inbox';
 import {
   TICK_MS,
-  workerSessionState,
-  roomWorkerState,
-  INACTIVE_PHASES,
+  deriveWorkerSessionState,
 } from '@/lib/worker-session-state';
 import type { WorkerSessionState, WorkerAgentStatusInfo } from '@/lib/worker-session-state';
 
@@ -89,9 +87,12 @@ export function useWorkerSessionState(
 ): WorkerSessionState {
   const tick = useSessionTick();
   const now = nowArg ?? tick;
-  const waiting = useHitlInboxStore(s => Object.values(s.confirmations).some(
-    item => item.sender === worker.matrixUserID && (item.expiresAt === undefined || item.expiresAt > now),
-  ));
+  // Heartbeat-first, same authority as the message-bubble dots: the worker
+  // list status (agentStatus / runningTaskCount / lastFinishAt / waiting_user)
+  // plus the container phase drive the derivation, so a worker's list row,
+  // 1:1 card and chat header cannot disagree with its chat bubbles.
+  const statusMap = useWorkerAgentStatusMap();
+  const status = worker.matrixUserID ? statusMap[worker.matrixUserID] : undefined;
   // (hooks below are unconditional — the worker identity may change
   // between renders while the list row stays mounted)
   const isTyping = useTypingStore((s) => {
@@ -102,14 +103,13 @@ export function useWorkerSessionState(
   const lastMessageTs = useRoomMetaStore((s) =>
     worker.roomID ? s.meta[worker.roomID]?.lastMessageTs : undefined,
   );
-  if (waiting && !INACTIVE_PHASES.has(worker.phase ?? '')) return 'waiting_user';
-  return workerSessionState(worker.matrixUserID, [
-    {
-      typing: isTyping && worker.matrixUserID ? [worker.matrixUserID] : [],
-      lastMessageTs,
-      memberIds: worker.matrixUserID ? [worker.matrixUserID] : [],
-    },
-  ], now, worker.phase);
+  return deriveWorkerSessionState({
+    agentStatus: status ?? null,
+    isTyping,
+    lastMessageTs,
+    now,
+    phase: worker.phase ?? status?.phase,
+  });
 }
 
 const EMPTY_TYPING: ReadonlyArray<{ userId: string; displayName: string }> = [];
@@ -126,20 +126,21 @@ export function useRoomSessionState(
 ): WorkerSessionState {
   const tick = useSessionTick();
   const now = nowArg ?? tick;
+  // Same heartbeat-first authority as the per-worker hook (see above).
+  const statusMap = useWorkerAgentStatusMap();
+  const status = workerMxid ? statusMap[workerMxid] : undefined;
   // Unconditional subscriptions (rules of hooks); the empty constant
   // keeps the snapshot reference stable when the room has no typing.
   const typing = useTypingStore((s) => (roomId ? s.typingUsers[roomId] ?? EMPTY_TYPING : EMPTY_TYPING));
   const lastMessageTs = useRoomMetaStore((s) => (roomId ? s.meta[roomId]?.lastMessageTs : undefined));
-  const waiting = useHitlInboxStore(s => Object.values(s.confirmations).some(
-    item => item.roomId === roomId && item.sender === workerMxid && (item.expiresAt === undefined || item.expiresAt > now),
-  ));
   if (!roomId || !workerMxid) return 'idle';
-  if (waiting) return 'waiting_user';
-  return roomWorkerState(
-    { typing: typing.map((u) => u.userId), lastMessageTs },
-    new Set([workerMxid]),
+  return deriveWorkerSessionState({
+    agentStatus: status ?? null,
+    isTyping: typing.some((u) => u.userId === workerMxid),
+    lastMessageTs,
     now,
-  );
+    phase: status?.phase,
+  });
 }
 
 /**
@@ -151,12 +152,24 @@ export function useRoomRunningState(
   roomId: string | undefined,
   workerMatrixUserIds: string[] | undefined,
 ): boolean {
-  return useTypingStore((s) => {
-    if (!roomId || !workerMatrixUserIds || workerMatrixUserIds.length === 0) return false;
-    const room = s.typingUsers[roomId];
-    if (!room) return false;
-    const set = new Set(workerMatrixUserIds);
-    return room.some((u) => set.has(u.userId));
+  const now = useSessionTick();
+  const statusMap = useWorkerAgentStatusMap();
+  const room = useTypingStore((s) => (roomId ? s.typingUsers[roomId] : undefined));
+  if (!roomId || !workerMatrixUserIds || workerMatrixUserIds.length === 0) return false;
+  const set = new Set(workerMatrixUserIds);
+  if ((room ?? []).some((u) => set.has(u.userId))) return true;
+  // A heartbeat "running" worker counts as running even without a live typing
+  // frame (long task between frames); the room header then agrees with the
+  // per-worker dots. Heartbeat-idle workers still show nothing here.
+  return workerMatrixUserIds.some((mxid) => {
+    const status = statusMap[mxid];
+    if (!status) return false;
+    return deriveWorkerSessionState({
+      agentStatus: status,
+      isTyping: false,
+      now,
+      phase: status.phase,
+    }) === 'running';
   });
 }
 

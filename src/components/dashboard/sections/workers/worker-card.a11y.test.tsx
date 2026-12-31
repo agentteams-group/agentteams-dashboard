@@ -6,13 +6,21 @@
  * Playwright screenshots. Everything else (ARIA, names, roles) must be 0
  * critical violations.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import axe from 'axe-core';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { WorkerCard } from './worker-card';
 import type { WorkerResponse } from '@/lib/agentteams-api';
+
+// The A17 session indicator now derives from the polled worker list
+// (heartbeat-first); these component tests stay store-driven, so the worker
+// poll is stubbed empty (typing / last-message fallback unchanged).
+vi.mock('@/hooks/use-agentteams-workers', () => ({
+  useWorkers: () => ({ data: [] }),
+}));
+
 
 const worker: WorkerResponse = {
   name: 'worker-a',
