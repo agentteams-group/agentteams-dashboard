@@ -1,7 +1,7 @@
 import type { ExportedTheme, ThemeBase, ThemeDefinition, ThemeFontFamily, ThemeAnimationSpeed, ThemeBackgroundType, ThemeGradientDirection } from './types';
 import { RADIUS_BOUNDS, FONT_SIZE_BOUNDS, SPACING_BOUNDS } from './types';
 
-const FONT_FAMILY_VALUES: ThemeFontFamily[] = ['geist', 'system', 'serif', 'mono'];
+const FONT_FAMILY_VALUES: ThemeFontFamily[] = ['geist', 'system', 'serif', 'mono', 'consolas'];
 const ANIMATION_SPEED_VALUES: ThemeAnimationSpeed[] = ['none', 'slow', 'normal', 'fast'];
 const BACKGROUND_TYPE_VALUES: ThemeBackgroundType[] = ['solid', 'gradient', 'mesh', 'noise', 'particles'];
 const GRADIENT_DIRECTION_VALUES: ThemeGradientDirection[] = [

@@ -69,7 +69,7 @@ describe('normalizeThemeDefinition', () => {
   });
 
   it('normalizes fontFamily and rejects invalid values', () => {
-    for (const family of ['geist', 'system', 'serif', 'mono'] as const) {
+    for (const family of ['geist', 'system', 'serif', 'mono', 'consolas'] as const) {
       const theme = normalizeThemeDefinition({ id: 'a', base: 'light', fontFamily: family });
       expect(theme.fontFamily).toBe(family);
     }

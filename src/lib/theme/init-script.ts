@@ -1,3 +1,5 @@
+import { FONT_FAMILY_STACKS } from './types';
+
 /**
  * Builds the inline <head> script that applies the persisted theme before
  * first paint (prevents flash / FOUC on reload).
@@ -38,6 +40,7 @@ if(typeof theme.spacing==='number')root.style.setProperty('--spacing',theme.spac
 if(theme.fontFamily==='system')root.style.setProperty('font-family','ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif');
 else if(theme.fontFamily==='serif')root.style.setProperty('font-family','ui-serif, Georgia, Cambria, "Times New Roman", Times, serif');
 else if(theme.fontFamily==='mono')root.style.setProperty('font-family','ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, monospace');
+else if(theme.fontFamily==='consolas')root.style.setProperty('font-family',${JSON.stringify(FONT_FAMILY_STACKS.consolas)});
 }
 }catch(e){}})();`;
 }

@@ -33,6 +33,12 @@ function runScript(storageValue: string | null, prefersDark = false) {
 }
 
 describe('buildThemeInitScript', () => {
+  it('applies Consolas before hydration when selected', () => {
+    const customThemes = [{ id: 'custom', base: 'light', fontFamily: 'consolas' }];
+    runScript(JSON.stringify({ state: { themeId: 'custom', customThemes } }));
+    expect(document.documentElement.style.fontFamily).toMatch(/^Consolas,.*monospace$/);
+  });
+
   it('keeps fixed light after nightfall for new and retired scheduled preferences', () => {
     vi.setSystemTime(new Date(2026, 10, 7, 23));
     runScript(null, true);
