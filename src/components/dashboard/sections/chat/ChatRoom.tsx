@@ -509,9 +509,9 @@ export function ChatRoom({
     void loadMore();
   }, [isFetching, isError, encrypted, membershipDenied, hasNextPage, cursor, messagesWithReplyCounts, loadMore]);
 
-  const directExecution = useMemo(() => getDirectExecution(
+  const directExecution = useMemo(() => taskRoom ? null : getDirectExecution(
     allEvents, userId, roomMembers.map(member => member.userId), workerMatrixUserIds,
-  ), [allEvents, userId, roomMembers, workerMatrixUserIds]);
+  ), [taskRoom, allEvents, userId, roomMembers, workerMatrixUserIds]);
   const canRedirect = directExecution?.status === 'running' || directExecution?.status === 'stopping';
   const groupExecutions = useMemo(() => getGroupExecutions(
     canRedirect ? [] : allEvents, userId ?? '',
@@ -565,9 +565,7 @@ export function ChatRoom({
   const stoppableExecutions = useMemo(() => getGroupExecutions(
     olderNotices ? [...allEvents, ...olderNotices] : allEvents, userId ?? '', stopPeers,
   ), [allEvents, olderNotices, userId, stopPeers]);
-  const singleExecutionRoom = taskRoom || agentRole === 'leader'
-    || (roomMembers.length === 2 && roomMembers.some(member => member.userId === userId));
-  const leaderDM = agentRole === 'leader' && oneToOne;
+  const leaderDM = agentRole === 'leader' && oneToOne && !taskRoom;
   const directAssistantId = oneToOne && !taskRoom && (agentRole || (roomWorkerName && !team))
     ? workerMatrixUserIds?.[0] : undefined;
   // The sender heartbeat aggregates other conversations. Only use room-local activity here.
@@ -750,9 +748,10 @@ export function ChatRoom({
 
   const directMediaControl = directExecution?.status === 'running' && directExecution.steerMedia
     ? executionControl(directExecution, 'steer') : undefined;
-  const groupMediaTarget = replyTo ? groupMessageTarget(groupExecutions, replyTo, 'steer')
-    : singleExecutionRoom && groupExecutions.size === 1
-      ? groupSteerTargets(groupExecutions, [...groupExecutions.keys()])?.[0] : undefined;
+  // Only a verified DM addresses a run implicitly. A lone active Worker
+  // in a team or task room is not the recipient of an ordinary message.
+  const groupMediaTarget = implicitRecipientId
+    ? groupSteerTargets(groupExecutions, [implicitRecipientId])?.[0] : undefined;
   const mediaTarget = groupMediaTarget && groupExecutions.get(groupMediaTarget.agent_id)?.steerMedia
     ? groupMediaTarget : undefined;
   const { isUploading, upload: handleFileUpload } = useFileUpload({
@@ -803,12 +802,8 @@ export function ChatRoom({
         .filter(mention => typed.includes(mention.placeholder))
         .map(mention => mention.userId);
       const canSteer = image || (!msgtype && (parsed !== null || !typed.startsWith('/')));
-      const replyTarget = canSteer && !mentionedAgents.length && replyTo
-        && groupMessageTarget(groupExecutions, replyTo, 'steer');
-      const singleTarget = !replyTo && singleExecutionRoom && groupExecutions.size === 1
-        ? [...groupExecutions.keys()] : [];
-      const targets = canSteer ? (replyTarget ? [replyTarget]
-        : groupSteerTargets(groupExecutions, mentionedAgents.length ? mentionedAgents : singleTarget)) : undefined;
+      const recipients = mentionedAgents.length ? mentionedAgents : implicitRecipientId ? [implicitRecipientId] : [];
+      const targets = canSteer ? groupSteerTargets(groupExecutions, recipients) : undefined;
       const steerTargets = image && (targets?.length !== 1 || !groupExecutions.get(targets[0].agent_id)?.steerMedia)
         ? undefined : targets;
       const directControl = image ? directMediaControl
@@ -822,7 +817,7 @@ export function ChatRoom({
     clearDraft();
     setMentions([]);
     setReplyTo(null);
-  }, [onSendMessage, roomId, isLoggedIn, homeserver, userId, sendOutbound, stopTyping, replyTo, clearDraft, membershipDenied, agentRole, leaderDM, implicitRecipientId, workerMatrixUserIds, directExecution, directMediaControl, canSend, groupExecutions, singleExecutionRoom]);
+  }, [onSendMessage, roomId, isLoggedIn, homeserver, userId, sendOutbound, stopTyping, replyTo, clearDraft, membershipDenied, agentRole, leaderDM, implicitRecipientId, workerMatrixUserIds, directExecution, directMediaControl, canSend, groupExecutions]);
 
   const attachFiles = (files: File[]) => {
     if (!canSend || !isLoggedIn || membershipDenied || editSession) return;
@@ -1078,8 +1073,10 @@ export function ChatRoom({
     if (message.status) return;
     const eventId = [message.eventId, message.id, ...(message.sourceEventIds ?? [])]
       .find(id => id?.startsWith('$'));
-    if (eventId) setReplyTo({ ...message, eventId });
-  }, []);
+    const quoteOnly = Boolean((taskRoom || team || roomMembers.length > 2)
+      && (runtimeMap[message.sender] || workerMatrixUserIds?.includes(message.sender) || groupExecutions.has(message.sender)));
+    if (eventId) setReplyTo({ ...message, eventId, quoteOnly });
+  }, [taskRoom, team, roomMembers.length, runtimeMap, workerMatrixUserIds, groupExecutions]);
 
   const { copy: copyToClipboard } = useCopyToClipboard({ resetMs: 1600 });
 

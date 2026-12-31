@@ -9,7 +9,7 @@ export function getReplyQuoteId(message: DisplayMessage, previous?: DisplayMessa
 }
 
 export function getReplyRecipient(target?: DisplayMessage | null) {
-  if (!target || target.isMe || !target.sender.startsWith('@')) return;
+  if (!target || target.isMe || target.quoteOnly || !target.sender.startsWith('@')) return;
   return { userId: target.sender, displayName: target.senderShort };
 }
 
