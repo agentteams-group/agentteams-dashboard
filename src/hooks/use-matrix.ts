@@ -778,6 +778,8 @@ export interface RoomMember {
 }
 
 export interface DisplayMessage {
+  /** Keep the quoted event without implicitly addressing its author. */
+  quoteOnly?: boolean;
   id: string;
   sender: string;
   senderShort: string;

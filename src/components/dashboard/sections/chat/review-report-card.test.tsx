@@ -67,6 +67,16 @@ describe('ReviewReportCard（F3 渲染契约）', () => {
     useHitlInboxStore.setState({ confirmations: {} });
   });
 
+  it('shows a single legacy review note as the message and keeps details accessible', () => {
+    const body = '请补充验收结果';
+    renderWithQuery(<ReviewReportCard body={body} payload={{ round: 1, verdict: 'blocked',
+      issues: [{ id: 'i1', severity: 'blocker', anchor: body, owner_node: 'step' }] }} />);
+    expect(screen.getByText(body)).toBeInTheDocument();
+    expect(screen.queryByText('审查报告')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTitle('展开全部问题'));
+    expect(screen.getByText('step')).toBeInTheDocument();
+  });
+
   it('① 报告渲染：verdict + 轮次 + 分级问题列表（位置/复现/责任节点）', async () => {
     renderWithQuery(<ReviewReportCard payload={reportPayload} onSend={vi.fn()} />);
     expect(screen.getByText('产品介绍页审查')).toBeInTheDocument();

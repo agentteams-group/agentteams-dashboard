@@ -790,6 +790,7 @@ export function MessageBubble({
                   return (
                     <div key={idx} className="w-full">
                       <ReviewReportCard
+                        body={message.content}
                         payload={block.payload as unknown as import('@/lib/a2ui/protocol').RuntimeReviewReportBlock['payload']}
                         eventId={message.eventId}
                         onSend={

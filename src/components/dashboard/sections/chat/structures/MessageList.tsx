@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, forwardRef, useImper
 import { TimelinePanel, buildTimelineItems } from './TimelinePanel';
 import type { ScrollPanelHandle } from './ScrollPanel';
 import { buildGroupedMessages, historicalMessages, type GroupedMessage } from '../grouper/MainGrouper';
+import { LatestRevision } from '../collapsible-text';
 import { ReplyQuote } from '../views/ReplyQuote';
 import { coalesceWorkerTurns } from '../grouper/AgentTurnGrouper';
 import { EventTile } from '../views/EventTile';
@@ -291,6 +292,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
         {index === 0 && atHistoryStart && (
           <div className="pb-2 text-center text-xs text-muted-foreground/60">已经到最早的消息了</div>
         )}
+        <LatestRevision.Provider value={gm.message.id === displayMessages.at(-1)?.id ? gm.message.timestamp : null}>
         <EventTile
         _message={gm.message}
         groupChat={groupChat}
@@ -315,9 +317,10 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(funct
         senderStatus={senderStatusMap?.[gm.message.sender] ?? null}
         onOpenAgentInfo={onOpenAgentInfo}
         />
+        </LatestRevision.Provider>
       </div>
     );
-  }, [atHistoryStart, onReply, stopAction, onCopy, onOpenThread, onEdit, onDelete, onResend, onCancel, onSendConfirmation, onOpenRoomFiles, onOpenAgentInfo, memberMap, readReceipts, currentUserId, senderStatusMap, focusedMentionId, historical, groupChat, messagesByEventId, onRevealReply, roomId]);
+  }, [displayMessages, atHistoryStart, onReply, stopAction, onCopy, onOpenThread, onEdit, onDelete, onResend, onCancel, onSendConfirmation, onOpenRoomFiles, onOpenAgentInfo, memberMap, readReceipts, currentUserId, senderStatusMap, focusedMentionId, historical, groupChat, messagesByEventId, onRevealReply, roomId]);
 
   // Loading and retry hints sit above the timeline without moving its viewport.
   const header = useMemo(() => {

@@ -724,7 +724,7 @@ describe('ChatRoom read-position dual-write', () => {
     }
   });
 
-  it('acts on an advertised Task room execution', () => {
+  it('permits explicit stop but never auto-steers a lone Task room Worker', () => {
     useMatrixStore.setState({ userId: '@me:test', isLoggedIn: true });
     mocks.roomMembersChunk.push(...['@me:test', '@peer:test', '@other:test'].map(id => ({
       type: 'm.room.member', state_key: id, content: { membership: 'join' },
@@ -744,15 +744,13 @@ describe('ChatRoom read-position dual-write', () => {
     });
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '注意验收条件' } });
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
-    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.group_control']).toMatchObject({
-      action: 'steer', targets: [{ agent_id: '@peer:test', run_id: 'task-control' }],
-    });
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0]).toMatchObject({ body: '注意验收条件', extra: {} });
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.group_control']).toBeUndefined();
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['m.mentions']).toBeUndefined();
     fireEvent.click(within(turn).getByRole('button', { name: '回复' }));
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '继续核对' } });
     fireEvent.click(screen.getByRole('button', { name: '发送消息' }));
-    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.group_control']).toMatchObject({
-      action: 'steer', targets: [{ agent_id: '@peer:test', run_id: 'task-control' }],
-    });
+    expect(mocks.sendMutate.mock.calls.at(-1)?.[0].extra['com.agentteams.group_control']).toBeUndefined();
   });
 
   it.each([true, false])('only addresses the Worker implicitly in a verified DM (private=%s)', privateRoom => {
