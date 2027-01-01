@@ -102,12 +102,19 @@ export function useGlobalMatrixSync(): void {
 
     // Older pending cards may precede the new admin's join. Bind the
     // controller-managed audience to this exact coordinator task first.
-    const reviewStates = new Map<string, object>();
-    async function refreshReviewAudience(rid: string, meta: Record<string, unknown>) {
+    const reviewStates = new Map<string, { meta: Record<string, unknown>; key: string }>();
+    async function refreshReviewAudience(rid: string, meta: Record<string, unknown>, force = false) {
       if (!userId || meta.roomKind !== 'task_room' || typeof meta.taskId !== 'string' ||
         !/^[\w-]+$/.test(meta.taskId) || typeof meta.teamName !== 'string') return;
-      reviewStates.set(rid, meta);
-      const stale = () => cancelled || isStale() || reviewStates.get(rid) !== meta;
+      // Cosmetic room.meta events must neither restart nor cancel an in-flight scan.
+      const projected = meta.teamAdmin as { userId?: string; name?: string } | undefined;
+      const members = Array.isArray(meta.humanMembers)
+        ? meta.humanMembers.map(member => [member?.userId, member?.role]).sort() : [];
+      const key = JSON.stringify([meta.taskId, meta.teamName, projected?.userId, projected?.name, members]);
+      if (!force && reviewStates.get(rid)?.key === key) return;
+      const state = { meta, key };
+      reviewStates.set(rid, state);
+      const stale = () => cancelled || isStale() || reviewStates.get(rid) !== state;
       try {
         const main = JSON.parse((await getTaskMeta(meta.taskId, meta.teamName)).raw);
         if (stale() || main.task_id !== meta.taskId || main.team_id !== meta.teamName ||
@@ -116,7 +123,6 @@ export function useGlobalMatrixSync(): void {
         // identity; use the Controller's projection only for unresolved IDs.
         const team = await agentteamsApi.getTeam(meta.teamName).catch(() => undefined);
         if (stale()) return;
-        const projected = meta.teamAdmin as { userId?: string; name?: string } | undefined;
         const admin = team ? team.admin?.matrixUserId ||
           (team.admin && projected?.name === team.admin.name ? projected.userId : undefined) : projected?.userId;
         const requester = main.task_origin.requester ?? main.requester;
@@ -128,6 +134,7 @@ export function useGlobalMatrixSync(): void {
         if (!stale() && ['not_found', 'forbidden'].includes(classifyMetaError(error))) {
           setTaskReviewAudience(rid, userId, false);
         }
+        if (!stale()) reviewStates.delete(rid);
         return;
       }
       try {
@@ -145,7 +152,8 @@ export function useGlobalMatrixSync(): void {
           from = page.end;
         }
       } catch {
-        // Previously loaded cards remain valid if history is temporarily unavailable.
+        // Let the next update retry a failed scan without losing loaded cards.
+        if (!stale()) reviewStates.delete(rid);
       }
     }
 
@@ -501,7 +509,12 @@ export function useGlobalMatrixSync(): void {
               resourcesChanged = true;
             }
             const taskRoom = stateEvents.filter(event => event.type === 'room.meta' && event.state_key === '').at(-1);
-            if (taskRoom) void refreshReviewAudience(rid, taskRoom.content);
+            const accessChanged = stateEvents.some(event =>
+              event.type === 'm.room.member' || event.type === 'm.room.power_levels');
+            const reviewMeta = taskRoom?.content ?? reviewStates.get(rid)?.meta;
+            if (reviewMeta && (taskRoom || accessChanged)) {
+              void refreshReviewAudience(rid, reviewMeta, accessChanged);
+            }
             seenJoinedRooms.add(rid);
             ingestEphemeral(rid, (roomData.ephemeral?.events || []) as Parameters<typeof ingestEphemeral>[1]);
             ingestWorkflowEvents(rid, (roomData.timeline?.events || []) as Parameters<typeof ingestWorkflowEvents>[1]);

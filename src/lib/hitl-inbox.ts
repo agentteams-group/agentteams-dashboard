@@ -427,12 +427,15 @@ const taskReviewRooms = new Map<string, {
   viewer: string;
   eligible?: boolean;
   cards: Map<string, MatrixEvent>;
+  // History can span more pages than the bounded UI resolution cache.
+  // Retain only terminal identities until the room/viewer is cleared.
+  decided: Set<string>;
 }>();
 
 function reviewRoom(roomId: string, viewer: string) {
   const prior = taskReviewRooms.get(roomId);
   if (prior?.viewer === viewer) return prior;
-  const room = { viewer, cards: new Map<string, MatrixEvent>() };
+  const room = { viewer, cards: new Map<string, MatrixEvent>(), decided: new Set<string>() };
   taskReviewRooms.set(roomId, room);
   return room;
 }
@@ -560,9 +563,13 @@ export function ingestHitlTimelineEvents(
     }
     const approval = event.sender !== currentUserId && parseRuntimeApproval(content[RUNTIME_APPROVAL_KEY]);
     if (approval && approval.runtime === 'task' && currentUserId) {
-      const { cards } = reviewRoom(roomId, currentUserId);
-      if (approval.status === 'pending') cards.set(rootEventIdOf(event), event);
-      else {
+      const { cards, decided } = reviewRoom(roomId, currentUserId);
+      const key = runtimeReceiptKey(roomId, event.sender, approval.request_id, approval.context_id);
+      if (approval.status === 'pending') {
+        if (decided.has(key)) continue;
+        cards.set(rootEventIdOf(event), event);
+      } else {
+        decided.add(key);
         for (const [id, card] of cards) {
           const prior = parseRuntimeApproval(resolveEventContent(card)[RUNTIME_APPROVAL_KEY]);
           if (card.sender === event.sender && prior && prior.request_id === approval.request_id && prior.context_id === approval.context_id) cards.delete(id);
