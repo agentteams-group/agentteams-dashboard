@@ -109,7 +109,7 @@ describe('useGlobalMatrixSync', () => {
     const team = vi.spyOn(agentteamsApi, 'getTeam').mockResolvedValue({
       name: 'alpha', admin: { name: 'user', matrixUserId: '@user:test' },
     } as TeamResponse);
-    let finish: (page: { chunk: MatrixEvent[]; start: string; end: string }) => void;
+    let finish: (_page: { chunk: MatrixEvent[]; start: string; end: string }) => void;
     vi.mocked(matrixApi.getRoomMessages)
       .mockResolvedValueOnce({ chunk: [msgEvent('$later', 3)], start: 's', end: 'older' })
       .mockResolvedValueOnce({ chunk: [pending], start: 'older', end: 'oldest' })
