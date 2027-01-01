@@ -1,11 +1,26 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+
+export const LatestRevision = createContext<number | null>(null);
 
 export function CollapsibleText({ children, answer = false, trailing }: { children: React.ReactNode; answer?: boolean; trailing?: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [long, setLong] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const revision = useContext(LatestRevision);
+  const [manual, setExpanded] = useState<boolean>();
+  const [reading, setReading] = useState(() => revision !== null && Date.now() - revision < 60_000);
+  const expanded = manual ?? reading;
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || (revision === null && !reading) || manual !== undefined || typeof IntersectionObserver === 'undefined') return;
+    // Keep the current reading until the entire reply leaves the viewport.
+    const observer = new IntersectionObserver(([entry]) => {
+      setReading(previous => entry.isIntersecting && (previous || (revision !== null && Date.now() - revision < 60_000)));
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [revision, reading, manual]);
   useEffect(() => {
     const node = ref.current;
     if (!node || typeof ResizeObserver === 'undefined' || !window.matchMedia) return;

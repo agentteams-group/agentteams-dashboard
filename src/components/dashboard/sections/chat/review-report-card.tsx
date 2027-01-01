@@ -40,6 +40,7 @@ const SEVERITY_STYLES: Record<RuntimeReviewIssue['severity'], string> = {
 };
 
 interface ReviewReportCardProps {
+  body?: string;
   payload: RuntimeReviewReportBlock['payload'];
   /** 原报告事件 id（修复派单消息引用）。 */
   eventId?: string;
@@ -59,13 +60,17 @@ interface ReviewReportCardProps {
  * - 自动放行（F3.4）：管理员按空间显式开启（默认关）；pass + 开启时提示
  *   放行入口（同一轮次幂等）。
  */
-export function ReviewReportCard({ payload, eventId, onSend }: ReviewReportCardProps) {
+export function ReviewReportCard({ payload, body, eventId, onSend }: ReviewReportCardProps) {
   // 报告卡所在房间 = 当前活跃房间（聊天面板内渲染；话题面板同房间）。
   const roomId = useRoomMetaStore((s) => s.activeRoomId) ?? undefined;
   const userLevel = useAgentTeamsStore((s) => s.userLevel);
   const currentUserId = useMatrixStore((s) => s.userId);
   const queryClient = useQueryClient();
-  const [expanded, setExpanded] = useState(true);
+  const [issue] = payload.issues;
+  const note = body && payload.issues.length === 1 && issue.owner_node && !issue.repro
+    && !payload.project_id && !payload.summary && (!payload.title || payload.title === '审查报告')
+    && issue.anchor === body ? body : null;
+  const [expanded, setExpanded] = useState(!note);
   const [checked, setChecked] = useState<Set<string>>(new Set());
 
   const verdict = VERDICT_META[payload.verdict];
@@ -142,12 +147,13 @@ export function ReviewReportCard({ payload, eventId, onSend }: ReviewReportCardP
   );
 
   return (
-    <Card className="my-2 w-[min(100%,56rem)] max-w-full border-l-4 border-l-sky-500 py-4">
+    <Card className={note ? "my-1 gap-1 py-2" : "my-2 w-[min(100%,56rem)] max-w-full border-l-4 border-l-sky-500 py-4"}>
       <CardHeader className="gap-2 px-4 py-0">
+        {note && <p className="whitespace-pre-wrap break-words">{note}</p>}
         <div className="flex items-center justify-between gap-3">
           <CardTitle className="flex items-center gap-2 text-sm">
-            <ClipboardCheck className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-            {payload.title || '审查报告'}
+            {!note && <ClipboardCheck className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />}
+            {note ? "查看详情" : payload.title || '审查报告'}
             <Badge variant="outline" className="text-xs">
               第 {payload.round} 轮
             </Badge>
