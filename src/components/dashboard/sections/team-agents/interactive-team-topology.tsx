@@ -151,7 +151,7 @@ export function InteractiveTeamTopology({
   const humanMembers = teamHumanMembers(team).filter(member => member.name !== team.admin?.name);
   for (const human of humans) {
     if (human.accessibleTeams?.includes(team.name) && human.name !== team.admin?.name && !humanMembers.some(member => member.name === human.name)) {
-      humanMembers.push({ name: human.name, role: 'coordinator' });
+      humanMembers.push({ name: human.name, role: 'member' });
     }
   }
   const people = [...(team.admin?.name ? [{ name: team.admin.name, role: 'admin' }] : []), ...humanMembers];

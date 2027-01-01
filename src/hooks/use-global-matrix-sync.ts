@@ -5,8 +5,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { historyKey, roomHistory } from '@/lib/matrix-history';
 import { useMatrixStore } from '@/lib/matrix-store';
 import { useTaskStore, markEventSeen } from '@/lib/task-store';
-import { expireRoomConfirmations, ingestHitlTimelineEvents, useHitlInboxStore } from '@/lib/hitl-inbox';
+import { expireRoomConfirmations, ingestHitlTimelineEvents, resolveEventContent, setTaskReviewAudience, useHitlInboxStore } from '@/lib/hitl-inbox';
+import { parseRuntimeApproval, RUNTIME_APPROVAL_KEY } from '@/lib/runtime-approval';
 import { isWorkflowPayload } from '@/lib/a2ui/workflow';
+import { agentteamsApi } from '@/lib/agentteams-api';
+import { classifyMetaError, getTaskMeta } from '@/lib/meta-api';
 import { matrixApi } from '@/lib/matrix-api';
 import type { MatrixEvent, MatrixJoinedRoom } from '@/lib/matrix-api';
 import { mentionsUser } from '@/lib/room-mention';
@@ -97,6 +100,63 @@ export function useGlobalMatrixSync(): void {
     const seenJoinedRooms = new Set<string>();
     let nameProbeChain: Promise<void> = Promise.resolve();
 
+    // Older pending cards may precede the new admin's join. Bind the
+    // controller-managed audience to this exact coordinator task first.
+    const reviewStates = new Map<string, { meta: Record<string, unknown>; key: string }>();
+    async function refreshReviewAudience(rid: string, meta: Record<string, unknown>, force = false) {
+      if (!userId || meta.roomKind !== 'task_room' || typeof meta.taskId !== 'string' ||
+        !/^[\w-]+$/.test(meta.taskId) || typeof meta.teamName !== 'string') return;
+      // Cosmetic room.meta events must neither restart nor cancel an in-flight scan.
+      const projected = meta.teamAdmin as { userId?: string; name?: string } | undefined;
+      const members = Array.isArray(meta.humanMembers)
+        ? meta.humanMembers.map(member => [member?.userId, member?.role]).sort() : [];
+      const key = JSON.stringify([meta.taskId, meta.teamName, projected?.userId, projected?.name, members]);
+      if (!force && reviewStates.get(rid)?.key === key) return;
+      const state = { meta, key };
+      reviewStates.set(rid, state);
+      const stale = () => cancelled || isStale() || reviewStates.get(rid) !== state;
+      try {
+        const main = JSON.parse((await getTaskMeta(meta.taskId, meta.teamName)).raw);
+        if (stale() || main.task_id !== meta.taskId || main.team_id !== meta.teamName ||
+          main.room_id !== rid || main.task_origin?.authorization !== 'team_coordinator') return;
+        // Team changes can precede the room.meta update. Prefer the live
+        // identity; use the Controller's projection only for unresolved IDs.
+        const team = await agentteamsApi.getTeam(meta.teamName).catch(() => undefined);
+        if (stale()) return;
+        const admin = team ? team.admin?.matrixUserId ||
+          (team.admin && projected?.name === team.admin.name ? projected.userId : undefined) : projected?.userId;
+        const requester = main.task_origin.requester ?? main.requester;
+        const eligible = admin === userId || (requester === userId && Array.isArray(meta.humanMembers)
+          && meta.humanMembers.some(member => member?.userId === userId));
+        setTaskReviewAudience(rid, userId, eligible);
+        if (!eligible || admin !== userId || !['in_progress', 'submitted'].includes(main.status)) return;
+      } catch (error) {
+        if (!stale() && ['not_found', 'forbidden'].includes(classifyMetaError(error))) {
+          setTaskReviewAudience(rid, userId, false);
+        }
+        if (!stale()) reviewStates.delete(rid);
+        return;
+      }
+      try {
+        // A pending card may predate the new admin's first timeline page.
+        // Only backfill task approvals, never unrelated runtime prompts.
+        const seen = new Set<string>();
+        let from: string | undefined;
+        while (!stale()) {
+          const page = await matrixApi.getRoomMessages(homeserver, accessToken, rid, { dir: 'b', limit: 100, from });
+          if (stale() || !page.chunk.length) return;
+          ingestHitlTimelineEvents(rid, page.chunk.filter(event =>
+            parseRuntimeApproval(resolveEventContent(event)[RUNTIME_APPROVAL_KEY])?.runtime === 'task'), userId);
+          if (!page.end || seen.has(page.end)) return;
+          seen.add(page.end);
+          from = page.end;
+        }
+      } catch {
+        // Let the next update retry a failed scan without losing loaded cards.
+        if (!stale()) reviewStates.delete(rid);
+      }
+    }
+
     // Team deletion renames both rooms but can leave the operator joined.
     const expireDeletedRoom = (rid: string) => {
       const name = useRoomMetaStore.getState().meta[rid]?.roomName;
@@ -110,6 +170,8 @@ export function useGlobalMatrixSync(): void {
       try {
         const state = await matrixApi.getRoomState(homeserver, accessToken, rid);
         if (cancelled) return;
+        const taskRoom = state.find(event => event.type === 'room.meta' && event.state_key === '');
+        if (taskRoom && !reviewStates.has(rid)) void refreshReviewAudience(rid, taskRoom.content);
         const nameEv = state.find((e) => e.type === 'm.room.name');
         const content = (nameEv?.content ?? {}) as { name?: unknown };
         const nm = typeof content.name === 'string' ? content.name.trim() : '';
@@ -446,6 +508,13 @@ export function useGlobalMatrixSync(): void {
             if (!seenJoinedRooms.has(rid) || stateEvents.some((event) => event.type === 'room.meta')) {
               resourcesChanged = true;
             }
+            const taskRoom = stateEvents.filter(event => event.type === 'room.meta' && event.state_key === '').at(-1);
+            const accessChanged = stateEvents.some(event =>
+              event.type === 'm.room.member' || event.type === 'm.room.power_levels');
+            const reviewMeta = taskRoom?.content ?? reviewStates.get(rid)?.meta;
+            if (reviewMeta && (taskRoom || accessChanged)) {
+              void refreshReviewAudience(rid, reviewMeta, accessChanged);
+            }
             seenJoinedRooms.add(rid);
             ingestEphemeral(rid, (roomData.ephemeral?.events || []) as Parameters<typeof ingestEphemeral>[1]);
             ingestWorkflowEvents(rid, (roomData.timeline?.events || []) as Parameters<typeof ingestWorkflowEvents>[1]);
@@ -520,6 +589,7 @@ export function useGlobalMatrixSync(): void {
           for (const rid of leftKeys) {
             void roomHistory(historyKey(useMatrixStore.getState(), rid), null);
             seenJoinedRooms.delete(rid);
+            reviewStates.delete(rid);
             void queryClient.invalidateQueries({ queryKey: ['matrix-state', rid] });
             // The cache hit is gated on the room not being a join we just
             // received in this same response — already covered above.

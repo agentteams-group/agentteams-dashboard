@@ -144,17 +144,18 @@ function TaskSummary({ task, tasks, meta }: { task: BoardTask; tasks: BoardTask[
   const duration = completedTaskDuration(task, meta);
   const admin = useTeams().data?.find(team => task.teamId && (team.name === task.teamId || team.teamName === task.teamId))?.admin;
   const account = (name?: string) => name ? '@' + name.replace(/^@/, '').split(':')[0] : '';
-  const requester = account(meta?.task_origin?.requester || meta?.requester);
-  const responsible = account(admin?.matrixUserId || admin?.name);
+  const requester = meta?.task_origin?.requester || meta?.requester;
+  const administrator = admin?.matrixUserId || admin?.name;
   const owner = account(meta?.assigned_to || task.assignedTo);
   const statement = meta?.description || meta?.spec || meta?.summary || task.spec;
   const result = meta?.result_summary || meta?.result_path;
   return <>
     <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-2 text-sm">
       <dt className="text-muted-foreground">任务编号</dt><dd className="break-all font-mono text-xs">{task.runId}</dd>
-      <dt className="text-muted-foreground">{responsible && responsible === requester ? '负责人兼发起人' : '负责人'}</dt>
-      <dd className="break-all">{responsible || '未指定'}</dd>
-      {requester && requester !== responsible && <><dt className="text-muted-foreground">发起人</dt><dd className="break-all">{requester}</dd></>}
+      <dt className="text-muted-foreground">{task.kind === 'main' ? '人类负责人' : '发起人'}</dt>
+      <dd className="break-all">{requester || '未提供'}</dd>
+      <dt className="text-muted-foreground">团队管理员</dt>
+      <dd className="break-all">{administrator || '未提供'}</dd>
       <dt className="text-muted-foreground">负责 Agent</dt><dd className="break-all">{owner || '未分配'}</dd>
       {task.status === 'cancelled' && meta?.cancel_reason && <><dt className="text-muted-foreground">取消原因</dt><dd className="whitespace-pre-wrap break-words">{meta.cancel_reason}</dd></>}
       {duration && <><dt className="text-muted-foreground">总耗时</dt><dd>{duration}</dd></>}

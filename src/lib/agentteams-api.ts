@@ -126,7 +126,12 @@ export interface TeamHumanMember {
 
 /** Older Dashboard fixtures stored only names; Controller returns member objects. */
 export function teamHumanMembers(team: { humanMembers?: (TeamHumanMember | string)[] }): TeamHumanMember[] {
-  return (team.humanMembers ?? []).map((member) => typeof member === 'string' ? { name: member, role: 'coordinator' } : member);
+  // Only an explicit coordinator role grants task permissions.
+  return (team.humanMembers ?? []).map((member) => {
+    if (typeof member === 'string') return { name: member, role: 'member' };
+    // Preserve empty and omitted roles for PUT. They carry legacy chat access.
+    return member;
+  });
 }
 
 export interface TeamResponse extends LlmTuningFields {
