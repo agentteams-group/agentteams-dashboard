@@ -32,6 +32,7 @@ export interface ConfirmationCardPayload {
   requestId?: string;
   runtimeApproval?: boolean;
   reviewTaskId?: string;
+  reviewRecipients?: string[];
   structuredReply?: boolean;
   contextId?: string;
   resolutionKey?: string;
@@ -75,7 +76,12 @@ export function toConfirmationCardPayload(payload: Record<string, unknown>): Con
     requestId: confirmationId,
     ...(payload.runtimeApproval === true ? { runtimeApproval: true } : {}),
     ...(payload.runtimeApproval === true && str(payload.reviewTaskId)
-      ? { reviewTaskId: str(payload.reviewTaskId), contextId: str(payload.contextId) } : {}),
+      ? {
+        reviewTaskId: str(payload.reviewTaskId),
+        contextId: str(payload.contextId),
+        reviewRecipients: Array.isArray(payload.reviewRecipients)
+          ? payload.reviewRecipients.filter((id): id is string => typeof id === 'string') : [],
+      } : {}),
     ...(payload.structuredReply === true ? { structuredReply: true, contextId: str(payload.contextId) } : {}),
     cancelReply: str(payload.cancelReply),
     expiresAt: typeof payload.expiresAt === 'number'
@@ -205,8 +211,8 @@ export function ConfirmationCard({ payload, receipt, onApprove, onReject, onCanc
               decision: kind === 'approve' ? 'approved' : 'rejected',
             }),
           });
-          if (result.status === 403) setReviewError('当前身份无法审批，请确认已用任务请求人的账号登录。');
-          if (result.status === 409) setReviewError('提交状态已变化，请刷新任务后查看。');
+          if (result.status === 403) setReviewError('当前账号无权审批，请核对登录账号和本队当前角色。');
+          if (result.status === 409) setReviewError('已有决定或提交已失效，请刷新任务查看最新结果。');
           delivered = result.ok && (await result.json()).status === 'submitted';
         }
       } else {
@@ -285,6 +291,10 @@ export function ConfirmationCard({ payload, receipt, onApprove, onReject, onCanc
           : <>{(review || mcp) && <span className="text-xs text-amber-700 dark:text-amber-400">待审批</span>}<ApprovalSeverityBadge severity={payload.severity} /></>}
       </div>
       <div className="space-y-2 px-3.5 pb-2.5 pt-2">
+        {review && <div className="space-y-1 break-all text-xs leading-5 text-muted-foreground">
+          {!!payload.reviewRecipients?.length && <p>发卡时可审批人 {payload.reviewRecipients.join('、')}（以当前权限为准）</p>}
+          <p>协调用户在本队团队房间发起的任务，由仍具资格的发起人或本队现任管理员审批。首个成功提交的决定生效，另一方不能覆盖。</p>
+        </div>}
         {review ? (summary && <p className="text-sm leading-6 [overflow-wrap:anywhere]">{summary[1]}</p>) : mcp ? <>
           {mcp.description && !complete && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{mcp.description}</p>}
           <dl className="grid grid-cols-[fit-content(35%)_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs leading-5 [overflow-wrap:anywhere]">

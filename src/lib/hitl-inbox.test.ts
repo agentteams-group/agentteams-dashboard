@@ -7,6 +7,7 @@ import {
   ingestHitlTimelineEvents,
   isHitlResolutionReply,
   selectConfirmationList,
+  setTaskReviewAudience,
   useHitlInboxStore,
   type HitlConfirmation,
 } from '@/lib/hitl-inbox';
@@ -597,5 +598,47 @@ describe('待办不截断与持久化（C-4）', () => {
     const partial = options.partialize?.(useHitlInboxStore.getState()) as Record<string, unknown>;
     expect(Object.keys(partial).sort()).toEqual(['confirmations', 'resolutions']);
     expect(Object.keys(partial.confirmations as Record<string, unknown>)).toEqual(['$card0']);
+  });
+});
+
+describe('task review pagination', () => {
+  it.each(['split', 'same', 'all receipts first', 'oldest first'])('keeps decisions final across refreshes: %s', order => {
+    const room = '!history:test';
+    const viewer = '@new:test';
+    const store = useHitlInboxStore.getState();
+    store.clearConfirmations();
+    const ingest = (...events: MatrixEvent[]) => ingestHitlTimelineEvents(room, events, viewer);
+    const card = (i: number, status: string, context = 'sub-' + i) =>
+      msg('$' + status + context, '@lead:test', i * 2 + Number(status !== 'pending'), {
+        'm.mentions': { user_ids: ['@former:test'] },
+        'org.agentteams.approval': {
+          version: 1, runtime: 'task', request_id: 'task-review-v1:' + i, task_id: 'exec-' + i,
+          context_id: context, status, reply_format: 'task_review', tool_name: 'Review',
+        },
+      });
+    const pending = Array.from({ length: 60 }, (_, i) => card(60 - i, 'pending'));
+    const decided = pending.map((_, i) => card(60 - i, 'approved'));
+    setTaskReviewAudience(room, viewer, true);
+    if (order === 'all receipts first') decided.forEach(event => ingest(event));
+    pending.forEach((event, i) => {
+      if (order === 'same') ingest(decided[i], event);
+      else {
+        if (order === 'split') ingest(decided[i]);
+        ingest(event);
+        if (order === 'oldest first') ingest(decided[i]);
+      }
+    });
+    const ids = () => Object.keys(useHitlInboxStore.getState().confirmations);
+    expect(ids()).toEqual([]);
+    setTaskReviewAudience(room, viewer, true);
+    expect(ids()).toEqual([]);
+    setTaskReviewAudience(room, viewer, false);
+    ingest(card(1, 'pending', 'new-context'), pending[0]);
+    expect(ids()).toEqual([]);
+    for (let refresh = 0; refresh < 2; refresh++) {
+      setTaskReviewAudience(room, viewer, true);
+      expect(ids()).toEqual(['$pendingnew-context']);
+    }
+    store.clearConfirmations();
   });
 });

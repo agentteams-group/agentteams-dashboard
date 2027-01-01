@@ -776,6 +776,21 @@ describe('task collaboration room entry', () => {
     expect(await screen.findByText('尚未加入协作房间，请联系团队管理员')).toBeInTheDocument();
     expect(roomNavigation.open).not.toHaveBeenCalled();
   });
+  it('shows the original requester as human owner independently of the assigned Agent', async () => {
+    viewPreference.value = 'kanban';
+    viewPreference.tasks = [{ runId: 'owner-main', kind: 'main', title: '协调任务', status: 'in_progress',
+      teamId: 'team', roomId: '!source:test', executionRoomId: '!execution:test', assignedTo: 'leader',
+      dependsOn: [], createdAt: 0, outcome: null, source: 'api' }];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json(url.includes('/meta')
+      ? { task_origin: { requester: '@bob:test' }, requester: '@fallback:test', assigned_to: '@leader:test' }
+      : { files: [] })));
+    renderSection();
+    fireEvent.click(taskCard(/协调任务/, within(screen.getByRole('region', { name: '任务流程' }))));
+    const detail = await screen.findByRole('region', { name: '协调任务' });
+    await within(detail).findByText('@bob:test');
+    expect(within(detail).getByText('人类负责人').nextElementSibling).toHaveTextContent('@bob:test');
+    expect(within(detail).getByText('负责 Agent').nextElementSibling).toHaveTextContent('@leader');
+  });
 });
 
 it('shows pending human review on the main task and details without moving lifecycle columns', async () => {

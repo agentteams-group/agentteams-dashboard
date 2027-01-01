@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { agentteamsApi, type TeamResponse } from '@/lib/agentteams-api';
+import * as metaApi from '@/lib/meta-api';
 import { useGlobalMatrixSync } from './use-global-matrix-sync';
 import { matrixApi, type MatrixEvent, type MatrixJoinedRoom, type MatrixRoomStateEvent, type MatrixSyncResponse } from '@/lib/matrix-api';
 import { useMatrixStore } from '@/lib/matrix-store';
@@ -88,6 +90,106 @@ const joinedRoom = (overrides: Partial<MatrixJoinedRoom> = {}): MatrixJoinedRoom
 });
 
 describe('useGlobalMatrixSync', () => {
+  it('ignores cosmetic metadata but rechecks members, permissions and live approvals', async () => {
+    const rid = '!audience:test';
+    const state = (name: string, members: string[] = []) => syncWith({ [rid]: joinedRoom({ state: { events: [{
+      ...msgEvent('$meta-' + name, 2), type: 'room.meta', state_key: '', content: {
+        roomKind: 'task_room', taskId: 'main-1', teamName: 'alpha', roomName: name,
+        teamAdmin: { userId: '@user:test' }, humanMembers: members.map(userId => ({ userId })),
+      },
+    }] } }) });
+    const read = vi.spyOn(metaApi, 'getTaskMeta').mockResolvedValue({
+      raw: JSON.stringify({ task_id: 'main-1', team_id: 'alpha', room_id: rid, status: 'in_progress',
+        task_origin: { authorization: 'team_coordinator', requester: '@bob:test' } }), etag: '',
+    });
+    const team = vi.spyOn(agentteamsApi, 'getTeam').mockResolvedValue({
+      name: 'alpha', admin: { name: 'user', matrixUserId: '@user:test' },
+    } as TeamResponse);
+    let finish!: (_page: { chunk: MatrixEvent[]; start: string; end: string }) => void;
+    const pages = vi.mocked(matrixApi.getRoomMessages).mockReset()
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+      .mockResolvedValue({ chunk: [], start: 's', end: '' });
+    const sync = vi.mocked(matrixApi.sync).mockResolvedValueOnce(state('original')).mockResolvedValue(syncWith({}));
+    const { unmount } = renderHook(() => useGlobalMatrixSync(), { wrapper: wrapWithQueryClient(getQueryClientMock()) });
+    const tick = async (next: MatrixSyncResponse) => {
+      sync.mockResolvedValueOnce(next);
+      await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
+    };
+    try {
+      await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+      expect(pages).toHaveBeenCalledTimes(1);
+      await tick(state('renamed'));
+      expect(pages).toHaveBeenCalledTimes(1);
+      await act(async () => { finish({ chunk: [msgEvent('$ordinary', 1)], start: 's', end: 'older' }); });
+      expect(pages).toHaveBeenCalledTimes(2);
+      expect(pages.mock.calls[1][3]).toMatchObject({ from: 'older' });
+      await tick(state('renamed again'));
+      expect(pages).toHaveBeenCalledTimes(2);
+      await tick(state('renamed', ['@bob:test']));
+      expect(pages).toHaveBeenCalledTimes(3);
+      await tick(syncWith({ [rid]: joinedRoom({ state: { events: [{
+        ...msgEvent('$power', 3), type: 'm.room.power_levels', state_key: '', content: { invite: 100 },
+      }] } }) }));
+      expect(read).toHaveBeenCalledTimes(3);
+      const pending = msgEvent('$live', 4, {
+        'org.agentteams.approval': { version: 1, runtime: 'task', request_id: 'task-review-v1:live',
+          task_id: 'exec-1', context_id: 'sub-1', status: 'pending', reply_format: 'task_review', tool_name: 'Review' },
+      });
+      await tick(syncWith({ [rid]: joinedRoom({ timeline: { events: [pending], limited: false, prev_batch: 'p' } }) }));
+      expect(useHitlInboxStore.getState().confirmations['$live']).toBeDefined();
+    } finally {
+      unmount();
+      read.mockRestore();
+      team.mockRestore();
+      pages.mockReset();
+    }
+  });
+
+  it('recovers an existing card for a replacement admin and removes it on the next rotation', async () => {
+    const rid = '!rotation:test';
+    const pending = msgEvent('$shared', 1, {
+      'm.mentions': { user_ids: ['@former:test', '@bob:test'] },
+      'org.agentteams.approval': { version: 1, runtime: 'task', request_id: 'task-review-v1:abc',
+        task_id: 'exec-1', context_id: 'sub-1', status: 'pending', reply_format: 'task_review', tool_name: 'Review' },
+    });
+    const state = (admin: string) => syncWith({ [rid]: joinedRoom({ state: { events: [{
+      ...msgEvent('$meta', 2), type: 'room.meta', state_key: '', content: {
+        roomKind: 'task_room', taskId: 'main-1', teamName: 'alpha', teamAdmin: { userId: admin },
+      },
+    }] } }) });
+    const read = vi.spyOn(metaApi, 'getTaskMeta').mockResolvedValue({
+      raw: JSON.stringify({ task_id: 'main-1', team_id: 'alpha', room_id: rid, status: 'in_progress',
+        task_origin: { authorization: 'team_coordinator', requester: '@bob:test' } }), etag: '',
+    });
+    const team = vi.spyOn(agentteamsApi, 'getTeam').mockResolvedValue({
+      name: 'alpha', admin: { name: 'user', matrixUserId: '@user:test' },
+    } as TeamResponse);
+    let finish: (_page: { chunk: MatrixEvent[]; start: string; end: string }) => void;
+    vi.mocked(matrixApi.getRoomMessages)
+      .mockResolvedValueOnce({ chunk: [msgEvent('$later', 3)], start: 's', end: 'older' })
+      .mockResolvedValueOnce({ chunk: [pending], start: 'older', end: 'oldest' })
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    vi.mocked(matrixApi.sync).mockResolvedValueOnce(state('@former:test')).mockResolvedValue(syncWith({}));
+    const { unmount } = renderHook(() => useGlobalMatrixSync(), { wrapper: wrapWithQueryClient(getQueryClientMock()) });
+    try {
+      await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+      expect(read).toHaveBeenCalledWith('main-1', 'alpha');
+      expect(useHitlInboxStore.getState().confirmations['$shared']).toBeDefined();
+      team.mockResolvedValue({ name: 'alpha', admin: { name: 'third', matrixUserId: '@third:test' } } as TeamResponse);
+      vi.mocked(matrixApi.sync).mockResolvedValueOnce(state('@user:test'));
+      await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
+      await act(async () => {
+        finish({ chunk: [{ ...pending, event_id: '$late' }], start: 'oldest', end: '' });
+      });
+      expect(useHitlInboxStore.getState().confirmations['$late']).toBeUndefined();
+      expect(useHitlInboxStore.getState().confirmations['$shared']).toBeUndefined();
+    } finally {
+      unmount();
+      read.mockRestore();
+      team.mockRestore();
+    }
+  });
+
   it('refreshes task members on other users joining or leaving and lazy-loaded count changes', async () => {
     const client = getQueryClientMock();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
