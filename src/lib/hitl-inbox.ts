@@ -259,7 +259,10 @@ export const useHitlInboxStore = create<HitlInboxState>()(
     }
     return current;
   },
-  clearConfirmations: () => set({ confirmations: {}, resolutions: {} }),
+  clearConfirmations: () => {
+    taskReviewRooms.clear();
+    set({ confirmations: {}, resolutions: {} });
+  },
     }),
     {
       name: 'agentteams-hitl-inbox',
@@ -417,6 +420,39 @@ function asString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value : undefined;
 }
 
+// Ephemeral, session-scoped projection of the Controller's current task room
+// audience. Keep pending events even when the user was not mentioned: a
+// subsequent administrator change must not require the card to be reissued.
+const taskReviewRooms = new Map<string, {
+  viewer: string;
+  eligible?: boolean;
+  cards: Map<string, MatrixEvent>;
+}>();
+
+function reviewRoom(roomId: string, viewer: string) {
+  const prior = taskReviewRooms.get(roomId);
+  if (prior?.viewer === viewer) return prior;
+  const room = { viewer, cards: new Map<string, MatrixEvent>() };
+  taskReviewRooms.set(roomId, room);
+  return room;
+}
+
+export function setTaskReviewAudience(roomId: string, viewer: string, eligible: boolean) {
+  const room = reviewRoom(roomId, viewer);
+  taskReviewRooms.set(roomId, { ...room, eligible });
+  const store = useHitlInboxStore.getState();
+  if (!eligible) {
+    for (const item of Object.values(store.confirmations)) {
+      if (item.roomId === roomId && item.reviewTaskId) store.dropConfirmation(item.id);
+    }
+  } else {
+    for (const event of room.cards.values()) {
+      const card = extractConfirmationFromEvent(event, roomId, viewer);
+      if (card) store.upsertConfirmation(card);
+    }
+  }
+}
+
 export function extractConfirmationFromEvent(
   event: MatrixEvent,
   roomId: string,
@@ -438,10 +474,12 @@ export function extractConfirmationFromEvent(
   if (!confirmation) return null;
 
   const payload = (confirmation.payload ?? {}) as Record<string, unknown>;
-  // Task review cards are visible to the room, but only the named recipients should see inbox reminders.
+  // Mentions are a snapshot. Legacy tasks without a shared audience retain their original routing.
   if (payload.reviewTaskId && currentUserId) {
     const recipients = (content['m.mentions'] as { user_ids?: unknown } | undefined)?.user_ids;
-    if (Array.isArray(recipients) && recipients.length && !recipients.includes(currentUserId)) return null;
+    const room = taskReviewRooms.get(roomId);
+    const eligible = room?.viewer === currentUserId ? room.eligible : undefined;
+    if (eligible === false || (eligible === undefined && Array.isArray(recipients) && recipients.length && !recipients.includes(currentUserId))) return null;
   }
   const toolName = asString(payload.toolName) ?? asString(payload.tool_name) ?? '未知工具';
   // #235：QwenPaw 通道审批（文本模板）带 requestId；v1 结构化块用
@@ -480,6 +518,7 @@ export function extractConfirmationFromEvent(
 }
 
 export function expireRoomConfirmations(rooms: ReadonlySet<string>) {
+  for (const room of rooms) taskReviewRooms.delete(room);
   const store = useHitlInboxStore.getState();
   for (const item of Object.values(store.confirmations)) {
     if (rooms.has(item.roomId)) store.expireConfirmation(item.id);
@@ -520,6 +559,16 @@ export function ingestHitlTimelineEvents(
       continue;
     }
     const approval = event.sender !== currentUserId && parseRuntimeApproval(content[RUNTIME_APPROVAL_KEY]);
+    if (approval && approval.runtime === 'task' && currentUserId) {
+      const { cards } = reviewRoom(roomId, currentUserId);
+      if (approval.status === 'pending') cards.set(rootEventIdOf(event), event);
+      else {
+        for (const [id, card] of cards) {
+          const prior = parseRuntimeApproval(resolveEventContent(card)[RUNTIME_APPROVAL_KEY]);
+          if (card.sender === event.sender && prior && prior.request_id === approval.request_id && prior.context_id === approval.context_id) cards.delete(id);
+        }
+      }
+    }
     if (approval && approval.status !== 'pending') {
       // Initial sync can deliver a receipt before history pagination loads
       // its request. Keep the exact owner/room/context binding for that case.

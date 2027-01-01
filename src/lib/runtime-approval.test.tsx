@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { normalizeToBlocks } from './a2ui/normalize';
 import { parseRuntimeApprovalConfirmation } from './a2ui/parser';
-import { ingestHitlTimelineEvents, useHitlInboxStore } from './hitl-inbox';
+import { useTaskReviews } from '@/hooks/use-task-reviews';
+import type { BoardTask } from '@/hooks/use-task-board';
+import { ingestHitlTimelineEvents, setTaskReviewAudience, useHitlInboxStore } from './hitl-inbox';
 import { parseRuntimeApproval, runtimeApprovalPayload, RUNTIME_APPROVAL_KEY, type RuntimeApproval } from './runtime-approval';
 import { ConfirmationCard, toConfirmationCardPayload } from '@/components/dashboard/sections/chat/confirmation-card';
 import type { MatrixEvent } from './matrix-api';
@@ -18,7 +20,7 @@ function approval(runtime: RuntimeApproval['runtime'], request_id = 'req-1'): Ru
 function event(id: string, data: RuntimeApproval, author = sender, timestamp = 1): MatrixEvent {
   return { type: 'm.room.message', event_id: id, sender: author, origin_server_ts: timestamp, content: { msgtype: 'm.text', body: 'Approval', [RUNTIME_APPROVAL_KEY]: data } };
 }
-beforeEach(() => useHitlInboxStore.setState({ confirmations: {}, resolutions: {} }));
+beforeEach(() => useHitlInboxStore.getState().clearConfirmations());
 afterEach(cleanup);
 
 describe.each(['openclaw', 'qwenpaw', 'hermes', 'deepseek-harness', 'openhuman', 'codex'] as const)('%s approval lifecycle', (runtime) => {
@@ -167,6 +169,29 @@ describe('task node approval', () => {
       expect(screen.getByText(/首个成功提交/)).toBeVisible();
     },
   );
+  it('refreshes the inbox and task page after a mid-review admin change without reissuing the card', () => {
+    const input = event('$pending', { ...approval('task', 'task-review-v1:abc'), reply_format: 'task_review',
+      task_id: 'exec-1', context_id: 'sub-1' });
+    const card = { ...input, content: { ...input.content, 'm.mentions': { user_ids: ['@bob:test', '@former:test'] } } };
+    const viewer = '@current:test';
+    ingestHitlTimelineEvents(room, [card], viewer);
+    const { result } = renderHook(() => useTaskReviews({
+      kind: 'main', status: 'in_progress', executionRoomId: room,
+    } as BoardTask));
+    expect(result.current).toHaveLength(0);
+    act(() => setTaskReviewAudience(room, viewer, true));
+    expect(useHitlInboxStore.getState().confirmations['$pending']).toBeDefined();
+    expect(result.current.map(item => item.id)).toEqual(['$pending']);
+    act(() => setTaskReviewAudience(room, viewer, false));
+    expect(result.current).toHaveLength(0);
+    expect(useHitlInboxStore.getState().confirmations['$pending']).toBeUndefined();
+    act(() => {
+      setTaskReviewAudience(room, '@former:test', false);
+      ingestHitlTimelineEvents(room, [card], '@former:test');
+    });
+    expect(result.current).toHaveLength(0);
+  });
+
   it.each([[403, '当前账号无权审批'], [409, '已有决定或提交已失效']] as const)('explains review error %i', async (status, message) => {
     const data = parseRuntimeApproval({ ...approval('task', 'task-review-v1:abc'), reply_format: 'task_review',
       task_id: 'exec-1', context_id: 'sub-1' })!;

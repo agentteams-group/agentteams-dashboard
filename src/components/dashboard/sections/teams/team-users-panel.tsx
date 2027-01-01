@@ -20,6 +20,10 @@ function displayRole(row: MemberRow) {
   return isExplicit(row) ? row.role || 'member' : '';
 }
 
+function teamRoles(team: TeamResponse) {
+  return JSON.stringify([team.name, team.admin?.name ?? '', teamHumanMembers(team)]);
+}
+
 export function TeamUsersPanel({ team, onChanged }: { team: TeamResponse; onChanged?: () => void }) {
   const { data: humans = [], isLoading, isError } = useHumans();
   const qc = useQueryClient();
@@ -34,10 +38,12 @@ export function TeamUsersPanel({ team, onChanged }: { team: TeamResponse; onChan
   const [admin, setAdmin] = useState(team.admin?.name ?? '');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
-  const [saved, setSaved] = useState<{ admin: string; members: MemberRow[] } | null>(null);
+  const incoming = { admin: team.admin?.name ?? '', members: initial, roles: teamRoles(team) };
+  const [baseline, setBaseline] = useState(incoming);
+  const [source, setSource] = useState({ team, rows: JSON.stringify(initial) });
+  const [conflict, setConflict] = useState(false);
   const [search, setSearch] = useState('');
-  const rows = members ?? initial;
-  const baseline = saved ?? { admin: team.admin?.name ?? '', members: initial };
+  const rows = members ?? baseline.members;
   // Keep access-only selectable throughout a draft, even after a role change.
   const accessOnly = new Set(baseline.members.filter((row) => !isExplicit(row)).map((row) => row.name));
   const adminChanged = admin !== baseline.admin;
@@ -46,6 +52,22 @@ export function TeamUsersPanel({ team, onChanged }: { team: TeamResponse; onChan
   const dirty = adminChanged || JSON.stringify(rows) !== JSON.stringify(baseline.members);
   const options = humans.filter((human) => !rows.some((member) => member.name === human.name));
   const visibleRows = rows.filter((member) => `${member.name} ${humans.find((human) => human.name === member.name)?.displayName ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()));
+
+  function resetToServer() {
+    setBaseline(incoming);
+    setAdmin(incoming.admin);
+    setMembers(null);
+    setConflict(false);
+    setMessage('');
+  }
+
+  // Keep the PUT result only until the next server snapshot. Never merge a
+  // local full-list draft over a concurrently changed membership.
+  if (!isLoading && !isError && (source.team !== team || source.rows !== JSON.stringify(initial))) {
+    setSource({ team, rows: JSON.stringify(initial) });
+    if (!dirty || source.team.name !== team.name) resetToServer();
+    else if (baseline.roles !== incoming.roles || source.rows !== JSON.stringify(initial)) setConflict(true);
+  }
 
   function changeRole(name: string, role: string) {
     const original = baseline.members.find((row) => row.name === name);
@@ -57,14 +79,22 @@ export function TeamUsersPanel({ team, onChanged }: { team: TeamResponse; onChan
   }
 
   async function save() {
+    if (conflict || saving) return;
     setSaving(true);
     setMessage('');
     try {
+      const latestTeam = await agentteamsApi.getTeam(team.name);
+      if (teamRoles(latestTeam) !== baseline.roles) {
+        setConflict(true);
+        return;
+      }
+      let roles = baseline.roles;
       if (adminChanged || membersChanged) {
         const next = await agentteamsApi.updateTeam(team.name, {
           ...(adminChanged ? { admin: admin ? { name: admin } : null } : {}),
           ...(membersChanged ? { humanMembers } : {}),
         });
+        roles = teamRoles(next);
         const actual = teamHumanMembers(next);
         const rolesMatch = actual.length === humanMembers.length && humanMembers.every((row) =>
           actual.some((member) => member.name === row.name && (member.role ?? '') === (row.role ?? '')));
@@ -79,8 +109,8 @@ export function TeamUsersPanel({ team, onChanged }: { team: TeamResponse; onChan
           await agentteamsApi.updateHuman(human.name, { accessibleTeams: (latest.accessibleTeams ?? []).filter((name) => name !== team.name) });
         }
       }
-      setMembers(rows);
-      setSaved({ admin, members: rows });
+      setMembers(null);
+      setBaseline({ admin, members: rows, roles });
       setMessage('用户角色已保存');
     } catch (err) {
       setMessage(formatErrorMessage(err));
@@ -129,7 +159,10 @@ export function TeamUsersPanel({ team, onChanged }: { team: TeamResponse; onChan
       {options.map((human) => <option key={human.name} value={human.name}>{human.displayName || human.name} ({human.name})</option>)}
     </NativeSelect>
     </label>
-    {message && <p role="status" className="text-xs">{message}</p>}
-    <Button size="sm" disabled={!dirty || saving} onClick={() => void save()}>{saving ? '保存中…' : '保存用户角色'}</Button>
+    {conflict && <div role="alert" className="text-xs text-destructive">团队成员或管理员已变更，请放弃草稿并按最新数据重新编辑。
+      <Button size="sm" variant="ghost" disabled={saving} onClick={resetToServer}>放弃草稿并重新加载</Button>
+    </div>}
+    {!conflict && message && <p role="status" className="text-xs">{message}</p>}
+    <Button size="sm" disabled={!dirty || saving || conflict} onClick={() => void save()}>{saving ? '保存中…' : '保存用户角色'}</Button>
   </div>;
 }

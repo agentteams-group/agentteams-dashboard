@@ -8,9 +8,17 @@ import { agentteamsApi, type TeamResponse } from '@/lib/agentteams-api';
 vi.mock('@/hooks/use-agentteams-humans', () => ({ useHumans: () => ({ data: [{ name: 'alice' }, { name: 'bob' }, { name: 'carol', accessibleTeams: ['alpha', 'other'] }] }) }));
 const team = { name: 'alpha', admin: { name: 'alice' }, humanMembers: [{ name: 'bob', role: 'member', matrixUserId: '@bob:matrix' }] } as TeamResponse;
 function setup(input = team) {
-  render(<QueryClientProvider client={new QueryClient()}><TeamUsersPanel team={input} /></QueryClientProvider>);
+  const client = new QueryClient();
+  const panel = (value: TeamResponse) => <QueryClientProvider client={client}><TeamUsersPanel team={value} /></QueryClientProvider>;
+  vi.mocked(agentteamsApi.getTeam).mockResolvedValue(input);
+  const view = render(panel(input));
+  return (value: TeamResponse) => {
+    vi.mocked(agentteamsApi.getTeam).mockResolvedValue(value);
+    view.rerender(panel(value));
+  };
 }
 beforeEach(() => {
+  vi.spyOn(agentteamsApi, 'getTeam');
   vi.spyOn(agentteamsApi, 'updateTeam').mockImplementation(async (_name, data) => ({ ...team, ...data }) as TeamResponse);
   vi.spyOn(agentteamsApi, 'getHuman').mockResolvedValue({ name: 'carol', accessibleTeams: ['alpha', 'other'] } as never);
   vi.spyOn(agentteamsApi, 'updateHuman').mockResolvedValue({} as never);
@@ -207,4 +215,36 @@ it('detects an unexpected conversion of an omitted role to member', async () => 
   fireEvent.change(screen.getByLabelText('bob 的角色'), { target: { value: 'coordinator' } });
   fireEvent.click(screen.getByRole('button', { name: '保存用户角色' }));
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('服务端未应用'));
+});
+
+it('uses the refreshed demotion when editing only Carol after saving Bob', async () => {
+  const refresh = setup();
+  fireEvent.change(screen.getByLabelText('bob 的角色'), { target: { value: 'coordinator' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存用户角色' }));
+  await screen.findByText('用户角色已保存');
+  refresh({ ...team });
+  expect(screen.getByLabelText('bob 的角色')).toHaveValue('member');
+  fireEvent.change(screen.getByLabelText('carol 的角色'), { target: { value: 'member' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存用户角色' }));
+  await screen.findByText('用户角色已保存');
+  expect(agentteamsApi.updateTeam).toHaveBeenNthCalledWith(2, 'alpha', {
+    humanMembers: [...team.humanMembers, { name: 'carol', role: 'member' }],
+  });
+});
+
+it.each(['refresh', 'preflight'])('blocks a conflicting draft on %s', async (mode) => {
+  const refresh = setup({ ...team, humanMembers: [{ name: 'bob', role: 'coordinator' }] });
+  fireEvent.change(screen.getByLabelText('carol 的角色'), { target: { value: 'member' } });
+  if (mode === 'refresh') refresh(team);
+  else vi.mocked(agentteamsApi.getTeam).mockResolvedValue(team);
+  const save = screen.getByRole('button', { name: '保存用户角色' });
+  fireEvent.click(save);
+  expect(await screen.findByRole('alert')).toHaveTextContent('团队成员或管理员已变更');
+  expect(save).toBeDisabled();
+  expect(agentteamsApi.updateTeam).not.toHaveBeenCalled();
+  expect(agentteamsApi.updateHuman).not.toHaveBeenCalled();
+  refresh(team);
+  fireEvent.click(screen.getByRole('button', { name: '放弃草稿并重新加载' }));
+  expect(screen.getByLabelText('bob 的角色')).toHaveValue('member');
+  expect(screen.getByLabelText('carol 的角色')).toHaveValue('');
 });
