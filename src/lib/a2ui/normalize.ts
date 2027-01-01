@@ -98,7 +98,7 @@ function selectBlocks(input: NormalizeInput): ParsedA2uiBlock[] {
 
   const approval = !isMine && parseRuntimeApproval(content[RUNTIME_APPROVAL_KEY]);
   if (approval && approval.status === 'pending') {
-    return [{ type: 'confirmation', payload: runtimeApprovalPayload(approval) }];
+    return [{ type: 'confirmation', payload: runtimeApprovalPayload(approval, content['m.mentions']) }];
   }
 
   // 1. agentteams.workflow → workflow block (highest priority).

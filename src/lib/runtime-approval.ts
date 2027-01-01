@@ -40,7 +40,14 @@ export function parseRuntimeApproval(value: unknown): RuntimeApproval | undefine
   return data;
 }
 
-export function runtimeApprovalPayload(data: RuntimeApproval): Record<string, unknown> {
+// Card recipients are a snapshot for display. Controller checks eligibility at decision time.
+export function reviewRecipients(mentions: unknown): string[] {
+  const ids = (mentions as { user_ids?: unknown } | undefined)?.user_ids;
+  if (!Array.isArray(ids)) return [];
+  return [...new Set(ids.filter((id): id is string => typeof id === 'string' && /^@[^:\s]+:\S+$/.test(id)))];
+}
+
+export function runtimeApprovalPayload(data: RuntimeApproval, mentions?: unknown): Record<string, unknown> {
   const id = data.request_id;
   const replies = data.runtime === 'task'
     ? ['approved', 'rejected']
@@ -58,7 +65,7 @@ export function runtimeApprovalPayload(data: RuntimeApproval): Record<string, un
     requestId: id,
     runtimeApproval: true,
     contextId: data.context_id,
-    ...(data.runtime === 'task' ? { reviewTaskId: data.task_id } : {}),
+    ...(data.runtime === 'task' ? { reviewTaskId: data.task_id, reviewRecipients: reviewRecipients(mentions) } : {}),
     structuredReply: data.reply_format === 'com.agentteams.answer',
     parameters: typeof data.parameters === 'string' ? data.parameters : undefined,
     severity: typeof data.severity === 'string' ? data.severity : undefined,

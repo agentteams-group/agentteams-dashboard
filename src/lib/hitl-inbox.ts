@@ -438,7 +438,7 @@ export function extractConfirmationFromEvent(
   if (!confirmation) return null;
 
   const payload = (confirmation.payload ?? {}) as Record<string, unknown>;
-  // Task review cards are visible to the room, but only the named requester has a decision to make.
+  // Task review cards are visible to the room, but only the named recipients should see inbox reminders.
   if (payload.reviewTaskId && currentUserId) {
     const recipients = (content['m.mentions'] as { user_ids?: unknown } | undefined)?.user_ids;
     if (Array.isArray(recipients) && recipients.length && !recipients.includes(currentUserId)) return null;

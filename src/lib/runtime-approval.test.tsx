@@ -154,14 +154,27 @@ it('does not submit the current Codex card for a stale turn command', () => {
 
 describe('task node approval', () => {
   afterEach(() => vi.unstubAllGlobals());
-  it('keeps a forbidden review open and explains which identity is required', async () => {
+  it.each([['@bob:test', true], ['@admin:test', true], ['@other:test', false]] as const)(
+    'uses the shared task card audience for %s', (user, included) => {
+      const input = event('$shared', { ...approval('task', 'task-review-v1:abc'), reply_format: 'task_review',
+        task_id: 'exec-1', context_id: 'sub-1' });
+      const content = { ...input.content, 'm.mentions': { user_ids: ['@bob:test', '@admin:test', '@bob:test'] } };
+      ingestHitlTimelineEvents(room, [{ ...input, content }], user);
+      expect(Boolean(useHitlInboxStore.getState().confirmations['$shared'])).toBe(included);
+      const block = normalizeToBlocks({ body: '', content, isStreaming: false })[0];
+      render(<ConfirmationCard payload={toConfirmationCardPayload(block.payload!)} onApprove={vi.fn()} onReject={vi.fn()} />);
+      expect(screen.getByText(/发卡时可审批人/)).toHaveTextContent(/@bob:test、@admin:test（以当前权限为准）$/);
+      expect(screen.getByText(/首个成功提交/)).toBeVisible();
+    },
+  );
+  it.each([[403, '当前账号无权审批'], [409, '已有决定或提交已失效']] as const)('explains review error %i', async (status, message) => {
     const data = parseRuntimeApproval({ ...approval('task', 'task-review-v1:abc'), reply_format: 'task_review',
       task_id: 'exec-1', context_id: 'sub-1' })!;
     const payload = { ...toConfirmationCardPayload(runtimeApprovalPayload(data)), sourceEventId: '$card', resolutionKey: '$card' };
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status }));
     render(<ConfirmationCard payload={payload} onApprove={vi.fn()} onReject={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /批准交付/ }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('任务请求人');
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
     expect(screen.getByRole('button', { name: /批准交付/ })).toBeEnabled();
   });
   it.each(['approved', 'rejected'])('records %s without a Matrix reply', async (decision) => {

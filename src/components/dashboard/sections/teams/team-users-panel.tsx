@@ -9,45 +9,78 @@ import { useHumans } from '@/hooks/use-agentteams-humans';
 import { agentteamsApi, teamHumanMembers, type TeamResponse, type TeamHumanMember } from '@/lib/agentteams-api';
 import { formatErrorMessage } from '@/lib/api-error';
 
+// An explicit member can lack a role. Only derived rows stay out of the PUT.
+type MemberRow = TeamHumanMember | { name: string; accessOnly: true; role?: never };
+
+function isExplicit(row: MemberRow): row is TeamHumanMember {
+  return !('accessOnly' in row);
+}
+
+function displayRole(row: MemberRow) {
+  return isExplicit(row) ? row.role || 'member' : '';
+}
+
 export function TeamUsersPanel({ team, onChanged }: { team: TeamResponse; onChanged?: () => void }) {
   const { data: humans = [], isLoading, isError } = useHumans();
   const qc = useQueryClient();
   const explicit = teamHumanMembers(team);
-  const initial = [...explicit, ...humans.filter((human) => human.accessibleTeams?.includes(team.name) && !explicit.some((member) => member.name === human.name)).map((human) => ({ name: human.name, role: 'coordinator' }))];
-  const [members, setMembers] = useState<TeamHumanMember[] | null>(null);
+  const initial: MemberRow[] = [
+    ...explicit,
+    ...humans
+      .filter((human) => human.accessibleTeams?.includes(team.name) && !explicit.some((member) => member.name === human.name))
+      .map((human) => ({ name: human.name, accessOnly: true as const })),
+  ];
+  const [members, setMembers] = useState<MemberRow[] | null>(null);
   const [admin, setAdmin] = useState(team.admin?.name ?? '');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
-  const [saved, setSaved] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{ admin: string; members: MemberRow[] } | null>(null);
   const [search, setSearch] = useState('');
   const rows = members ?? initial;
-  const snapshot = JSON.stringify({ admin, members: rows });
-  const membersChanged = JSON.stringify(rows) !== JSON.stringify(initial);
-  const dirty = snapshot !== (saved ?? JSON.stringify({ admin: team.admin?.name ?? '', members: initial }));
+  const baseline = saved ?? { admin: team.admin?.name ?? '', members: initial };
+  // Keep access-only selectable throughout a draft, even after a role change.
+  const accessOnly = new Set(baseline.members.filter((row) => !isExplicit(row)).map((row) => row.name));
+  const adminChanged = admin !== baseline.admin;
+  const humanMembers = rows.filter(isExplicit);
+  const membersChanged = JSON.stringify(humanMembers) !== JSON.stringify(baseline.members.filter(isExplicit));
+  const dirty = adminChanged || JSON.stringify(rows) !== JSON.stringify(baseline.members);
   const options = humans.filter((human) => !rows.some((member) => member.name === human.name));
   const visibleRows = rows.filter((member) => `${member.name} ${humans.find((human) => human.name === member.name)?.displayName ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()));
+
+  function changeRole(name: string, role: string) {
+    const original = baseline.members.find((row) => row.name === name);
+    setMembers(rows.map((row) => {
+      if (row.name !== name) return row;
+      if (original && displayRole(original) === role) return original;
+      return isExplicit(row) ? { ...row, role } : { name, role };
+    }));
+  }
 
   async function save() {
     setSaving(true);
     setMessage('');
     try {
-      const next = await agentteamsApi.updateTeam(team.name, {
-        ...(admin !== (team.admin?.name ?? '') ? { admin: admin ? { name: admin } : null } : {}),
-        ...(membersChanged ? { humanMembers: rows } : {}),
-      });
-      const saved = teamHumanMembers(next);
-      if ((next.admin?.name ?? '') !== admin || (membersChanged && (saved.length !== rows.length || rows.some((row) => !saved.some((member) => member.name === row.name && (member.role || 'coordinator') === (row.role || 'coordinator')))))) {
-        throw new Error('服务端未应用用户角色变更，请升级 Controller 后重试。');
+      if (adminChanged || membersChanged) {
+        const next = await agentteamsApi.updateTeam(team.name, {
+          ...(adminChanged ? { admin: admin ? { name: admin } : null } : {}),
+          ...(membersChanged ? { humanMembers } : {}),
+        });
+        const actual = teamHumanMembers(next);
+        const rolesMatch = actual.length === humanMembers.length && humanMembers.every((row) =>
+          actual.some((member) => member.name === row.name && (member.role ?? '') === (row.role ?? '')));
+        if ((next.admin?.name ?? '') !== admin || (membersChanged && !rolesMatch)) {
+          throw new Error('服务端未应用用户角色变更，请升级 Controller 后重试。');
+        }
       }
       // accessibleTeams also grants membership; remove that source when a user is removed here.
       for (const human of humans) {
-        if (human.accessibleTeams?.includes(team.name) && !rows.some((member) => member.name === human.name) && human.name !== admin) {
+        if (human.accessibleTeams?.includes(team.name) && baseline.members.some((row) => row.name === human.name) && !rows.some((member) => member.name === human.name) && human.name !== admin) {
           const latest = await agentteamsApi.getHuman(human.name);
           await agentteamsApi.updateHuman(human.name, { accessibleTeams: (latest.accessibleTeams ?? []).filter((name) => name !== team.name) });
         }
       }
       setMembers(rows);
-      setSaved(snapshot);
+      setSaved({ admin, members: rows });
       setMessage('用户角色已保存');
     } catch (err) {
       setMessage(formatErrorMessage(err));
@@ -70,7 +103,8 @@ export function TeamUsersPanel({ team, onChanged }: { team: TeamResponse; onChan
         {humans.map((human) => <option key={human.name} value={human.name}>{human.displayName || human.name} ({human.name})</option>)}
       </NativeSelect>
     </label>
-    <p className="text-xs text-muted-foreground">团队管理员可管理团队；协调用户可在团队中分派任务；普通用户作为团队成员加入。</p>
+    <p className="text-xs text-muted-foreground">团队管理员可管理团队。显式指定的协调用户可在本队团队房间请 Leader 建单，作为人类负责人只读跟进本人任务，并与本队现任管理员共用一张审批卡。任一方先提交成功即生效。普通用户和仅有团队访问权的用户不会因此获得协调权限。</p>
+    <p className="text-xs text-muted-foreground">撤权后，任务访问和审批接口会重新核验当前资格。Matrix 任务房间清退可能延迟，已同步的历史消息无法收回。</p>
     <Input aria-label="搜索成员" placeholder="搜索显示名称或用户名…" value={search} onChange={(event) => setSearch(event.target.value)} />
     <div className="overflow-hidden rounded-lg border">
     <table className="w-full table-fixed text-left text-sm">
@@ -78,7 +112,8 @@ export function TeamUsersPanel({ team, onChanged }: { team: TeamResponse; onChan
       <tbody>{visibleRows.map((member) => <tr key={member.name} className="border-t">
       <td className="min-w-0 p-3"><p className="truncate">{humans.find((human) => human.name === member.name)?.displayName || member.name}</p><p className="truncate text-xs text-muted-foreground">{member.name}</p></td>
       <td className="p-3">
-      <NativeSelect aria-label={`${member.name} 的角色`} className="h-9 rounded-md border bg-background px-1 text-xs" value={member.role || 'coordinator'} disabled={saving} onChange={(event) => setMembers(rows.map((row) => row.name === member.name ? { ...row, role: event.target.value } : row))}>
+      <NativeSelect aria-label={`${member.name} 的角色`} className="h-9 rounded-md border bg-background px-1 text-xs" value={displayRole(member)} disabled={saving} onChange={(event) => changeRole(member.name, event.target.value)}>
+        {accessOnly.has(member.name) && <option value="">仅访问</option>}
         <option value="coordinator">协调用户</option><option value="member">普通用户</option>
         {member.role && !['coordinator', 'member'].includes(member.role) && <option value={member.role}>{member.role}</option>}
       </NativeSelect>
