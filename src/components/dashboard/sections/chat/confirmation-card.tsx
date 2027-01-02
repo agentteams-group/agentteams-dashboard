@@ -44,6 +44,9 @@ export interface ConfirmationCardPayload {
 }
 
 interface ConfirmationCardProps {
+  // Only trusted UI callers can supply this action. A chat payload cannot
+  // enable persistent authorization or choose its transport.
+  onAlways?: () => Promise<boolean>;
   receipt?: HitlResolution;
   payload: ConfirmationCardPayload;
   onApprove: (_reply: string, _answer?: ConfirmationAnswerField) => AnswerSendResult;
@@ -140,7 +143,7 @@ function mcpSummary(parameters: Record<string, unknown>) {
   return { title: description || message || 'MCP 工具调用', Icon: Shield, source, description: '', fields };
 }
 
-export function ConfirmationCard({ payload, receipt, onApprove, onReject, onCancel }: ConfirmationCardProps) {
+export function ConfirmationCard({ payload, receipt, onApprove, onReject, onCancel, onAlways }: ConfirmationCardProps) {
   const currentUserId = useMatrixStore((s) => s.userId);
   const chatToken = useMatrixStore((s) => s.accessToken);
   const resolutionKey = payload.resolutionKey ?? payload.requestId;
@@ -165,9 +168,9 @@ export function ConfirmationCard({ payload, receipt, onApprove, onReject, onCanc
 
   // 过期把收件箱条目一起收掉（与 InterventionCard 同一口径），只做一次。
   useEffect(() => {
-    if (awaitsReceipt || !expired || resolution?.status === 'expired' || resolution?.status === 'answered' || !resolutionKey) return;
+    if (onAlways || awaitsReceipt || !expired || resolution?.status === 'expired' || resolution?.status === 'answered' || !resolutionKey) return;
     useHitlInboxStore.getState().expireConfirmation(resolutionKey, currentUserId ?? undefined);
-  }, [awaitsReceipt, expired, resolution, resolutionKey, currentUserId]);
+  }, [onAlways, awaitsReceipt, expired, resolution, resolutionKey, currentUserId]);
 
   // 过期置灰只需要分钟级节拍，不做高频 tick。
   useEffect(() => {
@@ -176,7 +179,7 @@ export function ConfirmationCard({ payload, receipt, onApprove, onReject, onCanc
     return () => clearInterval(timer);
   }, [payload.expiresAt, resolution?.status]);
 
-  const submit = async (kind: Decision) => {
+  const submit = async (kind: Decision, remember = false) => {
     const reply = feedbackOnly ? buildApprovalFeedback(payload, kind, comment) : kind === 'approve'
       ? payload.approveReply
       : kind === 'reject'
@@ -199,7 +202,9 @@ export function ConfirmationCard({ payload, receipt, onApprove, onReject, onCanc
     // 都算未写入房间，卡片必须留在可重交状态。
     let delivered = false;
     try {
-      if (payload.reviewTaskId || payload.requestId?.startsWith('task-review-v1:')) {
+      if (remember && onAlways) {
+        delivered = await onAlways();
+      } else if (payload.reviewTaskId || payload.requestId?.startsWith('task-review-v1:')) {
         const task = payload.reviewTaskId;
         if (task && /^[\w.-]+$/.test(task) && !['.', '..'].includes(task) && payload.requestId?.startsWith('task-review-v1:')
           && payload.contextId && payload.sourceEventId && kind !== 'cancel') {
@@ -232,7 +237,7 @@ export function ConfirmationCard({ payload, receipt, onApprove, onReject, onCanc
       return;
     }
     setDecision(kind);
-    if (resolutionKey) {
+    if (resolutionKey && !onAlways) {
       const settle = awaitsReceipt && !payload.reviewTaskId
         ? useHitlInboxStore.getState().submitConfirmation
         : useHitlInboxStore.getState().resolveConfirmation;
@@ -326,11 +331,12 @@ export function ConfirmationCard({ payload, receipt, onApprove, onReject, onCanc
       </div>
       {!complete && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 px-3.5 py-2">
-          <span className="text-xs text-muted-foreground">{feedbackOnly ? '意见仅针对当前操作' : review ? '仅对本次提交生效' : '授权仅对本次操作生效'}</span>
+          <span className="text-xs text-muted-foreground">{onAlways ? '长期授权覆盖此域名的全部路径' : feedbackOnly ? '意见仅针对当前操作' : review ? '仅对本次提交生效' : '授权仅对本次操作生效'}</span>
           <div className="flex flex-wrap items-center gap-2">
             {payload.cancelReply && onCancel && <Button size="sm" variant="ghost" disabled={submitting} onClick={() => void submit('cancel')}>{feedbackOnly ? '取消并发送' : '取消'}</Button>}
             <Button size="sm" variant="outline" className={review ? 'min-w-24 font-normal' : 'min-w-24'} disabled={submitting} onClick={() => void submit('reject')}><X className="mr-1.5 size-3.5" />{feedbackOnly ? '拒绝并发送' : review ? '拒绝交付' : '拒绝本次'}</Button>
-            <Button size="sm" className={review ? 'min-w-24 font-normal' : 'min-w-24'} disabled={submitting} onClick={() => void submit('approve')}><Check className="mr-1.5 size-3.5" />{submitting ? '提交中…' : feedbackOnly ? '同意并发送' : review ? '批准交付' : '批准本次'}</Button>
+            {onAlways && <Button size="sm" variant="outline" disabled={submitting} onClick={() => void submit('approve', true)}>始终允许此域名</Button>}
+            <Button size="sm" className={review ? 'min-w-24 font-normal' : 'min-w-24'} disabled={submitting} onClick={() => void submit('approve')}><Check className="mr-1.5 size-3.5" />{submitting ? '提交中…' : feedbackOnly ? '同意并发送' : review ? '批准交付' : onAlways ? '仅允许本次' : '批准本次'}</Button>
           </div>
         </div>
       )}

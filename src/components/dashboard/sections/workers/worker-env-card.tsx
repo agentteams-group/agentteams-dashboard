@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { CredentialHosts } from '../../credential-approvals';
 import { WorkerEnvEditor } from './worker-env-editor';
 import { memberSubscription } from '@/lib/native-subscriptions';
 import { WorkerGatewayProbe } from './worker-gateway-probe';
@@ -37,6 +38,7 @@ export function WorkerEnvCard({ worker, onSaved }: { worker: WorkerResponse; onS
               <span className="shrink-0 text-muted-foreground">已配置 · 值已隐藏</span>
             </div>
           ))}
+          <CredentialHosts worker={worker.name} fields={worker.secureEnvKeys} />
           <p className="text-muted-foreground">如需更新，请通过助手的安全输入重新提交。保存普通环境变量不会修改这些值。</p>
         </section>
       )}

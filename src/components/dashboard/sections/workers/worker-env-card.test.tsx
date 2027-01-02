@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -8,9 +9,10 @@ vi.mock('@/hooks/use-agentteams-mutations', () => ({ useUpdateWorker: () => ({ i
 afterEach(cleanup);
 
 it('shows secure names outside the editable variables only to authorized viewers', () => {
-  const card = (envEditable: boolean) => <TooltipProvider>
+  const client = new QueryClient();
+  const card = (envEditable: boolean) => <QueryClientProvider client={client}><TooltipProvider>
     <WorkerEnvCard worker={{ name: 'demo', envEditable, secureEnvKeys: ['EXAMPLE_API_KEY'] } as WorkerResponse} />
-  </TooltipProvider>;
+  </TooltipProvider></QueryClientProvider>;
   const { rerender } = render(card(true));
   expect(screen.getByText('EXAMPLE_API_KEY')).toBeTruthy();
   expect(screen.getByText('已配置 · 值已隐藏')).toBeTruthy();

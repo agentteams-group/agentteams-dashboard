@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { CredentialApprovals } from '@/components/dashboard/credential-approvals';
 import { AgentTeamsDashboard } from '@/components/dashboard/agent-teams-dashboard';
 import { LoginPage } from '@/components/auth/login-page';
 import { StatelessLoginPage } from '@/components/auth/stateless-login-page';
@@ -257,6 +258,7 @@ export default function Home() {
       <QueryProvider>
         <SearchProvider>
           <AgentTeamsDashboard />
+          <CredentialApprovals />
         </SearchProvider>
       </QueryProvider>
       <Toaster position="top-right" richColors />
