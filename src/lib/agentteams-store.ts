@@ -28,6 +28,8 @@ interface AgentTeamsState {
   connectionHistory: ConnectionAttempt[];
   replyEnterAction: ReplyEnterAction;
   setReplyEnterAction: (_action: ReplyEnterAction) => void;
+  speechAutoCorrect: boolean;
+  setSpeechAutoCorrect: (_enabled: boolean) => void;
   speechRecognitionProvider: SpeechRecognitionProvider;
   setSpeechRecognitionProvider: (_provider: SpeechRecognitionProvider) => void;
   speechRecognitionLanguage: SpeechRecognitionLanguage;
@@ -98,6 +100,8 @@ export const useAgentTeamsStore = create<AgentTeamsState>()(
       connectionHistory: [],
       replyEnterAction: 'send',
       setReplyEnterAction: (replyEnterAction) => set({ replyEnterAction }),
+      speechAutoCorrect: true,
+      setSpeechAutoCorrect: (speechAutoCorrect) => set({ speechAutoCorrect }),
       speechRecognitionProvider: 'local',
       setSpeechRecognitionProvider: (speechRecognitionProvider) => set({ speechRecognitionProvider }),
       speechRecognitionLanguage: 'zh',
@@ -212,6 +216,7 @@ export const useAgentTeamsStore = create<AgentTeamsState>()(
         taskBoardVisible: state.taskBoardVisible,
         classicNavigation: state.classicNavigation,
         replyEnterAction: state.replyEnterAction,
+        speechAutoCorrect: state.speechAutoCorrect,
         speechRecognitionProvider: state.speechRecognitionProvider,
         speechRecognitionLanguage: state.speechRecognitionLanguage,
       }),

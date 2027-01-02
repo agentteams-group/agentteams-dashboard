@@ -1483,6 +1483,9 @@ export function ChatRoom({
             voiceChat={encrypted || membershipDenied ? undefined : taskRoom
               ? { kind: 'task', title: roomName }
               : directAssistantId ? { kind: 'assistant', title: roomName, run: voiceExecutionKey(directExecution), command: assistantCommand } : undefined}
+            voiceFocus={encrypted || membershipDenied ? undefined : messagesWithReplyCounts.slice(-12).reverse()
+              .find(m => !m.isMe && m.eventId && !m.status && !m.threadId && m.rawContent?.msgtype === 'm.text'
+                && !m.rawContent['org.agentteams.coordination'] && m.content?.trim())?.content}
             voiceHistory={encrypted || membershipDenied ? undefined : () => messagesWithReplyCounts.slice(-12)
               .filter(m => m.isMe && m.eventId && !m.status && !m.threadId && m.rawContent?.msgtype === 'm.text'
                 && !m.rawContent['m.relates_to'] && m.content?.trim())

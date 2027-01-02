@@ -64,6 +64,7 @@ const SLASH_COMMANDS: SlashCommand[] = [
 interface ChatComposerProps {
   voiceToken?: string | null;
   voiceChat?: { kind: 'task'; title: string } | { kind: 'assistant'; title: string; run?: string; command: CommandHandler };
+  voiceFocus?: string;
   voiceHistory?: () => string[];
   aboveInput?: ReactNode;
   contextUsage?: ReactNode;
@@ -108,6 +109,7 @@ interface ChatComposerProps {
 export function ChatComposer({
   voiceToken,
   voiceChat,
+  voiceFocus,
   voiceHistory,
   aboveInput,
   contextUsage,
@@ -684,7 +686,7 @@ export function ChatComposer({
         />
         <textarea
           ref={inputRef}
-          value={value}
+          value={voice.preview ? [value, voice.preview].filter(Boolean).join(' ') : value}
           onChange={(e) => {
             setCursorPos(e.target.selectionStart);
             setMenuDismissed(false);
@@ -784,6 +786,10 @@ export function ChatComposer({
                 return true;
               }}
             /> : <VoiceInput
+              dictation={voiceHistory && voiceToken ? {
+                token: voiceToken, task: task?.title || voiceChat?.title || '',
+                focus: voiceFocus || task?.focus || '', recent: voiceHistory(),
+              } : undefined}
               shortcutHint={compactToolbar ? shortcutHint : undefined}
               onContinuous={available && voiceToken ? () => useSectionStore.setState({
                 voiceSession: { section, room, token: voiceToken, paused: false },

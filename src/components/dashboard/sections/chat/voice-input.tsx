@@ -12,6 +12,8 @@ import { ChatInputSettings } from '@/components/dashboard/settings/chat-input-se
 import { SpeechInputPreferences } from '@/components/dashboard/settings/speech-input-preferences';
 import { useAgentTeamsStore } from '@/lib/agentteams-store';
 
+import { corrector, LiveDictation, type DictationOptions } from './dictation';
+
 type Phase = 'idle' | 'requesting' | 'recording' | 'transcribing';
 
 function RecordingWaveform({ stream }: { stream: RefObject<MediaStream | null> }) {
@@ -56,10 +58,12 @@ function RecordingWaveform({ stream }: { stream: RefObject<MediaStream | null> }
 
 export interface VoiceState {
   busy: boolean;
+  preview?: string;
   finishAndSend?: () => void;
 }
 
 interface VoiceInputProps {
+  dictation?: DictationOptions;
   shortcutHint?: string;
   navigation?: boolean;
   onContinuous?: () => void;
@@ -68,7 +72,7 @@ interface VoiceInputProps {
   onStateChange: (_state: VoiceState) => void;
 }
 
-export function VoiceInput({ shortcutHint, navigation, onContinuous, disabled, onTranscript, onStateChange }: VoiceInputProps) {
+export function VoiceInput({ dictation, shortcutHint, navigation, onContinuous, disabled, onTranscript, onStateChange }: VoiceInputProps) {
   const [phase, setPhase] = useState<Phase>('idle');
   const sendAfterRecording = useRef(false);
   const transcriptHandler = useRef(onTranscript);
@@ -76,12 +80,14 @@ export function VoiceInput({ shortcutHint, navigation, onContinuous, disabled, o
   const [progress, setProgress] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const automatic = useAgentTeamsStore(state => state.speechAutoCorrect);
   const provider = useAgentTeamsStore(state => state.speechRecognitionProvider);
   const language = useAgentTeamsStore(state => state.speechRecognitionLanguage);
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const held = useRef(false);
   useEffect(() => () => clearTimeout(hold.current), []);
   const voiceTrigger = useRef<HTMLButtonElement>(null);
+  const live = useRef<LiveDictation | null>(null);
   const generation = useRef(0);
   const stream = useRef<MediaStream | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -98,6 +104,8 @@ export function VoiceInput({ shortcutHint, navigation, onContinuous, disabled, o
 
   const dispose = useCallback(() => {
     generation.current++;
+    live.current?.cancel();
+    live.current = null;
     if (recorder.current) {
       recorder.current.onstop = null;
       if (recorder.current.state !== 'inactive') recorder.current.stop();
@@ -114,6 +122,14 @@ export function VoiceInput({ shortcutHint, navigation, onContinuous, disabled, o
     dispose();
     onStateChange({ busy: false });
   }, [dispose, onStateChange]);
+
+  useLayoutEffect(() => {
+    if (recorder.current || live.current) {
+      dispose();
+      setPhase('idle');
+      onStateChange({ busy: false });
+    }
+  }, [automatic, dictation?.token, dispose, onStateChange]);
 
   const cancel = () => {
     dispose();
@@ -145,6 +161,9 @@ export function VoiceInput({ shortcutHint, navigation, onContinuous, disabled, o
       return;
     }
     const current = ++generation.current;
+    const correction = automatic && !navigation && dictation && language !== 'en'
+      ? new LiveDictation(corrector(dictation)) : null;
+    live.current = correction;
     sendAfterRecording.current = false;
     setPhase('requesting');
     onStateChange({ busy: true });
@@ -162,7 +181,11 @@ export function VoiceInput({ shortcutHint, navigation, onContinuous, disabled, o
       try {
         const normalized = await normalizeSpeechTranscript(text, language);
         if (current !== generation.current) return;
-        transcriptHandler.current(normalized, sendAfterRecording.current);
+        const draft = correction ? await correction.finish(normalized) : normalized;
+        if (current !== generation.current) return;
+        live.current = null;
+        recorder.current = null;
+        transcriptHandler.current(draft, sendAfterRecording.current);
         generation.current++;
         setPhase('idle');
         onStateChange({ busy: false });
@@ -179,11 +202,42 @@ export function VoiceInput({ shortcutHint, navigation, onContinuous, disabled, o
       const capture = new MediaRecorder(media, mimeType ? { mimeType } : undefined);
       recorder.current = capture;
       const chunks: Blob[] = [];
-      capture.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+
       capture.onerror = () => fail('麦克风录音中断，请重试');
       const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
       const assetBase = new URL(`${basePath}/speech/ff41770`, window.location.origin).href;
-      // Load the local model while the user is speaking. No samples leave the recorder until stop.
+      // Keep the continuous recording authoritative. Browsers that cannot decode
+      // an incomplete container simply skip that preview. Never stream cloud audio.
+      const preview = correction && provider !== 'dashscope';
+      let predicting = false;
+      const listening = () => current === generation.current && capture.state === 'recording';
+      const show = (text: string) => {
+        if (listening()) onStateChange({ busy: true, preview: text, finishAndSend: () => finishRecording(true) });
+      };
+      capture.ondataavailable = async event => {
+        if (!event.data.size || current !== generation.current) return;
+        chunks.push(event.data);
+        if (!preview || predicting || !listening()) return;
+        predicting = true;
+        try {
+          const audio = await decodeSpeechRecording(new Blob(chunks, { type: capture.mimeType }));
+          if (!listening()) return;
+          worker.current ??= new Worker(new URL('./speech.worker.ts', import.meta.url), { type: 'module' });
+          worker.current.onmessage = async ({ data }) => {
+            if (!data.interim || !listening()) return;
+            try {
+              if (data.type !== 'result') return;
+              const raw = await normalizeSpeechTranscript(data.text, language);
+              if (!listening()) return;
+              show(correction.preview(raw));
+              show(await correction.tick(raw));
+            } catch { /* The full recording remains available. */ }
+            finally { predicting = false; }
+          };
+          worker.current.onerror = () => { worker.current?.terminate(); worker.current = null; predicting = false; };
+          worker.current.postMessage({ audio, language, assetBase, interim: true }, [audio.buffer]);
+        } catch { predicting = false; }
+      };
       if (navigation && provider !== 'dashscope' && !worker.current) {
         worker.current = new Worker(new URL('./speech.worker.ts', import.meta.url), { type: 'module' });
         worker.current.onerror = () => fail('本地语音识别无法启动，请重试');
@@ -207,6 +261,7 @@ export function VoiceInput({ shortcutHint, navigation, onContinuous, disabled, o
             worker.current.onmessage = event => {
               if (current !== generation.current) return;
               const result = event.data;
+              if (result.interim) return;
               if (result.type === 'progress') setProgress(`正在加载本地语音模型 ${result.progress}%`);
               if (result.type === 'recognizing') setProgress('正在本地识别…');
               if (result.type === 'result') void accept(result.text);
@@ -219,7 +274,8 @@ export function VoiceInput({ shortcutHint, navigation, onContinuous, disabled, o
           fail(cause instanceof Error && cause.name !== 'AbortError' ? cause.message : '语音识别超时，请重试');
         }
       };
-      capture.start();
+      if (preview) capture.start(3000);
+      else capture.start();
       setPhase('recording');
       onStateChange({ busy: true, finishAndSend: () => finishRecording(true) });
       timer.current = setTimeout(() => finishRecording(), MAX_SPEECH_SECONDS * 1000);

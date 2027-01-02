@@ -6,6 +6,8 @@ import { apiUrl } from '@/lib/api-base';
 import { useAgentTeamsStore, type SpeechRecognitionLanguage, type SpeechRecognitionProvider } from '@/lib/agentteams-store';
 
 export function SpeechInputPreferences({ className = 'space-y-3 rounded-lg border p-4' }: { className?: string }) {
+  const automatic = useAgentTeamsStore(state => state.speechAutoCorrect);
+  const setAutomatic = useAgentTeamsStore(state => state.setSpeechAutoCorrect);
   const provider = useAgentTeamsStore(state => state.speechRecognitionProvider);
   const setProvider = useAgentTeamsStore(state => state.setSpeechRecognitionProvider);
   const language = useAgentTeamsStore(state => state.speechRecognitionLanguage);
@@ -41,6 +43,11 @@ export function SpeechInputPreferences({ className = 'space-y-3 rounded-lg borde
           <option value="auto">自动识别</option>
         </NativeSelect>
       </label>
+      <label className="flex items-center justify-between gap-3">
+        <span>中文语音输入自动纠偏</span>
+        <input type="checkbox" checked={automatic} onChange={event => setAutomatic(event.target.checked)} />
+      </label>
+      <p className="text-xs text-muted-foreground">开启后，非加密会话的转写文字和少量会话上下文会发送至工作区纠偏。</p>
       <p className="text-xs text-muted-foreground">当前浏览器内的所有会话共用此设置。每次最多录制 60 秒，转写后可编辑再发送。</p>
       {dashscopeAvailable === false && <p className="text-xs text-muted-foreground">请管理员在「设置 → 聊天 → 百炼语音配置」配置 API Key 后启用。</p>}
       {provider === 'dashscope' && <p className="text-xs text-muted-foreground">录音将发送至百炼，按管理员配置的服务计费。长按后会逐段上传并判断是否发送，离开会话时暂停。</p>}

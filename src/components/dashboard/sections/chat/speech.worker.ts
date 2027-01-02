@@ -2,7 +2,7 @@ import { env, pipeline, type AutomaticSpeechRecognitionPipeline } from '@hugging
 
 let transcriber: Promise<AutomaticSpeechRecognitionPipeline> | null = null;
 
-self.onmessage = async (event: MessageEvent<{ audio?: Float32Array; assetBase: string; language: 'zh' | 'en' | 'auto' }>) => {
+async function recognize(event: MessageEvent<{ interim?: boolean; audio?: Float32Array; assetBase: string; language: 'zh' | 'en' | 'auto' }>) {
   try {
     const { audio, assetBase, language } = event.data;
     env.allowLocalModels = true;
@@ -29,10 +29,15 @@ self.onmessage = async (event: MessageEvent<{ audio?: Float32Array; assetBase: s
     });
     const text = (Array.isArray(result) ? result.map(part => part.text).join(' ') : result.text).trim();
     if (!text) throw new Error('未识别到语音，请重试');
-    self.postMessage({ type: 'result', text });
+    self.postMessage({ type: 'result', text, interim: event.data.interim });
   } catch (error) {
+    if (event.data.interim) { self.postMessage({ type: "error", interim: true }); return; }
     console.error('Local speech recognition failed', error);
     transcriber = null;
     self.postMessage({ type: 'error', error: '本地语音识别失败，请重试或联系管理员检查语音资源' });
   }
-};
+}
+
+// The final recording and local previews share one recognizer.
+let queue = Promise.resolve();
+self.onmessage = event => { queue = queue.then(() => recognize(event)); };
