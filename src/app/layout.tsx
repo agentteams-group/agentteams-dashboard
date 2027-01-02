@@ -6,6 +6,7 @@ import { buildThemeInitScript } from "@/lib/theme/init-script";
 import { THEME_STORAGE_KEY } from "@/lib/theme/types";
 import { ClientAuthInstaller } from "@/components/client-auth-installer";
 import { FocusModality } from "@/components/focus-modality";
+import { ZhLocalizer } from "@/components/zh-localizer";
 
 const geistSans = GeistSans;
 const geistMono = GeistMono;
@@ -14,8 +15,8 @@ const geistMono = GeistMono;
 const themeInitScript = buildThemeInitScript(THEME_STORAGE_KEY);
 
 export const metadata: Metadata = {
-  title: "AgentTeams Dashboard - AI 集群管理面板",
-  description: "AgentTeams 控制器仪表盘，管理 Workers、Teams、Managers 和基础设施",
+  title: "AgentTeams 控制台 - AI 集群管理面板",
+  description: "AgentTeams 控制台，用于管理智能体、团队、管理者及基础设施",
   icons: {
     icon: `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/agentteams-logo.svg`,
   },
@@ -37,6 +38,7 @@ export default function RootLayout({
       >
         <ClientAuthInstaller />
         <FocusModality />
+        <ZhLocalizer />
         {children}
       </body>
     </html>
