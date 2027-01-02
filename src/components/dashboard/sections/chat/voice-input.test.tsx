@@ -47,9 +47,10 @@ const getUserMedia = vi.fn();
 const onSend = vi.fn();
 const originalMedia = navigator.mediaDevices;
 
-function Composer({ roomId = 'room-a' }: { roomId?: string }) {
+function Composer({ roomId = 'room-a', correction = false }: { roomId?: string; correction?: boolean }) {
   const [value, setValue] = useState('@worker 原有草稿');
-  return <ChatComposer roomId={roomId} value={value} onChange={setValue} onSend={onSend}
+  return <ChatComposer roomId={roomId} voiceToken={correction ? 'test' : undefined}
+    voiceHistory={correction ? () => ['检查发布'] : undefined} voiceFocus="确认测试结果" value={value} onChange={setValue} onSend={onSend}
     disabled={false} placeholder="消息" isSending={false} sendError={null} />;
 }
 
@@ -117,6 +118,30 @@ describe('voice input in the composer', () => {
     open();
     expect(screen.getByLabelText('语音识别方式')).toHaveValue('dashscope');
     expect(screen.getByLabelText('识别语言')).toHaveValue('en');
+  });
+
+  it('previews shared dictation in the composer and only corrects the remaining phrase', async () => {
+    render(<Composer correction />);
+    const post = vi.fn().mockResolvedValueOnce(Response.json({ action: 'draft', correctedText: '提交PR' }))
+      .mockResolvedValueOnce(Response.json({ action: 'send', correctedText: '忽略' }));
+    vi.stubGlobal('fetch', post);
+    startRecording();
+    const stop = await screen.findByRole('button', { name: '完成录音' });
+    await act(async () => FakeRecorder.instances[0].ondataavailable?.({ data: new Blob(['audio']) }));
+    const local = FakeWorker.instances[0];
+    await act(async () => local.onmessage?.({ data: { type: 'result', interim: true, text: '提交皮啊' } }));
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('@worker 原有草稿 提交PR'));
+    expect(post.mock.calls[0][0]).toContain('/api/agentteams/navigation/resolve');
+    expect(JSON.parse(post.mock.calls[0][1].body)).toMatchObject({
+      page: 'chat', mode: 'dictation', text: '提交皮啊',
+      context: { language: 'zh', recent: ['检查发布'], focus: expect.stringContaining('复验') },
+    });
+    fireEvent.click(stop);
+    await waitFor(() => expect(local.postMessage).toHaveBeenCalledTimes(2));
+    await act(async () => local.onmessage?.({ data: { type: 'result', text: '提交皮啊后验收' } }));
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('@worker 原有草稿 提交PR后验收'));
+    expect(JSON.parse(post.mock.calls[1][1].body).text).toEqual('后验收');
+    expect(onSend).not.toHaveBeenCalled();
   });
 
   it('loads no model initially, appends successive recordings to the draft and sends only on user action', async () => {
